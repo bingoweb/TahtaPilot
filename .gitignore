@@ -14,4 +14,6 @@ dist/
 !.env.example
 src/TahtaPilot.Gateway/wwwroot/
 artifacts/
+infra/relay/public/
+infra/relay/.wrangler/
 

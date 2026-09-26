@@ -17,6 +17,11 @@ Pardus ETAP akıllı tahtada çalışan, öğretmenin telefonundan uygulama kurm
 - Aynı ağ mümkünse telefon doğrudan tahtadaki gateway'e bağlanır.
 - Farklı ağlarda tahta ve telefon outbound WSS üzerinden relay'e bağlanır.
 - Relay kalıcı öğretmen verisi tutmak zorunda değildir; oturumlar kısa ömürlü eşleştirme kimliği ile izole edilir.
+- Worker aynı deploy içinde mobil React arayüzünü Cloudflare Static Assets olarak yayınlar.
+- Relay odaları 128-bit session kimliğiyle adlandırılır; board ve controller rolleri ayrıdır.
+- Durable Object WebSocket Hibernation API kullanır; controller yalnız `command`, board yalnız `board-status`/`ack` mesajlarını gönderebilir.
+- Mesaj ve komut payload boyutları relay tarafında sınırlandırılır.
+- Gateway `RelayBridgeService` ile outbound WebSocket açar; gelen relay komutunu yerel SignalR grubuna aktarır ve ACK döner.
 
 ## Linux hedefi
 

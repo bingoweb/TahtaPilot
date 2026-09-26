@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { HubConnectionBuilder, HubConnectionState } from '@microsoft/signalr'
 import './App.css'
 
@@ -12,9 +12,12 @@ type SessionInfo = {
 }
 
 function App() {
+  const params = new URLSearchParams(window.location.search)
+  const relayRoom = params.get('relay')
   const [session, setSession] = useState<SessionInfo | null>(null)
-  const [status, setStatus] = useState('Tahtaya bağlanmaya hazır')
+  const [status, setStatus] = useState(() => relayRoom ? 'Tahtaya relay üzerinden bağlanıyor…' : 'Tahtaya bağlanmaya hazır')
   const [manualCode, setManualCode] = useState('')
+  const relaySocket = useRef<WebSocket | null>(null)
 
   const connection = useMemo(
     () =>
@@ -47,7 +50,7 @@ function App() {
 
   useEffect(() => {
     const requestedSession = new URLSearchParams(window.location.search).get('session')
-    if (!requestedSession) return
+    if (relayRoom || !requestedSession) return
 
     let cancelled = false
 
@@ -76,9 +79,66 @@ function App() {
     return () => {
       cancelled = true
     }
-  }, [connection])
+  }, [connection, relayRoom])
+
+  useEffect(() => {
+    if (!relayRoom) return
+
+    const scheme = window.location.protocol === 'https:' ? 'wss:' : 'ws:'
+    const socket = new WebSocket(`${scheme}//${window.location.host}/relay/${encodeURIComponent(relayRoom)}?role=controller&protocol=1`)
+    relaySocket.current = socket
+
+    socket.addEventListener('message', (event) => {
+      try {
+        const message = JSON.parse(String(event.data)) as {
+          kind?: string
+          boardOnline?: boolean
+          payload?: { online?: boolean }
+        }
+
+        if (message.kind === 'ready') {
+          setStatus(message.boardOnline ? 'Tahta relay üzerinden bağlı' : 'Tahta bekleniyor…')
+        } else if (message.kind === 'board-status' && message.payload?.online) {
+          setStatus('Tahta relay üzerinden bağlı')
+        } else if (message.kind === 'ack') {
+          setStatus('Komut tahtaya ulaştı ✓')
+        }
+      } catch {
+        setStatus('Relay yanıtı okunamadı')
+      }
+    })
+
+    socket.addEventListener('error', () => setStatus('Relay bağlantısı kurulamadı'))
+    socket.addEventListener('close', () => {
+      if (relaySocket.current === socket) {
+        relaySocket.current = null
+        setStatus('Tahta bağlantısı kesildi')
+      }
+    })
+
+    return () => {
+      relaySocket.current = null
+      socket.close()
+    }
+  }, [relayRoom])
 
   const send = async (type: string, payload?: string) => {
+    if (relayRoom) {
+      const socket = relaySocket.current
+      if (!socket || socket.readyState !== WebSocket.OPEN) {
+        setStatus('Relay bağlantısı hazır değil')
+        return
+      }
+
+      socket.send(JSON.stringify({
+        kind: 'command',
+        requestId: crypto.randomUUID(),
+        command: { type, payload },
+      }))
+      setStatus('Komut gönderildi…')
+      return
+    }
+
     if (!session || connection.state !== HubConnectionState.Connected) {
       setStatus('Önce tahtaya bağlan')
       return
@@ -104,7 +164,7 @@ function App() {
           <strong>{status}</strong>
           {session && <span>{session.boardName}</span>}
         </div>
-        {!session && (
+        {!relayRoom && !session && (
           <input
             className="pairing-input"
             inputMode="numeric"
@@ -116,9 +176,11 @@ function App() {
             aria-label="Eşleştirme kodu"
           />
         )}
-        <button className="primary" type="button" onClick={() => void connect()}>
-          {session ? 'Yeniden bağlan' : 'Tahtaya bağlan'}
-        </button>
+        {!relayRoom && (
+          <button className="primary" type="button" onClick={() => void connect()}>
+            {session ? 'Yeniden bağlan' : 'Tahtaya bağlan'}
+          </button>
+        )}
       </section>
 
       <section className="grid">

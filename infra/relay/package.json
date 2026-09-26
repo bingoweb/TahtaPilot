@@ -1,0 +1,19 @@
+{
+  "name": "@tahtapilot/relay",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev --port 8787",
+    "typecheck": "tsc --noEmit",
+    "smoke": "node tests/smoke.mjs",
+    "bridge-smoke": "node tests/bridge-smoke.mjs",
+    "deploy": "wrangler deploy"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "5.20260926.1",
+    "@microsoft/signalr": "^10.0.0",
+    "typescript": "7.0.2",
+    "wrangler": "4.141.0"
+  }
+}

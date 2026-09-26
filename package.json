@@ -7,7 +7,13 @@
     "mobile:build": "pnpm --filter @tahtapilot/mobile build",
     "mobile:lint": "pnpm --filter @tahtapilot/mobile lint",
     "mobile:smoke": "pnpm --filter @tahtapilot/mobile smoke",
-    "gateway:assets": "pnpm mobile:build"
+    "mobile:relay-smoke": "pnpm --filter @tahtapilot/mobile relay-smoke",
+    "gateway:assets": "pnpm mobile:build",
+    "relay:dev": "pnpm --filter @tahtapilot/relay dev",
+    "relay:typecheck": "pnpm --filter @tahtapilot/relay typecheck",
+    "relay:smoke": "pnpm --filter @tahtapilot/relay smoke",
+    "relay:bridge-smoke": "pnpm --filter @tahtapilot/relay bridge-smoke",
+    "relay:assets": "pnpm --filter @tahtapilot/mobile exec vite build --outDir ../../infra/relay/public --emptyOutDir"
   }
 }
 

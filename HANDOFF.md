@@ -1,6 +1,6 @@
 # TahtaPilot handoff
 
-## 2026-09-26 CURRENT — QR eşleştirme + Pardus paket altyapısı GREEN
+## 2026-09-26 CURRENT — Cloudflare relay bridge GREEN
 
 ### Kanonik ürün kararları
 
@@ -46,6 +46,15 @@
 - `linux-x64 --self-contained` Desktop ve Gateway publish'i Windows geliştirme makinesinde gerçek olarak üretildi.
 - Linux staging ağacı 599 dosyayla başarıyla hazırlandı.
 - `.gitattributes` ile Linux paket/betik dosyalarında LF zorlandı.
+- Cloudflare Worker/Durable Object relay `infra/relay` altında eklendi.
+- Wrangler 4.141.0 + Workers types 5.20260926.1 + TypeScript 7.0.2 kullanılıyor.
+- Durable Object yeni 2026 `exports` yapılandırması ve WebSocket Hibernation API ile çalışıyor.
+- Worker aynı deploy içinde mobil PWA'yı Static Assets olarak yayınlıyor.
+- Relay board/controller rollerini ayırıyor; mesaj ve komut boyutlarını doğruluyor.
+- Gateway `RelayBridgeService` outbound WebSocket ile relay odasına bağlanıyor ve komutları yerel SignalR'a köprüleyip ACK dönüyor.
+- Mobil UI `?relay=` parametresini algılayıp SignalR yerine WebSocket relay moduna otomatik geçiyor.
+- Desktop relay aktifse QR URL'sini public relay base URL ile üretiyor; değilse LAN URL'ye geri dönüyor.
+- Linux paketine `/etc/tahtapilot/relay.env` eklendi; relay URL paket sonrası yapılandırılabilir.
 
 ### Doğrulamalar
 
@@ -61,13 +70,17 @@
 - Board-only endpoint LAN IP üzerinden: HTTP 403 doğrulandı.
 - Linux self-contained publish: başarılı.
 - `scripts/build-deb.sh`: `bash -n` sözdizimi doğrulaması başarılı.
+- Relay typecheck: başarılı.
+- Durable Object local smoke: controller -> board command + ping/pong başarılı.
+- Gateway bridge smoke: relay -> Gateway -> local SignalR + ACK başarılı.
+- Cloudflare static asset üzerinden gerçek Chrome mobil relay smoke: başarılı (`Komut tahtaya ulaştı ✓`).
 
 ### Sonraki checkpoint
 
-1. Cloudflare Worker + Durable Object relay fazını ekle ve yerel Wrangler testi yap.
-2. Desktop/Gateway'e relay istemcisi ekle; yerel ağ yoksa otomatik relay fallback tasarla.
-3. Mobil uygulamayı local/relay modlarını aynı UI içinde yönetecek hale getir.
-4. Dosya/fotoğraf/link paylaşımı için izin listeli upload hattını kur.
+1. Dosya/fotoğraf/link paylaşımı için izin listeli upload hattını kur.
+2. Relay üzerinden uzaktaki dosya paylaşımı için R2 veya kısa ömürlü upload mekanizmasını tasarla.
+3. Tahta tarafında fotoğraf/PDF/link sunum yüzeyini ekle.
+4. Cloudflare Worker'ı gerçek hesaba deploy edip özel domain bağla; `Relay__BaseUrl` ile Pardus paketini yapılandır.
 5. Pardus/ETAP cihazında `.deb`, X11, tray, dokunmatik ve systemd smoke testi yap.
 
 ### Araç notu

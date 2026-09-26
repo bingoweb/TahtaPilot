@@ -8,7 +8,8 @@
     "build": "tsc -b && vite build",
     "lint": "oxlint",
     "preview": "vite preview",
-    "smoke": "node tests/smoke.mjs"
+    "smoke": "node tests/smoke.mjs",
+    "relay-smoke": "node tests/relay-ui-smoke.mjs"
   },
   "dependencies": {
     "@microsoft/signalr": "^10.0.0",

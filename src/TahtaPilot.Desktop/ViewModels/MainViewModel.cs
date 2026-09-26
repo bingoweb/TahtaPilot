@@ -63,6 +63,8 @@ public partial class MainViewModel : ViewModelBase, IAsyncDisposable
                     throw new InvalidOperationException("Gateway oturum bilgisi döndürmedi.");
                 }
 
+                var relay = await _httpClient.GetFromJsonAsync<RelayStatusInfo>("/api/board/relay", cancellationToken);
+
                 _connection = new HubConnectionBuilder()
                     .WithUrl($"{LocalGateway}/hubs/board")
                     .WithAutomaticReconnect()
@@ -77,7 +79,9 @@ public partial class MainViewModel : ViewModelBase, IAsyncDisposable
                 Dispatcher.UIThread.Post(() =>
                 {
                     PairingCode = session.PairingCode;
-                    PairingUrl = BuildPairingUrl(session.SessionId);
+                    PairingUrl = relay is { Enabled: true, PublicBaseUrl: not null }
+                        ? $"{relay.PublicBaseUrl.TrimEnd('/')}/?relay={Uri.EscapeDataString(session.SessionId)}"
+                        : BuildPairingUrl(session.SessionId);
                     PairingExpiresText = $"Kod {session.ExpiresAtUtc.ToLocalTime():HH:mm} saatine kadar geçerli";
                     PairingQrImage?.Dispose();
                     PairingQrImage = CreateQrBitmap(PairingUrl);

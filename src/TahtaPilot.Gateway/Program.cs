@@ -6,6 +6,9 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.WebHost.UseUrls("http://0.0.0.0:7147");
 builder.Services.AddSingleton<SessionRegistry>();
+builder.Services.AddSingleton<RelayBridgeState>();
+builder.Services.Configure<RelayOptions>(builder.Configuration.GetSection(RelayOptions.SectionName));
+builder.Services.AddHostedService<RelayBridgeService>();
 builder.Services.AddSignalR();
 builder.Services.ConfigureHttpJsonOptions(options =>
     options.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
@@ -36,6 +39,17 @@ app.MapGet("/api/board/session", (HttpContext context, SessionRegistry sessions)
     var remote = context.Connection.RemoteIpAddress;
     return remote is not null && IPAddress.IsLoopback(remote)
         ? Results.Ok(sessions.GetOrCreate())
+        : Results.StatusCode(StatusCodes.Status403Forbidden);
+});
+
+app.MapGet("/api/board/relay", (
+    HttpContext context,
+    Microsoft.Extensions.Options.IOptionsMonitor<RelayOptions> relayOptions,
+    RelayBridgeState relayState) =>
+{
+    var remote = context.Connection.RemoteIpAddress;
+    return remote is not null && IPAddress.IsLoopback(remote)
+        ? Results.Ok(relayState.Snapshot(relayOptions.CurrentValue))
         : Results.StatusCode(StatusCodes.Status403Forbidden);
 });
 

@@ -37,6 +37,7 @@ install -d \
   "$STAGING/usr/lib/systemd/system" \
   "$STAGING/usr/share/applications" \
   "$STAGING/etc/xdg/autostart" \
+  "$STAGING/etc/tahtapilot" \
   "$STAGING/usr/share/icons/hicolor/256x256/apps"
 
 cp -a "$PUBLISH/desktop/." "$STAGING/opt/tahtapilot/desktop/"
@@ -50,7 +51,10 @@ install -m 755 packaging/linux/tahtapilot-launcher "$STAGING/usr/bin/tahtapilot"
 install -m 644 packaging/linux/tahtapilot-gateway.service "$STAGING/usr/lib/systemd/system/tahtapilot-gateway.service"
 install -m 644 packaging/linux/tahtapilot.desktop "$STAGING/usr/share/applications/tahtapilot.desktop"
 install -m 644 packaging/linux/tahtapilot.desktop "$STAGING/etc/xdg/autostart/tahtapilot.desktop"
+install -m 644 packaging/linux/relay.env "$STAGING/etc/tahtapilot/relay.env"
 install -m 644 src/TahtaPilot.Desktop/Assets/tahtapilot-256.png "$STAGING/usr/share/icons/hicolor/256x256/apps/tahtapilot.png"
+
+printf '%s\n' '/etc/tahtapilot/relay.env' > "$STAGING/DEBIAN/conffiles"
 
 chmod +x "$STAGING/opt/tahtapilot/desktop/TahtaPilot.Desktop"
 chmod +x "$STAGING/opt/tahtapilot/gateway/TahtaPilot.Gateway"

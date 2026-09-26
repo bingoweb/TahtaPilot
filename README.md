@@ -42,3 +42,23 @@ Pardus/Debian üzerinde gerçek `.deb` üretmek için:
 
 Paket Gateway'i systemd servisi olarak kurar, TahtaPilot'u uygulama menüsüne ekler ve kullanıcı oturumunda otomatik başlatır.
 
+Relay kullanımı için Pardus'ta `/etc/tahtapilot/relay.env` içindeki `Relay__BaseUrl` değeri Cloudflare Worker'ın HTTPS adresine ayarlanır ve `sudo systemctl restart tahtapilot-gateway` çalıştırılır.
+
+## Relay geliştirme
+
+Cloudflare Worker + Durable Object relay yerelde:
+
+```powershell
+pnpm relay:assets
+pnpm relay:dev
+```
+
+Relay typecheck ve smoke testleri:
+
+```powershell
+pnpm relay:typecheck
+pnpm relay:smoke
+pnpm relay:bridge-smoke
+pnpm mobile:relay-smoke
+```
+

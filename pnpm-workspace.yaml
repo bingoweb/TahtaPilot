@@ -2,3 +2,11 @@ packages:
   - apps/*
   - infra/*
 
+allowBuilds:
+  esbuild: true
+  workerd: true
+
+minimumReleaseAgeExclude:
+  - '@cloudflare/workers-types@5.20260926.1'
+  - miniflare@5.20260925.0-alpha
+  - wrangler@4.141.0

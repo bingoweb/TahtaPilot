@@ -5,6 +5,7 @@ Wants=network-online.target
 
 [Service]
 Type=simple
+EnvironmentFile=-/etc/tahtapilot/relay.env
 ExecStart=/opt/tahtapilot/gateway/TahtaPilot.Gateway
 Restart=on-failure
 RestartSec=2

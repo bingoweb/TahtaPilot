@@ -35,6 +35,7 @@ try {
         "usr\lib\systemd\system",
         "usr\share\applications",
         "etc\xdg\autostart",
+        "etc\tahtapilot",
         "usr\share\icons\hicolor\256x256\apps"
     )
     foreach ($relative in $paths) {
@@ -54,7 +55,10 @@ try {
     Copy-Item packaging/linux/tahtapilot-gateway.service (Join-Path $staging "usr\lib\systemd\system\tahtapilot-gateway.service")
     Copy-Item packaging/linux/tahtapilot.desktop (Join-Path $staging "usr\share\applications\tahtapilot.desktop")
     Copy-Item packaging/linux/tahtapilot.desktop (Join-Path $staging "etc\xdg\autostart\tahtapilot.desktop")
+    Copy-Item packaging/linux/relay.env (Join-Path $staging "etc\tahtapilot\relay.env")
     Copy-Item src/TahtaPilot.Desktop/Assets/tahtapilot-256.png (Join-Path $staging "usr\share\icons\hicolor\256x256\apps\tahtapilot.png")
+
+    Set-Content (Join-Path $staging "DEBIAN\conffiles") -Value "/etc/tahtapilot/relay.env" -Encoding utf8NoBOM
 
     Write-Host "Linux staging hazır: $staging"
     Write-Host "Gerçek .deb üretimi için Linux/Pardus üzerinde: ./scripts/build-deb.sh $Version"
