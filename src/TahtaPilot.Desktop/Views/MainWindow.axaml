@@ -1,0 +1,170 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:TahtaPilot.Desktop.ViewModels"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        mc:Ignorable="d"
+        d:DesignWidth="1440"
+        d:DesignHeight="900"
+        x:Class="TahtaPilot.Desktop.Views.MainWindow"
+        x:DataType="vm:MainViewModel"
+        Title="TahtaPilot | Şahin Sevin"
+        Width="1440"
+        Height="900"
+        MinWidth="1100"
+        MinHeight="700"
+        WindowState="Maximized"
+        Background="#07111F">
+
+    <Window.Styles>
+        <Style Selector="TextBlock.heading">
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Foreground" Value="#F7FBFF" />
+        </Style>
+        <Style Selector="Button.scene">
+            <Setter Property="Background" Value="#10243B" />
+            <Setter Property="Foreground" Value="#DDEBFA" />
+            <Setter Property="BorderBrush" Value="#22435F" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="14" />
+            <Setter Property="Padding" Value="18,12" />
+            <Setter Property="FontSize" Value="16" />
+        </Style>
+        <Style Selector="Button.quick">
+            <Setter Property="Background" Value="#0E1D30" />
+            <Setter Property="Foreground" Value="#FFFFFF" />
+            <Setter Property="BorderBrush" Value="#1E3852" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="22" />
+            <Setter Property="Padding" Value="24" />
+            <Setter Property="MinHeight" Value="146" />
+            <Setter Property="HorizontalContentAlignment" Value="Left" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+        </Style>
+    </Window.Styles>
+
+    <Grid RowDefinitions="Auto,*" Margin="34,26,34,30">
+        <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="0,0,0,28">
+            <StackPanel Spacing="5">
+                <StackPanel Orientation="Horizontal" Spacing="12">
+                    <Border Width="42" Height="42" CornerRadius="13" Background="#2D8CFF">
+                        <TextBlock Text="SS" Foreground="White" FontWeight="Bold" FontSize="15"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="{Binding ProductName}" Classes="heading" FontSize="25" />
+                        <TextBlock Text="{Binding ProductSubtitle}" Foreground="#8FA9C3" FontSize="13" />
+                    </StackPanel>
+                </StackPanel>
+            </StackPanel>
+
+            <Border Grid.Column="1" Background="#0E1D30" BorderBrush="#1D3B57" BorderThickness="1"
+                    CornerRadius="18" Padding="18,11">
+                <StackPanel Orientation="Horizontal" Spacing="12">
+                    <Ellipse Width="10" Height="10" Fill="#49D17D" VerticalAlignment="Center" />
+                    <StackPanel>
+                        <TextBlock Text="{Binding ConnectionText}" Foreground="#EAF5FF" FontWeight="SemiBold" />
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <TextBlock Text="{Binding LocalGateway}" Foreground="#7F9BB5" FontSize="11" />
+                            <TextBlock Text="•" Foreground="#466783" FontSize="11" />
+                            <TextBlock Text="{Binding PairingCode}" Foreground="#7F9BB5" FontSize="11" FontWeight="Bold" />
+                        </StackPanel>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+        </Grid>
+
+        <Grid Grid.Row="1" ColumnDefinitions="320,*" ColumnSpacing="24">
+            <Border Background="#0B1929" BorderBrush="#17324B" BorderThickness="1" CornerRadius="28" Padding="24">
+                <Grid RowDefinitions="Auto,Auto,Auto,*,Auto">
+                    <StackPanel Spacing="7">
+                        <TextBlock Text="Günaydın" Foreground="#7EA1C0" FontSize="14" />
+                        <TextBlock Text="{Binding TeacherName}" Classes="heading" FontSize="26" />
+                        <TextBlock Text="{Binding BoardName}" Foreground="#A7BED2" FontSize="14" />
+                    </StackPanel>
+
+                    <Border Grid.Row="1" Margin="0,24,0,22" Background="#0F2940" CornerRadius="20" Padding="18">
+                        <StackPanel Spacing="8">
+                            <TextBlock Text="AKTİF SAHNE" Foreground="#6F95B8" FontSize="11" FontWeight="Bold" />
+                            <TextBlock Text="{Binding ActiveScene}" Classes="heading" FontSize="28" />
+                            <TextBlock Text="{Binding StatusText}" Foreground="#8FB1CD" FontSize="13" TextWrapping="Wrap" />
+                        </StackPanel>
+                    </Border>
+
+                    <TextBlock Grid.Row="2" Text="Ders sahneleri" Foreground="#8FA9C3" FontSize="13" Margin="2,0,0,10" />
+
+                    <StackPanel Grid.Row="3" Spacing="10">
+                        <Button Classes="scene" Content="Ders" Command="{Binding SelectSceneCommand}" CommandParameter="Ders" />
+                        <Button Classes="scene" Content="Sessiz Çalışma" Command="{Binding SelectSceneCommand}" CommandParameter="Sessiz Çalışma" />
+                        <Button Classes="scene" Content="Quiz" Command="{Binding SelectSceneCommand}" CommandParameter="Quiz" />
+                        <Button Classes="scene" Content="Video" Command="{Binding SelectSceneCommand}" CommandParameter="Video" />
+                    </StackPanel>
+
+                    <Border Grid.Row="4" Background="#091421" CornerRadius="18" Padding="16" Margin="0,20,0,0">
+                        <StackPanel Spacing="5">
+                            <TextBlock Text="Şahin Sevin İlkokulu" Foreground="#AFC4D8" FontWeight="SemiBold" />
+                            <TextBlock Text="Pilot sürüm • Yerel mod" Foreground="#597895" FontSize="11" />
+                        </StackPanel>
+                    </Border>
+                </Grid>
+            </Border>
+
+            <Grid Grid.Column="1" RowDefinitions="Auto,Auto,*" RowSpacing="22">
+                <Border Background="#102744" CornerRadius="28" Padding="30">
+                    <Grid ColumnDefinitions="*,Auto">
+                        <StackPanel Spacing="8" MaxWidth="720">
+                            <TextBlock Text="Sınıf kontrolü, tek dokunuşta." Classes="heading" FontSize="34" />
+                            <TextBlock Text="Telefonu bağla; içerik gönder, sınıf araçlarını yönet ve ders akışını bozmadan kontrolü elinde tut."
+                                       Foreground="#A8C1D8" FontSize="16" TextWrapping="Wrap" />
+                        </StackPanel>
+                        <Button Grid.Column="1" Classes="scene" Background="#2D8CFF" BorderBrush="#2D8CFF"
+                                Padding="24,15" Content="Telefonu bağla"
+                                Command="{Binding RunQuickActionCommand}" CommandParameter="pair" />
+                    </Grid>
+                </Border>
+
+                <Grid Grid.Row="1" ColumnDefinitions="*,*,*" ColumnSpacing="18">
+                    <Button Classes="quick" Command="{Binding RunQuickActionCommand}" CommandParameter="share">
+                        <StackPanel Spacing="9">
+                            <TextBlock Text="TAHTAYA GÖNDER" Foreground="#5FA6FF" FontWeight="Bold" FontSize="11" />
+                            <TextBlock Text="Fotoğraf · PDF · Link" Classes="heading" FontSize="20" />
+                            <TextBlock Text="Telefondaki içeriği sınıfa taşı." Foreground="#7897B2" FontSize="13" />
+                        </StackPanel>
+                    </Button>
+                    <Button Grid.Column="1" Classes="quick" Command="{Binding RunQuickActionCommand}" CommandParameter="attention">
+                        <StackPanel Spacing="9">
+                            <TextBlock Text="DİKKAT MODU" Foreground="#F0B65A" FontWeight="Bold" FontSize="11" />
+                            <TextBlock Text="Bana bakın" Classes="heading" FontSize="20" />
+                            <TextBlock Text="Tahtayı tek hareketle odak ekranına çevir." Foreground="#7897B2" FontSize="13" />
+                        </StackPanel>
+                    </Button>
+                    <Button Grid.Column="2" Classes="quick" Command="{Binding RunQuickActionCommand}" CommandParameter="timer">
+                        <StackPanel Spacing="9">
+                            <TextBlock Text="ZAMAN" Foreground="#75D8A1" FontWeight="Bold" FontSize="11" />
+                            <TextBlock Text="Sayaç · Kronometre" Classes="heading" FontSize="20" />
+                            <TextBlock Text="Etkinlik süresini görünür kıl." Foreground="#7897B2" FontSize="13" />
+                        </StackPanel>
+                    </Button>
+                </Grid>
+
+                <Grid Grid.Row="2" ColumnDefinitions="*,*" ColumnSpacing="18">
+                    <Button Classes="quick" Command="{Binding RunQuickActionCommand}" CommandParameter="pick">
+                        <StackPanel Spacing="9">
+                            <TextBlock Text="SINIF ETKİLEŞİMİ" Foreground="#D69AFF" FontWeight="Bold" FontSize="11" />
+                            <TextBlock Text="Rastgele öğrenci seç" Classes="heading" FontSize="22" />
+                            <TextBlock Text="Adil seçim, hızlı akış, küçük bir sürpriz animasyonu." Foreground="#7897B2" FontSize="13" />
+                        </StackPanel>
+                    </Button>
+                    <Button Grid.Column="1" Classes="quick" Command="{Binding RunQuickActionCommand}" CommandParameter="score">
+                        <StackPanel Spacing="9">
+                            <TextBlock Text="TAKIMLAR" Foreground="#FF8F9B" FontWeight="Bold" FontSize="11" />
+                            <TextBlock Text="Puan ve anlık tepki" Classes="heading" FontSize="22" />
+                            <TextBlock Text="Takım puanlarını ve sınıf tepkilerini tek yerde yönet." Foreground="#7897B2" FontSize="13" />
+                        </StackPanel>
+                    </Button>
+                </Grid>
+            </Grid>
+        </Grid>
+    </Grid>
+</Window>
+

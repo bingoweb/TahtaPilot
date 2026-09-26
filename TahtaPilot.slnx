@@ -1,0 +1,7 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/TahtaPilot.Core/TahtaPilot.Core.csproj" />
+    <Project Path="src/TahtaPilot.Desktop/TahtaPilot.Desktop.csproj" />
+    <Project Path="src/TahtaPilot.Gateway/TahtaPilot.Gateway.csproj" />
+  </Folder>
+</Solution>

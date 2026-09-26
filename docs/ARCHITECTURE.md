@@ -1,0 +1,33 @@
+# TahtaPilot Architecture
+
+## Ürün hedefi
+
+Pardus ETAP akıllı tahtada çalışan, öğretmenin telefonundan uygulama kurmadan kontrol edilebilen profesyonel sınıf aracı.
+
+## Bileşenler
+
+1. **TahtaPilot.Desktop** — Avalonia masaüstü uygulaması. Tam ekran panel, kayan araç çubuğu ve ileride tray yaşam döngüsü.
+2. **TahtaPilot.Gateway** — Tahta üzerinde çalışan ASP.NET Core yerel servis. Sağlık, eşleştirme ve SignalR komut kanalı.
+3. **TahtaPilot.Core** — paylaşılan sözleşmeler ve ürün modelleri.
+4. **@tahtapilot/mobile** — telefon tarayıcısında çalışan hafif kumanda/PWA katmanı.
+5. **Relay (faz 2)** — okul ağı doğrudan erişime izin vermediğinde HTTPS/WSS 443 üzerinden Cloudflare Worker + Durable Object relay.
+
+## Bağlantı stratejisi
+
+- Aynı ağ mümkünse telefon doğrudan tahtadaki gateway'e bağlanır.
+- Farklı ağlarda tahta ve telefon outbound WSS üzerinden relay'e bağlanır.
+- Relay kalıcı öğretmen verisi tutmak zorunda değildir; oturumlar kısa ömürlü eşleştirme kimliği ile izole edilir.
+
+## Linux hedefi
+
+- İlk hedef X11/XWayland.
+- Native Wayland backend deneysel kaldığı sürece zorunlu değildir.
+- Pardus cihazında erken smoke test yapılır; Debian uyumluluğu varsayımla bırakılmaz.
+
+## Güvenlik ilkeleri
+
+- QR/eşleştirme kodu kısa ömürlü olacak.
+- Komutlar oturum/grup sınırından çıkmayacak.
+- Dosya yüklemelerinde boyut ve MIME izin listesi olacak.
+- Relay ve uzaktan bağlantı yalnız TLS üzerinden çalışacak.
+
