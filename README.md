@@ -40,6 +40,20 @@ Pardus/Debian üzerinde gerçek `.deb` üretmek için:
 ./scripts/build-deb.sh 0.1.0
 ```
 
+Windows geliştirme makinesinde Docker Desktop açıksa aynı gerçek `.deb` paketi Debian 12 container içinde üretilebilir:
+
+```powershell
+./scripts/build-deb-docker.ps1 -Version 0.1.0
+```
+
+Bu yol Windows bind mount izinlerini Linux paket standartlarına göre normalize eder ve çıktıyı `artifacts/tahtapilot_0.1.0_amd64.deb` olarak bırakır.
+
+Üretilen paketi temiz Debian 12 container içinde gerçekten kurup Gateway ve native bağımlılıkları doğrulamak için:
+
+```powershell
+docker run --rm --mount "type=bind,source=${PWD},target=/work,readonly" debian:12-slim sh /work/scripts/smoke-deb-container.sh
+```
+
 Paket Gateway'i systemd servisi olarak kurar, TahtaPilot'u uygulama menüsüne ekler ve kullanıcı oturumunda otomatik başlatır.
 
 Relay kullanımı için Pardus'ta `/etc/tahtapilot/relay.env` içindeki `Relay__BaseUrl` değeri Cloudflare Worker'ın HTTPS adresine ayarlanır ve `sudo systemctl restart tahtapilot-gateway` çalıştırılır.

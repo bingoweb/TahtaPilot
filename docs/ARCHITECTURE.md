@@ -46,6 +46,8 @@ Pardus ETAP akıllı tahtada çalışan, öğretmenin telefonundan uygulama kurm
 - Gateway systemd system service olarak çalışır ve `DynamicUser` + systemd sandbox seçenekleriyle sınırlandırılır.
 - Desktop `/etc/xdg/autostart` üzerinden kullanıcı oturumunda başlar; aynı `.desktop` kaydı uygulama menüsüne de kurulur.
 - `.deb` üretimi `scripts/build-deb.sh` ile Pardus/Debian üzerinde yapılır.
+- Windows geliştirme makinesinde aynı staging ağacı Debian 12 Docker container'a alınarak `dpkg-deb` ile gerçek paket üretilebilir; container Windows bind mount izinlerini paket öncesi normalize eder.
+- Üretilen `.deb`, ayrı temiz Debian 12 container içinde `apt install` + native dependency + Gateway health smoke testinden geçirilebilir.
 
 ## Yerel içerik paylaşımı
 

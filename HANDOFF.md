@@ -1,6 +1,6 @@
 # TahtaPilot handoff
 
-## 2026-09-26 CURRENT — R2 uzak dosya transferi GREEN (local Miniflare)
+## 2026-09-26 CURRENT — gerçek .deb paketi + R2 transfer GREEN
 
 ### Kanonik ürün kararları
 
@@ -70,6 +70,10 @@
 - `ShareStorageService` artık kaynak stream'i de maksimum byte sınırıyla kopyalıyor; Content-Length'e güvenmek zorunda değil.
 - Mobil relay modunda fotoğraf/PDF dosya seçimi aktif; HTTP upload + WebSocket ACK birlikte kullanılıyor.
 - Relay ACK `accepted:false` olduğunda mobil UI artık yanlış başarı göstermiyor.
+- Windows geliştirme makinesinde Docker Desktop/Debian 12 ile gerçek `tahtapilot_0.1.0_amd64.deb` üretimi eklendi.
+- Windows bind mount izinleri container içinde normalize ediliyor; Debian `control` satır sonu/stanza formatı deterministik hale getirildi.
+- `scripts/build-deb-docker.ps1` + `scripts/package-staging-in-docker.sh` gerçek paket üretim yolu olarak eklendi.
+- `scripts/smoke-deb-container.sh` ile temiz Debian 12 kurulum smoke testi eklendi.
 
 ### Doğrulamalar
 
@@ -98,13 +102,19 @@
 - R2 allowlist smoke: `.exe` upload HTTP 400 ile reddedildi.
 - Gerçek Chrome relay file UI smoke: `Komut tahtaya ulaştı ✓` başarılı.
 - Gerçek Desktop relay file smoke: R2 upload sonrası `TahtaPilot · Paylaşılan içerik` penceresi oluştu.
+- Gerçek `.deb` üretimi: başarılı, `artifacts/tahtapilot_0.1.0_amd64.deb` (~66 MiB).
+- Temiz Debian 12 install smoke: `install ok installed 0.1.0`.
+- Desktop native dependency smoke: `ldd` çıktısında `not found` yok.
+- Paketli Gateway binary smoke: `/health` => `ok:true`.
+- Paket dosya yerleşimi: launcher, systemd service, XDG autostart ve relay env doğrulandı.
 
 ### Sonraki checkpoint
 
-1. Cloudflare hesabında `tahtapilot-transfers` R2 bucket'ını oluştur ve Worker'ı gerçek hesaba deploy et.
-2. Okul için kullanılacak özel relay domainini bağla; `/etc/tahtapilot/relay.env` içindeki `Relay__BaseUrl` değerini buna ayarla.
-3. Gerçek internet üzerinden telefon mobil veri -> relay -> Gateway dosya ve komut smoke testi yap.
-4. Pardus/ETAP cihazında `.deb`, X11, tray, dokunmatik ve systemd smoke testi yap.
+1. Görünür sınıf deneyimini güçlendir: gerçek Dikkat modu overlay ve çalışan büyük sayaç.
+2. Cloudflare hesabında `tahtapilot-transfers` R2 bucket'ını oluştur ve Worker'ı gerçek hesaba deploy et (Wrangler şu an authenticate değil).
+3. Okul için kullanılacak özel relay domainini bağla; `/etc/tahtapilot/relay.env` içindeki `Relay__BaseUrl` değerini buna ayarla.
+4. Gerçek internet üzerinden telefon mobil veri -> relay -> Gateway dosya ve komut smoke testi yap.
+5. Pardus/ETAP cihazında `.deb`, X11, tray, dokunmatik ve systemd smoke testi yap.
 
 ### Araç notu
 

@@ -8,4 +8,3 @@ Depends: libx11-6, libice6, libsm6, libfontconfig1, ca-certificates, tzdata, lib
 Description: Şahin Sevin İlkokulu akıllı sınıf kontrol sistemi
  TahtaPilot, Pardus ETAP akıllı tahtaları öğretmen telefonu ve
  tahta üzerindeki hızlı araçlarla kontrol etmek için geliştirilmiştir.
-
