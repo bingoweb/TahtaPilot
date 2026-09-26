@@ -9,7 +9,9 @@
     "lint": "oxlint",
     "preview": "vite preview",
     "smoke": "node tests/smoke.mjs",
-    "relay-smoke": "node tests/relay-ui-smoke.mjs"
+    "relay-smoke": "node tests/relay-ui-smoke.mjs",
+    "share-smoke": "node tests/share-smoke.mjs",
+    "share-ui-smoke": "node tests/share-ui-smoke.mjs"
   },
   "dependencies": {
     "@microsoft/signalr": "^10.0.0",

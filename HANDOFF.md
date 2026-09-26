@@ -1,6 +1,6 @@
 # TahtaPilot handoff
 
-## 2026-09-26 CURRENT — Cloudflare relay bridge GREEN
+## 2026-09-26 CURRENT — yerel fotoğraf/PDF/link paylaşımı GREEN
 
 ### Kanonik ürün kararları
 
@@ -55,6 +55,13 @@
 - Mobil UI `?relay=` parametresini algılayıp SignalR yerine WebSocket relay moduna otomatik geçiyor.
 - Desktop relay aktifse QR URL'sini public relay base URL ile üretiyor; değilse LAN URL'ye geri dönüyor.
 - Linux paketine `/etc/tahtapilot/relay.env` eklendi; relay URL paket sonrası yapılandırılabilir.
+- Yerel paylaşım backend'i eklendi: JPEG/PNG/PDF allowlist, 15 MiB limit, 30 dakika ömür ve otomatik temizlik.
+- Gateway `StateDirectory=tahtapilot` ile paylaşım dosyalarını systemd yönetimli state alanında tutuyor.
+- Mobil arayüze `Tahtaya gönder` paneli eklendi: link + fotoğraf/PDF seçimi.
+- Link paylaşımı hem local hem relay modunda çalışıyor; relay dosya aktarımı R2 fazını bekliyor.
+- Desktop `share-content` komutunu doğrulayıp görselleri kendi tam ekran sunum penceresinde açıyor.
+- PDF ve http/https linkler güvenli URL kontrolünden sonra sistem görüntüleyicisine devrediliyor.
+- Relay bridge shutdown sırasında gereksiz WebSocket uyarısı üretmemesi için stop-token kapanışı temizlendi.
 
 ### Doğrulamalar
 
@@ -74,14 +81,18 @@
 - Durable Object local smoke: controller -> board command + ping/pong başarılı.
 - Gateway bridge smoke: relay -> Gateway -> local SignalR + ACK başarılı.
 - Cloudflare static asset üzerinden gerçek Chrome mobil relay smoke: başarılı (`Komut tahtaya ulaştı ✓`).
+- Yerel share backend smoke: PNG upload + geri download + SignalR `share-content` başarılı.
+- Link share smoke: SignalR `share-link` başarılı.
+- İzin dışı `.exe` upload: HTTP 400 ile reddedildi.
+- Gerçek Chrome share UI smoke: dosya ve link gönderimi başarılı.
+- Desktop gerçek süreç smoke: upload sonrası `TahtaPilot · Paylaşılan içerik` penceresi oluştu ve ana panel ayakta kaldı.
 
 ### Sonraki checkpoint
 
-1. Dosya/fotoğraf/link paylaşımı için izin listeli upload hattını kur.
-2. Relay üzerinden uzaktaki dosya paylaşımı için R2 veya kısa ömürlü upload mekanizmasını tasarla.
-3. Tahta tarafında fotoğraf/PDF/link sunum yüzeyini ekle.
-4. Cloudflare Worker'ı gerçek hesaba deploy edip özel domain bağla; `Relay__BaseUrl` ile Pardus paketini yapılandır.
-5. Pardus/ETAP cihazında `.deb`, X11, tray, dokunmatik ve systemd smoke testi yap.
+1. Relay üzerinden uzaktaki dosya paylaşımı için R2 kısa ömürlü transfer hattını kur ve Miniflare ile test et.
+2. Uzak R2 dosyasını Gateway'in relay bridge'i üzerinden güvenli local share'e indirme/tahtada açma akışına bağla.
+3. Cloudflare Worker'ı gerçek hesaba deploy edip özel domain bağla; `Relay__BaseUrl` ile Pardus paketini yapılandır.
+4. Pardus/ETAP cihazında `.deb`, X11, tray, dokunmatik ve systemd smoke testi yap.
 
 ### Araç notu
 

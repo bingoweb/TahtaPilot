@@ -62,3 +62,14 @@ pnpm relay:bridge-smoke
 pnpm mobile:relay-smoke
 ```
 
+## Yerel içerik paylaşımı
+
+Tahta ve telefon aynı ağdaysa mobil kumandadaki **Tahtaya gönder** panelinden JPEG, PNG ve PDF (en fazla 15 MiB) veya http/https linki gönderilebilir. Geçici dosyalar 30 dakika tutulur ve otomatik temizlenir.
+
+Canlı paylaşım smoke testleri:
+
+```powershell
+pnpm mobile:share-smoke
+pnpm mobile:share-ui-smoke
+```
+

@@ -1,0 +1,26 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="TahtaPilot.Desktop.Views.SharedContentWindow"
+        Title="TahtaPilot · Paylaşılan içerik"
+        Icon="/Assets/tahtapilot-256.png"
+        WindowState="Maximized"
+        Background="#03070D">
+
+    <Grid RowDefinitions="Auto,*">
+        <Border Background="#E60B1929" Padding="26,17">
+            <Grid ColumnDefinitions="*,Auto">
+                <StackPanel Spacing="4">
+                    <TextBlock x:Name="ContentTitle" Foreground="White" FontSize="20" FontWeight="SemiBold" />
+                    <TextBlock Text="Telefondan TahtaPilot ile gönderildi" Foreground="#7897B2" FontSize="12" />
+                </StackPanel>
+                <Button Grid.Column="1" Content="Kapat" Padding="20,10" CornerRadius="13" Click="Close_OnClick" />
+            </Grid>
+        </Border>
+
+        <Grid Grid.Row="1">
+            <Image x:Name="SharedImage" Stretch="Uniform" Margin="24" />
+            <TextBlock x:Name="LoadStatus" Text="Görsel yükleniyor…" Foreground="#8FA9C3" FontSize="18"
+                       HorizontalAlignment="Center" VerticalAlignment="Center" />
+        </Grid>
+    </Grid>
+</Window>

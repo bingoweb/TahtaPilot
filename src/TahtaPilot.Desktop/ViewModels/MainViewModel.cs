@@ -11,6 +11,7 @@ using Microsoft.AspNetCore.SignalR.Client;
 using System.Net.Http.Json;
 using System.Threading;
 using System.Threading.Tasks;
+using System.Text.Json;
 using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using QRCoder;
@@ -22,6 +23,9 @@ public partial class MainViewModel : ViewModelBase, IAsyncDisposable
 {
     private readonly HttpClient _httpClient = new() { BaseAddress = new Uri("http://127.0.0.1:7147") };
     private HubConnection? _connection;
+    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
+
+    public event Action<SharedContentInfo>? SharedContentRequested;
 
     [ObservableProperty]
     private string _statusText = "Hazır";
@@ -116,12 +120,40 @@ public partial class MainViewModel : ViewModelBase, IAsyncDisposable
             "score" => "Telefon takım puanlarını açtı",
             "spotlight" => "Spotlight kontrolü etkin",
             "share" => "Telefondan içerik gönderimi istendi",
+            "share-content" => "Paylaşılan içerik açılıyor",
+            "share-link" => "Paylaşılan bağlantı açılıyor",
             _ => $"Uzaktan komut: {command.Type}",
         };
 
         if (command.Type == "attention")
         {
             ActiveScene = "Dikkat";
+        }
+
+        if (command.Type == "share-content" && command.Payload is not null)
+        {
+            try
+            {
+                var info = JsonSerializer.Deserialize<SharedContentInfo>(command.Payload, JsonOptions);
+                if (info is not null && IsTrustedLocalShare(info))
+                {
+                    SharedContentRequested?.Invoke(info);
+                }
+            }
+            catch (JsonException)
+            {
+                StatusText = "Paylaşım bilgisi okunamadı";
+            }
+        }
+        else if (command.Type == "share-link" && IsSafeHttpUrl(command.Payload, out var safeUrl))
+        {
+            SharedContentRequested?.Invoke(new SharedContentInfo(
+                "link",
+                Guid.NewGuid().ToString("N"),
+                safeUrl.Host,
+                null,
+                safeUrl.AbsoluteUri,
+                DateTimeOffset.UtcNow.AddMinutes(10)));
         }
     }
 
@@ -175,6 +207,29 @@ public partial class MainViewModel : ViewModelBase, IAsyncDisposable
 
         var host = address?.ToString() ?? "127.0.0.1";
         return $"http://{host}:7147/?session={Uri.EscapeDataString(sessionId)}";
+    }
+
+    private static bool IsTrustedLocalShare(SharedContentInfo info)
+    {
+        return (info.Kind == "image" || info.Kind == "pdf") &&
+               Uri.TryCreate(info.Url, UriKind.Absolute, out var uri) &&
+               uri.Scheme == Uri.UriSchemeHttp &&
+               uri.Host == "127.0.0.1" &&
+               uri.Port == 7147 &&
+               uri.AbsolutePath.StartsWith("/share/", StringComparison.Ordinal);
+    }
+
+    private static bool IsSafeHttpUrl(string? value, out Uri uri)
+    {
+        if (Uri.TryCreate(value, UriKind.Absolute, out var candidate) &&
+            (candidate.Scheme == Uri.UriSchemeHttp || candidate.Scheme == Uri.UriSchemeHttps))
+        {
+            uri = candidate;
+            return true;
+        }
+
+        uri = null!;
+        return false;
     }
 }
 

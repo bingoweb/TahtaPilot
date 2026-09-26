@@ -1,10 +1,12 @@
 using System;
+using System.Diagnostics;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using TahtaPilot.Desktop.ViewModels;
 using TahtaPilot.Desktop.Views;
+using TahtaPilot.Core;
 
 namespace TahtaPilot.Desktop;
 
@@ -36,6 +38,7 @@ public partial class App : Application
             };
 
             _toolbarWindow.OpenPanelRequested += (_, _) => ShowPanel();
+            _viewModel.SharedContentRequested += ShowSharedContent;
             _mainWindow.Closing += (_, args) =>
             {
                 if (_isExiting)
@@ -100,5 +103,26 @@ public partial class App : Application
         _mainWindow.Show();
         _mainWindow.WindowState = WindowState.Maximized;
         _mainWindow.Activate();
+    }
+
+    private static void ShowSharedContent(SharedContentInfo info)
+    {
+        if (info.Kind == "image")
+        {
+            new SharedContentWindow(info).Show();
+            return;
+        }
+
+        if (info.Kind is "pdf" or "link")
+        {
+            try
+            {
+                Process.Start(new ProcessStartInfo(info.Url) { UseShellExecute = true });
+            }
+            catch
+            {
+                // The main status surface already indicates what was requested.
+            }
+        }
     }
 }

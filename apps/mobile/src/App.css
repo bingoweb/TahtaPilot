@@ -26,6 +26,13 @@ button { font: inherit; }
 .grid button { min-height: 118px; padding: 18px; text-align: left; color: #f7fbff; background: rgba(13, 29, 48, .92); border: 1px solid #1d3852; border-radius: 20px; font-size: 17px; font-weight: 750; }
 .grid button:active { transform: scale(.985); background: #12314e; }
 .grid span { display: block; margin-top: 8px; color: #7897b2; font-size: 12px; font-weight: 500; }
+.share-panel { margin-top: 14px; padding: 18px; border: 1px solid #1d3852; border-radius: 20px; background: rgba(9, 23, 37, .95); display: grid; gap: 18px; }
+.share-group { display: grid; gap: 8px; }
+.share-group label { color: #a9bfd3; font-size: 12px; font-weight: 750; }
+.share-group input[type="url"], .share-group input[type="file"] { width: 100%; border: 1px solid #31506a; border-radius: 13px; padding: 11px 12px; background: #07131f; color: #f7fbff; }
+.share-row { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
+.share-row button, .secondary { border: 0; border-radius: 13px; padding: 11px 14px; background: #244867; color: #f7fbff; font-weight: 700; }
+.share-group small { color: #6f8ca7; line-height: 1.45; }
 footer { margin-top: 24px; text-align: center; color: #587795; font-size: 11px; }
 
 @media (max-width: 440px) {

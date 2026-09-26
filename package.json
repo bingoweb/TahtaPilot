@@ -8,6 +8,8 @@
     "mobile:lint": "pnpm --filter @tahtapilot/mobile lint",
     "mobile:smoke": "pnpm --filter @tahtapilot/mobile smoke",
     "mobile:relay-smoke": "pnpm --filter @tahtapilot/mobile relay-smoke",
+    "mobile:share-smoke": "pnpm --filter @tahtapilot/mobile share-smoke",
+    "mobile:share-ui-smoke": "pnpm --filter @tahtapilot/mobile share-ui-smoke",
     "gateway:assets": "pnpm mobile:build",
     "relay:dev": "pnpm --filter @tahtapilot/relay dev",
     "relay:typecheck": "pnpm --filter @tahtapilot/relay typecheck",

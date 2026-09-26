@@ -47,3 +47,14 @@ Pardus ETAP akıllı tahtada çalışan, öğretmenin telefonundan uygulama kurm
 - Desktop `/etc/xdg/autostart` üzerinden kullanıcı oturumunda başlar; aynı `.desktop` kaydı uygulama menüsüne de kurulur.
 - `.deb` üretimi `scripts/build-deb.sh` ile Pardus/Debian üzerinde yapılır.
 
+## Yerel içerik paylaşımı
+
+- Telefon aynı ağdaki Gateway'e JPEG, PNG veya PDF yükleyebilir; üst sınır 15 MiB'dir.
+- MIME türü ve dosya uzantısı birlikte allowlist ile doğrulanır; diğer dosya türleri reddedilir.
+- Paylaşım dosyaları systemd `StateDirectory` altında veya geliştirmede geçici dizinde tutulur ve 30 dakika sonra temizlenir.
+- Dosya URL'leri yalnız aktif session kimliğiyle erişilebilir ve range request destekler.
+- Gateway yükleme tamamlandığında yerel SignalR grubuna `share-content` komutu gönderir.
+- Desktop yalnız `127.0.0.1:7147/share/...` kaynağını güvenilir yerel içerik olarak kabul eder.
+- Görseller TahtaPilot içinde tam ekran sunulur; PDF ve güvenli http/https bağlantıları sistem görüntüleyicisine açılır.
+- Link paylaşımı yerel modda Gateway üzerinden, relay modunda doğrudan relay komutu ile çalışır.
+

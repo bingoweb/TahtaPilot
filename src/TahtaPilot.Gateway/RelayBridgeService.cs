@@ -51,6 +51,10 @@ public sealed class RelayBridgeService : BackgroundService
             {
                 break;
             }
+            catch (Exception) when (stoppingToken.IsCancellationRequested)
+            {
+                break;
+            }
             catch (Exception ex)
             {
                 _state.SetDisconnected(ex.Message);

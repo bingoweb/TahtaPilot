@@ -17,6 +17,9 @@ function App() {
   const [session, setSession] = useState<SessionInfo | null>(null)
   const [status, setStatus] = useState(() => relayRoom ? 'Tahtaya relay üzerinden bağlanıyor…' : 'Tahtaya bağlanmaya hazır')
   const [manualCode, setManualCode] = useState('')
+  const [shareOpen, setShareOpen] = useState(false)
+  const [shareLink, setShareLink] = useState('')
+  const [shareFile, setShareFile] = useState<File | null>(null)
   const relaySocket = useRef<WebSocket | null>(null)
 
   const connection = useMemo(
@@ -148,6 +151,75 @@ function App() {
     setStatus('Komut gönderildi ✓')
   }
 
+  const sendLink = async () => {
+    let url: URL
+    try {
+      url = new URL(shareLink)
+    } catch {
+      setStatus('Geçerli bir bağlantı gir')
+      return
+    }
+
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') {
+      setStatus('Yalnız http/https bağlantıları desteklenir')
+      return
+    }
+
+    if (relayRoom) {
+      await send('share-link', url.toString())
+      setShareLink('')
+      return
+    }
+
+    if (!session) {
+      setStatus('Önce tahtaya bağlan')
+      return
+    }
+
+    const response = await fetch(`${gatewayUrl}/api/share/link`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ sessionId: session.sessionId, url: url.toString() }),
+    })
+
+    if (!response.ok) {
+      setStatus('Bağlantı gönderilemedi')
+      return
+    }
+
+    setShareLink('')
+    setStatus('Bağlantı tahtaya gönderildi ✓')
+  }
+
+  const sendFile = async () => {
+    if (relayRoom) {
+      setStatus('Uzak dosya paylaşımı sonraki fazda etkinleşecek')
+      return
+    }
+
+    if (!session || !shareFile) {
+      setStatus(session ? 'Göndermek için dosya seç' : 'Önce tahtaya bağlan')
+      return
+    }
+
+    const form = new FormData()
+    form.append('file', shareFile)
+
+    const response = await fetch(`${gatewayUrl}/api/share/file?sessionId=${encodeURIComponent(session.sessionId)}`, {
+      method: 'POST',
+      body: form,
+    })
+
+    if (!response.ok) {
+      const result = await response.json().catch(() => null) as { error?: string } | null
+      setStatus(result?.error ?? 'Dosya gönderilemedi')
+      return
+    }
+
+    setShareFile(null)
+    setStatus('Dosya tahtaya gönderildi ✓')
+  }
+
   return (
     <main className="app-shell">
       <header className="brand-row">
@@ -189,8 +261,42 @@ function App() {
         <button onClick={() => void send('pick')}>Öğrenci seç<span>Rastgele seçim</span></button>
         <button onClick={() => void send('score')}>Takım puanı<span>Puan panelini aç</span></button>
         <button onClick={() => void send('spotlight')}>Spotlight<span>Odak işaretçisi</span></button>
-        <button onClick={() => void send('share')}>Tahtaya gönder<span>Fotoğraf · PDF · Link</span></button>
+        <button onClick={() => setShareOpen((value) => !value)}>Tahtaya gönder<span>Fotoğraf · PDF · Link</span></button>
       </section>
+
+      {shareOpen && (
+        <section className="share-panel">
+          <div className="share-group">
+            <label htmlFor="share-link">Bağlantı</label>
+            <div className="share-row">
+              <input
+                id="share-link"
+                type="url"
+                placeholder="https://..."
+                value={shareLink}
+                onChange={(event) => setShareLink(event.target.value)}
+              />
+              <button type="button" onClick={() => void sendLink()}>Gönder</button>
+            </div>
+          </div>
+
+          <div className="share-group">
+            <label htmlFor="share-file">Fotoğraf veya PDF</label>
+            <input
+              id="share-file"
+              type="file"
+              accept="image/jpeg,image/png,application/pdf"
+              disabled={Boolean(relayRoom)}
+              onChange={(event) => setShareFile(event.target.files?.[0] ?? null)}
+            />
+            {relayRoom ? (
+              <small>Mobil veri üzerinden dosya aktarımı R2 fazında açılacak. Link gönderimi şu anda çalışıyor.</small>
+            ) : (
+              <button type="button" className="secondary" onClick={() => void sendFile()}>Dosyayı tahtaya gönder</button>
+            )}
+          </div>
+        </section>
+      )}
 
       <footer>Şahin Sevin İlkokulu Akıllı Sınıf Sistemi</footer>
     </main>
