@@ -26,3 +26,19 @@ pnpm mobile:build
 
 Yerel gateway varsayılan olarak `http://127.0.0.1:7147` üzerinde çalışır. Mobil arayüzün canlı smoke testi için gateway ve Vite geliştirme sunucusu açıkken `pnpm mobile:smoke` kullanılabilir.
 
+## Pardus / Debian paketi
+
+Windows geliştirme makinesinde Linux self-contained yayınını ve Debian staging ağacını doğrulamak için:
+
+```powershell
+./scripts/prepare-linux-release.ps1
+```
+
+Pardus/Debian üzerinde gerçek `.deb` üretmek için:
+
+```bash
+./scripts/build-deb.sh 0.1.0
+```
+
+Paket Gateway'i systemd servisi olarak kurar, TahtaPilot'u uygulama menüsüne ekler ve kullanıcı oturumunda otomatik başlatır.
+

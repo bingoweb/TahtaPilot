@@ -1,6 +1,6 @@
 # TahtaPilot handoff
 
-## 2026-09-26 CURRENT — ilk çalışan dikey dilim GREEN
+## 2026-09-26 CURRENT — QR eşleştirme + Pardus paket altyapısı GREEN
 
 ### Kanonik ürün kararları
 
@@ -35,6 +35,17 @@
 - Avalonia `TrayIcon` menüsü eklendi: panel, kayan araç çubuğu, çıkış.
 - Kayan ve topmost hızlı araç çubuğu eklendi.
 - Pencere kapatma davranışı tray'e gizlenme şeklinde ayarlandı.
+- Geçici Avalonia ikonu kaldırıldı; TahtaPilot/SS tray ve pencere ikonları eklendi.
+- QRCoder 1.8.0 ile platform bağımsız PNG QR eşleştirme ekranı eklendi.
+- Mobil build Gateway `wwwroot` içine paketleniyor; ayrı Vite sunucusu üretimde gerekmiyor.
+- QR session token ile otomatik bağlanma ve 6 haneli kodla manuel bağlanma eklendi.
+- `/api/board/session` yalnız loopback erişimine açıldı; LAN üzerinden 403 doğrulandı.
+- SignalR join/command çağrıları aktif ve süresi dolmamış session gerektiriyor.
+- CORS yalnız yerel Vite geliştirme originleriyle sınırlandı; üretim aynı-origin çalışıyor.
+- Pardus/Debian paketleme ağacı eklendi: systemd Gateway, XDG autostart, desktop entry, icon, launcher ve maintainer scriptleri.
+- `linux-x64 --self-contained` Desktop ve Gateway publish'i Windows geliştirme makinesinde gerçek olarak üretildi.
+- Linux staging ağacı 599 dosyayla başarıyla hazırlandı.
+- `.gitattributes` ile Linux paket/betik dosyalarında LF zorlandı.
 
 ### Doğrulamalar
 
@@ -45,13 +56,21 @@
 - Gateway health/session canlı HTTP smoke: başarılı.
 - Gerçek Chrome + Playwright mobil smoke: başarılı.
 - Smoke sırasında `Dikkat modu` SignalR komutu gönderildi ve desktop süreci ayakta kaldı.
+- QR otomatik eşleşme smoke: başarılı.
+- 6 haneli manuel kod eşleşme smoke: başarılı.
+- Board-only endpoint LAN IP üzerinden: HTTP 403 doğrulandı.
+- Linux self-contained publish: başarılı.
+- `scripts/build-deb.sh`: `bash -n` sözdizimi doğrulaması başarılı.
 
 ### Sonraki checkpoint
 
-1. Geçici Avalonia tray ikonunu gerçek TahtaPilot/SS ikonuyla değiştir.
-2. QR eşleştirme ekranını ekle.
-3. Gateway'i Pardus'ta systemd servisi olarak paketle; desktop ile tek `.deb` kurulum akışı tasarla.
-4. Pardus/ETAP cihazında X11, tray ve dokunmatik smoke testi yap.
-5. Cloudflare Worker + Durable Object relay fazını ekle.
-6. Dosya/fotoğraf/link paylaşımı için izin listeli upload hattını kur.
+1. Cloudflare Worker + Durable Object relay fazını ekle ve yerel Wrangler testi yap.
+2. Desktop/Gateway'e relay istemcisi ekle; yerel ağ yoksa otomatik relay fallback tasarla.
+3. Mobil uygulamayı local/relay modlarını aynı UI içinde yönetecek hale getir.
+4. Dosya/fotoğraf/link paylaşımı için izin listeli upload hattını kur.
+5. Pardus/ETAP cihazında `.deb`, X11, tray, dokunmatik ve systemd smoke testi yap.
+
+### Araç notu
+
+- Avalonia Parcel 1.1.1 global kuruldu ancak CLI lisans anahtarı istiyor. Proje paketleme için Parcel'e bağımlı değildir; açık `dpkg-deb` akışı kanoniktir.
 

@@ -1,12 +1,11 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { HubConnectionBuilder, HubConnectionState } from '@microsoft/signalr'
 import './App.css'
 
-const gatewayUrl = import.meta.env.VITE_GATEWAY_URL ?? 'http://localhost:7147'
+const gatewayUrl = import.meta.env.VITE_GATEWAY_URL ?? window.location.origin
 
 type SessionInfo = {
   sessionId: string
-  pairingCode: string
   schoolName: string
   boardName: string
   expiresAtUtc: string
@@ -15,6 +14,7 @@ type SessionInfo = {
 function App() {
   const [session, setSession] = useState<SessionInfo | null>(null)
   const [status, setStatus] = useState('Tahtaya bağlanmaya hazır')
+  const [manualCode, setManualCode] = useState('')
 
   const connection = useMemo(
     () =>
@@ -27,8 +27,13 @@ function App() {
 
   const connect = async () => {
     setStatus('Tahta bulunuyor…')
-    const response = await fetch(`${gatewayUrl}/api/session`)
-    if (!response.ok) throw new Error('Oturum alınamadı')
+    if (!/^\d{6}$/.test(manualCode)) {
+      setStatus('6 haneli eşleştirme kodunu gir')
+      return
+    }
+
+    const response = await fetch(`${gatewayUrl}/api/pair/code/${manualCode}`)
+    if (!response.ok) throw new Error('Eşleştirme kodu geçersiz veya süresi dolmuş')
 
     const info = (await response.json()) as SessionInfo
     setSession(info)
@@ -39,6 +44,39 @@ function App() {
     await connection.invoke('JoinSession', info.sessionId)
     setStatus(`${info.boardName} bağlı`)
   }
+
+  useEffect(() => {
+    const requestedSession = new URLSearchParams(window.location.search).get('session')
+    if (!requestedSession) return
+
+    let cancelled = false
+
+    void (async () => {
+      try {
+        const response = await fetch(`${gatewayUrl}/api/pair/${encodeURIComponent(requestedSession)}`)
+        if (!response.ok) throw new Error('Oturum alınamadı')
+
+        const info = (await response.json()) as SessionInfo
+        if (cancelled) return
+
+        setSession(info)
+        if (connection.state === HubConnectionState.Disconnected) {
+          await connection.start()
+        }
+        await connection.invoke('JoinSession', info.sessionId)
+
+        if (!cancelled) setStatus(`${info.boardName} bağlı`)
+      } catch (error: unknown) {
+        if (!cancelled) {
+          setStatus(error instanceof Error ? error.message : 'Bağlantı kurulamadı')
+        }
+      }
+    })()
+
+    return () => {
+      cancelled = true
+    }
+  }, [connection])
 
   const send = async (type: string, payload?: string) => {
     if (!session || connection.state !== HubConnectionState.Connected) {
@@ -64,8 +102,20 @@ function App() {
         <div>
           <p className="eyebrow">DURUM</p>
           <strong>{status}</strong>
-          {session && <span>{session.pairingCode} · {session.boardName}</span>}
+          {session && <span>{session.boardName}</span>}
         </div>
+        {!session && (
+          <input
+            className="pairing-input"
+            inputMode="numeric"
+            maxLength={6}
+            pattern="[0-9]*"
+            placeholder="6 haneli kod"
+            value={manualCode}
+            onChange={(event) => setManualCode(event.target.value.replace(/\D/g, '').slice(0, 6))}
+            aria-label="Eşleştirme kodu"
+          />
+        )}
         <button className="primary" type="button" onClick={() => void connect()}>
           {session ? 'Yeniden bağlan' : 'Tahtaya bağlan'}
         </button>

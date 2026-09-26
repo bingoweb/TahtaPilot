@@ -9,6 +9,7 @@
         x:Class="TahtaPilot.Desktop.Views.MainWindow"
         x:DataType="vm:MainViewModel"
         Title="TahtaPilot | Şahin Sevin"
+        Icon="/Assets/tahtapilot-256.png"
         Width="1440"
         Height="900"
         MinWidth="1100"
@@ -118,8 +119,7 @@
                                        Foreground="#A8C1D8" FontSize="16" TextWrapping="Wrap" />
                         </StackPanel>
                         <Button Grid.Column="1" Classes="scene" Background="#2D8CFF" BorderBrush="#2D8CFF"
-                                Padding="24,15" Content="Telefonu bağla"
-                                Command="{Binding RunQuickActionCommand}" CommandParameter="pair" />
+                                Padding="24,15" Content="Telefonu bağla" Click="Pair_OnClick" />
                     </Grid>
                 </Border>
 

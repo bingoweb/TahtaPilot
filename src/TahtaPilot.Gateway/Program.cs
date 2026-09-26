@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using System.Net;
 using TahtaPilot.Gateway;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -11,7 +12,7 @@ builder.Services.ConfigureHttpJsonOptions(options =>
 builder.Services.AddCors(options =>
 {
     options.AddDefaultPolicy(policy => policy
-        .SetIsOriginAllowed(_ => true)
+        .WithOrigins("http://127.0.0.1:5175", "http://localhost:5175")
         .AllowAnyHeader()
         .AllowAnyMethod()
         .AllowCredentials());
@@ -19,6 +20,8 @@ builder.Services.AddCors(options =>
 
 var app = builder.Build();
 app.UseCors();
+app.UseDefaultFiles();
+app.UseStaticFiles();
 
 app.MapGet("/health", () => Results.Ok(new
 {
@@ -28,8 +31,37 @@ app.MapGet("/health", () => Results.Ok(new
     utc = DateTimeOffset.UtcNow,
 }));
 
-app.MapGet("/api/session", (SessionRegistry sessions) => Results.Ok(sessions.GetOrCreate()));
+app.MapGet("/api/board/session", (HttpContext context, SessionRegistry sessions) =>
+{
+    var remote = context.Connection.RemoteIpAddress;
+    return remote is not null && IPAddress.IsLoopback(remote)
+        ? Results.Ok(sessions.GetOrCreate())
+        : Results.StatusCode(StatusCodes.Status403Forbidden);
+});
+
+app.MapGet("/api/pair/{sessionId}", (string sessionId, SessionRegistry sessions) =>
+    sessions.TryGetBySessionId(sessionId, out var session) && session is not null
+        ? Results.Ok(new
+        {
+            session.SessionId,
+            session.SchoolName,
+            session.BoardName,
+            session.ExpiresAtUtc,
+        })
+        : Results.NotFound());
+
+app.MapGet("/api/pair/code/{pairingCode}", (string pairingCode, SessionRegistry sessions) =>
+    sessions.TryGetByPairingCode(pairingCode, out var session) && session is not null
+        ? Results.Ok(new
+        {
+            session.SessionId,
+            session.SchoolName,
+            session.BoardName,
+            session.ExpiresAtUtc,
+        })
+        : Results.NotFound());
 app.MapHub<BoardHub>("/hubs/board");
+app.MapFallbackToFile("index.html");
 
 app.Run();
 

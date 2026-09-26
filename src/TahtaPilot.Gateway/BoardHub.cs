@@ -5,12 +5,33 @@ namespace TahtaPilot.Gateway;
 
 public sealed class BoardHub : Hub
 {
-    public Task JoinSession(string sessionId) =>
-        Groups.AddToGroupAsync(Context.ConnectionId, sessionId);
+    private readonly SessionRegistry _sessions;
 
-    public Task SendCommand(string sessionId, RemoteCommand command) =>
-        Clients.Group(sessionId).SendAsync(
+    public BoardHub(SessionRegistry sessions)
+    {
+        _sessions = sessions;
+    }
+
+    public Task JoinSession(string sessionId)
+    {
+        EnsureValidSession(sessionId);
+        return Groups.AddToGroupAsync(Context.ConnectionId, sessionId);
+    }
+
+    public Task SendCommand(string sessionId, RemoteCommand command)
+    {
+        EnsureValidSession(sessionId);
+        return Clients.Group(sessionId).SendAsync(
             "command",
             command with { SentAtUtc = command.SentAtUtc ?? DateTimeOffset.UtcNow });
+    }
+
+    private void EnsureValidSession(string sessionId)
+    {
+        if (!_sessions.TryGetBySessionId(sessionId, out _))
+        {
+            throw new HubException("Eşleştirme oturumu geçersiz veya süresi dolmuş.");
+        }
+    }
 }
 

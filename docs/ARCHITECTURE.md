@@ -30,4 +30,15 @@ Pardus ETAP akıllı tahtada çalışan, öğretmenin telefonundan uygulama kurm
 - Komutlar oturum/grup sınırından çıkmayacak.
 - Dosya yüklemelerinde boyut ve MIME izin listesi olacak.
 - Relay ve uzaktan bağlantı yalnız TLS üzerinden çalışacak.
+- Board session ayrıntıları yalnız loopback endpointinden alınır.
+- Mobil istemci QR içindeki güçlü session kimliği veya 6 haneli eşleştirme kodu ile oturuma girer.
+- SignalR hub her join/command işleminde oturumun geçerlilik süresini doğrular.
+- Üretim mobil istemcisi API için kendi `window.location.origin` adresini kullanır; geliştirme CORS'u yalnız localhost Vite originleriyle sınırlıdır.
+
+## Linux paketleme
+
+- Desktop ve Gateway `linux-x64 --self-contained` olarak yayınlanır.
+- Gateway systemd system service olarak çalışır ve `DynamicUser` + systemd sandbox seçenekleriyle sınırlandırılır.
+- Desktop `/etc/xdg/autostart` üzerinden kullanıcı oturumunda başlar; aynı `.desktop` kaydı uygulama menüsüne de kurulur.
+- `.deb` üretimi `scripts/build-deb.sh` ile Pardus/Debian üzerinde yapılır.
 

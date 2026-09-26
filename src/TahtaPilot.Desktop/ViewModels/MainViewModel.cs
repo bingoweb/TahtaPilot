@@ -1,12 +1,19 @@
 using System;
 using System.Net.Http;
+using System.IO;
+using System.Linq;
+using System.Net;
+using System.Net.NetworkInformation;
+using System.Net.Sockets;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.AspNetCore.SignalR.Client;
 using System.Net.Http.Json;
 using System.Threading;
 using System.Threading.Tasks;
+using Avalonia.Media.Imaging;
 using Avalonia.Threading;
+using QRCoder;
 using TahtaPilot.Core;
 
 namespace TahtaPilot.Desktop.ViewModels;
@@ -28,6 +35,15 @@ public partial class MainViewModel : ViewModelBase, IAsyncDisposable
     [ObservableProperty]
     private string _pairingCode = "------";
 
+    [ObservableProperty]
+    private string _pairingUrl = "Yerel ağ adresi hazırlanıyor";
+
+    [ObservableProperty]
+    private string _pairingExpiresText = "Oturum hazırlanıyor";
+
+    [ObservableProperty]
+    private Bitmap? _pairingQrImage;
+
     public string SchoolName => SessionDefaults.SchoolName;
     public string ProductName => "TahtaPilot";
     public string ProductSubtitle => "Şahin Sevin İlkokulu Akıllı Sınıf Sistemi";
@@ -41,7 +57,7 @@ public partial class MainViewModel : ViewModelBase, IAsyncDisposable
         {
             try
             {
-                var session = await _httpClient.GetFromJsonAsync<BoardSessionInfo>("/api/session", cancellationToken);
+                var session = await _httpClient.GetFromJsonAsync<BoardSessionInfo>("/api/board/session", cancellationToken);
                 if (session is null)
                 {
                     throw new InvalidOperationException("Gateway oturum bilgisi döndürmedi.");
@@ -61,6 +77,10 @@ public partial class MainViewModel : ViewModelBase, IAsyncDisposable
                 Dispatcher.UIThread.Post(() =>
                 {
                     PairingCode = session.PairingCode;
+                    PairingUrl = BuildPairingUrl(session.SessionId);
+                    PairingExpiresText = $"Kod {session.ExpiresAtUtc.ToLocalTime():HH:mm} saatine kadar geçerli";
+                    PairingQrImage?.Dispose();
+                    PairingQrImage = CreateQrBitmap(PairingUrl);
                     ConnectionText = "Telefon bağlantısı hazır";
                     StatusText = "Uzaktan kumanda kanalı hazır";
                 });
@@ -131,6 +151,26 @@ public partial class MainViewModel : ViewModelBase, IAsyncDisposable
         }
 
         _httpClient.Dispose();
+        PairingQrImage?.Dispose();
+    }
+
+    private static Bitmap CreateQrBitmap(string value)
+    {
+        var pngBytes = PngByteQRCodeHelper.GetQRCode(value, QRCodeGenerator.ECCLevel.Q, 12);
+        return new Bitmap(new MemoryStream(pngBytes));
+    }
+
+    private static string BuildPairingUrl(string sessionId)
+    {
+        var address = NetworkInterface.GetAllNetworkInterfaces()
+            .Where(nic => nic.OperationalStatus == OperationalStatus.Up)
+            .Where(nic => nic.NetworkInterfaceType is not NetworkInterfaceType.Loopback and not NetworkInterfaceType.Tunnel)
+            .SelectMany(nic => nic.GetIPProperties().UnicastAddresses)
+            .Select(entry => entry.Address)
+            .FirstOrDefault(address => address.AddressFamily == AddressFamily.InterNetwork && !IPAddress.IsLoopback(address));
+
+        var host = address?.ToString() ?? "127.0.0.1";
+        return $"http://{host}:7147/?session={Uri.EscapeDataString(sessionId)}";
     }
 }
 

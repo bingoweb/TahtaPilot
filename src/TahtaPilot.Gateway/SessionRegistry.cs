@@ -27,5 +27,31 @@ public sealed class SessionRegistry
             return _current;
         }
     }
+
+    public bool TryGetBySessionId(string sessionId, out BoardSessionInfo? session)
+    {
+        lock (_gate)
+        {
+            session = _current is { ExpiresAtUtc: var expiry } current &&
+                      expiry > DateTimeOffset.UtcNow &&
+                      string.Equals(current.SessionId, sessionId, StringComparison.Ordinal)
+                ? current
+                : null;
+            return session is not null;
+        }
+    }
+
+    public bool TryGetByPairingCode(string pairingCode, out BoardSessionInfo? session)
+    {
+        lock (_gate)
+        {
+            session = _current is { ExpiresAtUtc: var expiry } current &&
+                      expiry > DateTimeOffset.UtcNow &&
+                      string.Equals(current.PairingCode, pairingCode, StringComparison.Ordinal)
+                ? current
+                : null;
+            return session is not null;
+        }
+    }
 }
 

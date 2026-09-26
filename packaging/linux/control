@@ -1,0 +1,11 @@
+Package: tahtapilot
+Version: @VERSION@
+Section: education
+Priority: optional
+Architecture: amd64
+Maintainer: TahtaPilot Team
+Depends: libx11-6, libice6, libsm6, libfontconfig1, ca-certificates, tzdata, libc6, libgcc-s1, libgssapi-krb5-2, libstdc++6, zlib1g, libssl3, libicu72 | libicu71 | libicu70 | libicu69 | libicu67
+Description: Şahin Sevin İlkokulu akıllı sınıf kontrol sistemi
+ TahtaPilot, Pardus ETAP akıllı tahtaları öğretmen telefonu ve
+ tahta üzerindeki hızlı araçlarla kontrol etmek için geliştirilmiştir.
+

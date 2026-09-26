@@ -1,0 +1,48 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:TahtaPilot.Desktop.ViewModels"
+        x:Class="TahtaPilot.Desktop.Views.PairingWindow"
+        x:DataType="vm:MainViewModel"
+        Title="Telefonu bağla"
+        Icon="/Assets/tahtapilot-256.png"
+        Width="760"
+        Height="620"
+        CanResize="False"
+        WindowStartupLocation="CenterOwner"
+        Background="#07111F">
+
+    <Grid RowDefinitions="Auto,*,Auto" Margin="34">
+        <StackPanel Spacing="6">
+            <TextBlock Text="Telefonu bağla" Foreground="#F7FBFF" FontWeight="SemiBold" FontSize="30" />
+            <TextBlock Text="QR kodu okut veya aşağıdaki 6 haneli kodu kullan."
+                       Foreground="#8FA9C3" FontSize="15" />
+        </StackPanel>
+
+        <Grid Grid.Row="1" ColumnDefinitions="320,*" ColumnSpacing="30" Margin="0,26,0,24">
+            <Border Background="White" CornerRadius="24" Padding="18">
+                <Image Source="{Binding PairingQrImage}" Stretch="Uniform" />
+            </Border>
+
+            <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="16">
+                <StackPanel Spacing="5">
+                    <TextBlock Text="EŞLEŞTİRME KODU" Foreground="#6F95B8" FontSize="11" FontWeight="Bold" />
+                    <TextBlock Text="{Binding PairingCode}" Foreground="#FFFFFF" FontSize="42" FontWeight="Bold" />
+                </StackPanel>
+
+                <Border Background="#0F2940" CornerRadius="16" Padding="16">
+                    <StackPanel Spacing="5">
+                        <TextBlock Text="Bağlantı" Foreground="#8FA9C3" FontSize="12" />
+                        <TextBlock Text="{Binding PairingUrl}" Foreground="#DCEAFF" FontSize="13" TextWrapping="Wrap" />
+                    </StackPanel>
+                </Border>
+
+                <TextBlock Text="{Binding PairingExpiresText}" Foreground="#75D8A1" FontSize="13" />
+                <TextBlock Text="Pilot aşamada QR bağlantısı yerel ağ modunu kullanır. Mobil veri üzerinden bağlantı relay fazında eklenecek."
+                           Foreground="#68859F" FontSize="12" TextWrapping="Wrap" />
+            </StackPanel>
+        </Grid>
+
+        <Button Grid.Row="2" HorizontalAlignment="Right" Padding="22,11" CornerRadius="14"
+                Content="Kapat" Click="Close_OnClick" />
+    </Grid>
+</Window>

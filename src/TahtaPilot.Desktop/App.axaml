@@ -11,7 +11,7 @@
 
     <TrayIcon.Icons>
         <TrayIcons>
-            <TrayIcon Icon="/Assets/avalonia-logo.ico"
+            <TrayIcon Icon="/Assets/tahtapilot-64.png"
                       ToolTipText="TahtaPilot | Şahin Sevin"
                       Clicked="TrayIcon_OnClicked">
                 <TrayIcon.Menu>
