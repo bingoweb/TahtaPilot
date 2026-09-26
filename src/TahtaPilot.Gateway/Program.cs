@@ -14,6 +14,11 @@ builder.Services.AddSingleton<SessionRegistry>();
 builder.Services.AddSingleton<RelayBridgeState>();
 builder.Services.AddSingleton<ShareStorageService>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<ShareStorageService>());
+builder.Services.AddHttpClient("relay-transfer", client =>
+{
+    client.Timeout = TimeSpan.FromSeconds(30);
+    client.DefaultRequestHeaders.UserAgent.ParseAdd("TahtaPilot-Gateway/0.1");
+});
 builder.Services.Configure<RelayOptions>(builder.Configuration.GetSection(RelayOptions.SectionName));
 builder.Services.AddHostedService<RelayBridgeService>();
 builder.Services.Configure<FormOptions>(options => options.MultipartBodyLengthLimit = 16 * 1024 * 1024);
@@ -131,6 +136,7 @@ app.MapPost("/api/share/file", async (
         extension,
         safeName,
         file.ContentType,
+        maxFileBytes,
         cancellationToken);
 
     await hub.Clients.Group(sessionId).SendAsync(

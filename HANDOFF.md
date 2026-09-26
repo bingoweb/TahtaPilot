@@ -1,6 +1,6 @@
 # TahtaPilot handoff
 
-## 2026-09-26 CURRENT — yerel fotoğraf/PDF/link paylaşımı GREEN
+## 2026-09-26 CURRENT — R2 uzak dosya transferi GREEN (local Miniflare)
 
 ### Kanonik ürün kararları
 
@@ -62,6 +62,14 @@
 - Desktop `share-content` komutunu doğrulayıp görselleri kendi tam ekran sunum penceresinde açıyor.
 - PDF ve http/https linkler güvenli URL kontrolünden sonra sistem görüntüleyicisine devrediliyor.
 - Relay bridge shutdown sırasında gereksiz WebSocket uyarısı üretmemesi için stop-token kapanışı temizlendi.
+- Worker'a `TRANSFERS` R2 binding'i ve 15 MiB JPEG/PNG/PDF upload endpoint'i eklendi.
+- R2 transferleri 30 dakika ömürlü; Durable Object storage + alarm ile otomatik silme akışı eklendi.
+- Upload yalnız canlı board socket'i varken kabul ediliyor; board offline ise R2 nesnesi geri siliniyor.
+- Gateway `share-remote` komutunu relay origin/MIME/uzantı/boyut açısından yeniden doğruluyor.
+- Gateway uzak dosyayı R2'den stream ederek mevcut yerel `ShareStorageService` deposuna indiriyor; Desktop yalnız yerel URL görüyor.
+- `ShareStorageService` artık kaynak stream'i de maksimum byte sınırıyla kopyalıyor; Content-Length'e güvenmek zorunda değil.
+- Mobil relay modunda fotoğraf/PDF dosya seçimi aktif; HTTP upload + WebSocket ACK birlikte kullanılıyor.
+- Relay ACK `accepted:false` olduğunda mobil UI artık yanlış başarı göstermiyor.
 
 ### Doğrulamalar
 
@@ -86,12 +94,16 @@
 - İzin dışı `.exe` upload: HTTP 400 ile reddedildi.
 - Gerçek Chrome share UI smoke: dosya ve link gönderimi başarılı.
 - Desktop gerçek süreç smoke: upload sonrası `TahtaPilot · Paylaşılan içerik` penceresi oluştu ve ana panel ayakta kaldı.
+- R2/Miniflare full-chain smoke: upload -> R2 -> Durable Object -> Gateway -> local share -> SignalR başarılı.
+- R2 allowlist smoke: `.exe` upload HTTP 400 ile reddedildi.
+- Gerçek Chrome relay file UI smoke: `Komut tahtaya ulaştı ✓` başarılı.
+- Gerçek Desktop relay file smoke: R2 upload sonrası `TahtaPilot · Paylaşılan içerik` penceresi oluştu.
 
 ### Sonraki checkpoint
 
-1. Relay üzerinden uzaktaki dosya paylaşımı için R2 kısa ömürlü transfer hattını kur ve Miniflare ile test et.
-2. Uzak R2 dosyasını Gateway'in relay bridge'i üzerinden güvenli local share'e indirme/tahtada açma akışına bağla.
-3. Cloudflare Worker'ı gerçek hesaba deploy edip özel domain bağla; `Relay__BaseUrl` ile Pardus paketini yapılandır.
+1. Cloudflare hesabında `tahtapilot-transfers` R2 bucket'ını oluştur ve Worker'ı gerçek hesaba deploy et.
+2. Okul için kullanılacak özel relay domainini bağla; `/etc/tahtapilot/relay.env` içindeki `Relay__BaseUrl` değerini buna ayarla.
+3. Gerçek internet üzerinden telefon mobil veri -> relay -> Gateway dosya ve komut smoke testi yap.
 4. Pardus/ETAP cihazında `.deb`, X11, tray, dokunmatik ve systemd smoke testi yap.
 
 ### Araç notu

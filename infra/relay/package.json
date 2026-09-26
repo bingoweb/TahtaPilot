@@ -8,6 +8,7 @@
     "typecheck": "tsc --noEmit",
     "smoke": "node tests/smoke.mjs",
     "bridge-smoke": "node tests/bridge-smoke.mjs",
+    "r2-share-smoke": "node tests/r2-share-smoke.mjs",
     "deploy": "wrangler deploy"
   },
   "devDependencies": {

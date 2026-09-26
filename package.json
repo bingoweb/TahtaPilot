@@ -10,11 +10,13 @@
     "mobile:relay-smoke": "pnpm --filter @tahtapilot/mobile relay-smoke",
     "mobile:share-smoke": "pnpm --filter @tahtapilot/mobile share-smoke",
     "mobile:share-ui-smoke": "pnpm --filter @tahtapilot/mobile share-ui-smoke",
+    "mobile:relay-share-ui-smoke": "pnpm --filter @tahtapilot/mobile relay-share-ui-smoke",
     "gateway:assets": "pnpm mobile:build",
     "relay:dev": "pnpm --filter @tahtapilot/relay dev",
     "relay:typecheck": "pnpm --filter @tahtapilot/relay typecheck",
     "relay:smoke": "pnpm --filter @tahtapilot/relay smoke",
     "relay:bridge-smoke": "pnpm --filter @tahtapilot/relay bridge-smoke",
+    "relay:r2-share-smoke": "pnpm --filter @tahtapilot/relay r2-share-smoke",
     "relay:assets": "pnpm --filter @tahtapilot/mobile exec vite build --outDir ../../infra/relay/public --emptyOutDir"
   }
 }

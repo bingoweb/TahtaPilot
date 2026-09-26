@@ -26,21 +26,54 @@ public sealed class ShareStorageService : BackgroundService
         string extension,
         string displayName,
         string contentType,
+        long maxBytes,
         CancellationToken cancellationToken)
     {
         var id = Guid.NewGuid().ToString("N");
         var fileName = id + extension;
         var filePath = Path.Combine(_root, fileName);
 
-        await using (var destination = new FileStream(
-            filePath,
-            FileMode.CreateNew,
-            FileAccess.Write,
-            FileShare.None,
-            bufferSize: 64 * 1024,
-            FileOptions.Asynchronous | FileOptions.SequentialScan))
+        try
         {
-            await source.CopyToAsync(destination, cancellationToken);
+            await using var destination = new FileStream(
+                filePath,
+                FileMode.CreateNew,
+                FileAccess.Write,
+                FileShare.None,
+                bufferSize: 64 * 1024,
+                FileOptions.Asynchronous | FileOptions.SequentialScan);
+
+            var buffer = new byte[64 * 1024];
+            long total = 0;
+            while (true)
+            {
+                var read = await source.ReadAsync(buffer, cancellationToken);
+                if (read == 0)
+                {
+                    break;
+                }
+
+                total += read;
+                if (total > maxBytes)
+                {
+                    throw new InvalidDataException($"Paylaşım dosyası {maxBytes} bayt sınırını aştı.");
+                }
+
+                await destination.WriteAsync(buffer.AsMemory(0, read), cancellationToken);
+            }
+        }
+        catch
+        {
+            try
+            {
+                File.Delete(filePath);
+            }
+            catch
+            {
+                // Best effort cleanup of a partial transfer.
+            }
+
+            throw;
         }
 
         var expiresAt = DateTimeOffset.UtcNow.Add(Lifetime);

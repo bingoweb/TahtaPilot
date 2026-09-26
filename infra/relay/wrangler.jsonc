@@ -19,6 +19,12 @@
       }
     ]
   },
+  "r2_buckets": [
+    {
+      "binding": "TRANSFERS",
+      "bucket_name": "tahtapilot-transfers"
+    }
+  ],
   "exports": {
     "RelayRoom": {
       "type": "durable-object",

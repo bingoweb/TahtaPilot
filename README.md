@@ -73,3 +73,12 @@ pnpm mobile:share-smoke
 pnpm mobile:share-ui-smoke
 ```
 
+Mobil veri / relay üzerinden dosya paylaşımı Cloudflare R2 transfer katmanını kullanır. Transfer nesneleri 30 dakika ömürlüdür ve Durable Object alarmı ile temizlenir. Yerel geliştirmede Wrangler/Miniflare R2 emülasyonu kullanılır:
+
+```powershell
+pnpm relay:r2-share-smoke
+pnpm mobile:relay-share-ui-smoke
+```
+
+Gerçek Cloudflare deploy öncesinde `tahtapilot-transfers` R2 bucket'ı oluşturulmalı ve `infra/relay/wrangler.jsonc` içindeki binding ile aynı isimde olmalıdır.
+

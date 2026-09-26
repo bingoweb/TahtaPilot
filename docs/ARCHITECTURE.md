@@ -58,3 +58,14 @@ Pardus ETAP akıllı tahtada çalışan, öğretmenin telefonundan uygulama kurm
 - Görseller TahtaPilot içinde tam ekran sunulur; PDF ve güvenli http/https bağlantıları sistem görüntüleyicisine açılır.
 - Link paylaşımı yerel modda Gateway üzerinden, relay modunda doğrudan relay komutu ile çalışır.
 
+## Uzak dosya transferi (R2)
+
+- Relay Worker, `TRANSFERS` R2 binding'i üzerinden JPEG/PNG/PDF dosyalarını en fazla 15 MiB olarak kabul eder.
+- R2 anahtarı `roomId/transferId` biçimindedir; object metadata içinde içerik türü ve 30 dakikalık son kullanma zamanı tutulur.
+- Upload ancak ilgili Durable Object odasında canlı board WebSocket'i varsa kabul edilir; board yoksa R2 nesnesi hemen silinir ve HTTP 409 döner.
+- Durable Object transfer kaydını storage'a yazar ve en erken bitiş zamanına alarm kurar; alarm süresi dolan R2 nesnelerini ve metadata kayıtlarını siler.
+- Download endpoint son kullanma zamanını tekrar doğrular ve `private, no-store` + `nosniff` başlıklarıyla stream eder.
+- Gateway `share-remote` relay komutunu doğrudan Desktop'a iletmez; relay origin'ini, MIME/uzantıyı ve boyutu tekrar doğrulayıp dosyayı yerel `ShareStorageService` deposuna indirir.
+- Gateway yalnız başarılı yerel kopyadan sonra SignalR'a `share-content` yollar ve relay controller'a ACK döner.
+- Böylece Desktop güven modeli değişmez: yalnız `127.0.0.1:7147/share/...` URL'lerini açar.
+

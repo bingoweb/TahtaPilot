@@ -4,6 +4,7 @@ type RelayRole = 'board' | 'controller'
 
 interface Env {
   RELAY_ROOMS: DurableObjectNamespace<RelayRoom>
+  TRANSFERS: R2Bucket
   ALLOWED_ORIGIN?: string
 }
 
@@ -22,11 +23,32 @@ interface RelayEnvelope {
   payload?: unknown
 }
 
+interface TransferEntry {
+  key: string
+  expiresAt: number
+}
+
+interface RemoteSharePayload {
+  id: string
+  displayName: string
+  contentType: string
+  url: string
+  expiresAtUtc: string
+}
+
 const ROOM_PATTERN = /^[a-f0-9]{32}$/
 const MAX_MESSAGE_BYTES = 16 * 1024
 const MAX_COMMAND_TYPE_LENGTH = 64
 const MAX_COMMAND_PAYLOAD_LENGTH = 8 * 1024
 const PROTOCOL_VERSION = '1'
+const MAX_FILE_BYTES = 15 * 1024 * 1024
+const TRANSFER_TTL_MS = 30 * 60 * 1000
+
+const ALLOWED_UPLOADS = new Map<string, Set<string>>([
+  ['image/jpeg', new Set(['.jpg', '.jpeg'])],
+  ['image/png', new Set(['.png'])],
+  ['application/pdf', new Set(['.pdf'])],
+])
 
 export default {
   async fetch(request, env): Promise<Response> {
@@ -34,6 +56,16 @@ export default {
 
     if (url.pathname === '/health') {
       return Response.json({ ok: true, product: 'TahtaPilot Relay', protocol: PROTOCOL_VERSION })
+    }
+
+    const uploadMatch = url.pathname.match(/^\/api\/relay\/([a-f0-9]{32})\/file$/)
+    if (uploadMatch && request.method === 'POST') {
+      return handleTransferUpload(request, env, uploadMatch[1])
+    }
+
+    const downloadMatch = url.pathname.match(/^\/transfer\/([a-f0-9]{32})\/([a-f0-9]{32})$/)
+    if (downloadMatch && request.method === 'GET') {
+      return handleTransferDownload(env, downloadMatch[1], downloadMatch[2])
     }
 
     const match = url.pathname.match(/^\/relay\/([a-f0-9]{32})$/)
@@ -74,6 +106,45 @@ export default {
 export class RelayRoom extends DurableObject<Env> {
   async fetch(request: Request): Promise<Response> {
     const url = new URL(request.url)
+
+    if (url.pathname === '/internal/register-transfer' && request.method === 'POST') {
+      const boardSockets = this.ctx.getWebSockets().filter((socket) => {
+        const attachment = socket.deserializeAttachment() as SocketAttachment | null
+        return attachment?.role === 'board'
+      })
+
+      if (boardSockets.length === 0) {
+        return new Response('Board offline', { status: 409 })
+      }
+
+      const body = await request.json<{
+        transferId: string
+        entry: TransferEntry
+        payload: RemoteSharePayload
+      }>()
+
+      await this.ctx.storage.put(`transfer:${body.transferId}`, body.entry)
+      const currentAlarm = await this.ctx.storage.getAlarm()
+      if (currentAlarm === null || body.entry.expiresAt < currentAlarm) {
+        await this.ctx.storage.setAlarm(body.entry.expiresAt)
+      }
+
+      const message = JSON.stringify({
+        kind: 'command',
+        requestId: `transfer-${body.transferId}`,
+        command: {
+          type: 'share-remote',
+          payload: JSON.stringify(body.payload),
+        },
+      })
+
+      for (const socket of boardSockets) {
+        socket.send(message)
+      }
+
+      return Response.json({ ok: true })
+    }
+
     const role = url.searchParams.get('role') as RelayRole | null
 
     if ((role !== 'board' && role !== 'controller') || request.headers.get('Upgrade')?.toLowerCase() !== 'websocket') {
@@ -151,6 +222,25 @@ export class RelayRoom extends DurableObject<Env> {
     socket.close(1011, 'Relay socket error')
   }
 
+  async alarm(): Promise<void> {
+    const now = Date.now()
+    const transfers = await this.ctx.storage.list<TransferEntry>({ prefix: 'transfer:' })
+    let nextAlarm: number | null = null
+
+    for (const [storageKey, entry] of transfers) {
+      if (entry.expiresAt <= now) {
+        await this.env.TRANSFERS.delete(entry.key)
+        await this.ctx.storage.delete(storageKey)
+      } else if (nextAlarm === null || entry.expiresAt < nextAlarm) {
+        nextAlarm = entry.expiresAt
+      }
+    }
+
+    if (nextAlarm !== null) {
+      await this.ctx.storage.setAlarm(nextAlarm)
+    }
+  }
+
   private isAllowedMessage(role: RelayRole, envelope: RelayEnvelope): boolean {
     if (role === 'controller') {
       return envelope.kind === 'command'
@@ -172,4 +262,95 @@ export class RelayRoom extends DurableObject<Env> {
 
     return true
   }
+}
+
+async function handleTransferUpload(request: Request, env: Env, roomId: string): Promise<Response> {
+  if (!ROOM_PATTERN.test(roomId)) {
+    return Response.json({ error: 'Invalid room' }, { status: 400 })
+  }
+
+  const form = await request.formData()
+  const value = form.get('file')
+  if (!(value instanceof File)) {
+    return Response.json({ error: 'file alanı gerekli' }, { status: 400 })
+  }
+
+  if (value.size <= 0 || value.size > MAX_FILE_BYTES) {
+    return Response.json({ error: 'Dosya boş veya 15 MB sınırını aşıyor' }, { status: 400 })
+  }
+
+  const extension = extensionOf(value.name)
+  const allowedExtensions = ALLOWED_UPLOADS.get(value.type.toLowerCase())
+  if (!allowedExtensions?.has(extension)) {
+    return Response.json({ error: 'Yalnız JPEG, PNG ve PDF kabul edilir' }, { status: 400 })
+  }
+
+  const transferId = crypto.randomUUID().replaceAll('-', '')
+  const key = `${roomId}/${transferId}`
+  const expiresAt = Date.now() + TRANSFER_TTL_MS
+  const expiresAtUtc = new Date(expiresAt).toISOString()
+  const safeDisplayName = value.name.slice(0, 180)
+
+  await env.TRANSFERS.put(key, value.stream(), {
+    httpMetadata: {
+      contentType: value.type,
+      cacheControl: 'private, no-store, max-age=0',
+    },
+    customMetadata: {
+      displayName: safeDisplayName,
+      expiresAt: String(expiresAt),
+    },
+  })
+
+  const origin = new URL(request.url).origin
+  const payload: RemoteSharePayload = {
+    id: transferId,
+    displayName: safeDisplayName,
+    contentType: value.type,
+    url: `${origin}/transfer/${roomId}/${transferId}`,
+    expiresAtUtc,
+  }
+
+  const entry: TransferEntry = { key, expiresAt }
+  const room = env.RELAY_ROOMS.get(env.RELAY_ROOMS.idFromName(roomId))
+  const registration = await room.fetch(new Request('https://relay.internal/internal/register-transfer', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ transferId, entry, payload }),
+  }))
+
+  if (!registration.ok) {
+    await env.TRANSFERS.delete(key)
+    return Response.json({ error: 'Tahta relay bağlantısı hazır değil' }, { status: 409 })
+  }
+
+  return Response.json({ ok: true, transfer: payload })
+}
+
+async function handleTransferDownload(env: Env, roomId: string, transferId: string): Promise<Response> {
+  const key = `${roomId}/${transferId}`
+  const object = await env.TRANSFERS.get(key)
+  if (!object) {
+    return new Response('Not found', { status: 404 })
+  }
+
+  const expiresAt = Number(object.customMetadata?.expiresAt ?? '0')
+  if (!Number.isFinite(expiresAt) || expiresAt <= Date.now()) {
+    await env.TRANSFERS.delete(key)
+    return new Response('Expired', { status: 404 })
+  }
+
+  const headers = new Headers()
+  object.writeHttpMetadata(headers)
+  headers.set('ETag', object.httpEtag)
+  headers.set('Cache-Control', 'private, no-store, max-age=0')
+  headers.set('Content-Length', String(object.size))
+  headers.set('X-Content-Type-Options', 'nosniff')
+
+  return new Response(object.body, { headers })
+}
+
+function extensionOf(fileName: string): string {
+  const dot = fileName.lastIndexOf('.')
+  return dot >= 0 ? fileName.slice(dot).toLowerCase() : ''
 }

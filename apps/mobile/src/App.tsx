@@ -96,7 +96,7 @@ function App() {
         const message = JSON.parse(String(event.data)) as {
           kind?: string
           boardOnline?: boolean
-          payload?: { online?: boolean }
+          payload?: { online?: boolean; accepted?: boolean; error?: string }
         }
 
         if (message.kind === 'ready') {
@@ -104,7 +104,9 @@ function App() {
         } else if (message.kind === 'board-status' && message.payload?.online) {
           setStatus('Tahta relay üzerinden bağlı')
         } else if (message.kind === 'ack') {
-          setStatus('Komut tahtaya ulaştı ✓')
+          setStatus(message.payload?.accepted === false
+            ? message.payload.error ?? 'Komut tahtaya ulaştırılamadı'
+            : 'Komut tahtaya ulaştı ✓')
         }
       } catch {
         setStatus('Relay yanıtı okunamadı')
@@ -193,7 +195,34 @@ function App() {
 
   const sendFile = async () => {
     if (relayRoom) {
-      setStatus('Uzak dosya paylaşımı sonraki fazda etkinleşecek')
+      if (!shareFile) {
+        setStatus('Göndermek için dosya seç')
+        return
+      }
+
+      const socket = relaySocket.current
+      if (!socket || socket.readyState !== WebSocket.OPEN) {
+        setStatus('Relay bağlantısı hazır değil')
+        return
+      }
+
+      const form = new FormData()
+      form.append('file', shareFile)
+      setStatus('Dosya relay üzerinden yükleniyor…')
+
+      const response = await fetch(`/api/relay/${encodeURIComponent(relayRoom)}/file`, {
+        method: 'POST',
+        body: form,
+      })
+
+      if (!response.ok) {
+        const result = await response.json().catch(() => null) as { error?: string } | null
+        setStatus(result?.error ?? 'Uzak dosya gönderilemedi')
+        return
+      }
+
+      setShareFile(null)
+      setStatus('Dosya tahtaya iletiliyor…')
       return
     }
 
@@ -286,14 +315,12 @@ function App() {
               id="share-file"
               type="file"
               accept="image/jpeg,image/png,application/pdf"
-              disabled={Boolean(relayRoom)}
               onChange={(event) => setShareFile(event.target.files?.[0] ?? null)}
             />
-            {relayRoom ? (
-              <small>Mobil veri üzerinden dosya aktarımı R2 fazında açılacak. Link gönderimi şu anda çalışıyor.</small>
-            ) : (
-              <button type="button" className="secondary" onClick={() => void sendFile()}>Dosyayı tahtaya gönder</button>
-            )}
+            <small>{relayRoom
+              ? 'Dosya şifreli HTTPS üzerinden kısa ömürlü transfer alanına yüklenir ve 30 dakika içinde silinir.'
+              : 'Dosya yerel ağ üzerinden doğrudan tahtaya gönderilir.'}</small>
+            <button type="button" className="secondary" onClick={() => void sendFile()}>Dosyayı tahtaya gönder</button>
           </div>
         </section>
       )}
