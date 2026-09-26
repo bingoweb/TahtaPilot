@@ -1,0 +1,46 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="TahtaPilot.Desktop.Views.TimerWindow"
+        Title="TahtaPilot · Sayaç"
+        Icon="/Assets/tahtapilot-256.png"
+        Width="1050"
+        Height="650"
+        MinWidth="820"
+        MinHeight="520"
+        WindowStartupLocation="CenterScreen"
+        Topmost="True"
+        Background="#07111F">
+
+    <Grid RowDefinitions="Auto,*,Auto" Margin="34">
+        <Grid ColumnDefinitions="*,Auto">
+            <StackPanel Spacing="4">
+                <TextBlock Text="SINIF SAYACI" Foreground="#67A9E8" FontSize="13" FontWeight="Bold" />
+                <TextBlock Text="Şahin Sevin İlkokulu" Foreground="#F4FAFF" FontSize="24" FontWeight="SemiBold" />
+            </StackPanel>
+            <Button Grid.Column="1" Content="Kapat" Padding="19,9" CornerRadius="14" Click="Close_OnClick" />
+        </Grid>
+
+        <StackPanel Grid.Row="1" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="12">
+            <TextBlock x:Name="TimerText"
+                       Text="05:00"
+                       Foreground="White"
+                       FontSize="142"
+                       FontWeight="Black"
+                       FontFamily="Inter"
+                       HorizontalAlignment="Center" />
+            <TextBlock x:Name="TimerStateText"
+                       Text="Çalışıyor"
+                       Foreground="#75D8A1"
+                       FontSize="20"
+                       HorizontalAlignment="Center" />
+        </StackPanel>
+
+        <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Center" Spacing="14">
+            <Button Content="+1 dakika" Padding="22,13" CornerRadius="16" Click="AddMinute_OnClick" />
+            <Button x:Name="PauseButton" Content="Duraklat" Padding="26,13" CornerRadius="16"
+                    Background="#2D8CFF" Foreground="White" Click="Pause_OnClick" />
+            <Button Content="Başa dön" Padding="22,13" CornerRadius="16" Click="Reset_OnClick" />
+        </StackPanel>
+    </Grid>
+</Window>
+

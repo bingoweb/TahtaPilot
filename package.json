@@ -11,6 +11,7 @@
     "mobile:share-smoke": "pnpm --filter @tahtapilot/mobile share-smoke",
     "mobile:share-ui-smoke": "pnpm --filter @tahtapilot/mobile share-ui-smoke",
     "mobile:relay-share-ui-smoke": "pnpm --filter @tahtapilot/mobile relay-share-ui-smoke",
+    "desktop:tools-smoke": "pnpm --filter @tahtapilot/mobile desktop-tools-smoke",
     "gateway:assets": "pnpm mobile:build",
     "relay:dev": "pnpm --filter @tahtapilot/relay dev",
     "relay:typecheck": "pnpm --filter @tahtapilot/relay typecheck",

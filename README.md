@@ -80,6 +80,11 @@ pnpm mobile:relay-smoke
 
 Tahta ve telefon aynı ağdaysa mobil kumandadaki **Tahtaya gönder** panelinden JPEG, PNG ve PDF (en fazla 15 MiB) veya http/https linki gönderilebilir. Geçici dosyalar 30 dakika tutulur ve otomatik temizlenir.
 
+## Sınıf araçları
+
+- **Dikkat modu:** tam ekran, topmost Şahin Sevin odak ekranı; telefondan veya kayan araç çubuğundan açılır.
+- **Sayaç:** büyük sınıf sayacı; 5 dakika hızlı başlatma, duraklat/devam, +1 dakika ve başa dön kontrolleri.
+
 Canlı paylaşım smoke testleri:
 
 ```powershell

@@ -14,6 +14,8 @@ public partial class App : Application
 {
     private MainWindow? _mainWindow;
     private ToolbarWindow? _toolbarWindow;
+    private AttentionWindow? _attentionWindow;
+    private TimerWindow? _timerWindow;
     private MainViewModel? _viewModel;
     private bool _isExiting;
 
@@ -39,6 +41,8 @@ public partial class App : Application
 
             _toolbarWindow.OpenPanelRequested += (_, _) => ShowPanel();
             _viewModel.SharedContentRequested += ShowSharedContent;
+            _viewModel.AttentionRequested += ShowAttention;
+            _viewModel.TimerRequested += ShowTimer;
             _mainWindow.Closing += (_, args) =>
             {
                 if (_isExiting)
@@ -84,6 +88,8 @@ public partial class App : Application
     private void Exit_OnClick(object? sender, EventArgs e)
     {
         _isExiting = true;
+        _attentionWindow?.Close();
+        _timerWindow?.Close();
         _toolbarWindow?.Close();
         _mainWindow?.Close();
 
@@ -124,5 +130,37 @@ public partial class App : Application
                 // The main status surface already indicates what was requested.
             }
         }
+    }
+
+    private void ShowAttention(string message)
+    {
+        _attentionWindow?.Close();
+        var window = new AttentionWindow(message);
+        _attentionWindow = window;
+        window.Closed += (_, _) =>
+        {
+            if (ReferenceEquals(_attentionWindow, window))
+            {
+                _attentionWindow = null;
+            }
+        };
+        window.Show();
+        window.Activate();
+    }
+
+    private void ShowTimer(TimeSpan duration)
+    {
+        _timerWindow?.Close();
+        var window = new TimerWindow(duration);
+        _timerWindow = window;
+        window.Closed += (_, _) =>
+        {
+            if (ReferenceEquals(_timerWindow, window))
+            {
+                _timerWindow = null;
+            }
+        };
+        window.Show();
+        window.Activate();
     }
 }

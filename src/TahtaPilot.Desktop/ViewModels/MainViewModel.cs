@@ -12,6 +12,7 @@ using System.Net.Http.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Text.Json;
+using System.Globalization;
 using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using QRCoder;
@@ -26,6 +27,8 @@ public partial class MainViewModel : ViewModelBase, IAsyncDisposable
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
     public event Action<SharedContentInfo>? SharedContentRequested;
+    public event Action<string>? AttentionRequested;
+    public event Action<TimeSpan>? TimerRequested;
 
     [ObservableProperty]
     private string _statusText = "Hazır";
@@ -128,6 +131,11 @@ public partial class MainViewModel : ViewModelBase, IAsyncDisposable
         if (command.Type == "attention")
         {
             ActiveScene = "Dikkat";
+            AttentionRequested?.Invoke(string.IsNullOrWhiteSpace(command.Payload) ? "Bana bakın" : command.Payload);
+        }
+        else if (command.Type == "timer")
+        {
+            TimerRequested?.Invoke(ParseTimer(command.Payload));
         }
 
         if (command.Type == "share-content" && command.Payload is not null)
@@ -177,6 +185,16 @@ public partial class MainViewModel : ViewModelBase, IAsyncDisposable
             "pair" => "Telefon eşleştirme hazırlanıyor",
             _ => "Hazır",
         };
+
+        if (action == "attention")
+        {
+            ActiveScene = "Dikkat";
+            AttentionRequested?.Invoke("Bana bakın");
+        }
+        else if (action == "timer")
+        {
+            TimerRequested?.Invoke(TimeSpan.FromMinutes(5));
+        }
     }
 
     public async ValueTask DisposeAsync()
@@ -230,6 +248,18 @@ public partial class MainViewModel : ViewModelBase, IAsyncDisposable
 
         uri = null!;
         return false;
+    }
+
+    private static TimeSpan ParseTimer(string? payload)
+    {
+        if (!string.IsNullOrWhiteSpace(payload) &&
+            TimeSpan.TryParseExact(payload, @"mm\:ss", CultureInfo.InvariantCulture, out var parsed) &&
+            parsed > TimeSpan.Zero && parsed <= TimeSpan.FromHours(2))
+        {
+            return parsed;
+        }
+
+        return TimeSpan.FromMinutes(5);
     }
 }
 

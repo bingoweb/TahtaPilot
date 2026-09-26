@@ -1,6 +1,6 @@
 # TahtaPilot handoff
 
-## 2026-09-26 CURRENT — gerçek .deb paketi + R2 transfer GREEN
+## 2026-09-26 CURRENT — gerçek Dikkat modu + Sayaç GREEN
 
 ### Kanonik ürün kararları
 
@@ -74,6 +74,11 @@
 - Windows bind mount izinleri container içinde normalize ediliyor; Debian `control` satır sonu/stanza formatı deterministik hale getirildi.
 - `scripts/build-deb-docker.ps1` + `scripts/package-staging-in-docker.sh` gerçek paket üretim yolu olarak eklendi.
 - `scripts/smoke-deb-container.sh` ile temiz Debian 12 kurulum smoke testi eklendi.
+- `attention` komutu artık gerçek tam ekran/topmost Dikkat Modu penceresi açıyor; kayan toolbar ve telefon aynı akışı kullanıyor.
+- Dikkat Modu Şahin Sevin markalı, büyük okunabilir mesaj ve dokunmatik `Derse dön` kontrolü içeriyor.
+- `timer` komutu artık gerçek çalışan büyük Sayaç penceresi açıyor; varsayılan/telefon hızlı süresi 5 dakika.
+- Sayaç otomatik başlıyor; duraklat/devam, +1 dakika, başa dön ve süre bitti durumu uygulanmış durumda.
+- Sayaç fontu Pardus uyumluluğu için paketli Inter fontuna sabitlendi; Windows'a özel font bağımlılığı yok.
 
 ### Doğrulamalar
 
@@ -107,14 +112,17 @@
 - Desktop native dependency smoke: `ldd` çıktısında `not found` yok.
 - Paketli Gateway binary smoke: `/health` => `ok:true`.
 - Paket dosya yerleşimi: launcher, systemd service, XDG autostart ve relay env doğrulandı.
+- Desktop tools smoke: SignalR `attention` + `timer=05:00` komutları başarılı.
+- Native window smoke: aynı TahtaPilot sürecinde `TahtaPilot · Dikkat modu` ve `TahtaPilot · Sayaç` pencereleri doğrulandı.
 
 ### Sonraki checkpoint
 
-1. Görünür sınıf deneyimini güçlendir: gerçek Dikkat modu overlay ve çalışan büyük sayaç.
-2. Cloudflare hesabında `tahtapilot-transfers` R2 bucket'ını oluştur ve Worker'ı gerçek hesaba deploy et (Wrangler şu an authenticate değil).
-3. Okul için kullanılacak özel relay domainini bağla; `/etc/tahtapilot/relay.env` içindeki `Relay__BaseUrl` değerini buna ayarla.
-4. Gerçek internet üzerinden telefon mobil veri -> relay -> Gateway dosya ve komut smoke testi yap.
-5. Pardus/ETAP cihazında `.deb`, X11, tray, dokunmatik ve systemd smoke testi yap.
+1. Takım puanı aracını gerçek tahta penceresi + telefon kontrolleriyle tamamla.
+2. Spotlight/lazer aracını gerçek pointer overlay olarak uygula.
+3. Cloudflare hesabında `tahtapilot-transfers` R2 bucket'ını oluştur ve Worker'ı gerçek hesaba deploy et (Wrangler şu an authenticate değil).
+4. Okul için kullanılacak özel relay domainini bağla; `/etc/tahtapilot/relay.env` içindeki `Relay__BaseUrl` değerini buna ayarla.
+5. Gerçek internet üzerinden telefon mobil veri -> relay -> Gateway dosya ve komut smoke testi yap.
+6. Pardus/ETAP cihazında `.deb`, X11, tray, dokunmatik ve systemd smoke testi yap.
 
 ### Araç notu
 
