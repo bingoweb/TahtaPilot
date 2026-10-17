@@ -30,7 +30,7 @@ const code = files.filter((f) => /\.(ts|tsx|mjs|js|go|rs|css|json)$/.test(f) && 
 
 // AGENTS.md §6.4: no school/teacher identity in code (themes and docs are the only place).
 for (const f of code) {
-  if (f.startsWith('packages/theme/themes/') || f.startsWith('contracts/fixtures/') || f === 'scripts/guards.mjs') continue
+  if (f.startsWith('packages/theme/themes/') || f.startsWith('contracts/fixtures/') || f === 'scripts/guards.mjs' || f === 'scripts/audit.mjs') continue
   if (f.endsWith('.test.ts') || f.endsWith('_test.go')) continue
   const s = read(f)
   if (/Şahin Sevin|Sahin Sevin|Taylan Öğretmen/i.test(s)) fail('§6.4 tema', `${f}: okul/öğretmen adı koda gömülmüş; tema paketine taşı`)

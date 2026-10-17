@@ -172,6 +172,8 @@ docs/                    Mimari, protokol, güvenlik, UX, yol haritası, durum, 
 12. Tahtanın Cloudflare dışında bir hosta (GitHub, npm, CDN, Google Fonts, harita, analitik) bağlanmasını gerektiren bir şey ekleme. Tahta tarafındaki tüm varlıklar (font, pdf.js worker, ikon) pakete gömülür.
 13. TLS sertifika pinning veya özel CA doğrulaması ekleme; sistem güven deposunu kullan (MEB kök sertifikası orada).
 14. Edge Worker'a mantık ekleme (bkz. §3 Cloudflare).
+15. **Koruma altındaki dosyalar**ı kullanıcı açıkça istemedikçe değiştirme: `AGENTS.md`, `docs/adr/*`, `docs/AUDIT.md`, `scripts/guards.mjs`, `scripts/check.mjs`, `scripts/audit.mjs`, `scripts/validate-contracts.mjs`, `packages/assets/{icons,illustrations,brand,animations}/*`, `packages/assets/src/assets.test.ts`, `contracts/fixtures/invalid/*`. Bir kural seni engelliyorsa kuralı gevşetme; dur ve `docs/STATUS.md` → "Açık sorular"a yaz.
+16. `audit/*` git etiketlerini oluşturma, taşıma, silme. Bunlar dış denetçinin işaretleridir (`docs/AUDIT.md`).
 
 ---
 
