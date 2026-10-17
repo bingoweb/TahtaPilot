@@ -19,9 +19,11 @@ func TestReplayCacheFailsClosedUntilExpiry(t *testing.T) {
 		t.Fatal("initial authenticated request failed")
 	}
 	for i := range 16383 {
-		key := replayKey{board: "fixture"}
+		key := replayKey{board: "fixture", unix: now.Unix()}
 		binary.LittleEndian.PutUint64(key.signature[:], uint64(i))
-		s.auth.seen[key] = now.Add(6 * time.Minute)
+		if accepted, full := s.rememberRequest(key, *now); !accepted || full {
+			t.Fatal("replay cache filled before its capacity")
+		}
 	}
 	r := signed(id, board, *now)
 	r.URL.RawQuery = "new=1"

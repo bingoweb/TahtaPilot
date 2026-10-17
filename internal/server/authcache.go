@@ -1,6 +1,7 @@
 package server
 
 import (
+	"container/heap"
 	"crypto/sha256"
 	"net/http"
 	"net/netip"
@@ -19,19 +20,46 @@ type enrollWindow struct {
 	count int
 }
 
+type replayExpiry struct {
+	key replayKey
+	at  time.Time
+}
+
+type replayExpirations []replayExpiry
+
+func (h replayExpirations) Len() int           { return len(h) }
+func (h replayExpirations) Less(i, j int) bool { return h[i].at.Before(h[j].at) }
+func (h replayExpirations) Swap(i, j int)      { h[i], h[j] = h[j], h[i] }
+func (h *replayExpirations) Push(value any)    { *h = append(*h, value.(replayExpiry)) }
+func (h *replayExpirations) Pop() any {
+	last := len(*h) - 1
+	value := (*h)[last]
+	(*h)[last] = replayExpiry{}
+	*h = (*h)[:last]
+	return value
+}
+
 type boardAuthState struct {
+	started  time.Time // immutable, including subsecond precision
 	mu       sync.Mutex
 	seen     map[replayKey]time.Time
+	expires  replayExpirations
 	attempts map[[32]byte]enrollWindow
 }
 
 func (s *Server) rememberRequest(key replayKey, now time.Time) (accepted, full bool) {
+	// A restarted server has no prior in-memory replay cache. Reject timestamps
+	// from before this instance, even within the same Unix second.
+	if time.Unix(key.unix, 0).Before(s.auth.started) {
+		return false, false
+	}
 	s.auth.mu.Lock()
 	defer s.auth.mu.Unlock()
-	for k, expiry := range s.auth.seen {
-		if now.After(expiry) {
-			delete(s.auth.seen, k)
-		}
+	// A min-heap also handles requests completing out of clock-sample order.
+	// The six-minute expiry itself remains live (inclusive boundary).
+	for len(s.auth.expires) > 0 && now.After(s.auth.expires[0].at) {
+		expired := heap.Pop(&s.auth.expires).(replayExpiry)
+		delete(s.auth.seen, expired.key)
 	}
 	if _, exists := s.auth.seen[key]; exists {
 		return false, false
@@ -40,7 +68,9 @@ func (s *Server) rememberRequest(key replayKey, now time.Time) (accepted, full b
 	if len(s.auth.seen) >= 16384 {
 		return false, true
 	}
-	s.auth.seen[key] = now.Add(6 * time.Minute)
+	expiry := now.Add(6 * time.Minute)
+	s.auth.seen[key] = expiry
+	heap.Push(&s.auth.expires, replayExpiry{key: key, at: expiry})
 	return true, false
 }
 

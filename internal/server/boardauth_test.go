@@ -27,7 +27,8 @@ import (
 
 func authFixture(t *testing.T) (*Server, *identity.Identity, string, *time.Time) {
 	t.Helper()
-	now := time.Date(2026, 10, 17, 12, 0, 0, 0, time.UTC)
+	// An already-running server must still accept the full +/-180s skew.
+	now := time.Date(2026, 10, 17, 11, 57, 0, 0, time.UTC)
 	cfg, err := config.LoadServer(func(string) string { return "" })
 	if err != nil {
 		t.Fatal(err)
@@ -39,6 +40,7 @@ func authFixture(t *testing.T) (*Server, *identity.Identity, string, *time.Time)
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = s.Close() })
+	now = now.Add(3 * time.Minute)
 	id, err := identity.Generate(now)
 	if err != nil {
 		t.Fatal(err)

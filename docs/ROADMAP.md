@@ -101,6 +101,13 @@ Saha sonuçları gelene kadar ajan boş kalmasın diye **yalnız** Faz 1'in saha
 - **Yapma:** systemd `Restart`/`StartLimit*` değiştirmek; yeniden denemede kimlik değiştirmek; 1.4 taşıyıcısını başlatmak.
 - **Kanıt:** Önce kapalı sunucuda `Run`'ın çıktığı kırmızı test; sonra en az üç başarısız denemeyi takiben açılan sunucuya kayıt, önceden dinleyen gerçek Unix soketi, aynı kimlikle yedek uçtan toparlanma, 401/403 ve <1 sn iptal testleri geçti. Windows `go test -race ./internal/board/`, yetkisiz Debian 12'de CGO'suz tahta testleri, Linux vet/daemon derlemesi ve tam `pnpm check` temiz.
 
+### Denetim 2026-10-17-03 — D2: replay önbelleği ve açılış eşiği [x]
+- **Kaynak:** `docs/audits/2026-10-17-03.md` B-3 ve STATUS D2; Adım 1.2'nin denetim düzeltmesidir.
+- **Dosyalar:** `internal/server/authcache.go`, başlangıç anını alan `server.go`, sunucu testleri ve `docs/SECURITY.md` §3.
+- **Yap:** Min-heap ile yalnız süresi dolmuş kayıtları temizle; 6 dakika/son an dahil saklama, 16.384 canlı kayıt sınırı ve doluyken 503 aynen kalır. Bu sunucu örneğinin açılışından eski imza zamanı 401 üretir; istemci yeni zamanla yeniden imzalar. Açılış eşiğinin ileri tarihli istekler için sınırı SECURITY ve STATUS'ta belirtilir.
+- **Yapma:** Saat penceresini büyütmek, canlı kaydı atmak veya kapasite sınırını kaldırmak.
+- **Kanıt:** Yeniden başlatmada aynı imzayı kabul eden kırmızı test; 1 sn ve aynı saniye içindeki 500 ms yeniden başlatmada ret, yeni zamanla kabul, sınır/doluluk/sırasız süre sonu testleri geçti. Windows yarış testi ve yetkisiz Debian 12'de CGO'suz sunucu testleri temiz. 16.384 canlı kayıtta yinelenen kontrol benchmark'ı yaklaşık 207 µs → 0,04 µs; tek süre sonu + yeni kayıt yaklaşık 0,86 µs (yerel örnek, HTTP/DB maliyeti hariç).
+
 ### Kapı 0
 1. **Ağ:** Adım 0.4 kabulü.
 2. **Pencere:** Adım 0.6 kabulü.

@@ -38,19 +38,21 @@ func New(cfg config.Server, log *slog.Logger, now func() time.Time) (*Server, er
 	if now == nil {
 		now = time.Now
 	}
+	started := now()
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	db, err := store.Open(ctx, cfg.DBPath)
 	if err != nil {
 		return nil, err
 	}
-	key, err := loadServerKey(cfg.DBPath, now())
+	key, err := loadServerKey(cfg.DBPath, started)
 	if err != nil {
 		_ = db.Close()
 		return nil, err
 	}
 	return &Server{cfg: cfg, log: log, now: now, db: db, key: key, auth: boardAuthState{
-		seen: make(map[replayKey]time.Time), attempts: make(map[[32]byte]enrollWindow),
+		started: started,
+		seen:    make(map[replayKey]time.Time), attempts: make(map[[32]byte]enrollWindow),
 	}}, nil
 }
 
