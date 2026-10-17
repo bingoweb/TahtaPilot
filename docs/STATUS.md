@@ -17,6 +17,10 @@
 - [x] **1.1** — Sunucu veri katmanı: WAL, gömülü sıralı migration, altı tablo ve ilişki kuralları; Windows ve yetkisiz Debian 12 testleri geçti (Kapı 0 beklerken izinli ön çalışma).
 - [x] **1.2** — Tahta kaydı ve imza doğrulama: kalıcı kayıt/anahtar, Ed25519 middleware, 6 dk atomik replay önbelleği ve Cloudflare IP hız sınırı; Windows ve yetkisiz Debian 12 testleri geçti (Kapı 0 beklerken izinli).
 - [x] **1.3** — Tahta enroll istemcisi: kimlik önce diskte, kayıt yanıtı atomik/0600, yeniden açılışta POST yok, kesinti sonrası aynı anahtarla tekrar; daemon entegrasyonu ve yetkisiz Debian 12 testleri geçti (Kapı 0 beklerken izinli).
+- [ ] **D1** — Denetim düzeltmesi (rapor `docs/audits/2026-10-17-03.md` B-1). Dosyalar: `internal/board/daemon.go`, `internal/board/enroll.go`, `internal/board/*_test.go`. Yap: önce sunucu yokken `Run`'ın çıktığını gösteren **kırmızı test**; sonra enroll hatasında iç yeniden deneme döngüsü (1 sn → 60 sn üstel, ±%20 jitter, `ctx` iptalinde temiz çıkış); IPC sunucusu kayıttan bağımsız başlar (kayıt bitene kadar Sahne'ye `shell_offline`/kayıtsız durum); yalnız **yapılandırma hataları** (geçersiz URL/ad/kod, bozuk/uyuşmayan `server_key.json` veya kimlik) süreçten çıkar. HTTP 403 (yanlış aktivasyon kodu) kalıcı hata sayılır: tek açık log satırı, hızlı döngü yok. Yapma: systemd `StartLimit*`/`Restart` ile sorunu örtmek; yeniden kayıtta yeni kimlik üretmek. Kabul: kapalı sunucuda `Run` ≥ 3 deneme yapıp çıkmadan bekler, sonra açılan sahte sunucuya kayıt olur; IPC soketi kayıttan önce dinler; `ctx` iptalinde <1 sn döner; `go test -race ./internal/board/` geçer.
+- [ ] **D2** — Denetim düzeltmesi (B-3). Dosyalar: `internal/server/authcache.go`, `internal/server/*_test.go`, `docs/SECURITY.md`. Yap: replay önbelleğini her istekte tam tarama yapmayacak hale getir (süre sırasına göre kuyruk/min-heap ile yalnız süresi dolanları at, ya da dakikada bir süpürme) — sınır ve fail-closed 503 davranışı aynen kalır; yeniden başlatma sonrası replay riskini kapat: imza zamanı sunucunun açılış anından önceyse istek reddedilir (istemci yeni zaman damgasıyla yeniden imzalayıp dener) — bu davranışı SECURITY.md §3'e yaz. Yapma: pencereyi büyütmek, sınırı kaldırmak. Kabul: 16384 kayıtla tek istek O(log n)/amorti; yeniden başlatma sonrası aynı imzalı istek reddedilir (test). **1.4 notu (B-4):** `SetMaxOpenConns(1)` nedeniyle long-poll beklerken DB bağlantısı veya işlemi tutulmaz; bu madde 1.4 açıldığında Yapma listesine eklenir.
+- [ ] **D3** — Denetim aracı düzeltmesi (B-5). Dosya: yalnız `scripts/audit.mjs` satır 81 (korumalı dosya; bu tek satır için denetim raporu izin verir, başka satıra dokunma). Yap: `xit\(` → `\bxit\(` (ve `xdescribe` için de `\b`). Kabul: `process.exit(2)` içeren dosya artık "test atlama" diye işaretlenmez; `xit(` içeren geçici dosya hâlâ işaretlenir (geçici dosya testten sonra silinir).
+- ⏸ **D4** — Sunucu anahtarını pakete sabitleme (B-2). **Kullanıcı kararı bekliyor; alma.** Taslak: `docs/audits/2026-10-17-03.md` → "D4 taslağı". Kullanıcı onaylarsa `[ ]` yapılır.
 - ⛔ **Kapı 0** — kullanıcı onayı olmadan aşağısı başlamaz.
 - [ ] 1.4 → 1.14 (ROADMAP Faz 1 sırasıyla; Kapı 0 onayından sonra bu listeye tek tek açılır).
 
@@ -24,6 +28,7 @@
 
 - [ ] **0.2 / 0.3 altyapı** — Bağımsız TahtaPilot Go sunucusunun Tunnel/Worker yayını henüz doğrulanmadı. Talvora'da bulunan canlı adres başka uygulamaya ait; doğru hedefler geliştirici tarafından hazırlanıp pakete konur. Saha uygulamasında kullanıcıdan adres veya ayar istenmez.
 - [ ] **0.8b — 0.4b / 0.6 / 0.7b tek saha oturumu** — Tek `.deb` ile **TahtaPilot Saha Testleri**'ni aç → **Tüm testleri başlat** → uygulamadaki dokunma/gözlem düğmelerini kullan → Masaüstü'nde otomatik oluşan tek raporu gönder. Terminal, örnek PDF, URL/ayar girişi ve elle doldurulacak belge yok. Gerçek ETAP doğrulaması bekleniyor.
+- [ ] **D4 kararı (denetim 2026-10-17-03, B-2)** — Sunucu açık anahtarı tahtaya paketle mi gelsin (önerilen), yoksa ilk kayıtta ağdan öğrenme (TOFU) riski kabul mü edilsin? Karar verilince D4 açılır veya "Bilinen riskler"e yazılır.
 - [ ] **Kapı 0 onayı** — `tools/etap-spike/RESULTS.md` → "Karar".
 
 ## Sabit bilgiler (kullanıcıdan)
@@ -39,6 +44,9 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-10-17 — Denetim 2026-10-17-03 (Claude): DÜZELTME GEREKLİ
+- Aralık audit/2026-10-17-02..6e6a1be, 8 commit. Kural ihlali yok; 2 açık soru. Bulgular: B-1 YÜKSEK (daemon kayıt hatasında çıkıyor), B-2 YÜKSEK tasarım (TOFU sunucu anahtarı, kullanıcı kararı), B-3 DÜŞÜK (replay önbelleği), B-5 ORTA (audit.mjs sahte pozitif). Düzeltme fazı: D1–D3 Ajan kuyruğunda, D4 kararda. Rapor: `docs/audits/2026-10-17-03.md`.
 
 ### 2026-10-17 — Adım 1.3 tamamlandı: tahta kayıt istemcisi (Codex)
 - `internal/board/enroll.go`: ilk ağ kayıt isteğinden önce `identity.LoadOrCreate` kimliği kalıcı yazar. Mevcut ortak HTTP kayıt tipleriyle POST yapılır; yalnız 200 + JSON + geçerli ve yerel açık anahtarın SHA-256 özetiyle eşleşen `boardId` kabul edilir. `boardId` ve sunucu açık anahtarı `TP_STATE_DIR/server_key.json` içine mevcut atomik dosya yardımcısıyla 0600 yazıldıktan sonra başarı döner. Kod/özel anahtar bu kayıtta yoktur.
@@ -130,5 +138,8 @@
 - **GHSA-wrw7-89jp-8q8g** (Dependabot #1, orta): `glib` 0.18.5, `apps/sahne/src-tauri/Cargo.lock`. Zincir: tauri 2.12.4 → wry 0.57 → gtk 0.18 → glib 0.18; düzeltme glib ≥ 0.20 ister, Tauri henüz desteklemiyor. Kodumuz `glib::VariantStrIter` kullanmıyor. **Yapma:** glib/gtk sürümünü elle yükseltme, `[patch]` ekleme. **Yap:** her faz kapısında `cargo update -p tauri` sonrası `cargo tree -i glib` ile kontrol et; Tauri gtk ≥ 0.20'ye geçince güncelle ve bu satırı sil. (Denetim 2026-10-17-02)
 
 ## Açık sorular
+
+- (Denetim 2026-10-17-03, K-5) Adım 0.8 "tek ayarsız saha uygulaması" ve "Saha teslim standardı" ROADMAP'te yok; kullanıcı bunu Codex'e açıkça söyledi mi? Evetse ROADMAP'e kalıcı olarak eklenecek.
+- (Denetim 2026-10-17-03, K-6) Codex Talvora ile VPS/Cloudflare kayıtlarını okudu (değişiklik yok). Kural önerisi: altyapıyı okumak serbest, **değiştirmek yasak** — kullanıcı onaylarsa AGENTS.md'ye eklenecek.
 
 - Bağımsız Go TahtaPilot sunucusu için doğrulanmış Tunnel/Worker uçları henüz yok. Mevcut adayın başka uygulamaya ait olduğu Talvora ve gerçek Go ölçümüyle kanıtlandı. Ağ testi bunu `wrong_product` olarak raporlar; doğru servis yayımlandıktan sonra hedefleri geliştirici günceller. Öğretmene ayar yaptırılmaz; Kapı 0 ağ kabulü henüz verilemez.
