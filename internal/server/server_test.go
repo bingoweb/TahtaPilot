@@ -8,6 +8,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -21,7 +22,12 @@ func newTestServer(t *testing.T) *httptest.Server {
 	if err != nil {
 		t.Fatal(err)
 	}
-	srv := New(cfg, slog.New(slog.NewTextHandler(io.Discard, nil)), nil)
+	cfg.DBPath = filepath.Join(t.TempDir(), "server.db")
+	srv, err := New(cfg, slog.New(slog.NewTextHandler(io.Discard, nil)), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = srv.Close() })
 	ts := httptest.NewServer(srv.Handler())
 	t.Cleanup(ts.Close)
 	return ts
@@ -45,7 +51,7 @@ func TestHealthz(t *testing.T) {
 
 func TestPhaseOneEndpointsAreExplicitlyUnimplemented(t *testing.T) {
 	ts := newTestServer(t)
-	res, err := http.Post(ts.URL+"/v1/board/enroll", "application/json", strings.NewReader("{}"))
+	res, err := http.Post(ts.URL+"/v1/pair/redeem", "application/json", strings.NewReader("{}"))
 	if err != nil {
 		t.Fatal(err)
 	}

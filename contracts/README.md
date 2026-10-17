@@ -5,6 +5,8 @@
 | `schema/envelope.schema.json` | Tüm zarf türleri (intent, ack, state, sync, pointer) |
 | `schema/state.schema.json` | `BoardState` |
 | `schema/intents.schema.json` | Niyet tipine göre `args` şeması |
+| `schema/enrollment.schema.json` | HTTP tahta kayıt isteği ve yanıtı (zarf değildir) |
+| `fixtures/enrollment.json` | Kayıt sözleşmesinin Go ve TS ortak kabul/ret örnekleri |
 | `fixtures/valid/*.json` | Geçerli olması **zorunlu** örnekler |
 | `fixtures/invalid/*.json` | Reddedilmesi **zorunlu** örnekler |
 
@@ -15,6 +17,8 @@
 - Şema: `pnpm contracts:validate` (`scripts/validate-contracts.mjs`) fixture'ları şemaya karşı doğrular.
 
 Üçü de `pnpm check` içindedir. Bir fixture'ı geçirmek için validator'ı gevşetmek yasaktır; ya fixture yanlıştır ya şema, karar `docs/PROTOCOL.md`'ye göre verilir.
+
+Kayıt örnekleri ayrı `internal/protocol/enrollment_test.go` ve `packages/protocol/src/enrollment.test.ts` testlerinde iki dilde doğrulanır; mevcut zarf validator'ının girişlerine eklenmez. HTTP sözleşmesinin alanları `enrollment.schema.json` içindedir.
 
 ## Değişiklik sırası
 

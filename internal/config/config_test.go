@@ -64,3 +64,14 @@ func TestBoardDefaults(t *testing.T) {
 		t.Fatal("Dev must default to false")
 	}
 }
+
+func TestServerActivationCode(t *testing.T) {
+	cfg, err := LoadServer(env(nil))
+	if err != nil || cfg.ActivationCode != "" {
+		t.Fatal("enrollment must default to disabled")
+	}
+	cfg, err = LoadServer(env(map[string]string{"TP_ACTIVATION_CODE": " test-only-code "}))
+	if err != nil || cfg.ActivationCode != "test-only-code" {
+		t.Fatal("server activation code was not loaded")
+	}
+}

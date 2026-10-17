@@ -145,3 +145,14 @@ Tahta hizmeti çalışan en iyi taşıyıcıyı seçer; WSS koparsa long-poll'a 
 | `persist` | kabuk → hizmet | `{ snapshot }` (en çok 5 sn'de bir) |
 
 Tahtadaki dokunmatik niyetler kabuğun içinde kalır (`origin: "board"`); yalnız sonuçları (`state`) dışarı çıkar.
+
+## 9. Tahta kaydı (HTTP, Adım 1.2)
+
+Sözleşme: `contracts/schema/enrollment.schema.json`; Go ve TS ortak örnekleri `contracts/fixtures/enrollment.json`. Bu HTTP mesajları intent/state zarfı değildir.
+
+- `POST /v1/board/enroll`, `Content-Type: application/json`; gövde `{ activationCode, publicKey, name }`. Açık anahtar Ed25519'un 32 baytlık ham anahtarı, base64url (padding yok, kanonik gösterim). Kod 1–256, ad 1–128 Unicode karakteridir; boşluklardan oluşan ad reddedilir. Gövde sınırı 4096 bayttır; bilinmeyen/eksik alan kabul edilmez.
+- HTTP 200 yanıtı `{ boardId, serverPublicKey }`. `boardId`, ham tahta açık anahtarının SHA-256 özetinin 64 karakterlik küçük harfli hex gösterimidir. Sunucu açık anahtarı aynı base64url biçimindedir. Özel anahtar yanıtlanmaz.
+- Kayıt DB'ye yazıldıktan sonra yanıtlanır. Aynı açık anahtarla yeniden kayıt aynı kimliği döndürür; görünen ad ve ilk kayıt zamanı değiştirilmez. Ağ/çökme sonrası aynı kimlikle güvenle denenebilir.
+- Sunucuda `TP_ACTIVATION_CODE` boşsa 503 `enrollment_disabled`; yanlış kod 401 `unauthorized`. Yanlış gövde 400, fazla büyük gövde 413, yanlış içerik türü 415; hız sınırı 429 `rate_limited` ve `Retry-After: 60`.
+- Enroll dışındaki tahta uçlarında `docs/SECURITY.md` §3 imzası gerekir. İmzalanan `PATH`, escape edilmiş yol **ve ham query string**dir (`URL.RequestURI()`); örneğin `/v1/board/poll?cursor=7`. HTTP metodu da imzaya girer. Gövdenin birebir baytları doğrulanır, sonra işleyiciye geri verilir.
+- Bu adımda `invite`, `poll`, `events` işleyicileri geçerli imzadan sonra hâlâ 501 döner; imzasız/geçersiz/tekrar istek 401'dir. Long-poll ve davet davranışları sonraki adımlardadır.

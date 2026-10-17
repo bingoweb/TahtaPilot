@@ -19,11 +19,12 @@ type Getenv func(string) string
 
 // Server is the cloud control server configuration.
 type Server struct {
-	Listen    string        // TP_LISTEN
-	PublicURL string        // TP_PUBLIC_URL
-	DBPath    string        // TP_DB
-	PollHold  time.Duration // TP_POLL_HOLD
-	WebDir    string        // TP_WEB_DIR: built apps/kumanda (optional)
+	Listen         string        // TP_LISTEN
+	PublicURL      string        // TP_PUBLIC_URL
+	DBPath         string        // TP_DB
+	PollHold       time.Duration // TP_POLL_HOLD
+	WebDir         string        // TP_WEB_DIR: built apps/kumanda (optional)
+	ActivationCode string        // TP_ACTIVATION_CODE: empty disables enrollment
 }
 
 // Board is the board daemon configuration.
@@ -53,11 +54,12 @@ func LoadServer(get Getenv) (Server, error) {
 		return Server{}, fmt.Errorf("TP_POLL_HOLD must be a duration between 5s and 110s")
 	}
 	cfg := Server{
-		Listen:    valueOr(get, "TP_LISTEN", "127.0.0.1:8080"),
-		PublicURL: valueOr(get, "TP_PUBLIC_URL", "http://127.0.0.1:8080"),
-		DBPath:    valueOr(get, "TP_DB", filepath.Join("var", "server.db")),
-		PollHold:  hold,
-		WebDir:    valueOr(get, "TP_WEB_DIR", ""),
+		Listen:         valueOr(get, "TP_LISTEN", "127.0.0.1:8080"),
+		PublicURL:      valueOr(get, "TP_PUBLIC_URL", "http://127.0.0.1:8080"),
+		DBPath:         valueOr(get, "TP_DB", filepath.Join("var", "server.db")),
+		PollHold:       hold,
+		WebDir:         valueOr(get, "TP_WEB_DIR", ""),
+		ActivationCode: valueOr(get, "TP_ACTIVATION_CODE", ""),
 	}
 	host, _, err := net.SplitHostPort(cfg.Listen)
 	if err != nil {

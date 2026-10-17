@@ -116,12 +116,13 @@ Saha sonuçları gelene kadar ajan boş kalmasın diye **yalnız** Faz 1'in saha
 - **Kabul:** Migration testleri (boş DB → son şema; ikinci çalıştırma no-op).
 - **Kanıt:** `go test -v ./internal/server/store` → 8 ana / 15 alt test; boş DB, yeniden açılış/veri korunması, migration sırası/no-op/rollback ve ilişki kuralları temiz. CGO'suz Linux test binary'si yetkisiz kullanıcıyla temiz Debian 12'de aynı testleri geçti; `GOOS=linux go vet ./...` ve tam `pnpm check` temiz. HTTP bağlantısı sonraki adımlardadır; Kapı 0 kapanmadı.
 
-### Adım 1.2 — Tahta kaydı ve imza doğrulama
+### Adım 1.2 — Tahta kaydı ve imza doğrulama [x]
 - **Oku:** `docs/SECURITY.md` §3, §4.1
 - **Dosyalar:** `internal/server/boardauth.go`, `internal/server/keys.go`
 - **Yap:** `POST /v1/board/enroll` (aktivasyon kodu sabit-zaman karşılaştırma + açık anahtar). Sunucunun kendi Ed25519 anahtarı (`TP_DB` yanında, 0600); enroll yanıtında sunucu açık anahtarı. Middleware: `internal/reqsign.Verify` + tekrar (replay) önbelleği (board, time, sig) 6 dk. Hız sınırı için istemci IP'si = `CF-Connecting-IP` başlığı (sunucu yalnız Tunnel'dan erişilebilir olduğu için güvenilir).
 - **Yapma:** TLS'e güvenen kısayol; imzasız tahta isteğine 2xx.
 - **Kabul:** İmzasız, yanlış imzalı, saat farkı 181 sn, tekrar edilen istek → 401 (tablo testleri).
+- **Kanıt:** Windows'ta 17 ana / 18 alt sunucu testi, yetkisiz temiz Debian 12'de CGO'suz aynı testler + Linux izin/symlink kontrolleri (18 ana / 20 alt) geçti. Ortak kayıt fixture'ları Go/TS'de; TS protokol 31 test temiz. Linux vet/derleme ve tam `pnpm check` geçti. Kayıt sonrası diğer tahta uçları yalnız imza doğrulamasını tamamlar, halen 501 döner; sonraki adımlar başlamadı.
 
 ### Adım 1.3 — Tahta enroll istemcisi
 - **Dosyalar:** `internal/board/enroll.go`

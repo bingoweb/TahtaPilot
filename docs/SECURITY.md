@@ -40,6 +40,13 @@ X-TP-Sig:   base64url(ed25519_sign( METHOD "\n" PATH "\n" TIME "\n" hex(sha256(b
 
 Sunucu: saat farkı ≤ 180 sn, imza geçerli, aynı (boardId, TIME, imza) tekrar edilmemiş.
 
+Adım 1.2 uygulaması:
+- `TIME` Unix saniyesine, imza ham 64 bayta dönüştürülerek tekrar anahtarı oluşturulur. Başında `+`/`0` bulunan saat veya alternatif base64 padding bitleri yeni istek sayılmaz. Yolun ham query string'i de imzalanır (`docs/PROTOCOL.md` §9).
+- Başlıkların her biri tam bir kez bulunmalıdır. Kayıtsız tahta, hatalı açık anahtar boyu, bozuk/yanlış imza, ±181 sn ve tekrar 401 üretir. Geçerli istek `last_seen_at` alanını günceller; hatalı istek değiştirmez ve geçerli imzanın tekrar kaydını tüketmez.
+- Tekrar denetimi eşzamanlı istekler için mutex ile atomiktir; imzalar **6 dakika, son an dahil** bellekte tutulur. 16.384 canlı kayıt dolunca eskisini düşürmek yerine 503 ile reddeder. Süresi dolmuş kayıtlar sonraki isteklerde temizlenir. Önbellek süreç ömrüyle sınırlıdır; kalıcı güven kaydı değildir.
+- Yeni tahta kaydı için `TP_ACTIVATION_CODE` gerekir; boşken kayıt kapalıdır. Sabit boy SHA-256 özetleri `crypto/subtle.ConstantTimeCompare` ile karşılaştırılır; kod loglanmaz veya DB'ye yazılmaz ([Go belgesi](https://pkg.go.dev/crypto/subtle#ConstantTimeCompare)). İstekler `CF-Connecting-IP` başına dakikada 5 denemeyle sınırlıdır. IPv4-mapped IPv6 aynı kovadır; eksik/bozuk başlık ortak kova kullanır. `RemoteAddr` ve `X-Forwarded-For` kullanılmaz. Bu güven yalnız loopback dinleyicisi + Named Tunnel düzeni içindir ([Cloudflare başlık belgesi](https://developers.cloudflare.com/fundamentals/reference/http-headers/#cf-connecting-ip)). Bellekte IP'nin yalnız SHA-256 özeti tutulur, 4096 canlı kova sınırından sonra yeni kova açılmaz; IP loglanmaz/saklanmaz.
+- Sunucu kendi Ed25519 anahtarını `TP_DB` yanındaki `server_key.json` içinde **0600** saklar. İlk yazma fsync edilmiş geçici dosyanın atomik hard link yayınıdır; eşzamanlı başlangıç mevcut anahtarı değiştiremez. Yeniden başlatmada aynı anahtar yüklenir. Bozuk dosya, sembolik bağ, Linux'ta farklı izin veya DB hatasında sunucu başlamaz; sessiz anahtar yenileme yoktur.
+
 ## 4. Lease
 
 - Lease yalnız tahtanın **sahip cihazlarından** birine verilir. Aynı anda tek lease; ikinci sahip cihaz bağlanınca ilki düşer ve bilgilendirilir.

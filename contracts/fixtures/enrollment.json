@@ -1,0 +1,12 @@
+[
+  {"name":"request","kind":"request","valid":true,"value":{"activationCode":"fixture-only-code","publicKey":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","name":"Akıllı Tahta"}},
+  {"name":"response","kind":"response","valid":true,"value":{"boardId":"0000000000000000000000000000000000000000000000000000000000000000","serverPublicKey":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"}},
+  {"name":"missing code","kind":"request","valid":false,"value":{"publicKey":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","name":"Board"}},
+  {"name":"empty name","kind":"request","valid":false,"value":{"activationCode":"fixture-only-code","publicKey":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","name":""}},
+  {"name":"short key","kind":"request","valid":false,"value":{"activationCode":"fixture-only-code","publicKey":"AA","name":"Board"}},
+  {"name":"noncanonical key","kind":"request","valid":false,"value":{"activationCode":"fixture-only-code","publicKey":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB","name":"Board"}},
+  {"name":"extra field","kind":"request","valid":false,"value":{"activationCode":"fixture-only-code","publicKey":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","name":"Board","admin":true}},
+  {"name":"wrong case","kind":"request","valid":false,"value":{"ActivationCode":"fixture-only-code","publicKey":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","name":"Board"}},
+  {"name":"short id","kind":"response","valid":false,"value":{"boardId":"board","serverPublicKey":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"}},
+  {"name":"missing server key","kind":"response","valid":false,"value":{"boardId":"0000000000000000000000000000000000000000000000000000000000000000"}}
+]

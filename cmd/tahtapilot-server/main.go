@@ -25,9 +25,15 @@ func main() {
 		os.Exit(2)
 	}
 
+	app, err := server.New(cfg, log, nil)
+	if err != nil {
+		log.Error("initialize server", "err", err)
+		os.Exit(2)
+	}
+	defer func() { _ = app.Close() }()
 	srv := &http.Server{
 		Addr:              cfg.Listen,
-		Handler:           server.New(cfg, log, nil).Handler(),
+		Handler:           app.Handler(),
 		ReadHeaderTimeout: 10 * time.Second,
 		// No WriteTimeout: long-poll and probe/hold keep responses open by design.
 		IdleTimeout: 120 * time.Second,

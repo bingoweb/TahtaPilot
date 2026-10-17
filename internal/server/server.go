@@ -10,29 +10,52 @@
 package server
 
 import (
+	"context"
+	"database/sql"
 	"encoding/json"
 	"log/slog"
 	"net/http"
 	"time"
 
 	"github.com/taylansoylu/tahtapilot/internal/config"
+	"github.com/taylansoylu/tahtapilot/internal/identity"
+	"github.com/taylansoylu/tahtapilot/internal/server/store"
 	"github.com/taylansoylu/tahtapilot/internal/version"
 )
 
 // Server wires HTTP routes to their handlers.
 type Server struct {
-	cfg config.Server
-	log *slog.Logger
-	now func() time.Time
+	cfg  config.Server
+	log  *slog.Logger
+	now  func() time.Time
+	db   *sql.DB
+	key  *identity.Identity
+	auth boardAuthState
 }
 
 // New constructs a Server. now may be nil (time.Now).
-func New(cfg config.Server, log *slog.Logger, now func() time.Time) *Server {
+func New(cfg config.Server, log *slog.Logger, now func() time.Time) (*Server, error) {
 	if now == nil {
 		now = time.Now
 	}
-	return &Server{cfg: cfg, log: log, now: now}
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	db, err := store.Open(ctx, cfg.DBPath)
+	if err != nil {
+		return nil, err
+	}
+	key, err := loadServerKey(cfg.DBPath, now())
+	if err != nil {
+		_ = db.Close()
+		return nil, err
+	}
+	return &Server{cfg: cfg, log: log, now: now, db: db, key: key, auth: boardAuthState{
+		seen: make(map[replayKey]time.Time), attempts: make(map[[32]byte]enrollWindow),
+	}}, nil
 }
+
+// Close releases the database after HTTP shutdown.
+func (s *Server) Close() error { return s.db.Close() }
 
 // Handler returns the root HTTP handler.
 func (s *Server) Handler() http.Handler {
@@ -45,10 +68,10 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /v1/probe/ws", s.handleProbeWS)
 
 	// Faz 1: board API (signed requests, docs/SECURITY.md §3).
-	mux.HandleFunc("POST /v1/board/enroll", notImplemented(1))
-	mux.HandleFunc("POST /v1/board/invite", notImplemented(1))
-	mux.HandleFunc("GET /v1/board/poll", notImplemented(1))
-	mux.HandleFunc("POST /v1/board/events", notImplemented(1))
+	mux.HandleFunc("POST /v1/board/enroll", s.handleEnroll)
+	mux.Handle("POST /v1/board/invite", s.withBoardAuth(notImplemented(1)))
+	mux.Handle("GET /v1/board/poll", s.withBoardAuth(notImplemented(1)))
+	mux.Handle("POST /v1/board/events", s.withBoardAuth(notImplemented(1)))
 
 	// Faz 1: phone API.
 	mux.HandleFunc("POST /v1/pair/redeem", notImplemented(1))

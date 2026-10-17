@@ -110,5 +110,5 @@ Tüm yapılandırma ortam değişkeniyle (`internal/config`). Önek `TP_`.
 | `TP_POLL_HOLD` | server | `25s` (Kapı 0 ölçümüne göre ayarlanır) |
 | `TP_STATE_DIR` | board | `$STATE_DIRECTORY` veya `./var/board` |
 | `TP_IPC_SOCKET` | board, sahne | `/run/tahtapilot/sahne.sock` (Linux), `./var/sahne.sock` (diğer) |
-| `TP_ACTIVATION_CODE` | board | — |
+| `TP_ACTIVATION_CODE` | server, board | Boş: sunucuda yeni kayıt kapalı; geliştirici tarafından sağlanır |
 | `TP_BOARD_NAME` | board | `Akıllı Tahta` |

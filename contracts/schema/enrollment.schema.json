@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "enrollment.schema.json",
+  "oneOf": [{ "$ref": "#/$defs/request" }, { "$ref": "#/$defs/response" }],
+  "$defs": {
+    "publicKey": { "type": "string", "pattern": "^[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$" },
+    "request": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["activationCode", "publicKey", "name"],
+      "properties": {
+        "activationCode": { "type": "string", "minLength": 1, "maxLength": 256 },
+        "publicKey": { "$ref": "#/$defs/publicKey" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 128 }
+      }
+    },
+    "response": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["boardId", "serverPublicKey"],
+      "properties": {
+        "boardId": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+        "serverPublicKey": { "$ref": "#/$defs/publicKey" }
+      }
+    }
+  }
+}

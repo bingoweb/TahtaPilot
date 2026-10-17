@@ -15,7 +15,7 @@
 - [x] **0.7a** — pdf.js deneme sayfası, Sahne geliştirme menüsü, gömülü worker/kaynaklar, 19 geçiş ölçümü ve saha paketi hazır (ROADMAP Adım 0.7, yalnız ajan kısmı; 0.7b kullanıcı ölçümü bekliyor).
 - [x] **0.8** — Tek ayarsız saha uygulaması ve tek rapor; gerçek Debian 12/X11/WebKit açılışı, 20 sayfa/19 geçiş ve boş profilde Masaüstü'ne otomatik kayıt doğrulandı. Kullanıcıya yalnız tek `.deb` verilir; gerçek ETAP oturumu 0.8b'de beklenir.
 - [x] **1.1** — Sunucu veri katmanı: WAL, gömülü sıralı migration, altı tablo ve ilişki kuralları; Windows ve yetkisiz Debian 12 testleri geçti (Kapı 0 beklerken izinli ön çalışma).
-- [ ] **1.2** — Tahta kaydı ve imza doğrulama (Kapı 0 beklerken izinli).
+- [x] **1.2** — Tahta kaydı ve imza doğrulama: kalıcı kayıt/anahtar, Ed25519 middleware, 6 dk atomik replay önbelleği ve Cloudflare IP hız sınırı; Windows ve yetkisiz Debian 12 testleri geçti (Kapı 0 beklerken izinli).
 - [ ] **1.3** — Tahta enroll istemcisi (Kapı 0 beklerken izinli).
 - ⛔ **Kapı 0** — kullanıcı onayı olmadan aşağısı başlamaz.
 - [ ] 1.4 → 1.14 (ROADMAP Faz 1 sırasıyla; Kapı 0 onayından sonra bu listeye tek tek açılır).
@@ -39,6 +39,15 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-10-17 — Adım 1.2 tamamlandı: tahta kaydı ve imza doğrulama (Codex)
+- `POST /v1/board/enroll`: ortak JSON sözleşmesine göre aktivasyon kodu/açık anahtar/ad; kodun SHA-256 özetleri sabit-zaman karşılaştırılır. Kayıt SQLite'a yazıldıktan sonra `boardId` ve sunucu açık anahtarı döner. Aynı açık anahtarla yeniden deneme/yeniden başlatma aynı kimliği ve sunucu anahtarını korur; önceki ad/kayıt zamanı değişmez. Kod veya özel anahtar yanıtlanmaz/loglanmaz. Boş `TP_ACTIVATION_CODE` yeni kaydı kapatır; örnek env dosyası boş bırakıldı.
+- `server.New` artık DB ve anahtarı açar, hata döndürür; main başarıdan sonra HTTP'yi başlatır ve kapanışta DB'yi kapatır. Sunucu anahtarı `TP_DB` yanındaki `server_key.json` içinde 0600; fsync edilmiş geçici dosya hard link ile mevcut anahtarın üzerine yazmadan yayımlanır. Eşzamanlı 8 açılış aynı anahtarı aldı. Bozuk anahtar, sembolik bağ ve Linux'ta hatalı izinler reddedilir.
+- `invite`, `poll`, `events` uçları `internal/reqsign.Verify` ile korunur. Metot, escape edilmiş yol + ham query ve gövde baytları doğrulanır; sonraki işleyici gövdeyi ve kayıtlı tahta bağlamını alır. İmzasız/yanlış/±181 sn/tekrar 401; ±180 sn kabul edilir. Hatalı istek `last_seen_at` veya replay kaydı oluşturmaz. İşleyiciler geçerli imzadan sonra halen 501; long-poll/davet/telefon özelliği eklenmedi.
+- Replay anahtarı `(board, sayısal TIME, ham imza)`; saat yazımı ve base64 padding-bit takma gösterimleri denetimi aşamaz. Mutex ile eşzamanlı 16 aynı isteğin yalnız biri geçti. 6 dakika son an dahil tutulur; 16.384 canlı kayıtta eskisini düşürmek yerine 503. Kayıt denemesi `CF-Connecting-IP` başına 5/dk; IPv4-mapped IPv6 normalize edilir, XFF/RemoteAddr kullanılmaz, eksik/bozuk CF başlığı ortak kova. IP yalnız geçici hash anahtarıdır; 4096 canlı kova sınırı vardır.
+- Önce sözleşme ve kırmızı testler, sonra kod: `contracts/schema/enrollment.schema.json`, ortak 10 kabul/ret örneği, Go + TS tipleri/parser'ları. TS ayrıca prototipten devralınan alanları reddeder (regresyon önce kırmızı, sonra yeşil). Mevcut intent/state zarfı ve korumalı invalid fixture'lar değiştirilmedi; ortak HTTP örnekleri iki dilde ayrı test edilir. PROTOCOL/SECURITY/ARCHITECTURE ve sözleşme belgesi güncellendi.
+- Windows sunucu testleri **17 ana / 18 alt test**; CGO'suz Linux/amd64 gerçek test binary'si ağsız temiz `debian:12-slim` container'ında uid 65534 ile **18 ana / 20 alt test PASS** (ek Linux izin/symlink kontrolleri dahil). HTTP üzerinden kayıt, yeniden başlatma, gövde/query değişikliği, gövde sınırları, hız sınırı/pencere sıfırlama, cache doluluğu/TTL ve anahtar gizliliği kapsanır. TS protokol paketi **31 test** geçti. `CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go vet ./...` ve gerçek sunucu derlemesi temiz. Tam `pnpm check` (cargo dahil) → **Hepsi geçti.**
+- Geliştirici testidir; VPS/Cloudflare/ETAP değişikliği yapılmadı. Yeni runtime bağımlılığı, port veya saha paketi eklenmedi. Korumalı dosyalar, Cargo.lock ve kabul edilmiş glib risk notu değişmedi. **Sıradaki ajan işi 1.3 — tahta enroll istemcisi**; Faz 0/Kapı 0 ve tek uygulamanın 0.8b saha raporu halen açık.
 
 ### 2026-10-17 — Adım 1.1 tamamlandı: sunucu veri katmanı (Codex)
 - `internal/server/store/`: `Open(ctx, path)` kalıcı SQLite dosyasını açar, üst dizin/dosyayı oluşturur, WAL modunu doğrular ve gömülü `0001_init.sql` şemasını kurar. Şema yalnız ROADMAP'teki `boards`, `devices`, `invites`, `pairings`, `leases`, `queue` tablolarıdır. Öğrenci/IP/materyal içeriği kolonu ve ORM yoktur. HTTP uçlarına bağlama sonraki adımdadır.
