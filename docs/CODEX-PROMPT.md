@@ -1,8 +1,18 @@
 # Codex görev metinleri
 
-Codex'e her yeni görevde aşağıdakilerden birini yapıştır. `AGENTS.md` Codex tarafından otomatik okunur; bu metinler yalnız görevi seçer.
+## En kısa yol (günlük kullanım)
 
-## Sıradaki adımı yap (günlük kullanım)
+Codex'e yalnız şunu yaz:
+
+```
+TahtaPilot'a devam et
+```
+
+Codex `AGENTS.md` → **DEVAM PROTOKOLÜ**'nü uygular: depoyu günceller, `docs/STATUS.md` → "Ajan kuyruğu"ndaki ilk işi yapar, test eder, commit'ler, Gitea ve GitHub'a gönderir ve rapor verir. Codex başka bir klasörde açıksa bile `tahtapilot-devam` skill'i onu projeye yönlendirir.
+
+Aşağıdakiler yalnız özel durumlar içindir.
+
+## Sıradaki adımı yap (uzun hali)
 
 ```
 docs/STATUS.md'deki "Sıradaki adım"ı uygula.

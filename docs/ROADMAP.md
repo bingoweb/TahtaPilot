@@ -79,6 +79,9 @@ Adım şablonu: **Dosyalar** (dokunulacak yerler) · **Yap** · **Yapma** · **V
 - **Yapma:** pdf.js'i CDN'den yükleme (AGENTS.md §6.12).
 - **Kabul [~]:** 20 sayfalık PDF'te sayfa geçişi < 300 ms.
 
+### Kapı 0 beklerken izinli ön çalışma
+Saha sonuçları gelene kadar ajan boş kalmasın diye **yalnız** Faz 1'in sahadan bağımsız Adım 1.1, 1.2 ve 1.3'ü yapılabilir. Bunlar ağ ölçümüne ve pencere kararına bağlı değildir. Başka hiçbir Faz 1 adımı Kapı 0 onayından önce başlamaz.
+
 ### Kapı 0
 1. **Ağ:** Adım 0.4 kabulü.
 2. **Pencere:** Adım 0.6 kabulü.

@@ -6,6 +6,42 @@ Kuralın değişmesi gerekiyorsa önce bir ADR yaz (`docs/adr/`), kullanıcı on
 
 ---
 
+## DEVAM PROTOKOLÜ (önce bunu oku)
+
+Kullanıcı **"TahtaPilot'a devam et"**, **"devam et"**, **"sıradaki adım"** veya benzerini söylediğinde soru sormadan aşağıdaki sırayı **birebir** uygula. Bir mesajda **tek kuyruk öğesi** yapılır, sonra durulur ve rapor verilir.
+
+**Depo bilgisi**
+
+| | |
+|---|---|
+| Yerel klasör | `C:\Users\tayla\Repos\TahtaPilot` |
+| `origin` (ana) | Yerel Gitea: `http://127.0.0.1:3000/taylan/TahtaPilot.git` |
+| `github` (yansı) | `https://github.com/bingoweb/TahtaPilot.git` (private) |
+| Dal | `main` (çalışma). `legacy/v0.1` ve `v0.1-legacy` etiketi eski sürümdür; **dokunma**. |
+| Commit kimliği | Repo yerel ayarı: `Taylan Soylu <6751394+bingoweb@users.noreply.github.com>`. Değiştirme (GitHub gizli e-posta korumasına takılır). |
+
+**Sıra**
+
+1. **Konum:** Çalışma klasörü yukarıdaki değilse oraya geç.
+2. **Senkron:** `git fetch origin` ve `git fetch github`.
+   - Çalışma ağacı kirliyse: `docs/STATUS.md` → "Devam eden" satırına bak. Değişiklikler oradaki öğeye aitse o öğeye **devam et**; değilse hiçbir şeyi silme, **dur ve sor**.
+   - `git pull --ff-only origin main`. Hızlı ileri alınamıyorsa veya `github/main` ile `origin/main` ayrışmışsa **dur ve sor**. Asla `--force`, `reset --hard`, `rebase` yapma.
+3. **Ortam:** `node_modules` yoksa `pnpm install`. Sonra `pnpm check --fast`. Başlangıçta kırmızıysa bu mesajın görevi onu düzeltmektir (kuyruğa dokunma).
+4. **Seç:** `docs/STATUS.md` → **"Ajan kuyruğu"**ndaki ilk `[ ]` öğe. Önce STATUS'ta "Devam eden: <öğe>" satırını yaz.
+5. **Uygula:** `docs/ROADMAP.md`'de o adımın **Dosyalar / Yap / Yapma / Varlıklar / Kabul** maddelerine birebir uy. Önce test, sonra kod.
+6. **Doğrula:** tam `pnpm check` → son satır "Hepsi geçti." olmalı.
+7. **Kaydet:** STATUS'ta öğeyi `[x]` (sahada kanıt gerekiyorsa `[~]` + "Kullanıcı kuyruğu"na iş ekle), kanıtı Günlük'e yaz, "Devam eden" satırını temizle. ROADMAP'te adımın kutusunu işaretle.
+8. **Commit:** tek commit, §8 biçimiyle.
+9. **Push:** `git push origin main`, ardından `git push github main`. (Kullanıcının kalıcı onayı var: her tamamlanan öğeden sonra iki remote'a push.) Asla zorla push. Hata olursa bir kez dene, olmazsa raporda yaz.
+10. **Rapor (Türkçe, kısa):** yapılan öğe · değişen dosyalar · `pnpm check` sonucu · push durumu · sıradaki kuyruk öğesi · kullanıcıdan beklenen (varsa).
+
+**Durma koşulları** (raporla ve bekle):
+- Ajan kuyruğu boş: kalan her şey kullanıcı işi veya kapı onayı. Raporda kullanıcı kuyruğunu madde madde ver.
+- Bir sonraki iş yeni faza geçiyor ve kapı kullanıcı tarafından onaylanmadı.
+- Bir değişmez kararı (§2) etkileyen bir durum çıktı.
+
+---
+
 ## 0. Her oturumun başında (zorunlu okuma sırası)
 
 1. `AGENTS.md` (bu dosya) — tamamı.
@@ -132,7 +168,7 @@ docs/                    Mimari, protokol, güvenlik, UX, yol haritası, durum, 
 8. Başarısız komutu "başarılı" gösterme. Telefon UI'ı yalnız `ack.ok=true` ve gelen `state` ile güncellenir (iyimser güncelleme yalnız `docs/PROTOCOL.md` §6'daki niyetlerde).
 9. `legacy/v0.1` dalındaki .NET/Avalonia koduna geri dönme veya ondan kopyalama. Kural ve test fikirleri `docs/` içinde zaten taşındı.
 10. Gizli anahtar, token, `.env` dosyası commit etme. Örnek yapılandırma `*.example` adıyla.
-11. Kullanıcı açıkça istemedikçe `git push`, force push, tarih yeniden yazma yapma.
+11. Force push, tarih yeniden yazma, `reset --hard`, dal silme yapma. Normal push yalnız DEVAM PROTOKOLÜ madde 9'daki gibi.
 12. Tahtanın Cloudflare dışında bir hosta (GitHub, npm, CDN, Google Fonts, harita, analitik) bağlanmasını gerektiren bir şey ekleme. Tahta tarafındaki tüm varlıklar (font, pdf.js worker, ikon) pakete gömülür.
 13. TLS sertifika pinning veya özel CA doğrulaması ekleme; sistem güven deposunu kullan (MEB kök sertifikası orada).
 14. Edge Worker'a mantık ekleme (bkz. §3 Cloudflare).
@@ -187,4 +223,4 @@ Bu repo **OpenAI Codex** ile geliştirilir. Codex bu dosyayı otomatik okur; aş
 5. **Platform:** Geliştirme makinesi Windows'tur, hedef Pardus (Linux). Linux'a özel kod `_linux.go` dosyalarında; `GOOS=linux go vet ./...` ile de derlendiğini doğrula.
 6. **Saha işleri:** VPS, Cloudflare, gerçek tahta gerektiren her şey kullanıcıya aittir. Hazırlık dosyalarını yaz, komutu kullanıcıya bırak, adımı `[~]` işaretle.
 7. **Bitirirken yanıtın:** hangi adım, değişen dosyalar, `pnpm check` sonucu, `docs/STATUS.md`'de yazdığın sıradaki adım. Kısa.
-8. **Git:** adım başına tek commit (§8). `push` yalnız kullanıcı isterse.
+8. **Git:** adım başına tek commit (§8); push DEVAM PROTOKOLÜ madde 9'a göre.

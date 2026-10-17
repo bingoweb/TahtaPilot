@@ -23,3 +23,6 @@ tools/etap-spike/rapor*.md
 .vite/
 .DS_Store
 Thumbs.db
+
+# Field tool binaries (built by tools/etap-spike/build-netprobe.mjs)
+tools/etap-spike/dist/
