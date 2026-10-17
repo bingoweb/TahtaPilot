@@ -85,7 +85,7 @@ Adım şablonu: **Dosyalar** (dokunulacak yerler) · **Yap** · **Yapma** · **V
 - **Kabul [~]:** 20 sayfalık PDF'te sayfa geçişi < 300 ms.
 
 ### Adım 0.8 — Tek uygulamada ayarsız saha testleri [x]
-- **Kullanıcı önceliği:** Ayrı saha paketleri ve elle doldurulan kartlar yerine tek uygulama, test düğmeleri ve otomatik tek rapor. Bundan sonraki saha testleri de aynı merkeze eklenir.
+- **Kullanıcı kararı (onaylandı, denetim 2026-10-17-03; kalıcı kural AGENTS §6.19):** Ayrı saha paketleri ve elle doldurulan kartlar yerine tek uygulama, test düğmeleri ve otomatik tek rapor. Bundan sonraki saha testleri de aynı merkeze eklenir.
 - **Dosyalar:** `apps/sahne/src/dev/FieldCenter.tsx`, `FieldStage.tsx`, `AutoPdf.tsx`, rapor/kanıt modelleri; Rust'ta yalnız sabit Go yardımcısı, pencere ve rapor dosyası köprüsü; `internal/fieldtests/`; `tools/etap-spike/saha/` ve tek `.deb` üretimi.
 - **Yap:** Ortam/model/tarih otomatik; gömülü hedefler ve 20 sayfalık PDF; ağ/pencere/dokunmatik/PDF düğmeleri; her aşamada Masaüstü'ne aynı rapor. Fiziksel/görsel adımlar yalnız uygulama içindeki kısa kontrollerle kaydedilir.
 - **Yapma:** Kullanıcıdan URL/token/ayar, örnek PDF, terminal komutu veya Markdown tablosu isteme. Eksik/sahte/fare kanıtını saha kabulü sayma. Başka projenin sunucusunu TahtaPilot backend'i olarak kullanma.

@@ -175,6 +175,8 @@ docs/                    Mimari, protokol, güvenlik, UX, yol haritası, durum, 
 15. **Koruma altındaki dosyalar**ı kullanıcı açıkça istemedikçe değiştirme: `AGENTS.md`, `docs/adr/*`, `docs/AUDIT.md`, `scripts/guards.mjs`, `scripts/check.mjs`, `scripts/audit.mjs`, `scripts/validate-contracts.mjs`, `packages/assets/{icons,illustrations,brand,animations}/*`, `packages/assets/src/assets.test.ts`, `contracts/fixtures/invalid/*`. Bir kural seni engelliyorsa kuralı gevşetme; dur ve `docs/STATUS.md` → "Açık sorular"a yaz.
 16. `audit/*` git etiketlerini oluşturma, taşıma, silme. Bunlar dış denetçinin işaretleridir (`docs/AUDIT.md`).
 17. Repo içindeki komutları (pnpm, git, go, cargo, node) **yalnız kendi masaüstü kullanıcı oturumunda** çalıştır. SYSTEM veya bir hizmet hesabıyla çalışan araçlar (ör. Talvora MCP'nin komut çalıştırma araçları, zamanlanmış görevler) üzerinden çalıştırma: dosya sahipliği ve izinler bozulur (denetim 2026-10-17-02).
+18. **Altyapı yalnız okunur.** VPS, Cloudflare (Tunnel, DNS, Worker), Hostinger, Gitea/GitHub ayarları gibi altyapıyı Talvora veya başka araçla **okuyabilirsin**; **değiştiremezsin**: servis başlatma/durdurma, dosya yazma, DNS/Tunnel/Worker değişikliği, dağıtım (deploy), kullanıcı/anahtar oluşturma yok. Değişiklik gerekiyorsa hazırlık dosyasını repoya yaz ve `docs/STATUS.md` → "Kullanıcı kuyruğu"na tek satır ekle (kullanıcı kararı, denetim 2026-10-17-03).
+19. **Saha testleri tek tık.** Kullanıcıya verilen her saha testi tek uygulamada, tek düğmeyle çalışır ve sonucu otomatik tek rapora yazar. Terminal komutu, ayar/URL/token girişi, örnek dosya hazırlatma veya elle doldurulacak belge isteme; yeni testler mevcut saha merkezine eklenir (kullanıcı kararı, ROADMAP Adım 0.8).
 
 ---
 
@@ -224,6 +226,6 @@ Bu repo **OpenAI Codex** ile geliştirilir. Codex bu dosyayı otomatik okur; aş
 3. **Döngü içinde** `pnpm check --fast`; görevi bitirmeden önce tam `pnpm check`. Çıktının son satırı "Hepsi geçti." değilse görev bitmemiştir.
 4. **Ağ kısıtı:** Codex ortamında ağ kapalı olabilir. Bağımlılık eklemek gerekiyorsa ve ağ yoksa dur, `docs/STATUS.md` → "Açık sorular"a hangi paketin neden gerektiğini yaz; uydurma sürüm numarası yazma.
 5. **Platform:** Geliştirme makinesi Windows'tur, hedef Pardus (Linux). Linux'a özel kod `_linux.go` dosyalarında; `GOOS=linux go vet ./...` ile de derlendiğini doğrula.
-6. **Saha işleri:** VPS, Cloudflare, gerçek tahta gerektiren her şey kullanıcıya aittir. Hazırlık dosyalarını yaz, komutu kullanıcıya bırak, adımı `[~]` işaretle.
+6. **Saha işleri:** VPS, Cloudflare, gerçek tahta gerektiren her **değişiklik** kullanıcıya aittir (okuma serbest, §6.18). Hazırlık dosyalarını yaz, kullanıcıya tek tıklık iş bırak (§6.19), adımı `[~]` işaretle.
 7. **Bitirirken yanıtın:** hangi adım, değişen dosyalar, `pnpm check` sonucu, `docs/STATUS.md`'de yazdığın sıradaki adım. Kısa.
 8. **Git:** adım başına tek commit (§8); push DEVAM PROTOKOLÜ madde 9'a göre.
