@@ -60,6 +60,10 @@ Adım 1.2 uygulaması:
 - Bu yüzden TLS gizlilik ve bütünlük için **yeterli sayılmaz**: tahta istekleri Ed25519 ile imzalı (§3), sunucunun tahtaya yanıtları sunucu anahtarıyla imzalı (Faz 1; sunucu açık anahtarı enroll yanıtında alınır ve diske yazılır).
 - Proxy'nin görebileceği şeyler: ders materyali, niyet tipleri. Göremeyeceği/değiştiremeyeceği: imzalı zarfların içeriği (değiştirirse imza bozulur).
 
+Adım 1.3 tahta istemcisi, enroll yanıtındaki `boardId` değerinin kendi kalıcı açık anahtarının SHA-256 özeti olduğunu ve sunucu açık anahtarının ortak sözleşmeye uyduğunu kontrol eder. `server_key.json` içinde yalnız bu iki açık alan bulunur; aktivasyon kodu ve özel anahtar yazılmaz. Linux'ta kayıt dosyası 0600 olmalı ve normal dosya olmalıdır; sembolik bağ, bozuk kayıt veya kayıp/uyuşmayan yerel kimlik hatadır. Böyle bir hata otomatik yeniden kayıt veya güven anahtarı değişimi başlatmaz.
+
+Kayıttan önce seçilen sağlık yanıtı TahtaPilot ürün işaretini taşımalıdır; bu kontrol kriptografik sunucu doğrulaması yerine geçmez. İstekler yönlendirme izlemez; URL içinde kullanıcı bilgisi, yol, query veya fragment kabul edilmez. HTTP yalnız geliştirme loopback adreslerinde mümkündür. TLS sertifika denetimi sistem güven deposundadır; pinning/özel CA/denetimi kapatan kod eklenmedi. Kayıt için sağlık yoklaması ve POST toplam 10 sn ile, yanıtlar 4096 bayt ile sınırlıdır. Upstream hata gövdeleri koda/loga yansıtılmaz; kodu geri yansıtan bir hata yanıtı da kimlik bilgisini sızdırmaz. HTTP yönlendirmelerinin engellenmesi standart `ErrUseLastResponse` davranışını kullanır ([Go HTTP istemcisi](https://pkg.go.dev/net/http#Client)).
+
 ## 5. Hizmet ↔ kabuk
 
 - `/run/tahtapilot/sahne.sock`, sahibi hizmet, mod `0666`. Kabuk bilinmeyen masaüstü kullanıcısı olarak çalıştığı için dosya izni kapı **olamaz**; kapı aşağıdaki kontroldür.

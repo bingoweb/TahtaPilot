@@ -2,12 +2,16 @@ package board
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"net/url"
 	"sync"
 	"time"
+
+	"github.com/taylansoylu/tahtapilot/internal/config"
 )
 
 // EndpointSelector picks the first healthy server URL from a priority-ordered
@@ -25,10 +29,16 @@ func NewEndpointSelector(urls []*url.URL, client *http.Client) *EndpointSelector
 	if len(urls) == 0 {
 		panic("board: empty endpoint list")
 	}
-	if client == nil {
-		client = &http.Client{Timeout: 10 * time.Second}
+	safe := http.Client{Timeout: 10 * time.Second}
+	if client != nil {
+		safe = *client
 	}
-	return &EndpointSelector{urls: urls, client: client, current: -1}
+	if safe.Timeout <= 0 {
+		safe.Timeout = 10 * time.Second
+	}
+	// Neither a probe nor a credential-bearing POST may leave the configured origin.
+	safe.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	return &EndpointSelector{urls: urls, client: &safe, current: -1}
 }
 
 // ErrNoEndpoint means no configured endpoint answered /healthz.
@@ -38,6 +48,10 @@ var ErrNoEndpoint = errors.New("no healthy server endpoint")
 func (s *EndpointSelector) Select(ctx context.Context) (*url.URL, error) {
 	var errs []error
 	for i, u := range s.urls {
+		if u == nil {
+			errs = append(errs, fmt.Errorf("nil server endpoint"))
+			continue
+		}
 		if err := s.healthy(ctx, u); err != nil {
 			errs = append(errs, fmt.Errorf("%s: %w", u.Host, err))
 			continue
@@ -71,7 +85,11 @@ func (s *EndpointSelector) IsPreferred() bool {
 }
 
 func (s *EndpointSelector) healthy(ctx context.Context, u *url.URL) error {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String()+"/healthz", nil)
+	target, err := endpointRequestURL(u, "/healthz")
+	if err != nil {
+		return err
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, target, nil)
 	if err != nil {
 		return err
 	}
@@ -83,5 +101,31 @@ func (s *EndpointSelector) healthy(ctx context.Context, u *url.URL) error {
 	if res.StatusCode != http.StatusOK {
 		return fmt.Errorf("status %d", res.StatusCode)
 	}
+	data, err := io.ReadAll(io.LimitReader(res.Body, 4097))
+	if err != nil {
+		return fmt.Errorf("read server health: %w", err)
+	}
+	if len(data) > 4096 {
+		return fmt.Errorf("server health response too large")
+	}
+	var health struct {
+		OK      bool   `json:"ok"`
+		Product string `json:"product"`
+	}
+	if err := json.Unmarshal(data, &health); err != nil || !health.OK || health.Product != "tahtapilot" {
+		return fmt.Errorf("server health is not TahtaPilot")
+	}
 	return nil
+}
+
+func endpointRequestURL(u *url.URL, route string) (string, error) {
+	if u == nil || u.User != nil || u.RawQuery != "" || u.Fragment != "" || u.Path != "" || u.RawPath != "" || u.Opaque != "" {
+		return "", fmt.Errorf("invalid server endpoint")
+	}
+	if _, err := config.ParseServerURLs(u.String()); err != nil {
+		return "", fmt.Errorf("invalid server endpoint")
+	}
+	target := *u
+	target.Path = route
+	return target.String(), nil
 }

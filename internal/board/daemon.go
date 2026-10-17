@@ -12,11 +12,9 @@ package board
 import (
 	"context"
 	"log/slog"
-	"path/filepath"
 	"time"
 
 	"github.com/taylansoylu/tahtapilot/internal/config"
-	"github.com/taylansoylu/tahtapilot/internal/identity"
 )
 
 // ReprobeInterval is how often a fallback endpoint re-tries the preferred one (ADR 0006).
@@ -30,11 +28,19 @@ type Daemon struct {
 
 // Run blocks until ctx is cancelled.
 func (d *Daemon) Run(ctx context.Context) error {
-	id, created, err := identity.LoadOrCreate(filepath.Join(d.Cfg.StateDir, "identity.json"), time.Now())
+	endpoints := NewEndpointSelector(d.Cfg.ServerURLs, nil)
+	enrolled, err := Enroll(ctx, d.Cfg, endpoints)
 	if err != nil {
+		if ctx.Err() != nil {
+			return nil
+		}
 		return err
 	}
-	d.Log.Info("board identity ready", "fingerprint", id.Fingerprint(), "created", created)
+	d.Log.Info("board enrollment ready", "fingerprint", enrolled.BoardID[:8])
+	if endpoints.Current() == nil {
+		d.selectEndpoint(ctx, endpoints)
+	}
+	ctx, cancel := context.WithCancel(ctx)
 
 	policy := PeerPolicy(DenyAll)
 	if d.Cfg.Dev {
@@ -47,17 +53,16 @@ func (d *Daemon) Run(ctx context.Context) error {
 		BoardName: d.Cfg.BoardName,
 		Log:       d.Log,
 	}
+	ipcDone := make(chan struct{})
 	go func() {
+		defer close(ipcDone)
 		if err := ipc.Serve(ctx); err != nil {
 			d.Log.Error("ipc server stopped", "err", err)
 		}
 	}()
+	defer func() { cancel(); <-ipcDone }()
 
-	endpoints := NewEndpointSelector(d.Cfg.ServerURLs, nil)
-	d.selectEndpoint(ctx, endpoints)
-
-	// TODO(faz-1): enroll (identity is already on disk), then run the
-	// LongPoll transport loop: Receive -> lease check -> ipc.Send(intent),
+	// TODO(faz-1): run the LongPoll transport loop: Receive -> lease check -> ipc.Send(intent),
 	// shell "out" frames -> Transport.Send. Reply shell_offline when
 	// !ipc.Connected().
 

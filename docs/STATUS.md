@@ -16,7 +16,7 @@
 - [x] **0.8** — Tek ayarsız saha uygulaması ve tek rapor; gerçek Debian 12/X11/WebKit açılışı, 20 sayfa/19 geçiş ve boş profilde Masaüstü'ne otomatik kayıt doğrulandı. Kullanıcıya yalnız tek `.deb` verilir; gerçek ETAP oturumu 0.8b'de beklenir.
 - [x] **1.1** — Sunucu veri katmanı: WAL, gömülü sıralı migration, altı tablo ve ilişki kuralları; Windows ve yetkisiz Debian 12 testleri geçti (Kapı 0 beklerken izinli ön çalışma).
 - [x] **1.2** — Tahta kaydı ve imza doğrulama: kalıcı kayıt/anahtar, Ed25519 middleware, 6 dk atomik replay önbelleği ve Cloudflare IP hız sınırı; Windows ve yetkisiz Debian 12 testleri geçti (Kapı 0 beklerken izinli).
-- [ ] **1.3** — Tahta enroll istemcisi (Kapı 0 beklerken izinli).
+- [x] **1.3** — Tahta enroll istemcisi: kimlik önce diskte, kayıt yanıtı atomik/0600, yeniden açılışta POST yok, kesinti sonrası aynı anahtarla tekrar; daemon entegrasyonu ve yetkisiz Debian 12 testleri geçti (Kapı 0 beklerken izinli).
 - ⛔ **Kapı 0** — kullanıcı onayı olmadan aşağısı başlamaz.
 - [ ] 1.4 → 1.14 (ROADMAP Faz 1 sırasıyla; Kapı 0 onayından sonra bu listeye tek tek açılır).
 
@@ -39,6 +39,15 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-10-17 — Adım 1.3 tamamlandı: tahta kayıt istemcisi (Codex)
+- `internal/board/enroll.go`: ilk ağ kayıt isteğinden önce `identity.LoadOrCreate` kimliği kalıcı yazar. Mevcut ortak HTTP kayıt tipleriyle POST yapılır; yalnız 200 + JSON + geçerli ve yerel açık anahtarın SHA-256 özetiyle eşleşen `boardId` kabul edilir. `boardId` ve sunucu açık anahtarı `TP_STATE_DIR/server_key.json` içine mevcut atomik dosya yardımcısıyla 0600 yazıldıktan sonra başarı döner. Kod/özel anahtar bu kayıtta yoktur.
+- Geçerli kayıt yeniden açılışta, ağ veya aktivasyon kodu olmadan yüklenir ve enroll POST atlanır. Bozuk/uyuşmayan/aşırı büyük kayıt, kayıp/bozuk yerel kimlik ve Linux'ta yanlış izin veya symlink otomatik yenilenmez. Yanıt kaybı ve disk yazma hatası tamamlanmış kayıt sayılmaz; tekrar aynı kalıcı kimlikle yapılır. Sunucu hata gövdesi hata/log metnine alınmaz; kodu geri yansıtan 401 yanıtı da sızmaz.
+- `Daemon.Run` kayıt tamamlanınca IPC'yi başlatır; yalnız kısaltılmış kimlik loglanır. Hizmetin ikinci açılışı yeniden enroll etmez. Kayıt sırasında normal iptal temiz çıkıştır; IPC başladıktan sonra kapanışta döngünün bitmesi beklenir. Long-poll/lease/davet/telefon işlevi uygulanmadı.
+- Kayıt öncesi adres seçicisindeki HTTP 200 yanlış-pozitifliği testle yakalanıp düzeltildi: artık en çok 4096 bayt sağlık yanıtında `ok:true` + `product=tahtapilot` zorunlu. Başka uygulamaya aktivasyon POST'u gönderilmez. Sağlık/kayıt isteği yönlendirme izlemez; verilen istemci kopyalanır ve çağıranın ayarı değiştirilmez. Userinfo/yol/query/fragment içeren adres ve loopback dışı HTTP reddedilir. Sistem TLS güveni korunur; güvenilmeyen self-signed test sertifikası kabul edilmez. Uç nokta önceliği veya `TP_POLL_HOLD` değişmedi.
+- Önce kırmızı testler, sonra kod: ilk kayıt/çevrimdışı yeniden açılış; sunucu kaydı alıp bağlantıyı kapattıktan sonra aynı anahtarla tekrar; yerel yazma hatası; yanlış/bozuk kimlik-kayıt; 401/429/503, bozuk/ek alanlı/büyük/yanlış türde yanıt; deadline; yönlendirme ve kod gizliliği; daemon iki açılış/normal iptal. Sağlık ürünü ve redirect regresyonları da önce kırmızıydı. `pnpm check --fast` geçti; tam `pnpm check` (cargo dahil) → **Hepsi geçti.**
+- `CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go vet ./...` ve gerçek `tahtapilotd` derlemesi temiz. Aynı ayarlarla derlenen tahta test binary'si ağsız temiz `debian:12-slim` container'ında uid 65534 ile **19 ana / 28 alt test PASS**; Linux dosya izinleri/symlink kontrolleri dahil. Bu geliştirici kanıtıdır; ETAP/MEB saha kabulü değildir. Yeni bağımlılık, port veya ayrı saha uygulaması eklenmedi; mevcut HTTP sözleşmesi/fixture'lar ve korumalı dosyalar/Cargo.lock/glib risk notu değişmedi.
+- **Sıradaki durum: Kapı 0 bekleniyor.** Kapı öncesinde izinli 1.1–1.3 bitti; 1.4 ve sonrası açılmadı. Kullanıcı kuyruğu: bağımsız sunucu/Tunnel/Worker yayını (0.2/0.3), mevcut tek saha uygulamasının oluşturduğu tek 0.8b raporu, ardından Kapı 0 kararı. Kullanıcıya yeni ayar/komut/test paketi verilmedi.
 
 ### 2026-10-17 — Adım 1.2 tamamlandı: tahta kaydı ve imza doğrulama (Codex)
 - `POST /v1/board/enroll`: ortak JSON sözleşmesine göre aktivasyon kodu/açık anahtar/ad; kodun SHA-256 özetleri sabit-zaman karşılaştırılır. Kayıt SQLite'a yazıldıktan sonra `boardId` ve sunucu açık anahtarı döner. Aynı açık anahtarla yeniden deneme/yeniden başlatma aynı kimliği ve sunucu anahtarını korur; önceki ad/kayıt zamanı değişmez. Kod veya özel anahtar yanıtlanmaz/loglanmaz. Boş `TP_ACTIVATION_CODE` yeni kaydı kapatır; örnek env dosyası boş bırakıldı.

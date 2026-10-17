@@ -59,6 +59,10 @@ Telefon (yalnız mobil veri) ────────────▶ aynı iki a
 - **Yapmaz:** UI çizmez, reducer çalıştırmaz, gelen port açmaz.
 - Çalışma: `DynamicUser=yes`, `StateDirectory=tahtapilot`, `RuntimeDirectory=tahtapilot`.
 
+Adım 1.3'te açılış `Enroll` üzerinden geçer. İlk HTTP kayıt isteğinden önce `identity.json` kalıcıdır; başarılı yanıtın `boardId` ve `serverPublicKey` alanları aynı dizindeki `server_key.json` dosyasına 0600 ve atomik yazılır. Geçerli yerel kayıt varsa yeniden enroll yapılmaz; aktivasyon kodu veya ağ gerekmez. Kayıt yerel kimliğin açık anahtar özetiyle eşleşmelidir; bozuk/uyuşmayan kayıt sessizce yenilenmez. Ağ/disk hatası sonrası aynı kimlikle yeniden denenir. Daemon kayıt tamamlanınca IPC'yi açar; kapanışta IPC döngüsünün bitmesini bekler. Long-poll, davet ve lease sonraki adımlardadır.
+
+Uç nokta seçimi HTTP 200 yanında `ok:true` ve `product:"tahtapilot"` ister; 4096 bayttan büyük/bozuk yanıtı veya başka uygulamayı kabul etmez. Yalnız yapılandırılmış kök adresler kullanılır; kayıt ve sağlık istekleri HTTP yönlendirmelerini izlemez. Sistem TLS güveni korunur. Kaydedilmiş kimlikle yeniden açılışta yeniden kayıt yapılmadan normal uç nokta yoklaması sürebilir.
+
 ### `apps/sahne` (tahta, kullanıcı oturumu)
 - **Yapar:** `BoardState`'in **sahibidir**. Reducer'ı çalıştırır, sahneleri çizer, dokunmatik girdiyi niyete çevirir, ack/state üretir.
 - **Yapmaz:** ağa çıkmaz (yalnız Unix soket), dosya indirmez, kasadan başka yerden içerik açmaz.

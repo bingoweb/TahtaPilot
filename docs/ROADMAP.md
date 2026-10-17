@@ -124,11 +124,12 @@ Saha sonuçları gelene kadar ajan boş kalmasın diye **yalnız** Faz 1'in saha
 - **Kabul:** İmzasız, yanlış imzalı, saat farkı 181 sn, tekrar edilen istek → 401 (tablo testleri).
 - **Kanıt:** Windows'ta 17 ana / 18 alt sunucu testi, yetkisiz temiz Debian 12'de CGO'suz aynı testler + Linux izin/symlink kontrolleri (18 ana / 20 alt) geçti. Ortak kayıt fixture'ları Go/TS'de; TS protokol 31 test temiz. Linux vet/derleme ve tam `pnpm check` geçti. Kayıt sonrası diğer tahta uçları yalnız imza doğrulamasını tamamlar, halen 501 döner; sonraki adımlar başlamadı.
 
-### Adım 1.3 — Tahta enroll istemcisi
+### Adım 1.3 — Tahta enroll istemcisi [x]
 - **Dosyalar:** `internal/board/enroll.go`
 - **Yap:** Kimlik zaten diskte (`identity.LoadOrCreate`); enroll; sunucu açık anahtarını `server_key.json`'a atomik yaz; tekrar başlatmada enroll atlanır.
 - **Yapma:** Kimliği enroll'dan sonra yazmak; aktivasyon kodunu loglamak.
 - **Kabul:** `httptest` sunucusuyla: ilk açılış enroll eder, ikinci açılış etmez; çökme sonrası aynı anahtarla tekrar dener.
+- **Kanıt:** `httptest` ile ilk kayıt ve çevrimdışı yeniden açılış, yanıt kaybı/yerel yazma hatası sonrası aynı kimlikle tekrar ve gerçek daemon iki açılış testi geçti. Kayıt/sağlık yönlendirmeleri engelli; başka ürünün HTTP 200 yanıtı kabul edilmez. CGO'suz tahta testleri yetkisiz temiz Debian 12'de 19 ana / 28 alt test geçti; Linux vet/daemon derlemesi ve tam `pnpm check` temiz. Kapı 0 halen açık; 1.4 başlamadı.
 
 ### Adım 1.4 — Long-poll taşıyıcı (iki taraf)
 - **Oku:** ADR 0004, `docs/PROTOCOL.md` §7
