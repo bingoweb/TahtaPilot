@@ -1,0 +1,33 @@
+.field-center, .field-pdf, .field-touch {
+  position: fixed; inset: 0; padding: 28px; overflow: auto;
+  background: var(--tp-surface); color: var(--tp-ink); font: 32px var(--tp-font);
+}
+.field-center h1, .field-pdf h1, .field-touch h1 { margin: 0; font-size: 40px; }
+.field-center p, .field-pdf p { margin: 12px 0; }
+.field-center button, .field-touch button {
+  min-height: var(--tp-touch); min-width: var(--tp-touch); padding: 12px 20px;
+  background: var(--tp-surface); color: var(--tp-ink); font: inherit;
+  border: 1px solid var(--tp-line); border-radius: var(--tp-radius); cursor: pointer;
+}
+.field-center button:focus-visible, .field-touch button:focus-visible { outline: 3px solid var(--tp-accent); }
+.field-center button:disabled { opacity: 0.5; cursor: default; }
+.field-actions { display: flex; gap: 12px; flex-wrap: wrap; margin: 24px 0; }
+.field-actions .field-primary { background: var(--tp-accent); color: var(--tp-accent-ink); }
+.field-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+@media (max-width: 1000px) { .field-grid { grid-template-columns: 1fr; } }
+.field-card { padding: 24px; border: 1px solid var(--tp-line); border-radius: var(--tp-radius); }
+.field-card h2 { display: flex; align-items: center; gap: 12px; font-size: 32px; margin: 0 0 12px; }
+.field-card svg { width: 40px; height: 40px; flex-shrink: 0; }
+.field-card[data-state="passed"] { border-color: var(--tp-good); }
+.field-card[data-state="failed"] { border-color: var(--tp-danger); }
+.field-card[data-state="blocked"], .field-card[data-state="warning"] { border-color: var(--tp-warn); }
+.field-card details { margin-top: 20px; }
+.field-card summary { cursor: pointer; min-height: var(--tp-touch); }
+.field-card pre { font: inherit; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
+.field-report { padding: 24px 0; overflow-wrap: anywhere; user-select: text; }
+.field-interaction { border: 2px solid var(--tp-accent); padding: 24px; margin: 20px 0; }
+.field-pdf { display: flex; flex-direction: column; gap: 12px; }
+.field-pdf__canvas { flex: 1; min-height: 320px; display: grid; place-items: center; overflow: hidden; }
+.field-pdf canvas { max-width: 100%; max-height: 100%; }
+.field-touch { display: grid; place-content: center; text-align: center; gap: 28px; }
+.field-corner { position: fixed; right: 24px; top: 24px; max-width: 400px; padding: 20px; background: var(--tp-surface); color: var(--tp-ink); font: 32px var(--tp-font); border: 2px solid var(--tp-accent); border-radius: var(--tp-radius); pointer-events: none; }

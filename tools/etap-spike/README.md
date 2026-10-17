@@ -1,92 +1,56 @@
-# Faz 0 saha denemesi (gerçek ETAP tahtası)
+# TahtaPilot Saha Testleri
 
-Amaç: Kapı 0'ı **kanıtla** geçmek. Sonuçlar `RESULTS.md`'ye yazılır. Ajan "geçti" diyemez; kanıtı kullanıcı getirir.
+Saha teslimi **tek uygulama, tek kurulum dosyası ve tek rapor**dur. Ayrı ağ binary'si, PDF seçimi, terminal komutu, adres ayarı veya doldurulacak tablo öğretmene verilmez.
 
-## A. Ağ (tp-netprobe)
+## Tahtada kullanım
 
-1. Geliştirme makinesinde, kendi kullanıcı oturumunda repo kökünden: `node tools/etap-spike/build-netprobe.mjs`. Windows ve Linux'ta aynı komut kullanılır; Node ve Go kurulu olmalıdır. Betik başka bir klasörden mutlak yoluyla da çağrılabilir.
-2. Üretilen `dist/` klasöründeki `tp-netprobe`, `tp-netprobe.sha256` ve `NETPROBE-KART.md` dosyalarını USB'ye kopyala. Binary `linux/amd64`, `CGO_ENABLED=0` ile üretilir; derleme çıktıları Git'e girmez.
-3. Tahtada, öğretmenin normal oturumunda [beş adımlık kartı](NETPROBE-KART.md) uygula. Tunnel ve workers.dev adresleri önce Adım 0.2 / 0.3 ile yayımlanmış olmalıdır.
-4. `rapor.md`'yi tarih ve tahta modeliyle birlikte `RESULTS.md` → "A. Ağ" bölümüne ekle. Yerel derleme doğrulaması saha kabulü değildir.
+1. Tek `.deb` dosyasını paket yükleyicisiyle bir kez kur. Uygulama menüsünden **TahtaPilot Saha Testleri**'ni aç.
+2. **Tüm testleri başlat** düğmesine bas. Ortam bilgileri ve ağ ölçülür; gömülü 20 sayfalık PDF otomatik açılır. İstersen test kartlarını tek tek de çalıştırabilirsin.
+3. Pencere testinde ekrandaki yönlendirmeyi izle: sahnedeki düğmeye, ardından arka plandaki düğmeye parmağınla dokun; şeffaflık, panel ve ETAP araçları için uygulamadaki gözlem düğmesini seç. Tutamaç menüsünün 5 saniyede kapanması otomatik ölçülür.
+4. Uygulama her aşamadan sonra aynı raporu **Masaüstü → TahtaPilot-Saha-Raporlari** klasörüne kaydeder. **Raporu hazırla** da aynı dosyayı kaydeder; yazma sorunu olursa indirme yedeğini sunar.
+5. Oluşan tek `TahtaPilot-Saha-Raporu-….md` dosyasını gönder. İçini doldurma veya düzenleme. Yeni ölçüm ayrı rapor açar; yarıda kalan test yeniden açılışta başarı sayılmaz.
 
-Derleme betiğinin entegrasyon testi (repo kökünden): `pnpm exec vitest run tools/etap-spike/build-netprobe.test.ts`. Gerçek Go derlemesinin Linux/amd64 ve CGO ayarlarını, ELF başlığını, SHA-256 dosyasını ve hatalı derlemede hata kodunu doğrular. Ardından tam `pnpm check` çalıştırılır.
+Kurulum sistemin paket yükleyicisinde yapılır; uygulama çalışırken yönetici yetkisi istemez. PDF testi yalnız paketteki kaynaklara erişir; ağ adaptörünü kapatmak veya test dosyası taşımak gerekmez. Ağ testi ise tahtanın normal MEB bağlantısını ölçer.
 
-Karar tablosu:
+## Uygulamanın topladığı kanıt
 
-| Sonuç | Karar |
-|---|---|
-| Tunnel alan adı `/healthz` tamam | Birincil uç nokta budur |
-| Tunnel engelli, workers.dev tamam | `TP_SERVER_URLS` sırası değişir; ADR 0006'ya not |
-| İkisi de engelli | **DUR.** Kullanıcıya rapor. Başka barındırma deneme. |
-| long-poll 25 sn kesiliyor | `TP_POLL_HOLD` = kesilme süresi × 0.8 |
-| WebSocket geçiyor | Faz 3'te tahta WSS hızlandırıcısı değerlendirilebilir |
-| TLS zincirinde MEB vereni görünüyor | Beklenen durum; pinning yok kuralı doğrulanmış olur |
+- **Ortam:** tarih, tahta üreticisi/modeli (seri numarası okunmaz), işletim sistemi, X11 oturumu, WebKit/Cinnamon sürümleri ve ekran geometrisi.
+- **Ağ:** DNS/TCP/TLS, görülen sertifika zincirinin kökü, HTTP durum kodu ve TahtaPilot kimliği; doğru sunucuda saat farkı, 10/25/55/90 saniye long-poll ve WebSocket yükseltmesi. Sunucu kimliği yanlışsa uzun testlere geçilmez. Tüm ağ işi en çok 8 dakikadır; gelen port açılmaz.
+- **PDF:** hazır metin + mevcut uygulama ikonundan üretilen 20 sayfalık standart örnek; yerel worker/font/CMap/decoder kaynakları; 19 geçiş, tüm süreler, en uzun/p95, PDF kimliği ve SHA-256, çizim alanı ve renderer sürümü. İlk açılış/ilk sayfa dışlanır. Her geçiş `< 300 ms` olmalıdır; tam 300 geçmez. Wasm kapalıdır. PDF'nin standart örnek olduğu raporda belirtilir.
+- **Pencere:** yerel görünürlük/üstte kalma/konum/boyut, sahneye ve alttaki pencereye ulaşan gerçek pointer olayları, görsel gözlem ve 5 saniyelik menü kapanışı. Fare veya eksik kanıt dokunmatik kabulü sayılmaz.
 
-## B. Pencere davranışı (Tauri)
+Rapor, başarısız/eksik testleri de içerir. Hiçbir sonuç Kapı 0'ı kendiliğinden onaylamaz. Öğrenci verisi, PDF adı/içeriği, seri numarası, erişim anahtarı veya IP adresi rapora alınmaz.
 
-### Deneme paketini üretme (Adım 0.5)
+## Sunucu hedefleri — geliştirici sorumluluğu
 
-Ön koşul: Docker Desktop'ın Linux motoru çalışıyor; repo bağımlılıkları `pnpm install` ile kurulu. Komutları Windows'ta **kendi masaüstü kullanıcı oturumunda**, repo kökünden çalıştır. İlk çalıştırmada derleme araçları ve Rust bağımlılıkları indirilir.
+`saha/targets.json` paketlemede gömülür. Tahtada düzenlenmez. Talvora ile 2026-10-17'de bulunan canlı `tahta.taylansoylu.tech` adresi Cloudflare arkasındadır; ancak `/healthz` yanıtı `service=sahin-sevin-tahta` döndürür. Yeni bağımsız Go sunucusunun `product=tahtapilot` yanıtı değildir. Bu adres yalnız **aday teşhisi** içindir; başka projenin sunucusu ürün bağımlılığı yapılmaz. Uygulama yanlış kimliği başarılı saymaz, o sunucuda probe uçlarına gitmez ve rapora `wrong_product` yazar.
 
-Paket üretimi ve ayrı temiz Debian 12 container'ında `apt install` doğrulaması birlikte:
+Yeni TahtaPilot Tunnel/Worker yayımlandığında geliştirici doğrulayıp hedefleri günceller ve aynı tek uygulamayı yeniden üretir. Öğretmene URL alanı, token veya ayar dosyası verilmez. VPS/Tunnel yayını bu masaüstü test aracının işi değildir; Adım 0.2/0.3 ve Kapı 0 bu nedenle halen açıktır.
 
-```powershell
-pnpm exec vitest run tools/etap-spike/build-sahne.test.ts
-```
+## Geliştirici: tek paketi üretme
 
-Yalnız paket üretmek için aynı betiğin doğrudan Docker çağrısı:
+Windows'ta kendi masaüstü kullanıcı oturumunda, repo kökünden; Docker Desktop Linux motoru açık olmalı:
 
 ```powershell
+node tools/etap-spike/saha/prepare.mjs helper
 $tpRepo = (Get-Location).Path
-$tpSahneOut = Join-Path $tpRepo 'tools\etap-spike\dist\sahne'
-New-Item -ItemType Directory -Path $tpSahneOut -Force | Out-Null
-docker run --rm --platform linux/amd64 `
+$tpOut = Join-Path $tpRepo 'tools\etap-spike\dist\field-app'
+New-Item -ItemType Directory -Path $tpOut -Force | Out-Null
+docker run --rm --platform linux/amd64 --env TP_FIELD_TESTS=1 `
   --mount "type=bind,source=$tpRepo,target=/src,readonly" `
-  --mount "type=bind,source=$tpSahneOut,target=/out" `
+  --mount "type=bind,source=$tpOut,target=/out" `
   --mount type=volume,source=tahtapilot-sahne-cache,target=/cache `
   node:26.11.1-bookworm-slim bash /src/tools/etap-spike/build-sahne.sh
 ```
 
-`dist/sahne/` içinde `.deb`, ona ait `.deb.sha256` ve araç/paket sürümlerini gösteren `build-info.txt` oluşur. Entegrasyon testi ayrıca `build.log` ve `install.log` yazar. Container kaynağı salt okunur alıp Linux dosya sistemine kopyalar; Windows `node_modules` ve Rust `target` klasörlerini yeniden kullanmaz. Kaynak kopyasındaki kilit dosyalarıyla derler; asıl kilit dosyalarını değiştirmez. Pnpm/Rust/derleme önbellekleri yalnız `tahtapilot-sahne-cache` Docker volume'undadır. Derleme bağımlılıkları kilitli kurulur (`--frozen-lockfile`, `--locked`).
+Hazırlık betiği gerçek CGO'suz Linux/amd64 Go yardımcısını üretir. Debian derlemesi onu aynı pakete alır; Sahne'nin `field-tests` Cargo özelliği ve Vite saha bayrakları yalnız bu derlemede açılır. Standart üretim derlemesi test merkezi/PDF kodunu içermez. Mevcut stage/handle pencereleri aynı kalır; yalnız saha paketinde ayrı bir test merkezi penceresi görünür. Yardımcı kısa ömürlüdür, arka plan hizmeti veya yerel HTTP sunucusu değildir.
 
-Debian 12 tabanı ve WebKitGTK bağımlılıkları [Tauri Linux ön koşulları](https://v2.tauri.app/start/prerequisites/#linux) ve [Debian paketleme rehberine](https://v2.tauri.app/distribute/debian/) dayanır. Bu Adım 0.5 paketi Sahne kabuğunun saha denemesi içindir; gerçek pencere davranışını Adım 0.6'da kullanıcı doğrular.
+Çıktı: `dist/field-app/TahtaPilot Sahne_0.0.1_amd64.deb`, checksum ve derleme bilgileri. Öğretmene **yalnız bu uygulama** teslim edilir. Önceki 0.0.0 paketinin yerine güncellenir; aynı Debian paket adı/binary kullanılır, menü adı Saha Testleri'dir. Binary ve raporlar Git'e alınmaz.
 
-### Tahtada doğrulama (Adım 0.6)
+## Geliştirici: doğrulama ve yeni testler
 
-1. `.deb` ve eşleşen `.deb.sha256` dosyasını USB ile tahtaya kopyala. Aynı klasörde `sha256sum -c ./*.deb.sha256` ile doğrula.
-2. Terminalde dosyanın bulunduğu klasörden `sudo apt install ./<paket-adı>.deb` çalıştır (gerçek dosya adını kullan; boşluk varsa yolu tırnakla). Uygulama menüsünden **TahtaPilot Sahne**'yi aç.
-3. Ölçütler (her biri için ekran fotoğrafı/video); sonuçları tarih ve tahta modeliyle `RESULTS.md` §B'ye ekle:
-   - [ ] Tutamaç sağ kenarda, alt yarıda görünüyor, diğer pencerelerin üstünde kalıyor.
-   - [ ] Tutamaca parmakla dokununca menü açılıyor; 5 sn sonra kapanıyor.
-   - [ ] "Dikkat" → tam ekran sahne, "Derse dön" ile kapanıyor.
-   - [ ] Sahne gizliyken masaüstü ve diğer uygulamalar dokunmatikle normal kullanılabiliyor.
-   - [ ] Şeffaflık: sahne gizliyken tahtada siyah/gri kutu kalmıyor.
-   - [ ] (click-through) `setIgnoreCursorEvents(true)` iken alttaki pencere tıklanabiliyor.
-   - [ ] Cinnamon panel, ETAP klavyesi ve ETAP'ın kendi araç çubuğuyla çakışma yok.
+`pnpm check` tam kapısı, `cargo check --features field-tests --manifest-path apps/sahne/src-tauri/Cargo.toml`, gerçek Debian kurulumu ve yerel GUI doğrulaması gerekir. `TP_FIELD_SELFTEST=1` yalnız geliştiricinin izole X11/Xvfb ortamında, gerçek Tauri → Go → rapor dosyası ve WebKit PDF akışını otomatik çalıştırır; fiziksel pencere/dokunmatik sonucunu üretmez. Rapor `purpose=developer-selftest` taşır. Tarayıcı önizlemesi `#field-tests` ile açılır; yerel testleri başarılı taklit etmez.
 
-## C. pdf.js performansı
+Yeni saha testi aynı merkezde bir kart ve aynı raporda bir sonuç olarak eklenir; ayrı indirilebilir araç veya elle doldurulan belge oluşturulmaz. Kalıcı standart: `docs/CONVENTIONS.md` → Saha teslimi.
 
-Deneme sayfası ve ayrıntılı ölçüm kartı: [pdf/README.md](pdf/README.md). pdf.js ve worker, font / CMap / decoder dosyalarıyla birlikte pakete gömülür. Sayfa yalnız geliştirme menüsünde açılır; ölçüm dosyası bu cihazda kalır.
-
-§B'deki Docker komutuna `--env VITE_ETAP_SPIKE=1` ekle, çıktı klasörünü `tools\etap-spike\dist\pdf-sahne` seç. Örnek (Windows'ta repo kökünden):
-
-```powershell
-$tpRepo = (Get-Location).Path
-$tpPdfOut = Join-Path $tpRepo 'tools\etap-spike\dist\pdf-sahne'
-New-Item -ItemType Directory -Path $tpPdfOut -Force | Out-Null
-docker run --rm --platform linux/amd64 --env VITE_ETAP_SPIKE=1 `
-  --mount "type=bind,source=$tpRepo,target=/src,readonly" `
-  --mount "type=bind,source=$tpPdfOut,target=/out" `
-  --mount type=volume,source=tahtapilot-sahne-cache,target=/cache `
-  node:26.11.1-bookworm-slim bash /src/tools/etap-spike/build-sahne.sh
-```
-
-20 sayfalık temsili PDF kullanıcı tarafından sağlanır. Gerçek tahtada internet kapalıyken tutamaç → **Geliştirme: PDF denemesi** → **Yerel PDF seç** → **20 sayfayı ölç**. Raporu indirip tarih / tahta modeli / ekran kanıtıyla `RESULTS.md` §C'ye yaz. **19 geçişin her biri < 300 ms** olmalıdır. Adım 0.7b ve Kapı 0 kullanıcı/saha doğrulaması bekler.
-
-## D. Ortam bilgisi
-
-```sh
-cat /etc/os-release; echo $XDG_SESSION_TYPE; dpkg -l | grep -E 'libwebkit2gtk-4.1|cinnamon '; xrandr | head -3
-```
-
-**Geri dönüş:** B başarısızsa ADR 0002 "Geri dönüş" bölümü. Ajan kendi başına teknoloji değiştirmez.
+Hazır `.deb` için yeniden üretilebilir yerel GUI/otomatik rapor testi: `pnpm exec vitest run tools/etap-spike/saha/package.test.ts`. Test temiz Debian 12 tabanına paketi kurar, yetkisiz ve boş profilde gerçek X11/WebKit uygulamasını açar; menü kaydı, yardımcı, üç pencere anlık görüntüsü, 20 sayfa/19 geçiş ve tek rapor dosyasını doğrular. Test imajını iş bitince kaldırır; saha dokunmatiğini taklit etmez.

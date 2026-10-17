@@ -16,6 +16,7 @@ var/
 # Tauri / Rust
 apps/sahne/src-tauri/target/
 apps/sahne/src-tauri/gen/schemas/
+apps/sahne/src-tauri/field-resources/
 
 # Field reports may contain network details; keep them local unless reviewed
 tools/etap-spike/rapor*.md

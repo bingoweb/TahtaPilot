@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "field-tests",
+  "description": "Phase 0 test center only; no filesystem or shell plugin permissions.",
+  "windows": ["field-tests"],
+  "permissions": ["core:default", "core:window:allow-show", "core:window:allow-set-focus"]
+}

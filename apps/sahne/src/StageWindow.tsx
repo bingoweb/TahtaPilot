@@ -6,8 +6,11 @@ import { newIntentId, type BoardState, type IntentType } from '@tahtapilot/proto
 import { ScenePresenter, useNow } from '@tahtapilot/scenes'
 import { strings, type ThemePack } from '@tahtapilot/theme'
 import { EVT_BOARD_INTENT, EVT_STATE, EVT_STATE_REQUEST, EVT_PDF_SPIKE, type BoardIntentPayload } from './bridge.ts'
+import { FIELD_REQUEST, FIELD_RESULT, validRequest, type FieldRequest } from './dev/fieldBridge.ts'
+import { applyStageWindow } from './windowBehavior.ts'
 
 const PdfSpike = __ETAP_SPIKE__ ? lazy(() => import('./dev/PdfSpike.tsx')) : null
+const FieldStage = __FIELD_TESTS__ ? lazy(() => import('./dev/FieldStage.tsx')) : null
 
 function isVisible(s: BoardState): boolean {
   return s.scene.kind !== 'idle' || s.overlays.timer !== null
@@ -29,8 +32,22 @@ export function StageWindow({ theme }: { theme: ThemePack }) {
 
   const [state, setState] = useState<BoardState>(engine.state)
   const [pdfSpikeOpen, setPdfSpikeOpen] = useState(false)
+  const [fieldRequest, setFieldRequest] = useState<FieldRequest | null>(null)
+  const finishField = useCallback((data: unknown) => {
+    if (!fieldRequest) return
+    void emitTo('field-tests', FIELD_RESULT, { id: fieldRequest.id, data })
+    if (fieldRequest.kind !== 'through') setFieldRequest(null)
+  }, [fieldRequest])
   const closePdfSpike = useCallback(() => setPdfSpikeOpen(false), [])
   const now = useNow(250)
+
+  useEffect(() => {
+    if (!__FIELD_TESTS__) return
+    const un = listen<unknown>(FIELD_REQUEST, (event) => {
+      if (validRequest(event.payload)) setFieldRequest(event.payload.kind === 'cancel' ? null : event.payload)
+    })
+    return () => { void un.then((f) => f()) }
+  }, [])
 
   useEffect(() => {
     if (!__ETAP_SPIKE__) return
@@ -72,9 +89,10 @@ export function StageWindow({ theme }: { theme: ThemePack }) {
   useEffect(() => {
     void emitTo('handle', EVT_STATE, state)
     const win = getCurrentWindow()
-    void (pdfSpikeOpen || isVisible(state) ? win.show() : win.hide())
-    void win.setIgnoreCursorEvents(!(pdfSpikeOpen || needsInput(state)))
-  }, [state, pdfSpikeOpen])
+    void applyStageWindow(win, Boolean(fieldRequest || pdfSpikeOpen || isVisible(state)), fieldRequest?.kind === 'through' || !(fieldRequest || pdfSpikeOpen || needsInput(state)))
+  }, [state, pdfSpikeOpen, fieldRequest])
+
+  if (fieldRequest && FieldStage) return <Suspense fallback={<p>{strings.fieldTests.pdfReady}</p>}><FieldStage request={fieldRequest} onComplete={finishField} /></Suspense>
 
   if (pdfSpikeOpen && PdfSpike) return (
     <Suspense fallback={<div className="s-stage">{strings.pdfSpike.working}</div>}>

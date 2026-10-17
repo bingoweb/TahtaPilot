@@ -58,10 +58,20 @@ tar -C "$tp_source" --exclude=.git --exclude=node_modules --exclude=target \
   --exclude=dist --exclude=var --exclude='.env*' -cf - . | tar -C "$tp_work" -xf -
 cd "$tp_work"
 pnpm install --frozen-lockfile
-pnpm --filter @tahtapilot/sahne tauri build --bundles deb -- --locked
+tp_bundle_version=0.0.0
+if [[ "${TP_FIELD_TESTS:-0}" == 1 ]]; then
+  tp_bundle_version=0.0.1
+  export VITE_ETAP_SPIKE=1
+  export VITE_FIELD_TESTS=1
+  node tools/etap-spike/saha/prepare.mjs config
+  install -m 755 "$tp_source/tools/etap-spike/dist/field-tests/tp-netprobe" apps/sahne/src-tauri/field-resources/tp-netprobe
+  pnpm --filter @tahtapilot/sahne tauri build --bundles deb --features field-tests --config src-tauri/field-resources/tauri.saha.json -- --locked
+else
+  pnpm --filter @tahtapilot/sahne tauri build --bundles deb -- --locked
+fi
 
 shopt -s nullglob
-tp_packages=("$CARGO_TARGET_DIR"/release/bundle/deb/*.deb)
+tp_packages=("$CARGO_TARGET_DIR"/release/bundle/deb/*_"$tp_bundle_version"_amd64.deb)
 if [[ ${#tp_packages[@]} -ne 1 ]]; then
   printf '%s\n' 'Expected exactly one Sahne deb after the build.' >&2
   exit 1
@@ -76,6 +86,7 @@ install -m 644 "${tp_packages[0]}" "$tp_output/$tp_name"
   rustc --version
   cargo --version
   printf 'VITE_ETAP_SPIKE=%s\n' "${VITE_ETAP_SPIKE:-0}"
+  printf 'VITE_FIELD_TESTS=%s\n' "${VITE_FIELD_TESTS:-0}"
   dpkg-deb --field "$tp_output/$tp_name" Package Version Architecture Depends
 } > "$tp_output/build-info.txt"
 printf 'Built Debian 12 amd64 package: %s/%s\n' "$tp_output" "$tp_name"

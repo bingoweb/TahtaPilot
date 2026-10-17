@@ -15,6 +15,7 @@ import (
 	"crypto/rand"
 	"crypto/tls"
 	"encoding/base64"
+	"encoding/json"
 	"flag"
 	"fmt"
 	"io"
@@ -28,13 +29,52 @@ import (
 	"time"
 
 	"github.com/taylansoylu/tahtapilot/internal/config"
+	"github.com/taylansoylu/tahtapilot/internal/fieldtests"
 	"github.com/taylansoylu/tahtapilot/internal/version"
 )
 
 func main() {
 	urlsFlag := flag.String("urls", os.Getenv("TP_SERVER_URLS"), "virgülle ayrılmış sunucu adresleri (öncelik sırasıyla)")
 	holdsFlag := flag.String("hold", "10,25,55,90", "denenecek long-poll süreleri (sn)")
+	jsonFlag := flag.Bool("json", false, "structured field-test output")
+	systemFlag := flag.Bool("system", false, "read-only environment snapshot")
+	configFlag := flag.String("config", "", "bundled field-test targets")
 	flag.Parse()
+	if *systemFlag {
+		_ = json.NewEncoder(os.Stdout).Encode(fieldtests.CollectSystem(context.Background()))
+		return
+	}
+	if *jsonFlag {
+		raw, err := os.ReadFile(*configFlag)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "targets_unavailable")
+			os.Exit(2)
+		}
+		targets, err := fieldtests.ParseTargets(raw)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "targets_invalid")
+			os.Exit(2)
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 8*time.Minute)
+		defer cancel()
+		go func() {
+			ticker := time.NewTicker(time.Second)
+			defer ticker.Stop()
+			for {
+				select {
+				case <-ctx.Done():
+					return
+				case <-ticker.C:
+					if runtime.GOOS == "linux" && os.Getppid() == 1 {
+						cancel()
+						return
+					}
+				}
+			}
+		}()
+		_ = json.NewEncoder(os.Stdout).Encode(fieldtests.MeasureNetwork(ctx, targets))
+		return
+	}
 
 	urls, err := config.ParseServerURLs(*urlsFlag)
 	if err != nil {

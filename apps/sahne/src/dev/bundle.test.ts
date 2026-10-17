@@ -14,15 +14,17 @@ it('excludes the spike from normal builds and embeds the matching worker and all
   const temp = mkdtempSync(join(tmpdir(), 'tahtapilot-pdf-bundle-'))
   const hash = (path: string) => createHash('sha256').update(readFileSync(path)).digest('hex')
   try {
-    for (const enabled of [false, true]) {
-      const out = join(temp, enabled ? 'spike' : 'normal')
+    for (const mode of ['normal', 'spike', 'field']) {
+      const enabled = mode !== 'normal'
+      const out = join(temp, mode)
       const build = spawnSync(process.execPath, [vite, 'build', '--outDir', out, '--emptyOutDir'], {
-        cwd: app, env: { ...process.env, VITE_ETAP_SPIKE: enabled ? '1' : '0' }, encoding: 'utf8',
+        cwd: app, env: { ...process.env, VITE_ETAP_SPIKE: enabled ? '1' : '0', VITE_FIELD_TESTS: mode === 'field' ? '1' : '0' }, encoding: 'utf8',
       })
       expect(build.status, `${build.stdout}\n${build.stderr}`).toBe(0)
       const files = readdirSync(out, { recursive: true }).map(String).map((file) => file.replaceAll('\\', '/'))
       expect(files.some((file) => /PdfSpike-.*\.js$/.test(file))).toBe(enabled)
       expect(files.some((file) => file.startsWith('pdf-spike/'))).toBe(enabled)
+      expect(files.some((file) => /FieldCenter-.*\.js$/.test(file))).toBe(mode === 'field')
       if (!enabled) continue
       const worker = files.find((file) => /pdf\.worker\.min-.*\.mjs$/.test(file))
       expect(worker).toBeDefined()

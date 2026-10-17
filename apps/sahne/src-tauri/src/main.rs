@@ -8,8 +8,31 @@
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+#[cfg(feature = "field-tests")]
+mod field_tests;
+
+#[cfg(feature = "field-tests")]
+use tauri::Manager;
+
 fn main() {
-    tauri::Builder::default()
+    let builder = tauri::Builder::default();
+    #[cfg(feature = "field-tests")]
+    let builder = builder
+        .invoke_handler(tauri::generate_handler![
+            field_tests::run_field_probe,
+            field_tests::save_field_report,
+            field_tests::field_window_snapshot,
+            field_tests::quit_field_tests,
+            field_tests::field_ready
+        ])
+        .on_window_event(|window, event| {
+            if window.label() == "field-tests"
+                && matches!(event, tauri::WindowEvent::CloseRequested { .. })
+            {
+                window.app_handle().exit(0);
+            }
+        });
+    builder
         .run(tauri::generate_context!())
         .expect("failed to start TahtaPilot Sahne");
 }

@@ -5,6 +5,9 @@ description = "TahtaPilot board shell (thin glue only: windows + IPC bridge)"
 edition = "2021"
 publish = false
 
+[features]
+field-tests = []
+
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
 

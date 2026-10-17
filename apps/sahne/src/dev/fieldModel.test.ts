@@ -1,0 +1,29 @@
+import { expect, it } from 'vitest'
+import { createReport, restoreReport, reportMarkdown } from './fieldModel.ts'
+import { makePdfFixture } from './fixture.ts'
+import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs'
+
+it('keeps all four tests in one report and never restores a running test as passed', () => {
+  const report = createReport('test-session', '2026-10-17T00:00:00Z')
+  report.tests.network = { state: 'running', code: 'running' }
+  const restored = restoreReport(JSON.stringify(report))!
+  expect(Object.keys(restored.tests)).toEqual(['system', 'network', 'pdf', 'windows'])
+  expect(restored.tests.network.state).toBe('failed')
+  expect(restored.tests.network.code).toBe('interrupted')
+  const markdown = reportMarkdown(restored)
+  expect(markdown).toContain('test-session')
+  expect(markdown).toContain('```json')
+  expect(markdown).toContain('"windows"')
+  expect(restoreReport('{"version":77}')).toBeNull()
+})
+
+it('ships a real self-contained 20-page PDF fixture with extractable page numbers', async () => {
+  const task = getDocument({ data: makePdfFixture(), useSystemFonts: false })
+  try {
+    const pdf = await task.promise
+    expect(pdf.numPages).toBe(20)
+    const page = await pdf.getPage(20)
+    const content = await page.getTextContent()
+    expect(content.items.map((item) => 'str' in item ? item.str : '').join(' ')).toContain('20 / 20')
+  } finally { await task.destroy() }
+})

@@ -1,24 +1,12 @@
 # Faz 0 saha sonuçları
 
-> Kullanıcı doldurur. Her bölümde tarih, tahta modeli ve kanıt (rapor, fotoğraf) bulunur.
+Kullanıcı boş tablo veya yapılandırma doldurmaz. **TahtaPilot Saha Testleri** uygulamasının oluşturduğu tek `TahtaPilot-Saha-Raporu-….md` dosyası gönderilir. Ajan bu rapordaki tarih, otomatik ortam bilgileri, ağ, PDF ve pencere kanıtlarını buraya işler.
 
-## Ortam
-- Tarih:
-- Tahta modeli:
-- `/etc/os-release`:
-- Oturum türü (`XDG_SESSION_TYPE`):
-- `libwebkit2gtk-4.1-0` sürümü:
-
-## A. Ağ (tp-netprobe raporu)
-_(rapor.md içeriği buraya)_
-
-## B. Pencere davranışı
-| Ölçüt | Sonuç | Kanıt |
-|---|---|---|
-
-## C. pdf.js
-| Ölçüt | Sonuç |
-|---|---|
+- Gerçek ETAP raporu: henüz gelmedi.
+- Geliştirici/tarayıcı/Xvfb doğrulaması gerçek tahta kabulü değildir.
+- Sunucu, testin beklediği `product=tahtapilot` kimliğiyle doğrulanmalıdır; başka uygulamanın sağlık yanıtı geçmez.
+- Eksik, başarısız veya yalnız fareyle doğrulanmış dokunmatik sonuçlar tamamlanmış sayılmaz.
 
 ## Karar
-- [ ] Kapı 0 geçti (kullanıcı onayı):
+
+- [ ] Kapı 0 geçti — gerçek ETAP raporu ve kullanıcı onayı bekleniyor.

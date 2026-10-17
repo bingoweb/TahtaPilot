@@ -20,6 +20,7 @@ document.documentElement.dataset.role = role
 
 // Browser verification entry. Normal builds remove this branch and the spike chunk.
 const PdfSpike = __ETAP_SPIKE__ ? lazy(() => import('./dev/PdfSpike.tsx')) : null
+const FieldCenter = __FIELD_TESTS__ ? lazy(() => import('./dev/FieldCenter.tsx')) : null
 function BrowserSpike() {
   const [open, setOpen] = useState(false)
   const close = useCallback(() => setOpen(false), [])
@@ -31,7 +32,9 @@ function BrowserSpike() {
 const root = document.getElementById('root')
 if (!root) throw new Error('#root missing')
 createRoot(root).render(
-  <StrictMode>{__ETAP_SPIKE__ && location.hash === '#pdf-spike'
+  <StrictMode>{FieldCenter && location.hash === '#field-tests'
+    ? <Suspense fallback={<p>{strings.fieldTests.saving}</p>}><FieldCenter /></Suspense>
+    : __ETAP_SPIKE__ && location.hash === '#pdf-spike'
     ? <BrowserSpike />
     : role === 'handle' ? <HandleWindow theme={theme} /> : <StageWindow theme={theme} />}</StrictMode>,
 )

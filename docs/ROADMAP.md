@@ -84,6 +84,13 @@ Adım şablonu: **Dosyalar** (dokunulacak yerler) · **Yap** · **Yapma** · **V
 - **Yapma:** pdf.js'i CDN'den yükleme (AGENTS.md §6.12).
 - **Kabul [~]:** 20 sayfalık PDF'te sayfa geçişi < 300 ms.
 
+### Adım 0.8 — Tek uygulamada ayarsız saha testleri [x]
+- **Kullanıcı önceliği:** Ayrı saha paketleri ve elle doldurulan kartlar yerine tek uygulama, test düğmeleri ve otomatik tek rapor. Bundan sonraki saha testleri de aynı merkeze eklenir.
+- **Dosyalar:** `apps/sahne/src/dev/FieldCenter.tsx`, `FieldStage.tsx`, `AutoPdf.tsx`, rapor/kanıt modelleri; Rust'ta yalnız sabit Go yardımcısı, pencere ve rapor dosyası köprüsü; `internal/fieldtests/`; `tools/etap-spike/saha/` ve tek `.deb` üretimi.
+- **Yap:** Ortam/model/tarih otomatik; gömülü hedefler ve 20 sayfalık PDF; ağ/pencere/dokunmatik/PDF düğmeleri; her aşamada Masaüstü'ne aynı rapor. Fiziksel/görsel adımlar yalnız uygulama içindeki kısa kontrollerle kaydedilir.
+- **Yapma:** Kullanıcıdan URL/token/ayar, örnek PDF, terminal komutu veya Markdown tablosu isteme. Eksik/sahte/fare kanıtını saha kabulü sayma. Başka projenin sunucusunu TahtaPilot backend'i olarak kullanma.
+- **Kabul:** Tek paket üretildi, Debian 12'de kuruldu; gerçek yerel Tauri → Go → otomatik rapor ve WebKit PDF akışı doğrulandı; `pnpm check` tam hali temiz. Gerçek ETAP raporu/Kapı 0 ayrıca kullanıcıdan beklenir.
+
 ### Kapı 0 beklerken izinli ön çalışma
 Saha sonuçları gelene kadar ajan boş kalmasın diye **yalnız** Faz 1'in sahadan bağımsız Adım 1.1, 1.2 ve 1.3'ü yapılabilir. Bunlar ağ ölçümüne ve pencere kararına bağlı değildir. Başka hiçbir Faz 1 adımı Kapı 0 onayından önce başlamaz.
 

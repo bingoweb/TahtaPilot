@@ -5,6 +5,8 @@ import { currentMonitor, getCurrentWindow } from '@tauri-apps/api/window'
 import type { BoardState, IntentType } from '@tahtapilot/protocol'
 import { strings, type ThemePack } from '@tahtapilot/theme'
 import { EVT_BOARD_INTENT, EVT_STATE, EVT_STATE_REQUEST, EVT_PDF_SPIKE, type BoardIntentPayload } from './bridge.ts'
+import { FIELD_HANDLE, FIELD_HANDLE_RESULT, FIELD_OPEN } from './dev/fieldBridge.ts'
+import { record } from './dev/fieldModel.ts'
 
 // docs/UX.md §2: right edge, lower half, 48x160 collapsed; menu closes after 5 s idle.
 const COLLAPSED = { w: 48, h: 160 }
@@ -28,6 +30,21 @@ export function HandleWindow({ theme }: { theme: ThemePack }) {
   const [open, setOpen] = useState(false)
   const [state, setState] = useState<BoardState | null>(null)
   const closeTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  const fieldRun = useRef<string | null>(null)
+  const openRef = useRef(open)
+  openRef.current = open
+
+  useEffect(() => {
+    if (!__FIELD_TESTS__) return
+    const un = listen<unknown>(FIELD_HANDLE, (event) => {
+      if (!record(event.payload) || typeof event.payload.id !== 'string') return
+      fieldRun.current = event.payload.id
+      if (openRef.current) void emitTo('field-tests', FIELD_HANDLE_RESULT, { id: fieldRun.current, open: true })
+      setOpen(true)
+      bumpAutoClose()
+    })
+    return () => { void un.then((f) => f()) }
+  }, [])
 
   useEffect(() => {
     const un = listen<BoardState>(EVT_STATE, (e) => setState(e.payload))
@@ -36,7 +53,13 @@ export function HandleWindow({ theme }: { theme: ThemePack }) {
   }, [])
 
   useEffect(() => {
-    void placeWindow(open ? EXPANDED : COLLAPSED)
+    const runId = fieldRun.current
+    void placeWindow(open ? EXPANDED : COLLAPSED).then(() => {
+      if (__FIELD_TESTS__ && runId && fieldRun.current === runId) {
+        void emitTo('field-tests', FIELD_HANDLE_RESULT, { id: runId, open })
+        if (!open) fieldRun.current = null
+      }
+    })
   }, [open])
 
   const bumpAutoClose = () => {
@@ -85,9 +108,10 @@ export function HandleWindow({ theme }: { theme: ThemePack }) {
       )}
       {__ETAP_SPIKE__ && (
         <button className="h-item h-item--pdf-spike" onClick={() => {
-          void emitTo('stage', EVT_PDF_SPIKE)
+          if (__FIELD_TESTS__) void emitTo('field-tests', FIELD_OPEN)
+          else void emitTo('stage', EVT_PDF_SPIKE)
           setOpen(false)
-        }}>{strings.pdfSpike.menu}</button>
+        }}>{__FIELD_TESTS__ ? strings.fieldTests.title : strings.pdfSpike.menu}</button>
       )}
       <button className="h-close" onClick={() => setOpen(false)} aria-label="Kapat">×</button>
     </div>

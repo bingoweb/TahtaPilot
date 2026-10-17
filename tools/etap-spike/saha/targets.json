@@ -1,0 +1,5 @@
+{
+  "urls": ["https://tahta.taylansoylu.tech"],
+  "source": "Talvora: live /healthz checked 2026-10-17; service=sahin-sevin-tahta, not product=tahtapilot",
+  "candidateOnly": true
+}

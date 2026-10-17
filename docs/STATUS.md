@@ -6,12 +6,14 @@
 
 - **Aktif faz:** Faz 0 — İskelet ve keşif
 - **Devam eden:** (yok)
+- **Saha teslim standardı:** Tek uygulama, gömülü test dosyaları/hedefler, test düğmeleri, otomatik ortam bilgisi ve tek rapor. Kullanıcıya terminal komutu, ayar alanı veya doldurulacak şablon verilmez; yeni saha testleri de aynı uygulamaya eklenir.
 
 ## Ajan kuyruğu (sırayla, ilk `[ ]` alınır)
 
 - [x] **0.4a** — `tp-netprobe` Linux binary'si ve tahtada çalıştırma kartı: `tools/etap-spike/dist/tp-netprobe` (CGO_ENABLED=0, linux/amd64) üreten `tools/etap-spike/build-netprobe.mjs` + `tools/etap-spike/NETPROBE-KART.md` (öğretmenin USB'den kopyalayıp çalıştıracağı 5 adımlık Türkçe talimat). Binary repoya commit edilmez (.gitignore).
 - [x] **0.5** — Tauri deneme paketi (ROADMAP Adım 0.5); Debian 12 amd64 `.deb` ve temiz container kurulum testi tamamlandı.
 - [x] **0.7a** — pdf.js deneme sayfası, Sahne geliştirme menüsü, gömülü worker/kaynaklar, 19 geçiş ölçümü ve saha paketi hazır (ROADMAP Adım 0.7, yalnız ajan kısmı; 0.7b kullanıcı ölçümü bekliyor).
+- [x] **0.8** — Tek ayarsız saha uygulaması ve tek rapor; gerçek Debian 12/X11/WebKit açılışı, 20 sayfa/19 geçiş ve boş profilde Masaüstü'ne otomatik kayıt doğrulandı. Kullanıcıya yalnız tek `.deb` verilir; gerçek ETAP oturumu 0.8b'de beklenir.
 - [ ] **1.1** — Sunucu veri katmanı (Kapı 0 beklerken izinli ön çalışma; sahadan bağımsız).
 - [ ] **1.2** — Tahta kaydı ve imza doğrulama (Kapı 0 beklerken izinli).
 - [ ] **1.3** — Tahta enroll istemcisi (Kapı 0 beklerken izinli).
@@ -20,11 +22,8 @@
 
 ## Kullanıcı kuyruğu (ajan yapamaz; ajan hazırlar ve hatırlatır)
 
-- [ ] **0.2** — VPS + Cloudflare Named Tunnel (`infra/vps/README.md`). Çıkan alan adını aşağıya yaz.
-- [ ] **0.3** — workers.dev yönlendiricisini yayınla (`infra/edge-forwarder`).
-- [ ] **0.4b** — USB paketi hazır: `tools/etap-spike/dist/`. Adım 0.2 / 0.3 adresleri hazır olunca [beş adımlık kartla](../tools/etap-spike/NETPROBE-KART.md) tahtada `tp-netprobe` çalıştır, raporu tarih ve tahta modeliyle `tools/etap-spike/RESULTS.md` §A'ya koy. Kullanıcı/saha doğrulaması bekliyor.
-- [ ] **0.6** — Paket hazır: `tools/etap-spike/dist/sahne/`. `.deb` ve `.deb.sha256` dosyalarını tahtaya kopyala, `tools/etap-spike/README.md` §B'ye göre kur ve pencere listesini tarih / tahta modeli / fotoğraf veya videoyla `RESULTS.md` §B'ye işle. Kullanıcı/saha doğrulaması bekliyor.
-- [ ] **0.7b** — Deneme menüsü açık paket hazır: `tools/etap-spike/dist/pdf-sahne/`. [Ölçüm kartına](../tools/etap-spike/pdf/README.md) göre gerçek tahtada internet kapalıyken temsili 20 sayfalık PDF ile 19 geçişi ölç; raporu tarih / tahta modeli / ekran kanıtıyla `RESULTS.md` §C'ye koy. Kullanıcı/saha doğrulaması bekliyor.
+- [ ] **0.2 / 0.3 altyapı** — Bağımsız TahtaPilot Go sunucusunun Tunnel/Worker yayını henüz doğrulanmadı. Talvora'da bulunan canlı adres başka uygulamaya ait; doğru hedefler geliştirici tarafından hazırlanıp pakete konur. Saha uygulamasında kullanıcıdan adres veya ayar istenmez.
+- [ ] **0.8b — 0.4b / 0.6 / 0.7b tek saha oturumu** — Tek `.deb` ile **TahtaPilot Saha Testleri**'ni aç → **Tüm testleri başlat** → uygulamadaki dokunma/gözlem düğmelerini kullan → Masaüstü'nde otomatik oluşan tek raporu gönder. Terminal, örnek PDF, URL/ayar girişi ve elle doldurulacak belge yok. Gerçek ETAP doğrulaması bekleniyor.
 - [ ] **Kapı 0 onayı** — `tools/etap-spike/RESULTS.md` → "Karar".
 
 ## Sabit bilgiler (kullanıcıdan)
@@ -36,10 +35,21 @@
 - Kullanıcının bir VPS'i var; erişim Cloudflare Named Tunnel ile.
 - Ticari değil; yalnız bu okulda kullanılacak.
 - Geliştirme ajanı: OpenAI Codex (masaüstü uygulaması, Windows).
-- Tunnel alan adı: _(0.2'de yazılacak)_
-- workers.dev adresi: _(0.3'te yazılacak)_
+- Tunnel adayı (Talvora, 2026-10-17): `https://tahta.taylansoylu.tech`; canlı yanıt `service=sahin-sevin-tahta`, yeni Go servisinin `product=tahtapilot` kimliği değil. Yalnız aday teşhisi; ürün backend'i olarak atanmadı.
+- workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-10-17 — Kullanıcı önceliği 0.8: tek ayarsız saha uygulaması tamamlandı (Codex)
+- Kullanıcının talimatı kalıcı standart yapıldı: tek uygulama/kurulum, test düğmeleri, gömülü örnek/hedefler, otomatik ortam ve tek rapor; sonraki saha testleri de aynı merkeze eklenir. STATUS + CONVENTIONS + ROADMAP güncellendi. Eski ayrı paket/terminal/örnek PDF/elle tablo akışları saha belgelerinden kaldırıldı; önceki Günlük kayıtları tarihçe olarak korundu.
+- Sahne'nin yalnız saha derlemesinde **TahtaPilot Saha Testleri** merkezi açılır. Ortam ve ağ ölçümü aynı `.deb` içindeki CGO'suz Linux/amd64 `tp-netprobe` yardımcısı ile; pencere/dokunmatik gerçek stage/handle pencereleriyle; PDF paketteki standart 20 sayfalık metin/görsel örnek ve yerel pdf.js worker ile yapılır. Normal üretim derlemesi saha/PDF modüllerini içermez. İş mantığı Go/TS'de; Rust yalnız sabit yardımcı, pencere ve dosya erişimi köprüsüdür. Yeni bağımlılık/port/sürekli hizmet eklenmedi.
+- Her sonuç aynı Markdown + yapılandırılmış JSON raporuna girer; yerel kullanıcı yetkisiyle Masaüstü'ne otomatik kaydedilir. XDG Masaüstü ayarı yoksa `home/Desktop` kendiliğinden oluşturulur. Yeniden açılışta yarım test başarı sayılmaz. Fare/eksik pencere boyutu/eksik gözlem dokunmatik kabulü sayılmaz. Fiziksel adımlar uygulama içindeki düğmelerle kaydedilir; kullanıcı belge düzenlemez.
+- Talvora ile Hostinger VPS ve mevcut Cloudflare kaydı okundu (VPS'te değişiklik/SSH yapılmadı). `https://tahta.taylansoylu.tech/healthz` canlı yanıtı `service=sahin-sevin-tahta`; yeni Go servisinin `product=tahtapilot` kimliği değil. Gerçek Go ölçümü de HTTP 200 + `wrong_product` verdi. Bu yalnız aday teşhisidir; başka proje backend bağımlılığı yapılmadı, yanlış serviste hold/WS denenmez. Doğrulanmış workers.dev yedeği bulunamadı. Gerçek sunucu yayını ve Kapı 0 ağ kabulü halen açık; öğretmenden ayar istenmez.
+- Önce kırmızı testler, sonra uygulama: Sahne **8/8 test**, yeni Go alanı ve TLS/HTTP1 regresyonu temiz. Üç gerçek Vite derlemesi normal/spike/saha ayrımını ve gömülü worker/font/CMap/decoder SHA-256 eşleşmesini doğrular. Gerçek PDF parse testi 20 sayfa ve sayfa numarasını kontrol eder; pencere kanıtı, yarım raporu geri yükleme ve GTK ilk açılış sırası kapsanır. Tam `pnpm check` (cargo dahil) → **Hepsi geçti.** Ek saha özelliği `cargo check --features field-tests` ve paket testinin strict TypeScript kontrolü geçti.
+- Gerçek Linux açılışında bulunan iki hata düzeltildi: gizli/henüz gerçekleşmemiş GTK penceresinde input shape değiştirmek Tao panic üretiyordu; pencere önce gösterilip ardından girdi ayarı uygulanır, gizliyken API çağrılmaz. Go DefaultTransport klonu ALPN'de h2 bırakıp HTTP1 parser'ına HTTP2 çerçevesi getiriyordu; sistem güveni korunarak açık HTTP1 ALPN kullanılır. İki davranışın da regresyon testi var.
+- `pnpm exec vitest run tools/etap-spike/saha/package.test.ts` → **1/1 gerçek paket entegrasyonu geçti (7,13 sn; önbellekli imaj)**. Temiz Debian 12 tabanında kurulum/`ldd`, uygulama menü kaydı, yetkisiz ve Masaüstü ayarı/klasörü olmayan kullanıcıda gerçek Tauri → Go → WebKit → tek dosya akışı doğrulandı. Üç pencere anlık görüntüsü, 20 sayfa/19 geçiş, rapordaki PDF SHA-256 alanı ve `purpose=developer-selftest` doğrulandı. Son Xvfb örneğinde en uzun geçiş **114 ms**; fiziksel pencere/dokunmatik sonucu bilerek üretilmedi. Bu geliştirici kanıtıdır, ETAP kabulü değildir.
+- Tek `.deb`: **8.257.056 bayt**, SHA-256 `b31c14dabccdecab78a5457a1f0999b614214f84fba1ccdbffcab400dbef58b2`. Binary/checksum/derleme bilgisi ve gerçek kurulum/GUI/rapor kanıtları `tools/etap-spike/dist/field-app/` içinde Git dışında. Kullanıcıya tek indirilebilir uygulama olarak teslim edilir. Tarayıcıda dört kart, tek başlatma/rapor akışı, **0 düzenlenebilir ayar alanı** ve temiz konsol doğrulandı.
+- **Sıradaki ajan işi 1.1 — sunucu veri katmanı** (Kapı 0 beklerken izinli). Kullanıcı tarafında tek 0.8b oturumu: uygulamayı aç, test düğmelerini kullan, oluşan tek raporu gönder. 0.4b/0.6/0.7b ve Kapı 0 gerçek saha kanıtını bekliyor. Korumalı dosyalar, kabul edilmiş glib risk satırı ve Cargo.lock değiştirilmedi.
 
 ### 2026-10-17 — Adım 0.7a tamamlandı (Codex)
 - `tools/etap-spike/pdf/`: yerel PDF seçimi, sıralı canvas çizimi, önceki/sonraki, 20 sayfalık toplu ölçüm ve rapor indirme. İlk çizim dışlanır; 1→2 … 19→20 geçişleri sayfa isteğinden canvas render + sonraki boyama fırsatına kadar ölçülür. Her geçiş için sınır kesin olarak `< 300 ms`; başarısız/üst üste çizim ölçüme girmez.
@@ -94,4 +104,4 @@
 
 ## Açık sorular
 
-- (yok)
+- Bağımsız Go TahtaPilot sunucusu için doğrulanmış Tunnel/Worker uçları henüz yok. Mevcut adayın başka uygulamaya ait olduğu Talvora ve gerçek Go ölçümüyle kanıtlandı. Ağ testi bunu `wrong_product` olarak raporlar; doğru servis yayımlandıktan sonra hedefleri geliştirici günceller. Öğretmene ayar yaptırılmaz; Kapı 0 ağ kabulü henüz verilemez.

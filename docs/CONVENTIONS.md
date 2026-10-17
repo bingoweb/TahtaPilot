@@ -27,6 +27,14 @@
 - Yalnız pencere, IPC köprüsü, dosya izinleri. İş mantığı yok.
 - `cargo fmt`, `cargo clippy -D warnings` (Faz 1'den itibaren `pnpm check`'e eklenir).
 
+## Saha teslimi (kullanıcının kalıcı talimatı, 2026-10-17)
+
+- Öğretmene tek uygulama ve tek kurulum dosyası verilir. Ağ, PDF, pencere ve sonraki tüm saha testleri aynı **TahtaPilot Saha Testleri** merkezine eklenir.
+- Hedef adresleri ve test dosyaları geliştirici tarafından hazırlanıp pakete gömülür. Kullanıcıya terminal komutu, ayar/token/URL alanı veya doldurulacak Markdown şablonu bırakılmaz.
+- Ortam/model/tarih otomatik okunur; testler düğmelerle çalışır. Fiziksel dokunma ve görsel gözlem gerekiyorsa yalnız uygulama içindeki kısa kontrollerle kaydedilir. Otomatik ölçülemeyen bir şey geçti diye işaretlenmez.
+- Her test aynı rapora yazılır ve Masaüstü'ne otomatik kaydedilir. Kullanıcı bu tek dosyayı gönderir. Yarım kalan, başarısız ve geliştirici/tarayıcı ölçümleri açıkça ayırt edilir.
+- Yeni testin kodu/testi, aynı merkezdeki kartı, rapor sonucu ve gerçek tek paket doğrulaması birlikte tamamlanır. Ayrı saha uygulaması veya manuel yapılandırma akışına geri dönülmez.
+
 ## Sözleşme değişikliği sırası
 1. `contracts/schema/*.json`
 2. `contracts/fixtures/` (geçerli + geçersiz örnek)
