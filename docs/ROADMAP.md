@@ -94,6 +94,13 @@ Adım şablonu: **Dosyalar** (dokunulacak yerler) · **Yap** · **Yapma** · **V
 ### Kapı 0 beklerken izinli ön çalışma
 Saha sonuçları gelene kadar ajan boş kalmasın diye **yalnız** Faz 1'in sahadan bağımsız Adım 1.1, 1.2 ve 1.3'ü yapılabilir. Bunlar ağ ölçümüne ve pencere kararına bağlı değildir. Başka hiçbir Faz 1 adımı Kapı 0 onayından önce başlamaz.
 
+### Denetim 2026-10-17-03 — D1: kayıt kesintisinde hizmet sürekliliği [x]
+- **Kaynak:** `docs/audits/2026-10-17-03.md` B-1 ve STATUS D1. Mevcut Adım 1.3'ün hata düzeltmesidir; Kapı 0 veya sonraki faz özelliklerini açmaz.
+- **Dosyalar:** `internal/board/daemon.go`, `enroll.go`, testleri; kayıt durumunu ve ilk dinlemeyi bildirmek için `ipc.go`'da dar kapsamlı ek.
+- **Yap:** IPC ağdan önce dinler; kabuğa kayıtsız/kayıtlı durum bildirilir. Geçici hatalarda aynı kimlikle içeriden yeniden deneme, 1–60 saniye taban üstel bekleme ve ±%20 jitter. Yapılandırma hataları süreç hatasıdır; HTTP 401/403 tek logla yeniden denemeyi durdurur, IPC açık kalır. İptalde temiz kapanış.
+- **Yapma:** systemd `Restart`/`StartLimit*` değiştirmek; yeniden denemede kimlik değiştirmek; 1.4 taşıyıcısını başlatmak.
+- **Kanıt:** Önce kapalı sunucuda `Run`'ın çıktığı kırmızı test; sonra en az üç başarısız denemeyi takiben açılan sunucuya kayıt, önceden dinleyen gerçek Unix soketi, aynı kimlikle yedek uçtan toparlanma, 401/403 ve <1 sn iptal testleri geçti. Windows `go test -race ./internal/board/`, yetkisiz Debian 12'de CGO'suz tahta testleri, Linux vet/daemon derlemesi ve tam `pnpm check` temiz.
+
 ### Kapı 0
 1. **Ağ:** Adım 0.4 kabulü.
 2. **Pencere:** Adım 0.6 kabulü.

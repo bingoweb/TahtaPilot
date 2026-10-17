@@ -139,12 +139,14 @@ Tahta hizmeti çalışan en iyi taşıyıcıyı seçer; WSS koparsa long-poll'a 
 | `t` | Yön | İçerik |
 |---|---|---|
 | `hello` | kabuk → hizmet | `{ shellVersion }` |
-| `welcome` | hizmet → kabuk | `{ boardName, theme, snapshot? }` (son kayıtlı durum) |
+| `welcome` | hizmet → kabuk | `{ boardName, enrollment: "unregistered"\|"registered", theme, snapshot? }` (son kayıtlı durum) |
 | `intent` | hizmet → kabuk | `{ origin: "controller"\|"system", env: <intent> }` |
 | `out` | kabuk → hizmet | `{ env: <ack\|state> }` |
 | `persist` | kabuk → hizmet | `{ snapshot }` (en çok 5 sn'de bir) |
 
 Tahtadaki dokunmatik niyetler kabuğun içinde kalır (`origin: "board"`); yalnız sonuçları (`state`) dışarı çıkar.
+
+IPC, bulut kaydı beklenmeden dinlemeye başlar. `welcome.enrollment` yerel kaydın hazır olup olmadığını bildirir; kayıt henüz tamamlanmadıysa `unregistered` olur. Kayıt diske kalıcı yazıldığında mevcut kabuk bağlantısına da `registered` içeren yeni bir `welcome` gönderilir. Bu alan aktivasyon kodunu veya anahtarı içermez; HTTP intent/state zarf sözleşmesini değiştirmez. Tema ve anlık görüntünün doldurulması Adım 1.5'tedir.
 
 ## 9. Tahta kaydı (HTTP, Adım 1.2)
 
@@ -157,4 +159,5 @@ Sözleşme: `contracts/schema/enrollment.schema.json`; Go ve TS ortak örnekleri
 - Enroll dışındaki tahta uçlarında `docs/SECURITY.md` §3 imzası gerekir. İmzalanan `PATH`, escape edilmiş yol **ve ham query string**dir (`URL.RequestURI()`); örneğin `/v1/board/poll?cursor=7`. HTTP metodu da imzaya girer. Gövdenin birebir baytları doğrulanır, sonra işleyiciye geri verilir.
 - Bu adımda `invite`, `poll`, `events` işleyicileri geçerli imzadan sonra hâlâ 501 döner; imzasız/geçersiz/tekrar istek 401'dir. Long-poll ve davet davranışları sonraki adımlardadır.
 - Adım 1.3 istemcisi başarı yanıtını aynı iki alanla `TP_STATE_DIR/server_key.json` içine atomik kaydeder. Dosya yerel `identity.json` ile eşleşiyorsa ikinci açılışta POST atlanır. Yanıt kaybolur veya yerel yazma başarısız olursa kayıt tamamlanmış sayılmaz; sonraki deneme aynı diskteki tahta anahtarıyla yapılır.
+- Daemon ağ/geçici kayıt hatalarında aynı kimlikle içeriden yeniden dener: 1 saniyeden başlayan ve 60 saniyede sınırlanan üstel taban aralığına ±%20 jitter uygulanır. Her denemede uç nokta seçimi yenilenir. HTTP 401/403 kalıcı aktivasyon reddidir; tek hata logundan sonra IPC açık tutulur ve yeniden kayıt denenmeden iptal/yeniden başlatma beklenir. Bozuk/uyuşmayan yerel durum ve geçersiz yapılandırma süreç hatasıdır.
 - İstemci yalnız HTTP 200 + `application/json` + geçerli ve kendisine ait kayıt yanıtını kabul eder. 401/429/5xx, yanlış içerik türü, farklı boardId, bozuk/ek alanlı/4096 baytı aşan yanıt kayıt dosyası oluşturmaz. Sözleşme alanları değişmedi; mevcut Go/TS kayıt tipleri kullanılır.

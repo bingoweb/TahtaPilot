@@ -7,6 +7,7 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -228,7 +229,7 @@ func TestEnrollmentRejectsUnsafeLocalState(t *testing.T) {
 			var calls atomic.Int32
 			ts := enrollmentServer(t, func(w http.ResponseWriter, r *http.Request) { calls.Add(1); w.WriteHeader(500) })
 			_, err = Enroll(context.Background(), cfg, NewEndpointSelector([]*url.URL{mustURL(t, ts.URL)}, nil))
-			if err == nil || calls.Load() != 0 {
+			if !errors.Is(err, errEnrollmentConfig) || calls.Load() != 0 {
 				t.Fatal("unsafe local state triggered enrollment")
 			}
 			after, err := os.ReadFile(receiptPath)

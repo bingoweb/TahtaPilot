@@ -22,6 +22,7 @@ type Frame struct {
 	T            string          `json:"t"`
 	ShellVersion string          `json:"shellVersion,omitempty"` // hello
 	BoardName    string          `json:"boardName,omitempty"`    // welcome
+	Enrollment   string          `json:"enrollment,omitempty"`   // welcome: unregistered or registered
 	Theme        json.RawMessage `json:"theme,omitempty"`        // welcome
 	Snapshot     json.RawMessage `json:"snapshot,omitempty"`     // welcome, persist
 	Origin       string          `json:"origin,omitempty"`       // intent
@@ -56,8 +57,10 @@ type IPCServer struct {
 	Handler   ShellHandler
 	Log       *slog.Logger
 
-	mu   sync.Mutex
-	conn net.Conn
+	mu         sync.Mutex
+	conn       net.Conn
+	registered bool
+	ready      chan struct{} // optional startup notification for the daemon
 }
 
 // Serve listens until ctx is cancelled.
@@ -74,6 +77,9 @@ func (s *IPCServer) Serve(ctx context.Context) error {
 	// permissions are NOT the gate; Policy (SO_PEERCRED + active logind
 	// session) is, and it runs on every accepted connection (docs/SECURITY.md §5).
 	_ = os.Chmod(s.Path, 0o666)
+	if s.ready != nil {
+		close(s.ready)
+	}
 
 	go func() {
 		<-ctx.Done()
@@ -112,8 +118,38 @@ func (s *IPCServer) Connected() bool {
 // ErrShellOffline maps to protocol.CodeShellOffline.
 var ErrShellOffline = errors.New("sahne shell not connected")
 
+func (s *IPCServer) welcomeLocked() Frame {
+	state := "unregistered"
+	if s.registered {
+		state = "registered"
+	}
+	return Frame{T: "welcome", BoardName: s.BoardName, Enrollment: state}
+}
+
+func (s *IPCServer) sendWelcome() error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.conn == nil {
+		return ErrShellOffline
+	}
+	return writeFrame(s.conn, s.welcomeLocked())
+}
+
+func (s *IPCServer) markEnrolled() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.registered = true
+	if s.conn != nil {
+		if err := writeFrame(s.conn, s.welcomeLocked()); err != nil {
+			s.Log.Warn("ipc enrollment notification failed", "err", err)
+		}
+	}
+}
+
 func (s *IPCServer) handle(ctx context.Context, c net.Conn) {
 	defer c.Close()
+	stopClose := context.AfterFunc(ctx, func() { _ = c.Close() })
+	defer stopClose()
 
 	uid := peerUID(c)
 	if err := s.Policy(uid); err != nil {
@@ -150,7 +186,7 @@ func (s *IPCServer) handle(ctx context.Context, c net.Conn) {
 		}
 		if f.T == "hello" {
 			// TODO(faz-1): include theme and last persisted snapshot.
-			if err := s.Send(Frame{T: "welcome", BoardName: s.BoardName}); err != nil {
+			if err := s.sendWelcome(); err != nil {
 				return
 			}
 			continue

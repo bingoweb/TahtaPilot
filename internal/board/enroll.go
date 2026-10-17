@@ -12,15 +12,22 @@ import (
 	"io"
 	"mime"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"runtime"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/taylansoylu/tahtapilot/internal/config"
 	"github.com/taylansoylu/tahtapilot/internal/identity"
 	"github.com/taylansoylu/tahtapilot/internal/protocol"
+)
+
+var (
+	errEnrollmentConfig   = errors.New("invalid board enrollment configuration")
+	errEnrollmentRejected = errors.New("activation configuration rejected")
 )
 
 // Enroll resumes a completed enrollment or persists the board identity before
@@ -29,45 +36,52 @@ func Enroll(ctx context.Context, cfg config.Board, endpoints *EndpointSelector) 
 	if err := ctx.Err(); err != nil {
 		return protocol.EnrollmentResponse{}, err
 	}
+	if strings.TrimSpace(cfg.BoardName) == "" || utf8.RuneCountInString(cfg.BoardName) > 128 {
+		return protocol.EnrollmentResponse{}, fmt.Errorf("%w: invalid board name", errEnrollmentConfig)
+	}
+	if endpoints != nil {
+		if err := validateEnrollmentEndpoints(endpoints.urls); err != nil {
+			return protocol.EnrollmentResponse{}, err
+		}
+	}
 	path := filepath.Join(cfg.StateDir, "server_key.json")
 	idPath := filepath.Join(cfg.StateDir, "identity.json")
 	stored, err := readEnrollment(path)
 	if err == nil {
 		id, err := identity.Load(idPath)
 		if err != nil {
-			return protocol.EnrollmentResponse{}, fmt.Errorf("load enrolled board identity: %w", err)
+			return protocol.EnrollmentResponse{}, fmt.Errorf("%w: load enrolled board identity: %w", errEnrollmentConfig, err)
 		}
 		if err := matchEnrollment(stored, id.Public); err != nil {
-			return protocol.EnrollmentResponse{}, err
+			return protocol.EnrollmentResponse{}, fmt.Errorf("%w: %w", errEnrollmentConfig, err)
 		}
 		return stored, nil
 	}
 	if !errors.Is(err, os.ErrNotExist) {
-		return protocol.EnrollmentResponse{}, err
+		return protocol.EnrollmentResponse{}, localEnrollmentError(err)
 	}
 	id, _, err := identity.LoadOrCreate(idPath, time.Now())
 	if err != nil {
-		return protocol.EnrollmentResponse{}, err
+		return protocol.EnrollmentResponse{}, localEnrollmentError(err)
 	}
 	value := protocol.EnrollmentRequest{ActivationCode: cfg.ActivationCode, PublicKey: id.PublicKeyBase64(), Name: cfg.BoardName}
 	body, err := json.Marshal(value)
 	if err != nil {
 		return protocol.EnrollmentResponse{}, fmt.Errorf("encode enrollment: %w", err)
 	}
-	if _, err := protocol.DecodeEnrollmentRequest(body); err != nil || strings.TrimSpace(cfg.BoardName) == "" {
-		return protocol.EnrollmentResponse{}, fmt.Errorf("invalid board enrollment configuration")
+	if _, err := protocol.DecodeEnrollmentRequest(body); err != nil {
+		return protocol.EnrollmentResponse{}, errEnrollmentConfig
 	}
 	if endpoints == nil {
 		return protocol.EnrollmentResponse{}, ErrNoEndpoint
 	}
 	requestCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
-	u := endpoints.Current()
-	if u == nil {
-		u, err = endpoints.Select(requestCtx)
-		if err != nil {
-			return protocol.EnrollmentResponse{}, err
-		}
+	// Probe again on every registration attempt: a previously selected endpoint
+	// may have gone offline while a fallback has become available.
+	u, err := endpoints.Select(requestCtx)
+	if err != nil {
+		return protocol.EnrollmentResponse{}, err
 	}
 	target, err := endpointRequestURL(u, "/v1/board/enroll")
 	if err != nil {
@@ -85,6 +99,9 @@ func Enroll(ctx context.Context, cfg config.Board, endpoints *EndpointSelector) 
 	defer res.Body.Close()
 	if res.StatusCode != http.StatusOK {
 		// Do not include a response body: an upstream may echo the activation code.
+		if res.StatusCode == http.StatusUnauthorized || res.StatusCode == http.StatusForbidden {
+			return protocol.EnrollmentResponse{}, fmt.Errorf("%w (HTTP %d)", errEnrollmentRejected, res.StatusCode)
+		}
 		return protocol.EnrollmentResponse{}, fmt.Errorf("enrollment HTTP status %d", res.StatusCode)
 	}
 	media, _, err := mime.ParseMediaType(res.Header.Get("Content-Type"))
@@ -110,6 +127,27 @@ func Enroll(ctx context.Context, cfg config.Board, endpoints *EndpointSelector) 
 		return protocol.EnrollmentResponse{}, fmt.Errorf("persist server receipt: %w", err)
 	}
 	return reply, nil
+}
+
+func validateEnrollmentEndpoints(urls []*url.URL) error {
+	if len(urls) == 0 {
+		return fmt.Errorf("%w: at least one server endpoint required", errEnrollmentConfig)
+	}
+	for _, u := range urls {
+		if _, err := endpointRequestURL(u, "/v1/board/enroll"); err != nil {
+			return fmt.Errorf("%w: invalid server endpoint", errEnrollmentConfig)
+		}
+	}
+	return nil
+}
+
+func localEnrollmentError(err error) error {
+	// Disk I/O can recover; malformed local identity/receipt data requires repair.
+	var pathError *os.PathError
+	if errors.As(err, &pathError) {
+		return err
+	}
+	return fmt.Errorf("%w: %w", errEnrollmentConfig, err)
 }
 
 func matchEnrollment(reply protocol.EnrollmentResponse, pub ed25519.PublicKey) error {

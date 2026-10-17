@@ -86,6 +86,7 @@ func (h enrollmentReadyLog) Handle(ctx context.Context, record slog.Record) erro
 func TestDaemonCancellationDuringEnrollmentIsClean(t *testing.T) {
 	t.Parallel()
 	cfg := enrollmentConfig(t)
+	cfg.IPCSocket = shortSocketPath(t)
 	started := make(chan struct{})
 	ts := enrollmentServer(t, func(w http.ResponseWriter, r *http.Request) {
 		_ = enrollmentPayload(t, r, cfg)

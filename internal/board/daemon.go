@@ -11,7 +11,10 @@ package board
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"log/slog"
+	"math/rand/v2"
 	"time"
 
 	"github.com/taylansoylu/tahtapilot/internal/config"
@@ -27,20 +30,15 @@ type Daemon struct {
 }
 
 // Run blocks until ctx is cancelled.
-func (d *Daemon) Run(ctx context.Context) error {
-	endpoints := NewEndpointSelector(d.Cfg.ServerURLs, nil)
-	enrolled, err := Enroll(ctx, d.Cfg, endpoints)
-	if err != nil {
-		if ctx.Err() != nil {
-			return nil
-		}
+func (d *Daemon) Run(parent context.Context) (runErr error) {
+	if parent.Err() != nil {
+		return nil
+	}
+	if err := validateEnrollmentEndpoints(d.Cfg.ServerURLs); err != nil {
 		return err
 	}
-	d.Log.Info("board enrollment ready", "fingerprint", enrolled.BoardID[:8])
-	if endpoints.Current() == nil {
-		d.selectEndpoint(ctx, endpoints)
-	}
-	ctx, cancel := context.WithCancel(ctx)
+	endpoints := NewEndpointSelector(d.Cfg.ServerURLs, nil)
+	ctx, cancel := context.WithCancel(parent)
 
 	policy := PeerPolicy(DenyAll)
 	if d.Cfg.Dev {
@@ -52,15 +50,32 @@ func (d *Daemon) Run(ctx context.Context) error {
 		Policy:    policy,
 		BoardName: d.Cfg.BoardName,
 		Log:       d.Log,
+		ready:     make(chan struct{}),
 	}
-	ipcDone := make(chan struct{})
+	ipcDone := make(chan error, 1)
 	go func() {
-		defer close(ipcDone)
-		if err := ipc.Serve(ctx); err != nil {
-			d.Log.Error("ipc server stopped", "err", err)
+		ipcDone <- ipc.Serve(ctx)
+		cancel()
+	}()
+	defer func() {
+		cancel()
+		if err := <-ipcDone; err != nil && runErr == nil && parent.Err() == nil {
+			runErr = fmt.Errorf("IPC configuration: %w", err)
 		}
 	}()
-	defer func() { cancel(); <-ipcDone }()
+	// Listening is independent of network availability, including a blocked
+	// activation code. Sahne receives an unregistered welcome until enrollment.
+	select {
+	case <-ctx.Done():
+		return nil
+	case <-ipc.ready:
+	}
+	if err := d.enrollUntilReady(ctx, endpoints, ipc); err != nil || ctx.Err() != nil {
+		return err
+	}
+	if endpoints.Current() == nil {
+		d.selectEndpoint(ctx, endpoints)
+	}
 
 	// TODO(faz-1): run the LongPoll transport loop: Receive -> lease check -> ipc.Send(intent),
 	// shell "out" frames -> Transport.Send. Reply shell_offline when
@@ -78,6 +93,45 @@ func (d *Daemon) Run(ctx context.Context) error {
 			}
 		}
 	}
+}
+
+func (d *Daemon) enrollUntilReady(ctx context.Context, endpoints *EndpointSelector, ipc *IPCServer) error {
+	for attempt := 0; ; attempt++ {
+		enrolled, err := Enroll(ctx, d.Cfg, endpoints)
+		if ctx.Err() != nil {
+			return nil
+		}
+		if err == nil {
+			ipc.markEnrolled()
+			d.Log.Info("board enrollment ready", "fingerprint", enrolled.BoardID[:8])
+			return nil
+		}
+		if errors.Is(err, errEnrollmentConfig) {
+			return err
+		}
+		if errors.Is(err, errEnrollmentRejected) {
+			d.Log.Error("board enrollment rejected; correct activation configuration and restart", "err", err)
+			<-ctx.Done()
+			return nil
+		}
+		delay := enrollmentRetryDelay(attempt, rand.Float64())
+		d.Log.Warn("board enrollment retry scheduled", "err", err, "delay", delay)
+		timer := time.NewTimer(delay)
+		select {
+		case <-ctx.Done():
+			timer.Stop()
+			return nil
+		case <-timer.C:
+		}
+	}
+}
+
+func enrollmentRetryDelay(attempt int, sample float64) time.Duration {
+	base := time.Second
+	for i := 0; i < attempt && base < time.Minute; i++ {
+		base = min(2*base, time.Minute)
+	}
+	return time.Duration(float64(base) * (0.8 + 0.4*sample))
 }
 
 func (d *Daemon) selectEndpoint(ctx context.Context, sel *EndpointSelector) {
