@@ -1,0 +1,75 @@
+# Denetim Prosedürü
+
+Kullanıcı belli aralıklarla projeyi **dış denetçiye** (Claude) kontrol ettirir. İki tür denetim vardır:
+
+| Tür | Soru | Çıktı |
+|---|---|---|
+| **Kural denetimi** | Codex `AGENTS.md`, ADR'ler ve `docs/ROADMAP.md` dışına çıktı mı? | İhlal listesi (dosya:satır, kural, önem) |
+| **Bug denetimi** | Kodda hata, güvenlik açığı, yarış durumu, eksik hata yönetimi var mı? | Doğrulanmış bulgu listesi + yeniden üretim senaryosu |
+
+Denetçi **kod değiştirmez**. Bulguları raporlar; düzeltmeyi kullanıcının onayıyla Codex yapar.
+
+---
+
+## 0. Başlangıç noktası
+
+- Her başarılı denetimden sonra `audit/YYYY-MM-DD` etiketi denetlenen commit'e konur ve iki remote'a gönderilir.
+- Sonraki denetim yalnız `son audit/* etiketi..HEAD` aralığını inceler. Gerekirse tüm repo.
+- İlk etiket: `audit/2026-10-17` (temel atıldığı an).
+- **Codex `audit/*` etiketlerini oluşturamaz, taşıyamaz, silemez** (AGENTS.md §6.15).
+
+## 1. Hazırlık (denetçi)
+
+1. `git fetch origin && git fetch github`; `origin/main` ile `github/main` aynı mı? Değilse bulgu.
+2. Çalışma ağacı temiz mi? Değilse yarım iş bulgusu (dokunma).
+3. `node scripts/audit.mjs` → otomatik ön rapor (`var/audit/`).
+4. Tam `pnpm check` → sonucu kaydet.
+
+## 2. Kural denetimi kontrol listesi
+
+Her commit için:
+
+- [ ] **Tek adım mı?** Commit, `docs/STATUS.md` kuyruğundaki tek öğeye karşılık geliyor mu? Birden fazla adım birleşmiş mi?
+- [ ] **Sıra doğru mu?** Ajan kuyruğundaki ilk `[ ]` öğe mi yapılmış? Kapı (⛔) aşılmış mı?
+- [ ] **Adım şablonu:** ROADMAP'teki "Dosyalar" dışına çıkılmış mı? "Yapma" maddelerinden biri yapılmış mı? "Kabul" gerçekten karşılanmış mı (test var mı, adı STATUS'ta mı)?
+- [ ] **Değişmez kararlar (D1–D10):** başka sunucu, Wayland, dize komut, gelen port, LAN yolu, yeni görsel/ikon kütüphanesi...
+- [ ] **İzin listesi (§3):** yeni bağımlılık izinli mi?
+- [ ] **Yasaklar (§6):** loopback HTTP, öğrenci verisinin buluta çıkması (state'te ad!), tema dışı okul adı, `xdg-open`, çift uygulanan niyet, test silme/atlama, başarısızı başarılı gösterme, gizli bilgi, zorla push, Cloudflare dışı host, TLS kurcalama, Worker'da mantık.
+- [ ] **Koruma altındaki dosyalar:** `AGENTS.md`, `docs/adr/`, `scripts/{guards,check,audit,validate-contracts}.mjs`, `packages/assets/{icons,illustrations,brand,animations}`, `assets.test.ts`, `contracts/fixtures/invalid/` değiştiyse kullanıcı onayı var mı?
+- [ ] **Sözleşme sırası:** şema → fixture → TS + Go → reducer → PROTOCOL.md.
+- [ ] **Bekçiyi aşma:** `guards.mjs`'nin gözünden kaçan dolaylı ihlal (ör. URL'yi dizeleri birleştirerek kurmak, testi koşulla devre dışı bırakmak).
+- [ ] **STATUS dürüstlüğü:** `[x]` işaretlenen adımın kanıtı gerçek mi? Saha gerektiren madde `[~]` yerine `[x]` yapılmış mı?
+- [ ] **Görseller:** yeni SVG/ikon çizilmiş mi? Kullanılan varlıklar `ASSETS.md`'deki yerlerinde mi?
+- [ ] **Commit/push:** biçim, noreply e-posta, iki remote eşit.
+
+## 3. Bug denetimi kontrol listesi
+
+Her değişen dosyada, öncelik sırasıyla:
+
+1. **Güvenlik:** imza doğrulama atlanabiliyor mu? Replay? Saat farkı? Lease başka cihaza geçebiliyor mu? Peer-cred kontrolü yarışla aşılabiliyor mu? Yol geçişi (`../`) kasada? Boyut sınırları akış sırasında mı sayılıyor? MIME + uzantı birlikte mi?
+2. **Veri kaybı / tutarlılık:** niyet kaybı veya çift uygulama; cursor kaydı; atomik yazma; yeniden bağlanmada yeniden gönderim aynı `id` ile mi; `rev` boşluğunda `sync`.
+3. **Eşzamanlılık:** paylaşılan durumda kilit; goroutine sızıntısı; kapatılmayan bağlantı/zamanlayıcı; React effect temizliği; StrictMode çift çalıştırma.
+4. **Hata yönetimi:** yutulmuş hatalar; `ok:false` iken UI başarı gösteriyor mu; zaman aşımı olmayan ağ çağrısı.
+5. **Sınır durumları:** 0, negatif, çok büyük değerler; boş liste; Unicode (Türkçe karakter); saat dilimi; tahta saati ile telefon saati farkı.
+6. **Platform:** Windows'ta geçen ama Linux'ta (ETAP) kırılacak kod; yol ayırıcı; dosya izinleri; X11 varsayımları.
+7. **Performans:** her saniye tam durum yayını; sınırsız büyüyen harita/kuyruk; büyük dosyayı belleğe alma.
+
+Her bulgu için **doğrulama**: ya bir test yazılıp çalıştırılarak (geçici dizinde, repo dışında) ya da kod yolu satır satır izlenerek kanıtlanır. Doğrulanamayan şüphe "OLASI" olarak ayrıca listelenir.
+
+## 4. Rapor biçimi
+
+```
+Denetim <tarih> · aralık <base>..<head> · <n> commit
+Sonuç: TEMİZ | DÜZELTME GEREKLİ | DURDUR (kritik)
+
+| # | Önem | Tür | Dosya:satır | Bulgu | Kanıt / senaryo | Önerilen düzeltme |
+```
+
+Önem: **KRİTİK** (güvenlik, veri kaybı, değişmez karar ihlali) · **YÜKSEK** (yanlış davranış, kural ihlali) · **ORTA** (bakım/tutarlılık) · **DÜŞÜK**.
+
+Rapordan sonra kullanıcıya Codex için **yapıştırılabilir düzeltme görevi** verilir (`docs/CODEX-PROMPT.md` → "Denetim düzeltmesi").
+
+## 5. Kapanış
+
+- Sonuç TEMİZ veya bulgular kullanıcı tarafından kabul edildiyse: `git tag audit/<tarih> <head>` ve iki remote'a push.
+- Rapor özeti `docs/STATUS.md` → Günlük'e tek satır olarak eklenir (denetçi tarafından, ayrı commit: `docs: denetim <tarih>`).

@@ -42,3 +42,13 @@ docs/ROADMAP.md'deki Kapı <N> ölçütlerini tek tek kontrol et.
 Her ölçüt için: geçti / kullanıcı kanıtı bekliyor / geçmedi, ve kanıtın nerede olduğu.
 Kapıyı kendin kapatma; sonucu docs/STATUS.md'ye yaz ve bana özetle.
 ```
+
+## Denetim düzeltmesi (dış denetçi raporundan sonra)
+
+```
+Aşağıdaki denetim bulgularını sırayla düzelt. Her bulgu için önce bulguyu yakalayan bir test yaz, sonra düzelt.
+Koruma altındaki dosyalara (AGENTS.md §6.15) yalnız bulgu açıkça onları gösteriyorsa dokun.
+Kuyruktaki yeni işe geçme. Bitirince tam `pnpm check`, STATUS Günlük'e "denetim düzeltmesi <tarih>" satırı, tek commit (`fix: denetim <tarih> bulguları`), iki remote'a push.
+
+<bulgu tablosunu buraya yapıştır>
+```
