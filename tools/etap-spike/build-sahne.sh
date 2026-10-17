@@ -75,6 +75,7 @@ install -m 644 "${tp_packages[0]}" "$tp_output/$tp_name"
   pnpm --version
   rustc --version
   cargo --version
+  printf 'VITE_ETAP_SPIKE=%s\n' "${VITE_ETAP_SPIKE:-0}"
   dpkg-deb --field "$tp_output/$tp_name" Package Version Architecture Depends
 } > "$tp_output/build-info.txt"
 printf 'Built Debian 12 amd64 package: %s/%s\n' "$tp_output" "$tp_name"

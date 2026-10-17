@@ -66,7 +66,22 @@ Debian 12 tabanı ve WebKitGTK bağımlılıkları [Tauri Linux ön koşulları]
 
 ## C. pdf.js performansı
 
-20 sayfalık örnek PDF (`tools/etap-spike/ornek.pdf`, kullanıcı sağlar), sayfa geçişi < 300 ms, ağsız.
+Deneme sayfası ve ayrıntılı ölçüm kartı: [pdf/README.md](pdf/README.md). pdf.js ve worker, font / CMap / decoder dosyalarıyla birlikte pakete gömülür. Sayfa yalnız geliştirme menüsünde açılır; ölçüm dosyası bu cihazda kalır.
+
+§B'deki Docker komutuna `--env VITE_ETAP_SPIKE=1` ekle, çıktı klasörünü `tools\etap-spike\dist\pdf-sahne` seç. Örnek (Windows'ta repo kökünden):
+
+```powershell
+$tpRepo = (Get-Location).Path
+$tpPdfOut = Join-Path $tpRepo 'tools\etap-spike\dist\pdf-sahne'
+New-Item -ItemType Directory -Path $tpPdfOut -Force | Out-Null
+docker run --rm --platform linux/amd64 --env VITE_ETAP_SPIKE=1 `
+  --mount "type=bind,source=$tpRepo,target=/src,readonly" `
+  --mount "type=bind,source=$tpPdfOut,target=/out" `
+  --mount type=volume,source=tahtapilot-sahne-cache,target=/cache `
+  node:26.11.1-bookworm-slim bash /src/tools/etap-spike/build-sahne.sh
+```
+
+20 sayfalık temsili PDF kullanıcı tarafından sağlanır. Gerçek tahtada internet kapalıyken tutamaç → **Geliştirme: PDF denemesi** → **Yerel PDF seç** → **20 sayfayı ölç**. Raporu indirip tarih / tahta modeli / ekran kanıtıyla `RESULTS.md` §C'ye yaz. **19 geçişin her biri < 300 ms** olmalıdır. Adım 0.7b ve Kapı 0 kullanıcı/saha doğrulaması bekler.
 
 ## D. Ortam bilgisi
 

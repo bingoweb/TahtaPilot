@@ -76,9 +76,11 @@ Adım şablonu: **Dosyalar** (dokunulacak yerler) · **Yap** · **Yapma** · **V
 - **Yap:** Kullanıcı `.deb`'i tahtaya kurar ve §B listesini doldurur.
 - **Kabul [~]:** §B'nin tüm maddeleri geçti.
 
-### Adım 0.7 — pdf.js sahada
+### Adım 0.7 — pdf.js sahada [~]
 - **Dosyalar:** `tools/etap-spike/pdf/` (yalnız deneme sayfası; ürüne girmez)
 - **Yap:** pdf.js (worker dahil) gömülü, ağsız bir deneme sayfası; Sahne'nin geliştirme menüsünden açılır.
+- [x] **0.7a:** `tools/etap-spike/pdf/` sayfası, yerel worker / font / CMap / decoder kaynakları, 19 geçiş ölçümü ve rapor indirme; Sahne geliştirme menüsüne bağlı. Normal üretim derlemesinden çıkarılır; `VITE_ETAP_SPIKE=1` saha paketi üretir.
+- [ ] **0.7b:** Kullanıcı gerçek ETAP tahtasında ağ kapalıyken temsili 20 sayfalık PDF ile ölçer; raporu tarih / tahta modeli / ekran kanıtıyla `RESULTS.md` §C'ye koyar.
 - **Yapma:** pdf.js'i CDN'den yükleme (AGENTS.md §6.12).
 - **Kabul [~]:** 20 sayfalık PDF'te sayfa geçişi < 300 ms.
 

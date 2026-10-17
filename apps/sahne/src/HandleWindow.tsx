@@ -4,7 +4,7 @@ import { emitTo, listen } from '@tauri-apps/api/event'
 import { currentMonitor, getCurrentWindow } from '@tauri-apps/api/window'
 import type { BoardState, IntentType } from '@tahtapilot/protocol'
 import { strings, type ThemePack } from '@tahtapilot/theme'
-import { EVT_BOARD_INTENT, EVT_STATE, EVT_STATE_REQUEST, type BoardIntentPayload } from './bridge.ts'
+import { EVT_BOARD_INTENT, EVT_STATE, EVT_STATE_REQUEST, EVT_PDF_SPIKE, type BoardIntentPayload } from './bridge.ts'
 
 // docs/UX.md §2: right edge, lower half, 48x160 collapsed; menu closes after 5 s idle.
 const COLLAPSED = { w: 48, h: 160 }
@@ -67,7 +67,7 @@ export function HandleWindow({ theme }: { theme: ThemePack }) {
   }
 
   return (
-    <div className="h-menu" onPointerDown={bumpAutoClose}>
+    <div className={`h-menu${__ETAP_SPIKE__ ? ' h-menu--spike' : ''}`} onPointerDown={bumpAutoClose}>
       {state?.controller && (
         <button className="h-badge" onClick={() => send('lease.end')} title={strings.badge.disconnectConfirm}>
           {strings.badge.connected(state.controller.name)}
@@ -82,6 +82,12 @@ export function HandleWindow({ theme }: { theme: ThemePack }) {
       )}
       {state?.overlays.timer && (
         <button className="h-item" onClick={() => send('timer.clear')}>{strings.tools.timerClear}</button>
+      )}
+      {__ETAP_SPIKE__ && (
+        <button className="h-item h-item--pdf-spike" onClick={() => {
+          void emitTo('stage', EVT_PDF_SPIKE)
+          setOpen(false)
+        }}>{strings.pdfSpike.menu}</button>
       )}
       <button className="h-close" onClick={() => setOpen(false)} aria-label="Kapat">×</button>
     </div>

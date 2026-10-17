@@ -79,3 +79,5 @@ html, body, #root {
 }
 .h-badge { font-size: 16px; border-color: var(--tp-good); color: var(--tp-good); }
 .h-close { font-size: 28px; }
+.h-menu--spike { justify-content: flex-start; overflow-y: auto; }
+.h-item--pdf-spike { font-size: 32px; }

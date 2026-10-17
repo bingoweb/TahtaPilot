@@ -1,11 +1,13 @@
-import { useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { emitTo, listen } from '@tauri-apps/api/event'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import { SceneEngine } from '@tahtapilot/core'
 import { newIntentId, type BoardState, type IntentType } from '@tahtapilot/protocol'
 import { ScenePresenter, useNow } from '@tahtapilot/scenes'
 import { strings, type ThemePack } from '@tahtapilot/theme'
-import { EVT_BOARD_INTENT, EVT_STATE, EVT_STATE_REQUEST, type BoardIntentPayload } from './bridge.ts'
+import { EVT_BOARD_INTENT, EVT_STATE, EVT_STATE_REQUEST, EVT_PDF_SPIKE, type BoardIntentPayload } from './bridge.ts'
+
+const PdfSpike = __ETAP_SPIKE__ ? lazy(() => import('./dev/PdfSpike.tsx')) : null
 
 function isVisible(s: BoardState): boolean {
   return s.scene.kind !== 'idle' || s.overlays.timer !== null
@@ -26,7 +28,15 @@ export function StageWindow({ theme }: { theme: ThemePack }) {
   const engine = engineRef.current
 
   const [state, setState] = useState<BoardState>(engine.state)
+  const [pdfSpikeOpen, setPdfSpikeOpen] = useState(false)
+  const closePdfSpike = useCallback(() => setPdfSpikeOpen(false), [])
   const now = useNow(250)
+
+  useEffect(() => {
+    if (!__ETAP_SPIKE__) return
+    const un = listen(EVT_PDF_SPIKE, () => setPdfSpikeOpen(true))
+    return () => { void un.then((f) => f()) }
+  }, [])
 
   // Single entry point for every state change in this window.
   const dispatch = (type: IntentType, args: Record<string, unknown> = {}) => {
@@ -62,9 +72,15 @@ export function StageWindow({ theme }: { theme: ThemePack }) {
   useEffect(() => {
     void emitTo('handle', EVT_STATE, state)
     const win = getCurrentWindow()
-    void (isVisible(state) ? win.show() : win.hide())
-    void win.setIgnoreCursorEvents(!needsInput(state))
-  }, [state])
+    void (pdfSpikeOpen || isVisible(state) ? win.show() : win.hide())
+    void win.setIgnoreCursorEvents(!(pdfSpikeOpen || needsInput(state)))
+  }, [state, pdfSpikeOpen])
+
+  if (pdfSpikeOpen && PdfSpike) return (
+    <Suspense fallback={<div className="s-stage">{strings.pdfSpike.working}</div>}>
+      <PdfSpike onClose={closePdfSpike} />
+    </Suspense>
+  )
 
   return (
     <div className="s-stage">

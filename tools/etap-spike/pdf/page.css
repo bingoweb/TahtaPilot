@@ -1,0 +1,35 @@
+.pdf-spike {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 24px;
+  overflow: auto;
+  background: var(--tp-surface);
+  color: var(--tp-ink);
+  font: 32px var(--tp-font);
+}
+.pdf-spike h1, .pdf-spike p { margin: 0; }
+.pdf-spike h1 { font-size: 36px; }
+.pdf-spike p { font-size: 32px; }
+.pdf-spike__toolbar { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+.pdf-spike button, .pdf-spike input {
+  min-height: var(--tp-touch);
+  min-width: var(--tp-touch);
+  font: inherit;
+  color: var(--tp-ink);
+}
+.pdf-spike button {
+  padding: 8px 18px;
+  border: 1px solid var(--tp-line);
+  border-radius: var(--tp-radius);
+  background: var(--tp-surface);
+  cursor: pointer;
+}
+.pdf-spike button:disabled { opacity: 0.45; cursor: default; }
+.pdf-spike button:focus-visible, .pdf-spike input:focus-visible { outline: 3px solid var(--tp-accent); }
+.pdf-spike input { max-width: 360px; font-size: 32px; }
+.pdf-spike__viewport { flex: 1 0 320px; min-height: 320px; display: grid; place-items: center; overflow: hidden; }
+.pdf-spike canvas { max-width: 100%; max-height: 100%; }
+.pdf-spike__report { flex: 0 0 200px; overflow: auto; white-space: pre-wrap; user-select: text; font-size: 32px; margin: 0; }

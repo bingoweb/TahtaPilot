@@ -11,7 +11,7 @@
 
 - [x] **0.4a** — `tp-netprobe` Linux binary'si ve tahtada çalıştırma kartı: `tools/etap-spike/dist/tp-netprobe` (CGO_ENABLED=0, linux/amd64) üreten `tools/etap-spike/build-netprobe.mjs` + `tools/etap-spike/NETPROBE-KART.md` (öğretmenin USB'den kopyalayıp çalıştıracağı 5 adımlık Türkçe talimat). Binary repoya commit edilmez (.gitignore).
 - [x] **0.5** — Tauri deneme paketi (ROADMAP Adım 0.5); Debian 12 amd64 `.deb` ve temiz container kurulum testi tamamlandı.
-- [ ] **0.7a** — pdf.js deneme sayfası (ROADMAP Adım 0.7, yalnız ajan kısmı; ölçümü kullanıcı yapar).
+- [x] **0.7a** — pdf.js deneme sayfası, Sahne geliştirme menüsü, gömülü worker/kaynaklar, 19 geçiş ölçümü ve saha paketi hazır (ROADMAP Adım 0.7, yalnız ajan kısmı; 0.7b kullanıcı ölçümü bekliyor).
 - [ ] **1.1** — Sunucu veri katmanı (Kapı 0 beklerken izinli ön çalışma; sahadan bağımsız).
 - [ ] **1.2** — Tahta kaydı ve imza doğrulama (Kapı 0 beklerken izinli).
 - [ ] **1.3** — Tahta enroll istemcisi (Kapı 0 beklerken izinli).
@@ -24,7 +24,7 @@
 - [ ] **0.3** — workers.dev yönlendiricisini yayınla (`infra/edge-forwarder`).
 - [ ] **0.4b** — USB paketi hazır: `tools/etap-spike/dist/`. Adım 0.2 / 0.3 adresleri hazır olunca [beş adımlık kartla](../tools/etap-spike/NETPROBE-KART.md) tahtada `tp-netprobe` çalıştır, raporu tarih ve tahta modeliyle `tools/etap-spike/RESULTS.md` §A'ya koy. Kullanıcı/saha doğrulaması bekliyor.
 - [ ] **0.6** — Paket hazır: `tools/etap-spike/dist/sahne/`. `.deb` ve `.deb.sha256` dosyalarını tahtaya kopyala, `tools/etap-spike/README.md` §B'ye göre kur ve pencere listesini tarih / tahta modeli / fotoğraf veya videoyla `RESULTS.md` §B'ye işle. Kullanıcı/saha doğrulaması bekliyor.
-- [ ] **0.7b** — pdf.js ölçümü tahtada. (0.7a'dan sonra)
+- [ ] **0.7b** — Deneme menüsü açık paket hazır: `tools/etap-spike/dist/pdf-sahne/`. [Ölçüm kartına](../tools/etap-spike/pdf/README.md) göre gerçek tahtada internet kapalıyken temsili 20 sayfalık PDF ile 19 geçişi ölç; raporu tarih / tahta modeli / ekran kanıtıyla `RESULTS.md` §C'ye koy. Kullanıcı/saha doğrulaması bekliyor.
 - [ ] **Kapı 0 onayı** — `tools/etap-spike/RESULTS.md` → "Karar".
 
 ## Sabit bilgiler (kullanıcıdan)
@@ -40,6 +40,16 @@
 - workers.dev adresi: _(0.3'te yazılacak)_
 
 ## Günlük
+
+### 2026-10-17 — Adım 0.7a tamamlandı (Codex)
+- `tools/etap-spike/pdf/`: yerel PDF seçimi, sıralı canvas çizimi, önceki/sonraki, 20 sayfalık toplu ölçüm ve rapor indirme. İlk çizim dışlanır; 1→2 … 19→20 geçişleri sayfa isteğinden canvas render + sonraki boyama fırsatına kadar ölçülür. Her geçiş için sınır kesin olarak `< 300 ms`; başarısız/üst üste çizim ölçüme girmez.
+- Sahne geliştirme menüsü mevcut stage penceresini açar; kapatınca önceki sahne/girdi davranışı geri gelir. PDF adaptörü `apps/sahne/src/dev/` içinde; protokole niyet veya ürün içerik özelliği eklenmedi. Faz 0 denemesi için `pdfjs-dist` 6.4.299 yalnız Sahne bağımlılıklarına kilitlendi. Normal üretim çıktısında PDF modülü/worker/kaynaklar yok; `VITE_ETAP_SPIKE=1` deneme paketi üretir.
+- Legacy PDF.js ve aynı sürüm worker; CMap, standart font, decoder ve lisanslar yerel pakette. CSP değiştirilmedi; Wasm / OffscreenCanvas kapalı. Türkçe deneme metinleri `packages/theme/src/strings.ts` içinde, 32 px tahta metni ve en az 64 px dokunma hedefleriyle. Rapor PDF adı/içeriğini içermez.
+- Önce test: `probe.ts` yokken test kırmızıydı. Sonra Sahne testleri **4/4 geçti**: ilk çizimi dışlama, kesin süre sınırı, hata sonrası yeniden deneme, eşzamanlı çizim kilidi/sayfa sınırları; iki gerçek Vite derlemesinde normal çıktının ayrılması ve tüm yerel kaynakların SHA-256 eşleşmesi. Tam `pnpm check` (cargo dahil) → **Hepsi geçti.**
+- Paketlenmiş üretim çıktısı Tauri CSP'siyle Chromium'da doğrulandı: yerel 20 sayfalık hafif fixture, önceki/sonraki, 19 geçiş, rapor indirme, bozuk PDF'den toparlanma, üç sayfalık PDF'de toplu ölçümün kapanması ve çizim sırasında çıkış. Son 1920×1080 ölçümde, yüklü PDF ile tarayıcı bağlantısı kapatılarak 19 geçiş tamamlandı; en uzun/p95 **51,0 ms**. Geçerli PDF akışında konsol hatası yok. Bu masaüstü/önceden yüklenmiş fixture kanıtıdır; gerçek ETAP veya soğuk çevrimdışı açılış kabulü değildir.
+- Deneme menüsü açık Debian 12 amd64 `.deb` üretildi: **5.189.294 bayt**, SHA-256 `6581fd5eb87ea4c4c0a60f0c75bd09a17067f235d2ee2ee2a8886ba3ef30e82b` (bağımsız `Get-FileHash` ile eşleşti). Ayrı temiz `debian:12-slim` container'ında checksum, `apt install`, paket durumu, `ldd` ve binary içindeki güncel PDF chunk/worker/font yolları doğrulandı: `PDF_SPIKE_CLEAN_INSTALL_AND_EMBEDDED_ASSETS_OK`. İlk ek font kontrolünde eski `FoxitSans.pfb` adı arandı; v6'nın gerçek `LiberationSans-Regular.ttf` yolu ile bütün kurulum kontrolü yeniden çalıştırılıp geçti.
+- Binary, checksum, `build-info.txt`, derleme ve kurulum günlükleri Git dışında `tools/etap-spike/dist/pdf-sahne/` içinde. Saha kartı, yeniden kurulum (`--reinstall`) ve internet kapalı ölçüm adımları `pdf/README.md` ile üst README §C'de. Komutlar masaüstü kullanıcı oturumundan çalıştırıldı; korumalı dosyalar/Cargo.lock değişmedi.
+- ROADMAP 0.7 `[~]`, 0.7a `[x]`; **0.7b ve Kapı 0 kullanıcı/saha doğrulaması bekliyor**. Sıradaki ajan işi: **1.1 — sunucu veri katmanı** (Kapı 0 beklerken açıkça izinli ön çalışma).
 
 ### 2026-10-17 — Adım 0.5 tamamlandı (Codex)
 - `tools/etap-spike/build-sahne.sh`: Windows'tan Docker ile çağrılan Debian 12 amd64 derlemesi. Node 26.11.1, pnpm 12.10.1, Rust 1.99.0; kaynak salt okunur bağlanır, Linux dosya sistemine kopyalanır. Windows bağımlılık klasörleri yeniden kullanılmaz; önbellekler `tahtapilot-sahne-cache` Docker volume'undadır.

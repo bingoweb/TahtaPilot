@@ -15,6 +15,8 @@ import type { BoardState, IntentType } from '@tahtapilot/protocol'
 export const EVT_BOARD_INTENT = 'tp://board-intent'
 export const EVT_STATE = 'tp://state'
 export const EVT_STATE_REQUEST = 'tp://state-request'
+// Development-only shell event, outside the product intent/state protocol.
+export const EVT_PDF_SPIKE = 'tp://pdf-spike'
 
 export type BoardIntentPayload = { type: IntentType; args?: Record<string, unknown> }
 export type StatePayload = BoardState
