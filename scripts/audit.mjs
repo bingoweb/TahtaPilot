@@ -78,7 +78,7 @@ for (const f of files.filter((f) => f.st === 'D' && /(_test\.go|\.test\.ts)$/.te
 
 // ---------------------------------------------------------------- suspicious added lines
 const RULES = [
-  [/\b(it|describe|test)\.(skip|only)\b|\bt\.Skip\(|xit\(|xdescribe\(/, 'KRİTİK', '§6.7 test atlama'],
+  [/\b(it|describe|test)\.(skip|only)\b|\bt\.Skip\(|\bxit\(|\bxdescribe\(/, 'KRİTİK', '§6.7 test atlama'],
   [/--passWithNoTests/, 'ORTA', '§6.7 boş test geçişi'],
   [/InsecureSkipVerify|RootCAs\s*:|VerifyPeerCertificate|ignoreTlsErrors|rejectUnauthorized:\s*false/, 'KRİTİK', '§6.13 TLS'],
   [/xdg-open|shell\.open\(|open::that|UseShellExecute/, 'KRİTİK', '§6.5 sistem görüntüleyici'],
