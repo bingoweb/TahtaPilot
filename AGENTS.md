@@ -174,6 +174,7 @@ docs/                    Mimari, protokol, güvenlik, UX, yol haritası, durum, 
 14. Edge Worker'a mantık ekleme (bkz. §3 Cloudflare).
 15. **Koruma altındaki dosyalar**ı kullanıcı açıkça istemedikçe değiştirme: `AGENTS.md`, `docs/adr/*`, `docs/AUDIT.md`, `scripts/guards.mjs`, `scripts/check.mjs`, `scripts/audit.mjs`, `scripts/validate-contracts.mjs`, `packages/assets/{icons,illustrations,brand,animations}/*`, `packages/assets/src/assets.test.ts`, `contracts/fixtures/invalid/*`. Bir kural seni engelliyorsa kuralı gevşetme; dur ve `docs/STATUS.md` → "Açık sorular"a yaz.
 16. `audit/*` git etiketlerini oluşturma, taşıma, silme. Bunlar dış denetçinin işaretleridir (`docs/AUDIT.md`).
+17. Repo içindeki komutları (pnpm, git, go, cargo, node) **yalnız kendi masaüstü kullanıcı oturumunda** çalıştır. SYSTEM veya bir hizmet hesabıyla çalışan araçlar (ör. Talvora MCP'nin komut çalıştırma araçları, zamanlanmış görevler) üzerinden çalıştırma: dosya sahipliği ve izinler bozulur (denetim 2026-10-17-02).
 
 ---
 

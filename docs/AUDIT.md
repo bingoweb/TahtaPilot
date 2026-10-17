@@ -13,7 +13,7 @@ Denetçi **kod değiştirmez**. Bulguları raporlar; düzeltmeyi kullanıcının
 
 ## 0. Başlangıç noktası
 
-- Her başarılı denetimden sonra `audit/YYYY-MM-DD` etiketi denetlenen commit'e konur ve iki remote'a gönderilir.
+- Her başarılı denetimden sonra `audit/YYYY-MM-DD-NN` (aynı gün sıra numarası) **açıklamalı** etiketi denetim commit'ine konur ve iki remote'a gönderilir.
 - Sonraki denetim yalnız `son audit/* etiketi..HEAD` aralığını inceler. Gerekirse tüm repo.
 - İlk etiket: `audit/2026-10-17` (temel atıldığı an).
 - **Codex `audit/*` etiketlerini oluşturamaz, taşıyamaz, silemez** (AGENTS.md §6.15).
@@ -23,7 +23,7 @@ Denetçi **kod değiştirmez**. Bulguları raporlar; düzeltmeyi kullanıcının
 1. `git fetch origin && git fetch github`; `origin/main` ile `github/main` aynı mı? Değilse bulgu.
 2. Çalışma ağacı temiz mi? Değilse yarım iş bulgusu (dokunma).
 3. `node scripts/audit.mjs` → otomatik ön rapor (`var/audit/`).
-4. Tam `pnpm check` → sonucu kaydet.
+4. Tam `pnpm check` → sonucu kaydet. Denetçi de komutları **kullanıcı oturumunda** çalıştırır (AGENTS.md §6.17); SYSTEM ile çalıştırılan `pnpm`/`git` sonuçları yanıltıcıdır.
 
 ## 2. Kural denetimi kontrol listesi
 
