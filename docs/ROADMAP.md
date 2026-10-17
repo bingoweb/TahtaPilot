@@ -109,11 +109,12 @@ Saha sonuçları gelene kadar ajan boş kalmasın diye **yalnız** Faz 1'in saha
 **Amaç:** Öğretmen telefonu (mobil veri) MEB ağındaki tahtayı 40 dakikalık ders boyunca kopmadan yönetir ve tahtanın durumunu canlı görür.
 **Ön koşul:** Kapı 0 geçti.
 
-### Adım 1.1 — Sunucu veri katmanı
+### Adım 1.1 — Sunucu veri katmanı [x]
 - **Dosyalar:** `internal/server/store/` (yeni), `internal/server/store/migrations/*.sql`
 - **Yap:** `modernc.org/sqlite`; WAL modu; sıralı migration'lar (`0001_init.sql`); tablolar: `boards(id, public_key, name, enrolled_at, last_seen_at)`, `devices(id, board_id, public_key, name, approved_at, revoked_at)`, `invites(id, board_id, expires_at, used_at)`, `pairings(id, board_id, device_public_key, device_name, status, created_at)`, `leases(id, board_id, device_id, granted_at, last_heartbeat_at, ended_at, end_reason)`, `queue(board_id, seq, envelope, created_at)`.
 - **Yapma:** ORM ekleme. Öğrenci adı, IP adresinin tamamı veya içerik saklayan kolon açma.
 - **Kabul:** Migration testleri (boş DB → son şema; ikinci çalıştırma no-op).
+- **Kanıt:** `go test -v ./internal/server/store` → 8 ana / 15 alt test; boş DB, yeniden açılış/veri korunması, migration sırası/no-op/rollback ve ilişki kuralları temiz. CGO'suz Linux test binary'si yetkisiz kullanıcıyla temiz Debian 12'de aynı testleri geçti; `GOOS=linux go vet ./...` ve tam `pnpm check` temiz. HTTP bağlantısı sonraki adımlardadır; Kapı 0 kapanmadı.
 
 ### Adım 1.2 — Tahta kaydı ve imza doğrulama
 - **Oku:** `docs/SECURITY.md` §3, §4.1

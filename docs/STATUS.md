@@ -14,7 +14,7 @@
 - [x] **0.5** — Tauri deneme paketi (ROADMAP Adım 0.5); Debian 12 amd64 `.deb` ve temiz container kurulum testi tamamlandı.
 - [x] **0.7a** — pdf.js deneme sayfası, Sahne geliştirme menüsü, gömülü worker/kaynaklar, 19 geçiş ölçümü ve saha paketi hazır (ROADMAP Adım 0.7, yalnız ajan kısmı; 0.7b kullanıcı ölçümü bekliyor).
 - [x] **0.8** — Tek ayarsız saha uygulaması ve tek rapor; gerçek Debian 12/X11/WebKit açılışı, 20 sayfa/19 geçiş ve boş profilde Masaüstü'ne otomatik kayıt doğrulandı. Kullanıcıya yalnız tek `.deb` verilir; gerçek ETAP oturumu 0.8b'de beklenir.
-- [ ] **1.1** — Sunucu veri katmanı (Kapı 0 beklerken izinli ön çalışma; sahadan bağımsız).
+- [x] **1.1** — Sunucu veri katmanı: WAL, gömülü sıralı migration, altı tablo ve ilişki kuralları; Windows ve yetkisiz Debian 12 testleri geçti (Kapı 0 beklerken izinli ön çalışma).
 - [ ] **1.2** — Tahta kaydı ve imza doğrulama (Kapı 0 beklerken izinli).
 - [ ] **1.3** — Tahta enroll istemcisi (Kapı 0 beklerken izinli).
 - ⛔ **Kapı 0** — kullanıcı onayı olmadan aşağısı başlamaz.
@@ -39,6 +39,15 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-10-17 — Adım 1.1 tamamlandı: sunucu veri katmanı (Codex)
+- `internal/server/store/`: `Open(ctx, path)` kalıcı SQLite dosyasını açar, üst dizin/dosyayı oluşturur, WAL modunu doğrular ve gömülü `0001_init.sql` şemasını kurar. Şema yalnız ROADMAP'teki `boards`, `devices`, `invites`, `pairings`, `leases`, `queue` tablolarıdır. Öğrenci/IP/materyal içeriği kolonu ve ORM yoktur. HTTP uçlarına bağlama sonraki adımdadır.
+- Tek bağlantılı havuz; her fiziksel bağlantıda foreign key, 5 sn busy timeout ve `synchronous=FULL`. Lease cihazı aynı tahtaya ait olmak zorundadır, tahta başına tek etkin lease ve tahta başına benzersiz pozitif kuyruk sırası DB tarafından korunur. Biten lease yeni lease'i engellemez.
+- Sıralı/boşluksuz migration dosyaları ile `PRAGMA user_version` tek transaction'dadır. Yeniden çalıştırma no-op; bozuk migration veri/şema/sürüm değişikliğini geri alır, yeni sürümlü veritabanını eski kod açmaz. `ARCHITECTURE.md` veri katmanı davranışını ve kullanımını açıklar.
+- İzinli `modernc.org/sqlite` **v1.60.1** ve sürücünün kendi `modernc.org/libc` **v1.77.1** bağımlılığı kilitlendi. Sürücünün minimum gereksinimi nedeniyle `go.mod` / README Go **1.26+** oldu; yerel Go 1.27.1 ile doğrulandı. `go.sum` eklendi; başka doğrudan runtime paketi yok.
+- Önce test: `Open` yokken kırmızı. `go test -v ./internal/server/store` → **8 ana test / 15 alt test geçti**: boş DB ve tam kolon listesi, yeniden açılışta altı tablonun verileri + aynı şema sürümü, ilişki/tek lease/tahta başına sıra kuralları, yenilenen bağlantı ayarları, hatalı yol/bozuk DB/iptal, migration sırası/no-op/rollback/yeni DB sürümünü reddetme.
+- `CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go vet ./...` temiz; aynı ayarlarla derlenen gerçek test binary'si ağsız temiz `debian:12-slim` container'ında **uid 65534** ile çalıştırıldı: aynı **8 ana / 15 alt test PASS**. Geliştirici testidir; ETAP saha kanıtı değildir. Tam `pnpm check` (cargo dahil) → **Hepsi geçti.** Korumalı dosyalar ve Cargo.lock değişmedi.
+- **Sıradaki ajan işi 1.2 — tahta kaydı ve imza doğrulama**. Faz 0/Kapı 0 açık; tek uygulamadaki 0.8b saha raporu ve bağımsız sunucu yayını bekleniyor.
 
 ### 2026-10-17 — Kullanıcı önceliği 0.8: tek ayarsız saha uygulaması tamamlandı (Codex)
 - Kullanıcının talimatı kalıcı standart yapıldı: tek uygulama/kurulum, test düğmeleri, gömülü örnek/hedefler, otomatik ortam ve tek rapor; sonraki saha testleri de aynı merkeze eklenir. STATUS + CONVENTIONS + ROADMAP güncellendi. Eski ayrı paket/terminal/örnek PDF/elle tablo akışları saha belgelerinden kaldırıldı; önceki Günlük kayıtları tarihçe olarak korundu.

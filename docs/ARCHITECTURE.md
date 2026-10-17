@@ -39,6 +39,17 @@ Telefon (yalnız mobil veri) ────────────▶ aynı iki a
 - Dağıtım: tek statik binary, systemd, yalnız `127.0.0.1`'de dinler, önünde Cloudflare Named Tunnel (`infra/vps/`). Docker gerekmez.
 - Telefon PWA'sını (`apps/kumanda` build çıktısı) da aynı adresten sunar.
 
+#### Veri katmanı (Adım 1.1)
+
+`internal/server/store.Open(ctx, path)`, `TP_DB` için dosya yolunu alır; üst dizini ve veritabanını oluşturur, WAL modunu doğrular ve binary'ye gömülü `migrations/0001_init.sql` ile şemayı kurar. Dönen `*sql.DB` çağıran tarafından kapatılır. HTTP uçlarına bağlama sonraki adımlardadır.
+
+- Sürücü `modernc.org/sqlite` 1.60.1; CGO gerekmez. Bu sürüm Go 1.26+ ister. ORM yoktur.
+- Tek bağlantılı havuz yazmaları sıraya koyar. Her yeni bağlantıda foreign key kontrolü, 5 sn busy timeout ve `synchronous=FULL` uygulanır; SQLite varsayılanına güvenilmez ([sürücü belgesi](https://pkg.go.dev/modernc.org/sqlite#Driver.Open), [SQLite foreign_keys](https://sqlite.org/pragma.html#pragma_foreign_keys)).
+- Migration dosyaları `0001_…sql`, `0002_…sql` sırasıyla ve boşluksuz numaralanır. Bekleyen migration'lar ile `PRAGMA user_version` tek transaction'da kaydedilir; hata halinde tamamı geri alınır. Aynı sürümde yeniden açılış şemayı/veriyi değiştirmez; daha yeni bir DB sürümü reddedilir. Eski migration değiştirilmez, yeni dosya eklenir.
+- Tablolar yalnız tahta/cihaz açık anahtarları, görünen adlar, davet/eşleştirme/lease kayıtları ve opak zarf kuyruğunu tutar. Zaman alanları UTC Unix saniyesidir; henüz gerçekleşmemiş alanlar `NULL` olur. Öğrenci bilgisi, IP veya materyal içeriği kolonu yoktur.
+- Foreign key'ler kayıt ilişkilerini korur; lease'in cihazı aynı tahtaya ait olmalıdır. `ended_at IS NULL` için tahta başına tek lease vardır; biten kayıt yeni lease'i engellemez. Kuyruk anahtarı `(board_id, seq)` olup sıra numarası pozitiftir.
+- WAL dosyaları DB ile aynı yerel disktedir. Canlı yedek için SQLite'a uygun yedekleme gerekir; yalnız `.db` dosyasını kopyalamak yeterli değildir ([SQLite WAL](https://sqlite.org/wal.html)).
+
 ### `infra/edge-forwarder` (Cloudflare Worker, yedek giriş)
 - **Yapar:** `workers.dev` adresine gelen isteği (WebSocket dahil) `TP_ORIGIN` adresine olduğu gibi iletir.
 - **Yapmaz:** hiçbir şey saklamaz, doğrulamaz, değiştirmez. Mantık eklemek yasaktır (`AGENTS.md` §6.14).
