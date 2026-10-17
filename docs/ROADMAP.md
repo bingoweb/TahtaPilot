@@ -56,9 +56,11 @@ Adım şablonu: **Dosyalar** (dokunulacak yerler) · **Yap** · **Yapma** · **V
 - **Yapma:** Worker'a doğrulama, önbellek, KV, log gibi **hiçbir** mantık ekleme.
 - **Kabul:** `https://<ad>.workers.dev/healthz` → `ok:true`.
 
-### Adım 0.4 — MEB ağı ölçümü
+### Adım 0.4 — MEB ağı ölçümü [~]
 - **Oku:** ADR 0006, `tools/etap-spike/README.md` §A
 - **Yap:** `tp-netprobe` Linux binary'sini üret, kullanıcıya ver; rapor `RESULTS.md` §A'ya.
+- [x] **0.4a:** `build-netprobe.mjs`, derleme entegrasyon testi ve beş adımlık `NETPROBE-KART.md`; USB paketi `tools/etap-spike/dist/` içinde üretilir.
+- [ ] **0.4b:** Kullanıcı gerçek tahtada ölçer ve raporu `RESULTS.md` §A'ya ekler; saha doğrulaması bekliyor.
 - **Yapma:** Rapor gelmeden `TP_POLL_HOLD`'u veya uç nokta sırasını değiştirme.
 - **Kabul [~]:** En az bir uç noktada `/healthz` tamam ve 25 sn long-poll kesilmiyor (ya da kesilme süresi kayıtlı).
 

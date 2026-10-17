@@ -4,10 +4,12 @@ Amaç: Kapı 0'ı **kanıtla** geçmek. Sonuçlar `RESULTS.md`'ye yazılır. Aja
 
 ## A. Ağ (tp-netprobe)
 
-1. Geliştirme makinesinde: `GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build -o tp-netprobe ./cmd/tp-netprobe`
-2. Dosyayı USB ile tahtaya kopyala (tahta GitHub vb. sitelere erişemeyebilir).
-3. Tahtada, öğretmen oturumunda: `chmod +x tp-netprobe && ./tp-netprobe -urls "https://tahta.<alan>,https://<ad>.workers.dev" > rapor.md`
-4. `rapor.md`'yi `RESULTS.md` → "Ağ" bölümüne yapıştır.
+1. Geliştirme makinesinde, kendi kullanıcı oturumunda repo kökünden: `node tools/etap-spike/build-netprobe.mjs`. Windows ve Linux'ta aynı komut kullanılır; Node ve Go kurulu olmalıdır. Betik başka bir klasörden mutlak yoluyla da çağrılabilir.
+2. Üretilen `dist/` klasöründeki `tp-netprobe`, `tp-netprobe.sha256` ve `NETPROBE-KART.md` dosyalarını USB'ye kopyala. Binary `linux/amd64`, `CGO_ENABLED=0` ile üretilir; derleme çıktıları Git'e girmez.
+3. Tahtada, öğretmenin normal oturumunda [beş adımlık kartı](NETPROBE-KART.md) uygula. Tunnel ve workers.dev adresleri önce Adım 0.2 / 0.3 ile yayımlanmış olmalıdır.
+4. `rapor.md`'yi tarih ve tahta modeliyle birlikte `RESULTS.md` → "A. Ağ" bölümüne ekle. Yerel derleme doğrulaması saha kabulü değildir.
+
+Derleme betiğinin entegrasyon testi (repo kökünden): `pnpm exec vitest run tools/etap-spike/build-netprobe.test.ts`. Gerçek Go derlemesinin Linux/amd64 ve CGO ayarlarını, ELF başlığını, SHA-256 dosyasını ve hatalı derlemede hata kodunu doğrular. Ardından tam `pnpm check` çalıştırılır.
 
 Karar tablosu:
 
