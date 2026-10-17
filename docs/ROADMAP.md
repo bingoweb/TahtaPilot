@@ -1,0 +1,297 @@
+# Yol Haritası
+
+Beş faz, dört kapı. Takvim yok, **kapı** var: bir faz ancak kapı ölçütlerinin hepsi sağlanıp kullanıcı onayladığında kapanır.
+Her faz, sonraki hiç başlamasa bile kullanılabilir bir ürün bırakır.
+
+Aktif faz ve sıradaki adım `docs/STATUS.md`'dedir.
+
+---
+
+## Ajan çalışma döngüsü (her adım için aynı)
+
+1. `docs/STATUS.md` → "Sıradaki adım"ı al. **Bir seferde tek adım.**
+2. Adımın "Oku" listesindeki belgeleri oku.
+3. Önce testi yaz (kırmızı). Sonra kodu yaz (yeşil). Sonra sadeleştir.
+4. `pnpm check` tam hali geçsin.
+5. `docs/STATUS.md`'yi güncelle: adım `[x]`, kanıt (test adı / komut çıktısı özeti), sıradaki adım.
+6. Tek commit: `feat(<scope>): <adım no> <kısa açıklama>`.
+7. Adımın "Kabul" maddesi saha gerektiriyorsa `[~]` işaretle ve kullanıcıdan kanıt iste. Kendi başına `[x]` yapma.
+
+Adım şablonu: **Dosyalar** (dokunulacak yerler) · **Yap** · **Yapma** · **Varlıklar** (`packages/assets`'ten kullanılacaklar) · **Kabul**.
+
+İşaretler: `[ ]` yapılacak · `[x]` yapıldı · `[~]` kullanıcı/saha doğrulaması bekliyor.
+
+---
+
+## Faz 0 — İskelet ve keşif
+
+**Amaç:** Teknoloji kararlarını gerçek ETAP tahtasında ve MEB ağında doğrulamak.
+
+### Temel (iskeleti kuran tarafından yapıldı)
+- [x] Repo iskeleti, `AGENTS.md`, `docs/`, ADR 0001–0006.
+- [x] `contracts/` şemaları ve fixture'lar; Go + TS + ajv fixture doğrulaması.
+- [x] `packages/core`: reducer (Faz 1 niyetleri), `SceneEngine`, `IntentLedger`, patch.
+- [x] `internal/identity`, `internal/reqsign`, `internal/config`, uç nokta seçici, IPC iskeleti.
+- [x] Sunucu: `/healthz`, `/v1/probe/hold`, `/v1/probe/ws`; Faz 1 uçları 501.
+- [x] `cmd/tp-netprobe` ağ ölçüm aracı.
+- [x] `packages/assets`: 38 ikon, 9 illüstrasyon, 17 animasyon sınıfı, uygulama ikonu, galeri.
+- [x] Kumanda ve Sahne uygulama iskeletleri (yalnız yerel demo; ağ yok).
+- [x] `pnpm check`, `scripts/guards.mjs`.
+
+### Adım 0.1 — Geliştirme ortamı ve Tauri ikonları  [x]
+- **Dosyalar:** `apps/sahne/src-tauri/icons/`
+- **Yap:** `pnpm install`; `pnpm --filter @tahtapilot/sahne tauri icon ../../packages/assets/brand/png/app-icon-1024.png`; `pnpm check`.
+- **Yapma:** İkonu elle çizme veya değiştirme.
+- **Kabul:** `pnpm check` tam hali (cargo dahil) temiz.
+
+### Adım 0.2 — VPS + Cloudflare Tunnel (kullanıcı yapar)
+- **Dosyalar:** `infra/vps/*` (yalnız gerekiyorsa düzelt)
+- **Yap:** Kullanıcıya `infra/vps/README.md` adımlarını uygulat; çıkan alan adını `docs/STATUS.md`'ye yaz.
+- **Yapma:** VPS'e SSH ile bağlanma, kullanıcının yerine komut çalıştırma, VPS IP'sini repoya yazma.
+- **Kabul:** `curl https://<tunnel-alan-adı>/healthz` → `ok:true` (kullanıcı çıktısı).
+
+### Adım 0.3 — workers.dev yedek girişi (kullanıcı yapar)
+- **Dosyalar:** `infra/edge-forwarder/wrangler.jsonc` (`TP_ORIGIN`)
+- **Yap:** `TP_ORIGIN`'i ayarla; kullanıcı `pnpm --filter @tahtapilot/edge-forwarder deploy` çalıştırır.
+- **Yapma:** Worker'a doğrulama, önbellek, KV, log gibi **hiçbir** mantık ekleme.
+- **Kabul:** `https://<ad>.workers.dev/healthz` → `ok:true`.
+
+### Adım 0.4 — MEB ağı ölçümü
+- **Oku:** ADR 0006, `tools/etap-spike/README.md` §A
+- **Yap:** `tp-netprobe` Linux binary'sini üret, kullanıcıya ver; rapor `RESULTS.md` §A'ya.
+- **Yapma:** Rapor gelmeden `TP_POLL_HOLD`'u veya uç nokta sırasını değiştirme.
+- **Kabul [~]:** En az bir uç noktada `/healthz` tamam ve 25 sn long-poll kesilmiyor (ya da kesilme süresi kayıtlı).
+
+### Adım 0.5 — Tauri deneme paketi
+- **Dosyalar:** `tools/etap-spike/build-sahne.sh` (yeni), gerekirse `apps/sahne/src-tauri/tauri.conf.json`
+- **Yap:** Debian 12 Docker container'ında `pnpm --filter @tahtapilot/sahne tauri build` ile `.deb` üret. Betik Windows'tan `docker run` ile çağrılabilir olsun.
+- **Yapma:** Sahne'ye yeni özellik ekleme. Avalonia'ya dönme. Wayland denemesi yapma.
+- **Kabul:** `.deb` üretildi; temiz Debian 12 container'da `apt install ./x.deb` başarılı.
+
+### Adım 0.6 — Pencere davranışı sahada
+- **Oku:** `tools/etap-spike/README.md` §B, `docs/UX.md` §2
+- **Yap:** Kullanıcı `.deb`'i tahtaya kurar ve §B listesini doldurur.
+- **Kabul [~]:** §B'nin tüm maddeleri geçti.
+
+### Adım 0.7 — pdf.js sahada
+- **Dosyalar:** `tools/etap-spike/pdf/` (yalnız deneme sayfası; ürüne girmez)
+- **Yap:** pdf.js (worker dahil) gömülü, ağsız bir deneme sayfası; Sahne'nin geliştirme menüsünden açılır.
+- **Yapma:** pdf.js'i CDN'den yükleme (AGENTS.md §6.12).
+- **Kabul [~]:** 20 sayfalık PDF'te sayfa geçişi < 300 ms.
+
+### Kapı 0
+1. **Ağ:** Adım 0.4 kabulü.
+2. **Pencere:** Adım 0.6 kabulü.
+3. **PDF:** Adım 0.7 kabulü.
+4. `pnpm check` temiz.
+
+**Başarısızlık:** Ağ başarısızsa → DUR, kullanıcıya rapor. Pencere başarısızsa → ADR 0002 "Geri dönüş" (kullanıcı onayıyla).
+
+---
+
+## Faz 1 — Canlı kontrol hattı
+
+**Amaç:** Öğretmen telefonu (mobil veri) MEB ağındaki tahtayı 40 dakikalık ders boyunca kopmadan yönetir ve tahtanın durumunu canlı görür.
+**Ön koşul:** Kapı 0 geçti.
+
+### Adım 1.1 — Sunucu veri katmanı
+- **Dosyalar:** `internal/server/store/` (yeni), `internal/server/store/migrations/*.sql`
+- **Yap:** `modernc.org/sqlite`; WAL modu; sıralı migration'lar (`0001_init.sql`); tablolar: `boards(id, public_key, name, enrolled_at, last_seen_at)`, `devices(id, board_id, public_key, name, approved_at, revoked_at)`, `invites(id, board_id, expires_at, used_at)`, `pairings(id, board_id, device_public_key, device_name, status, created_at)`, `leases(id, board_id, device_id, granted_at, last_heartbeat_at, ended_at, end_reason)`, `queue(board_id, seq, envelope, created_at)`.
+- **Yapma:** ORM ekleme. Öğrenci adı, IP adresinin tamamı veya içerik saklayan kolon açma.
+- **Kabul:** Migration testleri (boş DB → son şema; ikinci çalıştırma no-op).
+
+### Adım 1.2 — Tahta kaydı ve imza doğrulama
+- **Oku:** `docs/SECURITY.md` §3, §4.1
+- **Dosyalar:** `internal/server/boardauth.go`, `internal/server/keys.go`
+- **Yap:** `POST /v1/board/enroll` (aktivasyon kodu sabit-zaman karşılaştırma + açık anahtar). Sunucunun kendi Ed25519 anahtarı (`TP_DB` yanında, 0600); enroll yanıtında sunucu açık anahtarı. Middleware: `internal/reqsign.Verify` + tekrar (replay) önbelleği (board, time, sig) 6 dk. Hız sınırı için istemci IP'si = `CF-Connecting-IP` başlığı (sunucu yalnız Tunnel'dan erişilebilir olduğu için güvenilir).
+- **Yapma:** TLS'e güvenen kısayol; imzasız tahta isteğine 2xx.
+- **Kabul:** İmzasız, yanlış imzalı, saat farkı 181 sn, tekrar edilen istek → 401 (tablo testleri).
+
+### Adım 1.3 — Tahta enroll istemcisi
+- **Dosyalar:** `internal/board/enroll.go`
+- **Yap:** Kimlik zaten diskte (`identity.LoadOrCreate`); enroll; sunucu açık anahtarını `server_key.json`'a atomik yaz; tekrar başlatmada enroll atlanır.
+- **Yapma:** Kimliği enroll'dan sonra yazmak; aktivasyon kodunu loglamak.
+- **Kabul:** `httptest` sunucusuyla: ilk açılış enroll eder, ikinci açılış etmez; çökme sonrası aynı anahtarla tekrar dener.
+
+### Adım 1.4 — Long-poll taşıyıcı (iki taraf)
+- **Oku:** ADR 0004, `docs/PROTOCOL.md` §7
+- **Dosyalar:** `internal/server/poll.go`, `internal/board/transport.go` (`LongPoll`)
+- **Yap:** Sunucu: `GET /v1/board/poll?cursor=N` `TP_POLL_HOLD` kadar bekler, kuyruktan `seq > N` zarfları döner, yanıt gövdesi sunucu anahtarıyla imzalı (`X-TP-Server-Sig`). `POST /v1/board/events` ack/state alır. Tahta: imzayı doğrular, cursor'ı diske yazar, hatada `EndpointSelector` ile 1→30 sn jitter'lı geri çekilme.
+- **Yapma:** Zarfı yeniden bağlanmada kaybetmek; kuyruktan ack gelmeden silmek.
+- **Kabul:** Bağlantı kesme/yeniden bağlanma testinde 1000 zarfın hepsi bir kez teslim.
+
+### Adım 1.5 — IPC: etkin oturum politikası ve çerçeveler
+- **Oku:** `docs/SECURITY.md` §5, `docs/PROTOCOL.md` §8
+- **Dosyalar:** `internal/board/ipc.go`, `internal/board/session_linux.go` (yeni)
+- **Yap:** `ActiveSessionPolicy`: `/run/systemd/seats/seat0` dosyasındaki `ACTIVE_UID=` değeri ile `SO_PEERCRED` uid'i eşleşmeli (yalnız stdlib). `welcome` çerçevesine tema + son anlık görüntü. `persist` çerçevesini `state.json`'a atomik yaz. Niyetleri `{t:"intent", origin}` ile kabuğa ilet; kabuk yoksa `shell_offline` ack.
+- **Yapma:** D-Bus kütüphanesi eklemek; `TP_DEV` olmadan `AllowAnyForDev`.
+- **Kabul:** Linux testinde farklı uid reddedilir (test, sahte seat dosyası yolu enjekte ederek).
+
+### Adım 1.6 — Sahne IPC köprüsü (Rust, ince)
+- **Dosyalar:** `apps/sahne/src-tauri/src/ipc.rs`, `apps/sahne/src/StageWindow.tsx`
+- **Yap:** Rust: Unix sokete bağlan, NDJSON satırlarını `tp://ipc-in` olayıyla stage'e ilet, stage'den `tp://ipc-out` alıp sokete yaz; geri çekilmeli yeniden bağlanma. Stage: `intent` çerçevesini `engine.handle(env, origin)` ile işle, `out` çerçeveleri gönder, 5 sn'de bir `persist`.
+- **Yapma:** Rust'ta zarf ayrıştırma/değiştirme; Rust'ta durum tutma.
+- **Kabul:** `tools/fake-daemon` (Node, yeni) ile: niyet → ack + state geri gelir.
+
+### Adım 1.7 — Davet ve QR
+- **Dosyalar:** `internal/server/invite.go`, `apps/sahne/src/QrCard.tsx`
+- **Yap:** `POST /v1/board/invite` (imzalı) → 60 sn, tek kullanımlık; URL `https://<alan>/e/<invite>`. Sahne: tahtanın sahibi yoksa veya "Yeni cihaz ekle" seçildiyse `idle`'da QR kartı, 60 sn'de yenilenir. QR üretimi: `uqr` paketi (izinli, yalnız `apps/sahne`).
+- **Yapma:** QR'ı dış servisten üretmek; daveti loglamak.
+- **Varlıklar:** ikon `qr`, `telefon`; animasyon `tp-scene-enter`.
+- **Kabul:** Süresi dolmuş/kullanılmış davet → 410.
+
+### Adım 1.8 — Eşleştirme ve tahta onayı
+- **Oku:** ADR 0005, `docs/SECURITY.md` §2
+- **Dosyalar:** `contracts/` (yeni niyetler: `system.approval` {pairingId, deviceName} ve `approval.decide` {pairingId, accept}), `internal/server/pair.go`, `packages/core/src/reduce.ts`, `apps/sahne/src/ApprovalCard.tsx`, `apps/kumanda/src/pairing/*`
+- **Yap:** Sözleşme değişikliği sırasıyla (`docs/CONVENTIONS.md`). Telefon: WebCrypto P-256 non-extractable anahtar, IndexedDB; `POST /v1/pair/redeem` → `pending_approval`; `GET /v1/pair/status/{id}` ile bekleme. Tahta: onay kartı (yalnız tahtada dokunmatik onay). Onay → `devices` kaydı.
+- **Yapma:** Onayı telefondan vermek; kodla onaysız eşleştirme.
+- **Varlıklar:** illüstrasyonlar `eslestirme-qr` (adım 1), `eslestirme-onay` (adım 2), `hosgeldin` (bitti); ikonlar `onay`, `kapat`; animasyon `tp-check-draw`.
+- **Kabul:** Uçtan uca test: davet → redeem → onay → cihaz kayıtlı. Reddetme ve 5 dk zaman aşımı yolları test edildi.
+
+### Adım 1.9 — Lease
+- **Dosyalar:** `internal/server/lease.go`, `internal/board/lease.go`
+- **Yap:** Yalnız sahip cihaza; tek sahip; 30 sn kalp atışı, 2 dk sessizlikte düş; yeni sahip cihaz bağlanınca eskisi düşer ve bilgilendirilir. Lease değişimi tahtaya `system.controller` niyeti olarak gider. `lease.end` (tahtadan veya telefondan) sunucuda lease'i kapatır.
+- **Yapma:** Lease'i zamanla (ders sonu) bitirmek (ADR 0005).
+- **Varlıklar:** ikon `telefon`; animasyon `tp-badge-connect`.
+- **Kabul:** Tablo testleri: kalp atışı, zaman aşımı, devir, tahtadan düşürme.
+
+### Adım 1.10 — Telefon WebSocket ve CloudLink
+- **Dosyalar:** `internal/server/controller_ws.go` (`github.com/coder/websocket`), `apps/kumanda/src/link/CloudLink.ts`
+- **Yap:** Bağlanınca sunucu challenge gönderir, telefon cihaz anahtarıyla imzalar. Niyet → lease kontrolü → tahta kuyruğu. Ack gönderene, state lease sahibine. Telefon: onaylanmamış niyetleri **aynı id** ile yeniden gönder; `rev` boşluğunda `sync`; durum göstergesi (`board-online` / `board-waiting` / `offline`).
+- **Yapma:** Telefon tarafında reducer çalıştırmak (DemoLink yalnız DEV).
+- **Kabul:** Sunucu yeniden başlatılsa da telefon 5 sn içinde döner, kayıp niyet yok.
+
+### Adım 1.11 — Kumanda arayüzü (Faz 1 kapsamı)
+- **Oku:** `docs/UX.md` §3, `docs/VISUAL.md`, `packages/assets/ASSETS.md`
+- **Dosyalar:** `apps/kumanda/src/**`
+- **Yap:** İlk açılış eşleştirme ekranları; Canlı sekmesinde sayaç halkası (`tp-ring`) ve bağlama göre kontroller; Araçlar ızgarası; hata durumları; ack başarısında kısa onay işareti.
+- **Yapma:** Yeni ikon/illüstrasyon çizmek; UI kütüphanesi eklemek; Çanta sekmesini açmak (Faz 2).
+- **Varlıklar:** ikonlar `dikkat`, `sayac`, `arti-dakika`, `duraklat`, `devam`, `kapat`, `bulut`, `cevrimdisi`, `yukleniyor`, `onay`, `uyari`; illüstrasyonlar `tahta-kapali`, `internet-yok`, `sure-doldu`; animasyonlar `tp-press`, `tp-ring`, `tp-check-draw`, `tp-spin`, `tp-scene-enter`.
+- **Kabul:** 320 px ve 390 px genişlikte Playwright ekran görüntüleri `tools/screenshots/`'a; tüm metinler `strings.ts`'ten.
+
+### Adım 1.12 — Sahne arayüzü (Faz 1 kapsamı)
+- **Dosyalar:** `apps/sahne/src/**`
+- **Yap:** Tutamaç (`tutamac` ikonu, açılışta `tp-handle-hint`), yay menüsü (`tp-arc-item`), kontrol rozeti, Dikkat ve Sayaç sahneleri (`tp-attention-*`, `tp-ring`, `tp-timer-done`).
+- **Yapma:** Yönetim paneli benzeri tam ekran pencere; sabit okul adı.
+- **Kabul [~]:** Gerçek tahtada 4 m mesafeden okunabilirlik (kullanıcı fotoğrafı).
+
+### Adım 1.13 — Paketleme
+- **Oku:** `packaging/debian/README.md`
+- **Dosyalar:** `packaging/debian/build.sh`, `packaging/debian/smoke.sh`
+- **Yap:** Debian 12 Docker'da tek `tahtapilot_<sürüm>_amd64.deb`: `tahtapilotd`, `tahtapilot-sahne`, `tp-netprobe`, birimler, desktop dosyası, `board.env` conffile. Temiz container'da kurulum + `tahtapilotd --version` + birim dosyası denetimi.
+- **Yapma:** Snap/Flatpak/AppImage; paket içine gizli anahtar.
+- **Kabul:** smoke betiği geçer.
+
+### Adım 1.14 — Uçtan uca ve yük testi
+- **Dosyalar:** `tools/e2e/` (Node; `tools/fake-daemon` ve gerçek sunucu)
+- **Yap:** 1000 niyet; kopma enjeksiyonu; ack gecikmesi p50/p95 raporu.
+- **Kabul:** Kayıp/çift niyet 0; p95 < 1 sn (yerel ölçüm).
+
+### Kapı 1
+1. [~] Gerçek tahta + MEB ağı + mobil veri: 40 dakikalık ders kopmadan biter (ya da her kopma 5 sn içinde kendiliğinden döner).
+2. [~] Sahada ack p95 < 1 sn.
+3. Adım 1.14 kabulü.
+4. Adım 1.5 kabulü (öğrenci uid'i reddedilir).
+5. [~] Sahip telefon: simgeye dokunmaktan kontrole < 3 sn; ilk eşleştirme < 15 sn.
+
+### Bu fazda YAPILMAZ
+İçerik/PDF, dosya aktarımı, seçici, takımlar, lazer, zil takvimi, tahta WSS.
+
+---
+
+## Faz 2 — İçerik sahnesi
+
+**Amaç:** Öğretmen telefondan PDF/görsel gönderir ve sunumu tahtaya yürümeden yönetir.
+
+### Adım 2.1 — Sözleşme
+- **Dosyalar:** `contracts/`, `packages/protocol`, `internal/protocol`, `packages/core`
+- **Yap:** `scene` birliğine `{ kind:'content', materialId, contentType, page, pageCount, zoom }`; niyetler `content.open`, `content.page {delta|to}`, `content.zoom {level}`, `content.close`, `bag.next`. Fixture + reducer testleri.
+- **Yapma:** Dosya içeriğini veya adını `BoardState`'e koymak (yalnız kimlik + meta).
+
+### Adım 2.2 — Sunucu spool
+- **Yap:** `POST /v1/transfer` (lease'li telefon) → geçici spool, en çok 90 MiB, izin listesi (MIME + uzantı birlikte, akış sırasında bayt sayımı), SHA-256; kuyruğa `system.material` niyeti. Teslim ack'inden sonra veya 30 dk TTL ile silinir.
+- **Yapma:** Kalıcı depolama; içerik dönüştürme.
+
+### Adım 2.3 — Tahta indirme ve kasa
+- **Yap:** Range ile devam eden indirme, SHA doğrulama, `/var/lib/tahtapilot/vault/<id>` (dizin 0755, dosya 0644; `identity.json` 0600 kalır; `StateDirectoryMode=0755`). Uyuşmazlıkta sil.
+- **Kabul:** Bağlantı %50'de kesilince kaldığı yerden devam testi.
+
+### Adım 2.4 — İçerik sahnesi (Sahne)
+- **Yap:** pdf.js gömülü (worker dahil), görsel için zoom/pan; kabuk yalnız kasa yolundan okur (Tauri `fs` kapsamı yalnız vault).
+- **Varlıklar:** animasyon `tp-page-turn`; ikonlar `sonraki`, `onceki`, `yakinlastir`, `uzaklastir`.
+- **Yapma:** `xdg-open`; dış URL'den içerik.
+
+### Adım 2.5 — Kumanda Çanta
+- **Yap:** Çanta sekmesi; yükleme ilerlemesi; liste; "Sıradaki".
+- **Varlıklar:** ikonlar `canta`, `gonder`, `pdf`, `gorsel`, `baglanti`; illüstrasyon `bos-canta`.
+
+### Adım 2.6 — Share Target
+- **Yap:** `manifest.share_target` (POST, multipart) → Çanta'ya düşer. iOS'ta dosya seçici.
+
+### Adım 2.7 — Link
+- **Yap:** `content.link` → tahtada onay kartı → onaylanırsa tarayıcı (tek istisna, AGENTS.md §6.5). Not: MEB ağı birçok siteyi engeller; engelli link için tahtada anlaşılır hata göster.
+
+### Kapı 2
+1. [~] Kullanıcı iki hafta her derste kullanır; sunumu tahtaya yürümeden yapar.
+2. 90 MiB PDF kesintiden sonra devam eder; SHA uyuşmazlığında açılmaz (test).
+3. [~] Android: Galeri → Paylaş → TahtaPilot tek dokunuş.
+
+---
+
+## Faz 3 — Sınıf araçları
+
+### Adım 3.1 — Zil takvimi ve teneffüs
+- **Yap:** Tema paketine `bellSchedule`; zilde içerik kapanır, `idle`; lease düşmez (ADR 0005).
+- **Varlıklar:** illüstrasyon `teneffus`; ikon `zil`.
+
+### Adım 3.2 — Adil seçici
+- **Yap:** Sınıf listesi **yalnız tahtada** girilir (ekran klavyesi) veya USB'den metin dosyası ile; yalnız ad. "Adil torba", geri al, "bugün yok".
+- **Gizlilik kuralı:** `BoardState` öğrenci adı taşımaz; yalnız `{ pickedToken: number }`. Ad yalnız tahtada çizilir; telefon "#7 seçildi" görür. (State buluttan geçer; öğrenci verisi buluta çıkamaz.)
+- **Varlıklar:** ikonlar `secici`, `sinif-listesi`, `kisi-yok`, `geri-al`; illüstrasyon `sinif-listesi-bos`; animasyonlar `tp-picker-*`, `tp-confetti`.
+
+### Adım 3.3 — Takımlar
+- **Yap:** 2–6 takım, ad + renk temadan; puan yalnız tahtada saklanır (takım adları öğrenci verisi değildir, state'te olabilir).
+- **Varlıklar:** ikonlar `takimlar`, `kupa`, `sifirla`; animasyonlar `tp-score-bump`, `tp-score-delta`, `tp-confetti`.
+
+### Adım 3.4 — Lazer
+- **Yap:** Telefonda dokunmatik alan; `pointer` şeridi (`docs/PROTOCOL.md` §2.5); tahtada interpolasyon.
+- **Varlıklar:** ikon `lazer`; animasyon `tp-laser`.
+- **Yapma:** DeviceOrientation modunu, p95 < 200 ms ölçütü sağlanmadan açmak.
+
+### Adım 3.5 — Karart / dondur
+- **Varlıklar:** ikonlar `karart`, `dondur`; animasyon `tp-blank-in`.
+
+### Adım 3.6 — Tahta WSS hızlandırıcısı (koşullu)
+- **Ön koşul:** `tp-netprobe` MEB ağında WebSocket'in geçtiğini gösterdi.
+- **Yap:** `Transport` arayüzünün ikinci uygulaması; koparsa long-poll'a düşer.
+
+### Kapı 3
+1. [~] Yeni tahtaya kurulum + aktivasyon ≤ 15 dk.
+2. [~] Tanı aracı temiz rapor.
+3. [~] Lazer: mobil veri → bulut → MEB ağı uçtan uca p95 < 400 ms (dokunmatik alan).
+
+---
+
+## Faz 4 — Pilot (5 öğretmen)
+
+### Adım 4.1 — İmzalı güncelleme kanalı
+- **Yap:** Manifest + SHA-256 + Ed25519 imza; Cloudflare arkasındaki sunucudan dağıtım (tahta GitHub'a erişemez); kademeli dağıtım; sağlık kontrolü; geri alma.
+
+### Adım 4.2 — Tanı aracı
+- **Yap:** `tp-netprobe`'u genişlet: hizmet durumu, oturum, paket sürümü. Kişisel veri, anahtar, ham log **yok**.
+
+### Adım 4.3 — Yönetim ekranı
+- **Yap:** Tahtalar, sahip cihazlar, lease geçmişi; cihaz iptali. Öğrenci verisi yok.
+
+### Adım 4.4 — Öğretmen rehberi
+- **Dosyalar:** `docs/OGRETMEN-REHBERI.md`
+- **Yap:** Tek sayfalık, ekran görüntülü kullanım kılavuzu (illüstrasyonlar katalogdan).
+
+### Kapı 4 (başarı ölçütleri)
+| Ölçüt | Hedef |
+|---|---|
+| Sahip telefonla kontrole geçiş | < 3 sn |
+| Kopma sonrası yeniden bağlanma | < 5 sn |
+| Kaybolan / iki kez uygulanan niyet | 0 |
+| Öğretmen başına haftalık kullanım | ≥ 3 ders |
+| Tahtaya yürümek zorunda kalınan an | haftada < 1 |

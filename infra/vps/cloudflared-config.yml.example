@@ -1,0 +1,12 @@
+# /etc/cloudflared/config.yml
+tunnel: <TUNNEL-ID>
+credentials-file: /etc/cloudflared/<TUNNEL-ID>.json
+
+ingress:
+  - hostname: tahta.ornek-alan-adi.org
+    service: http://127.0.0.1:8080
+    originRequest:
+      # Long-poll and phone WebSockets stay open; keep Cloudflare from closing them early.
+      keepAliveTimeout: 120s
+      noHappyEyeballs: true
+  - service: http_status:404

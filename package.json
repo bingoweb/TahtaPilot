@@ -1,24 +1,24 @@
 {
   "name": "tahtapilot",
   "private": true,
-  "packageManager": "pnpm@12.4.2",
+  "type": "module",
   "scripts": {
-    "mobile:dev": "pnpm --filter @tahtapilot/mobile dev",
-    "mobile:build": "pnpm --filter @tahtapilot/mobile build",
-    "mobile:lint": "pnpm --filter @tahtapilot/mobile lint",
-    "mobile:smoke": "pnpm --filter @tahtapilot/mobile smoke",
-    "mobile:relay-smoke": "pnpm --filter @tahtapilot/mobile relay-smoke",
-    "mobile:share-smoke": "pnpm --filter @tahtapilot/mobile share-smoke",
-    "mobile:share-ui-smoke": "pnpm --filter @tahtapilot/mobile share-ui-smoke",
-    "mobile:relay-share-ui-smoke": "pnpm --filter @tahtapilot/mobile relay-share-ui-smoke",
-    "desktop:tools-smoke": "pnpm --filter @tahtapilot/mobile desktop-tools-smoke",
-    "gateway:assets": "pnpm mobile:build",
-    "relay:dev": "pnpm --filter @tahtapilot/relay dev",
-    "relay:typecheck": "pnpm --filter @tahtapilot/relay typecheck",
-    "relay:smoke": "pnpm --filter @tahtapilot/relay smoke",
-    "relay:bridge-smoke": "pnpm --filter @tahtapilot/relay bridge-smoke",
-    "relay:r2-share-smoke": "pnpm --filter @tahtapilot/relay r2-share-smoke",
-    "relay:assets": "pnpm --filter @tahtapilot/mobile exec vite build --outDir ../../infra/relay/public --emptyOutDir"
+    "check": "node scripts/check.mjs",
+    "contracts:validate": "node scripts/validate-contracts.mjs",
+    "guards": "node scripts/guards.mjs",
+    "typecheck": "pnpm -r --if-present typecheck",
+    "test": "pnpm -r --if-present test",
+    "dev:server": "go run ./cmd/tahtapilot-server",
+    "dev:board": "go run ./cmd/tahtapilotd",
+    "dev:kumanda": "pnpm --filter @tahtapilot/kumanda dev",
+    "dev:sahne": "pnpm --filter @tahtapilot/sahne tauri dev"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.5",
+    "@vitejs/plugin-react": "^6.1.2",
+    "ajv": "^8.20.0",
+    "typescript": "^7.0.2",
+    "vite": "^8.3.4",
+    "vitest": "^5.0.5"
   }
 }
-

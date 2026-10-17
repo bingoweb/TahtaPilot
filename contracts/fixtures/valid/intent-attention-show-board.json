@@ -1,0 +1,8 @@
+{
+  "v": 1,
+  "kind": "intent",
+  "id": "board-01JB7Q3M9Z8K2N4P",
+  "baseRev": 0,
+  "type": "attention.show",
+  "args": {}
+}

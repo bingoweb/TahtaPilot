@@ -1,0 +1,8 @@
+{
+  "v": 1,
+  "kind": "intent",
+  "id": "abc",
+  "baseRev": 0,
+  "type": "timer.start",
+  "args": {}
+}

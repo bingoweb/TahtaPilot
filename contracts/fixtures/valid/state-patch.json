@@ -1,0 +1,12 @@
+{
+  "v": 1,
+  "kind": "state",
+  "rev": 43,
+  "patch": [
+    {
+      "op": "replace",
+      "path": "/overlays/timer",
+      "value": null
+    }
+  ]
+}

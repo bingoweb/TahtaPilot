@@ -1,0 +1,81 @@
+* { box-sizing: border-box; }
+html, body, #root {
+  height: 100%;
+  margin: 0;
+  background: transparent; /* both windows are transparent Tauri windows */
+  font-family: var(--tp-font);
+  color: var(--tp-ink);
+  overflow: hidden;
+  user-select: none;
+}
+
+/* ---------- stage window ---------- */
+.s-stage { position: fixed; inset: 0; }
+.s-stage__controls {
+  position: absolute;
+  left: 50%;
+  bottom: 6vh;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 16px;
+  pointer-events: auto;
+}
+.s-btn {
+  min-width: 220px;
+  min-height: var(--tp-touch);
+  padding: 0 32px;
+  border-radius: var(--tp-radius);
+  border: 1px solid var(--tp-line);
+  background: color-mix(in srgb, var(--tp-ink) 10%, var(--tp-surface));
+  color: var(--tp-ink);
+  font: 600 32px var(--tp-font); /* docs/UX.md: readable text >= 32px */
+}
+.s-btn--primary { background: var(--tp-accent); color: var(--tp-accent-ink); border-color: transparent; }
+
+/* ---------- handle window ---------- */
+.h-handle {
+  position: fixed;
+  inset: 0;
+  border: none;
+  border-radius: 24px 0 0 24px;
+  background: color-mix(in srgb, var(--tp-surface) 92%, transparent);
+  box-shadow: inset 0 0 0 1px var(--tp-line);
+  display: grid;
+  place-items: center;
+}
+.h-handle__mark {
+  writing-mode: vertical-rl;
+  color: var(--tp-ink);
+  font-weight: 700;
+  font-size: 15px;
+}
+.h-handle__dot {
+  position: absolute;
+  bottom: 14px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--tp-good);
+}
+.h-menu {
+  position: fixed;
+  inset: 0;
+  padding: 16px;
+  border-radius: 28px 0 0 28px;
+  background: color-mix(in srgb, var(--tp-surface) 96%, transparent);
+  box-shadow: inset 0 0 0 1px var(--tp-line);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  justify-content: flex-end;
+}
+.h-item, .h-badge, .h-close {
+  min-height: var(--tp-touch);
+  border-radius: var(--tp-radius);
+  border: 1px solid var(--tp-line);
+  background: color-mix(in srgb, var(--tp-ink) 8%, transparent);
+  color: var(--tp-ink);
+  font: 600 22px var(--tp-font);
+}
+.h-badge { font-size: 16px; border-color: var(--tp-good); color: var(--tp-good); }
+.h-close { font-size: 28px; }

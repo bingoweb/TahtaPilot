@@ -1,0 +1,28 @@
+[Unit]
+Description=TahtaPilot control server (loopback only, behind Cloudflare Tunnel)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=tahtapilot
+Group=tahtapilot
+EnvironmentFile=/etc/tahtapilot/server.env
+ExecStart=/usr/local/bin/tahtapilot-server
+Restart=on-failure
+RestartSec=2
+StateDirectory=tahtapilot-server
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+LockPersonality=true
+RestrictSUIDSGID=true
+UMask=0027
+
+[Install]
+WantedBy=multi-user.target

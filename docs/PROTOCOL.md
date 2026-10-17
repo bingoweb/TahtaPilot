@@ -1,0 +1,147 @@
+# Protokol: Niyet → Durum
+
+Sözleşmenin tek kaynağı `contracts/` dizinidir. Bu belge onun açıklamasıdır; çelişki olursa `contracts/schema/*.json` geçerlidir ve bu belge düzeltilir.
+
+Protokol sürümü: **1** (`"v": 1`). Geriye uyumsuz her değişiklik sürümü artırır ve bir ADR gerektirir.
+
+---
+
+## 1. Temel fikir
+
+- Telefon **niyet** (`intent`) gönderir: "sayacı 5 dakikaya kur".
+- Tahtadaki Sahne kabuğu niyeti `packages/core` reducer'ından geçirir.
+- Kabuk `ack` (kabul/ret) ve sürüm numaralı `state` (yama veya tam görüntü) yayınlar.
+- Telefon UI'ı **yalnız** gelen `state` ile değişir. Kendi başına durum uydurmaz (istisna §6).
+- Tahtadaki dokunmatik etkileşimler de niyet üretir ve **aynı reducer'dan** geçer (`origin: "board"`).
+
+## 2. Zarf türleri
+
+Her mesaj bir JSON nesnesidir, en çok **8 KiB**. Ortak alanlar: `v` (sayı, 1), `kind` (dize).
+
+### 2.1 `intent` — telefon/tahta → kabuk
+
+```json
+{ "v": 1, "kind": "intent", "id": "01JB7Q3M9Z8K2N4P6R8T0V2X4Y", "lease": "L_6f3b…", "baseRev": 41,
+  "type": "timer.start", "args": { "durationMs": 300000 } }
+```
+
+| Alan | Kural |
+|---|---|
+| `id` | 16–64 karakter, `[A-Za-z0-9_-]`. Gönderen üretir (ULID önerilir). Tekrar gönderimde aynı kalır. |
+| `lease` | Telefondan gelen niyette zorunlu. Tahta kaynaklı niyette yoktur. |
+| `baseRev` | Gönderenin gördüğü son `rev`. Bilmiyorsa `0`. |
+| `type` | `alan.eylem` biçiminde, 3–64 karakter. Bilinen tipler §4'te. |
+| `args` | Nesne. Tipe göre doğrulamayı **reducer** yapar. |
+
+### 2.2 `ack` — kabuk → gönderen
+
+```json
+{ "v": 1, "kind": "ack", "id": "01JB7Q…", "ok": true, "rev": 42 }
+{ "v": 1, "kind": "ack", "id": "01JB7Q…", "ok": false, "code": "bad_args", "message": "durationMs out of range" }
+```
+
+`ok: true` ise `rev` zorunlu; `ok: false` ise `code` zorunlu.
+
+### 2.3 `state` — kabuk → tüm izleyenler
+
+Ya tam görüntü (`snapshot`) ya yama (`patch`) taşır; ikisi birden **asla**.
+
+```json
+{ "v": 1, "kind": "state", "rev": 42, "patch": [ { "op": "replace", "path": "/overlays/timer", "value": { … } } ] }
+{ "v": 1, "kind": "state", "rev": 42, "snapshot": { …BoardState… } }
+```
+
+- `patch`, RFC 6902'nin alt kümesidir: yalnız `add`, `replace`, `remove`.
+- Alıcı `rev` atlaması görürse (`rev != son+1`) tam görüntü ister: `{ "v":1, "kind":"sync" }`.
+
+### 2.4 `sync` — alıcı → kabuk
+
+Tam görüntü isteği. Kabuk bir `state` + `snapshot` ile yanıtlar.
+
+### 2.5 `pointer` — yüksek frekans şeridi (Faz 3)
+
+`{ "v":1, "kind":"pointer", "x":0.42, "y":0.61 }` — kimliksiz, ack'siz, kayıplı; `rev` artırmaz. Telefon saniyede en çok 15 gönderir; sunucu tahta başına yalnız **son** konumu tutar. Long-poll basamağında tahta konumları toplu alır ve aradaki hareketi yumuşatarak (interpolasyon) çizer.
+
+## 3. Durum modeli (`BoardState`)
+
+```ts
+type BoardState = {
+  rev: number
+  scene: { kind: 'idle' } | { kind: 'attention'; message: string }   // Faz 2: 'content'
+  overlays: { timer: TimerState | null }
+  controller: { name: string; since: string } | null                 // lease sahibi (rozet)
+}
+type TimerState =
+  | { status: 'running'; durationMs: number; endsAt: number }        // epoch ms, tahta saati
+  | { status: 'paused'; durationMs: number; remainingMs: number }
+  | { status: 'done'; durationMs: number }
+```
+
+Kalan süreyi alıcı kendi hesaplar (`endsAt - now`). Tahta her saniye durum yayınlamaz.
+
+## 4. Niyet tipleri
+
+| Tip | args | Kimden | Faz |
+|---|---|---|---|
+| `scene.idle` | `{}` | herkes | 1 |
+| `attention.show` | `{ message?: string ≤ 120 }` (varsayılan tema metni) | herkes | 1 |
+| `attention.hide` | `{}` | herkes | 1 |
+| `timer.start` | `{ durationMs: 1000…7200000 }` | herkes | 1 |
+| `timer.pause` / `timer.resume` / `timer.clear` | `{}` | herkes | 1 |
+| `timer.adjust` | `{ deltaMs: -600000…600000, ≠ 0 }` | herkes | 1 |
+| `lease.end` | `{}` | herkes | 1 |
+| `system.controller` | `{ name: string ≤ 40, since: ISO-8601 } \| { name: null }` | yalnız `system` | 1 |
+| `content.open` / `content.page` / `content.zoom` / `content.close` | §Faz 2'de tanımlanacak | | 2 |
+| `bag.next` | | | 2 |
+| `picker.draw`, `teams.score`, `board.blank` | | | 3 |
+
+Yeni tip eklemek: önce `contracts/schema/intents.schema.json`, sonra fixture, sonra `packages/protocol`, sonra reducer + test, sonra `internal/protocol` sabit listesi.
+
+## 5. Hata kodları
+
+| Kod | Anlam |
+|---|---|
+| `bad_request` | Zarf geçersiz |
+| `unknown_type` | Tip tanınmıyor (bağlantı kapanmaz) |
+| `bad_args` | Tip biliniyor, args geçersiz |
+| `forbidden` | Bu kaynak bu tipi gönderemez |
+| `invalid_state` | Mevcut durumda anlamsız (ör. çalışmayan sayacı duraklatmak) |
+| `lease_invalid` | Lease yok, süresi dolmuş veya başkasına ait |
+| `shell_offline` | Tahtada kabuk çalışmıyor |
+| `rate_limited` | Hız sınırı |
+| `internal` | Beklenmeyen hata |
+
+## 6. Tekrar ve iyimser güncelleme
+
+- Kabuk son **256** niyet kimliğini ve ack'lerini tutar. Aynı `id` tekrar gelirse niyet **uygulanmaz**, eski ack aynen döner.
+- İyimser güncelleme yalnız `content.page` ve `timer.adjust` için serbesttir; telefon ack gelmezse 3 sn sonra geri alır.
+
+## 7. Taşıyıcılar
+
+Zarf her taşıyıcıda aynıdır.
+
+Telefon mobil veridedir, tahta MEB ağındadır; **ikisi asla aynı ağda değildir** (AGENTS.md D9). Tüm trafik buluttan geçer.
+
+| Taraf | Yol | Faz |
+|---|---|---|
+| Tahta (taban) | `GET /v1/board/poll` (long-poll, `TP_POLL_HOLD`) + `POST /v1/board/events` | 1 |
+| Tahta (hızlandırıcı) | Sunucuya WSS — yalnız `tp-netprobe` MEB ağında WebSocket'in geçtiğini gösterirse | 3 |
+| Telefon | `GET /v1/controller/ws` (WebSocket, mobil veri, kısıtsız) | 1 |
+
+Tahta hizmeti çalışan en iyi taşıyıcıyı seçer; WSS koparsa long-poll'a düşer, 10 dk'da bir WSS'yi yeniden dener.
+
+## 8. IPC: `tahtapilotd` ↔ Sahne kabuğu
+
+- Unix soket: `/run/tahtapilot/sahne.sock` (geliştirmede `TP_IPC_SOCKET`).
+- Satır sonlu JSON (NDJSON), satır başına en çok 64 KiB.
+- Çerçeve: `{ "t": "<tür>", ... }`
+
+| `t` | Yön | İçerik |
+|---|---|---|
+| `hello` | kabuk → hizmet | `{ shellVersion }` |
+| `welcome` | hizmet → kabuk | `{ boardName, theme, snapshot? }` (son kayıtlı durum) |
+| `intent` | hizmet → kabuk | `{ origin: "controller"\|"system", env: <intent> }` |
+| `out` | kabuk → hizmet | `{ env: <ack\|state> }` |
+| `persist` | kabuk → hizmet | `{ snapshot }` (en çok 5 sn'de bir) |
+
+Tahtadaki dokunmatik niyetler kabuğun içinde kalır (`origin: "board"`); yalnız sonuçları (`state`) dışarı çıkar.

@@ -1,0 +1,19 @@
+// Asset registry (docs/VISUAL.md). Names are the file names without ".svg".
+// Adding an asset: draw it by docs/VISUAL.md rules, add the name below, run the
+// assets test and `pnpm --filter @tahtapilot/assets gallery`.
+
+export const ICON_NAMES = [
+  'arti-dakika', 'ayarlar', 'baglanti', 'bilgi', 'bulut', 'canta', 'cevrimdisi', 'devam',
+  'dikkat', 'dondur', 'duraklat', 'geri-al', 'gonder', 'gorsel', 'kapat', 'karart',
+  'kilit', 'kisi-yok', 'kupa', 'lazer', 'onay', 'onceki', 'pdf', 'qr',
+  'sayac', 'secici', 'sifirla', 'sinif-listesi', 'sonraki', 'tahta', 'takimlar', 'telefon',
+  'tutamac', 'uyari', 'uzaklastir', 'yakinlastir', 'yukleniyor', 'zil',
+] as const
+
+export const ILLUSTRATION_NAMES = [
+  'bos-canta', 'eslestirme-onay', 'eslestirme-qr', 'hosgeldin', 'internet-yok',
+  'sinif-listesi-bos', 'sure-doldu', 'tahta-kapali', 'teneffus',
+] as const
+
+export type IconName = (typeof ICON_NAMES)[number]
+export type IllustrationName = (typeof ILLUSTRATION_NAMES)[number]

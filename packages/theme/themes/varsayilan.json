@@ -1,0 +1,12 @@
+{
+  "id": "varsayilan",
+  "schoolName": "Okulum",
+  "shortMark": "TP",
+  "attentionMessage": "Bana bakın",
+  "colors": {
+    "accent": "#2D6CDF",
+    "accentInk": "#FFFFFF",
+    "surface": "#0B1422",
+    "ink": "#F4F7FB"
+  }
+}

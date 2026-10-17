@@ -1,19 +1,25 @@
-bin/
-obj/
-.vs/
-.idea/
-.vscode/
 node_modules/
 dist/
-.DS_Store
-*.user
-*.suo
+var/
+*.db
 *.log
 .env
 .env.*
-!.env.example
-src/TahtaPilot.Gateway/wwwroot/
-artifacts/
-infra/relay/public/
-infra/relay/.wrangler/
+!*.example
 
+# Go
+/tahtapilot-server
+/tahtapilotd
+/tp-netprobe
+*.exe
+
+# Tauri / Rust
+apps/sahne/src-tauri/target/
+apps/sahne/src-tauri/gen/schemas/
+
+# Field reports may contain network details; keep them local unless reviewed
+tools/etap-spike/rapor*.md
+
+.vite/
+.DS_Store
+Thumbs.db

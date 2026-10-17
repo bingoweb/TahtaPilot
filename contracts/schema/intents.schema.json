@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://tahtapilot.local/contracts/intents.schema.json",
+  "title": "Intent args by type (v1)",
+  "description": "Map of intent type -> args schema. The reducer (packages/core) is the enforcement point. Adding a type: see docs/CONVENTIONS.md 'Sözleşme değişikliği sırası'.",
+  "type": "object",
+  "properties": {
+    "scene.idle": { "type": "object", "additionalProperties": false },
+    "attention.show": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": { "message": { "type": "string", "minLength": 1, "maxLength": 120 } }
+    },
+    "attention.hide": { "type": "object", "additionalProperties": false },
+    "timer.start": {
+      "type": "object",
+      "required": ["durationMs"],
+      "additionalProperties": false,
+      "properties": { "durationMs": { "type": "integer", "minimum": 1000, "maximum": 7200000 } }
+    },
+    "timer.pause": { "type": "object", "additionalProperties": false },
+    "timer.resume": { "type": "object", "additionalProperties": false },
+    "timer.clear": { "type": "object", "additionalProperties": false },
+    "timer.adjust": {
+      "type": "object",
+      "required": ["deltaMs"],
+      "additionalProperties": false,
+      "properties": { "deltaMs": { "type": "integer", "minimum": -600000, "maximum": 600000, "not": { "const": 0 } } }
+    },
+    "lease.end": { "type": "object", "additionalProperties": false },
+    "system.controller": {
+      "description": "origin=system only",
+      "oneOf": [
+        {
+          "type": "object",
+          "required": ["name", "since"],
+          "additionalProperties": false,
+          "properties": {
+            "name": { "type": "string", "minLength": 1, "maxLength": 40 },
+            "since": { "type": "string", "format": "date-time" }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["name"],
+          "additionalProperties": false,
+          "properties": { "name": { "type": "null" } }
+        }
+      ]
+    }
+  },
+  "additionalProperties": false
+}

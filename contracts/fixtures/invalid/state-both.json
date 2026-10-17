@@ -1,0 +1,16 @@
+{
+  "v": 1,
+  "kind": "state",
+  "rev": 1,
+  "snapshot": {
+    "rev": 1,
+    "scene": {
+      "kind": "idle"
+    },
+    "overlays": {
+      "timer": null
+    },
+    "controller": null
+  },
+  "patch": []
+}

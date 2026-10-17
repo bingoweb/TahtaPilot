@@ -1,0 +1,9 @@
+{
+  "v": 1,
+  "kind": "intent",
+  "baseRev": 0,
+  "type": "timer.start",
+  "args": {
+    "durationMs": 300000
+  }
+}

@@ -1,0 +1,11 @@
+{
+  // Deploy (kullanıcı yapar): pnpm --filter @tahtapilot/edge-forwarder deploy
+  "name": "tahtapilot-edge",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-09-01",
+  "workers_dev": true,
+  "vars": {
+    // Cloudflare Named Tunnel hostname of cmd/tahtapilot-server (infra/vps/README.md)
+    "TP_ORIGIN": "https://tahta.ornek-alan-adi.org"
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "id": "sahin-sevin",
+  "schoolName": "Şahin Sevin İlkokulu",
+  "shortMark": "SS",
+  "attentionMessage": "Bana bakın",
+  "colors": {
+    "accent": "#2D8CFF",
+    "accentInk": "#FFFFFF",
+    "surface": "#07111F",
+    "ink": "#F7FBFF"
+  }
+}

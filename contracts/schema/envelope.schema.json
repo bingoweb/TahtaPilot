@@ -1,0 +1,99 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://tahtapilot.local/contracts/envelope.schema.json",
+  "title": "TahtaPilot protocol envelope v1",
+  "description": "Every message on every transport. Max 8 KiB serialized. See docs/PROTOCOL.md.",
+  "oneOf": [
+    { "$ref": "#/$defs/intent" },
+    { "$ref": "#/$defs/ack" },
+    { "$ref": "#/$defs/state" },
+    { "$ref": "#/$defs/sync" },
+    { "$ref": "#/$defs/pointer" }
+  ],
+  "$defs": {
+    "version": { "const": 1 },
+    "id": { "type": "string", "pattern": "^[A-Za-z0-9_-]{16,64}$" },
+    "rev": { "type": "integer", "minimum": 0 },
+    "intent": {
+      "type": "object",
+      "required": ["v", "kind", "id", "baseRev", "type", "args"],
+      "additionalProperties": false,
+      "properties": {
+        "v": { "$ref": "#/$defs/version" },
+        "kind": { "const": "intent" },
+        "id": { "$ref": "#/$defs/id" },
+        "lease": { "type": "string", "minLength": 8, "maxLength": 128 },
+        "baseRev": { "$ref": "#/$defs/rev" },
+        "type": { "type": "string", "pattern": "^[a-z]+(\\.[a-z]+)+$", "minLength": 3, "maxLength": 64 },
+        "args": { "type": "object" }
+      }
+    },
+    "ack": {
+      "type": "object",
+      "required": ["v", "kind", "id", "ok"],
+      "additionalProperties": false,
+      "properties": {
+        "v": { "$ref": "#/$defs/version" },
+        "kind": { "const": "ack" },
+        "id": { "$ref": "#/$defs/id" },
+        "ok": { "type": "boolean" },
+        "rev": { "$ref": "#/$defs/rev" },
+        "code": {
+          "enum": ["bad_request", "unknown_type", "bad_args", "forbidden", "invalid_state", "lease_invalid", "shell_offline", "rate_limited", "internal"]
+        },
+        "message": { "type": "string", "maxLength": 200 }
+      },
+      "if": { "properties": { "ok": { "const": true } } },
+      "then": { "required": ["rev"], "not": { "required": ["code"] } },
+      "else": { "required": ["code"] }
+    },
+    "state": {
+      "type": "object",
+      "required": ["v", "kind", "rev"],
+      "additionalProperties": false,
+      "properties": {
+        "v": { "$ref": "#/$defs/version" },
+        "kind": { "const": "state" },
+        "rev": { "$ref": "#/$defs/rev" },
+        "snapshot": { "$ref": "state.schema.json" },
+        "patch": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["op", "path"],
+            "additionalProperties": false,
+            "properties": {
+              "op": { "enum": ["add", "replace", "remove"] },
+              "path": { "type": "string", "pattern": "^(/[^/]+)+$" },
+              "value": {}
+            }
+          }
+        }
+      },
+      "oneOf": [
+        { "required": ["snapshot"], "not": { "required": ["patch"] } },
+        { "required": ["patch"], "not": { "required": ["snapshot"] } }
+      ]
+    },
+    "sync": {
+      "type": "object",
+      "required": ["v", "kind"],
+      "additionalProperties": false,
+      "properties": {
+        "v": { "$ref": "#/$defs/version" },
+        "kind": { "const": "sync" }
+      }
+    },
+    "pointer": {
+      "type": "object",
+      "required": ["v", "kind", "x", "y"],
+      "additionalProperties": false,
+      "properties": {
+        "v": { "$ref": "#/$defs/version" },
+        "kind": { "const": "pointer" },
+        "x": { "type": "number", "minimum": 0, "maximum": 1 },
+        "y": { "type": "number", "minimum": 0, "maximum": 1 }
+      }
+    }
+  }
+}

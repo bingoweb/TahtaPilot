@@ -1,0 +1,53 @@
+* { box-sizing: border-box; }
+html, body, #root { height: 100%; margin: 0; }
+body {
+  background: var(--tp-surface);
+  color: var(--tp-ink);
+  font-family: var(--tp-font);
+  -webkit-tap-highlight-color: transparent;
+}
+
+.k-shell {
+  height: 100%;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  padding: env(safe-area-inset-top) 16px env(safe-area-inset-bottom);
+}
+.k-header { display: flex; align-items: center; justify-content: space-between; padding: 12px 0; }
+.k-brand { display: flex; align-items: center; gap: 10px; }
+.k-mark {
+  display: grid; place-items: center; width: 32px; height: 32px; border-radius: 10px;
+  background: var(--tp-accent); color: var(--tp-accent-ink); font-weight: 700; font-size: 13px;
+}
+.k-pill { font-size: 12px; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--tp-line); color: var(--tp-ink-muted); }
+.k-pill--board-online { color: var(--tp-good); border-color: var(--tp-good); }
+.k-pill--board-waiting { color: var(--tp-warn); border-color: var(--tp-warn); }
+.k-pill--demo { color: var(--tp-warn); border-color: var(--tp-warn); }
+
+/* docs/UX.md §3: primary controls in the bottom 40% of the screen */
+.k-body { display: flex; flex-direction: column; justify-content: flex-end; gap: 16px; padding-bottom: 12px; overflow: auto; }
+.k-preview { aspect-ratio: 16 / 9; width: 100%; }
+.k-controls { display: flex; flex-wrap: wrap; gap: 8px; }
+.k-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+.k-btn, .k-tool, .k-tabs button {
+  min-height: var(--tp-touch-phone);
+  border-radius: 14px;
+  border: 1px solid var(--tp-line);
+  background: color-mix(in srgb, var(--tp-ink) 6%, transparent);
+  color: var(--tp-ink);
+  font: inherit;
+  transition: transform var(--tp-motion) ease-out, background var(--tp-motion);
+}
+.k-btn:active, .k-tool:active { transform: scale(0.97); background: color-mix(in srgb, var(--tp-ink) 14%, transparent); }
+.k-btn { padding: 0 18px; }
+.k-btn--primary { background: var(--tp-accent); color: var(--tp-accent-ink); border-color: transparent; }
+.k-tool { display: grid; gap: 4px; padding: 16px; text-align: left; min-height: 96px; align-content: end; }
+.k-tool span { font-size: 13px; color: var(--tp-ink-muted); }
+
+.k-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 8px 0 12px; }
+.k-tabs button.is-active { background: var(--tp-accent); color: var(--tp-accent-ink); border-color: transparent; }
+.k-tabs button:disabled { opacity: 0.4; }
+
+.k-placeholder { color: var(--tp-ink-muted); text-align: center; }
+.k-error { color: var(--tp-danger); margin: 0; }

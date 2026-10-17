@@ -1,73 +1,103 @@
-# TahtaPilot Architecture
+# Mimari
 
-## Ürün hedefi
+## 1. Büyük resim
 
-Pardus ETAP akıllı tahtada çalışan, öğretmenin telefonundan uygulama kurmadan kontrol edilebilen profesyonel sınıf aracı.
+```
+ Öğretmen telefonu            Bulut (okul dışı)                    Tahta (Pardus ETAP 23)
+┌──────────────────┐   WSS   ┌──────────────────────────┐  long-poll ┌──────────────────────────┐
+│ apps/kumanda     │────────▶│ cmd/tahtapilot-server     │◀───────────│ cmd/tahtapilotd           │
+│ React PWA        │         │ Go + SQLite (VPS)         │  (dışa)    │ Go, systemd, yetkisiz     │
+│ cihaz anahtarı   │         │ kayıt · davet · lease ·   │            │ kimlik · taşıma · kasa    │
+└──────────────────┘         │ kuyruk · yönlendirme      │            └────────────┬─────────────┘
+   (mobil veri)              └──────────────────────────┘    (MEB ağı)            │ Unix soket
+                                                                                  │ (SO_PEERCRED)
+                                                                     ┌────────────┴─────────────┐
+                                                                         │ apps/sahne                │
+                                                                         │ Tauri 2 + React           │
+                                                                         │ reducer · sahneler · pdf  │
+                                                                         └──────────────────────────┘
+```
 
-## Bileşenler
+### 1.1 Ağ yolu (MEB sertifikalı internet, ADR 0006)
 
-1. **TahtaPilot.Desktop** — Avalonia masaüstü uygulaması. Tam ekran panel, kayan araç çubuğu ve ileride tray yaşam döngüsü.
-2. **TahtaPilot.Gateway** — Tahta üzerinde çalışan ASP.NET Core yerel servis. Sağlık, eşleştirme ve SignalR komut kanalı.
-3. **TahtaPilot.Core** — paylaşılan sözleşmeler ve ürün modelleri.
-4. **@tahtapilot/mobile** — telefon tarayıcısında çalışan hafif kumanda/PWA katmanı.
-5. **Relay (faz 2)** — okul ağı doğrudan erişime izin vermediğinde HTTPS/WSS 443 üzerinden Cloudflare Worker + Durable Object relay.
+```
+Tahta (MEB ağı) ──HTTPS──▶ Cloudflare ──┬── tahta.<alan> ──── Named Tunnel ──▶ VPS 127.0.0.1:8080
+                                        └── <ad>.workers.dev ─ edge-forwarder ─┘   (aynı sunucu)
+Telefon (yalnız mobil veri) ────────────▶ aynı iki adres
+```
 
-## Bağlantı stratejisi
+- Telefon ile tahta **asla aynı ağda değildir** (AGENTS.md D9); aralarında yerel yol yoktur.
+- VPS'in IP'si hiçbir istemcide yok. Sunucu dış dünyaya yalnız Tunnel'dan açılır.
+- Tahta `TP_SERVER_URLS`'deki adresleri sırayla dener (ilki Tunnel alan adı, ikincisi workers.dev).
+- TLS'e güvenilmez, imzaya güvenilir (`docs/SECURITY.md` §4.1).
 
-- Aynı ağ mümkünse telefon doğrudan tahtadaki gateway'e bağlanır.
-- Farklı ağlarda tahta ve telefon outbound WSS üzerinden relay'e bağlanır.
-- Relay kalıcı öğretmen verisi tutmak zorunda değildir; oturumlar kısa ömürlü eşleştirme kimliği ile izole edilir.
-- Worker aynı deploy içinde mobil React arayüzünü Cloudflare Static Assets olarak yayınlar.
-- Relay odaları 128-bit session kimliğiyle adlandırılır; board ve controller rolleri ayrıdır.
-- Durable Object WebSocket Hibernation API kullanır; controller yalnız `command`, board yalnız `board-status`/`ack` mesajlarını gönderebilir.
-- Mesaj ve komut payload boyutları relay tarafında sınırlandırılır.
-- Gateway `RelayBridgeService` ile outbound WebSocket açar; gelen relay komutunu yerel SignalR grubuna aktarır ve ACK döner.
+## 2. Bileşenler ve sorumluluklar
 
-## Linux hedefi
+### `cmd/tahtapilot-server` (bulut)
+- **Yapar:** tahta kaydı, imza doğrulama, davet üretimi, cihaz eşleştirme, lease yaşam döngüsü, niyet kuyruğu, ack/state yönlendirme, geçici dosya spool'u (Faz 2), hız sınırı.
+- **Yapmaz:** reducer çalıştırmaz, `BoardState`'in anlamını bilmez (state'i opak olarak iletir ve son tam görüntüyü önbellekler), öğrenci verisi saklamaz.
+- Dağıtım: tek statik binary, systemd, yalnız `127.0.0.1`'de dinler, önünde Cloudflare Named Tunnel (`infra/vps/`). Docker gerekmez.
+- Telefon PWA'sını (`apps/kumanda` build çıktısı) da aynı adresten sunar.
 
-- İlk hedef X11/XWayland.
-- Native Wayland backend deneysel kaldığı sürece zorunlu değildir.
-- Pardus cihazında erken smoke test yapılır; Debian uyumluluğu varsayımla bırakılmaz.
+### `infra/edge-forwarder` (Cloudflare Worker, yedek giriş)
+- **Yapar:** `workers.dev` adresine gelen isteği (WebSocket dahil) `TP_ORIGIN` adresine olduğu gibi iletir.
+- **Yapmaz:** hiçbir şey saklamaz, doğrulamaz, değiştirmez. Mantık eklemek yasaktır (`AGENTS.md` §6.14).
 
-## Güvenlik ilkeleri
+### `cmd/tahtapilotd` (tahta, sistem hizmeti)
+- **Yapar:** Ed25519 kimlik, enroll, taşıma merdiveni, lease doğrulama (sunucudan gelen lease listesiyle), niyetleri kabuğa iletme, kabuk çıktısını sunucuya taşıma, durum anlık görüntüsünü diske yazma, kasa (Faz 2).
+- **Yapmaz:** UI çizmez, reducer çalıştırmaz, gelen port açmaz.
+- Çalışma: `DynamicUser=yes`, `StateDirectory=tahtapilot`, `RuntimeDirectory=tahtapilot`.
 
-- QR/eşleştirme kodu kısa ömürlü olacak.
-- Komutlar oturum/grup sınırından çıkmayacak.
-- Dosya yüklemelerinde boyut ve MIME izin listesi olacak.
-- Relay ve uzaktan bağlantı yalnız TLS üzerinden çalışacak.
-- Board session ayrıntıları yalnız loopback endpointinden alınır.
-- Mobil istemci QR içindeki güçlü session kimliği veya 6 haneli eşleştirme kodu ile oturuma girer.
-- SignalR hub her join/command işleminde oturumun geçerlilik süresini doğrular.
-- Üretim mobil istemcisi API için kendi `window.location.origin` adresini kullanır; geliştirme CORS'u yalnız localhost Vite originleriyle sınırlıdır.
+### `apps/sahne` (tahta, kullanıcı oturumu)
+- **Yapar:** `BoardState`'in **sahibidir**. Reducer'ı çalıştırır, sahneleri çizer, dokunmatik girdiyi niyete çevirir, ack/state üretir.
+- **Yapmaz:** ağa çıkmaz (yalnız Unix soket), dosya indirmez, kasadan başka yerden içerik açmaz.
+- Rust tarafı yalnız: pencere ayarları (şeffaf, üstte, click-through), Unix soket köprüsü, kasadan dosya okuma izni.
 
-## Linux paketleme
+### `apps/kumanda` (telefon)
+- **Yapar:** eşleştirme, cihaz anahtarı, WebSocket bağlantısı, niyet gönderme, gelen state'i `packages/scenes` ile önizleme.
+- **Yapmaz:** reducer çalıştırmaz (tek istisna: `docs/PROTOCOL.md` §6 iyimser güncellemeleri, yalnız görüntü).
 
-- Desktop ve Gateway `linux-x64 --self-contained` olarak yayınlanır.
-- Gateway systemd system service olarak çalışır ve `DynamicUser` + systemd sandbox seçenekleriyle sınırlandırılır.
-- Desktop `/etc/xdg/autostart` üzerinden kullanıcı oturumunda başlar; aynı `.desktop` kaydı uygulama menüsüne de kurulur.
-- `.deb` üretimi `scripts/build-deb.sh` ile Pardus/Debian üzerinde yapılır.
-- Windows geliştirme makinesinde aynı staging ağacı Debian 12 Docker container'a alınarak `dpkg-deb` ile gerçek paket üretilebilir; container Windows bind mount izinlerini paket öncesi normalize eder.
-- Üretilen `.deb`, ayrı temiz Debian 12 container içinde `apt install` + native dependency + Gateway health smoke testinden geçirilebilir.
+## 3. Paylaşılan TS paketleri
 
-## Yerel içerik paylaşımı
+| Paket | İçerik | Kural |
+|---|---|---|
+| `@tahtapilot/protocol` | Zarf tipleri, `parseEnvelope`, niyet tip listesi | Bağımlılıksız |
+| `@tahtapilot/core` | `reduce(state, intent, ctx)`, `diffState`, `IntentLedger`, `initialState` | Saf; DOM/ağ/zaman yok |
+| `@tahtapilot/scenes` | `ScenePresenter` ve sahne bileşenleri | Hem tahtada hem telefonda çalışır; boyuttan bağımsız (`vmin`, kapsayıcıya göre) |
+| `@tahtapilot/theme` | CSS değişkenleri, tema paketi tipi, Türkçe metinler (`strings.ts`) | Okul adı/renk yalnız burada |
 
-- Telefon aynı ağdaki Gateway'e JPEG, PNG veya PDF yükleyebilir; üst sınır 15 MiB'dir.
-- MIME türü ve dosya uzantısı birlikte allowlist ile doğrulanır; diğer dosya türleri reddedilir.
-- Paylaşım dosyaları systemd `StateDirectory` altında veya geliştirmede geçici dizinde tutulur ve 30 dakika sonra temizlenir.
-- Dosya URL'leri yalnız aktif session kimliğiyle erişilebilir ve range request destekler.
-- Gateway yükleme tamamlandığında yerel SignalR grubuna `share-content` komutu gönderir.
-- Desktop yalnız `127.0.0.1:7147/share/...` kaynağını güvenilir yerel içerik olarak kabul eder.
-- Görseller TahtaPilot içinde tam ekran sunulur; PDF ve güvenli http/https bağlantıları sistem görüntüleyicisine açılır.
-- Link paylaşımı yerel modda Gateway üzerinden, relay modunda doğrudan relay komutu ile çalışır.
+## 4. Durumun sahipliği
 
-## Uzak dosya transferi (R2)
+| Veri | Sahibi | Nerede saklanır |
+|---|---|---|
+| `BoardState` | Sahne kabuğu | Bellek + hizmetin anlık görüntüsü (`/var/lib/tahtapilot/state.json`) |
+| Tahta kimliği | `tahtapilotd` | `/var/lib/tahtapilot/identity.json` (0600) |
+| Lease, davet, cihazlar | Sunucu | SQLite |
+| Materyaller (Faz 2) | `tahtapilotd` | `/var/lib/tahtapilot/vault/` |
+| Sınıf listesi, puanlar (Faz 3) | Sahne kabuğu | Yalnız tahtada |
 
-- Relay Worker, `TRANSFERS` R2 binding'i üzerinden JPEG/PNG/PDF dosyalarını en fazla 15 MiB olarak kabul eder.
-- R2 anahtarı `roomId/transferId` biçimindedir; object metadata içinde içerik türü ve 30 dakikalık son kullanma zamanı tutulur.
-- Upload ancak ilgili Durable Object odasında canlı board WebSocket'i varsa kabul edilir; board yoksa R2 nesnesi hemen silinir ve HTTP 409 döner.
-- Durable Object transfer kaydını storage'a yazar ve en erken bitiş zamanına alarm kurar; alarm süresi dolan R2 nesnelerini ve metadata kayıtlarını siler.
-- Download endpoint son kullanma zamanını tekrar doğrular ve `private, no-store` + `nosniff` başlıklarıyla stream eder.
-- Gateway `share-remote` relay komutunu doğrudan Desktop'a iletmez; relay origin'ini, MIME/uzantıyı ve boyutu tekrar doğrulayıp dosyayı yerel `ShareStorageService` deposuna indirir.
-- Gateway yalnız başarılı yerel kopyadan sonra SignalR'a `share-content` yollar ve relay controller'a ACK döner.
-- Böylece Desktop güven modeli değişmez: yalnız `127.0.0.1:7147/share/...` URL'lerini açar.
+## 5. Bir niyetin yolculuğu (Faz 1)
 
+1. Telefon `intent`'i WebSocket ile sunucuya gönderir.
+2. Sunucu: zarf geçerli mi, lease bu cihaza mı ait, hız sınırı? → tahtanın kuyruğuna ekler.
+3. `tahtapilotd` açık duran long-poll yanıtında niyeti alır, lease'i kendi listesinde doğrular.
+4. Hizmet niyeti `{t:"intent", origin:"controller"}` olarak Unix soketten kabuğa yazar.
+5. Kabuk: `IntentLedger` (tekrar mı?) → `reduce` → yeni durum → `diffState` → `ack` + `state`.
+6. Kabuk `{t:"out"}` çerçeveleriyle hizmete; hizmet `POST /v1/board/events` ile sunucuya.
+7. Sunucu ack'i gönderen cihaza, state'i lease sahibine iletir.
+
+## 6. Ortam ve yapılandırma
+
+Tüm yapılandırma ortam değişkeniyle (`internal/config`). Önek `TP_`.
+
+| Değişken | Bileşen | Varsayılan |
+|---|---|---|
+| `TP_LISTEN` | server | `127.0.0.1:8080` |
+| `TP_PUBLIC_URL` | server | `http://127.0.0.1:8080` |
+| `TP_DB` | server | `./var/server.db` |
+| `TP_SERVER_URLS` | board, netprobe | `http://127.0.0.1:8080` (virgülle ayrılmış, öncelik sırasıyla) |
+| `TP_POLL_HOLD` | server | `25s` (Kapı 0 ölçümüne göre ayarlanır) |
+| `TP_STATE_DIR` | board | `$STATE_DIRECTORY` veya `./var/board` |
+| `TP_IPC_SOCKET` | board, sahne | `/run/tahtapilot/sahne.sock` (Linux), `./var/sahne.sock` (diğer) |
+| `TP_ACTIVATION_CODE` | board | — |
+| `TP_BOARD_NAME` | board | `Akıllı Tahta` |

@@ -1,0 +1,34 @@
+# Kod Kuralları
+
+## Genel
+- Küçük, odaklı dosyalar. 400 satırı geçen dosya bölünmeli.
+- Yorum "neden"i anlatır, "ne"yi değil.
+- Kodda yorum, tanımlayıcı, log: İngilizce. Kullanıcı metni: Türkçe ve yalnız `packages/theme/src/strings.ts`.
+
+## Go
+- `gofmt`, `go vet` temiz. Paket adları tek kelime, küçük harf.
+- Hata: `fmt.Errorf("...: %w", err)`; sentinel hatalar `var ErrX = errors.New(...)`. `panic` yalnız programcı hatası için.
+- Log: `log/slog`, JSON handler, anahtar-değer. Kişisel veri loglanmaz (`docs/SECURITY.md` §7).
+- `context.Context` ilk parametre; her ağ çağrısında zaman aşımı.
+- Global değişken yok (sabitler hariç). Bağımlılıklar yapıcıyla verilir.
+- Test: tablo güdümlü, `t.Parallel()` uygun yerde, `httptest` ile HTTP. Dosya sistemi için `t.TempDir()`.
+- Platforma özel kod: `_linux.go` / `_other.go` + build tag.
+
+## TypeScript
+- `strict: true`, `noUncheckedIndexedAccess: true`. `any` yasak; dış veri `unknown` olarak girer ve doğrulanır.
+- ESM, `import type` tip importlarında.
+- React: fonksiyon bileşen, hook. Sınıf bileşen yok. Global durum kütüphanesi yok.
+- Stil: bileşen yanında `.css`, yalnız `--tp-*` CSS değişkenleri (tema). Satır içi stil yalnız dinamik konum/boyut için.
+- Test: Vitest; reducer'ın her niyet tipi için en az bir başarı ve bir ret testi.
+
+## Rust (`apps/sahne/src-tauri`)
+- Yalnız pencere, IPC köprüsü, dosya izinleri. İş mantığı yok.
+- `cargo fmt`, `cargo clippy -D warnings` (Faz 1'den itibaren `pnpm check`'e eklenir).
+
+## Sözleşme değişikliği sırası
+1. `contracts/schema/*.json`
+2. `contracts/fixtures/` (geçerli + geçersiz örnek)
+3. `packages/protocol` + `internal/protocol`
+4. `packages/core` reducer + test
+5. `docs/PROTOCOL.md`
+6. `pnpm check`

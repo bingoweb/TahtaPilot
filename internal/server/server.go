@@ -1,0 +1,98 @@
+// Package server is the cloud control server (cmd/tahtapilot-server).
+//
+// Responsibilities (docs/ARCHITECTURE.md §2): board enrollment and request
+// signature verification, invites, owner-device pairing, leases, intent
+// queueing and ack/state routing. It never runs the reducer and treats
+// BoardState as opaque JSON.
+//
+// It listens on loopback only and is exposed through Cloudflare Named Tunnel
+// (ADR 0006).
+package server
+
+import (
+	"encoding/json"
+	"log/slog"
+	"net/http"
+	"time"
+
+	"github.com/taylansoylu/tahtapilot/internal/config"
+	"github.com/taylansoylu/tahtapilot/internal/version"
+)
+
+// Server wires HTTP routes to their handlers.
+type Server struct {
+	cfg config.Server
+	log *slog.Logger
+	now func() time.Time
+}
+
+// New constructs a Server. now may be nil (time.Now).
+func New(cfg config.Server, log *slog.Logger, now func() time.Time) *Server {
+	if now == nil {
+		now = time.Now
+	}
+	return &Server{cfg: cfg, log: log, now: now}
+}
+
+// Handler returns the root HTTP handler.
+func (s *Server) Handler() http.Handler {
+	mux := http.NewServeMux()
+
+	mux.HandleFunc("GET /healthz", s.handleHealth)
+
+	// Faz 0: network measurement endpoints used by cmd/tp-netprobe (ADR 0006).
+	mux.HandleFunc("GET /v1/probe/hold", s.handleProbeHold)
+	mux.HandleFunc("GET /v1/probe/ws", s.handleProbeWS)
+
+	// Faz 1: board API (signed requests, docs/SECURITY.md §3).
+	mux.HandleFunc("POST /v1/board/enroll", notImplemented(1))
+	mux.HandleFunc("POST /v1/board/invite", notImplemented(1))
+	mux.HandleFunc("GET /v1/board/poll", notImplemented(1))
+	mux.HandleFunc("POST /v1/board/events", notImplemented(1))
+
+	// Faz 1: phone API.
+	mux.HandleFunc("POST /v1/pair/redeem", notImplemented(1))
+	mux.HandleFunc("GET /v1/pair/status/{pairingId}", notImplemented(1))
+	mux.HandleFunc("GET /v1/controller/ws", notImplemented(1))
+
+	// TODO(faz-1): serve s.cfg.WebDir (built apps/kumanda) at "/" with SPA fallback.
+
+	return s.withRecover(mux)
+}
+
+func (s *Server) handleHealth(w http.ResponseWriter, _ *http.Request) {
+	writeJSON(w, http.StatusOK, map[string]any{
+		"ok":      true,
+		"product": "tahtapilot",
+		"version": version.Version,
+		"time":    s.now().UTC().Format(time.RFC3339),
+	})
+}
+
+func notImplemented(phase int) http.HandlerFunc {
+	return func(w http.ResponseWriter, _ *http.Request) {
+		writeJSON(w, http.StatusNotImplemented, map[string]any{
+			"error": "not_implemented",
+			"phase": phase,
+		})
+	}
+}
+
+func (s *Server) withRecover(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		defer func() {
+			if rec := recover(); rec != nil {
+				s.log.Error("panic in handler", "path", r.URL.Path, "panic", rec)
+				writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "internal"})
+			}
+		}()
+		next.ServeHTTP(w, r)
+	})
+}
+
+func writeJSON(w http.ResponseWriter, status int, v any) {
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(v)
+}

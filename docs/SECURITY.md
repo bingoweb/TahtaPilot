@@ -1,0 +1,78 @@
+# Güvenlik ve Gizlilik
+
+Güven üç şeye dayanır: tahtanın kayıtlı kimliği, öğretmen telefonunun cihaza bağlı anahtarı, sınıfta fiziksel olarak bulunma. **6 haneli kod tek başına hiçbir zaman yetki vermez.**
+
+## 1. Tehdit modeli
+
+| Saldırgan | İstediği | Önlem |
+|---|---|---|
+| Tahtada öğrenci hesabındaki bir süreç | Eşleştirme bilgisini okuyup kontrolü almak | Loopback HTTP yok; Unix soket + `SO_PEERCRED` + logind etkin oturum kontrolü |
+| İnternetteki herhangi biri | Kod tahmini | Kod yalnız tahta onayıyla; IP başına dakikada 5 deneme |
+| QR fotoğrafını çeken biri | Sonradan bağlanmak | Davet 60 sn, tek kullanımlık; ilk kez görülen cihaz tahta onayı ister |
+| Ağ dinleyicisi | Niyet taklidi | Tüm yollar Cloudflare üzerinden TLS; tahta tarafında ayrıca Ed25519 imzası |
+| Çalınan telefon | Tahtayı yönetmek | Tahtadaki rozet her an görünür, tek dokunuşla düşer; sahip cihaz tahtadan veya yönetim ekranından silinir |
+| MEB proxy'si (TLS'i açabilir) | Trafiği okumak/değiştirmek | Öğrenci verisi buluta çıkmaz; zarflar Ed25519 imzalı, değiştirilirse reddedilir (§4.1) |
+| Sunucu ele geçirilirse | Öğrenci verisi | Sunucuda öğrenci verisi yok; materyaller teslimden sonra silinir |
+
+## 2. Eşleştirme (ADR 0005: bir tahta = bir sahip öğretmen)
+
+**İlk kez (bir kere):**
+1. Tahta, `POST /v1/board/invite` (imzalı) ile 60 sn ömürlü tek kullanımlık davet alır, QR olarak gösterir.
+2. Telefon ilk açılışta WebCrypto ile **non-extractable** P-256 anahtar çifti üretir, IndexedDB'de tutar.
+3. `POST /v1/pair/redeem { invite, devicePublicKey, deviceName }` → `pending_approval`; tahtaya `system` kaynaklı onay kartı gider.
+4. Öğretmen tahtada "Onayla"ya dokunur → cihaz bu tahtanın **sahip cihazı** olur, lease verilir.
+
+**Her gün:** PWA son tahtasını hatırlar. `GET /v1/controller/ws` + cihaz anahtarıyla imzalı meydan okuma (challenge) → lease. QR ve onay yok.
+
+**Kod yolu** (QR okunamazsa): 6 hane + **her zaman** tahta onayı + IP başına dakikada 5 deneme.
+
+**Sahiplik sıfırlama:** yalnız tahtada fiziksel işlem veya yönetim ekranı.
+
+## 3. Tahta istek imzası
+
+Her tahta isteği (enroll hariç) şu başlıkları taşır:
+
+```
+X-TP-Board: <boardId>
+X-TP-Time:  <unix saniye>
+X-TP-Sig:   base64url(ed25519_sign( METHOD "\n" PATH "\n" TIME "\n" hex(sha256(body)) ))
+```
+
+Sunucu: saat farkı ≤ 180 sn, imza geçerli, aynı (boardId, TIME, imza) tekrar edilmemiş.
+
+## 4. Lease
+
+- Lease yalnız tahtanın **sahip cihazlarından** birine verilir. Aynı anda tek lease; ikinci sahip cihaz bağlanınca ilki düşer ve bilgilendirilir.
+- Kalp atışı 30 sn; 2 dk sessizlikte düşer; cihaz dönünce otomatik yeniden alınır. Zamanla bitmez.
+- Lease durumu `BoardState.controller` ile tahtada **her zaman görünür**; rozete dokunmak lease'i düşürür.
+
+## 4.1 MEB ağı ve TLS (ADR 0006)
+
+- Tahta yalnız Cloudflare üzerinden çıkar; uç noktalar `TP_SERVER_URLS` sırasıyla denenir.
+- TLS **pinning yapılmaz**; sistem güven deposu kullanılır (MEB kök sertifikası araya girebilir).
+- Bu yüzden TLS gizlilik ve bütünlük için **yeterli sayılmaz**: tahta istekleri Ed25519 ile imzalı (§3), sunucunun tahtaya yanıtları sunucu anahtarıyla imzalı (Faz 1; sunucu açık anahtarı enroll yanıtında alınır ve diske yazılır).
+- Proxy'nin görebileceği şeyler: ders materyali, niyet tipleri. Göremeyeceği/değiştiremeyeceği: imzalı zarfların içeriği (değiştirirse imza bozulur).
+
+## 5. Hizmet ↔ kabuk
+
+- `/run/tahtapilot/sahne.sock`, sahibi hizmet, mod `0666`. Kabuk bilinmeyen masaüstü kullanıcısı olarak çalıştığı için dosya izni kapı **olamaz**; kapı aşağıdaki kontroldür.
+- Hizmet bağlanan sürecin uid'ini `SO_PEERCRED` ile alır; logind'den **etkin grafik oturumun** uid'i ile karşılaştırır. Eşleşmezse bağlantıyı kapatır ve loglar.
+- Aynı anda tek kabuk bağlantısı.
+
+## 6. Dosyalar (Faz 2)
+
+- İzin listesi: JPEG, PNG, PDF. MIME **ve** uzantı birlikte kontrol edilir.
+- Boyut akış sırasında sayılır; `Content-Length`'e güvenilmez.
+- İndirme SHA-256 ile doğrulanır; uyuşmazsa dosya silinir, açılmaz.
+- Kabuk yalnız kasa dizinindeki dosyaları açar; dış URL'den içerik çekmez.
+
+## 7. Veri ilkeleri
+
+| Sınıf | Örnek | Nerede |
+|---|---|---|
+| Bulutta kalıcı | Tahta açık anahtarı, cihaz açık anahtarı ve görünen adı, teslim kayıtları | Sunucu SQLite |
+| Bulutta geçici | Aktarılan dosya | Spool, teslim sonrası veya TTL ile silinir |
+| Yalnız tahtada | Sınıf listesi (yalnız ad), puanlar, materyaller, sahne geçmişi | `/var/lib/tahtapilot` |
+| Hiç tutulmaz | Soyad, öğrenci numarası, fotoğraf, not | — |
+
+Loglar: kişi adı, dosya adı, IP'nin tamamı loglanmaz. Cihaz ve tahta kimlikleri kısaltılmış (ilk 8 karakter) yazılır.

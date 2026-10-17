@@ -1,0 +1,85 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://tahtapilot.local/contracts/state.schema.json",
+  "title": "BoardState v1",
+  "type": "object",
+  "required": ["rev", "scene", "overlays", "controller"],
+  "additionalProperties": false,
+  "properties": {
+    "rev": { "type": "integer", "minimum": 0 },
+    "scene": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": ["kind"],
+          "additionalProperties": false,
+          "properties": { "kind": { "const": "idle" } }
+        },
+        {
+          "type": "object",
+          "required": ["kind", "message"],
+          "additionalProperties": false,
+          "properties": {
+            "kind": { "const": "attention" },
+            "message": { "type": "string", "minLength": 1, "maxLength": 120 }
+          }
+        }
+      ]
+    },
+    "overlays": {
+      "type": "object",
+      "required": ["timer"],
+      "additionalProperties": false,
+      "properties": {
+        "timer": {
+          "oneOf": [
+            { "type": "null" },
+            {
+              "type": "object",
+              "required": ["status", "durationMs", "endsAt"],
+              "additionalProperties": false,
+              "properties": {
+                "status": { "const": "running" },
+                "durationMs": { "type": "integer", "minimum": 1000, "maximum": 7200000 },
+                "endsAt": { "type": "integer", "minimum": 0 }
+              }
+            },
+            {
+              "type": "object",
+              "required": ["status", "durationMs", "remainingMs"],
+              "additionalProperties": false,
+              "properties": {
+                "status": { "const": "paused" },
+                "durationMs": { "type": "integer", "minimum": 1000, "maximum": 7200000 },
+                "remainingMs": { "type": "integer", "minimum": 0 }
+              }
+            },
+            {
+              "type": "object",
+              "required": ["status", "durationMs"],
+              "additionalProperties": false,
+              "properties": {
+                "status": { "const": "done" },
+                "durationMs": { "type": "integer", "minimum": 1000, "maximum": 7200000 }
+              }
+            }
+          ]
+        }
+      }
+    },
+    "controller": {
+      "oneOf": [
+        { "type": "null" },
+        {
+          "type": "object",
+          "required": ["name", "since"],
+          "additionalProperties": false,
+          "properties": {
+            "name": { "type": "string", "minLength": 1, "maxLength": 40 },
+            "since": { "type": "string", "format": "date-time" }
+          }
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,136 @@
+// Package config loads component configuration from TP_* environment
+// variables (docs/ARCHITECTURE.md §6). No config files, no flags in daemons.
+package config
+
+import (
+	"errors"
+	"fmt"
+	"net"
+	"net/url"
+	"os"
+	"path/filepath"
+	"runtime"
+	"strings"
+	"time"
+)
+
+// Getenv abstracts os.Getenv for tests.
+type Getenv func(string) string
+
+// Server is the cloud control server configuration.
+type Server struct {
+	Listen    string        // TP_LISTEN
+	PublicURL string        // TP_PUBLIC_URL
+	DBPath    string        // TP_DB
+	PollHold  time.Duration // TP_POLL_HOLD
+	WebDir    string        // TP_WEB_DIR: built apps/kumanda (optional)
+}
+
+// Board is the board daemon configuration.
+type Board struct {
+	ServerURLs     []*url.URL // TP_SERVER_URLS, priority order (ADR 0006)
+	StateDir       string     // TP_STATE_DIR or $STATE_DIRECTORY
+	IPCSocket      string     // TP_IPC_SOCKET
+	ActivationCode string     // TP_ACTIVATION_CODE
+	BoardName      string     // TP_BOARD_NAME
+	Dev            bool       // TP_DEV=1: relaxed IPC peer policy for local development only
+}
+
+func valueOr(get Getenv, key, def string) string {
+	if v := strings.TrimSpace(get(key)); v != "" {
+		return v
+	}
+	return def
+}
+
+// LoadServer reads server configuration.
+func LoadServer(get Getenv) (Server, error) {
+	if get == nil {
+		get = os.Getenv
+	}
+	hold, err := time.ParseDuration(valueOr(get, "TP_POLL_HOLD", "25s"))
+	if err != nil || hold < 5*time.Second || hold > 110*time.Second {
+		return Server{}, fmt.Errorf("TP_POLL_HOLD must be a duration between 5s and 110s")
+	}
+	cfg := Server{
+		Listen:    valueOr(get, "TP_LISTEN", "127.0.0.1:8080"),
+		PublicURL: valueOr(get, "TP_PUBLIC_URL", "http://127.0.0.1:8080"),
+		DBPath:    valueOr(get, "TP_DB", filepath.Join("var", "server.db")),
+		PollHold:  hold,
+		WebDir:    valueOr(get, "TP_WEB_DIR", ""),
+	}
+	host, _, err := net.SplitHostPort(cfg.Listen)
+	if err != nil {
+		return Server{}, fmt.Errorf("TP_LISTEN: %w", err)
+	}
+	// ADR 0006: the server is only reachable through the Cloudflare Tunnel.
+	if ip := net.ParseIP(host); host != "localhost" && (ip == nil || !ip.IsLoopback()) {
+		return Server{}, errors.New("TP_LISTEN must be a loopback address; expose the server via Cloudflare Tunnel (ADR 0006)")
+	}
+	return cfg, nil
+}
+
+// LoadBoard reads board daemon configuration.
+func LoadBoard(get Getenv) (Board, error) {
+	if get == nil {
+		get = os.Getenv
+	}
+	urls, err := ParseServerURLs(valueOr(get, "TP_SERVER_URLS", "http://127.0.0.1:8080"))
+	if err != nil {
+		return Board{}, err
+	}
+	stateDir := valueOr(get, "TP_STATE_DIR", valueOr(get, "STATE_DIRECTORY", filepath.Join("var", "board")))
+	defaultSocket := "/run/tahtapilot/sahne.sock"
+	if runtime.GOOS != "linux" {
+		defaultSocket = filepath.Join("var", "sahne.sock")
+	}
+	return Board{
+		ServerURLs:     urls,
+		StateDir:       stateDir,
+		IPCSocket:      valueOr(get, "TP_IPC_SOCKET", defaultSocket),
+		ActivationCode: valueOr(get, "TP_ACTIVATION_CODE", ""),
+		BoardName:      valueOr(get, "TP_BOARD_NAME", "Akıllı Tahta"),
+		Dev:            get("TP_DEV") == "1",
+	}, nil
+}
+
+// ParseServerURLs parses a comma-separated, priority-ordered endpoint list.
+// Only https is allowed, except loopback hosts used in development.
+func ParseServerURLs(raw string) ([]*url.URL, error) {
+	var out []*url.URL
+	for _, part := range strings.Split(raw, ",") {
+		part = strings.TrimSpace(part)
+		if part == "" {
+			continue
+		}
+		u, err := url.Parse(strings.TrimRight(part, "/"))
+		if err != nil || u.Host == "" {
+			return nil, fmt.Errorf("TP_SERVER_URLS: invalid url %q", part)
+		}
+		if u.Path != "" || u.RawQuery != "" {
+			return nil, fmt.Errorf("TP_SERVER_URLS: %q must not contain a path or query", part)
+		}
+		switch u.Scheme {
+		case "https":
+		case "http":
+			if !isLoopbackHost(u.Hostname()) {
+				return nil, fmt.Errorf("TP_SERVER_URLS: %q must use https", part)
+			}
+		default:
+			return nil, fmt.Errorf("TP_SERVER_URLS: unsupported scheme in %q", part)
+		}
+		out = append(out, u)
+	}
+	if len(out) == 0 {
+		return nil, errors.New("TP_SERVER_URLS: at least one url required")
+	}
+	return out, nil
+}
+
+func isLoopbackHost(h string) bool {
+	if h == "localhost" {
+		return true
+	}
+	ip := net.ParseIP(h)
+	return ip != nil && ip.IsLoopback()
+}

@@ -1,0 +1,23 @@
+{
+  "name": "@tahtapilot/assets",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./react": "./src/react.tsx",
+    "./animations.css": "./animations/index.css",
+    "./icons/*": "./icons/*",
+    "./illustrations/*": "./illustrations/*",
+    "./brand/*": "./brand/*"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run",
+    "gallery": "node scripts/build-gallery.mjs"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.0",
+    "react": "^19.3.1"
+  }
+}
