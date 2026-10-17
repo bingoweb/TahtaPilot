@@ -15,6 +15,8 @@
 - Platforma özel kod: `_linux.go` / `_other.go` + build tag.
 
 ## TypeScript
+- Bağımlılıklar `pnpm-workspace.yaml` içindeki `packageImportMethod: copy` ile kurulur. Windows'ta SYSTEM hesabının pnpm deposundan gelen hard link'ler yalnız SYSTEM / Administrators erişimi taşıyabilir; kopyalama proje klasörünün izinlerini korur. pnpm 11 ve sonrası bu ayarı `.npmrc` dosyasından okumaz ([pnpm ayarları](https://pnpm.io/settings)).
+- Eski kurulumda `EPERM` / `ERR_INVALID_PACKAGE_CONFIG` görülürse aynı kurulum hesabından `pnpm install --force --frozen-lockfile` çalıştır, sonra normal geliştirme oturumunda `pnpm check` ile doğrula. Kilit dosyasını veya bağımlılık sürümlerini değiştirme.
 - `strict: true`, `noUncheckedIndexedAccess: true`. `any` yasak; dış veri `unknown` olarak girer ve doğrulanır.
 - ESM, `import type` tip importlarında.
 - React: fonksiyon bileşen, hook. Sınıf bileşen yok. Global durum kütüphanesi yok.

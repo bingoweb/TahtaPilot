@@ -3,6 +3,9 @@ packages:
   - "apps/*"
   - "infra/edge-forwarder"
 
+# Avoid inheriting service-account store permissions through hard links on Windows.
+packageImportMethod: copy
+
 # Only these packages may run install scripts (wrangler's toolchain for infra/edge-forwarder).
 allowBuilds:
   esbuild: true
