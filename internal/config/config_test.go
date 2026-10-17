@@ -53,7 +53,7 @@ func TestPollHoldBounds(t *testing.T) {
 }
 
 func TestBoardDefaults(t *testing.T) {
-	cfg, err := LoadBoard(env(map[string]string{"STATE_DIRECTORY": "/var/lib/tahtapilot"}))
+	cfg, err := LoadBoard(env(map[string]string{"STATE_DIRECTORY": "/var/lib/tahtapilot", "TP_SERVER_PUBKEY": configTestServerKey}))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -5,7 +5,7 @@ import { readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { expect, it } from 'vitest'
 
 const root = resolve(import.meta.dirname, '../../..')
-const output = join(root, 'tools/etap-spike/dist/field-app')
+const output = process.env.TP_FIELD_PACKAGE_DIR ?? join(root, 'tools/etap-spike/dist/field-app')
 interface NativeReport {
   purpose: string
   tests: {
@@ -17,6 +17,8 @@ interface NativeReport {
 }
 
 it('installs the single package, runs actual unprivileged X11/WebKit and saves one report without desktop configuration', () => {
+  const serverKey = readFileSync(join(root, 'packaging/server-pubkey.txt'), 'utf8').split(/\r?\n/).map((line) => line.trim()).find((line) => line && !line.startsWith('#'))
+  expect(serverKey).toMatch(/^[A-Za-z0-9_-]{43}$/)
   const packages = readdirSync(output).filter((file) => file.endsWith('_0.0.1_amd64.deb'))
   expect(packages).toHaveLength(1)
   const file = packages[0]!
@@ -30,6 +32,7 @@ it('installs the single package, runs actual unprivileged X11/WebKit and saves o
     const script = `
       export DEBIAN_FRONTEND=noninteractive
       apt install --yes --no-install-recommends "$1"
+      test "$(sed -n 's/^TP_SERVER_PUBKEY=//p' /etc/tahtapilot/board.env)" = "$2"
       ldd /usr/bin/tahtapilot-sahne > /out/ldd.log
       ! grep -q 'not found' /out/ldd.log
       tp_helper=$(find /usr/lib -path '*/field-tests/tp-netprobe' -type f)
@@ -43,7 +46,7 @@ it('installs the single package, runs actual unprivileged X11/WebKit and saves o
       cp /home/fieldtester/Desktop/TahtaPilot-Saha-Raporlari/*.md /out/native-selftest.md
       printf 'NATIVE_FIELD_GUI_EMPTY_PROFILE_OK\\n'
     `
-    const run = spawnSync('docker', ['run', '--rm', '--platform', 'linux/amd64', '--mount', `type=bind,source=${output},target=/out`, image, 'bash', '-euc', script, '_', `/out/${file}`], { encoding: 'utf8', timeout: 900_000, maxBuffer: 16 * 1024 * 1024 })
+    const run = spawnSync('docker', ['run', '--rm', '--platform', 'linux/amd64', '--mount', `type=bind,source=${output},target=/out`, image, 'bash', '-euc', script, '_', `/out/${file}`, serverKey!], { encoding: 'utf8', timeout: 900_000, maxBuffer: 16 * 1024 * 1024 })
     writeFileSync(join(output, 'install-selftest.log'), `${run.stdout}\n${run.stderr}`)
     expect(run.status, `${run.stdout}\n${run.stderr}`.slice(-5000)).toBe(0)
     expect(run.stdout).toContain('NATIVE_FIELD_GUI_EMPTY_PROFILE_OK')

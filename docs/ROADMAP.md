@@ -114,6 +114,13 @@ Saha sonuçları gelene kadar ajan boş kalmasın diye **yalnız** Faz 1'in saha
 - **Yapma:** Betiğin başka satırını veya koruma kurallarını değiştirmek; gerçek test atlama denetimini kaldırmak.
 - **Kanıt:** Önce gerçek betiğin yalıtılmış geçici Git deposundaki raporunda `process.exit(2)` sahte pozitifi kırmızıydı. Düzeltmeden sonra altı olgu geçti: `exit` ve önekli tanımlayıcılar temiz; gerçek `xit`, `xdescribe`, `it.skip` ve `t.Skip` hâlâ yakalanır. Geçici depo/dosyalar silindi; `node --check` ve tam `pnpm check` temiz. Betikte yalnız tek satır değişti.
 
+### Denetim 2026-10-17-03 — D4: sunucu açık anahtarı paketle gelir [x]
+- **Kaynak:** STATUS D4 ve kabul edilmiş ADR 0007; ADR 0006 madde 3'e bu güven kaynağı eklendi.
+- **Dosyalar:** `internal/config/config.go`, `internal/board/enroll.go` ve testleri; `packaging/server-pubkey.txt`, Debian hazırlayıcısı/şablonu, Tauri paketleme kancası ve `.deb` üretim/testleri; SECURITY, PROTOCOL, ARCHITECTURE.
+- **Yap:** `TP_SERVER_PUBKEY` zorunlu, kanonik base64url 32 bayt. Yanıt ve yerel kayıt anahtarı ham baytlarda sabit zamanlı karşılaştırılır; uyuşmazlıkta yeni kayıt dosyası/anahtar benimseme yok. Paket anahtarı otomatik `board.env` içine gömer; eksik/geçersiz girdide üretim başarısız olur. Gerçek sunucu doğrulanana kadar dosya **GELİŞTİRME** uyarılıdır; gerçek anahtar 0.2'de geliştirici tarafından yalnız okunarak güncellenir.
+- **Yapma:** TLS pinning, özel CA veya TLS denetimini kapatmak; kullanıcıya anahtar/ayar girişi yaptırmak; 1.12 son ürün paketleyicisini/1.4 taşıyıcısını erkenden uygulamak.
+- **Kanıt:** Yanlış anahtar ve çevrimdışı eski kayıt önce kırmızıydı; eksik/bozuk anahtarda ağ/disk öncesi hata, doğru anahtarda kayıt, uyuşmazlıkta dosya yok/değişmez ve birleşik yanlış boardId+anahtar kalıcı hatası testleri geçti. 11 paket hazırlama testi, Windows yarış testi, yetkisiz Debian 12 Go testleri, strict TS ve tam `pnpm check` temiz. Gerçek Debian 12 `.deb` üretimi ve temiz kurulum/X11/WebKit testi gömülü anahtarı ve tek raporu doğruladı. Bu geliştirme kanıtıdır; gerçek sunucu/ETAP/Kapı 0 kabulü değildir.
+
 ### Kapı 0
 1. **Ağ:** Adım 0.4 kabulü.
 2. **Pencere:** Adım 0.6 kabulü.

@@ -24,6 +24,7 @@ fi
 
 tp_source=/src
 tp_output=/out
+node "$tp_source/packaging/debian/server-key.mjs" --check
 tp_rust_version=1.99.0
 tp_pnpm_version=12.10.1
 export DEBIAN_FRONTEND=noninteractive

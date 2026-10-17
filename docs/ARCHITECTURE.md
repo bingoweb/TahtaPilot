@@ -59,7 +59,7 @@ Telefon (yalnız mobil veri) ────────────▶ aynı iki a
 - **Yapmaz:** UI çizmez, reducer çalıştırmaz, gelen port açmaz.
 - Çalışma: `DynamicUser=yes`, `StateDirectory=tahtapilot`, `RuntimeDirectory=tahtapilot`.
 
-Adım 1.3'te açılış `Enroll` üzerinden geçer. İlk HTTP kayıt isteğinden önce `identity.json` kalıcıdır; başarılı yanıtın `boardId` ve `serverPublicKey` alanları aynı dizindeki `server_key.json` dosyasına 0600 ve atomik yazılır. Geçerli yerel kayıt varsa yeniden enroll yapılmaz; aktivasyon kodu veya ağ gerekmez. Kayıt yerel kimliğin açık anahtar özetiyle eşleşmelidir; bozuk/uyuşmayan kayıt sessizce yenilenmez. Ağ/disk hatası sonrası aynı kimlikle yeniden denenir. Long-poll, davet ve lease sonraki adımlardadır.
+Adım 1.3'te açılış `Enroll` üzerinden geçer. D4/ADR 0007 ile `TP_SERVER_PUBKEY` her açılışta zorunludur; paket girdisinden otomatik gelir ve yok/geçersizse ağ/disk öncesinde hata verilir. İlk HTTP kayıt isteğinden önce `identity.json` kalıcıdır; başarılı yanıtın `boardId` ve `serverPublicKey` alanları aynı dizindeki `server_key.json` dosyasına 0600 ve atomik yazılır. Yanıttaki ve önceden kaydedilmiş sunucu anahtarı paket anahtarıyla ham baytlarda sabit zamanlı eşleşmelidir. Geçerli yerel kayıt varsa yeniden enroll yapılmaz; aktivasyon kodu veya ağ gerekmez. Kayıt yerel kimliğin açık anahtar özetiyle de eşleşmelidir; bozuk/uyuşmayan kayıt sessizce yenilenmez. Ağ/disk hatası sonrası aynı kimlikle yeniden denenir. Long-poll, davet ve lease sonraki adımlardadır.
 
 Denetim D1 düzeltmesiyle daemon ilk ağ isteğinden önce IPC'yi dinler. Kayıt tamamlanana kadar `welcome.enrollment=unregistered`, kalıcı kayıt sonrası `registered` gönderir; açık bağlantı da yeni `welcome` alır. Ağ/kayıt yazma hatalarında süreç çıkmaz: taban bekleme 1 → 2 → 4 → 8 → 16 → 32 → 60 saniye, her bekleme ±%20 jitter içerir. Her kayıt denemesinde uç noktalar yeniden yoklanır. Bozuk/uyuşmayan yerel kayıt veya kimlik ve geçersiz URL/ad/kod yapılandırma hatasıdır; geçerli yerel kayıtta aktivasyon kodu aranmaz. HTTP 401 (sunucunun yanlış kod yanıtı) veya 403 kalıcı ret sayılır: tek hata logu, IPC açık, yeniden deneme yok; yapılandırma düzeltildikten sonra hizmet yeniden başlatılır. İptal hem ağ isteğini hem beklemeyi ve açık IPC bağlantılarını kapatır; daemon IPC dinleme döngüsünün bitmesini bekler. systemd yeniden başlatma/sınır ayarları değiştirilmez.
 
@@ -117,4 +117,5 @@ Tüm yapılandırma ortam değişkeniyle (`internal/config`). Önek `TP_`.
 | `TP_STATE_DIR` | board | `$STATE_DIRECTORY` veya `./var/board` |
 | `TP_IPC_SOCKET` | board, sahne | `/run/tahtapilot/sahne.sock` (Linux), `./var/sahne.sock` (diğer) |
 | `TP_ACTIVATION_CODE` | server, board | Boş: sunucuda yeni kayıt kapalı; geliştirici tarafından sağlanır |
+| `TP_SERVER_PUBKEY` | board | Zorunlu kanonik base64url 32 bayt; `packaging/server-pubkey.txt` → paket içinde `board.env` (ADR 0007) |
 | `TP_BOARD_NAME` | board | `Akıllı Tahta` |

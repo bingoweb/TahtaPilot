@@ -1,0 +1,4 @@
+# GELİŞTİRME: Bu açık anahtar üretim TahtaPilot sunucusuna ait değildir.
+# Adım 0.2 sunucusu yayımlandığında gerçek açık anahtar yalnız okunarak alınır.
+# Dağıtımdan önce geliştirici bu dosyayı doğrulanmış anahtarla günceller.
+LJrUimqzWNqPCcYFgKbM0IUrZ5-yN143QrbG-Uq8xFQ

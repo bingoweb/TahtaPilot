@@ -5,6 +5,8 @@ import (
 	"context"
 	"crypto/ed25519"
 	"crypto/sha256"
+	"crypto/subtle"
+	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -36,6 +38,10 @@ func Enroll(ctx context.Context, cfg config.Board, endpoints *EndpointSelector) 
 	if err := ctx.Err(); err != nil {
 		return protocol.EnrollmentResponse{}, err
 	}
+	serverKey, err := config.ParseServerPublicKey(cfg.ServerPublicKey)
+	if err != nil {
+		return protocol.EnrollmentResponse{}, fmt.Errorf("%w: %w", errEnrollmentConfig, err)
+	}
 	if strings.TrimSpace(cfg.BoardName) == "" || utf8.RuneCountInString(cfg.BoardName) > 128 {
 		return protocol.EnrollmentResponse{}, fmt.Errorf("%w: invalid board name", errEnrollmentConfig)
 	}
@@ -52,7 +58,7 @@ func Enroll(ctx context.Context, cfg config.Board, endpoints *EndpointSelector) 
 		if err != nil {
 			return protocol.EnrollmentResponse{}, fmt.Errorf("%w: load enrolled board identity: %w", errEnrollmentConfig, err)
 		}
-		if err := matchEnrollment(stored, id.Public); err != nil {
+		if err := matchEnrollment(stored, id.Public, serverKey); err != nil {
 			return protocol.EnrollmentResponse{}, fmt.Errorf("%w: %w", errEnrollmentConfig, err)
 		}
 		return stored, nil
@@ -116,7 +122,7 @@ func Enroll(ctx context.Context, cfg config.Board, endpoints *EndpointSelector) 
 	if err != nil {
 		return protocol.EnrollmentResponse{}, fmt.Errorf("invalid enrollment response: %w", err)
 	}
-	if err := matchEnrollment(reply, id.Public); err != nil {
+	if err := matchEnrollment(reply, id.Public, serverKey); err != nil {
 		return protocol.EnrollmentResponse{}, err
 	}
 	data, err = json.Marshal(reply)
@@ -150,7 +156,13 @@ func localEnrollmentError(err error) error {
 	return fmt.Errorf("%w: %w", errEnrollmentConfig, err)
 }
 
-func matchEnrollment(reply protocol.EnrollmentResponse, pub ed25519.PublicKey) error {
+func matchEnrollment(reply protocol.EnrollmentResponse, pub, expectedServerKey ed25519.PublicKey) error {
+	// The enrollment parser has already required canonical 32-byte keys. Compare
+	// the raw bytes with the packaged anchor, for cached and fresh receipts alike.
+	serverKey, _ := base64.RawURLEncoding.DecodeString(reply.ServerPublicKey)
+	if subtle.ConstantTimeCompare(serverKey, expectedServerKey) != 1 {
+		return fmt.Errorf("%w: server public key does not match packaged key", errEnrollmentConfig)
+	}
 	sum := sha256.Sum256(pub)
 	if reply.BoardID != hex.EncodeToString(sum[:]) {
 		return fmt.Errorf("enrollment belongs to another board identity")

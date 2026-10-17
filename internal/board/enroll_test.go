@@ -28,7 +28,7 @@ const enrollmentTestKey = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
 
 func enrollmentConfig(t *testing.T) config.Board {
 	t.Helper()
-	return config.Board{StateDir: t.TempDir(), ActivationCode: "fixture-only-activation-code", BoardName: "Board"}
+	return config.Board{StateDir: t.TempDir(), ActivationCode: "fixture-only-activation-code", BoardName: "Board", ServerPublicKey: enrollmentTestKey}
 }
 
 func enrollmentServer(t *testing.T, post http.HandlerFunc) *httptest.Server {

@@ -3,6 +3,8 @@
 package config
 
 import (
+	"crypto/ed25519"
+	"encoding/base64"
 	"errors"
 	"fmt"
 	"net"
@@ -29,12 +31,13 @@ type Server struct {
 
 // Board is the board daemon configuration.
 type Board struct {
-	ServerURLs     []*url.URL // TP_SERVER_URLS, priority order (ADR 0006)
-	StateDir       string     // TP_STATE_DIR or $STATE_DIRECTORY
-	IPCSocket      string     // TP_IPC_SOCKET
-	ActivationCode string     // TP_ACTIVATION_CODE
-	BoardName      string     // TP_BOARD_NAME
-	Dev            bool       // TP_DEV=1: relaxed IPC peer policy for local development only
+	ServerURLs      []*url.URL // TP_SERVER_URLS, priority order (ADR 0006)
+	StateDir        string     // TP_STATE_DIR or $STATE_DIRECTORY
+	IPCSocket       string     // TP_IPC_SOCKET
+	ActivationCode  string     // TP_ACTIVATION_CODE
+	ServerPublicKey string     // TP_SERVER_PUBKEY: packaged trust anchor (ADR 0007)
+	BoardName       string     // TP_BOARD_NAME
+	Dev             bool       // TP_DEV=1: relaxed IPC peer policy for local development only
 }
 
 func valueOr(get Getenv, key, def string) string {
@@ -81,19 +84,34 @@ func LoadBoard(get Getenv) (Board, error) {
 	if err != nil {
 		return Board{}, err
 	}
+	serverKey := get("TP_SERVER_PUBKEY")
+	if _, err := ParseServerPublicKey(serverKey); err != nil {
+		return Board{}, err
+	}
 	stateDir := valueOr(get, "TP_STATE_DIR", valueOr(get, "STATE_DIRECTORY", filepath.Join("var", "board")))
 	defaultSocket := "/run/tahtapilot/sahne.sock"
 	if runtime.GOOS != "linux" {
 		defaultSocket = filepath.Join("var", "sahne.sock")
 	}
 	return Board{
-		ServerURLs:     urls,
-		StateDir:       stateDir,
-		IPCSocket:      valueOr(get, "TP_IPC_SOCKET", defaultSocket),
-		ActivationCode: valueOr(get, "TP_ACTIVATION_CODE", ""),
-		BoardName:      valueOr(get, "TP_BOARD_NAME", "Akıllı Tahta"),
-		Dev:            get("TP_DEV") == "1",
+		ServerURLs:      urls,
+		StateDir:        stateDir,
+		IPCSocket:       valueOr(get, "TP_IPC_SOCKET", defaultSocket),
+		ActivationCode:  valueOr(get, "TP_ACTIVATION_CODE", ""),
+		ServerPublicKey: serverKey,
+		BoardName:       valueOr(get, "TP_BOARD_NAME", "Akıllı Tahta"),
+		Dev:             get("TP_DEV") == "1",
 	}, nil
+}
+
+// ParseServerPublicKey validates the packaged Ed25519 trust anchor. There is no
+// default or trust-on-first-use fallback, including in development mode.
+func ParseServerPublicKey(value string) (ed25519.PublicKey, error) {
+	key, err := base64.RawURLEncoding.Strict().DecodeString(value)
+	if err != nil || len(key) != ed25519.PublicKeySize || base64.RawURLEncoding.EncodeToString(key) != value {
+		return nil, errors.New("TP_SERVER_PUBKEY must be a canonical base64url 32-byte Ed25519 public key")
+	}
+	return ed25519.PublicKey(key), nil
 }
 
 // ParseServerURLs parses a comma-separated, priority-ordered endpoint list.

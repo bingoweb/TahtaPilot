@@ -17,6 +17,7 @@
    2. `https://<ad>.workers.dev` — `infra/edge-forwarder` Worker'ı; isteği 1. adrese olduğu gibi iletir.
    Her 10 dakikada bir üst sıradaki adres yeniden denenir.
 3. **Pinning yok, imza var.** Go hizmeti sistem güven deposunu kullanır. Bütünlük ve kimlik, TLS'e değil uygulama katmanındaki Ed25519 imzalarına (`docs/SECURITY.md` §3) dayanır. Sunucunun tahtaya yanıtları da sunucu anahtarıyla imzalanır (Faz 1).
+   Sunucunun güvenilen açık anahtarı paketle gelir (`TP_SERVER_PUBKEY`, ADR 0007); ilk kayıt yanıtından koşulsuz öğrenilmez. Yanıt ve mevcut yerel kayıt paket anahtarıyla sabit zamanlı eşleşmelidir. Bu, TLS sertifika pinning değildir; sistem TLS güveni aynen kalır.
 4. **Proxy dostu long-poll.** Bekleme süresi yapılandırılabilir (`TP_POLL_HOLD`, varsayılan 25 sn). Kapı 0'da ölçülen kesme süresinin %80'i üst sınırdır.
 5. **Tahtanın Cloudflare dışına çıkması yasak.** Font, pdf.js worker, ikon gibi tüm varlıklar pakete gömülür.
 6. **Gizlilik kabulü.** MEB proxy'si TLS'i açabildiği için aktarılan ders materyali proxy tarafından görülebilir. Öğrenci verisi zaten buluta çıkmadığından (`docs/SECURITY.md` §7) bu kabul edilir. Uçtan uca dosya şifrelemesi Faz 4 sonrası ayrı bir ADR konusudur.

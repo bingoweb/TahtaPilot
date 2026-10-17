@@ -7,7 +7,8 @@
     "devUrl": "http://localhost:5174",
     "frontendDist": "../dist",
     "beforeDevCommand": "pnpm dev",
-    "beforeBuildCommand": "pnpm build"
+    "beforeBuildCommand": "pnpm build",
+    "beforeBundleCommand": "node ../../packaging/debian/server-key.mjs src-tauri/field-resources/board.env"
   },
   "app": {
     "withGlobalTauri": false,
@@ -58,7 +59,8 @@
     ],
     "linux": {
       "deb": {
-        "depends": ["libwebkit2gtk-4.1-0"]
+        "depends": ["libwebkit2gtk-4.1-0"],
+        "files": { "/etc/tahtapilot/board.env": "field-resources/board.env" }
       }
     }
   }
