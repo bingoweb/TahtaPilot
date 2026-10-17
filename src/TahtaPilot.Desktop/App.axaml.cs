@@ -16,6 +16,7 @@ public partial class App : Application
     private ToolbarWindow? _toolbarWindow;
     private AttentionWindow? _attentionWindow;
     private TimerWindow? _timerWindow;
+    private ScoreboardWindow? _scoreboardWindow;
     private MainViewModel? _viewModel;
     private bool _isExiting;
 
@@ -43,6 +44,7 @@ public partial class App : Application
             _viewModel.SharedContentRequested += ShowSharedContent;
             _viewModel.AttentionRequested += ShowAttention;
             _viewModel.TimerRequested += ShowTimer;
+            _viewModel.ScoreboardRequested += ShowScoreboard;
             _mainWindow.Closing += (_, args) =>
             {
                 if (_isExiting)
@@ -90,6 +92,7 @@ public partial class App : Application
         _isExiting = true;
         _attentionWindow?.Close();
         _timerWindow?.Close();
+        _scoreboardWindow?.Close();
         _toolbarWindow?.Close();
         _mainWindow?.Close();
 
@@ -158,6 +161,35 @@ public partial class App : Application
             if (ReferenceEquals(_timerWindow, window))
             {
                 _timerWindow = null;
+            }
+        };
+        window.Show();
+        window.Activate();
+    }
+
+    private void ShowScoreboard()
+    {
+        if (_viewModel is null)
+        {
+            return;
+        }
+
+        if (_scoreboardWindow is { IsVisible: true })
+        {
+            _scoreboardWindow.Activate();
+            return;
+        }
+
+        var window = new ScoreboardWindow
+        {
+            DataContext = _viewModel,
+        };
+        _scoreboardWindow = window;
+        window.Closed += (_, _) =>
+        {
+            if (ReferenceEquals(_scoreboardWindow, window))
+            {
+                _scoreboardWindow = null;
             }
         };
         window.Show();

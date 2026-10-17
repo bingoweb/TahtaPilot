@@ -18,6 +18,7 @@ function App() {
   const [status, setStatus] = useState(() => relayRoom ? 'Tahtaya relay üzerinden bağlanıyor…' : 'Tahtaya bağlanmaya hazır')
   const [manualCode, setManualCode] = useState('')
   const [shareOpen, setShareOpen] = useState(false)
+  const [scoreOpen, setScoreOpen] = useState(false)
   const [shareLink, setShareLink] = useState('')
   const [shareFile, setShareFile] = useState<File | null>(null)
   const relaySocket = useRef<WebSocket | null>(null)
@@ -288,10 +289,33 @@ function App() {
         <button onClick={() => void send('attention', 'Bana bakın')}>Dikkat modu<span>Bana bakın ekranı</span></button>
         <button onClick={() => void send('timer', '05:00')}>5 dk sayaç<span>Hızlı başlat</span></button>
         <button onClick={() => void send('pick')}>Öğrenci seç<span>Rastgele seçim</span></button>
-        <button onClick={() => void send('score')}>Takım puanı<span>Puan panelini aç</span></button>
+        <button onClick={() => {
+          setScoreOpen((value) => !value)
+          void send('score')
+        }}>Takım puanı<span>Puan panelini aç</span></button>
         <button onClick={() => void send('spotlight')}>Spotlight<span>Odak işaretçisi</span></button>
         <button onClick={() => setShareOpen((value) => !value)}>Tahtaya gönder<span>Fotoğraf · PDF · Link</span></button>
       </section>
+
+      {scoreOpen && (
+        <section className="score-panel">
+          <div className="score-team score-team-blue">
+            <strong>Mavi Takım</strong>
+            <div>
+              <button type="button" onClick={() => void send('score-change', 'blue:-1')}>−1</button>
+              <button type="button" onClick={() => void send('score-change', 'blue:+1')}>+1</button>
+            </div>
+          </div>
+          <div className="score-team score-team-green">
+            <strong>Yeşil Takım</strong>
+            <div>
+              <button type="button" onClick={() => void send('score-change', 'green:-1')}>−1</button>
+              <button type="button" onClick={() => void send('score-change', 'green:+1')}>+1</button>
+            </div>
+          </div>
+          <button type="button" className="score-reset" onClick={() => void send('score-reset')}>Puanları sıfırla</button>
+        </section>
+      )}
 
       {shareOpen && (
         <section className="share-panel">

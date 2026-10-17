@@ -26,6 +26,14 @@ button { font: inherit; }
 .grid button { min-height: 118px; padding: 18px; text-align: left; color: #f7fbff; background: rgba(13, 29, 48, .92); border: 1px solid #1d3852; border-radius: 20px; font-size: 17px; font-weight: 750; }
 .grid button:active { transform: scale(.985); background: #12314e; }
 .grid span { display: block; margin-top: 8px; color: #7897b2; font-size: 12px; font-weight: 500; }
+.score-panel { margin-top: 14px; padding: 16px; border: 1px solid #1d3852; border-radius: 20px; background: rgba(9, 23, 37, .95); display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.score-team { padding: 15px; border-radius: 16px; display: grid; gap: 12px; }
+.score-team-blue { background: #102c4d; border: 1px solid #285f94; }
+.score-team-green { background: #102e27; border: 1px solid #2f8051; }
+.score-team strong { font-size: 13px; }
+.score-team div { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+.score-team button, .score-reset { border: 0; border-radius: 12px; padding: 10px; color: white; background: #244867; font-weight: 800; }
+.score-reset { grid-column: 1 / -1; background: #182c40; }
 .share-panel { margin-top: 14px; padding: 18px; border: 1px solid #1d3852; border-radius: 20px; background: rgba(9, 23, 37, .95); display: grid; gap: 18px; }
 .share-group { display: grid; gap: 8px; }
 .share-group label { color: #a9bfd3; font-size: 12px; font-weight: 750; }
@@ -41,5 +49,7 @@ footer { margin-top: 24px; text-align: center; color: #587795; font-size: 11px; 
   .primary { width: 100%; }
   .grid { grid-template-columns: 1fr; }
   .grid button { min-height: 94px; }
+  .score-panel { grid-template-columns: 1fr; }
+  .score-reset { grid-column: auto; }
 }
 

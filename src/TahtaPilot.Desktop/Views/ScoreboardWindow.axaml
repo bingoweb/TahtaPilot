@@ -1,0 +1,54 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:TahtaPilot.Desktop.ViewModels"
+        x:Class="TahtaPilot.Desktop.Views.ScoreboardWindow"
+        x:DataType="vm:MainViewModel"
+        Title="TahtaPilot · Takım Puanları"
+        Icon="/Assets/tahtapilot-256.png"
+        WindowState="Maximized"
+        Background="#07111F">
+
+    <Grid RowDefinitions="Auto,*,Auto" Margin="34">
+        <Grid ColumnDefinitions="*,Auto">
+            <StackPanel Spacing="4">
+                <TextBlock Text="TAKIM PUANLARI" Foreground="#79AEE2" FontSize="13" FontWeight="Bold" />
+                <TextBlock Text="Şahin Sevin İlkokulu" Foreground="White" FontSize="26" FontWeight="SemiBold" />
+            </StackPanel>
+            <Button Grid.Column="1" Content="Kapat" Padding="21,10" CornerRadius="14" Click="Close_OnClick" />
+        </Grid>
+
+        <Grid Grid.Row="1" ColumnDefinitions="*,*" ColumnSpacing="30" Margin="0,34">
+            <Border Background="#102C4D" BorderBrush="#2D8CFF" BorderThickness="2" CornerRadius="34" Padding="34">
+                <Grid RowDefinitions="Auto,*,Auto" RowSpacing="16">
+                    <TextBlock Text="MAVİ TAKIM" Foreground="#7FB8FF" FontSize="30" FontWeight="Bold" HorizontalAlignment="Center" />
+                    <TextBlock Grid.Row="1" Text="{Binding BlueScore}" Foreground="White" FontSize="180" FontWeight="Black"
+                               HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Center" Spacing="14">
+                        <Button Content="−1" FontSize="25" Padding="25,13" CornerRadius="17"
+                                Command="{Binding ChangeScoreCommand}" CommandParameter="blue:-1" />
+                        <Button Content="+1" FontSize="25" Padding="30,13" CornerRadius="17" Background="#2D8CFF" Foreground="White"
+                                Command="{Binding ChangeScoreCommand}" CommandParameter="blue:+1" />
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <Border Grid.Column="1" Background="#102E27" BorderBrush="#49D17D" BorderThickness="2" CornerRadius="34" Padding="34">
+                <Grid RowDefinitions="Auto,*,Auto" RowSpacing="16">
+                    <TextBlock Text="YEŞİL TAKIM" Foreground="#8DECB0" FontSize="30" FontWeight="Bold" HorizontalAlignment="Center" />
+                    <TextBlock Grid.Row="1" Text="{Binding GreenScore}" Foreground="White" FontSize="180" FontWeight="Black"
+                               HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Center" Spacing="14">
+                        <Button Content="−1" FontSize="25" Padding="25,13" CornerRadius="17"
+                                Command="{Binding ChangeScoreCommand}" CommandParameter="green:-1" />
+                        <Button Content="+1" FontSize="25" Padding="30,13" CornerRadius="17" Background="#49B873" Foreground="White"
+                                Command="{Binding ChangeScoreCommand}" CommandParameter="green:+1" />
+                    </StackPanel>
+                </Grid>
+            </Border>
+        </Grid>
+
+        <Button Grid.Row="2" Content="Puanları sıfırla" HorizontalAlignment="Center" Padding="26,12" CornerRadius="16"
+                Command="{Binding ResetScoresCommand}" />
+    </Grid>
+</Window>
+

@@ -29,6 +29,7 @@ public partial class MainViewModel : ViewModelBase, IAsyncDisposable
     public event Action<SharedContentInfo>? SharedContentRequested;
     public event Action<string>? AttentionRequested;
     public event Action<TimeSpan>? TimerRequested;
+    public event Action? ScoreboardRequested;
 
     [ObservableProperty]
     private string _statusText = "Hazır";
@@ -50,6 +51,12 @@ public partial class MainViewModel : ViewModelBase, IAsyncDisposable
 
     [ObservableProperty]
     private Bitmap? _pairingQrImage;
+
+    [ObservableProperty]
+    private int _blueScore;
+
+    [ObservableProperty]
+    private int _greenScore;
 
     public string SchoolName => SessionDefaults.SchoolName;
     public string ProductName => "TahtaPilot";
@@ -121,6 +128,8 @@ public partial class MainViewModel : ViewModelBase, IAsyncDisposable
             "timer" => $"Sayaç: {command.Payload ?? "başlat"}",
             "pick" => "Telefon öğrenci seçiciyi açtı",
             "score" => "Telefon takım puanlarını açtı",
+            "score-change" => "Takım puanı güncellendi",
+            "score-reset" => "Takım puanları sıfırlandı",
             "spotlight" => "Spotlight kontrolü etkin",
             "share" => "Telefondan içerik gönderimi istendi",
             "share-content" => "Paylaşılan içerik açılıyor",
@@ -136,6 +145,20 @@ public partial class MainViewModel : ViewModelBase, IAsyncDisposable
         else if (command.Type == "timer")
         {
             TimerRequested?.Invoke(ParseTimer(command.Payload));
+        }
+        else if (command.Type == "score")
+        {
+            ScoreboardRequested?.Invoke();
+        }
+        else if (command.Type == "score-change")
+        {
+            ApplyScoreChange(command.Payload);
+            ScoreboardRequested?.Invoke();
+        }
+        else if (command.Type == "score-reset")
+        {
+            ResetScores();
+            ScoreboardRequested?.Invoke();
         }
 
         if (command.Type == "share-content" && command.Payload is not null)
@@ -195,6 +218,24 @@ public partial class MainViewModel : ViewModelBase, IAsyncDisposable
         {
             TimerRequested?.Invoke(TimeSpan.FromMinutes(5));
         }
+        else if (action == "score")
+        {
+            ScoreboardRequested?.Invoke();
+        }
+    }
+
+    [RelayCommand]
+    private void ChangeScore(string command)
+    {
+        ApplyScoreChange(command);
+    }
+
+    [RelayCommand]
+    private void ResetScores()
+    {
+        BlueScore = 0;
+        GreenScore = 0;
+        StatusText = "Takım puanları sıfırlandı";
     }
 
     public async ValueTask DisposeAsync()
@@ -260,6 +301,32 @@ public partial class MainViewModel : ViewModelBase, IAsyncDisposable
         }
 
         return TimeSpan.FromMinutes(5);
+    }
+
+    private void ApplyScoreChange(string? command)
+    {
+        if (string.IsNullOrWhiteSpace(command))
+        {
+            return;
+        }
+
+        var parts = command.Split(':', 2, StringSplitOptions.TrimEntries);
+        if (parts.Length != 2 || !int.TryParse(parts[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out var delta))
+        {
+            return;
+        }
+
+        delta = Math.Clamp(delta, -10, 10);
+        if (parts[0].Equals("blue", StringComparison.OrdinalIgnoreCase))
+        {
+            BlueScore = Math.Clamp(BlueScore + delta, 0, 999);
+            StatusText = $"Mavi Takım: {BlueScore}";
+        }
+        else if (parts[0].Equals("green", StringComparison.OrdinalIgnoreCase))
+        {
+            GreenScore = Math.Clamp(GreenScore + delta, 0, 999);
+            StatusText = $"Yeşil Takım: {GreenScore}";
+        }
     }
 }
 
