@@ -24,9 +24,38 @@ Karar tablosu:
 
 ## B. Pencere davranışı (Tauri)
 
-1. `pnpm --filter @tahtapilot/sahne tauri build` (Linux'ta, Debian 12 container veya Pardus VM'de).
-2. Üretilen `.deb`'i tahtaya kur.
-3. Ölçütler (her biri için ekran fotoğrafı/video):
+### Deneme paketini üretme (Adım 0.5)
+
+Ön koşul: Docker Desktop'ın Linux motoru çalışıyor; repo bağımlılıkları `pnpm install` ile kurulu. Komutları Windows'ta **kendi masaüstü kullanıcı oturumunda**, repo kökünden çalıştır. İlk çalıştırmada derleme araçları ve Rust bağımlılıkları indirilir.
+
+Paket üretimi ve ayrı temiz Debian 12 container'ında `apt install` doğrulaması birlikte:
+
+```powershell
+pnpm exec vitest run tools/etap-spike/build-sahne.test.ts
+```
+
+Yalnız paket üretmek için aynı betiğin doğrudan Docker çağrısı:
+
+```powershell
+$tpRepo = (Get-Location).Path
+$tpSahneOut = Join-Path $tpRepo 'tools\etap-spike\dist\sahne'
+New-Item -ItemType Directory -Path $tpSahneOut -Force | Out-Null
+docker run --rm --platform linux/amd64 `
+  --mount "type=bind,source=$tpRepo,target=/src,readonly" `
+  --mount "type=bind,source=$tpSahneOut,target=/out" `
+  --mount type=volume,source=tahtapilot-sahne-cache,target=/cache `
+  node:26.11.1-bookworm-slim bash /src/tools/etap-spike/build-sahne.sh
+```
+
+`dist/sahne/` içinde `.deb`, ona ait `.deb.sha256` ve araç/paket sürümlerini gösteren `build-info.txt` oluşur. Entegrasyon testi ayrıca `build.log` ve `install.log` yazar. Container kaynağı salt okunur alıp Linux dosya sistemine kopyalar; Windows `node_modules` ve Rust `target` klasörlerini yeniden kullanmaz. Kaynak kopyasındaki kilit dosyalarıyla derler; asıl kilit dosyalarını değiştirmez. Pnpm/Rust/derleme önbellekleri yalnız `tahtapilot-sahne-cache` Docker volume'undadır. Derleme bağımlılıkları kilitli kurulur (`--frozen-lockfile`, `--locked`).
+
+Debian 12 tabanı ve WebKitGTK bağımlılıkları [Tauri Linux ön koşulları](https://v2.tauri.app/start/prerequisites/#linux) ve [Debian paketleme rehberine](https://v2.tauri.app/distribute/debian/) dayanır. Bu Adım 0.5 paketi Sahne kabuğunun saha denemesi içindir; gerçek pencere davranışını Adım 0.6'da kullanıcı doğrular.
+
+### Tahtada doğrulama (Adım 0.6)
+
+1. `.deb` ve eşleşen `.deb.sha256` dosyasını USB ile tahtaya kopyala. Aynı klasörde `sha256sum -c ./*.deb.sha256` ile doğrula.
+2. Terminalde dosyanın bulunduğu klasörden `sudo apt install ./<paket-adı>.deb` çalıştır (gerçek dosya adını kullan; boşluk varsa yolu tırnakla). Uygulama menüsünden **TahtaPilot Sahne**'yi aç.
+3. Ölçütler (her biri için ekran fotoğrafı/video); sonuçları tarih ve tahta modeliyle `RESULTS.md` §B'ye ekle:
    - [ ] Tutamaç sağ kenarda, alt yarıda görünüyor, diğer pencerelerin üstünde kalıyor.
    - [ ] Tutamaca parmakla dokununca menü açılıyor; 5 sn sonra kapanıyor.
    - [ ] "Dikkat" → tam ekran sahne, "Derse dön" ile kapanıyor.

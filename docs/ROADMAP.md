@@ -64,11 +64,12 @@ Adım şablonu: **Dosyalar** (dokunulacak yerler) · **Yap** · **Yapma** · **V
 - **Yapma:** Rapor gelmeden `TP_POLL_HOLD`'u veya uç nokta sırasını değiştirme.
 - **Kabul [~]:** En az bir uç noktada `/healthz` tamam ve 25 sn long-poll kesilmiyor (ya da kesilme süresi kayıtlı).
 
-### Adım 0.5 — Tauri deneme paketi
+### Adım 0.5 — Tauri deneme paketi [x]
 - **Dosyalar:** `tools/etap-spike/build-sahne.sh` (yeni), gerekirse `apps/sahne/src-tauri/tauri.conf.json`
 - **Yap:** Debian 12 Docker container'ında `pnpm --filter @tahtapilot/sahne tauri build` ile `.deb` üret. Betik Windows'tan `docker run` ile çağrılabilir olsun.
 - **Yapma:** Sahne'ye yeni özellik ekleme. Avalonia'ya dönme. Wayland denemesi yapma.
 - **Kabul:** `.deb` üretildi; temiz Debian 12 container'da `apt install ./x.deb` başarılı.
+- **Kanıt:** `pnpm exec vitest run tools/etap-spike/build-sahne.test.ts` → gerçek Debian 12 amd64 derlemesi ve ayrı temiz Debian 12 kurulum/`ldd` kontrolü geçti. Çıktılar ve günlükler `tools/etap-spike/dist/sahne/` içinde (Git dışında).
 
 ### Adım 0.6 — Pencere davranışı sahada
 - **Oku:** `tools/etap-spike/README.md` §B, `docs/UX.md` §2

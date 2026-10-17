@@ -10,7 +10,7 @@
 ## Ajan kuyruğu (sırayla, ilk `[ ]` alınır)
 
 - [x] **0.4a** — `tp-netprobe` Linux binary'si ve tahtada çalıştırma kartı: `tools/etap-spike/dist/tp-netprobe` (CGO_ENABLED=0, linux/amd64) üreten `tools/etap-spike/build-netprobe.mjs` + `tools/etap-spike/NETPROBE-KART.md` (öğretmenin USB'den kopyalayıp çalıştıracağı 5 adımlık Türkçe talimat). Binary repoya commit edilmez (.gitignore).
-- [ ] **0.5** — Tauri deneme paketi (ROADMAP Adım 0.5).
+- [x] **0.5** — Tauri deneme paketi (ROADMAP Adım 0.5); Debian 12 amd64 `.deb` ve temiz container kurulum testi tamamlandı.
 - [ ] **0.7a** — pdf.js deneme sayfası (ROADMAP Adım 0.7, yalnız ajan kısmı; ölçümü kullanıcı yapar).
 - [ ] **1.1** — Sunucu veri katmanı (Kapı 0 beklerken izinli ön çalışma; sahadan bağımsız).
 - [ ] **1.2** — Tahta kaydı ve imza doğrulama (Kapı 0 beklerken izinli).
@@ -23,7 +23,7 @@
 - [ ] **0.2** — VPS + Cloudflare Named Tunnel (`infra/vps/README.md`). Çıkan alan adını aşağıya yaz.
 - [ ] **0.3** — workers.dev yönlendiricisini yayınla (`infra/edge-forwarder`).
 - [ ] **0.4b** — USB paketi hazır: `tools/etap-spike/dist/`. Adım 0.2 / 0.3 adresleri hazır olunca [beş adımlık kartla](../tools/etap-spike/NETPROBE-KART.md) tahtada `tp-netprobe` çalıştır, raporu tarih ve tahta modeliyle `tools/etap-spike/RESULTS.md` §A'ya koy. Kullanıcı/saha doğrulaması bekliyor.
-- [ ] **0.6** — Tauri deneme paketini tahtaya kur, §B listesini doldur. (0.5'ten sonra)
+- [ ] **0.6** — Paket hazır: `tools/etap-spike/dist/sahne/`. `.deb` ve `.deb.sha256` dosyalarını tahtaya kopyala, `tools/etap-spike/README.md` §B'ye göre kur ve pencere listesini tarih / tahta modeli / fotoğraf veya videoyla `RESULTS.md` §B'ye işle. Kullanıcı/saha doğrulaması bekliyor.
 - [ ] **0.7b** — pdf.js ölçümü tahtada. (0.7a'dan sonra)
 - [ ] **Kapı 0 onayı** — `tools/etap-spike/RESULTS.md` → "Karar".
 
@@ -40,6 +40,15 @@
 - workers.dev adresi: _(0.3'te yazılacak)_
 
 ## Günlük
+
+### 2026-10-17 — Adım 0.5 tamamlandı (Codex)
+- `tools/etap-spike/build-sahne.sh`: Windows'tan Docker ile çağrılan Debian 12 amd64 derlemesi. Node 26.11.1, pnpm 12.10.1, Rust 1.99.0; kaynak salt okunur bağlanır, Linux dosya sistemine kopyalanır. Windows bağımlılık klasörleri yeniden kullanılmaz; önbellekler `tahtapilot-sahne-cache` Docker volume'undadır.
+- `pnpm install --frozen-lockfile` ve `pnpm --filter @tahtapilot/sahne tauri build --bundles deb -- --locked` ile `TahtaPilot Sahne_0.0.0_amd64.deb` üretildi (2.317.412 bayt). Paket adı `tahta-pilot-sahne`, sürüm `0.0.0`, mimari `amd64`.
+- Önce test: betik yokken entegrasyon testi 127 ile kırmızıydı. Sonra `pnpm exec vitest run tools/etap-spike/build-sahne.test.ts` → **1 entegrasyon testi geçti (533,16 sn)**. Gerçek derleme, SHA-256, ayrı temiz `debian:12-slim` container'ında `apt install`, kurulu paket durumu ve `ldd` doğrulandı; `CLEAN_DEBIAN_INSTALL_OK`. Cargo/pnpm kilit dosyalarının SHA-256 değerleri değişmedi.
+- Paketin SHA-256 değeri bağımsız `Get-FileHash` ile de doğrulandı: `7d6a0a30901e9e6938847864460a37654e6bf862425beb3cd92862eeed20086f`. Paket, checksum, `build-info.txt`, `build.log` ve `install.log` mevcut `.gitignore` kapsamındaki `dist/sahne/` içinde; binary commit edilmez.
+- `bash -n` ve yeni testin strict TypeScript kontrolü geçti. Tam `pnpm check` → guards · gofmt · go vet · go test · contracts · tsc · vitest · cargo check temiz; son satır **Hepsi geçti.** Komutlar masaüstü kullanıcı oturumundan çalıştırıldı.
+- README §B'ye Windows Docker çağrısı, entegrasyon kapısı, tahta kurulum adımları ve saha kanıtı akışı eklendi. Adım 0.6 gerçek tahta/pencere doğrulaması kullanıcı kuyruğunda bekliyor; Kapı 0 kapanmadı.
+- Sıradaki ajan işi: **0.7a — pdf.js deneme sayfası**.
 
 ### 2026-10-17 — Adım 0.4a tamamlandı (Codex)
 - `build-netprobe.mjs`, çağrıldığı klasörden bağımsız olarak `CGO_ENABLED=0`, `GOOS=linux`, `GOARCH=amd64` ile gerçek Go binary'sini üretir; SHA-256 dosyası ve beş adımlık Türkçe kartla USB paketi `tools/etap-spike/dist/` içinde hazırlanır. Bu klasör mevcut `.gitignore` kuralıyla commit dışında kalır.
