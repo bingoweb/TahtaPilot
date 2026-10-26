@@ -37,11 +37,20 @@ export function restoreReport(raw: string | null): FieldReport | null {
     return out
   } catch { return null }
 }
+export function networkDiagnosis(report: FieldReport): string | null {
+  const data = report.tests.network.data
+  if (!record(data) || !record(data.diagnosis) || typeof data.diagnosis.code !== 'string') return null
+  const code = data.diagnosis.code.replace(/[^\w-]/g, '').slice(0, 40)
+  const text = (strings.fieldTests.diagnosis as Record<string, string>)[code] ?? strings.fieldTests.diagnosis.unknown
+  return `${text} (${code})`
+}
 export function reportMarkdown(report: FieldReport) {
   const s = strings.fieldTests
+  const diagnosis = networkDiagnosis(report)
   return [
     `# ${s.title}`, '', `${s.reportId}: ${report.id}`, `${s.date}: ${report.createdAt}`, '', s.reportNotice, '',
-    ...testIds.map((id) => `- ${s.tests[id]}: ${s.states[report.tests[id].state]} (${report.tests[id].code})`), '',
+    ...testIds.map((id) => `- ${s.tests[id]}: ${s.states[report.tests[id].state]} (${report.tests[id].code})`),
+    ...(diagnosis ? [`- ${s.diagnosisLabel}: ${diagnosis}`] : []), '',
     s.reportData, '', '```json', JSON.stringify(report, null, 2), '```', '',
   ].join('\n')
 }

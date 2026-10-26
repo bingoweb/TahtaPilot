@@ -14,24 +14,48 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"os"
+	"os/exec"
+	"regexp"
+	"runtime"
 	"strings"
 	"time"
+	"unicode"
 )
 
 type Targets struct {
 	URLs          []string `json:"urls"`
 	Source        string   `json:"source"`
 	CandidateOnly bool     `json:"candidateOnly"`
+	// Compare lists read-only Cloudflare URLs fetched once to locate where a
+	// failure happens (MEB filter vs Cloudflare edge vs origin).
+	Compare []string `json:"compare,omitempty"`
 }
 
 type Check struct {
-	Name       string  `json:"name"`
-	State      string  `json:"state"`
-	Code       string  `json:"code"`
-	ElapsedMS  float64 `json:"elapsedMs"`
-	Detail     string  `json:"detail,omitempty"`
-	HTTPStatus int     `json:"httpStatus,omitempty"`
+	Name       string        `json:"name"`
+	State      string        `json:"state"`
+	Code       string        `json:"code"`
+	ElapsedMS  float64       `json:"elapsedMs"`
+	Detail     string        `json:"detail,omitempty"`
+	HTTPStatus int           `json:"httpStatus,omitempty"`
+	Response   *ResponseInfo `json:"response,omitempty"`
+	Variant    string        `json:"variant,omitempty"`
+	Attempt    int           `json:"attempt,omitempty"`
 }
+
+// ResponseInfo identifies who produced an HTTP response. It holds only an
+// allowlist of sanitized headers; IP addresses never reach the report.
+type ResponseInfo struct {
+	Source      string `json:"source"`
+	Server      string `json:"server,omitempty"`
+	CFRay       bool   `json:"cfRay"`
+	CFColo      string `json:"cfColo,omitempty"`
+	Via         string `json:"via,omitempty"`
+	ContentType string `json:"contentType,omitempty"`
+	Title       string `json:"title,omitempty"`
+}
+
 type Endpoint struct {
 	URL    string  `json:"url"`
 	Checks []Check `json:"checks"`
@@ -39,8 +63,57 @@ type Endpoint struct {
 type Network struct {
 	State     string     `json:"state"`
 	Targets   Targets    `json:"targets"`
+	Proxy     Proxy      `json:"proxy"`
 	Endpoints []Endpoint `json:"endpoints"`
+	Compare   []Endpoint `json:"compare,omitempty"`
+	Diagnosis Diagnosis  `json:"diagnosis"`
 }
+
+// Proxy records whether the session routes HTTPS through a configured proxy.
+// Only presence and the desktop mode are kept, never addresses or credentials.
+type Proxy struct {
+	Env     bool   `json:"env"`
+	Desktop string `json:"desktop,omitempty"`
+}
+
+// Diagnosis is the automatic reading of one run, so a single field session
+// tells where traffic stops without a second visit.
+type Diagnosis struct {
+	Code    string `json:"code"`
+	Variant string `json:"variant,omitempty"`
+}
+
+type variant struct {
+	name   string
+	client *http.Client
+}
+
+// browserUA matches the WebKitGTK shell on the board; some school filters only
+// pass traffic that looks like a browser.
+const browserUA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15"
+
+type uaTransport struct {
+	base http.RoundTripper
+	ua   string
+}
+
+func (t uaTransport) RoundTrip(r *http.Request) (*http.Response, error) {
+	r = r.Clone(r.Context())
+	r.Header.Set("User-Agent", t.ua)
+	return t.base.RoundTrip(r)
+}
+
+func withUserAgent(c *http.Client, ua string) *http.Client {
+	out := *c
+	base := c.Transport
+	if base == nil {
+		base = http.DefaultTransport
+	}
+	out.Transport = uaTransport{base: base, ua: ua}
+	return &out
+}
+
+var comparePaths = map[string]bool{"/healthz": true, "/cdn-cgi/trace": true}
 
 func ParseTargets(raw []byte) (Targets, error) {
 	var t Targets
@@ -50,13 +123,26 @@ func ParseTargets(raw []byte) (Targets, error) {
 	if len(t.URLs) > 2 {
 		return t, errors.New("at most two targets")
 	}
+	if len(t.Compare) > 4 {
+		return t, errors.New("at most four compare targets")
+	}
 	for _, value := range t.URLs {
 		u, err := url.Parse(value)
-		if err != nil || u.Scheme != "https" || u.User != nil || u.Hostname() == "" || net.ParseIP(u.Hostname()) != nil || u.RawQuery != "" || u.Fragment != "" || (u.Path != "" && u.Path != "/") || u.Port() != "" {
+		if err != nil || !plainHTTPSHost(u) || (u.Path != "" && u.Path != "/") {
 			return t, errors.New("target must be a plain HTTPS hostname")
 		}
 	}
+	for _, value := range t.Compare {
+		u, err := url.Parse(value)
+		if err != nil || !plainHTTPSHost(u) || !comparePaths[u.Path] {
+			return t, errors.New("compare target must be HTTPS /healthz or /cdn-cgi/trace")
+		}
+	}
 	return t, nil
+}
+
+func plainHTTPSHost(u *url.URL) bool {
+	return u.Scheme == "https" && u.User == nil && u.Hostname() != "" && net.ParseIP(u.Hostname()) == nil && u.RawQuery == "" && u.Fragment == "" && u.Port() == ""
 }
 
 func row(name, state, code string, start time.Time) Check {
@@ -64,65 +150,306 @@ func row(name, state, code string, start time.Time) Check {
 }
 
 func MeasureNetwork(ctx context.Context, targets Targets) Network {
-	out := Network{State: "blocked", Targets: targets, Endpoints: []Endpoint{}}
+	out := Network{State: "blocked", Targets: targets, Proxy: detectProxy(ctx), Endpoints: []Endpoint{}}
 	transport := http1Transport(http.DefaultTransport.(*http.Transport))
 	defer transport.CloseIdleConnections()
-	client := &http.Client{Transport: transport, CheckRedirect: func(_ *http.Request, _ []*http.Request) error { return http.ErrUseLastResponse }}
+	h2 := http.DefaultTransport.(*http.Transport).Clone()
+	defer h2.CloseIdleConnections()
+	noRedirect := func(_ *http.Request, _ []*http.Request) error { return http.ErrUseLastResponse }
+	client := &http.Client{Transport: transport, CheckRedirect: noRedirect}
+	variants := []variant{
+		{name: "go_http1", client: client},
+		{name: "browser_http1", client: withUserAgent(client, browserUA)},
+		{name: "browser_h2", client: withUserAgent(&http.Client{Transport: h2, CheckRedirect: noRedirect}, browserUA)},
+	}
 	for _, address := range targets.URLs {
 		u, _ := url.Parse(address)
-		endpoint := Endpoint{URL: address, Checks: []Check{}}
-		start := time.Now()
-		dnsCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
-		_, err := net.DefaultResolver.LookupHost(dnsCtx, u.Hostname())
-		cancel()
-		check := row("dns", "passed", "ok", start)
-		if err != nil {
-			check.State, check.Code = "failed", "dns_failed"
-		}
-		endpoint.Checks = append(endpoint.Checks, check)
-		start = time.Now()
-		dialer := &net.Dialer{Timeout: 5 * time.Second}
-		conn, err := dialer.DialContext(ctx, "tcp", net.JoinHostPort(u.Hostname(), "443"))
-		check = row("tcp", "passed", "ok", start)
-		if err != nil {
-			check.State, check.Code = "failed", "tcp_failed"
-		}
-		endpoint.Checks = append(endpoint.Checks, check)
-		if conn != nil {
-			start = time.Now()
-			tc := tls.Client(conn, &tls.Config{ServerName: u.Hostname(), MinVersion: tls.VersionTLS12})
-			tlsCtx, stop := context.WithTimeout(ctx, 5*time.Second)
-			err := tc.HandshakeContext(tlsCtx)
-			stop()
-			check = row("tls", "passed", "ok", start)
-			if err != nil {
-				check.State, check.Code = "failed", "tls_failed"
-			} else {
-				chains := tc.ConnectionState().VerifiedChains
-				if len(chains) > 0 && len(chains[0]) > 0 {
-					check.Detail = chains[0][len(chains[0])-1].Subject.String()
-				}
-			}
-			_ = tc.Close()
-			endpoint.Checks = append(endpoint.Checks, check)
-		}
-		httpChecks := MeasureHTTP(ctx, client, strings.TrimSuffix(address, "/"), []int{10, 25, 55, 90})
+		endpoint := Endpoint{URL: address, Checks: measureTransport(ctx, u.Hostname())}
+		httpChecks, chosen := measureProduct(ctx, variants, strings.TrimSuffix(address, "/"), []int{10, 25, 55, 90}, 20*time.Second)
 		endpoint.Checks = append(endpoint.Checks, httpChecks...)
-		health := false
 		for _, c := range httpChecks {
-			if c.Name == "health" && c.State == "passed" {
-				health = true
-			}
-			if health && c.Name == "hold25" && c.State == "passed" {
+			if chosen != nil && c.Name == "hold25" && c.State == "passed" {
 				out.State = "passed"
 			}
 		}
-		if health {
-			endpoint.Checks = append(endpoint.Checks, measureWebSocket(ctx, client, address))
+		if chosen != nil {
+			// WebSocket upgrade needs HTTP/1.1; keep the user agent that passed.
+			ws := variants[1]
+			if chosen.name == "go_http1" {
+				ws = variants[0]
+			}
+			c := measureWebSocket(ctx, ws.client, address)
+			c.Variant = ws.name
+			endpoint.Checks = append(endpoint.Checks, c)
 		}
 		out.Endpoints = append(out.Endpoints, endpoint)
 	}
+	// Comparison runs even when the product target fails: that is when it matters.
+	for _, address := range targets.Compare {
+		u, _ := url.Parse(address)
+		endpoint := Endpoint{URL: address, Checks: measureTransport(ctx, u.Hostname())}
+		endpoint.Checks = append(endpoint.Checks, measureCompareHTTP(ctx, client, address))
+		out.Compare = append(out.Compare, endpoint)
+	}
+	out.Diagnosis = diagnose(out)
 	return out
+}
+
+// measureProduct tries each client variant for /healthz, retries the whole set
+// once after retryAfter, and runs the long-poll ladder with the first variant
+// that reaches this product.
+func measureProduct(ctx context.Context, variants []variant, address string, holds []int, retryAfter time.Duration) ([]Check, *variant) {
+	checks := []Check{}
+	for attempt := 1; attempt <= 2; attempt++ {
+		if attempt == 2 {
+			select {
+			case <-ctx.Done():
+				return checks, nil
+			case <-time.After(retryAfter):
+			}
+		}
+		for i := range variants {
+			v := &variants[i]
+			rows := measureHealth(ctx, v.client, address)
+			for j := range rows {
+				rows[j].Variant, rows[j].Attempt = v.name, attempt
+			}
+			checks = append(checks, rows...)
+			switch rows[0].Code {
+			case "ok":
+				for _, c := range measureHolds(ctx, v.client, address, holds) {
+					c.Variant = v.name
+					checks = append(checks, c)
+				}
+				return checks, v
+			case "wrong_product", "invalid_health":
+				// Reached a different service: other variants cannot help.
+				return checks, nil
+			}
+		}
+	}
+	return checks, nil
+}
+
+var cloudflareNets = func() []*net.IPNet {
+	var out []*net.IPNet
+	for _, cidr := range []string{
+		"173.245.48.0/20", "103.21.244.0/22", "103.22.200.0/22", "103.31.4.0/22", "141.101.64.0/18",
+		"108.162.192.0/18", "190.93.240.0/20", "188.114.96.0/20", "197.234.240.0/22", "198.41.128.0/17",
+		"162.158.0.0/15", "104.16.0.0/13", "104.24.0.0/14", "172.64.0.0/13", "131.0.72.0/22",
+		"2400:cb00::/32", "2606:4700::/32", "2803:f800::/32", "2405:b500::/32", "2405:8100::/32",
+		"2a06:98c0::/29", "2c0f:f248::/32",
+	} {
+		_, n, _ := net.ParseCIDR(cidr)
+		out = append(out, n)
+	}
+	return out
+}()
+
+func cloudflareIP(ip net.IP) bool {
+	for _, n := range cloudflareNets {
+		if n.Contains(ip) {
+			return true
+		}
+	}
+	return false
+}
+
+func detectProxy(ctx context.Context) Proxy {
+	p := Proxy{}
+	for _, key := range []string{"HTTPS_PROXY", "https_proxy", "HTTP_PROXY", "http_proxy", "ALL_PROXY", "all_proxy"} {
+		if os.Getenv(key) != "" {
+			p.Env = true
+		}
+	}
+	if runtime.GOOS == "linux" {
+		ctx, stop := context.WithTimeout(ctx, 3*time.Second)
+		defer stop()
+		if raw, err := exec.CommandContext(ctx, "gsettings", "get", "org.gnome.system.proxy", "mode").Output(); err == nil {
+			p.Desktop = safeProduct(strings.Trim(strings.TrimSpace(string(raw)), "'"))
+		}
+	}
+	return p
+}
+
+// diagnose turns one run into a single verdict code; the report renders it in Turkish.
+func diagnose(n Network) Diagnosis {
+	if len(n.Endpoints) == 0 {
+		return Diagnosis{Code: "no_target"}
+	}
+	product := n.Endpoints[0]
+	var health *Check
+	dnsRewritten := false
+	for i := range product.Checks {
+		c := &product.Checks[i]
+		if c.Name == "dns" && c.Detail == "not_cloudflare" {
+			dnsRewritten = true
+		}
+		if c.Name == "health" && (health == nil || health.State != "passed") {
+			health = c
+		}
+	}
+	if dnsRewritten && (health == nil || health.State != "passed") {
+		return Diagnosis{Code: "dns_not_cloudflare"}
+	}
+	if health != nil && health.State == "passed" {
+		code := "ok"
+		if health.Variant != "go_http1" {
+			code = "ok_browser_ua_only"
+		}
+		if n.State != "passed" {
+			code = "long_poll_cut"
+		}
+		return Diagnosis{Code: code, Variant: health.Variant}
+	}
+	if health != nil && health.Code == "wrong_product" {
+		return Diagnosis{Code: "wrong_product"}
+	}
+	u, _ := url.Parse(product.URL)
+	self, ref, cf := "", "", ""
+	for _, e := range n.Compare {
+		cu, _ := url.Parse(e.URL)
+		state := "failed"
+		if last := e.Checks[len(e.Checks)-1]; last.Name == "http" && last.State == "passed" {
+			state = "passed"
+		}
+		switch {
+		case cu.Hostname() == u.Hostname():
+			self = state
+		case strings.HasSuffix(cu.Hostname(), "cloudflare.com"):
+			cf = state
+		default:
+			ref = state
+		}
+	}
+	switch {
+	case cf == "failed":
+		return Diagnosis{Code: "cloudflare_blocked"}
+	case self == "failed" && ref == "passed":
+		return Diagnosis{Code: "hostname_blocked"}
+	case self == "failed" && ref == "failed":
+		return Diagnosis{Code: "domain_blocked"}
+	case health != nil && health.Response != nil && health.Response.Source == "cloudflare":
+		return Diagnosis{Code: "origin_unreachable"}
+	case self == "passed" && health != nil && health.Response != nil && health.Response.Source == "intermediary":
+		return Diagnosis{Code: "path_or_client_blocked"}
+	}
+	return Diagnosis{Code: "unknown"}
+}
+
+func measureTransport(ctx context.Context, host string) []Check {
+	checks := []Check{}
+	start := time.Now()
+	dnsCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	addrs, err := net.DefaultResolver.LookupIPAddr(dnsCtx, host)
+	cancel()
+	check := row("dns", "passed", "ok", start)
+	if err != nil {
+		check.State, check.Code = "failed", "dns_failed"
+	} else {
+		// Only the classification is kept: a filter that rewrites DNS shows up here.
+		check.Detail = "cloudflare"
+		for _, a := range addrs {
+			if !cloudflareIP(a.IP) {
+				check.Detail = "not_cloudflare"
+			}
+		}
+	}
+	checks = append(checks, check)
+	start = time.Now()
+	dialer := &net.Dialer{Timeout: 5 * time.Second}
+	conn, err := dialer.DialContext(ctx, "tcp", net.JoinHostPort(host, "443"))
+	check = row("tcp", "passed", "ok", start)
+	if err != nil {
+		check.State, check.Code = "failed", "tcp_failed"
+	}
+	checks = append(checks, check)
+	if conn != nil {
+		start = time.Now()
+		tc := tls.Client(conn, &tls.Config{ServerName: host, MinVersion: tls.VersionTLS12})
+		tlsCtx, stop := context.WithTimeout(ctx, 5*time.Second)
+		err := tc.HandshakeContext(tlsCtx)
+		stop()
+		check = row("tls", "passed", "ok", start)
+		if err != nil {
+			check.State, check.Code = "failed", "tls_failed"
+		} else {
+			chains := tc.ConnectionState().VerifiedChains
+			if len(chains) > 0 && len(chains[0]) > 0 {
+				check.Detail = chains[0][len(chains[0])-1].Subject.String()
+			}
+		}
+		_ = tc.Close()
+		checks = append(checks, check)
+	}
+	return checks
+}
+
+// measureCompareHTTP fetches one comparison URL and records only who answered.
+func measureCompareHTTP(ctx context.Context, client *http.Client, address string) Check {
+	start := time.Now()
+	body, status, header, err := get(ctx, client, address, 10*time.Second)
+	check := row("http", "failed", "http_failed", start)
+	check.HTTPStatus = status
+	if err != nil {
+		check.Detail = fmt.Sprintf("%T", err)
+		return check
+	}
+	check.Response = describeResponse(header, body)
+	if status == http.StatusOK {
+		check.State, check.Code = "passed", "ok"
+	}
+	return check
+}
+
+var (
+	titlePattern = regexp.MustCompile(`(?is)<title[^>]*>(.*?)</title>`)
+	coloPattern  = regexp.MustCompile(`(?m)^colo=([A-Z]{3})\s*$`)
+	ipPattern    = regexp.MustCompile(`\b(?:\d{1,3}\.){3}\d{1,3}\b|\b[0-9A-Fa-f]{0,4}(?::[0-9A-Fa-f]{0,4}){2,7}\b`)
+)
+
+func describeResponse(header http.Header, body []byte) *ResponseInfo {
+	info := &ResponseInfo{
+		Server:      sanitize(header.Get("Server")),
+		Via:         sanitize(header.Get("Via")),
+		ContentType: sanitize(header.Get("Content-Type")),
+	}
+	if ray := header.Get("CF-RAY"); ray != "" {
+		info.CFRay = true
+		if i := strings.LastIndexByte(ray, '-'); i >= 0 {
+			info.CFColo = safeColo(ray[i+1:])
+		}
+	}
+	if m := coloPattern.FindSubmatch(body); m != nil && info.CFColo == "" {
+		info.CFColo = string(m[1])
+	}
+	if m := titlePattern.FindSubmatch(body); m != nil {
+		info.Title = sanitize(string(m[1]))
+	}
+	switch {
+	case info.CFRay || strings.EqualFold(info.Server, "cloudflare"):
+		info.Source = "cloudflare"
+	default:
+		info.Source = "intermediary"
+	}
+	return info
+}
+
+func safeColo(s string) string {
+	if len(s) != 3 || strings.ToUpper(s) != s {
+		return ""
+	}
+	return s
+}
+
+// sanitize keeps report text short, single-line and free of IP addresses.
+func sanitize(s string) string {
+	s = ipPattern.ReplaceAllString(s, "[ip]")
+	s = strings.Join(strings.FieldsFunc(s, func(r rune) bool { return unicode.IsSpace(r) || unicode.IsControl(r) }), " ")
+	if r := []rune(s); len(r) > 80 {
+		s = string(r[:80])
+	}
+	return s
 }
 
 func http1Transport(base *http.Transport) *http.Transport {
@@ -141,12 +468,23 @@ func http1Transport(base *http.Transport) *http.Transport {
 
 // Success requires this product, complete response bodies and elapsed wall time.
 func MeasureHTTP(ctx context.Context, client *http.Client, address string, holds []int) []Check {
+	checks := measureHealth(ctx, client, address)
+	if checks[0].State != "passed" {
+		return checks
+	}
+	return append(checks, measureHolds(ctx, client, address, holds)...)
+}
+
+func measureHealth(ctx context.Context, client *http.Client, address string) []Check {
 	start := time.Now()
-	body, status, err := get(ctx, client, address+"/healthz", 10*time.Second)
+	body, status, header, err := get(ctx, client, address+"/healthz", 10*time.Second)
 	check := row("health", "failed", "http_failed", start)
 	check.HTTPStatus = status
 	if err != nil {
 		check.Detail = fmt.Sprintf("%T", err)
+	}
+	if err == nil && status != http.StatusOK {
+		check.Response = describeResponse(header, body)
 	}
 	if err != nil || status != http.StatusOK {
 		return []Check{check}
@@ -177,9 +515,14 @@ func MeasureHTTP(ctx context.Context, client *http.Client, address string, holds
 		}
 		checks = append(checks, clock)
 	}
+	return checks
+}
+
+func measureHolds(ctx context.Context, client *http.Client, address string, holds []int) []Check {
+	checks := []Check{}
 	for _, seconds := range holds {
-		start = time.Now()
-		body, status, err = get(ctx, client, fmt.Sprintf("%s/v1/probe/hold?s=%d", address, seconds), time.Duration(seconds+10)*time.Second)
+		start := time.Now()
+		body, status, _, err := get(ctx, client, fmt.Sprintf("%s/v1/probe/hold?s=%d", address, seconds), time.Duration(seconds+10)*time.Second)
 		c := row(fmt.Sprintf("hold%d", seconds), "failed", "http_failed", start)
 		c.HTTPStatus = status
 		if err != nil {
@@ -203,20 +546,20 @@ func MeasureHTTP(ctx context.Context, client *http.Client, address string, holds
 	return checks
 }
 
-func get(ctx context.Context, client *http.Client, address string, timeout time.Duration) ([]byte, int, error) {
+func get(ctx context.Context, client *http.Client, address string, timeout time.Duration) ([]byte, int, http.Header, error) {
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, address, nil)
 	if err != nil {
-		return nil, 0, err
+		return nil, 0, nil, err
 	}
 	res, err := client.Do(req)
 	if err != nil {
-		return nil, 0, err
+		return nil, 0, nil, err
 	}
 	defer res.Body.Close()
 	body, err := io.ReadAll(io.LimitReader(res.Body, 16*1024))
-	return body, res.StatusCode, err
+	return body, res.StatusCode, res.Header, err
 }
 
 func safeProduct(s string) string {

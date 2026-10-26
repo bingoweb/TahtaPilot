@@ -15,7 +15,12 @@ Kurulum sistemin paket yükleyicisinde yapılır; uygulama çalışırken yönet
 ## Uygulamanın topladığı kanıt
 
 - **Ortam:** tarih, tahta üreticisi/modeli (seri numarası okunmaz), işletim sistemi, X11 oturumu, WebKit/Cinnamon sürümleri ve ekran geometrisi.
-- **Ağ:** DNS/TCP/TLS, görülen sertifika zincirinin kökü, HTTP durum kodu ve TahtaPilot kimliği; doğru sunucuda saat farkı, 10/25/55/90 saniye long-poll ve WebSocket yükseltmesi. Sunucu kimliği yanlışsa uzun testlere geçilmez. Tüm ağ işi en çok 8 dakikadır; gelen port açılmaz.
+- **Ağ:** DNS/TCP/TLS, görülen sertifika zincirinin kökü, HTTP durum kodu ve TahtaPilot kimliği; doğru sunucuda saat farkı, 10/25/55/90 saniye long-poll ve WebSocket yükseltmesi. Sunucu kimliği yanlışsa uzun testlere geçilmez. Ağ testi tek oturumda tekrar gerektirmeyecek şekilde tasarlanmıştır:
+  - DNS yanıtının Cloudflare aralığında olup olmadığı (adres değil, yalnız sınıf), oturumdaki proxy ayarının varlığı.
+  - `/healthz` üç istemci biçimiyle denenir: Go HTTP/1.1, tarayıcı kimliği HTTP/1.1, tarayıcı kimliği HTTP/2. Hiçbiri geçmezse 20 sn sonra bir kez daha. Geçen ilk biçimle long-poll ve WebSocket ölçülür; kullanılan biçim rapora yazılır.
+  - Sağlık yanıtı 200 değilse yanıtı kimin verdiği (`Server`, `Via`, `CF-RAY` varlığı/colo, sayfa başlığı; IP'ler gizlenir) kaydedilir.
+  - `targets.json` → `compare` içindeki Cloudflare adresleri (`/healthz` veya `/cdn-cgi/trace`) her zaman bir kez ölçülür.
+  - Sonunda otomatik bir **ağ teşhisi** kodu üretilir (ör. `hostname_blocked`, `domain_blocked`, `origin_unreachable`, `ok_browser_ua_only`) ve raporda Türkçe tek satırla gösterilir. Tüm ağ işi en çok 8 dakikadır; gelen port açılmaz.
 - **PDF:** hazır metin + mevcut uygulama ikonundan üretilen 20 sayfalık standart örnek; yerel worker/font/CMap/decoder kaynakları; 19 geçiş, tüm süreler, en uzun/p95, PDF kimliği ve SHA-256, çizim alanı ve renderer sürümü. İlk açılış/ilk sayfa dışlanır. Her geçiş `< 300 ms` olmalıdır; tam 300 geçmez. Wasm kapalıdır. PDF'nin standart örnek olduğu raporda belirtilir.
 - **Pencere:** yerel görünürlük/üstte kalma/konum/boyut, sahneye ve alttaki pencereye ulaşan gerçek pointer olayları, görsel gözlem ve 5 saniyelik menü kapanışı. Fare veya eksik kanıt dokunmatik kabulü sayılmaz.
 

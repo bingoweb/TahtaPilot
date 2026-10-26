@@ -45,6 +45,13 @@
 
 ## Günlük
 
+### 2026-10-26 — İlk gerçek ETAP raporu ve ağ teşhisi (Claude, kullanıcı isteği)
+- 0.8b'nin ilk iki raporu `tools/etap-spike/RESULTS.md`'ye işlendi. Ortam ve PDF geçti (19 geçiş, en uzun 65 ms). Pencere `physical_confirmation_needed`: dokunuşlar `pointer=mouse` olarak geldi. MEB ağı: DNS/TCP/TLS geçti (MEB `fatihca` TLS incelemesi), `/healthz` **HTTP 503**; tunnel sayaçlarına göre istek sunucuya ulaşmadı.
+- Kullanıcı isteğiyle saha uygulamasına ağ teşhisi eklendi (`internal/fieldtests`): sağlık yanıtı 200 değilse yalnız izinli başlıklar (`Server`, `Via`, `Content-Type`, `CF-RAY` varlığı + colo) ve HTML başlığı kaydedilir; `source=cloudflare|intermediary`. Metin tek satır, en çok 80 karakter; IPv4/IPv6 `[ip]` olarak gizlenir, `/cdn-cgi/trace` gövdesinden yalnız `colo` alınır (istemci IP'si rapora girmez). `targets.json` yeni `compare` alanı (en çok 4; yalnız HTTPS `/healthz` veya `/cdn-cgi/trace`) ürün hedefi başarısız olsa da bir kez GET ile ölçülür. Önce kırmızı Go testleri (503 kaynağı, IP sızmaması, compare doğrulaması), sonra kod.
+- Kullanıcının "tekrar tekrar test etmek istemiyorum" isteğiyle teşhis tek oturumluk hale getirildi: DNS'in Cloudflare aralığında olup olmadığı (yalnız sınıf), proxy varlığı (ortam değişkeni + Cinnamon/GNOME modu; adres yok), `/healthz` için üç istemci biçimi (Go HTTP/1.1, tarayıcı UA HTTP/1.1, tarayıcı UA HTTP/2) ve 20 sn sonra tek tekrar; geçen ilk biçimle long-poll/WebSocket. Go `diagnose` tek teşhis kodu üretir; Sahne raporu ve test kartı bunu `strings.fieldTests.diagnosis` Türkçe metniyle gösterir. Testler: UA geri dönüşü + hold, tekrar sayısı, Cloudflare aralıkları, 8 teşhis olgusu, rapor satırı. Geliştirici ağında gerçek ölçüm: teşhis `ok`, tüm hold'lar ve WebSocket geçti. Yeni saha `.deb`: **8.383.588 bayt**, SHA-256 `053c0ceb267fa17ed53c2ac5343c68fff9760d94d65050e88030ddc94b16cf3b`; `package.test.ts` gerçek Debian 12 kurulum/X11/WebKit testi ve tam `pnpm check` → **Hepsi geçti.** Kullanıcıya e-postayla gönderildi; 0.8b'nin ağ kısmı bu paketle tek oturumda yeniden ölçülecek.
+- workers.dev karşılaştırması eklenmedi: hesapta Worker yok ve 0.3 yayını kullanıcı/ayrı onay işidir.
+- **Açık:** dokunmatik kabul kuralının bu donanımda (fare olarak iletilen dokunuş) nasıl değerlendirileceği kullanıcı kararıdır.
+
 ### 2026-10-26 — Adım 0.2: sunucu Cloudflare Tunnel arkasında yayında (Claude, kullanıcı istisnası)
 - **Kural istisnası:** Kullanıcı sohbette AGENTS §6.18 / ROADMAP 0.2 "Yapma" maddesine **bu seferlik** istisna verdi ("sunucuyu VPS'e kur, tahtapilot.taylansoylu.tech ile Cloudflare Tunnel'a ekle … sahin-sevin servisine dokunma"). Kural değişmedi; sonraki altyapı işleri yine kullanıcıya aittir.
 - VPS: `tahtapilot` sistem kullanıcısı, `/usr/local/bin/tahtapilot-server` (CGO'suz linux/amd64, `main@869eac6`), repodaki `tahtapilot-server.service`, `/etc/tahtapilot/server.env` (0640 root:tahtapilot; `TP_PUBLIC_URL=https://tahtapilot.taylansoylu.tech`, `TP_ACTIVATION_CODE` boş → yeni tahta kaydı kapalı). Sunucu yalnız `127.0.0.1:8080`'de dinler; `TP_WEB_DIR` (Kumanda) kurulmadı.
@@ -177,6 +184,9 @@
 - **GHSA-wrw7-89jp-8q8g** (Dependabot #1, orta): `glib` 0.18.5, `apps/sahne/src-tauri/Cargo.lock`. Zincir: tauri 2.12.4 → wry 0.57 → gtk 0.18 → glib 0.18; düzeltme glib ≥ 0.20 ister, Tauri henüz desteklemiyor. Kodumuz `glib::VariantStrIter` kullanmıyor. **Yapma:** glib/gtk sürümünü elle yükseltme, `[patch]` ekleme. **Yap:** her faz kapısında `cargo update -p tauri` sonrası `cargo tree -i glib` ile kontrol et; Tauri gtk ≥ 0.20'ye geçince güncelle ve bu satırı sil. (Denetim 2026-10-17-02)
 
 ## Açık sorular
+
+- ETAP (Decenta S24) gerçek oturumunda dokunuşlar WebKit'e `pointer=mouse` olarak geldi. "Fare dokunmatik kabulü sayılmaz" kuralıyla bu tahtada pencere testi geçemez; kural mı uyarlanacak, yoksa ham XInput aygıt türü mü ölçülecek — kullanıcı kararı.
+- MEB ağında yeni `tahtapilot.taylansoylu.tech` için `/healthz` 503; kaynak (MEB filtresi / Cloudflare) ağ teşhisli paketin raporuyla kesinleşecek.
 
 - D2'de istenen açılış eşiği geçmiş damgaları reddeder; ±180 sn içinde ileri damgalanmış, önceki sunucu örneğinde kabul edilmiş bir istek veya saat geri alma için tek başına tam tekrar koruması değildir (SECURITY §3). Yeniden başlatmalar arasında tam koruma için kalıcı replay kaydı ya da imzaya sunucu örneği bağlama seçimi ayrıca çözülmelidir; bu adımda protokol/DB şeması değiştirilmedi.
 - Tunnel ucu `https://tahtapilot.taylansoylu.tech` 2026-10-26'da yayımlandı ve dışarıdan doğrulandı; workers.dev yedeği (0.3) henüz yok. Kapı 0 ağ kabulü gerçek MEB ölçümünü (0.8b raporu) bekler.

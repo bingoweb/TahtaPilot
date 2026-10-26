@@ -1,5 +1,10 @@
 {
   "urls": ["https://tahtapilot.taylansoylu.tech"],
   "source": "TahtaPilot Go server behind its own Cloudflare Named Tunnel; /healthz product=tahtapilot verified 2026-10-26",
-  "candidateOnly": false
+  "candidateOnly": false,
+  "compare": [
+    "https://tahtapilot.taylansoylu.tech/cdn-cgi/trace",
+    "https://tahta.taylansoylu.tech/healthz",
+    "https://www.cloudflare.com/cdn-cgi/trace"
+  ]
 }

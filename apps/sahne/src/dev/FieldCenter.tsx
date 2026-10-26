@@ -5,7 +5,7 @@ import { getCurrentWindow } from '@tauri-apps/api/window'
 import { Icon } from '@tahtapilot/assets/react'
 import { strings } from '@tahtapilot/theme'
 import AutoPdf from './AutoPdf.tsx'
-import { createReport, record, reportMarkdown, restoreReport, testIds, type FieldReport, type TestId, type TestResult } from './fieldModel.ts'
+import { createReport, networkDiagnosis, record, reportMarkdown, restoreReport, testIds, type FieldReport, type TestId, type TestResult } from './fieldModel.ts'
 import { FIELD_OPEN, FIELD_REQUEST, handleProbe, nativeField, nativeProbe, stageProbe } from './fieldBridge.ts'
 import { windowEvidencePassed } from './windowEvidence.ts'
 import './field.css'
@@ -165,6 +165,7 @@ export default function FieldCenter() {
         <h2>{id === 'system' ? <Icon name="bilgi" /> : id === 'network' ? <Icon name="baglanti" /> : id === 'pdf' ? <Icon name="pdf" /> : <Icon name="tahta" />}{s.tests[id]}</h2>
         <p>{s.hints[id]}</p><p role="status">{s.states[result.state]}</p>
         {result.code === 'wrong_product' && <p>{s.wrongProduct}</p>}
+        {id === 'network' && networkDiagnosis(report) && <p>{s.diagnosisLabel}: {networkDiagnosis(report)}</p>}
         {result.code === 'interrupted' && <p>{s.interrupted}</p>}
         {result.code === 'physical_confirmation_needed' && <p>{s.pointerWarning}</p>}
         {result.state === 'failed' && result.code !== 'interrupted' && <p>{s.failed}</p>}
