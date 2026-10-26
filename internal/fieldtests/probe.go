@@ -81,6 +81,10 @@ type Proxy struct {
 type Diagnosis struct {
 	Code    string `json:"code"`
 	Variant string `json:"variant,omitempty"`
+	// Primary is the first target's own verdict when the code describes a fallback.
+	Primary string `json:"primary,omitempty"`
+	// Fallback is "passed" or "failed" when a second target was measured.
+	Fallback string `json:"fallback,omitempty"`
 }
 
 type variant struct {
@@ -277,7 +281,25 @@ func diagnose(n Network) Diagnosis {
 	if len(n.Endpoints) == 0 {
 		return Diagnosis{Code: "no_target"}
 	}
-	product := n.Endpoints[0]
+	primary := diagnoseEndpoint(n, n.Endpoints[0])
+	if len(n.Endpoints) < 2 {
+		return primary
+	}
+	fallback := diagnoseEndpoint(n, n.Endpoints[1])
+	fallbackOK := fallback.Code == "ok" || fallback.Code == "ok_browser_ua_only"
+	primaryOK := primary.Code == "ok" || primary.Code == "ok_browser_ua_only"
+	switch {
+	case !primaryOK && fallbackOK:
+		return Diagnosis{Code: "ok_via_fallback", Variant: fallback.Variant, Primary: primary.Code, Fallback: "passed"}
+	case fallbackOK:
+		primary.Fallback = "passed"
+	default:
+		primary.Fallback = "failed"
+	}
+	return primary
+}
+
+func diagnoseEndpoint(n Network, product Endpoint) Diagnosis {
 	var health *Check
 	dnsRewritten := false
 	for i := range product.Checks {

@@ -1,6 +1,6 @@
 {
-  "urls": ["https://tahtapilot.taylansoylu.tech"],
-  "source": "TahtaPilot Go server behind its own Cloudflare Named Tunnel; /healthz product=tahtapilot verified 2026-10-26",
+  "urls": ["https://tahtapilot.taylansoylu.tech", "https://tahtapilot-edge.taylansoylu.workers.dev"],
+  "source": "TahtaPilot Go server: own Named Tunnel first, workers.dev edge-forwarder second (ADR 0006); both verified 2026-10-26",
   "candidateOnly": false,
   "compare": [
     "https://tahtapilot.taylansoylu.tech/cdn-cgi/trace",

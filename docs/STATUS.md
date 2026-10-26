@@ -27,7 +27,7 @@
 ## Kullanıcı kuyruğu (ajan yapamaz; ajan hazırlar ve hatırlatır)
 
 - [x] **0.2 altyapı** — 2026-10-26, kullanıcının tek seferlik §6.18 istisnasıyla ajan tarafından yayımlandı: `https://tahtapilot.taylansoylu.tech` (ayrı `tahtapilot` Named Tunnel) → VPS `127.0.0.1:8080`. Açık anahtar pakete kondu; saha `.deb`'i yeniden üretildi. Ayrıntı Günlük'te.
-- [ ] **0.3 altyapı** — workers.dev yedek Worker'ı henüz yayımlanmadı (`infra/edge-forwarder`, `TP_ORIGIN=https://tahtapilot.taylansoylu.tech`).
+- [x] **0.3 altyapı** — 2026-10-26, kullanıcının açık talimatıyla ("bunu sen yap") ajan yayımladı: `https://tahtapilot-edge.taylansoylu.workers.dev` → `TP_ORIGIN=https://tahtapilot.taylansoylu.tech`. Ayrıntı Günlük'te.
 - [ ] **0.8b — 0.4b / 0.6 / 0.7b tek saha oturumu** — Tek `.deb` ile **TahtaPilot Saha Testleri**'ni aç → **Tüm testleri başlat** → uygulamadaki dokunma/gözlem düğmelerini kullan → Masaüstü'nde otomatik oluşan tek raporu gönder. Terminal, örnek PDF, URL/ayar girişi ve elle doldurulacak belge yok. Gerçek ETAP doğrulaması bekleniyor.
 - [ ] **Kapı 0 onayı** — `tools/etap-spike/RESULTS.md` → "Karar".
 
@@ -44,6 +44,13 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-10-26 — Adım 0.3: workers.dev yedek girişi yayında (Claude, kullanıcı talimatı)
+- Kullanıcı MEB engeline karşı yedek yolların tek saha oturumunda ölçülmesini istedi ve Worker yayınını açıkça onayladı (wrangler OAuth girişini kendisi onayladı; "bunu sen yap"). §6.18'e tek seferlik istisna; kural değişmedi.
+- `infra/edge-forwarder` kodu değişmedi (mantıksız yönlendirici, §6.14); yalnız `TP_ORIGIN=https://tahtapilot.taylansoylu.tech`. Yayın: `tahtapilot-edge`, sürüm `dd869411-…`, `https://tahtapilot-edge.taylansoylu.workers.dev`. Not: belgelerdeki `pnpm --filter … deploy` pnpm'in yerleşik `deploy` komutuna gidiyordu; doğru biçim `pnpm --filter @tahtapilot/edge-forwarder run deploy` olarak düzeltildi.
+- Doğrulama (geliştirici ağı): `/healthz` → `product=tahtapilot`; hold 10/25/55/90 ve WebSocket hem Tunnel hem workers.dev üzerinden geçti.
+- `saha/targets.json` artık iki hedef içerir (ADR 0006 sırası: Tunnel, sonra workers.dev). `diagnose` ikinci hedefi değerlendirir: ana adres engelli + yedek çalışıyorsa `ok_via_fallback` (ana neden `primary` alanında); aksi halde `fallback=passed|failed`. Türkçe rapor satırı ana nedeni de gösterir. Go/TS testleri eklendi.
+- Saha `.deb`: **8.385.002 bayt**, SHA-256 `2cf9d70fe73704586a603cd0bf2069c0eb09c6eb15c2f346f2d7df9441ca906b`; `package.test.ts` gerçek Debian 12 kurulum/X11/WebKit ve tam `pnpm check` → **Hepsi geçti.** Kullanıcıya e-postayla gönderildi.
 
 ### 2026-10-26 — İlk gerçek ETAP raporu ve ağ teşhisi (Claude, kullanıcı isteği)
 - 0.8b'nin ilk iki raporu `tools/etap-spike/RESULTS.md`'ye işlendi. Ortam ve PDF geçti (19 geçiş, en uzun 65 ms). Pencere `physical_confirmation_needed`: dokunuşlar `pointer=mouse` olarak geldi. MEB ağı: DNS/TCP/TLS geçti (MEB `fatihca` TLS incelemesi), `/healthz` **HTTP 503**; tunnel sayaçlarına göre istek sunucuya ulaşmadı.

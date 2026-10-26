@@ -231,6 +231,23 @@ func TestDiagnose(t *testing.T) {
 	}
 }
 
+func TestDiagnoseFallbackEndpoint(t *testing.T) {
+	blocked := Endpoint{URL: "https://tp.example.org", Checks: []Check{{Name: "health", State: "failed", HTTPStatus: 503, Variant: "go_http1", Response: &ResponseInfo{Source: "intermediary"}}}}
+	fallbackOK := Endpoint{URL: "https://tp-edge.example.workers.dev", Checks: []Check{{Name: "health", State: "passed", Variant: "browser_http1"}}}
+	fallbackBad := Endpoint{URL: "https://tp-edge.example.workers.dev", Checks: []Check{{Name: "health", State: "failed", HTTPStatus: 503, Response: &ResponseInfo{Source: "intermediary"}}}}
+	ref := Endpoint{URL: "https://old.example.org/healthz", Checks: []Check{{Name: "http", State: "passed"}}}
+	selfBlocked := Endpoint{URL: "https://tp.example.org/cdn-cgi/trace", Checks: []Check{{Name: "http", State: "failed"}}}
+
+	got := diagnose(Network{State: "passed", Endpoints: []Endpoint{blocked, fallbackOK}, Compare: []Endpoint{selfBlocked, ref}})
+	if got.Code != "ok_via_fallback" || got.Primary != "hostname_blocked" || got.Variant != "browser_http1" {
+		t.Fatalf("got %+v", got)
+	}
+	got = diagnose(Network{Endpoints: []Endpoint{blocked, fallbackBad}, Compare: []Endpoint{selfBlocked, ref}})
+	if got.Code != "hostname_blocked" || got.Fallback != "failed" {
+		t.Fatalf("got %+v", got)
+	}
+}
+
 func TestHTTP1TransportDoesNotAdvertiseHTTP2ALPN(t *testing.T) {
 	srv := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.ProtoMajor != 1 {

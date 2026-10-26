@@ -81,6 +81,7 @@ export const strings = {
       ok: 'Sunucuya erişim ve uzun bağlantılar çalışıyor',
       ok_browser_ua_only: 'Sunucuya yalnız tarayıcı kimliğiyle erişiliyor',
       long_poll_cut: 'Sunucuya erişiliyor ama uzun bağlantılar kesiliyor',
+      ok_via_fallback: 'Ana adres engelli; workers.dev yedeği çalışıyor',
       dns_not_cloudflare: 'Ad çözümlemesi Cloudflare yerine başka bir adrese yönlendiriliyor',
       cloudflare_blocked: 'Cloudflare’in kendisine erişilemiyor',
       hostname_blocked: 'MEB filtresi yalnız bu yeni alan adını engelliyor',

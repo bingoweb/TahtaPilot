@@ -28,7 +28,7 @@ Rapor, başarısız/eksik testleri de içerir. Hiçbir sonuç Kapı 0'ı kendili
 
 ## Sunucu hedefleri — geliştirici sorumluluğu
 
-`saha/targets.json` paketlemede gömülür. Tahtada düzenlenmez. 2026-10-26'dan beri hedef, bağımsız Go sunucusunun kendi Named Tunnel'ındaki `https://tahtapilot.taylansoylu.tech` adresidir (`/healthz` → `product=tahtapilot`). `tahta.taylansoylu.tech` başka projeye (`service=sahin-sevin-tahta`) aittir ve hedef değildir. Uygulama yanlış kimliği başarılı saymaz, o sunucuda probe uçlarına gitmez ve rapora `wrong_product` yazar.
+`saha/targets.json` paketlemede gömülür. Tahtada düzenlenmez. 2026-10-26'dan beri hedefler sırasıyla bağımsız Go sunucusunun kendi Named Tunnel'ındaki `https://tahtapilot.taylansoylu.tech` ve onun önündeki mantıksız yönlendirici `https://tahtapilot-edge.taylansoylu.workers.dev` adresidir (ikisi de `/healthz` → `product=tahtapilot`). İki hedef de her oturumda tam ölçülür. `tahta.taylansoylu.tech` başka projeye (`service=sahin-sevin-tahta`) aittir ve hedef değildir. Uygulama yanlış kimliği başarılı saymaz, o sunucuda probe uçlarına gitmez ve rapora `wrong_product` yazar.
 
 Yeni TahtaPilot Tunnel/Worker yayımlandığında geliştirici doğrulayıp hedefleri günceller ve aynı tek uygulamayı yeniden üretir. Öğretmene URL alanı, token veya ayar dosyası verilmez. VPS/Tunnel yayını bu masaüstü test aracının işi değildir; Adım 0.2/0.3 ve Kapı 0 bu nedenle halen açıktır.
 

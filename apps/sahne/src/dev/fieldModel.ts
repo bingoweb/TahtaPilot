@@ -40,9 +40,11 @@ export function restoreReport(raw: string | null): FieldReport | null {
 export function networkDiagnosis(report: FieldReport): string | null {
   const data = report.tests.network.data
   if (!record(data) || !record(data.diagnosis) || typeof data.diagnosis.code !== 'string') return null
-  const code = data.diagnosis.code.replace(/[^\w-]/g, '').slice(0, 40)
+  const clean = (value: string) => value.replace(/[^\w-]/g, '').slice(0, 40)
+  const code = clean(data.diagnosis.code)
+  const primary = typeof data.diagnosis.primary === 'string' ? clean(data.diagnosis.primary) : ''
   const text = (strings.fieldTests.diagnosis as Record<string, string>)[code] ?? strings.fieldTests.diagnosis.unknown
-  return `${text} (${code})`
+  return `${text} (${primary ? `${code}; ${primary}` : code})`
 }
 export function reportMarkdown(report: FieldReport) {
   const s = strings.fieldTests

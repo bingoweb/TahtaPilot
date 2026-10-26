@@ -25,7 +25,7 @@ sudo cloudflared service install
 ## 3. Yedek giriş (workers.dev)
 `infra/edge-forwarder/wrangler.jsonc` içindeki `TP_ORIGIN`'i Tunnel adresine ayarla:
 ```sh
-pnpm --filter @tahtapilot/edge-forwarder deploy
+pnpm --filter @tahtapilot/edge-forwarder run deploy
 ```
 
 ## 4. Tahtalara verilecek adres listesi

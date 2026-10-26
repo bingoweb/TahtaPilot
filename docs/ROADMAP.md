@@ -52,7 +52,7 @@ Adım şablonu: **Dosyalar** (dokunulacak yerler) · **Yap** · **Yapma** · **V
 
 ### Adım 0.3 — workers.dev yedek girişi (kullanıcı yapar)
 - **Dosyalar:** `infra/edge-forwarder/wrangler.jsonc` (`TP_ORIGIN`)
-- **Yap:** `TP_ORIGIN`'i ayarla; kullanıcı `pnpm --filter @tahtapilot/edge-forwarder deploy` çalıştırır.
+- **Yap:** `TP_ORIGIN`'i ayarla; kullanıcı `pnpm --filter @tahtapilot/edge-forwarder run deploy` çalıştırır.
 - **Yapma:** Worker'a doğrulama, önbellek, KV, log gibi **hiçbir** mantık ekleme.
 - **Kabul:** `https://<ad>.workers.dev/healthz` → `ok:true`.
 

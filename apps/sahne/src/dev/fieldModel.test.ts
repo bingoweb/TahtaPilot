@@ -21,6 +21,8 @@ it('renders the automatic network verdict in Turkish and tolerates unknown codes
   const report = createReport('diag', '2026-10-26T00:00:00Z')
   report.tests.network = { state: 'blocked', code: 'requirements_not_met', data: { diagnosis: { code: 'hostname_blocked' } } }
   expect(reportMarkdown(report)).toContain('- Ağ teşhisi: MEB filtresi yalnız bu yeni alan adını engelliyor (hostname_blocked)')
+  report.tests.network.data = { diagnosis: { code: 'ok_via_fallback', primary: 'hostname_blocked' } }
+  expect(reportMarkdown(report)).toContain('workers.dev yedeği çalışıyor (ok_via_fallback; hostname_blocked)')
   report.tests.network.data = { diagnosis: { code: 'something_new' } }
   expect(reportMarkdown(report)).toContain('(something_new)')
   report.tests.network.data = undefined
