@@ -23,7 +23,7 @@ Rapor, başarısız/eksik testleri de içerir. Hiçbir sonuç Kapı 0'ı kendili
 
 ## Sunucu hedefleri — geliştirici sorumluluğu
 
-`saha/targets.json` paketlemede gömülür. Tahtada düzenlenmez. Talvora ile 2026-10-17'de bulunan canlı `tahta.taylansoylu.tech` adresi Cloudflare arkasındadır; ancak `/healthz` yanıtı `service=sahin-sevin-tahta` döndürür. Yeni bağımsız Go sunucusunun `product=tahtapilot` yanıtı değildir. Bu adres yalnız **aday teşhisi** içindir; başka projenin sunucusu ürün bağımlılığı yapılmaz. Uygulama yanlış kimliği başarılı saymaz, o sunucuda probe uçlarına gitmez ve rapora `wrong_product` yazar.
+`saha/targets.json` paketlemede gömülür. Tahtada düzenlenmez. 2026-10-26'dan beri hedef, bağımsız Go sunucusunun kendi Named Tunnel'ındaki `https://tahtapilot.taylansoylu.tech` adresidir (`/healthz` → `product=tahtapilot`). `tahta.taylansoylu.tech` başka projeye (`service=sahin-sevin-tahta`) aittir ve hedef değildir. Uygulama yanlış kimliği başarılı saymaz, o sunucuda probe uçlarına gitmez ve rapora `wrong_product` yazar.
 
 Yeni TahtaPilot Tunnel/Worker yayımlandığında geliştirici doğrulayıp hedefleri günceller ve aynı tek uygulamayı yeniden üretir. Öğretmene URL alanı, token veya ayar dosyası verilmez. VPS/Tunnel yayını bu masaüstü test aracının işi değildir; Adım 0.2/0.3 ve Kapı 0 bu nedenle halen açıktır.
 

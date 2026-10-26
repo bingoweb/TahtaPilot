@@ -1,4 +1,3 @@
-# GELİŞTİRME: Bu açık anahtar üretim TahtaPilot sunucusuna ait değildir.
-# Adım 0.2 sunucusu yayımlandığında gerçek açık anahtar yalnız okunarak alınır.
-# Dağıtımdan önce geliştirici bu dosyayı doğrulanmış anahtarla günceller.
-LJrUimqzWNqPCcYFgKbM0IUrZ5-yN143QrbG-Uq8xFQ
+# Üretim TahtaPilot sunucusu (tahtapilot.taylansoylu.tech) açık anahtarı.
+# 2026-10-26: VPS'teki server_key.json'dan yalnız açık anahtar türetilerek alındı; özel anahtar repoya girmez.
+O6d-XVF9RVqmG-Uro1eOxQRCIJSUipuqMCsTUjHZjjs

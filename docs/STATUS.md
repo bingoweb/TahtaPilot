@@ -26,7 +26,8 @@
 
 ## Kullanıcı kuyruğu (ajan yapamaz; ajan hazırlar ve hatırlatır)
 
-- [ ] **0.2 / 0.3 altyapı** — Bağımsız TahtaPilot Go sunucusunun Tunnel/Worker yayını henüz doğrulanmadı. Talvora'da bulunan canlı adres başka uygulamaya ait; doğru hedefler geliştirici tarafından hazırlanıp pakete konur. Yayın doğrulanınca gerçek sunucu **açık** anahtarı yalnız okunarak alınır, D4'ün `packaging/server-pubkey.txt` geliştirme girdisi güncellenir ve paket otomatik üretilir. Saha uygulamasında kullanıcıdan adres, anahtar veya ayar istenmez.
+- [x] **0.2 altyapı** — 2026-10-26, kullanıcının tek seferlik §6.18 istisnasıyla ajan tarafından yayımlandı: `https://tahtapilot.taylansoylu.tech` (ayrı `tahtapilot` Named Tunnel) → VPS `127.0.0.1:8080`. Açık anahtar pakete kondu; saha `.deb`'i yeniden üretildi. Ayrıntı Günlük'te.
+- [ ] **0.3 altyapı** — workers.dev yedek Worker'ı henüz yayımlanmadı (`infra/edge-forwarder`, `TP_ORIGIN=https://tahtapilot.taylansoylu.tech`).
 - [ ] **0.8b — 0.4b / 0.6 / 0.7b tek saha oturumu** — Tek `.deb` ile **TahtaPilot Saha Testleri**'ni aç → **Tüm testleri başlat** → uygulamadaki dokunma/gözlem düğmelerini kullan → Masaüstü'nde otomatik oluşan tek raporu gönder. Terminal, örnek PDF, URL/ayar girişi ve elle doldurulacak belge yok. Gerçek ETAP doğrulaması bekleniyor.
 - [ ] **Kapı 0 onayı** — `tools/etap-spike/RESULTS.md` → "Karar".
 
@@ -43,6 +44,14 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-10-26 — Adım 0.2: sunucu Cloudflare Tunnel arkasında yayında (Claude, kullanıcı istisnası)
+- **Kural istisnası:** Kullanıcı sohbette AGENTS §6.18 / ROADMAP 0.2 "Yapma" maddesine **bu seferlik** istisna verdi ("sunucuyu VPS'e kur, tahtapilot.taylansoylu.tech ile Cloudflare Tunnel'a ekle … sahin-sevin servisine dokunma"). Kural değişmedi; sonraki altyapı işleri yine kullanıcıya aittir.
+- VPS: `tahtapilot` sistem kullanıcısı, `/usr/local/bin/tahtapilot-server` (CGO'suz linux/amd64, `main@869eac6`), repodaki `tahtapilot-server.service`, `/etc/tahtapilot/server.env` (0640 root:tahtapilot; `TP_PUBLIC_URL=https://tahtapilot.taylansoylu.tech`, `TP_ACTIVATION_CODE` boş → yeni tahta kaydı kapalı). Sunucu yalnız `127.0.0.1:8080`'de dinler; `TP_WEB_DIR` (Kumanda) kurulmadı.
+- Cloudflare: ayrı Named Tunnel `tahtapilot` (`326ba946-…`), CNAME `tahtapilot.taylansoylu.tech`, `/etc/cloudflared/tahtapilot/config.yml` (keepAlive 120 sn) ve `tahtapilot-tunnel.service`. `sahin-sevin-*` ve `classroom-*` servis/config dosyalarına dokunulmadı; sonrasında hepsi `active`, `tahta.taylansoylu.tech/healthz` aynı yanıtı veriyor.
+- Dışarıdan doğrulama: `/healthz` → `ok:true, product=tahtapilot`; `/v1/probe/hold?s=25` → 200, 25,37 sn; `s=90` → 200, 90,45 sn (geliştirici ağı; MEB ölçümü değildir).
+- Sunucu açık anahtarı VPS'te `server_key.json` tohumundan yalnız açık anahtar türetilerek alındı (tohum makineden çıkmadı) ve `packaging/server-pubkey.txt` güncellendi. `saha/targets.json` artık yalnız yeni adresi içerir (`candidateOnly=false`).
+- Saha `.deb` yeniden üretildi: **8.257.464 bayt**, SHA-256 `2536d273db2642e57cc7659cde56380ee3d117ca8393fdac76e758db4b8e4dca`. Paket içi `board.env` anahtarı ve `targets.json` kontrol edildi; `package.test.ts` gerçek Debian 12 kurulum/X11/WebKit testi geçti; tam `pnpm check` → **Hepsi geçti.** Not: `board.env` içindeki `TP_SERVER_URLS` hâlâ şablon değeridir (tahta hizmeti bu pakette çalışmaz; 1.12 paketleyicisinde ele alınır).
 
 ### 2026-10-17 — D4 tamamlandı: paketle dağıtılan sunucu açık anahtarı (Codex)
 - Kullanıcının D4 kararı ve korumalı dosya izni kapsamında kabul edilmiş ADR 0007 yazıldı; ADR 0006 madde 3'e yalnız güven kaynağı açıklaması eklendi. `TP_SERVER_PUBKEY` varsayılanı yoktur; kanonik base64url, padding'siz 32 bayt anahtar zorunludur. `LoadBoard` ve doğrudan `Enroll` eksik/bozuk değerde ağ veya kimlik/kayıt yazımı öncesinde yapılandırma hatası verir; `TP_DEV` istisnası yoktur.
@@ -170,4 +179,4 @@
 ## Açık sorular
 
 - D2'de istenen açılış eşiği geçmiş damgaları reddeder; ±180 sn içinde ileri damgalanmış, önceki sunucu örneğinde kabul edilmiş bir istek veya saat geri alma için tek başına tam tekrar koruması değildir (SECURITY §3). Yeniden başlatmalar arasında tam koruma için kalıcı replay kaydı ya da imzaya sunucu örneği bağlama seçimi ayrıca çözülmelidir; bu adımda protokol/DB şeması değiştirilmedi.
-- Bağımsız Go TahtaPilot sunucusu için doğrulanmış Tunnel/Worker uçları henüz yok. Mevcut adayın başka uygulamaya ait olduğu Talvora ve gerçek Go ölçümüyle kanıtlandı. Ağ testi bunu `wrong_product` olarak raporlar; doğru servis yayımlandıktan sonra hedefleri geliştirici günceller. Öğretmene ayar yaptırılmaz; Kapı 0 ağ kabulü henüz verilemez.
+- Tunnel ucu `https://tahtapilot.taylansoylu.tech` 2026-10-26'da yayımlandı ve dışarıdan doğrulandı; workers.dev yedeği (0.3) henüz yok. Kapı 0 ağ kabulü gerçek MEB ölçümünü (0.8b raporu) bekler.

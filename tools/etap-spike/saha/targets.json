@@ -1,5 +1,5 @@
 {
-  "urls": ["https://tahta.taylansoylu.tech"],
-  "source": "Talvora: live /healthz checked 2026-10-17; service=sahin-sevin-tahta, not product=tahtapilot",
-  "candidateOnly": true
+  "urls": ["https://tahtapilot.taylansoylu.tech"],
+  "source": "TahtaPilot Go server behind its own Cloudflare Named Tunnel; /healthz product=tahtapilot verified 2026-10-26",
+  "candidateOnly": false
 }
