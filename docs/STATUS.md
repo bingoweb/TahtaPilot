@@ -41,7 +41,7 @@
 - [x] **0.3 altyapı** — 2026-10-26, kullanıcının açık talimatıyla ("bunu sen yap") ajan yayımladı: `https://tahtapilot-edge.taylansoylu.workers.dev` → `TP_ORIGIN=https://tahtapilot.taylansoylu.tech`. Ayrıntı Günlük'te.
 - [x] **0.8b — 0.4b / 0.6 / 0.7b saha oturumu** — Gerçek ETAP raporları 2026-10-26 ve 2026-10-27 geldi ve `RESULTS.md`'ye işlendi.
 - [x] **Kapı 0 onayı** — 2026-10-27 kullanıcı onayladı (`RESULTS.md` → "Karar").
-- [ ] **Gitea SSH** — ChatGPT'nin Gitea'ya push edebilmesi için `origin`'i SSH'ye geçir (Talvora-MCP ile aynı ayar). Tek seferlik, kullanıcı oturumunda; komutlar Claude'un 2026-10-27 raporunda.
+- [x] **Gitea SSH** — 2026-10-27 kullanıcı `origin`'i `ssh://git@127.0.0.1:2222/taylan/TahtaPilot.git` yaptı (`core.sshCommand` Talvora-MCP ile aynı). Doğrulama: kullanıcı oturumunda fetch + `push --dry-run`, Talvora `talvora_git_run` ile `fetch origin` ve `fetch github` başarılı.
 
 ## Claude için bulgular
 
