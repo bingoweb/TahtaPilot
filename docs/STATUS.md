@@ -45,6 +45,12 @@
 
 ## Günlük
 
+### 2026-10-27 — İkinci ETAP raporu: MEB ağı geçti (Claude)
+- Ağ teşhisli paketin okul raporu `tools/etap-spike/RESULTS.md`'ye işlendi. **Ağ testi geçti:** workers.dev üzerinden `/healthz` ve 10/25/55/90 sn long-poll'un tamamı, Tunnel üzerinden `/healthz`, 55/90 sn ve WebSocket geçti. Tunnel'da hold 10/25 ilk denemede MEB "Erişim Engeli" 503'ü aldı; eski `tahta.taylansoylu.tech/healthz` ve yeni hostun `/cdn-cgi/trace` yolu da engelli. Tunnel sayaçlarında 503 yok.
+- Çıkarım: MEB filtresi ilk görülen URL'leri geçici olarak engelleyip sonra açıyor; workers.dev önceden açık. Ürün için sabit URL, 503'te geri çekilerek yeniden deneme ve yedek uca geçiş gerekir (RESULTS'ta).
+- Teşhis aracı bu oturumu `ok` yazdı; uç bazında kesilme ve hold hatalarının yanıt kaynağı eksik — sonraki paket sürümünde düzeltilecek.
+- Kapı 0 için kalan: dokunmatik kabul kuralı kararı (Açık sorular) ve kullanıcının Kapı 0 onayı.
+
 ### 2026-10-26 — Adım 0.3: workers.dev yedek girişi yayında (Claude, kullanıcı talimatı)
 - Kullanıcı MEB engeline karşı yedek yolların tek saha oturumunda ölçülmesini istedi ve Worker yayınını açıkça onayladı (wrangler OAuth girişini kendisi onayladı; "bunu sen yap"). §6.18'e tek seferlik istisna; kural değişmedi.
 - `infra/edge-forwarder` kodu değişmedi (mantıksız yönlendirici, §6.14); yalnız `TP_ORIGIN=https://tahtapilot.taylansoylu.tech`. Yayın: `tahtapilot-edge`, sürüm `dd869411-…`, `https://tahtapilot-edge.taylansoylu.workers.dev`. Not: belgelerdeki `pnpm --filter … deploy` pnpm'in yerleşik `deploy` komutuna gidiyordu; doğru biçim `pnpm --filter @tahtapilot/edge-forwarder run deploy` olarak düzeltildi.
@@ -193,7 +199,7 @@
 ## Açık sorular
 
 - ETAP (Decenta S24) gerçek oturumunda dokunuşlar WebKit'e `pointer=mouse` olarak geldi. "Fare dokunmatik kabulü sayılmaz" kuralıyla bu tahtada pencere testi geçemez; kural mı uyarlanacak, yoksa ham XInput aygıt türü mü ölçülecek — kullanıcı kararı.
-- MEB ağında yeni `tahtapilot.taylansoylu.tech` için `/healthz` 503; kaynak (MEB filtresi / Cloudflare) ağ teşhisli paketin raporuyla kesinleşecek.
+- MEB ağı 503 kaynağı kesinleşti: MEB filtresi ("MEB Erişim Engeli" sayfası). 2026-10-27 raporunda ağ ölçütü workers.dev ile karşılandı; ilk görülen URL engeli tahta hizmetinin yeniden deneme tasarımına girdi olarak RESULTS'ta.
 
 - D2'de istenen açılış eşiği geçmiş damgaları reddeder; ±180 sn içinde ileri damgalanmış, önceki sunucu örneğinde kabul edilmiş bir istek veya saat geri alma için tek başına tam tekrar koruması değildir (SECURITY §3). Yeniden başlatmalar arasında tam koruma için kalıcı replay kaydı ya da imzaya sunucu örneği bağlama seçimi ayrıca çözülmelidir; bu adımda protokol/DB şeması değiştirilmedi.
 - Tunnel ucu `https://tahtapilot.taylansoylu.tech` 2026-10-26'da yayımlandı ve dışarıdan doğrulandı; workers.dev yedeği (0.3) henüz yok. Kapı 0 ağ kabulü gerçek MEB ölçümünü (0.8b raporu) bekler.
