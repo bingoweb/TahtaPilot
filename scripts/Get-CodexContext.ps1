@@ -4,6 +4,9 @@
 param([string]$Card)
 
 $ErrorActionPreference = 'Stop'
+# Talvora reads stdout as UTF-8; the console default code page would mangle Turkish text.
+[Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
+$OutputEncoding = [Text.UTF8Encoding]::new($false)
 $root = Split-Path -Parent $PSScriptRoot
 
 function Read-Lines([string]$relative) {
