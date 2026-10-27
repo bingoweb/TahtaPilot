@@ -22,7 +22,16 @@
 
 ## Açık
 
-(yok)
+### P-1 — 1.4 — Talvora yeni Go dosyalarını CRLF oluşturuyor; gofmt kapısı geçmiyor
+- Tarih: 2026-10-27, HEAD a51b3ee4671a9c5ba0cd17a0d9112439c7280db2
+- Kart metni: "Tam uygulama — internal/protocol/board.go (yeni)"; "go test -race -count=1 ./internal/server/ ./internal/board/ ./internal/e2e/ temiz; Linux go vet (CGO_ENABLED=0) temiz; tam kapı Hepsi geçti."
+- Sorun: 1.4'ün sunucu, tahta ve 1000 komutluk gerçek uçtan uca testleri geçti; yarış testleri (3 paket) ve Linux vet temizdi. Ancak talvora_apply_patch ile oluşturulan yeni Go dosyalarının satır sonu CRLF (talvora_read_source: newline=crlf); gofmt -l bunları listeliyor. scripts/check.mjs:13 gofmt -l cmd internal çalıştırıyor. Hızlı kapı çıktısı: "✗ gofmt" (9 dosya), "1 adım başarısız." Birleşik diff biçimi de CRLF üretti. LF direktifi denemesi talvora_apply_patch tarafından "Unexpected update directive/content: *** Newline: lf" ile reddedildi. AGENTS.md → WHO MUST FOLLOW THESE RULES dosya değişikliğini yalnız talvora_apply_patch ile sınırlar; gofmt -w kullanmak kurala aykırı olur. Kod kararını ajan vermedi; mevcut kaynak değişiklikleri geri alındı ve yeniden hızlı kapı "Hepsi geçti."
+- Seçenekler:
+  1. Talvora'nın talvora_apply_patch uygulamasına yeni Go dosyalarını LF olarak oluşturma/yenileme desteği eklenmesini ayrı projede sağla; 1.4 yeniden açılıp tam kapı ile tamamlanabilir.
+  2. Kullanıcının açık izniyle AGENTS.md'ye yalnız 1.4'te adları kartta verilen Go dosyalarını gofmt -w ile biçimlendirebilmek için dar istisna kararı yaz; sonra 1.4 yeniden açılsın.
+- Diğer kartları engelliyor mu: evet (1.4 taşımacı tamamlanmadı; 1.5 sonrası ona bağımlı ve yeni Go dosyalarında aynı gofmt engeli var).
+- Kısmi iş: geri alındı (evet; yalnız öneri ve kanıt dosyaları kalır).
+- Karar (Claude): _bekliyor_
 
 ## Kararlaştırılan
 

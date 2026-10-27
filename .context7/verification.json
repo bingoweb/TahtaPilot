@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "verifiedAtUtc": "2026-10-27T16:45:00.910Z",
+  "scope": "P-1: proposal only; Go API documentation reviewed for attempted 1.4, no source code shipped",
+  "libraries": [
+    {
+      "libraryId": "/golang/go",
+      "verified": "2026-10-27 1.4: verified net/http.Client CheckRedirect, io.LimitReader, json.Decoder.DisallowUnknownFields, ed25519.Sign/Verify and signature sizes through Context7. Source: https://github.com/golang/go/blob/master/src/crypto/ed25519/ed25519.go"
+    }
+  ],
+  "vendorSources": [
+    "2026-10-27 1.4: official Go source for HTTP redirect policy https://github.com/golang/go/blob/master/src/net/http/client.go",
+    "2026-10-27 1.4: official Go bounded read example https://github.com/golang/go/blob/master/src/io/example_test.go",
+    "2026-10-27 1.4: official Ed25519 source https://github.com/golang/go/blob/master/src/crypto/ed25519/ed25519.go"
+  ]
+}

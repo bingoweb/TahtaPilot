@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "verifiedAtUtc": "2026-10-27T16:45:00.910Z",
+  "sourceUrl": "https://www.awwwards.com/",
+  "references": [
+    "https://www.awwwards.com/"
+  ],
+  "scope": "P-1: proposal only",
+  "designDecisions": [
+    "P-1: proposal only; no code or UI shipped; visuals remain defined in packages/assets (D10); nothing taken from Awwwards."
+  ]
+}
