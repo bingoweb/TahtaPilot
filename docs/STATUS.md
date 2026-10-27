@@ -22,7 +22,7 @@
 - [x] **D3** — Denetim B-5 düzeltildi: izinli tek satırda `xit` ve `xdescribe` başına `\b` eklendi. Gerçek denetim betiğiyle altı geçici Git olgusu geçti; `process.exit(2)` temiz, gerçek test atlama hâlâ yakalanır. Geçici dosyalar silindi; `node --check` ve tam `pnpm check` geçti.
 - [x] **D4** — ADR 0007: paketle gelen `TP_SERVER_PUBKEY` her açılışta zorunlu; kayıt yanıtı ve yerel kayıt anahtarı ham baytlarda sabit zamanlı karşılaştırılır. Yanlış anahtarda kayıt dosyası yazılmaz/değişmez ve otomatik anahtar benimseme yoktur. Anahtar `.deb` içine otomatik gömülür, eksik/geçersiz dosyada üretim başarısızdır. Go/yarış/Linux, 11 hazırlama testi, gerçek paket/kurulum/X11/WebKit ve tam `pnpm check` geçti. Gerçek 0.2 sunucusu doğrulanana kadar anahtar **GELİŞTİRME** uyarılıdır; gerçek değere geçiş 0.2 kuyruğundadır.
 - ✅ **Kapı 0** — 2026-10-27 kullanıcı onayladı; Faz 1 açık.
-- [?] **1.4** — Claude bekleniyor: P-1 (Talvora yaması yeni Go dosyalarında CRLF üretiyor; gofmt kapısı kırmızı).
+- [ ] **1.4** — Long-poll taşıyıcı (iki taraf). Saha girdileri ve B-4 notu ROADMAP 1.4'te. P-1 kararı: yeni dosyalar `*** Add File:` + hemen altında `*** Newline: lf` (ROADMAP → Yeni dosya satır sonu).
 - [ ] **1.5** — IPC: etkin oturum politikası ve çerçeveler.
 - [ ] **1.6** — Sahne IPC köprüsü (Rust, ince).
 - [ ] **1.7** — Davet ve QR.
@@ -47,7 +47,7 @@
 
 > Ajan kart dışında fark ettiği şeyleri buraya tek satırla yazar (dosya:satır + ne gördü); düzeltmez (AGENTS.md EXECUTION MANDATE kural 2). Claude denetimde işler ve siler.
 
-- scripts/check.mjs:13 — 1.4'te talvora_apply_patch ile oluşturulan yeni Go dosyaları CRLF; gofmt -l listeliyor. P-1 kararını bekliyor.
+(yok)
 
 ## Sabit bilgiler (kullanıcıdan)
 
@@ -62,6 +62,10 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-10-27 — Denetim: a51b3ee..cd37f6f, 1 commit — TEMİZ (Claude)
+- `cd37f6f` (P-1) kurallara uygun: kısmi iş geri alındı, yalnız STATUS/PROPOSALS/iki kanıt dosyası, son satır `Card: P-1`, `gofmt -w` kullanılmadı, iki remote eşit.
+- P-1 kararı: Talvora `*** Newline: lf` yönergesini Add File bloğunda destekliyor; kural ROADMAP "Ajan çalışma döngüsü"ne yazıldı, 1.4 yeniden açıldı.
 
 ### 2026-10-27 — P-1: 1.4 biçimlendirme engeli Claude'a bırakıldı (ChatGPT/Talvora)
 - 1.4 testleri önce kırmızı; sunucu/tahta/e2e uygulaması sonrası hedefli Go testleri, -race üç paket ve Linux vet geçti.

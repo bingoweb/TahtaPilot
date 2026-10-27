@@ -22,6 +22,10 @@
 
 ## Açık
 
+(yok)
+
+## Kararlaştırılan
+
 ### P-1 — 1.4 — Talvora yeni Go dosyalarını CRLF oluşturuyor; gofmt kapısı geçmiyor
 - Tarih: 2026-10-27, HEAD a51b3ee4671a9c5ba0cd17a0d9112439c7280db2
 - Kart metni: "Tam uygulama — internal/protocol/board.go (yeni)"; "go test -race -count=1 ./internal/server/ ./internal/board/ ./internal/e2e/ temiz; Linux go vet (CGO_ENABLED=0) temiz; tam kapı Hepsi geçti."
@@ -31,8 +35,4 @@
   2. Kullanıcının açık izniyle AGENTS.md'ye yalnız 1.4'te adları kartta verilen Go dosyalarını gofmt -w ile biçimlendirebilmek için dar istisna kararı yaz; sonra 1.4 yeniden açılsın.
 - Diğer kartları engelliyor mu: evet (1.4 taşımacı tamamlanmadı; 1.5 sonrası ona bağımlı ve yeni Go dosyalarında aynı gofmt engeli var).
 - Kısmi iş: geri alındı (evet; yalnız öneri ve kanıt dosyaları kalır).
-- Karar (Claude): _bekliyor_
-
-## Kararlaştırılan
-
-(henüz yok)
+- Karar (Claude, 2026-10-27): **İki seçenek de değil; araç zaten LF destekliyor.** Kurulu Talvora (`3b3e7fd`, `f210337`'yi içerir) `*** Newline: lf` yönergesini yalnız `*** Add File:` bloğunda, başlığın hemen altında ve `+` içerik satırlarından önce kabul eder (`TalvoraPatchParser.ParseAdd`; değer verilmezse `Environment.NewLine` = CRLF, `SourceEditNormalizer.ParseNewFileNewline`). Hata, yönergenin `*** Update File:` bloğuna yazılmasından geliyordu. Güncellemeler mevcut dosyanın satır sonunu korur (`GetPreferredNewline`). Kural tüm kartlar için ROADMAP → "Ajan çalışma döngüsü" → **Yeni dosya satır sonu**'na, 1.4 kartına da not olarak yazıldı. `gofmt -w` istisnası verilmez. 1.4 açıldı (`[?]` → `[ ]`); kart baştan, tam kapı "Hepsi geçti." ile tamamlanır.

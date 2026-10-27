@@ -17,6 +17,8 @@ Aktif faz ve sıradaki adım `docs/STATUS.md`'dedir.
 6. Tek commit: `feat(<scope>): <adım no> <kısa açıklama>`.
 7. Adımın "Kabul" maddesi saha gerektiriyorsa `[~]` işaretle ve kullanıcıdan kanıt iste. Kendi başına `[x]` yapma.
 
+**Yeni dosya satır sonu (P-1 kararı, tüm kartlar):** Repo LF'dir (`.gitattributes`, `.editorconfig`). Talvora'da yeni dosya yalnız `talvora_apply_patch` Talvora biçimindeki `*** Add File: <yol>` bloğuyla oluşturulur ve başlığın **hemen altındaki satır** `*** Newline: lf` olur (içerik `+` satırlarından önce). Birleşik diff (`--- /dev/null`) ile yeni dosya oluşturma. `*** Newline:` yalnız Add File bloğunda geçerlidir; `*** Update File:` bloğunda yazılmaz — güncelleme mevcut dosyanın satır sonunu korur. Her yeni dosyadan sonra `talvora_read_source` ile `newline=lf` doğrulanır; yine `crlf` görünürse dosya silinir, öneri yazılır. `gofmt -w` veya başka bir biçimlendiriciyle dosya yeniden yazmak yasaktır.
+
 Adım şablonu: **Dosyalar** (dokunulacak yerler) · **Yap** · **Yapma** · **Varlıklar** (`packages/assets`'ten kullanılacaklar) · **Kabul**.
 
 İşaretler: `[ ]` yapılacak · `[x]` yapıldı · `[~]` kullanıcı/saha doğrulaması bekliyor.
@@ -162,6 +164,7 @@ Saha sonuçları gelene kadar ajan boş kalmasın diye **yalnız** Faz 1'in saha
 - **Neden:** Tahta MEB ağından yalnız dışarı bağlanabilir (D4, ADR 0004). Telefondan gelen niyetler sunucu kuyruğunda bekler; tahta onları `GET /v1/board/poll` ile alır, kendi çıktısını (`ack`/`state`) `POST /v1/board/events` ile gönderir. MEB TLS'i açtığı için (ADR 0006) sunucu yanıtları da imzalanır. Bu adım yalnız taşıyıcıyı ve sunucu uçlarını kurar; daemon'a bağlama 1.5'tedir.
 - **Oku:** ADR 0004, ADR 0006 §3–4, `docs/PROTOCOL.md` §2, §7, §9, `docs/SECURITY.md` §3, `tools/etap-spike/RESULTS.md` → "0.8b — İkinci ETAP oturumu".
 - **Saha girdisi (Kapı 0, `RESULTS.md` 2026-10-27):** MEB filtresi ilk görülen URL'lere geçici "MEB Erişim Engeli" 503'ü dönebilir. Tahta tek bir 503'ü kalıcı hata saymaz; geri çekilerek yeniden dener ve sıradaki uca (workers.dev) geçer. Yol sabit kalır (`/v1/board/poll`); yol başına rastgele parça eklenmez.
+- **P-1 (2026-10-27):** Bu karttaki "(yeni)" dosyaların hepsi "Ajan çalışma döngüsü" altındaki **Yeni dosya satır sonu** kuralıyla oluşturulur (`*** Add File:` + hemen altında `*** Newline: lf`). Önceki denemenin testleri geçmişti; tek engel CRLF'ti.
 - **Dosyalar:**
   - `internal/protocol/board.go` (yeni) — paylaşılan HTTP tipleri ve yanıt imzası kanonik metni.
   - `internal/server/store/migrations/0002_queue_seq.sql` (yeni).
