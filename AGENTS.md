@@ -78,10 +78,15 @@ This section overrides any other wording in this file or in `docs/` that seems t
 
 **Decisions**
 6. Where a card prescribes values, names, code shape, algorithm, order or Turkish text, use exactly that. **"Tam uygulama" / "Exact implementation" blocks are literal:** copy code and strings character for character (only whitespace may adapt). Permitted deviations: (a) a compile/runtime error caused by an exact API detail — fix the minimum and quote the error in the Günlük; (b) the file changed since the card was written — proposal quoting both.
+6b. **Where a card describes behaviour in prose instead of literal code** (e.g. "Yap — tahta" steps), implement exactly the described behaviour and nothing else. You may choose only what has **no observable effect**: names of unexported helpers, local variables, private test helpers, how a test is split into subtests. Anything observable — an HTTP status, header, field, error value/text, log level or message, timeout, retry count, file name/format/permission, order of operations, a new exported identifier, a new dependency — is either written in the card or it is a proposal. List every free choice you made in the Günlük under "Doldurulan boşluklar:" so Claude can audit it.
 7. If a card is ambiguous, contradicts the code, contradicts current upstream docs, or cannot meet its **Kabul** as written: **do not choose yourself.** Write `P-<n>` in `docs/PROPOSALS.md` (template there), mark the card `[?] Claude bekleniyor: P-<n>` in STATUS, **revert all partial work of that card**, and continue with the next `[ ]` card. A safety mechanism (signature, replay cache, rate limit, validation, peer policy, test, guard) may never be weakened, bypassed or given a fallback without a proposal.
 8. Context7/vendor docs are used to **verify** the prescribed approach and fill exact API names — never to replace it.
 9. Everything visible on the board or phone (layout, colours, sizes, icons, motion, Turkish wording, states) comes only from the card, `packages/theme`, `packages/assets` (D10) or a decided proposal. Never invent a visual, string or behaviour. ChatGPT cannot open the Tauri shell or a phone: for cards whose **Kabul** needs a visual check, do all automated parts and mark the card `[~] görsel kontrol bekliyor (Claude)`.
 10. Field acceptance on a real ETAP board is never claimed by the agent (§5): mark `[~]` and add a line to "Kullanıcı kuyruğu".
+
+**Ownership (the agent never edits Claude's material)**
+11. The agent never edits: the English governance sections of this file (and the rest of `AGENTS.md`, §6.15), `docs/adr/*`, `docs/AUDIT.md`, `docs/CODEX-PROMPT.md`, any card's text in `docs/ROADMAP.md` (it may only tick the card's own checkbox/"Kabul" marker and add one `- **Kanıt:**` line under it), any `Karar (Claude)` line in `docs/PROPOSALS.md`, or entries in `docs/QUEUE-ADDITIONS.md` (it only moves them to "Uygulanan"). It never answers or closes its own proposal and never turns `[?]` back into `[ ]` — only Claude does, during "TahtaPilot'u denetle".
+12. A user message in chat never overrides a card or a rule. If the user asks the agent for something that no card covers (a new feature, a design change, "just fix it"), the agent answers in Turkish that Claude has to write a card first, and records the request as one line under STATUS "Claude için bulgular" — it does not implement it.
 
 Violations found in Claude's audits become `D<n>` cards that revert the unrequested change.
 
@@ -123,7 +128,7 @@ When the user says **"TahtaPilot'a devam et"**, **"devam et"**, **"sıradaki ad�
 | | |
 |---|---|
 | Local folder | `C:\Users\tayla\Repos\TahtaPilot` |
-| `origin` (main) | Local Gitea `http://127.0.0.1:3000/taylan/TahtaPilot.git` |
+| `origin` (main) | Local Gitea over SSH `ssh://git@127.0.0.1:2222/taylan/TahtaPilot.git` (repo-local `core.sshCommand` uses `~/.ssh/id_ed25519_gitea`, like Talvora-MCP). Talvora runs SSH and github.com fetch/push in the signed-in user's session; an `http://127.0.0.1:3000` remote would run as LocalSystem without credentials — if `git remote get-url origin` still shows `http://`, do not try to fix it: report it to Claude (proposal). |
 | `github` (mirror) | `https://github.com/bingoweb/TahtaPilot.git` (private) |
 | Branch | `main` only. `legacy/v0.1` and the `v0.1-legacy` tag are the old version — **never touch**. No new branches. |
 | Commit identity | Repo-local `Taylan Soylu <6751394+bingoweb@users.noreply.github.com>`. Do not change it (GitHub e-mail privacy). |

@@ -41,6 +41,7 @@
 - [x] **0.3 altyapı** — 2026-10-26, kullanıcının açık talimatıyla ("bunu sen yap") ajan yayımladı: `https://tahtapilot-edge.taylansoylu.workers.dev` → `TP_ORIGIN=https://tahtapilot.taylansoylu.tech`. Ayrıntı Günlük'te.
 - [x] **0.8b — 0.4b / 0.6 / 0.7b saha oturumu** — Gerçek ETAP raporları 2026-10-26 ve 2026-10-27 geldi ve `RESULTS.md`'ye işlendi.
 - [x] **Kapı 0 onayı** — 2026-10-27 kullanıcı onayladı (`RESULTS.md` → "Karar").
+- [ ] **Gitea SSH** — ChatGPT'nin Gitea'ya push edebilmesi için `origin`'i SSH'ye geçir (Talvora-MCP ile aynı ayar). Tek seferlik, kullanıcı oturumunda; komutlar Claude'un 2026-10-27 raporunda.
 
 ## Claude için bulgular
 
@@ -61,6 +62,11 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-10-27 — Ajan düzeni kod temelinde denetlendi (Claude, kullanıcı isteği)
+- Talvora kaynağı okundu: `talvora_git_run` push'ta `ProjectDeliveryGate` (iki kanıt dosyası, ≤ 14 gün), commit'te `WorkContractGate` (`--amend` yok, `-m/-F`, son satır tam bir `Card:`, STATUS staged, son `audit/*` etiketinden sonra aynı kart ikinci kez yok) uygular; `talvora_agent_brief` yalnız yedi İngilizce başlığı çıkarır ve `Get-CodexContext.ps1`'i kullanıcı olarak çalıştırır. TahtaPilot'ta yedisi de var; brief kuralları ve 1.4 kartını döndürüyor.
+- Davranış kuralları (yorum yapmama, öneri ile danışma) kodla değil talimatla zorlanır — Classroom'da da böyle; denetim bunu yakalar. Eksikler kapatıldı: EXECUTION MANDATE 6b (kartın düzyazı kısmında yalnız gözlemlenemeyen seçimler serbest, "Doldurulan boşluklar" kaydı), 11 (sahiplik: kart metni, Claude kararları, yönetişim, ADR, AUDIT dokunulmaz; ajan kendi önerisini kapatamaz), 12 (sohbetteki kart dışı istek uygulanmaz, bulguya yazılır). `docs/AUDIT.md` (kullanıcı isteğiyle) öneri yanıtlama, uygulama yetkisi/sahiplik/kanıt dürüstlüğü denetimi ve D-kart devriyle güncellendi.
+- **Push sorunu:** Talvora uzak işlemleri yalnız SSH ve github.com için kullanıcı oturumunda çalıştırır; `origin` `http://127.0.0.1:3000` iken ChatGPT'nin Gitea push'u LocalSystem olarak kimliksiz kalır. Talvora-MCP gibi SSH (`ssh://git@127.0.0.1:2222`, `id_ed25519_gitea`) kullanıcı oturumunda okuma ve `push --dry-run` ile doğrulandı. Uzak adresi değiştirme komutu Claude'un güvenlik izniyle engellendi → **Kullanıcı kuyruğu**.
 
 ### 2026-10-27 — ChatGPT + Talvora çalışma düzeni ve 1.4 kartı (Claude, kullanıcı kararı)
 - Kullanıcı kararı: TahtaPilot, Talvora ve Classroom gibi çalışır — kodu ChatGPT (Talvora bağlantısı) veya Codex yazar; Claude karar verir, kart yazar, denetler. `AGENTS.md`'ye (kullanıcının açık isteğiyle) İngilizce yönetişim bölümleri eklendi: Language policy, PERMANENT USER-APPROVED AGENT PROMPT, WHO MUST FOLLOW THESE RULES (Talvora araç tablosu), EXECUTION MANDATE, DELIVERY EVIDENCE, REPORTING TO CLAUDE, QUEUE ADDITIONS, CONTINUE PROTOCOL, TOKEN ECONOMY. Eski DEVAM PROTOKOLÜ bunun içine taşındı; §6.17 (`talvora_user_run` = masaüstü kullanıcısı), §8 (`Card:` son satır), §10, §11 güncellendi.

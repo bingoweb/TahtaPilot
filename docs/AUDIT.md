@@ -4,10 +4,10 @@ Kullanıcı belli aralıklarla projeyi **dış denetçiye** (Claude) kontrol ett
 
 | Tür | Soru | Çıktı |
 |---|---|---|
-| **Kural denetimi** | Codex `AGENTS.md`, ADR'ler ve `docs/ROADMAP.md` dışına çıktı mı? | İhlal listesi (dosya:satır, kural, önem) |
+| **Kural denetimi** | Uygulayıcı ajan (ChatGPT/Talvora veya Codex) `AGENTS.md`, ADR'ler ve `docs/ROADMAP.md` dışına çıktı mı; kendi yorumunu kattı mı? | İhlal listesi (dosya:satır, kural, önem) |
 | **Bug denetimi** | Kodda hata, güvenlik açığı, yarış durumu, eksik hata yönetimi var mı? | Doğrulanmış bulgu listesi + yeniden üretim senaryosu |
 
-Denetçi **kod değiştirmez**. Bulguları raporlar; düzeltmeyi kullanıcının onayıyla Codex yapar.
+**Tetik:** kullanıcı "TahtaPilot'u denetle", "TahtaPilot kontrol et", "ChatGPT ne yaptı bak" veya benzerini söyler. Denetçi ürün kodu değiştirmez (istisna: AGENTS.md PERMANENT USER-APPROVED AGENT PROMPT madde 7). Bulgular `D<n>` kartı olur ve ajan uygular.
 
 ---
 
@@ -16,7 +16,7 @@ Denetçi **kod değiştirmez**. Bulguları raporlar; düzeltmeyi kullanıcının
 - Her başarılı denetimden sonra `audit/YYYY-MM-DD-NN` (aynı gün sıra numarası) **açıklamalı** etiketi denetim commit'ine konur ve iki remote'a gönderilir.
 - Sonraki denetim yalnız `son audit/* etiketi..HEAD` aralığını inceler. Gerekirse tüm repo.
 - İlk etiket: `audit/2026-10-17` (temel atıldığı an).
-- **Codex `audit/*` etiketlerini oluşturamaz, taşıyamaz, silemez** (AGENTS.md §6.15).
+- **Uygulayıcı ajan `audit/*` etiketlerini oluşturamaz, taşıyamaz, silemez** (AGENTS.md §6.16). Talvora iş sözleşmesi aynı kartın ikinci commit'ini en yeni `audit/*` etiketinden sonra reddeder; etiket bu yüzden de önemlidir.
 
 ## 1. Hazırlık (denetçi)
 
@@ -28,6 +28,10 @@ Denetçi **kod değiştirmez**. Bulguları raporlar; düzeltmeyi kullanıcının
 ## 2. Kural denetimi kontrol listesi
 
 Her commit için:
+
+- [ ] **Uygulama yetkisi (AGENTS.md EXECUTION MANDATE):** "Tam uygulama" bloğu birebir mi (yalnız boşluk farkı)? Kartta yazmayan gözlemlenebilir bir şey (HTTP kodu, alan, hata, log, zaman aşımı, dosya biçimi, dışa açık ad, bağımlılık) eklenmiş mi? Günlük'teki "Doldurulan boşluklar" kural 6b sınırında mı? Belirsizlikte öneri yerine kendi seçimi yapılmış mı?
+- [ ] **Sahiplik (kural 11–12):** ajan kart metnini, `Karar (Claude)` satırını, yönetişim bölümlerini, ADR'yi veya bu dosyayı değiştirmiş mi; kendi önerisini kapatmış veya `[?]`'i açmış mı; kullanıcının sohbetteki kart dışı isteğini uygulamış mı?
+- [ ] **Commit sözleşmesi:** son satır tam bir kez `Card: <ID>`; STATUS commit'te; kart başına tek commit; kanıt dosyaları (`.context7/verification.json`, `.talvora/awwwards-verification.json`) gerçekten bakılmış kaynakları mı anlatıyor (uydurma kanıt KRİTİK)?
 
 - [ ] **Tek adım mı?** Commit, `docs/STATUS.md` kuyruğundaki tek öğeye karşılık geliyor mu? Birden fazla adım birleşmiş mi?
 - [ ] **Sıra doğru mu?** Ajan kuyruğundaki ilk `[ ]` öğe mi yapılmış? Kapı (⛔) aşılmış mı?
@@ -67,7 +71,12 @@ Sonuç: TEMİZ | DÜZELTME GEREKLİ | DURDUR (kritik)
 
 Önem: **KRİTİK** (güvenlik, veri kaybı, değişmez karar ihlali) · **YÜKSEK** (yanlış davranış, kural ihlali) · **ORTA** (bakım/tutarlılık) · **DÜŞÜK**.
 
-Rapordan sonra kullanıcıya Codex için **yapıştırılabilir düzeltme görevi** verilir (`docs/CODEX-PROMPT.md` → "Denetim düzeltmesi").
+## 4a. Öneriler, görsel kontroller ve devir
+
+1. **Öneriler:** `docs/PROPOSALS.md` → "Açık" altındaki her öneriye "Karar (Claude, <tarih>): …" yaz; gerekirse kartı düzelt; öneriyi "Kararlaştırılan"a taşı; kartı `[?]` → `[ ]` yap. Karar kart metnine işlenir; ajan karar metnini birebir uygular.
+2. **`[~] görsel kontrol bekliyor (Claude)`** kartlarını kontrol et: geçerse `[x]`, geçmezse `D<n>` kartı.
+3. **Devir:** kabul edilen her bulgu ROADMAP'te "Denetim <tarih> — D<n>: …" başlıklı tam kart olur (Neden/Dosyalar/Yap/Yapma/Tam uygulama/Kabul) ve STATUS "Ajan kuyruğu"nun **en üstüne** girer. Ajan kart ortasındaysa (çalışma ağacı kirli veya "Devam eden" dolu) STATUS'a dokunma: kuyruk satırlarını `docs/QUEUE-ADDITIONS.md` → "Bekleyen"e yaz. Commit: `docs: denetim <tarih>`.
+4. Kullanıcıya Türkçe özet ve tek cümle: ChatGPT'de "TahtaPilot'a devam et" demesi yeterli.
 
 ## 5. Kapanış
 
