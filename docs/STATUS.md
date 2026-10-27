@@ -4,7 +4,7 @@
 
 ## Şu an
 
-- **Aktif faz:** Faz 0 — İskelet ve keşif
+- **Aktif faz:** Faz 1 — Canlı kontrol hattı (Kapı 0 geçti, 2026-10-27, `faz-0-tamam`)
 - **Devam eden:** (yok)
 - **Saha teslim standardı:** Tek uygulama, gömülü test dosyaları/hedefler, test düğmeleri, otomatik ortam bilgisi ve tek rapor. Kullanıcıya terminal komutu, ayar alanı veya doldurulacak şablon verilmez; yeni saha testleri de aynı uygulamaya eklenir.
 
@@ -21,15 +21,26 @@
 - [x] **D2** — Denetim B-3 için min-heap ve istenen açılış eşiği uygulandı: tam tarama yok, 6 dk/16.384 sınırı ve fail-closed 503 aynı; açılıştan eski imza 401, yeni zamanla imza kabul edilir. Aynı saniyede yeniden başlatma, Windows yarış testi, yetkisiz Debian 12 ve tam `pnpm check` geçti. İleri damgalı istekler için eşiğin sınırı SECURITY §3 ve Açık sorular'dadır; bütün yeniden başlatma tekrarları kapanmış sayılmaz. **1.4 notu (B-4):** `SetMaxOpenConns(1)` nedeniyle long-poll beklerken DB bağlantısı veya işlemi tutulmaz; bu madde 1.4 açıldığında Yapma listesine eklenir.
 - [x] **D3** — Denetim B-5 düzeltildi: izinli tek satırda `xit` ve `xdescribe` başına `\b` eklendi. Gerçek denetim betiğiyle altı geçici Git olgusu geçti; `process.exit(2)` temiz, gerçek test atlama hâlâ yakalanır. Geçici dosyalar silindi; `node --check` ve tam `pnpm check` geçti.
 - [x] **D4** — ADR 0007: paketle gelen `TP_SERVER_PUBKEY` her açılışta zorunlu; kayıt yanıtı ve yerel kayıt anahtarı ham baytlarda sabit zamanlı karşılaştırılır. Yanlış anahtarda kayıt dosyası yazılmaz/değişmez ve otomatik anahtar benimseme yoktur. Anahtar `.deb` içine otomatik gömülür, eksik/geçersiz dosyada üretim başarısızdır. Go/yarış/Linux, 11 hazırlama testi, gerçek paket/kurulum/X11/WebKit ve tam `pnpm check` geçti. Gerçek 0.2 sunucusu doğrulanana kadar anahtar **GELİŞTİRME** uyarılıdır; gerçek değere geçiş 0.2 kuyruğundadır.
-- ⛔ **Kapı 0** — kullanıcı onayı olmadan aşağısı başlamaz.
-- [ ] 1.4 → 1.14 (ROADMAP Faz 1 sırasıyla; Kapı 0 onayından sonra bu listeye tek tek açılır).
+- ✅ **Kapı 0** — 2026-10-27 kullanıcı onayladı; Faz 1 açık.
+- [ ] **1.4** — Long-poll taşıyıcı (iki taraf). Saha girdileri ve B-4 notu ROADMAP 1.4'te.
+- [ ] **1.5** — IPC: etkin oturum politikası ve çerçeveler.
+- [ ] **1.6** — Sahne IPC köprüsü (Rust, ince).
+- [ ] **1.7** — Davet ve QR.
+- [ ] **1.8** — Eşleştirme ve tahta onayı.
+- [ ] **1.9** — Lease.
+- [ ] **1.10** — Telefon WebSocket ve CloudLink.
+- [ ] **1.11** — Kumanda arayüzü (Faz 1 kapsamı).
+- [ ] **1.12** — Sahne arayüzü (Faz 1 kapsamı).
+- [ ] **1.13** — Paketleme.
+- [ ] **1.14** — Uçtan uca ve yük testi.
+- ⛔ **Kapı 1** — kullanıcı onayı olmadan Faz 2 başlamaz.
 
 ## Kullanıcı kuyruğu (ajan yapamaz; ajan hazırlar ve hatırlatır)
 
 - [x] **0.2 altyapı** — 2026-10-26, kullanıcının tek seferlik §6.18 istisnasıyla ajan tarafından yayımlandı: `https://tahtapilot.taylansoylu.tech` (ayrı `tahtapilot` Named Tunnel) → VPS `127.0.0.1:8080`. Açık anahtar pakete kondu; saha `.deb`'i yeniden üretildi. Ayrıntı Günlük'te.
 - [x] **0.3 altyapı** — 2026-10-26, kullanıcının açık talimatıyla ("bunu sen yap") ajan yayımladı: `https://tahtapilot-edge.taylansoylu.workers.dev` → `TP_ORIGIN=https://tahtapilot.taylansoylu.tech`. Ayrıntı Günlük'te.
 - [x] **0.8b — 0.4b / 0.6 / 0.7b saha oturumu** — Gerçek ETAP raporları 2026-10-26 ve 2026-10-27 geldi ve `RESULTS.md`'ye işlendi.
-- [ ] **Kapı 0 onayı** — Ajan değerlendirmesi hazır: `tools/etap-spike/RESULTS.md` → "Kapı 0 değerlendirmesi" (dört ölçüt karşılandı, riskler listeli). Kullanıcı onaylarsa "Karar" işaretlenir, `faz-0-tamam` etiketi atılır ve Faz 1 açılır.
+- [x] **Kapı 0 onayı** — 2026-10-27 kullanıcı onayladı (`RESULTS.md` → "Karar").
 
 ## Sabit bilgiler (kullanıcıdan)
 
@@ -44,6 +55,11 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-10-27 — Kapı 0 geçti, Faz 1 açıldı (Claude, kullanıcı onayı)
+- Kullanıcı Kapı 0'ı onayladı. `RESULTS.md` "Karar" işaretlendi, `faz-0-tamam` etiketi atıldı. Ajan kuyruğuna 1.4–1.14 sırayla açıldı; Kapı 1 engeli eklendi.
+- ROADMAP 1.4'e D2'den taşınan B-4 notu (long-poll beklerken DB bağlantısı/işlemi tutulmaz) ve saha girdileri (MEB 503'ü geçici hata, sabit yol, yedek uca geçiş) eklendi.
+- **Sıradaki ajan işi: 1.4 — Long-poll taşıyıcı.**
 
 ### 2026-10-27 — Dokunmatik kararı (ADR 0008) ve Kapı 0 değerlendirmesi (Claude, kullanıcı talimatı)
 - Kullanıcı kararı: bu tahtada (Decenta `S24-RPLP-OPSC28-C`, ETAP 23.x) fare olarak gelen dokunuş; `trusted=true` olaylar, üstte/görünür sahne, geçen tutamaç ve `good` gözlemle birlikte kabul edilir. Kullanıcının açık isteğiyle `docs/adr/0008-etap-dokunus-fare-olarak.md` (Kabul edildi) yazıldı; ROADMAP 0.8 "Yapma", saha README'si ve RESULTS buna göre güncellendi. Saha uygulamasının kodu değişmedi.

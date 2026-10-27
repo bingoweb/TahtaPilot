@@ -84,4 +84,4 @@ Onaydan önce bilinmesi gerekenler (Faz 1'e taşınan riskler):
 
 ## Karar
 
-- [ ] Kapı 0 geçti — gerçek ETAP raporu ve kullanıcı onayı bekleniyor.
+- [x] Kapı 0 geçti — 2026-10-27, kullanıcı onayı ("Kapı 0'ı onaylıyorum"); yukarıdaki değerlendirme ve riskler kabul edildi. Etiket: `faz-0-tamam`.

@@ -162,7 +162,8 @@ Saha sonuçları gelene kadar ajan boş kalmasın diye **yalnız** Faz 1'in saha
 - **Oku:** ADR 0004, `docs/PROTOCOL.md` §7
 - **Dosyalar:** `internal/server/poll.go`, `internal/board/transport.go` (`LongPoll`)
 - **Yap:** Sunucu: `GET /v1/board/poll?cursor=N` `TP_POLL_HOLD` kadar bekler, kuyruktan `seq > N` zarfları döner, yanıt gövdesi sunucu anahtarıyla imzalı (`X-TP-Server-Sig`). `POST /v1/board/events` ack/state alır. Tahta: imzayı doğrular, cursor'ı diske yazar, hatada `EndpointSelector` ile 1→30 sn jitter'lı geri çekilme.
-- **Yapma:** Zarfı yeniden bağlanmada kaybetmek; kuyruktan ack gelmeden silmek.
+- **Saha girdisi (Kapı 0, `RESULTS.md` 2026-10-27):** MEB filtresi ilk görülen URL'lere geçici "MEB Erişim Engeli" 503'ü dönebilir. Tahta tek bir 503'ü kalıcı hata saymaz; geri çekilerek yeniden dener ve sıradaki uca (workers.dev) geçer. Yol sabit kalır (`/v1/board/poll`); yol başına rastgele parça eklenmez.
+- **Yapma:** Zarfı yeniden bağlanmada kaybetmek; kuyruktan ack gelmeden silmek. Long-poll beklerken DB bağlantısı veya işlemi tutmak (`SetMaxOpenConns(1)`, denetim B-4).
 - **Kabul:** Bağlantı kesme/yeniden bağlanma testinde 1000 zarfın hepsi bir kez teslim.
 
 ### Adım 1.5 — IPC: etkin oturum politikası ve çerçeveler
