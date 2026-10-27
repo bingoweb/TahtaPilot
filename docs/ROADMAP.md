@@ -60,9 +60,9 @@ Adım şablonu: **Dosyalar** (dokunulacak yerler) · **Yap** · **Yapma** · **V
 - **Oku:** ADR 0006, `tools/etap-spike/README.md` §A
 - **Yap:** `tp-netprobe` Linux binary'sini üret, kullanıcıya ver; rapor `RESULTS.md` §A'ya.
 - [x] **0.4a:** `build-netprobe.mjs`, derleme entegrasyon testi ve beş adımlık `NETPROBE-KART.md`; USB paketi `tools/etap-spike/dist/` içinde üretilir.
-- [ ] **0.4b:** Kullanıcı gerçek tahtada ölçer ve raporu `RESULTS.md` §A'ya ekler; saha doğrulaması bekliyor.
+- [x] **0.4b:** Gerçek ETAP raporu 2026-10-27 (`RESULTS.md` → 0.8b ikinci oturum): workers.dev'de `/healthz` ve 10/25/55/90 sn long-poll geçti.
 - **Yapma:** Rapor gelmeden `TP_POLL_HOLD`'u veya uç nokta sırasını değiştirme.
-- **Kabul [~]:** En az bir uç noktada `/healthz` tamam ve 25 sn long-poll kesilmiyor (ya da kesilme süresi kayıtlı).
+- **Kabul [x]:** En az bir uç noktada `/healthz` tamam ve 25 sn long-poll kesilmiyor (ya da kesilme süresi kayıtlı).
 
 ### Adım 0.5 — Tauri deneme paketi [x]
 - **Dosyalar:** `tools/etap-spike/build-sahne.sh` (yeni), gerekirse `apps/sahne/src-tauri/tauri.conf.json`
@@ -74,21 +74,21 @@ Adım şablonu: **Dosyalar** (dokunulacak yerler) · **Yap** · **Yapma** · **V
 ### Adım 0.6 — Pencere davranışı sahada
 - **Oku:** `tools/etap-spike/README.md` §B, `docs/UX.md` §2
 - **Yap:** Kullanıcı `.deb`'i tahtaya kurar ve §B listesini doldurur.
-- **Kabul [~]:** §B'nin tüm maddeleri geçti.
+- **Kabul [x]:** §B'nin tüm maddeleri geçti — gerçek ETAP raporları 2026-10-26/27; dokunuş fare olarak geldi, ADR 0008 ile kabul.
 
 ### Adım 0.7 — pdf.js sahada [~]
 - **Dosyalar:** `tools/etap-spike/pdf/` (yalnız deneme sayfası; ürüne girmez)
 - **Yap:** pdf.js (worker dahil) gömülü, ağsız bir deneme sayfası; Sahne'nin geliştirme menüsünden açılır.
 - [x] **0.7a:** `tools/etap-spike/pdf/` sayfası, yerel worker / font / CMap / decoder kaynakları, 19 geçiş ölçümü ve rapor indirme; Sahne geliştirme menüsüne bağlı. Normal üretim derlemesinden çıkarılır; `VITE_ETAP_SPIKE=1` saha paketi üretir.
-- [ ] **0.7b:** Kullanıcı gerçek ETAP tahtasında ağ kapalıyken temsili 20 sayfalık PDF ile ölçer; raporu tarih / tahta modeli / ekran kanıtıyla `RESULTS.md` §C'ye koyar.
+- [x] **0.7b:** Gerçek ETAP raporları 2026-10-26/27: gömülü 20 sayfalık PDF, 19 geçiş, en uzun 65 ms; yalnız yerel kaynak (CSP self-only) kullanıldığından ağ kapatılmadı (`RESULTS.md` → Kapı 0 değerlendirmesi).
 - **Yapma:** pdf.js'i CDN'den yükleme (AGENTS.md §6.12).
-- **Kabul [~]:** 20 sayfalık PDF'te sayfa geçişi < 300 ms.
+- **Kabul [x]:** 20 sayfalık PDF'te sayfa geçişi < 300 ms.
 
 ### Adım 0.8 — Tek uygulamada ayarsız saha testleri [x]
 - **Kullanıcı kararı (onaylandı, denetim 2026-10-17-03; kalıcı kural AGENTS §6.19):** Ayrı saha paketleri ve elle doldurulan kartlar yerine tek uygulama, test düğmeleri ve otomatik tek rapor. Bundan sonraki saha testleri de aynı merkeze eklenir.
 - **Dosyalar:** `apps/sahne/src/dev/FieldCenter.tsx`, `FieldStage.tsx`, `AutoPdf.tsx`, rapor/kanıt modelleri; Rust'ta yalnız sabit Go yardımcısı, pencere ve rapor dosyası köprüsü; `internal/fieldtests/`; `tools/etap-spike/saha/` ve tek `.deb` üretimi.
 - **Yap:** Ortam/model/tarih otomatik; gömülü hedefler ve 20 sayfalık PDF; ağ/pencere/dokunmatik/PDF düğmeleri; her aşamada Masaüstü'ne aynı rapor. Fiziksel/görsel adımlar yalnız uygulama içindeki kısa kontrollerle kaydedilir.
-- **Yapma:** Kullanıcıdan URL/token/ayar, örnek PDF, terminal komutu veya Markdown tablosu isteme. Eksik/sahte/fare kanıtını saha kabulü sayma. Başka projenin sunucusunu TahtaPilot backend'i olarak kullanma.
+- **Yapma:** Kullanıcıdan URL/token/ayar, örnek PDF, terminal komutu veya Markdown tablosu isteme. Eksik/sahte/fare kanıtını saha kabulü sayma (istisna: ADR 0008 — Decenta S24 ETAP'ta güvenilir fare olayı + `good` gözlem kabul). Başka projenin sunucusunu TahtaPilot backend'i olarak kullanma.
 - **Kabul:** Tek paket üretildi, Debian 12'de kuruldu; gerçek yerel Tauri → Go → otomatik rapor ve WebKit PDF akışı doğrulandı; `pnpm check` tam hali temiz. Gerçek ETAP raporu/Kapı 0 ayrıca kullanıcıdan beklenir.
 
 ### Kapı 0 beklerken izinli ön çalışma

@@ -4,7 +4,7 @@ Kullanıcı boş tablo veya yapılandırma doldurmaz. **TahtaPilot Saha Testleri
 
 - Geliştirici/tarayıcı/Xvfb doğrulaması gerçek tahta kabulü değildir.
 - Sunucu, testin beklediği `product=tahtapilot` kimliğiyle doğrulanmalıdır; başka uygulamanın sağlık yanıtı geçmez.
-- Eksik, başarısız veya yalnız fareyle doğrulanmış dokunmatik sonuçlar tamamlanmış sayılmaz.
+- Eksik, başarısız veya yalnız fareyle doğrulanmış dokunmatik sonuçlar tamamlanmış sayılmaz. İstisna: ADR 0008 (Decenta S24 ETAP, dokunuş fare olarak iletiliyor).
 
 ## 0.8b — İlk gerçek ETAP oturumu (2026-10-26, Şahin Sevin İlkokulu)
 
@@ -18,7 +18,7 @@ Raporlar: `27c1f9a7-…` (11:17Z, tüm testler) ve `d2743e67-…` (11:32Z, yaln�
 - Sahne açılınca `alwaysOnTop=true`, 3840×2040 konumunda görünür; tutamaç 400×400 sağ kenarda.
 - Sahneye ve alttaki pencereye ulaşan olaylar `trusted=true`, ancak `pointer=mouse`. Parmakla yapıldığı varsayılan dokunuşlar WebKit'e **fare olayı** olarak geliyor; kural gereği dokunmatik kabulü sayılmadı.
 - Görsel gözlem: `good`. Tutamaç menüsü **5009 ms**'de kapandı (geçti).
-- **Açık soru:** Bu donanımda X11/WebKitGTK dokunmayı fare olarak iletiyorsa test hiç geçemez. Ya kabul kuralı bu tahta için değiştirilir (kullanıcı kararı) ya da bir sonraki sürümde ham XInput aygıt türü kaydedilir.
+- **Karar (2026-10-27, ADR 0008):** Kullanıcı bu tahtada fare olarak gelen dokunuşu, güvenilir olay + `good` gözlemle birlikte kabul etti.
 
 **MEB ağı (başarısız — `requirements_not_met`), iki oturumda aynı:**
 
@@ -60,6 +60,27 @@ Karşılaştırma (yalnız GET): `tahtapilot…/cdn-cgi/trace` → **503 "MEB Er
 **Teşhis aracında eksik:** `diagnose` uzun bağlantı kesilmesini uç bazında değil genel durumdan okuduğu için bu oturumu `ok` yazdı; Tunnel'daki hold 10/25 503'leri satıra yansımadı. Hold hatalarında yanıt kaynağı da kaydedilmiyor. Sonraki paket sürümünde düzeltilecek (sahayı tekrar gerektirmez).
 
 **PDF:** yine geçti, 19 geçiş en uzun 65 ms. **Pencere:** dünkü gibi `physical_confirmation_needed` (dokunuş `pointer=mouse`); tutamaç 4999 ms, gözlem `good`.
+
+## Kapı 0 değerlendirmesi (ajan, 2026-10-27)
+
+Kanıt: pilot okuldaki gerçek ETAP tahtasında uygulamanın kendiliğinden ürettiği iki rapor (`27c1f9a7-…` 2026-10-26, `d2743e67-…` 2026-10-27). Ajan karar vermez; aşağısı kullanıcı onayı için hazırlanmış değerlendirmedir.
+
+| # | Ölçüt (ROADMAP) | Kanıt | Değerlendirme |
+|---|---|---|---|
+| 1 | **Ağ** — 0.4: en az bir uçta `/healthz` + 25 sn long-poll kesilmiyor | 2026-10-27: workers.dev'de `/healthz` 200, hold 10/25/55/90 sn hepsi 200 (25,15 sn). Tunnel'da `/healthz` 200, 55/90 sn 200; 10/25 sn ilk denemede MEB 503 | **Karşılandı** (workers.dev ile) |
+| 2 | **Pencere** — 0.6 | Sahne üstte/görünür, alttaki pencereye geçiş, `trusted=true`, tutamaç 4999–5009 ms, gözlem `good`; dokunuş `pointer=mouse` | **Karşılandı** (ADR 0008 ile) |
+| 3 | **PDF** — 0.7: 20 sayfada geçiş < 300 ms | İki oturumda 19/19 geçiş, en uzun **65 ms**; gömülü pdf.js/worker/font, CSP yalnız yerel, Wasm kapalı | **Karşılandı** |
+| 4 | `pnpm check` temiz | 2026-10-27 tam `pnpm check` → Hepsi geçti | **Karşılandı** |
+
+**Ajan önerisi: Kapı 0 geçebilir.** Kullanıcı onayıyla Faz 1 (1.4 → 1.14) açılır.
+
+Onaydan önce bilinmesi gerekenler (Faz 1'e taşınan riskler):
+- **MEB filtresi ilk görülen URL'leri geçici engelliyor** (gözlem, kanıtlanmış mekanizma değil). Tahta hizmeti 503'te geri çekilip yeniden denemeli, yedek uca geçmeli, sabit URL kullanmalı. Ana adres (Tunnel) okulda henüz tam açık değil; ürün ilk etapta workers.dev'e dayanabilir.
+- **WebSocket workers.dev üzerinden okulda geçmedi** (Tunnel'da geçti). D4 gereği taban long-poll'dur; Faz 3 WSS kararı ayrı ölçülmeli.
+- **Tek tahta, iki oturum.** Ölçümler bir model (Decenta S24) ve bir okul ağında; başka tahta modelleri ayrı doğrulama ister (ADR 0008 kapsamı).
+- **PDF ölçümü ağ açıkken yapıldı**; uygulama yalnız gömülü kaynak kullandığı (CSP self-only) için ağ kapatmak gerekmedi. 0.7b'nin "ağ kapalı" ifadesi bu kanıtla karşılanmış sayılır.
+- **Teşhis aracı** ikinci oturumu `ok` yazdı; uç bazında kesilme eksik. Kapı kararını etkilemez (ham veri raporda), sonraki sürümde düzeltilecek.
+- **Sunucu tarafı:** yeni tahta kaydı kapalı (`TP_ACTIVATION_CODE` boş); Faz 1'de tahta kaydı için özel kod sağlanmalı. Altyapı (VPS servisi, Tunnel, Worker) 2026-10-26'da kullanıcı istisnasıyla kuruldu.
 
 ## Karar
 

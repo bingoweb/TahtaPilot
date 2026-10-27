@@ -22,7 +22,7 @@ Kurulum sistemin paket yükleyicisinde yapılır; uygulama çalışırken yönet
   - `targets.json` → `compare` içindeki Cloudflare adresleri (`/healthz` veya `/cdn-cgi/trace`) her zaman bir kez ölçülür.
   - Sonunda otomatik bir **ağ teşhisi** kodu üretilir (ör. `hostname_blocked`, `domain_blocked`, `origin_unreachable`, `ok_browser_ua_only`) ve raporda Türkçe tek satırla gösterilir. Tüm ağ işi en çok 8 dakikadır; gelen port açılmaz.
 - **PDF:** hazır metin + mevcut uygulama ikonundan üretilen 20 sayfalık standart örnek; yerel worker/font/CMap/decoder kaynakları; 19 geçiş, tüm süreler, en uzun/p95, PDF kimliği ve SHA-256, çizim alanı ve renderer sürümü. İlk açılış/ilk sayfa dışlanır. Her geçiş `< 300 ms` olmalıdır; tam 300 geçmez. Wasm kapalıdır. PDF'nin standart örnek olduğu raporda belirtilir.
-- **Pencere:** yerel görünürlük/üstte kalma/konum/boyut, sahneye ve alttaki pencereye ulaşan gerçek pointer olayları, görsel gözlem ve 5 saniyelik menü kapanışı. Fare veya eksik kanıt dokunmatik kabulü sayılmaz.
+- **Pencere:** yerel görünürlük/üstte kalma/konum/boyut, sahneye ve alttaki pencereye ulaşan gerçek pointer olayları, görsel gözlem ve 5 saniyelik menü kapanışı. Fare veya eksik kanıt dokunmatik kabulü sayılmaz. İstisna (ADR 0008): ETAP'ın dokunuşu fare olarak ilettiği Decenta `S24-RPLP-OPSC28-C` tahtasında `trusted=true` olaylar, üstte/görünür sahne, geçen tutamaç ve `good` gözlem birlikte kabul edilir.
 
 Rapor, başarısız/eksik testleri de içerir. Hiçbir sonuç Kapı 0'ı kendiliğinden onaylamaz. Öğrenci verisi, PDF adı/içeriği, seri numarası, erişim anahtarı veya IP adresi rapora alınmaz.
 

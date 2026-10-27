@@ -28,8 +28,8 @@
 
 - [x] **0.2 altyapı** — 2026-10-26, kullanıcının tek seferlik §6.18 istisnasıyla ajan tarafından yayımlandı: `https://tahtapilot.taylansoylu.tech` (ayrı `tahtapilot` Named Tunnel) → VPS `127.0.0.1:8080`. Açık anahtar pakete kondu; saha `.deb`'i yeniden üretildi. Ayrıntı Günlük'te.
 - [x] **0.3 altyapı** — 2026-10-26, kullanıcının açık talimatıyla ("bunu sen yap") ajan yayımladı: `https://tahtapilot-edge.taylansoylu.workers.dev` → `TP_ORIGIN=https://tahtapilot.taylansoylu.tech`. Ayrıntı Günlük'te.
-- [ ] **0.8b — 0.4b / 0.6 / 0.7b tek saha oturumu** — Tek `.deb` ile **TahtaPilot Saha Testleri**'ni aç → **Tüm testleri başlat** → uygulamadaki dokunma/gözlem düğmelerini kullan → Masaüstü'nde otomatik oluşan tek raporu gönder. Terminal, örnek PDF, URL/ayar girişi ve elle doldurulacak belge yok. Gerçek ETAP doğrulaması bekleniyor.
-- [ ] **Kapı 0 onayı** — `tools/etap-spike/RESULTS.md` → "Karar".
+- [x] **0.8b — 0.4b / 0.6 / 0.7b saha oturumu** — Gerçek ETAP raporları 2026-10-26 ve 2026-10-27 geldi ve `RESULTS.md`'ye işlendi.
+- [ ] **Kapı 0 onayı** — Ajan değerlendirmesi hazır: `tools/etap-spike/RESULTS.md` → "Kapı 0 değerlendirmesi" (dört ölçüt karşılandı, riskler listeli). Kullanıcı onaylarsa "Karar" işaretlenir, `faz-0-tamam` etiketi atılır ve Faz 1 açılır.
 
 ## Sabit bilgiler (kullanıcıdan)
 
@@ -44,6 +44,10 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-10-27 — Dokunmatik kararı (ADR 0008) ve Kapı 0 değerlendirmesi (Claude, kullanıcı talimatı)
+- Kullanıcı kararı: bu tahtada (Decenta `S24-RPLP-OPSC28-C`, ETAP 23.x) fare olarak gelen dokunuş; `trusted=true` olaylar, üstte/görünür sahne, geçen tutamaç ve `good` gözlemle birlikte kabul edilir. Kullanıcının açık isteğiyle `docs/adr/0008-etap-dokunus-fare-olarak.md` (Kabul edildi) yazıldı; ROADMAP 0.8 "Yapma", saha README'si ve RESULTS buna göre güncellendi. Saha uygulamasının kodu değişmedi.
+- ROADMAP 0.4b, 0.6, 0.7b gerçek ETAP raporlarıyla `[x]`. `RESULTS.md`'ye Kapı 0 değerlendirmesi eklendi: ağ (workers.dev ile), pencere (ADR 0008), PDF (65 ms), `pnpm check` karşılandı; Faz 1'e taşınan riskler listelendi. **Kapı kararı kullanıcıya aittir; "Karar" kutusu işaretlenmedi, etiket atılmadı, Faz 1 açılmadı.**
 
 ### 2026-10-27 — İkinci ETAP raporu: MEB ağı geçti (Claude)
 - Ağ teşhisli paketin okul raporu `tools/etap-spike/RESULTS.md`'ye işlendi. **Ağ testi geçti:** workers.dev üzerinden `/healthz` ve 10/25/55/90 sn long-poll'un tamamı, Tunnel üzerinden `/healthz`, 55/90 sn ve WebSocket geçti. Tunnel'da hold 10/25 ilk denemede MEB "Erişim Engeli" 503'ü aldı; eski `tahta.taylansoylu.tech/healthz` ve yeni hostun `/cdn-cgi/trace` yolu da engelli. Tunnel sayaçlarında 503 yok.
@@ -198,7 +202,6 @@
 
 ## Açık sorular
 
-- ETAP (Decenta S24) gerçek oturumunda dokunuşlar WebKit'e `pointer=mouse` olarak geldi. "Fare dokunmatik kabulü sayılmaz" kuralıyla bu tahtada pencere testi geçemez; kural mı uyarlanacak, yoksa ham XInput aygıt türü mü ölçülecek — kullanıcı kararı.
 - MEB ağı 503 kaynağı kesinleşti: MEB filtresi ("MEB Erişim Engeli" sayfası). 2026-10-27 raporunda ağ ölçütü workers.dev ile karşılandı; ilk görülen URL engeli tahta hizmetinin yeniden deneme tasarımına girdi olarak RESULTS'ta.
 
 - D2'de istenen açılış eşiği geçmiş damgaları reddeder; ±180 sn içinde ileri damgalanmış, önceki sunucu örneğinde kabul edilmiş bir istek veya saat geri alma için tek başına tam tekrar koruması değildir (SECURITY §3). Yeniden başlatmalar arasında tam koruma için kalıcı replay kaydı ya da imzaya sunucu örneği bağlama seçimi ayrıca çözülmelidir; bu adımda protokol/DB şeması değiştirilmedi.
