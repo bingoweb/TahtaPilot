@@ -1,6 +1,6 @@
 # Durum
 
-> DEVAM PROTOKOLÜ (AGENTS.md) bu dosyayı okur ve günceller. En yeni bilgi en üstte.
+> CONTINUE PROTOCOL / DEVAM PROTOKOLÜ (AGENTS.md) bu dosyayı okur ve günceller. En yeni bilgi en üstte. Uygulayıcı ajan: ChatGPT (Talvora) veya Codex; kararlar Claude'un (`docs/PROPOSALS.md`).
 
 ## Şu an
 
@@ -42,6 +42,12 @@
 - [x] **0.8b — 0.4b / 0.6 / 0.7b saha oturumu** — Gerçek ETAP raporları 2026-10-26 ve 2026-10-27 geldi ve `RESULTS.md`'ye işlendi.
 - [x] **Kapı 0 onayı** — 2026-10-27 kullanıcı onayladı (`RESULTS.md` → "Karar").
 
+## Claude için bulgular
+
+> Ajan kart dışında fark ettiği şeyleri buraya tek satırla yazar (dosya:satır + ne gördü); düzeltmez (AGENTS.md EXECUTION MANDATE kural 2). Claude denetimde işler ve siler.
+
+(yok)
+
 ## Sabit bilgiler (kullanıcıdan)
 
 - Okul: ilkokul; **her öğretmenin kendi tahtası var**, tahtalar paylaşılmaz (ADR 0005).
@@ -55,6 +61,12 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-10-27 — ChatGPT + Talvora çalışma düzeni ve 1.4 kartı (Claude, kullanıcı kararı)
+- Kullanıcı kararı: TahtaPilot, Talvora ve Classroom gibi çalışır — kodu ChatGPT (Talvora bağlantısı) veya Codex yazar; Claude karar verir, kart yazar, denetler. `AGENTS.md`'ye (kullanıcının açık isteğiyle) İngilizce yönetişim bölümleri eklendi: Language policy, PERMANENT USER-APPROVED AGENT PROMPT, WHO MUST FOLLOW THESE RULES (Talvora araç tablosu), EXECUTION MANDATE, DELIVERY EVIDENCE, REPORTING TO CLAUDE, QUEUE ADDITIONS, CONTINUE PROTOCOL, TOKEN ECONOMY. Eski DEVAM PROTOKOLÜ bunun içine taşındı; §6.17 (`talvora_user_run` = masaüstü kullanıcısı), §8 (`Card:` son satır), §10, §11 güncellendi.
+- Yeni: `docs/PROPOSALS.md`, `docs/QUEUE-ADDITIONS.md`, `.talvora/work-contract.json`, `scripts/Get-CodexContext.ps1` (`talvora_agent_brief` bunu çalıştırır). `docs/CODEX-PROMPT.md` ChatGPT başlangıç metniyle yeniden yazıldı. Kanıt dosyaları (`.context7/verification.json`, `.talvora/awwwards-verification.json`) ilk kartta ajan tarafından gerçek doğrulamayla oluşturulur; Claude uydurma kanıt yazmadı.
+- Doğrulama: `talvora_user_run` ile hızlı kapı `MSI\tayla` olarak geçti; `talvora_agent_brief` yeni başlıkları buluyor; bağlam betiği 1.4 kartını basıyor. `talvora_git_run` Gitea'ya erişiyor; GitHub `ls-remote` LocalSystem altında zaman aşımına uğradı → kural: GitHub yansısı başarısızsa ajan "Claude için bulgular"a yazar, Claude eşitler.
+- ROADMAP 1.4 kartı tam uygulama kodlarıyla yeniden yazıldı. Sunucu kodu ve mevcut test değişiklikleri Claude tarafından geçici bir kopyada `go test -race ./internal/...` ile doğrulandı (imza, < 150 ms uyanma, beklerken DB bağlantısı tutulmaması). **Sıradaki ajan işi: 1.4.**
 
 ### 2026-10-27 — Kapı 0 geçti, Faz 1 açıldı (Claude, kullanıcı onayı)
 - Kullanıcı Kapı 0'ı onayladı. `RESULTS.md` "Karar" işaretlendi, `faz-0-tamam` etiketi atıldı. Ajan kuyruğuna 1.4–1.14 sırayla açıldı; Kapı 1 engeli eklendi.

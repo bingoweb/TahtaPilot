@@ -159,12 +159,365 @@ Saha sonuçları gelene kadar ajan boş kalmasın diye **yalnız** Faz 1'in saha
 - **Kanıt:** `httptest` ile ilk kayıt ve çevrimdışı yeniden açılış, yanıt kaybı/yerel yazma hatası sonrası aynı kimlikle tekrar ve gerçek daemon iki açılış testi geçti. Kayıt/sağlık yönlendirmeleri engelli; başka ürünün HTTP 200 yanıtı kabul edilmez. CGO'suz tahta testleri yetkisiz temiz Debian 12'de 19 ana / 28 alt test geçti; Linux vet/daemon derlemesi ve tam `pnpm check` temiz. Kapı 0 halen açık; 1.4 başlamadı.
 
 ### Adım 1.4 — Long-poll taşıyıcı (iki taraf)
-- **Oku:** ADR 0004, `docs/PROTOCOL.md` §7
-- **Dosyalar:** `internal/server/poll.go`, `internal/board/transport.go` (`LongPoll`)
-- **Yap:** Sunucu: `GET /v1/board/poll?cursor=N` `TP_POLL_HOLD` kadar bekler, kuyruktan `seq > N` zarfları döner, yanıt gövdesi sunucu anahtarıyla imzalı (`X-TP-Server-Sig`). `POST /v1/board/events` ack/state alır. Tahta: imzayı doğrular, cursor'ı diske yazar, hatada `EndpointSelector` ile 1→30 sn jitter'lı geri çekilme.
+- **Neden:** Tahta MEB ağından yalnız dışarı bağlanabilir (D4, ADR 0004). Telefondan gelen niyetler sunucu kuyruğunda bekler; tahta onları `GET /v1/board/poll` ile alır, kendi çıktısını (`ack`/`state`) `POST /v1/board/events` ile gönderir. MEB TLS'i açtığı için (ADR 0006) sunucu yanıtları da imzalanır. Bu adım yalnız taşıyıcıyı ve sunucu uçlarını kurar; daemon'a bağlama 1.5'tedir.
+- **Oku:** ADR 0004, ADR 0006 §3–4, `docs/PROTOCOL.md` §2, §7, §9, `docs/SECURITY.md` §3, `tools/etap-spike/RESULTS.md` → "0.8b — İkinci ETAP oturumu".
 - **Saha girdisi (Kapı 0, `RESULTS.md` 2026-10-27):** MEB filtresi ilk görülen URL'lere geçici "MEB Erişim Engeli" 503'ü dönebilir. Tahta tek bir 503'ü kalıcı hata saymaz; geri çekilerek yeniden dener ve sıradaki uca (workers.dev) geçer. Yol sabit kalır (`/v1/board/poll`); yol başına rastgele parça eklenmez.
-- **Yapma:** Zarfı yeniden bağlanmada kaybetmek; kuyruktan ack gelmeden silmek. Long-poll beklerken DB bağlantısı veya işlemi tutmak (`SetMaxOpenConns(1)`, denetim B-4).
-- **Kabul:** Bağlantı kesme/yeniden bağlanma testinde 1000 zarfın hepsi bir kez teslim.
+- **Dosyalar:**
+  - `internal/protocol/board.go` (yeni) — paylaşılan HTTP tipleri ve yanıt imzası kanonik metni.
+  - `internal/server/store/migrations/0002_queue_seq.sql` (yeni).
+  - Mevcut testlerde **kasıtlı** değişiklikler (yalnız aşağıdaki "Mevcut testler" bloğundakiler): `internal/server/boardauth_test.go`, `internal/server/enrollment_test.go`, `internal/server/store/store_test.go`, `internal/server/store/migrate_test.go`.
+  - `internal/server/queue.go` (yeni) — `pollHub`, `eventSink`, `Enqueue`.
+  - `internal/server/poll.go` (yeni) — `handlePoll`, `handleEvents`, `readQueue`, `writeSigned`.
+  - `internal/server/server.go` — `Server` alanları (`hub`, `events`), `New` içinde `events: discardEvents{}`, iki rota.
+  - `internal/board/transport.go` — `LongPoll` uygulaması, `PollRetryDelay`.
+  - `internal/board/endpoints.go` — `Skip` yöntemi.
+  - Testler: `internal/server/poll_test.go` (yeni), `internal/board/transport_test.go` (yeni), `internal/e2e/longpoll_test.go` (yeni, yalnız test paketi `e2e`).
+  - Belgeler: `docs/PROTOCOL.md` (§7.1 yeni, §9 son madde), `docs/SECURITY.md` (§3 sonuna "Sunucu yanıt imzası"), `docs/STATUS.md`, bu kart.
+
+- **Yap — sözleşme (birebir):**
+  - Poll: `GET /v1/board/poll?cursor=N`. `N` ondalık, baştaki sıfırsız, `0 ≤ N ≤ 2^53−1`; tek `cursor` parametresi. Aksi halde **400** `{"error":"bad_cursor"}` (imzasız).
+  - `N` = tahtanın teslim aldığı son `seq`. Sunucu her poll'un başında `seq ≤ N` kayıtlarını siler (onay budur), sonra `seq > N` kayıtları sıra ile en çok **64** tane döner. Kayıt yoksa `TP_POLL_HOLD` kadar ya da yeni kayıt gelene kadar bekler, sonra bir kez daha okur.
+  - **200** gövde: `{"cursor":<son seq ya da N>,"envelopes":[<zarf>,…]}`; boşta `"envelopes":[]` (asla `null`).
+  - `N` > tahtanın `queue_seq` değeri → **409** `{"error":"cursor_ahead","cursor":<queue_seq>}` (imzalı). Tahta imleci **0** yapar.
+  - Events: `POST /v1/board/events`, gövde `{"envelopes":[…]}`, 1–32 zarf, her biri `protocol.Decode` ile geçerli ve `kind` yalnız `ack` veya `state`; bilinmeyen alan yok. Aksi halde **400** `{"error":"bad_envelope"}` ve hiçbir zarf iletilmez. Başarı: **204**, gövdesiz, imzalı. Gövde sınırı mevcut ara katmanın 64 KiB'idir (413).
+  - Kuyruğa yalnız `intent` ve `sync` zarfı girer; tahta başına en çok **1024** bekleyen kayıt.
+  - **Sunucu yanıt imzası:** 200, 204 ve 409 yanıtlarında `X-TP-Server-Sig: base64url(ed25519_sign(server_key, CANON))`, `CANON = "tahtapilot-response-v1\n" METHOD "\n" REQUEST_URI "\n" X-TP-Time(isteğin) "\n" STATUS "\n" hex(sha256(body))`. İstek yolu ve zamanı imzaya girdiği için eski bir yanıt başka bir poll'a yeniden oynatılamaz. 4xx/5xx (409 hariç) imzasızdır; tahta onların gövdesine güvenmez. Tüm yanıtlarda `Cache-Control: no-store`.
+
+- **Tam uygulama — `internal/protocol/board.go`:**
+  ```go
+  package protocol
+
+  import (
+  	"crypto/sha256"
+  	"encoding/hex"
+  	"encoding/json"
+  	"strconv"
+  	"strings"
+  )
+
+  // HTTP messages between the board daemon and the server (Adım 1.4). They wrap
+  // envelopes; they are not envelopes themselves.
+  const (
+  	HeaderServerSig   = "X-TP-Server-Sig"
+  	MaxPollEnvelopes  = 64
+  	MaxEventEnvelopes = 32
+  	MaxEventsBody     = 64 * 1024
+  	MaxPollBody       = 1 << 20
+  	MaxCursor         = 1<<53 - 1
+  )
+
+  type PollResponse struct {
+  	Cursor    int64             `json:"cursor"`
+  	Envelopes []json.RawMessage `json:"envelopes"`
+  }
+
+  type EventsRequest struct {
+  	Envelopes []json.RawMessage `json:"envelopes"`
+  }
+
+  type CursorAhead struct {
+  	Error  string `json:"error"`
+  	Cursor int64  `json:"cursor"`
+  }
+
+  // ResponseCanonical is the byte string the server signs for a board response.
+  // It binds the response to the exact signed request (path, query and time).
+  func ResponseCanonical(method, requestURI, requestTime string, status int, body []byte) []byte {
+  	sum := sha256.Sum256(body)
+  	return []byte("tahtapilot-response-v1\n" + strings.ToUpper(method) + "\n" + requestURI + "\n" +
+  		requestTime + "\n" + strconv.Itoa(status) + "\n" + hex.EncodeToString(sum[:]))
+  }
+  ```
+
+- **Tam uygulama — `0002_queue_seq.sql`:**
+  ```sql
+  ALTER TABLE boards ADD COLUMN queue_seq INTEGER NOT NULL DEFAULT 0;
+  ```
+  `queue_seq` tahta başına hiç geri gitmeyen sayaçtır; kuyruk boşalsa veya sunucu yeniden başlasa da `seq` tekrar kullanılmaz.
+
+- **Tam uygulama — `internal/server/queue.go`:**
+  ```go
+  package server
+
+  import (
+  	"context"
+  	"database/sql"
+  	"encoding/json"
+  	"errors"
+  	"sync"
+
+  	"github.com/taylansoylu/tahtapilot/internal/protocol"
+  )
+
+  // MaxQueuedPerBoard bounds undelivered envelopes per board.
+  const MaxQueuedPerBoard = 1024
+
+  var (
+  	ErrUnknownBoard = errors.New("unknown board")
+  	ErrQueueFull    = errors.New("board queue full")
+  	ErrBadEnvelope  = errors.New("envelope not allowed in board queue")
+  )
+
+  // pollHub wakes long-polls when a board's queue grows. Waiting never holds a
+  // database connection (SetMaxOpenConns(1), audit B-4).
+  type pollHub struct {
+  	mu      sync.Mutex
+  	waiters map[string]chan struct{}
+  }
+
+  func (h *pollHub) wait(board string) <-chan struct{} {
+  	h.mu.Lock()
+  	defer h.mu.Unlock()
+  	if h.waiters == nil {
+  		h.waiters = make(map[string]chan struct{})
+  	}
+  	ch, ok := h.waiters[board]
+  	if !ok {
+  		ch = make(chan struct{})
+  		h.waiters[board] = ch
+  	}
+  	return ch
+  }
+
+  func (h *pollHub) notify(board string) {
+  	h.mu.Lock()
+  	defer h.mu.Unlock()
+  	if ch, ok := h.waiters[board]; ok {
+  		close(ch)
+  		delete(h.waiters, board)
+  	}
+  }
+
+  // eventSink receives ack/state envelopes from boards. Adım 1.10 replaces the
+  // discard sink with the controller fan-out.
+  type eventSink interface {
+  	Publish(boardID string, envs []json.RawMessage)
+  }
+
+  type discardEvents struct{}
+
+  func (discardEvents) Publish(string, []json.RawMessage) {}
+
+  // Enqueue appends an intent or sync envelope to a board's queue and wakes its long-poll.
+  func (s *Server) Enqueue(ctx context.Context, boardID string, env []byte) (int64, error) {
+  	decoded, err := protocol.Decode(env)
+  	if err != nil || (decoded.Kind != protocol.KindIntent && decoded.Kind != protocol.KindSync) {
+  		return 0, ErrBadEnvelope
+  	}
+  	tx, err := s.db.BeginTx(ctx, nil)
+  	if err != nil {
+  		return 0, err
+  	}
+  	defer func() { _ = tx.Rollback() }()
+  	var pending int
+  	if err := tx.QueryRowContext(ctx, "SELECT COUNT(*) FROM queue WHERE board_id = ?", boardID).Scan(&pending); err != nil {
+  		return 0, err
+  	}
+  	if pending >= MaxQueuedPerBoard {
+  		return 0, ErrQueueFull
+  	}
+  	var seq int64
+  	err = tx.QueryRowContext(ctx, "UPDATE boards SET queue_seq = queue_seq + 1 WHERE id = ? RETURNING queue_seq", boardID).Scan(&seq)
+  	if errors.Is(err, sql.ErrNoRows) {
+  		return 0, ErrUnknownBoard
+  	}
+  	if err != nil {
+  		return 0, err
+  	}
+  	if _, err := tx.ExecContext(ctx, "INSERT INTO queue (board_id, seq, envelope, created_at) VALUES (?, ?, ?, ?)",
+  		boardID, seq, env, s.now().Unix()); err != nil {
+  		return 0, err
+  	}
+  	if err := tx.Commit(); err != nil {
+  		return 0, err
+  	}
+  	s.hub.notify(boardID)
+  	return seq, nil
+  }
+  ```
+
+- **Tam uygulama — `internal/server/poll.go`:**
+  ```go
+  package server
+
+  import (
+  	"context"
+  	"crypto/ed25519"
+  	"encoding/base64"
+  	"encoding/json"
+  	"net/http"
+  	"strconv"
+  	"time"
+
+  	"github.com/taylansoylu/tahtapilot/internal/protocol"
+  	"github.com/taylansoylu/tahtapilot/internal/reqsign"
+  )
+
+  func (s *Server) handlePoll(w http.ResponseWriter, r *http.Request) {
+  	board := authenticatedBoard(r)
+  	raw := r.URL.Query()["cursor"]
+  	if len(raw) != 1 {
+  		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "bad_cursor"})
+  		return
+  	}
+  	cursor, err := strconv.ParseInt(raw[0], 10, 64)
+  	if err != nil || cursor < 0 || cursor > protocol.MaxCursor || strconv.FormatInt(cursor, 10) != raw[0] {
+  		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "bad_cursor"})
+  		return
+  	}
+  	var head int64
+  	if err := s.db.QueryRowContext(r.Context(), "SELECT queue_seq FROM boards WHERE id = ?", board).Scan(&head); err != nil {
+  		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "internal"})
+  		return
+  	}
+  	if cursor > head {
+  		body, _ := json.Marshal(protocol.CursorAhead{Error: "cursor_ahead", Cursor: head})
+  		s.writeSigned(w, r, http.StatusConflict, body)
+  		return
+  	}
+  	if _, err := s.db.ExecContext(r.Context(), "DELETE FROM queue WHERE board_id = ? AND seq <= ?", board, cursor); err != nil {
+  		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "internal"})
+  		return
+  	}
+  	wake := s.hub.wait(board) // before reading: an enqueue after the read still wakes us
+  	resp, err := s.readQueue(r.Context(), board, cursor)
+  	if err == nil && len(resp.Envelopes) == 0 {
+  		timer := time.NewTimer(s.cfg.PollHold)
+  		defer timer.Stop()
+  		select {
+  		case <-r.Context().Done():
+  			return
+  		case <-timer.C:
+  		case <-wake:
+  		}
+  		resp, err = s.readQueue(r.Context(), board, cursor)
+  	}
+  	if err != nil {
+  		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "internal"})
+  		return
+  	}
+  	body, err := json.Marshal(resp)
+  	if err != nil {
+  		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "internal"})
+  		return
+  	}
+  	s.writeSigned(w, r, http.StatusOK, body)
+  }
+
+  // readQueue never keeps rows open after it returns, so the hold does not pin
+  // the single database connection.
+  func (s *Server) readQueue(ctx context.Context, board string, cursor int64) (protocol.PollResponse, error) {
+  	rows, err := s.db.QueryContext(ctx, "SELECT seq, envelope FROM queue WHERE board_id = ? AND seq > ? ORDER BY seq LIMIT ?",
+  		board, cursor, protocol.MaxPollEnvelopes)
+  	if err != nil {
+  		return protocol.PollResponse{}, err
+  	}
+  	defer rows.Close()
+  	out := protocol.PollResponse{Cursor: cursor, Envelopes: []json.RawMessage{}}
+  	for rows.Next() {
+  		var seq int64
+  		var env []byte
+  		if err := rows.Scan(&seq, &env); err != nil {
+  			return protocol.PollResponse{}, err
+  		}
+  		out.Cursor = seq
+  		out.Envelopes = append(out.Envelopes, json.RawMessage(env))
+  	}
+  	return out, rows.Err()
+  }
+
+  func (s *Server) handleEvents(w http.ResponseWriter, r *http.Request) {
+  	board := authenticatedBoard(r)
+  	bad := func() { writeJSON(w, http.StatusBadRequest, map[string]string{"error": "bad_envelope"}) }
+  	var req protocol.EventsRequest
+  	dec := json.NewDecoder(r.Body)
+  	dec.DisallowUnknownFields()
+  	if err := dec.Decode(&req); err != nil || dec.More() || len(req.Envelopes) == 0 || len(req.Envelopes) > protocol.MaxEventEnvelopes {
+  		bad()
+  		return
+  	}
+  	for _, raw := range req.Envelopes {
+  		env, err := protocol.Decode(raw)
+  		if err != nil || (env.Kind != protocol.KindAck && env.Kind != protocol.KindState) {
+  			bad()
+  			return
+  		}
+  	}
+  	s.events.Publish(board, req.Envelopes)
+  	s.writeSigned(w, r, http.StatusNoContent, nil)
+  }
+
+  func (s *Server) writeSigned(w http.ResponseWriter, r *http.Request, status int, body []byte) {
+  	canon := protocol.ResponseCanonical(r.Method, r.URL.RequestURI(), r.Header.Get(reqsign.HeaderTime), status, body)
+  	h := w.Header()
+  	h.Set(protocol.HeaderServerSig, base64.RawURLEncoding.EncodeToString(ed25519.Sign(s.key.Private, canon)))
+  	h.Set("Cache-Control", "no-store")
+  	if len(body) > 0 {
+  		h.Set("Content-Type", "application/json")
+  	}
+  	w.WriteHeader(status)
+  	_, _ = w.Write(body)
+  }
+  ```
+
+- **Tam uygulama — mevcut testler (kasıtlı; başka satıra dokunma):** `poll` ve `events` artık 501 dönmediği için "imzalı istek işleyiciye ulaştı = 501" yoklamaları hâlâ 501 olan `POST /v1/board/invite`'a taşınır; 0002 migration'ı sürümü 2 yapar.
+  - `boardauth_test.go` → `signed()` yardımcısında `httptest.NewRequest("POST", "/v1/board/events", …)` → `"/v1/board/invite"`. Aynı dosyada tablo satırı `{"tampered path", 0, func(r *http.Request) { r.URL.Path = "/v1/board/invite" }, 401}` → `r.URL.Path = "/v1/board/events"`.
+  - `enrollment_test.go` → `TestSignedQueryAndBodyLimit`: `r.Method = "GET"` → `"POST"`, `r.URL.Path = "/v1/board/poll"` → `"/v1/board/invite"` (`RawQuery = "cursor=7"` aynı kalır).
+  - `store_test.go` → beklenen kolonlar `"boards": {"id", "public_key", "name", "enrolled_at", "last_seen_at", "queue_seq"}`; `PRAGMA user_version` beklentisi `"2"`; konumsal `INSERT INTO boards VALUES (…, 1, NULL)` satırlarının sonuna `, 0` eklenir (üç yer).
+  - `migrate_test.go` → `TestMigrationsOrderedAndIdempotent`: kaynağa gerçek `migrations/0002_queue_seq.sql` (`fs.ReadFile(migrations, …)`) eklenir; `0002_marker.sql` → `0003_marker.sql`, `0003_broken.sql` → `0004_broken.sql` (hata metni beklentisi dahil); `version != 2` beklentileri (iki yer) `3` olur.
+  - Claude bu blok ve yukarıdaki tam kodla geçici bir kopyada `go test -race ./internal/...` çalıştırdı: hepsi geçti; imza, < 150 ms uyanma ve beklerken DB bağlantısı tutulmaması doğrulandı (2026-10-27).
+- **server.go:** `Server` yapısına `hub pollHub` ve `events eventSink` alanları; `New` dönüşünde `events: discardEvents{}`; rotalar `mux.Handle("GET /v1/board/poll", s.withBoardAuth(http.HandlerFunc(s.handlePoll)))` ve `mux.Handle("POST /v1/board/events", s.withBoardAuth(http.HandlerFunc(s.handleEvents)))`. `invite` 501 kalır.
+
+- **Yap — tahta (`internal/board`):**
+  - `endpoints.go`: `func (s *EndpointSelector) Skip(ctx context.Context, failed *url.URL) (*url.URL, error)`. `failed`'ın listedeki sırasından sonraki uçları (sona gelince başa dönerek, `failed` hariç) sırayla `healthy` ile dener; ilk sağlıklı olanı `current` yapar ve döner. Hiçbiri sağlıklı değilse `current` değişmez ve `ErrNoEndpoint` (diğer hatalarla `errors.Join`) döner. `current` yalnız `mu` altında yazılır; sağlık denemeleri kilit dışında yapılır.
+  - `transport.go` — `LongPoll` (mevcut `Transport` arayüzü değişmez):
+    ```go
+    // PollRequestTimeout covers the longest server hold (TP_POLL_HOLD ≤ 110 s) plus transfer.
+    const PollRequestTimeout = 130 * time.Second
+
+    var (
+    	ErrServerSignature = errors.New("server response signature invalid")
+    	ErrPollStatus      = errors.New("unexpected server status")
+    	ErrTooManyEvents   = errors.New("too many events in one request")
+    )
+
+    type LongPoll struct {
+    	Endpoints *EndpointSelector
+    	Identity  *identity.Identity
+    	BoardID   string
+    	ServerKey ed25519.PublicKey
+    	StateDir  string
+    	Client    *http.Client     // nil: Timeout PollRequestTimeout, redirects not followed
+    	Now       func() time.Time // nil: time.Now
+    	Log       *slog.Logger     // nil: slog.Default()
+
+    	mu        sync.Mutex
+    	loaded    bool
+    	cursor    int64 // last seq handed to the caller
+    	persisted int64
+    	failures  int // consecutive failures on the current endpoint
+    }
+    ```
+  - **İmleç dosyası:** `<StateDir>/poll_cursor.json`, içerik tam `{"cursor":N}` + `\n`, `identity.WriteFileAtomic(path, data, 0o600)`. İlk `Receive`'de yüklenir: dosya yok → 0; bozuk/negatif → 0 ve tek `Warn` log (`"poll cursor reset"`), sessiz hata yok. Çift teslim zararsızdır: kabuk son 256 niyet kimliğini hatırlar (PROTOCOL §6).
+  - **`Receive(ctx)` sırası:** (1) imleci yükle; (2) `cursor != persisted` ise dosyaya yaz (önceki parti çağırana teslim edilmiş demektir), yazma hatası → hata dön, istek atma; (3) uç: `Endpoints.Current()`, `nil` ise `Endpoints.Select(ctx)`; (4) `path := "/v1/board/poll?cursor=" + strconv.FormatInt(cursor, 10)`, URL = `endpointRequestURL(u, "/v1/board/poll")` + `"?cursor=…"`; (5) `reqsign.Sign(Identity.Private, "GET", path, Now(), nil)`, başlıklar `X-TP-Board`, `X-TP-Time`, `X-TP-Sig`; (6) gövdeyi en çok `protocol.MaxPollBody` bayt oku (fazlası hata); (7) 200 ve 409'da `X-TP-Server-Sig` tam bir kez bulunmalı ve `ed25519.Verify(ServerKey, protocol.ResponseCanonical("GET", path, timeHeader, status, body), sig)` geçmeli, yoksa `ErrServerSignature`; (8) **409**: gövde `cursor_ahead` → `cursor = 0`, hemen dosyaya yaz, `Warn` log, `failures = 0`, `nil, nil` dön; (9) **200**: `PollResponse`'u bilinmeyen alan reddederek çöz; `len(Envelopes) ≤ 64`, `Cursor ≥ cursor`, zarf varsa `Cursor > cursor` olmalı (yoksa `ErrPollStatus`); her zarfı `protocol.Decode` ile çöz, geçersizi atla ve yalnız sırası ile `Warn` logla (içerik loglanmaz); `cursor = resp.Cursor`, `failures = 0`, zarfları dön (boşsa `nil, nil`); (10) diğer her durum (ağ hatası, zaman aşımı, MEB'in imzasız 503 HTML'i dahil) → `failures++`, `failures ≥ 3` ise `Endpoints.Skip(ctx, u)` ve `failures = 0`; hata dön (`ErrPollStatus` + HTTP kodu). `Receive` kendisi beklemez/yeniden denemez.
+  - **`Send(ctx, envs)`:** `len(envs)` 1–32 değilse istek atmadan `ErrTooManyEvents`; her zarf `json.Marshal`; gövde `{"envelopes":[…]}` ≤ `MaxEventsBody`; `POST /v1/board/events` aynı imzayla; yalnız **204** + geçerli `X-TP-Server-Sig` (gövde boş) başarıdır. Hata sayımı ve `Skip` `Receive` ile aynı.
+  - **Geri çekilme (çağıran kullanır):** `func PollRetryDelay(attempt int, sample float64) time.Duration` — taban 1 sn, her denemede iki katı, en çok 30 sn; sonuç `taban × (0.8 + 0.4×sample)` (`enrollmentRetryDelay` ile aynı biçim).
+
+- **Yapma:**
+  - Zarfı yeniden bağlanmada kaybetmek; kuyruktan imleç onayı gelmeden silmek.
+  - Long-poll beklerken DB bağlantısı veya işlemi tutmak (`SetMaxOpenConns(1)`, denetim B-4) — `readQueue` beklemeden önce kapanır.
+  - Daemon'a bağlamak (`daemon.go`'daki `TODO(faz-1)` 1.5'te); telefon/lease/IPC işi.
+  - `contracts/`, `reqsign`, tekrar önbelleği, hız sınırı, `TP_POLL_HOLD` varsayılanı, uç nokta sırası veya enroll davranışını değiştirmek; yeni bağımlılık eklemek; WSS.
+  - Tek 503'ü kalıcı hata saymak; yola rastgele parça, önbellek kırıcı veya ek query eklemek.
+  - Zarf içeriğini, `args`'ı veya imzaları loglamak (yalnız `kind`, `seq` ve sayılar).
+  - İmza doğrulamasını testte veya üretimde atlayan bir seçenek eklemek.
+
+- **Kabul (hepsi test olarak, önce kırmızı):**
+  - Sunucu (`poll_test.go`, `PollHold` testte kısa verilebilir): (S1) 3 zarf → `cursor=0` poll'u sıralı 3 zarf ve `cursor:3`; imza sunucu açık anahtarıyla doğrulanır, gövdede tek bayt değişince doğrulanmaz. (S2) `cursor=3` poll'undan sonra kuyrukta kayıt yok. (S3) Boş kuyrukta yanıt `PollHold` dolunca `"envelopes":[]`. (S4) Bekleyen poll, `Enqueue`'den sonra < 150 ms içinde döner (`PollHold` 5 sn). (S5) Bir tahta beklerken başka tahtaya `Enqueue` < 500 ms'de biter (bağlantı tutulmuyor). (S6) `queue_seq`'ten büyük imleç → imzalı 409 `cursor_ahead`. (S7) Kuyruk boşaldıktan ve sunucu aynı DB ile yeniden açıldıktan sonra `seq` geri gitmez. (S8) `cursor` eksik, `-1`, `01`, `abc`, `9007199254740992`, iki kez → 400. (S9) 70 kayıt → 64 + 6. (S10) `Enqueue`: `ack` → `ErrBadEnvelope`; bilinmeyen tahta → `ErrUnknownBoard`; 1024 bekleyen + 1 → `ErrQueueFull`. (S11) Events: 2 geçerli `ack/state` → 204 + geçerli imza ve kaydedici sırasıyla alır; `intent`, 0 zarf, 33 zarf, bilinmeyen alan → 400 ve kaydedici boş. Mevcut imzasız/tekrar → 401 testleri değişmeden geçer.
+  - Tahta (`transport_test.go`, test imzalayıcısı olan sahte sunucu): (B1) İmleç dosyası ikinci `Receive`'den önce yazılır ve istek `cursor=<önceki>` taşır. (B2) İmzasız, yanlış anahtarlı veya gövdesi değişmiş yanıt → `ErrServerSignature`, imleç değişmez. (B3) 409 → imleç 0 ve dosyada 0. (B4) Birinci uç sürekli imzasız 503 HTML (sağlık 200), ikinci uç sağlam → 3. hatadan sonra `Current()` ikinci uç ve sonraki `Receive` zarfları alır. (B5) Bozuk imleç dosyası → 0 ve tek uyarı. (B6) `PollRetryDelay` 1/2/4/8/16/30/30 sn ve ±%20. (B7) `Send`: imzalı 204 → nil; 33 zarf → istek atılmadan `ErrTooManyEvents`.
+  - Uçtan uca (`internal/e2e/longpoll_test.go`, `package e2e`; üretim kodu `internal/board` ↛ `internal/server` kuralını bozmaz, yalnız bu test paketi ikisini de içe aktarır): gerçek `server.New` (geçici DB, `PollHold` 200 ms, aktivasyon kodu) + gerçek `board.Enroll`; araya istekleri sabit tohumlu rastgele ~%20 oranda kesen bir vekil (istek iletilmeden bağlantıyı kapatma **ve** iletip yanıtı yazmadan kapatma). **1000** `intent` zarfı 50'lik gruplarla kuyruğa girer; tüketici `Receive` döngüsü (hata sonrası 10 ms) hepsini **tam bir kez ve sırayla** alır, < 60 sn. Sonra aynı `StateDir` ile yeni `LongPoll` + 1 yeni zarf → yalnız o zarf gelir.
+  - `go test -race -count=1 ./internal/server/ ./internal/board/ ./internal/e2e/` temiz; Linux `go vet` (CGO_ENABLED=0) temiz; tam kapı **Hepsi geçti.**
+  - `docs/PROTOCOL.md` §7.1 ve `docs/SECURITY.md` §3 bu kartın sözleşmesini anlatır; §9'daki "poll, events 501 döner" cümlesi güncellenir.
 
 ### Adım 1.5 — IPC: etkin oturum politikası ve çerçeveler
 - **Oku:** `docs/SECURITY.md` §5, `docs/PROTOCOL.md` §8

@@ -6,39 +6,153 @@ Kuralın değişmesi gerekiyorsa önce bir ADR yaz (`docs/adr/`), kullanıcı on
 
 ---
 
-## DEVAM PROTOKOLÜ (önce bunu oku)
+## Language policy
 
-Kullanıcı **"TahtaPilot'a devam et"**, **"devam et"**, **"sıradaki adım"** veya benzerini söylediğinde soru sormadan aşağıdaki sırayı **birebir** uygula. Bir mesajda **tek kuyruk öğesi** yapılır, sonra durulur ve rapor verilir.
+| What | Language |
+|---|---|
+| Agent-governance sections of this file (the English sections below), the ChatGPT prompt block in `docs/CODEX-PROMPT.md` | English |
+| `docs/STATUS.md`, `docs/ROADMAP.md`, `docs/PROPOSALS.md`, `docs/QUEUE-ADDITIONS.md`, all other `docs/` (§9) | **Turkish** (technical terms may stay English) |
+| **Every reply/report to the user in chat** | **Turkish — always** |
+| Product text shown on the board or the phone | **Turkish**, only in `packages/theme/src/strings.ts` (§7) |
+| Code identifiers, comments, log messages, error codes, test names, commit messages | English (§9) |
 
-**Depo bilgisi**
+---
+
+## PERMANENT USER-APPROVED AGENT PROMPT (2026-10-27)
+
+The user decided (2026-10-27, after Kapı 0) that TahtaPilot works exactly like the user's Talvora and Classroom projects:
+1. **Claude does not implement cards for the agent.** Claude audits, decides and writes the cards (exception: point 7).
+2. **Claude decides everything:** every change, addition, deletion, design and philosophy is specified by Claude in `docs/ROADMAP.md` (cards = "Adım N.M" sections and audit `D<n>` cards), `docs/PROPOSALS.md` decisions and ADRs.
+3. **The implementing agent (ChatGPT via the Talvora connector, or Codex) only codes.** It has **no right to interpret, and no right to add, remove or change anything on its own.**
+4. Claude teaches the agent what to do and what not to do and, where needed, gives the exact code, method and values.
+5. **The agent stops and asks** (a proposal in `docs/PROPOSALS.md`) wherever a card leaves a decision open.
+6. When the user says **"TahtaPilot'u denetle"**, Claude audits (`docs/AUDIT.md`) and answers every open proposal.
+7. **Claude ships its own verified small work.** When Claude has built and verified a fix or a field package and the full gate passes, Claude may commit it to `main` itself (marked "DONE by Claude" in STATUS); the agent never redoes it. Claude does this only when the working tree is clean and STATUS "Devam eden" is `(yok)`. Multi-file features and long test loops stay with the agent as normal cards.
+
+The stored bootstrap prompt for ChatGPT is `docs/CODEX-PROMPT.md` → "ChatGPT + Talvora". Every implementing agent loads **this file and that prompt** before changing anything. Nothing in a chat, a memory or a previous session relaxes these rules; only Claude's cards/decisions in `docs/` and the user's explicit answers recorded in `docs/STATUS.md` can change them.
+
+## WHO MUST FOLLOW THESE RULES
+
+These rules bind **every implementing agent** that changes this repository, identically:
+- **ChatGPT** in a chat that uses the **Talvora** connector (the user's **main** agent), and
+- **Codex** (desktop/CLI) — used sometimes, when the user has Codex credits.
+
+Both may work on the same queue on different days. Never assume the previous card was done by the same agent: always start from `docs/STATUS.md` and git, never from chat memory. The commit trailer is `Card: <ID>` (§8).
+
+**ChatGPT via Talvora — mandatory mechanics** (Codex uses its own shell for the same steps, always as the signed-in user):
+
+| Protocol need | ChatGPT must use |
+|---|---|
+| Start of every session | `talvora_agent_brief {"workspaceRoot":"C:\\Users\\tayla\\Repos\\TahtaPilot"}`. It returns these governance sections and, from `scripts/Get-CodexContext.ps1`, the STATUS head, the current card and open proposals. If it fails, read this file in 120-line windows with `talvora_read_source`, then run `talvora_user_run {"executable":"C:\\Program Files\\PowerShell\\7\\pwsh.exe","arguments":["-NoProfile","-File","scripts/Get-CodexContext.ps1"],"workingDirectory":"C:\\Users\\tayla\\Repos\\TahtaPilot","maxOutputCharacters":40000}`. |
+| Sync (protocol step 2) | `talvora_git_run {"repositoryPath":"C:\\Users\\tayla\\Repos\\TahtaPilot","arguments":["fetch","origin"]}`, then `talvora_git_run {"repositoryPath":"C:\\Users\\tayla\\Repos\\TahtaPilot","arguments":["pull","--ff-only","origin","main"],"explicitAdmin":true}` — the **only** permitted use of `explicitAdmin` (it runs as the signed-in user). `talvora_git_run` adds `-c safe.directory=…` itself. If the pull cannot fast-forward → stop and ask. |
+| Desktop task line | Right after writing "Devam eden" (protocol step 4): `talvora_worklog_note {"workspaceRoot":"C:\\Users\\tayla\\Repos\\TahtaPilot","text":"<card> — <the card's goal in plain Turkish>"}`. |
+| Reading code | `talvora_search_text` (narrow `root`, `maxMatches` ≤ 50), then `talvora_read_source` with a line window (≤ 120 lines). Never read whole large files. |
+| Editing source/docs | `talvora_apply_patch` only (read revisions first with `talvora_read_source`); every call passes `purpose` = one plain Turkish line. Never `talvora_write_text`, `talvora_replace_text`, `talvora_append_text`, `talvora_write_bytes` or PowerShell for repository files. |
+| Install dependencies | `talvora_user_run {"executable":"C:\\ProgramData\\chocolatey\\bin\\pnpm.exe","arguments":["install","--frozen-lockfile"],"workingDirectory":"C:\\Users\\tayla\\Repos\\TahtaPilot","timeoutSeconds":110}` — only when `node_modules` is missing. |
+| One Go package | `talvora_user_run {"executable":"C:\\Program Files\\Go\\bin\\go.exe","arguments":["test","-count=1","./internal/<pkg>/"],"workingDirectory":"C:\\Users\\tayla\\Repos\\TahtaPilot","timeoutSeconds":110}`. Race: add `"-race"` only if the card asks. One test: add `"-run","^TestName$"`. |
+| Linux build check | `talvora_user_run {"executable":"C:\\Program Files\\Go\\bin\\go.exe","arguments":["vet","./..."],"environment":{"GOOS":"linux","GOARCH":"amd64","CGO_ENABLED":"0"},"workingDirectory":"C:\\Users\\tayla\\Repos\\TahtaPilot","timeoutSeconds":110}`. |
+| One TS test file | `talvora_user_run {"executable":"C:\\ProgramData\\chocolatey\\bin\\pnpm.exe","arguments":["exec","vitest","run","<path>"],"workingDirectory":"C:\\Users\\tayla\\Repos\\TahtaPilot","timeoutSeconds":110}`. |
+| Fast gate (inner loop) | `talvora_user_run {"executable":"C:\\Program Files\\nodejs\\node.exe","arguments":["scripts/check.mjs","--fast"],"workingDirectory":"C:\\Users\\tayla\\Repos\\TahtaPilot","timeoutSeconds":110,"maxOutputCharacters":6000}`. |
+| Full gate (§7, once per card) | same call without `"--fast"` — last line must be `Hepsi geçti.` If it is cut off by the ~120 s connector limit, run it with the two-step background technique of the next row. |
+| Long commands (> 100 s) | **(1)** `talvora_user_process_start {"executable":"C:\\Program Files\\Git\\bin\\bash.exe","arguments":["-c","mkdir -p var/agent && <command> < /dev/null > var/agent/last.log 2>&1; echo \"EXIT:$?\" >> var/agent/last.log"],"workingDirectory":"C:\\Users\\tayla\\Repos\\TahtaPilot","visible":false}` **(2)** repeat until the output has `EXIT:` (≤ 10 times): `talvora_user_run {"executable":"C:\\Program Files\\Git\\bin\\bash.exe","arguments":["-c","for i in $(seq 1 18); do grep -q '^EXIT:' var/agent/last.log 2>/dev/null && break; sleep 5; done; tail -n 25 var/agent/last.log"],"workingDirectory":"C:\\Users\\tayla\\Repos\\TahtaPilot","timeoutSeconds":100}`. `var/` is git-ignored. One background job at a time. |
+| Git status/diff/log | `talvora_git_status`, `talvora_git_diff`, `talvora_git_log` with small limits. |
+| Commit / push | `talvora_git_run` only (Talvora delivery gate + work contract `.talvora/work-contract.json`). (1) `{"arguments":["add","--","<path1>","<path2>","…"]}` — every changed path by name, never `add -A`/`add .`, always including `docs/STATUS.md`; (2) `{"arguments":["commit","-m","<subject>","-m","<body>\n\nCard: <ID>"]}` — `Card: <ID>` is the **last line**, exactly once; never `--amend`; (3) `{"arguments":["push","origin","main"]}` then `{"arguments":["push","github","main"],"timeoutSeconds":60}`. If the **github** push times out or asks for credentials, do not retry more than once: write `GitHub yansısı bekliyor: <sha>` under STATUS "Claude için bulgular" in the next commit and continue (Claude syncs the mirror). Never commit or push through `talvora_user_run`/`talvora_run_*`. If the push is refused for evidence, refresh the evidence correctly (DELIVERY EVIDENCE) — never fake it. |
+| Revert partial work | `talvora_git_diff`, then `talvora_apply_patch` restoring the previous content (`*** Delete File` for files the card created). Never `git restore/checkout/reset/clean/stash`. |
+| Docker / `.deb` / field packages | Only when a card names them; always through the long-command technique. Never send anything to the user's e-mail or the school. |
+| Infrastructure (VPS, Cloudflare, Gitea/GitHub settings) | **Read-only** (§6.18). Never `talvora_hostinger_*` write tools, SSH writes, `wrangler deploy`, DNS/Tunnel changes. |
+| A tool call is refused or returns nothing | Retry the identical call **once**, alone (never two run/git calls in parallel). If it fails again, quote the exact error text, then follow REPORTING TO CLAUDE. Never describe a failure as an "OpenAI security block" unless the error text says so. |
+| Report to the user | Turkish, short (protocol step 10). |
+
+ChatGPT must never use `talvora_codex_*` or `talvora_claude_*` in this repository — not for card work and not to "notify Claude".
+
+## EXECUTION MANDATE — the agent implements, Claude decides (binding, highest priority)
+
+This section overrides any other wording in this file or in `docs/` that seems to leave room for the agent's own judgement.
+
+**Scope**
+1. Work only on the current queue card. No "while I'm here" fixes, refactors, renames, reformatting, file moves, comment rewrites, dependency bumps or test rewrites outside the card's **Dosyalar** list. If another file must change for the card to work, change the minimum and list it in the Günlük with the reason. Wiring a value the card asks for, registering a new test, or adding a route the card's endpoint needs is a supporting change, not a proposal.
+2. Do not start work that is not a card. Things you notice go to STATUS → "Claude için bulgular" (one line each: file:line + what you saw). Do not fix them.
+3. Do not add, remove or upgrade packages, tools, endpoints, settings, files or services unless the card names them (§3 allowlist still applies).
+4. **One card = one commit.** A follow-up fix to an already committed card is not a second commit with the same id: write it into "Claude için bulgular".
+5. **Baseline repair (`B<n>`).** If the starting gate is red for a reason no card covers, the agent may create one `B<n>` card: the smallest change that turns the gate green, logged with evidence. If that would change behaviour, design or a safety mechanism → proposal and stop.
+
+**Decisions**
+6. Where a card prescribes values, names, code shape, algorithm, order or Turkish text, use exactly that. **"Tam uygulama" / "Exact implementation" blocks are literal:** copy code and strings character for character (only whitespace may adapt). Permitted deviations: (a) a compile/runtime error caused by an exact API detail — fix the minimum and quote the error in the Günlük; (b) the file changed since the card was written — proposal quoting both.
+7. If a card is ambiguous, contradicts the code, contradicts current upstream docs, or cannot meet its **Kabul** as written: **do not choose yourself.** Write `P-<n>` in `docs/PROPOSALS.md` (template there), mark the card `[?] Claude bekleniyor: P-<n>` in STATUS, **revert all partial work of that card**, and continue with the next `[ ]` card. A safety mechanism (signature, replay cache, rate limit, validation, peer policy, test, guard) may never be weakened, bypassed or given a fallback without a proposal.
+8. Context7/vendor docs are used to **verify** the prescribed approach and fill exact API names — never to replace it.
+9. Everything visible on the board or phone (layout, colours, sizes, icons, motion, Turkish wording, states) comes only from the card, `packages/theme`, `packages/assets` (D10) or a decided proposal. Never invent a visual, string or behaviour. ChatGPT cannot open the Tauri shell or a phone: for cards whose **Kabul** needs a visual check, do all automated parts and mark the card `[~] görsel kontrol bekliyor (Claude)`.
+10. Field acceptance on a real ETAP board is never claimed by the agent (§5): mark `[~]` and add a line to "Kullanıcı kuyruğu".
+
+Violations found in Claude's audits become `D<n>` cards that revert the unrequested change.
+
+### DELIVERY EVIDENCE (Context7 + Awwwards)
+
+`talvora_git_run` refuses every push unless two fresh evidence files exist (Talvora `ProjectDeliveryGate`; `verifiedAtUtc` ≤ 14 days old, not in the future). TahtaPilot keeps them for **every** agent:
+- **`.context7/verification.json`** — before relying on a library, standard-library package, CLI or protocol detail (Go `net/http`, `crypto/ed25519`, `database/sql`, modernc SQLite, Tauri, Vite, Vitest, cloudflared…), look up the current official docs (Context7 if available) and record it:
+  ```json
+  { "schemaVersion": 1, "verifiedAtUtc": "2026-10-27T12:00:00Z",
+    "scope": "<card>: <what was verified>",
+    "libraries": [ { "libraryId": "/golang/go", "verified": "2026-10-27 <card>: <API point> Source: <official URL>" } ],
+    "vendorSources": [ "2026-10-27 <card>: <official page confirmed> <URL>" ] }
+  ```
+  `libraryId` is the canonical Context7 `/org/project` id. If Context7 is not available in the chat, `verified` says `Context7 not available in this ChatGPT session; checked <official URL> instead`. Never write an entry for something you did not look up.
+- **`.talvora/awwwards-verification.json`** — must also be fresh. TahtaPilot's visuals are fixed (D10), so for every card: `"sourceUrl":"https://www.awwwards.com/"`, `"references":["https://www.awwwards.com/"]`, `"scope":"<card>: non-UI"` (or the visible element), and one `designDecisions` line `"<card>: implements ROADMAP <card> exactly; visuals come only from packages/assets (D10); nothing taken from Awwwards."`.
+- Both files are refreshed in the same commit as the card; no secrets, no personal data.
+
+### REPORTING TO CLAUDE
+
+Claude is reached **only through files in this repository**; Claude reads them when the user says "TahtaPilot'u denetle". There is no other channel.
+1. **What:** every open decision in a card (rule 7) and every **operational blocker** you cannot clear inside these rules (a tool that still fails after the one retry, a permission/environment problem, a gate you cannot run).
+2. **How:** write `P-<n>` in `docs/PROPOSALS.md` with evidence (exact error text, command, file:line, what was ruled out) and 1–3 options; record it in STATUS; commit `docs: proposal P-<n>` with the trailer `Card: P-<n>` (evidence timestamps refreshed, scope `P-<n>: proposal only`) and push.
+3. **Then** tell the user in Turkish: "Bunu Claude'a P-<n> olarak bildirdim. Claude'a «TahtaPilot'u denetle» demeniz yeterli." Continue with the next `[ ]` card unless the proposal blocks every card — then stop.
+4. "Claude'a bildir / sor / danış" from the user means exactly this section. Never use `talvora_claude_*`, `talvora_codex_*` or any other tool or chat to contact Claude.
+5. Do not keep investigating a blocker beyond collecting read-only evidence. Claude decides the fix.
+
+## QUEUE ADDITIONS
+
+Before selecting an item (protocol step 4), if `docs/QUEUE-ADDITIONS.md` has entries under "## Bekleyen", insert each queue line into `docs/STATUS.md` → "Ajan kuyruğu" exactly at the position it names, move the entry to "## Uygulanan" with the date, and include both files in the next card's commit. Do not change the wording.
+
+---
+
+## CONTINUE PROTOCOL (DEVAM PROTOKOLÜ — read this before anything else)
+
+When the user says **"TahtaPilot'a devam et"**, **"devam et"**, **"sıradaki adım"** or similar — in a ChatGPT chat with Talvora **or** in Codex — execute the sequence below **exactly**, without asking the user questions (questions for Claude go to `docs/PROPOSALS.md`). **One queue item per message**, then stop and report.
+
+**Repository facts**
 
 | | |
 |---|---|
-| Yerel klasör | `C:\Users\tayla\Repos\TahtaPilot` |
-| `origin` (ana) | Yerel Gitea: `http://127.0.0.1:3000/taylan/TahtaPilot.git` |
-| `github` (yansı) | `https://github.com/bingoweb/TahtaPilot.git` (private) |
-| Dal | `main` (çalışma). `legacy/v0.1` ve `v0.1-legacy` etiketi eski sürümdür; **dokunma**. |
-| Commit kimliği | Repo yerel ayarı: `Taylan Soylu <6751394+bingoweb@users.noreply.github.com>`. Değiştirme (GitHub gizli e-posta korumasına takılır). |
+| Local folder | `C:\Users\tayla\Repos\TahtaPilot` |
+| `origin` (main) | Local Gitea `http://127.0.0.1:3000/taylan/TahtaPilot.git` |
+| `github` (mirror) | `https://github.com/bingoweb/TahtaPilot.git` (private) |
+| Branch | `main` only. `legacy/v0.1` and the `v0.1-legacy` tag are the old version — **never touch**. No new branches. |
+| Commit identity | Repo-local `Taylan Soylu <6751394+bingoweb@users.noreply.github.com>`. Do not change it (GitHub e-mail privacy). |
+| Package manager | **pnpm only** (§3). Go 1.26+ (local 1.27), Rust stable, Node 26. |
+| Live server | `https://tahtapilot.taylansoylu.tech` (Tunnel) and `https://tahtapilot-edge.taylansoylu.workers.dev` (Worker). Read-only for the agent (§6.18). |
 
-**Sıra**
+**Sequence**
+1. **Location:** work only in the folder above.
+2. **Sync:** fetch + `pull --ff-only` (ChatGPT: the "Sync" row). Dirty working tree: read STATUS "Devam eden"; if the changes belong to that item, **continue it**; otherwise delete nothing, **stop and ask**. Never `--force`, `reset --hard`, `rebase`.
+3. **Environment:** `node_modules` missing → install. Then the fast gate. Red at the start → this message's task is a `B<n>` baseline repair or a proposal (rule 5), not the queue.
+4. **Select:** apply QUEUE ADDITIONS; read "## Kararlaştırılan" in `docs/PROPOSALS.md` for the card; then the "Devam eden" item if set, otherwise the first `[ ]` in STATUS → "Ajan kuyruğu" (skip `[?]` and `[~]`). Write "Devam eden: <item>" in STATUS (ChatGPT: then `talvora_worklog_note`).
+5. **Implement:** the card's **Oku / Dosyalar / Yap / Yapma / Tam uygulama / Kabul** in `docs/ROADMAP.md`, under the EXECUTION MANDATE. **Test first (red), then code (green).** Verify APIs first (DELIVERY EVIDENCE).
+6. **Verify:** full gate → last line **`Hepsi geçti.`**; plus every extra command the card's Kabul names (e.g. Linux vet, `-race`). Refresh both evidence files.
+7. **Record:** STATUS item `[x]` (`[~]` + a "Kullanıcı kuyruğu" line if field evidence is needed; `[~] görsel kontrol bekliyor (Claude)` for visual checks), evidence in "Günlük" (newest on top, Turkish, ≤ 8 lines), "Devam eden: (yok)". Tick the card in ROADMAP.
+8. **Commit:** exactly one commit, §8 format, last line `Card: <ID>` (`Card: 1.4`).
+9. **Push:** origin, then github (ChatGPT: "Commit / push" row). Never force-push.
+10. **Report (Turkish, short):** item done · changed files · gate last line and test counts · push status (both remotes) · next queue item · what the user must do (if anything).
 
-1. **Konum:** Çalışma klasörü yukarıdaki değilse oraya geç.
-2. **Senkron:** `git fetch origin` ve `git fetch github`.
-   - Çalışma ağacı kirliyse: `docs/STATUS.md` → "Devam eden" satırına bak. Değişiklikler oradaki öğeye aitse o öğeye **devam et**; değilse hiçbir şeyi silme, **dur ve sor**.
-   - `git pull --ff-only origin main`. Hızlı ileri alınamıyorsa veya `github/main` ile `origin/main` ayrışmışsa **dur ve sor**. Asla `--force`, `reset --hard`, `rebase` yapma.
-3. **Ortam:** `node_modules` yoksa `pnpm install`. Sonra `pnpm check --fast`. Başlangıçta kırmızıysa bu mesajın görevi onu düzeltmektir (kuyruğa dokunma).
-4. **Seç:** `docs/STATUS.md` → **"Ajan kuyruğu"**ndaki ilk `[ ]` öğe. Önce STATUS'ta "Devam eden: <öğe>" satırını yaz.
-5. **Uygula:** `docs/ROADMAP.md`'de o adımın **Dosyalar / Yap / Yapma / Varlıklar / Kabul** maddelerine birebir uy. Önce test, sonra kod.
-6. **Doğrula:** tam `pnpm check` → son satır "Hepsi geçti." olmalı.
-7. **Kaydet:** STATUS'ta öğeyi `[x]` (sahada kanıt gerekiyorsa `[~]` + "Kullanıcı kuyruğu"na iş ekle), kanıtı Günlük'e yaz, "Devam eden" satırını temizle. ROADMAP'te adımın kutusunu işaretle.
-8. **Commit:** tek commit, §8 biçimiyle.
-9. **Push:** `git push origin main`, ardından `git push github main`. (Kullanıcının kalıcı onayı var: her tamamlanan öğeden sonra iki remote'a push.) Asla zorla push. Hata olursa bir kez dene, olmazsa raporda yaz.
-10. **Rapor (Türkçe, kısa):** yapılan öğe · değişen dosyalar · `pnpm check` sonucu · push durumu · sıradaki kuyruk öğesi · kullanıcıdan beklenen (varsa).
+**Stop conditions** (report in Turkish and wait): the agent queue is empty (list "Kullanıcı kuyruğu"); every remaining card is `[?]` (tell the user to say "TahtaPilot'u denetle"); the next card starts a new phase whose gate the user has not approved; a decision touches an invariant (§2); a blocking proposal was just written.
 
-**Durma koşulları** (raporla ve bekle):
-- Ajan kuyruğu boş: kalan her şey kullanıcı işi veya kapı onayı. Raporda kullanıcı kuyruğunu madde madde ver.
-- Bir sonraki iş yeni faza geçiyor ve kapı kullanıcı tarafından onaylanmadı.
-- Bir değişmez kararı (§2) etkileyen bir durum çıktı.
+## TOKEN ECONOMY
+
+1. **The card, not the roadmap.** Never open all of `docs/ROADMAP.md`. `talvora_agent_brief` already prints the current card; otherwise `pwsh -File scripts/Get-CodexContext.ps1 -Card 1.4`.
+2. **STATUS without the Günlük history:** read up to `## Günlük` plus the newest entry only.
+3. **This file once per session.** Do not re-read it between steps of the same card.
+4. **Locate before you read:** `talvora_search_text`, then a ≤ 120-line window. Never open `pnpm-lock.yaml`, `go.sum`, `Cargo.lock`, `node_modules/`, `dist/`, `target/`, binaries.
+5. **Inner loop = one package / one test file**; the full gate once per card, at the end. Read only the tail of long outputs.
+6. **Write short:** Günlük entry ≤ 8 lines, commit body ≤ 6 lines, report = the 6 items of protocol step 10.
+7. If the same failing approach is about to be tried a third time, stop and write a proposal.
 
 ---
 
@@ -168,13 +282,13 @@ docs/                    Mimari, protokol, güvenlik, UX, yol haritası, durum, 
 8. Başarısız komutu "başarılı" gösterme. Telefon UI'ı yalnız `ack.ok=true` ve gelen `state` ile güncellenir (iyimser güncelleme yalnız `docs/PROTOCOL.md` §6'daki niyetlerde).
 9. `legacy/v0.1` dalındaki .NET/Avalonia koduna geri dönme veya ondan kopyalama. Kural ve test fikirleri `docs/` içinde zaten taşındı.
 10. Gizli anahtar, token, `.env` dosyası commit etme. Örnek yapılandırma `*.example` adıyla.
-11. Force push, tarih yeniden yazma, `reset --hard`, dal silme yapma. Normal push yalnız DEVAM PROTOKOLÜ madde 9'daki gibi.
+11. Force push, tarih yeniden yazma, `reset --hard`, dal silme yapma. Normal push yalnız CONTINUE PROTOCOL adım 9'daki gibi.
 12. Tahtanın Cloudflare dışında bir hosta (GitHub, npm, CDN, Google Fonts, harita, analitik) bağlanmasını gerektiren bir şey ekleme. Tahta tarafındaki tüm varlıklar (font, pdf.js worker, ikon) pakete gömülür.
 13. TLS sertifika pinning veya özel CA doğrulaması ekleme; sistem güven deposunu kullan (MEB kök sertifikası orada).
 14. Edge Worker'a mantık ekleme (bkz. §3 Cloudflare).
 15. **Koruma altındaki dosyalar**ı kullanıcı açıkça istemedikçe değiştirme: `AGENTS.md`, `docs/adr/*`, `docs/AUDIT.md`, `scripts/guards.mjs`, `scripts/check.mjs`, `scripts/audit.mjs`, `scripts/validate-contracts.mjs`, `packages/assets/{icons,illustrations,brand,animations}/*`, `packages/assets/src/assets.test.ts`, `contracts/fixtures/invalid/*`. Bir kural seni engelliyorsa kuralı gevşetme; dur ve `docs/STATUS.md` → "Açık sorular"a yaz.
 16. `audit/*` git etiketlerini oluşturma, taşıma, silme. Bunlar dış denetçinin işaretleridir (`docs/AUDIT.md`).
-17. Repo içindeki komutları (pnpm, git, go, cargo, node) **yalnız kendi masaüstü kullanıcı oturumunda** çalıştır. SYSTEM veya bir hizmet hesabıyla çalışan araçlar (ör. Talvora MCP'nin komut çalıştırma araçları, zamanlanmış görevler) üzerinden çalıştırma: dosya sahipliği ve izinler bozulur (denetim 2026-10-17-02).
+17. Repo içindeki komutları (pnpm, go, cargo, node) **yalnız masaüstü kullanıcısı olarak** çalıştır. Talvora'da bu `talvora_user_run` / `talvora_user_process_start` demektir (oturum açmış kullanıcı olarak çalışır). SYSTEM/LocalSystem ile çalışan araçlar (`talvora_run_powershell`, `talvora_run_process`, zamanlanmış görevler) repo komutu için yasaktır: dosya sahipliği ve izinler bozulur (denetim 2026-10-17-02). Git yalnız `talvora_git_run` ile (WHO MUST FOLLOW THESE RULES); `git` "dubious ownership" derse küresel ayarı değiştirme, `-c safe.directory=C:/Users/tayla/Repos/TahtaPilot` kullan.
 18. **Altyapı yalnız okunur.** VPS, Cloudflare (Tunnel, DNS, Worker), Hostinger, Gitea/GitHub ayarları gibi altyapıyı Talvora veya başka araçla **okuyabilirsin**; **değiştiremezsin**: servis başlatma/durdurma, dosya yazma, DNS/Tunnel/Worker değişikliği, dağıtım (deploy), kullanıcı/anahtar oluşturma yok. Değişiklik gerekiyorsa hazırlık dosyasını repoya yaz ve `docs/STATUS.md` → "Kullanıcı kuyruğu"na tek satır ekle (kullanıcı kararı, denetim 2026-10-17-03).
 19. **Saha testleri tek tık.** Kullanıcıya verilen her saha testi tek uygulamada, tek düğmeyle çalışır ve sonucu otomatik tek rapora yazar. Terminal komutu, ayar/URL/token girişi, örnek dosya hazırlatma veya elle doldurulacak belge isteme; yeni testler mevcut saha merkezine eklenir (kullanıcı kararı, ROADMAP Adım 0.8).
 
@@ -197,6 +311,7 @@ Bir iş ancak şunların hepsi doğruysa bitmiştir:
 - Conventional Commits: `feat(scope): ...`, `fix(scope): ...`, `docs: ...`, `test: ...`, `chore: ...`.
 - Scope: `server`, `board`, `protocol`, `core`, `scenes`, `theme`, `kumanda`, `sahne`, `packaging`, `docs`.
 - Bir commit tek mantıksal değişiklik. Biçim + davranış değişikliğini karıştırma.
+- Uygulayıcı ajanın commit'inde mesajın **son satırı** tam bir kez `Card: <ID>` olur (`Card: 1.4`, `Card: D5`, `Card: B1`, öneri için `Card: P-3`); ondan sonra hiçbir satır (ör. `Co-Authored-By`) gelmez — Talvora iş sözleşmesi (`.talvora/work-contract.json`) aksi halde commit'i reddeder. Mesaj `-m`/`-F` ile verilir, editör açılmaz, `--amend` yok. Kart commit'i `docs/STATUS.md`'yi de içerir.
 - Faz kapısı geçildiğinde: `git tag faz-N-tamam`.
 
 ---
@@ -212,20 +327,18 @@ Bir iş ancak şunların hepsi doğruysa bitmiştir:
 ## 10. Emin değilsen
 
 1. İlgili `docs/` belgesine bak.
-2. Hâlâ belirsizse en küçük, geri alınabilir seçimi yap ve `docs/STATUS.md` → "Açık sorular" altına yaz.
+2. Hâlâ belirsizse **seçim yapma**: `docs/PROPOSALS.md`'ye öneri yaz, kartı `[?]` işaretle, kısmi işi geri al ve sonraki karta geç (EXECUTION MANDATE kural 7).
 3. Bir değişmez kararı (§2) etkiliyorsa **dur ve kullanıcıya sor**.
 
 ---
 
-## 11. Codex ile çalışma
+## 11. Uygulayıcı ajanlar (ChatGPT + Talvora, Codex)
 
-Bu repo **OpenAI Codex** ile geliştirilir. Codex bu dosyayı otomatik okur; aşağıdakiler ona özeldir.
+Bu repo **ChatGPT (Talvora bağlantısıyla)** ve zaman zaman **OpenAI Codex** ile geliştirilir; Claude kararları verir, kartları yazar ve denetler (PERMANENT USER-APPROVED AGENT PROMPT). Bağlayıcı kurallar yukarıdaki İngilizce bölümlerdedir; burada yalnız iki ajana ortak hatırlatmalar var:
 
-1. **Bir görev = bir yol haritası adımı.** Görev metni "Adım 1.4" gibi bir adım adı vermiyorsa `docs/STATUS.md` → "Sıradaki adım"ı al. İki adımı tek görevde birleştirme.
-2. **Görev başında** yalnız şunları oku: bu dosya, `docs/STATUS.md`, `docs/ROADMAP.md`'de o adımın bölümü ve adımın "Oku" listesi. Bütün `docs/` klasörünü okumaya çalışma.
-3. **Döngü içinde** `pnpm check --fast`; görevi bitirmeden önce tam `pnpm check`. Çıktının son satırı "Hepsi geçti." değilse görev bitmemiştir.
-4. **Ağ kısıtı:** Codex ortamında ağ kapalı olabilir. Bağımlılık eklemek gerekiyorsa ve ağ yoksa dur, `docs/STATUS.md` → "Açık sorular"a hangi paketin neden gerektiğini yaz; uydurma sürüm numarası yazma.
-5. **Platform:** Geliştirme makinesi Windows'tur, hedef Pardus (Linux). Linux'a özel kod `_linux.go` dosyalarında; `GOOS=linux go vet ./...` ile de derlendiğini doğrula.
-6. **Saha işleri:** VPS, Cloudflare, gerçek tahta gerektiren her **değişiklik** kullanıcıya aittir (okuma serbest, §6.18). Hazırlık dosyalarını yaz, kullanıcıya tek tıklık iş bırak (§6.19), adımı `[~]` işaretle.
-7. **Bitirirken yanıtın:** hangi adım, değişen dosyalar, `pnpm check` sonucu, `docs/STATUS.md`'de yazdığın sıradaki adım. Kısa.
-8. **Git:** adım başına tek commit (§8); push DEVAM PROTOKOLÜ madde 9'a göre.
+1. **Bir mesaj = bir kart.** Kart `docs/STATUS.md` → "Ajan kuyruğu"ndaki ilk `[ ]`; ayrıntısı `docs/ROADMAP.md`'de o adımın bölümü. İki kartı birleştirme.
+2. **Döngü içinde** hızlı kapı (`check.mjs --fast`); kartı bitirmeden önce tam kapı. Son satır "Hepsi geçti." değilse kart bitmemiştir.
+3. **Ağ/bağımlılık:** bağımlılık eklemek kartta yazmıyorsa yapma (§3); gerekiyorsa öneri yaz, uydurma sürüm numarası yazma.
+4. **Platform:** geliştirme makinesi Windows, hedef Pardus (Linux). Linux'a özel kod `_linux.go` dosyalarında; Linux için `go vet` (WHO MUST FOLLOW THESE RULES → "Linux build check") geçmeli.
+5. **Saha ve altyapı işleri** kullanıcıya veya Claude'a aittir (§5, §6.18, §6.19): hazırlık dosyasını yaz, kartı `[~]` işaretle, "Kullanıcı kuyruğu"na tek satır ekle.
+6. **Ajanın mesajı Claude'a ulaşmaz;** Claude yalnız repodaki dosyaları okur (REPORTING TO CLAUDE). Açık karar → `docs/PROPOSALS.md`.

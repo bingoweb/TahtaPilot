@@ -1,0 +1,7 @@
+{
+  "schemaVersion": 1,
+  "statusFile": "docs/STATUS.md",
+  "cardTrailer": "Card",
+  "legacyCardTrailers": [],
+  "auditTagPrefix": "audit/"
+}
