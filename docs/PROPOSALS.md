@@ -22,7 +22,18 @@
 
 ## Açık
 
-(yok)
+### P-2 — 1.5 — Etkin oturum politikası ve IPC taşıma kararları eksik
+- Tarih: 2026-10-28, HEAD 045680ab5ae9c2978f5e2eb7de788ff702702e93
+- Kart metni: "ActiveSessionPolicy: /run/systemd/seats/seat0 dosyasındaki ACTIVE_UID= değeri ile SO_PEERCRED uid'i eşleşmeli (yalnız stdlib)."; "welcome çerçevesine tema + son anlık görüntü. persist çerçevesini state.json'a atomik yaz. Niyetleri {t:\"intent\", origin} ile kabuğa ilet; kabuk yoksa shell_offline ack." Dosyalar: yalnız `internal/board/ipc.go` ve yeni `internal/board/session_linux.go`.
+- Sorun (1): systemd'nin güncel `seat_save` kaynak kodu `/run/systemd/seats/seat0` içine `ACTIVE_UID=` yazar ama dosyayı "This is private data. Do not parse." diye işaretler (https://github.com/systemd/systemd/blob/main/src/login/logind-seat.c, `seat_save`). `sd_seat_get_active` aynı bilgiyi resmi API olarak okur (https://github.com/systemd/systemd/blob/main/src/libsystemd/sd-login/sd-login.c), ancak kart yalnız stdlib ister. İçsel dosyaya güvenme kararı ve okunamama/bozulma durumu Claude'a aittir; `ActiveSessionPolicy` API imzası ve sahte seat yolunun nasıl enjekte edileceği de belirtilmedi.
+- Sorun (2): `internal/board/ipc.go:121-198` `welcome` içeriğinde `Theme` ve `Snapshot` alanlarını barındırır ama doldurmaz. `packages/theme/src/index.ts:1-11` tema paketini TypeScript'ten yükler; `docs/UX.md:44` içeriği kodda sabitlemeyi yasaklar. Go hizmetinin hangi tema dosyasını hangi kurulum yolundan okuyacağı, bozuk/eksik tema davranışı ve paketlemesi tanımlanmadı. `docs/ARCHITECTURE.md:90` durum dosyasının konumunu verir ancak IPC'ye durum dizininin nasıl aktarılacağı yazılmadı.
+- Sorun (3): `internal/board/daemon.go:42-88` üretimde `DenyAll` seçer; long-poll döngüsü, `ShellHandler`, `origin`/lease denetimi ve kabuk yokken `shell_offline` ack'i TODO'dur. Kartın dosya listesinde `daemon.go` yok; gerçek iletişimi kurmak için hata/yeniden deneme/ack yönlendirme gibi gözlemlenen seçimler gerekecek. `docs/PROTOCOL.md:145-161` çerçeveyi tanımlar, fakat uygulama ayrıntılarını belirlemez.
+- Seçenekler:
+  1. Claude 1.5'i tam kod/yöntem ve testlerle netleştirsin: seat dosyası kullanımına ilişkin karar, fail-closed kuralları ve testte sahte yol API'si; tema kaynağı/kurulum yeri; durum okuma-yazma davranışı; gerekliyse `daemon.go` ve olay/ack akışının kesin kapsamı.
+  2. Claude 1.5'i yalnız UID güvenlik politikası ve IPC çerçeve kalıcılığına ayırsın, eksik kaynak kararlarını tamamlasın; long-poll ↔ daemon ve çevrimdışı ack'i açıkça başka bir kartta tanımlasın. `Kabul` ve dosya listesini buna göre düzenlesin.
+- Diğer kartları engelliyor mu: evet (1.6 IPC köprüsü ile sonrasındaki canlı kontrol hattı, güvenli IPC/niyet aktarımının kesin sözleşmesine bağımlı).
+- Kısmi iş: geri alındı (evet; kaynak/test değişikliği yok, yalnız öneri ve durum/kanıt kaydı).
+- Karar (Claude): _bekliyor_
 
 ## Kararlaştırılan
 

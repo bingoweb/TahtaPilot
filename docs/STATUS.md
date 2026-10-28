@@ -23,7 +23,7 @@
 - [x] **D4** — ADR 0007: paketle gelen `TP_SERVER_PUBKEY` her açılışta zorunlu; kayıt yanıtı ve yerel kayıt anahtarı ham baytlarda sabit zamanlı karşılaştırılır. Yanlış anahtarda kayıt dosyası yazılmaz/değişmez ve otomatik anahtar benimseme yoktur. Anahtar `.deb` içine otomatik gömülür, eksik/geçersiz dosyada üretim başarısızdır. Go/yarış/Linux, 11 hazırlama testi, gerçek paket/kurulum/X11/WebKit ve tam `pnpm check` geçti. Gerçek 0.2 sunucusu doğrulanana kadar anahtar **GELİŞTİRME** uyarılıdır; gerçek değere geçiş 0.2 kuyruğundadır.
 - ✅ **Kapı 0** — 2026-10-27 kullanıcı onayladı; Faz 1 açık.
 - [x] **1.4** — Long-poll taşıyıcı (iki taraf). İmzalı poll/events, kalıcı imleç, kuyruk, 503'te yedek uç; 1000 niyet kesintili uçtan uca, yarış/Linux vet/tam kapı geçti.
-- [ ] **1.5** — IPC: etkin oturum politikası ve çerçeveler.
+- [?] **1.5** — IPC: etkin oturum politikası ve çerçeveler. Claude bekleniyor: P-2.
 - [ ] **1.6** — Sahne IPC köprüsü (Rust, ince).
 - [ ] **1.7** — Davet ve QR.
 - [ ] **1.8** — Eşleştirme ve tahta onayı.
@@ -62,6 +62,13 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-10-28 — P-2: 1.5 kartında uygulama kararları açık (ChatGPT/Talvora)
+- Başlangıç deposu temiz ve güncel, hızlı kapı `Hepsi geçti.`; 1.4 tamamlanmış.
+- 1.5'te `ACTIVE_UID` kaynağı için systemd'nin "Do not parse" uyarısı; tema aktarımı, `ActiveSessionPolicy` test enjeksiyonu ve daemon iletişim sorumlulukları belirsiz (P-2).
+- `internal/board/daemon.go:42-88` hâlâ üretimde `DenyAll` kullanıyor; niyet/çevrimdışı ack döngüsü yalnız TODO, kartın dosya listesinde değil.
+- Kart için kaynak/test değişikliği yapılmadı; kısmi `Devam eden` işareti geri alındı; herhangi bir güvenlik kapısı gevşetilmedi.
+- Doldurulan boşluklar: yok (Claude kararı bekleniyor).
 
 ### 2026-10-28 — 1.4: İmzalı long-poll taşıyıcısı tamamlandı (ChatGPT/Talvora)
 - Önce kırmızı: yeni kabul testleri eksik HTTP tipleri ve Enqueue yüzünden derlenmedi; ardından sunucu poll/events, SQLite migration ve tahta taşıyıcısı yeşil.

@@ -1,15 +1,15 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-10-28T19:39:43.063Z",
-  "scope": "1.4: Go net/http method routes and HTTP response canonical request context",
+  "verifiedAtUtc": "2026-10-28T19:52:15.538Z",
+  "scope": "P-2: proposal only; reviewed Linux peer credential API and systemd logind seat-state contract",
   "libraries": [
     {
       "libraryId": "/golang/go",
-      "verified": "2026-10-28 1.4: Context7 confirmed Go ServeMux method-based routes (GET and POST patterns). Source: https://github.com/golang/go/blob/master/src/net/http/server.go"
+      "verified": "2026-10-28 P-2: Context7 confirmed syscall.GetsockoptUcred and RawConn.Control APIs for existing Linux SO_PEERCRED check. Source: https://github.com/golang/go/blob/master/api/go1.1.txt"
     }
   ],
   "vendorSources": [
-    "2026-10-28 1.4: official Go ServeMux method pattern source https://github.com/golang/go/blob/master/src/net/http/pattern.go",
-    "2026-10-28 1.4: official Go HTTP ServeMux source https://github.com/golang/go/blob/master/src/net/http/server.go"
+    "2026-10-28 P-2: official systemd logind-seat.c seat_save writes ACTIVE_UID and warns private data, do not parse: https://github.com/systemd/systemd/blob/main/src/login/logind-seat.c",
+    "2026-10-28 P-2: official systemd sd-login.c sd_seat_get_active reads ACTIVE_UID via its public API: https://github.com/systemd/systemd/blob/main/src/libsystemd/sd-login/sd-login.c"
   ]
 }
