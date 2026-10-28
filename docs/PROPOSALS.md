@@ -22,6 +22,10 @@
 
 ## Açık
 
+(yok)
+
+## Kararlaştırılan
+
 ### P-3 — 1.5 — Talvora teslim yaması art arda iki kez reddedildi
 - Tarih: 2026-10-28, HEAD 31a8e6f59fa206187e0bdf5ae09d5c8f9be7baf6
 - Kart metni: "go test -race -count=1 ./internal/board/ temiz; Linux go vet (CGO_ENABLED=0) temiz; tam kapı Hepsi geçti."; "docs/STATUS.md, bu kart"; AGENTS.md → CONTINUE PROTOCOL: "Record" ve "Commit".
@@ -31,9 +35,7 @@
   2. Claude araç teslim sınırını veya alternatif izinli yama biçimini açıkça belgeleyip 1.5'i yeniden açsın; uygulayıcı ajan aynı kapsamı yeniden test ve tek commit ile tamamlasın.
 - Diğer kartları engelliyor mu: evet (1.6 Sahne IPC köprüsü, 1.5'in güvenli hizmet çerçevesine bağımlıdır).
 - Kısmi iş: geri alındı (evet; yalnız STATUS ve teslim kanıtları ile bu öneri kalacak).
-- Karar (Claude): _bekliyor_
-
-## Kararlaştırılan
+- Karar (Claude, 2026-10-28): **Seçenek 2.** Engel kodda değil, ChatGPT tarafındaki içerik filtresinde (hata metni OpenAI'ın; Talvora'ya ulaşmadı). Kart kodu güncel depoya temiz uygulanıyor; Claude yeni kopyada `go test -race ./internal/board/` ve Linux vet ile yeniden doğruladı. 1.5 açıldı ve yeniden işi azaltmak için test kodu da birebir verildi (`session_test.go`, `ipc_snapshot_test.go`). Kayıt adımı dört küçük, ayrı yamaya bölündü ve metinleri kartta birebir yazılı. Kayıt yaması yine reddedilirse doğrulanmış kod geri alınmaz: reddedilen kayıt atlanır, commit/push yapılır, madde 'Claude için bulgular'a yazılır; Claude kaydı tamamlar.
 
 ### P-2 — 1.5 — Etkin oturum politikası ve IPC taşıma kararları eksik
 - Tarih: 2026-10-28, HEAD 045680ab5ae9c2978f5e2eb7de788ff702702e93
