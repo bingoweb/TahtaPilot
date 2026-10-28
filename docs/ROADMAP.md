@@ -1860,15 +1860,60 @@ Saha sonuçları gelene kadar ajan boş kalmasın diye **yalnız** Faz 1'in saha
 
 ### Adım 1.7c — Sahne QR kartı
 - **Durum:** Claude 1.7b ile birlikte yazacak (`uqr`, `strings.ts` metinleri, D10 yerleşimi). Ajan atlar.
-### Adım 1.8 — Eşleştirme ve tahta onayı
-- **Oku:** ADR 0005, `docs/SECURITY.md` §2
-- **Dosyalar:** `contracts/` (yeni niyetler: `system.approval` {pairingId, deviceName} ve `approval.decide` {pairingId, accept}), `internal/server/pair.go`, `packages/core/src/reduce.ts`, `apps/sahne/src/ApprovalCard.tsx`, `apps/kumanda/src/pairing/*`
-- **Yap:** Sözleşme değişikliği sırasıyla (`docs/CONVENTIONS.md`). Telefon: WebCrypto P-256 non-extractable anahtar, IndexedDB; `POST /v1/pair/redeem` → `pending_approval`; `GET /v1/pair/status/{id}` ile bekleme. Tahta: onay kartı (yalnız tahtada dokunmatik onay). Onay → `devices` kaydı.
-- **Yapma:** Onayı telefondan vermek; kodla onaysız eşleştirme.
-- **Varlıklar:** illüstrasyonlar `eslestirme-qr` (adım 1), `eslestirme-onay` (adım 2), `hosgeldin` (bitti); ikonlar `onay`, `kapat`; animasyon `tp-check-draw`.
-- **P-5 notu (2026-10-29):** Kullanılmış veya süresi dolmuş davetle `POST /v1/pair/redeem` → **410** `{"error":"invite_gone"}` bu karta taşındı; davet aranırken `invites.id = hex(sha256(jeton))` kullanılır. Claude bu kartı başlamadan önce kesin kodla yeniden yazacak.
-- **Kabul:** Uçtan uca test: davet → redeem → onay → cihaz kayıtlı. Reddetme ve 5 dk zaman aşımı yolları test edildi.
+### Adım 1.8a — Sözleşme ve reducer: tahtada eşleştirme onayı
+- **P-5/1.8 kararı (2026-10-29):** Eski 1.8 dörde bölündü: **1.8a** sözleşme + reducer (bu kart), **1.8b** sunucu (`pair/redeem` + 410, `pair/status`, tahtanın imzalı kararı), **1.8c** sahne onay kartı ve kararın daemon'a iletilmesi, **1.8d** telefon eşleştirme ekranı. 1.8b–1.8d'yi Claude yöntem kartı olarak sırayla yazacak; ajan atlar.
+- **Neden:** İlk kez görülen cihaz yalnız tahtada fiziksel onayla sahip cihaz olur (ADR 0005, SECURITY §2). Bekleyen onay tahtanın durumudur; telefon kendini asla onaylayamaz.
+- **Oku:** ADR 0005, `docs/SECURITY.md` §2, `docs/CONVENTIONS.md` "Sözleşme değişikliği sırası", `docs/PROTOCOL.md` §3–§5, `packages/core/src/reduce.ts` (`system.controller` deseni).
+- **Dosyalar (yalnız bunlar, CONVENTIONS sırasıyla):** `contracts/schema/intents.schema.json`, `contracts/schema/state.schema.json`, `contracts/fixtures/valid/state-snapshot.json`, `contracts/fixtures/valid/intent-system-approval.json` (yeni), `contracts/fixtures/valid/intent-approval-decide-board.json` (yeni), `packages/protocol/src/state.ts`, `packages/protocol/src/intents.ts`, `packages/core/src/reduce.ts`, `packages/core/src/approval.test.ts` (yeni), `packages/core/src/restore.test.ts`, `apps/sahne/src/ipcLink.ts`, `apps/sahne/src/ipcLink.test.ts`, `docs/PROTOCOL.md`, `docs/STATUS.md`, bu kart. `contracts/fixtures/invalid/` korumalıdır, **değişmez**.
 
+- **Sözleşme (birebir değerler):**
+  - Yeni niyet `system.approval` (yalnız `origin: "system"`): args ya `{pairingId, deviceName}` ya `{pairingId: null}` (kartı kapatır). Yeni niyet `approval.decide` (yalnız `origin: "board"`): args `{pairingId, accept}`, `accept` boolean.
+  - `pairingId` deseni `^[A-Za-z0-9_-]{22}$` (16 rastgele bayt, padding'siz base64url). `deviceName` 1–40 karakter.
+  - `BoardState`'e **zorunlu** alan `approval`: `null` ya da `{pairingId, deviceName}`; şemada `required` listesine eklenir, `additionalProperties: false` korunur.
+  - Hata kodları mevcut kümeden: yanlış kaynak → `forbidden` (iletiler `"<type> is system-only"` / `"<type> is board-only"`); bozuk args → `bad_args`; bekleyen onay yok veya `pairingId` farklı → `invalid_state` (`"no such pending approval"`).
+
+- **Yöntem (sırayla):**
+  1. **Şema:** `intents.schema.json`'a `lease.end`'den sonra `approval.decide`, ardından `system.approval` girdisi. `system.approval` iki dallı `oneOf`'tur — `system.controller` girdisini örnek al (null dal yalnız `pairingId: {"type":"null"}`). `state.schema.json`'da `properties` içine `approval` (`oneOf` null | nesne), `required`'a `"approval"`.
+  2. **Fixture:** `state-snapshot.json`'da `controller`'dan sonra `"approval": null`. İki yeni geçerli fixture: `intent-system-approval.json` (`baseRev` 0, `pairingId` `Qm9hcmRQYWlyaW5nMDAwMQ`, `deviceName` `Ayşe'nin telefonu`) ve `intent-approval-decide-board.json` (`baseRev` 3, aynı `pairingId`, `accept: true`); kimlikler mevcut fixture'larla aynı biçimde (26 karakter, mevcutlardan farklı). `node scripts/validate-contracts.mjs` ve iki dilin fixture testleri geçer.
+  3. **`packages/protocol`:** `state.ts`'e `export type Approval = { pairingId: string; deviceName: string }` ve `BoardState.approval: Approval | null`. `intents.ts`'e iki niyet (`IntentArgs`, `INTENT_TYPES` — `approval.decide` `lease.end`'den sonra, `system.approval` en sonda), `SYSTEM_ONLY`'ye `system.approval`, yeni `export const BOARD_ONLY: ReadonlySet<IntentType> = new Set<IntentType>(['approval.decide'])`, `LIMITS.deviceNameMax: 40`, `export const PAIRING_ID_PATTERN = /^[A-Za-z0-9_-]{22}$/`.
+  4. **Reducer:** `initialState()` `approval: null` döner. `reduce()`'da `SYSTEM_ONLY` satırının hemen altına `BOARD_ONLY` denetimi (aşağıdaki örnek). `apply()`'a iki `case`, `system.controller` deseniyle: önce `onlyKeys`, sonra tip/aralık, sonra durum. `approval.decide` başarıda yalnız `approval: null` yapar (karar sunucuya 1.8c'de gider); `accept` reducer'da başka bir şeyi değiştirmez.
+  5. **Derleyicinin gösterdiği yerler:** `BoardState` alanı zorunlu olduğu için `tsc` `restore.test.ts` ve `ipcLink.test.ts`'deki nesne sabitlerini gösterir; her birine yalnız `approval` alanı eklenir. `ipcLink.ts` `parseBoardState`: `onlyKeys` listesine `'approval'`, `controller` denetiminden sonra `approval` denetimi (null ya da desen + 1–40 karakter ad, `PAIRING_ID_PATTERN` ve `LIMITS.deviceNameMax` ile).
+  6. **Belge:** PROTOCOL §3 `BoardState` tablosuna `approval` satırı; §4 niyet tablosuna iki satır (kaynak sütununda `system` / `board`); "Telefon kendi onayını veremez; `approval.decide` yalnız tahtadaki dokunuştur" cümlesi.
+
+- **Örnek kod (kaynak denetimi, birebir):**
+  ```ts
+  if (SYSTEM_ONLY.has(type) && ctx.origin !== 'system') return reject('forbidden', `${type} is system-only`)
+  if (BOARD_ONLY.has(type) && ctx.origin !== 'board') return reject('forbidden', `${type} is board-only`)
+  ```
+  ```ts
+  case 'approval.decide': {
+    if (!onlyKeys(args, ['pairingId', 'accept'])) return reject('bad_args', 'unexpected args')
+    // ... tip denetimi: PAIRING_ID_PATTERN ve typeof accept === 'boolean'
+    if (state.approval?.pairingId !== args.pairingId) return reject('invalid_state', 'no such pending approval')
+    return { ok: true, state: { ...state, approval: null } }
+  }
+  ```
+
+- **Yapma:** `approval.decide`'ı `controller` veya `system` kaynağından kabul etmek; reducer'da cihaz kaydı, zaman aşımı veya sunucu işi; `contracts/fixtures/invalid/` değiştirmek; Go tarafında niyet tipi listesi eklemek (Go zarfı yalnız yapı olarak doğrular); sahne/telefon arayüzü (1.8c/1.8d); yeni bağımlılık.
+
+- **Kabul (testleri ajan yazar; adlar birebir):**
+  - `packages/core/src/approval.test.ts` → `describe('approval intents')`:
+    - `it('system.approval opens and clears the card, system origin only')`: `system` kaynağıyla `{pairingId, deviceName:'Ayşe'}` → `approval` dolu durum; `{pairingId:null}` → `initialState()`; `controller` ve `board` kaynağı → `forbidden`; `pairingId:'short'`, boş ad, 41 karakter ad, `deviceName` eksik, `{pairingId:null, deviceName:'A'}` → `bad_args`.
+    - `it('approval.decide closes the matching card, board origin only')`: bekleyen kartta `accept` `true` ve `false` → ikisi de `approval: null`; `controller`/`system` → `forbidden`; farklı `pairingId` ve onay yokken → `invalid_state`; `accept` eksik, `accept:'yes'`, fazla alan → `bad_args`.
+  - `ipcLink.test.ts`: `saved` nesnesine dolu `approval`; `rejects malformed snapshots` listesine `approval` alanı olmayan nesne ve `pairingId:'short'` olan nesne eklenir (ikisi de `null`).
+  - `node scripts/validate-contracts.mjs` → "fixture'lar şemayla uyumlu"; tam kapı **Hepsi geçti.**
+  - Claude bu yöntemi kopya depoda denedi: aynı dosya listesiyle hızlı kapı geçti.
+
+- **Kayıt (ayrı küçük yamalar):** STATUS: `- [x] **1.8a** — Eşleştirme onayı sözleşmesi ve reducer eklendi; testler ve tam kapı geçti.` · Günlük: `### 2026-10-29 — 1.8a tamamlandı (ChatGPT/Talvora)` + kısa kanıt + `Doldurulan boşluklar: <eklenen iç yardımcılar ya da yok>` · Bu başlığa ` [x]` ve `- **Kanıt:** …`. Kayıt yaması reddedilirse kod geri alınmaz.
+
+### Adım 1.8b — Sunucu: davet tüketimi (410), eşleştirme durumu, tahtanın kararı
+- **Durum:** Claude yöntem kartı olarak yazacak (1.8a'dan sonra). Ajan atlar.
+
+### Adım 1.8c — Sahne: onay kartı ve kararın daemon'a iletilmesi
+- **Durum:** Claude yazacak. Ajan atlar.
+
+### Adım 1.8d — Telefon: eşleştirme ekranı (P-256 anahtar, redeem, bekleme)
+- **Durum:** Claude yazacak. Ajan atlar.
 ### Adım 1.9 — Lease
 - **Dosyalar:** `internal/server/lease.go`, `internal/board/lease.go`
 - **Yap:** Yalnız sahip cihaza; tek sahip; 30 sn kalp atışı, 2 dk sessizlikte düş; yeni sahip cihaz bağlanınca eskisi düşer ve bilgilendirilir. Lease değişimi tahtaya `system.controller` niyeti olarak gider. `lease.end` (tahtadan veya telefondan) sunucuda lease'i kapatır.

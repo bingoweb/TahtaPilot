@@ -33,7 +33,10 @@
 - [x] **1.7a** — Sunucu imzalı davet üretimi eklendi; testler, yarış testi, Linux vet ve tam kapı geçti.
 - [?] **1.7b** — Daemon ↔ sahne davet çerçeveleri. Claude 1.9b ile yazacak; ajan atlar.
 - [?] **1.7c** — Sahne QR kartı. Claude yazacak; ajan atlar.
-- [?] **1.8** — Eşleştirme ve tahta onayı. Claude kesin kodla yeniden yazacak (P-5); ajan atlar.
+- [ ] **1.8a** — Sözleşme ve reducer: tahtada eşleştirme onayı (yöntem kartı).
+- [?] **1.8b** — Sunucu: davet tüketimi (410), eşleştirme durumu, tahtanın kararı. Claude yazacak; ajan atlar.
+- [?] **1.8c** — Sahne onay kartı ve kararın iletilmesi. Claude yazacak; ajan atlar.
+- [?] **1.8d** — Telefon eşleştirme ekranı. Claude yazacak; ajan atlar.
 - [?] **1.9** — Lease. Claude kesin kodla yeniden yazacak (P-5); ajan atlar.
 - [?] **1.9b** — Daemon taşıyıcı döngüsü. Claude kartı 1.9'dan sonra yazacak (P-2); ajan atlar.
 - [?] **1.10** — Telefon WebSocket ve CloudLink. Claude kesin kodla yeniden yazacak (P-5); ajan atlar.
@@ -70,6 +73,10 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-10-29 — Denetim: 5edcc7d..8f5fdf0, 1 commit — TEMİZ (Claude)
+- 1.7a: yedi dosya doğrulanmış kodla birebir; kayıtlar kart metniyle; tam kapı ve `go test -race ./internal/...` geçti; iki remote eşit.
+- Sıradaki iş: 1.8 dörde bölündü; 1.8a ilk **yöntem kartı** olarak yazıldı (dosyalar, adımlar, kesin değerler, örnek kod, test listesi). Claude yöntemi kopya depoda denedi, hızlı kapı geçti.
 
 ### 2026-10-29 — 1.7a tamamlandı (ChatGPT/Talvora)
 - Kart kodu ve testleri birebir uygulandı; yarış testi, Linux vet ve tam kapı geçti. Doldurulan boşluklar: yok.
