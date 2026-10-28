@@ -34,7 +34,7 @@ func fakeLongPollServer(t *testing.T, sign *identity.Identity, handler func(*htt
 		}
 		code, data, valid := handler(r)
 		if valid {
-			sig := ed25519.Sign(sign.Private, protocol.ResponseCanonical(r.Method, r.URL.RequestURI(), r.Header.Get(reqsign.HeaderTime), code, data))
+			sig := ed25519.Sign(sign.Private, protocol.ResponseCanonical(r.Method, r.URL.RequestURI(), r.Header.Get(reqsign.HeaderBoard), r.Header.Get(reqsign.HeaderTime), r.Header.Get(reqsign.HeaderSig), code, data))
 			w.Header().Set(protocol.HeaderServerSig, base64.RawURLEncoding.EncodeToString(sig))
 		}
 		w.WriteHeader(code)
@@ -142,7 +142,7 @@ func TestLongPollRejectsUntrustedServerResponses(t *testing.T) {
 						return
 					}
 					data := jsonPoll(t, 1, testPollIntent())
-					sig := ed25519.Sign(key.Private, protocol.ResponseCanonical(r.Method, r.URL.RequestURI(), r.Header.Get(reqsign.HeaderTime), 200, data))
+					sig := ed25519.Sign(key.Private, protocol.ResponseCanonical(r.Method, r.URL.RequestURI(), r.Header.Get(reqsign.HeaderBoard), r.Header.Get(reqsign.HeaderTime), r.Header.Get(reqsign.HeaderSig), 200, data))
 					w.Header().Set(protocol.HeaderServerSig, base64.RawURLEncoding.EncodeToString(sig))
 					data[len(data)-1] ^= 1
 					_, _ = w.Write(data)
@@ -275,5 +275,66 @@ func TestLongPollSendSigns204AndBoundsCount(t *testing.T) {
 	}
 	if calls.Load() != before {
 		t.Fatal("oversized batch sent to server")
+	}
+}
+
+// Audit 2026-10-28 D5: a held long-poll must not delay acks/state.
+func TestLongPollSendDoesNotWaitForHeldPoll(t *testing.T) {
+	key, _ := identity.Generate(time.Now())
+	release := make(chan struct{})
+	ts := fakeLongPollServer(t, key, func(r *http.Request) (int, []byte, bool) {
+		if r.URL.Path == "/v1/board/poll" {
+			<-release
+			return 200, []byte("{\"cursor\":0,\"envelopes\":[]}"), true
+		}
+		return 204, nil, true
+	})
+	defer ts.Close()
+	defer close(release)
+	l := newFakePoll(t, key, ts)
+	if _, err := l.Endpoints.Select(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	go func() { _, _ = l.Receive(context.Background()) }()
+	time.Sleep(100 * time.Millisecond)
+	start := time.Now()
+	if err := l.Send(context.Background(), []protocol.Envelope{testPollIntent()}); err != nil {
+		t.Fatal(err)
+	}
+	if took := time.Since(start); took > time.Second {
+		t.Fatalf("Send waited for the held poll: %s", took)
+	}
+}
+
+// Audit 2026-10-28 D6: a response signed for another board or request is rejected.
+func TestLongPollRejectsResponseForAnotherRequest(t *testing.T) {
+	for _, mode := range []string{"other-board", "other-request-sig"} {
+		t.Run(mode, func(t *testing.T) {
+			key, _ := identity.Generate(time.Now())
+			ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if r.URL.Path == "/healthz" {
+					_, _ = io.WriteString(w, "{\"ok\":true,\"product\":\"tahtapilot\"}")
+					return
+				}
+				board, reqSig := r.Header.Get(reqsign.HeaderBoard), r.Header.Get(reqsign.HeaderSig)
+				if mode == "other-board" {
+					board = "other-board-id"
+				} else {
+					reqSig = "AAAA" + reqSig[4:]
+				}
+				data := jsonPoll(t, 1, testPollIntent())
+				canon := protocol.ResponseCanonical(r.Method, r.URL.RequestURI(), board, r.Header.Get(reqsign.HeaderTime), reqSig, 200, data)
+				w.Header().Set(protocol.HeaderServerSig, base64.RawURLEncoding.EncodeToString(ed25519.Sign(key.Private, canon)))
+				_, _ = w.Write(data)
+			}))
+			defer ts.Close()
+			l := newFakePoll(t, key, ts)
+			if _, err := l.Receive(context.Background()); !errors.Is(err, ErrServerSignature) {
+				t.Fatalf("%s accepted: %v", mode, err)
+			}
+			if l.cursor != 0 {
+				t.Fatalf("cursor advanced: %d", l.cursor)
+			}
+		})
 	}
 }

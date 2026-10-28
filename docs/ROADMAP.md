@@ -523,12 +523,401 @@ Saha sonuçları gelene kadar ajan boş kalmasın diye **yalnız** Faz 1'in saha
   - `docs/PROTOCOL.md` §7.1 ve `docs/SECURITY.md` §3 bu kartın sözleşmesini anlatır; §9'daki "poll, events 501 döner" cümlesi güncellenir.
 - **Kanıt (2026-10-28):** Sunucu S1–S11, tahta B1–B7 ve 1000 niyetin `%20 kesintide tek kez/sıralı taşınması test edildi; üç pakette `-race`, CGO'suz Linux `go vet` ve tam `scripts/check.mjs` → **Hepsi geçti.** Yeni dosyalar LF, `gofmt -l` boş; gerçek ETAP denemesi 1.5 ve sonraki adımlardan önce istenmiyor.
 
+### Denetim 2026-10-28 — D5: `Send` bekleyen poll'u beklemesin [x]
+- **Bulgu (YÜKSEK):** `LongPoll.Receive` `mu` kilidini sunucu bekletmesi (`TP_POLL_HOLD`, varsayılan 25 sn) boyunca tutuyordu; `Send` aynı kilidi aldığı için kabuğun `ack`/`state` çıktısı 25 sn'ye kadar gecikiyordu. Kanıt: kopya depoda 2 sn bekleten sahte sunucuyla `Send` 1,8 sn bekledi.
+- **Düzeltme (DONE by Claude, AGENTS.md madde 7):** `recv` kilidi yalnız `Receive`'i sıralar; `mu` yalnız imleç/hata sayacını korur ve ağ isteği sırasında tutulmaz. Test: `TestLongPollSendDoesNotWaitForHeldPoll`.
+
+### Denetim 2026-10-28 — D6: yanıt imzası isteğe tam bağlı olsun [x]
+- **Bulgu (ORTA):** Yanıt kanonik metni tahta kimliğini içermiyordu; araya giren bir vekil (ADR 0006), aynı saniyede aynı imleçle poll yapan başka bir tahtanın imzalı yanıtını bu tahtaya verebilirdi (başka tahtanın niyetleri uygulanırdı).
+- **Düzeltme (DONE by Claude):** `ResponseCanonical(method, requestURI, board, requestTime, requestSig, status, body)`; kanonik metne `X-TP-Board` ve isteğin `X-TP-Sig`'i girer (SECURITY §3). Test: `TestLongPollRejectsResponseForAnotherRequest`.
+
 ### Adım 1.5 — IPC: etkin oturum politikası ve çerçeveler
-- **Oku:** `docs/SECURITY.md` §5, `docs/PROTOCOL.md` §8
-- **Dosyalar:** `internal/board/ipc.go`, `internal/board/session_linux.go` (yeni)
-- **Yap:** `ActiveSessionPolicy`: `/run/systemd/seats/seat0` dosyasındaki `ACTIVE_UID=` değeri ile `SO_PEERCRED` uid'i eşleşmeli (yalnız stdlib). `welcome` çerçevesine tema + son anlık görüntü. `persist` çerçevesini `state.json`'a atomik yaz. Niyetleri `{t:"intent", origin}` ile kabuğa ilet; kabuk yoksa `shell_offline` ack.
-- **Yapma:** D-Bus kütüphanesi eklemek; `TP_DEV` olmadan `AllowAnyForDev`.
-- **Kabul:** Linux testinde farklı uid reddedilir (test, sahte seat dosyası yolu enjekte ederek).
+- **Neden:** Kabuk bilinmeyen masaüstü kullanıcısı olarak bağlanır; tek kapı `SO_PEERCRED` uid'inin logind'deki etkin yerel X11 oturumunun uid'iyle eşleşmesidir (SECURITY §5). Hizmet son durumu saklar ve yeniden bağlanan kabuğa verir; sunucudan gelen niyetleri kabuğa iletecek API'yi sağlar.
+- **P-2 kararı (2026-10-28):** (1) `/run/systemd/seats/seat0` **okunmaz** (systemd: "Do not parse"); logind'in genel arayüzü `/usr/bin/loginctl` ile sorulur (yalnız stdlib `os/exec`, D-Bus kütüphanesi yok). (2) `welcome.theme` bu kartta **gönderilmez**; kabuk `defaultTheme` ile açılır, tema dosyasının kurulum yeri ve gönderimi Adım 1.13'te. (3) Daemon taşıyıcı döngüsü (Receive → lease → `ForwardIntent`, `shell_offline` ack, `out` → `Send`) bu kartta **yok**; Adım 1.9b'de.
+- **Oku:** `docs/SECURITY.md` §5, `docs/PROTOCOL.md` §8, `internal/board/ipc.go`, `internal/board/daemon.go`.
+- **Dosyalar:** `internal/board/session.go` (yeni, tüm platformlar — mantık sahte `Run` ile Windows'ta da test edilir), `internal/board/session_test.go` (yeni), `internal/board/ipc.go`, `internal/board/ipc_test.go`, `internal/board/daemon.go`, `docs/PROTOCOL.md` (§8), `docs/SECURITY.md` (§5), `docs/STATUS.md`, bu kart. `session_linux.go` **oluşturulmaz**.
+- **Tam uygulama — `internal/board/session.go` (yeni, `*** Add File:` + `*** Newline: lf`):**
+  ```go
+  package board
+
+  import (
+  	"bytes"
+  	"context"
+  	"errors"
+  	"fmt"
+  	"os/exec"
+  	"strconv"
+  	"strings"
+  	"time"
+  )
+
+  // LoginctlPath is the systemd CLI the daemon asks for the active seat session.
+  // systemd marks /run/systemd/seats/* as private ("Do not parse"), so the
+  // policy uses logind's public interface instead (P-2).
+  const LoginctlPath = "/usr/bin/loginctl"
+
+  // ErrNoActiveSession means seat0 has no active, local X11 user session.
+  var ErrNoActiveSession = errors.New("no active local graphical session on seat0")
+
+  const maxLoginctlOutput = 4096
+
+  // ActiveSessionPolicy admits only the uid of the active, local X11 user
+  // session on seat0 (docs/SECURITY.md §5). Every failure rejects the peer.
+  type ActiveSessionPolicy struct {
+  	// Run executes loginctl with args and returns its stdout. nil runs LoginctlPath.
+  	Run func(ctx context.Context, args ...string) ([]byte, error)
+  	// Timeout bounds both loginctl calls together. 0 means 2 s.
+  	Timeout time.Duration
+  }
+
+  // Check is a PeerPolicy.
+  func (p ActiveSessionPolicy) Check(uid int) error {
+  	if uid < 0 {
+  		return fmt.Errorf("peer uid unavailable")
+  	}
+  	active, err := p.ActiveUID()
+  	if err != nil {
+  		return err
+  	}
+  	if uid != active {
+  		return fmt.Errorf("peer uid %d is not the active session uid %d", uid, active)
+  	}
+  	return nil
+  }
+
+  // ActiveUID returns the uid of the active, local X11 user session on seat0.
+  func (p ActiveSessionPolicy) ActiveUID() (int, error) {
+  	timeout := p.Timeout
+  	if timeout <= 0 {
+  		timeout = 2 * time.Second
+  	}
+  	ctx, cancel := context.WithTimeout(context.Background(), timeout)
+  	defer cancel()
+  	run := p.Run
+  	if run == nil {
+  		run = runLoginctl
+  	}
+
+  	out, err := run(ctx, "show-seat", "seat0", "--property=ActiveSession")
+  	if err != nil {
+  		return -1, fmt.Errorf("loginctl show-seat: %w", err)
+  	}
+  	if len(bytes.TrimSpace(out)) == 0 { // loginctl may omit an empty property
+  		return -1, ErrNoActiveSession
+  	}
+  	seat, err := parseLoginctlProperties(out, "ActiveSession")
+  	if err != nil {
+  		return -1, err
+  	}
+  	id := seat["ActiveSession"]
+  	if id == "" {
+  		return -1, ErrNoActiveSession
+  	}
+  	if !validSessionID(id) {
+  		return -1, fmt.Errorf("loginctl: invalid session id")
+  	}
+
+  	out, err = run(ctx, "show-session", id,
+  		"--property=User", "--property=Type", "--property=Class",
+  		"--property=Active", "--property=Remote", "--property=State")
+  	if err != nil {
+  		return -1, fmt.Errorf("loginctl show-session: %w", err)
+  	}
+  	s, err := parseLoginctlProperties(out, "User", "Type", "Class", "Active", "Remote", "State")
+  	if err != nil {
+  		return -1, err
+  	}
+  	if s["Type"] != "x11" || s["Class"] != "user" || s["Active"] != "yes" ||
+  		s["Remote"] != "no" || s["State"] != "active" {
+  		return -1, ErrNoActiveSession
+  	}
+  	uid, err := strconv.Atoi(s["User"])
+  	if err != nil || uid < 0 || strconv.Itoa(uid) != s["User"] {
+  		return -1, fmt.Errorf("loginctl: invalid session user")
+  	}
+  	return uid, nil
+  }
+
+  func runLoginctl(ctx context.Context, args ...string) ([]byte, error) {
+  	cmd := exec.CommandContext(ctx, LoginctlPath, append([]string{"--no-pager"}, args...)...)
+  	cmd.Env = []string{"LC_ALL=C"}
+  	var stdout bytes.Buffer
+  	cmd.Stdout = &stdout
+  	if err := cmd.Run(); err != nil {
+  		return nil, err
+  	}
+  	return stdout.Bytes(), nil
+  }
+
+  // parseLoginctlProperties accepts exactly the wanted Key=Value lines, each once.
+  func parseLoginctlProperties(out []byte, keys ...string) (map[string]string, error) {
+  	if len(out) > maxLoginctlOutput {
+  		return nil, fmt.Errorf("loginctl: output too large")
+  	}
+  	want := make(map[string]bool, len(keys))
+  	for _, k := range keys {
+  		want[k] = true
+  	}
+  	got := make(map[string]string, len(keys))
+  	for _, line := range strings.Split(strings.TrimRight(string(out), "\n"), "\n") {
+  		k, v, ok := strings.Cut(line, "=")
+  		if !ok || !want[k] {
+  			return nil, fmt.Errorf("loginctl: unexpected output line")
+  		}
+  		if _, dup := got[k]; dup {
+  			return nil, fmt.Errorf("loginctl: duplicate property %s", k)
+  		}
+  		got[k] = v
+  	}
+  	for _, k := range keys {
+  		if _, ok := got[k]; !ok {
+  			return nil, fmt.Errorf("loginctl: missing property %s", k)
+  		}
+  	}
+  	return got, nil
+  }
+
+  func validSessionID(id string) bool {
+  	if len(id) > 64 {
+  		return false
+  	}
+  	for _, r := range id {
+  		if !(r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9') {
+  			return false
+  		}
+  	}
+  	return true
+  }
+  ```
+- **Tam uygulama — `ipc.go` ve `daemon.go` (birebir; Claude kopya depoda `go test -race ./internal/board/` ve Linux vet ile doğruladı; birleşik diff `talvora_apply_patch`'e olduğu gibi verilebilir):**
+  ```diff
+  diff --git a/internal/board/daemon.go b/internal/board/daemon.go
+  index a6f8a06..1001c2f 100644
+  --- a/internal/board/daemon.go
+  +++ b/internal/board/daemon.go
+  @@ -40,7 +40,7 @@ func (d *Daemon) Run(parent context.Context) (runErr error) {
+   	endpoints := NewEndpointSelector(d.Cfg.ServerURLs, nil)
+   	ctx, cancel := context.WithCancel(parent)
+   
+  -	policy := PeerPolicy(DenyAll)
+  +	policy := PeerPolicy(ActiveSessionPolicy{}.Check)
+   	if d.Cfg.Dev {
+   		d.Log.Warn("TP_DEV=1: IPC peer policy relaxed, never use in production")
+   		policy = AllowAnyForDev
+  @@ -49,6 +49,7 @@ func (d *Daemon) Run(parent context.Context) (runErr error) {
+   		Path:      d.Cfg.IPCSocket,
+   		Policy:    policy,
+   		BoardName: d.Cfg.BoardName,
+  +		StateDir:  d.Cfg.StateDir,
+   		Log:       d.Log,
+   		ready:     make(chan struct{}),
+   	}
+  diff --git a/internal/board/ipc.go b/internal/board/ipc.go
+  index ec9dbf6..7bff5a2 100644
+  --- a/internal/board/ipc.go
+  +++ b/internal/board/ipc.go
+  @@ -2,6 +2,7 @@ package board
+   
+   import (
+   	"bufio"
+  +	"bytes"
+   	"context"
+   	"encoding/json"
+   	"errors"
+  @@ -11,12 +12,24 @@ import (
+   	"os"
+   	"path/filepath"
+   	"sync"
+  +	"time"
+  +
+  +	"github.com/taylansoylu/tahtapilot/internal/identity"
+   )
+   
+   // IPC framing (docs/PROTOCOL.md §8): newline-delimited JSON over a Unix
+   // socket, one frame per line, at most MaxFrameBytes per line.
+   const MaxFrameBytes = 64 * 1024
+   
+  +const (
+  +	// MaxSnapshotBytes leaves room for the other welcome fields in one frame.
+  +	MaxSnapshotBytes = 60 * 1024
+  +	// SnapshotFile is the last persisted BoardState inside StateDir.
+  +	SnapshotFile = "state.json"
+  +	// IPCWriteTimeout bounds one frame write; a shell that stops reading is dropped.
+  +	IPCWriteTimeout = 2 * time.Second
+  +)
+  +
+   // Frame is one IPC message. T selects the meaning; other fields depend on T.
+   type Frame struct {
+   	T            string          `json:"t"`
+  @@ -32,11 +45,11 @@ type Frame struct {
+   // PeerPolicy decides whether the process on the other end of the socket may
+   // act as the Sahne shell. uid is -1 where the platform cannot report it.
+   //
+  -// Production policy (docs/SECURITY.md §5): uid must equal the uid of the
+  -// active graphical logind session. TODO(faz-1): implement ActiveSessionPolicy.
+  +// Production policy (docs/SECURITY.md §5): ActiveSessionPolicy.Check — uid
+  +// must equal the uid of the active, local X11 logind session on seat0.
+   type PeerPolicy func(uid int) error
+   
+  -// DenyAll is the safe default until the logind policy exists.
+  +// DenyAll rejects every peer (tests).
+   func DenyAll(uid int) error {
+   	return fmt.Errorf("peer uid %d rejected: active-session policy not implemented (faz-1)", uid)
+   }
+  @@ -54,6 +67,7 @@ type IPCServer struct {
+   	Path      string
+   	Policy    PeerPolicy
+   	BoardName string
+  +	StateDir  string // holds SnapshotFile; "" disables snapshots
+   	Handler   ShellHandler
+   	Log       *slog.Logger
+   
+  @@ -102,10 +116,30 @@ func (s *IPCServer) Serve(ctx context.Context) error {
+   func (s *IPCServer) Send(f Frame) error {
+   	s.mu.Lock()
+   	defer s.mu.Unlock()
+  +	return s.writeLocked(f)
+  +}
+  +
+  +// ForwardIntent hands an intent envelope from the server to the shell.
+  +// ErrShellOffline tells the caller to answer with a shell_offline ack.
+  +func (s *IPCServer) ForwardIntent(origin string, env json.RawMessage) error {
+  +	if origin != "controller" && origin != "system" {
+  +		return fmt.Errorf("ipc: invalid intent origin %q", origin)
+  +	}
+  +	return s.Send(Frame{T: "intent", Origin: origin, Env: env})
+  +}
+  +
+  +// writeLocked writes one frame; a failed write closes the connection because
+  +// a partial line would corrupt the stream. Caller holds s.mu.
+  +func (s *IPCServer) writeLocked(f Frame) error {
+   	if s.conn == nil {
+   		return ErrShellOffline
+   	}
+  -	return writeFrame(s.conn, f)
+  +	if err := writeFrame(s.conn, f); err != nil {
+  +		_ = s.conn.Close()
+  +		s.conn = nil
+  +		return err
+  +	}
+  +	return nil
+   }
+   
+   // Connected reports whether a shell is attached.
+  @@ -123,16 +157,13 @@ func (s *IPCServer) welcomeLocked() Frame {
+   	if s.registered {
+   		state = "registered"
+   	}
+  -	return Frame{T: "welcome", BoardName: s.BoardName, Enrollment: state}
+  +	return Frame{T: "welcome", BoardName: s.BoardName, Enrollment: state, Snapshot: s.loadSnapshot()}
+   }
+   
+   func (s *IPCServer) sendWelcome() error {
+   	s.mu.Lock()
+   	defer s.mu.Unlock()
+  -	if s.conn == nil {
+  -		return ErrShellOffline
+  -	}
+  -	return writeFrame(s.conn, s.welcomeLocked())
+  +	return s.writeLocked(s.welcomeLocked())
+   }
+   
+   func (s *IPCServer) markEnrolled() {
+  @@ -140,12 +171,57 @@ func (s *IPCServer) markEnrolled() {
+   	defer s.mu.Unlock()
+   	s.registered = true
+   	if s.conn != nil {
+  -		if err := writeFrame(s.conn, s.welcomeLocked()); err != nil {
+  +		if err := s.writeLocked(s.welcomeLocked()); err != nil {
+   			s.Log.Warn("ipc enrollment notification failed", "err", err)
+   		}
+   	}
+   }
+   
+  +// validSnapshot accepts one JSON object of at most MaxSnapshotBytes, compacted.
+  +func validSnapshot(raw []byte) ([]byte, bool) {
+  +	if len(raw) > MaxSnapshotBytes {
+  +		return nil, false
+  +	}
+  +	var buf bytes.Buffer
+  +	if err := json.Compact(&buf, raw); err != nil || buf.Len() == 0 || buf.Bytes()[0] != '{' {
+  +		return nil, false
+  +	}
+  +	return buf.Bytes(), true
+  +}
+  +
+  +// loadSnapshot returns the last persisted snapshot or nil. Caller holds s.mu.
+  +func (s *IPCServer) loadSnapshot() json.RawMessage {
+  +	if s.StateDir == "" {
+  +		return nil
+  +	}
+  +	data, err := os.ReadFile(filepath.Join(s.StateDir, SnapshotFile))
+  +	if errors.Is(err, os.ErrNotExist) {
+  +		return nil
+  +	}
+  +	snap, ok := validSnapshot(bytes.TrimSpace(data))
+  +	if err != nil || !ok {
+  +		s.Log.Warn("state snapshot ignored")
+  +		return nil
+  +	}
+  +	return snap
+  +}
+  +
+  +func (s *IPCServer) persist(raw json.RawMessage) {
+  +	snap, ok := validSnapshot(raw)
+  +	if !ok {
+  +		s.Log.Warn("ipc persist rejected", "bytes", len(raw))
+  +		return
+  +	}
+  +	if s.StateDir == "" {
+  +		return
+  +	}
+  +	s.mu.Lock()
+  +	defer s.mu.Unlock()
+  +	if err := identity.WriteFileAtomic(filepath.Join(s.StateDir, SnapshotFile), append(snap, '\n'), 0o600); err != nil {
+  +		s.Log.Warn("state snapshot write failed", "err", err)
+  +	}
+  +}
+  +
+   func (s *IPCServer) handle(ctx context.Context, c net.Conn) {
+   	defer c.Close()
+   	stopClose := context.AfterFunc(ctx, func() { _ = c.Close() })
+  @@ -184,12 +260,15 @@ func (s *IPCServer) handle(ctx context.Context, c net.Conn) {
+   			s.Log.Warn("ipc bad frame", "err", err)
+   			return
+   		}
+  -		if f.T == "hello" {
+  -			// TODO(faz-1): include theme and last persisted snapshot.
+  +		switch f.T {
+  +		case "hello":
+   			if err := s.sendWelcome(); err != nil {
+   				return
+   			}
+   			continue
+  +		case "persist":
+  +			s.persist(f.Snapshot)
+  +			continue
+   		}
+   		if s.Handler != nil {
+   			s.Handler.OnShellFrame(f)
+  @@ -205,6 +284,9 @@ func writeFrame(c net.Conn, f Frame) error {
+   	if len(data) >= MaxFrameBytes {
+   		return fmt.Errorf("ipc frame too large: %d bytes", len(data))
+   	}
+  +	if err := c.SetWriteDeadline(time.Now().Add(IPCWriteTimeout)); err != nil {
+  +		return err
+  +	}
+   	_, err = c.Write(append(data, '\n'))
+   	return err
+   }
+  ```
+- **Belgeler:** PROTOCOL §8 tablosunda `welcome` satırı `{ boardName, enrollment, snapshot? }` olur; tablonun altına: "`theme` Adım 1.13'te eklenir. `persist.snapshot` en çok 60 KiB'lik tek JSON nesnesidir; `/var/lib/tahtapilot/state.json`'a (0600, atomik) yazılır, geçersizi yok sayılır. Hizmet bir çerçeveyi 2 sn'de yazamazsa kabuk bağlantısını kapatır." Son cümle "Tema ve anlık görüntünün doldurulması Adım 1.5'tedir." silinir. SECURITY §5 ikinci maddenin sonuna: "Etkin oturum `loginctl show-seat seat0` → `show-session` ile okunur; yalnız `Type=x11`, `Class=user`, `Active=yes`, `Remote=no`, `State=active` kabul edilir; her hata (komut yok, zaman aşımı 2 sn, beklenmeyen çıktı) reddedir."
+- **Yapma:** seat dosyasını okumak; D-Bus kütüphanesi; `loginctl`'ı kabuk (`sh -c`) ile veya `PATH`'ten çağırmak; `AllowAnyForDev`'i `TP_DEV` olmadan seçmek; tema dosyası okumak; `daemon.go`'ya taşıyıcı döngüsü eklemek; anlık görüntü içeriğini loglamak (yalnız bayt sayısı).
+- **Kabul (önce kırmızı):**
+  - `session_test.go` (sahte `Run`): (A1) seat `ActiveSession=3`, oturum `User=1000 Type=x11 Class=user Active=yes Remote=no State=active` → `Check(1000)` nil; `Check(1001)` ve `Check(-1)` hata. `Run` çağrıları tam `[show-seat seat0 --property=ActiveSession]` ve `[show-session 3 --property=User --property=Type --property=Class --property=Active --property=Remote --property=State]`. (A2) seat çıktısı boş veya `ActiveSession=` → `ErrNoActiveSession`. (A3) `Type=wayland`, `Class=greeter`, `Active=no`, `Remote=yes`, `State=online` her biri → `ErrNoActiveSession`. (A4) `User=abc`, yinelenen anahtar, eksik anahtar, `=` içermeyen satır → hata; `ActiveSession=-x` → hata ve ikinci `Run` çağrısı yok. (A5) ctx bitene dek bekleyen `Run`, `Timeout: 50ms` → < 1 sn'de hata.
+  - `ipc_test.go`: (I1) `persist` `{ "rev" : 3 }` → `state.json` tam `{"rev":3}\n`; aynı bağlantıda `hello` → `welcome.snapshot` `{"rev":3}`. (I2) `persist` dizi, dize ve 60 KiB + 1 bayt → dosya değişmez, bağlantı açık kalır (ardından `hello` çalışır). (I3) bozuk `state.json` → `welcome` `snapshot`'sız. (I4) kabuk yokken `ForwardIntent` → `ErrShellOffline`; `origin` `board` → hata, çerçeve gitmez; `controller` → kabuk tam `{"t":"intent","origin":"controller","env":{"a":1}}` satırını alır. (I5) okumayı bırakan kabuğa 60 KiB'lik niyetler → 15 sn içinde `Connected()` false. Mevcut `TestIPCHelloWelcome` ve `TestIPCDenyAllClosesConnection` değişmeden geçer.
+  - `go test -race -count=1 ./internal/board/` temiz; Linux `go vet` (CGO_ENABLED=0) temiz; tam kapı **Hepsi geçti.** Gerçek ETAP'ta `loginctl` doğrulaması Adım 1.13 saha paketindedir (bu kart `[x]` olabilir).
+
 
 ### Adım 1.6 — Sahne IPC köprüsü (Rust, ince)
 - **Dosyalar:** `apps/sahne/src-tauri/src/ipc.rs`, `apps/sahne/src/StageWindow.tsx`
@@ -558,6 +947,10 @@ Saha sonuçları gelene kadar ajan boş kalmasın diye **yalnız** Faz 1'in saha
 - **Varlıklar:** ikon `telefon`; animasyon `tp-badge-connect`.
 - **Kabul:** Tablo testleri: kalp atışı, zaman aşımı, devir, tahtadan düşürme.
 
+### Adım 1.9b — Daemon taşıyıcı döngüsü
+- **Durum:** Claude kartı 1.9 bittikten sonra tam kodla yazacak (P-2). Ajan bu kartı atlar.
+- **Kapsam (taslak):** `Receive` → lease denetimi → `IPCServer.ForwardIntent`; kabuk yoksa `shell_offline` ack; kabuğun `out` çerçeveleri → `LongPoll.Send`; `PollRetryDelay` ile geri çekilme.
+
 ### Adım 1.10 — Telefon WebSocket ve CloudLink
 - **Dosyalar:** `internal/server/controller_ws.go` (`github.com/coder/websocket`), `apps/kumanda/src/link/CloudLink.ts`
 - **Yap:** Bağlanınca sunucu challenge gönderir, telefon cihaz anahtarıyla imzalar. Niyet → lease kontrolü → tahta kuyruğu. Ack gönderene, state lease sahibine. Telefon: onaylanmamış niyetleri **aynı id** ile yeniden gönder; `rev` boşluğunda `sync`; durum göstergesi (`board-online` / `board-waiting` / `offline`).
@@ -584,6 +977,7 @@ Saha sonuçları gelene kadar ajan boş kalmasın diye **yalnız** Faz 1'in saha
 - **Yap:** Debian 12 Docker'da tek `tahtapilot_<sürüm>_amd64.deb`: `tahtapilotd`, `tahtapilot-sahne`, `tp-netprobe`, birimler, desktop dosyası, `board.env` conffile. Temiz container'da kurulum + `tahtapilotd --version` + birim dosyası denetimi.
 - **Yapma:** Snap/Flatpak/AppImage; paket içine gizli anahtar.
 - **Kabul:** smoke betiği geçer.
+- **Claude notu (P-2, 2026-10-28):** Bu kart başlamadan Claude şunları ekleyecek: tema dosyasının kurulum yeri ve `welcome.theme` gönderimi; saha merkezinde gerçek ETAP'ta `ActiveSessionPolicy` (`loginctl`, `DynamicUser=yes` hizmetinden) doğrulaması.
 
 ### Adım 1.14 — Uçtan uca ve yük testi
 - **Dosyalar:** `tools/e2e/` (Node; `tools/fake-daemon` ve gerçek sunucu)

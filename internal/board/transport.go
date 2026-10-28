@@ -59,7 +59,8 @@ type LongPoll struct {
 	Now       func() time.Time
 	Log       *slog.Logger
 
-	mu        sync.Mutex
+	recv      sync.Mutex // serialises Receive; Send never takes it
+	mu        sync.Mutex // guards the fields below; never held during a network request
 	loaded    bool
 	cursor    int64
 	persisted int64
@@ -136,52 +137,64 @@ func (l *LongPoll) endpoint(ctx context.Context) (*url.URL, error) {
 }
 
 func (l *LongPoll) failed(ctx context.Context, u *url.URL, err error) error {
+	l.mu.Lock()
 	l.failures++
-	if l.failures >= 3 {
+	skip := l.failures >= 3
+	if skip {
 		l.failures = 0
-		_, skipErr := l.Endpoints.Skip(ctx, u)
-		if skipErr != nil {
+	}
+	l.mu.Unlock()
+	if skip {
+		if _, skipErr := l.Endpoints.Skip(ctx, u); skipErr != nil {
 			return errors.Join(err, skipErr)
 		}
 	}
 	return err
 }
 
-func (l *LongPoll) verifySignature(res *http.Response, method, path, requestTime string, data []byte) error {
+func (l *LongPoll) succeeded() {
+	l.mu.Lock()
+	l.failures = 0
+	l.mu.Unlock()
+}
+
+func (l *LongPoll) verifySignature(res *http.Response, method, path, requestTime, requestSig string, data []byte) error {
 	headers := res.Header.Values(protocol.HeaderServerSig)
 	if len(headers) != 1 {
 		return ErrServerSignature
 	}
 	sig, err := base64.RawURLEncoding.DecodeString(headers[0])
-	if err != nil || len(sig) != ed25519.SignatureSize ||
-		!ed25519.Verify(l.ServerKey, protocol.ResponseCanonical(method, path, requestTime, res.StatusCode, data), sig) {
+	canon := protocol.ResponseCanonical(method, path, l.BoardID, requestTime, requestSig, res.StatusCode, data)
+	if err != nil || len(sig) != ed25519.SignatureSize || !ed25519.Verify(l.ServerKey, canon, sig) {
 		return ErrServerSignature
 	}
 	return nil
 }
 
 func (l *LongPoll) Receive(ctx context.Context) ([]protocol.Envelope, error) {
-	l.mu.Lock()
-	defer l.mu.Unlock()
+	l.recv.Lock()
+	defer l.recv.Unlock()
 
-	if err := l.loadCursor(); err != nil {
-		return nil, err
+	l.mu.Lock()
+	err := l.loadCursor()
+	if err == nil && l.cursor != l.persisted {
+		err = l.saveCursor()
 	}
-	if l.cursor != l.persisted {
-		if err := l.saveCursor(); err != nil {
-			return nil, err
-		}
+	cursor := l.cursor
+	l.mu.Unlock()
+	if err != nil {
+		return nil, err
 	}
 	u, err := l.endpoint(ctx)
 	if err != nil {
 		return nil, err
 	}
-	path := "/v1/board/poll?cursor=" + strconv.FormatInt(l.cursor, 10)
+	path := "/v1/board/poll?cursor=" + strconv.FormatInt(cursor, 10)
 	target, err := endpointRequestURL(u, "/v1/board/poll")
 	if err != nil {
 		return nil, l.failed(ctx, u, err)
 	}
-	req, err := http.NewRequestWithContext(ctx, "GET", target+"?cursor="+strconv.FormatInt(l.cursor, 10), nil)
+	req, err := http.NewRequestWithContext(ctx, "GET", target+"?cursor="+strconv.FormatInt(cursor, 10), nil)
 	if err != nil {
 		return nil, l.failed(ctx, u, err)
 	}
@@ -201,7 +214,7 @@ func (l *LongPoll) Receive(ctx context.Context) ([]protocol.Envelope, error) {
 	if err != nil || len(data) > protocol.MaxPollBody {
 		return nil, l.failed(ctx, u, fmt.Errorf("%w: response body", ErrPollStatus))
 	}
-	if err := l.verifySignature(res, "GET", path, when, data); err != nil {
+	if err := l.verifySignature(res, "GET", path, when, sig, data); err != nil {
 		return nil, l.failed(ctx, u, err)
 	}
 	dec := json.NewDecoder(bytes.NewReader(data))
@@ -212,19 +225,22 @@ func (l *LongPoll) Receive(ctx context.Context) ([]protocol.Envelope, error) {
 			ahead.Error != "cursor_ahead" || ahead.Cursor < 0 || ahead.Cursor > protocol.MaxCursor {
 			return nil, l.failed(ctx, u, ErrPollStatus)
 		}
+		l.mu.Lock()
 		l.cursor = 0
-		if err := l.saveCursor(); err != nil {
+		err := l.saveCursor()
+		l.mu.Unlock()
+		if err != nil {
 			return nil, err
 		}
 		l.logger().Warn("poll cursor reset")
-		l.failures = 0
+		l.succeeded()
 		return nil, nil
 	}
 	var response protocol.PollResponse
 	if err := dec.Decode(&response); err != nil || dec.Decode(new(any)) != io.EOF ||
-		len(response.Envelopes) > protocol.MaxPollEnvelopes || response.Cursor < l.cursor ||
+		len(response.Envelopes) > protocol.MaxPollEnvelopes || response.Cursor < cursor ||
 		response.Cursor > protocol.MaxCursor ||
-		(len(response.Envelopes) > 0 && response.Cursor == l.cursor) {
+		(len(response.Envelopes) > 0 && response.Cursor == cursor) {
 		return nil, l.failed(ctx, u, ErrPollStatus)
 	}
 	envs := make([]protocol.Envelope, 0, len(response.Envelopes))
@@ -236,8 +252,10 @@ func (l *LongPoll) Receive(ctx context.Context) ([]protocol.Envelope, error) {
 		}
 		envs = append(envs, *env)
 	}
+	l.mu.Lock()
 	l.cursor = response.Cursor
 	l.failures = 0
+	l.mu.Unlock()
 	if len(envs) == 0 {
 		return nil, nil
 	}
@@ -263,8 +281,6 @@ func (l *LongPoll) Send(ctx context.Context, envs []protocol.Envelope) error {
 	if len(body) > protocol.MaxEventsBody {
 		return ErrTooManyEvents
 	}
-	l.mu.Lock()
-	defer l.mu.Unlock()
 	u, err := l.endpoint(ctx)
 	if err != nil {
 		return err
@@ -295,10 +311,10 @@ func (l *LongPoll) Send(ctx context.Context, envs []protocol.Envelope) error {
 	if err != nil || len(data) != 0 {
 		return l.failed(ctx, u, ErrPollStatus)
 	}
-	if err := l.verifySignature(res, "POST", path, when, nil); err != nil {
+	if err := l.verifySignature(res, "POST", path, when, sig, nil); err != nil {
 		return l.failed(ctx, u, err)
 	}
-	l.failures = 0
+	l.succeeded()
 	return nil
 }
 

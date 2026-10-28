@@ -23,15 +23,18 @@
 - [x] **D4** — ADR 0007: paketle gelen `TP_SERVER_PUBKEY` her açılışta zorunlu; kayıt yanıtı ve yerel kayıt anahtarı ham baytlarda sabit zamanlı karşılaştırılır. Yanlış anahtarda kayıt dosyası yazılmaz/değişmez ve otomatik anahtar benimseme yoktur. Anahtar `.deb` içine otomatik gömülür, eksik/geçersiz dosyada üretim başarısızdır. Go/yarış/Linux, 11 hazırlama testi, gerçek paket/kurulum/X11/WebKit ve tam `pnpm check` geçti. Gerçek 0.2 sunucusu doğrulanana kadar anahtar **GELİŞTİRME** uyarılıdır; gerçek değere geçiş 0.2 kuyruğundadır.
 - ✅ **Kapı 0** — 2026-10-27 kullanıcı onayladı; Faz 1 açık.
 - [x] **1.4** — Long-poll taşıyıcı (iki taraf). İmzalı poll/events, kalıcı imleç, kuyruk, 503'te yedek uç; 1000 niyet kesintili uçtan uca, yarış/Linux vet/tam kapı geçti.
-- [?] **1.5** — IPC: etkin oturum politikası ve çerçeveler. Claude bekleniyor: P-2.
+- [x] **D5** — DONE by Claude (denetim 2026-10-28): `Send` bekleyen long-poll'u beklemiyor (`recv`/`mu` ayrımı); `TestLongPollSendDoesNotWaitForHeldPoll`.
+- [x] **D6** — DONE by Claude (denetim 2026-10-28): sunucu yanıt imzası `X-TP-Board` ve isteğin `X-TP-Sig`'ine bağlı; `TestLongPollRejectsResponseForAnotherRequest`.
+- [ ] **1.5** — IPC: etkin oturum politikası ve çerçeveler. P-2 kararıyla yeniden yazıldı: `session.go` tam kodu + `ipc.go`/`daemon.go` diff'i ROADMAP 1.5'te.
 - [ ] **1.6** — Sahne IPC köprüsü (Rust, ince).
 - [ ] **1.7** — Davet ve QR.
 - [ ] **1.8** — Eşleştirme ve tahta onayı.
 - [ ] **1.9** — Lease.
+- [?] **1.9b** — Daemon taşıyıcı döngüsü. Claude kartı 1.9'dan sonra yazacak (P-2); ajan atlar.
 - [ ] **1.10** — Telefon WebSocket ve CloudLink.
 - [ ] **1.11** — Kumanda arayüzü (Faz 1 kapsamı).
 - [ ] **1.12** — Sahne arayüzü (Faz 1 kapsamı).
-- [ ] **1.13** — Paketleme.
+- [?] **1.13** — Paketleme. Claude tema ve `loginctl` saha notunu ekleyecek (P-2); ajan atlar.
 - [ ] **1.14** — Uçtan uca ve yük testi.
 - ⛔ **Kapı 1** — kullanıcı onayı olmadan Faz 2 başlamaz.
 
@@ -63,6 +66,12 @@
 
 ## Günlük
 
+### 2026-10-28 — Derin denetim: audit/2026-10-27..63a1396, 2 commit — DÜZELTME YAPILDI (Claude)
+- Kural: 1.4 `board.go`/`queue.go`/`poll.go`/migration kartla birebir (yalnız iki boş satır); ROADMAP'e yalnız `[x]` ve `Kanıt` satırı (kural 11 izinli); P-2 doğru yazılmış, kısmi iş geri alınmış. Otomatik ön rapordaki 5 KRİTİK + 1 ORTA bilinen yanlış alarm (kullanıcı kuyruğu `[x]`; `board.go` yalnız Go HTTP sarmalayıcı tipleri).
+- Kapı: tam `check.mjs` Hepsi geçti; `go test -race ./internal/...` temiz.
+- Bug: D5 (YÜKSEK, `Send` 25 sn'ye kadar poll arkasında bekliyordu) ve D6 (ORTA, yanıt imzası tahtaya bağlı değildi) Claude tarafından düzeltildi, testlendi.
+- P-2 kararlaştırıldı: 1.5 kesin kodla yeniden yazıldı (Claude kopyada doğruladı); 1.9b ve 1.13 Claude notu bekliyor.
+- OLASI/DÜŞÜK (kart değil): bağlam iptali `LongPoll` hata sayacını artırır; `LongPoll.Client` verilip `Timeout` 0 ise zaman aşımı yok — 1.9b'de ele alınacak.
 ### 2026-10-28 — P-2: 1.5 kartında uygulama kararları açık (ChatGPT/Talvora)
 - Başlangıç deposu temiz ve güncel, hızlı kapı `Hepsi geçti.`; 1.4 tamamlanmış.
 - 1.5'te `ACTIVE_UID` kaynağı için systemd'nin "Do not parse" uyarısı; tema aktarımı, `ActiveSessionPolicy` test enjeksiyonu ve daemon iletişim sorumlulukları belirsiz (P-2).

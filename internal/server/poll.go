@@ -109,7 +109,8 @@ func (s *Server) handleEvents(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) writeSigned(w http.ResponseWriter, r *http.Request, status int, body []byte) {
-	canon := protocol.ResponseCanonical(r.Method, r.URL.RequestURI(), r.Header.Get(reqsign.HeaderTime), status, body)
+	canon := protocol.ResponseCanonical(r.Method, r.URL.RequestURI(), r.Header.Get(reqsign.HeaderBoard),
+		r.Header.Get(reqsign.HeaderTime), r.Header.Get(reqsign.HeaderSig), status, body)
 	h := w.Header()
 	h.Set(protocol.HeaderServerSig, base64.RawURLEncoding.EncodeToString(ed25519.Sign(s.key.Private, canon)))
 	h.Set("Cache-Control", "no-store")

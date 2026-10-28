@@ -34,9 +34,10 @@ type CursorAhead struct {
 }
 
 // ResponseCanonical is the byte string the server signs for a board response.
-// It binds the response to the exact signed request (path, query and time).
-func ResponseCanonical(method, requestURI, requestTime string, status int, body []byte) []byte {
+// It binds the response to the exact signed request: path, query, board,
+// time and the board's request signature (which covers the request body).
+func ResponseCanonical(method, requestURI, board, requestTime, requestSig string, status int, body []byte) []byte {
 	sum := sha256.Sum256(body)
 	return []byte("tahtapilot-response-v1\n" + strings.ToUpper(method) + "\n" + requestURI + "\n" +
-		requestTime + "\n" + strconv.Itoa(status) + "\n" + hex.EncodeToString(sum[:]))
+		board + "\n" + requestTime + "\n" + requestSig + "\n" + strconv.Itoa(status) + "\n" + hex.EncodeToString(sum[:]))
 }

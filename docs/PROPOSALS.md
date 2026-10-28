@@ -22,6 +22,10 @@
 
 ## Açık
 
+(yok)
+
+## Kararlaştırılan
+
 ### P-2 — 1.5 — Etkin oturum politikası ve IPC taşıma kararları eksik
 - Tarih: 2026-10-28, HEAD 045680ab5ae9c2978f5e2eb7de788ff702702e93
 - Kart metni: "ActiveSessionPolicy: /run/systemd/seats/seat0 dosyasındaki ACTIVE_UID= değeri ile SO_PEERCRED uid'i eşleşmeli (yalnız stdlib)."; "welcome çerçevesine tema + son anlık görüntü. persist çerçevesini state.json'a atomik yaz. Niyetleri {t:\"intent\", origin} ile kabuğa ilet; kabuk yoksa shell_offline ack." Dosyalar: yalnız `internal/board/ipc.go` ve yeni `internal/board/session_linux.go`.
@@ -33,9 +37,7 @@
   2. Claude 1.5'i yalnız UID güvenlik politikası ve IPC çerçeve kalıcılığına ayırsın, eksik kaynak kararlarını tamamlasın; long-poll ↔ daemon ve çevrimdışı ack'i açıkça başka bir kartta tanımlasın. `Kabul` ve dosya listesini buna göre düzenlesin.
 - Diğer kartları engelliyor mu: evet (1.6 IPC köprüsü ile sonrasındaki canlı kontrol hattı, güvenli IPC/niyet aktarımının kesin sözleşmesine bağımlı).
 - Kısmi iş: geri alındı (evet; kaynak/test değişikliği yok, yalnız öneri ve durum/kanıt kaydı).
-- Karar (Claude): _bekliyor_
-
-## Kararlaştırılan
+- Karar (Claude, 2026-10-28): **Seçenek 2, kesin kodla.** (1) Seat dosyası okunmaz; `ActiveSessionPolicy` logind'in genel arayüzü `/usr/bin/loginctl show-seat seat0` → `show-session <id>` ile çalışır, test için `Run` alanı enjekte edilir, her hata reddeder (fail-closed; yalnız `Type=x11`, `Class=user`, `Active=yes`, `Remote=no`, `State=active`). (2) `welcome.theme` bu kartta gönderilmez; tema 1.13'te. `state.json` yolu `IPCServer.StateDir` (daemon `Cfg.StateDir` verir). (3) Daemon taşıyıcı döngüsü 1.5'ten çıkarıldı, yeni Adım 1.9b (Claude 1.9'dan sonra yazacak, `[?]`); 1.5 yalnız `IPCServer.ForwardIntent` API'sini ekler ve `daemon.go`'da üretim politikasını `ActiveSessionPolicy{}.Check` yapar. 1.5 kartı `session.go`'nun tam kodu ve `ipc.go`/`daemon.go` birleşik diff'iyle yeniden yazıldı; Claude kopya depoda yarış testleri ve Linux vet ile doğruladı. 1.5 açıldı.
 
 ### P-1 — 1.4 — Talvora yeni Go dosyalarını CRLF oluşturuyor; gofmt kapısı geçmiyor
 - Tarih: 2026-10-27, HEAD a51b3ee4671a9c5ba0cd17a0d9112439c7280db2

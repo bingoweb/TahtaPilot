@@ -47,14 +47,15 @@ func pollSigned(t *testing.T, s *Server, id *identity.Identity, board string, wh
 	return w
 }
 
-func verifyPollSigned(t *testing.T, s *Server, method, uri string, when time.Time, w *httptest.ResponseRecorder) {
+func verifyPollSigned(t *testing.T, s *Server, id *identity.Identity, board string, method, uri string, when time.Time, body []byte, w *httptest.ResponseRecorder) {
 	t.Helper()
 	headers := w.Header().Values(protocol.HeaderServerSig)
 	if len(headers) != 1 {
 		t.Fatalf("server signature count = %d", len(headers))
 	}
 	sig, err := base64.RawURLEncoding.DecodeString(headers[0])
-	if err != nil || !ed25519.Verify(s.key.Public, protocol.ResponseCanonical(method, uri, fmt.Sprint(when.Unix()), w.Code, w.Body.Bytes()), sig) {
+	ts, reqSig := reqsign.Sign(id.Private, method, uri, when, body)
+	if err != nil || !ed25519.Verify(s.key.Public, protocol.ResponseCanonical(method, uri, board, ts, reqSig, w.Code, w.Body.Bytes()), sig) {
 		t.Fatal("server response signature invalid")
 	}
 	if w.Header().Get("Cache-Control") != "no-store" {
@@ -75,7 +76,7 @@ func TestLongPollQueueSignatureAndCursor(t *testing.T) {
 	if w.Code != 200 {
 		t.Fatalf("poll = %d: %s", w.Code, w.Body.String())
 	}
-	verifyPollSigned(t, s, "GET", "/v1/board/poll?cursor=0", *clock, w)
+	verifyPollSigned(t, s, id, board, "GET", "/v1/board/poll?cursor=0", *clock, nil, w)
 	var got protocol.PollResponse
 	if err := json.Unmarshal(w.Body.Bytes(), &got); err != nil || got.Cursor != 3 || len(got.Envelopes) != 3 {
 		t.Fatalf("poll response = %+v, %v", got, err)
@@ -89,7 +90,8 @@ func TestLongPollQueueSignatureAndCursor(t *testing.T) {
 	sig, _ := base64.RawURLEncoding.DecodeString(w.Header().Get(protocol.HeaderServerSig))
 	tampered := append([]byte(nil), w.Body.Bytes()...)
 	tampered[len(tampered)-1] ^= 1
-	if ed25519.Verify(s.key.Public, protocol.ResponseCanonical("GET", "/v1/board/poll?cursor=0", fmt.Sprint(clock.Unix()), 200, tampered), sig) {
+	ts0, reqSig0 := reqsign.Sign(id.Private, "GET", "/v1/board/poll?cursor=0", *clock, nil)
+	if ed25519.Verify(s.key.Public, protocol.ResponseCanonical("GET", "/v1/board/poll?cursor=0", board, ts0, reqSig0, 200, tampered), sig) {
 		t.Fatal("changed body verified")
 	}
 	*clock = clock.Add(time.Second)
@@ -106,7 +108,7 @@ func TestLongPollQueueSignatureAndCursor(t *testing.T) {
 	if ahead.Code != 409 || !strings.Contains(ahead.Body.String(), "\"cursor\":3") {
 		t.Fatalf("ahead = %d %s", ahead.Code, ahead.Body.String())
 	}
-	verifyPollSigned(t, s, "GET", "/v1/board/poll?cursor=4", *clock, ahead)
+	verifyPollSigned(t, s, id, board, "GET", "/v1/board/poll?cursor=4", *clock, nil, ahead)
 	for _, bad := range []string{"", "?cursor=-1", "?cursor=01", "?cursor=abc", "?cursor=9007199254740992", "?cursor=0&cursor=1"} {
 		*clock = clock.Add(time.Second)
 		uri := "/v1/board/poll" + bad
@@ -248,7 +250,7 @@ func TestLongPollQueueGuardsAndEvents(t *testing.T) {
 	if w.Code != 204 || len(w.Body.Bytes()) != 0 || len(recorder.values) != 2 {
 		t.Fatalf("events = %d %s count=%d", w.Code, w.Body.String(), len(recorder.values))
 	}
-	verifyPollSigned(t, s, "POST", "/v1/board/events", *clock, w)
+	verifyPollSigned(t, s, id, board, "POST", "/v1/board/events", *clock, data, w)
 	for _, value := range []string{
 		"{\"envelopes\":[{\"v\":1,\"kind\":\"sync\"}]}",
 		"{\"envelopes\":[]}",

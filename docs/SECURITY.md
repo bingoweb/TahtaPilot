@@ -53,9 +53,9 @@ Adım 1.2 uygulaması:
 
 Sunucu 200 (poll), 204 (events) ve 409 (`cursor_ahead`) yanıtlarında tek `X-TP-Server-Sig` başlığı gönderir. Kanonik dize:
 
-`"tahtapilot-response-v1\n" + METHOD + "\n" + REQUEST_URI + "\n" + X-TP-Time + "\n" + STATUS + "\n" + hex(sha256(body))`
+`"tahtapilot-response-v1\n" + METHOD + "\n" + REQUEST_URI + "\n" + X-TP-Board + "\n" + X-TP-Time + "\n" + X-TP-Sig + "\n" + STATUS + "\n" + hex(sha256(body))`
 
-`METHOD` büyük harflidir; `REQUEST_URI` ham query'yi içerir; `X-TP-Time` imzalı isteğin zaman başlığıdır. Bu baytlar kalıcı sunucu Ed25519 özel anahtarıyla imzalanıp padding'siz base64url olarak sunulur. Farklı yol, imleç, zaman veya gövdeye ait yanıt yeniden kullanılamaz. Tahta paketle gelen güvenilir açık anahtarla imzayı doğrular; eksik, birden fazla veya yanlış imzada imleç ilerlemez. Diğer 4xx/5xx yanıtları (409 hariç) imzasızdır; proxy HTML hata gövdesi güvenilir sayılmaz. Tüm yanıtlar `Cache-Control: no-store` taşır; TLS pinning eklenmez.
+`METHOD` büyük harflidir; `REQUEST_URI` ham query'yi içerir; `X-TP-Board`, `X-TP-Time` ve `X-TP-Sig` imzalı isteğin başlıklarıdır. İsteğin imzası yanıta bağlandığı için (denetim 2026-10-28, D6) aynı saniyede aynı imleçle poll yapan başka bir tahtanın yanıtı araya giren bir vekil tarafından bu tahtaya verilemez. Bu baytlar kalıcı sunucu Ed25519 özel anahtarıyla imzalanıp padding'siz base64url olarak sunulur. Farklı yol, imleç, zaman veya gövdeye ait yanıt yeniden kullanılamaz. Tahta paketle gelen güvenilir açık anahtarla imzayı doğrular; eksik, birden fazla veya yanlış imzada imleç ilerlemez. Diğer 4xx/5xx yanıtları (409 hariç) imzasızdır; proxy HTML hata gövdesi güvenilir sayılmaz. Tüm yanıtlar `Cache-Control: no-store` taşır; TLS pinning eklenmez.
 
 ## 4. Lease
 
