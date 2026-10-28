@@ -1,21 +1,20 @@
 // Thin glue only (AGENTS.md §3 Rust). No business logic here: state lives in
-// packages/core inside the "stage" webview.
-//
-// TODO(faz-1): IPC bridge. Connect to the daemon's Unix socket
-// (TP_IPC_SOCKET, default /run/tahtapilot/sahne.sock), speak NDJSON frames
-// (docs/PROTOCOL.md §8) and relay them to/from the "stage" window as Tauri
-// events. Reconnect with backoff; never parse or change envelopes here.
+// packages/core inside the "stage" webview. The daemon link is ipc.rs.
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 #[cfg(feature = "field-tests")]
 mod field_tests;
+mod ipc;
 
 #[cfg(feature = "field-tests")]
 use tauri::Manager;
 
 fn main() {
-    let builder = tauri::Builder::default();
+    let builder = tauri::Builder::default().setup(|app| {
+        ipc::start(app.handle());
+        Ok(())
+    });
     #[cfg(feature = "field-tests")]
     let builder = builder
         .invoke_handler(tauri::generate_handler![

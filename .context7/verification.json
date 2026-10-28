@@ -1,15 +1,15 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-10-28T21:20:45.559Z",
-  "scope": "P-4: proposal only; verified Tauri 2 event listener and window-targeted emission contracts",
+  "verifiedAtUtc": "2026-10-28T21:56:05.469Z",
+  "scope": "1.6a: Tauri 2 AppHandle listen_any and Emitter emit_to for Rust IPC transport",
   "libraries": [
     {
       "libraryId": "/tauri-apps/tauri-docs",
-      "verified": "2026-10-29 P-4: Context7 verified Tauri v2 app.listen as global listener, AppHandle emit_to as window-targeted event, and TypeScript listen. Source: https://github.com/tauri-apps/tauri-docs/blob/v2/src/content/docs/develop/calling-frontend.mdx"
+      "verified": "2026-10-29 1.6a: Context7 verified Tauri v2 Listener::listen_any for all event targets, Emitter::emit_to for stage-only events, and setup hook. Source: https://github.com/tauri-apps/tauri-docs/blob/v2/src/content/docs/develop/calling-frontend.mdx"
     }
   ],
   "vendorSources": [
-    "2026-10-29 P-4: official Tauri v2 window-targeted events https://github.com/tauri-apps/tauri-docs/blob/v2/src/content/docs/develop/calling-frontend.mdx",
-    "2026-10-29 P-4: official Tauri v2 Rust and TypeScript event listening https://github.com/tauri-apps/tauri-docs/blob/v2/src/content/docs/develop/_sections/frontend-listen.mdx"
+    "2026-10-29 1.6a: official Tauri v2 window-targeted events https://github.com/tauri-apps/tauri-docs/blob/v2/src/content/docs/develop/calling-frontend.mdx",
+    "2026-10-29 1.6a: official Tauri v2 Rust event listening https://github.com/tauri-apps/tauri-docs/blob/v2/src/content/docs/develop/_sections/frontend-listen.mdx"
   ]
 }

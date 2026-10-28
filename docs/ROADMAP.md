@@ -1073,7 +1073,8 @@ Saha sonuçları gelene kadar ajan boş kalmasın diye **yalnız** Faz 1'in saha
   3. Bu kartın başlığına ` [x]` ve bu satırın altına `- **Kanıt:** Testler, yarış testi, Linux vet ve tam kapı geçti.`
   4. `docs/PROTOCOL.md` ve `docs/SECURITY.md` değişiklikleri **ayrı** çağrılarla, yukarıdaki "Belgeler" metniyle.
   - Kayıt çağrılarından biri araç tarafından reddedilirse **kodu geri alma**: diğer kayıt çağrılarını yap, reddedileni atla, commit'le ve push et; reddedilen maddeyi ve hata metnini STATUS "Claude için bulgular"a tek satır yaz (Claude kaydı tamamlar). Kod/test çağrısı reddedilirse AGENTS.md kural 7 geçerlidir.
-### Adım 1.6a — Sahne IPC köprüsü: Rust soket aktarıcısı
+### Adım 1.6a — Sahne IPC köprüsü: Rust soket aktarıcısı [x]
+- **Kanıt:** Rust testi ve tam kapı geçti.
 - **P-4 kararı (2026-10-29):** Eski 1.6 ikiye bölündü: 1.6a yalnız Rust aktarıcısı, 1.6b sahne tarafı. `tools/fake-daemon` **yazılmaz**; uçtan uca bağlantı 1.13 saha paketinde ve 1.14'te doğrulanır.
 - **Neden:** Kabuk daemon'un Unix soketine bağlanmalı; Rust yalnız satır taşır, çerçeve ayrıştırmaz/üretmez (AGENTS.md §3 Rust). `hello` gönderimi ve `welcome` işleme sahnededir (1.6b).
 - **Sözleşme (birebir):** Soket `TP_IPC_SOCKET` ortam değişkeni, yoksa `/run/tahtapilot/sahne.sock`. Daemon'dan gelen her satır (sonundaki `\n` olmadan, geçerli UTF-8) `emit_to("stage", "tp://ipc-in", <dize>)`. Sahnenin `emit("tp://ipc-out", <dize>)` olayı tek satır olarak sokete yazılır; 64 KiB'ye ulaşan veya `\n` içeren dize atılır; bağlı değilken atılır. Her bağlanmada `tp://ipc-status` = `true`, her kopmada `false` (yalnız `stage`). Yazma zaman aşımı 2 sn; yazma hatası bağlantıyı kapatır. 64 KiB'yi aşan gelen satır bağlantıyı kapatır. Yeniden bağlanma 1, 2, 4, 8, 16, 30, 30… sn; başarılı bağlantıdan sonra 1 sn'den başlar. Windows/macOS geliştirme derlemesinde `start` hiçbir şey yapmaz.
