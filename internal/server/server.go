@@ -73,7 +73,7 @@ func (s *Server) Handler() http.Handler {
 
 	// Faz 1: board API (signed requests, docs/SECURITY.md §3).
 	mux.HandleFunc("POST /v1/board/enroll", s.handleEnroll)
-	mux.Handle("POST /v1/board/invite", s.withBoardAuth(notImplemented(1)))
+	mux.Handle("POST /v1/board/invite", s.withBoardAuth(http.HandlerFunc(s.handleInvite)))
 	mux.Handle("GET /v1/board/poll", s.withBoardAuth(http.HandlerFunc(s.handlePoll)))
 	mux.Handle("POST /v1/board/events", s.withBoardAuth(http.HandlerFunc(s.handleEvents)))
 

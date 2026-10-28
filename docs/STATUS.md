@@ -30,7 +30,7 @@
 - [x] **1.6b** — Sahne IPC istemcisi eklendi; testler ve tam kapı geçti.
 - [x] **D7** — DONE by Claude (denetim 2026-10-29): reddedilen kabuk geri çekilerek yeniden bağlanır (Rust `attempt` ilk satırda sıfırlanır).
 - [x] **D8** — DONE by Claude (denetim 2026-10-29): daemon niyeti yalnız kabuk `hello` gönderdikten sonra iletir; `TestIPCForwardIntentWaitsForHello`.
-- [ ] **1.7a** — Sunucu: imzalı davet üretimi (P-5; kod ve testler ROADMAP'te birebir).
+- [x] **1.7a** — Sunucu imzalı davet üretimi eklendi; testler, yarış testi, Linux vet ve tam kapı geçti.
 - [?] **1.7b** — Daemon ↔ sahne davet çerçeveleri. Claude 1.9b ile yazacak; ajan atlar.
 - [?] **1.7c** — Sahne QR kartı. Claude yazacak; ajan atlar.
 - [?] **1.8** — Eşleştirme ve tahta onayı. Claude kesin kodla yeniden yazacak (P-5); ajan atlar.
@@ -70,6 +70,9 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-10-29 — 1.7a tamamlandı (ChatGPT/Talvora)
+- Kart kodu ve testleri birebir uygulandı; yarış testi, Linux vet ve tam kapı geçti. Doldurulan boşluklar: yok.
 
 ### 2026-10-29 — Kullanıcı kararı: Claude yöntem öğretir, kodu ChatGPT yazar
 - AGENTS.md 6b/6c: kartlar **yöntem kartı**dır (nereye, nasıl, sıra, gözlemlenebilir her değer, Yapma, kritik yerlerde örnek kod, test listesi). Kodu ve testleri ajan yazar; gözlemlenemeyen ayrıntılar dışında serbest seçim yasak, boşluk öneridir. 1.4–1.7a kartlarındaki tam kod blokları geçerlidir (yazılmış iş tekrar edilmez); sonraki kartlar yöntem kartı olur. `CODEX-PROMPT`, `AUDIT`, ROADMAP şablonu güncellendi.

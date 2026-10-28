@@ -17,7 +17,7 @@ Güven üç şeye dayanır: tahtanın kayıtlı kimliği, öğretmen telefonunun
 ## 2. Eşleştirme (ADR 0005: bir tahta = bir sahip öğretmen)
 
 **İlk kez (bir kere):**
-1. Tahta, `POST /v1/board/invite` (imzalı) ile 60 sn ömürlü tek kullanımlık davet alır, QR olarak gösterir.
+1. Tahta, `POST /v1/board/invite` (imzalı) ile 60 sn ömürlü tek kullanımlık davet alır, QR olarak gösterir. Jeton 16 rastgele bayttır; sunucu yalnız SHA-256 özetini saklar; yeni davet aynı tahtanın kullanılmamış davetlerini geçersiz kılar.
 2. Telefon ilk açılışta WebCrypto ile **non-extractable** P-256 anahtar çifti üretir, IndexedDB'de tutar.
 3. `POST /v1/pair/redeem { invite, devicePublicKey, deviceName }` → `pending_approval`; tahtaya `system` kaynaklı onay kartı gider.
 4. Öğretmen tahtada "Onayla"ya dokunur → cihaz bu tahtanın **sahip cihazı** olur, lease verilir.

@@ -93,7 +93,7 @@ func TestInvalidRequestDoesNotConsumeSignatureOrTouchLastSeen(t *testing.T) {
 	}
 	w = httptest.NewRecorder()
 	s.Handler().ServeHTTP(w, signed(id, board, *now))
-	if w.Code != 501 {
+	if w.Code != 400 {
 		t.Fatal("invalid request consumed the valid signature")
 	}
 	if err := s.db.QueryRow("SELECT last_seen_at FROM boards WHERE id = ?", board).Scan(&seen); err != nil {
@@ -117,7 +117,7 @@ func TestSignedQueryAndBodyLimit(t *testing.T) {
 	r.Header.Set(reqsign.HeaderSig, sig)
 	w := httptest.NewRecorder()
 	s.Handler().ServeHTTP(w, r)
-	if w.Code != 501 {
+	if w.Code != 200 {
 		t.Fatal("correctly signed query rejected")
 	}
 	r = signed(id, board, *now)

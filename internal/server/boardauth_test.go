@@ -130,7 +130,7 @@ func TestBoardRequestAuthentication(t *testing.T) {
 		mutate func(*http.Request)
 		want   int
 	}{
-		{"valid", 0, nil, 501},
+		{"valid", 0, nil, 400},
 		{"unsigned", 0, func(r *http.Request) { r.Header = http.Header{} }, 401},
 		{"wrong signature", 0, func(r *http.Request) {
 			r.Header.Set(reqsign.HeaderSig, base64.RawURLEncoding.EncodeToString(make([]byte, 64)))
@@ -138,8 +138,8 @@ func TestBoardRequestAuthentication(t *testing.T) {
 		{"unknown board", 0, func(r *http.Request) { r.Header.Set(reqsign.HeaderBoard, strings.Repeat("f", 64)) }, 401},
 		{"181 seconds old", -181 * time.Second, nil, 401},
 		{"181 seconds ahead", 181 * time.Second, nil, 401},
-		{"180 seconds old", -180 * time.Second, nil, 501},
-		{"180 seconds ahead", 180 * time.Second, nil, 501},
+		{"180 seconds old", -180 * time.Second, nil, 400},
+		{"180 seconds ahead", 180 * time.Second, nil, 400},
 		{"tampered body", 0, func(r *http.Request) { r.Body = io.NopCloser(strings.NewReader(`{"items":[1]}`)) }, 401},
 		{"tampered path", 0, func(r *http.Request) { r.URL.Path = "/v1/board/events" }, 401},
 		{"tampered query", 0, func(r *http.Request) { r.URL.RawQuery = "cursor=2" }, 401},
@@ -217,7 +217,7 @@ func TestFutureReplayRetainedForSixMinutes(t *testing.T) {
 	at := now.Add(180 * time.Second)
 	w := httptest.NewRecorder()
 	s.Handler().ServeHTTP(w, signed(id, board, at))
-	if w.Code != 501 {
+	if w.Code != 400 {
 		t.Fatalf("initial status %d", w.Code)
 	}
 	*now = now.Add(6 * time.Minute)

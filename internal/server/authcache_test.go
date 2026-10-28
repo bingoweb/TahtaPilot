@@ -15,7 +15,7 @@ func TestReplayCacheFailsClosedUntilExpiry(t *testing.T) {
 	s, id, board, now := authFixture(t)
 	w := httptest.NewRecorder()
 	s.Handler().ServeHTTP(w, signed(id, board, *now))
-	if w.Code != 501 {
+	if w.Code != 400 {
 		t.Fatal("initial authenticated request failed")
 	}
 	for i := range 16383 {
@@ -43,7 +43,7 @@ func TestReplayCacheFailsClosedUntilExpiry(t *testing.T) {
 	*now = now.Add(6*time.Minute + time.Second)
 	w = httptest.NewRecorder()
 	s.Handler().ServeHTTP(w, signed(id, board, *now))
-	if w.Code != 501 || len(s.auth.seen) != 1 {
+	if w.Code != 400 || len(s.auth.seen) != 1 {
 		t.Fatal("expired replay entries did not clear")
 	}
 }

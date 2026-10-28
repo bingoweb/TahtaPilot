@@ -1563,7 +1563,7 @@ Saha sonuçları gelene kadar ajan boş kalmasın diye **yalnız** Faz 1'in saha
 - **Bulgu (ORTA, 1.9b'de ortaya çıkardı):** `IPCServer` bağlantı kabul edilir edilmez `ForwardIntent`'e izin veriyordu; sahne penceresi henüz dinlemiyorken gelen niyet ack'siz kaybolurdu.
 - **Düzeltme (DONE by Claude):** `greeted` alanı; `welcome` yazılınca `true`, bağlantı değişince/kapanınca `false`; öncesinde `ForwardIntent` → `ErrShellOffline`. Test: `TestIPCForwardIntentWaitsForHello`.
 
-### Adım 1.7a — Sunucu: imzalı davet üretimi
+### Adım 1.7a — Sunucu: imzalı davet üretimi [x]
 - **P-5 kararı (2026-10-29):** Eski 1.7 üçe bölündü. **1.7a** (bu kart) yalnız sunucuda daveti üretir. **1.7b** (daemon ↔ sahne davet çerçeveleri, daemon'un imzalı `invite` isteği) ve **1.7c** (QR kartı, `uqr`, metinler) Claude tarafından 1.9b ile birlikte yazılacak; ajan atlar. Kullanılmış/süresi dolmuş davetin **410** kabulü davet tüketen `POST /v1/pair/redeem`'e, yani **1.8**'e taşındı.
 - **Sözleşme (birebir):** `POST /v1/board/invite` imzalı, **gövdesiz** (gövde varsa 400 `{"error":"bad_request"}`, değişiklik yok). Başarı 200, D6 imzalı (`X-TP-Server-Sig`), gövde `{"invite":"<22 karakter base64url, 16 rastgele bayt>","url":"<TP_PUBLIC_URL sonundaki / olmadan>/e/<invite>","expiresAt":<şimdi+60, Unix sn>}`. Veritabanında davet **jetonu tutulmaz**; `invites.id` = `hex(sha256(jeton))`. Yeni davet, aynı tahtanın kullanılmamış davetlerini siler (kullanılmışlar kalır). Tek işlem (transaction).
 - **Oku:** `docs/SECURITY.md` §2, ADR 0005, `internal/server/poll.go` (`writeSigned`), `internal/server/server.go`.
@@ -1852,6 +1852,8 @@ Saha sonuçları gelene kadar ajan boş kalmasın diye **yalnız** Faz 1'in saha
 - **Yapma:** jetonu veritabanına veya loga yazmak; `/e/<invite>` sayfası, `pair/redeem`, 410 (1.8); daemon/sahne/QR işi (1.7b/1.7c); yeni bağımlılık; `TP_PUBLIC_URL` varsayılanını değiştirmek.
 - **Kabul:** `go test -race -count=1 ./internal/server/` temiz (`TestBoardInviteIssuesSignedSingleUseToken` dahil, mevcut testler yukarıdaki diff ile); Linux `go vet` (CGO_ENABLED=0) temiz; tam kapı **Hepsi geçti.** Claude kart yazımında kopya depoda `-race` (server/board/e2e) ve Linux vet ile doğruladı.
 - **Kayıt (ayrı küçük yamalar, metinler birebir):** STATUS: `- [x] **1.7a** — Sunucu imzalı davet üretimi eklendi; testler, yarış testi, Linux vet ve tam kapı geçti.` · Günlük: `### 2026-10-29 — 1.7a tamamlandı (ChatGPT/Talvora)` + `- Kart kodu ve testleri birebir uygulandı; yarış testi, Linux vet ve tam kapı geçti. Doldurulan boşluklar: yok.` · Bu başlığa ` [x]` ve `- **Kanıt:** Testler, yarış testi, Linux vet ve tam kapı geçti.` Kayıt yaması reddedilirse kod geri alınmaz.
+
+- **Kanıt:** Testler, yarış testi, Linux vet ve tam kapı geçti.
 
 ### Adım 1.7b — Daemon ↔ sahne davet çerçeveleri
 - **Durum:** Claude 1.9b ile birlikte tam kodla yazacak (P-5). Ajan atlar.

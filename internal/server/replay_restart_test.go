@@ -15,7 +15,7 @@ func TestBoardReplayRejectedAfterRestart(t *testing.T) {
 			original := *now
 			first := httptest.NewRecorder()
 			s.Handler().ServeHTTP(first, signed(id, board, original))
-			if first.Code != 501 {
+			if first.Code != 400 {
 				t.Fatalf("original signed request failed: %d", first.Code)
 			}
 			if err := s.Close(); err != nil {
@@ -51,7 +51,7 @@ func TestBoardReplayRejectedAfterRestart(t *testing.T) {
 			*now = freshTime
 			fresh := httptest.NewRecorder()
 			next.Handler().ServeHTTP(fresh, signed(id, board, *now))
-			if fresh.Code != 501 {
+			if fresh.Code != 400 {
 				t.Fatalf("new timestamp was not accepted after restart: %d", fresh.Code)
 			}
 			duplicate := httptest.NewRecorder()

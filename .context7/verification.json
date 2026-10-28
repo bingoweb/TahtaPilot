@@ -1,14 +1,16 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-10-28T22:23:51.323Z",
-  "scope": "P-5: proposal only; Go net/http ServeMux.Handle routing verified",
+  "verifiedAtUtc": "2026-10-28T22:53:53.541Z",
+  "scope": "1.7a: Go crypto/rand invite generation, database/sql transactions, and net/http routing",
   "libraries": [
     {
-      "libraryId": "/websites/pkg_go_dev_go1_25_3",
-      "verified": "2026-10-29 P-5: Context7 verified Go net/http ServeMux.Handle method-path pattern routing and registration. Source: https://pkg.go.dev/net/http@go1.25.3"
+      "libraryId": "/golang/go",
+      "verified": "2026-10-29 1.7a: Context7 verified crypto/rand.Read, database/sql BeginTx/Commit/Rollback and net/http ServeMux method routing. Sources: https://github.com/golang/go/blob/master/src/database/sql/sql.go and https://github.com/golang/go/blob/master/src/crypto/rand/rand.go"
     }
   ],
   "vendorSources": [
-    "2026-10-29 P-5: official Go net/http ServeMux.Handle documentation https://pkg.go.dev/net/http@go1.25.3"
+    "2026-10-29 1.7a: official Go SQL transaction source https://github.com/golang/go/blob/master/src/database/sql/sql.go",
+    "2026-10-29 1.7a: official Go cryptographic random source https://github.com/golang/go/blob/master/src/crypto/rand/rand.go",
+    "2026-10-29 1.7a: official Go ServeMux source https://github.com/golang/go/blob/master/src/net/http/server.go"
   ]
 }
