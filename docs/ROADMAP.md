@@ -19,6 +19,8 @@ Aktif faz ve sıradaki adım `docs/STATUS.md`'dedir.
 
 **Yeni dosya satır sonu (P-1 kararı, tüm kartlar):** Repo LF'dir (`.gitattributes`, `.editorconfig`). Talvora'da yeni dosya yalnız `talvora_apply_patch` Talvora biçimindeki `*** Add File: <yol>` bloğuyla oluşturulur ve başlığın **hemen altındaki satır** `*** Newline: lf` olur (içerik `+` satırlarından önce). Birleşik diff (`--- /dev/null`) ile yeni dosya oluşturma. `*** Newline:` yalnız Add File bloğunda geçerlidir; `*** Update File:` bloğunda yazılmaz — güncelleme mevcut dosyanın satır sonunu korur. Her yeni dosyadan sonra `talvora_read_source` ile `newline=lf` doğrulanır; yine `crlf` görünürse dosya silinir, öneri yazılır. `gofmt -w` veya başka bir biçimlendiriciyle dosya yeniden yazmak yasaktır.
 
+**Kodlama denetimi Claude'dadır (kullanıcı kararı 2026-10-29, AGENTS.md 6b/6c):** Claude her kartın listelediği her kod/test dosyası için "Tam uygulama" bloğu yazar (yeni dosya tam metin, mevcut dosya birleşik diff) ve bunu kart yazılmadan önce kopya depoda tam kapı ve gereken ek komutlarla doğrular. Ajan karttan gelmeyen tek satır kod yazmaz; bloğu eksik kart için öneri yazar.
+
 Adım şablonu: **Dosyalar** (dokunulacak yerler) · **Yap** · **Yapma** · **Varlıklar** (`packages/assets`'ten kullanılacaklar) · **Kabul**.
 
 İşaretler: `[ ]` yapılacak · `[x]` yapıldı · `[~]` kullanıcı/saha doğrulaması bekliyor.
@@ -1553,19 +1555,316 @@ Saha sonuçları gelene kadar ajan boş kalmasın diye **yalnız** Faz 1'in saha
 - **Yapma:** ikinci bir durum sahibi; `restore`'da niyet defterini silmek; `origin: "board"` niyetini daemon'dan kabul etmek; telefon/lease/tema işi; görsel değişiklik (D10).
 - **Kabul:** `pnpm exec vitest run packages/core/src/restore.test.ts apps/sahne/src/ipcLink.test.ts` → 6 test geçer; tam kapı **Hepsi geçti.** Görsel değişiklik yok; gerçek bağlantı 1.13 saha paketinde.
 - **Kayıt (ayrı küçük yamalar, metinler birebir):** STATUS: `- [x] **1.6b** — Sahne IPC istemcisi eklendi; testler ve tam kapı geçti.` · Günlük: `### 2026-10-29 — 1.6b tamamlandı (ChatGPT/Talvora)` + `- Kart kodu ve testleri birebir uygulandı; tam kapı geçti. Doldurulan boşluklar: yok.` · Bu başlığa ` [x]` ve `- **Kanıt:** Testler ve tam kapı geçti.` Kayıt yaması reddedilirse kod geri alınmaz.
-### Adım 1.7 — Davet ve QR
-- **Dosyalar:** `internal/server/invite.go`, `apps/sahne/src/QrCard.tsx`
-- **Yap:** `POST /v1/board/invite` (imzalı) → 60 sn, tek kullanımlık; URL `https://<alan>/e/<invite>`. Sahne: tahtanın sahibi yoksa veya "Yeni cihaz ekle" seçildiyse `idle`'da QR kartı, 60 sn'de yenilenir. QR üretimi: `uqr` paketi (izinli, yalnız `apps/sahne`).
-- **Yapma:** QR'ı dış servisten üretmek; daveti loglamak.
-- **Varlıklar:** ikon `qr`, `telefon`; animasyon `tp-scene-enter`.
-- **Kabul:** Süresi dolmuş/kullanılmış davet → 410.
+### Denetim 2026-10-29 — D7: reddedilen kabuk saniyede bir yeniden bağlanmasın [x]
+- **Bulgu (ORTA):** `ipc.rs` geri çekilmeyi her başarılı `connect`'te sıfırlıyordu. Daemon politikası kabuğu reddedip bağlantıyı hemen kapatırsa kabuk her 1 sn'de yeniden bağlanıyor, daemon her seferinde `loginctl` çalıştırıp uyarı logluyordu (sonsuz log/CPU).
+- **Düzeltme (DONE by Claude):** `attempt` yalnız daemon'dan ilk satır alınınca sıfırlanır. Windows tam kapı ve Debian 12 Docker `cargo check`/`cargo test` geçti.
 
+### Denetim 2026-10-29 — D8: niyet yalnız `hello`'dan sonra iletilsin [x]
+- **Bulgu (ORTA, 1.9b'de ortaya çıkardı):** `IPCServer` bağlantı kabul edilir edilmez `ForwardIntent`'e izin veriyordu; sahne penceresi henüz dinlemiyorken gelen niyet ack'siz kaybolurdu.
+- **Düzeltme (DONE by Claude):** `greeted` alanı; `welcome` yazılınca `true`, bağlantı değişince/kapanınca `false`; öncesinde `ForwardIntent` → `ErrShellOffline`. Test: `TestIPCForwardIntentWaitsForHello`.
+
+### Adım 1.7a — Sunucu: imzalı davet üretimi
+- **P-5 kararı (2026-10-29):** Eski 1.7 üçe bölündü. **1.7a** (bu kart) yalnız sunucuda daveti üretir. **1.7b** (daemon ↔ sahne davet çerçeveleri, daemon'un imzalı `invite` isteği) ve **1.7c** (QR kartı, `uqr`, metinler) Claude tarafından 1.9b ile birlikte yazılacak; ajan atlar. Kullanılmış/süresi dolmuş davetin **410** kabulü davet tüketen `POST /v1/pair/redeem`'e, yani **1.8**'e taşındı.
+- **Sözleşme (birebir):** `POST /v1/board/invite` imzalı, **gövdesiz** (gövde varsa 400 `{"error":"bad_request"}`, değişiklik yok). Başarı 200, D6 imzalı (`X-TP-Server-Sig`), gövde `{"invite":"<22 karakter base64url, 16 rastgele bayt>","url":"<TP_PUBLIC_URL sonundaki / olmadan>/e/<invite>","expiresAt":<şimdi+60, Unix sn>}`. Veritabanında davet **jetonu tutulmaz**; `invites.id` = `hex(sha256(jeton))`. Yeni davet, aynı tahtanın kullanılmamış davetlerini siler (kullanılmışlar kalır). Tek işlem (transaction).
+- **Oku:** `docs/SECURITY.md` §2, ADR 0005, `internal/server/poll.go` (`writeSigned`), `internal/server/server.go`.
+- **Dosyalar:** `internal/server/invite.go` (yeni), `internal/server/invite_test.go` (yeni), `internal/server/server.go`, mevcut testlerde **kasıtlı** değişiklik: `authcache_test.go`, `boardauth_test.go`, `enrollment_test.go`, `replay_restart_test.go` (aşağıdaki diff; `signed()` gövdeli istek gönderdiği için "işleyiciye ulaştı" yoklaması 501 yerine 400, gövdesiz yoklama 200 olur), `docs/PROTOCOL.md` (§9 cümlesi), `docs/SECURITY.md` (§2), `docs/STATUS.md`, bu kart.
+- **Tam uygulama — `internal/server/invite.go` (yeni, `*** Add File:` + `*** Newline: lf`):**
+  ```go
+  package server
+
+  import (
+  	"crypto/rand"
+  	"crypto/sha256"
+  	"encoding/base64"
+  	"encoding/hex"
+  	"encoding/json"
+  	"io"
+  	"net/http"
+  	"strings"
+  	"time"
+  )
+
+  // InviteTTL is how long a QR invite stays valid (ADR 0005).
+  const InviteTTL = 60 * time.Second
+
+  // InviteResponse is the signed body of POST /v1/board/invite.
+  type InviteResponse struct {
+  	Invite    string `json:"invite"`
+  	URL       string `json:"url"`
+  	ExpiresAt int64  `json:"expiresAt"`
+  }
+
+  // inviteID is the stored form of an invite token: the database never holds
+  // the token itself, so a leaked database cannot be replayed into a pairing.
+  func inviteID(token string) string {
+  	sum := sha256.Sum256([]byte(token))
+  	return hex.EncodeToString(sum[:])
+  }
+
+  // handleInvite issues a new single-use invite and retires the board's unused ones.
+  func (s *Server) handleInvite(w http.ResponseWriter, r *http.Request) {
+  	board := authenticatedBoard(r)
+  	if body, err := io.ReadAll(r.Body); err != nil || len(body) != 0 {
+  		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "bad_request"})
+  		return
+  	}
+  	raw := make([]byte, 16)
+  	if _, err := rand.Read(raw); err != nil {
+  		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "internal"})
+  		return
+  	}
+  	token := base64.RawURLEncoding.EncodeToString(raw)
+  	expires := s.now().Add(InviteTTL).Unix()
+
+  	tx, err := s.db.BeginTx(r.Context(), nil)
+  	if err != nil {
+  		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "internal"})
+  		return
+  	}
+  	defer func() { _ = tx.Rollback() }()
+  	if _, err := tx.ExecContext(r.Context(), "DELETE FROM invites WHERE board_id = ? AND used_at IS NULL", board); err != nil {
+  		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "internal"})
+  		return
+  	}
+  	if _, err := tx.ExecContext(r.Context(), "INSERT INTO invites (id, board_id, expires_at) VALUES (?, ?, ?)",
+  		inviteID(token), board, expires); err != nil {
+  		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "internal"})
+  		return
+  	}
+  	if err := tx.Commit(); err != nil {
+  		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "internal"})
+  		return
+  	}
+  	body, err := json.Marshal(InviteResponse{
+  		Invite:    token,
+  		URL:       strings.TrimRight(s.cfg.PublicURL, "/") + "/e/" + token,
+  		ExpiresAt: expires,
+  	})
+  	if err != nil {
+  		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "internal"})
+  		return
+  	}
+  	s.writeSigned(w, r, http.StatusOK, body)
+  }
+  ```
+- **Tam uygulama — `server.go` ve mevcut testler (birleşik diff, birebir):**
+  ```diff
+  diff --git a/internal/server/authcache_test.go b/internal/server/authcache_test.go
+  index 76fd647..cbb6921 100644
+  --- a/internal/server/authcache_test.go
+  +++ b/internal/server/authcache_test.go
+  @@ -15,7 +15,7 @@ func TestReplayCacheFailsClosedUntilExpiry(t *testing.T) {
+   	s, id, board, now := authFixture(t)
+   	w := httptest.NewRecorder()
+   	s.Handler().ServeHTTP(w, signed(id, board, *now))
+  -	if w.Code != 501 {
+  +	if w.Code != 400 {
+   		t.Fatal("initial authenticated request failed")
+   	}
+   	for i := range 16383 {
+  @@ -43,7 +43,7 @@ func TestReplayCacheFailsClosedUntilExpiry(t *testing.T) {
+   	*now = now.Add(6*time.Minute + time.Second)
+   	w = httptest.NewRecorder()
+   	s.Handler().ServeHTTP(w, signed(id, board, *now))
+  -	if w.Code != 501 || len(s.auth.seen) != 1 {
+  +	if w.Code != 400 || len(s.auth.seen) != 1 {
+   		t.Fatal("expired replay entries did not clear")
+   	}
+   }
+  diff --git a/internal/server/boardauth_test.go b/internal/server/boardauth_test.go
+  index fb047c8..6da3053 100644
+  --- a/internal/server/boardauth_test.go
+  +++ b/internal/server/boardauth_test.go
+  @@ -130,7 +130,7 @@ func TestBoardRequestAuthentication(t *testing.T) {
+   		mutate func(*http.Request)
+   		want   int
+   	}{
+  -		{"valid", 0, nil, 501},
+  +		{"valid", 0, nil, 400},
+   		{"unsigned", 0, func(r *http.Request) { r.Header = http.Header{} }, 401},
+   		{"wrong signature", 0, func(r *http.Request) {
+   			r.Header.Set(reqsign.HeaderSig, base64.RawURLEncoding.EncodeToString(make([]byte, 64)))
+  @@ -138,8 +138,8 @@ func TestBoardRequestAuthentication(t *testing.T) {
+   		{"unknown board", 0, func(r *http.Request) { r.Header.Set(reqsign.HeaderBoard, strings.Repeat("f", 64)) }, 401},
+   		{"181 seconds old", -181 * time.Second, nil, 401},
+   		{"181 seconds ahead", 181 * time.Second, nil, 401},
+  -		{"180 seconds old", -180 * time.Second, nil, 501},
+  -		{"180 seconds ahead", 180 * time.Second, nil, 501},
+  +		{"180 seconds old", -180 * time.Second, nil, 400},
+  +		{"180 seconds ahead", 180 * time.Second, nil, 400},
+   		{"tampered body", 0, func(r *http.Request) { r.Body = io.NopCloser(strings.NewReader(`{"items":[1]}`)) }, 401},
+   		{"tampered path", 0, func(r *http.Request) { r.URL.Path = "/v1/board/events" }, 401},
+   		{"tampered query", 0, func(r *http.Request) { r.URL.RawQuery = "cursor=2" }, 401},
+  @@ -217,7 +217,7 @@ func TestFutureReplayRetainedForSixMinutes(t *testing.T) {
+   	at := now.Add(180 * time.Second)
+   	w := httptest.NewRecorder()
+   	s.Handler().ServeHTTP(w, signed(id, board, at))
+  -	if w.Code != 501 {
+  +	if w.Code != 400 {
+   		t.Fatalf("initial status %d", w.Code)
+   	}
+   	*now = now.Add(6 * time.Minute)
+  diff --git a/internal/server/enrollment_test.go b/internal/server/enrollment_test.go
+  index 8b99fbc..b46ebed 100644
+  --- a/internal/server/enrollment_test.go
+  +++ b/internal/server/enrollment_test.go
+  @@ -93,7 +93,7 @@ func TestInvalidRequestDoesNotConsumeSignatureOrTouchLastSeen(t *testing.T) {
+   	}
+   	w = httptest.NewRecorder()
+   	s.Handler().ServeHTTP(w, signed(id, board, *now))
+  -	if w.Code != 501 {
+  +	if w.Code != 400 {
+   		t.Fatal("invalid request consumed the valid signature")
+   	}
+   	if err := s.db.QueryRow("SELECT last_seen_at FROM boards WHERE id = ?", board).Scan(&seen); err != nil {
+  @@ -117,7 +117,7 @@ func TestSignedQueryAndBodyLimit(t *testing.T) {
+   	r.Header.Set(reqsign.HeaderSig, sig)
+   	w := httptest.NewRecorder()
+   	s.Handler().ServeHTTP(w, r)
+  -	if w.Code != 501 {
+  +	if w.Code != 200 {
+   		t.Fatal("correctly signed query rejected")
+   	}
+   	r = signed(id, board, *now)
+  diff --git a/internal/server/replay_restart_test.go b/internal/server/replay_restart_test.go
+  index 3175271..1b2456b 100644
+  --- a/internal/server/replay_restart_test.go
+  +++ b/internal/server/replay_restart_test.go
+  @@ -15,7 +15,7 @@ func TestBoardReplayRejectedAfterRestart(t *testing.T) {
+   			original := *now
+   			first := httptest.NewRecorder()
+   			s.Handler().ServeHTTP(first, signed(id, board, original))
+  -			if first.Code != 501 {
+  +			if first.Code != 400 {
+   				t.Fatalf("original signed request failed: %d", first.Code)
+   			}
+   			if err := s.Close(); err != nil {
+  @@ -51,7 +51,7 @@ func TestBoardReplayRejectedAfterRestart(t *testing.T) {
+   			*now = freshTime
+   			fresh := httptest.NewRecorder()
+   			next.Handler().ServeHTTP(fresh, signed(id, board, *now))
+  -			if fresh.Code != 501 {
+  +			if fresh.Code != 400 {
+   				t.Fatalf("new timestamp was not accepted after restart: %d", fresh.Code)
+   			}
+   			duplicate := httptest.NewRecorder()
+  diff --git a/internal/server/server.go b/internal/server/server.go
+  index 010cf9d..38ba5b9 100644
+  --- a/internal/server/server.go
+  +++ b/internal/server/server.go
+  @@ -73,7 +73,7 @@ func (s *Server) Handler() http.Handler {
+   
+   	// Faz 1: board API (signed requests, docs/SECURITY.md §3).
+   	mux.HandleFunc("POST /v1/board/enroll", s.handleEnroll)
+  -	mux.Handle("POST /v1/board/invite", s.withBoardAuth(notImplemented(1)))
+  +	mux.Handle("POST /v1/board/invite", s.withBoardAuth(http.HandlerFunc(s.handleInvite)))
+   	mux.Handle("GET /v1/board/poll", s.withBoardAuth(http.HandlerFunc(s.handlePoll)))
+   	mux.Handle("POST /v1/board/events", s.withBoardAuth(http.HandlerFunc(s.handleEvents)))
+   
+  ```
+- **Tam uygulama — `internal/server/invite_test.go` (yeni, önce eklenir ve derleme hatasıyla kırmızı görülür):**
+  ```go
+  package server
+
+  import (
+  	"encoding/base64"
+  	"encoding/json"
+  	"net/http/httptest"
+  	"strings"
+  	"testing"
+  	"time"
+  )
+
+  func TestBoardInviteIssuesSignedSingleUseToken(t *testing.T) {
+  	s, id, board, clock := authFixture(t)
+  	s.cfg.PublicURL = "https://tahta.example/"
+  	w := pollSigned(t, s, id, board, *clock, "POST", "/v1/board/invite", nil)
+  	if w.Code != 200 {
+  		t.Fatalf("invite = %d %s", w.Code, w.Body.String())
+  	}
+  	verifyPollSigned(t, s, id, board, "POST", "/v1/board/invite", *clock, nil, w)
+  	var got InviteResponse
+  	dec := json.NewDecoder(strings.NewReader(w.Body.String()))
+  	dec.DisallowUnknownFields()
+  	if err := dec.Decode(&got); err != nil {
+  		t.Fatal(err)
+  	}
+  	raw, err := base64.RawURLEncoding.DecodeString(got.Invite)
+  	if err != nil || len(raw) != 16 || len(got.Invite) != 22 {
+  		t.Fatalf("token %q", got.Invite)
+  	}
+  	if got.URL != "https://tahta.example/e/"+got.Invite || got.ExpiresAt != clock.Add(60*time.Second).Unix() {
+  		t.Fatalf("response %+v", got)
+  	}
+  	var storedID string
+  	var expires int64
+  	if err := s.db.QueryRow("SELECT id, expires_at FROM invites WHERE board_id = ?", board).Scan(&storedID, &expires); err != nil {
+  		t.Fatal(err)
+  	}
+  	if storedID != inviteID(got.Invite) || storedID == got.Invite || expires != got.ExpiresAt {
+  		t.Fatalf("stored %s %d", storedID, expires)
+  	}
+
+  	// A new invite retires the unused one but keeps used ones.
+  	if _, err := s.db.Exec("INSERT INTO invites (id, board_id, expires_at, used_at) VALUES ('used', ?, 1, 1)", board); err != nil {
+  		t.Fatal(err)
+  	}
+  	*clock = clock.Add(time.Second)
+  	second := pollSigned(t, s, id, board, *clock, "POST", "/v1/board/invite", nil)
+  	var next InviteResponse
+  	if second.Code != 200 || json.Unmarshal(second.Body.Bytes(), &next) != nil || next.Invite == got.Invite {
+  		t.Fatalf("second invite = %d %s", second.Code, second.Body.String())
+  	}
+  	var ids []string
+  	rows, err := s.db.Query("SELECT id FROM invites WHERE board_id = ? ORDER BY id", board)
+  	if err != nil {
+  		t.Fatal(err)
+  	}
+  	for rows.Next() {
+  		var v string
+  		_ = rows.Scan(&v)
+  		ids = append(ids, v)
+  	}
+  	_ = rows.Close()
+  	if len(ids) != 2 || !(ids[0] == inviteID(next.Invite) || ids[1] == inviteID(next.Invite)) || !(ids[0] == "used" || ids[1] == "used") {
+  		t.Fatalf("invites after second = %v", ids)
+  	}
+
+  	// A body is rejected and changes nothing; an unsigned request is 401.
+  	*clock = clock.Add(time.Second)
+  	bad := pollSigned(t, s, id, board, *clock, "POST", "/v1/board/invite", []byte("{}"))
+  	if bad.Code != 400 || !strings.Contains(bad.Body.String(), "bad_request") {
+  		t.Fatalf("body = %d %s", bad.Code, bad.Body.String())
+  	}
+  	var count int
+  	_ = s.db.QueryRow("SELECT COUNT(*) FROM invites WHERE board_id = ?", board).Scan(&count)
+  	if count != 2 {
+  		t.Fatalf("bad request changed invites: %d", count)
+  	}
+  	unsigned := httptest.NewRecorder()
+  	s.Handler().ServeHTTP(unsigned, httptest.NewRequest("POST", "/v1/board/invite", nil))
+  	if unsigned.Code != 401 {
+  		t.Fatalf("unsigned = %d", unsigned.Code)
+  	}
+  }
+  ```
+- **Belgeler:** PROTOCOL §9'daki "`invite` hâlâ 501 döner" cümlesi şu olur: "`invite` Adım 1.7a'dan beri gövdesiz imzalı istekle 60 sn'lik tek kullanımlık davet üretir (200, imzalı `{invite,url,expiresAt}`); gövdeli istek 400'dür." SECURITY §2 madde 1'in sonuna: "Jeton 16 rastgele bayttır; sunucu yalnız SHA-256 özetini saklar; yeni davet aynı tahtanın kullanılmamış davetlerini geçersiz kılar."
+- **Yapma:** jetonu veritabanına veya loga yazmak; `/e/<invite>` sayfası, `pair/redeem`, 410 (1.8); daemon/sahne/QR işi (1.7b/1.7c); yeni bağımlılık; `TP_PUBLIC_URL` varsayılanını değiştirmek.
+- **Kabul:** `go test -race -count=1 ./internal/server/` temiz (`TestBoardInviteIssuesSignedSingleUseToken` dahil, mevcut testler yukarıdaki diff ile); Linux `go vet` (CGO_ENABLED=0) temiz; tam kapı **Hepsi geçti.** Claude kart yazımında kopya depoda `-race` (server/board/e2e) ve Linux vet ile doğruladı.
+- **Kayıt (ayrı küçük yamalar, metinler birebir):** STATUS: `- [x] **1.7a** — Sunucu imzalı davet üretimi eklendi; testler, yarış testi, Linux vet ve tam kapı geçti.` · Günlük: `### 2026-10-29 — 1.7a tamamlandı (ChatGPT/Talvora)` + `- Kart kodu ve testleri birebir uygulandı; yarış testi, Linux vet ve tam kapı geçti. Doldurulan boşluklar: yok.` · Bu başlığa ` [x]` ve `- **Kanıt:** Testler, yarış testi, Linux vet ve tam kapı geçti.` Kayıt yaması reddedilirse kod geri alınmaz.
+
+### Adım 1.7b — Daemon ↔ sahne davet çerçeveleri
+- **Durum:** Claude 1.9b ile birlikte tam kodla yazacak (P-5). Ajan atlar.
+
+### Adım 1.7c — Sahne QR kartı
+- **Durum:** Claude 1.7b ile birlikte yazacak (`uqr`, `strings.ts` metinleri, D10 yerleşimi). Ajan atlar.
 ### Adım 1.8 — Eşleştirme ve tahta onayı
 - **Oku:** ADR 0005, `docs/SECURITY.md` §2
 - **Dosyalar:** `contracts/` (yeni niyetler: `system.approval` {pairingId, deviceName} ve `approval.decide` {pairingId, accept}), `internal/server/pair.go`, `packages/core/src/reduce.ts`, `apps/sahne/src/ApprovalCard.tsx`, `apps/kumanda/src/pairing/*`
 - **Yap:** Sözleşme değişikliği sırasıyla (`docs/CONVENTIONS.md`). Telefon: WebCrypto P-256 non-extractable anahtar, IndexedDB; `POST /v1/pair/redeem` → `pending_approval`; `GET /v1/pair/status/{id}` ile bekleme. Tahta: onay kartı (yalnız tahtada dokunmatik onay). Onay → `devices` kaydı.
 - **Yapma:** Onayı telefondan vermek; kodla onaysız eşleştirme.
 - **Varlıklar:** illüstrasyonlar `eslestirme-qr` (adım 1), `eslestirme-onay` (adım 2), `hosgeldin` (bitti); ikonlar `onay`, `kapat`; animasyon `tp-check-draw`.
+- **P-5 notu (2026-10-29):** Kullanılmış veya süresi dolmuş davetle `POST /v1/pair/redeem` → **410** `{"error":"invite_gone"}` bu karta taşındı; davet aranırken `invites.id = hex(sha256(jeton))` kullanılır. Claude bu kartı başlamadan önce kesin kodla yeniden yazacak.
 - **Kabul:** Uçtan uca test: davet → redeem → onay → cihaz kayıtlı. Reddetme ve 5 dk zaman aşımı yolları test edildi.
 
 ### Adım 1.9 — Lease

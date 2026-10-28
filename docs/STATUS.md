@@ -28,15 +28,19 @@
 - [x] **1.5** — IPC oturum politikası ve çerçeveler tamamlandı; testler, yarış testi, Linux vet ve tam kapı geçti.
 - [x] **1.6a** — Rust IPC aktarıcısı eklendi; Rust testi ve tam kapı geçti.
 - [x] **1.6b** — Sahne IPC istemcisi eklendi; testler ve tam kapı geçti.
-- [?] **1.7** — Davet ve QR. Claude bekleniyor: P-5.
-- [ ] **1.8** — Eşleştirme ve tahta onayı.
-- [ ] **1.9** — Lease.
+- [x] **D7** — DONE by Claude (denetim 2026-10-29): reddedilen kabuk geri çekilerek yeniden bağlanır (Rust `attempt` ilk satırda sıfırlanır).
+- [x] **D8** — DONE by Claude (denetim 2026-10-29): daemon niyeti yalnız kabuk `hello` gönderdikten sonra iletir; `TestIPCForwardIntentWaitsForHello`.
+- [ ] **1.7a** — Sunucu: imzalı davet üretimi (P-5; kod ve testler ROADMAP'te birebir).
+- [?] **1.7b** — Daemon ↔ sahne davet çerçeveleri. Claude 1.9b ile yazacak; ajan atlar.
+- [?] **1.7c** — Sahne QR kartı. Claude yazacak; ajan atlar.
+- [?] **1.8** — Eşleştirme ve tahta onayı. Claude kesin kodla yeniden yazacak (P-5); ajan atlar.
+- [?] **1.9** — Lease. Claude kesin kodla yeniden yazacak (P-5); ajan atlar.
 - [?] **1.9b** — Daemon taşıyıcı döngüsü. Claude kartı 1.9'dan sonra yazacak (P-2); ajan atlar.
-- [ ] **1.10** — Telefon WebSocket ve CloudLink.
-- [ ] **1.11** — Kumanda arayüzü (Faz 1 kapsamı).
-- [ ] **1.12** — Sahne arayüzü (Faz 1 kapsamı).
+- [?] **1.10** — Telefon WebSocket ve CloudLink. Claude kesin kodla yeniden yazacak (P-5); ajan atlar.
+- [?] **1.11** — Kumanda arayüzü (Faz 1 kapsamı). Claude kesin kodla yeniden yazacak (P-5); ajan atlar.
+- [?] **1.12** — Sahne arayüzü (Faz 1 kapsamı). Claude kesin kodla yeniden yazacak (P-5); ajan atlar.
 - [?] **1.13** — Paketleme. Claude tema ve `loginctl` saha notunu ekleyecek (P-2); ajan atlar.
-- [ ] **1.14** — Uçtan uca ve yük testi.
+- [?] **1.14** — Uçtan uca ve yük testi. Önceki kartlara bağlı; Claude yazacak; ajan atlar.
 - ⛔ **Kapı 1** — kullanıcı onayı olmadan Faz 2 başlamaz.
 
 ## Kullanıcı kuyruğu (ajan yapamaz; ajan hazırlar ve hatırlatır)
@@ -66,6 +70,14 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-10-29 — Kullanıcı kararı: kodlama denetimi tamamen Claude'da
+- AGENTS.md 6b/6c (kullanıcının açık isteğiyle): ajan karttan gelmeyen tek satır kod yazmaz; her dosya için "Tam uygulama" bloğu (yeni dosya tam metin, mevcut dosya diff) zorunlu; eksikse öneri. `CODEX-PROMPT`, `AUDIT` ve ROADMAP şablonu aynı kuralla güncellendi.
+
+### 2026-10-29 — Denetim + bug taraması: audit/2026-10-29..0184904, 3 commit — DÜZELTME YAPILDI (Claude)
+- 1.6a/1.6b: yedi kod/test dosyası kart bloklarıyla birebir; ROADMAP'e yalnız `[x]`/`Kanıt`; kanıt dosyaları dürüst; tam kapı Hepsi geçti; ön rapordaki 5 KRİTİK bilinen yanlış alarm. P-5 doğru yazılmış.
+- Bug: D7 (ORTA, reddedilen kabuk 1 sn'de bir yeniden bağlanıyordu) ve D8 (ORTA, niyet `hello`'dan önce iletilebiliyordu) Claude düzeltti; Go `-race`, Linux vet, Windows ve Debian 12 Docker Rust derlemesi geçti.
+- P-5: 1.7a kesin kodla yazıldı; 1.7b/1.7c/1.8–1.12 Claude'da (`[?]`).
 
 ### 2026-10-29 — P-5: 1.7 davet ve QR karar boşlukları (ChatGPT/Talvora)
 - Başlangıç HEAD `6f5e3bb` temizdi; hızlı kalite kapısı `Hepsi geçti.`

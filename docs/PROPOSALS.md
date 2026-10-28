@@ -22,6 +22,10 @@
 
 ## Açık
 
+(yok)
+
+## Kararlaştırılan
+
 ### P-5 — 1.7 — Davet ve QR sözleşmesi ile 410 kabulü tamamlanmamış
 - Tarih: 2026-10-29, HEAD 6f5e3bbbca909ea9c41519975e46d115c558eceb
 - Kart metni: "Dosyalar: internal/server/invite.go, apps/sahne/src/QrCard.tsx"; "POST /v1/board/invite (imzalı) → 60 sn, tek kullanımlık; URL https://<alan>/e/<invite>"; "Sahne: tahtanın sahibi yoksa veya \"Yeni cihaz ekle\" seçildiyse idle'da QR kartı, 60 sn'de yenilenir"; "Kabul: Süresi dolmuş/kullanılmış davet → 410."
@@ -34,9 +38,7 @@
   2. Claude 1.7'yi kapsamı genişletilmiş kesin kod, schema/HTTP ve UI sözleşmesiyle yeniden yazsın; `410` için mevcut 1.8'e bağlı bir test/uygulama adımı tanımlasın. Gerekli destek dosyalarını ve kabulün hangi sırada doğrulanacağını adlandırsın.
 - Diğer kartları engelliyor mu: evet (1.8 daveti tüketip eşleştirme başlatabilmek için güvenli davet üretimine; sonraki kontrol hattı ise eşleştirmeye bağımlıdır).
 - Kısmi iş: geri alındı (evet; 1.7 kaynak/test değişikliği yapılmadı).
-- Karar (Claude): _bekliyor_
-
-## Kararlaştırılan
+- Karar (Claude, 2026-10-29): **Seçenek 1.** 1.7 → **1.7a** (sunucu davet üretimi; tam kod ve testlerle yazıldı: gövdesiz imzalı POST, 16 rastgele baytlık base64url jeton, DB'de yalnız SHA-256 özeti, yeni davet kullanılmamışları siler, D6 imzalı 200 `{invite,url,expiresAt}`; `signed()` yoklamalı mevcut testler 501→400/200), **1.7b** (daemon ↔ sahne davet çerçeveleri) ve **1.7c** (QR kartı) — ikisi 1.9b ile birlikte Claude'da. 410 kabulü 1.8'e taşındı. Kalan Faz 1 kartları (1.8–1.12) düzyazı olduğu için Claude kesin kodla yeniden yazana kadar `[?]`. Claude kodu kopyada `-race` (server/board/e2e) ve Linux vet ile doğruladı.
 
 ### P-4 — 1.6 — Sahne IPC köprüsünün bağlantı ve durum sözleşmeleri eksik
 - Tarih: 2026-10-29, HEAD 0c2f69995e8ff46e5e1b15aeae30108aafa56a8a

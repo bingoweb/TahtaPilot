@@ -74,6 +74,7 @@ type IPCServer struct {
 	mu         sync.Mutex
 	conn       net.Conn
 	registered bool
+	greeted    bool          // the current shell sent hello, so its stage listens
 	ready      chan struct{} // optional startup notification for the daemon
 }
 
@@ -125,7 +126,12 @@ func (s *IPCServer) ForwardIntent(origin string, env json.RawMessage) error {
 	if origin != "controller" && origin != "system" {
 		return fmt.Errorf("ipc: invalid intent origin %q", origin)
 	}
-	return s.Send(Frame{T: "intent", Origin: origin, Env: env})
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if !s.greeted {
+		return ErrShellOffline // connected but the stage is not listening yet
+	}
+	return s.writeLocked(Frame{T: "intent", Origin: origin, Env: env})
 }
 
 // writeLocked writes one frame; a failed write closes the connection because
@@ -137,6 +143,7 @@ func (s *IPCServer) writeLocked(f Frame) error {
 	if err := writeFrame(s.conn, f); err != nil {
 		_ = s.conn.Close()
 		s.conn = nil
+		s.greeted = false
 		return err
 	}
 	return nil
@@ -163,7 +170,11 @@ func (s *IPCServer) welcomeLocked() Frame {
 func (s *IPCServer) sendWelcome() error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.writeLocked(s.welcomeLocked())
+	if err := s.writeLocked(s.welcomeLocked()); err != nil {
+		return err
+	}
+	s.greeted = true
+	return nil
 }
 
 func (s *IPCServer) markEnrolled() {
@@ -240,11 +251,13 @@ func (s *IPCServer) handle(ctx context.Context, c net.Conn) {
 		return
 	}
 	s.conn = c
+	s.greeted = false
 	s.mu.Unlock()
 	defer func() {
 		s.mu.Lock()
 		if s.conn == c {
 			s.conn = nil
+			s.greeted = false
 		}
 		s.mu.Unlock()
 	}()

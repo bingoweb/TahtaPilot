@@ -14,7 +14,7 @@ pub const EVT_IPC_STATUS: &str = "tp://ipc-status";
 pub const MAX_FRAME_BYTES: usize = 64 * 1024;
 pub const DEFAULT_SOCKET: &str = "/run/tahtapilot/sahne.sock";
 
-/// Reconnect delay: 1 s doubling to at most 30 s; reset after a successful connect.
+/// Reconnect delay: 1 s doubling to at most 30 s; reset after the first line received.
 pub fn retry_delay(attempt: u32) -> std::time::Duration {
     std::time::Duration::from_secs(1u64 << attempt.min(5)).min(std::time::Duration::from_secs(30))
 }
@@ -53,7 +53,6 @@ pub fn start(app: &tauri::AppHandle) {
         let mut attempt = 0u32;
         loop {
             if let Ok(stream) = UnixStream::connect(&path) {
-                attempt = 0;
                 let reader = stream.try_clone();
                 let _ = stream.set_write_timeout(Some(Duration::from_secs(2)));
                 if let Ok(reader) = reader {
@@ -66,6 +65,9 @@ pub fn start(app: &tauri::AppHandle) {
                         match lines.by_ref().take(MAX_FRAME_BYTES as u64).read_until(b'\n', &mut buf) {
                             Ok(n) if n > 0 && buf.ends_with(b"\n") => {
                                 buf.pop();
+                                // A line means the daemon accepted us; a rejected peer is
+                                // closed before any line and keeps backing off.
+                                attempt = 0;
                                 if let Ok(line) = std::str::from_utf8(&buf) {
                                     let _ = app.emit_to("stage", EVT_IPC_IN, line);
                                 }
