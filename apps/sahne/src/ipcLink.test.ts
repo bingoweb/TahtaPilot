@@ -7,6 +7,7 @@ const saved: BoardState = {
   scene: { kind: 'attention', message: 'Bana bakın' },
   overlays: { timer: { status: 'running', durationMs: 60_000, endsAt: 1_900_000_000_000 } },
   controller: { name: 'Öğretmen', since: '2026-10-29T08:00:00Z' },
+  approval: { pairingId: 'Qm9hcmRQYWlyaW5nMDAwMQ', deviceName: 'Ayşe' },
 }
 const intent = { v: 1, kind: 'intent', id: 'abcdefghijklmnop', baseRev: 0, type: 'scene.idle', args: {} }
 
@@ -46,6 +47,8 @@ describe('ipcLink', () => {
       { ...saved, overlays: { timer: { status: 'running', durationMs: 999, endsAt: 1 } } },
       { ...saved, overlays: {} },
       { ...saved, controller: { name: 'x', since: 'not a date' } },
+      { rev: saved.rev, scene: saved.scene, overlays: saved.overlays, controller: saved.controller },
+      { ...saved, approval: { pairingId: 'short', deviceName: 'Ayşe' } },
       { rev: 1, scene: { kind: 'idle' }, overlays: { timer: null } },
       [],
     ]) expect(parseBoardState(bad)).toBeNull()

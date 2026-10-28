@@ -7,7 +7,9 @@
 //  - Every intent type has at least one success and one rejection test.
 
 import {
+  BOARD_ONLY,
   LIMITS,
+  PAIRING_ID_PATTERN,
   SYSTEM_ONLY,
   isIntentType,
   type BoardState,
@@ -29,7 +31,7 @@ export type ReduceResult =
   | { ok: false; code: ErrorCode; message: string }
 
 export function initialState(): BoardState {
-  return { rev: 0, scene: { kind: 'idle' }, overlays: { timer: null }, controller: null }
+  return { rev: 0, scene: { kind: 'idle' }, overlays: { timer: null }, controller: null, approval: null }
 }
 
 const reject = (code: ErrorCode, message: string): ReduceResult => ({ ok: false, code, message })
@@ -49,6 +51,7 @@ export function reduce(state: BoardState, type: string, args: unknown, ctx: Redu
   if (!isIntentType(type)) return reject('unknown_type', `unknown intent type ${type}`)
   if (!isObj(args)) return reject('bad_args', 'args must be an object')
   if (SYSTEM_ONLY.has(type) && ctx.origin !== 'system') return reject('forbidden', `${type} is system-only`)
+  if (BOARD_ONLY.has(type) && ctx.origin !== 'board') return reject('forbidden', `${type} is board-only`)
   return apply(state, type, args, ctx)
 }
 
@@ -135,6 +138,14 @@ function apply(state: BoardState, type: IntentType, args: Record<string, unknown
       return { ok: true, state: { ...state, controller: null } }
     }
 
+    case 'approval.decide': {
+      if (!onlyKeys(args, ['pairingId', 'accept'])) return reject('bad_args', 'unexpected args')
+      if (typeof args.pairingId !== 'string' || !PAIRING_ID_PATTERN.test(args.pairingId) ||
+        typeof args.accept !== 'boolean') return reject('bad_args', 'unexpected args')
+      if (state.approval?.pairingId !== args.pairingId) return reject('invalid_state', 'no such pending approval')
+      return { ok: true, state: { ...state, approval: null } }
+    }
+
     case 'system.controller': {
       if (args.name === null) {
         if (!onlyKeys(args, ['name'])) return reject('bad_args', 'unexpected args')
@@ -149,6 +160,18 @@ function apply(state: BoardState, type: IntentType, args: Record<string, unknown
         return reject('bad_args', 'since must be an ISO-8601 date-time')
       }
       return { ok: true, state: { ...state, controller: { name, since } } }
+    }
+
+    case 'system.approval': {
+      if (args.pairingId === null) {
+        if (!onlyKeys(args, ['pairingId'])) return reject('bad_args', 'unexpected args')
+        return { ok: true, state: { ...state, approval: null } }
+      }
+      if (!onlyKeys(args, ['pairingId', 'deviceName'])) return reject('bad_args', 'unexpected args')
+      if (typeof args.pairingId !== 'string' || !PAIRING_ID_PATTERN.test(args.pairingId) ||
+        typeof args.deviceName !== 'string' || args.deviceName.length < 1 ||
+        args.deviceName.length > LIMITS.deviceNameMax) return reject('bad_args', 'unexpected args')
+      return { ok: true, state: { ...state, approval: { pairingId: args.pairingId, deviceName: args.deviceName } } }
     }
   }
 }

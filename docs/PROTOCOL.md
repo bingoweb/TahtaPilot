@@ -70,6 +70,7 @@ type BoardState = {
   scene: { kind: 'idle' } | { kind: 'attention'; message: string }   // Faz 2: 'content'
   overlays: { timer: TimerState | null }
   controller: { name: string; since: string } | null                 // lease sahibi (rozet)
+  approval: { pairingId: string; deviceName: string } | null        // tahtada bekleyen eşleştirme onayı
 }
 type TimerState =
   | { status: 'running'; durationMs: number; endsAt: number }        // epoch ms, tahta saati
@@ -90,12 +91,16 @@ Kalan süreyi alıcı kendi hesaplar (`endsAt - now`). Tahta her saniye durum ya
 | `timer.pause` / `timer.resume` / `timer.clear` | `{}` | herkes | 1 |
 | `timer.adjust` | `{ deltaMs: -600000…600000, ≠ 0 }` | herkes | 1 |
 | `lease.end` | `{}` | herkes | 1 |
+| `approval.decide` | `{ pairingId: string; accept: boolean }` | yalnız `board` | 1 |
 | `system.controller` | `{ name: string ≤ 40, since: ISO-8601 } \| { name: null }` | yalnız `system` | 1 |
+| `system.approval` | `{ pairingId: string; deviceName: string ≤ 40 } \| { pairingId: null }` | yalnız `system` | 1 |
 | `content.open` / `content.page` / `content.zoom` / `content.close` | §Faz 2'de tanımlanacak | | 2 |
 | `bag.next` | | | 2 |
 | `picker.draw`, `teams.score`, `board.blank` | | | 3 |
 
 Yeni tip eklemek: önce `contracts/schema/intents.schema.json`, sonra fixture, sonra `packages/protocol`, sonra reducer + test, sonra `internal/protocol` sabit listesi.
+
+Telefon kendi onayını veremez; `approval.decide` yalnız tahtadaki dokunuştur.
 
 ## 5. Hata kodları
 

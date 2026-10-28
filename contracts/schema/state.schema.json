@@ -3,7 +3,7 @@
   "$id": "https://tahtapilot.local/contracts/state.schema.json",
   "title": "BoardState v1",
   "type": "object",
-  "required": ["rev", "scene", "overlays", "controller"],
+  "required": ["rev", "scene", "overlays", "controller", "approval"],
   "additionalProperties": false,
   "properties": {
     "rev": { "type": "integer", "minimum": 0 },
@@ -77,6 +77,20 @@
           "properties": {
             "name": { "type": "string", "minLength": 1, "maxLength": 40 },
             "since": { "type": "string", "format": "date-time" }
+          }
+        }
+      ]
+    },
+    "approval": {
+      "oneOf": [
+        { "type": "null" },
+        {
+          "type": "object",
+          "required": ["pairingId", "deviceName"],
+          "additionalProperties": false,
+          "properties": {
+            "pairingId": { "type": "string", "pattern": "^[A-Za-z0-9_-]{22}$" },
+            "deviceName": { "type": "string", "minLength": 1, "maxLength": 40 }
           }
         }
       ]

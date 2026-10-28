@@ -28,6 +28,36 @@
       "properties": { "deltaMs": { "type": "integer", "minimum": -600000, "maximum": 600000, "not": { "const": 0 } } }
     },
     "lease.end": { "type": "object", "additionalProperties": false },
+    "approval.decide": {
+      "description": "origin=board only",
+      "type": "object",
+      "required": ["pairingId", "accept"],
+      "additionalProperties": false,
+      "properties": {
+        "pairingId": { "type": "string", "pattern": "^[A-Za-z0-9_-]{22}$" },
+        "accept": { "type": "boolean" }
+      }
+    },
+    "system.approval": {
+      "description": "origin=system only",
+      "oneOf": [
+        {
+          "type": "object",
+          "required": ["pairingId", "deviceName"],
+          "additionalProperties": false,
+          "properties": {
+            "pairingId": { "type": "string", "pattern": "^[A-Za-z0-9_-]{22}$" },
+            "deviceName": { "type": "string", "minLength": 1, "maxLength": 40 }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["pairingId"],
+          "additionalProperties": false,
+          "properties": { "pairingId": { "type": "null" } }
+        }
+      ]
+    },
     "system.controller": {
       "description": "origin=system only",
       "oneOf": [

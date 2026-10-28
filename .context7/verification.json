@@ -1,16 +1,19 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-10-28T22:53:53.541Z",
-  "scope": "1.7a: Go crypto/rand invite generation, database/sql transactions, and net/http routing",
+  "verifiedAtUtc": "2026-10-28T23:24:16.392Z",
+  "scope": "1.8a: JSON Schema oneOf and strict validation; Vitest assertions",
   "libraries": [
     {
-      "libraryId": "/golang/go",
-      "verified": "2026-10-29 1.7a: Context7 verified crypto/rand.Read, database/sql BeginTx/Commit/Rollback and net/http ServeMux method routing. Sources: https://github.com/golang/go/blob/master/src/database/sql/sql.go and https://github.com/golang/go/blob/master/src/crypto/rand/rand.go"
+      "libraryId": "/ajv-validator/ajv",
+      "verified": "2026-10-29 1.8a: Context7 verified oneOf, required, additionalProperties, and pattern JSON Schema validation. Source: https://github.com/ajv-validator/ajv/blob/master/docs/json-schema.md"
+    },
+    {
+      "libraryId": "/vitest-dev/vitest",
+      "verified": "2026-10-29 1.8a: Context7 verified describe, it, expect.toEqual and toMatchObject assertions. Source: https://github.com/vitest-dev/vitest/blob/main/docs/api/expect.md"
     }
   ],
   "vendorSources": [
-    "2026-10-29 1.7a: official Go SQL transaction source https://github.com/golang/go/blob/master/src/database/sql/sql.go",
-    "2026-10-29 1.7a: official Go cryptographic random source https://github.com/golang/go/blob/master/src/crypto/rand/rand.go",
-    "2026-10-29 1.7a: official Go ServeMux source https://github.com/golang/go/blob/master/src/net/http/server.go"
+    "2026-10-29 1.8a: official Ajv JSON Schema reference https://github.com/ajv-validator/ajv/blob/master/docs/json-schema.md",
+    "2026-10-29 1.8a: official Vitest assertions reference https://github.com/vitest-dev/vitest/blob/main/docs/api/expect.md"
   ]
 }

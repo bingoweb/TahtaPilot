@@ -4,6 +4,7 @@
 
 import {
   LIMITS,
+  PAIRING_ID_PATTERN,
   parseEnvelope,
   type AckEnvelope,
   type BoardState,
@@ -43,7 +44,7 @@ export function persistFrame(state: BoardState): string {
 
 /** Strict BoardState check (contracts/schema/state.schema.json) for a persisted snapshot. */
 export function parseBoardState(raw: unknown): BoardState | null {
-  if (!isObj(raw) || !onlyKeys(raw, ['rev', 'scene', 'overlays', 'controller']) || !isInt(raw.rev, 0)) return null
+  if (!isObj(raw) || !onlyKeys(raw, ['rev', 'scene', 'overlays', 'controller', 'approval']) || !isInt(raw.rev, 0)) return null
   const scene = raw.scene
   if (!isObj(scene)) return null
   if (scene.kind === 'idle') {
@@ -71,6 +72,13 @@ export function parseBoardState(raw: unknown): BoardState | null {
       typeof controller.name !== 'string' || controller.name.length < 1 ||
       controller.name.length > LIMITS.controllerNameMax ||
       typeof controller.since !== 'string' || Number.isNaN(Date.parse(controller.since))) return null
+  }
+  const approval = raw.approval
+  if (approval !== null) {
+    if (!isObj(approval) || !onlyKeys(approval, ['pairingId', 'deviceName']) ||
+      typeof approval.pairingId !== 'string' || !PAIRING_ID_PATTERN.test(approval.pairingId) ||
+      typeof approval.deviceName !== 'string' || approval.deviceName.length < 1 ||
+      approval.deviceName.length > LIMITS.deviceNameMax) return null
   }
   return raw as BoardState
 }

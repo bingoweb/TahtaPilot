@@ -9,9 +9,12 @@ export type TimerState =
 
 export type Controller = { name: string; since: string }
 
+export type Approval = { pairingId: string; deviceName: string }
+
 export type BoardState = {
   rev: number
   scene: Scene
   overlays: { timer: TimerState | null }
   controller: Controller | null
+  approval: Approval | null
 }

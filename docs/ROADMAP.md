@@ -1860,7 +1860,7 @@ Saha sonuçları gelene kadar ajan boş kalmasın diye **yalnız** Faz 1'in saha
 
 ### Adım 1.7c — Sahne QR kartı
 - **Durum:** Claude 1.7b ile birlikte yazacak (`uqr`, `strings.ts` metinleri, D10 yerleşimi). Ajan atlar.
-### Adım 1.8a — Sözleşme ve reducer: tahtada eşleştirme onayı
+### Adım 1.8a — Sözleşme ve reducer: tahtada eşleştirme onayı [x]
 - **P-5/1.8 kararı (2026-10-29):** Eski 1.8 dörde bölündü: **1.8a** sözleşme + reducer (bu kart), **1.8b** sunucu (`pair/redeem` + 410, `pair/status`, tahtanın imzalı kararı), **1.8c** sahne onay kartı ve kararın daemon'a iletilmesi, **1.8d** telefon eşleştirme ekranı. 1.8b–1.8d'yi Claude yöntem kartı olarak sırayla yazacak; ajan atlar.
 - **Neden:** İlk kez görülen cihaz yalnız tahtada fiziksel onayla sahip cihaz olur (ADR 0005, SECURITY §2). Bekleyen onay tahtanın durumudur; telefon kendini asla onaylayamaz.
 - **Oku:** ADR 0005, `docs/SECURITY.md` §2, `docs/CONVENTIONS.md` "Sözleşme değişikliği sırası", `docs/PROTOCOL.md` §3–§5, `packages/core/src/reduce.ts` (`system.controller` deseni).
@@ -1905,6 +1905,8 @@ Saha sonuçları gelene kadar ajan boş kalmasın diye **yalnız** Faz 1'in saha
   - Claude bu yöntemi kopya depoda denedi: aynı dosya listesiyle hızlı kapı geçti.
 
 - **Kayıt (ayrı küçük yamalar):** STATUS: `- [x] **1.8a** — Eşleştirme onayı sözleşmesi ve reducer eklendi; testler ve tam kapı geçti.` · Günlük: `### 2026-10-29 — 1.8a tamamlandı (ChatGPT/Talvora)` + kısa kanıt + `Doldurulan boşluklar: <eklenen iç yardımcılar ya da yok>` · Bu başlığa ` [x]` ve `- **Kanıt:** …`. Kayıt yaması reddedilirse kod geri alınmaz.
+
+- **Kanıt:** Onay niyetlerinin iki kabul testi, IPC testleri, geçerli fixture doğrulaması ve tam kalite kapısı geçti.
 
 ### Adım 1.8b — Sunucu: davet tüketimi (410), eşleştirme durumu, tahtanın kararı
 - **Durum:** Claude yöntem kartı olarak yazacak (1.8a'dan sonra). Ajan atlar.

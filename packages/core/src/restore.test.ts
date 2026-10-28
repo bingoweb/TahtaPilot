@@ -8,6 +8,7 @@ const saved: BoardState = {
   scene: { kind: 'attention', message: 'Bana bakın' },
   overlays: { timer: null },
   controller: null,
+  approval: null,
 }
 
 describe('SceneEngine.restore', () => {
