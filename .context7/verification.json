@@ -1,15 +1,15 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-10-28T19:52:15.538Z",
-  "scope": "P-2: proposal only; reviewed Linux peer credential API and systemd logind seat-state contract",
+  "verifiedAtUtc": "2026-10-28T20:31:06.691Z",
+  "scope": "P-3: proposal only; Go IPC APIs checked while diagnosing 1.5 handoff",
   "libraries": [
     {
       "libraryId": "/golang/go",
-      "verified": "2026-10-28 P-2: Context7 confirmed syscall.GetsockoptUcred and RawConn.Control APIs for existing Linux SO_PEERCRED check. Source: https://github.com/golang/go/blob/master/api/go1.1.txt"
+      "verified": "2026-10-28 1.5: Context7 verified net.Conn.SetWriteDeadline interrupts blocked writes and Go os/exec context cancellation semantics. Source: https://github.com/golang/go/blob/master/src/net/net.go"
     }
   ],
   "vendorSources": [
-    "2026-10-28 P-2: official systemd logind-seat.c seat_save writes ACTIVE_UID and warns private data, do not parse: https://github.com/systemd/systemd/blob/main/src/login/logind-seat.c",
-    "2026-10-28 P-2: official systemd sd-login.c sd_seat_get_active reads ACTIVE_UID via its public API: https://github.com/systemd/systemd/blob/main/src/libsystemd/sd-login/sd-login.c"
+    "2026-10-28 1.5: official Go net.Conn SetWriteDeadline documentation https://github.com/golang/go/blob/master/src/net/net.go",
+    "2026-10-28 1.5: official Go os/exec context cancellation and Wait semantics https://github.com/golang/go/blob/master/src/os/exec/exec.go"
   ]
 }

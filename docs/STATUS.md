@@ -25,7 +25,7 @@
 - [x] **1.4** — Long-poll taşıyıcı (iki taraf). İmzalı poll/events, kalıcı imleç, kuyruk, 503'te yedek uç; 1000 niyet kesintili uçtan uca, yarış/Linux vet/tam kapı geçti.
 - [x] **D5** — DONE by Claude (denetim 2026-10-28): `Send` bekleyen long-poll'u beklemiyor (`recv`/`mu` ayrımı); `TestLongPollSendDoesNotWaitForHeldPoll`.
 - [x] **D6** — DONE by Claude (denetim 2026-10-28): sunucu yanıt imzası `X-TP-Board` ve isteğin `X-TP-Sig`'ine bağlı; `TestLongPollRejectsResponseForAnotherRequest`.
-- [ ] **1.5** — IPC: etkin oturum politikası ve çerçeveler. P-2 kararıyla yeniden yazıldı: `session.go` tam kodu + `ipc.go`/`daemon.go` diff'i ROADMAP 1.5'te.
+- [?] **1.5** — IPC: etkin oturum politikası ve çerçeveler. Claude bekleniyor: P-3 (Talvora teslim yaması iki kez reddedildi).
 - [ ] **1.6** — Sahne IPC köprüsü (Rust, ince).
 - [ ] **1.7** — Davet ve QR.
 - [ ] **1.8** — Eşleştirme ve tahta onayı.
@@ -65,6 +65,13 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-10-28 — P-3: 1.5 teslimi araç reddi nedeniyle durduruldu (ChatGPT/Talvora)
+- Claude'un P-2 tam kodu ve A1–A5/I1–I5 kabul testleri uygulandı; önce kırmızı, sonra yeşil; `go test -race -count=1 ./internal/board/`, Linux `go vet` ve tam kapı **Hepsi geçti.**
+- 1.5 tamamlandı işaretleme yaması `talvora_apply_patch` tarafından art arda iki kez aynı hata ile reddedildi (tam metin P-3'te). Herhangi bir neden varsayılmadı.
+- Kartın yeni kaynak/test dosyaları silindi, mevcut kod/belge dosyaları tam önceki sürüme getirildi; `git status` yalnız STATUS ve iki teslim kanıtını gösterdi.
+- Geri alma sonrası `scripts/check.mjs --fast`: **Hepsi geçti.** Karta ait commit veya push yapılmadı.
+- Doldurulan boşluklar: yok; tamamlanma ve sonraki 1.6 kararı Claude'da.
 
 ### 2026-10-28 — Derin denetim: audit/2026-10-27..63a1396, 2 commit — DÜZELTME YAPILDI (Claude)
 - Kural: 1.4 `board.go`/`queue.go`/`poll.go`/migration kartla birebir (yalnız iki boş satır); ROADMAP'e yalnız `[x]` ve `Kanıt` satırı (kural 11 izinli); P-2 doğru yazılmış, kısmi iş geri alınmış. Otomatik ön rapordaki 5 KRİTİK + 1 ORTA bilinen yanlış alarm (kullanıcı kuyruğu `[x]`; `board.go` yalnız Go HTTP sarmalayıcı tipleri).

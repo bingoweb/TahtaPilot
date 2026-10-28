@@ -1,12 +1,12 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-10-28T19:52:15.538Z",
+  "verifiedAtUtc": "2026-10-28T20:31:06.691Z",
   "sourceUrl": "https://www.awwwards.com/",
   "references": [
     "https://www.awwwards.com/"
   ],
-  "scope": "P-2: proposal only; non-UI",
+  "scope": "P-3: proposal only; non-UI",
   "designDecisions": [
-    "P-2: proposal only, no source or UI changes; visuals remain defined exclusively in packages/assets (D10); nothing taken from Awwwards."
+    "P-3: proposal only; no source or UI change; visuals come only from packages/assets (D10); nothing taken from Awwwards."
   ]
 }

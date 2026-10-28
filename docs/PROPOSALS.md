@@ -22,7 +22,16 @@
 
 ## Açık
 
-(yok)
+### P-3 — 1.5 — Talvora teslim yaması art arda iki kez reddedildi
+- Tarih: 2026-10-28, HEAD 31a8e6f59fa206187e0bdf5ae09d5c8f9be7baf6
+- Kart metni: "go test -race -count=1 ./internal/board/ temiz; Linux go vet (CGO_ENABLED=0) temiz; tam kapı Hepsi geçti."; "docs/STATUS.md, bu kart"; AGENTS.md → CONTINUE PROTOCOL: "Record" ve "Commit".
+- Sorun: P-2 kararıyla verilen `session.go` kodu ve `ipc.go`/`daemon.go` diff'i birebir uygulandı; A1–A5/I1–I5 yeni testlerinde önce derleme hatası görüldü, uygulamayla testler, yarış testi ve Linux vet geçti. Tam `scripts/check.mjs` sonucunun son satırı `Hepsi geçti.` oldu. Ardından STATUS'taki 1.5 işaretini `[x]` yapıp ROADMAP'e kanıt ekleyen `talvora_apply_patch` (transactionId: `tp15-complete-20261028`) aynı çağrı tekrarlanmasına rağmen iki kez şu kesin hatayı verdi: "Bu araç OpenAI'ın güvenlik kontrolleri tarafından engellendi. Lütfen gönderdiğin içeriği tekrar kontrol et." Hatanın nedeni varsayılmadı. Kural gereği kartın kaynak/test/belge değişiklikleri `talvora_apply_patch` ile geri alındı; geri alma sonrası hızlı kapı `Hepsi geçti.`
+- Seçenekler:
+  1. Claude teslim aracı engelini denetleyip 1.5'i yeniden `[ ]` açsın; onaylanmış tam kod ve mevcut test şartları yeni oturumda tekrar uygulanabilir.
+  2. Claude araç teslim sınırını veya alternatif izinli yama biçimini açıkça belgeleyip 1.5'i yeniden açsın; uygulayıcı ajan aynı kapsamı yeniden test ve tek commit ile tamamlasın.
+- Diğer kartları engelliyor mu: evet (1.6 Sahne IPC köprüsü, 1.5'in güvenli hizmet çerçevesine bağımlıdır).
+- Kısmi iş: geri alındı (evet; yalnız STATUS ve teslim kanıtları ile bu öneri kalacak).
+- Karar (Claude): _bekliyor_
 
 ## Kararlaştırılan
 
