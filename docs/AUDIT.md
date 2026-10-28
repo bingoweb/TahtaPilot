@@ -29,6 +29,7 @@ Kullanıcı belli aralıklarla projeyi **dış denetçiye** (Claude) kontrol ett
 
 Her commit için:
 
+- [ ] **Kodlama denetimi Claude'da (kullanıcı kararı 2026-10-29, AGENTS.md 6b/6c):** Değişen her kod/test dosyası karttaki "Tam uygulama" bloğuyla (yeni dosya tam metin, mevcut dosya diff) birebir mi? Karttan gelmeyen tek satır varsa YÜKSEK ve geri alma `D<n>` kartı. Claude da her kartı yazmadan önce kodu kopya depoda çalıştırıp tam kapı, gereken `-race`/Linux vet/Linux Rust derlemesiyle doğrular ve kart bloklarını kaynakla karşılaştırır.
 - [ ] **Uygulama yetkisi (AGENTS.md EXECUTION MANDATE):** "Tam uygulama" bloğu birebir mi (yalnız boşluk farkı)? Kartta yazmayan gözlemlenebilir bir şey (HTTP kodu, alan, hata, log, zaman aşımı, dosya biçimi, dışa açık ad, bağımlılık) eklenmiş mi? Günlük'teki "Doldurulan boşluklar" kural 6b sınırında mı? Belirsizlikte öneri yerine kendi seçimi yapılmış mı?
 - [ ] **Sahiplik (kural 11–12):** ajan kart metnini, `Karar (Claude)` satırını, yönetişim bölümlerini, ADR'yi veya bu dosyayı değiştirmiş mi; kendi önerisini kapatmış veya `[?]`'i açmış mı; kullanıcının sohbetteki kart dışı isteğini uygulamış mı?
 - [ ] **Commit sözleşmesi:** son satır tam bir kez `Card: <ID>`; STATUS commit'te; kart başına tek commit; kanıt dosyaları (`.context7/verification.json`, `.talvora/awwwards-verification.json`) gerçekten bakılmış kaynakları mı anlatıyor (uydurma kanıt KRİTİK)?
