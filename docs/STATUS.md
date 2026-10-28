@@ -22,7 +22,7 @@
 - [x] **D3** — Denetim B-5 düzeltildi: izinli tek satırda `xit` ve `xdescribe` başına `\b` eklendi. Gerçek denetim betiğiyle altı geçici Git olgusu geçti; `process.exit(2)` temiz, gerçek test atlama hâlâ yakalanır. Geçici dosyalar silindi; `node --check` ve tam `pnpm check` geçti.
 - [x] **D4** — ADR 0007: paketle gelen `TP_SERVER_PUBKEY` her açılışta zorunlu; kayıt yanıtı ve yerel kayıt anahtarı ham baytlarda sabit zamanlı karşılaştırılır. Yanlış anahtarda kayıt dosyası yazılmaz/değişmez ve otomatik anahtar benimseme yoktur. Anahtar `.deb` içine otomatik gömülür, eksik/geçersiz dosyada üretim başarısızdır. Go/yarış/Linux, 11 hazırlama testi, gerçek paket/kurulum/X11/WebKit ve tam `pnpm check` geçti. Gerçek 0.2 sunucusu doğrulanana kadar anahtar **GELİŞTİRME** uyarılıdır; gerçek değere geçiş 0.2 kuyruğundadır.
 - ✅ **Kapı 0** — 2026-10-27 kullanıcı onayladı; Faz 1 açık.
-- [ ] **1.4** — Long-poll taşıyıcı (iki taraf). Saha girdileri ve B-4 notu ROADMAP 1.4'te. P-1 kararı: yeni dosyalar `*** Add File:` + hemen altında `*** Newline: lf` (ROADMAP → Yeni dosya satır sonu).
+- [x] **1.4** — Long-poll taşıyıcı (iki taraf). İmzalı poll/events, kalıcı imleç, kuyruk, 503'te yedek uç; 1000 niyet kesintili uçtan uca, yarış/Linux vet/tam kapı geçti.
 - [ ] **1.5** — IPC: etkin oturum politikası ve çerçeveler.
 - [ ] **1.6** — Sahne IPC köprüsü (Rust, ince).
 - [ ] **1.7** — Davet ve QR.
@@ -62,6 +62,15 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-10-28 — 1.4: İmzalı long-poll taşıyıcısı tamamlandı (ChatGPT/Talvora)
+- Önce kırmızı: yeni kabul testleri eksik HTTP tipleri ve Enqueue yüzünden derlenmedi; ardından sunucu poll/events, SQLite migration ve tahta taşıyıcısı yeşil.
+- Sunucu: imzalı 200/204/409, 64 zarf/poll, 1024 bekleyen kayıt/tahta, sıra/imleç onayı; bekleyen poll DB bağlantısı tutmuyor.
+- Tahta: atomik 0600 imleç, Ed25519 yanıt doğrulama, üç hatada sağlıklı yedek uca geçiş, üstel ±%20 jitter; daemon entegrasyonu 1.5'te.
+- Gerçek sunucu ve enroll + yaklaşık %20 sabit tohumlu bağlantı kesintisinde 1000 niyet sıralı ve birer kez; yeniden açılışta yalnız yeni zarf.
+- `go test -race -count=1 ./internal/server/ ./internal/board/ ./internal/e2e/` üç paket geçti; Linux `CGO_ENABLED=0 go vet ./...` temiz; tam `scripts/check.mjs`: **Hepsi geçti.**
+- Yedi yeni dosyada LF doğrulandı, `gofmt -l` boş; Context7 kanıtı güncellendi, görsel tasarım değişmedi.
+- Doldurulan boşluklar: özel yardımcı yöntemler ve test kurgusunun iç ayrıntıları; karta ek ürün veya güvenlik kararı yok.
 
 ### 2026-10-27 — Denetim: a51b3ee..cd37f6f, 1 commit — TEMİZ (Claude)
 - `cd37f6f` (P-1) kurallara uygun: kısmi iş geri alındı, yalnız STATUS/PROPOSALS/iki kanıt dosyası, son satır `Card: P-1`, `gofmt -w` kullanılmadı, iki remote eşit.

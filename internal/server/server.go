@@ -25,12 +25,14 @@ import (
 
 // Server wires HTTP routes to their handlers.
 type Server struct {
-	cfg  config.Server
-	log  *slog.Logger
-	now  func() time.Time
-	db   *sql.DB
-	key  *identity.Identity
-	auth boardAuthState
+	cfg    config.Server
+	log    *slog.Logger
+	now    func() time.Time
+	db     *sql.DB
+	key    *identity.Identity
+	auth   boardAuthState
+	hub    pollHub
+	events eventSink
 }
 
 // New constructs a Server. now may be nil (time.Now).
@@ -50,7 +52,7 @@ func New(cfg config.Server, log *slog.Logger, now func() time.Time) (*Server, er
 		_ = db.Close()
 		return nil, err
 	}
-	return &Server{cfg: cfg, log: log, now: now, db: db, key: key, auth: boardAuthState{
+	return &Server{cfg: cfg, log: log, now: now, db: db, key: key, events: discardEvents{}, auth: boardAuthState{
 		started: started,
 		seen:    make(map[replayKey]time.Time), attempts: make(map[[32]byte]enrollWindow),
 	}}, nil
@@ -72,8 +74,8 @@ func (s *Server) Handler() http.Handler {
 	// Faz 1: board API (signed requests, docs/SECURITY.md §3).
 	mux.HandleFunc("POST /v1/board/enroll", s.handleEnroll)
 	mux.Handle("POST /v1/board/invite", s.withBoardAuth(notImplemented(1)))
-	mux.Handle("GET /v1/board/poll", s.withBoardAuth(notImplemented(1)))
-	mux.Handle("POST /v1/board/events", s.withBoardAuth(notImplemented(1)))
+	mux.Handle("GET /v1/board/poll", s.withBoardAuth(http.HandlerFunc(s.handlePoll)))
+	mux.Handle("POST /v1/board/events", s.withBoardAuth(http.HandlerFunc(s.handleEvents)))
 
 	// Faz 1: phone API.
 	mux.HandleFunc("POST /v1/pair/redeem", notImplemented(1))

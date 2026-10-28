@@ -72,7 +72,7 @@ func enroll(t *testing.T, s *Server, value protocol.EnrollmentRequest, ip string
 
 func signed(id *identity.Identity, board string, now time.Time) *http.Request {
 	body := []byte(`{"items":[]}`)
-	r := httptest.NewRequest("POST", "/v1/board/events", bytes.NewReader(body))
+	r := httptest.NewRequest("POST", "/v1/board/invite", bytes.NewReader(body))
 	ts, sig := reqsign.Sign(id.Private, r.Method, r.URL.RequestURI(), now, body)
 	r.Header.Set(reqsign.HeaderBoard, board)
 	r.Header.Set(reqsign.HeaderTime, ts)
@@ -141,7 +141,7 @@ func TestBoardRequestAuthentication(t *testing.T) {
 		{"180 seconds old", -180 * time.Second, nil, 501},
 		{"180 seconds ahead", 180 * time.Second, nil, 501},
 		{"tampered body", 0, func(r *http.Request) { r.Body = io.NopCloser(strings.NewReader(`{"items":[1]}`)) }, 401},
-		{"tampered path", 0, func(r *http.Request) { r.URL.Path = "/v1/board/invite" }, 401},
+		{"tampered path", 0, func(r *http.Request) { r.URL.Path = "/v1/board/events" }, 401},
 		{"tampered query", 0, func(r *http.Request) { r.URL.RawQuery = "cursor=2" }, 401},
 		{"duplicate header", 0, func(r *http.Request) { r.Header.Add(reqsign.HeaderTime, r.Header.Get(reqsign.HeaderTime)) }, 401},
 	} {

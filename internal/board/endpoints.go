@@ -67,6 +67,39 @@ func (s *EndpointSelector) Select(ctx context.Context) (*url.URL, error) {
 	return nil, errors.Join(append([]error{ErrNoEndpoint}, errs...)...)
 }
 
+// Skip probes the alternatives after a failed endpoint, wrapping in priority order.
+// Health checks run outside the selector lock.
+func (s *EndpointSelector) Skip(ctx context.Context, failed *url.URL) (*url.URL, error) {
+	index := -1
+	for i, u := range s.urls {
+		if u == failed || (u != nil && failed != nil && u.String() == failed.String()) {
+			index = i
+			break
+		}
+	}
+	if index < 0 {
+		return nil, ErrNoEndpoint
+	}
+	var errs []error
+	for offset := 1; offset < len(s.urls); offset++ {
+		i := (index + offset) % len(s.urls)
+		u := s.urls[i]
+		if u == nil {
+			errs = append(errs, fmt.Errorf("nil server endpoint"))
+			continue
+		}
+		if err := s.healthy(ctx, u); err != nil {
+			errs = append(errs, fmt.Errorf("%s: %w", u.Host, err))
+			continue
+		}
+		s.mu.Lock()
+		s.current = i
+		s.mu.Unlock()
+		return u, nil
+	}
+	return nil, errors.Join(append([]error{ErrNoEndpoint}, errs...)...)
+}
+
 // Current returns the last selected endpoint, or nil.
 func (s *EndpointSelector) Current() *url.URL {
 	s.mu.Lock()

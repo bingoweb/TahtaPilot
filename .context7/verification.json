@@ -1,16 +1,15 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-10-27T16:45:00.910Z",
-  "scope": "P-1: proposal only; Go API documentation reviewed for attempted 1.4, no source code shipped",
+  "verifiedAtUtc": "2026-10-28T19:39:43.063Z",
+  "scope": "1.4: Go net/http method routes and HTTP response canonical request context",
   "libraries": [
     {
       "libraryId": "/golang/go",
-      "verified": "2026-10-27 1.4: verified net/http.Client CheckRedirect, io.LimitReader, json.Decoder.DisallowUnknownFields, ed25519.Sign/Verify and signature sizes through Context7. Source: https://github.com/golang/go/blob/master/src/crypto/ed25519/ed25519.go"
+      "verified": "2026-10-28 1.4: Context7 confirmed Go ServeMux method-based routes (GET and POST patterns). Source: https://github.com/golang/go/blob/master/src/net/http/server.go"
     }
   ],
   "vendorSources": [
-    "2026-10-27 1.4: official Go source for HTTP redirect policy https://github.com/golang/go/blob/master/src/net/http/client.go",
-    "2026-10-27 1.4: official Go bounded read example https://github.com/golang/go/blob/master/src/io/example_test.go",
-    "2026-10-27 1.4: official Ed25519 source https://github.com/golang/go/blob/master/src/crypto/ed25519/ed25519.go"
+    "2026-10-28 1.4: official Go ServeMux method pattern source https://github.com/golang/go/blob/master/src/net/http/pattern.go",
+    "2026-10-28 1.4: official Go HTTP ServeMux source https://github.com/golang/go/blob/master/src/net/http/server.go"
   ]
 }

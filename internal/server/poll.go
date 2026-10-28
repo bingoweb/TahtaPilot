@@ -1,0 +1,121 @@
+package server
+
+import (
+	"context"
+	"crypto/ed25519"
+	"encoding/base64"
+	"encoding/json"
+	"net/http"
+	"strconv"
+	"time"
+
+	"github.com/taylansoylu/tahtapilot/internal/protocol"
+	"github.com/taylansoylu/tahtapilot/internal/reqsign"
+)
+
+func (s *Server) handlePoll(w http.ResponseWriter, r *http.Request) {
+	board := authenticatedBoard(r)
+	raw := r.URL.Query()["cursor"]
+	if len(raw) != 1 {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "bad_cursor"})
+		return
+	}
+	cursor, err := strconv.ParseInt(raw[0], 10, 64)
+	if err != nil || cursor < 0 || cursor > protocol.MaxCursor || strconv.FormatInt(cursor, 10) != raw[0] {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "bad_cursor"})
+		return
+	}
+	var head int64
+	if err := s.db.QueryRowContext(r.Context(), "SELECT queue_seq FROM boards WHERE id = ?", board).Scan(&head); err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "internal"})
+		return
+	}
+	if cursor > head {
+		body, _ := json.Marshal(protocol.CursorAhead{Error: "cursor_ahead", Cursor: head})
+		s.writeSigned(w, r, http.StatusConflict, body)
+		return
+	}
+	if _, err := s.db.ExecContext(r.Context(), "DELETE FROM queue WHERE board_id = ? AND seq <= ?", board, cursor); err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "internal"})
+		return
+	}
+	wake := s.hub.wait(board) // before reading: an enqueue after the read still wakes us
+	resp, err := s.readQueue(r.Context(), board, cursor)
+	if err == nil && len(resp.Envelopes) == 0 {
+		timer := time.NewTimer(s.cfg.PollHold)
+		defer timer.Stop()
+		select {
+		case <-r.Context().Done():
+			return
+		case <-timer.C:
+		case <-wake:
+		}
+		resp, err = s.readQueue(r.Context(), board, cursor)
+	}
+	if err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "internal"})
+		return
+	}
+	body, err := json.Marshal(resp)
+
+	if err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "internal"})
+		return
+	}
+	s.writeSigned(w, r, http.StatusOK, body)
+}
+
+// readQueue never keeps rows open after it returns, so the hold does not pin
+// the single database connection.
+func (s *Server) readQueue(ctx context.Context, board string, cursor int64) (protocol.PollResponse, error) {
+	rows, err := s.db.QueryContext(ctx, "SELECT seq, envelope FROM queue WHERE board_id = ? AND seq > ? ORDER BY seq LIMIT ?",
+		board, cursor, protocol.MaxPollEnvelopes)
+	if err != nil {
+		return protocol.PollResponse{}, err
+	}
+	defer rows.Close()
+	out := protocol.PollResponse{Cursor: cursor, Envelopes: []json.RawMessage{}}
+	for rows.Next() {
+		var seq int64
+		var env []byte
+		if err := rows.Scan(&seq, &env); err != nil {
+			return protocol.PollResponse{}, err
+		}
+		out.Cursor = seq
+		out.Envelopes = append(out.Envelopes, json.RawMessage(env))
+	}
+	return out, rows.Err()
+}
+
+func (s *Server) handleEvents(w http.ResponseWriter, r *http.Request) {
+	board := authenticatedBoard(r)
+	bad := func() { writeJSON(w, http.StatusBadRequest, map[string]string{"error": "bad_envelope"}) }
+	var req protocol.EventsRequest
+	dec := json.NewDecoder(r.Body)
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&req); err != nil || dec.More() || len(req.Envelopes) == 0 || len(req.Envelopes) > protocol.MaxEventEnvelopes {
+		bad()
+		return
+	}
+	for _, raw := range req.Envelopes {
+		env, err := protocol.Decode(raw)
+		if err != nil || (env.Kind != protocol.KindAck && env.Kind != protocol.KindState) {
+			bad()
+			return
+		}
+	}
+	s.events.Publish(board, req.Envelopes)
+	s.writeSigned(w, r, http.StatusNoContent, nil)
+}
+
+func (s *Server) writeSigned(w http.ResponseWriter, r *http.Request, status int, body []byte) {
+	canon := protocol.ResponseCanonical(r.Method, r.URL.RequestURI(), r.Header.Get(reqsign.HeaderTime), status, body)
+	h := w.Header()
+	h.Set(protocol.HeaderServerSig, base64.RawURLEncoding.EncodeToString(ed25519.Sign(s.key.Private, canon)))
+	h.Set("Cache-Control", "no-store")
+	if len(body) > 0 {
+		h.Set("Content-Type", "application/json")
+	}
+	w.WriteHeader(status)
+	_, _ = w.Write(body)
+}

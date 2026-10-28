@@ -49,6 +49,14 @@ Adım 1.2 uygulaması:
 - Yeni tahta kaydı için `TP_ACTIVATION_CODE` gerekir; boşken kayıt kapalıdır. Sabit boy SHA-256 özetleri `crypto/subtle.ConstantTimeCompare` ile karşılaştırılır; kod loglanmaz veya DB'ye yazılmaz ([Go belgesi](https://pkg.go.dev/crypto/subtle#ConstantTimeCompare)). İstekler `CF-Connecting-IP` başına dakikada 5 denemeyle sınırlıdır. IPv4-mapped IPv6 aynı kovadır; eksik/bozuk başlık ortak kova kullanır. `RemoteAddr` ve `X-Forwarded-For` kullanılmaz. Bu güven yalnız loopback dinleyicisi + Named Tunnel düzeni içindir ([Cloudflare başlık belgesi](https://developers.cloudflare.com/fundamentals/reference/http-headers/#cf-connecting-ip)). Bellekte IP'nin yalnız SHA-256 özeti tutulur, 4096 canlı kova sınırından sonra yeni kova açılmaz; IP loglanmaz/saklanmaz.
 - Sunucu kendi Ed25519 anahtarını `TP_DB` yanındaki `server_key.json` içinde **0600** saklar. İlk yazma fsync edilmiş geçici dosyanın atomik hard link yayınıdır; eşzamanlı başlangıç mevcut anahtarı değiştiremez. Yeniden başlatmada aynı anahtar yüklenir. Bozuk dosya, sembolik bağ, Linux'ta farklı izin veya DB hatasında sunucu başlamaz; sessiz anahtar yenileme yoktur.
 
+### Sunucu yanıt imzası (Adım 1.4)
+
+Sunucu 200 (poll), 204 (events) ve 409 (`cursor_ahead`) yanıtlarında tek `X-TP-Server-Sig` başlığı gönderir. Kanonik dize:
+
+`"tahtapilot-response-v1\n" + METHOD + "\n" + REQUEST_URI + "\n" + X-TP-Time + "\n" + STATUS + "\n" + hex(sha256(body))`
+
+`METHOD` büyük harflidir; `REQUEST_URI` ham query'yi içerir; `X-TP-Time` imzalı isteğin zaman başlığıdır. Bu baytlar kalıcı sunucu Ed25519 özel anahtarıyla imzalanıp padding'siz base64url olarak sunulur. Farklı yol, imleç, zaman veya gövdeye ait yanıt yeniden kullanılamaz. Tahta paketle gelen güvenilir açık anahtarla imzayı doğrular; eksik, birden fazla veya yanlış imzada imleç ilerlemez. Diğer 4xx/5xx yanıtları (409 hariç) imzasızdır; proxy HTML hata gövdesi güvenilir sayılmaz. Tüm yanıtlar `Cache-Control: no-store` taşır; TLS pinning eklenmez.
+
 ## 4. Lease
 
 - Lease yalnız tahtanın **sahip cihazlarından** birine verilir. Aynı anda tek lease; ikinci sahip cihaz bağlanınca ilki düşer ve bilgilendirilir.

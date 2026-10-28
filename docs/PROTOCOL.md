@@ -130,6 +130,15 @@ Telefon mobil veridedir, tahta MEB ağındadır; **ikisi asla aynı ağda değil
 
 Tahta hizmeti çalışan en iyi taşıyıcıyı seçer; WSS koparsa long-poll'a düşer, 10 dk'da bir WSS'yi yeniden dener.
 
+### 7.1 Tahta HTTPS long-poll sözleşmesi (Adım 1.4)
+
+- **Poll isteği:** Kayıtlı tahta, Ed25519 ile imzaladığı `GET /v1/board/poll?cursor=N` isteğini yollar. `N` teslim alınan son sıra numarasıdır; 0–9007199254740991 aralığında, tek ve başında sıfır bulunmayan ondalık sayıdır. Geçersiz değer 400 `{"error":"bad_cursor"}` üretir.
+- **Onay ve sıralama:** Sunucu her poll başında `seq ≤ N` kayıtlarını siler. Kalan zarflardan en çok 64 tanesini sıra ile 200 `{"cursor":sonSeq,"envelopes":[...]}` olarak gönderir. Boş kuyruk `TP_POLL_HOLD` boyunca veya yeni kayıt gelene dek bekler, ardından 200 `{"cursor":N,"envelopes":[]}` döner. `queue_seq` sayacı kuyruk boşalsa veya sunucu yeniden başlasa da ilerler.
+- **İmleç uyuşmazlığı:** `N > queue_seq` ise sunucu imzalı 409 `{"error":"cursor_ahead","cursor":queue_seq}` verir. Tahta imlecini hemen 0'a indirip `poll_cursor.json` dosyasına yazar.
+- **Tahta yanıtları:** `POST /v1/board/events` gövdesi `{"envelopes":[...]}` biçiminde 1–32 geçerli `ack`/`state` zarfından oluşur (en çok 64 KiB); geçersiz istek 400 `bad_envelope`, başarılı iletim imzalı ve gövdesiz 204 üretir. Sunucu kuyruğuna yalnız `intent`/`sync` girer; tahta başına sınır 1024'tür.
+- **İmza:** 200, 204 ve 409 için tek bir `X-TP-Server-Sig` zorunludur (SECURITY §3). Tahta yanıtı paketle gelen sunucu Ed25519 açık anahtarıyla doğrulamadan kullanmaz. Diğer 4xx/5xx hata gövdelerine güvenmez. Tüm yanıtlar `Cache-Control: no-store` taşır.
+- **Dayanıklılık:** Tahta imleci `<StateDir>/poll_cursor.json` içinde atomik ve 0600 izinli tutar; teslim edilen parti sonraki `Receive` öncesinde kalıcılaştırılır. Bozuk/negatif imleç 0'a çekilir ve tek uyarı yazılır. MEB 503 yanıtı kalıcı hata sayılmaz: çağıran 1–30 sn üstel ±%20 jitter gecikmesi uygular; üç ardışık hatadan sonra `EndpointSelector.Skip` sıradaki sağlıklı adrese geçer. Yol sabittir; ek rasgele yol veya query kullanılmaz.
+
 ## 8. IPC: `tahtapilotd` ↔ Sahne kabuğu
 
 - Unix soket: `/run/tahtapilot/sahne.sock` (geliştirmede `TP_IPC_SOCKET`).
@@ -158,7 +167,7 @@ Sözleşme: `contracts/schema/enrollment.schema.json`; Go ve TS ortak örnekleri
 - Kayıt DB'ye yazıldıktan sonra yanıtlanır. Aynı açık anahtarla yeniden kayıt aynı kimliği döndürür; görünen ad ve ilk kayıt zamanı değiştirilmez. Ağ/çökme sonrası aynı kimlikle güvenle denenebilir.
 - Sunucuda `TP_ACTIVATION_CODE` boşsa 503 `enrollment_disabled`; yanlış kod 401 `unauthorized`. Yanlış gövde 400, fazla büyük gövde 413, yanlış içerik türü 415; hız sınırı 429 `rate_limited` ve `Retry-After: 60`.
 - Enroll dışındaki tahta uçlarında `docs/SECURITY.md` §3 imzası gerekir. İmzalanan `PATH`, escape edilmiş yol **ve ham query string**dir (`URL.RequestURI()`); örneğin `/v1/board/poll?cursor=7`. HTTP metodu da imzaya girer. Gövdenin birebir baytları doğrulanır, sonra işleyiciye geri verilir.
-- Bu adımda `invite`, `poll`, `events` işleyicileri geçerli imzadan sonra hâlâ 501 döner; imzasız/geçersiz/tekrar istek 401'dir. Long-poll ve davet davranışları sonraki adımlardadır.
+- Adım 1.4'te `poll` ve `events` geçerli imzadan sonra §7.1'i uygular; `invite` hâlâ 501 döner. İmzasız/geçersiz/tekrar istek 401'dir. Davet sonraki adımdadır.
 - Adım 1.3 istemcisi başarı yanıtını aynı iki alanla `TP_STATE_DIR/server_key.json` içine atomik kaydeder. Dosya yerel `identity.json` ile eşleşiyorsa ikinci açılışta POST atlanır. Yanıt kaybolur veya yerel yazma başarısız olursa kayıt tamamlanmış sayılmaz; sonraki deneme aynı diskteki tahta anahtarıyla yapılır.
 - Daemon ağ/geçici kayıt hatalarında aynı kimlikle içeriden yeniden dener: 1 saniyeden başlayan ve 60 saniyede sınırlanan üstel taban aralığına ±%20 jitter uygulanır. Her denemede uç nokta seçimi yenilenir. HTTP 401/403 kalıcı aktivasyon reddidir; tek hata logundan sonra IPC açık tutulur ve yeniden kayıt denenmeden iptal/yeniden başlatma beklenir. Bozuk/uyuşmayan yerel durum ve geçersiz yapılandırma süreç hatasıdır.
 - İstemci yalnız HTTP 200 + `application/json` + geçerli ve kendisine ait kayıt yanıtını kabul eder. 401/429/5xx, yanlış içerik türü, farklı boardId, bozuk/ek alanlı/4096 baytı aşan yanıt kayıt dosyası oluşturmaz. Sözleşme alanları değişmedi; mevcut Go/TS kayıt tipleri kullanılır.

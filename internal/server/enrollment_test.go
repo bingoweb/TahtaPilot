@@ -108,8 +108,8 @@ func TestSignedQueryAndBodyLimit(t *testing.T) {
 	t.Parallel()
 	s, id, board, now := authFixture(t)
 	r := signed(id, board, *now)
-	r.Method = "GET"
-	r.URL.Path = "/v1/board/poll"
+	r.Method = "POST"
+	r.URL.Path = "/v1/board/invite"
 	r.URL.RawQuery = "cursor=7"
 	r.Body = http.NoBody
 	ts, sig := reqsign.Sign(id.Private, r.Method, r.URL.RequestURI(), *now, nil)

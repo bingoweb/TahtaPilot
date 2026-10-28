@@ -16,9 +16,14 @@ func TestMigrationsOrderedAndIdempotent(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	queueSeq, err := fs.ReadFile(migrations, "migrations/0002_queue_seq.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
 	source := fstest.MapFS{
-		"migrations/0001_init.sql":   {Data: initial},
-		"migrations/0002_marker.sql": {Data: []byte("CREATE TABLE marker (name TEXT); INSERT INTO marker SELECT name FROM boards;")},
+		"migrations/0001_init.sql":      {Data: initial},
+		"migrations/0002_queue_seq.sql": {Data: queueSeq},
+		"migrations/0003_marker.sql":    {Data: []byte("CREATE TABLE marker (name TEXT); INSERT INTO marker SELECT name FROM boards;")},
 	}
 	for range 2 {
 		if err := migrate(context.Background(), db, source); err != nil {
@@ -35,12 +40,12 @@ func TestMigrationsOrderedAndIdempotent(t *testing.T) {
 	if err := db.QueryRow("PRAGMA user_version").Scan(&version); err != nil {
 		t.Fatal(err)
 	}
-	if version != 2 {
-		t.Fatalf("version=%d; want 2", version)
+	if version != 3 {
+		t.Fatalf("version=%d; want 3", version)
 	}
 
-	source["migrations/0003_broken.sql"] = &fstest.MapFile{Data: []byte("UPDATE boards SET name = 'Changed'; CREATE TABLE partial (id TEXT); INVALID SQL;")}
-	if err := migrate(context.Background(), db, source); err == nil || !strings.Contains(err.Error(), "0003_broken.sql") {
+	source["migrations/0004_broken.sql"] = &fstest.MapFile{Data: []byte("UPDATE boards SET name = 'Changed'; CREATE TABLE partial (id TEXT); INVALID SQL;")}
+	if err := migrate(context.Background(), db, source); err == nil || !strings.Contains(err.Error(), "0004_broken.sql") {
 		t.Fatalf("broken migration error=%v", err)
 	}
 	var name string
@@ -59,7 +64,7 @@ func TestMigrationsOrderedAndIdempotent(t *testing.T) {
 	if err := db.QueryRow("PRAGMA user_version").Scan(&version); err != nil {
 		t.Fatal(err)
 	}
-	if version != 2 {
+	if version != 3 {
 		t.Fatalf("failed migration advanced version to %d", version)
 	}
 }

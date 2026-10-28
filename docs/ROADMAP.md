@@ -160,7 +160,7 @@ Saha sonuçları gelene kadar ajan boş kalmasın diye **yalnız** Faz 1'in saha
 - **Kabul:** `httptest` sunucusuyla: ilk açılış enroll eder, ikinci açılış etmez; çökme sonrası aynı anahtarla tekrar dener.
 - **Kanıt:** `httptest` ile ilk kayıt ve çevrimdışı yeniden açılış, yanıt kaybı/yerel yazma hatası sonrası aynı kimlikle tekrar ve gerçek daemon iki açılış testi geçti. Kayıt/sağlık yönlendirmeleri engelli; başka ürünün HTTP 200 yanıtı kabul edilmez. CGO'suz tahta testleri yetkisiz temiz Debian 12'de 19 ana / 28 alt test geçti; Linux vet/daemon derlemesi ve tam `pnpm check` temiz. Kapı 0 halen açık; 1.4 başlamadı.
 
-### Adım 1.4 — Long-poll taşıyıcı (iki taraf)
+### Adım 1.4 — Long-poll taşıyıcı (iki taraf) [x]
 - **Neden:** Tahta MEB ağından yalnız dışarı bağlanabilir (D4, ADR 0004). Telefondan gelen niyetler sunucu kuyruğunda bekler; tahta onları `GET /v1/board/poll` ile alır, kendi çıktısını (`ack`/`state`) `POST /v1/board/events` ile gönderir. MEB TLS'i açtığı için (ADR 0006) sunucu yanıtları da imzalanır. Bu adım yalnız taşıyıcıyı ve sunucu uçlarını kurar; daemon'a bağlama 1.5'tedir.
 - **Oku:** ADR 0004, ADR 0006 §3–4, `docs/PROTOCOL.md` §2, §7, §9, `docs/SECURITY.md` §3, `tools/etap-spike/RESULTS.md` → "0.8b — İkinci ETAP oturumu".
 - **Saha girdisi (Kapı 0, `RESULTS.md` 2026-10-27):** MEB filtresi ilk görülen URL'lere geçici "MEB Erişim Engeli" 503'ü dönebilir. Tahta tek bir 503'ü kalıcı hata saymaz; geri çekilerek yeniden dener ve sıradaki uca (workers.dev) geçer. Yol sabit kalır (`/v1/board/poll`); yol başına rastgele parça eklenmez.
@@ -521,6 +521,7 @@ Saha sonuçları gelene kadar ajan boş kalmasın diye **yalnız** Faz 1'in saha
   - Uçtan uca (`internal/e2e/longpoll_test.go`, `package e2e`; üretim kodu `internal/board` ↛ `internal/server` kuralını bozmaz, yalnız bu test paketi ikisini de içe aktarır): gerçek `server.New` (geçici DB, `PollHold` 200 ms, aktivasyon kodu) + gerçek `board.Enroll`; araya istekleri sabit tohumlu rastgele ~%20 oranda kesen bir vekil (istek iletilmeden bağlantıyı kapatma **ve** iletip yanıtı yazmadan kapatma). **1000** `intent` zarfı 50'lik gruplarla kuyruğa girer; tüketici `Receive` döngüsü (hata sonrası 10 ms) hepsini **tam bir kez ve sırayla** alır, < 60 sn. Sonra aynı `StateDir` ile yeni `LongPoll` + 1 yeni zarf → yalnız o zarf gelir.
   - `go test -race -count=1 ./internal/server/ ./internal/board/ ./internal/e2e/` temiz; Linux `go vet` (CGO_ENABLED=0) temiz; tam kapı **Hepsi geçti.**
   - `docs/PROTOCOL.md` §7.1 ve `docs/SECURITY.md` §3 bu kartın sözleşmesini anlatır; §9'daki "poll, events 501 döner" cümlesi güncellenir.
+- **Kanıt (2026-10-28):** Sunucu S1–S11, tahta B1–B7 ve 1000 niyetin `%20 kesintide tek kez/sıralı taşınması test edildi; üç pakette `-race`, CGO'suz Linux `go vet` ve tam `scripts/check.mjs` → **Hepsi geçti.** Yeni dosyalar LF, `gofmt -l` boş; gerçek ETAP denemesi 1.5 ve sonraki adımlardan önce istenmiyor.
 
 ### Adım 1.5 — IPC: etkin oturum politikası ve çerçeveler
 - **Oku:** `docs/SECURITY.md` §5, `docs/PROTOCOL.md` §8

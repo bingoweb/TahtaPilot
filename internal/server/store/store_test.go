@@ -16,7 +16,7 @@ func TestOpenMigratesEmptyDatabase(t *testing.T) {
 	for query, want := range map[string]string{
 		"PRAGMA journal_mode": "wal",
 		"PRAGMA foreign_keys": "1",
-		"PRAGMA user_version": "1",
+		"PRAGMA user_version": "2",
 	} {
 		var got string
 		if err := db.QueryRowContext(ctx, query).Scan(&got); err != nil || got != want {
@@ -24,7 +24,7 @@ func TestOpenMigratesEmptyDatabase(t *testing.T) {
 		}
 	}
 	want := map[string][]string{
-		"boards":   {"id", "public_key", "name", "enrolled_at", "last_seen_at"},
+		"boards":   {"id", "public_key", "name", "enrolled_at", "last_seen_at", "queue_seq"},
 		"devices":  {"id", "board_id", "public_key", "name", "approved_at", "revoked_at"},
 		"invites":  {"id", "board_id", "expires_at", "used_at"},
 		"pairings": {"id", "board_id", "device_public_key", "device_name", "status", "created_at"},
@@ -131,7 +131,7 @@ func TestRelationalConstraints(t *testing.T) {
 			t.Parallel()
 			db := openTestDB(t)
 			seed(t, db)
-			mustExec(t, db, "INSERT INTO boards VALUES ('b2', X'02', 'Board 2', 1, NULL)")
+			mustExec(t, db, "INSERT INTO boards VALUES ('b2', X'02', 'Board 2', 1, NULL, 0)")
 			if _, err := db.ExecContext(context.Background(), tt.query); err == nil {
 				t.Fatal("invalid relation was accepted")
 			}
@@ -142,7 +142,7 @@ func TestRelationalConstraints(t *testing.T) {
 	seed(t, db)
 	mustExec(t, db, "UPDATE leases SET ended_at = 2, end_reason = 'released' WHERE id = 'l1'")
 	mustExec(t, db, "INSERT INTO leases VALUES ('l2', 'b1', 'd1', 3, 3, NULL, NULL)")
-	mustExec(t, db, "INSERT INTO boards VALUES ('b2', X'02', 'Board 2', 1, NULL)")
+	mustExec(t, db, "INSERT INTO boards VALUES ('b2', X'02', 'Board 2', 1, NULL, 0)")
 	mustExec(t, db, "INSERT INTO queue VALUES ('b2', 1, X'7B7D', 1)")
 }
 
@@ -214,7 +214,7 @@ func openTestDB(t *testing.T) *sql.DB {
 func seed(t *testing.T, db *sql.DB) {
 	t.Helper()
 	for _, query := range []string{
-		"INSERT INTO boards VALUES ('b1', X'01', 'Board', 1, NULL)",
+		"INSERT INTO boards VALUES ('b1', X'01', 'Board', 1, NULL, 0)",
 		"INSERT INTO devices VALUES ('d1', 'b1', X'01', 'Phone', 1, NULL)",
 		"INSERT INTO invites VALUES ('i1', 'b1', 60, NULL)",
 		"INSERT INTO pairings VALUES ('p1', 'b1', X'01', 'Phone', 'pending_approval', 1)",
