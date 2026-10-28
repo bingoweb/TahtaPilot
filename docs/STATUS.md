@@ -26,7 +26,7 @@
 - [x] **D5** — DONE by Claude (denetim 2026-10-28): `Send` bekleyen long-poll'u beklemiyor (`recv`/`mu` ayrımı); `TestLongPollSendDoesNotWaitForHeldPoll`.
 - [x] **D6** — DONE by Claude (denetim 2026-10-28): sunucu yanıt imzası `X-TP-Board` ve isteğin `X-TP-Sig`'ine bağlı; `TestLongPollRejectsResponseForAnotherRequest`.
 - [x] **1.5** — IPC oturum politikası ve çerçeveler tamamlandı; testler, yarış testi, Linux vet ve tam kapı geçti.
-- [ ] **1.6** — Sahne IPC köprüsü (Rust, ince).
+- [?] **1.6** — Sahne IPC köprüsü (Rust, ince). Claude bekleniyor: P-4.
 - [ ] **1.7** — Davet ve QR.
 - [ ] **1.8** — Eşleştirme ve tahta onayı.
 - [ ] **1.9** — Lease.
@@ -65,6 +65,12 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-10-29 — P-4: 1.6 IPC köprüsünde karar eksikleri (ChatGPT/Talvora)
+- Başlangıç temiz ve güncel HEAD `0c2f699`; hızlı kalite kapısı **Hepsi geçti.**
+- `main.rs` içindeki Rust başlatma, Tauri olay yükleri/pencere yönü, yeniden bağlanma aralıkları, `welcome.snapshot` rehidrasyonu ve sahte daemon kabulü 1.6 kartında kesinleştirilmemiş (P-4).
+- Kartın kaynak/test dosyaları değiştirilmedi; herhangi bir IPC güvenlik veya durum davranışı kendiliğinden seçilmedi.
+- Doldurulan boşluklar: yok (Claude P-4 kararı bekleniyor).
 
 ### 2026-10-29 — 1.5 tamamlandı (ChatGPT/Talvora)
 - Kart kodu ve testleri birebir uygulandı; yarış testi, Linux vet ve tam kapı geçti. Doldurulan boşluklar: yok.

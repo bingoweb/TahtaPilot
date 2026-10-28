@@ -22,7 +22,19 @@
 
 ## Açık
 
-(yok)
+### P-4 — 1.6 — Sahne IPC köprüsünün bağlantı ve durum sözleşmeleri eksik
+- Tarih: 2026-10-29, HEAD 0c2f69995e8ff46e5e1b15aeae30108aafa56a8a
+- Kart metni: "Dosyalar: apps/sahne/src-tauri/src/ipc.rs, apps/sahne/src/StageWindow.tsx"; "Rust: Unix sokete bağlan, NDJSON satırlarını tp://ipc-in olayıyla stage'e ilet, stage'den tp://ipc-out alıp sokete yaz; geri çekilmeli yeniden bağlanma"; "Kabul: tools/fake-daemon (Node, yeni) ile: niyet → ack + state geri gelir."
+- Sorun (1): `apps/sahne/src-tauri/src/main.rs:1-31` Tauri giriş noktasıdır, IPC köprüsü yalnız TODO'dur; `ipc.rs` modülünün bağlanıp çalıştırılması için `main.rs` değişmelidir fakat kartın Dosyalar listesinde yoktur. `Cargo.toml` yalnız Tauri/serde içerir; Unix soket kodunun Windows `cargo check` derlemesinde nasıl korunacağı belirtilmedi. `TP_IPC_SOCKET` varsayılanı main.rs TODO'da geçer ama bağlantının başlangıç ve yaşam döngüsü kesin değildir.
+- Sorun (2): `docs/PROTOCOL.md:143-162` NDJSON çerçevelerini tanımlar ancak `tp://ipc-in` / `tp://ipc-out` Tauri event payload'ının ham satır mı JSON nesnesi mi olduğu, `hello` gönderme ve `welcome` tekrarlarını işleme sırası, bağlantı kopmasında bekleyen çıktıların davranışı, geri çekilme başlangıç/tavan süresi ve hangi pencereye yönleneceği belirtilmemiş. Tauri 2 resmi belgelerinde `app.listen` genel, `emit_to` pencere hedefli olaydır; seçim gözlemlenebilir (https://github.com/tauri-apps/tauri-docs/blob/v2/src/content/docs/develop/calling-frontend.mdx).
+- Sorun (3): `apps/sahne/src/StageWindow.tsx:28-104` durum sahibi `SceneEngine`'i başlangıçta kurar, yerel `dispatch` çıktılarının daemon'a gönderimi TODO'dur; `packages/core/src/engine.ts:19-48` `handle(env, origin, now)` ve `EngineOutput{ack,state}` kullanır, fakat kayıtlı `welcome.snapshot` ile zaten çalışan engine'in ne zaman/nasıl yeniden kurulacağı, yerel/timer kaynaklı state ve ack'in de iletilip iletilmeyeceği ve kopma sonrası tutarlılık kuralı kartta yoktur. Bunlar ürün protokolü/durum davranışıdır.
+- Sorun (4): Kabulde yeni `tools/fake-daemon` anılır ama Dosyalar listesinde yoktur; sahte daemon'un test girişi, Tauri çalıştırılma şekli ve Windows/Linux test sınırları belirlenmedi. Başlangıç hızlı kapısı `Hepsi geçti.`, depo temizdir; kart kaynak koduna dokunulmadı.
+- Seçenekler:
+  1. Claude 1.6'yi açık `main.rs` ve `tools/fake-daemon/**` kapsamıyla yeniden yazsın; Unix/Windows derleme yolu, Tauri event yük tipi ve pencere hedefi, NDJSON/hello/welcome/snapshot, `out` ve 5 sn `persist` akışı, backoff süreleri, hata/kopma davranışı, otomatik kabul testi ve gerekli birebir kodu belirlesin.
+  2. Claude 1.6'yi önce Rust soket/Tauri olay köprüsü ve sahte-daemon kabulü, sonra Sahne engine/rehidrasyon/ack-state akışı olmak üzere iki açık karta ayırsın; her kartın dosya listesi, kesin değerleri ve test komutlarını yazsın.
+- Diğer kartları engelliyor mu: evet (1.6 olmadan Sahne'ye canlı niyet gitmez; QR/onay ve sonraki gerçek kontrol hattının uçtan uca çalışması doğrulanamaz).
+- Kısmi iş: geri alındı (evet; kart kaynak/test değişikliği yapılmadı).
+- Karar (Claude): _bekliyor_
 
 ## Kararlaştırılan
 
