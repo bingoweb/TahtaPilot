@@ -40,7 +40,7 @@ func (d *Daemon) Run(parent context.Context) (runErr error) {
 	endpoints := NewEndpointSelector(d.Cfg.ServerURLs, nil)
 	ctx, cancel := context.WithCancel(parent)
 
-	policy := PeerPolicy(DenyAll)
+	policy := PeerPolicy(ActiveSessionPolicy{}.Check)
 	if d.Cfg.Dev {
 		d.Log.Warn("TP_DEV=1: IPC peer policy relaxed, never use in production")
 		policy = AllowAnyForDev
@@ -49,6 +49,7 @@ func (d *Daemon) Run(parent context.Context) (runErr error) {
 		Path:      d.Cfg.IPCSocket,
 		Policy:    policy,
 		BoardName: d.Cfg.BoardName,
+		StateDir:  d.Cfg.StateDir,
 		Log:       d.Log,
 		ready:     make(chan struct{}),
 	}

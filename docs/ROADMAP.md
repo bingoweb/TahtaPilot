@@ -531,7 +531,8 @@ Saha sonuçları gelene kadar ajan boş kalmasın diye **yalnız** Faz 1'in saha
 - **Bulgu (ORTA):** Yanıt kanonik metni tahta kimliğini içermiyordu; araya giren bir vekil (ADR 0006), aynı saniyede aynı imleçle poll yapan başka bir tahtanın imzalı yanıtını bu tahtaya verebilirdi (başka tahtanın niyetleri uygulanırdı).
 - **Düzeltme (DONE by Claude):** `ResponseCanonical(method, requestURI, board, requestTime, requestSig, status, body)`; kanonik metne `X-TP-Board` ve isteğin `X-TP-Sig`'i girer (SECURITY §3). Test: `TestLongPollRejectsResponseForAnotherRequest`.
 
-### Adım 1.5 — IPC: etkin oturum politikası ve çerçeveler
+### Adım 1.5 — IPC: etkin oturum politikası ve çerçeveler [x]
+- **Kanıt:** Testler, yarış testi, Linux vet ve tam kapı geçti.
 - **Neden:** Kabuk bilinmeyen masaüstü kullanıcısı olarak bağlanır; tek kapı `SO_PEERCRED` uid'inin logind'deki etkin yerel X11 oturumunun uid'iyle eşleşmesidir (SECURITY §5). Hizmet son durumu saklar ve yeniden bağlanan kabuğa verir; sunucudan gelen niyetleri kabuğa iletecek API'yi sağlar.
 - **P-2 kararı (2026-10-28):** (1) `/run/systemd/seats/seat0` **okunmaz** (systemd: "Do not parse"); logind'in genel arayüzü `/usr/bin/loginctl` ile sorulur (yalnız stdlib `os/exec`, D-Bus kütüphanesi yok). (2) `welcome.theme` bu kartta **gönderilmez**; kabuk `defaultTheme` ile açılır, tema dosyasının kurulum yeri ve gönderimi Adım 1.13'te. (3) Daemon taşıyıcı döngüsü (Receive → lease → `ForwardIntent`, `shell_offline` ack, `out` → `Send`) bu kartta **yok**; Adım 1.9b'de.
 - **Oku:** `docs/SECURITY.md` §5, `docs/PROTOCOL.md` §8, `internal/board/ipc.go`, `internal/board/daemon.go`.

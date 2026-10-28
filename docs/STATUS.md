@@ -25,7 +25,7 @@
 - [x] **1.4** — Long-poll taşıyıcı (iki taraf). İmzalı poll/events, kalıcı imleç, kuyruk, 503'te yedek uç; 1000 niyet kesintili uçtan uca, yarış/Linux vet/tam kapı geçti.
 - [x] **D5** — DONE by Claude (denetim 2026-10-28): `Send` bekleyen long-poll'u beklemiyor (`recv`/`mu` ayrımı); `TestLongPollSendDoesNotWaitForHeldPoll`.
 - [x] **D6** — DONE by Claude (denetim 2026-10-28): sunucu yanıt imzası `X-TP-Board` ve isteğin `X-TP-Sig`'ine bağlı; `TestLongPollRejectsResponseForAnotherRequest`.
-- [ ] **1.5** — IPC: etkin oturum politikası ve çerçeveler. P-3 kararı: kod **ve testler** ROADMAP 1.5'te birebir; kayıt dört ayrı küçük yamayla (metinler kartta).
+- [x] **1.5** — IPC oturum politikası ve çerçeveler tamamlandı; testler, yarış testi, Linux vet ve tam kapı geçti.
 - [ ] **1.6** — Sahne IPC köprüsü (Rust, ince).
 - [ ] **1.7** — Davet ve QR.
 - [ ] **1.8** — Eşleştirme ve tahta onayı.
@@ -65,6 +65,9 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-10-29 — 1.5 tamamlandı (ChatGPT/Talvora)
+- Kart kodu ve testleri birebir uygulandı; yarış testi, Linux vet ve tam kapı geçti. Doldurulan boşluklar: yok.
 
 ### 2026-10-28 — Denetim: audit/2026-10-28..3c6e14e, 1 commit — TEMİZ (Claude)
 - `3c6e14e` (P-3) kurala uygun: kod geri alındı, yalnız STATUS/PROPOSALS/iki dürüst kanıt dosyası, son satır `Card: P-3`, iki remote eşit; hızlı kapı Hepsi geçti.

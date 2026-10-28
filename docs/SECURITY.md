@@ -81,7 +81,7 @@ Kayıttan önce seçilen sağlık yanıtı TahtaPilot ürün işaretini taşıma
 ## 5. Hizmet ↔ kabuk
 
 - `/run/tahtapilot/sahne.sock`, sahibi hizmet, mod `0666`. Kabuk bilinmeyen masaüstü kullanıcısı olarak çalıştığı için dosya izni kapı **olamaz**; kapı aşağıdaki kontroldür.
-- Hizmet bağlanan sürecin uid'ini `SO_PEERCRED` ile alır; logind'den **etkin grafik oturumun** uid'i ile karşılaştırır. Eşleşmezse bağlantıyı kapatır ve loglar.
+- Hizmet bağlanan sürecin uid'ini `SO_PEERCRED` ile alır; logind'den **etkin grafik oturumun** uid'i ile karşılaştırır. Eşleşmezse bağlantıyı kapatır ve loglar. Etkin oturum `loginctl show-seat seat0` → `show-session` ile okunur; yalnız `Type=x11`, `Class=user`, `Active=yes`, `Remote=no`, `State=active` kabul edilir; her hata (komut yok, zaman aşımı 2 sn, beklenmeyen çıktı) reddedir.
 - Aynı anda tek kabuk bağlantısı.
 
 ## 6. Dosyalar (Faz 2)
