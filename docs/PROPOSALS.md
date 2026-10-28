@@ -22,7 +22,19 @@
 
 ## Açık
 
-(yok)
+### P-5 — 1.7 — Davet ve QR sözleşmesi ile 410 kabulü tamamlanmamış
+- Tarih: 2026-10-29, HEAD 6f5e3bbbca909ea9c41519975e46d115c558eceb
+- Kart metni: "Dosyalar: internal/server/invite.go, apps/sahne/src/QrCard.tsx"; "POST /v1/board/invite (imzalı) → 60 sn, tek kullanımlık; URL https://<alan>/e/<invite>"; "Sahne: tahtanın sahibi yoksa veya \"Yeni cihaz ekle\" seçildiyse idle'da QR kartı, 60 sn'de yenilenir"; "Kabul: Süresi dolmuş/kullanılmış davet → 410."
+- Sorun (1): `internal/server/server.go:76` imzalı `POST /v1/board/invite` rotasını hâlâ `notImplemented(1)`e bağlar; `server.go:81` davet tüketen `POST /v1/pair/redeem` için de `notImplemented(1)` kullanır. İkincisi 1.8 kartının işidir (ROADMAP:1563–1569). Yeni davet oluşturan uçta süresi geçmiş/kullanılmış davetin nasıl 410 alacağı belirtilmediği için 1.7 Kabulü mevcut uçlarla doğrulanamaz.
+- Sorun (2): `internal/server/store/migrations/0001_init.sql:20-26` `invites(id, board_id, expires_at, used_at)` tablosunu sağlar, fakat davet ID/token biçimi ve rastgelelik gücü, depolama/karşılaştırma yöntemi, eşzamanlı tek kullanımlık tüketim işlemi, tekrarlanan üretimin eski davet üzerindeki etkisi, HTTP başarı yanıtının JSON alanları ve hata gövdeleri kartta belirlenmemiştir. Bunlar gözlemlenebilir ve güvenlikle ilgili kararlardır; `internal/server/server.go` rotasının bağlanması ayrıca destek değişikliğidir.
+- Sorun (3): `apps/sahne/src/StageWindow.tsx:28-104` yalnız `SceneEngine` ve Tauri olaylarıyla çalışır; imzalı daveti sunucudan alma/yineleme köprüsü, "sahibi var mı" bilgisi ve "Yeni cihaz ekle" olayı tanımlı değildir. `apps/sahne/src/ipcLink.ts:23` `welcome`dan yalnız kayıt durumunu çıkarır; sahiplik taşımaz. `packages/theme/src/strings.ts:1-48` içinde QR/davet metinleri yoktur; ürün metni yalnız bu dosyada olabilir. QR kartının yerleşimi, boyutu, metni ve olası boş/yükleniyor/hata durumları D10 tasarım kararlarına bağlanmamıştır. `QrCard.tsx` tek başına sahnede görünemez.
+- Sorun (4): `uqr` bağımlılığı kartta izinli olsa da tam paket kullanımı, QR çıktısının işlenmesi, tahta sahiplik/veri sinyalinin hangi yoldan geleceği ve imzalı daveti daemon üzerinden sahneye taşıyan mesaj sözleşmesi tanımlı değildir. Başlangıç çalışma alanı temizdi; hızlı kalite kapısı `Hepsi geçti.`. Context7 ile Go `ServeMux.Handle` mevcut rota bağlama API'si doğrulandı (https://pkg.go.dev/net/http@go1.25.3). Kartın kaynaklarına/testlerine dokunulmadı.
+- Seçenekler:
+  1. Claude 1.7'yi imzalı sunucu davet üretimi ve testleri ile QR/sahne bağlantısı olarak iki kesin karta ayırsın; davet tüketimini ve `410 Gone` kabulünü 1.8'e taşısın. Token/ID üretimi, tek kullanımlık atomiklik, HTTP yanıtı, sahiplik bildirimi, imzalı daemon yolu, UI metinleri/varlıkları ve testleri birebir belirlesin.
+  2. Claude 1.7'yi kapsamı genişletilmiş kesin kod, schema/HTTP ve UI sözleşmesiyle yeniden yazsın; `410` için mevcut 1.8'e bağlı bir test/uygulama adımı tanımlasın. Gerekli destek dosyalarını ve kabulün hangi sırada doğrulanacağını adlandırsın.
+- Diğer kartları engelliyor mu: evet (1.8 daveti tüketip eşleştirme başlatabilmek için güvenli davet üretimine; sonraki kontrol hattı ise eşleştirmeye bağımlıdır).
+- Kısmi iş: geri alındı (evet; 1.7 kaynak/test değişikliği yapılmadı).
+- Karar (Claude): _bekliyor_
 
 ## Kararlaştırılan
 

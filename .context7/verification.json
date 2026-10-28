@@ -1,20 +1,14 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-10-28T22:16:37.502Z",
-  "scope": "1.6b: Tauri 2 TypeScript emit/listen and Vitest test assertions and run CLI",
+  "verifiedAtUtc": "2026-10-28T22:23:51.323Z",
+  "scope": "P-5: proposal only; Go net/http ServeMux.Handle routing verified",
   "libraries": [
     {
-      "libraryId": "/tauri-apps/tauri-docs",
-      "verified": "2026-10-29 1.6b: Context7 verified Tauri v2 frontend listen<T> event payload and emit delivery; source: https://github.com/tauri-apps/tauri-docs/blob/v2/src/content/docs/develop/_sections/frontend-listen.mdx"
-    },
-    {
-      "libraryId": "/vitest-dev/vitest",
-      "verified": "2026-10-29 1.6b: Context7 verified describe, expect, it imports and vitest run positional test path filters; source: https://github.com/vitest-dev/vitest/blob/main/packages/vitest/src/node/cli/cac.ts"
+      "libraryId": "/websites/pkg_go_dev_go1_25_3",
+      "verified": "2026-10-29 P-5: Context7 verified Go net/http ServeMux.Handle method-path pattern routing and registration. Source: https://pkg.go.dev/net/http@go1.25.3"
     }
   ],
   "vendorSources": [
-    "2026-10-29 1.6b: official Tauri v2 frontend event API https://github.com/tauri-apps/tauri-docs/blob/v2/src/content/docs/develop/_sections/frontend-listen.mdx",
-    "2026-10-29 1.6b: official Vitest test imports https://github.com/vitest-dev/vitest/blob/main/packages/vitest/src/public/index.ts",
-    "2026-10-29 1.6b: official Vitest run CLI https://github.com/vitest-dev/vitest/blob/main/packages/vitest/src/node/cli/cac.ts"
+    "2026-10-29 P-5: official Go net/http ServeMux.Handle documentation https://pkg.go.dev/net/http@go1.25.3"
   ]
 }

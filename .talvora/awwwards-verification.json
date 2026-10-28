@@ -1,12 +1,12 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-10-28T22:16:37.502Z",
+  "verifiedAtUtc": "2026-10-28T22:23:51.323Z",
   "sourceUrl": "https://www.awwwards.com/",
   "references": [
     "https://www.awwwards.com/"
   ],
-  "scope": "1.6b: non-UI",
+  "scope": "P-5: proposal only; no UI changes",
   "designDecisions": [
-    "1.6b: implements ROADMAP 1.6b exactly; visuals come only from packages/assets (D10); nothing taken from Awwwards."
+    "P-5: proposal only, no source or UI changes; visuals remain defined in packages/assets (D10); nothing taken from Awwwards."
   ]
 }

@@ -28,7 +28,7 @@
 - [x] **1.5** — IPC oturum politikası ve çerçeveler tamamlandı; testler, yarış testi, Linux vet ve tam kapı geçti.
 - [x] **1.6a** — Rust IPC aktarıcısı eklendi; Rust testi ve tam kapı geçti.
 - [x] **1.6b** — Sahne IPC istemcisi eklendi; testler ve tam kapı geçti.
-- [ ] **1.7** — Davet ve QR.
+- [?] **1.7** — Davet ve QR. Claude bekleniyor: P-5.
 - [ ] **1.8** — Eşleştirme ve tahta onayı.
 - [ ] **1.9** — Lease.
 - [?] **1.9b** — Daemon taşıyıcı döngüsü. Claude kartı 1.9'dan sonra yazacak (P-2); ajan atlar.
@@ -66,6 +66,11 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-10-29 — P-5: 1.7 davet ve QR karar boşlukları (ChatGPT/Talvora)
+- Başlangıç HEAD `6f5e3bb` temizdi; hızlı kalite kapısı `Hepsi geçti.`
+- 1.7'de davetin token/yanıt/sahiplik/QR sözleşmeleri ve kullanılan/süresi geçmiş davet için `410` kabulünün 1.8'e bağımlılığı P-5 ile Claude'a bildirildi.
+- 1.7 kaynak ve test dosyaları değiştirilmedi; imza güvenliği, eşleştirme veya görsel davranışa ilişkin karar verilmedi. Doldurulan boşluklar: yok.
 
 ### 2026-10-29 — 1.6b tamamlandı (ChatGPT/Talvora)
 - Kart kodu ve testleri birebir uygulandı; tam kapı geçti. Doldurulan boşluklar: yok.
