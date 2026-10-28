@@ -1909,8 +1909,59 @@ Saha sonuçları gelene kadar ajan boş kalmasın diye **yalnız** Faz 1'in saha
 - **Kanıt:** Onay niyetlerinin iki kabul testi, IPC testleri, geçerli fixture doğrulaması ve tam kalite kapısı geçti.
 
 ### Adım 1.8b — Sunucu: davet tüketimi (410), eşleştirme durumu, tahtanın kararı
-- **Durum:** Claude yöntem kartı olarak yazacak (1.8a'dan sonra). Ajan atlar.
+- **Neden:** Telefon QR'daki daveti kullanır; sunucu daveti tek seferde tüketir, tahtaya onay kartı (`system.approval`, 1.8a) gönderir. Tahta kararını imzalı olarak bildirir; onaylanan cihaz `devices`'a sahip cihaz olarak yazılır (ADR 0005, SECURITY §2).
+- **Oku:** `docs/SECURITY.md` §2, ADR 0005, `internal/server/invite.go` (jeton/özet deseni), `internal/server/queue.go` (`Enqueue`), `internal/server/poll.go` (`writeSigned`), `internal/server/authcache.go` (`allowEnrollment`), `internal/server/store/migrations/0001_init.sql` (`invites`, `pairings`, `devices`).
+- **Dosyalar (yalnız bunlar):** `internal/server/pair.go` (yeni), `internal/server/pair_test.go` (yeni), `internal/server/authcache.go`, `internal/server/server.go`, `internal/server/server_test.go` (kasıtlı tek değişiklik, aşağıda), `docs/PROTOCOL.md`, `docs/SECURITY.md`, `docs/STATUS.md`, bu kart. Migration **eklenmez** (tablolar 0001'de var).
 
+- **Sözleşme (birebir değerler):**
+  - **`POST /v1/pair/redeem`** (telefon, imzasız). Gövde en çok 4096 bayt, tek JSON nesnesi, bilinmeyen alan yok: `{"invite","devicePublicKey","deviceName"}`.
+    - `invite`: `^[A-Za-z0-9_-]{22}$`. `devicePublicKey`: padding'siz base64url, sıkıştırılmamış P-256 noktası (65 bayt) — `crypto/ecdh` `P256().NewPublicKey` kabul etmeli. `deviceName`: 1–40 **UTF-16 birimi** (TS `string.length` ile aynı sayım), kontrol karakteri ve `U+FFFD` yok.
+    - Hız sınırı: IP başına dakikada 5 (kapsam `"pair"`, kayıt kapsamından ayrı) → 429 `{"error":"rate_limited"}`. Doğrulama hatası → 400 `{"error":"bad_request"}`.
+    - Davet bilinmiyor, kullanılmış veya süresi geçmiş → **410** `{"error":"invite_gone"}` (üçü ayırt edilmez).
+    - Başarı 200 `{"pairingId":"<22 karakter>","status":"pending_approval"|"approved"}`. Aynı tahtada iptal edilmemiş `devices` kaydı olan anahtar → doğrudan `approved`, onay kartı **gönderilmez**.
+    - `pending_approval` ise tahta kuyruğuna `system.approval` zarfı: `v:1, kind:"intent", id:<16 rastgele bayt base64url>, baseRev:0, args:{"pairingId","deviceName"}`. Kuyruğa yazılamazsa eşleştirme `expired` yapılır, Warn log `"pairing approval enqueue failed"` ve 503 `{"error":"board_unavailable"}`.
+  - **`GET /v1/pair/status/{pairingId}`** (telefon): 200 `{"status":"pending_approval"|"approved"|"rejected"|"expired"}`; desen dışı veya bilinmeyen id → 404 `{"error":"not_found"}`. `pending_approval` olup `created_at`'tan bu yana **300 sn'den fazla** geçmişse `expired` döner (yazmadan hesaplanır).
+  - **`POST /v1/board/pairing/decide`** (tahta, `withBoardAuth` ile imzalı). Gövde `{"pairingId","accept"}`, bilinmeyen alan yok, `accept` zorunlu boolean → aksi 400 `{"error":"bad_request"}`. Bu tahtaya ait değil/bilinmiyor → 404 `{"error":"not_found"}`. Süresi geçmiş → 409 `{"error":"expired"}`; zaten karar verilmiş → 409 `{"error":"already_decided"}`. Başarı **200, D6 imzalı** (`writeSigned`) gövde `{"status":"approved"}` veya `{"status":"rejected"}`. Hatalar imzasız (`writeJSON`).
+  - Sabitler: `PairingTTL = 5 * time.Minute`; durum dizeleri `pending_approval`, `approved`, `rejected`, `expired` dışa açık sabitler olarak (`PairingPending` …).
+
+- **Yöntem (sırayla):**
+  1. **`authcache.go`:** `allowEnrollment`'ın gövdesini `allowPerIP(r *http.Request, now time.Time, scope string) bool`'a taşı; anahtar `sha256(scope + "\x00" + client)`; `allowEnrollment` yalnız `return s.allowPerIP(r, now, "enroll")`. Kayıt davranışı değişmez (mevcut 429 testleri değişmeden geçer).
+  2. **`pair.go` — redeem:** sıra: hız sınırı → `MaxBytesReader(4096)` + `DisallowUnknownFields` + tek nesne → alan doğrulama → yeni `pairingId` → **tek işlem (transaction)**: daveti atomik tüket, bilinen cihazı ara, `pairings` satırını yaz, commit → (yalnız `pending` ise) **commit'ten sonra** `Enqueue`. `Enqueue` kendi işlemini açar ve `SetMaxOpenConns(1)` vardır: işlem açıkken çağırmak kilitlenir.
+  3. **`pair.go` — status:** desen denetimi, tek `SELECT status, created_at`, süre hesabı yardımcı fonksiyonla (karar ucu da aynısını kullanır).
+  4. **`pair.go` — decide:** tek işlem: `pairings` satırını **`id` ve `board_id` ile birlikte** oku (başka tahtanın eşleştirmesine karar verilemez) → süre/durum denetimi → kabulse `devices` upsert → `pairings.status` güncelle → commit → imzalı yanıt.
+  5. **`server.go`:** `redeem` ve `status` rotaları `notImplemented(1)` yerine yeni işleyicilere; `POST /v1/board/pairing/decide` `withBoardAuth` ile, `events` rotasının altına.
+  6. **`server_test.go`:** `TestPhaseOneEndpointsAreExplicitlyUnimplemented` artık `POST /v1/pair/redeem` yerine `GET /v1/controller/ws` yoklar (`http.Get(ts.URL + "/v1/controller/ws")`); başka satır değişmez.
+  7. **Belgeler:** PROTOCOL §9'a üç ucun yukarıdaki sözleşmesi (kısa tablo). SECURITY §2 madde 3'ün sonuna: "Davet tek işlemde tüketilir; bilinmeyen/kullanılmış/süresi geçmiş davet aynı 410'u alır. Onay 5 dk içinde verilmezse eşleştirme düşer. Kayıtlı cihaz yeniden davetle gelirse onaysız `approved` olur."
+
+- **Örnek kod (güvenlik açısından kritik; mantık ve SQL birebir):**
+  ```go
+  // Atomik tek kullanım: aynı davetle iki eşzamanlı istekten yalnız biri satır alır.
+  err = tx.QueryRowContext(ctx,
+      "UPDATE invites SET used_at = ? WHERE id = ? AND used_at IS NULL AND expires_at >= ? RETURNING board_id",
+      now, inviteID(req.Invite), now).Scan(&board)
+  if errors.Is(err, sql.ErrNoRows) { /* 410 invite_gone */ }
+  ```
+  ```go
+  // Onay: aynı anahtar daha önce iptal edildiyse yeniden etkinleşir, ikinci satır oluşmaz.
+  `INSERT INTO devices (id, board_id, public_key, name, approved_at) VALUES (?, ?, ?, ?, ?)
+   ON CONFLICT (board_id, public_key) DO UPDATE SET name = excluded.name, approved_at = excluded.approved_at, revoked_at = NULL`
+  ```
+  ```go
+  // TS LIMITS.deviceNameMax ile aynı sayım (string.length = UTF-16 birimi).
+  n := len(utf16.Encode([]rune(name)))
+  ```
+
+- **Yapma:** daveti veya `pairingId`'yi loglamak; `pairings`'e jeton yazmak; `Enqueue`'yu işlem içinde çağırmak; `decide`'da `board_id` koşulunu atlamak; telefondan onay ucu; lease/WebSocket (1.9/1.10); 6 haneli kod yolu; yeni bağımlılık (yalnız stdlib `crypto/ecdh`, `unicode/utf16`); migration.
+
+- **Kabul (testleri ajan yazar; adlar birebir, `pair_test.go`):**
+  - `TestPairRedeemQueuesApprovalAndConsumesInvite`: geçerli redeem → 200 `pending_approval`, 22 karakterlik `pairingId`; tahta kuyruğunda tam bir zarf, `protocol.Decode` geçer, `type` `system.approval`, `args` tam `{"deviceName":"Ayşe'nin telefonu","pairingId":"<id>"}`; aynı davetle ikinci redeem → 410 `invite_gone`.
+  - `TestPairRedeemRejectsBadInput`: kısa davet, 65 sıfır baytlık anahtar, boş ad, 41 × `ş`, fazla alan → 400; süresi geçmiş davet ve hiç verilmemiş davet → 410; aynı IP'den 5 istek sonrası 6.'sı → 429.
+  - `TestPairingDecideRegistersDevice`: redeem → status `pending_approval` → imzalı karar `accept:true` → 200 gövde tam `{"status":"approved"}` ve imza `verifyPollSigned` ile geçer; `devices`'ta tek etkin satır; status `approved`; ikinci karar → 409 `already_decided`; aynı anahtarla yeni davet → doğrudan `approved` ve kuyruğa yeni zarf girmez.
+  - `TestPairingDecideRejectAndExpiry`: `accept:false` → `{"status":"rejected"}`; 300 sn'den sonra karar → 409 `expired`; bilinmeyen id → 404; hiç `devices` satırı yok; `GET /v1/pair/status/not-a-valid-id` → 404.
+  - Mevcut tüm sunucu testleri (kayıt 429 dahil) değişmeden geçer; `go test -race -count=1 ./internal/...` temiz; Linux `go vet` (CGO_ENABLED=0) temiz; tam kapı **Hepsi geçti.**
+  - Claude bu yöntemi kopya depoda denedi: dört test, `-race ./internal/...` ve Linux vet geçti.
+
+- **Kayıt (ayrı küçük yamalar):** STATUS: `- [x] **1.8b** — Sunucu eşleştirme uçları eklendi; testler, yarış testi, Linux vet ve tam kapı geçti.` · Günlük: `### <tarih> — 1.8b tamamlandı (ChatGPT/Talvora)` + kısa kanıt + `Doldurulan boşluklar: <eklenen iç yardımcılar ya da yok>` · Başlığa ` [x]` ve `- **Kanıt:** …`. Kayıt yaması reddedilirse kod geri alınmaz.
 ### Adım 1.8c — Sahne: onay kartı ve kararın daemon'a iletilmesi
 - **Durum:** Claude yazacak. Ajan atlar.
 

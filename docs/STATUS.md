@@ -34,7 +34,7 @@
 - [?] **1.7b** — Daemon ↔ sahne davet çerçeveleri. Claude 1.9b ile yazacak; ajan atlar.
 - [?] **1.7c** — Sahne QR kartı. Claude yazacak; ajan atlar.
 - [x] **1.8a** — Eşleştirme onayı sözleşmesi ve reducer eklendi; testler ve tam kapı geçti.
-- [?] **1.8b** — Sunucu: davet tüketimi (410), eşleştirme durumu, tahtanın kararı. Claude yazacak; ajan atlar.
+- [ ] **1.8b** — Sunucu: davet tüketimi (410), eşleştirme durumu, tahtanın kararı (yöntem kartı).
 - [?] **1.8c** — Sahne onay kartı ve kararın iletilmesi. Claude yazacak; ajan atlar.
 - [?] **1.8d** — Telefon eşleştirme ekranı. Claude yazacak; ajan atlar.
 - [?] **1.9** — Lease. Claude kesin kodla yeniden yazacak (P-5); ajan atlar.
@@ -73,6 +73,11 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-10-29 — Denetim: audit/2026-10-29-03..1f248b6, 1 commit — TEMİZ (Claude)
+- 1.8a ilk yöntem kartıydı ve kodu ChatGPT yazdı: dosya listesi birebir, kesin değerler ve örnek koddaki yetki denetimleri aynı, istenen testler adlarıyla var, iç yardımcı (ctx) Günlük'te; tam kapı geçti.
+- Not (1.9b için): sunucudan gelen niyetin kaynağı (controller/system) daemon'da zarf tipinden değil sunucunun ayrı işaretinden belirlenmeli; telefon system.* niyeti gönderememeli (sunucu 1.10'da reddeder).
+- Sıradaki: 1.8b yöntem kartı yazıldı; Claude yöntemi kopyada denedi (-race ./internal/..., Linux vet).
 
 ### 2026-10-29 — 1.8a tamamlandı (ChatGPT/Talvora)
 - İki onay kabul testi, dört IPC testi, şema fixture doğrulaması ve tam kapı geçti. Doldurulan boşluklar: `approval.test.ts` içinde `ctx` test yardımcısı.
