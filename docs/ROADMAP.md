@@ -1073,12 +1073,484 @@ Saha sonuçları gelene kadar ajan boş kalmasın diye **yalnız** Faz 1'in saha
   3. Bu kartın başlığına ` [x]` ve bu satırın altına `- **Kanıt:** Testler, yarış testi, Linux vet ve tam kapı geçti.`
   4. `docs/PROTOCOL.md` ve `docs/SECURITY.md` değişiklikleri **ayrı** çağrılarla, yukarıdaki "Belgeler" metniyle.
   - Kayıt çağrılarından biri araç tarafından reddedilirse **kodu geri alma**: diğer kayıt çağrılarını yap, reddedileni atla, commit'le ve push et; reddedilen maddeyi ve hata metnini STATUS "Claude için bulgular"a tek satır yaz (Claude kaydı tamamlar). Kod/test çağrısı reddedilirse AGENTS.md kural 7 geçerlidir.
-### Adım 1.6 — Sahne IPC köprüsü (Rust, ince)
-- **Dosyalar:** `apps/sahne/src-tauri/src/ipc.rs`, `apps/sahne/src/StageWindow.tsx`
-- **Yap:** Rust: Unix sokete bağlan, NDJSON satırlarını `tp://ipc-in` olayıyla stage'e ilet, stage'den `tp://ipc-out` alıp sokete yaz; geri çekilmeli yeniden bağlanma. Stage: `intent` çerçevesini `engine.handle(env, origin)` ile işle, `out` çerçeveleri gönder, 5 sn'de bir `persist`.
-- **Yapma:** Rust'ta zarf ayrıştırma/değiştirme; Rust'ta durum tutma.
-- **Kabul:** `tools/fake-daemon` (Node, yeni) ile: niyet → ack + state geri gelir.
+### Adım 1.6a — Sahne IPC köprüsü: Rust soket aktarıcısı
+- **P-4 kararı (2026-10-29):** Eski 1.6 ikiye bölündü: 1.6a yalnız Rust aktarıcısı, 1.6b sahne tarafı. `tools/fake-daemon` **yazılmaz**; uçtan uca bağlantı 1.13 saha paketinde ve 1.14'te doğrulanır.
+- **Neden:** Kabuk daemon'un Unix soketine bağlanmalı; Rust yalnız satır taşır, çerçeve ayrıştırmaz/üretmez (AGENTS.md §3 Rust). `hello` gönderimi ve `welcome` işleme sahnededir (1.6b).
+- **Sözleşme (birebir):** Soket `TP_IPC_SOCKET` ortam değişkeni, yoksa `/run/tahtapilot/sahne.sock`. Daemon'dan gelen her satır (sonundaki `\n` olmadan, geçerli UTF-8) `emit_to("stage", "tp://ipc-in", <dize>)`. Sahnenin `emit("tp://ipc-out", <dize>)` olayı tek satır olarak sokete yazılır; 64 KiB'ye ulaşan veya `\n` içeren dize atılır; bağlı değilken atılır. Her bağlanmada `tp://ipc-status` = `true`, her kopmada `false` (yalnız `stage`). Yazma zaman aşımı 2 sn; yazma hatası bağlantıyı kapatır. 64 KiB'yi aşan gelen satır bağlantıyı kapatır. Yeniden bağlanma 1, 2, 4, 8, 16, 30, 30… sn; başarılı bağlantıdan sonra 1 sn'den başlar. Windows/macOS geliştirme derlemesinde `start` hiçbir şey yapmaz.
+- **Oku:** `docs/PROTOCOL.md` §8, `apps/sahne/src-tauri/src/main.rs`.
+- **Dosyalar:** `apps/sahne/src-tauri/src/ipc.rs` (yeni), `apps/sahne/src-tauri/src/main.rs`, `docs/PROTOCOL.md` (§8), `docs/STATUS.md`, bu kart. `Cargo.toml`, `Cargo.lock` ve `capabilities/` **değişmez** (yalnız `std` + mevcut `tauri`/`serde_json`; `core:default` olay iznini içerir).
+- **Tam uygulama — `apps/sahne/src-tauri/src/ipc.rs` (yeni, `*** Add File:` + `*** Newline: lf`):**
+  ```rust
+  // Daemon link (docs/PROTOCOL.md §8). Thin glue only: Rust moves whole NDJSON
+  // lines between the Unix socket and the "stage" webview and never parses,
+  // builds or changes a frame. The stage owns hello/welcome handling.
 
+  #![cfg_attr(not(unix), allow(dead_code))]
+
+  /// Socket lines from the daemon, emitted to the stage as a JSON string.
+  pub const EVT_IPC_IN: &str = "tp://ipc-in";
+  /// Lines from the stage (a JSON string payload) written to the socket.
+  pub const EVT_IPC_OUT: &str = "tp://ipc-out";
+  /// `true` after each connect, `false` after each disconnect.
+  pub const EVT_IPC_STATUS: &str = "tp://ipc-status";
+  /// One frame per line, at most this many bytes including the newline (PROTOCOL §8).
+  pub const MAX_FRAME_BYTES: usize = 64 * 1024;
+  pub const DEFAULT_SOCKET: &str = "/run/tahtapilot/sahne.sock";
+
+  /// Reconnect delay: 1 s doubling to at most 30 s; reset after a successful connect.
+  pub fn retry_delay(attempt: u32) -> std::time::Duration {
+      std::time::Duration::from_secs(1u64 << attempt.min(5)).min(std::time::Duration::from_secs(30))
+  }
+
+  #[cfg(unix)]
+  pub fn start(app: &tauri::AppHandle) {
+      use std::io::{BufRead, BufReader, Read, Write};
+      use std::os::unix::net::UnixStream;
+      use std::sync::{Arc, Mutex};
+      use std::time::Duration;
+      use tauri::{Emitter, Listener};
+
+      let path = std::env::var("TP_IPC_SOCKET").unwrap_or_else(|_| DEFAULT_SOCKET.to_string());
+      let writer: Arc<Mutex<Option<UnixStream>>> = Arc::new(Mutex::new(None));
+
+      let out = Arc::clone(&writer);
+      app.listen_any(EVT_IPC_OUT, move |event| {
+          let Ok(line) = serde_json::from_str::<String>(event.payload()) else { return };
+          if line.len() >= MAX_FRAME_BYTES || line.contains('\n') {
+              return;
+          }
+          let mut guard = out.lock().unwrap_or_else(|e| e.into_inner());
+          let failed = match guard.as_mut() {
+              Some(stream) => stream.write_all(format!("{line}\n").as_bytes()).is_err(),
+              None => false, // not connected: the stage resends state after the next welcome
+          };
+          if failed {
+              if let Some(stream) = guard.take() {
+                  let _ = stream.shutdown(std::net::Shutdown::Both);
+              }
+          }
+      });
+
+      let app = app.clone();
+      std::thread::spawn(move || {
+          let mut attempt = 0u32;
+          loop {
+              if let Ok(stream) = UnixStream::connect(&path) {
+                  attempt = 0;
+                  let reader = stream.try_clone();
+                  let _ = stream.set_write_timeout(Some(Duration::from_secs(2)));
+                  if let Ok(reader) = reader {
+                      *writer.lock().unwrap_or_else(|e| e.into_inner()) = Some(stream);
+                      let _ = app.emit_to("stage", EVT_IPC_STATUS, true);
+                      let mut lines = BufReader::new(reader);
+                      let mut buf = Vec::new();
+                      loop {
+                          buf.clear();
+                          match lines.by_ref().take(MAX_FRAME_BYTES as u64).read_until(b'\n', &mut buf) {
+                              Ok(n) if n > 0 && buf.ends_with(b"\n") => {
+                                  buf.pop();
+                                  if let Ok(line) = std::str::from_utf8(&buf) {
+                                      let _ = app.emit_to("stage", EVT_IPC_IN, line);
+                                  }
+                              }
+                              _ => break, // EOF, error or an over-long line
+                          }
+                      }
+                      if let Some(stream) = writer.lock().unwrap_or_else(|e| e.into_inner()).take() {
+                          let _ = stream.shutdown(std::net::Shutdown::Both);
+                      }
+                      let _ = app.emit_to("stage", EVT_IPC_STATUS, false);
+                  }
+              }
+              std::thread::sleep(retry_delay(attempt));
+              attempt = attempt.saturating_add(1);
+          }
+      });
+  }
+
+  /// Windows/macOS development builds have no daemon socket.
+  #[cfg(not(unix))]
+  pub fn start(_app: &tauri::AppHandle) {}
+
+  #[cfg(test)]
+  mod tests {
+      use super::retry_delay;
+      use std::time::Duration;
+
+      #[test]
+      fn retry_delay_doubles_to_thirty_seconds() {
+          let got: Vec<u64> = (0..8).map(|a| retry_delay(a).as_secs()).collect();
+          assert_eq!(got, vec![1, 2, 4, 8, 16, 30, 30, 30]);
+          assert_eq!(retry_delay(u32::MAX), Duration::from_secs(30));
+      }
+  }
+  ```
+- **Tam uygulama — `main.rs` (birleşik diff, birebir):**
+  ```diff
+  diff --git a/apps/sahne/src-tauri/src/main.rs b/apps/sahne/src-tauri/src/main.rs
+  index e13dd74..4103c45 100644
+  --- a/apps/sahne/src-tauri/src/main.rs
+  +++ b/apps/sahne/src-tauri/src/main.rs
+  @@ -1,21 +1,20 @@
+   // Thin glue only (AGENTS.md §3 Rust). No business logic here: state lives in
+  -// packages/core inside the "stage" webview.
+  -//
+  -// TODO(faz-1): IPC bridge. Connect to the daemon's Unix socket
+  -// (TP_IPC_SOCKET, default /run/tahtapilot/sahne.sock), speak NDJSON frames
+  -// (docs/PROTOCOL.md §8) and relay them to/from the "stage" window as Tauri
+  -// events. Reconnect with backoff; never parse or change envelopes here.
+  +// packages/core inside the "stage" webview. The daemon link is ipc.rs.
+   
+   #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+   
+   #[cfg(feature = "field-tests")]
+   mod field_tests;
+  +mod ipc;
+   
+   #[cfg(feature = "field-tests")]
+   use tauri::Manager;
+   
+   fn main() {
+  -    let builder = tauri::Builder::default();
+  +    let builder = tauri::Builder::default().setup(|app| {
+  +        ipc::start(app.handle());
+  +        Ok(())
+  +    });
+       #[cfg(feature = "field-tests")]
+       let builder = builder
+           .invoke_handler(tauri::generate_handler![
+  ```
+- **Belgeler:** PROTOCOL §8'in sonuna şu paragraf: "Kabukta Rust yalnız aktarıcıdır: daemon satırlarını `tp://ipc-in` olayıyla (yük: satırın kendisi, JSON dizesi) `stage` penceresine verir, `tp://ipc-out` olayındaki dizeyi tek satır olarak yazar, bağlantı durumunu `tp://ipc-status` (`true`/`false`) ile bildirir. Yeniden bağlanma 1 sn'den 30 sn'ye iki katına çıkar. `hello` gönderimi ve çerçeve ayrıştırması sahnededir."
+- **Yapma:** Rust'ta JSON çerçevesi ayrıştırmak, `hello` üretmek, durum tutmak; yeni crate (`tokio`, `serde` özellikleri dahil); `capabilities`'e izin eklemek; `handle` penceresine IPC olayı göndermek.
+- **Kabul:** `cargo test --manifest-path apps/sahne/src-tauri/Cargo.toml --locked ipc` → `retry_delay_doubles_to_thirty_seconds` geçer; tam kapı **Hepsi geçti.** (Windows `cargo check`). Linux derlemesi: Claude kart yazımında Debian 12 Docker'da `cargo check --locked` ve aynı testle doğruladı; ajan Linux Rust derlemesi çalıştırmaz. Gerçek soket bağlantısı 1.13 saha paketinde doğrulanır (bu kart `[x]` olabilir).
+- **Kayıt (P-3 kuralı, ayrı küçük yamalar, metinler birebir):** STATUS: `- [x] **1.6a** — Rust IPC aktarıcısı eklendi; Rust testi ve tam kapı geçti.` · Günlük: `### 2026-10-29 — 1.6a tamamlandı (ChatGPT/Talvora)` + `- Kart kodu birebir uygulandı; Rust testi ve tam kapı geçti. Doldurulan boşluklar: yok.` · Bu başlığa ` [x]` ve `- **Kanıt:** Rust testi ve tam kapı geçti.` Kayıt yaması reddedilirse kod geri alınmaz (P-3 kararı).
+
+### Adım 1.6b — Sahne IPC istemcisi: welcome, niyet, out ve persist
+- **Neden:** Durumun tek sahibi sahnedeki `SceneEngine`'dir (ADR 0003). Sahne daemon'dan gelen niyetleri aynı motorla işler, `ack`/`state` çıktısını geri yollar, son durumu 5 sn'de bir kalıcılaştırır ve yeniden açılışta daemon'un sakladığı daha yeni durumu benimser.
+- **Sözleşme (birebir):** (1) Sahne açılınca ve her `tp://ipc-status` = `true` olayında `{"t":"hello","shellVersion":"0.0.0"}` gönderir. (2) `welcome`: geçerli `snapshot` motorun `rev`'inden büyükse `SceneEngine.restore` ile benimsenir (niyet defteri korunur); her `welcome`'dan sonra `out` olarak tam `engine.snapshot()` gönderilir. Geçersiz anlık görüntü yok sayılır. (3) `intent` (`origin` yalnız `controller`/`system`, zarf `parseEnvelope` ile `intent`): `engine.handle` → önce `out` `ack`, varsa `out` `state`. (4) Tahtadaki yerel niyetlerin ve zamanlayıcı `tick`'inin `state` yamaları `out` ile gider; yerel niyetin `ack`'ı gitmez. (5) Her 5 sn'de `rev` son gönderilenden farklıysa `{"t":"persist","snapshot":<BoardState>}`. (6) Bilinmeyen/geçersiz satır sessizce atılır.
+- **Oku:** `docs/PROTOCOL.md` §2, §8, `packages/core/src/engine.ts`, `apps/sahne/src/StageWindow.tsx`, Adım 1.6a.
+- **Dosyalar:** `packages/core/src/engine.ts`, `packages/core/src/restore.test.ts` (yeni), `apps/sahne/src/ipcLink.ts` (yeni), `apps/sahne/src/ipcLink.test.ts` (yeni), `apps/sahne/src/StageWindow.tsx`, `docs/PROTOCOL.md` (§8), `docs/STATUS.md`, bu kart.
+- **Tam uygulama — `packages/core/src/engine.ts` (birleşik diff):**
+  ```diff
+  diff --git a/packages/core/src/engine.ts b/packages/core/src/engine.ts
+  index 7b28ac8..3eaddbd 100644
+  --- a/packages/core/src/engine.ts
+  +++ b/packages/core/src/engine.ts
+  @@ -35,6 +35,16 @@ export class SceneEngine {
+       return this.current
+     }
+   
+  +  /**
+  +   * Adopts the daemon's persisted state after a shell restart (IPC welcome).
+  +   * Only a newer revision replaces the current state; the intent ledger stays.
+  +   */
+  +  restore(saved: BoardState): boolean {
+  +    if (saved.rev <= this.current.rev) return false
+  +    this.current = clone(saved)
+  +    return true
+  +  }
+  +
+     snapshot(): StateEnvelope {
+       return { v: 1, kind: 'state', rev: this.current.rev, snapshot: clone(this.current) }
+     }
+  ```
+- **Tam uygulama — `apps/sahne/src/ipcLink.ts` (yeni, `*** Add File:` + `*** Newline: lf`):**
+  ```ts
+  // Stage side of the daemon link (docs/PROTOCOL.md §8). Rust relays raw NDJSON
+  // lines as strings; this module is the only place that reads or builds frames.
+  // Pure functions: StageWindow wires them to Tauri events.
+
+  import {
+    LIMITS,
+    parseEnvelope,
+    type AckEnvelope,
+    type BoardState,
+    type IntentEnvelope,
+    type StateEnvelope,
+  } from '@tahtapilot/protocol'
+
+  export const EVT_IPC_IN = 'tp://ipc-in'
+  export const EVT_IPC_OUT = 'tp://ipc-out'
+  export const EVT_IPC_STATUS = 'tp://ipc-status'
+
+  /** The shell persists at most this often, and only after the revision changed. */
+  export const PERSIST_INTERVAL_MS = 5000
+  export const SHELL_VERSION = '0.0.0'
+
+  export type Inbound =
+    | { t: 'welcome'; enrollment: 'unregistered' | 'registered'; snapshot: BoardState | null }
+    | { t: 'intent'; origin: 'controller' | 'system'; env: IntentEnvelope }
+
+  type Obj = Record<string, unknown>
+  const isObj = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !Array.isArray(v)
+  const isInt = (v: unknown, min: number, max = Number.MAX_SAFE_INTEGER): v is number =>
+    Number.isSafeInteger(v) && (v as number) >= min && (v as number) <= max
+  const onlyKeys = (o: Obj, keys: string[]) => Object.keys(o).every((k) => keys.includes(k))
+
+  export function helloFrame(): string {
+    return JSON.stringify({ t: 'hello', shellVersion: SHELL_VERSION })
+  }
+
+  export function outFrame(env: AckEnvelope | StateEnvelope): string {
+    return JSON.stringify({ t: 'out', env })
+  }
+
+  export function persistFrame(state: BoardState): string {
+    return JSON.stringify({ t: 'persist', snapshot: state })
+  }
+
+  /** Strict BoardState check (contracts/schema/state.schema.json) for a persisted snapshot. */
+  export function parseBoardState(raw: unknown): BoardState | null {
+    if (!isObj(raw) || !onlyKeys(raw, ['rev', 'scene', 'overlays', 'controller']) || !isInt(raw.rev, 0)) return null
+    const scene = raw.scene
+    if (!isObj(scene)) return null
+    if (scene.kind === 'idle') {
+      if (!onlyKeys(scene, ['kind'])) return null
+    } else if (scene.kind === 'attention') {
+      if (!onlyKeys(scene, ['kind', 'message']) || typeof scene.message !== 'string' ||
+        scene.message.length < 1 || scene.message.length > LIMITS.attentionMessageMax) return null
+    } else return null
+    const overlays = raw.overlays
+    if (!isObj(overlays) || !onlyKeys(overlays, ['timer'])) return null
+    const timer = overlays.timer
+    if (timer !== null) {
+      if (!isObj(timer) || !isInt(timer.durationMs, LIMITS.timerMinMs, LIMITS.timerMaxMs)) return null
+      if (timer.status === 'running') {
+        if (!onlyKeys(timer, ['status', 'durationMs', 'endsAt']) || !isInt(timer.endsAt, 0)) return null
+      } else if (timer.status === 'paused') {
+        if (!onlyKeys(timer, ['status', 'durationMs', 'remainingMs']) || !isInt(timer.remainingMs, 0)) return null
+      } else if (timer.status === 'done') {
+        if (!onlyKeys(timer, ['status', 'durationMs'])) return null
+      } else return null
+    }
+    const controller = raw.controller
+    if (controller !== null) {
+      if (!isObj(controller) || !onlyKeys(controller, ['name', 'since']) ||
+        typeof controller.name !== 'string' || controller.name.length < 1 ||
+        controller.name.length > LIMITS.controllerNameMax ||
+        typeof controller.since !== 'string' || Number.isNaN(Date.parse(controller.since))) return null
+    }
+    return raw as BoardState
+  }
+
+  /** Parses one line from the daemon. Unknown or invalid frames return null. */
+  export function parseInbound(line: string): Inbound | null {
+    let raw: unknown
+    try {
+      raw = JSON.parse(line)
+    } catch {
+      return null
+    }
+    if (!isObj(raw)) return null
+    if (raw.t === 'welcome') {
+      if (raw.enrollment !== 'unregistered' && raw.enrollment !== 'registered') return null
+      if (raw.snapshot === undefined) return { t: 'welcome', enrollment: raw.enrollment, snapshot: null }
+      const snapshot = parseBoardState(raw.snapshot)
+      return { t: 'welcome', enrollment: raw.enrollment, snapshot }
+    }
+    if (raw.t === 'intent') {
+      if (raw.origin !== 'controller' && raw.origin !== 'system') return null
+      const parsed = parseEnvelope(raw.env)
+      if (!parsed.ok || parsed.env.kind !== 'intent') return null
+      return { t: 'intent', origin: raw.origin, env: parsed.env }
+    }
+    return null
+  }
+  ```
+- **Tam uygulama — `apps/sahne/src/StageWindow.tsx` (birleşik diff):**
+  ```diff
+  diff --git a/apps/sahne/src/StageWindow.tsx b/apps/sahne/src/StageWindow.tsx
+  index b45f4ad..cb419f4 100644
+  --- a/apps/sahne/src/StageWindow.tsx
+  +++ b/apps/sahne/src/StageWindow.tsx
+  @@ -1,5 +1,5 @@
+   import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
+  -import { emitTo, listen } from '@tauri-apps/api/event'
+  +import { emit, emitTo, listen } from '@tauri-apps/api/event'
+   import { getCurrentWindow } from '@tauri-apps/api/window'
+   import { SceneEngine } from '@tahtapilot/core'
+   import { newIntentId, type BoardState, type IntentType } from '@tahtapilot/protocol'
+  @@ -7,6 +7,7 @@ import { ScenePresenter, useNow } from '@tahtapilot/scenes'
+   import { strings, type ThemePack } from '@tahtapilot/theme'
+   import { EVT_BOARD_INTENT, EVT_STATE, EVT_STATE_REQUEST, EVT_PDF_SPIKE, type BoardIntentPayload } from './bridge.ts'
+   import { FIELD_REQUEST, FIELD_RESULT, validRequest, type FieldRequest } from './dev/fieldBridge.ts'
+  +import { EVT_IPC_IN, EVT_IPC_OUT, EVT_IPC_STATUS, PERSIST_INTERVAL_MS, helloFrame, outFrame, parseInbound, persistFrame } from './ipcLink.ts'
+   import { applyStageWindow } from './windowBehavior.ts'
+   
+   const PdfSpike = __ETAP_SPIKE__ ? lazy(() => import('./dev/PdfSpike.tsx')) : null
+  @@ -21,6 +22,11 @@ function isVisible(s: BoardState): boolean {
+    * stage takes input whenever it is visible. Click-through (setIgnoreCursorEvents)
+    * is for corner-only overlays (Faz 3: pointer/laser) and is verified in the Kapı 0 spike.
+    */
+  +/** Frames to the daemon; Rust drops them while the socket is down. */
+  +function sendToDaemon(line: string): void {
+  +  void emit(EVT_IPC_OUT, line)
+  +}
+  +
+   function needsInput(s: BoardState): boolean {
+     return isVisible(s)
+   }
+  @@ -62,8 +68,10 @@ export function StageWindow({ theme }: { theme: ThemePack }) {
+         'board',
+         Date.now(),
+       )
+  -    if (out.state) setState(engine.state)
+  -    // TODO(faz-1): forward out.ack / out.state to the daemon over IPC.
+  +    if (out.state) {
+  +      setState(engine.state)
+  +      sendToDaemon(outFrame(out.state))
+  +    }
+     }
+   
+     // Board intents from the handle window.
+  @@ -80,11 +88,50 @@ export function StageWindow({ theme }: { theme: ThemePack }) {
+     // Clock: settle finished timers.
+     useEffect(() => {
+       const id = setInterval(() => {
+  -      if (engine.tick(Date.now())) setState(engine.state)
+  +      const patch = engine.tick(Date.now())
+  +      if (patch) {
+  +        setState(engine.state)
+  +        sendToDaemon(outFrame(patch))
+  +      }
+       }, 1000)
+       return () => clearInterval(id)
+     }, [engine])
+   
+  +  // Daemon link (docs/PROTOCOL.md §8): welcome restores a newer saved state,
+  +  // intents from the server run through the same engine as board intents.
+  +  useEffect(() => {
+  +    const unIn = listen<string>(EVT_IPC_IN, (e) => {
+  +      const frame = parseInbound(e.payload)
+  +      if (!frame) return
+  +      if (frame.t === 'welcome') {
+  +        if (frame.snapshot && engine.restore(frame.snapshot)) setState(engine.state)
+  +        sendToDaemon(outFrame(engine.snapshot()))
+  +        return
+  +      }
+  +      const out = engine.handle(frame.env, frame.origin, Date.now())
+  +      sendToDaemon(outFrame(out.ack))
+  +      if (out.state) {
+  +        setState(engine.state)
+  +        sendToDaemon(outFrame(out.state))
+  +      }
+  +    })
+  +    const unStatus = listen<boolean>(EVT_IPC_STATUS, (e) => {
+  +      if (e.payload) sendToDaemon(helloFrame())
+  +    })
+  +    void Promise.all([unIn, unStatus]).then(() => sendToDaemon(helloFrame()))
+  +    let persistedRev = -1
+  +    const id = setInterval(() => {
+  +      if (engine.state.rev === persistedRev) return
+  +      persistedRev = engine.state.rev
+  +      sendToDaemon(persistFrame(engine.state))
+  +    }, PERSIST_INTERVAL_MS)
+  +    return () => {
+  +      void unIn.then((f) => f())
+  +      void unStatus.then((f) => f())
+  +      clearInterval(id)
+  +    }
+  +  }, [engine])
+  +
+     // Publish state to the handle window and apply window behaviour.
+     useEffect(() => {
+       void emitTo('handle', EVT_STATE, state)
+  ```
+- **Tam uygulama — testler (önce bunlar eklenir; derleme/aktarma hatasıyla kırmızı görülür):**
+  - `packages/core/src/restore.test.ts` (yeni, `*** Add File:` + `*** Newline: lf`):
+  ```ts
+  import { describe, expect, it } from 'vitest'
+  import type { BoardState } from '@tahtapilot/protocol'
+  import { SceneEngine } from './engine.ts'
+
+  const NOW = 1_800_000_000_000
+  const saved: BoardState = {
+    rev: 5,
+    scene: { kind: 'attention', message: 'Bana bakın' },
+    overlays: { timer: null },
+    controller: null,
+  }
+
+  describe('SceneEngine.restore', () => {
+    it('adopts only a newer revision and keeps counting from it', () => {
+      const e = new SceneEngine({ defaultAttentionMessage: 'Bana bakın' })
+      expect(e.restore(saved)).toBe(true)
+      expect(e.state).toEqual(saved)
+      expect(e.state).not.toBe(saved)
+      expect(e.restore({ ...saved, scene: { kind: 'idle' } })).toBe(false)
+      const out = e.handle({ v: 1, kind: 'intent', id: 'restore-test-0001', baseRev: 5, type: 'scene.idle', args: {} }, 'controller', NOW)
+      expect(out.ack).toEqual({ v: 1, kind: 'ack', id: 'restore-test-0001', ok: true, rev: 6 })
+    })
+
+    it('keeps the intent ledger across a restore', () => {
+      const e = new SceneEngine({ defaultAttentionMessage: 'Bana bakın' })
+      const env = { v: 1, kind: 'intent', id: 'restore-test-0002', baseRev: 0, type: 'attention.show', args: {} } as const
+      const first = e.handle(env, 'controller', NOW)
+      expect(e.restore({ ...saved, rev: 9 })).toBe(true)
+      expect(e.handle(env, 'controller', NOW)).toEqual({ ack: first.ack, state: null })
+    })
+  })
+  ```
+  - `apps/sahne/src/ipcLink.test.ts` (yeni, `*** Add File:` + `*** Newline: lf`):
+  ```ts
+  import { describe, expect, it } from 'vitest'
+  import type { BoardState } from '@tahtapilot/protocol'
+  import { helloFrame, outFrame, parseBoardState, parseInbound, persistFrame } from './ipcLink.ts'
+
+  const saved: BoardState = {
+    rev: 7,
+    scene: { kind: 'attention', message: 'Bana bakın' },
+    overlays: { timer: { status: 'running', durationMs: 60_000, endsAt: 1_900_000_000_000 } },
+    controller: { name: 'Öğretmen', since: '2026-10-29T08:00:00Z' },
+  }
+  const intent = { v: 1, kind: 'intent', id: 'abcdefghijklmnop', baseRev: 0, type: 'scene.idle', args: {} }
+
+  describe('ipcLink', () => {
+    it('builds hello, out and persist frames', () => {
+      expect(helloFrame()).toBe('{"t":"hello","shellVersion":"0.0.0"}')
+      expect(outFrame({ v: 1, kind: 'ack', id: 'abcdefghijklmnop', ok: true, rev: 1 }))
+        .toBe('{"t":"out","env":{"v":1,"kind":"ack","id":"abcdefghijklmnop","ok":true,"rev":1}}')
+      expect(JSON.parse(persistFrame(saved))).toEqual({ t: 'persist', snapshot: saved })
+    })
+
+    it('parses welcome with and without a valid snapshot', () => {
+      expect(parseInbound(JSON.stringify({ t: 'welcome', boardName: 'B', enrollment: 'registered', snapshot: saved })))
+        .toEqual({ t: 'welcome', enrollment: 'registered', snapshot: saved })
+      expect(parseInbound('{"t":"welcome","boardName":"B","enrollment":"unregistered"}'))
+        .toEqual({ t: 'welcome', enrollment: 'unregistered', snapshot: null })
+      expect(parseInbound(JSON.stringify({ t: 'welcome', enrollment: 'registered', snapshot: { ...saved, extra: 1 } })))
+        .toEqual({ t: 'welcome', enrollment: 'registered', snapshot: null })
+      expect(parseInbound('{"t":"welcome","enrollment":"maybe"}')).toBeNull()
+    })
+
+    it('parses intents only from controller or system', () => {
+      expect(parseInbound(JSON.stringify({ t: 'intent', origin: 'controller', env: intent })))
+        .toEqual({ t: 'intent', origin: 'controller', env: intent })
+      expect(parseInbound(JSON.stringify({ t: 'intent', origin: 'board', env: intent }))).toBeNull()
+      expect(parseInbound(JSON.stringify({ t: 'intent', origin: 'system', env: { ...intent, kind: 'ack' } }))).toBeNull()
+      expect(parseInbound('not json')).toBeNull()
+      expect(parseInbound('{"t":"other"}')).toBeNull()
+    })
+
+    it('rejects malformed snapshots', () => {
+      expect(parseBoardState(saved)).toEqual(saved)
+      for (const bad of [
+        { ...saved, rev: -1 },
+        { ...saved, scene: { kind: 'attention', message: '' } },
+        { ...saved, scene: { kind: 'other' } },
+        { ...saved, overlays: { timer: { status: 'running', durationMs: 999, endsAt: 1 } } },
+        { ...saved, overlays: {} },
+        { ...saved, controller: { name: 'x', since: 'not a date' } },
+        { rev: 1, scene: { kind: 'idle' }, overlays: { timer: null } },
+        [],
+      ]) expect(parseBoardState(bad)).toBeNull()
+    })
+  })
+  ```
+- **Belgeler:** PROTOCOL §8'in sonuna: "Sahne açılışta ve her yeniden bağlanmada `hello` gönderir. `welcome.snapshot` sahnedeki durumdan yeniyse benimsenir; ardından sahne tam `state` anlık görüntüsünü `out` ile yollar. Yerel niyetlerin `ack`'ı dışarı çıkmaz, `state` yamaları çıkar. `persist` yalnız `rev` değiştiyse ve en çok 5 sn'de bir gönderilir."
+- **Yapma:** ikinci bir durum sahibi; `restore`'da niyet defterini silmek; `origin: "board"` niyetini daemon'dan kabul etmek; telefon/lease/tema işi; görsel değişiklik (D10).
+- **Kabul:** `pnpm exec vitest run packages/core/src/restore.test.ts apps/sahne/src/ipcLink.test.ts` → 6 test geçer; tam kapı **Hepsi geçti.** Görsel değişiklik yok; gerçek bağlantı 1.13 saha paketinde.
+- **Kayıt (ayrı küçük yamalar, metinler birebir):** STATUS: `- [x] **1.6b** — Sahne IPC istemcisi eklendi; testler ve tam kapı geçti.` · Günlük: `### 2026-10-29 — 1.6b tamamlandı (ChatGPT/Talvora)` + `- Kart kodu ve testleri birebir uygulandı; tam kapı geçti. Doldurulan boşluklar: yok.` · Bu başlığa ` [x]` ve `- **Kanıt:** Testler ve tam kapı geçti.` Kayıt yaması reddedilirse kod geri alınmaz.
 ### Adım 1.7 — Davet ve QR
 - **Dosyalar:** `internal/server/invite.go`, `apps/sahne/src/QrCard.tsx`
 - **Yap:** `POST /v1/board/invite` (imzalı) → 60 sn, tek kullanımlık; URL `https://<alan>/e/<invite>`. Sahne: tahtanın sahibi yoksa veya "Yeni cihaz ekle" seçildiyse `idle`'da QR kartı, 60 sn'de yenilenir. QR üretimi: `uqr` paketi (izinli, yalnız `apps/sahne`).

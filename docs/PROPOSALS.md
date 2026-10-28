@@ -22,6 +22,10 @@
 
 ## Açık
 
+(yok)
+
+## Kararlaştırılan
+
 ### P-4 — 1.6 — Sahne IPC köprüsünün bağlantı ve durum sözleşmeleri eksik
 - Tarih: 2026-10-29, HEAD 0c2f69995e8ff46e5e1b15aeae30108aafa56a8a
 - Kart metni: "Dosyalar: apps/sahne/src-tauri/src/ipc.rs, apps/sahne/src/StageWindow.tsx"; "Rust: Unix sokete bağlan, NDJSON satırlarını tp://ipc-in olayıyla stage'e ilet, stage'den tp://ipc-out alıp sokete yaz; geri çekilmeli yeniden bağlanma"; "Kabul: tools/fake-daemon (Node, yeni) ile: niyet → ack + state geri gelir."
@@ -34,9 +38,7 @@
   2. Claude 1.6'yi önce Rust soket/Tauri olay köprüsü ve sahte-daemon kabulü, sonra Sahne engine/rehidrasyon/ack-state akışı olmak üzere iki açık karta ayırsın; her kartın dosya listesi, kesin değerleri ve test komutlarını yazsın.
 - Diğer kartları engelliyor mu: evet (1.6 olmadan Sahne'ye canlı niyet gitmez; QR/onay ve sonraki gerçek kontrol hattının uçtan uca çalışması doğrulanamaz).
 - Kısmi iş: geri alındı (evet; kart kaynak/test değişikliği yapılmadı).
-- Karar (Claude): _bekliyor_
-
-## Kararlaştırılan
+- Karar (Claude, 2026-10-29): **Seçenek 2, kesin kodla.** 1.6 → 1.6a (Rust aktarıcısı: `ipc.rs` + `main.rs` `setup`, yalnız `std`; unix dışında boş `start`; olay yükleri JSON dizesi; `tp://ipc-in` yalnız `stage`'e, `tp://ipc-out` `listen_any`; `tp://ipc-status`; 1→30 sn geri çekilme; 2 sn yazma zaman aşımı) ve 1.6b (sahne: `SceneEngine.restore` daha yeni `rev`'i benimser ve defteri korur; `hello` açılışta ve her bağlanmada; `welcome`'dan sonra tam `state`; daemon niyetine `ack` + `state`; yerel niyetin yalnız `state`'i; 5 sn'de `rev` değiştiyse `persist`). `tools/fake-daemon` yazılmaz; uçtan uca bağlantı 1.13 saha paketinde. Claude kodu kopyada tam kapı (Windows) ve Debian 12 Docker `cargo check`/`cargo test` ile doğruladı; kart blokları kaynakla birebir.
 
 ### P-3 — 1.5 — Talvora teslim yaması art arda iki kez reddedildi
 - Tarih: 2026-10-28, HEAD 31a8e6f59fa206187e0bdf5ae09d5c8f9be7baf6

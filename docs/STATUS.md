@@ -26,7 +26,8 @@
 - [x] **D5** — DONE by Claude (denetim 2026-10-28): `Send` bekleyen long-poll'u beklemiyor (`recv`/`mu` ayrımı); `TestLongPollSendDoesNotWaitForHeldPoll`.
 - [x] **D6** — DONE by Claude (denetim 2026-10-28): sunucu yanıt imzası `X-TP-Board` ve isteğin `X-TP-Sig`'ine bağlı; `TestLongPollRejectsResponseForAnotherRequest`.
 - [x] **1.5** — IPC oturum politikası ve çerçeveler tamamlandı; testler, yarış testi, Linux vet ve tam kapı geçti.
-- [?] **1.6** — Sahne IPC köprüsü (Rust, ince). Claude bekleniyor: P-4.
+- [ ] **1.6a** — Sahne IPC köprüsü: Rust soket aktarıcısı (P-4; kod ROADMAP'te birebir).
+- [ ] **1.6b** — Sahne IPC istemcisi: welcome, niyet, out ve persist (P-4; kod ve testler ROADMAP'te birebir).
 - [ ] **1.7** — Davet ve QR.
 - [ ] **1.8** — Eşleştirme ve tahta onayı.
 - [ ] **1.9** — Lease.
@@ -65,6 +66,10 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-10-29 — Denetim: audit/2026-10-28-02..792edac, 2 commit — TEMİZ (Claude)
+- 1.5: beş dosya karttaki doğrulanmış kodla birebir; kayıtlar P-3 metinleriyle; tam kapı ve `go test -race ./internal/...` geçti; iki remote eşit.
+- P-4 doğru yazılmış, kısmi iş yok. Karar: 1.6 → 1.6a (Rust) + 1.6b (sahne), tam kod ve testlerle; Claude Windows tam kapı ve Debian 12 Docker `cargo check`/`cargo test` ile doğruladı.
 
 ### 2026-10-29 — P-4: 1.6 IPC köprüsünde karar eksikleri (ChatGPT/Talvora)
 - Başlangıç temiz ve güncel HEAD `0c2f699`; hızlı kalite kapısı **Hepsi geçti.**
