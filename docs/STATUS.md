@@ -27,7 +27,7 @@
 - [x] **D6** — DONE by Claude (denetim 2026-10-28): sunucu yanıt imzası `X-TP-Board` ve isteğin `X-TP-Sig`'ine bağlı; `TestLongPollRejectsResponseForAnotherRequest`.
 - [x] **1.5** — IPC oturum politikası ve çerçeveler tamamlandı; testler, yarış testi, Linux vet ve tam kapı geçti.
 - [x] **1.6a** — Rust IPC aktarıcısı eklendi; Rust testi ve tam kapı geçti.
-- [ ] **1.6b** — Sahne IPC istemcisi: welcome, niyet, out ve persist (P-4; kod ve testler ROADMAP'te birebir).
+- [x] **1.6b** — Sahne IPC istemcisi eklendi; testler ve tam kapı geçti.
 - [ ] **1.7** — Davet ve QR.
 - [ ] **1.8** — Eşleştirme ve tahta onayı.
 - [ ] **1.9** — Lease.
@@ -66,6 +66,9 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-10-29 — 1.6b tamamlandı (ChatGPT/Talvora)
+- Kart kodu ve testleri birebir uygulandı; tam kapı geçti. Doldurulan boşluklar: yok.
 
 ### 2026-10-29 — 1.6a tamamlandı (ChatGPT/Talvora)
 - Kart kodu birebir uygulandı; Rust testi ve tam kapı geçti. Doldurulan boşluklar: yok.

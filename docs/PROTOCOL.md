@@ -162,6 +162,8 @@ IPC, bulut kaydı beklenmeden dinlemeye başlar. `welcome.enrollment` yerel kayd
 
 Kabukta Rust yalnız aktarıcıdır: daemon satırlarını `tp://ipc-in` olayıyla (yük: satırın kendisi, JSON dizesi) `stage` penceresine verir, `tp://ipc-out` olayındaki dizeyi tek satır olarak yazar, bağlantı durumunu `tp://ipc-status` (`true`/`false`) ile bildirir. Yeniden bağlanma 1 sn'den 30 sn'ye iki katına çıkar. `hello` gönderimi ve çerçeve ayrıştırması sahnededir.
 
+Sahne açılışta ve her yeniden bağlanmada `hello` gönderir. `welcome.snapshot` sahnedeki durumdan yeniyse benimsenir; ardından sahne tam `state` anlık görüntüsünü `out` ile yollar. Yerel niyetlerin `ack`'ı dışarı çıkmaz, `state` yamaları çıkar. `persist` yalnız `rev` değiştiyse ve en çok 5 sn'de bir gönderilir.
+
 ## 9. Tahta kaydı (HTTP, Adım 1.2)
 
 Sözleşme: `contracts/schema/enrollment.schema.json`; Go ve TS ortak örnekleri `contracts/fixtures/enrollment.json`. Bu HTTP mesajları intent/state zarfı değildir.

@@ -1,0 +1,100 @@
+// Stage side of the daemon link (docs/PROTOCOL.md §8). Rust relays raw NDJSON
+// lines as strings; this module is the only place that reads or builds frames.
+// Pure functions: StageWindow wires them to Tauri events.
+
+import {
+  LIMITS,
+  parseEnvelope,
+  type AckEnvelope,
+  type BoardState,
+  type IntentEnvelope,
+  type StateEnvelope,
+} from '@tahtapilot/protocol'
+
+export const EVT_IPC_IN = 'tp://ipc-in'
+export const EVT_IPC_OUT = 'tp://ipc-out'
+export const EVT_IPC_STATUS = 'tp://ipc-status'
+
+/** The shell persists at most this often, and only after the revision changed. */
+export const PERSIST_INTERVAL_MS = 5000
+export const SHELL_VERSION = '0.0.0'
+
+export type Inbound =
+  | { t: 'welcome'; enrollment: 'unregistered' | 'registered'; snapshot: BoardState | null }
+  | { t: 'intent'; origin: 'controller' | 'system'; env: IntentEnvelope }
+
+type Obj = Record<string, unknown>
+const isObj = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !Array.isArray(v)
+const isInt = (v: unknown, min: number, max = Number.MAX_SAFE_INTEGER): v is number =>
+  Number.isSafeInteger(v) && (v as number) >= min && (v as number) <= max
+const onlyKeys = (o: Obj, keys: string[]) => Object.keys(o).every((k) => keys.includes(k))
+
+export function helloFrame(): string {
+  return JSON.stringify({ t: 'hello', shellVersion: SHELL_VERSION })
+}
+
+export function outFrame(env: AckEnvelope | StateEnvelope): string {
+  return JSON.stringify({ t: 'out', env })
+}
+
+export function persistFrame(state: BoardState): string {
+  return JSON.stringify({ t: 'persist', snapshot: state })
+}
+
+/** Strict BoardState check (contracts/schema/state.schema.json) for a persisted snapshot. */
+export function parseBoardState(raw: unknown): BoardState | null {
+  if (!isObj(raw) || !onlyKeys(raw, ['rev', 'scene', 'overlays', 'controller']) || !isInt(raw.rev, 0)) return null
+  const scene = raw.scene
+  if (!isObj(scene)) return null
+  if (scene.kind === 'idle') {
+    if (!onlyKeys(scene, ['kind'])) return null
+  } else if (scene.kind === 'attention') {
+    if (!onlyKeys(scene, ['kind', 'message']) || typeof scene.message !== 'string' ||
+      scene.message.length < 1 || scene.message.length > LIMITS.attentionMessageMax) return null
+  } else return null
+  const overlays = raw.overlays
+  if (!isObj(overlays) || !onlyKeys(overlays, ['timer'])) return null
+  const timer = overlays.timer
+  if (timer !== null) {
+    if (!isObj(timer) || !isInt(timer.durationMs, LIMITS.timerMinMs, LIMITS.timerMaxMs)) return null
+    if (timer.status === 'running') {
+      if (!onlyKeys(timer, ['status', 'durationMs', 'endsAt']) || !isInt(timer.endsAt, 0)) return null
+    } else if (timer.status === 'paused') {
+      if (!onlyKeys(timer, ['status', 'durationMs', 'remainingMs']) || !isInt(timer.remainingMs, 0)) return null
+    } else if (timer.status === 'done') {
+      if (!onlyKeys(timer, ['status', 'durationMs'])) return null
+    } else return null
+  }
+  const controller = raw.controller
+  if (controller !== null) {
+    if (!isObj(controller) || !onlyKeys(controller, ['name', 'since']) ||
+      typeof controller.name !== 'string' || controller.name.length < 1 ||
+      controller.name.length > LIMITS.controllerNameMax ||
+      typeof controller.since !== 'string' || Number.isNaN(Date.parse(controller.since))) return null
+  }
+  return raw as BoardState
+}
+
+/** Parses one line from the daemon. Unknown or invalid frames return null. */
+export function parseInbound(line: string): Inbound | null {
+  let raw: unknown
+  try {
+    raw = JSON.parse(line)
+  } catch {
+    return null
+  }
+  if (!isObj(raw)) return null
+  if (raw.t === 'welcome') {
+    if (raw.enrollment !== 'unregistered' && raw.enrollment !== 'registered') return null
+    if (raw.snapshot === undefined) return { t: 'welcome', enrollment: raw.enrollment, snapshot: null }
+    const snapshot = parseBoardState(raw.snapshot)
+    return { t: 'welcome', enrollment: raw.enrollment, snapshot }
+  }
+  if (raw.t === 'intent') {
+    if (raw.origin !== 'controller' && raw.origin !== 'system') return null
+    const parsed = parseEnvelope(raw.env)
+    if (!parsed.ok || parsed.env.kind !== 'intent') return null
+    return { t: 'intent', origin: raw.origin, env: parsed.env }
+  }
+  return null
+}

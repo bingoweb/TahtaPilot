@@ -1,15 +1,20 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-10-28T21:56:05.469Z",
-  "scope": "1.6a: Tauri 2 AppHandle listen_any and Emitter emit_to for Rust IPC transport",
+  "verifiedAtUtc": "2026-10-28T22:16:37.502Z",
+  "scope": "1.6b: Tauri 2 TypeScript emit/listen and Vitest test assertions and run CLI",
   "libraries": [
     {
       "libraryId": "/tauri-apps/tauri-docs",
-      "verified": "2026-10-29 1.6a: Context7 verified Tauri v2 Listener::listen_any for all event targets, Emitter::emit_to for stage-only events, and setup hook. Source: https://github.com/tauri-apps/tauri-docs/blob/v2/src/content/docs/develop/calling-frontend.mdx"
+      "verified": "2026-10-29 1.6b: Context7 verified Tauri v2 frontend listen<T> event payload and emit delivery; source: https://github.com/tauri-apps/tauri-docs/blob/v2/src/content/docs/develop/_sections/frontend-listen.mdx"
+    },
+    {
+      "libraryId": "/vitest-dev/vitest",
+      "verified": "2026-10-29 1.6b: Context7 verified describe, expect, it imports and vitest run positional test path filters; source: https://github.com/vitest-dev/vitest/blob/main/packages/vitest/src/node/cli/cac.ts"
     }
   ],
   "vendorSources": [
-    "2026-10-29 1.6a: official Tauri v2 window-targeted events https://github.com/tauri-apps/tauri-docs/blob/v2/src/content/docs/develop/calling-frontend.mdx",
-    "2026-10-29 1.6a: official Tauri v2 Rust event listening https://github.com/tauri-apps/tauri-docs/blob/v2/src/content/docs/develop/_sections/frontend-listen.mdx"
+    "2026-10-29 1.6b: official Tauri v2 frontend event API https://github.com/tauri-apps/tauri-docs/blob/v2/src/content/docs/develop/_sections/frontend-listen.mdx",
+    "2026-10-29 1.6b: official Vitest test imports https://github.com/vitest-dev/vitest/blob/main/packages/vitest/src/public/index.ts",
+    "2026-10-29 1.6b: official Vitest run CLI https://github.com/vitest-dev/vitest/blob/main/packages/vitest/src/node/cli/cac.ts"
   ]
 }

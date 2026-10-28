@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
-import { emitTo, listen } from '@tauri-apps/api/event'
+import { emit, emitTo, listen } from '@tauri-apps/api/event'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import { SceneEngine } from '@tahtapilot/core'
 import { newIntentId, type BoardState, type IntentType } from '@tahtapilot/protocol'
@@ -7,6 +7,7 @@ import { ScenePresenter, useNow } from '@tahtapilot/scenes'
 import { strings, type ThemePack } from '@tahtapilot/theme'
 import { EVT_BOARD_INTENT, EVT_STATE, EVT_STATE_REQUEST, EVT_PDF_SPIKE, type BoardIntentPayload } from './bridge.ts'
 import { FIELD_REQUEST, FIELD_RESULT, validRequest, type FieldRequest } from './dev/fieldBridge.ts'
+import { EVT_IPC_IN, EVT_IPC_OUT, EVT_IPC_STATUS, PERSIST_INTERVAL_MS, helloFrame, outFrame, parseInbound, persistFrame } from './ipcLink.ts'
 import { applyStageWindow } from './windowBehavior.ts'
 
 const PdfSpike = __ETAP_SPIKE__ ? lazy(() => import('./dev/PdfSpike.tsx')) : null
@@ -21,6 +22,11 @@ function isVisible(s: BoardState): boolean {
  * stage takes input whenever it is visible. Click-through (setIgnoreCursorEvents)
  * is for corner-only overlays (Faz 3: pointer/laser) and is verified in the Kapı 0 spike.
  */
+/** Frames to the daemon; Rust drops them while the socket is down. */
+function sendToDaemon(line: string): void {
+  void emit(EVT_IPC_OUT, line)
+}
+
 function needsInput(s: BoardState): boolean {
   return isVisible(s)
 }
@@ -62,8 +68,10 @@ export function StageWindow({ theme }: { theme: ThemePack }) {
       'board',
       Date.now(),
     )
-    if (out.state) setState(engine.state)
-    // TODO(faz-1): forward out.ack / out.state to the daemon over IPC.
+    if (out.state) {
+      setState(engine.state)
+      sendToDaemon(outFrame(out.state))
+    }
   }
 
   // Board intents from the handle window.
@@ -80,9 +88,48 @@ export function StageWindow({ theme }: { theme: ThemePack }) {
   // Clock: settle finished timers.
   useEffect(() => {
     const id = setInterval(() => {
-      if (engine.tick(Date.now())) setState(engine.state)
+      const patch = engine.tick(Date.now())
+      if (patch) {
+        setState(engine.state)
+        sendToDaemon(outFrame(patch))
+      }
     }, 1000)
     return () => clearInterval(id)
+  }, [engine])
+
+  // Daemon link (docs/PROTOCOL.md §8): welcome restores a newer saved state,
+  // intents from the server run through the same engine as board intents.
+  useEffect(() => {
+    const unIn = listen<string>(EVT_IPC_IN, (e) => {
+      const frame = parseInbound(e.payload)
+      if (!frame) return
+      if (frame.t === 'welcome') {
+        if (frame.snapshot && engine.restore(frame.snapshot)) setState(engine.state)
+        sendToDaemon(outFrame(engine.snapshot()))
+        return
+      }
+      const out = engine.handle(frame.env, frame.origin, Date.now())
+      sendToDaemon(outFrame(out.ack))
+      if (out.state) {
+        setState(engine.state)
+        sendToDaemon(outFrame(out.state))
+      }
+    })
+    const unStatus = listen<boolean>(EVT_IPC_STATUS, (e) => {
+      if (e.payload) sendToDaemon(helloFrame())
+    })
+    void Promise.all([unIn, unStatus]).then(() => sendToDaemon(helloFrame()))
+    let persistedRev = -1
+    const id = setInterval(() => {
+      if (engine.state.rev === persistedRev) return
+      persistedRev = engine.state.rev
+      sendToDaemon(persistFrame(engine.state))
+    }, PERSIST_INTERVAL_MS)
+    return () => {
+      void unIn.then((f) => f())
+      void unStatus.then((f) => f())
+      clearInterval(id)
+    }
   }, [engine])
 
   // Publish state to the handle window and apply window behaviour.

@@ -35,6 +35,16 @@ export class SceneEngine {
     return this.current
   }
 
+  /**
+   * Adopts the daemon's persisted state after a shell restart (IPC welcome).
+   * Only a newer revision replaces the current state; the intent ledger stays.
+   */
+  restore(saved: BoardState): boolean {
+    if (saved.rev <= this.current.rev) return false
+    this.current = clone(saved)
+    return true
+  }
+
   snapshot(): StateEnvelope {
     return { v: 1, kind: 'state', rev: this.current.rev, snapshot: clone(this.current) }
   }
