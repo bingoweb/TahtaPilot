@@ -71,8 +71,8 @@
 
 ## Günlük
 
-### 2026-10-29 — Kullanıcı kararı: kodlama denetimi tamamen Claude'da
-- AGENTS.md 6b/6c (kullanıcının açık isteğiyle): ajan karttan gelmeyen tek satır kod yazmaz; her dosya için "Tam uygulama" bloğu (yeni dosya tam metin, mevcut dosya diff) zorunlu; eksikse öneri. `CODEX-PROMPT`, `AUDIT` ve ROADMAP şablonu aynı kuralla güncellendi.
+### 2026-10-29 — Kullanıcı kararı: Claude yöntem öğretir, kodu ChatGPT yazar
+- AGENTS.md 6b/6c: kartlar **yöntem kartı**dır (nereye, nasıl, sıra, gözlemlenebilir her değer, Yapma, kritik yerlerde örnek kod, test listesi). Kodu ve testleri ajan yazar; gözlemlenemeyen ayrıntılar dışında serbest seçim yasak, boşluk öneridir. 1.4–1.7a kartlarındaki tam kod blokları geçerlidir (yazılmış iş tekrar edilmez); sonraki kartlar yöntem kartı olur. `CODEX-PROMPT`, `AUDIT`, ROADMAP şablonu güncellendi.
 
 ### 2026-10-29 — Denetim + bug taraması: audit/2026-10-29..0184904, 3 commit — DÜZELTME YAPILDI (Claude)
 - 1.6a/1.6b: yedi kod/test dosyası kart bloklarıyla birebir; ROADMAP'e yalnız `[x]`/`Kanıt`; kanıt dosyaları dürüst; tam kapı Hepsi geçti; ön rapordaki 5 KRİTİK bilinen yanlış alarm. P-5 doğru yazılmış.
