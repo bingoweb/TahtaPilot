@@ -7,6 +7,8 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -264,5 +266,17 @@ func TestHTTP1TransportDoesNotAdvertiseHTTP2ALPN(t *testing.T) {
 	rows := MeasureHTTP(context.Background(), &http.Client{Transport: transport}, srv.URL, nil)
 	if len(rows) != 1 || rows[0].State != "passed" {
 		t.Fatalf("HTTP/1 probe failed: %+v", rows)
+	}
+}
+
+// The field package embeds this file; a target the validator rejects makes the
+// whole network test fail on the board (audit 2026-10-29-09, P-7).
+func TestShippedTargetsParse(t *testing.T) {
+	raw, err := os.ReadFile(filepath.Join("..", "..", "tools", "etap-spike", "saha", "targets.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ParseTargets(raw); err != nil {
+		t.Fatalf("shipped targets.json rejected: %v", err)
 	}
 }

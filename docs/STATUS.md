@@ -39,7 +39,8 @@
 - [x] **D9** — DONE by Claude (denetim 2026-10-29-07): tek başına olay gövdesine sığmayan kabuk çıktısı kuyruk başını tıkamaz, atılır; `TestLinkDropsOutputLargerThanEventsBody`.
 - [x] **D10** — DONE by Claude (denetim 2026-10-29-08, P-6): `packages/scenes` → `@tahtapilot/assets` bağlantısı ve kilit dosyası; GIF importu çözülüyor.
 - [x] **1.15** — Okul logosu ve geliştirici imzası: tema derleme anında, `SchoolMark`, `Credit` (kullanıcı isteği 2026-10-29). **[~] görsel kontrol bekliyor (Claude)**.
-- [?] **1.16** — Claude bekleniyor: P-7 — Erken saha ölçümü: içerik MEB ağından iniyor mu (probe + tp-netprobe), tahtanın LibreOffice'i Word/PowerPoint'i PDF'e çeviriyor mu, video/ses çözülüyor mu.
+- [x] **D11** — DONE by Claude (denetim 2026-10-29-09, P-7): saha hedefleri eski haline döndü (yayımlanan 0.0.2'de ağ testi `targets_invalid` veriyordu); `TestShippedTargetsParse`.
+- [ ] **1.16** — Erken saha ölçümü: içerik MEB ağından iniyor mu (probe + tp-netprobe), tahtanın LibreOffice'i Word/PowerPoint'i PDF'e çeviriyor mu, video/ses çözülüyor mu.
 - [ ] **1.10a** — Sunucu: telefon WebSocket'i, meydan okuma, lease ve yönlendirme (+ SPA sunumu).
 - [ ] **1.10b** — Telefon: cihaz anahtarı ve CloudLink.
 - [ ] **1.8d** — Telefon: eşleştirme ekranları.
@@ -74,7 +75,7 @@
 
 > Ajan kart dışında fark ettiği şeyleri buraya tek satırla yazar (dosya:satır + ne gördü); düzeltmez (AGENTS.md EXECUTION MANDATE kural 2). Claude denetimde işler ve siler.
 
-- `AGENTS.md` WHO MUST FOLLOW THESE RULES / araç reddi: kullanıcı (2026-10-29) aynı çağrı iki kez engellendiğinde işi bırakmak yerine engelin kök nedenini araştırıp izin verilen alternatiflerle çözerek geliştirmeye devam edilmesini istiyor; mevcut iki deneme sonrası durma kuralının değiştirilmesi Claude kararı gerektiriyor.
+(yok)
 
 ## Sabit bilgiler (kullanıcıdan)
 
@@ -90,6 +91,11 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-10-29 — Denetim 2026-10-29-09 (Claude): 1.15 temiz, P-7, D11, araç reddi kuralı
+- 1.15 karta uygun (tema seçimi, logo doğrulaması, bilinmeyen alan düşürme, GIF olduğu gibi, adlı testler); tam kapı ve paket testi Claude'da geçti. Görsel kontrol bileşenler 1.7c/1.8d/1.11'de yerleşince yapılacak.
+- P-7 haklıydı: Claude'un saha hedeflerine eklediği GitHub/Pardus adresleri doğrulayıcı sınırını aşıyordu; yayımlanan `v0.0.2-saha`'nın ağ testi çalışmıyordu. D11: hedefler geri alındı, `TestShippedTargetsParse` eklendi; sürüm notuna "kullanmayın" yazıldı. Yeni saha paketi 1.16 ile 0.0.3 olarak Claude yayımlar.
+- Kullanıcı isteği (bulgulardan): araç iki kez reddedilince ajan durmaz, kök nedeni bulup izinli araçlarla devam eder; AGENTS.md tablo satırı ve CODEX-PROMPT buna göre güncellendi (yasak araç, SYSTEM aracı, gevşetilmiş denetim yine yasak).
 
 ### 2026-10-29 — 1.16 P-7: saha hedefleri doğrulaması kararı bekleniyor (ChatGPT/Talvora)
 - Docker Desktop Linux motoru çalıştırıldı; 10,96 MiB saha `.deb` üretildi ve beş içerik örneği pakette doğrulandı. Ancak bu paket ağ testi başarısız olduğundan teslim edilmedi.

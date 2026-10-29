@@ -60,7 +60,7 @@ Both may work on the same queue on different days. Never assume the previous car
 | Revert partial work | `talvora_git_diff`, then `talvora_apply_patch` restoring the previous content (`*** Delete File` for files the card created). Never `git restore/checkout/reset/clean/stash`. |
 | Docker / `.deb` / field packages | Only when a card names them; always through the long-command technique. Never send anything to the user's e-mail or the school. |
 | Infrastructure (VPS, Cloudflare, Gitea/GitHub settings) | **Read-only** (§6.18). Never `talvora_hostinger_*` write tools, SSH writes, `wrangler deploy`, DNS/Tunnel changes. |
-| A tool call is refused or returns nothing | Retry the identical call **once**, alone (never two run/git calls in parallel). If it fails again, quote the exact error text, then follow REPORTING TO CLAUDE. Never describe a failure as an "OpenAI security block" unless the error text says so. |
+| A tool call is refused or returns nothing | Retry the identical call **once**, alone (never two run/git calls in parallel). If it fails again, **find the cause and keep working** (user decision 2026-10-29): read the exact error and the tool's "How to call" hint, check paths, arguments, sizes and timeouts, then continue with a corrected call or another tool **from this table** that does the same job (smaller `talvora_apply_patch` hunks, a narrower `talvora_read_source` window, the long-command technique for timeouts, `talvora_search_text` instead of a large read). Never switch to a tool this file forbids, never use SYSTEM tools, never weaken a check or skip a test. Only when no permitted route works after this, quote the exact error text and follow REPORTING TO CLAUDE. Never describe a failure as an "OpenAI security block" unless the error text says so. |
 | Report to the user | Turkish, short (protocol step 10). |
 
 ChatGPT must never use `talvora_codex_*` or `talvora_claude_*` in this repository — not for card work and not to "notify Claude".
@@ -114,11 +114,11 @@ Violations found in Claude's audits become `D<n>` cards that revert the unreques
 ### REPORTING TO CLAUDE
 
 Claude is reached **only through files in this repository**; Claude reads them when the user says "TahtaPilot'u denetle". There is no other channel.
-1. **What:** every open decision in a card (rule 7) and every **operational blocker** you cannot clear inside these rules (a tool that still fails after the one retry, a permission/environment problem, a gate you cannot run).
+1. **What:** every open decision in a card (rule 7) and every **operational blocker** you cannot clear inside these rules (a tool that still fails after the retry and the cause search of the tool-refusal row, a permission/environment problem, a gate you cannot run).
 2. **How:** write `P-<n>` in `docs/PROPOSALS.md` with evidence (exact error text, command, file:line, what was ruled out) and 1–3 options; record it in STATUS; commit `docs: proposal P-<n>` with the trailer `Card: P-<n>` (evidence timestamps refreshed, scope `P-<n>: proposal only`) and push.
 3. **Then** tell the user in Turkish: "Bunu Claude'a P-<n> olarak bildirdim. Claude'a «TahtaPilot'u denetle» demeniz yeterli." Continue with the next `[ ]` card unless the proposal blocks every card — then stop.
 4. "Claude'a bildir / sor / danış" from the user means exactly this section. Never use `talvora_claude_*`, `talvora_codex_*` or any other tool or chat to contact Claude.
-5. Do not keep investigating a blocker beyond collecting read-only evidence. Claude decides the fix.
+5. Apart from the cause search of the tool-refusal row, do not keep investigating a blocker beyond collecting read-only evidence. Claude decides the fix.
 
 ## QUEUE ADDITIONS
 

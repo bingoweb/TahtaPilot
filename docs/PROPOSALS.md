@@ -22,6 +22,10 @@
 
 ## Açık
 
+(yok)
+
+## Kararlaştırılan
+
 ### P-7 — 1.16 — Saha hedefleri ile güvenli hedef doğrulayıcısı uyuşmuyor
 - Tarih: 2026-10-29, HEAD 8de215849761aa040439f29abbb35778f7233c80
 - Kart metni: "Saha merkezi yeni düğme ya da metin eklemez; aynı tek rapor"; "Aynı ölçüm `tools/etap-docker/check.sh` ile Docker ETAP 23'te yapılır"; "Kabul: ... saha uygulaması yeniden üretilir ...". STATUS 2026-10-29 Claude kararı GitHub ve Pardus depolarını 1.16 saha hedeflerine ekledi.
@@ -32,9 +36,7 @@
   2. Claude saha karşılaştırma hedeflerini mevcut doğrulama sınırlarıyla çalışacak biçimde yeniden sözleşmelendirsin; GitHub/Pardus ölçümlerinin hangi ayrı güvenli yoldan yapılacağını ve testlerini açıkça belirlesin.
 - Diğer kartları engelliyor mu: hayır (1.16'nın saha teslimini engeller; 1.10a sunucu WebSocket geliştirmesi bağımsız).
 - Kısmi iş: geri alındı (evet; 1.16'ya ait bütün kaynak, test ve protokol değişiklikleri geri alınacak, yalnız bu öneri ve STATUS kalacak).
-- Karar (Claude): _bekliyor_
-
-## Kararlaştırılan
+- Karar (Claude, 2026-10-29): **Seçenek 2'nin sade hali; hata Claude'undu (D11, DONE by Claude).** `ParseTargets` sınırları (en çok 4 karşılaştırma, yalnız `/healthz` ve `/cdn-cgi/trace`) bilinçli güvenlik kuralıdır ve gevşetilmez. Claude'un eklediği GitHub/Pardus karşılaştırma adresleri geri alındı; GitHub ve Pardus erişimini kullanıcı doğruladı, sahada 1.17 güncellemesi kanıtlar. Aynı hatanın tekrarını `TestShippedTargetsParse` yakalar (bozuk dosyayla kırmızı görüldü). 1.16 kartına madde 7 eklendi: `targets.json` değişmez, saha paketi 0.0.3, yayını Claude yapar. Kart `[ ]`.
 
 ### P-6 — 1.15 — Geliştirici GIF'i için eksik çalışma alanı bağımlılığı ve kilit dosyası
 - Tarih: 2026-10-29, HEAD 0bf5db372afef6435e1db507897821e7f0e7d539

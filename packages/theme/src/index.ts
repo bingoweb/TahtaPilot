@@ -7,7 +7,7 @@ export * from './theme.ts'
 const parsed = parseTheme(defaultThemeJson)
 if (!parsed.ok) throw new Error(`default theme invalid: ${parsed.error}`)
 
-/** Neutral theme used until the board receives its theme pack (Faz 1: via IPC welcome). */
+/** Neutral theme for development builds and unknown theme ids; production picks VITE_TP_THEME (Adım 1.15). */
 export const defaultTheme: ThemePack = parsed.theme
 
 const packs = import.meta.glob('../themes/*.json', { eager: true, import: 'default' }) as Record<string, unknown>
