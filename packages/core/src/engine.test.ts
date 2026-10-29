@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import type { IntentEnvelope, StateEnvelope } from '@tahtapilot/protocol'
+import type { BoardState, IntentEnvelope, StateEnvelope } from '@tahtapilot/protocol'
 import { SceneEngine } from './engine.ts'
 import { IntentLedger } from './ledger.ts'
-import { applyPatch } from './patch.ts'
+import { applyPatch, diffState } from './patch.ts'
 import { initialState } from './reduce.ts'
 
 const NOW = 1_800_000_000_000
@@ -29,6 +29,57 @@ describe('SceneEngine', () => {
       rev: 1,
       patch: [{ op: 'replace', path: '/scene', value: { kind: 'attention', message: 'Bana bakın' } }],
     })
+  })
+
+  it('system.approval reaches engine state and emits a patch', () => {
+    const engine = newEngine()
+    const pending = { pairingId: 'Qm9hcmRQYWlyaW5nMDAwMQ', deviceName: 'Test Device' }
+    const result = engine.handle(intent('system.approval', pending), 'system', NOW)
+    expect(result.ack).toMatchObject({ ok: true, rev: 1 })
+    expect(result.state).toEqual({
+      v: 1,
+      kind: 'state',
+      rev: 1,
+      patch: [{ op: 'replace', path: '/approval', value: pending }],
+    })
+    expect(engine.state.approval).toEqual(pending)
+    expect(engine.state.rev).toBe(1)
+  })
+
+  it('approval.decide clears the card through the engine', () => {
+    const engine = newEngine()
+    const pending = { pairingId: 'Qm9hcmRQYWlyaW5nMDAwMQ', deviceName: 'Test Device' }
+    const opened = engine.handle(intent('system.approval', pending), 'system', NOW)
+    expect(opened.state).not.toBeNull()
+    expect(engine.state.approval).toEqual(pending)
+
+    const decided = engine.handle(intent('approval.decide', { pairingId: pending.pairingId, accept: true }), 'board', NOW + 1)
+    expect(decided.ack).toMatchObject({ ok: true, rev: 2 })
+    expect(decided.state).toEqual({
+      v: 1,
+      kind: 'state',
+      rev: 2,
+      patch: [{ op: 'replace', path: '/approval', value: null }],
+    })
+    expect(engine.state.approval).toBeNull()
+    expect(engine.state.rev).toBe(2)
+  })
+
+  it('every top-level field change produces a patch', () => {
+    const prev = initialState()
+    const pending = { pairingId: 'Qm9hcmRQYWlyaW5nMDAwMQ', deviceName: 'Test Device' }
+    const controller = { name: 'Test Teacher', since: '2026-10-29T20:00:00.000Z' }
+    const scene = { kind: 'attention', message: 'Test' } as const
+    const timer = { status: 'done', durationMs: 60_000 } as const
+    const scenarios: Array<{ next: BoardState; path: string; value: unknown }> = [
+      { next: { ...prev, approval: pending }, path: '/approval', value: pending },
+      { next: { ...prev, controller }, path: '/controller', value: controller },
+      { next: { ...prev, scene }, path: '/scene', value: scene },
+      { next: { ...prev, overlays: { timer } }, path: '/overlays/timer', value: timer },
+    ]
+    for (const { next, path, value } of scenarios) {
+      expect(diffState(prev, next)).toEqual([{ op: 'replace', path, value }])
+    }
   })
 
   it('never applies the same intent id twice', () => {

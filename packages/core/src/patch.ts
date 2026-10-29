@@ -3,9 +3,20 @@ import type { BoardState, PatchOp } from '@tahtapilot/protocol'
 /** JSON-safe deep copy. BoardState is plain JSON by contract. */
 export const clone = <T>(x: T): T => (x === undefined ? x : (JSON.parse(JSON.stringify(x)) as T))
 
-// Patch granularity: these subtrees are replaced whole when they change.
-// Extend this list when BoardState gains a top-level field (Faz 2: /scene stays whole).
-const TRACKED = ['/scene', '/overlays/timer', '/controller'] as const
+// Every top-level field except `rev` is a patch unit; `overlays` is split per overlay.
+function trackedPaths(prev: BoardState, next: BoardState): string[] {
+  const keys = new Set([...Object.keys(prev), ...Object.keys(next)])
+  keys.delete('rev')
+  const paths: string[] = []
+  for (const key of [...keys].sort()) {
+    if (key === 'overlays') {
+      const a = (prev as Record<string, unknown>).overlays as Record<string, unknown> | undefined
+      const b = (next as Record<string, unknown>).overlays as Record<string, unknown> | undefined
+      for (const k of [...new Set([...Object.keys(a ?? {}), ...Object.keys(b ?? {})])].sort()) paths.push(`/overlays/${k}`)
+    } else paths.push(`/${key}`)
+  }
+  return paths
+}
 
 function get(obj: unknown, path: string): unknown {
   let cur: unknown = obj
@@ -16,10 +27,10 @@ function get(obj: unknown, path: string): unknown {
   return cur
 }
 
-/** Structural diff limited to TRACKED paths, always using `replace`. */
+/** Structural diff of state fields, always using `replace`. */
 export function diffState(prev: BoardState, next: BoardState): PatchOp[] {
   const ops: PatchOp[] = []
-  for (const path of TRACKED) {
+  for (const path of trackedPaths(prev, next)) {
     const a = get(prev, path)
     const b = get(next, path)
     if (JSON.stringify(a) !== JSON.stringify(b)) ops.push({ op: 'replace', path, value: clone(b) })

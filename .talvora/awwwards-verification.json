@@ -1,12 +1,12 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-10-29T20:23:14Z",
+  "verifiedAtUtc": "2026-10-29T20:46:56Z",
   "sourceUrl": "https://www.awwwards.com/",
   "references": [
     "https://www.awwwards.com/"
   ],
-  "scope": "D15: server enrollment configuration and security docs; non-UI",
+  "scope": "D21: stage state patch logic only; no new layout or visual design",
   "designDecisions": [
-    "D15: implements ROADMAP D15 exactly; visuals come only from packages/assets (D10); nothing taken from Awwwards."
+    "D21: implements ROADMAP D21 exactly; no visual design created and no assets or styles changed."
   ]
 }

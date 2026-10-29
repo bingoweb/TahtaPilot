@@ -46,7 +46,7 @@
 - [x] **D17** — `Get-CodexContext.ps1` now recognizes English Step cards without changing legacy Turkish cards; three card checks and full gate passed.
 - [x] **D14** — Corrected exactly three Turkish field-app strings; all checks passed. **[~] Visual check pending (Claude).**
 - [x] **D15** — Bounded open enrollment (ADR 0011): existing keys re-enroll, new boards respect the configured cap and IP limit; legacy code mode retained; Go race, Linux vet and full gate passed.
-- [ ] **D21** — Critical: the stage engine drops every change to `approval` (first pairing could never finish).
+- [x] **D21** — Stage engine now retains and patches every `approval` change, including clearing the card; three acceptance tests and the full gate passed. **[~] Visual verification pending (Claude).**
 - [ ] **D16** — Write `boards.last_seen_at` at most every 30 s.
 - [x] **1.10a** — Server phone WebSocket, P-256 challenge, device lease, ack/state routing and SPA; Go race, Linux vet, full gate passed. **[~] Visual check pending (Claude).**
 - [ ] **D19** — Close the Dependabot alerts in development tools (`undici`, `fast-uri` overrides).
@@ -115,6 +115,12 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-10-29 — D21: stage engine retains approval state changes
+- Red-first: the three required engine tests failed (ack remained rev 0, approval patch missing, and approval changes produced no diff). After the fix all 9 targeted tests passed, including the three acceptance cases.
+- Replaced the fixed `TRACKED` list with card-prescribed `trackedPaths(prev, next)`: all top-level fields except `rev` are observed; `overlays` uses per-overlay paths. Only `patch.ts` and `engine.test.ts` source files changed.
+- The engine now emits `/approval` on `system.approval` and emits `/approval = null` after a board-origin `approval.decide`; unchanged state fields still produce no patch.
+- Full `node scripts/check.mjs` passed all eight stages, ending with `Hepsi geçti.`. **[~] Real stage visual verification pending (Claude)**; next open queue item is D16.
 
 ### 2026-10-29 — Claude: release repository history and D24
 - The public `tahtapilot-releases` history was rewritten (user approval) into one Turkish commit; tag `v0.0.2-saha` moved to it, release assets unchanged.

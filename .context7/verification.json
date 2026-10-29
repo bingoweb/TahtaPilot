@@ -1,14 +1,14 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-10-29T20:23:14Z",
-  "scope": "D15: Go database/sql transaction for atomic bounded board enrollment",
+  "verifiedAtUtc": "2026-10-29T20:46:56Z",
+  "scope": "D21: TypeScript dynamic BoardState top-level property paths for structural patching",
   "libraries": [
     {
-      "libraryId": "/golang/go",
-      "verified": "2026-10-29 D15: Context7 confirmed database/sql DB.BeginTx binds one connection to a transaction; Tx.QueryRowContext/ExecContext, Commit and Rollback keep the count-and-insert atomic on the configured single SQLite connection. Source: https://github.com/golang/go/blob/master/src/database/sql/sql.go"
+      "libraryId": "/microsoft/typescript-website",
+      "verified": "2026-10-29 D21: Context7 verified TypeScript object property indexing and Record<Keys, Type> typing for dynamically enumerating known object keys. Official source: https://github.com/microsoft/typeScript-website/blob/v2/packages/documentation/copy/en/release-notes/TypeScript%202.1.md"
     }
   ],
   "vendorSources": [
-    "2026-10-29 D15: Official Go database/sql BeginTx, Tx.Commit and Tx.Rollback documentation https://pkg.go.dev/database/sql#DB.BeginTx"
+    "2026-10-29 D21: TypeScript official keyof and indexed access type documentation https://www.typescriptlang.org/docs/handbook/2/keyof-types.html"
   ]
 }

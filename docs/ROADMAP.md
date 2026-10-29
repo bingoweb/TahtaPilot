@@ -2278,7 +2278,7 @@ These rules apply to every card and are not repeated in the cards; if a card's o
 - **Don't:** upgrade `wrangler`, `ajv` or anything else; dismiss alerts on GitHub; touch other dependencies.
 - **Acceptance:** `pnpm why undici -r` shows only versions ≥ 7.30.1 and `pnpm why fast-uri -r` only ≥ 3.1.9 (quote both in the Log); `pnpm install --frozen-lockfile` clean; `node scripts/validate-contracts.mjs` passes; full gate `Hepsi geçti.` After the push, the open Dependabot alerts for these two packages close by themselves (Claude checks).
 
-### Audit 2026-10-29-14 — D21 (critical): the stage engine drops every change to `approval`
+### Audit 2026-10-29-14 — D21 (critical): the stage engine drops every change to `approval` [x]
 - **Why:** `diffState` (`packages/core/src/patch.ts`) only compares `TRACKED = ['/scene', '/overlays/timer', '/controller']`. `/approval` (added in 1.8a) is missing, and `SceneEngine.commit` keeps the old state when the patch is empty. Claude reproduced it: `system.approval` through `SceneEngine.handle` returns `ack ok:true`, `state:null`, and `engine.state.approval` stays `null`. On a real board the approval card would never appear and `approval.decide` would always fail with `invalid_state` — first pairing could never finish. The `incoming` field of 2.1 would be lost the same way. The 1.8a tests only called `reduce`, never the engine.
 - **Read:** `packages/core/src/patch.ts`, `packages/core/src/engine.ts`, `packages/core/src/engine.test.ts`, `packages/core/src/approval.test.ts`.
 - **Files (only these):** `packages/core/src/patch.ts`, `packages/core/src/engine.test.ts`.
@@ -2302,6 +2302,7 @@ These rules apply to every card and are not repeated in the cards; if a card's o
   `diffState` iterates `trackedPaths(prev, next)` instead of `TRACKED`; everything else in `diffState` and `applyPatch` stays. Remove the `TRACKED` constant and its comment.
 - **Don't:** change `applyPatch`, the engine, the reducer or the protocol; emit `remove` ops (`BoardState` fields are never removed).
 - **Acceptance:** `engine.test.ts`: `system.approval reaches engine state and emits a patch` (engine.handle with origin `system` → `state` not null, patch contains `/approval`, `engine.state.approval` set, ack `rev` incremented), `approval.decide clears the card through the engine` (after the previous step, origin `board` → ok, `/approval` replaced with `null`), `every top-level field change produces a patch` (for a state that differs only in `approval`, only in `controller`, only in `scene`, only in `overlays.timer` → exactly one op with that path). Full gate `Hepsi geçti.`
+- **Kanıt:** Red-first all three D21 tests failed as expected; dynamic `trackedPaths` fixed the approval updates and all 9 targeted engine tests passed. Full gate ended `Hepsi geçti.`. Visual verification remains with Claude; no engine, reducer, protocol or `applyPatch` changes.
 
 ### Audit 2026-10-29-14 — D22: stale phone commands must never run later
 - **Why:** When the board is off, phone intents still go into the board queue, which has no age limit. The next morning the board would run them all, e.g. an "attention" screen appears in the middle of a lesson. The phone already gave up on them (no ack after 10 s).
