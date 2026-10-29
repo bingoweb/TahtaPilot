@@ -1,14 +1,10 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-10-29T19:11:49Z",
-  "scope": "D13: Go net/http handler and NotFound 404 in enrollment test server",
-  "libraries": [
-    {
-      "libraryId": "/golang/go",
-      "verified": "2026-10-29 D13: Context7 checked Go net/http HandlerFunc response rules and httptest.NewServer; official NotFound API confirmed at https://pkg.go.dev/net/http#NotFound"
-    }
-  ],
+  "verifiedAtUtc": "2026-10-29T19:23:54Z",
+  "scope": "P-9: proposal only, GitHub Dependabot glib security advisory inspected",
+  "libraries": [],
   "vendorSources": [
-    "2026-10-29 D13: official net/http NotFound and status handling https://pkg.go.dev/net/http#NotFound"
+    "2026-10-29 P-9: GitHub Dependabot alert #1 open, medium, Rust glib runtime vulnerable >=0.15.0 <0.20.0, first patched 0.20.0 https://github.com/bingoweb/TahtaPilot/security/dependabot/1",
+    "2026-10-29 P-9: GitHub security advisory GHSA-wrw7-89jp-8q8g https://github.com/advisories/GHSA-wrw7-89jp-8q8g"
   ]
 }

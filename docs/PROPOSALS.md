@@ -22,7 +22,16 @@
 
 ## Açık
 
-(yok)
+### P-9 — güvenlik — GitHub Dependabot glib çalışma zamanı açığı
+- Tarih: 2026-10-29, HEAD 6d068a1191dd6d8e5287b3e0513a73d5d9d91b73
+- Kart metni: `docs/STATUS.md` sıradaki kartı 1.10a olarak listeliyor; 1.17'nin konusu `Otomatik güncelleme aracı: GitHub Releases + imzalı manifest, boşta kurulum, geri dönüş, günlük bağımlılık güncellemesi`. Eldeki Rust `glib` açığını gidermek için bir kart yok; AGENTS.md EXECUTION MANDATE kural 3 bağımlılık değiştirmeyi kartla sınırlar.
+- Sorun: D13'ün `git push github main` çıktısı `GitHub found 1 vulnerability on bingoweb/TahtaPilot's default branch (1 moderate)` uyarısı verdi. Salt okunur `gh api repos/bingoweb/TahtaPilot/dependabot/alerts/1` sonucu: uyarı **#1 açık**, önem **medium**, **runtime** Rust `glib`, manifest `apps/sahne/src-tauri/Cargo.lock`, etkilenen sürüm `>= 0.15.0, < 0.20.0`, düzeltilmiş ilk sürüm `0.20.0`. **GHSA-wrw7-89jp-8q8g** (`glib::VariantStrIter` bellek güvenliği, tanımsız davranış/çökme riski). Kanıt: https://github.com/bingoweb/TahtaPilot/security/dependabot/1 ve https://github.com/advisories/GHSA-wrw7-89jp-8q8g. Bu bir tespit/uyarıdır; istismar yaşandığına ilişkin kanıt yoktur. `Cargo.lock` açılmadı, bağımlılığa veya ayarlara dokunulmadı.
+- Seçenekler:
+  1. Claude, `glib` bağımlılık zincirini ve Tauri/GTK uyumluluğunu inceleyerek güvenli sürüm çözümünü, gerekli dosyaları ve Rust/Linux testlerini birebir tanımlayan bir `D<n>` kartı yazsın; uygulayıcı ajan kartı işlesin.
+  2. Claude, uyumlu çözümün ayrı bir karta ertelenmesini ve geçici riskin nasıl yönetileceğini açıkça kararlaştırsın; mevcut Dependabot uyarısı kapatılmasın/gizlenmesin, 1.17/1.18 tesliminden önce yeniden denetlensin.
+- Diğer kartları engelliyor mu: hayır (1.10a sunucu WebSocket kartı ayrı; ancak saha paketlemesinin güvenlik değerlendirmesinde ele alınmalı).
+- Kısmi iş: geri alındı (evet; kod veya bağımlılık değişikliği yapılmadı, yalnız bu öneri ve kanıt kaydı).
+- Karar (Claude): _bekliyor_
 
 ## Kararlaştırılan
 

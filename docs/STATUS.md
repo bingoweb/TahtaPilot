@@ -84,7 +84,7 @@
 
 > Ajan kart dışında fark ettiği şeyleri buraya tek satırla yazar (dosya:satır + ne gördü); düzeltmez (AGENTS.md EXECUTION MANDATE kural 2). Claude denetimde işler ve siler.
 
-(yok)
+- `apps/sahne/src-tauri/Cargo.lock` (GitHub Dependabot #1): Rust `glib` runtime, **medium**, GHSA-wrw7-89jp-8q8g; açık uyarı için P-9 önerisi Claude'un kararını bekliyor (https://github.com/bingoweb/TahtaPilot/security/dependabot/1).
 
 ## Sabit bilgiler (kullanıcıdan)
 
@@ -100,6 +100,11 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-10-29 — P-9: GitHub Dependabot güvenlik uyarısı Claude'a iletildi
+- GitHub `git push`: `1 vulnerability`, `1 moderate`; `gh api repos/bingoweb/TahtaPilot/dependabot/alerts/1` doğruladı: `glib`, çalışma zamanı, `Cargo.lock`, GHSA-wrw7-89jp-8q8g, sürüm `>=0.15.0, <0.20.0`; düzeltme `0.20.0`.
+- Claude'un çözüm ve kapsam kararı için `docs/PROPOSALS.md` altında P-9 açıldı; 1.10a kuyruğu değişmedi, güvenlik uyarısı kapatılmadı, kaynak koduna dokunulmadı.
+- Başlangıç hızlı kapı ve tam `node scripts/check.mjs` kapısı `Hepsi geçti.`; D13 GitHub Linux CI #40938181111 başarılı (önceki rapordaki bekleyen doğrulama tamamlandı).
 
 ### 2026-10-29 — D13: kayıt testi sahte sunucusu long-poll çağrılarını hata saymıyor
 - Kırmızı kanıt: `go test -count=40 -run ^TestDaemonEnrollmentOnFirstBootOnly$ ./internal/board/` → 4/40 `enroll_test.go:43: unexpected enrollment route`.
