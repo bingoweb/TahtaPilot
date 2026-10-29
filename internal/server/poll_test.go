@@ -134,6 +134,49 @@ func TestLongPollQueueSignatureAndCursor(t *testing.T) {
 	}
 }
 
+func TestPollSkipsUndecodableRow(t *testing.T) {
+	s, id, board, clock := authFixture(t)
+	s.cfg.PollHold = 5 * time.Millisecond
+	if seq, err := s.Enqueue(context.Background(), board, intentForPoll(t, 1)); err != nil || seq != 1 {
+		t.Fatalf("first enqueue = %d, %v", seq, err)
+	}
+	if _, err := s.db.Exec("UPDATE boards SET queue_seq = 2 WHERE id = ?", board); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.db.Exec("INSERT INTO queue (board_id, seq, envelope, created_at) VALUES (?, ?, ?, ?)",
+		board, 2, []byte("{invalid json"), clock.Unix()); err != nil {
+		t.Fatal(err)
+	}
+	if seq, err := s.Enqueue(context.Background(), board, intentForPoll(t, 3)); err != nil || seq != 3 {
+		t.Fatalf("third enqueue = %d, %v", seq, err)
+	}
+	const uri = "/v1/board/poll?cursor=0"
+	w := pollSigned(t, s, id, board, *clock, "GET", uri, nil)
+	if w.Code != 200 {
+		t.Fatalf("poll status = %d: %s", w.Code, w.Body.String())
+	}
+	verifyPollSigned(t, s, id, board, "GET", uri, *clock, nil, w)
+	var response protocol.PollResponse
+	if err := json.Unmarshal(w.Body.Bytes(), &response); err != nil || response.Cursor != 3 || len(response.Envelopes) != 2 {
+		t.Fatalf("poll skipped row incorrectly: %+v, err=%v", response, err)
+	}
+	for i, wantID := range []string{"0000000000000001", "0000000000000003"} {
+		env, err := protocol.Decode(response.Envelopes[i])
+		if err != nil || env.ID != wantID {
+			t.Fatalf("envelope %d = %+v, want id %s, err %v", i, env, wantID, err)
+		}
+	}
+	*clock = clock.Add(time.Second)
+	ack := pollSigned(t, s, id, board, *clock, "GET", "/v1/board/poll?cursor=3", nil)
+	if ack.Code != 200 {
+		t.Fatalf("ack poll = %d: %s", ack.Code, ack.Body.String())
+	}
+	var remaining int
+	if err := s.db.QueryRow("SELECT COUNT(*) FROM queue WHERE board_id = ?", board).Scan(&remaining); err != nil || remaining != 0 {
+		t.Fatalf("ack did not remove all three rows: remaining=%d, err=%v", remaining, err)
+	}
+}
+
 func TestPollSkipsStaleControllerIntents(t *testing.T) {
 	s, id, board, clock := authFixture(t)
 	s.cfg.PollHold = 5 * time.Millisecond

@@ -1,15 +1,14 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-10-29T21:35:01Z",
-  "scope": "D23: Go database/sql QueryRowContext for lease end reason and sync.RWMutex for concurrent lease updates",
+  "verifiedAtUtc": "2026-10-29T21:51:21Z",
+  "scope": "D25: Go log/slog warning with structured sequence number only",
   "libraries": [
     {
       "libraryId": "/golang/go",
-      "verified": "2026-10-29 D23: Context7 checked database/sql DB.QueryRowContext(ctx, query, args...) and sync.RWMutex happens-before semantics for concurrent lease reads/writes. https://github.com/golang/go/blob/master/api/go1.8.txt and https://github.com/golang/go/blob/master/doc/go_mem.html"
+      "verified": "2026-10-29 D25: Context7 checked Go log/slog Warn(message, key-value arguments) for recording only the undecodable queue sequence number. https://github.com/golang/go/blob/master/api/go1.21.txt"
     }
   ],
   "vendorSources": [
-    "2026-10-29 D23: Go QueryRowContext reference https://github.com/golang/go/blob/master/api/go1.8.txt",
-    "2026-10-29 D23: Go memory model RWMutex synchronization reference https://github.com/golang/go/blob/master/doc/go_mem.html"
+    "2026-10-29 D25: Go structured Warn logging reference https://github.com/golang/go/blob/master/api/go1.21.txt"
   ]
 }

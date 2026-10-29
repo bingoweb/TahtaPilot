@@ -52,7 +52,7 @@
 - [x] **D19** — Development-only dependency overrides applied in `pnpm-workspace.yaml`: `undici` 7.30.1 and `fast-uri` 3.1.9; lockfile, contracts and full gate passed. GitHub alert closure pending Claude verification.
 - [x] **D22** — Offline phone commands receive `shell_offline` and are not queued; non-system intents and sync older than 60 s are skipped with cursor advancement. Go race, Linux vet and full gate passed.
 - [x] **D23** — A timed-out phone re-acquires only when no other lease is open; board termination returns 4410, replacement 4409, phone termination 1000. Go race and full gate passed.
-- [ ] **D25** — One unreadable queue row must not block a board (skip it).
+- [x] **D25** — An unreadable queue row is skipped without blocking valid commands; only its sequence is logged. Red/green test, Go race and full gate passed.
 - [ ] **D20** — The audit script checks the Turkish commit style of AGENTS.md §8.
 - [ ] **D24** — The names Taylan, Arya and Melinda in the source, build metadata and release codenames (never in the UI).
 - [ ] **D18** — Cache headers for the phone app (after 1.10a; mobile data).
@@ -117,6 +117,13 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-10-30 — D25: undecodable queue row no longer blocks board
+- Red-first `TestPollSkipsUndecodableRow` inserted invalid JSON at sequence 2 between valid intents 1 and 3; poll returned 500 `internal`.
+- Applied the D25 literal fix only in `readQueue`: log `undecodable queue envelope skipped` with `seq`, advance cursor and continue without exposing envelope contents.
+- Green acceptance test: HTTP 200 signed poll contained both valid intents, cursor 3, and the next poll acknowledged all three rows.
+- `go test -race -count=1 ./internal/server/` passed; all eight full-gate checks passed with last line `Hepsi geçti.`
+- Source changes limited to `internal/server/poll.go` and `internal/server/poll_test.go`; no UI changes. Next card D20.
 
 ### 2026-10-30 — Claude: share menu and pickers (user request)
 - 2.6 written in full and queued: Android lists TahtaPilot in every app's Paylaş menu once it is added to the home screen (optional); a minimal service worker receives the file and the 2.5 flow sends it. iPhone cannot list web pages in its share menu; iPhone users use "Dosya gönder", which opens the photo library and Files.

@@ -88,7 +88,8 @@ func (s *Server) readQueue(ctx context.Context, board string, cursor int64) (pro
 		out.Cursor = seq
 		decoded, err := protocol.Decode(env)
 		if err != nil {
-			return protocol.PollResponse{}, err
+			s.log.Warn("undecodable queue envelope skipped", "seq", seq)
+			continue
 		}
 		if s.now().Sub(time.Unix(createdAt, 0)) > StaleIntentAge &&
 			(decoded.Kind == protocol.KindSync || (decoded.Kind == protocol.KindIntent && !strings.HasPrefix(decoded.Type, "system."))) {
