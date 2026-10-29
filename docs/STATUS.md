@@ -67,7 +67,7 @@
 - [x] **Kapı 0 onayı** — 2026-10-27 kullanıcı onayladı (`RESULTS.md` → "Karar").
 - [x] **Gitea SSH** — 2026-10-27 kullanıcı `origin`'i `ssh://git@127.0.0.1:2222/taylan/TahtaPilot.git` yaptı (`core.sshCommand` Talvora-MCP ile aynı). Doğrulama: kullanıcı oturumunda fetch + `push --dry-run`, Talvora `talvora_git_run` ile `fetch origin` ve `fetch github` başarılı.
 
-- [ ] **1.18 GitHub** — Herkese açık `bingoweb/tahtapilot-releases` deposu (yalnız paketler, kaynak kodu yok), özel depoya iki sır: `TP_RELEASES_TOKEN` (yalnız bu depoya `contents: write` ince ayarlı jeton) ve `TP_RELEASE_SIGNING_KEY` (Claude'un vereceği özel anahtar; yedeğini sakla). ADR 0009.
+- [ ] **1.18 GitHub** — Herkese açık `bingoweb/tahtapilot-releases` deposu **açıldı** (Claude, kullanıcı onayıyla 2026-10-29). Kalan: özel depoya iki sır — `TP_RELEASES_TOKEN` (yalnız bu depoya `contents: write` ince ayarlı jeton) ve `TP_RELEASE_SIGNING_KEY` (Claude'un vereceği özel anahtar; yedeğini sakla). ADR 0009.
 
 ## Claude için bulgular
 
@@ -89,6 +89,10 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-10-29 — İlk GitHub sürümü: v0.0.2-saha (Claude, kullanıcı kararı)
+- Herkese açık `bingoweb/tahtapilot-releases` açıldı (yalnız paketler). Saha uygulaması 0.0.2 güncel koddan Docker'da derlendi (yeni GitHub/Pardus erişim ölçümleri dahil), Docker ETAP 23'te kuruldu ve Xvfb'de açıldı; ön sürüm olarak yayımlandı, şifresiz indirme SHA-256 ile doğrulandı.
+- `releases/latest/download` ön sürümleri görmez: saha paketi ürün güncellemesi (1.17) sanılmaz.
 
 ### 2026-10-29 — Otomatik güncelleme ve bağımlılıklar (Claude, kullanıcı kararı)
 - ADR 0009: GitHub Releases (herkese açık `tahtapilot-releases`) birincil, sunucu aynası yedek; Ed25519 imzalı manifest; root `tahtapilot-update` timer'ı yalnız tahta boştayken kurar, başarısızsa geri döner. Bağımlılıklar `Depends` ile Pardus depolarından; günde bir yalnız kendi listemiz `--only-upgrade`. AGENTS.md §6.12'ye iki istisna.

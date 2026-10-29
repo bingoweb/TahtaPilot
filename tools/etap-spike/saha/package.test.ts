@@ -19,7 +19,7 @@ interface NativeReport {
 it('installs the single package, runs actual unprivileged X11/WebKit and saves one report without desktop configuration', () => {
   const serverKey = readFileSync(join(root, 'packaging/server-pubkey.txt'), 'utf8').split(/\r?\n/).map((line) => line.trim()).find((line) => line && !line.startsWith('#'))
   expect(serverKey).toMatch(/^[A-Za-z0-9_-]{43}$/)
-  const packages = readdirSync(output).filter((file) => file.endsWith('_0.0.1_amd64.deb'))
+  const packages = readdirSync(output).filter((file) => file.endsWith('_0.0.2_amd64.deb'))
   expect(packages).toHaveLength(1)
   const file = packages[0]!
   const hash = createHash('sha256').update(readFileSync(join(output, file))).digest('hex')

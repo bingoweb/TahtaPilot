@@ -50,7 +50,9 @@ docker run --rm --platform linux/amd64 --env TP_FIELD_TESTS=1 `
 
 Hazırlık betiği gerçek CGO'suz Linux/amd64 Go yardımcısını üretir. Debian derlemesi onu aynı pakete alır; Sahne'nin `field-tests` Cargo özelliği ve Vite saha bayrakları yalnız bu derlemede açılır. Standart üretim derlemesi test merkezi/PDF kodunu içermez. Mevcut stage/handle pencereleri aynı kalır; yalnız saha paketinde ayrı bir test merkezi penceresi görünür. Yardımcı kısa ömürlüdür, arka plan hizmeti veya yerel HTTP sunucusu değildir.
 
-Çıktı: `dist/field-app/TahtaPilot Sahne_0.0.1_amd64.deb`, checksum ve derleme bilgileri. Öğretmene **yalnız bu uygulama** teslim edilir. Önceki 0.0.0 paketinin yerine güncellenir; aynı Debian paket adı/binary kullanılır, menü adı Saha Testleri'dir. Binary ve raporlar Git'e alınmaz.
+Yayın: saha paketi `bingoweb/tahtapilot-releases`'e ön sürüm (`v0.0.x-saha`, dosya adı `tahtapilot-saha_<sürüm>_amd64.deb` + `.sha256`) olarak yüklenir; öğretmen oradan indirir. İlk yayın `v0.0.2-saha` (2026-10-29).
+
+Çıktı: `dist/field-app/TahtaPilot Sahne_0.0.2_amd64.deb`, checksum ve derleme bilgileri. Öğretmene **yalnız bu uygulama** teslim edilir. Önceki 0.0.1 paketinin yerine güncellenir; aynı Debian paket adı/binary kullanılır, menü adı Saha Testleri'dir. Binary ve raporlar Git'e alınmaz.
 
 ## Geliştirici: doğrulama ve yeni testler
 

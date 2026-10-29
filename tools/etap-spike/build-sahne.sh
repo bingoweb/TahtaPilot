@@ -61,7 +61,7 @@ cd "$tp_work"
 pnpm install --frozen-lockfile
 tp_bundle_version=0.0.0
 if [[ "${TP_FIELD_TESTS:-0}" == 1 ]]; then
-  tp_bundle_version=0.0.1
+  tp_bundle_version=0.0.2
   export VITE_ETAP_SPIKE=1
   export VITE_FIELD_TESTS=1
   node tools/etap-spike/saha/prepare.mjs config
