@@ -40,6 +40,8 @@ type Frame struct {
 	Snapshot     json.RawMessage `json:"snapshot,omitempty"`     // welcome, persist
 	Origin       string          `json:"origin,omitempty"`       // intent
 	Env          json.RawMessage `json:"env,omitempty"`          // intent, out
+	PairingID    string          `json:"pairingId,omitempty"`    // decision
+	Accept       *bool           `json:"accept,omitempty"`       // decision
 }
 
 // PeerPolicy decides whether the process on the other end of the socket may

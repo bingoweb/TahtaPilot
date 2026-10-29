@@ -7,7 +7,7 @@ import { ScenePresenter, useNow } from '@tahtapilot/scenes'
 import { strings, type ThemePack } from '@tahtapilot/theme'
 import { EVT_BOARD_INTENT, EVT_STATE, EVT_STATE_REQUEST, EVT_PDF_SPIKE, type BoardIntentPayload } from './bridge.ts'
 import { FIELD_REQUEST, FIELD_RESULT, validRequest, type FieldRequest } from './dev/fieldBridge.ts'
-import { EVT_IPC_IN, EVT_IPC_OUT, EVT_IPC_STATUS, PERSIST_INTERVAL_MS, helloFrame, outFrame, parseInbound, persistFrame } from './ipcLink.ts'
+import { EVT_IPC_IN, EVT_IPC_OUT, EVT_IPC_STATUS, PERSIST_INTERVAL_MS, decisionFrame, helloFrame, outFrame, parseInbound, persistFrame } from './ipcLink.ts'
 import { applyStageWindow } from './windowBehavior.ts'
 
 const PdfSpike = __ETAP_SPIKE__ ? lazy(() => import('./dev/PdfSpike.tsx')) : null
@@ -71,6 +71,11 @@ export function StageWindow({ theme }: { theme: ThemePack }) {
     if (out.state) {
       setState(engine.state)
       sendToDaemon(outFrame(out.state))
+    }
+    // Only a successful board touch reaches the server as a decision (ADR 0005).
+    if (type === 'approval.decide' && out.ack.ok) {
+      const { pairingId, accept } = args as { pairingId: string; accept: boolean }
+      sendToDaemon(decisionFrame(pairingId, accept))
     }
   }
 

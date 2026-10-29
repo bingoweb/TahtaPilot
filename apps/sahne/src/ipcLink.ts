@@ -38,6 +38,10 @@ export function outFrame(env: AckEnvelope | StateEnvelope): string {
   return JSON.stringify({ t: 'out', env })
 }
 
+export function decisionFrame(pairingId: string, accept: boolean): string {
+  return JSON.stringify({ t: 'decision', pairingId, accept })
+}
+
 export function persistFrame(state: BoardState): string {
   return JSON.stringify({ t: 'persist', snapshot: state })
 }

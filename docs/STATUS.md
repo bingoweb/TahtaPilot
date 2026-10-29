@@ -35,7 +35,7 @@
 - [?] **1.7c** — Sahne QR kartı. Claude yazacak; ajan atlar.
 - [x] **1.8a** — Eşleştirme onayı sözleşmesi ve reducer eklendi; testler ve tam kapı geçti.
 - [x] **1.8b** — Sunucu eşleştirme uçları eklendi; testler, yarış testi, Linux vet ve tam kapı geçti.
-- [ ] **1.8c** — Tahtanın kararı: sahne → daemon çerçevesi ve imzalı sunucu çağrısı (yöntem kartı).
+- [x] **1.8c** — Tahtanın kararı için IPC çerçevesi ve imzalı sunucu çağrısı eklendi; testler, yarış testi, Linux vet ve tam kapı geçti.
 - [?] **1.8d** — Telefon eşleştirme ekranı. Claude yazacak; ajan atlar.
 - [?] **1.8e** — Sahne onay kartı görünümü. Claude yazacak; ajan atlar.
 - [?] **1.9** — Lease. Claude kesin kodla yeniden yazacak (P-5); ajan atlar.
@@ -74,6 +74,11 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-10-29 — 1.8c tamamlandı (ChatGPT/Talvora)
+- `TestDecisionFrame` ve `TestDecidePairing` önce kırmızı, sonra yeşil; dört sahne IPC testi, Go yarış testi ve Linux vet geçti.
+- Tam kalite kapısının son satırı `Hepsi geçti.`; karar çerçevesi yalnız yerel başarılı `approval.decide` sonrası oluşturulur. Daemon döngüsü (1.9b) ve görünüm (1.8e) değiştirilmedi.
+- Doldurulan boşluklar: `internal/board/pairing.go` içinde `validPairingID` iç yardımcısı.
 
 ### 2026-10-29 — Denetim: audit/2026-10-29-04..e2b3646, 1 commit — TEMİZ (Claude)
 - 1.8b (ChatGPT kodu): dosyalar, kesin değerler, işlem sırası ve üç örnek kod bloğu (atomik davet, cihaz upsert, UTF-16 sayımı) yönteme uyuyor; kart dışı davranış yok, ek denetimler (65 bayt, gövde sonu) karttaki değerlerle tutarlı; dört test adlarıyla var; iç yardımcılar Günlük'te. Tam kapı, `-race ./internal/...`, Linux vet geçti.

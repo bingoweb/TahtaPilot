@@ -1,16 +1,20 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-10-29T00:44:15.171Z",
-  "scope": "1.8b: Go crypto/ecdh P-256 NewPublicKey, net/http MaxBytesReader, database/sql transactions and unicode/utf16",
+  "verifiedAtUtc": "2026-10-29T01:22:26.067Z",
+  "scope": "1.8c: Go net/http request/response, encoding/json strict response parsing; Vitest exact string equality",
   "libraries": [
     {
       "libraryId": "/golang/go",
-      "verified": "2026-10-29 1.8b: Context7 verified crypto/ecdh.Curve.NewPublicKey checks uncompressed NIST points, unicode/utf16.Encode counts UTF-16 units, database/sql.BeginTx/Commit/Rollback and net/http.MaxBytesReader. Sources: https://github.com/golang/go/blob/master/src/crypto/ecdh/ecdh.go and https://github.com/golang/go/blob/master/src/database/sql/sql.go and https://github.com/golang/go/blob/master/src/net/http/request.go"
+      "verified": "2026-10-29 1.8c: Context7 verified net/http outgoing request context and response body close, plus encoding/json.Decoder.DisallowUnknownFields. Sources: https://github.com/golang/go/blob/master/src/net/http/request.go, https://github.com/golang/go/blob/master/src/net/http/response.go and https://github.com/golang/go/blob/master/src/encoding/json/stream.go"
+    },
+    {
+      "libraryId": "/vitest-dev/vitest",
+      "verified": "2026-10-29 1.8c: Context7 verified expect.toBe for exact primitive string equality in a test. Source: https://github.com/vitest-dev/vitest/blob/main/docs/api/expect.md"
     }
   ],
   "vendorSources": [
-    "2026-10-29 1.8b: Go P-256 public-key validation https://github.com/golang/go/blob/master/src/crypto/ecdh/ecdh.go",
-    "2026-10-29 1.8b: Go SQL transaction lifecycle https://github.com/golang/go/blob/master/src/database/sql/sql.go",
-    "2026-10-29 1.8b: Go bounded request bodies https://github.com/golang/go/blob/master/src/net/http/request.go"
+    "2026-10-29 1.8c: Go strict JSON decoder https://github.com/golang/go/blob/master/src/encoding/json/stream.go",
+    "2026-10-29 1.8c: Go HTTP response body https://github.com/golang/go/blob/master/src/net/http/response.go",
+    "2026-10-29 1.8c: Vitest expect.toBe https://github.com/vitest-dev/vitest/blob/main/docs/api/expect.md"
   ]
 }

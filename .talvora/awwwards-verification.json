@@ -1,12 +1,12 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-10-29T00:44:15.171Z",
+  "verifiedAtUtc": "2026-10-29T01:22:26.067Z",
   "sourceUrl": "https://www.awwwards.com/",
   "references": [
     "https://www.awwwards.com/"
   ],
-  "scope": "1.8b: non-UI",
+  "scope": "1.8c: non-UI",
   "designDecisions": [
-    "1.8b: implements ROADMAP 1.8b exactly; visuals come only from packages/assets (D10); nothing taken from Awwwards."
+    "1.8c: implements ROADMAP 1.8c exactly; visuals come only from packages/assets (D10); nothing taken from Awwwards."
   ]
 }

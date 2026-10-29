@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { BoardState } from '@tahtapilot/protocol'
-import { helloFrame, outFrame, parseBoardState, parseInbound, persistFrame } from './ipcLink.ts'
+import { decisionFrame, helloFrame, outFrame, parseBoardState, parseInbound, persistFrame } from './ipcLink.ts'
 
 const saved: BoardState = {
   rev: 7,
@@ -17,6 +17,8 @@ describe('ipcLink', () => {
     expect(outFrame({ v: 1, kind: 'ack', id: 'abcdefghijklmnop', ok: true, rev: 1 }))
       .toBe('{"t":"out","env":{"v":1,"kind":"ack","id":"abcdefghijklmnop","ok":true,"rev":1}}')
     expect(JSON.parse(persistFrame(saved))).toEqual({ t: 'persist', snapshot: saved })
+    expect(decisionFrame('Qm9hcmRQYWlyaW5nMDAwMQ', false))
+      .toBe('{"t":"decision","pairingId":"Qm9hcmRQYWlyaW5nMDAwMQ","accept":false}')
   })
 
   it('parses welcome with and without a valid snapshot', () => {

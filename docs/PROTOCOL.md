@@ -158,6 +158,7 @@ Tahta hizmeti çalışan en iyi taşıyıcıyı seçer; WSS koparsa long-poll'a 
 | `intent` | hizmet → kabuk | `{ origin: "controller"\|"system", env: <intent> }` |
 | `out` | kabuk → hizmet | `{ env: <ack\|state> }` |
 | `persist` | kabuk → hizmet | `{ snapshot }` (en çok 5 sn'de bir) |
+| `decision` | kabuk → hizmet | `{ pairingId, accept }` (yalnız tahtadaki başarılı `approval.decide` sonrası) |
 
 `theme` Adım 1.13'te eklenir. `persist.snapshot` en çok 60 KiB'lik tek JSON nesnesidir; `/var/lib/tahtapilot/state.json`'a (0600, atomik) yazılır, geçersizi yok sayılır. Hizmet bir çerçeveyi 2 sn'de yazamazsa kabuk bağlantısını kapatır.
 
