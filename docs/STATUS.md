@@ -43,7 +43,7 @@
 - [x] **D12** — DONE by Claude (denetim 2026-10-29-10): içerik ölçüm ucunun IP sınırı 12 → 30/dk (iki uç × beş ölçüm × MEB 503 yeniden denemeleri); `TestProbeBlobRateLimited`.
 - [x] **1.16** — Erken saha ölçümü: içerik MEB ağından iniyor mu (probe + tp-netprobe), tahtanın LibreOffice'i Word/PowerPoint'i PDF'e çeviriyor mu, video/ses çözülüyor mu. **[~] gerçek ETAP saha ölçümü bekliyor.**
 - [x] **D13** — Kayıt testlerinin sahte sunucusu daemon'un `poll`/`events` isteklerine sessiz 404 döndürüyor; Windows, Linux vet ve tam kapı geçti.
-- [ ] **D17** — `Get-CodexContext.ps1` also finds `### Step <id>` cards (English cards).
+- [x] **D17** — `Get-CodexContext.ps1` now recognizes English Step cards without changing legacy Turkish cards; three card checks and full gate passed.
 - [ ] **D14** — Turkish grammar fixes in three field-app strings.
 - [ ] **D15** — Open, bounded board enrollment without a secret activation code (ADR 0011).
 - [ ] **D16** — Write `boards.last_seen_at` at most every 30 s.
@@ -110,6 +110,13 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-10-29 — D17: English Step headers recognized by context script
+- Red: `-Card 1.10a` printed `Card section not found in docs/ROADMAP.md`; `-Card D15` and `-Card 1.9` already worked. Applied the single ROADMAP-prescribed regex change in `scripts/Get-CodexContext.ps1` with no other source edits.
+- `-Card 1.10a` first three card lines: "### Step 1.10a — Server: phone WebSocket, challenge, lease and routing [x]" | "- **Why:** The phone reaches the cloud over mobile data (D9). It proves its identity with its device key, takes the lease, writes intents into the board queue and receives the board's `ack`/`state` output (PROTOCOL §7, SECURITY §2 \"Her gün\")." | "- **Read:** `docs/PROTOCOL.md` §2, §6, §7, `docs/SECURITY.md` §2, §4, `internal/server/queue.go` (`eventSink`), `internal/server/lease.go` (1.9), `internal/server/pair.go`, `internal/server/probe.go`."
+- `-Card D15` first three card lines: "### Audit 2026-10-29-12 — D15: boards enroll without a secret activation code" | "- **Why:** A freshly installed board cannot enroll: the server requires `TP_ACTIVATION_CODE`, but the package must not carry a secret (releases are public, ADR 0009) and no card delivers the code. Pairing already needs physical presence at the board (QR + approval card), so a secret code adds friction without protecting a teacher. Enrollment becomes open but bounded (ADR 0011)." | "- **Read:** ADR 0011, `internal/server/enrollment.go`, `internal/server/enrollment_test.go`, `internal/config/config.go`, `internal/board/enroll.go` (lines 40–80), `packaging/debian/board.env.example`, `docs/SECURITY.md` §3 (enrollment paragraph)."
+- `-Card 1.9` first three card lines: "### Adım 1.9 — Lease: tek sahip cihaz, kalp atışı, devir, düşürme [x]" | "- **Neden:** Kontrol hakkı yalnız tahtanın sahip cihazındadır, aynı anda tektir ve zamanla bitmez (ADR 0005, SECURITY §4). Rozet `BoardState.controller` ile her an görünür; tahtadan dokunarak düşürülür." | "- **Oku:** ADR 0005, `docs/SECURITY.md` §4, `internal/server/store/migrations/0001_init.sql` (`leases`, `devices`), `internal/server/pair.go` (rastgele jeton, işlem deseni), `internal/server/queue.go` (`Enqueue`), `internal/board/pairing.go` (`DecidePairing` deseni), `internal/board/link.go`, `apps/sahne/src/StageWindow.tsx` (`dispatch`)."
+- Full `node scripts/check.mjs` gate completed successfully with final line `Hepsi geçti.`. Next open queue item: D14.
 
 ### 2026-10-29 — Claude: all open cards in English, public release page
 - Every open card (1.10b–1.14, 2.1–2.7, gates) is now English; finished cards stay as Turkish history. Three Turkish UI strings in the cards were corrected ("Tahtadaki yeni kodu okut", "süresi dolmuş", “Onayla”ya). 1.11 must also fix the horizontal overflow seen at 390 px.

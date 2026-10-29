@@ -1,20 +1,14 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-10-29T19:46:10Z",
-  "scope": "1.10a: coder/websocket v1.8.15 controller WebSocket API and P-9 glib advisory evidence",
+  "verifiedAtUtc": "2026-10-29T20:01:17Z",
+  "scope": "D17: PowerShell 7 regular expression matching and double-quoted pattern interpolation",
   "libraries": [
     {
-      "libraryId": "/coder/websocket",
-      "verified": "2026-10-29 1.10a: Context7 checked Accept default origin check, Conn.Read/Write, SetReadLimit, wsjson and Close with private 4401/4409 status. Sources: https://github.com/coder/websocket/blob/master/_autodocs/api-reference/accept.md and https://github.com/coder/websocket/blob/master/_autodocs/api-reference/close.md"
-    },
-    {
-      "libraryId": "/websites/rs_glib",
-      "verified": "2026-10-29 P-9: Context7 checked Rust glib::VariantStrIter implementation and iterator API. Source: https://docs.rs/glib/latest/src/glib/variant_iter.rs.html"
+      "libraryId": "/microsoftdocs/powershell-docs",
+      "verified": "2026-10-29 D17: Context7 confirmed PowerShell -match uses regular expressions with capture groups and double-quoted strings interpolate variables. Official sources: https://github.com/microsoftdocs/powershell-docs/blob/main/reference/7.7/Microsoft.PowerShell.Core/About/about_Regular_Expressions.md and https://github.com/microsoftdocs/powershell-docs/blob/main/reference/docs-conceptual/lang-spec/chapter-07.md"
     }
   ],
   "vendorSources": [
-    "2026-10-29 1.10a: coder/websocket official Origin checks, text messages, close codes and wsjson https://github.com/coder/websocket/blob/master/_autodocs/api-reference/conn.md",
-    "2026-10-29 P-9: GitHub Dependabot alert #1 open, medium, Rust glib runtime vulnerable >=0.15.0 <0.20.0, first patched 0.20.0 https://github.com/bingoweb/TahtaPilot/security/dependabot/1",
-    "2026-10-29 P-9: GitHub security advisory GHSA-wrw7-89jp-8q8g https://github.com/advisories/GHSA-wrw7-89jp-8q8g"
+    "2026-10-29 D17: Official PowerShell about_Regular_Expressions and language spec -match operator; https://github.com/microsoftdocs/powershell-docs/blob/main/reference/7.7/Microsoft.PowerShell.Core/About/about_Regular_Expressions.md"
   ]
 }

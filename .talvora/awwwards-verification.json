@@ -1,12 +1,12 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-10-29T19:46:10Z",
+  "verifiedAtUtc": "2026-10-29T20:01:17Z",
   "sourceUrl": "https://www.awwwards.com/",
   "references": [
     "https://www.awwwards.com/"
   ],
-  "scope": "1.10a: server WebSocket and SPA serving; no new visual design",
+  "scope": "D17: non-UI; context script regex only",
   "designDecisions": [
-    "1.10a: implements ROADMAP 1.10a exactly; visuals come only from packages/assets (D10); nothing taken from Awwwards."
+    "D17: implements ROADMAP D17 exactly; visuals come only from packages/assets (D10); nothing taken from Awwwards."
   ]
 }

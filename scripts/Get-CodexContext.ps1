@@ -45,7 +45,7 @@ $roadmap = Read-Lines 'docs/ROADMAP.md'
 $cardText = @()
 if ($Card) {
     $escaped = [Regex]::Escape($Card)
-    $cardText = Get-Block $roadmap "^### (Adım $escaped |.*— $escaped[: ])" '^(### |## |---)'
+    $cardText = Get-Block $roadmap "^### (Adım $escaped |Step $escaped |.*— $escaped[: ])" '^(### |## |---)'
 }
 
 $proposals = Get-Block (Read-Lines 'docs/PROPOSALS.md') '^## Açık' '^## '

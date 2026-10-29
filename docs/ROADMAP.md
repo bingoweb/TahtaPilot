@@ -2184,7 +2184,7 @@ These rules apply to every card and are not repeated in the cards; if a card's o
 - **Kabul:** Windows'ta `go test -count=1 ./internal/board/` ve CGO'suz Linux `go vet ./...`; tam kapı `Hepsi geçti.` Push'tan sonra GitHub Actions `ci` çalışması yeşil olur. Linux kanıtı CI'dır: Günlük'e çalışma bağlantısını (`gh run list` çıktısındaki numara) yaz. CI kırmızı kalırsa kartı `[?]` yap ve log satırını öneriye koy.
 - **Kanıt:** Önce `TestDaemonEnrollmentOnFirstBootOnly` 40 koşuda 4 kez kırmızı; ardından 40/40 yeşil. Windows `go test -count=1 ./internal/board/`, CGO'suz Linux `go vet ./...` ve tam kapı (`Hepsi geçti.`) başarılı; düzeltme öncesi [CI #40936707810](https://github.com/bingoweb/TahtaPilot/actions/runs/40936707810). Yeni CI sonucu push sonrası kontrol edilecek.
 
-### Audit 2026-10-29-12 — D17: the context script finds English "Step" cards
+### Audit 2026-10-29-12 — D17: the context script finds English "Step" cards [x]
 - **Why:** Cards are now written in English with headings `### Step <id> — …`. `scripts/Get-CodexContext.ps1` (used by `talvora_agent_brief`) only matches `### Adım <id> ` or `— <id>:`, so it would print no card text for 1.10a and later steps.
 - **Read:** `scripts/Get-CodexContext.ps1` (line 48).
 - **Files (only these):** `scripts/Get-CodexContext.ps1`.
@@ -2195,6 +2195,7 @@ These rules apply to every card and are not repeated in the cards; if a card's o
   Nothing else changes (section names such as `## Açık`, `## Bekleyen`, `Günlük` stay).
 - **Don't:** rename ROADMAP/STATUS sections; change any other line.
 - **Acceptance:** `pwsh -NoProfile -File scripts/Get-CodexContext.ps1 -Card 1.10a` prints the `### Step 1.10a — Server: …` block; `-Card D15` prints the D15 block; `-Card 1.9` still prints the Turkish `### Adım 1.9` block. Quote the three first lines of each output in the Log. Full gate `Hepsi geçti.`
+- **Kanıt:** Red-before: English `-Card 1.10a` was missing. Green: `-Card 1.10a`, `-Card D15`, and legacy `-Card 1.9` all return their expected sections (first three section lines recorded in STATUS); full gate ended `Hepsi geçti.`.
 
 ### Audit 2026-10-29-12 — D14: Turkish grammar fixes in field-app strings
 - **Why:** The deep audit found three field-app strings with grammar errors (UI text must be correct Turkish).
