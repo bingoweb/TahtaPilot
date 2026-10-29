@@ -117,6 +117,41 @@ func (s *Server) controllerAck(ctx context.Context, c *controllerConn, id string
 	_ = c.send(ctx, map[string]any{"t": "out", "env": protocol.NewAckError(id, code, "")})
 }
 
+func (s *Server) controllerRestoreLease(ctx context.Context, c *controllerConn) bool {
+	reason, open := s.leaseEndReason(ctx, c.currentLease())
+	if open {
+		_ = c.socket.Close(websocket.StatusCode(4409), "replaced")
+		return false
+	}
+	switch reason {
+	case "timeout":
+		var active int
+		err := s.db.QueryRowContext(ctx,
+			"SELECT COUNT(*) FROM leases WHERE board_id = ? AND ended_at IS NULL", c.board).Scan(&active)
+		if err == nil && active == 0 {
+			lease, err := s.AcquireLease(ctx, c.board, c.deviceID)
+			if err == nil {
+				c.setLease(lease)
+				s.controllers.attach(c)
+				return true
+			}
+		}
+		_ = c.send(ctx, map[string]string{"t": "replaced"})
+		_ = c.socket.Close(websocket.StatusCode(4409), "replaced")
+	case "replaced":
+		_ = c.send(ctx, map[string]string{"t": "replaced"})
+		_ = c.socket.Close(websocket.StatusCode(4409), "replaced")
+	case "board":
+		_ = c.send(ctx, map[string]string{"t": "ended"})
+		_ = c.socket.Close(websocket.StatusCode(4410), "ended by board")
+	case "phone":
+		_ = c.socket.Close(websocket.StatusNormalClosure, "")
+	default:
+		_ = c.socket.Close(websocket.StatusCode(4409), "replaced")
+	}
+	return false
+}
+
 func (s *Server) controllerIntent(ctx context.Context, c *controllerConn, raw json.RawMessage) {
 	env, err := protocol.Decode(raw)
 	if err != nil || env.Kind != protocol.KindIntent {
@@ -126,25 +161,27 @@ func (s *Server) controllerIntent(ctx context.Context, c *controllerConn, raw js
 		s.controllerAck(ctx, c, env.ID, protocol.CodeForbidden)
 		return
 	}
-	if !s.controllerLeaseActive(ctx, c.board, c.lease) {
-		s.controllerAck(ctx, c, env.ID, protocol.CodeLeaseInvalid)
-		return
+	if !s.controllerLeaseActive(ctx, c.board, c.currentLease()) {
+		if !s.controllerRestoreLease(ctx, c) {
+			return
+		}
 	}
+	lease := c.currentLease()
 	online, err := s.controllerBoardOnline(ctx, c.board)
 	if err != nil || !online {
 		if env.Type == "lease.end" {
-			s.EndLease(ctx, c.lease, "phone")
+			s.EndLease(ctx, lease, "phone")
 		}
 		s.controllerAck(ctx, c, env.ID, protocol.CodeShellOffline)
 		return
 	}
-	env.Lease = c.lease
+	env.Lease = lease
 	payload, err := json.Marshal(env)
 	if err != nil {
 		return
 	}
 	if env.Type == "lease.end" {
-		s.EndLease(ctx, c.lease, "phone")
+		s.EndLease(ctx, lease, "phone")
 	}
 	s.controllers.track(c, env.ID)
 	if _, err := s.Enqueue(ctx, c.board, payload); err != nil {
@@ -181,9 +218,10 @@ func (s *Server) controllerRead(ctx context.Context, c *controllerConn) {
 				_, _ = s.Enqueue(ctx, c.board, env)
 			}
 		case "ping":
-			if !s.Heartbeat(ctx, c.lease) {
-				_ = c.socket.Close(websocket.StatusCode(4409), "replaced")
-				return
+			if !s.Heartbeat(ctx, c.currentLease()) {
+				if !s.controllerRestoreLease(ctx, c) {
+					return
+				}
 			}
 			if err := c.send(ctx, map[string]string{"t": "pong"}); err != nil {
 				return
@@ -245,7 +283,7 @@ func (s *Server) handleControllerWS(w http.ResponseWriter, r *http.Request) {
 		_ = socket.Close(websocket.StatusCode(4401), "unauthorized")
 		return
 	}
-	c := &controllerConn{socket: socket, board: board, lease: lease}
+	c := &controllerConn{socket: socket, board: board, deviceID: deviceID, lease: lease}
 	if !s.controllerLeaseActive(r.Context(), board, lease) {
 		_ = socket.Close(websocket.StatusCode(4409), "replaced")
 		return

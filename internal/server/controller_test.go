@@ -325,6 +325,142 @@ func TestControllerForbidsSystemIntents(t *testing.T) {
 	}
 }
 
+func TestControllerReacquiresAfterTimeout(t *testing.T) {
+	for _, mode := range []string{"ping", "intent"} {
+		t.Run(mode, func(t *testing.T) {
+			f := newControllerTestFixture(t)
+			key := controllerTestKey(t)
+			device := controllerTestDevice(t, f, key, "Phone")
+			if _, err := f.server.db.Exec("UPDATE boards SET last_seen_at = ? WHERE id = ?", f.clock.Unix(), f.board); err != nil {
+				t.Fatal(err)
+			}
+			c := controllerTestDial(t, f)
+			controllerTestAuth(t, c, key, false)
+			controllerTestReady(t, c)
+			var first string
+			if err := f.server.db.QueryRow("SELECT id FROM leases WHERE board_id = ? AND ended_at IS NULL", f.board).Scan(&first); err != nil {
+				t.Fatal(err)
+			}
+			*f.clock = f.clock.Add(121 * time.Second)
+			f.server.sweepLeases(context.Background())
+			var reason string
+			if err := f.server.db.QueryRow("SELECT end_reason FROM leases WHERE id = ?", first).Scan(&reason); err != nil || reason != "timeout" {
+				t.Fatalf("expired lease reason = %q, %v", reason, err)
+			}
+			before := len(leaseTestEnvelopes(t, f.server, f.board))
+			switch mode {
+			case "ping":
+				controllerTestSend(t, c, map[string]any{"t": "ping"})
+				controllerTestType(t, controllerTestRead(t, c), "pong")
+			case "intent":
+				if _, err := f.server.db.Exec("UPDATE boards SET last_seen_at = ? WHERE id = ?", f.clock.Unix(), f.board); err != nil {
+					t.Fatal(err)
+				}
+				controllerTestSend(t, c, map[string]any{"t": "intent", "env": controllerTestIntent("ReacquiredIntent01", "timer.start")})
+			}
+			var current string
+			deadline := time.Now().Add(2 * time.Second)
+			for {
+				err := f.server.db.QueryRow("SELECT id FROM leases WHERE board_id = ? AND device_id = ? AND ended_at IS NULL",
+					f.board, device).Scan(&current)
+				if err == nil && current != first && current != "" {
+					break
+				}
+				if time.Now().After(deadline) {
+					t.Fatalf("reacquired lease = %q, previous = %q, err = %v", current, first, err)
+				}
+				time.Sleep(10 * time.Millisecond)
+			}
+			want := before + 1
+			if mode == "intent" {
+				want++
+			}
+			var queued []protocol.Envelope
+			for {
+				queued = leaseTestEnvelopes(t, f.server, f.board)
+				if len(queued) >= want {
+					break
+				}
+				if time.Now().After(deadline) {
+					t.Fatalf("queued envelopes = %d, want %d", len(queued), want)
+				}
+				time.Sleep(10 * time.Millisecond)
+			}
+			if len(queued) < before+1 || queued[before].Type != "system.controller" {
+				t.Fatalf("new owner not queued: before=%d, queued=%+v", before, queued)
+			}
+			if args := leaseTestController(t, queued[before]); args["name"] != "Phone" {
+				t.Fatalf("new owner = %+v", args)
+			}
+			if mode == "intent" {
+				if len(queued) != before+2 || queued[before+1].Type != "timer.start" || queued[before+1].Lease != current {
+					t.Fatalf("reacquired intent not routed: %+v", queued)
+				}
+			}
+		})
+	}
+}
+
+func TestControllerEndedByBoardCloses4410(t *testing.T) {
+	f := newControllerTestFixture(t)
+	key := controllerTestKey(t)
+	controllerTestDevice(t, f, key, "Phone")
+	c := controllerTestDial(t, f)
+	controllerTestAuth(t, c, key, false)
+	controllerTestReady(t, c)
+	var lease string
+	if err := f.server.db.QueryRow("SELECT id FROM leases WHERE board_id = ? AND ended_at IS NULL", f.board).Scan(&lease); err != nil {
+		t.Fatal(err)
+	}
+	if !f.server.EndLease(context.Background(), lease, "board") {
+		t.Fatal("board did not end lease")
+	}
+	controllerTestSend(t, c, map[string]any{"t": "ping"})
+	controllerTestType(t, controllerTestRead(t, c), "ended")
+	controllerTestClose(t, c, websocket.StatusCode(4410))
+}
+
+func TestControllerTimeoutButReplacedCloses4409(t *testing.T) {
+	f := newControllerTestFixture(t)
+	original, replacement := controllerTestKey(t), controllerTestKey(t)
+	controllerTestDevice(t, f, original, "First")
+	second := controllerTestDevice(t, f, replacement, "Second")
+	c := controllerTestDial(t, f)
+	controllerTestAuth(t, c, original, false)
+	controllerTestReady(t, c)
+	*f.clock = f.clock.Add(121 * time.Second)
+	f.server.sweepLeases(context.Background())
+	newLease, err := f.server.AcquireLease(context.Background(), f.board, second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	controllerTestSend(t, c, map[string]any{"t": "ping"})
+	controllerTestType(t, controllerTestRead(t, c), "replaced")
+	controllerTestClose(t, c, websocket.StatusCode(4409))
+	var active string
+	if err := f.server.db.QueryRow("SELECT id FROM leases WHERE board_id = ? AND ended_at IS NULL", f.board).Scan(&active); err != nil || active != newLease {
+		t.Fatalf("another device's lease replaced: %q, want %q, err %v", active, newLease, err)
+	}
+}
+
+func TestControllerEndedByPhoneCloses1000(t *testing.T) {
+	f := newControllerTestFixture(t)
+	key := controllerTestKey(t)
+	controllerTestDevice(t, f, key, "Phone")
+	c := controllerTestDial(t, f)
+	controllerTestAuth(t, c, key, false)
+	controllerTestReady(t, c)
+	var lease string
+	if err := f.server.db.QueryRow("SELECT id FROM leases WHERE board_id = ? AND ended_at IS NULL", f.board).Scan(&lease); err != nil {
+		t.Fatal(err)
+	}
+	if !f.server.EndLease(context.Background(), lease, "phone") {
+		t.Fatal("phone did not end lease")
+	}
+	controllerTestSend(t, c, map[string]any{"t": "ping"})
+	controllerTestClose(t, c, websocket.StatusNormalClosure)
+}
+
 func TestControllerReplacedAndPing(t *testing.T) {
 	f := newControllerTestFixture(t)
 	one, two := controllerTestKey(t), controllerTestKey(t)

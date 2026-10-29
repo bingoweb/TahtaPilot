@@ -12,9 +12,23 @@ import (
 )
 
 type controllerConn struct {
-	socket *websocket.Conn
-	board  string
-	lease  string
+	socket   *websocket.Conn
+	board    string
+	deviceID string
+	leaseMu  sync.RWMutex
+	lease    string
+}
+
+func (c *controllerConn) currentLease() string {
+	c.leaseMu.RLock()
+	defer c.leaseMu.RUnlock()
+	return c.lease
+}
+
+func (c *controllerConn) setLease(lease string) {
+	c.leaseMu.Lock()
+	c.lease = lease
+	c.leaseMu.Unlock()
 }
 
 func (c *controllerConn) send(ctx context.Context, value any) error {
@@ -109,7 +123,7 @@ func (h *controllerHub) Publish(board string, envs []json.RawMessage) {
 		if target == nil {
 			continue
 		}
-		if env.Kind == protocol.KindState && !h.server.controllerLeaseActive(context.Background(), target.board, target.lease) {
+		if env.Kind == protocol.KindState && !h.server.controllerLeaseActive(context.Background(), target.board, target.currentLease()) {
 			continue
 		}
 		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)

@@ -1,15 +1,15 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-10-29T21:26:20Z",
-  "scope": "D22: Go time.Time.Sub age comparison and strings.HasPrefix for stale board queue envelopes",
+  "verifiedAtUtc": "2026-10-29T21:35:01Z",
+  "scope": "D23: Go database/sql QueryRowContext for lease end reason and sync.RWMutex for concurrent lease updates",
   "libraries": [
     {
       "libraryId": "/golang/go",
-      "verified": "2026-10-29 D22: Context7 checked Go time.Time.Sub for age as time.Duration and strings.HasPrefix for system intent identification. Official sources: https://github.com/golang/go/blob/master/src/time/time.go and https://github.com/golang/go/blob/master/src/net/http/servemux121.go"
+      "verified": "2026-10-29 D23: Context7 checked database/sql DB.QueryRowContext(ctx, query, args...) and sync.RWMutex happens-before semantics for concurrent lease reads/writes. https://github.com/golang/go/blob/master/api/go1.8.txt and https://github.com/golang/go/blob/master/doc/go_mem.html"
     }
   ],
   "vendorSources": [
-    "2026-10-29 D22: Go time.Time.Sub implementation https://github.com/golang/go/blob/master/src/time/time.go",
-    "2026-10-29 D22: Go standard-library strings.HasPrefix usage https://github.com/golang/go/blob/master/src/net/http/servemux121.go"
+    "2026-10-29 D23: Go QueryRowContext reference https://github.com/golang/go/blob/master/api/go1.8.txt",
+    "2026-10-29 D23: Go memory model RWMutex synchronization reference https://github.com/golang/go/blob/master/doc/go_mem.html"
   ]
 }

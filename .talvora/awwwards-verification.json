@@ -1,12 +1,12 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-10-29T21:26:20Z",
+  "verifiedAtUtc": "2026-10-29T21:35:01Z",
   "sourceUrl": "https://www.awwwards.com/",
   "references": [
     "https://www.awwwards.com/"
   ],
-  "scope": "D22: server-only offline and stale command handling; no UI changes",
+  "scope": "D23: server-only phone lease recovery and close code handling; no UI changes",
   "designDecisions": [
-    "D22: implements ROADMAP D22 exactly; visuals come only from packages/assets (D10); nothing taken from Awwwards."
+    "D23: implements ROADMAP D23 exactly; visuals come only from packages/assets (D10); nothing taken from Awwwards."
   ]
 }

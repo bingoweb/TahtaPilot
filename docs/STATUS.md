@@ -51,7 +51,7 @@
 - [x] **1.10a** — Server phone WebSocket, P-256 challenge, device lease, ack/state routing and SPA; Go race, Linux vet, full gate passed. **[~] Visual check pending (Claude).**
 - [x] **D19** — Development-only dependency overrides applied in `pnpm-workspace.yaml`: `undici` 7.30.1 and `fast-uri` 3.1.9; lockfile, contracts and full gate passed. GitHub alert closure pending Claude verification.
 - [x] **D22** — Offline phone commands receive `shell_offline` and are not queued; non-system intents and sync older than 60 s are skipped with cursor advancement. Go race, Linux vet and full gate passed.
-- [ ] **D23** — A sleeping phone gets control back by itself; ending on the board closes with 4410.
+- [x] **D23** — A timed-out phone re-acquires only when no other lease is open; board termination returns 4410, replacement 4409, phone termination 1000. Go race and full gate passed.
 - [ ] **D20** — The audit script checks the Turkish commit style of AGENTS.md §8.
 - [ ] **D24** — The names Taylan, Arya and Melinda in the source, build metadata and release codenames (never in the UI).
 - [ ] **D18** — Cache headers for the phone app (after 1.10a; mobile data).
@@ -115,6 +115,14 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-10-30 — D23: recover phone lease and distinguish closure reasons
+- Red-first: three required tests showed incorrect 4409 closure or missing takeover, and the additional phone-termination test showed 4409 instead of 1000.
+- Added `leaseEndReason`; ping and intent can re-acquire the same device after `timeout` only when no other lease is open. Another controller retains its lease.
+- Distinct responses: replacement `replaced` + 4409, board `ended` + 4410, phone 1000. No change to `LeaseTimeout` or `EndLease`.
+- Supporting change in `internal/server/hub.go` (outside the named file list): `controllerConn` is defined there and must retain `deviceID`; `RWMutex` protects the changing lease from concurrent state publication.
+- All four focused tests passed (including ping and intent recovery); `go test -race -count=1 ./internal/server/` and Linux `go vet ./...` passed.
+- Full `node scripts/check.mjs` passed eight checks; last line `Hepsi geçti.` Protocol §7.3 updated; no visual changes. Next card: D20.
 
 ### 2026-10-30 — D22: prevent offline and stale phone commands
 - Red-first `TestControllerIntentWhileBoardOffline`: offline `timer.start` and `lease.end` received no error ack; `TestPollSkipsStaleControllerIntents`: all four envelopes were returned despite two being 61 seconds old.

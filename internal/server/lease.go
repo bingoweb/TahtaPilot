@@ -95,6 +95,19 @@ func (s *Server) Heartbeat(ctx context.Context, leaseID string) bool {
 	return err == nil && count == 1
 }
 
+func (s *Server) leaseEndReason(ctx context.Context, lease string) (reason string, open bool) {
+	var endedAt sql.NullInt64
+	var endReason sql.NullString
+	if err := s.db.QueryRowContext(ctx,
+		"SELECT ended_at, end_reason FROM leases WHERE id = ?", lease).Scan(&endedAt, &endReason); err != nil {
+		return "", false
+	}
+	if !endedAt.Valid {
+		return "", true
+	}
+	return endReason.String, false
+}
+
 // EndLease atomically closes an active lease and clears the board owner as needed.
 func (s *Server) EndLease(ctx context.Context, leaseID, reason string) bool {
 	var board string
