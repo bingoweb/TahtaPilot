@@ -2285,7 +2285,7 @@ These rules apply to every card and are not repeated in the cards; if a card's o
 - **Don't:** move the write to a goroutine; cache presence in memory; change the 60 s online rule.
 - **Acceptance:** `TestLastSeenThrottled` in `boardauth_test.go`: two signed requests 10 s apart (fake clock) leave `last_seen_at` at the first time; a third request 31 s after the first updates it. `go test -race ./internal/server/`, full gate.
 
-### Step 1.10a — Server: phone WebSocket, challenge, lease and routing
+### Step 1.10a — Server: phone WebSocket, challenge, lease and routing [x]
 - **Why:** The phone reaches the cloud over mobile data (D9). It proves its identity with its device key, takes the lease, writes intents into the board queue and receives the board's `ack`/`state` output (PROTOCOL §7, SECURITY §2 "Her gün").
 - **Read:** `docs/PROTOCOL.md` §2, §6, §7, `docs/SECURITY.md` §2, §4, `internal/server/queue.go` (`eventSink`), `internal/server/lease.go` (1.9), `internal/server/pair.go`, `internal/server/probe.go`.
 - **Files:** `go.mod`, `go.sum` (`github.com/coder/websocket v1.8.15` — allowed by §3), `internal/server/controller.go` (new), `internal/server/controller_test.go` (new), `internal/server/hub.go` (new), `internal/server/server.go`, `internal/server/server_test.go` (intentional: the 501 probe is removed, see below), `docs/PROTOCOL.md` (new §7.3; §7.2 belongs to 1.16, P-8).
@@ -2309,6 +2309,7 @@ These rules apply to every card and are not repeated in the cards; if a card's o
   ```
 - **Don't:** keep a reducer or state for the phone; queue `system.*`/`approval.decide`; reuse a nonce; `InsecureSkipVerify`; log envelope contents on the server; remove rate limits (enrollment/pairing limits stay).
 - **Acceptance (`controller_test.go`, `httptest.NewServer` + `websocket.Dial`):** `TestControllerAuthAndLease` (valid signature → `ready`, open lease, `system.controller` and `sync` queued), `TestControllerRejectsBadAuth` (wrong signature, unknown device, revoked device, no auth within 10 s → 4401), `TestControllerIntentRouting` (intent queued with `lease`; the board `ack` only to the sender, `state` only to the lease holder), `TestControllerForbidsSystemIntents` (`system.controller`, `system.approval`, `approval.decide` → `forbidden`, queue empty), `TestControllerReplacedAndPing` (second device → first gets `replaced` + 4409; `ping` → `pong` and `last_heartbeat_at` advances), `TestControllerBoardOnline` (`last_seen_at` 30 s ago → `online:true`, 90 s ago → `false`), `TestSPAFallback` (temporary `WebDir`: `/` and `/e/abc` → `index.html`; `/v1/nope` → 404). `go test -race` server clean.
+- **Kanıt:** Red-first module resolution, then coder/websocket v1.8.15; required controller and SPA tests green, server Go test and `-race` green, Linux `go vet ./...` green, full gate ended `Hepsi geçti.`. PROTOCOL §7.3 added; D17/D14/D15/D16 arrived while 1.10a was already in progress; visual verification pending Claude.
 
 ### Audit 2026-10-29-12 — D18: cache headers for the phone app (mobile data)
 - **Why:** Teachers use their own mobile data. Without cache headers the phone may download the whole app on every visit. Vite already gives assets content-hashed names, so they can be cached forever, while `index.html` must always be revalidated so a new release reaches the phone at once.

@@ -15,6 +15,10 @@ import (
 	"encoding/json"
 	"log/slog"
 	"net/http"
+	"os"
+	"path"
+	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/taylansoylu/tahtapilot/internal/config"
@@ -25,15 +29,16 @@ import (
 
 // Server wires HTTP routes to their handlers.
 type Server struct {
-	cfg    config.Server
-	log    *slog.Logger
-	now    func() time.Time
-	db     *sql.DB
-	key    *identity.Identity
-	auth   boardAuthState
-	blob   probeBlobLimiter
-	hub    pollHub
-	events eventSink
+	cfg         config.Server
+	log         *slog.Logger
+	now         func() time.Time
+	db          *sql.DB
+	key         *identity.Identity
+	auth        boardAuthState
+	blob        probeBlobLimiter
+	hub         pollHub
+	events      eventSink
+	controllers *controllerHub
 }
 
 // New constructs a Server. now may be nil (time.Now).
@@ -53,10 +58,13 @@ func New(cfg config.Server, log *slog.Logger, now func() time.Time) (*Server, er
 		_ = db.Close()
 		return nil, err
 	}
-	return &Server{cfg: cfg, log: log, now: now, db: db, key: key, events: discardEvents{}, auth: boardAuthState{
+	s := &Server{cfg: cfg, log: log, now: now, db: db, key: key, auth: boardAuthState{
 		started: started,
 		seen:    make(map[replayKey]time.Time), attempts: make(map[[32]byte]enrollWindow),
-	}}, nil
+	}}
+	s.controllers = newControllerHub(s)
+	s.events = s.controllers
+	return s, nil
 }
 
 // Close releases the database after HTTP shutdown.
@@ -84,9 +92,24 @@ func (s *Server) Handler() http.Handler {
 	// Faz 1: phone API.
 	mux.HandleFunc("POST /v1/pair/redeem", s.handlePairRedeem)
 	mux.HandleFunc("GET /v1/pair/status/{pairingId}", s.handlePairStatus)
-	mux.HandleFunc("GET /v1/controller/ws", notImplemented(1))
+	mux.HandleFunc("GET /v1/controller/ws", s.handleControllerWS)
 
-	// TODO(faz-1): serve s.cfg.WebDir (built apps/kumanda) at "/" with SPA fallback.
+	if s.cfg.WebDir != "" {
+		files := http.FileServer(http.Dir(s.cfg.WebDir))
+		mux.HandleFunc("GET /", func(w http.ResponseWriter, r *http.Request) {
+			if strings.HasPrefix(r.URL.Path, "/v1/") || r.URL.Path == "/healthz" {
+				http.NotFound(w, r)
+				return
+			}
+			cleaned := path.Clean("/" + r.URL.Path)
+			target := filepath.Join(s.cfg.WebDir, strings.TrimPrefix(cleaned, "/"))
+			if info, err := os.Stat(target); err == nil && !info.IsDir() {
+				files.ServeHTTP(w, r)
+				return
+			}
+			http.ServeFile(w, r, filepath.Join(s.cfg.WebDir, "index.html"))
+		})
+	}
 
 	return s.withRecover(mux)
 }

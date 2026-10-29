@@ -5,7 +5,7 @@
 ## Şu an
 
 - **Aktif faz:** Faz 1 — Bağlantı ve içerik gönderimi, ilk okul teslimi (Kapı 0 geçti, 2026-10-27, `faz-0-tamam`; eski Faz 2 içerik kartları bu faza alındı, 2026-10-29)
-- **Devam eden:** 1.10a — sunucu WebSocket, doğrulama, lease, yönlendirme ve SPA
+- **Devam eden:** (yok)
 - **Saha teslim standardı:** Tek uygulama, gömülü test dosyaları/hedefler, test düğmeleri, otomatik ortam bilgisi ve tek rapor. Kullanıcıya terminal komutu, ayar alanı veya doldurulacak şablon verilmez; yeni saha testleri de aynı uygulamaya eklenir.
 
 ## Ajan kuyruğu (sırayla, ilk `[ ]` alınır)
@@ -47,7 +47,7 @@
 - [ ] **D14** — Turkish grammar fixes in three field-app strings.
 - [ ] **D15** — Open, bounded board enrollment without a secret activation code (ADR 0011).
 - [ ] **D16** — Write `boards.last_seen_at` at most every 30 s.
-- [ ] **1.10a** — Sunucu: telefon WebSocket'i, meydan okuma, lease ve yönlendirme (+ SPA sunumu).
+- [x] **1.10a** — Server phone WebSocket, P-256 challenge, device lease, ack/state routing and SPA; Go race, Linux vet, full gate passed. **[~] Visual check pending (Claude).**
 - [ ] **D18** — Cache headers for the phone app (after 1.10a; mobile data).
 - [ ] **1.17** — Otomatik güncelleme aracı: GitHub Releases + imzalı manifest, boşta kurulum, geri dönüş, günlük bağımlılık güncellemesi (ADR 0009).
 - [ ] **1.13** — Paketleme: tek `.deb`, tema ve saha doğrulaması.
@@ -108,6 +108,14 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-10-29 — Step 1.10a: controller WebSocket, leases, routing and SPA
+- Red-first: `go test -count=1 -run ^TestControllerAuthAndLease$ ./internal/server/` failed because `github.com/coder/websocket` was not yet installed; then added exactly v1.8.15 and ran `go mod tidy`.
+- Seven controller/SPA acceptance tests and `TestControllerRequiresUpgrade` pass; expected 4401 auth timeout and SPA handler initialization were repaired after targeted red results.
+- `go test -count=1 ./internal/server/`, `go test -race -count=1 ./internal/server/` and Linux `CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go vet ./...` passed.
+- Full `node scripts/check.mjs` completed with last line `Hepsi geçti.`; code and docs are limited to this card's listed files.
+- `docs/PROTOCOL.md` section 7.3 records all nine rules; pre-existing 7.2 preserved (P-8). Visual check remains for Claude, not claimed as field-verified.
+- Claude added D17/D14/D15/D16 ahead of 1.10a while this card was already marked in progress; next open queue item is D17.
 
 ### 2026-10-29 — Audit 2026-10-29-12 (Claude): deep audit, language rule, D14–D16, P-9
 - D13 (ChatGPT) correct; GitHub Actions `ci` green on Linux (run 40938181111).

@@ -1,0 +1,119 @@
+package server
+
+import (
+	"context"
+	"encoding/json"
+	"sync"
+	"time"
+
+	"github.com/coder/websocket"
+	"github.com/coder/websocket/wsjson"
+	"github.com/taylansoylu/tahtapilot/internal/protocol"
+)
+
+type controllerConn struct {
+	socket *websocket.Conn
+	board  string
+	lease  string
+}
+
+func (c *controllerConn) send(ctx context.Context, value any) error {
+	return wsjson.Write(ctx, c.socket, value)
+}
+
+type controllerPending struct {
+	conn    *controllerConn
+	expires time.Time
+}
+
+// controllerHub routes board replies to the originating phone and board state
+// only to the current lease holder. It holds no SQL transaction while sending.
+type controllerHub struct {
+	mu      sync.Mutex
+	server  *Server
+	active  map[string]*controllerConn
+	pending map[string]map[string]controllerPending
+}
+
+func newControllerHub(s *Server) *controllerHub {
+	return &controllerHub{
+		server:  s,
+		active:  make(map[string]*controllerConn),
+		pending: make(map[string]map[string]controllerPending),
+	}
+}
+
+func (h *controllerHub) attach(c *controllerConn) {
+	h.mu.Lock()
+	old := h.active[c.board]
+	h.active[c.board] = c
+	h.mu.Unlock()
+	if old != nil && old != c {
+		go func() {
+			ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+			defer cancel()
+			_ = old.send(ctx, map[string]any{"t": "replaced"})
+			_ = old.socket.Close(websocket.StatusCode(4409), "replaced")
+		}()
+	}
+}
+
+func (h *controllerHub) detach(c *controllerConn) {
+	h.mu.Lock()
+	if h.active[c.board] == c {
+		delete(h.active, c.board)
+	}
+	h.mu.Unlock()
+}
+
+func (h *controllerHub) track(c *controllerConn, id string) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if h.pending[c.board] == nil {
+		h.pending[c.board] = make(map[string]controllerPending)
+	}
+	now := h.server.now()
+	for key, entry := range h.pending[c.board] {
+		if !entry.expires.After(now) {
+			delete(h.pending[c.board], key)
+		}
+	}
+	h.pending[c.board][id] = controllerPending{conn: c, expires: now.Add(2 * time.Minute)}
+}
+
+func (h *controllerHub) untrack(c *controllerConn, id string) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if entry, ok := h.pending[c.board][id]; ok && entry.conn == c {
+		delete(h.pending[c.board], id)
+	}
+}
+
+func (h *controllerHub) Publish(board string, envs []json.RawMessage) {
+	for _, raw := range envs {
+		env, err := protocol.Decode(raw)
+		if err != nil {
+			continue
+		}
+		var target *controllerConn
+		h.mu.Lock()
+		switch env.Kind {
+		case protocol.KindAck:
+			if item, ok := h.pending[board][env.ID]; ok && item.expires.After(h.server.now()) {
+				target = item.conn
+			}
+		case protocol.KindState:
+			target = h.active[board]
+		}
+		h.mu.Unlock()
+		if target == nil {
+			continue
+		}
+		if env.Kind == protocol.KindState && !h.server.controllerLeaseActive(context.Background(), target.board, target.lease) {
+			continue
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+		_ = target.send(ctx, map[string]any{"t": "out", "env": raw})
+		cancel()
+	}
+}

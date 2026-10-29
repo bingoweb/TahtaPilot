@@ -49,15 +49,19 @@ func TestHealthz(t *testing.T) {
 	}
 }
 
-func TestPhaseOneEndpointsAreExplicitlyUnimplemented(t *testing.T) {
+func TestControllerRequiresUpgrade(t *testing.T) {
 	ts := newTestServer(t)
 	res, err := http.Get(ts.URL + "/v1/controller/ws")
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer res.Body.Close()
-	if res.StatusCode != http.StatusNotImplemented {
-		t.Fatalf("status = %d, want 501 until Faz 1", res.StatusCode)
+	var body map[string]string
+	if err := json.NewDecoder(res.Body).Decode(&body); err != nil {
+		t.Fatal(err)
+	}
+	if res.StatusCode != http.StatusUpgradeRequired || body["error"] != "websocket upgrade required" {
+		t.Fatalf("status = %d, response = %v", res.StatusCode, body)
 	}
 }
 
