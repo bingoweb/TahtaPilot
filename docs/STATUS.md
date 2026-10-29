@@ -31,20 +31,21 @@
 - [x] **D7** — DONE by Claude (denetim 2026-10-29): reddedilen kabuk geri çekilerek yeniden bağlanır (Rust `attempt` ilk satırda sıfırlanır).
 - [x] **D8** — DONE by Claude (denetim 2026-10-29): daemon niyeti yalnız kabuk `hello` gönderdikten sonra iletir; `TestIPCForwardIntentWaitsForHello`.
 - [x] **1.7a** — Sunucu imzalı davet üretimi eklendi; testler, yarış testi, Linux vet ve tam kapı geçti.
-- [?] **1.7b** — Daemon ↔ sahne davet çerçeveleri. Claude 1.9b ile yazacak; ajan atlar.
-- [?] **1.7c** — Sahne QR kartı. Claude yazacak; ajan atlar.
 - [x] **1.8a** — Eşleştirme onayı sözleşmesi ve reducer eklendi; testler ve tam kapı geçti.
 - [x] **1.8b** — Sunucu eşleştirme uçları eklendi; testler, yarış testi, Linux vet ve tam kapı geçti.
 - [x] **1.8c** — Tahtanın kararı için IPC çerçevesi ve imzalı sunucu çağrısı eklendi; testler, yarış testi, Linux vet ve tam kapı geçti.
-- [?] **1.8d** — Telefon eşleştirme ekranı. Claude yazacak; ajan atlar.
-- [?] **1.8e** — Sahne onay kartı görünümü. Claude yazacak; ajan atlar.
-- [?] **1.9** — Lease. Claude kesin kodla yeniden yazacak (P-5); ajan atlar.
-- [ ] **1.9b** — Daemon taşıyıcı döngüsü: sunucu ↔ kabuk (yöntem kartı; lease denetimi 1.9'da).
-- [?] **1.10** — Telefon WebSocket ve CloudLink. Claude kesin kodla yeniden yazacak (P-5); ajan atlar.
-- [?] **1.11** — Kumanda arayüzü (Faz 1 kapsamı). Claude kesin kodla yeniden yazacak (P-5); ajan atlar.
-- [?] **1.12** — Sahne arayüzü (Faz 1 kapsamı). Claude kesin kodla yeniden yazacak (P-5); ajan atlar.
-- [?] **1.13** — Paketleme. Claude tema ve `loginctl` saha notunu ekleyecek (P-2); ajan atlar.
-- [?] **1.14** — Uçtan uca ve yük testi. Önceki kartlara bağlı; Claude yazacak; ajan atlar.
+- [ ] **1.9b** — Daemon taşıyıcı döngüsü: sunucu ↔ kabuk (lease denetimi 1.9'da).
+- [ ] **1.9** — Lease: tek sahip cihaz, kalp atışı, devir, tahtadan düşürme.
+- [ ] **1.10a** — Sunucu: telefon WebSocket'i, meydan okuma, lease ve yönlendirme (+ SPA sunumu).
+- [ ] **1.10b** — Telefon: cihaz anahtarı ve CloudLink.
+- [ ] **1.8d** — Telefon: eşleştirme ekranları.
+- [ ] **1.7b** — Daemon ↔ sahne: davet isteği ve sahiplik bilgisi.
+- [ ] **1.7c** — Sahne: QR kartı.
+- [ ] **1.8e** — Sahne: onay kartı.
+- [ ] **1.11** — Kumanda arayüzü (Faz 1 kapsamı).
+- [ ] **1.12** — Sahne arayüzü (Faz 1 kapsamı).
+- [ ] **1.13** — Paketleme: tek `.deb`, tema ve saha doğrulaması.
+- [ ] **1.14** — Uçtan uca ve yük testi.
 - ⛔ **Kapı 1** — kullanıcı onayı olmadan Faz 2 başlamaz.
 
 ## Kullanıcı kuyruğu (ajan yapamaz; ajan hazırlar ve hatırlatır)
@@ -74,6 +75,10 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-10-29 — Faz 1 kuyruğu baştan yazıldı (Claude, kullanıcı isteği)
+- Kullanıcı kararı: TahtaPilot Classroom/Talvora ile birebir aynı yöntemle çalışır. AGENTS.md EXECUTION MANDATE Classroom metnine eşitlendi (6: birebir bloklar ve düzyazı kartlar; destek değişiklikleri; sıralama önerisi yok; 9–10c tasarımda sıfır serbestlik). Önceki 6b/6c "yöntem kartı / önce Claude dener" kuralları kaldırıldı.
+- ROADMAP'e "Faz 1 — Genel kabul kuralları" eklendi; kalan bütün Faz 1 kartları (1.7b, 1.7c, 1.8d, 1.8e, 1.9, 1.10a, 1.10b, 1.11–1.14) yazıldı ve kuyruk bağımlılık sırasıyla açıldı. Ajan kartları "devam et" ile sırayla yapar; Claude birkaç commit'te bir denetler.
 
 ### 2026-10-29 — Denetim: audit/2026-10-29-05..daa4952, 1 commit — TEMİZ (Claude)
 - 1.8c (ChatGPT kodu): kilitsiz, hata sayacına dokunmayan, D6 imzalı ve kararla tutarlılık denetimli `DecidePairing`; sahne kararı yalnız başarılı tahta dokunuşundan sonra gönderiyor; tablo testleri tüm durumları ve yolu kapsıyor; tek iç yardımcı Günlük'te. Tam kapı, `-race ./internal/...`, Linux vet geçti.

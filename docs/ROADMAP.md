@@ -19,8 +19,6 @@ Aktif faz ve sıradaki adım `docs/STATUS.md`'dedir.
 
 **Yeni dosya satır sonu (P-1 kararı, tüm kartlar):** Repo LF'dir (`.gitattributes`, `.editorconfig`). Talvora'da yeni dosya yalnız `talvora_apply_patch` Talvora biçimindeki `*** Add File: <yol>` bloğuyla oluşturulur ve başlığın **hemen altındaki satır** `*** Newline: lf` olur (içerik `+` satırlarından önce). Birleşik diff (`--- /dev/null`) ile yeni dosya oluşturma. `*** Newline:` yalnız Add File bloğunda geçerlidir; `*** Update File:` bloğunda yazılmaz — güncelleme mevcut dosyanın satır sonunu korur. Her yeni dosyadan sonra `talvora_read_source` ile `newline=lf` doğrulanır; yine `crlf` görünürse dosya silinir, öneri yazılır. `gofmt -w` veya başka bir biçimlendiriciyle dosya yeniden yazmak yasaktır.
 
-**Yöntem kartı (kullanıcı kararı 2026-10-29, AGENTS.md 6b/6c):** Claude kodun tamamını yazmaz; her kart **nereye** (dosya, fonksiyon/tip, yeniden kullanılacak yardımcı), **nasıl** (numaralı adımlar, sıra, kilit/işlem, doğrulama), gözlemlenebilir **her değeri** (dışa açık ad/imza, HTTP kodu/gövde, hata, log, zaman aşımı, sınır, dosya adı/biçimi, Türkçe metin), **Yapma** listesini, kritik yerlerde **Örnek kod**u ve **Kabul**de her testin adını/girdisini/beklenenini verir. Kodu ve testleri ajan yazar; gözlemlenemeyen ayrıntılar dışında serbest seçim yoktur, boşluk öneridir. Claude yöntemi kart yazmadan önce kopya depoda dener.
-
 Adım şablonu: **Dosyalar** (dokunulacak yerler) · **Yap** · **Yapma** · **Varlıklar** (`packages/assets`'ten kullanılacaklar) · **Kabul**.
 
 İşaretler: `[ ]` yapılacak · `[x]` yapıldı · `[~]` kullanıcı/saha doğrulaması bekliyor.
@@ -139,6 +137,18 @@ Saha sonuçları gelene kadar ajan boş kalmasın diye **yalnız** Faz 1'in saha
 
 **Amaç:** Öğretmen telefonu (mobil veri) MEB ağındaki tahtayı 40 dakikalık ders boyunca kopmadan yönetir ve tahtanın durumunu canlı görür.
 **Ön koşul:** Kapı 0 geçti.
+
+### Faz 1 — Genel kabul kuralları (her kart, Classroom/Talvora düzeni)
+Kartlar burada tekrar edilmeyen şu ortak kurallara uyar; kartın kendi metni bunlarla çelişirse kart geçerlidir.
+- **Sıra:** STATUS "Ajan kuyruğu"ndaki ilk `[ ]` kart; bir mesajda tek kart; bitince dur ve rapor ver. Kuyruk baştan yazılıdır; her kartın ardından denetim beklenmez. Claude belli aralıklarla birden çok commit'i birlikte denetler; düzeltmeler `D<n>` kartı olarak kuyruğun **en üstüne** girer.
+- **Önce test:** kartın Kabul'ündeki testler adlarıyla önce yazılır ve kırmızı görülür, sonra kod.
+- **Kapı:** tam `check.mjs` son satırı `Hepsi geçti.`; Go değişikliği varsa `go test -race -count=1` (kartın paketleri) ve Linux `go vet` (CGO_ENABLED=0). Rust değişikliği varsa Windows `cargo check` yeterlidir; Linux Rust derlemesini Claude denetimde yapar.
+- **Değerler:** kartta yazan her gözlemlenebilir değer (ad, imza, HTTP kodu, hata/log metni, süre, sınır, dosya adı/izni, çerçeve alanı, Türkçe metin) birebir; örnek kod blokları birebir. Kartta olmayan gözlemlenebilir şey → öneri (AGENTS.md 6–7).
+- **Türkçe metin:** kullanıcıya görünen her metin `packages/theme/src/strings.ts`'e kartta yazılan anahtar ve metinle eklenir; bileşenlerde sabit metin yok.
+- **Görsel (AGENTS.md 9–10c):** yalnız `packages/assets` (ASSETS.md'deki yerinde) ve `packages/theme` belirteçleri (D10). Yeni CSS sınıfları uygulamanın mevcut CSS dosyasına, mevcut önekle (`k-` kumanda, `s-`/`h-` sahne).
+- **Güvenlik:** imza, tekrar önbelleği, hız sınırı, doğrulama, eş politikası asla gevşetilmez. Anahtar, jeton, davet, `pairingId`, zarf içeriği loglanmaz.
+- **Kayıt:** STATUS kuyruk satırı `[x]` + tek cümle kanıt, Günlük en üste ≤ 8 satır ve `Doldurulan boşluklar: <küçük tasarım boşlukları ya da yok>`, ROADMAP'te kart başlığına ` [x]` ve altına `- **Kanıt:** …`. Her biri **ayrı küçük** `talvora_apply_patch` çağrısı; kayıt yaması reddedilirse doğrulanmış kod geri alınmaz, reddedilen madde "Claude için bulgular"a yazılır (P-3 kararı).
+- **Görsel kontrol:** Kabul'ü ekran gerektiren kartlarda otomatik kısımlar bitince kart `[~] görsel kontrol bekliyor (Claude)` olur; saha gerektirenler `[~]` + "Kullanıcı kuyruğu" satırı.
 
 ### Adım 1.1 — Sunucu veri katmanı [x]
 - **Dosyalar:** `internal/server/store/` (yeni), `internal/server/store/migrations/*.sql`
@@ -1855,11 +1865,32 @@ Saha sonuçları gelene kadar ajan boş kalmasın diye **yalnız** Faz 1'in saha
 
 - **Kanıt:** Testler, yarış testi, Linux vet ve tam kapı geçti.
 
-### Adım 1.7b — Daemon ↔ sahne davet çerçeveleri
-- **Durum:** Claude 1.9b ile birlikte tam kodla yazacak (P-5). Ajan atlar.
+### Adım 1.7b — Daemon ↔ sahne: davet isteği ve sahiplik bilgisi
+- **Neden:** QR kartı (1.7c) davet adresini daemon'dan alır; tahta sahibi yokken QR kendiliğinden görünür (UX §2 `idle`).
+- **Oku:** 1.7a uç sözleşmesi, `internal/board/pairing.go`, `link.go`, `ipc.go`, `apps/sahne/src/ipcLink.ts`.
+- **Dosyalar:** `internal/board/invite.go` (yeni), `internal/board/invite_test.go` (yeni), `internal/board/ipc.go`, `internal/board/ipc_snapshot_test.go` veya yeni `ipc_paired_test.go`, `internal/board/link.go`, `internal/board/link_test.go`, `apps/sahne/src/ipcLink.ts`, `apps/sahne/src/ipcLink.test.ts`, `docs/PROTOCOL.md` (§8).
+- **Kararlar (birebir):**
+  - `type Invite struct { URL string; ExpiresAt int64 }`; `func (l *LongPoll) Invite(ctx context.Context) (Invite, error)`: imzalı gövdesiz `POST /v1/board/invite`; yalnız imzalı 200; gövde bilinmeyen alansız `{"invite","url","expiresAt"}`; `invite` 22 karakter deseni; `url` `https://` ile başlamalı ve `"/e/" + invite` ile bitmeli; aksi `ErrPollStatus`. Gövde sınırı 1024 bayt.
+  - `Frame` alanları: `URL string \`json:"url,omitempty"\`` (invite), `ExpiresAt int64 \`json:"expiresAt,omitempty"\`` (invite), `Paired *bool \`json:"paired,omitempty"\`` (welcome).
+  - Kabuk → hizmet `{"t":"invite-request"}` → `link` ayrı goroutine'de `Invite` (tek deneme) → hizmet → kabuk `{"t":"invite","url":…,"expiresAt":…}`; hata → `{"t":"invite-error"}`; kayıttan önce → `invite-error`.
+  - Sahiplik: `IPCServer.MarkPaired() error` — `<StateDir>/owner.json` içeriği tam `{"paired":true}\n`, `identity.WriteFileAtomic`, 0600; sonra bağlı kabuğa yeni `welcome`. `welcome` her zaman `paired` taşır (`owner.json` varsa `true`, yoksa `false`; `StateDir` boşsa alan yok). `link.decide` `"approved"` alınca `MarkPaired`'ı çağırır (`shell` arayüzüne eklenir).
+  - Sahne `ipcLink.ts`: `inviteRequestFrame()` → tam `{"t":"invite-request"}`; `Inbound`'a `{ t: 'invite'; url: string; expiresAt: number }` ve `{ t: 'invite-error' }`; `welcome`'a `paired: boolean | null` (alan yoksa `null`).
+- **Yapma:** davet adresini loglamak; daveti diske yazmak; QR çizmek (1.7c).
+- **Kabul:** `invite_test.go` `TestInvite` (tablo: geçerli imzalı → URL; imzasız → `ErrServerSignature`; `url` `http://` → `ErrPollStatus`; `url` farklı jeton → `ErrPollStatus`; 401 → `ErrPollStatus`); `TestMarkPairedWelcome` (dosya içeriği ve izni Linux'ta 0600, ardından gelen `welcome.paired == true`, yeni bağlantıda da `true`); `link_test.go` `TestLinkInviteFrames` (başarı → `invite`, hata → `invite-error`, onaylanan karar → `MarkPaired` bir kez); `ipcLink.test.ts` yeni çerçeveler.
 
-### Adım 1.7c — Sahne QR kartı
-- **Durum:** Claude 1.7b ile birlikte yazacak (`uqr`, `strings.ts` metinleri, D10 yerleşimi). Ajan atlar.
+### Adım 1.7c — Sahne: QR kartı
+- **Neden:** Sahibi olmayan tahta veya "Telefon ekle" seçildiğinde öğretmen telefonla okutacağı kodu görür (UX §2).
+- **Oku:** UX §2, ASSETS.md (ikon `qr`, `kapat`; animasyon `tp-fade-in`), 1.7b çerçeveleri.
+- **Dosyalar:** `apps/sahne/package.json` + `pnpm-lock.yaml` (`uqr` **0.1.2**, §3 izinli, yalnız `apps/sahne`), `apps/sahne/src/QrCard.tsx` (yeni), `apps/sahne/src/qrModel.ts` (yeni), `apps/sahne/src/qrModel.test.ts` (yeni), `apps/sahne/src/StageWindow.tsx`, `apps/sahne/src/bridge.ts`, `apps/sahne/src/app.css`, `packages/theme/src/strings.ts`.
+- **Kararlar (birebir):**
+  - Ne zaman: (a) son `welcome.paired === false` **ve** sahne `idle` ve onay kartı yok; veya (b) tutamaç menüsünden `tp://pairing-qr` olayı (1.12 "Telefon ekle") — bu durumda kart 3 dk açık kalır ya da kapat düğmesiyle kapanır. (a)'da kapat düğmesi yoktur.
+  - İstek: kart görünür olunca hemen ve görünür kaldıkça her **55 sn**'de `inviteRequestFrame()`; son `invite` URL'si gösterilir. `invite-error` veya 10 sn'de yanıt yok → kart içinde `pairing.qrError` "Kod alınamadı. İnternet bağlantısını kontrol et." (istek 55 sn düzeninde sürer).
+  - Çizim: `import { encode } from 'uqr'`; `encode(url, { ecc: 'M', border: 2 })` matrisini tek `<svg viewBox="0 0 size size">` içinde siyah `<rect>`'lerle çiz (`shape-rendering="crispEdges"`), beyaz zemin. `dangerouslySetInnerHTML` yok. QR kenarı **min(36vh, 420px)**.
+  - Kart: ekranın ortasında, `--tp-surface` zemin, `--tp-radius`, iç boşluk 32 px; üstte `qr` ikonu 48 px + başlık `pairing.qrTitle` "Telefonla bağlan" (≥ 40 px), QR, altında `pairing.qrHint` "Telefon kamerasıyla okut. Kod her dakika yenilenir." (≥ 32 px). (b)'de sağ üstte `kapat` ikonlu düğme 64 × 64.
+  - `StageWindow`: kart görünürken pencere görünür ve dokunma alır (`isVisible`/`needsInput` buna göre). `qrModel.ts` saf fonksiyon: `qrVisible({ paired, sceneKind, approval, manualUntil, now })`.
+- **Yapma:** QR'ı telefon önizlemesinde göstermek; davet URL'sini başka yere yazmak; yeni görsel.
+- **Kabul:** `qrModel.test.ts`: `paired false + idle → visible`, `paired true → hidden unless manual`, `approval shown → hidden`, `manual expires after 3 min`, `attention scene → hidden even if unpaired`; `uqr` `encode` çıktısı ile çizilen `rect` sayısı matristeki dolu hücre sayısına eşit. Görsel → `[~] görsel kontrol bekliyor (Claude)`.
+
 ### Adım 1.8a — Sözleşme ve reducer: tahtada eşleştirme onayı [x]
 - **P-5/1.8 kararı (2026-10-29):** Eski 1.8 dörde bölündü: **1.8a** sözleşme + reducer (bu kart), **1.8b** sunucu (`pair/redeem` + 410, `pair/status`, tahtanın imzalı kararı), **1.8c** sahne onay kartı ve kararın daemon'a iletilmesi, **1.8d** telefon eşleştirme ekranı. 1.8b–1.8d'yi Claude yöntem kartı olarak sırayla yazacak; ajan atlar.
 - **Neden:** İlk kez görülen cihaz yalnız tahtada fiziksel onayla sahip cihaz olur (ADR 0005, SECURITY §2). Bekleyen onay tahtanın durumudur; telefon kendini asla onaylayamaz.
@@ -2014,17 +2045,51 @@ Saha sonuçları gelene kadar ajan boş kalmasın diye **yalnız** Faz 1'in saha
 - **Kayıt (ayrı küçük yamalar):** STATUS: `- [x] **1.8c** — Tahtanın kararı için IPC çerçevesi ve imzalı sunucu çağrısı eklendi; testler, yarış testi, Linux vet ve tam kapı geçti.` · Günlük: `### <tarih> — 1.8c tamamlandı (ChatGPT/Talvora)` + kısa kanıt + `Doldurulan boşluklar: …` · Başlığa ` [x]` ve `- **Kanıt:** …`. Kayıt yaması reddedilirse kod geri alınmaz.
 - **Kanıt:** İki Go kabul testi ve sahne IPC testi geçti; Go yarış testi, Linux vet ve tam kalite kapısı `Hepsi geçti.` sonucunu verdi.
 
-### Adım 1.8d — Telefon: eşleştirme ekranı (P-256 anahtar, redeem, bekleme)
-- **Durum:** Claude yazacak. Ajan atlar.
-### Adım 1.8e — Sahne: onay kartı görünümü
-- **Durum:** Claude yazacak (`eslestirme-onay` illüstrasyonu, `onay`/`kapat` ikonları, `tp-check-draw`, `strings.ts` metinleri, D10). Ajan atlar.
+### Adım 1.8d — Telefon: eşleştirme ekranları
+- **Neden:** İlk kurulumda öğretmen tahtadaki QR'ı okutur, adını girer, tahtada onaylanınca Canlı sekmesine geçer (SECURITY §2, UX §3). Günlük açılışta QR yoktur.
+- **Oku:** UX §3, ASSETS.md (illüstrasyonlar `eslestirme-qr`, `eslestirme-onay`, `hosgeldin`; ikon `tahta`, `telefon`, `uyari`; animasyon `tp-scene-enter`, `tp-spin`), 1.8b uçları, 1.10b `deviceKey.ts`.
+- **Dosyalar:** `apps/kumanda/src/pairing/Pairing.tsx` (yeni), `apps/kumanda/src/pairing/pairingApi.ts` (yeni), `apps/kumanda/src/pairing/pairingApi.test.ts` (yeni), `apps/kumanda/src/main.tsx`, `apps/kumanda/src/app.css`, `packages/theme/src/strings.ts`.
+- **Kararlar (birebir):**
+  - Eşleşme kaydı: `localStorage['tp.paired'] = '1'` yalnız `approved` sonrası. Yoksa `main.tsx` `App` yerine `Pairing`'i çizer; varsa `App` + `CloudLink`.
+  - Giriş: adres `/e/<invite>` (22 karakter) ise davet var. Yoksa ekran **A** (yalnız bilgi).
+  - Ekranlar (her biri `tp-scene-enter`, ortada illüstrasyon 160 × 160, altında başlık ve açıklama, birincil düğme alt %40'ta):
+    - **A — davet yok:** `eslestirme-qr`; `pairing.scanTitle` "Tahtadaki kodu okut"; `pairing.scanHint` "Tahtanın kenarındaki menüden “Telefon ekle”ye dokun, çıkan kodu telefonun kamerasıyla okut."
+    - **B — ad:** `eslestirme-qr`; `pairing.nameTitle` "Bu telefona bir ad ver"; metin kutusu (etiket `pairing.nameLabel` "Tahtada görünecek ad", en çok 40 karakter, varsayılan boş); düğme `pairing.connect` "Bağlan" (ad boşken devre dışı). Gönderimde `redeem`.
+    - **C — onay bekleniyor:** `eslestirme-onay`; `pairing.waitTitle` "Tahtada “Onayla”ya dokun"; `pairing.waitHint` "Onay 5 dakika içinde verilmezse yeniden başla."; `yukleniyor` ikonu `tp-spin`. Her 2 sn `GET /v1/pair/status/{id}`.
+    - **D — bitti:** `hosgeldin`; `pairing.doneTitle` "Hazır!"; düğme `pairing.start` "Başla" → `tp.paired` yazılır, adres `/`'e çevrilir (`history.replaceState`), `App` açılır.
+    - **Hata:** `uyari` ikonu ve tek satır: 410 → `pairing.inviteGone` "Bu kodun süresi geçmiş. Tahtada yeni kodu okut."; `rejected` → `pairing.rejected` "Tahtada reddedildi. Tekrar denemek için yeni kodu okut."; `expired` → `pairing.expired` "Onay süresi doldu. Tahtada yeni kodu okut."; 429 → `pairing.rateLimited` "Çok fazla deneme. Bir dakika sonra tekrar dene."; ağ hatası → `connection.offline`. Hata ekranı A'ya döner (davet artık kullanılmış sayılır).
+  - `pairingApi.ts`: `redeem(invite, name, keys)` → `POST /v1/pair/redeem` gövde `{invite, devicePublicKey, deviceName}`; `pairingStatus(id)`. Dönen tip `{ kind: 'ok', pairingId, status } | { kind: 'gone' | 'rate' | 'bad' | 'network' }`.
+- **Yapma:** onayı telefonda vermek; davet jetonunu saklamak; kodla eşleştirme (Faz dışı); yeni görsel.
+- **Kabul:** `pairingApi.test.ts` (sahte `fetch`): `redeem maps 200/410/429/400/network`, `status maps pending/approved/rejected/expired`. Görsel: 320 ve 390 px genişlikte A–D ve bir hata ekranı → `[~] görsel kontrol bekliyor (Claude)`.
 
-### Adım 1.9 — Lease
-- **Dosyalar:** `internal/server/lease.go`, `internal/board/lease.go`
-- **Yap:** Yalnız sahip cihaza; tek sahip; 30 sn kalp atışı, 2 dk sessizlikte düş; yeni sahip cihaz bağlanınca eskisi düşer ve bilgilendirilir. Lease değişimi tahtaya `system.controller` niyeti olarak gider. `lease.end` (tahtadan veya telefondan) sunucuda lease'i kapatır.
-- **Yapma:** Lease'i zamanla (ders sonu) bitirmek (ADR 0005).
-- **Varlıklar:** ikon `telefon`; animasyon `tp-badge-connect`.
-- **Kabul:** Tablo testleri: kalp atışı, zaman aşımı, devir, tahtadan düşürme.
+### Adım 1.8e — Sahne: onay kartı
+- **Neden:** `BoardState.approval` doluyken öğretmen tahtada "Onayla" veya "Reddet"e dokunur (1.8a niyeti, 1.8c iletimi).
+- **Oku:** ASSETS.md (`eslestirme-onay`, `onay`, `kapat`, `tp-check-draw`, `tp-fade-in`), UX §2.
+- **Dosyalar:** `apps/sahne/src/ApprovalCard.tsx` (yeni), `apps/sahne/src/StageWindow.tsx`, `apps/sahne/src/app.css`, `packages/theme/src/strings.ts`.
+- **Kararlar (birebir):** yalnız tahtada (`StageWindow`), `ScenePresenter`'da **değil** (telefon önizlemesinde görünmez). Ortada kart (`--tp-surface`, `--tp-radius`, 32 px iç boşluk), `eslestirme-onay` 220 px, başlık `approval.title(name)` → `` `“${name}” bağlanmak istiyor` `` (≥ 40 px), açıklama `approval.hint` "Bu telefonu tahtanın sahibi olarak tanımak için Onayla'ya dokun." (≥ 32 px), iki düğme 64 px yüksekliğinde: birincil `onay` ikonu + `approval.accept` "Onayla", ikincil `kapat` ikonu + `approval.reject` "Reddet". Dokunuş → `dispatch('approval.decide', { pairingId, accept })`. Kabulde düğmede `tp-check-draw` bir kez oynar. Onay kartı QR kartından ve diğer sahnelerden **önce** gelir (üstte).
+- **Yapma:** zaman sayacı göstermek; telefon adını kısaltmak dışında değiştirmek (CSS ile tek satır, `text-overflow: ellipsis`); yeni görsel.
+- **Kabul:** `npm` testi gerekmez (saf mantık yok); tsc + tam kapı; görsel → `[~] görsel kontrol bekliyor (Claude)`.
+
+### Adım 1.9 — Lease: tek sahip cihaz, kalp atışı, devir, düşürme
+- **Neden:** Kontrol hakkı yalnız tahtanın sahip cihazındadır, aynı anda tektir ve zamanla bitmez (ADR 0005, SECURITY §4). Rozet `BoardState.controller` ile her an görünür; tahtadan dokunarak düşürülür.
+- **Oku:** ADR 0005, `docs/SECURITY.md` §4, `internal/server/store/migrations/0001_init.sql` (`leases`, `devices`), `internal/server/pair.go` (rastgele jeton, işlem deseni), `internal/server/queue.go` (`Enqueue`), `internal/board/pairing.go` (`DecidePairing` deseni), `internal/board/link.go`, `apps/sahne/src/StageWindow.tsx` (`dispatch`).
+- **Dosyalar:** `internal/server/lease.go` (yeni), `internal/server/lease_test.go` (yeni), `internal/server/server.go`, `cmd/tahtapilot-server/main.go`, `internal/board/lease.go` (yeni), `internal/board/lease_test.go` (yeni), `internal/board/link.go`, `internal/board/link_test.go`, `apps/sahne/src/ipcLink.ts`, `apps/sahne/src/ipcLink.test.ts`, `apps/sahne/src/StageWindow.tsx`, `docs/PROTOCOL.md` (§8, §9), `docs/SECURITY.md` (§4).
+- **Kararlar (birebir):**
+  - Sabitler (`lease.go`): `LeaseHeartbeat = 30 * time.Second`, `LeaseTimeout = 2 * time.Minute`, `LeaseSweepInterval = 15 * time.Second`. Bitiş nedenleri (`leases.end_reason`): `"replaced"`, `"timeout"`, `"phone"`, `"board"`.
+  - `func (s *Server) AcquireLease(ctx context.Context, board, deviceID string) (leaseID string, err error)`: tek işlem — cihaz bu tahtada etkin değilse (`devices.revoked_at IS NULL` değil/yok) `ErrDeviceUnknown = errors.New("device not approved for board")`; etkin lease varsa `ended_at = now, end_reason = 'replaced'`; yeni satır (`id` = 16 rastgele bayt base64url, `granted_at = last_heartbeat_at = now`). Commit'ten **sonra** tahta kuyruğuna `system.controller` `{name: <devices.name>, since: <now UTC, time.RFC3339>}`.
+  - `func (s *Server) Heartbeat(ctx context.Context, leaseID string) bool` — yalnız `ended_at IS NULL` ise `last_heartbeat_at = now`; etkilenen satır 1 ise `true`.
+  - `func (s *Server) EndLease(ctx context.Context, leaseID, reason string) bool` — yalnız açıksa kapatır. Kapattıysa ve neden `"phone"` **değilse** tahta kuyruğuna `system.controller` `{name: null}` (telefonun `lease.end` niyeti zaten tahtaya gider, 1.10a).
+  - `func (s *Server) RunLeaseSweeper(ctx context.Context)`: her `LeaseSweepInterval`'da `last_heartbeat_at < now − 120` olan açık lease'leri `EndLease(…, "timeout")`. `cmd/tahtapilot-server/main.go` `ListenAndServe` goroutine'inden önce `go app.RunLeaseSweeper(ctx)`.
+  - Tahtadan düşürme: imzalı `POST /v1/board/lease/end` (gövdesiz, gövde varsa 400 `{"error":"bad_request"}`) → tahtanın açık lease'i `EndLease(…, "board")`; açık lease yoksa da başarı. Yanıt **204, D6 imzalı** (`writeSigned`, gövdesiz). Rota `withBoardAuth` ile `pairing/decide`'ın altına.
+  - Tahta tarafı: `func (l *LongPoll) EndLease(ctx context.Context) error` — `DecidePairing`'in deseni; yalnız imzalı 204 başarı; diğer durumlar `ErrPollStatus` (+ HTTP kodu) veya `ErrServerSignature`. Yeni IPC çerçevesi kabuk → hizmet `{"t":"release"}`; `link.OnShellFrame` onu ayrı goroutine'de `EndLease` ile en çok 3 deneme (`PollRetryDelay`), kayıttan önce Warn `"lease release before enrollment dropped"`, başarısızlıkta Warn `"lease release not delivered"`.
+  - Sahne: `export function releaseFrame(): string` → tam `{"t":"release"}`. `StageWindow.dispatch` yalnız `type === 'lease.end' && out.ack.ok` ise (yerel dokunuş) `state`'ten sonra `releaseFrame()` gönderir.
+- **Yap (sıra):** 1) testler; 2) sunucu `lease.go` + rota + `main.go`; 3) `board/lease.go` + `link.go` `release` dalı (`carrier` arayüzüne `EndLease` eklenir; sahte carrier güncellenir); 4) sahne çerçevesi; 5) belgeler: PROTOCOL §9'a `lease/end`, §8 tablosuna `release`; SECURITY §4'e sabitler ve "devir ilkini `replaced` ile kapatır, ilk cihaz 1.10a'da bilgilendirilir".
+- **Yapma:** lease'i ders/zil ile bitirmek; sahip olmayan cihaza lease; WebSocket (1.10a); `system.controller`'ı işlem içinde kuyruğa yazmak (`SetMaxOpenConns(1)`); lease kimliğini loglamak.
+- **Kabul:**
+  - `lease_test.go`: `TestAcquireLeaseQueuesController` (kuyrukta `system.controller` `name` cihaz adı, `since` RFC3339), `TestAcquireLeaseReplacesPrevious` (ilk lease `replaced`, tek açık lease — `leases_active_board` dizini), `TestAcquireLeaseRejectsUnknownDevice` (iptal edilmiş cihaz dahil → `ErrDeviceUnknown`), `TestHeartbeatAndTimeout` (saat 119 sn → açık; 121 sn + süpürme → `timeout` ve kuyrukta `{name:null}`), `TestEndLeaseReasons` (`phone` → kuyruğa null yazılmaz; `board` → yazılır; ikinci `EndLease` `false`), `TestBoardLeaseEnd` (imzalı 204 + D6 imza; gövdeli 400; imzasız 401).
+  - `internal/board/lease_test.go`: `TestEndLease` (tablo: imzalı 204 → nil; imzasız 204 → `ErrServerSignature`; 503 → `ErrPollStatus`; yol `/v1/board/lease/end`).
+  - `link_test.go`: `TestLinkReleaseRetries` (başarı 1 çağrı, üç hata 3 çağrı, kayıttan önce düşer).
+  - `ipcLink.test.ts`: `releaseFrame()` tam `{"t":"release"}`.
 
 ### Adım 1.9b — Daemon taşıyıcı döngüsü (sunucu ↔ kabuk)
 - **Neden:** 1.4 (long-poll), 1.5 (IPC), 1.6 (kabuk köprüsü) ve 1.8c (karar) parçaları hazır ama birbirine bağlı değil. Bu kart daemon'da sunucudan gelen niyetleri kabuğa, kabuğun `ack`/`state` çıktısını ve onay kararlarını sunucuya taşır. **Lease denetimi bu kartta yok** (1.9); sunucu, telefonun `system.*` niyeti göndermesini 1.10'da reddeder.
@@ -2098,38 +2163,93 @@ Saha sonuçları gelene kadar ajan boş kalmasın diye **yalnız** Faz 1'in saha
   - Claude bu yöntemi kopya depoda denedi: beş link testi, uçtan uca test, `-race -count=3`, Linux vet ve tam kapı geçti. (Denemede bulunan iki tuzak örnek koddadır: taşmada yanlış silme ve 64 KiB'yi aşan parti.)
 
 - **Kayıt (ayrı küçük yamalar):** STATUS: `- [x] **1.9b** — Daemon taşıyıcı döngüsü eklendi; testler, yarış testi, Linux vet ve tam kapı geçti.` · Günlük: `### <tarih> — 1.9b tamamlandı (ChatGPT/Talvora)` + kısa kanıt + `Doldurulan boşluklar: …` · Başlığa ` [x]` ve `- **Kanıt:** …`. Kayıt yaması reddedilirse kod geri alınmaz.
-### Adım 1.10 — Telefon WebSocket ve CloudLink
-- **Dosyalar:** `internal/server/controller_ws.go` (`github.com/coder/websocket`), `apps/kumanda/src/link/CloudLink.ts`
-- **Yap:** Bağlanınca sunucu challenge gönderir, telefon cihaz anahtarıyla imzalar. Niyet → lease kontrolü → tahta kuyruğu. Ack gönderene, state lease sahibine. Telefon: onaylanmamış niyetleri **aynı id** ile yeniden gönder; `rev` boşluğunda `sync`; durum göstergesi (`board-online` / `board-waiting` / `offline`).
-- **Yapma:** Telefon tarafında reducer çalıştırmak (DemoLink yalnız DEV).
-- **Kabul:** Sunucu yeniden başlatılsa da telefon 5 sn içinde döner, kayıp niyet yok.
+### Adım 1.10a — Sunucu: telefon WebSocket'i, meydan okuma, lease ve yönlendirme
+- **Neden:** Telefon mobil veriyle buluta bağlanır (D9); cihaz anahtarıyla kimliğini kanıtlar, lease alır, niyetleri tahta kuyruğuna yazar, tahtanın `ack`/`state` çıktısını alır (PROTOCOL §7, SECURITY §2 "Her gün").
+- **Oku:** `docs/PROTOCOL.md` §2, §6, §7, `docs/SECURITY.md` §2, §4, `internal/server/queue.go` (`eventSink`), `internal/server/lease.go` (1.9), `internal/server/pair.go`, `internal/server/probe.go`.
+- **Dosyalar:** `go.mod`, `go.sum` (`github.com/coder/websocket v1.8.15` — §3 izinli), `internal/server/controller.go` (yeni), `internal/server/controller_test.go` (yeni), `internal/server/hub.go` (yeni), `internal/server/server.go`, `internal/server/server_test.go` (kasıtlı: 501 yoklaması kaldırılır, aşağıda), `docs/PROTOCOL.md` (§7.2 yeni).
+- **Kararlar (birebir) — `GET /v1/controller/ws`, metin çerçeveli JSON, her çerçeve tek nesne, en çok 16 KiB (`conn.SetReadLimit(16 * 1024)`):**
+  1. Kabul: `websocket.Accept(w, r, &websocket.AcceptOptions{})` (köken denetimi kütüphanenin varsayılanı; `InsecureSkipVerify` **yok**). Kabulden sonra sunucu → `{"t":"challenge","nonce":"<32 rastgele bayt base64url>","serverTime":<Unix ms>}`.
+  2. Telefon 10 sn içinde → `{"t":"auth","devicePublicKey":"<65 bayt P-256 base64url>","signature":"<64 bayt r‖s base64url>"}`. İmzalanan metin: `"tahtapilot-controller-v1\n" + nonce`, ECDSA P-256 + SHA-256 (WebCrypto biçimi: r‖s, DER değil). Doğrulama: `ecdsa.Verify(pub, sha256(msg), r, s)`; açık anahtar `ecdh.P256().NewPublicKey` ile denetlenir, sonra `ecdsa.PublicKey`'e çevrilir.
+  3. Cihaz bulma: `devices` içinde `public_key = ? AND revoked_at IS NULL`, birden çoksa `approved_at` en yeni. Yok/imza yanlış → kapanış kodu **4401** neden `"unauthorized"`. Var → `AcquireLease(board, deviceID)` → `{"t":"ready","boardName":"<boards.name>","deviceName":"<devices.name>"}`, ardından tahta kuyruğuna `{"v":1,"kind":"sync"}` (tahta tam durumu yollar).
+  4. Telefon → `{"t":"intent","env":<zarf>}`: `protocol.Decode` geçmeli ve `kind == intent`; `type` **`system.` ile başlıyorsa veya `approval.decide` ise** → telefona `{"t":"out","env":<ack ok:false code:"forbidden">}`, kuyruğa yazılmaz (1.9b kaynak kuralının güvencesi). Lease artık açık değilse → `code:"lease_invalid"`. Aksi halde `env.Lease = leaseID` yazılıp `Enqueue`; `ErrQueueFull` → `code:"shell_offline"`. `type == "lease.end"` ise önce `EndLease(…, "phone")`, sonra yine kuyruğa yazılır. Gönderilen niyet kimliği 2 dk boyunca bu bağlantıya bağlanır (ack yönlendirmesi).
+  5. Telefon → `{"t":"sync"}` → kuyruğa `{"v":1,"kind":"sync"}`. Telefon → `{"t":"ping"}` → `Heartbeat`; `false` dönerse 4409 `"replaced"` ile kapat; aksi halde `{"t":"pong"}`. Okuma zaman aşımı 70 sn (sessiz bağlantı kapanır). Bilinmeyen `t` → yok sayılır.
+  6. Tahta durumu: bağlantı açıkken her 10 sn'de `boards.last_seen_at`'a bak; `now − last_seen_at ≤ 60` → çevrimiçi. Değişince ve `ready`'den hemen sonra `{"t":"board","online":true|false}`.
+  7. Yönlendirme (`hub.go`, `eventSink` uygular; `New` içinde `events: hub`): tahtadan gelen `ack` → o niyeti gönderen bağlantıya; `state` → tahtanın **açık lease sahibi** bağlantısına; ikisi de `{"t":"out","env":<zarf>}`. Bağlantı yoksa atılır.
+  8. Devir: aynı tahtada yeni bağlantı lease alınca eski bağlantıya `{"t":"replaced"}` gönderilir ve 4409 ile kapatılır. Bağlantı kapanınca lease **kapatılmaz** (telefon geri gelince yeniden alır; 2 dk süpürme düşürür).
+  9. Sunucu SPA'yı da sunar (`server.go` TODO'su): `cfg.WebDir` boş değilse `GET /` ve tanınmayan `GET` yolları `WebDir/index.html` (dosya varsa doğrudan dosya, `http.FileServer` + yol temizliği), `/v1/` ve `/healthz` hariç. `WebDir` boşsa değişiklik yok.
+- **Yap (sıra):** testler → bağımlılık (`go get github.com/coder/websocket@v1.8.15`, `go mod tidy`) → `hub.go` → `controller.go` → rota ve SPA → `server_test.go`: `TestPhaseOneEndpointsAreExplicitlyUnimplemented` artık 501 dönen uç kalmadığı için **`TestControllerRequiresUpgrade`** olarak yeniden adlandırılır ve düz `GET /v1/controller/ws` → 426 `{"error":"websocket upgrade required"}` bekler (işleyici `Upgrade` başlığı `websocket` değilse `websocket.Accept`'ten önce bunu yazar, `probe.go`'daki gibi) → PROTOCOL §7.2 (bu karttaki 1–9 maddeleri).
+- **Örnek kod (imza doğrulama, birebir mantık):**
+  ```go
+  sum := sha256.Sum256([]byte("tahtapilot-controller-v1\n" + nonce))
+  if len(sig) != 64 { return errUnauthorized }
+  r, s := new(big.Int).SetBytes(sig[:32]), new(big.Int).SetBytes(sig[32:])
+  if !ecdsa.Verify(pub, sum[:], r, s) { return errUnauthorized }
+  ```
+- **Yapma:** telefon için reducer veya durum saklamak; `system.*`/`approval.decide` niyetini kuyruğa yazmak; nonce'u yeniden kullanmak; `InsecureSkipVerify`; sunucuda zarf içeriği loglamak; hız sınırını kaldırmak (kayıt/eşleştirme sınırları aynen).
+- **Kabul (`controller_test.go`, `httptest.NewServer` + `websocket.Dial`):** `TestControllerAuthAndLease` (geçerli imza → `ready`, açık lease, kuyrukta `system.controller` ve `sync`), `TestControllerRejectsBadAuth` (yanlış imza, bilinmeyen cihaz, iptal edilmiş cihaz, 10 sn'de auth yok → 4401), `TestControllerIntentRouting` (niyet kuyruğa `lease` alanıyla; tahta `ack`'i yalnız gönderene, `state` yalnız lease sahibine), `TestControllerForbidsSystemIntents` (`system.controller`, `system.approval`, `approval.decide` → `forbidden`, kuyruk boş), `TestControllerReplacedAndPing` (ikinci cihaz bağlanınca ilkine `replaced` + 4409; `ping` → `pong` ve `last_heartbeat_at` ilerler), `TestControllerBoardOnline` (`last_seen_at` 30 sn önce → `online:true`, 90 sn önce → `false`), `TestSPAFallback` (`WebDir` geçici klasör: `/` ve `/e/abc` → `index.html`; `/v1/nope` → 404). `go test -race` server temiz.
+
+### Adım 1.10b — Telefon: cihaz anahtarı ve CloudLink
+- **Neden:** Kumanda'nın tek yolu `BoardLink`; `CloudLink` 1.10a WebSocket'ini konuşur. Anahtar cihazdan çıkmaz (SECURITY §2).
+- **Oku:** `apps/kumanda/src/link/*`, PROTOCOL §6, §7.2 (1.10a), SECURITY §2.
+- **Dosyalar:** `apps/kumanda/src/link/deviceKey.ts` (yeni), `apps/kumanda/src/link/CloudLink.ts`, `apps/kumanda/src/link/BoardLink.ts`, `apps/kumanda/src/link/cloudLink.test.ts` (yeni), `apps/kumanda/package.json` (yalnız `"test": "vitest run --passWithNoTests"` betiği, sahne ile aynı), `packages/theme/src/strings.ts`.
+- **Kararlar (birebir):**
+  - `deviceKey.ts`: IndexedDB veritabanı `tahtapilot`, sürüm 1, nesne deposu `keys`, anahtar `device`. `export async function deviceKey(): Promise<CryptoKeyPair>` — varsa okur, yoksa `crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign', 'verify'])` ve saklar. `export async function publicKeyBase64(keys): Promise<string>` → `exportKey('raw', keys.publicKey)` (65 bayt) padding'siz base64url. `export async function signChallenge(keys, nonce): Promise<string>` → `sign({ name: 'ECDSA', hash: 'SHA-256' }, privateKey, utf8("tahtapilot-controller-v1\n" + nonce))` sonucu (64 bayt) base64url.
+  - `CloudLink(url: string)` — `url` = `` `${location.origin.replace(/^http/, 'ws')}/v1/controller/ws` `` (main.tsx verir). Durumlar: bağlanırken `connecting`; `ready` + `board.online:true` → `board-online`; `ready` + `false` → `board-waiting`; bağlantı yok → `offline`.
+  - `send(type, args)`: zarf `{v:1, kind:'intent', id:newIntentId(), baseRev:<son state.rev ya da 0>, type, args}`; bekleyenler `Map<id, …>`; `{"t":"intent","env":…}`. Aynı `id`'li `ack` gelince çöz. 10 sn'de ack yoksa `Error(strings.connection.noAck)` ile reddet ama niyeti bekleyenlerden **silme**; yeniden bağlanınca bekleyen her niyet **aynı id** ile yeniden gönderilir (en çok 2 dk yaşındakiler).
+  - Durum: `{"t":"out"}` içindeki `state` `snapshot` → doğrudan; `patch` → `rev` tam `önceki+1` ise `applyPatch` (`@tahtapilot/core`), değilse `{"t":"sync"}` gönder ve snapshot bekle.
+  - Kalp atışı: `ready`'den sonra her 25 sn `{"t":"ping"}`. Yeniden bağlanma gecikmesi 1, 2, 4, 8, 10, 10… sn, ±%20; `replaced` gelirse **yeniden bağlanma** (durum `offline`, `onReplaced` geri çağrısı). `clockOffsetMs()` = `challenge.serverTime − Date.now()` (alındığı an).
+  - `BoardLink`'e isteğe bağlı `onReplaced?(cb: () => void): void` eklenir (DemoLink boş bırakır).
+  - Yeni metinler (`strings.connection`): `noAck: 'Tahta yanıt vermedi. Bağlantıyı kontrol edip tekrar dene.'`, `replaced: 'Kontrol başka bir cihaza geçti.'`.
+- **Yapma:** reducer çalıştırmak (yalnız `applyPatch`); anahtarı dışa aktarılabilir yapmak; `localStorage`'a anahtar yazmak; iyimser güncelleme (yalnız PROTOCOL §6 izinlileri, bu kartta hiçbiri).
+- **Kabul (`cloudLink.test.ts`, vitest; sahte `WebSocket` sınıfı ve sahte `deviceKey`):** `auth sends key and signature`, `resends unacked intents with the same id after reconnect`, `applies consecutive patches and asks for sync on a gap`, `maps board online/offline to link status`, `does not reconnect after replaced`, `rejects with noAck after 10 s but keeps the intent pending` (sahte zamanlayıcılar).
 
 ### Adım 1.11 — Kumanda arayüzü (Faz 1 kapsamı)
-- **Oku:** `docs/UX.md` §3, `docs/VISUAL.md`, `packages/assets/ASSETS.md`
-- **Dosyalar:** `apps/kumanda/src/**`
-- **Yap:** İlk açılış eşleştirme ekranları; Canlı sekmesinde sayaç halkası (`tp-ring`) ve bağlama göre kontroller; Araçlar ızgarası; hata durumları; ack başarısında kısa onay işareti.
-- **Yapma:** Yeni ikon/illüstrasyon çizmek; UI kütüphanesi eklemek; Çanta sekmesini açmak (Faz 2).
-- **Varlıklar:** ikonlar `dikkat`, `sayac`, `arti-dakika`, `duraklat`, `devam`, `kapat`, `bulut`, `cevrimdisi`, `yukleniyor`, `onay`, `uyari`; illüstrasyonlar `tahta-kapali`, `internet-yok`, `sure-doldu`; animasyonlar `tp-press`, `tp-ring`, `tp-check-draw`, `tp-spin`, `tp-scene-enter`.
-- **Kabul:** 320 px ve 390 px genişlikte Playwright ekran görüntüleri `tools/screenshots/`'a; tüm metinler `strings.ts`'ten.
+- **Neden:** Telefon günlük kullanımda doğrudan Canlı sekmesinde açılır; durum, hata ve bağlantı her an anlaşılır (UX §3). Mevcut `App.tsx` iskeleti varlıksız ve geri bildirimsizdir.
+- **Oku:** UX §3, `docs/VISUAL.md`, ASSETS.md, `apps/kumanda/src/App.tsx`, `app.css`, 1.10b `CloudLink`.
+- **Dosyalar:** `apps/kumanda/src/App.tsx`, `apps/kumanda/src/app.css`, `apps/kumanda/src/main.tsx`, `apps/kumanda/src/feedback.ts` (yeni), `apps/kumanda/src/feedback.test.ts` (yeni), `packages/theme/src/strings.ts`.
+- **Kararlar (birebir):**
+  1. **Başlık:** solda `tahta` ikonu 24 px + `boardName` (CloudLink `ready`'den; yoksa `strings.app.name`); sağda bağlantı göstergesi: `board-online` → `bulut` ikonu + `connection.boardOnline`, `--tp-good`; `board-waiting` → `bulut` + `connection.boardWaiting`, `--tp-warn`; `offline` → `cevrimdisi` + `connection.offline`, `--tp-ink-muted`; `connecting` → `yukleniyor` (`tp-spin`) + `connection.connecting` "Bağlanıyor…".
+  2. **Canlı sekmesi:** önizleme üstte; kontroller ekranın **alt %40**'ında, her düğme yüksekliği `var(--tp-touch-phone)`, `tp-press`. Sayaç açıkken önizlemenin altında `tp-ring` halkası (`--progress` = kalan/toplam), içinde kalan süre `mm:ss`. Düğmeler ikonlu: duraklat `duraklat`, devam `devam`, +1 dk `arti-dakika`, kapat `kapat`, derse dön `dikkat`.
+  3. **Durum ekranları (Canlı):** `offline` → `internet-yok` illüstrasyonu 160 px + `connection.offline` + `connection.offlineHint` "Telefonun internetini kontrol et; bağlanınca kendiliğinden devam eder."; `board-waiting` → `tahta-kapali` + `connection.shellOffline`; sayaç `done` → önizlemenin yanında `sure-doldu` 96 px + `timer.done`.
+  4. **Geri bildirim (`feedback.ts`, saf):** `ack.ok` → ilgili düğmede `onay` ikonu `tp-check-draw` ile 900 ms; hata → alt kısımda `uyari` ikonu + metin satırı 4 sn. Hata metni eşlemesi `ackMessage(code)`: `shell_offline` → `connection.shellOffline`, `lease_invalid` → `connection.replaced`, `forbidden` → `errors.forbidden` "Bu işlem buradan yapılamaz.", `rate_limited` → `errors.rateLimited` "Biraz yavaşla, bir saniye sonra tekrar dene.", diğer → `errors.generic` "İşlem tamamlanamadı. Tekrar dene."; `noAck` hatası → `connection.noAck`. Sunucu/kod metni **asla** kullanıcıya gösterilmez (mevcut `ack.message ?? ack.code` kaldırılır).
+  5. **Araçlar sekmesi:** mevcut ızgara korunur; ikonlar `dikkat`, `sayac`; sayaç seçenekleri 1, 3, 5, 10 dk (`tools.timerQuick(m)`).
+  6. **Çanta sekmesi:** devre dışı kalır (Faz 2).
+  7. **main.tsx:** eşleşmişse `new CloudLink(<1.10b url>)`; `DemoLink` yalnız `import.meta.env.DEV && ?demo`.
+- **Yapma:** yeni ikon/illüstrasyon/animasyon; UI kütüphanesi; telefon tarafında reducer; iyimser durum değişikliği.
+- **Kabul:** `feedback.test.ts`: `ackMessage maps every code`, `noAck maps to connection.noAck`, `never returns server text`. Görsel: Canlı (boşta, dikkat, sayaç çalışıyor/duraklatıldı/bitti), Araçlar, offline, board-waiting — 320 ve 390 px → `[~] görsel kontrol bekliyor (Claude)`.
 
 ### Adım 1.12 — Sahne arayüzü (Faz 1 kapsamı)
-- **Dosyalar:** `apps/sahne/src/**`
-- **Yap:** Tutamaç (`tutamac` ikonu, açılışta `tp-handle-hint`), yay menüsü (`tp-arc-item`), kontrol rozeti, Dikkat ve Sayaç sahneleri (`tp-attention-*`, `tp-ring`, `tp-timer-done`).
-- **Yapma:** Yönetim paneli benzeri tam ekran pencere; sabit okul adı.
-- **Kabul [~]:** Gerçek tahtada 4 m mesafeden okunabilirlik (kullanıcı fotoğrafı).
+- **Neden:** Tahtada öğretmenin aracı yalnız kenar tutamacı ve yay menüsüdür; sahneler 4 m'den okunur (UX §1–2).
+- **Oku:** UX §2, `docs/VISUAL.md`, ASSETS.md, `apps/sahne/src/HandleWindow.tsx`, `StageWindow.tsx`, `packages/scenes/src/ScenePresenter.tsx`, `scenes.css`.
+- **Dosyalar:** `apps/sahne/src/HandleWindow.tsx`, `apps/sahne/src/StageWindow.tsx`, `apps/sahne/src/bridge.ts`, `apps/sahne/src/app.css`, `packages/scenes/src/ScenePresenter.tsx`, `packages/scenes/src/scenes.css`, `packages/theme/src/strings.ts`, `docs/UX.md` (§2 rozet satırı).
+- **Kararlar (birebir):**
+  1. **Tutamaç (kapalı, 48 × 160):** `tutamac` ikonu 32 px ortada; kabuk açılışında bir kez `tp-handle-hint`. Lease varken alt uçta nokta `tp-badge-connect` (mevcut `h-handle__dot`).
+  2. **Yay menüsü (açık, 320 × 420):** en çok 6 öğe, her biri `tp-arc-item` ve `--i` sırası, yükseklik `var(--tp-touch)`, ikon 32 px + metin ≥ 24 px: sırayla `dikkat` + `tools.attention`; `sayac` + `tools.timerQuick(5)`; (dikkat açıksa) `dikkat` + `tools.backToLesson`; (sayaç varsa) `kapat` + `tools.timerClear`; `qr` + `edge.addPhone` "Telefon ekle" → `emitTo('stage', 'tp://pairing-qr')` (yeni sabit `EVT_PAIRING_QR` `bridge.ts`'te); en altta `kapat` + `edge.close` "Kapat". 5 sn dokunulmazsa kapanır (mevcut).
+  3. **Rozet:** UX'teki "sol alt köşe" kararı değişir: rozet **tutamaç menüsünün en üstünde** kalır (sahne penceresi boşta tıklama geçirgendir, köşe rozeti dokunma alamaz). `telefon` ikonu + `badge.connected(name)`; dokununca menü içinde onay satırı `badge.disconnectConfirm` + iki düğme `badge.disconnect` "Bağlantıyı kes" / `badge.keep` "Vazgeç"; onayda `lease.end`. UX.md §2 "Kontrol rozeti" satırı bu metinle güncellenir.
+  4. **Sahneler (`ScenePresenter`, tahta + önizleme):** Dikkat → kök `tp-scene-enter`, işaret `tp-attention-mark`, mesaj `tp-attention-message`, mesaj ≥ ekran yüksekliğinin %8'i (`cqmin` ile). Sayaç → `tp-ring` halkası, rakamlar ≥ %25 yükseklik (UX §2), sıfıra ulaşınca rakamlarda bir kez `tp-timer-done`. Geçişler ≤ 200 ms (`--tp-motion`).
+  5. Okul adı/logo yalnız tema paketinden (`theme.shortMark`); sabit metin yok.
+- **Yapma:** tam ekran yönetim penceresi; yanıp sönen öğe; yeni görsel; sahne durumu `StageWindow` dışında tutmak.
+- **Kabul:** mevcut testler + tam kapı; görsel → `[~] görsel kontrol bekliyor (Claude)`; saha: 4 m'den okunabilirlik → `[~]` + "Kullanıcı kuyruğu" satırı (1.13 paketiyle birlikte).
 
-### Adım 1.13 — Paketleme
-- **Oku:** `packaging/debian/README.md`
-- **Dosyalar:** `packaging/debian/build.sh`, `packaging/debian/smoke.sh`
-- **Yap:** Debian 12 Docker'da tek `tahtapilot_<sürüm>_amd64.deb`: `tahtapilotd`, `tahtapilot-sahne`, `tp-netprobe`, birimler, desktop dosyası, `board.env` conffile. Temiz container'da kurulum + `tahtapilotd --version` + birim dosyası denetimi.
-- **Yapma:** Snap/Flatpak/AppImage; paket içine gizli anahtar.
-- **Kabul:** smoke betiği geçer.
-- **Claude notu (P-2, 2026-10-28):** Bu kart başlamadan Claude şunları ekleyecek: tema dosyasının kurulum yeri ve `welcome.theme` gönderimi; saha merkezinde gerçek ETAP'ta `ActiveSessionPolicy` (`loginctl`, `DynamicUser=yes` hizmetinden) doğrulaması.
+### Adım 1.13 — Paketleme: tek `.deb`, tema ve saha doğrulaması
+- **Neden:** Öğretmen tek dosya kurar; hizmet, kabuk, `tp-netprobe`, birimler ve tema birlikte gelir (§3 Sistem, packaging/debian/README).
+- **Oku:** `packaging/debian/README.md`, `tools/etap-spike/build-sahne.sh` (Docker deseni), `apps/sahne/src-tauri/tauri.conf.json` (`bundle.linux.deb.files`, `beforeBundleCommand`), `packaging/debian/*`.
+- **Dosyalar:** `packaging/debian/build.sh` (yeni), `packaging/debian/smoke.sh` (yeni), `packaging/debian/README.md`, `packaging/debian/postinst`, `apps/sahne/src-tauri/tauri.conf.json` (yalnız `bundle.linux.deb` alanları), `internal/config/config.go` + test (`TP_THEME_FILE`), `internal/board/ipc.go` + test (`welcome.theme`), `apps/sahne/src/main.tsx`, `apps/sahne/src/ipcLink.ts` + test.
+- **Kararlar (birebir):**
+  1. **Yöntem:** Tauri deb paketleyicisi kullanılır; Go ikilileri ve birimler `bundle.linux.deb.files` ile pakete girer: `/opt/tahtapilot/bin/tahtapilotd`, `/opt/tahtapilot/bin/tp-netprobe`, `/lib/systemd/system/tahtapilotd.service`, `/etc/xdg/autostart/tahtapilot-sahne.desktop`, `/usr/share/applications/tahtapilot-sahne.desktop`, `/usr/share/tahtapilot/theme.json`, `/etc/tahtapilot/board.env` (mevcut). `postInstallScript` = `packaging/debian/postinst`. Paket adının `tahtapilot` olması Tauri'de mümkün değilse öneri yaz (adı değiştirmek için başka araç ekleme).
+  2. **build.sh:** `build-sahne.sh` ile aynı container (`node:26.11.1-bookworm-slim`), aynı önbellek birimi. Sıra: `server-key.mjs --check` → `CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags "-X …/internal/version.Version=<sürüm>"` ile `cmd/tahtapilotd` ve `cmd/tp-netprobe` → tema kopyası `packages/theme/themes/${TP_THEME:-sahin-sevin}.json` → `tauri build --bundles deb -- --locked` → tek `.deb` `dist/packages/`'a. Go sürümü container'a `go.mod`'daki sürümle kurulur.
+  3. **Tema:** `config.Board.ThemeFile` (`TP_THEME_FILE`, varsayılan `/usr/share/tahtapilot/theme.json`). `IPCServer` `welcome`'a `theme` ekler: dosya ≤ 32 KiB, tek JSON nesnesi; okunamaz/bozuk → alan yok + Warn `"theme file ignored"`. Sahne `main.tsx`: ilk `welcome.theme` `parseTheme` geçerse `applyTheme` + o temayla yeniden çizim; geçmezse `defaultTheme` kalır.
+  4. **smoke.sh:** temiz `debian:12` container'da `apt-get install ./<deb>` → dosyalar yerinde ve izinler (`tahtapilotd` 0755), `tahtapilotd --version` sürümü basar, `systemd-analyze verify /lib/systemd/system/tahtapilotd.service` (paket `systemd` kurulu), `/etc/tahtapilot/board.env` içinde `TP_SERVER_PUBKEY` dolu. Son satır `SMOKE OK`.
+  5. **Saha:** STATUS "Kullanıcı kuyruğu"na `1.13 saha` satırı: paket gerçek ETAP'a kurulur; açılışta tutamaç görünür, "Telefon ekle" QR'ı gösterir, telefon eşleşir, Dikkat ve Sayaç telefondan çalışır, öğrenci hesabıyla açılan kabuk bağlanamaz (`loginctl` politikası, Kapı 1 madde 4). Sonuç saha merkezinin tek raporuyla gelir (§6.19) — rapor maddeleri bu kartın Kabul'üne eklenir.
+- **Yapma:** Snap/Flatpak/AppImage; pakete özel anahtar, aktivasyon kodu veya gizli bilgi; ikinci bir paket yöneticisi; `postinst`'te ağ erişimi.
+- **Kabul:** `build.sh` ve `smoke.sh` Docker'da geçer (`SMOKE OK`); `config_test`/`ipc` testleri (`TestThemeFileWelcome`: geçerli → `welcome.theme`; 33 KiB ve bozuk → alan yok); `ipcLink.test.ts` `welcome.theme`; tam kapı; saha → `[~]`.
 
 ### Adım 1.14 — Uçtan uca ve yük testi
-- **Dosyalar:** `tools/e2e/` (Node; `tools/fake-daemon` ve gerçek sunucu)
-- **Yap:** 1000 niyet; kopma enjeksiyonu; ack gecikmesi p50/p95 raporu.
-- **Kabul:** Kayıp/çift niyet 0; p95 < 1 sn (yerel ölçüm).
+- **Neden:** Kapı 1 madde 3: telefon → sunucu → tahta → kabuk → sunucu → telefon zincirinde kayıp/çift niyet olmamalı ve ack gecikmesi ölçülmeli.
+- **Oku:** `internal/e2e/longpoll_test.go`, `internal/e2e/daemon_link_test.go` (1.9b), 1.10a sözleşmesi.
+- **Dosyalar:** `internal/e2e/load_test.go` (yeni), `internal/e2e/phone_test.go` (yeni; test yardımcıları: sahte telefon WebSocket istemcisi `coder/websocket` ile, P-256 anahtar, `auth`).
+- **Kararlar (birebir):** gerçek `server.New` (geçici DB, `PollHold` 200 ms) + gerçek `board.Daemon` (`Dev: true`) + sokete bağlı sahte kabuk (her `intent` için hemen `out` `ack` `ok:true` ve `rev` artan) + 1.8b uçlarıyla eşleşmiş sahte telefon. Telefon **1000** `scene.idle` niyetini sırayla gönderir; tahta ↔ sunucu arasında 1.4'teki vekil deseniyle sabit tohumlu ~%10 bağlantı kesintisi. Her niyet için gönderim → ack süresi ölçülür; telefon tarafı yeniden bağlanma ve aynı-id yeniden gönderimini 1.10b mantığıyla yapar (sahte istemci aynı kuralı uygular).
+- **Kabul:** `TestEndToEndThousandIntents`: 1000 niyetin hepsine **tam bir** ack (kabuk her `id`'yi bir kez görür, tekrarlar 1.4 yeniden gönderimi yüzünden gelirse kabuk sayacı yine bir sayar — kabuğun 256'lık defteri gibi `id` kümesi tutulur), < 90 sn; p50 ve p95 `t.Logf` ile yazılır ve `var/e2e/latency.json` (`{"p50Ms":…,"p95Ms":…,"count":1000}`) üretilir; yerelde **p95 < 1000 ms**. `go test -race -count=1 ./internal/e2e/` temiz.
 
 ### Kapı 1
 1. [~] Gerçek tahta + MEB ağı + mobil veri: 40 dakikalık ders kopmadan biter (ya da her kopma 5 sn içinde kendiliğinden döner).
