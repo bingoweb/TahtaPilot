@@ -7,11 +7,14 @@ import (
 	"encoding/json"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/taylansoylu/tahtapilot/internal/protocol"
 	"github.com/taylansoylu/tahtapilot/internal/reqsign"
 )
+
+const StaleIntentAge = 60 * time.Second
 
 func (s *Server) handlePoll(w http.ResponseWriter, r *http.Request) {
 	board := authenticatedBoard(r)
@@ -68,7 +71,7 @@ func (s *Server) handlePoll(w http.ResponseWriter, r *http.Request) {
 // readQueue never keeps rows open after it returns, so the hold does not pin
 // the single database connection.
 func (s *Server) readQueue(ctx context.Context, board string, cursor int64) (protocol.PollResponse, error) {
-	rows, err := s.db.QueryContext(ctx, "SELECT seq, envelope FROM queue WHERE board_id = ? AND seq > ? ORDER BY seq LIMIT ?",
+	rows, err := s.db.QueryContext(ctx, "SELECT seq, envelope, created_at FROM queue WHERE board_id = ? AND seq > ? ORDER BY seq LIMIT ?",
 		board, cursor, protocol.MaxPollEnvelopes)
 	if err != nil {
 		return protocol.PollResponse{}, err
@@ -78,10 +81,19 @@ func (s *Server) readQueue(ctx context.Context, board string, cursor int64) (pro
 	for rows.Next() {
 		var seq int64
 		var env []byte
-		if err := rows.Scan(&seq, &env); err != nil {
+		var createdAt int64
+		if err := rows.Scan(&seq, &env, &createdAt); err != nil {
 			return protocol.PollResponse{}, err
 		}
 		out.Cursor = seq
+		decoded, err := protocol.Decode(env)
+		if err != nil {
+			return protocol.PollResponse{}, err
+		}
+		if s.now().Sub(time.Unix(createdAt, 0)) > StaleIntentAge &&
+			(decoded.Kind == protocol.KindSync || (decoded.Kind == protocol.KindIntent && !strings.HasPrefix(decoded.Type, "system."))) {
+			continue
+		}
 		out.Envelopes = append(out.Envelopes, json.RawMessage(env))
 	}
 	return out, rows.Err()

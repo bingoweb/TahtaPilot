@@ -130,6 +130,14 @@ func (s *Server) controllerIntent(ctx context.Context, c *controllerConn, raw js
 		s.controllerAck(ctx, c, env.ID, protocol.CodeLeaseInvalid)
 		return
 	}
+	online, err := s.controllerBoardOnline(ctx, c.board)
+	if err != nil || !online {
+		if env.Type == "lease.end" {
+			s.EndLease(ctx, c.lease, "phone")
+		}
+		s.controllerAck(ctx, c, env.ID, protocol.CodeShellOffline)
+		return
+	}
 	env.Lease = c.lease
 	payload, err := json.Marshal(env)
 	if err != nil {

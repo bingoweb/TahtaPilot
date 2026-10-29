@@ -134,6 +134,55 @@ func TestLongPollQueueSignatureAndCursor(t *testing.T) {
 	}
 }
 
+func TestPollSkipsStaleControllerIntents(t *testing.T) {
+	s, id, board, clock := authFixture(t)
+	s.cfg.PollHold = 5 * time.Millisecond
+	now := *clock
+	for _, item := range []struct {
+		age time.Duration
+		env protocol.Envelope
+	}{
+		{61 * time.Second, controllerTestIntent("StaleTimerStart01", "timer.start")},
+		{59 * time.Second, controllerTestIntent("FreshTimerStart01", "timer.start")},
+		{2 * time.Hour, controllerTestIntent("SystemApproval01", "system.approval")},
+		{61 * time.Second, protocol.Envelope{V: 1, Kind: protocol.KindSync}},
+	} {
+		*clock = now.Add(-item.age)
+		data, err := json.Marshal(item.env)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := s.Enqueue(context.Background(), board, data); err != nil {
+			t.Fatalf("enqueue %s at age %s: %v", item.env.Type, item.age, err)
+		}
+	}
+	*clock = now
+	w := pollSigned(t, s, id, board, *clock, "GET", "/v1/board/poll?cursor=0", nil)
+	if w.Code != 200 {
+		t.Fatalf("poll status = %d: %s", w.Code, w.Body.String())
+	}
+	verifyPollSigned(t, s, id, board, "GET", "/v1/board/poll?cursor=0", *clock, nil, w)
+	var got protocol.PollResponse
+	if err := json.Unmarshal(w.Body.Bytes(), &got); err != nil || got.Cursor != 4 || len(got.Envelopes) != 2 {
+		t.Fatalf("stale filter = %+v, %v", got, err)
+	}
+	for i, want := range []string{"timer.start", "system.approval"} {
+		env, err := protocol.Decode(got.Envelopes[i])
+		if err != nil || env.Kind != protocol.KindIntent || env.Type != want {
+			t.Fatalf("retained envelope %d = %+v, %v", i, env, err)
+		}
+	}
+	*clock = now.Add(time.Second)
+	ack := pollSigned(t, s, id, board, *clock, "GET", "/v1/board/poll?cursor=4", nil)
+	if ack.Code != 200 {
+		t.Fatalf("ack poll = %d: %s", ack.Code, ack.Body.String())
+	}
+	var remaining int
+	if err := s.db.QueryRow("SELECT COUNT(*) FROM queue WHERE board_id = ?", board).Scan(&remaining); err != nil || remaining != 0 {
+		t.Fatalf("skipped and delivered rows not acknowledged: %d, %v", remaining, err)
+	}
+}
+
 func TestLongPollWakeWithoutHoldingDBConnection(t *testing.T) {
 	s, id, board, clock := authFixture(t)
 	s.cfg.PollHold = 5 * time.Second

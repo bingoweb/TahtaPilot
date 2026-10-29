@@ -225,6 +225,9 @@ func TestControllerIntentRouting(t *testing.T) {
 	f := newControllerTestFixture(t)
 	key := controllerTestKey(t)
 	controllerTestDevice(t, f, key, "Phone")
+	if _, err := f.server.db.Exec("UPDATE boards SET last_seen_at = ? WHERE id = ?", f.clock.Unix(), f.board); err != nil {
+		t.Fatal(err)
+	}
 	c := controllerTestDial(t, f)
 	controllerTestAuth(t, c, key, false)
 	controllerTestReady(t, c)
@@ -256,6 +259,48 @@ func TestControllerIntentRouting(t *testing.T) {
 	f.server.events.Publish(f.board, []json.RawMessage{state})
 	if out := controllerTestOut(t, c); out.Kind != protocol.KindState || out.Rev == nil || *out.Rev != 1 {
 		t.Fatalf("routed state = %+v", out)
+	}
+}
+
+func TestControllerIntentWhileBoardOffline(t *testing.T) {
+	for _, typ := range []string{"timer.start", "lease.end"} {
+		t.Run(typ, func(t *testing.T) {
+			f := newControllerTestFixture(t)
+			key := controllerTestKey(t)
+			controllerTestDevice(t, f, key, "Phone")
+			if _, err := f.server.db.Exec("UPDATE boards SET last_seen_at = ? WHERE id = ?",
+				f.clock.Add(-90*time.Second).Unix(), f.board); err != nil {
+				t.Fatal(err)
+			}
+			c := controllerTestDial(t, f)
+			controllerTestAuth(t, c, key, false)
+			controllerTestReady(t, c)
+			var before int
+			if err := f.server.db.QueryRow("SELECT COUNT(*) FROM queue WHERE board_id = ?", f.board).Scan(&before); err != nil {
+				t.Fatal(err)
+			}
+			id := "OfflineIntent0001"
+			controllerTestSend(t, c, map[string]any{"t": "intent", "env": controllerTestIntent(id, typ)})
+			out := controllerTestOut(t, c)
+			if out.Kind != protocol.KindAck || out.ID != id || out.OK == nil || *out.OK || out.Code != protocol.CodeShellOffline {
+				t.Fatalf("offline ack = %+v", out)
+			}
+			var after int
+			if err := f.server.db.QueryRow("SELECT COUNT(*) FROM queue WHERE board_id = ?", f.board).Scan(&after); err != nil || after != before {
+				t.Fatalf("offline intent queued: before=%d after=%d err=%v", before, after, err)
+			}
+			var active int
+			if err := f.server.db.QueryRow("SELECT COUNT(*) FROM leases WHERE board_id = ? AND ended_at IS NULL", f.board).Scan(&active); err != nil {
+				t.Fatal(err)
+			}
+			wantActive := 1
+			if typ == "lease.end" {
+				wantActive = 0
+			}
+			if active != wantActive {
+				t.Fatalf("active leases after %s = %d, want %d", typ, active, wantActive)
+			}
+		})
 	}
 }
 

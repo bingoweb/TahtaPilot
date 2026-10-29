@@ -50,7 +50,7 @@
 - [x] **D16** — Board `last_seen_at` writes are throttled to at most once per 30 s; red/green fake-clock test, Go race and full gate passed.
 - [x] **1.10a** — Server phone WebSocket, P-256 challenge, device lease, ack/state routing and SPA; Go race, Linux vet, full gate passed. **[~] Visual check pending (Claude).**
 - [x] **D19** — Development-only dependency overrides applied in `pnpm-workspace.yaml`: `undici` 7.30.1 and `fast-uri` 3.1.9; lockfile, contracts and full gate passed. GitHub alert closure pending Claude verification.
-- [ ] **D22** — Stale phone commands never run later (no queueing while the board is offline, 60 s age limit).
+- [x] **D22** — Offline phone commands receive `shell_offline` and are not queued; non-system intents and sync older than 60 s are skipped with cursor advancement. Go race, Linux vet and full gate passed.
 - [ ] **D23** — A sleeping phone gets control back by itself; ending on the board closes with 4410.
 - [ ] **D20** — The audit script checks the Turkish commit style of AGENTS.md §8.
 - [ ] **D24** — The names Taylan, Arya and Melinda in the source, build metadata and release codenames (never in the UI).
@@ -115,6 +115,14 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-10-30 — D22: prevent offline and stale phone commands
+- Red-first `TestControllerIntentWhileBoardOffline`: offline `timer.start` and `lease.end` received no error ack; `TestPollSkipsStaleControllerIntents`: all four envelopes were returned despite two being 61 seconds old.
+- `controllerIntent` now refuses enqueue with `shell_offline` if the board is offline or its status query fails; offline `lease.end` still ends the lease, without queueing.
+- `readQueue` selects `created_at`, skips non-system intents and sync older than 60 seconds, advances the cursor, and preserves all `system.*` intents; queue rows remain for the next poll acknowledgment.
+- Existing `TestControllerIntentRouting` needed an online `last_seen_at` fixture for the newly required status check; no unrelated runtime behavior changed.
+- Both acceptance tests passed. `go test -race -count=1 ./internal/server/`, Linux `go vet ./...` and all eight full-gate checks passed; final line `Hepsi geçti.`
+- `docs/PROTOCOL.md` §7.1 and §7.3 updated. No UI or field verification; next queue item D23.
 
 ### 2026-10-30 — D19: patched development-only dependency versions
 - Red baseline: `pnpm why undici -r` showed `7.29.1` (wrangler -> miniflare); `pnpm why fast-uri -r` showed `3.1.8` (ajv).

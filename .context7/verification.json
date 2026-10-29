@@ -1,15 +1,15 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-10-29T21:16:25Z",
-  "scope": "D19: pnpm 12 workspace overrides and lockfile updates for development-only dependencies",
+  "verifiedAtUtc": "2026-10-29T21:26:20Z",
+  "scope": "D22: Go time.Time.Sub age comparison and strings.HasPrefix for stale board queue envelopes",
   "libraries": [
     {
-      "libraryId": "/pnpm/pnpm.io",
-      "verified": "2026-10-29 D19: Context7 verified pnpm overrides in pnpm-workspace.yaml with package version selectors (for example lodash@<2.1.0 to ^2.1.0) and dependency resolution. https://github.com/pnpm/pnpm.io/blob/main/docs/settings/dependency-resolution.md"
+      "libraryId": "/golang/go",
+      "verified": "2026-10-29 D22: Context7 checked Go time.Time.Sub for age as time.Duration and strings.HasPrefix for system intent identification. Official sources: https://github.com/golang/go/blob/master/src/time/time.go and https://github.com/golang/go/blob/master/src/net/http/servemux121.go"
     }
   ],
   "vendorSources": [
-    "2026-10-29 D19: official pnpm audit documentation shows secure range-based overrides in pnpm-workspace.yaml https://github.com/pnpm/pnpm.io/blob/main/docs/cli/audit.md",
-    "2026-10-29 D19: official pnpm dependency resolution reference https://github.com/pnpm/pnpm.io/blob/main/docs/settings/dependency-resolution.md"
+    "2026-10-29 D22: Go time.Time.Sub implementation https://github.com/golang/go/blob/master/src/time/time.go",
+    "2026-10-29 D22: Go standard-library strings.HasPrefix usage https://github.com/golang/go/blob/master/src/net/http/servemux121.go"
   ]
 }
