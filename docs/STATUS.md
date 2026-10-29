@@ -5,7 +5,7 @@
 ## Şu an
 
 - **Aktif faz:** Faz 1 — Bağlantı ve içerik gönderimi, ilk okul teslimi (Kapı 0 geçti, 2026-10-27, `faz-0-tamam`; eski Faz 2 içerik kartları bu faza alındı, 2026-10-29)
-- **Devam eden:** (yok)
+- **Devam eden:** 1.10a — sunucu WebSocket, doğrulama, lease, yönlendirme ve SPA
 - **Saha teslim standardı:** Tek uygulama, gömülü test dosyaları/hedefler, test düğmeleri, otomatik ortam bilgisi ve tek rapor. Kullanıcıya terminal komutu, ayar alanı veya doldurulacak şablon verilmez; yeni saha testleri de aynı uygulamaya eklenir.
 
 ## Ajan kuyruğu (sırayla, ilk `[ ]` alınır)
@@ -43,9 +43,14 @@
 - [x] **D12** — DONE by Claude (denetim 2026-10-29-10): içerik ölçüm ucunun IP sınırı 12 → 30/dk (iki uç × beş ölçüm × MEB 503 yeniden denemeleri); `TestProbeBlobRateLimited`.
 - [x] **1.16** — Erken saha ölçümü: içerik MEB ağından iniyor mu (probe + tp-netprobe), tahtanın LibreOffice'i Word/PowerPoint'i PDF'e çeviriyor mu, video/ses çözülüyor mu. **[~] gerçek ETAP saha ölçümü bekliyor.**
 - [x] **D13** — Kayıt testlerinin sahte sunucusu daemon'un `poll`/`events` isteklerine sessiz 404 döndürüyor; Windows, Linux vet ve tam kapı geçti.
+- [ ] **D17** — `Get-CodexContext.ps1` also finds `### Step <id>` cards (English cards).
+- [ ] **D14** — Turkish grammar fixes in three field-app strings.
+- [ ] **D15** — Open, bounded board enrollment without a secret activation code (ADR 0011).
+- [ ] **D16** — Write `boards.last_seen_at` at most every 30 s.
 - [ ] **1.10a** — Sunucu: telefon WebSocket'i, meydan okuma, lease ve yönlendirme (+ SPA sunumu).
-- [ ] **1.13** — Paketleme: tek `.deb`, tema ve saha doğrulaması.
+- [ ] **D18** — Cache headers for the phone app (after 1.10a; mobile data).
 - [ ] **1.17** — Otomatik güncelleme aracı: GitHub Releases + imzalı manifest, boşta kurulum, geri dönüş, günlük bağımlılık güncellemesi (ADR 0009).
+- [ ] **1.13** — Paketleme: tek `.deb`, tema ve saha doğrulaması.
 - [ ] **1.18** — Sürüm hattı: `tp-release` imzalama, GitHub Actions yayını, sunucu aynası (ADR 0009).
 - [ ] **1.19** — Tahtada öz-test ve sonucun GitHub commit durumu olarak yazılması (uzaktan test, ADR 0010).
 - [ ] **1.20** — Sunucu da imzalı sürümden kendini günceller (VPS timer, sağlık denetimi, geri dönüş).
@@ -80,6 +85,9 @@
 - [ ] **1.20 VPS** — Sunucu güncelleme aracının bir kerelik kurulumu (`infra/vps/README.md`); kullanıcı ya da kullanıcı izniyle Claude.
 - [ ] **Sınıf tahtası test kanalı** — 1.13/1.17 paketi kurulduktan sonra sınıf tahtasına `tahtapilot-test-kanali` paketi bir kez çift tıklanarak kurulur; tahta açık ve öğretmen oturumu açık bırakılır.
 
+- [ ] **D15 server** — After D15 is deployed: set `TP_ENROLLMENT_MODE=open` and `TP_MAX_BOARDS=200` in `/etc/tahtapilot/server.env` (user, or Claude with permission).
+- [ ] **Release key** — The release signing key is in `C:\Users\tayla\.tahtapilot\` (`release-signing-key.seed.txt` goes into the GitHub secret `TP_RELEASE_SIGNING_KEY`; keep `release-signing-key.pem` as a backup outside the repository). Its public half is `packaging/debian/release-key.pub`.
+
 ## Claude için bulgular
 
 > Ajan kart dışında fark ettiği şeyleri buraya tek satırla yazar (dosya:satır + ne gördü); düzeltmez (AGENTS.md EXECUTION MANDATE kural 2). Claude denetimde işler ve siler.
@@ -100,6 +108,14 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-10-29 — Audit 2026-10-29-12 (Claude): deep audit, language rule, D14–D16, P-9
+- D13 (ChatGPT) correct; GitHub Actions `ci` green on Linux (run 40938181111).
+- Product gap: a fresh board could never enroll (secret activation code, public packages). ADR 0011 + D15: open enrollment with a board cap; per-board spool quota added to 2.2.
+- Efficiency: D16 throttles the per-request `last_seen_at` write. D18 adds cache headers for the phone app after 1.10a (mobile data). 1.20 also ships the phone app bundle with the server.
+- Order fix: 1.17 (update tool) before 1.13 (packaging), since the first package must contain the update tool. Release signing key created by Claude with OpenSSL (public key committed, private key outside the repository).
+- Language rule (user): everything for the agent is English; Turkish only in UI strings and chat. Rules, D14–D16, 1.10a, 1.13, 1.17–1.20 translated; the remaining cards follow.
+- D14: three Turkish grammar errors in field-app strings. P-9 decided (accepted risk, see PROPOSALS).
 
 ### 2026-10-29 — P-9: GitHub Dependabot güvenlik uyarısı Claude'a iletildi
 - GitHub `git push`: `1 vulnerability`, `1 moderate`; `gh api repos/bingoweb/TahtaPilot/dependabot/alerts/1` doğruladı: `glib`, çalışma zamanı, `Cargo.lock`, GHSA-wrw7-89jp-8q8g, sürüm `>=0.15.0, <0.20.0`; düzeltme `0.20.0`.

@@ -22,6 +22,10 @@
 
 ## Açık
 
+(yok)
+
+## Kararlaştırılan
+
 ### P-9 — güvenlik — GitHub Dependabot glib çalışma zamanı açığı
 - Tarih: 2026-10-29, HEAD 6d068a1191dd6d8e5287b3e0513a73d5d9d91b73
 - Kart metni: `docs/STATUS.md` sıradaki kartı 1.10a olarak listeliyor; 1.17'nin konusu `Otomatik güncelleme aracı: GitHub Releases + imzalı manifest, boşta kurulum, geri dönüş, günlük bağımlılık güncellemesi`. Eldeki Rust `glib` açığını gidermek için bir kart yok; AGENTS.md EXECUTION MANDATE kural 3 bağımlılık değiştirmeyi kartla sınırlar.
@@ -31,9 +35,7 @@
   2. Claude, uyumlu çözümün ayrı bir karta ertelenmesini ve geçici riskin nasıl yönetileceğini açıkça kararlaştırsın; mevcut Dependabot uyarısı kapatılmasın/gizlenmesin, 1.17/1.18 tesliminden önce yeniden denetlensin.
 - Diğer kartları engelliyor mu: hayır (1.10a sunucu WebSocket kartı ayrı; ancak saha paketlemesinin güvenlik değerlendirmesinde ele alınmalı).
 - Kısmi iş: geri alındı (evet; kod veya bağımlılık değişikliği yapılmadı, yalnız bu öneri ve kanıt kaydı).
-- Karar (Claude): _bekliyor_
-
-## Kararlaştırılan
+- Decision (Claude, 2026-10-29): **Option 2, accepted risk, alert stays open.** `glib 0.18.5` comes only through Tauri 2.12 → `gtk`/`webkit2gtk` 0.18 (`cargo tree -i glib`); the gtk3 bindings stop at 0.18, so 0.20 needs Tauri to move to gtk4. TahtaPilot's own Rust code does not use `glib::Variant`/`VariantStrIter`. Re-check at every Tauri upgrade and before Kapı 1; do not dismiss or hide the alert. No card.
 
 ### P-8 — 1.10a — PROTOCOL §7.2 bölüm numarası 1.16 ile çakışıyor
 - Tarih: 2026-10-29, HEAD b2a95bf5f5cd3a63bd96c654d909cdea054ad7c8

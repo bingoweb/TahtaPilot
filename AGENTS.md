@@ -6,10 +6,21 @@ Kuralın değişmesi gerekiyorsa önce bir ADR yaz (`docs/adr/`), kullanıcı on
 
 ---
 
-## Language policy
+## Language policy (user decision 2026-10-29)
+
+**Everything between Claude and the implementing agent is English; everything the user reads in chat and everything the product shows is Turkish.**
 
 | What | Language |
 |---|---|
+| Cards (`docs/ROADMAP.md`), STATUS entries, proposals (`docs/PROPOSALS.md`), queue additions, audit notes, this file's governance sections, `docs/CODEX-PROMPT.md`, commit messages | **English** |
+| Code identifiers, comments, log messages, error codes, test names | **English** (§9) |
+| Product text shown on the board or the phone | **Turkish**, only in `packages/theme/src/strings.ts`, copied **character for character** from the card (§7). Correct TDK spelling and grammar is mandatory; never reword a Turkish string yourself — report a doubt as a finding. |
+| **Every reply/report to the user in chat** (Claude and the agent) | **Turkish — always**, with careful grammar |
+| ADRs (`docs/adr/`) and reference docs (ARCHITECTURE, PROTOCOL, SECURITY, UX, VISUAL, CONVENTIONS) | Turkish today; Claude translates reference docs to English step by step. Until then their Turkish text is binding as written. |
+
+Older Turkish cards and log entries stay as history; Claude translates open cards before the agent reaches them.
+
+---|---|
 | Agent-governance sections of this file (the English sections below), the ChatGPT prompt block in `docs/CODEX-PROMPT.md` | English |
 | `docs/STATUS.md`, `docs/ROADMAP.md`, `docs/PROPOSALS.md`, `docs/QUEUE-ADDITIONS.md`, all other `docs/` (§9) | **Turkish** (technical terms may stay English) |
 | **Every reply/report to the user in chat** | **Turkish — always** |
@@ -331,7 +342,7 @@ Bir iş ancak şunların hepsi doğruysa bitmiştir:
 ## 9. Dil kuralları
 
 - Kullanıcıya görünen metin: **Türkçe**.
-- Belgeler (`docs/`): Türkçe; teknik terimler İngilizce kalabilir (lease, intent, reducer).
+- Ajan için yazılan her şey (kartlar, öneriler, STATUS kayıtları, commit mesajları) **İngilizce**; kullanıcıyla konuşma ve ürün arayüzü **Türkçe** (Language policy, 2026-10-29). ADR'ler ve başvuru belgeleri şimdilik Türkçe.
 - Kod: tanımlayıcılar, yorumlar, log mesajları, hata kodları **İngilizce**.
 
 ---
