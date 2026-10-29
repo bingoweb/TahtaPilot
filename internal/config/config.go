@@ -12,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -26,7 +27,9 @@ type Server struct {
 	DBPath         string        // TP_DB
 	PollHold       time.Duration // TP_POLL_HOLD
 	WebDir         string        // TP_WEB_DIR: built apps/kumanda (optional)
-	ActivationCode string        // TP_ACTIVATION_CODE: empty disables enrollment
+	ActivationCode string        // TP_ACTIVATION_CODE: used in code enrollment mode
+	EnrollmentMode string        // TP_ENROLLMENT_MODE: code (default) or open
+	MaxBoards      int           // TP_MAX_BOARDS: maximum total enrolled boards
 }
 
 // Board is the board daemon configuration.
@@ -56,6 +59,14 @@ func LoadServer(get Getenv) (Server, error) {
 	if err != nil || hold < 5*time.Second || hold > 110*time.Second {
 		return Server{}, fmt.Errorf("TP_POLL_HOLD must be a duration between 5s and 110s")
 	}
+	mode := valueOr(get, "TP_ENROLLMENT_MODE", "code")
+	if mode != "code" && mode != "open" {
+		return Server{}, fmt.Errorf("TP_ENROLLMENT_MODE must be code or open")
+	}
+	maxBoards, err := strconv.Atoi(valueOr(get, "TP_MAX_BOARDS", "200"))
+	if err != nil || maxBoards < 1 || maxBoards > 100000 {
+		return Server{}, fmt.Errorf("TP_MAX_BOARDS must be between 1 and 100000")
+	}
 	cfg := Server{
 		Listen:         valueOr(get, "TP_LISTEN", "127.0.0.1:8080"),
 		PublicURL:      valueOr(get, "TP_PUBLIC_URL", "http://127.0.0.1:8080"),
@@ -63,6 +74,8 @@ func LoadServer(get Getenv) (Server, error) {
 		PollHold:       hold,
 		WebDir:         valueOr(get, "TP_WEB_DIR", ""),
 		ActivationCode: valueOr(get, "TP_ACTIVATION_CODE", ""),
+		EnrollmentMode: mode,
+		MaxBoards:      maxBoards,
 	}
 	host, _, err := net.SplitHostPort(cfg.Listen)
 	if err != nil {
@@ -97,7 +110,7 @@ func LoadBoard(get Getenv) (Board, error) {
 		ServerURLs:      urls,
 		StateDir:        stateDir,
 		IPCSocket:       valueOr(get, "TP_IPC_SOCKET", defaultSocket),
-		ActivationCode:  valueOr(get, "TP_ACTIVATION_CODE", ""),
+		ActivationCode:  valueOr(get, "TP_ACTIVATION_CODE", "open"),
 		ServerPublicKey: serverKey,
 		BoardName:       valueOr(get, "TP_BOARD_NAME", "Akıllı Tahta"),
 		Dev:             get("TP_DEV") == "1",

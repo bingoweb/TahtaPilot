@@ -2209,7 +2209,7 @@ These rules apply to every card and are not repeated in the cards; if a card's o
 - **Acceptance:** full gate `Hepsi geçti.`; `git diff` shows only these three lines changed.
 - **Kanıt:** Red-first exact-value check failed for all three old strings; after the literal changes, all three checks passed. Source diff shows only those three values changed; full project gate ended `Hepsi geçti.`. Visual verification pending Claude.
 
-### Audit 2026-10-29-12 — D15: boards enroll without a secret activation code
+### Audit 2026-10-29-12 — D15: boards enroll without a secret activation code [x]
 - **Why:** A freshly installed board cannot enroll: the server requires `TP_ACTIVATION_CODE`, but the package must not carry a secret (releases are public, ADR 0009) and no card delivers the code. Pairing already needs physical presence at the board (QR + approval card), so a secret code adds friction without protecting a teacher. Enrollment becomes open but bounded (ADR 0011).
 - **Read:** ADR 0011, `internal/server/enrollment.go`, `internal/server/enrollment_test.go`, `internal/config/config.go`, `internal/board/enroll.go` (lines 40–80), `packaging/debian/board.env.example`, `docs/SECURITY.md` §3 (enrollment paragraph).
 - **Files (only these):** `internal/config/config.go`, `internal/config/config_test.go`, `internal/server/enrollment.go`, `internal/server/enrollment_test.go`, `packaging/debian/board.env.example`, `infra/vps/server.env.example`, `docs/SECURITY.md`, `docs/PROTOCOL.md` (enrollment paragraph).
@@ -2221,6 +2221,7 @@ These rules apply to every card and are not repeated in the cards; if a card's o
   5. `infra/vps/server.env.example`: add `TP_ENROLLMENT_MODE=open` and `TP_MAX_BOARDS=200` with one comment line `# ADR 0011: kayıt açık, tahta sayısı sınırlı.`
 - **Don't:** remove `code` mode; log the activation code; change the request schema; raise the per-IP limit.
 - **Acceptance:** `enrollment_test.go`: `TestEnrollmentOpenModeIgnoresCode`, `TestEnrollmentOpenModeCap` (cap 2 → third new board 503 `enrollment_full`, re-enrolling an existing key still 200), `TestEnrollmentCodeModeUnchanged`; `config_test.go`: `TestEnrollmentModeAndMaxBoards` (default `code`/200, invalid mode and out-of-range cap rejected). `go test -race ./internal/server/ ./internal/config/`, Linux vet, full gate. The production server switch is a User queue line (`TP_ENROLLMENT_MODE=open` in `/etc/tahtapilot/server.env`).
+- **Kanıt:** Four required acceptance tests went red before implementation and green after; server/config package tests, Go `-race`, Linux `go vet ./...` and the full gate (`Hepsi geçti.`) passed. Configuration and enrollment docs updated. Real server activation is reserved for the User queue; no infrastructure changed.
 
 ### Audit 2026-10-29-12 — D16: write `boards.last_seen_at` at most every 30 s
 - **Why:** Every signed board request (each long-poll and each events batch) writes `last_seen_at` with `synchronous=FULL` through the single SQLite connection. During a lesson that is one disk sync per state change per board. Commercially this caps how many boards one small server carries. Presence only needs 30-second precision (1.10a: online = seen in the last 60 s).

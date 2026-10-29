@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/taylansoylu/tahtapilot/internal/identity"
 	"github.com/taylansoylu/tahtapilot/internal/protocol"
 	"github.com/taylansoylu/tahtapilot/internal/reqsign"
 )
@@ -71,6 +72,113 @@ func TestEnrollmentWorksOverHTTP(t *testing.T) {
 	reply, err := protocol.DecodeEnrollmentResponse(data)
 	if res.StatusCode != 200 || err != nil || reply.BoardID != board {
 		t.Fatalf("HTTP enrollment: status=%d, error=%v", res.StatusCode, err)
+	}
+}
+
+func TestEnrollmentOpenModeIgnoresCode(t *testing.T) {
+	t.Parallel()
+	s, _, _, now := authFixture(t)
+	s.cfg.EnrollmentMode = "open"
+	s.cfg.MaxBoards = 200
+	s.cfg.ActivationCode = ""
+	id, err := identity.Generate(*now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	value := protocol.EnrollmentRequest{ActivationCode: "not-the-server-code", PublicKey: id.PublicKeyBase64(), Name: "New Board"}
+	res := enroll(t, s, value, "203.0.113.41")
+	if res.Code != http.StatusOK {
+		t.Fatalf("open enrollment with unknown code: %d %s", res.Code, res.Body.String())
+	}
+	if _, err := protocol.DecodeEnrollmentResponse(res.Body.Bytes()); err != nil {
+		t.Fatal(err)
+	}
+	value.ActivationCode = ""
+	res = enroll(t, s, value, "203.0.113.42")
+	if res.Code != http.StatusBadRequest {
+		t.Fatalf("open enrollment accepted empty code despite schema: %d", res.Code)
+	}
+}
+
+func TestEnrollmentOpenModeCap(t *testing.T) {
+	t.Parallel()
+	s, first, firstBoard, now := authFixture(t)
+	s.cfg.EnrollmentMode = "open"
+	s.cfg.MaxBoards = 2
+	s.cfg.ActivationCode = ""
+	second, err := identity.Generate(*now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	third, err := identity.Generate(*now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	value := func(key string) protocol.EnrollmentRequest {
+		return protocol.EnrollmentRequest{ActivationCode: "open", PublicKey: key, Name: "Board"}
+	}
+	res := enroll(t, s, value(second.PublicKeyBase64()), "203.0.113.43")
+	if res.Code != http.StatusOK {
+		t.Fatalf("second board enrollment: %d %s", res.Code, res.Body.String())
+	}
+	secondReply, err := protocol.DecodeEnrollmentResponse(res.Body.Bytes())
+	if err != nil {
+		t.Fatal(err)
+	}
+	res = enroll(t, s, value(third.PublicKeyBase64()), "203.0.113.44")
+	if res.Code != http.StatusServiceUnavailable {
+		t.Fatalf("third board expected 503: %d %s", res.Code, res.Body.String())
+	}
+	var errorReply map[string]string
+	if err := json.Unmarshal(res.Body.Bytes(), &errorReply); err != nil || errorReply["error"] != "enrollment_full" {
+		t.Fatalf("third board error: %v, err=%v", errorReply, err)
+	}
+	res = enroll(t, s, value(second.PublicKeyBase64()), "203.0.113.45")
+	if res.Code != http.StatusOK {
+		t.Fatalf("existing key over cap: %d %s", res.Code, res.Body.String())
+	}
+	repeatReply, err := protocol.DecodeEnrollmentResponse(res.Body.Bytes())
+	if err != nil || repeatReply.BoardID != secondReply.BoardID {
+		t.Fatalf("repeat id=%q, err=%v; expected %q", repeatReply.BoardID, err, secondReply.BoardID)
+	}
+	res = enroll(t, s, value(first.PublicKeyBase64()), "203.0.113.46")
+	if res.Code != http.StatusOK {
+		t.Fatalf("initial board over cap: %d %s", res.Code, res.Body.String())
+	}
+	firstReply, err := protocol.DecodeEnrollmentResponse(res.Body.Bytes())
+	if err != nil || firstReply.BoardID != firstBoard {
+		t.Fatalf("initial board changed: id=%q err=%v", firstReply.BoardID, err)
+	}
+	var count int
+	if err := s.db.QueryRow("SELECT COUNT(*) FROM boards").Scan(&count); err != nil || count != 2 {
+		t.Fatalf("board count = %d, err=%v; want 2", count, err)
+	}
+}
+
+func TestEnrollmentCodeModeUnchanged(t *testing.T) {
+	t.Parallel()
+	s, id, _, _ := authFixture(t)
+	if s.cfg.EnrollmentMode != "code" {
+		t.Fatalf("default enrollment mode = %q", s.cfg.EnrollmentMode)
+	}
+	value := protocol.EnrollmentRequest{ActivationCode: "wrong-code", PublicKey: id.PublicKeyBase64(), Name: "Board"}
+	res := enroll(t, s, value, "203.0.113.47")
+	if res.Code != http.StatusUnauthorized {
+		t.Fatalf("wrong code: %d %s", res.Code, res.Body.String())
+	}
+	value.ActivationCode = s.cfg.ActivationCode
+	res = enroll(t, s, value, "203.0.113.48")
+	if res.Code != http.StatusOK {
+		t.Fatalf("correct code: %d %s", res.Code, res.Body.String())
+	}
+	s.cfg.ActivationCode = ""
+	res = enroll(t, s, value, "203.0.113.49")
+	if res.Code != http.StatusServiceUnavailable {
+		t.Fatalf("disabled code mode: %d %s", res.Code, res.Body.String())
+	}
+	var errorReply map[string]string
+	if err := json.Unmarshal(res.Body.Bytes(), &errorReply); err != nil || errorReply["error"] != "enrollment_disabled" {
+		t.Fatalf("disabled code mode error: %v err=%v", errorReply, err)
 	}
 }
 

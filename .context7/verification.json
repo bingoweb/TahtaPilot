@@ -1,14 +1,14 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-10-29T20:08:41Z",
-  "scope": "D14: literal TypeScript object string values for three field-app messages",
+  "verifiedAtUtc": "2026-10-29T20:23:14Z",
+  "scope": "D15: Go database/sql transaction for atomic bounded board enrollment",
   "libraries": [
     {
-      "libraryId": "/microsoft/typescript-website",
-      "verified": "2026-10-29 D14: Context7 checked TypeScript object literal property and string literal rules; all three user-visible values are preserved as single-quoted strings without changing keys. Official source: https://github.com/microsoft/typeScript-website/blob/v2/packages/documentation/copy/en/release-notes/TypeScript%201.6.md"
+      "libraryId": "/golang/go",
+      "verified": "2026-10-29 D15: Context7 confirmed database/sql DB.BeginTx binds one connection to a transaction; Tx.QueryRowContext/ExecContext, Commit and Rollback keep the count-and-insert atomic on the configured single SQLite connection. Source: https://github.com/golang/go/blob/master/src/database/sql/sql.go"
     }
   ],
   "vendorSources": [
-    "2026-10-29 D14: TypeScript object literal property checks and literal values https://www.typescriptlang.org/docs/handbook/2/everyday-types.html"
+    "2026-10-29 D15: Official Go database/sql BeginTx, Tx.Commit and Tx.Rollback documentation https://pkg.go.dev/database/sql#DB.BeginTx"
   ]
 }

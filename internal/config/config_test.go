@@ -75,3 +75,46 @@ func TestServerActivationCode(t *testing.T) {
 		t.Fatal("server activation code was not loaded")
 	}
 }
+
+func TestEnrollmentModeAndMaxBoards(t *testing.T) {
+	cfg, err := LoadServer(env(nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.EnrollmentMode != "code" || cfg.MaxBoards != 200 {
+		t.Fatalf("default enrollment = %q, %d; want code, 200", cfg.EnrollmentMode, cfg.MaxBoards)
+	}
+	for _, tc := range []struct {
+		mode string
+		cap  string
+		want int
+	}{
+		{"open", "2", 2},
+		{"code", "100000", 100000},
+		{"open", "1", 1},
+	} {
+		cfg, err := LoadServer(env(map[string]string{"TP_ENROLLMENT_MODE": tc.mode, "TP_MAX_BOARDS": tc.cap}))
+		if err != nil || cfg.EnrollmentMode != tc.mode || cfg.MaxBoards != tc.want {
+			t.Fatalf("valid mode=%q cap=%q: cfg=%+v err=%v", tc.mode, tc.cap, cfg, err)
+		}
+	}
+	for _, tc := range []struct{ mode, cap string }{
+		{"invalid", "200"},
+		{"OPEN", "200"},
+		{"code", "0"},
+		{"open", "-1"},
+		{"open", "100001"},
+		{"open", "not-a-number"},
+	} {
+		if _, err := LoadServer(env(map[string]string{"TP_ENROLLMENT_MODE": tc.mode, "TP_MAX_BOARDS": tc.cap})); err == nil {
+			t.Fatalf("accepted invalid enrollment settings: mode=%q cap=%q", tc.mode, tc.cap)
+		}
+	}
+	board, err := LoadBoard(env(map[string]string{"TP_SERVER_PUBKEY": configTestServerKey}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if board.ActivationCode != "open" {
+		t.Fatalf("board default activation code = %q, want open", board.ActivationCode)
+	}
+}

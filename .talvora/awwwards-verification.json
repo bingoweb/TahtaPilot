@@ -1,12 +1,12 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-10-29T20:08:41Z",
+  "verifiedAtUtc": "2026-10-29T20:23:14Z",
   "sourceUrl": "https://www.awwwards.com/",
   "references": [
     "https://www.awwwards.com/"
   ],
-  "scope": "D14: field-app Turkish copy only; no layout or design changes",
+  "scope": "D15: server enrollment configuration and security docs; non-UI",
   "designDecisions": [
-    "D14: implements ROADMAP D14 exactly; visuals come only from packages/assets (D10); nothing taken from Awwwards."
+    "D15: implements ROADMAP D15 exactly; visuals come only from packages/assets (D10); nothing taken from Awwwards."
   ]
 }

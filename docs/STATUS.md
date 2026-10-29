@@ -45,7 +45,7 @@
 - [x] **D13** — Kayıt testlerinin sahte sunucusu daemon'un `poll`/`events` isteklerine sessiz 404 döndürüyor; Windows, Linux vet ve tam kapı geçti.
 - [x] **D17** — `Get-CodexContext.ps1` now recognizes English Step cards without changing legacy Turkish cards; three card checks and full gate passed.
 - [x] **D14** — Corrected exactly three Turkish field-app strings; all checks passed. **[~] Visual check pending (Claude).**
-- [ ] **D15** — Open, bounded board enrollment without a secret activation code (ADR 0011).
+- [x] **D15** — Bounded open enrollment (ADR 0011): existing keys re-enroll, new boards respect the configured cap and IP limit; legacy code mode retained; Go race, Linux vet and full gate passed.
 - [ ] **D16** — Write `boards.last_seen_at` at most every 30 s.
 - [x] **1.10a** — Server phone WebSocket, P-256 challenge, device lease, ack/state routing and SPA; Go race, Linux vet, full gate passed. **[~] Visual check pending (Claude).**
 - [ ] **D19** — Close the Dependabot alerts in development tools (`undici`, `fast-uri` overrides).
@@ -110,6 +110,13 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-10-29 — D15: bounded open board enrollment without a secret code
+- Red-first: four acceptance tests first failed at compile time (missing `EnrollmentMode`/`MaxBoards`), then the open-mode tests returned 503 `enrollment_disabled`; all four are now green.
+- Config defaults: server `code`/200, board non-secret `open`; invalid mode and cap outside 1–100000 fail. The legacy `code` mode still validates activation codes; request schema and IP rate limit remain unchanged.
+- Open mode: existing public keys re-enroll even at capacity; new boards stop at `MaxBoards` with 503 `enrollment_full`. Existing-key check, count and insert share one SQLite transaction. ADR 0011 examples and registration docs updated.
+- `go test -count=1 ./internal/server/ ./internal/config/`, `go test -race -count=1 ./internal/server/ ./internal/config/`, Linux CGO-disabled `go vet ./...` all passed; full `node scripts/check.mjs` gate ended `Hepsi geçti.`.
+- Production switch remains in **Kullanıcı kuyruğu — D15 server**: after deployment, the user or Claude sets `TP_ENROLLMENT_MODE=open`, `TP_MAX_BOARDS=200` in the real server environment. No VPS/Cloudflare changes were made. Next card: D16.
 
 ### 2026-10-29 — D14: three field-app Turkish grammar fixes
 - Red-first exact-string check: 3/3 expected values were missing in `packages/theme/src/strings.ts`; the same check passed 3/3 after applying only the three literal replacements in the card.
