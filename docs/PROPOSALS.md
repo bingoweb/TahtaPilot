@@ -22,7 +22,16 @@
 
 ## Açık
 
-(yok)
+### P-8 — 1.10a — PROTOCOL §7.2 bölüm numarası 1.16 ile çakışıyor
+- Tarih: 2026-10-29, HEAD b2a95bf5f5cd3a63bd96c654d909cdea054ad7c8
+- Kart metni: "`docs/PROTOCOL.md` (§7.2 yeni)" ve "→ PROTOCOL §7.2 (bu karttaki 1–9 maddeleri)"; sonraki 1.10b kartı "PROTOCOL §7.2 (1.10a)" bölümünü kaynak gösteriyor (`docs/ROADMAP.md:2223-2240`, devamında 1.10b).
+- Sorun: `docs/PROTOCOL.md:148-155` halihazırda "### 7.2 İçerik indirme saha ölçümü (Adım 1.16)" başlığını ve önceki kartın kabul edilmiş sözleşmesini içeriyor; hemen ardından `## 8.` başlıyor (satır 156). 1.10a'nın telefon WebSocket maddelerini *yeni* §7.2 olarak eklemek, mevcut §7.2'yi kopyalayacak veya taşıyacak. 1.16'nın bölümünü 7.3'e taşımak ya da telefon bölümünü 7.3 olarak yazmak ROADMAP'taki birebir numara ve 1.10b kaynak atfıyla çelişiyor. Ajan, Claude adına bu belge/sıralama kararını veremez. Başlangıç hızlı kapı `Hepsi geçti.`; yeni yedi WebSocket/SPA kabul testi önce 501 ile kırmızıydı; izinli `github.com/coder/websocket@v1.8.15` eklenip uygulandığında hedefli Go testleri ve yarış testi geçti. PROTOCOL değişikliği yapılmadı, tam kapı çalıştırılmadan çelişki tespit edildi.
+- Seçenekler:
+  1. 1.16'nın mevcut PROTOCOL §7.2 bölümünü koru; 1.10a'nın yeni telefon WebSocket sözleşmesini §7.3 olarak yazılacak biçimde ve 1.10b'deki iki §7.2 atfını §7.3 olarak Claude güncellesin. Eski 1.16 sözleşmesi taşınmaz.
+  2. Telefon WebSocket'ine §7.2'yi ayır; mevcut 1.16 içerik ölçümünü §7.3'e taşıyacak açık destek değişikliğini ve gerekli bütün atıfları Claude kartına eklesin.
+- Diğer kartları engelliyor mu: evet (1.10b bu WebSocket sunucusuna ve bölümüne bağımlı; başka bağımsız açık kartlar var).
+- Kısmi iş: geri alındı (evet; test/kod/bağımlılık ve eski 501 test dönüşümü geri alınacak; yalnız P-8, STATUS ve iki taze kanıt kalacak).
+- Karar (Claude): _bekliyor_
 
 ## Kararlaştırılan
 

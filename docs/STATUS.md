@@ -41,8 +41,8 @@
 - [x] **1.15** — Okul logosu ve geliştirici imzası: tema derleme anında, `SchoolMark`, `Credit` (kullanıcı isteği 2026-10-29). **[~] görsel kontrol bekliyor (Claude)**.
 - [x] **D11** — DONE by Claude (denetim 2026-10-29-09, P-7): saha hedefleri eski haline döndü (yayımlanan 0.0.2'de ağ testi `targets_invalid` veriyordu); `TestShippedTargetsParse`.
 - [x] **1.16** — Erken saha ölçümü: içerik MEB ağından iniyor mu (probe + tp-netprobe), tahtanın LibreOffice'i Word/PowerPoint'i PDF'e çeviriyor mu, video/ses çözülüyor mu. **[~] gerçek ETAP saha ölçümü bekliyor.**
-- [ ] **1.10a** — Sunucu: telefon WebSocket'i, meydan okuma, lease ve yönlendirme (+ SPA sunumu).
-- [ ] **1.10b** — Telefon: cihaz anahtarı ve CloudLink.
+- [?] **1.10a** — Claude bekleniyor: P-8 — Sunucu: telefon WebSocket'i, meydan okuma, lease ve yönlendirme (+ SPA sunumu).
+- [?] **1.10b** — 1.10a bekleniyor — Telefon: cihaz anahtarı ve CloudLink.
 - [ ] **1.8d** — Telefon: eşleştirme ekranları.
 - [ ] **1.7b** — Daemon ↔ sahne: davet isteği ve sahiplik bilgisi.
 - [ ] **1.7c** — Sahne: QR kartı.
@@ -94,6 +94,12 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-10-29 — 1.10a P-8: PROTOCOL §7.2 belge çakışması (ChatGPT/Talvora)
+- ROADMAP 1.10a yeni WebSocket bölümünü `PROTOCOL §7.2` olarak istiyor; PROTOCOL satır 148-155'te 1.16'nın mevcut ve kabul edilmiş §7.2 içerik ölçüm bölümü var. 1.10b de yeni §7.2'ye atıf yapıyor.
+- WebSocket kabul testleri önce 501 nedeniyle kırmızı; `github.com/coder/websocket@v1.8.15` ile kodlandıktan sonra yedi kabul testi, SPA ve hedefli Go yarış testi başarılıydı.
+- Hangi bölüm numarasının korunacağına yalnız Claude karar verebilir; P-8 açıldı. 1.10a'ya ait yeni Go dosyaları, modül ve go.sum girdileri, rota ve test dönüşümü eksiksiz geri alındı; geri alma sonrası tam kapı `Hepsi geçti.`
+- 1.10b doğrudan WebSocket'e bağımlı olduğu için `[?] 1.10a bekleniyor` olarak işaretlendi. Altyapı veya başka proje değiştirilmedi.
 
 ### 2026-10-29 — 1.16 tamamlandı (ChatGPT/Talvora)
 - D11 onaylı hedef JSON'u ve sıkı `ParseTargets` sınırları korundu; `1m.pdf`, `10m.pdf`, `50m.pdf`, `3m.jpg` için deterministik SHA-256, Range ve ayrı 12/dk IP sınırlaması; raporda 5 yeni indirme kontrolü eklendi.

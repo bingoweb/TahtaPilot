@@ -1,12 +1,12 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-10-29T18:19:16.139Z",
+  "verifiedAtUtc": "2026-10-29T18:43:28.007Z",
   "sourceUrl": "https://www.awwwards.com/",
   "references": [
     "https://www.awwwards.com/"
   ],
-  "scope": "1.16: non-UI telemetry added to existing saha report",
+  "scope": "P-8: proposal only, non-UI",
   "designDecisions": [
-    "1.16: implements ROADMAP 1.16 exactly; visuals come only from packages/assets (D10); nothing taken from Awwwards."
+    "P-8: proposal only; no visual changes; visuals come only from packages/assets (D10); nothing taken from Awwwards."
   ]
 }

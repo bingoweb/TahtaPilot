@@ -1,15 +1,15 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-10-29T18:19:16.139Z",
-  "scope": "1.16: Go net/http ServeContent Range and io.ReadSeeker, bounded offline command execution",
+  "verifiedAtUtc": "2026-10-29T18:43:28.007Z",
+  "scope": "P-8: proposal only, 1.10a WebSocket API verified; PROTOCOL section number collision",
   "libraries": [
     {
-      "libraryId": "/golang/go",
-      "verified": "2026-10-29 1.16: Context7 checked Go 1.27.3 net/http.ServeContent range support and io.ReadSeeker, plus os/exec.CommandContext; verified examples in Go official source docs. Sources: https://github.com/golang/go/blob/go1.27.3/doc/godebug.md and https://github.com/golang/go/blob/go1.27.3/api/go1.txt"
+      "libraryId": "/coder/websocket",
+      "verified": "2026-10-29 P-8: Context7 checked websocket.Accept default origin verification, Conn.Close and websocket.Dial signatures. Sources: https://github.com/coder/websocket/blob/master/_autodocs/api-reference/accept.md and https://github.com/coder/websocket/blob/master/_autodocs/api-reference/dial.md"
     }
   ],
   "vendorSources": [
-    "2026-10-29 1.16: ServeContent range semantics https://github.com/golang/go/blob/go1.27.3/doc/godebug.md",
-    "2026-10-29 1.16: io.ReadSeeker support https://github.com/golang/go/blob/go1.27.3/api/go1.txt"
+    "2026-10-29 P-8: coder/websocket Accept and origin verification https://github.com/coder/websocket/blob/master/_autodocs/api-reference/accept.md",
+    "2026-10-29 P-8: coder/websocket Dial and Close signatures https://github.com/coder/websocket/blob/master/_autodocs/api-reference/dial.md"
   ]
 }
