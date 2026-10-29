@@ -47,7 +47,7 @@
 - [x] **D14** — Corrected exactly three Turkish field-app strings; all checks passed. **[~] Visual check pending (Claude).**
 - [x] **D15** — Bounded open enrollment (ADR 0011): existing keys re-enroll, new boards respect the configured cap and IP limit; legacy code mode retained; Go race, Linux vet and full gate passed.
 - [x] **D21** — Stage engine now retains and patches every `approval` change, including clearing the card; three acceptance tests and the full gate passed. **[~] Visual verification pending (Claude).**
-- [ ] **D16** — Write `boards.last_seen_at` at most every 30 s.
+- [x] **D16** — Board `last_seen_at` writes are throttled to at most once per 30 s; red/green fake-clock test, Go race and full gate passed.
 - [x] **1.10a** — Server phone WebSocket, P-256 challenge, device lease, ack/state routing and SPA; Go race, Linux vet, full gate passed. **[~] Visual check pending (Claude).**
 - [ ] **D19** — Close the Dependabot alerts in development tools (`undici`, `fast-uri` overrides).
 - [ ] **D22** — Stale phone commands never run later (no queueing while the board is offline, 60 s age limit).
@@ -115,6 +115,12 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-10-29 — D16: throttle board presence writes to 30-second intervals
+- Red-first `TestLastSeenThrottled`: the second signed request 10 seconds later incorrectly changed `last_seen_at` (actual `1792238410`, expected `1792238400`). After the one-line SQL change, first/10-second/31-second checks passed.
+- `internal/server/boardauth.go` now updates only when `last_seen_at IS NULL OR last_seen_at <= now.Unix()-30`; existing error handling, replay validation and the 60-second online rule are untouched.
+- `go test -race -count=1 ./internal/server/` passed. The full `node scripts/check.mjs` gate passed all eight checks and ended `Hepsi geçti.`.
+- No Tauri/board visual verification is applicable to this server-only SQL change. Next open queue item: D19.
 
 ### 2026-10-29 — D21: stage engine retains approval state changes
 - Red-first: the three required engine tests failed (ack remained rev 0, approval patch missing, and approval changes produced no diff). After the fix all 9 targeted tests passed, including the three acceptance cases.

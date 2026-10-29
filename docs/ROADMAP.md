@@ -2223,7 +2223,7 @@ These rules apply to every card and are not repeated in the cards; if a card's o
 - **Acceptance:** `enrollment_test.go`: `TestEnrollmentOpenModeIgnoresCode`, `TestEnrollmentOpenModeCap` (cap 2 → third new board 503 `enrollment_full`, re-enrolling an existing key still 200), `TestEnrollmentCodeModeUnchanged`; `config_test.go`: `TestEnrollmentModeAndMaxBoards` (default `code`/200, invalid mode and out-of-range cap rejected). `go test -race ./internal/server/ ./internal/config/`, Linux vet, full gate. The production server switch is a User queue line (`TP_ENROLLMENT_MODE=open` in `/etc/tahtapilot/server.env`).
 - **Kanıt:** Four required acceptance tests went red before implementation and green after; server/config package tests, Go `-race`, Linux `go vet ./...` and the full gate (`Hepsi geçti.`) passed. Configuration and enrollment docs updated. Real server activation is reserved for the User queue; no infrastructure changed.
 
-### Audit 2026-10-29-12 — D16: write `boards.last_seen_at` at most every 30 s
+### Audit 2026-10-29-12 — D16: write `boards.last_seen_at` at most every 30 s [x]
 - **Why:** Every signed board request (each long-poll and each events batch) writes `last_seen_at` with `synchronous=FULL` through the single SQLite connection. During a lesson that is one disk sync per state change per board. Commercially this caps how many boards one small server carries. Presence only needs 30-second precision (1.10a: online = seen in the last 60 s).
 - **Read:** `internal/server/boardauth.go` (the `UPDATE boards SET last_seen_at` line), `internal/server/boardauth_test.go`.
 - **Files (only these):** `internal/server/boardauth.go`, `internal/server/boardauth_test.go`.
@@ -2234,6 +2234,7 @@ These rules apply to every card and are not repeated in the cards; if a card's o
   Error handling stays as it is.
 - **Don't:** move the write to a goroutine; cache presence in memory; change the 60 s online rule.
 - **Acceptance:** `TestLastSeenThrottled` in `boardauth_test.go`: two signed requests 10 s apart (fake clock) leave `last_seen_at` at the first time; a third request 31 s after the first updates it. `go test -race ./internal/server/`, full gate.
+- **Kanıt:** `TestLastSeenThrottled` failed red at 10 s before the exact SQL replacement, passed green at 0/10/31 s after; full server `-race` and complete gate (`Hepsi geçti.`) passed. Only the approved two Go files changed.
 
 ### Step 1.10a — Server: phone WebSocket, challenge, lease and routing [x]
 - **Why:** The phone reaches the cloud over mobile data (D9). It proves its identity with its device key, takes the lease, writes intents into the board queue and receives the board's `ack`/`state` output (PROTOCOL §7, SECURITY §2 "Her gün").

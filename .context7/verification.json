@@ -1,14 +1,14 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-10-29T20:46:56Z",
-  "scope": "D21: TypeScript dynamic BoardState top-level property paths for structural patching",
+  "verifiedAtUtc": "2026-10-29T20:56:28Z",
+  "scope": "D16: Go database/sql ExecContext with parameterized conditional SQL UPDATE",
   "libraries": [
     {
-      "libraryId": "/microsoft/typescript-website",
-      "verified": "2026-10-29 D21: Context7 verified TypeScript object property indexing and Record<Keys, Type> typing for dynamically enumerating known object keys. Official source: https://github.com/microsoft/typeScript-website/blob/v2/packages/documentation/copy/en/release-notes/TypeScript%202.1.md"
+      "libraryId": "/golang/go",
+      "verified": "2026-10-29 D16: Context7 checked Go database/sql DB.ExecContext(ctx, query, args...) for a parameterized UPDATE without returning rows; existing context and SQL error handling remain unchanged. Official source: https://github.com/golang/go/blob/master/api/go1.8.txt"
     }
   ],
   "vendorSources": [
-    "2026-10-29 D21: TypeScript official keyof and indexed access type documentation https://www.typescriptlang.org/docs/handbook/2/keyof-types.html"
+    "2026-10-29 D16: Go database/sql ExecContext reference https://pkg.go.dev/database/sql#DB.ExecContext"
   ]
 }

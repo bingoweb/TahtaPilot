@@ -161,6 +161,31 @@ func TestBoardRequestAuthentication(t *testing.T) {
 	}
 }
 
+func TestLastSeenThrottled(t *testing.T) {
+	t.Parallel()
+	s, id, board, now := authFixture(t)
+	first := *now
+	requestAt := func(at time.Time, want int64) {
+		t.Helper()
+		*now = at
+		w := httptest.NewRecorder()
+		s.Handler().ServeHTTP(w, signed(id, board, at))
+		if w.Code != http.StatusBadRequest {
+			t.Fatalf("signed request at %v: status=%d body=%s", at, w.Code, w.Body.String())
+		}
+		var seen int64
+		if err := s.db.QueryRow("SELECT last_seen_at FROM boards WHERE id = ?", board).Scan(&seen); err != nil {
+			t.Fatal(err)
+		}
+		if seen != want {
+			t.Fatalf("last_seen_at at %v = %d; want %d", at, seen, want)
+		}
+	}
+	requestAt(first, first.Unix())
+	requestAt(first.Add(10*time.Second), first.Unix())
+	requestAt(first.Add(31*time.Second), first.Add(31*time.Second).Unix())
+}
+
 func TestReplayIsAtomicAndCanonical(t *testing.T) {
 	t.Parallel()
 	s, id, board, now := authFixture(t)

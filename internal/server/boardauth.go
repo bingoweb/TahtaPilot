@@ -68,7 +68,7 @@ func (s *Server) withBoardAuth(next http.Handler) http.Handler {
 			}
 			return
 		}
-		if _, err := s.db.ExecContext(r.Context(), "UPDATE boards SET last_seen_at = ? WHERE id = ?", now.Unix(), board); err != nil {
+		if _, err := s.db.ExecContext(r.Context(), "UPDATE boards SET last_seen_at = ? WHERE id = ? AND (last_seen_at IS NULL OR last_seen_at <= ?)", now.Unix(), board, now.Unix()-30); err != nil {
 			writeJSON(w, 500, map[string]string{"error": "internal"})
 			return
 		}

@@ -1,12 +1,12 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-10-29T20:46:56Z",
+  "verifiedAtUtc": "2026-10-29T20:56:28Z",
   "sourceUrl": "https://www.awwwards.com/",
   "references": [
     "https://www.awwwards.com/"
   ],
-  "scope": "D21: stage state patch logic only; no new layout or visual design",
+  "scope": "D16: server-only SQL presence write throttle; no UI or design changes",
   "designDecisions": [
-    "D21: implements ROADMAP D21 exactly; no visual design created and no assets or styles changed."
+    "D16: implements ROADMAP D16 exactly; no visual design created and no assets or styles changed."
   ]
 }
