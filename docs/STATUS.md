@@ -53,7 +53,7 @@
 - [x] **D22** — Offline phone commands receive `shell_offline` and are not queued; non-system intents and sync older than 60 s are skipped with cursor advancement. Go race, Linux vet and full gate passed.
 - [x] **D23** — A timed-out phone re-acquires only when no other lease is open; board termination returns 4410, replacement 4409, phone termination 1000. Go race and full gate passed.
 - [x] **D25** — An unreadable queue row is skipped without blocking valid commands; only its sequence is logged. Red/green test, Go race and full gate passed.
-- [ ] **D20** — The audit script checks the Turkish commit style of AGENTS.md §8.
+- [x] **D20** — The audit script checks Turkish commit style: subject length, English prefixes, AI/tool references in subject/body and emoji; email check retained. Three-commit fixture and full gate passed.
 - [ ] **D24** — The names Taylan, Arya and Melinda in the source, build metadata and release codenames (never in the UI).
 - [ ] **D18** — Cache headers for the phone app (after 1.10a; mobile data).
 - [ ] **1.17** — Board update tool: GitHub Releases + signed manifest, install only when idle, rollback, daily dependency upgrade (ADR 0009–0010).
@@ -117,6 +117,14 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-10-30 — D20: Turkish commit-style audit
+- Red-first in the ignored throwaway clone `var/d20-audit-fixture`: the previous audit accepted `feat(x): y`, missed `Co-Authored-By` in the body and incorrectly flagged two Turkish subjects.
+- Green `node scripts/audit.mjs e1a95c7`: `Bulgular: KRİTİK 0 · YÜKSEK 1 · ORTA 1 · BİLGİ 0` (3 commits, 1 changed file).
+- Output: `YÜKSEK | §8 commit biçimi | 9862217 mesajda araç/yapay zekâ adı geçiyor` (`Co-Authored-By` body).
+- Output: `ORTA | §8 commit biçimi | 81a8bbd İngilizce önek kullanılmış: "feat(x): y"`; correct Turkish commit `3a653dc` was not flagged.
+- `scripts/audit.mjs` now parses `%b` body with `%x1e` records and applies the literal D20 rules; existing author e-mail check unchanged. No persistent Git configuration changes.
+- `node --check scripts/audit.mjs` and all eight checks in `node scripts/check.mjs` passed; last line `Hepsi geçti.` No UI changes. Next card D24.
 
 ### 2026-10-30 — D25: undecodable queue row no longer blocks board
 - Red-first `TestPollSkipsUndecodableRow` inserted invalid JSON at sequence 2 between valid intents 1 and 3; poll returned 500 `internal`.

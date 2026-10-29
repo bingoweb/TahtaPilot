@@ -1,14 +1,15 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-10-29T21:51:21Z",
-  "scope": "D25: Go log/slog warning with structured sequence number only",
+  "verifiedAtUtc": "2026-10-29T22:04:29Z",
+  "scope": "D20: Git log pretty format for multiline commit bodies and record separators",
   "libraries": [
     {
-      "libraryId": "/golang/go",
-      "verified": "2026-10-29 D25: Context7 checked Go log/slog Warn(message, key-value arguments) for recording only the undecodable queue sequence number. https://github.com/golang/go/blob/master/api/go1.21.txt"
+      "libraryId": "/git/htmldocs",
+      "verified": "2026-10-29 D20: Context7 verified git log pretty-format %b (body) and %xHH byte escapes, including %x1e record boundaries. https://github.com/git/htmldocs/blob/gh-pages/pretty-formats.adoc"
     }
   ],
   "vendorSources": [
-    "2026-10-29 D25: Go structured Warn logging reference https://github.com/golang/go/blob/master/api/go1.21.txt"
+    "2026-10-29 D20: Git pretty-format placeholders %b and %xHH https://github.com/git/htmldocs/blob/gh-pages/git-log.html",
+    "2026-10-29 D20: Git literal formatting code reference https://github.com/git/htmldocs/blob/gh-pages/pretty-formats.adoc"
   ]
 }

@@ -27,8 +27,8 @@ const head = git('rev-parse', '--short', 'HEAD')
 const range = `${base}..HEAD`
 
 // ---------------------------------------------------------------- data
-const commits = git('log', '--reverse', '--format=%h%x09%ae%x09%ad%x09%s', '--date=short', range)
-  .split('\n').filter(Boolean).map((l) => { const [h, e, d, s] = l.split('\t'); return { h, e, d, s } })
+const commits = git('log', '--reverse', '--format=%h%x09%ae%x09%ad%x09%s%x09%b%x1e', '--date=short', range)
+  .split('\x1e').map((l) => l.trim()).filter(Boolean).map((l) => { const [h, e, d, s, ...body] = l.split('\t'); return { h, e, d, s, b: body.join('\t') } })
 const files = git('diff', '--name-status', range).split('\n').filter(Boolean).map((l) => {
   const [st, ...p] = l.split('\t'); return { st, path: p.at(-1) }
 })
@@ -118,9 +118,13 @@ for (const f of files.filter((f) => f.path.endsWith('package.json') || f.path ==
 }
 
 // ---------------------------------------------------------------- commits
-const CC = /^(feat|fix|docs|test|chore|refactor|build|ci|perf)(\([a-z-]+\))?: .+/
+const AI_WORDS = /\b(co-authored-by|generated with|claude|chatgpt|codex|talvora|openai|anthropic|yapay zek[aâ])\b/i
+const EMOJI = /\p{Extended_Pictographic}/u
 for (const c of commits) {
-  if (!CC.test(c.s)) F('ORTA', '§8 commit biçimi', `${c.h} "${c.s}"`)
+  if (c.s.length > 72) F('ORTA', '§8 commit biçimi', `${c.h} konu satırı 72 karakteri aşıyor`)
+  if (/^[a-z]+(\([a-z-]+\))?: /.test(c.s)) F('ORTA', '§8 commit biçimi', `${c.h} İngilizce önek kullanılmış: "${c.s}"`)
+  if (AI_WORDS.test(c.b) || AI_WORDS.test(c.s)) F('YÜKSEK', '§8 commit biçimi', `${c.h} mesajda araç/yapay zekâ adı geçiyor`)
+  if (EMOJI.test(c.s) || EMOJI.test(c.b)) F('ORTA', '§8 commit biçimi', `${c.h} mesajda emoji var`)
   if (!c.e.endsWith('@users.noreply.github.com')) F('YÜKSEK', 'Commit kimliği', `${c.h} e-posta ${c.e} (GitHub push'u reddeder)`)
 }
 

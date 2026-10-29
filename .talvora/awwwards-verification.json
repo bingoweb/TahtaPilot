@@ -1,12 +1,12 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-10-29T21:51:21Z",
+  "verifiedAtUtc": "2026-10-29T22:04:29Z",
   "sourceUrl": "https://www.awwwards.com/",
   "references": [
     "https://www.awwwards.com/"
   ],
-  "scope": "D25: server-only malformed queue row handling; no UI changes",
+  "scope": "D20: audit script commit message parsing; no UI changes",
   "designDecisions": [
-    "D25: implements ROADMAP D25 exactly; visuals come only from packages/assets (D10); nothing taken from Awwwards."
+    "D20: implements ROADMAP D20 exactly; visuals come only from packages/assets (D10); nothing taken from Awwwards."
   ]
 }
