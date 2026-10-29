@@ -38,7 +38,7 @@
 - [x] **1.9** — Tek sahip cihaz lease'i, kalp atışı, devir ve imzalı tahtadan düşürme eklendi; testler, yarış testi, Linux vet ve tam kapı geçti.
 - [x] **D9** — DONE by Claude (denetim 2026-10-29-07): tek başına olay gövdesine sığmayan kabuk çıktısı kuyruk başını tıkamaz, atılır; `TestLinkDropsOutputLargerThanEventsBody`.
 - [x] **D10** — DONE by Claude (denetim 2026-10-29-08, P-6): `packages/scenes` → `@tahtapilot/assets` bağlantısı ve kilit dosyası; GIF importu çözülüyor.
-- [ ] **1.15** — Okul logosu ve geliştirici imzası: tema derleme anında, `SchoolMark`, `Credit` (kullanıcı isteği 2026-10-29).
+- [x] **1.15** — Okul logosu ve geliştirici imzası: tema derleme anında, `SchoolMark`, `Credit` (kullanıcı isteği 2026-10-29). **[~] görsel kontrol bekliyor (Claude)**.
 - [ ] **1.16** — Erken saha ölçümü: içerik MEB ağından iniyor mu (probe + tp-netprobe), tahtanın LibreOffice'i Word/PowerPoint'i PDF'e çeviriyor mu, video/ses çözülüyor mu.
 - [ ] **1.10a** — Sunucu: telefon WebSocket'i, meydan okuma, lease ve yönlendirme (+ SPA sunumu).
 - [ ] **1.10b** — Telefon: cihaz anahtarı ve CloudLink.
@@ -90,6 +90,14 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-10-29 — 1.15 tamamlandı (ChatGPT/Talvora)
+- D10'un bağımlılık düzeltmesiyle okul logo paketi, `SchoolMark` ve GIF kullanan `Credit` bileşenleri eklendi; varlıklar değiştirilmedi.
+- Üretim temasını Sahne ve Kumanda derleme anında seçiyor; geliştirme varsayılanı değişmedi. Ekran yerleşimleri sonraki kartlarda.
+- Önce kırmızı: 8 testin 4'ü başarısız; sonra `theme.test.ts` 8/8, `bundle.test.ts` 1/1 başarılı.
+- TypeScript `TS2322` renk tipi hatası, doğrulanan renkleri `ThemePack['colors']` türüne bağlayarak giderildi.
+- Tam `node scripts/check.mjs`: gofmt, Go vet/test, sözleşmeler, TypeScript, Vitest ve Rust kontrolü; son satır `Hepsi geçti.`
+- [~] görsel kontrol bekliyor (Claude); gerçek ETAP/telefon görsel kabulü iddia edilmedi.
 
 ### 2026-10-29 — Denetim 2026-10-29-08 (Claude): P-6 kararı, D10
 - Yeni commit yalnız `aeb3846` (P-6): öneri haklı, kart hatası; kısmi iş tam geri alınmış, kural ihlali yok.

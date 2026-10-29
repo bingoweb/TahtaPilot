@@ -1,15 +1,15 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-10-29T16:25:46.055Z",
-  "scope": "P-6: Vite asset import and glob API verification for 1.15 proposal",
+  "verifiedAtUtc": "2026-10-29T16:39:57.913Z",
+  "scope": "1.15: Vite eager JSON and PNG URL glob imports, env variables and client typings",
   "libraries": [
     {
       "libraryId": "/vitejs/vite",
-      "verified": "2026-10-29 P-6: Context7 verified import.meta.glob eager default JSON and ?url assets, plus vite/client TypeScript shims. Source: https://github.com/vitejs/vite/blob/main/docs/guide/features.md"
+      "verified": "2026-10-29 1.15: Context7 verified import.meta.glob eager default, query ?url, VITE_ env variables and vite/client types. Sources: https://github.com/vitejs/vite/blob/main/docs/guide/features.md and https://github.com/vitejs/vite/blob/main/docs/guide/env-and-mode.md"
     }
   ],
   "vendorSources": [
-    "2026-10-29 P-6: Vite glob, URL imports, and vite/client https://vite.dev/guide/features.html",
-    "2026-10-29 P-6: Vite env type reference https://github.com/vitejs/vite/blob/main/docs/guide/env-and-mode.md"
+    "2026-10-29 1.15: Vite glob and URL imports https://github.com/vitejs/vite/blob/main/docs/guide/features.md",
+    "2026-10-29 1.15: Vite env variables https://github.com/vitejs/vite/blob/main/docs/guide/env-and-mode.md"
   ]
 }

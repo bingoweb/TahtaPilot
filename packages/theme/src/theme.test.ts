@@ -1,9 +1,11 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { defaultTheme, themeById } from './index.ts'
 import { parseTheme } from './theme.ts'
 
 const dir = join(import.meta.dirname, '..', 'themes')
+const sahinSevin = JSON.parse(readFileSync(join(dir, 'sahin-sevin.json'), 'utf8')) as Record<string, unknown>
 
 describe('theme packs', () => {
   it.each(readdirSync(dir).filter((f) => f.endsWith('.json')))('%s is valid', (file) => {
@@ -17,5 +19,36 @@ describe('theme packs', () => {
       colors: { accent: 'blue', accentInk: '#ffffff', surface: '#000000', ink: '#ffffff' },
     })
     expect(r.ok).toBe(false)
+  })
+
+  it('parseTheme accepts optional png logo', () => {
+    expect(parseTheme({ ...sahinSevin, logo: 'sahin-sevin-logo.png' })).toMatchObject({
+      ok: true, theme: { logo: 'sahin-sevin-logo.png' },
+    })
+    expect(parseTheme(sahinSevin)).toMatchObject({ ok: true })
+  })
+
+  it('parseTheme rejects logo with a path or another extension', () => {
+    for (const logo of ['../sahin-sevin-logo.png', 'sahin-sevin-logo.gif']) {
+      expect(parseTheme({ ...sahinSevin, logo })).toEqual({ ok: false, error: 'logo invalid' })
+    }
+  })
+
+  it('parseTheme drops unknown fields and logoUrl', () => {
+    const result = parseTheme({ ...sahinSevin, logo: 'sahin-sevin-logo.png', logoUrl: '/bad.png', extra: true })
+    expect(result.ok).toBe(true)
+    if (!result.ok) return
+    expect(result.theme).toEqual({ ...sahinSevin, logo: 'sahin-sevin-logo.png' })
+  })
+
+  it('themeById returns sahin-sevin with a logo url', () => {
+    const theme = themeById('sahin-sevin')
+    expect(theme.logo).toBe('sahin-sevin-logo.png')
+    expect(theme.logoUrl).toBeTruthy()
+  })
+
+  it('themeById falls back to default for unknown id', () => {
+    expect(themeById('unknown')).toBe(defaultTheme)
+    expect(themeById(undefined)).toBe(defaultTheme)
   })
 })

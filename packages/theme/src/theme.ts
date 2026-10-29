@@ -12,6 +12,8 @@ export type ThemePack = {
     surface: string
     ink: string
   }
+  logo?: string
+  logoUrl?: string
   // TODO(faz-3): bellSchedule: { start: "08:30", end: "09:10" }[]
 }
 
@@ -32,7 +34,26 @@ export function parseTheme(raw: unknown): ThemeResult {
   for (const k of ['accent', 'accentInk', 'surface', 'ink'] as const) {
     if (typeof c?.[k] !== 'string' || !HEX.test(c[k] as string)) return { ok: false, error: `colors.${k} invalid` }
   }
-  return { ok: true, theme: raw as ThemePack }
+  const colors = c as ThemePack['colors']
+  if (t.logo !== undefined && (typeof t.logo !== 'string' || !/^[a-z0-9-]+\.png$/.test(t.logo))) {
+    return { ok: false, error: 'logo invalid' }
+  }
+  return {
+    ok: true,
+    theme: {
+      id: t.id as string,
+      schoolName: t.schoolName as string,
+      shortMark: t.shortMark as string,
+      attentionMessage: t.attentionMessage as string,
+      colors: {
+        accent: colors.accent,
+        accentInk: colors.accentInk,
+        surface: colors.surface,
+        ink: colors.ink,
+      },
+      ...(t.logo !== undefined ? { logo: t.logo } : {}),
+    },
+  }
 }
 
 /** Apply theme colours as CSS variables on an element (usually document.documentElement). */

@@ -104,3 +104,30 @@
 .tp-timer--done .tp-timer__digits {
   color: var(--tp-warn);
 }
+
+.tp-school-mark {
+  object-fit: contain;
+}
+.tp-school-mark--text {
+  border-radius: 50%;
+  background: var(--tp-accent);
+  color: var(--tp-accent-ink);
+  display: inline-grid;
+  place-items: center;
+  font-weight: 700;
+}
+.tp-credit {
+  margin: 0;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+.tp-credit__label {
+  color: var(--tp-ink-muted);
+  font-size: 0.8em;
+}
+.tp-credit__gif {
+  border-radius: var(--tp-radius);
+  display: block;
+}

@@ -6,6 +6,10 @@ export const strings = {
   app: {
     name: 'TahtaPilot',
   },
+  credit: {
+    label: 'Geliştiren',
+    developer: 'Geliştiren: Taylan Soylu',
+  },
   tabs: {
     live: 'Canlı',
     tools: 'Araçlar',

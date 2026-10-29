@@ -6,13 +6,12 @@ import './app.css'
 
 import { lazy, StrictMode, Suspense, useCallback, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { applyTheme, defaultTheme, strings } from '@tahtapilot/theme'
+import { applyTheme, themeById, strings } from '@tahtapilot/theme'
 import { windowRole } from './bridge.ts'
 import { HandleWindow } from './HandleWindow.tsx'
 import { StageWindow } from './StageWindow.tsx'
 
-// TODO(faz-1): theme comes from the daemon's IPC "welcome" frame.
-const theme = defaultTheme
+const theme = themeById(import.meta.env.VITE_TP_THEME)
 applyTheme(document.documentElement, theme)
 
 const role = windowRole()

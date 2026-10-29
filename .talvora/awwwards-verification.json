@@ -1,12 +1,12 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-10-29T16:25:46.055Z",
+  "verifiedAtUtc": "2026-10-29T16:39:57.913Z",
   "sourceUrl": "https://www.awwwards.com/",
   "references": [
     "https://www.awwwards.com/"
   ],
-  "scope": "P-6: proposal only",
+  "scope": "1.15: SchoolMark and Credit components",
   "designDecisions": [
-    "P-6: proposal only; ROADMAP 1.15 awaits Claude; visuals come only from packages/assets (D10); nothing taken from Awwwards."
+    "1.15: implements ROADMAP 1.15 exactly; visuals come only from packages/assets (D10); nothing taken from Awwwards."
   ]
 }
