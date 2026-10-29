@@ -46,9 +46,13 @@
 - [x] **D17** — `Get-CodexContext.ps1` now recognizes English Step cards without changing legacy Turkish cards; three card checks and full gate passed.
 - [x] **D14** — Corrected exactly three Turkish field-app strings; all checks passed. **[~] Visual check pending (Claude).**
 - [x] **D15** — Bounded open enrollment (ADR 0011): existing keys re-enroll, new boards respect the configured cap and IP limit; legacy code mode retained; Go race, Linux vet and full gate passed.
+- [ ] **D21** — Critical: the stage engine drops every change to `approval` (first pairing could never finish).
 - [ ] **D16** — Write `boards.last_seen_at` at most every 30 s.
 - [x] **1.10a** — Server phone WebSocket, P-256 challenge, device lease, ack/state routing and SPA; Go race, Linux vet, full gate passed. **[~] Visual check pending (Claude).**
 - [ ] **D19** — Close the Dependabot alerts in development tools (`undici`, `fast-uri` overrides).
+- [ ] **D22** — Stale phone commands never run later (no queueing while the board is offline, 60 s age limit).
+- [ ] **D23** — A sleeping phone gets control back by itself; ending on the board closes with 4410.
+- [ ] **D20** — The audit script checks the Turkish commit style of AGENTS.md §8.
 - [ ] **D18** — Cache headers for the phone app (after 1.10a; mobile data).
 - [ ] **1.17** — Board update tool: GitHub Releases + signed manifest, install only when idle, rollback, daily dependency upgrade (ADR 0009–0010).
 - [ ] **1.13** — Packaging: one `.deb` with update tool, dependencies and theme.
@@ -110,6 +114,13 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-10-29 — Audit 2026-10-29-14 (Claude): line-by-line code review
+- D17, D14, D15 (ChatGPT) match their cards; CI green for each.
+- Critical: the stage engine drops `approval` changes (reproduced: `system.approval` → ack ok, state unchanged) → D21 at the top. First pairing could never have finished on a real board.
+- Product bugs: stale phone intents would run when the board comes back (D22); a phone whose lease timed out while asleep is closed as "replaced" and never reconnects (D23). 1.10b, 1.11 and 2.1 cards updated (30 s resend window, 4410 handling, `parseBoardState` for content).
+- Reviewed without findings: request signing and replay cache, board auth, pairing/invite, open enrollment, SPA path handling, long-poll receive/cursor, endpoint fallback, IPC server, Rust relay, ledger.
+- User rule: commit messages and GitHub texts are Turkish in the developer's own voice, without AI/tool names (AGENTS.md §8, CODEX-PROMPT); D20 updates the audit script.
 
 ### 2026-10-29 — D15: bounded open board enrollment without a secret code
 - Red-first: four acceptance tests first failed at compile time (missing `EnrollmentMode`/`MaxBoards`), then the open-mode tests returned 503 `enrollment_disabled`; all four are now green.

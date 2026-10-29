@@ -12,7 +12,8 @@ Kuralın değişmesi gerekiyorsa önce bir ADR yaz (`docs/adr/`), kullanıcı on
 
 | What | Language |
 |---|---|
-| Cards (`docs/ROADMAP.md`), STATUS entries, proposals (`docs/PROPOSALS.md`), queue additions, audit notes, this file's governance sections, `docs/CODEX-PROMPT.md`, commit messages | **English** |
+| Cards (`docs/ROADMAP.md`), STATUS entries, proposals (`docs/PROPOSALS.md`), queue additions, audit notes, this file's governance sections, `docs/CODEX-PROMPT.md` | **English** |
+| **Commit messages and everything published on GitHub** (release titles and notes, the release page, issue/PR texts) | **Turkish, written the way the developer himself would write it** (§8; user decision 2026-10-29) |
 | Code identifiers, comments, log messages, error codes, test names | **English** (§9) |
 | Product text shown on the board or the phone | **Turkish**, only in `packages/theme/src/strings.ts`, copied **character for character** from the card (§7). Correct TDK spelling and grammar is mandatory; never reword a Turkish string yourself — report a doubt as a finding. |
 | **Every reply/report to the user in chat** (Claude and the agent) | **Turkish — always**, with careful grammar |
@@ -25,7 +26,7 @@ Older Turkish cards and log entries stay as history; Claude translates open card
 | `docs/STATUS.md`, `docs/ROADMAP.md`, `docs/PROPOSALS.md`, `docs/QUEUE-ADDITIONS.md`, all other `docs/` (§9) | **Turkish** (technical terms may stay English) |
 | **Every reply/report to the user in chat** | **Turkish — always** |
 | Product text shown on the board or the phone | **Turkish**, only in `packages/theme/src/strings.ts` (§7) |
-| Code identifiers, comments, log messages, error codes, test names, commit messages | English (§9) |
+| Code identifiers, comments, log messages, error codes, test names | English (§9) |
 
 ---
 
@@ -332,10 +333,10 @@ Bir iş ancak şunların hepsi doğruysa bitmiştir:
 
 ## 8. Commit kuralları
 
-- Conventional Commits: `feat(scope): ...`, `fix(scope): ...`, `docs: ...`, `test: ...`, `chore: ...`.
-- Scope: `server`, `board`, `protocol`, `core`, `scenes`, `theme`, `kumanda`, `sahne`, `packaging`, `docs`.
+- **Dil ve üslup (kullanıcı kararı, 2026-10-29):** Commit mesajları ve GitHub'a giden her yazı **Türkçe** olur ve geliştiricinin kendi eliyle yazdığı gibi okunur. Konu satırı kısa (en çok 72 karakter), sade, günlük bir cümledir: `Telefon bağlantısı için WebSocket ucu eklendi`, `Tahta kaydında tahta sınırı eklendi`, `Saha uygulamasında üç yazım hatası düzeltildi`. Gerekirse bir boş satırdan sonra en çok iki kısa cümlelik açıklama gelir.
+- **Yapma:** İngilizce mesaj; `feat(...)`/`fix(...)` gibi önekler; madde işaretli uzun gövde; test sayıları, kapı çıktısı ya da "kanıt" listesi; emoji; yapay zekâyı, asistanı, aracı ya da modeli anan herhangi bir satır (`Co-Authored-By`, `Generated with`, "yapay zekâ", "Claude", "ChatGPT", "Codex", "Talvora" dahil); "kapsamlı", "sağlam", "geliştirilmiş", "optimize edildi" gibi süslü kalıplar. Ayrıntı STATUS Günlük'üne yazılır, commit'e değil.
 - Bir commit tek mantıksal değişiklik. Biçim + davranış değişikliğini karıştırma.
-- Uygulayıcı ajanın commit'inde mesajın **son satırı** tam bir kez `Card: <ID>` olur (`Card: 1.4`, `Card: D5`, `Card: B1`, öneri için `Card: P-3`); ondan sonra hiçbir satır (ör. `Co-Authored-By`) gelmez — Talvora iş sözleşmesi (`.talvora/work-contract.json`) aksi halde commit'i reddeder. Mesaj `-m`/`-F` ile verilir, editör açılmaz, `--amend` yok. Kart commit'i `docs/STATUS.md`'yi de içerir.
+- Uygulayıcı ajanın commit'inde mesajın **son satırı** tam bir kez `Card: <ID>` olur (`Card: 1.4`, `Card: D5`, `Card: B1`, öneri için `Card: P-3`; araçların okuduğu tek teknik satırdır); ondan sonra hiçbir satır (ör. `Co-Authored-By`) gelmez — Talvora iş sözleşmesi (`.talvora/work-contract.json`) aksi halde commit'i reddeder. Mesaj `-m`/`-F` ile verilir, editör açılmaz, `--amend` yok. Kart commit'i `docs/STATUS.md`'yi de içerir.
 - Faz kapısı geçildiğinde: `git tag faz-N-tamam`.
 
 ---
