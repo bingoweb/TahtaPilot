@@ -1,12 +1,12 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-10-29T22:04:29Z",
+  "verifiedAtUtc": "2026-10-29T22:15:40Z",
   "sourceUrl": "https://www.awwwards.com/",
   "references": [
     "https://www.awwwards.com/"
   ],
-  "scope": "D20: audit script commit message parsing; no UI changes",
+  "scope": "D24: source and package build metadata only; no board or phone UI changes",
   "designDecisions": [
-    "D20: implements ROADMAP D20 exactly; visuals come only from packages/assets (D10); nothing taken from Awwwards."
+    "D24: implements ROADMAP D24 exactly; author metadata is not rendered and the user interface is unchanged. Nothing taken from Awwwards."
   ]
 }

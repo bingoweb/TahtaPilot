@@ -24,7 +24,7 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	log.Info("tahtapilotd starting", "version", version.Version, "endpoints", len(cfg.ServerURLs))
+	log.Info("tahtapilotd starting", "version", version.Version, "codename", version.Codename(version.Version), "endpoints", len(cfg.ServerURLs))
 	d := &board.Daemon{Cfg: cfg, Log: log}
 	if err := d.Run(ctx); err != nil {
 		log.Error("daemon stopped", "err", err)

@@ -54,7 +54,7 @@
 - [x] **D23** — A timed-out phone re-acquires only when no other lease is open; board termination returns 4410, replacement 4409, phone termination 1000. Go race and full gate passed.
 - [x] **D25** — An unreadable queue row is skipped without blocking valid commands; only its sequence is logged. Red/green test, Go race and full gate passed.
 - [x] **D20** — The audit script checks Turkish commit style: subject length, English prefixes, AI/tool references in subject/body and emoji; email check retained. Three-commit fixture and full gate passed.
-- [ ] **D24** — The names Taylan, Arya and Melinda in the source, build metadata and release codenames (never in the UI).
+- [x] **D24** — Signature and release codename added to Go; source author metadata and startup logs updated without interface text. Acceptance tests, Cargo check, Linux vet and full gate passed.
 - [ ] **D18** — Cache headers for the phone app (after 1.10a; mobile data).
 - [ ] **1.17** — Board update tool: GitHub Releases + signed manifest, install only when idle, rollback, daily dependency upgrade (ADR 0009–0010).
 - [ ] **1.13** — Packaging: one `.deb` with update tool, dependencies and theme.
@@ -117,6 +117,14 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-10-30 — D24: signature and release codenames outside the UI
+- Red-first `go test -count=1 ./internal/version/` failed to compile: `undefined: Codename` and `undefined: Signature`. Green after the prescribed implementation; `TestCodename` covers all nine requested versions, and `TestSignature` verifies the exact three names and order.
+- Both start-up log lines now include `codename` immediately after `version`. Both HTML files have author metadata after viewport; Cargo and all three package manifests declare the same three authors. No visible UI text changed.
+- `git grep -n "Arya" -- packages/theme apps/*/src` returned no matches (exit 1, empty stdout); source searches in theme and both app `src` trees also returned zero matches.
+- `cargo check` passed; the lockfiles were not modified. Linux `go vet ./...` passed.
+- The first full gate failed only `gofmt` on the newly added test file due to Windows CRLF. Re-created it using the required `*** Newline: lf` add-file directive (AGENTS.md, P-1); `gofmt -l` then printed nothing.
+- The final full `node scripts/check.mjs` passed all eight checks; last line `Hepsi geçti.` Next card: D18.
 
 ### 2026-10-30 — D20: Turkish commit-style audit
 - Red-first in the ignored throwaway clone `var/d20-audit-fixture`: the previous audit accepted `feat(x): y`, missed `Co-Authored-By` in the body and incorrectly flagged two Turkish subjects.

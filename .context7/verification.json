@@ -1,15 +1,19 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-10-29T22:04:29Z",
-  "scope": "D20: Git log pretty format for multiline commit bodies and record separators",
+  "verifiedAtUtc": "2026-10-29T22:15:40Z",
+  "scope": "D24: Go strconv.Atoi for A.BBB release codenames and Cargo package authors metadata",
   "libraries": [
     {
-      "libraryId": "/git/htmldocs",
-      "verified": "2026-10-29 D20: Context7 verified git log pretty-format %b (body) and %xHH byte escapes, including %x1e record boundaries. https://github.com/git/htmldocs/blob/gh-pages/pretty-formats.adoc"
+      "libraryId": "/golang/go",
+      "verified": "2026-10-29 D24: Context7 verified Go strconv.Atoi base-10 integer conversion for the release BBB suffix. Official Go source: https://github.com/golang/go/blob/master/src/internal/strconv/atoi.go"
+    },
+    {
+      "libraryId": "/websites/doc_rust-lang_cargo",
+      "verified": "2026-10-29 D24: Context7 verified Cargo.toml [package] authors as an array exposed by Cargo metadata; the field is deprecated but is required exactly by D24. https://doc.rust-lang.org/cargo/reference/manifest.html"
     }
   ],
   "vendorSources": [
-    "2026-10-29 D20: Git pretty-format placeholders %b and %xHH https://github.com/git/htmldocs/blob/gh-pages/git-log.html",
-    "2026-10-29 D20: Git literal formatting code reference https://github.com/git/htmldocs/blob/gh-pages/pretty-formats.adoc"
+    "2026-10-29 D24: Go decimal conversion https://github.com/golang/go/blob/master/src/internal/strconv/atoi.go",
+    "2026-10-29 D24: Cargo package authors reference https://doc.rust-lang.org/cargo/reference/manifest.html"
   ]
 }

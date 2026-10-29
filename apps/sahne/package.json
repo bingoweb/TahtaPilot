@@ -1,6 +1,7 @@
 {
   "name": "@tahtapilot/sahne",
   "version": "0.0.0",
+  "author": "Taylan, Arya, Melinda",
   "private": true,
   "type": "module",
   "scripts": {

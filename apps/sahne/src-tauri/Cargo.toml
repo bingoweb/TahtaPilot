@@ -1,6 +1,7 @@
 [package]
 name = "tahtapilot-sahne"
 version = "0.0.0"
+authors = ["Taylan", "Arya", "Melinda"]
 description = "TahtaPilot board shell (thin glue only: windows + IPC bridge)"
 edition = "2021"
 publish = false

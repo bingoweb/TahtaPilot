@@ -45,7 +45,7 @@ func main() {
 	go app.RunLeaseSweeper(ctx)
 
 	go func() {
-		log.Info("tahtapilot-server listening", "addr", cfg.Listen, "version", version.Version)
+		log.Info("tahtapilot-server listening", "addr", cfg.Listen, "version", version.Version, "codename", version.Codename(version.Version))
 		if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			log.Error("listen", "err", err)
 			stop()
