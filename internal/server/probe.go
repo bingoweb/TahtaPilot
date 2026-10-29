@@ -181,7 +181,8 @@ func (l *probeBlobLimiter) allow(r *http.Request, now time.Time) bool {
 		}
 		window.start = now
 	}
-	if window.count >= 12 {
+	// Two endpoints x five checks x up to three attempts on MEB 503s = 30 (audit 2026-10-29-10, D12).
+	if window.count >= 30 {
 		return false
 	}
 	window.count++

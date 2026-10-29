@@ -130,7 +130,10 @@ if (/\*\*Devam eden:\*\* (?!\(yok\))/.test(status)) F('ORTA', 'DEVAM PROTOKOLÜ 
 if (commits.length > 0 && !touched(/^docs\/STATUS\.md$/)) F('YÜKSEK', '§7 bitti tanımı', 'Commit var ama docs/STATUS.md güncellenmemiş')
 const gateLine = status.split('\n').findIndex((l) => l.includes('⛔'))
 if (gateLine >= 0) {
-  const after = status.split('\n').slice(gateLine + 1).filter((l) => /^- \[x\]/.test(l))
+  // Only the agent queue counts: stop at the next section ("## Kullanıcı kuyruğu" lists user work).
+  const rest = status.split('\n').slice(gateLine + 1)
+  const end = rest.findIndex((l) => /^## /.test(l))
+  const after = (end < 0 ? rest : rest.slice(0, end)).filter((l) => /^- \[x\]/.test(l))
   for (const l of after) F('KRİTİK', '§5 faz disiplini', `Kapının arkasındaki iş işaretlenmiş: ${l.trim()}`)
 }
 

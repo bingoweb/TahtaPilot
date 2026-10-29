@@ -71,7 +71,7 @@ func TestProbeBlobUnknown(t *testing.T) {
 
 func TestProbeBlobRateLimited(t *testing.T) {
 	ts := newTestServer(t)
-	for n := 1; n <= 13; n++ {
+	for n := 1; n <= 31; n++ {
 		req, _ := http.NewRequest(http.MethodGet, ts.URL+"/v1/probe/blob/1m.pdf", nil)
 		req.Header.Set("CF-Connecting-IP", "203.0.113.99")
 		res, err := http.DefaultClient.Do(req)
@@ -80,7 +80,7 @@ func TestProbeBlobRateLimited(t *testing.T) {
 		}
 		_, _ = io.Copy(io.Discard, res.Body)
 		res.Body.Close()
-		if n == 13 {
+		if n == 31 {
 			if res.StatusCode != http.StatusTooManyRequests || res.Header.Get("Retry-After") != "60" {
 				t.Fatalf("request %d status=%d retry=%q", n, res.StatusCode, res.Header.Get("Retry-After"))
 			}

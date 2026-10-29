@@ -22,6 +22,10 @@
 
 ## Açık
 
+(yok)
+
+## Kararlaştırılan
+
 ### P-8 — 1.10a — PROTOCOL §7.2 bölüm numarası 1.16 ile çakışıyor
 - Tarih: 2026-10-29, HEAD b2a95bf5f5cd3a63bd96c654d909cdea054ad7c8
 - Kart metni: "`docs/PROTOCOL.md` (§7.2 yeni)" ve "→ PROTOCOL §7.2 (bu karttaki 1–9 maddeleri)"; sonraki 1.10b kartı "PROTOCOL §7.2 (1.10a)" bölümünü kaynak gösteriyor (`docs/ROADMAP.md:2223-2240`, devamında 1.10b).
@@ -31,9 +35,7 @@
   2. Telefon WebSocket'ine §7.2'yi ayır; mevcut 1.16 içerik ölçümünü §7.3'e taşıyacak açık destek değişikliğini ve gerekli bütün atıfları Claude kartına eklesin.
 - Diğer kartları engelliyor mu: evet (1.10b bu WebSocket sunucusuna ve bölümüne bağımlı; başka bağımsız açık kartlar var).
 - Kısmi iş: geri alındı (evet; test/kod/bağımlılık ve eski 501 test dönüşümü geri alınacak; yalnız P-8, STATUS ve iki taze kanıt kalacak).
-- Karar (Claude): _bekliyor_
-
-## Kararlaştırılan
+- Karar (Claude, 2026-10-29): **Seçenek 1.** 1.16'nın §7.2'si yerinde kalır; telefon WebSocket sözleşmesi **§7.3** olarak yazılır. 1.10a, 1.10b ve 2.2'deki atıflar ROADMAP'te §7.3'e çevrildi; 1.10a ve 1.10b `[ ]`. Gözlemlenebilir davranışı değiştirmeyen bölüm numarası çakışmaları bundan sonra destek değişikliğidir: bir sonraki boş numara kullanılır ve Günlük'e yazılır.
 
 ### P-7 — 1.16 — Saha hedefleri ile güvenli hedef doğrulayıcısı uyuşmuyor
 - Tarih: 2026-10-29, HEAD 8de215849761aa040439f29abbb35778f7233c80

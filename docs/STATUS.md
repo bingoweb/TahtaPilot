@@ -40,9 +40,15 @@
 - [x] **D10** — DONE by Claude (denetim 2026-10-29-08, P-6): `packages/scenes` → `@tahtapilot/assets` bağlantısı ve kilit dosyası; GIF importu çözülüyor.
 - [x] **1.15** — Okul logosu ve geliştirici imzası: tema derleme anında, `SchoolMark`, `Credit` (kullanıcı isteği 2026-10-29). **[~] görsel kontrol bekliyor (Claude)**.
 - [x] **D11** — DONE by Claude (denetim 2026-10-29-09, P-7): saha hedefleri eski haline döndü (yayımlanan 0.0.2'de ağ testi `targets_invalid` veriyordu); `TestShippedTargetsParse`.
+- [x] **D12** — DONE by Claude (denetim 2026-10-29-10): içerik ölçüm ucunun IP sınırı 12 → 30/dk (iki uç × beş ölçüm × MEB 503 yeniden denemeleri); `TestProbeBlobRateLimited`.
 - [x] **1.16** — Erken saha ölçümü: içerik MEB ağından iniyor mu (probe + tp-netprobe), tahtanın LibreOffice'i Word/PowerPoint'i PDF'e çeviriyor mu, video/ses çözülüyor mu. **[~] gerçek ETAP saha ölçümü bekliyor.**
-- [?] **1.10a** — Claude bekleniyor: P-8 — Sunucu: telefon WebSocket'i, meydan okuma, lease ve yönlendirme (+ SPA sunumu).
-- [?] **1.10b** — 1.10a bekleniyor — Telefon: cihaz anahtarı ve CloudLink.
+- [ ] **1.10a** — Sunucu: telefon WebSocket'i, meydan okuma, lease ve yönlendirme (+ SPA sunumu).
+- [ ] **1.13** — Paketleme: tek `.deb`, tema ve saha doğrulaması.
+- [ ] **1.17** — Otomatik güncelleme aracı: GitHub Releases + imzalı manifest, boşta kurulum, geri dönüş, günlük bağımlılık güncellemesi (ADR 0009).
+- [ ] **1.18** — Sürüm hattı: `tp-release` imzalama, GitHub Actions yayını, sunucu aynası (ADR 0009).
+- [ ] **1.19** — Tahtada öz-test ve sonucun GitHub commit durumu olarak yazılması (uzaktan test, ADR 0010).
+- [ ] **1.20** — Sunucu da imzalı sürümden kendini günceller (VPS timer, sağlık denetimi, geri dönüş).
+- [ ] **1.10b** — Telefon: cihaz anahtarı ve CloudLink.
 - [ ] **1.8d** — Telefon: eşleştirme ekranları.
 - [ ] **1.7b** — Daemon ↔ sahne: davet isteği ve sahiplik bilgisi.
 - [ ] **1.7c** — Sahne: QR kartı.
@@ -55,9 +61,6 @@
 - [ ] **2.4** — Sahne içerik sahnesi: PDF, görsel, video, ses.
 - [ ] **2.5** — Kumanda Gönder: "Dosya gönder", "Web adresi gönder", "Fotoğraf çek".
 - [ ] **2.7** — Web adresi tahtanın tarayıcısında.
-- [ ] **1.17** — Otomatik güncelleme aracı: GitHub Releases + imzalı manifest, boşta kurulum, geri dönüş, günlük bağımlılık güncellemesi (ADR 0009).
-- [ ] **1.18** — Sürüm hattı: `tp-release` imzalama, GitHub Actions yayını, sunucu aynası (ADR 0009).
-- [ ] **1.13** — Paketleme: tek `.deb`, tema ve saha doğrulaması.
 - [ ] **1.14** — Uçtan uca ve yük testi.
 - ⛔ **Kapı 1** — ilk okul teslimi (bağlantı + içerik gönderimi); kullanıcı onayı olmadan sonraki faz başlamaz.
 
@@ -72,7 +75,9 @@
 - [x] **Kapı 0 onayı** — 2026-10-27 kullanıcı onayladı (`RESULTS.md` → "Karar").
 - [x] **Gitea SSH** — 2026-10-27 kullanıcı `origin`'i `ssh://git@127.0.0.1:2222/taylan/TahtaPilot.git` yaptı (`core.sshCommand` Talvora-MCP ile aynı). Doğrulama: kullanıcı oturumunda fetch + `push --dry-run`, Talvora `talvora_git_run` ile `fetch origin` ve `fetch github` başarılı.
 
-- [ ] **1.18 GitHub** — Herkese açık `bingoweb/tahtapilot-releases` deposu **açıldı** (Claude, kullanıcı onayıyla 2026-10-29). Kalan: özel depoya iki sır — `TP_RELEASES_TOKEN` (yalnız bu depoya `contents: write` ince ayarlı jeton) ve `TP_RELEASE_SIGNING_KEY` (Claude'un vereceği özel anahtar; yedeğini sakla). ADR 0009.
+- [ ] **1.18 GitHub** — Herkese açık `bingoweb/tahtapilot-releases` **açıldı** (2026-10-29). Kalan, 1.18 kodlanınca Claude'un vereceği adımlarla: (1) `TP_RELEASES_TOKEN` — yalnız `tahtapilot-releases`'e *Contents: write* ince ayarlı jeton, TahtaPilot deposuna Actions sırrı; (2) `TP_RELEASE_SIGNING_KEY` — Claude'un üreteceği özel anahtar, Actions sırrı (yedeğini sakla); (3) `TP_GITHUB_STATUS_TOKEN` — yalnız TahtaPilot'a *Commit statuses: write* jetonu, sunucu ortamına (1.19). ADR 0009–0010.
+- [ ] **1.20 VPS** — Sunucu güncelleme aracının bir kerelik kurulumu (`infra/vps/README.md`); kullanıcı ya da kullanıcı izniyle Claude.
+- [ ] **Sınıf tahtası test kanalı** — 1.13/1.17 paketi kurulduktan sonra sınıf tahtasına `tahtapilot-test-kanali` paketi bir kez çift tıklanarak kurulur; tahta açık ve öğretmen oturumu açık bırakılır.
 
 ## Claude için bulgular
 
@@ -95,6 +100,13 @@
 
 ## Günlük
 
+### 2026-10-29 — Denetim 2026-10-29-10 (Claude): 1.16 temiz, P-8, D12, sürekli yayın ve uzaktan test
+- 1.16 karta uygun (belirlenimli blob, Range, SHA, hedefler korunmuş, ağsız Office/medya ölçümü); tüm Go paketlerinde yarış testi, Linux vet, tam kapı Claude'da geçti. D12: blob IP sınırı 30/dk.
+- `scripts/audit.mjs` yanlış alarmı düzeltildi: kapı denetimi yalnız ajan kuyruğu bölümünü sayar.
+- P-8: telefon WebSocket'i PROTOCOL §7.3; 1.10a/1.10b/2.2 atıfları güncellendi, 1.10a ve 1.10b yeniden `[ ]`.
+- Kullanıcı isteği: ADR 0010 — `A.BBB` sürüm, commit son satırından otomatik numara, her kod push'unda kapıdan geçen ön sürüm, `test`/`stable` kanalları, sınıf tahtasında öz-test ve GitHub commit durumu. 1.17/1.18 yeniden yazıldı; 1.19 ve 1.20 eklendi; güncelleme hattı 1.10a'dan hemen sonra.
+- GitHub Actions kapısı (`.github/workflows/ci.yml`) Claude tarafından kuruldu: her push'ta tam kapı + Go yarış testleri.
+
 ### 2026-10-29 — 1.10a P-8: PROTOCOL §7.2 belge çakışması (ChatGPT/Talvora)
 - ROADMAP 1.10a yeni WebSocket bölümünü `PROTOCOL §7.2` olarak istiyor; PROTOCOL satır 148-155'te 1.16'nın mevcut ve kabul edilmiş §7.2 içerik ölçüm bölümü var. 1.10b de yeni §7.2'ye atıf yapıyor.
 - WebSocket kabul testleri önce 501 nedeniyle kırmızı; `github.com/coder/websocket@v1.8.15` ile kodlandıktan sonra yedi kabul testi, SPA ve hedefli Go yarış testi başarılıydı.
@@ -102,7 +114,7 @@
 - 1.10b doğrudan WebSocket'e bağımlı olduğu için `[?] 1.10a bekleniyor` olarak işaretlendi. Altyapı veya başka proje değiştirilmedi.
 
 ### 2026-10-29 — 1.16 tamamlandı (ChatGPT/Talvora)
-- D11 onaylı hedef JSON'u ve sıkı `ParseTargets` sınırları korundu; `1m.pdf`, `10m.pdf`, `50m.pdf`, `3m.jpg` için deterministik SHA-256, Range ve ayrı 12/dk IP sınırlaması; raporda 5 yeni indirme kontrolü eklendi.
+- D11 onaylı hedef JSON'u ve sıkı `ParseTargets` sınırları korundu; `1m.pdf`, `10m.pdf`, `50m.pdf`, `3m.jpg` için deterministik SHA-256, Range ve ayrı 12/dk IP sınırlaması (D12 ile 30/dk); raporda 5 yeni indirme kontrolü eklendi.
 - `system.content` çevrimdışı LibreOffice/GStreamer; `system.media` WebKit codec sonuçları. `internal/fieldtests/probe.go` mevcut ağ ölçümüne bağlamak için zorunlu destek değişikliği; `diagnosis` değişmedi.
 - Önce kırmızı, sonra sunucu blob 4/4, içerik/Office 5/5, saha raporu 4/4; Go race ve Linux vet geçti.
 - `TahtaPilot Sahne_0.0.3_amd64.deb` (10,96 MiB) üretildi; izole X11/WebKit kurulum ve tek rapor paket testi 1/1 geçti; `cargo check --features field-tests` ve tam kalite kapısı `Hepsi geçti.`
