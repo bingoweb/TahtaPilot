@@ -39,11 +39,13 @@ func (s *linkTestShell) Send(f Frame) error {
 }
 
 type linkTestCarrier struct {
-	mu           sync.Mutex
-	sends        [][]protocol.Envelope
-	sendFailures int
-	decideErrors []error
-	decideCalls  chan struct{}
+	mu            sync.Mutex
+	sends         [][]protocol.Envelope
+	sendFailures  int
+	decideErrors  []error
+	decideCalls   chan struct{}
+	releaseErrors []error
+	releaseCalls  chan struct{}
 }
 
 func (c *linkTestCarrier) Receive(ctx context.Context) ([]protocol.Envelope, error) {
@@ -76,6 +78,19 @@ func (c *linkTestCarrier) DecidePairing(_ context.Context, _ string, _ bool) (st
 		return "", err
 	}
 	return "approved", nil
+}
+
+func (c *linkTestCarrier) EndLease(_ context.Context) error {
+	c.mu.Lock()
+	var err error
+	if len(c.releaseErrors) > 0 {
+		err, c.releaseErrors = c.releaseErrors[0], c.releaseErrors[1:]
+	}
+	c.mu.Unlock()
+	if c.releaseCalls != nil {
+		c.releaseCalls <- struct{}{}
+	}
+	return err
 }
 
 func newLinkTest(s shell) *link {
@@ -242,5 +257,45 @@ func TestLinkDecisionRetries(t *testing.T) {
 	defer l.mu.Unlock()
 	if len(l.out) != 0 {
 		t.Fatal("intent from shell entered outbound queue")
+	}
+}
+
+func TestLinkReleaseRetries(t *testing.T) {
+	t.Run("before enrollment", func(t *testing.T) {
+		l := newLinkTest(&linkTestShell{})
+		l.OnShellFrame(Frame{T: "release"})
+	})
+	for _, tc := range []struct {
+		name  string
+		errs  []error
+		calls int
+	}{
+		{"success", nil, 1},
+		{"retry exhausted", []error{errors.New("temporary"), errors.New("temporary"), errors.New("temporary")}, 3},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			c := &linkTestCarrier{
+				releaseErrors: append([]error(nil), tc.errs...),
+				releaseCalls:  make(chan struct{}, 4),
+			}
+			l := newLinkTest(&linkTestShell{})
+			l.mu.Lock()
+			l.carrier = c
+			l.ctx = context.Background()
+			l.mu.Unlock()
+			l.OnShellFrame(Frame{T: "release"})
+			for i := 0; i < tc.calls; i++ {
+				select {
+				case <-c.releaseCalls:
+				case <-time.After(2 * time.Second):
+					t.Fatalf("release calls = %d, want %d", i, tc.calls)
+				}
+			}
+			select {
+			case <-c.releaseCalls:
+				t.Fatal("unexpected extra release retry")
+			case <-time.After(20 * time.Millisecond):
+			}
+		})
 	}
 }

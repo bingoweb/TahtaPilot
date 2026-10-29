@@ -42,6 +42,8 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
+	go app.RunLeaseSweeper(ctx)
+
 	go func() {
 		log.Info("tahtapilot-server listening", "addr", cfg.Listen, "version", version.Version)
 		if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {

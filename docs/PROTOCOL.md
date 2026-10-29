@@ -160,6 +160,7 @@ Tahta hizmeti çalışan en iyi taşıyıcıyı seçer; WSS koparsa long-poll'a 
 | `out` | kabuk → hizmet | `{ env: <ack\|state> }` |
 | `persist` | kabuk → hizmet | `{ snapshot }` (en çok 5 sn'de bir) |
 | `decision` | kabuk → hizmet | `{ pairingId, accept }` (yalnız tahtadaki başarılı `approval.decide` sonrası) |
+| `release` | kabuk → hizmet | `{}` (yalnız tahtadaki başarılı `lease.end` sonrası; sunucuya imzalı bitirme çağrısı) |
 
 `theme` Adım 1.13'te eklenir. `persist.snapshot` en çok 60 KiB'lik tek JSON nesnesidir; `/var/lib/tahtapilot/state.json`'a (0600, atomik) yazılır, geçersizi yok sayılır. Hizmet bir çerçeveyi 2 sn'de yazamazsa kabuk bağlantısını kapatır.
 
@@ -183,6 +184,7 @@ Sözleşme: `contracts/schema/enrollment.schema.json`; Go ve TS ortak örnekleri
 - Sunucuda `TP_ACTIVATION_CODE` boşsa 503 `enrollment_disabled`; yanlış kod 401 `unauthorized`. Yanlış gövde 400, fazla büyük gövde 413, yanlış içerik türü 415; hız sınırı 429 `rate_limited` ve `Retry-After: 60`.
 - Enroll dışındaki tahta uçlarında `docs/SECURITY.md` §3 imzası gerekir. İmzalanan `PATH`, escape edilmiş yol **ve ham query string**dir (`URL.RequestURI()`); örneğin `/v1/board/poll?cursor=7`. HTTP metodu da imzaya girer. Gövdenin birebir baytları doğrulanır, sonra işleyiciye geri verilir.
 - Adım 1.4'te `poll` ve `events` geçerli imzadan sonra §7.1'i uygular; `invite` Adım 1.7a'dan beri gövdesiz imzalı istekle 60 sn'lik tek kullanımlık davet üretir (200, imzalı `{invite,url,expiresAt}`); gövdeli istek 400'dür. İmzasız/geçersiz/tekrar istek 401'dir.
+- Adım 1.9: `POST /v1/board/lease/end` yalnız tahtadan imzalı, gövdesiz istektir; mevcut kontrol hakkını düşürür. Açık lease yoksa da 204 (D6 imzalı, gövdesiz) döner. İstek gövdesi varsa 400 `{"error":"bad_request"}`, imza yoksa/geçersizse 401 döner.
 
 Adım 1.8b eşleştirme HTTP uçları:
 

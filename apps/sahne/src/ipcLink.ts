@@ -43,6 +43,10 @@ export function decisionFrame(pairingId: string, accept: boolean): string {
   return JSON.stringify({ t: 'decision', pairingId, accept })
 }
 
+export function releaseFrame(): string {
+  return JSON.stringify({ t: 'release' })
+}
+
 export function persistFrame(state: BoardState): string {
   return JSON.stringify({ t: 'persist', snapshot: state })
 }

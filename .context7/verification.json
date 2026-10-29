@@ -1,20 +1,20 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-10-29T12:58:43.017Z",
-  "scope": "1.9b: Go context cancellation, time.Timer, sync.Mutex memory ordering; Vitest null matcher",
+  "verifiedAtUtc": "2026-10-29T14:43:56.324Z",
+  "scope": "1.9: Go database/sql transaction, ExecContext, Rows.Close, and Vitest releaseFrame exact equality",
   "libraries": [
     {
       "libraryId": "/golang/go",
-      "verified": "2026-10-29 1.9b: Context7 verified context.WithCancel cancellation propagation, timer select with ctx.Done, sync.Mutex ordering for concurrent queue access. Sources: https://github.com/golang/go/blob/master/src/context/x_test.go and https://github.com/golang/go/blob/master/doc/go_mem.html"
+      "verified": "2026-10-29 1.9: Context7 verified database/sql BeginTx/Commit/Rollback, ExecContext and Rows.Close for transactional single-owner lease and sweep. Sources: https://github.com/golang/go/blob/master/src/database/sql/sql.go and https://github.com/golang/go/blob/master/api/go1.8.txt"
     },
     {
       "libraryId": "/vitest-dev/vitest",
-      "verified": "2026-10-29 1.9b: Context7 verified expect.toBeNull for rejecting invalid sync frames. Source: https://github.com/vitest-dev/vitest/blob/main/docs/api/expect.md"
+      "verified": "2026-10-29 1.9: Context7 verified expect.toBe exact primitive string assertion for releaseFrame. Source: https://github.com/vitest-dev/vitest/blob/main/docs/api/expect.md"
     }
   ],
   "vendorSources": [
-    "2026-10-29 1.9b: Go context timer cancellation https://github.com/golang/go/blob/master/src/context/x_test.go",
-    "2026-10-29 1.9b: Go sync.Mutex memory order https://github.com/golang/go/blob/master/doc/go_mem.html",
-    "2026-10-29 1.9b: Vitest null matcher https://github.com/vitest-dev/vitest/blob/main/docs/api/expect.md"
+    "2026-10-29 1.9: Go SQL transaction and row lifecycle https://github.com/golang/go/blob/master/src/database/sql/sql.go",
+    "2026-10-29 1.9: Go ExecContext https://github.com/golang/go/blob/master/api/go1.8.txt",
+    "2026-10-29 1.9: Vitest string equality https://github.com/vitest-dev/vitest/blob/main/docs/api/expect.md"
   ]
 }

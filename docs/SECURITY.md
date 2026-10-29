@@ -61,6 +61,7 @@ Sunucu 200 (poll), 204 (events) ve 409 (`cursor_ahead`) yanıtlarında tek `X-TP
 
 - Lease yalnız tahtanın **sahip cihazlarından** birine verilir. Aynı anda tek lease; ikinci sahip cihaz bağlanınca ilki düşer ve bilgilendirilir.
 - Kalp atışı 30 sn; 2 dk sessizlikte düşer; cihaz dönünce otomatik yeniden alınır. Zamanla bitmez.
+- Sabitler: `LeaseHeartbeat = 30 * time.Second`, `LeaseTimeout = 2 * time.Minute`, `LeaseSweepInterval = 15 * time.Second`. Devir ilk lease'i `replaced` ile kapatır; ilk cihaz Adım 1.10a'da bilgilendirilir. Diğer bitiş nedenleri `timeout`, `phone`, `board`.
 - Lease durumu `BoardState.controller` ile tahtada **her zaman görünür**; rozete dokunmak lease'i düşürür.
 
 ## 4.1 MEB ağı ve TLS (ADR 0006)

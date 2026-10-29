@@ -2070,7 +2070,7 @@ Kartlar burada tekrar edilmeyen şu ortak kurallara uyar; kartın kendi metni bu
 - **Yapma:** zaman sayacı göstermek; telefon adını kısaltmak dışında değiştirmek (CSS ile tek satır, `text-overflow: ellipsis`); yeni görsel.
 - **Kabul:** `npm` testi gerekmez (saf mantık yok); tsc + tam kapı; görsel → `[~] görsel kontrol bekliyor (Claude)`.
 
-### Adım 1.9 — Lease: tek sahip cihaz, kalp atışı, devir, düşürme
+### Adım 1.9 — Lease: tek sahip cihaz, kalp atışı, devir, düşürme [x]
 - **Neden:** Kontrol hakkı yalnız tahtanın sahip cihazındadır, aynı anda tektir ve zamanla bitmez (ADR 0005, SECURITY §4). Rozet `BoardState.controller` ile her an görünür; tahtadan dokunarak düşürülür.
 - **Oku:** ADR 0005, `docs/SECURITY.md` §4, `internal/server/store/migrations/0001_init.sql` (`leases`, `devices`), `internal/server/pair.go` (rastgele jeton, işlem deseni), `internal/server/queue.go` (`Enqueue`), `internal/board/pairing.go` (`DecidePairing` deseni), `internal/board/link.go`, `apps/sahne/src/StageWindow.tsx` (`dispatch`).
 - **Dosyalar:** `internal/server/lease.go` (yeni), `internal/server/lease_test.go` (yeni), `internal/server/server.go`, `cmd/tahtapilot-server/main.go`, `internal/board/lease.go` (yeni), `internal/board/lease_test.go` (yeni), `internal/board/link.go`, `internal/board/link_test.go`, `apps/sahne/src/ipcLink.ts`, `apps/sahne/src/ipcLink.test.ts`, `apps/sahne/src/StageWindow.tsx`, `docs/PROTOCOL.md` (§8, §9), `docs/SECURITY.md` (§4).
@@ -2090,6 +2090,8 @@ Kartlar burada tekrar edilmeyen şu ortak kurallara uyar; kartın kendi metni bu
   - `internal/board/lease_test.go`: `TestEndLease` (tablo: imzalı 204 → nil; imzasız 204 → `ErrServerSignature`; 503 → `ErrPollStatus`; yol `/v1/board/lease/end`).
   - `link_test.go`: `TestLinkReleaseRetries` (başarı 1 çağrı, üç hata 3 çağrı, kayıttan önce düşer).
   - `ipcLink.test.ts`: `releaseFrame()` tam `{"t":"release"}`.
+
+- **Kanıt:** Altı sunucu, bir tahta ve bir daemon release kabul testi, dört sahne IPC testi, iki Go paketinde yarış testi ve CGO'suz Linux vet geçti; tam kalite kapısı `Hepsi geçti.` sonucuyla tamamlandı.
 
 ### Adım 1.9b — Daemon taşıyıcı döngüsü (sunucu ↔ kabuk) [x]
 - **Neden:** 1.4 (long-poll), 1.5 (IPC), 1.6 (kabuk köprüsü) ve 1.8c (karar) parçaları hazır ama birbirine bağlı değil. Bu kart daemon'da sunucudan gelen niyetleri kabuğa, kabuğun `ack`/`state` çıktısını ve onay kararlarını sunucuya taşır. **Lease denetimi bu kartta yok** (1.9); sunucu, telefonun `system.*` niyeti göndermesini 1.10'da reddeder.

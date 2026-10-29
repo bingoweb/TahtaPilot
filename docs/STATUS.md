@@ -35,7 +35,7 @@
 - [x] **1.8b** — Sunucu eşleştirme uçları eklendi; testler, yarış testi, Linux vet ve tam kapı geçti.
 - [x] **1.8c** — Tahtanın kararı için IPC çerçevesi ve imzalı sunucu çağrısı eklendi; testler, yarış testi, Linux vet ve tam kapı geçti.
 - [x] **1.9b** — Daemon taşıyıcı döngüsü eklendi; testler, yarış testi, Linux vet ve tam kapı geçti.
-- [ ] **1.9** — Lease: tek sahip cihaz, kalp atışı, devir, tahtadan düşürme.
+- [x] **1.9** — Tek sahip cihaz lease'i, kalp atışı, devir ve imzalı tahtadan düşürme eklendi; testler, yarış testi, Linux vet ve tam kapı geçti.
 - [ ] **1.10a** — Sunucu: telefon WebSocket'i, meydan okuma, lease ve yönlendirme (+ SPA sunumu).
 - [ ] **1.10b** — Telefon: cihaz anahtarı ve CloudLink.
 - [ ] **1.8d** — Telefon: eşleştirme ekranları.
@@ -75,6 +75,12 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-10-29 — 1.9 tamamlandı (ChatGPT/Talvora)
+- Altı sunucu, bir tahta ve bir daemon release kabul testi önce kırmızı, sonra yeşil; dört sahne IPC testi geçti.
+- `go test -race -count=1 ./internal/server/ ./internal/board/` ve CGO'suz Linux `go vet ./...` temiz; tam kapı son satırı `Hepsi geçti.`.
+- Tek etkin lease, 30 sn heartbeat, 120 sn sessizlik, 15 sn süpürme, `replaced` devri ve D6 imzalı 204 doğrulandı. Telefon WebSocket'i 1.10a'da.
+- Doldurulan boşluklar: `enqueueController`, `sweepLeases`; testte `leaseTestDevice`, `leaseTestEnvelopes`, `leaseTestController` yardımcıları.
 
 ### 2026-10-29 — 1.9b tamamlandı (ChatGPT/Talvora)
 - Beş link kabul testi ve gerçek sunucu–daemon–IPC uçtan uca testi önce kırmızı, sonra yeşil; `sync` için dört sahne testi geçti.

@@ -22,6 +22,7 @@ type carrier interface {
 	Receive(context.Context) ([]protocol.Envelope, error)
 	Send(context.Context, []protocol.Envelope) error
 	DecidePairing(context.Context, string, bool) (string, error)
+	EndLease(context.Context) error
 }
 
 type shell interface {
@@ -91,6 +92,15 @@ func (l *link) OnShellFrame(f Frame) {
 			return
 		}
 		go l.decide(ctx, c, pairingID, accept)
+	case "release":
+		l.mu.Lock()
+		c, ctx := l.carrier, l.ctx
+		l.mu.Unlock()
+		if c == nil || ctx == nil {
+			l.log.Warn("lease release before enrollment dropped")
+			return
+		}
+		go l.release(ctx, c)
 	}
 }
 
@@ -230,6 +240,25 @@ func (l *link) decide(ctx context.Context, c carrier, pairingID string, accept b
 		}
 		if attempt == MaxDecisionAttempts-1 {
 			l.log.Warn("pairing decision not delivered")
+			return
+		}
+		if !l.sleep(ctx, PollRetryDelay(attempt, rand.Float64())) {
+			return
+		}
+	}
+}
+
+func (l *link) release(ctx context.Context, c carrier) {
+	for attempt := 0; attempt < MaxDecisionAttempts && ctx.Err() == nil; attempt++ {
+		err := c.EndLease(ctx)
+		if ctx.Err() != nil {
+			return
+		}
+		if err == nil {
+			return
+		}
+		if attempt == MaxDecisionAttempts-1 {
+			l.log.Warn("lease release not delivered")
 			return
 		}
 		if !l.sleep(ctx, PollRetryDelay(attempt, rand.Float64())) {
