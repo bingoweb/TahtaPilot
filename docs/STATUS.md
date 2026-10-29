@@ -74,6 +74,7 @@
 - [ ] **2.3** — Board download, vault and Office → PDF conversion (the board's LibreOffice).
 - [ ] **2.4** — Stage content scene: PDF, image, video, audio.
 - [ ] **2.5** — Phone Send: "Dosya gönder", "Web adresi gönder", "Fotoğraf çek".
+- [ ] **2.6** — Android "Paylaş" menu (Share Target) with an optional home-screen hint.
 - [ ] **2.7** — Web address in the board's browser.
 - [ ] **1.14** — End-to-end and load test.
 - ⛔ **Kapı 1** — first school delivery (connection + content sending); the next phase does not start without the user's approval.
@@ -116,6 +117,10 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-10-30 — Claude: share menu and pickers (user request)
+- 2.6 written in full and queued: Android lists TahtaPilot in every app's Paylaş menu once it is added to the home screen (optional); a minimal service worker receives the file and the 2.5 flow sends it. iPhone cannot list web pages in its share menu; iPhone users use "Dosya gönder", which opens the photo library and Files.
+- 2.5 pickers fixed (no `capture`/`multiple` on "Dosya gönder" so both platforms show gallery and files); D18 keeps `manifest.webmanifest` and `sw.js` uncached; Kapı 2 gains the Android share criterion.
 
 ### 2026-10-30 — Audit 2026-10-30-02 (Claude): D19, D22, D23 correct; seamless phone session
 - D19: overrides in `pnpm-workspace.yaml`, `undici` 7.30.1 and `fast-uri` 3.1.9; 10 Dependabot alerts closed, only the accepted `glib` alert (P-9) remains.
