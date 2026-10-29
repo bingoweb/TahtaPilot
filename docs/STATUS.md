@@ -48,6 +48,7 @@
 - [ ] **D15** — Open, bounded board enrollment without a secret activation code (ADR 0011).
 - [ ] **D16** — Write `boards.last_seen_at` at most every 30 s.
 - [x] **1.10a** — Server phone WebSocket, P-256 challenge, device lease, ack/state routing and SPA; Go race, Linux vet, full gate passed. **[~] Visual check pending (Claude).**
+- [ ] **D19** — Close the Dependabot alerts in development tools (`undici`, `fast-uri` overrides).
 - [ ] **D18** — Cache headers for the phone app (after 1.10a; mobile data).
 - [ ] **1.17** — Board update tool: GitHub Releases + signed manifest, install only when idle, rollback, daily dependency upgrade (ADR 0009–0010).
 - [ ] **1.13** — Packaging: one `.deb` with update tool, dependencies and theme.
