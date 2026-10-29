@@ -2026,10 +2026,78 @@ Saha sonuçları gelene kadar ajan boş kalmasın diye **yalnız** Faz 1'in saha
 - **Varlıklar:** ikon `telefon`; animasyon `tp-badge-connect`.
 - **Kabul:** Tablo testleri: kalp atışı, zaman aşımı, devir, tahtadan düşürme.
 
-### Adım 1.9b — Daemon taşıyıcı döngüsü
-- **Durum:** Claude kartı 1.9 bittikten sonra tam kodla yazacak (P-2). Ajan bu kartı atlar.
-- **Kapsam (taslak):** `Receive` → lease denetimi → `IPCServer.ForwardIntent`; kabuk yoksa `shell_offline` ack; kabuğun `out` çerçeveleri → `LongPoll.Send`; `PollRetryDelay` ile geri çekilme.
+### Adım 1.9b — Daemon taşıyıcı döngüsü (sunucu ↔ kabuk)
+- **Neden:** 1.4 (long-poll), 1.5 (IPC), 1.6 (kabuk köprüsü) ve 1.8c (karar) parçaları hazır ama birbirine bağlı değil. Bu kart daemon'da sunucudan gelen niyetleri kabuğa, kabuğun `ack`/`state` çıktısını ve onay kararlarını sunucuya taşır. **Lease denetimi bu kartta yok** (1.9); sunucu, telefonun `system.*` niyeti göndermesini 1.10'da reddeder.
+- **Oku:** `internal/board/daemon.go`, `transport.go` (`Receive`, `Send`, `PollRetryDelay`), `ipc.go` (`ShellHandler`, `ForwardIntent`, `Send`), `pairing.go` (`Decision`, `DecidePairing`, `ErrPairingClosed`), `apps/sahne/src/ipcLink.ts`, `StageWindow.tsx`, PROTOCOL §2.4 (`sync`).
+- **Dosyalar (yalnız bunlar):** `internal/board/link.go` (yeni), `internal/board/link_test.go` (yeni), `internal/board/daemon.go`, `internal/board/daemon_enroll_test.go` ve `internal/board/daemon_retry_test.go` (kasıtlı, aşağıda), `internal/e2e/daemon_link_test.go` (yeni), `apps/sahne/src/ipcLink.ts`, `apps/sahne/src/ipcLink.test.ts`, `apps/sahne/src/StageWindow.tsx`, `docs/PROTOCOL.md` (§8), `docs/STATUS.md`, bu kart.
 
+- **Sözleşme (birebir değerler):**
+  - Sabitler: `MaxPendingOut = 256` (sunucuya gitmeyi bekleyen kabuk çıktısı), `MaxDecisionAttempts = 3`.
+  - **Kaynak kuralı:** sunucudan gelen niyetin `Type`'ı `system.` ile başlıyorsa `origin` = `"system"`, aksi halde `"controller"`. (Kuyruk imzalıdır ve yalnız sunucu `system.*` üretir.)
+  - **Sunucu → kabuk:** `intent` → `ForwardIntent(origin, json(env))`. `ErrShellOffline` → kuyruğa `protocol.NewAckError(env.ID, protocol.CodeShellOffline, "shell not connected")`. Diğer hata → Warn `"intent not forwarded"`. `sync` zarfı → kabuğa `Frame{T: "sync"}` (kabuk yoksa sessiz). Diğer türler yok sayılır.
+  - **Kabuk → sunucu (`ShellHandler.OnShellFrame`):** `out` → `protocol.Decode` geçmeli ve tür `ack` veya `state` olmalı, yoksa Warn `"ipc out frame rejected"`; geçerliyse sıraya eklenir. Sıra 256'yı aşarsa **en eski** atılır, Warn `"shell output dropped"`. `decision` → `Decision(f)` geçmezse Warn `"ipc decision frame rejected"`; kayıt bitmeden gelirse Warn `"pairing decision before enrollment dropped"`; aksi halde ayrı goroutine'de `DecidePairing`, en çok 3 deneme, aralarda `PollRetryDelay(attempt, rand)`, `ErrPairingClosed`'da hemen dur (Warn `"pairing decision refused: no longer pending"`), başarıda Info `"pairing decision delivered"` + `status`, 3 hatadan sonra Warn `"pairing decision not delivered"`.
+  - **Gönderim:** sıradaki çıktı **sırasıyla** partiler hâlinde `Send`; parti en çok 32 zarf **ve** `{"envelopes":[…]}` gövdesi en çok `protocol.MaxEventsBody`. Başarısız parti sırada kalır, `PollRetryDelay` ile yeniden denenir (Warn `"shell output send failed"`). Başarıdan sonra yalnız gönderilen kayıtlar silinir.
+  - **Alma:** `Receive` hata verirse Warn `"long-poll failed"` ve `PollRetryDelay(attempt, rand)`; başarıda `attempt = 0`. `ctx` bitince iki döngü de döner; `Run` dönmeden önce döngülerin bitmesini bekler.
+  - **Sahne:** yeni gelen çerçeve `{"t":"sync"}` (başka alan yok) → `parseInbound` `{ t: 'sync' }`; `StageWindow` buna `outFrame(engine.snapshot())` ile cevap verir.
+
+- **Yöntem (sırayla):**
+  1. Testleri yaz (aşağıdaki adlar) → kırmızı.
+  2. **`link.go`:** küçük iki iç arayüz tanımla — `carrier` (`Receive`, `Send`, `DecidePairing`; `*LongPoll` sağlar) ve `shell` (`ForwardIntent`, `Send`; `*IPCServer` sağlar) — testler sahtelerini kullanır. `link` yapısı: `shell`, `log`, test için değiştirilebilir `sleep func(ctx, d) bool`, `mu` altında `carrier` (kayıttan önce `nil`), sıra, `wake chan struct{}` (kapasite 1). Yöntemler: `OnShellFrame` (ShellHandler), `push`, `deliver`, `receive`, `send`, `decide`, ve `start(ctx, c)` (carrier'ı bağlar, `send`'i goroutine'de, `receive`'i yerinde çalıştırır).
+  3. **Sıra kayıtları sıra numaralıdır** (aşağıdaki örnek): taşma sırasında atılan kayıtlar yüzünden gönderim yanlış kayıtları silmez. Parti seçimi ayrı saf bir fonksiyondur (örnek).
+  4. **`daemon.go`:** `link`'i IPC'den **önce** oluştur, `IPCServer.Handler`'a ver, `shell` alanını `Serve` başlamadan ata. `enrollUntilReady` kayıt yanıtını (`protocol.EnrollmentResponse`) da döndürsün. Kayıttan sonra `LongPoll`'u kur: kimlik `identity.Load(<StateDir>/identity.json)`, `BoardID` kayıt yanıtından, `ServerKey` `config.ParseServerPublicKey(Cfg.ServerPublicKey)`, `StateDir`, `Log`. Kurulamazsa `Run` hatayla döner. `link.start` goroutine'de; `Run` dönerken `cancel()` + döngünün bitmesini bekle. Mevcut `TODO(faz-1)` yorumu `// TODO(faz-1, 1.9): lease check before forwarding controller intents.` olur.
+  5. **Mevcut daemon testleri (kasıtlı):** `daemon_enroll_test.go` ve `daemon_retry_test.go`'daki sahte sunucular her yolu kayıt sanıyor; daemon artık poll ettiği için her `enrollmentPayload(t, r, cfg)` çağrısının hemen önüne: `if r.URL.Path != "/v1/board/enroll" { http.NotFound(w, r); return }` (yorum: `// Only enrollment is served; the daemon's long-poll (Adım 1.9b) gets 404.`). Başka satır değişmez.
+  6. **Sahne:** `ipcLink.ts` `Inbound` birleşimine `{ t: 'sync' }`; `parseInbound`'da `intent`'ten önce `sync` (yalnız `t` anahtarı). `StageWindow` gelen çerçeve işleyicisinde `welcome`'dan önce `sync` dalı.
+  7. **Belge:** PROTOCOL §8 tablosuna `sync` | hizmet → kabuk | `{}` (izleyici `rev` boşluğu gördü; kabuk tam `state` gönderir) satırı ve kaynak kuralı cümlesi.
+
+- **Örnek kod:**
+  ```go
+  // Sıra numaralı kayıt: taşmada atılanlar gönderimden sonra yanlış silinmez.
+  type pendingOut struct {
+      seq uint64
+      env protocol.Envelope
+      raw int // json.Marshal(env) uzunluğu, push'ta bir kez hesaplanır
+  }
+  // send, başarıdan sonra:
+  for len(l.out) > 0 && l.out[0].seq <= last { l.out = l.out[1:] }
+  ```
+  ```go
+  // Parti: 32 büyük state zarfı 64 KiB'ye sığmaz; boyutla sınırla.
+  func nextBatch(out []pendingOut) ([]protocol.Envelope, uint64) {
+      size := len(`{"envelopes":[]}`)
+      var batch []protocol.Envelope
+      var last uint64
+      for _, p := range out {
+          if len(batch) == protocol.MaxEventEnvelopes || size+p.raw+1 > protocol.MaxEventsBody {
+              break
+          }
+          size += p.raw + 1
+          batch = append(batch, p.env)
+          last = p.seq
+      }
+      return batch, last
+  }
+  ```
+  ```go
+  // originFor: kaynağı tür önekinden, yalnız sunucu kuyruğu için.
+  if strings.HasPrefix(env.Type, "system.") { return "system" }
+  return "controller"
+  ```
+
+- **Yapma:** lease denetimi (1.9); `ForwardIntent` dışında kabuğa niyet yazmak; başarısız partiyi atmak; sırayı sınırsız büyütmek; kararı ana okuma döngüsünde (bloklayarak) göndermek; `LongPoll`'a yeni dışa açık yöntem; davet/QR (1.7b); yeni bağımlılık; zarf içeriği veya `pairingId` loglamak.
+
+- **Kabul (testleri ajan yazar; adlar birebir):**
+  - `internal/board/link_test.go` (sahte `carrier`/`shell`, `sleep` anında döner):
+    - `TestLinkOriginAndShellOffline`: `system.approval` → `system`, `timer.start` → `controller`; kabuk yokken niyet → sırada tek `ack`, aynı `id`, `ok:false`, `code:"shell_offline"`.
+    - `TestLinkSendBatchesInOrderAndRetries`: 40 küçük `ack`, ilk `Send` hata → sonra tam iki parti 32 + 8, son zarfın `rev`'i 39 (sıra korunur).
+    - `TestLinkBatchFitsEventsBody`: ~7 KiB'lik 20 `state` → `nextBatch` 0'dan fazla, 20'den az zarf; gövde ≤ `MaxEventsBody`; `last` = parti uzunluğu.
+    - `TestLinkOverflowDropsOldest`: 266 kayıt → 256 kalır, ilkinin `seq`'i 11.
+    - `TestLinkDecisionRetries`: kayıttan önce karar → düşer, panik yok; başarı → 1 çağrı; `ErrPairingClosed` → 1; üç geçici hata → 3; `out` çerçevesinde `intent` → sıraya girmez.
+  - `internal/e2e/daemon_link_test.go` → `TestDaemonForwardsServerIntentsToShell`: gerçek `server.New` + gerçek `board.Daemon` (`Dev: true`, kısa soket yolu) + sokete bağlanan sahte kabuk (`hello`); kayıttan sonra sunucuya `Enqueue` ile `timer.start` ve `system.approval` → kabuk ikisini `intent` çerçevesi olarak sırasıyla `controller` ve `system` kaynağıyla alır, `out` ile `ack` yollar; `ctx` iptalinde `Run` hatasız döner.
+  - `ipcLink.test.ts`: `{"t":"sync"}` → `{ t: 'sync' }`; `{"t":"sync","x":1}` → `null`.
+  - Mevcut tüm daemon testleri yukarıdaki kasıtlı değişiklikle geçer. `go test -race -count=3 ./internal/board/ ./internal/e2e/` temiz (zamanlama kırılganlığı yok); Linux `go vet` (CGO_ENABLED=0) temiz; tam kapı **Hepsi geçti.**
+  - Claude bu yöntemi kopya depoda denedi: beş link testi, uçtan uca test, `-race -count=3`, Linux vet ve tam kapı geçti. (Denemede bulunan iki tuzak örnek koddadır: taşmada yanlış silme ve 64 KiB'yi aşan parti.)
+
+- **Kayıt (ayrı küçük yamalar):** STATUS: `- [x] **1.9b** — Daemon taşıyıcı döngüsü eklendi; testler, yarış testi, Linux vet ve tam kapı geçti.` · Günlük: `### <tarih> — 1.9b tamamlandı (ChatGPT/Talvora)` + kısa kanıt + `Doldurulan boşluklar: …` · Başlığa ` [x]` ve `- **Kanıt:** …`. Kayıt yaması reddedilirse kod geri alınmaz.
 ### Adım 1.10 — Telefon WebSocket ve CloudLink
 - **Dosyalar:** `internal/server/controller_ws.go` (`github.com/coder/websocket`), `apps/kumanda/src/link/CloudLink.ts`
 - **Yap:** Bağlanınca sunucu challenge gönderir, telefon cihaz anahtarıyla imzalar. Niyet → lease kontrolü → tahta kuyruğu. Ack gönderene, state lease sahibine. Telefon: onaylanmamış niyetleri **aynı id** ile yeniden gönder; `rev` boşluğunda `sync`; durum göstergesi (`board-online` / `board-waiting` / `offline`).

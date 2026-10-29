@@ -39,7 +39,7 @@
 - [?] **1.8d** — Telefon eşleştirme ekranı. Claude yazacak; ajan atlar.
 - [?] **1.8e** — Sahne onay kartı görünümü. Claude yazacak; ajan atlar.
 - [?] **1.9** — Lease. Claude kesin kodla yeniden yazacak (P-5); ajan atlar.
-- [?] **1.9b** — Daemon taşıyıcı döngüsü. Claude kartı 1.9'dan sonra yazacak (P-2); ajan atlar.
+- [ ] **1.9b** — Daemon taşıyıcı döngüsü: sunucu ↔ kabuk (yöntem kartı; lease denetimi 1.9'da).
 - [?] **1.10** — Telefon WebSocket ve CloudLink. Claude kesin kodla yeniden yazacak (P-5); ajan atlar.
 - [?] **1.11** — Kumanda arayüzü (Faz 1 kapsamı). Claude kesin kodla yeniden yazacak (P-5); ajan atlar.
 - [?] **1.12** — Sahne arayüzü (Faz 1 kapsamı). Claude kesin kodla yeniden yazacak (P-5); ajan atlar.
@@ -74,6 +74,10 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-10-29 — Denetim: audit/2026-10-29-05..daa4952, 1 commit — TEMİZ (Claude)
+- 1.8c (ChatGPT kodu): kilitsiz, hata sayacına dokunmayan, D6 imzalı ve kararla tutarlılık denetimli `DecidePairing`; sahne kararı yalnız başarılı tahta dokunuşundan sonra gönderiyor; tablo testleri tüm durumları ve yolu kapsıyor; tek iç yardımcı Günlük'te. Tam kapı, `-race ./internal/...`, Linux vet geçti.
+- Sıradaki: 1.9b yöntem kartı (daemon döngüsü). Claude denemesinde iki tuzak bulundu ve örnek koda kondu (taşmada yanlış silme, 64 KiB'yi aşan parti).
 
 ### 2026-10-29 — 1.8c tamamlandı (ChatGPT/Talvora)
 - `TestDecisionFrame` ve `TestDecidePairing` önce kırmızı, sonra yeşil; dört sahne IPC testi, Go yarış testi ve Linux vet geçti.
