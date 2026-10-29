@@ -53,6 +53,7 @@
 - [ ] **D22** — Stale phone commands never run later (no queueing while the board is offline, 60 s age limit).
 - [ ] **D23** — A sleeping phone gets control back by itself; ending on the board closes with 4410.
 - [ ] **D20** — The audit script checks the Turkish commit style of AGENTS.md §8.
+- [ ] **D24** — The names Taylan, Arya and Melinda in the source, build metadata and release codenames (never in the UI).
 - [ ] **D18** — Cache headers for the phone app (after 1.10a; mobile data).
 - [ ] **1.17** — Board update tool: GitHub Releases + signed manifest, install only when idle, rollback, daily dependency upgrade (ADR 0009–0010).
 - [ ] **1.13** — Packaging: one `.deb` with update tool, dependencies and theme.
@@ -114,6 +115,10 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-10-29 — Claude: release repository history and D24
+- The public `tahtapilot-releases` history was rewritten (user approval) into one Turkish commit; tag `v0.0.2-saha` moved to it, release assets unchanged.
+- User request: the names Taylan, Arya and Melinda in the source and in versioning, never in the interface → D24 (`version.Signature`, `version.Codename`, author metadata, start-up logs); 1.13, 1.17, 1.18, 1.18b carry the codename.
 
 ### 2026-10-29 — Audit 2026-10-29-14 (Claude): line-by-line code review
 - D17, D14, D15 (ChatGPT) match their cards; CI green for each.
