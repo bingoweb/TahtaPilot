@@ -49,26 +49,27 @@
 - [ ] **D16** — Write `boards.last_seen_at` at most every 30 s.
 - [x] **1.10a** — Server phone WebSocket, P-256 challenge, device lease, ack/state routing and SPA; Go race, Linux vet, full gate passed. **[~] Visual check pending (Claude).**
 - [ ] **D18** — Cache headers for the phone app (after 1.10a; mobile data).
-- [ ] **1.17** — Otomatik güncelleme aracı: GitHub Releases + imzalı manifest, boşta kurulum, geri dönüş, günlük bağımlılık güncellemesi (ADR 0009).
-- [ ] **1.13** — Paketleme: tek `.deb`, tema ve saha doğrulaması.
-- [ ] **1.18** — Sürüm hattı: `tp-release` imzalama, GitHub Actions yayını, sunucu aynası (ADR 0009).
-- [ ] **1.19** — Tahtada öz-test ve sonucun GitHub commit durumu olarak yazılması (uzaktan test, ADR 0010).
-- [ ] **1.20** — Sunucu da imzalı sürümden kendini günceller (VPS timer, sağlık denetimi, geri dönüş).
-- [ ] **1.10b** — Telefon: cihaz anahtarı ve CloudLink.
-- [ ] **1.8d** — Telefon: eşleştirme ekranları.
-- [ ] **1.7b** — Daemon ↔ sahne: davet isteği ve sahiplik bilgisi.
-- [ ] **1.7c** — Sahne: QR kartı.
-- [ ] **1.8e** — Sahne: onay kartı.
-- [ ] **1.11** — Kumanda arayüzü (Faz 1 kapsamı).
-- [ ] **1.12** — Sahne arayüzü (Faz 1 kapsamı).
-- [ ] **2.1** — İçerik sözleşmesi (türler, niyetler, `system.material`).
-- [ ] **2.2** — Sunucu spool: yükleme bileti, tekilleştirme, tür denetimi.
-- [ ] **2.3** — Tahta indirme, kasa ve Office → PDF dönüştürme (tahtanın LibreOffice'i).
-- [ ] **2.4** — Sahne içerik sahnesi: PDF, görsel, video, ses.
-- [ ] **2.5** — Kumanda Gönder: "Dosya gönder", "Web adresi gönder", "Fotoğraf çek".
-- [ ] **2.7** — Web adresi tahtanın tarayıcısında.
-- [ ] **1.14** — Uçtan uca ve yük testi.
-- ⛔ **Kapı 1** — ilk okul teslimi (bağlantı + içerik gönderimi); kullanıcı onayı olmadan sonraki faz başlamaz.
+- [ ] **1.17** — Board update tool: GitHub Releases + signed manifest, install only when idle, rollback, daily dependency upgrade (ADR 0009–0010).
+- [ ] **1.13** — Packaging: one `.deb` with update tool, dependencies and theme.
+- [ ] **1.18** — Release pipeline: `tp-release`, continuous prereleases, `A.BBB` numbers, channels, server mirror.
+- [ ] **1.18b** — The public release page updates itself (latest version, release history from Claude's Turkish changelog).
+- [ ] **1.19** — Board self-test and its result as a GitHub commit status (remote testing, ADR 0010).
+- [ ] **1.20** — The server updates itself from signed releases, phone app included (VPS timer, health check, rollback).
+- [ ] **1.10b** — Phone: device key and CloudLink.
+- [ ] **1.8d** — Phone: pairing screens.
+- [ ] **1.7b** — Daemon ↔ stage: invite request and ownership.
+- [ ] **1.7c** — Stage: QR card.
+- [ ] **1.8e** — Stage: approval card.
+- [ ] **1.11** — Phone interface (Faz 1 scope).
+- [ ] **1.12** — Stage interface (Faz 1 scope).
+- [ ] **2.1** — Content contract (types, intents, `system.material`).
+- [ ] **2.2** — Server spool: upload ticket, de-duplication, type check.
+- [ ] **2.3** — Board download, vault and Office → PDF conversion (the board's LibreOffice).
+- [ ] **2.4** — Stage content scene: PDF, image, video, audio.
+- [ ] **2.5** — Phone Send: "Dosya gönder", "Web adresi gönder", "Fotoğraf çek".
+- [ ] **2.7** — Web address in the board's browser.
+- [ ] **1.14** — End-to-end and load test.
+- ⛔ **Kapı 1** — first school delivery (connection + content sending); the next phase does not start without the user's approval.
 
 ## Kullanıcı kuyruğu (ajan yapamaz; ajan hazırlar ve hatırlatır)
 
@@ -108,6 +109,10 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-10-29 — Claude: all open cards in English, public release page
+- Every open card (1.10b–1.14, 2.1–2.7, gates) is now English; finished cards stay as Turkish history. Three Turkish UI strings in the cards were corrected ("Tahtadaki yeni kodu okut", "süresi dolmuş", “Onayla”ya). 1.11 must also fix the horizontal overflow seen at 390 px.
+- Public release page written and published (`docs/release-page/` → `bingoweb/tahtapilot-releases`); card 1.18b makes the pipeline keep it current. New rule AGENTS.md §6.20: public texts never mention network details.
 
 ### 2026-10-29 — Step 1.10a: controller WebSocket, leases, routing and SPA
 - Red-first: `go test -count=1 -run ^TestControllerAuthAndLease$ ./internal/server/` failed because `github.com/coder/websocket` was not yet installed; then added exactly v1.8.15 and ran `go mod tidy`.

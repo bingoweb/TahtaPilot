@@ -83,3 +83,9 @@ Sonuç: TEMİZ | DÜZELTME GEREKLİ | DURDUR (kritik)
 
 - Sonuç TEMİZ veya bulgular kullanıcı tarafından kabul edildiyse: `git tag audit/<tarih> <head>` ve iki remote'a push.
 - Rapor özeti `docs/STATUS.md` → Günlük'e tek satır olarak eklenir (denetçi tarafından, ayrı commit: `docs: denetim <tarih>`).
+
+## Sürüm sayfası (her denetimde, 2026-10-29)
+
+- `docs/release-page/README.md` içindeki "Şu anki durum" tablosunu ve "Gelecekte" listesini kodun gerçek durumuna göre güncelle; arayüz değiştiyse `docs/release-page/assets/` altındaki ekran görüntülerini yenile ve "Ekran görüntüleri" bölümüne ekle.
+- Kararlı yapılan her sürüm için `docs/release-page/CHANGELOG.md`'ye öğretmenin anlayacağı Türkçe maddeleri yaz (`## A.BBB — YYYY-AA-GG`), sonra `tp-release promote`.
+- Herkese açık metinlerde Cloudflare, `workers.dev`, tünel, MEB filtresi ya da ağ yolu geçmediğini denetle (AGENTS.md §6.20).
