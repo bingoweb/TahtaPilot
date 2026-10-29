@@ -2348,6 +2348,27 @@ These rules apply to every card and are not repeated in the cards; if a card's o
 - **Don't:** check old commits before `audit/2026-10-29-14` differently (the script already works on a range); change other checks.
 - **Acceptance:** run `node scripts/audit.mjs` on a temporary range with three fixture commits made in a throwaway clone (one `feat(x): y`, one with `Co-Authored-By`, one correct Turkish) — exactly the first two are reported; quote the output in the Log. Full gate `Hepsi geçti.`
 
+### Audit 2026-10-30-02 — D25: one unreadable queue row must not block a board
+- **Why:** Since D22, `readQueue` decodes every row and returns an error when one fails; that row would then fail every poll and the board's queue would be stuck for good. Rows are validated on insert, so this only matters after a future protocol change, but a stuck classroom board is not acceptable.
+- **Read:** `internal/server/poll.go` (`readQueue`), `internal/server/poll_test.go`.
+- **Files (only these):** `internal/server/poll.go`, `internal/server/poll_test.go`.
+- **Technique — apply literally:** in `readQueue`, replace
+  ```go
+  		if err != nil {
+  			return protocol.PollResponse{}, err
+  		}
+  ```
+  (the one right after `protocol.Decode(env)`) with
+  ```go
+  		if err != nil {
+  			s.log.Warn("undecodable queue envelope skipped", "seq", seq)
+  			continue
+  		}
+  ```
+  `out.Cursor = seq` stays before it, so the row is passed and deleted on the next poll.
+- **Don't:** log the envelope; change anything else.
+- **Acceptance:** `TestPollSkipsUndecodableRow` (insert a row with invalid JSON directly with SQL between two valid intents → the poll returns the two valid ones and the cursor passes all three). `go test -race ./internal/server/`, full gate.
+
 ### Audit 2026-10-29-15 — D24: the developer's names in the source and in every release
 - **Why:** The user wants three names — Taylan, Arya and Melinda — to live inside the project: in the source code and in versioning, but **never** in the board or phone interface (user decision 2026-10-29).
 - **Read:** `internal/version/version.go`, `cmd/tahtapilotd/main.go`, `cmd/tahtapilot-server/main.go` (start-up log lines), `apps/kumanda/index.html`, `apps/sahne/index.html`, `apps/sahne/src-tauri/Cargo.toml`, the root, `apps/kumanda` and `apps/sahne` `package.json` files.
@@ -2515,7 +2536,7 @@ These rules apply to every card and are not repeated in the cards; if a card's o
 - **Acceptance:** `server_test.go`: `TestServerUpdateSwapsAndChecksHealth` (fake health), `TestServerUpdateRollsBack`, `TestServerUpdateKeepsThree`, `TestWebBundleRejectsTraversal`. Linux vet, full gate. Setup → User queue line `1.20 VPS`.
 
 ### Step 1.10b — Phone: device key and CloudLink
-- **Why:** The phone app's only path to the board is `BoardLink`; `CloudLink` speaks the 1.10a WebSocket. The key never leaves the device (SECURITY §2).
+- **Why:** The phone app's only path to the board is `BoardLink`; `CloudLink` speaks the 1.10a WebSocket. The key never leaves the device (SECURITY §2). **Seamless session (user decision 2026-10-30):** every teacher owns one board and must never have to reconnect by hand during the day — not after the phone sleeps, the tab goes to the background, the browser is closed or the phone restarts. Only a deleted browser storage (or a revoked device) needs the QR again.
 - **Read:** `apps/kumanda/src/link/*`, PROTOCOL §6, §7.3 (1.10a), SECURITY §2.
 - **Files:** `apps/kumanda/src/link/deviceKey.ts` (new), `apps/kumanda/src/link/CloudLink.ts`, `apps/kumanda/src/link/BoardLink.ts`, `apps/kumanda/src/link/cloudLink.test.ts` (new), `apps/kumanda/package.json` (only the script `"test": "vitest run --passWithNoTests"`, as in the stage app), `packages/theme/src/strings.ts`.
 - **Decisions (literal):**
@@ -2523,11 +2544,18 @@ These rules apply to every card and are not repeated in the cards; if a card's o
   - `CloudLink(url: string)` — `url` = `` `${location.origin.replace(/^http/, 'ws')}/v1/controller/ws` `` (given by `main.tsx`). States: while connecting `connecting`; `ready` + `board.online:true` → `board-online`; `ready` + `false` → `board-waiting`; no connection → `offline`.
   - `send(type, args)`: envelope `{v:1, kind:'intent', id:newIntentId(), baseRev:<last state.rev or 0>, type, args}`; pending intents in a `Map<id, …>`; frame `{"t":"intent","env":…}`. Resolve when an `ack` with the same `id` arrives. Without an ack within 10 s reject with `Error(strings.connection.noAck)` but **keep** the intent pending; after reconnecting, every pending intent at most **30 s** old is sent again with the **same id**; older ones are dropped and rejected with `Error(strings.connection.noAck)` (D22: the server never runs stale commands).
   - State: a `state` `snapshot` inside `{"t":"out"}` replaces the state; a `patch` is applied with `applyPatch` (`@tahtapilot/core`) only if `rev` is exactly the previous plus 1, otherwise send `{"t":"sync"}` and wait for a snapshot.
-  - Heartbeat: after `ready`, `{"t":"ping"}` every 25 s. Reconnect delay 1, 2, 4, 8, 10, 10… s, ±20%; on `replaced` **do not reconnect** (state `offline`, call the `onReplaced` callback). `clockOffsetMs()` = `challenge.serverTime − Date.now()` at the moment it arrives.
-  - `BoardLink` gains optional `onReplaced?(cb: () => void): void` and `onForgotten?(cb: () => void): void` (DemoLink leaves them empty). On close code **4401** call `onForgotten` and **do not reconnect** (state `offline`); 1.8d returns the phone to the pairing screens. On `{"t":"ended"}` / close code **4410** (D23: the teacher ended the connection on the board) call the new optional `onEnded?(cb: () => void)` and **do not reconnect** (state `offline`) until `reconnect()` — a new public method that starts a fresh connection — is called.
+  - Heartbeat: after `ready`, `{"t":"ping"}` every 25 s. `clockOffsetMs()` = `challenge.serverTime − Date.now()` at the moment it arrives.
+  - **Reconnecting (seamless session):**
+    1. After any close other than 4401, 4409 and 4410, reconnect with delays 1, 2, 4, 8, 10, 10… s, ±20%, forever.
+    2. **Wake triggers:** on `document.visibilitychange` to `visible`, `window` `online`, `pageshow` and `focus`, if the socket is not open or connecting, reset the delay and connect **at once** (no waiting for the backoff timer). The phone coming out of sleep or the tab coming back to the front reconnects within one round trip.
+    3. **4409 `replaced` and 4410 `ended` (or the frames `{"t":"replaced"}` / `{"t":"ended"}`):** do not start the backoff loop; set status `standby`, call `onReplaced` / `onEnded`. The next wake trigger (item 2) **or** the next `send()` connects again automatically (the front tab or the teacher's next touch takes control back; nothing needs a dedicated button).
+    4. `send()` while not connected: start connecting if not already, keep the intent pending and send it after `ready` (still subject to the 30 s age limit above).
+  - **Last known state:** every applied state is also written to `localStorage['tp.lastState']` (JSON of `BoardState`; it holds no personal data). `CloudLink` starts with that state (if it parses with the same strict check the stage uses for snapshots) so the phone shows the board at once after a reload or a restart, then replaces it with the `sync` snapshot after `ready`. A parse failure deletes the key.
+  - `LinkStatus` gains `'standby'` (BoardLink type).
+  - `BoardLink` gains optional `onReplaced?(cb: () => void): void`, `onEnded?(cb: () => void): void`, `onForgotten?(cb: () => void): void` and `reconnect(): void` (DemoLink leaves them empty). Close code **4401** is the only permanent stop: call `onForgotten`, never reconnect (state `offline`); 1.8d returns the phone to the pairing screens.
   - New strings (`strings.connection`): `noAck: 'Tahta yanıt vermedi. Bağlantıyı kontrol edip tekrar dene.'`, `replaced: 'Kontrol başka bir cihaza geçti.'`.
 - **Don't:** run the reducer (only `applyPatch`); make the key extractable; write the key to `localStorage`; optimistic updates (only those allowed in PROTOCOL §6, none in this card).
-- **Acceptance (`cloudLink.test.ts`, vitest; fake `WebSocket` class and fake `deviceKey`):** `auth sends key and signature`, `resends unacked intents with the same id after reconnect`, `applies consecutive patches and asks for sync on a gap`, `maps board online/offline to link status`, `does not reconnect after replaced`, `calls onForgotten on 4401 and stops`, `calls onEnded on 4410 and reconnects only after reconnect()`, `drops pending intents older than 30 s`, `rejects with noAck after 10 s but keeps the intent pending` (fake timers).
+- **Acceptance (`cloudLink.test.ts`, vitest; fake `WebSocket` class and fake `deviceKey`):** `auth sends key and signature`, `resends unacked intents with the same id after reconnect`, `applies consecutive patches and asks for sync on a gap`, `maps board online/offline to link status`, `waits in standby after replaced and reconnects on the next wake trigger`, `waits in standby after 4410 and reconnects on the next send`, `reconnects at once on visibilitychange visible and online`, `calls onForgotten on 4401 and never reconnects`, `starts with the last known state from localStorage and drops an invalid one`, `drops pending intents older than 30 s`, `rejects with noAck after 10 s but keeps the intent pending` (fake timers).
 
 ### Step 1.8d — Phone: pairing screens
 - **Why:** On first use the teacher scans the QR on the board, enters a name and, once the board approves, lands on the Live tab (SECURITY §2, UX §3). Daily use needs no approval.
@@ -2543,7 +2571,7 @@ These rules apply to every card and are not repeated in the cards; if a card's o
     - **A — no invite:** `eslestirme-qr`; `pairing.scanTitle` "Tahtadaki kodu okut"; `pairing.scanHint` "Tahtanın kenarındaki menüden “Telefonla bağlan”a dokun, çıkan kodu telefonun kamerasıyla okut."
     - **B — name:** `eslestirme-qr`; `pairing.nameTitle` "Bu telefona bir ad ver"; a text field (label `pairing.nameLabel` "Tahtada görünecek ad", at most 40 characters, empty by default); button `pairing.connect` "Bağlan" (disabled while the name is empty). Submitting calls `redeem`.
     - **C — waiting for approval:** `eslestirme-onay`; `pairing.waitTitle` "Tahtada “Onayla”ya dokun"; `pairing.waitHint` "Onay 5 dakika içinde verilmezse yeniden başla."; `yukleniyor` icon with `tp-spin`. `GET /v1/pair/status/{id}` every 2 s.
-    - **D — done:** `hosgeldin`; `pairing.doneTitle` "Hazır!"; `pairing.doneHint` "Bir dahaki sefere tahtadaki kodu okutman ya da bu sayfayı açman yeterli; onay gerekmez."; button `pairing.start` "Başla" → write `tp.paired`, change the path to `/` (`history.replaceState`), open `App`.
+    - **D — done:** `hosgeldin`; `pairing.doneTitle` "Hazır!"; `pairing.doneHint` "Bir dahaki sefere tahtadaki kodu okutman ya da bu sayfayı açman yeterli; onay gerekmez."; under it, smaller, `pairing.homeHint` "İstersen bu sayfayı telefonunun ana ekranına ekle, tek dokunuşla açılır." (information only, no install prompt); button `pairing.start` "Başla" → write `tp.paired`, change the path to `/` (`history.replaceState`), open `App`.
     - **Error:** `uyari` icon and one line: 410 → `pairing.inviteGone` "Bu kodun süresi dolmuş. Tahtadaki yeni kodu okut."; `rejected` → `pairing.rejected` "Tahtada reddedildi. Tekrar denemek için yeni kodu okut."; `expired` → `pairing.expired` "Onay süresi doldu. Tahtadaki yeni kodu okut."; 429 → `pairing.rateLimited` "Çok fazla deneme. Bir dakika sonra tekrar dene."; network error → `connection.offline`. The error screen returns to A (the invite counts as used).
   - `pairingApi.ts`: `redeem(invite, name, keys)` → `POST /v1/pair/redeem` with body `{invite, devicePublicKey, deviceName}`; `pairingStatus(id)`. Return type `{ kind: 'ok', pairingId, status } | { kind: 'gone' | 'rate' | 'bad' | 'network' }`.
 - **Don't:** approve on the phone; store the invite token; pairing by typed code (out of scope); new visuals.
@@ -2588,16 +2616,16 @@ These rules apply to every card and are not repeated in the cards; if a card's o
 - **Read:** UX §3, `docs/VISUAL.md`, ASSETS.md, `apps/kumanda/src/App.tsx`, `app.css`, 1.10b `CloudLink`.
 - **Files:** `apps/kumanda/src/App.tsx`, `apps/kumanda/src/app.css`, `apps/kumanda/src/main.tsx`, `apps/kumanda/src/feedback.ts` (new), `apps/kumanda/src/feedback.test.ts` (new), `packages/theme/src/strings.ts`.
 - **Decisions (literal):**
-  1. **Header:** left `SchoolMark` 28 px (1.15) + `boardName` (from CloudLink `ready`; otherwise `strings.app.name`); right the connection indicator: `board-online` → `bulut` icon + `connection.boardOnline`, `--tp-good`; `board-waiting` → `bulut` + `connection.boardWaiting`, `--tp-warn`; `offline` → `cevrimdisi` + `connection.offline`, `--tp-ink-muted`; `connecting` → `yukleniyor` (`tp-spin`) + `connection.connecting` "Bağlanıyor…". The board name is cut with an ellipsis; the indicator never wraps.
+  1. **Header:** left `SchoolMark` 28 px (1.15) + `boardName` (from CloudLink `ready`; otherwise `strings.app.name`); right the connection indicator: `board-online` → `bulut` icon + `connection.boardOnline`, `--tp-good`; `board-waiting` → `bulut` + `connection.boardWaiting`, `--tp-warn`; `offline` → `cevrimdisi` + `connection.offline`, `--tp-ink-muted`; `connecting` → `yukleniyor` (`tp-spin`) + `connection.connecting` "Bağlanıyor…". `standby` → `telefon` + `connection.standby` "Beklemede", `--tp-ink-muted`. The board name is cut with an ellipsis; the indicator never wraps.
   2. **No horizontal overflow:** at 320 and 390 px no element is wider than the viewport (`document.documentElement.scrollWidth === innerWidth`); the tab bar shares the width equally between its tabs.
   3. **Live tab:** preview on top; controls in the **bottom 40%**, every button `var(--tp-touch-phone)` tall with `tp-press`. With a timer running, a `tp-ring` (`--progress` = remaining/total) under the preview with the remaining time `mm:ss` inside. Buttons with icons: pause `duraklat`, resume `devam`, +1 min `arti-dakika`, close `kapat`, back to lesson `dikkat`.
-  4. **State screens (Live):** after `onEnded` (D23) → icon `telefon` 96 px + `connection.endedByBoard` "Tahtadan bağlantı kesildi." + primary button `connection.reconnect` "Yeniden bağlan" → `link.reconnect()`; `offline` → illustration `internet-yok` 160 px + `connection.offline` + `connection.offlineHint` "Telefonun internetini kontrol et; bağlanınca kendiliğinden devam eder."; `board-waiting` → `tahta-kapali` + `connection.shellOffline`; timer `done` → `sure-doldu` 96 px next to the preview + `timer.done`.
+  4. **State screens (Live):** a disconnection shorter than **5 s** shows nothing new (the last known state stays, only the header indicator changes) — resuming from sleep never flashes a full-screen error. `standby` after `onEnded` → one line under the preview: `connection.endedByBoard` "Bağlantı tahtadan kesildi. Bir düğmeye dokunduğunda yeniden bağlanır." (no extra button); `standby` after `onReplaced` → `connection.replaced`; `offline` for more than 5 s → illustration `internet-yok` 160 px + `connection.offline` + `connection.offlineHint` "Telefonun internetini kontrol et; bağlanınca kendiliğinden devam eder."; `board-waiting` → `tahta-kapali` + `connection.shellOffline`; timer `done` → `sure-doldu` 96 px next to the preview + `timer.done`.
   5. **Feedback (`feedback.ts`, pure):** `ack.ok` → the `onay` icon with `tp-check-draw` on that button for 900 ms; error → `uyari` icon + one text line at the bottom for 4 s. Error text mapping `ackMessage(code)`: `shell_offline` → `connection.shellOffline`, `lease_invalid` → `connection.replaced`, `forbidden` → `errors.forbidden` "Bu işlem buradan yapılamaz.", `rate_limited` → `errors.rateLimited` "Biraz yavaşla, bir saniye sonra tekrar dene.", anything else → `errors.generic` "İşlem tamamlanamadı. Tekrar dene."; the `noAck` error → `connection.noAck`. Server or code text is **never** shown to the user (remove the current `ack.message ?? ack.code`).
   6. **Tools tab:** keep the current grid; icons `dikkat`, `sayac`; timer options 1, 3, 5, 10 min (`tools.timerQuick(m)`). `Credit width={200}` at the bottom of the tab (1.15).
   7. **Bag tab:** stays disabled (2.5 enables it).
   8. **main.tsx:** when paired `new CloudLink(<1.10b url>)`; `DemoLink` only with `import.meta.env.DEV && ?demo`.
 - **Don't:** new icons/illustrations/animations; a UI library; a reducer on the phone; optimistic state changes.
-- **Acceptance:** `feedback.test.ts`: `ackMessage maps every code`, `noAck maps to connection.noAck`, `never returns server text`. Visual: Live (idle, attention, timer running/paused/done), Tools, offline, board-waiting — at 320 and 390 px, with no horizontal overflow → `[~] visual check pending (Claude)`.
+- **Acceptance:** `feedback.test.ts`: `ackMessage maps every code`, `offline screen only after 5 s` (pure helper `showOfflineScreen(since, now)`), `noAck maps to connection.noAck`, `never returns server text`. Visual: Live (idle, attention, timer running/paused/done), Tools, offline, board-waiting — at 320 and 390 px, with no horizontal overflow → `[~] visual check pending (Claude)`.
 
 ### Step 1.12 — Stage interface (Faz 1 scope)
 - **Why:** On the board the teacher's tool is only the edge handle and its arc menu; scenes are read from 4 m (UX §1–2).

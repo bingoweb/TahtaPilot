@@ -52,6 +52,7 @@
 - [x] **D19** — Development-only dependency overrides applied in `pnpm-workspace.yaml`: `undici` 7.30.1 and `fast-uri` 3.1.9; lockfile, contracts and full gate passed. GitHub alert closure pending Claude verification.
 - [x] **D22** — Offline phone commands receive `shell_offline` and are not queued; non-system intents and sync older than 60 s are skipped with cursor advancement. Go race, Linux vet and full gate passed.
 - [x] **D23** — A timed-out phone re-acquires only when no other lease is open; board termination returns 4410, replacement 4409, phone termination 1000. Go race and full gate passed.
+- [ ] **D25** — One unreadable queue row must not block a board (skip it).
 - [ ] **D20** — The audit script checks the Turkish commit style of AGENTS.md §8.
 - [ ] **D24** — The names Taylan, Arya and Melinda in the source, build metadata and release codenames (never in the UI).
 - [ ] **D18** — Cache headers for the phone app (after 1.10a; mobile data).
@@ -115,6 +116,11 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-10-30 — Audit 2026-10-30-02 (Claude): D19, D22, D23 correct; seamless phone session
+- D19: overrides in `pnpm-workspace.yaml`, `undici` 7.30.1 and `fast-uri` 3.1.9; 10 Dependabot alerts closed, only the accepted `glib` alert (P-9) remains.
+- D22 and D23 match their cards; CI green. Finding: `readQueue` now fails on an undecodable row, which would block a board → D25.
+- User decision: a teacher must never reconnect by hand. 1.10b rewritten for a seamless session (instant reconnect on wake/visibility/online, standby instead of stopping after replaced/ended, last known state from localStorage); 1.11 shows no error for disconnections under 5 s and no reconnect button; 1.8d hints at the optional home-screen shortcut; UX.md §3 updated.
 
 ### 2026-10-30 — D23: recover phone lease and distinguish closure reasons
 - Red-first: three required tests showed incorrect 4409 closure or missing takeover, and the additional phone-termination test showed 4409 instead of 1000.

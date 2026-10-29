@@ -30,6 +30,7 @@
 | **Çanta** | Ders çantası, gönderim | 2 |
 
 - **Kurulum yok, giriş yok:** Kumanda telefonun normal tarayıcı sekmesinde eksiksiz çalışır; hesap, şifre, uygulama kurulumu istenmez. "Ana ekrana ekle" yalnız isteğe bağlı kolaylıktır (ROADMAP "Ürün hedefi").
+- **Kesintisiz oturum (kullanıcı kararı, 2026-10-30):** Telefon uyusa, sekme arka plana geçse, tarayıcı kapanıp açılsa ya da telefon yeniden başlasa bile öğretmen hiçbir şey yapmadan bağlı kalır; ekran açılınca bağlantı bir anda yenilenir, son durum beklemeden görünür. Yalnız tarayıcı verisi silinirse ya da cihaz iptal edilirse QR gerekir.
 - Günlük açılış: tahtadaki "Telefonla bağlan" QR'ını okutmak ya da kayıtlı sekmeyi açmak → doğrudan **Canlı** sekmesi, bağlı. Tanınmış telefon için onay yoktur; tahtada onay yalnız ilk eşleştirmede ve yeni telefonda istenir.
 - Tek elle kullanım: birincil kontroller ekranın alt %40'ında.
 - Her eylem 200 ms içinde görsel geri bildirim verir (basılı durumu); sonuç `ack` ile gelir.
