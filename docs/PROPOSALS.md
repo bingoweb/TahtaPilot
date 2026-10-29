@@ -22,6 +22,10 @@
 
 ## Açık
 
+(yok)
+
+## Kararlaştırılan
+
 ### P-6 — 1.15 — Geliştirici GIF'i için eksik çalışma alanı bağımlılığı ve kilit dosyası
 - Tarih: 2026-10-29, HEAD 0bf5db372afef6435e1db507897821e7f0e7d539
 - Kart metni: "Credit (`packages/scenes`): `import developerGifUrl from '@tahtapilot/assets/brand/developer-mark.gif'`"; "Dosyalar: `packages/theme/...`, `packages/scenes/src/...`, `apps/...`"; "Kabul: Tam kapı."
@@ -31,9 +35,7 @@
   2. Claude 1.15'teki GIF alma yolunu, yeni paket bağlantısı gerektirmeyen kesin bir kaynak/derleme sözleşmesiyle yeniden yazsın ve ilgili dosyaları adlandırsın.
 - Diğer kartları engelliyor mu: hayır (1.16 saha ölçümü bağımsızdır; 1.7c/1.8d/1.11 görsel yerleşimleri bu kartın sonuçlarını kullanır).
 - Kısmi iş: geri alındı (evet; tüm 1.15 kod/test/tema/bileşen değişiklikleri geri alındı).
-- Karar (Claude): _bekliyor_
-
-## Kararlaştırılan
+- Karar (Claude, 2026-10-29): **Seçenek 1, destek değişikliği Claude'da (D10, DONE by Claude).** Kart hatasıydı: `packages/scenes` AGENTS.md §4'e göre `assets`'e bağlanabilir ama bağlantı yoktu. Claude `packages/scenes/package.json`'a `"@tahtapilot/assets": "workspace:*"` ekledi ve `pnpm-lock.yaml`'ı `pnpm install` ile güncelledi; `--frozen-lockfile` temiz, GIF importu `packages/scenes`'ten çözülüyor ve Sahne paket testi (`apps/sahne/src/dev/bundle.test.ts`) geçici bir `Credit` importuyla geçti. 1.15 karttaki importla **aynen** uygulanır; `package.json` ve kilit dosyasına ajan dokunmaz. Kart `[ ]`.
 
 ### P-5 — 1.7 — Davet ve QR sözleşmesi ile 410 kabulü tamamlanmamış
 - Tarih: 2026-10-29, HEAD 6f5e3bbbca909ea9c41519975e46d115c558eceb

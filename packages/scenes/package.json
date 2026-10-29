@@ -12,6 +12,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@tahtapilot/assets": "workspace:*",
     "@tahtapilot/protocol": "workspace:*",
     "@tahtapilot/theme": "workspace:*"
   },

@@ -37,7 +37,8 @@
 - [x] **1.9b** — Daemon taşıyıcı döngüsü eklendi; testler, yarış testi, Linux vet ve tam kapı geçti.
 - [x] **1.9** — Tek sahip cihaz lease'i, kalp atışı, devir ve imzalı tahtadan düşürme eklendi; testler, yarış testi, Linux vet ve tam kapı geçti.
 - [x] **D9** — DONE by Claude (denetim 2026-10-29-07): tek başına olay gövdesine sığmayan kabuk çıktısı kuyruk başını tıkamaz, atılır; `TestLinkDropsOutputLargerThanEventsBody`.
-- [?] **1.15** — Claude bekleniyor: P-6 — Okul logosu ve geliştirici imzası: tema derleme anında, `SchoolMark`, `Credit` (kullanıcı isteği 2026-10-29).
+- [x] **D10** — DONE by Claude (denetim 2026-10-29-08, P-6): `packages/scenes` → `@tahtapilot/assets` bağlantısı ve kilit dosyası; GIF importu çözülüyor.
+- [ ] **1.15** — Okul logosu ve geliştirici imzası: tema derleme anında, `SchoolMark`, `Credit` (kullanıcı isteği 2026-10-29).
 - [ ] **1.16** — Erken saha ölçümü: içerik MEB ağından iniyor mu (probe + tp-netprobe), tahtanın LibreOffice'i Word/PowerPoint'i PDF'e çeviriyor mu, video/ses çözülüyor mu.
 - [ ] **1.10a** — Sunucu: telefon WebSocket'i, meydan okuma, lease ve yönlendirme (+ SPA sunumu).
 - [ ] **1.10b** — Telefon: cihaz anahtarı ve CloudLink.
@@ -89,6 +90,10 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-10-29 — Denetim 2026-10-29-08 (Claude): P-6 kararı, D10
+- Yeni commit yalnız `aeb3846` (P-6): öneri haklı, kart hatası; kısmi iş tam geri alınmış, kural ihlali yok.
+- D10 (DONE by Claude): `packages/scenes` → `@tahtapilot/assets` bağımlılığı + `pnpm-lock.yaml`; `--frozen-lockfile` temiz, GIF importu paket testinde çözüldü, tam kapı geçti. 1.15 yeniden `[ ]`.
 
 ### 2026-10-29 — 1.15 P-6: paket bağlantısı kararı bekleniyor (ChatGPT/Talvora)
 - Başlangıç hızlı kapısı `Hepsi geçti.`; 1.15 testleri önce 4 başarısız/4 başarılı, uygulama sonrası 8/8 başarılı.

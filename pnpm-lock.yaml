@@ -129,6 +129,9 @@ importers:
 
   packages/scenes:
     dependencies:
+      '@tahtapilot/assets':
+        specifier: workspace:*
+        version: link:../assets
       '@tahtapilot/protocol':
         specifier: workspace:*
         version: link:../protocol
