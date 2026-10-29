@@ -1,0 +1,246 @@
+package board
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"io"
+	"log/slog"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/taylansoylu/tahtapilot/internal/protocol"
+)
+
+type linkTestShell struct {
+	mu      sync.Mutex
+	forward []string
+	frames  []Frame
+	offline bool
+}
+
+func (s *linkTestShell) ForwardIntent(origin string, _ json.RawMessage) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.forward = append(s.forward, origin)
+	if s.offline {
+		return ErrShellOffline
+	}
+	return nil
+}
+
+func (s *linkTestShell) Send(f Frame) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.frames = append(s.frames, f)
+	return nil
+}
+
+type linkTestCarrier struct {
+	mu           sync.Mutex
+	sends        [][]protocol.Envelope
+	sendFailures int
+	decideErrors []error
+	decideCalls  chan struct{}
+}
+
+func (c *linkTestCarrier) Receive(ctx context.Context) ([]protocol.Envelope, error) {
+	<-ctx.Done()
+	return nil, ctx.Err()
+}
+
+func (c *linkTestCarrier) Send(_ context.Context, batch []protocol.Envelope) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.sends = append(c.sends, append([]protocol.Envelope(nil), batch...))
+	if c.sendFailures > 0 {
+		c.sendFailures--
+		return errors.New("offline")
+	}
+	return nil
+}
+
+func (c *linkTestCarrier) DecidePairing(_ context.Context, _ string, _ bool) (string, error) {
+	c.mu.Lock()
+	var err error
+	if len(c.decideErrors) > 0 {
+		err, c.decideErrors = c.decideErrors[0], c.decideErrors[1:]
+	}
+	c.mu.Unlock()
+	if c.decideCalls != nil {
+		c.decideCalls <- struct{}{}
+	}
+	if err != nil {
+		return "", err
+	}
+	return "approved", nil
+}
+
+func newLinkTest(s shell) *link {
+	return &link{
+		shell: s,
+		log:   slog.New(slog.NewTextHandler(io.Discard, nil)),
+		wake:  make(chan struct{}, 1),
+		sleep: func(ctx context.Context, _ time.Duration) bool { return ctx.Err() == nil },
+	}
+}
+
+func linkTestAck(n int) protocol.Envelope {
+	ok := true
+	rev := int64(n)
+	return protocol.Envelope{V: 1, Kind: protocol.KindAck, ID: "abcdefghijklmnop", OK: &ok, Rev: &rev}
+}
+
+func TestLinkOriginAndShellOffline(t *testing.T) {
+	if originFor(protocol.Envelope{Type: "system.approval"}) != "system" ||
+		originFor(protocol.Envelope{Type: "timer.start"}) != "controller" {
+		t.Fatal("intent origin rule changed")
+	}
+	s := &linkTestShell{offline: true}
+	l := newLinkTest(s)
+	rev := int64(0)
+	env := protocol.Envelope{V: 1, Kind: protocol.KindIntent, ID: "abcdefghijklmnop",
+		BaseRev: &rev, Type: "timer.start", Args: json.RawMessage(`{"durationMs":60000}`)}
+	l.deliver(context.Background(), []protocol.Envelope{env})
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if len(l.out) != 1 {
+		t.Fatalf("offline ack count = %d, want 1", len(l.out))
+	}
+	ack := l.out[0].env
+	if ack.Kind != protocol.KindAck || ack.ID != env.ID || ack.OK == nil || *ack.OK ||
+		ack.Code != protocol.CodeShellOffline {
+		t.Fatalf("offline ack = %+v", ack)
+	}
+}
+
+func TestLinkSendBatchesInOrderAndRetries(t *testing.T) {
+	l := newLinkTest(&linkTestShell{})
+	c := &linkTestCarrier{sendFailures: 1}
+	l.carrier = c
+	for n := 0; n < 40; n++ {
+		l.push(linkTestAck(n))
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	done := make(chan struct{})
+	go func() { l.send(ctx); close(done) }()
+	deadline := time.After(3 * time.Second)
+	for {
+		c.mu.Lock()
+		count := len(c.sends)
+		c.mu.Unlock()
+		l.mu.Lock()
+		left := len(l.out)
+		l.mu.Unlock()
+		if count >= 3 && left == 0 {
+			break
+		}
+		select {
+		case <-deadline:
+			t.Fatalf("send attempts = %d, pending = %d", count, left)
+		case <-time.After(2 * time.Millisecond):
+		}
+	}
+	cancel()
+	<-done
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if len(c.sends) != 3 || len(c.sends[0]) != 32 || len(c.sends[1]) != 32 ||
+		len(c.sends[2]) != 8 || c.sends[2][7].Rev == nil || *c.sends[2][7].Rev != 39 {
+		t.Fatalf("send batches not retried in order: %d", len(c.sends))
+	}
+}
+
+func TestLinkBatchFitsEventsBody(t *testing.T) {
+	l := newLinkTest(&linkTestShell{})
+	for n := 0; n < 20; n++ {
+		snapshot, err := json.Marshal(map[string]string{"data": strings.Repeat("x", 7000)})
+		if err != nil {
+			t.Fatal(err)
+		}
+		rev := int64(n)
+		l.push(protocol.Envelope{V: 1, Kind: protocol.KindState, Rev: &rev, Snapshot: snapshot})
+	}
+	l.mu.Lock()
+	batch, last := nextBatch(l.out)
+	l.mu.Unlock()
+	body, err := json.Marshal(protocol.EventsRequest{Envelopes: func() []json.RawMessage {
+		raw := make([]json.RawMessage, len(batch))
+		for i, env := range batch {
+			data, e := json.Marshal(env)
+			if e != nil {
+				t.Fatal(e)
+			}
+			raw[i] = data
+		}
+		return raw
+	}()})
+	if err != nil || len(batch) == 0 || len(batch) >= 20 ||
+		len(body) > protocol.MaxEventsBody || last != uint64(len(batch)) {
+		t.Fatalf("bad batch size = %d, last = %d, body = %d, err %v", len(batch), last, len(body), err)
+	}
+}
+
+func TestLinkOverflowDropsOldest(t *testing.T) {
+	l := newLinkTest(&linkTestShell{})
+	for n := 0; n < 266; n++ {
+		l.push(linkTestAck(n))
+	}
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if len(l.out) != MaxPendingOut || l.out[0].seq != 11 {
+		t.Fatalf("overflow = %d, oldest seq = %d", len(l.out), l.out[0].seq)
+	}
+}
+
+func TestLinkDecisionRetries(t *testing.T) {
+	id := "Qm9hcmRQYWlyaW5nMDAwMQ"
+	accept := true
+	t.Run("before enrollment", func(t *testing.T) {
+		l := newLinkTest(&linkTestShell{})
+		l.OnShellFrame(Frame{T: "decision", PairingID: id, Accept: &accept})
+	})
+	for _, tc := range []struct {
+		name  string
+		errs  []error
+		calls int
+	}{
+		{"success", nil, 1},
+		{"closed", []error{ErrPairingClosed}, 1},
+		{"retry exhausted", []error{errors.New("temporary"), errors.New("temporary"), errors.New("temporary")}, 3},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			c := &linkTestCarrier{decideErrors: append([]error(nil), tc.errs...),
+				decideCalls: make(chan struct{}, 4)}
+			l := newLinkTest(&linkTestShell{})
+			l.mu.Lock()
+			l.carrier = c
+			l.ctx = context.Background()
+			l.mu.Unlock()
+			l.OnShellFrame(Frame{T: "decision", PairingID: id, Accept: &accept})
+			for i := 0; i < tc.calls; i++ {
+				select {
+				case <-c.decideCalls:
+				case <-time.After(2 * time.Second):
+					t.Fatalf("decision calls = %d, want %d", i, tc.calls)
+				}
+			}
+			select {
+			case <-c.decideCalls:
+				t.Fatal("unexpected decision retry")
+			case <-time.After(20 * time.Millisecond):
+			}
+		})
+	}
+	l := newLinkTest(&linkTestShell{})
+	raw, _ := json.Marshal(protocol.Envelope{V: 1, Kind: protocol.KindIntent, ID: "abcdefghijklmnop"})
+	l.OnShellFrame(Frame{T: "out", Env: raw})
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if len(l.out) != 0 {
+		t.Fatal("intent from shell entered outbound queue")
+	}
+}

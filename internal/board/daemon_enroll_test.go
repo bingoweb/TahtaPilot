@@ -27,6 +27,11 @@ func TestDaemonEnrollmentOnFirstBootOnly(t *testing.T) {
 	var calls atomic.Int32
 	ts := enrollmentServer(t, func(w http.ResponseWriter, r *http.Request) {
 		calls.Add(1)
+		// Only enrollment is served; the daemon's long-poll (Adım 1.9b) gets 404.
+		if r.URL.Path != "/v1/board/enroll" {
+			http.NotFound(w, r)
+			return
+		}
 		value := enrollmentPayload(t, r, cfg)
 		replyEnrollment(w, enrollmentResponse(value.PublicKey))
 	})
@@ -89,6 +94,11 @@ func TestDaemonCancellationDuringEnrollmentIsClean(t *testing.T) {
 	cfg.IPCSocket = shortSocketPath(t)
 	started := make(chan struct{})
 	ts := enrollmentServer(t, func(w http.ResponseWriter, r *http.Request) {
+		// Only enrollment is served; the daemon's long-poll (Adım 1.9b) gets 404.
+		if r.URL.Path != "/v1/board/enroll" {
+			http.NotFound(w, r)
+			return
+		}
 		_ = enrollmentPayload(t, r, cfg)
 		close(started)
 		select {

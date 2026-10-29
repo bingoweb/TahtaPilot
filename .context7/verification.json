@@ -1,20 +1,20 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-10-29T01:22:26.067Z",
-  "scope": "1.8c: Go net/http request/response, encoding/json strict response parsing; Vitest exact string equality",
+  "verifiedAtUtc": "2026-10-29T12:58:43.017Z",
+  "scope": "1.9b: Go context cancellation, time.Timer, sync.Mutex memory ordering; Vitest null matcher",
   "libraries": [
     {
       "libraryId": "/golang/go",
-      "verified": "2026-10-29 1.8c: Context7 verified net/http outgoing request context and response body close, plus encoding/json.Decoder.DisallowUnknownFields. Sources: https://github.com/golang/go/blob/master/src/net/http/request.go, https://github.com/golang/go/blob/master/src/net/http/response.go and https://github.com/golang/go/blob/master/src/encoding/json/stream.go"
+      "verified": "2026-10-29 1.9b: Context7 verified context.WithCancel cancellation propagation, timer select with ctx.Done, sync.Mutex ordering for concurrent queue access. Sources: https://github.com/golang/go/blob/master/src/context/x_test.go and https://github.com/golang/go/blob/master/doc/go_mem.html"
     },
     {
       "libraryId": "/vitest-dev/vitest",
-      "verified": "2026-10-29 1.8c: Context7 verified expect.toBe for exact primitive string equality in a test. Source: https://github.com/vitest-dev/vitest/blob/main/docs/api/expect.md"
+      "verified": "2026-10-29 1.9b: Context7 verified expect.toBeNull for rejecting invalid sync frames. Source: https://github.com/vitest-dev/vitest/blob/main/docs/api/expect.md"
     }
   ],
   "vendorSources": [
-    "2026-10-29 1.8c: Go strict JSON decoder https://github.com/golang/go/blob/master/src/encoding/json/stream.go",
-    "2026-10-29 1.8c: Go HTTP response body https://github.com/golang/go/blob/master/src/net/http/response.go",
-    "2026-10-29 1.8c: Vitest expect.toBe https://github.com/vitest-dev/vitest/blob/main/docs/api/expect.md"
+    "2026-10-29 1.9b: Go context timer cancellation https://github.com/golang/go/blob/master/src/context/x_test.go",
+    "2026-10-29 1.9b: Go sync.Mutex memory order https://github.com/golang/go/blob/master/doc/go_mem.html",
+    "2026-10-29 1.9b: Vitest null matcher https://github.com/vitest-dev/vitest/blob/main/docs/api/expect.md"
   ]
 }

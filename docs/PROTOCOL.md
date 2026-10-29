@@ -156,6 +156,7 @@ Tahta hizmeti çalışan en iyi taşıyıcıyı seçer; WSS koparsa long-poll'a 
 | `hello` | kabuk → hizmet | `{ shellVersion }` |
 | `welcome` | hizmet → kabuk | `{ boardName, enrollment, snapshot? }` (son kayıtlı durum) |
 | `intent` | hizmet → kabuk | `{ origin: "controller"\|"system", env: <intent> }` |
+| `sync` | hizmet → kabuk | `{}` (izleyici `rev` boşluğu gördü; kabuk tam `state` gönderir) |
 | `out` | kabuk → hizmet | `{ env: <ack\|state> }` |
 | `persist` | kabuk → hizmet | `{ snapshot }` (en çok 5 sn'de bir) |
 | `decision` | kabuk → hizmet | `{ pairingId, accept }` (yalnız tahtadaki başarılı `approval.decide` sonrası) |
@@ -163,6 +164,7 @@ Tahta hizmeti çalışan en iyi taşıyıcıyı seçer; WSS koparsa long-poll'a 
 `theme` Adım 1.13'te eklenir. `persist.snapshot` en çok 60 KiB'lik tek JSON nesnesidir; `/var/lib/tahtapilot/state.json`'a (0600, atomik) yazılır, geçersizi yok sayılır. Hizmet bir çerçeveyi 2 sn'de yazamazsa kabuk bağlantısını kapatır.
 
 Tahtadaki dokunmatik niyetler kabuğun içinde kalır (`origin: "board"`); yalnız sonuçları (`state`) dışarı çıkar.
+Sunucu kuyruğundan gelen `system.` önekli niyetler `origin: "system"`, diğer niyetler `origin: "controller"` olarak kabuğa iletilir. Kaynak ataması yalnız sunucudan alınan niyetlerde yapılır.
 
 IPC, bulut kaydı beklenmeden dinlemeye başlar. `welcome.enrollment` yerel kaydın hazır olup olmadığını bildirir; kayıt henüz tamamlanmadıysa `unregistered` olur. Kayıt diske kalıcı yazıldığında mevcut kabuk bağlantısına da `registered` içeren yeni bir `welcome` gönderilir. Bu alan aktivasyon kodunu veya anahtarı içermez; HTTP intent/state zarf sözleşmesini değiştirmez.
 

@@ -34,7 +34,7 @@
 - [x] **1.8a** — Eşleştirme onayı sözleşmesi ve reducer eklendi; testler ve tam kapı geçti.
 - [x] **1.8b** — Sunucu eşleştirme uçları eklendi; testler, yarış testi, Linux vet ve tam kapı geçti.
 - [x] **1.8c** — Tahtanın kararı için IPC çerçevesi ve imzalı sunucu çağrısı eklendi; testler, yarış testi, Linux vet ve tam kapı geçti.
-- [ ] **1.9b** — Daemon taşıyıcı döngüsü: sunucu ↔ kabuk (lease denetimi 1.9'da).
+- [x] **1.9b** — Daemon taşıyıcı döngüsü eklendi; testler, yarış testi, Linux vet ve tam kapı geçti.
 - [ ] **1.9** — Lease: tek sahip cihaz, kalp atışı, devir, tahtadan düşürme.
 - [ ] **1.10a** — Sunucu: telefon WebSocket'i, meydan okuma, lease ve yönlendirme (+ SPA sunumu).
 - [ ] **1.10b** — Telefon: cihaz anahtarı ve CloudLink.
@@ -75,6 +75,12 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-10-29 — 1.9b tamamlandı (ChatGPT/Talvora)
+- Beş link kabul testi ve gerçek sunucu–daemon–IPC uçtan uca testi önce kırmızı, sonra yeşil; `sync` için dört sahne testi geçti.
+- `go test -race -count=3 ./internal/board/ ./internal/e2e/` ve Linux `go vet` geçti; tam kapının son satırı `Hepsi geçti.`.
+- Çıkış sırası 256 kayıtla sınırlı, 32 zarf/64 KiB partileri ve hatadan sonra yeniden deneme doğrulandı; lease denetimi 1.9'da.
+- Doldurulan boşluklar: `linkSleep`, `originFor`; testte `linkTestShell`, `linkTestCarrier`, `newLinkTest`, `linkTestAck`.
 
 ### 2026-10-29 — Faz 1 kuyruğu baştan yazıldı (Claude, kullanıcı isteği)
 - Kullanıcı kararı: TahtaPilot Classroom/Talvora ile birebir aynı yöntemle çalışır. AGENTS.md EXECUTION MANDATE Classroom metnine eşitlendi (6: birebir bloklar ve düzyazı kartlar; destek değişiklikleri; sıralama önerisi yok; 9–10c tasarımda sıfır serbestlik). Önceki 6b/6c "yöntem kartı / önce Claude dener" kuralları kaldırıldı.

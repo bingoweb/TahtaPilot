@@ -61,6 +61,11 @@ func TestDaemonRetriesUnavailableServerAndKeepsIPC(t *testing.T) {
 			_, _ = io.WriteString(w, `{"ok":true,"product":"tahtapilot"}`)
 			return
 		}
+		// Only enrollment is served; the daemon's long-poll (Adım 1.9b) gets 404.
+		if r.URL.Path != "/v1/board/enroll" {
+			http.NotFound(w, r)
+			return
+		}
 		value := enrollmentPayload(t, r, cfg)
 		replyEnrollment(w, enrollmentResponse(value.PublicKey))
 	}))
@@ -114,6 +119,11 @@ func TestDaemonEnrollmentRecoversThroughFallback(t *testing.T) {
 	keys := make(chan string, 2)
 	var primary *httptest.Server
 	primary = enrollmentServer(t, func(w http.ResponseWriter, r *http.Request) {
+		// Only enrollment is served; the daemon's long-poll (Adım 1.9b) gets 404.
+		if r.URL.Path != "/v1/board/enroll" {
+			http.NotFound(w, r)
+			return
+		}
 		value := enrollmentPayload(t, r, cfg)
 		keys <- value.PublicKey
 		c, _, err := w.(http.Hijacker).Hijack()
@@ -125,6 +135,11 @@ func TestDaemonEnrollmentRecoversThroughFallback(t *testing.T) {
 		_ = c.Close()
 	})
 	fallback := enrollmentServer(t, func(w http.ResponseWriter, r *http.Request) {
+		// Only enrollment is served; the daemon's long-poll (Adım 1.9b) gets 404.
+		if r.URL.Path != "/v1/board/enroll" {
+			http.NotFound(w, r)
+			return
+		}
 		value := enrollmentPayload(t, r, cfg)
 		keys <- value.PublicKey
 		replyEnrollment(w, enrollmentResponse(value.PublicKey))
@@ -179,6 +194,11 @@ func TestDaemonPermanentEnrollmentRejectionKeepsIPC(t *testing.T) {
 			cfg.IPCSocket = shortSocketPath(t)
 			var calls atomic.Int32
 			ts := enrollmentServer(t, func(w http.ResponseWriter, r *http.Request) {
+				// Only enrollment is served; the daemon's long-poll (Adım 1.9b) gets 404.
+				if r.URL.Path != "/v1/board/enroll" {
+					http.NotFound(w, r)
+					return
+				}
 				_ = enrollmentPayload(t, r, cfg)
 				calls.Add(1)
 				w.WriteHeader(status)

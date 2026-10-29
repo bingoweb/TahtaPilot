@@ -32,6 +32,8 @@ describe('ipcLink', () => {
   })
 
   it('parses intents only from controller or system', () => {
+    expect(parseInbound('{"t":"sync"}')).toEqual({ t: 'sync' })
+    expect(parseInbound('{"t":"sync","x":1}')).toBeNull()
     expect(parseInbound(JSON.stringify({ t: 'intent', origin: 'controller', env: intent })))
       .toEqual({ t: 'intent', origin: 'controller', env: intent })
     expect(parseInbound(JSON.stringify({ t: 'intent', origin: 'board', env: intent }))).toBeNull()

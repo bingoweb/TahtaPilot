@@ -15,9 +15,12 @@ import (
 	"fmt"
 	"log/slog"
 	"math/rand/v2"
+	"path/filepath"
 	"time"
 
 	"github.com/taylansoylu/tahtapilot/internal/config"
+	"github.com/taylansoylu/tahtapilot/internal/identity"
+	"github.com/taylansoylu/tahtapilot/internal/protocol"
 )
 
 // ReprobeInterval is how often a fallback endpoint re-tries the preferred one (ADR 0006).
@@ -39,6 +42,7 @@ func (d *Daemon) Run(parent context.Context) (runErr error) {
 	}
 	endpoints := NewEndpointSelector(d.Cfg.ServerURLs, nil)
 	ctx, cancel := context.WithCancel(parent)
+	l := &link{log: d.Log, wake: make(chan struct{}, 1), sleep: linkSleep}
 
 	policy := PeerPolicy(ActiveSessionPolicy{}.Check)
 	if d.Cfg.Dev {
@@ -51,8 +55,10 @@ func (d *Daemon) Run(parent context.Context) (runErr error) {
 		BoardName: d.Cfg.BoardName,
 		StateDir:  d.Cfg.StateDir,
 		Log:       d.Log,
+		Handler:   l,
 		ready:     make(chan struct{}),
 	}
+	l.shell = ipc
 	ipcDone := make(chan error, 1)
 	go func() {
 		ipcDone <- ipc.Serve(ctx)
@@ -71,16 +77,34 @@ func (d *Daemon) Run(parent context.Context) (runErr error) {
 		return nil
 	case <-ipc.ready:
 	}
-	if err := d.enrollUntilReady(ctx, endpoints, ipc); err != nil || ctx.Err() != nil {
+	enrolled, err := d.enrollUntilReady(ctx, endpoints, ipc)
+	if err != nil || ctx.Err() != nil {
 		return err
 	}
 	if endpoints.Current() == nil {
 		d.selectEndpoint(ctx, endpoints)
 	}
 
-	// TODO(faz-1): run the LongPoll transport loop: Receive -> lease check -> ipc.Send(intent),
-	// shell "out" frames -> Transport.Send. Reply shell_offline when
-	// !ipc.Connected().
+	id, err := identity.Load(filepath.Join(d.Cfg.StateDir, "identity.json"))
+	if err != nil {
+		return err
+	}
+	serverKey, err := config.ParseServerPublicKey(d.Cfg.ServerPublicKey)
+	if err != nil {
+		return err
+	}
+	carrier := &LongPoll{Endpoints: endpoints, Identity: id, BoardID: enrolled.BoardID,
+		ServerKey: serverKey, StateDir: d.Cfg.StateDir, Log: d.Log}
+	linkDone := make(chan struct{})
+	go func() {
+		defer close(linkDone)
+		l.start(ctx, carrier)
+	}()
+	defer func() {
+		cancel()
+		<-linkDone
+	}()
+	// TODO(faz-1, 1.9): lease check before forwarding controller intents.
 
 	ticker := time.NewTicker(ReprobeInterval)
 	defer ticker.Stop()
@@ -96,24 +120,24 @@ func (d *Daemon) Run(parent context.Context) (runErr error) {
 	}
 }
 
-func (d *Daemon) enrollUntilReady(ctx context.Context, endpoints *EndpointSelector, ipc *IPCServer) error {
+func (d *Daemon) enrollUntilReady(ctx context.Context, endpoints *EndpointSelector, ipc *IPCServer) (protocol.EnrollmentResponse, error) {
 	for attempt := 0; ; attempt++ {
 		enrolled, err := Enroll(ctx, d.Cfg, endpoints)
 		if ctx.Err() != nil {
-			return nil
+			return protocol.EnrollmentResponse{}, nil
 		}
 		if err == nil {
 			ipc.markEnrolled()
 			d.Log.Info("board enrollment ready", "fingerprint", enrolled.BoardID[:8])
-			return nil
+			return enrolled, nil
 		}
 		if errors.Is(err, errEnrollmentConfig) {
-			return err
+			return protocol.EnrollmentResponse{}, err
 		}
 		if errors.Is(err, errEnrollmentRejected) {
 			d.Log.Error("board enrollment rejected; correct activation configuration and restart", "err", err)
 			<-ctx.Done()
-			return nil
+			return protocol.EnrollmentResponse{}, nil
 		}
 		delay := enrollmentRetryDelay(attempt, rand.Float64())
 		d.Log.Warn("board enrollment retry scheduled", "err", err, "delay", delay)
@@ -121,7 +145,7 @@ func (d *Daemon) enrollUntilReady(ctx context.Context, endpoints *EndpointSelect
 		select {
 		case <-ctx.Done():
 			timer.Stop()
-			return nil
+			return protocol.EnrollmentResponse{}, nil
 		case <-timer.C:
 		}
 	}

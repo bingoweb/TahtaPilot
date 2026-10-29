@@ -2091,7 +2091,7 @@ Kartlar burada tekrar edilmeyen şu ortak kurallara uyar; kartın kendi metni bu
   - `link_test.go`: `TestLinkReleaseRetries` (başarı 1 çağrı, üç hata 3 çağrı, kayıttan önce düşer).
   - `ipcLink.test.ts`: `releaseFrame()` tam `{"t":"release"}`.
 
-### Adım 1.9b — Daemon taşıyıcı döngüsü (sunucu ↔ kabuk)
+### Adım 1.9b — Daemon taşıyıcı döngüsü (sunucu ↔ kabuk) [x]
 - **Neden:** 1.4 (long-poll), 1.5 (IPC), 1.6 (kabuk köprüsü) ve 1.8c (karar) parçaları hazır ama birbirine bağlı değil. Bu kart daemon'da sunucudan gelen niyetleri kabuğa, kabuğun `ack`/`state` çıktısını ve onay kararlarını sunucuya taşır. **Lease denetimi bu kartta yok** (1.9); sunucu, telefonun `system.*` niyeti göndermesini 1.10'da reddeder.
 - **Oku:** `internal/board/daemon.go`, `transport.go` (`Receive`, `Send`, `PollRetryDelay`), `ipc.go` (`ShellHandler`, `ForwardIntent`, `Send`), `pairing.go` (`Decision`, `DecidePairing`, `ErrPairingClosed`), `apps/sahne/src/ipcLink.ts`, `StageWindow.tsx`, PROTOCOL §2.4 (`sync`).
 - **Dosyalar (yalnız bunlar):** `internal/board/link.go` (yeni), `internal/board/link_test.go` (yeni), `internal/board/daemon.go`, `internal/board/daemon_enroll_test.go` ve `internal/board/daemon_retry_test.go` (kasıtlı, aşağıda), `internal/e2e/daemon_link_test.go` (yeni), `apps/sahne/src/ipcLink.ts`, `apps/sahne/src/ipcLink.test.ts`, `apps/sahne/src/StageWindow.tsx`, `docs/PROTOCOL.md` (§8), `docs/STATUS.md`, bu kart.
@@ -2163,6 +2163,8 @@ Kartlar burada tekrar edilmeyen şu ortak kurallara uyar; kartın kendi metni bu
   - Claude bu yöntemi kopya depoda denedi: beş link testi, uçtan uca test, `-race -count=3`, Linux vet ve tam kapı geçti. (Denemede bulunan iki tuzak örnek koddadır: taşmada yanlış silme ve 64 KiB'yi aşan parti.)
 
 - **Kayıt (ayrı küçük yamalar):** STATUS: `- [x] **1.9b** — Daemon taşıyıcı döngüsü eklendi; testler, yarış testi, Linux vet ve tam kapı geçti.` · Günlük: `### <tarih> — 1.9b tamamlandı (ChatGPT/Talvora)` + kısa kanıt + `Doldurulan boşluklar: …` · Başlığa ` [x]` ve `- **Kanıt:** …`. Kayıt yaması reddedilirse kod geri alınmaz.
+- **Kanıt:** Beş link kabul testi, gerçek sunucu–daemon–kabuk uçtan uca testi ve `sync` sahne testleri geçti; yarış testi iki pakette üçer kez, Linux vet ve tam kalite kapısı `Hepsi geçti.` ile tamamlandı.
+
 ### Adım 1.10a — Sunucu: telefon WebSocket'i, meydan okuma, lease ve yönlendirme
 - **Neden:** Telefon mobil veriyle buluta bağlanır (D9); cihaz anahtarıyla kimliğini kanıtlar, lease alır, niyetleri tahta kuyruğuna yazar, tahtanın `ack`/`state` çıktısını alır (PROTOCOL §7, SECURITY §2 "Her gün").
 - **Oku:** `docs/PROTOCOL.md` §2, §6, §7, `docs/SECURITY.md` §2, §4, `internal/server/queue.go` (`eventSink`), `internal/server/lease.go` (1.9), `internal/server/pair.go`, `internal/server/probe.go`.

@@ -22,6 +22,7 @@ export const SHELL_VERSION = '0.0.0'
 
 export type Inbound =
   | { t: 'welcome'; enrollment: 'unregistered' | 'registered'; snapshot: BoardState | null }
+  | { t: 'sync' }
   | { t: 'intent'; origin: 'controller' | 'system'; env: IntentEnvelope }
 
 type Obj = Record<string, unknown>
@@ -101,6 +102,9 @@ export function parseInbound(line: string): Inbound | null {
     if (raw.snapshot === undefined) return { t: 'welcome', enrollment: raw.enrollment, snapshot: null }
     const snapshot = parseBoardState(raw.snapshot)
     return { t: 'welcome', enrollment: raw.enrollment, snapshot }
+  }
+  if (raw.t === 'sync') {
+    return onlyKeys(raw, ['t']) ? { t: 'sync' } : null
   }
   if (raw.t === 'intent') {
     if (raw.origin !== 'controller' && raw.origin !== 'system') return null

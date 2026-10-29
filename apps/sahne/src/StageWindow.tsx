@@ -108,6 +108,10 @@ export function StageWindow({ theme }: { theme: ThemePack }) {
     const unIn = listen<string>(EVT_IPC_IN, (e) => {
       const frame = parseInbound(e.payload)
       if (!frame) return
+      if (frame.t === 'sync') {
+        sendToDaemon(outFrame(engine.snapshot()))
+        return
+      }
       if (frame.t === 'welcome') {
         if (frame.snapshot && engine.restore(frame.snapshot)) setState(engine.state)
         sendToDaemon(outFrame(engine.snapshot()))

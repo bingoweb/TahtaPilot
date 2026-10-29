@@ -1,0 +1,254 @@
+package board
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"log/slog"
+	"math/rand/v2"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/taylansoylu/tahtapilot/internal/protocol"
+)
+
+const (
+	MaxPendingOut       = 256
+	MaxDecisionAttempts = 3
+)
+
+type carrier interface {
+	Receive(context.Context) ([]protocol.Envelope, error)
+	Send(context.Context, []protocol.Envelope) error
+	DecidePairing(context.Context, string, bool) (string, error)
+}
+
+type shell interface {
+	ForwardIntent(string, json.RawMessage) error
+	Send(Frame) error
+}
+
+// Sıra numaralı kayıt: taşmada atılanlar gönderimden sonra yanlış silinmez.
+type pendingOut struct {
+	seq uint64
+	env protocol.Envelope
+	raw int // json.Marshal(env) uzunluğu, push'ta bir kez hesaplanır.
+}
+
+type link struct {
+	shell shell
+	log   *slog.Logger
+	sleep func(context.Context, time.Duration) bool
+
+	mu      sync.Mutex
+	carrier carrier
+	ctx     context.Context
+	out     []pendingOut
+	seq     uint64
+	wake    chan struct{}
+}
+
+func linkSleep(ctx context.Context, d time.Duration) bool {
+	timer := time.NewTimer(d)
+	defer timer.Stop()
+	select {
+	case <-ctx.Done():
+		return false
+	case <-timer.C:
+		return true
+	}
+}
+
+func originFor(env protocol.Envelope) string {
+	// originFor: kaynağı tür önekinden, yalnız sunucu kuyruğu için.
+	if strings.HasPrefix(env.Type, "system.") {
+		return "system"
+	}
+	return "controller"
+}
+
+func (l *link) OnShellFrame(f Frame) {
+	switch f.T {
+	case "out":
+		env, err := protocol.Decode(f.Env)
+		if err != nil || (env.Kind != protocol.KindAck && env.Kind != protocol.KindState) {
+			l.log.Warn("ipc out frame rejected")
+			return
+		}
+		l.push(*env)
+	case "decision":
+		pairingID, accept, ok := Decision(f)
+		if !ok {
+			l.log.Warn("ipc decision frame rejected")
+			return
+		}
+		l.mu.Lock()
+		c, ctx := l.carrier, l.ctx
+		l.mu.Unlock()
+		if c == nil || ctx == nil {
+			l.log.Warn("pairing decision before enrollment dropped")
+			return
+		}
+		go l.decide(ctx, c, pairingID, accept)
+	}
+}
+
+func (l *link) push(env protocol.Envelope) {
+	data, err := json.Marshal(env)
+	if err != nil {
+		l.log.Warn("ipc out frame rejected")
+		return
+	}
+	l.mu.Lock()
+	l.seq++
+	l.out = append(l.out, pendingOut{seq: l.seq, env: env, raw: len(data)})
+	if len(l.out) > MaxPendingOut {
+		l.out = l.out[1:]
+		l.log.Warn("shell output dropped")
+	}
+	l.mu.Unlock()
+	select {
+	case l.wake <- struct{}{}:
+	default:
+	}
+}
+
+// Parti: 32 büyük state zarfı 64 KiB'ye sığmaz; boyutla sınırla.
+func nextBatch(out []pendingOut) ([]protocol.Envelope, uint64) {
+	size := len(`{"envelopes":[]}`)
+	var batch []protocol.Envelope
+	var last uint64
+	for _, p := range out {
+		if len(batch) == protocol.MaxEventEnvelopes || size+p.raw+1 > protocol.MaxEventsBody {
+			break
+		}
+		size += p.raw + 1
+		batch = append(batch, p.env)
+		last = p.seq
+	}
+	return batch, last
+}
+
+func (l *link) deliver(ctx context.Context, envs []protocol.Envelope) {
+	for _, env := range envs {
+		if ctx.Err() != nil {
+			return
+		}
+		switch env.Kind {
+		case protocol.KindIntent:
+			raw, err := json.Marshal(env)
+			if err != nil {
+				l.log.Warn("intent not forwarded")
+				continue
+			}
+			if err := l.shell.ForwardIntent(originFor(env), raw); err != nil {
+				if errors.Is(err, ErrShellOffline) {
+					l.push(protocol.NewAckError(env.ID, protocol.CodeShellOffline, "shell not connected"))
+				} else {
+					l.log.Warn("intent not forwarded")
+				}
+			}
+		case protocol.KindSync:
+			_ = l.shell.Send(Frame{T: "sync"})
+		}
+	}
+}
+
+func (l *link) receive(ctx context.Context) {
+	attempt := 0
+	for ctx.Err() == nil {
+		l.mu.Lock()
+		c := l.carrier
+		l.mu.Unlock()
+		envs, err := c.Receive(ctx)
+		if ctx.Err() != nil {
+			return
+		}
+		if err != nil {
+			l.log.Warn("long-poll failed")
+			if !l.sleep(ctx, PollRetryDelay(attempt, rand.Float64())) {
+				return
+			}
+			attempt++
+			continue
+		}
+		attempt = 0
+		l.deliver(ctx, envs)
+	}
+}
+
+func (l *link) send(ctx context.Context) {
+	attempt := 0
+	for ctx.Err() == nil {
+		l.mu.Lock()
+		batch, last := nextBatch(l.out)
+		c := l.carrier
+		l.mu.Unlock()
+		if len(batch) == 0 {
+			select {
+			case <-ctx.Done():
+				return
+			case <-l.wake:
+				continue
+			}
+		}
+		if err := c.Send(ctx, batch); err != nil {
+			if ctx.Err() != nil {
+				return
+			}
+			l.log.Warn("shell output send failed")
+			if !l.sleep(ctx, PollRetryDelay(attempt, rand.Float64())) {
+				return
+			}
+			attempt++
+			continue
+		}
+		attempt = 0
+		l.mu.Lock()
+		// send, başarıdan sonra:
+		for len(l.out) > 0 && l.out[0].seq <= last {
+			l.out = l.out[1:]
+		}
+		l.mu.Unlock()
+	}
+}
+
+func (l *link) decide(ctx context.Context, c carrier, pairingID string, accept bool) {
+	for attempt := 0; attempt < MaxDecisionAttempts && ctx.Err() == nil; attempt++ {
+		status, err := c.DecidePairing(ctx, pairingID, accept)
+		if ctx.Err() != nil {
+			return
+		}
+		if err == nil {
+			l.log.Info("pairing decision delivered", "status", status)
+			return
+		}
+		if errors.Is(err, ErrPairingClosed) {
+			l.log.Warn("pairing decision refused: no longer pending")
+			return
+		}
+		if attempt == MaxDecisionAttempts-1 {
+			l.log.Warn("pairing decision not delivered")
+			return
+		}
+		if !l.sleep(ctx, PollRetryDelay(attempt, rand.Float64())) {
+			return
+		}
+	}
+}
+
+func (l *link) start(ctx context.Context, c carrier) {
+	l.mu.Lock()
+	l.carrier, l.ctx = c, ctx
+	l.mu.Unlock()
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		l.send(ctx)
+	}()
+	l.receive(ctx)
+	<-done
+}
+
+var _ ShellHandler = (*link)(nil)
