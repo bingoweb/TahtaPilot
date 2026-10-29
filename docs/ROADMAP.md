@@ -1964,11 +1964,59 @@ Saha sonuçları gelene kadar ajan boş kalmasın diye **yalnız** Faz 1'in saha
 - **Kayıt (ayrı küçük yamalar):** STATUS: `- [x] **1.8b** — Sunucu eşleştirme uçları eklendi; testler, yarış testi, Linux vet ve tam kapı geçti.` · Günlük: `### <tarih> — 1.8b tamamlandı (ChatGPT/Talvora)` + kısa kanıt + `Doldurulan boşluklar: <eklenen iç yardımcılar ya da yok>` · Başlığa ` [x]` ve `- **Kanıt:** …`. Kayıt yaması reddedilirse kod geri alınmaz.
 - **Kanıt:** Dört kabul testi, Go internal paketlerinde yarış testi, Linux vet ve tam kalite kapısı `Hepsi geçti.` sonucuyla tamamlandı.
 
-### Adım 1.8c — Sahne: onay kartı ve kararın daemon'a iletilmesi
-- **Durum:** Claude yazacak. Ajan atlar.
+### Adım 1.8c — Tahtanın kararı: sahne → daemon çerçevesi ve imzalı sunucu çağrısı
+- **Neden:** Öğretmen tahtadaki onay kartına dokununca (1.8a `approval.decide`, yalnız `board` kaynağı) karar sunucuya ulaşmalı (1.8b `POST /v1/board/pairing/decide`). Bu kart yalnız iki uçtaki parçaları kurar: sahnenin `decision` çerçevesi ve daemon'un imzalı istemci yöntemi. İkisini birbirine bağlayan daemon döngüsü 1.9b'dedir; onay kartının görünümü 1.8e'dedir.
+- **Oku:** Adım 1.8a, 1.8b, `internal/board/transport.go` (`Send`: uç seçimi, imza, `verifySignature`), `internal/board/ipc.go` (`Frame`), `apps/sahne/src/ipcLink.ts`, `apps/sahne/src/StageWindow.tsx` (`dispatch`).
+- **Dosyalar (yalnız bunlar):** `internal/board/pairing.go` (yeni), `internal/board/pairing_test.go` (yeni), `internal/board/ipc.go` (yalnız `Frame`'e iki alan), `apps/sahne/src/ipcLink.ts`, `apps/sahne/src/ipcLink.test.ts`, `apps/sahne/src/StageWindow.tsx`, `docs/PROTOCOL.md` (§8 tablosu), `docs/STATUS.md`, bu kart.
 
+- **Sözleşme (birebir değerler):**
+  - Yeni IPC çerçevesi (kabuk → hizmet): `{"t":"decision","pairingId":"<22 karakter>","accept":true|false}`. `Frame`'e `PairingID string \`json:"pairingId,omitempty"\`` ve `Accept *bool \`json:"accept,omitempty"\`` (yorum `// decision`). `IPCServer` bu çerçeveyi ayrıştırmaz; diğer çerçeveler gibi `Handler`'a gider.
+  - `func Decision(f Frame) (pairingID string, accept bool, ok bool)`: `ok` yalnız `f.T == "decision"`, `pairingId` `^[A-Za-z0-9_-]{22}$` ve `Accept != nil` ise.
+  - `var ErrPairingClosed = errors.New("pairing no longer pending")` — sunucu 404 veya 409 döndüğünde; çağıran yeniden denemez.
+  - `func (l *LongPoll) DecidePairing(ctx context.Context, pairingID string, accept bool) (string, error)`: geçersiz id → istek atmadan hata. `POST /v1/board/pairing/decide`, gövde tam `{"pairingId":"…","accept":…}` (alan sırası bu). 200 dışı: 404/409 → `ErrPairingClosed`; diğer → `ErrPollStatus` + HTTP kodu. 200'de gövde en çok 1024 bayt; D6 imzası doğrulanmazsa `ErrServerSignature`; gövde bilinmeyen alansız `{"status":"approved"|"rejected"}` olmalı ve `approved` ⇔ `accept` (çelişki → `ErrPollStatus`). Dönen değer `"approved"` veya `"rejected"`. Hata sayacına (`failures`) ve `Skip`'e **dokunmaz**.
+  - Sahne: `export function decisionFrame(pairingId: string, accept: boolean): string` → tam `{"t":"decision","pairingId":…,"accept":…}`. `StageWindow.dispatch` yalnız **`type === 'approval.decide'` ve `out.ack.ok`** ise, `state` gönderiminden sonra `decisionFrame` gönderir.
+
+- **Yöntem (sırayla):**
+  1. Testleri yaz (aşağıdaki adlarla) → kırmızı.
+  2. `pairing.go`: `Send`'in uç seçme ve imzalama adımlarını izle (`l.endpoint`, `endpointRequestURL`, `reqsign.Sign`, aynı dört başlık, `l.httpClient()`); `l.mu`/`l.recv` kilitlerini **alma** (karar bekleyen bir poll'u beklememeli, D5). İmza doğrulamasında `l.verifySignature(res, "POST", path, when, sig, data)` (D6 bağlaması) kullan.
+  3. Yanıt sırası: durum kodu → gövde sınırı → imza → JSON → `accept` tutarlılığı.
+  4. `ipc.go`: yalnız iki `Frame` alanı; `handle` döngüsü değişmez.
+  5. Sahne: `ipcLink.ts`'e `decisionFrame` (`persistFrame`'in üstüne), `StageWindow.tsx` import'u ve `dispatch` içinde yukarıdaki koşullu gönderim (örnek kod).
+  6. PROTOCOL §8 tablosuna satır: `decision` | kabuk → hizmet | `{ pairingId, accept }` (yalnız tahtadaki başarılı `approval.decide` sonrası).
+
+- **Örnek kod:**
+  ```tsx
+  // StageWindow.dispatch, state gönderiminden sonra:
+  // Only a successful board touch reaches the server as a decision (ADR 0005).
+  if (type === 'approval.decide' && out.ack.ok) {
+    const { pairingId, accept } = args as { pairingId: string; accept: boolean }
+    sendToDaemon(decisionFrame(pairingId, accept))
+  }
+  ```
+  ```go
+  // DecidePairing: tutarlılık denetimi — imzalı ama kararla çelişen gövde kabul edilmez.
+  if err := dec.Decode(&out); err != nil || (out.Status != "approved" && out.Status != "rejected") ||
+      (out.Status == "approved") != accept {
+      return "", fmt.Errorf("%w: decision body", ErrPollStatus)
+  }
+  ```
+
+- **Yapma:** `decision` çerçevesini `controller`/`system` kaynaklı niyetten üretmek; `IPCServer`'da kararı işlemek veya sunucuyu çağırmak; `daemon.go`'ya bağlamak (1.9b); yeniden deneme döngüsü; `failures`/`Skip`; onay kartı görünümü veya metni (1.8e); yeni bağımlılık.
+
+- **Kabul (testleri ajan yazar; adlar birebir):**
+  - `internal/board/pairing_test.go`:
+    - `TestDecisionFrame`: geçerli kabul ve ret çerçeveleri doğru değer döner; kısa id, `accept` yok ve `T:"out"` → `ok=false`.
+    - `TestDecidePairing` (tablo, `fakeLongPollServer`/`newFakePoll` ile): imzalı 200 `approved`+`accept:true` → `"approved"`; imzalı 200 `rejected`+`accept:false` → `"rejected"`; imzalı 200 `approved`+`accept:false` → `ErrPollStatus`; imzasız 200 → `ErrServerSignature`; 409 ve 404 → `ErrPairingClosed`; 503 HTML → `ErrPollStatus`; her durumda istek yolu `/v1/board/pairing/decide`; geçersiz id → istek atılmadan hata.
+  - `ipcLink.test.ts` `builds hello, out and persist frames` testine: `decisionFrame('Qm9hcmRQYWlyaW5nMDAwMQ', false)` tam `{"t":"decision","pairingId":"Qm9hcmRQYWlyaW5nMDAwMQ","accept":false}`.
+  - `go test -race -count=1 ./internal/board/` temiz; Linux `go vet` (CGO_ENABLED=0) temiz; tam kapı **Hepsi geçti.**
+  - Claude bu yöntemi kopya depoda denedi: iki Go testi (`-race`), vitest, tsc, hızlı kapı ve Linux vet geçti.
+
+- **Kayıt (ayrı küçük yamalar):** STATUS: `- [x] **1.8c** — Tahtanın kararı için IPC çerçevesi ve imzalı sunucu çağrısı eklendi; testler, yarış testi, Linux vet ve tam kapı geçti.` · Günlük: `### <tarih> — 1.8c tamamlandı (ChatGPT/Talvora)` + kısa kanıt + `Doldurulan boşluklar: …` · Başlığa ` [x]` ve `- **Kanıt:** …`. Kayıt yaması reddedilirse kod geri alınmaz.
 ### Adım 1.8d — Telefon: eşleştirme ekranı (P-256 anahtar, redeem, bekleme)
 - **Durum:** Claude yazacak. Ajan atlar.
+### Adım 1.8e — Sahne: onay kartı görünümü
+- **Durum:** Claude yazacak (`eslestirme-onay` illüstrasyonu, `onay`/`kapat` ikonları, `tp-check-draw`, `strings.ts` metinleri, D10). Ajan atlar.
+
 ### Adım 1.9 — Lease
 - **Dosyalar:** `internal/server/lease.go`, `internal/board/lease.go`
 - **Yap:** Yalnız sahip cihaza; tek sahip; 30 sn kalp atışı, 2 dk sessizlikte düş; yeni sahip cihaz bağlanınca eskisi düşer ve bilgilendirilir. Lease değişimi tahtaya `system.controller` niyeti olarak gider. `lease.end` (tahtadan veya telefondan) sunucuda lease'i kapatır.

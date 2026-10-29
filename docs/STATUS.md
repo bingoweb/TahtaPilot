@@ -35,8 +35,9 @@
 - [?] **1.7c** — Sahne QR kartı. Claude yazacak; ajan atlar.
 - [x] **1.8a** — Eşleştirme onayı sözleşmesi ve reducer eklendi; testler ve tam kapı geçti.
 - [x] **1.8b** — Sunucu eşleştirme uçları eklendi; testler, yarış testi, Linux vet ve tam kapı geçti.
-- [?] **1.8c** — Sahne onay kartı ve kararın iletilmesi. Claude yazacak; ajan atlar.
+- [ ] **1.8c** — Tahtanın kararı: sahne → daemon çerçevesi ve imzalı sunucu çağrısı (yöntem kartı).
 - [?] **1.8d** — Telefon eşleştirme ekranı. Claude yazacak; ajan atlar.
+- [?] **1.8e** — Sahne onay kartı görünümü. Claude yazacak; ajan atlar.
 - [?] **1.9** — Lease. Claude kesin kodla yeniden yazacak (P-5); ajan atlar.
 - [?] **1.9b** — Daemon taşıyıcı döngüsü. Claude kartı 1.9'dan sonra yazacak (P-2); ajan atlar.
 - [?] **1.10** — Telefon WebSocket ve CloudLink. Claude kesin kodla yeniden yazacak (P-5); ajan atlar.
@@ -73,6 +74,10 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-10-29 — Denetim: audit/2026-10-29-04..e2b3646, 1 commit — TEMİZ (Claude)
+- 1.8b (ChatGPT kodu): dosyalar, kesin değerler, işlem sırası ve üç örnek kod bloğu (atomik davet, cihaz upsert, UTF-16 sayımı) yönteme uyuyor; kart dışı davranış yok, ek denetimler (65 bayt, gövde sonu) karttaki değerlerle tutarlı; dört test adlarıyla var; iç yardımcılar Günlük'te. Tam kapı, `-race ./internal/...`, Linux vet geçti.
+- Sıradaki: 1.8c yöntem kartı (karar çerçevesi + `DecidePairing`); 1.8e (onay kartı görünümü) eklendi. Claude yöntemi kopyada denedi.
 
 ### 2026-10-29 — 1.8b tamamlandı (ChatGPT/Talvora)
 - Dört eşleştirme kabul testi önce 501 ile kırmızı, uygulama sonrası yeşil; Go yarış testi (internal/...), Linux vet ve tam kapı geçti.
