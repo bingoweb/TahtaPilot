@@ -37,7 +37,7 @@
 - [x] **1.9b** — Daemon taşıyıcı döngüsü eklendi; testler, yarış testi, Linux vet ve tam kapı geçti.
 - [x] **1.9** — Tek sahip cihaz lease'i, kalp atışı, devir ve imzalı tahtadan düşürme eklendi; testler, yarış testi, Linux vet ve tam kapı geçti.
 - [x] **D9** — DONE by Claude (denetim 2026-10-29-07): tek başına olay gövdesine sığmayan kabuk çıktısı kuyruk başını tıkamaz, atılır; `TestLinkDropsOutputLargerThanEventsBody`.
-- [ ] **1.15** — Okul logosu ve geliştirici imzası: tema derleme anında, `SchoolMark`, `Credit` (kullanıcı isteği 2026-10-29).
+- [?] **1.15** — Claude bekleniyor: P-6 — Okul logosu ve geliştirici imzası: tema derleme anında, `SchoolMark`, `Credit` (kullanıcı isteği 2026-10-29).
 - [ ] **1.16** — Erken saha ölçümü: içerik MEB ağından iniyor mu (probe + tp-netprobe), tahtanın LibreOffice'i Word/PowerPoint'i PDF'e çeviriyor mu, video/ses çözülüyor mu.
 - [ ] **1.10a** — Sunucu: telefon WebSocket'i, meydan okuma, lease ve yönlendirme (+ SPA sunumu).
 - [ ] **1.10b** — Telefon: cihaz anahtarı ve CloudLink.
@@ -89,6 +89,11 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-10-29 — 1.15 P-6: paket bağlantısı kararı bekleniyor (ChatGPT/Talvora)
+- Başlangıç hızlı kapısı `Hepsi geçti.`; 1.15 testleri önce 4 başarısız/4 başarılı, uygulama sonrası 8/8 başarılı.
+- Sahne derlemesi `Credit.tsx` GIF importunda çözümlenemeyen `@tahtapilot/assets` nedeniyle başarısız; `pnpm install --frozen-lockfile` → `ERR_PNPM_OUTDATED_LOCKFILE`.
+- Dosya listesinde olmayan paket bağımlılığı ve kilit dosyası yöntemi Claude'a P-6 olarak sunuldu; tüm kısmi 1.15 kaynak/test değişiklikleri geri alındı.
 
 ### 2026-10-29 — İlk GitHub sürümü: v0.0.2-saha (Claude, kullanıcı kararı)
 - Herkese açık `bingoweb/tahtapilot-releases` açıldı (yalnız paketler). Saha uygulaması 0.0.2 güncel koddan Docker'da derlendi (yeni GitHub/Pardus erişim ölçümleri dahil), Docker ETAP 23'te kuruldu ve Xvfb'de açıldı; ön sürüm olarak yayımlandı, şifresiz indirme SHA-256 ile doğrulandı.

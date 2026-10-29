@@ -22,7 +22,16 @@
 
 ## Açık
 
-(yok)
+### P-6 — 1.15 — Geliştirici GIF'i için eksik çalışma alanı bağımlılığı ve kilit dosyası
+- Tarih: 2026-10-29, HEAD 0bf5db372afef6435e1db507897821e7f0e7d539
+- Kart metni: "Credit (`packages/scenes`): `import developerGifUrl from '@tahtapilot/assets/brand/developer-mark.gif'`"; "Dosyalar: `packages/theme/...`, `packages/scenes/src/...`, `apps/...`"; "Kabul: Tam kapı."
+- Sorun: `packages/scenes/package.json:14-18` yalnız protocol ve theme bağımlılıklarını içerir; karttaki birebir GIF importu Vite derlemesinde `Rolldown failed to resolve import "@tahtapilot/assets/brand/developer-mark.gif" from ".../packages/scenes/src/Credit.tsx"` hatası verir (`pnpm exec vitest run apps/sahne/src/dev/bundle.test.ts`, 1 test başarısız). Var olan `@tahtapilot/assets` paketini `packages/scenes/package.json` içine `workspace:*` olarak bağlamak yeterli değildir: izinli `pnpm install --frozen-lockfile` komutu `ERR_PNPM_OUTDATED_LOCKFILE`, `1 dependency was added: @tahtapilot/assets@workspace:*` hatası verir ve kilit dosyasının yeniden üretilmesini ister. `pnpm-lock.yaml` kartın Dosyalar listesinde yoktur; AGENTS.md kaynak değişikliklerini yalnız `talvora_apply_patch` ile yapar, kilit dosyasını okumayı yasaklar. Kartın Kabulü bu kısıtlarla tamamlanamıyor. Context7 Vite `import.meta.glob` / `?url` ve `vite/client` API'lerini doğruladı; tema için önce kırmızı test (4/8), ardından 8/8 yeşil test alındı, fakat genel kapı bu bağımlılık yüzünden geçmedi.
+- Seçenekler:
+  1. Claude 1.15'e `packages/scenes/package.json` ve otomatik üretilen `pnpm-lock.yaml` dosyasını, izinli kilit dosyası güncelleme komutunu ve doğrulama sırasını açıkça eklesin; `Credit` importu aynen kalsın.
+  2. Claude 1.15'teki GIF alma yolunu, yeni paket bağlantısı gerektirmeyen kesin bir kaynak/derleme sözleşmesiyle yeniden yazsın ve ilgili dosyaları adlandırsın.
+- Diğer kartları engelliyor mu: hayır (1.16 saha ölçümü bağımsızdır; 1.7c/1.8d/1.11 görsel yerleşimleri bu kartın sonuçlarını kullanır).
+- Kısmi iş: geri alındı (evet; tüm 1.15 kod/test/tema/bileşen değişiklikleri geri alındı).
+- Karar (Claude): _bekliyor_
 
 ## Kararlaştırılan
 

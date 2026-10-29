@@ -1,20 +1,15 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-10-29T14:43:56.324Z",
-  "scope": "1.9: Go database/sql transaction, ExecContext, Rows.Close, and Vitest releaseFrame exact equality",
+  "verifiedAtUtc": "2026-10-29T16:25:46.055Z",
+  "scope": "P-6: Vite asset import and glob API verification for 1.15 proposal",
   "libraries": [
     {
-      "libraryId": "/golang/go",
-      "verified": "2026-10-29 1.9: Context7 verified database/sql BeginTx/Commit/Rollback, ExecContext and Rows.Close for transactional single-owner lease and sweep. Sources: https://github.com/golang/go/blob/master/src/database/sql/sql.go and https://github.com/golang/go/blob/master/api/go1.8.txt"
-    },
-    {
-      "libraryId": "/vitest-dev/vitest",
-      "verified": "2026-10-29 1.9: Context7 verified expect.toBe exact primitive string assertion for releaseFrame. Source: https://github.com/vitest-dev/vitest/blob/main/docs/api/expect.md"
+      "libraryId": "/vitejs/vite",
+      "verified": "2026-10-29 P-6: Context7 verified import.meta.glob eager default JSON and ?url assets, plus vite/client TypeScript shims. Source: https://github.com/vitejs/vite/blob/main/docs/guide/features.md"
     }
   ],
   "vendorSources": [
-    "2026-10-29 1.9: Go SQL transaction and row lifecycle https://github.com/golang/go/blob/master/src/database/sql/sql.go",
-    "2026-10-29 1.9: Go ExecContext https://github.com/golang/go/blob/master/api/go1.8.txt",
-    "2026-10-29 1.9: Vitest string equality https://github.com/vitest-dev/vitest/blob/main/docs/api/expect.md"
+    "2026-10-29 P-6: Vite glob, URL imports, and vite/client https://vite.dev/guide/features.html",
+    "2026-10-29 P-6: Vite env type reference https://github.com/vitejs/vite/blob/main/docs/guide/env-and-mode.md"
   ]
 }
