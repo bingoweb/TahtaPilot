@@ -44,4 +44,4 @@ Tüm kullanıcı metinleri `packages/theme/src/strings.ts`'te. Ton: kısa, sıca
 
 Okul adı, logo, renkler, varsayılan dikkat metni, zil takvimi (Faz 3). Örnek: `packages/theme/themes/sahin-sevin.json`. Kod tema içeriğini **asla** sabit yazmaz.
 
-Tema derleme anında seçilir (`VITE_TP_THEME`, Adım 1.15). Okul logosu (`SchoolMark`) ve geliştirici imzası (`Credit`, "Geliştiren: Taylan Soylu") yalnız şu yerlerde görünür: tahtada QR kartı; telefonda başlık, eşleştirme ekranları ve Araçlar sekmesinin altı. Tutamaçta, ders sahnelerinde ve içeriğin üstünde **görünmez** (§1.1).
+Tema derleme anında seçilir (`VITE_TP_THEME`, Adım 1.15). Okul logosu (`SchoolMark`) ve geliştirici imzası (`Credit`, "Geliştiren: Taylan Soylu") yalnız şu yerlerde görünür: tahtada QR kartı; telefonda başlık, eşleştirme ekranları ve Araçlar sekmesinin altı. Tutamaçta, ders sahnelerinde ve içeriğin üstünde **görünmez** (§1.1). İmza, kullanıcının kendi hareketli GIF'idir ve olduğu gibi oynar; §2'deki "yanıp sönen öğe yok" kuralının tek istisnasıdır (kullanıcı kararı, 2026-10-29).

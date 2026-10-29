@@ -4,7 +4,7 @@
 
 ## Şu an
 
-- **Aktif faz:** Faz 1 — Canlı kontrol hattı (Kapı 0 geçti, 2026-10-27, `faz-0-tamam`)
+- **Aktif faz:** Faz 1 — Bağlantı ve içerik gönderimi, ilk okul teslimi (Kapı 0 geçti, 2026-10-27, `faz-0-tamam`; eski Faz 2 içerik kartları bu faza alındı, 2026-10-29)
 - **Devam eden:** (yok)
 - **Saha teslim standardı:** Tek uygulama, gömülü test dosyaları/hedefler, test düğmeleri, otomatik ortam bilgisi ve tek rapor. Kullanıcıya terminal komutu, ayar alanı veya doldurulacak şablon verilmez; yeni saha testleri de aynı uygulamaya eklenir.
 
@@ -38,18 +38,24 @@
 - [x] **1.9** — Tek sahip cihaz lease'i, kalp atışı, devir ve imzalı tahtadan düşürme eklendi; testler, yarış testi, Linux vet ve tam kapı geçti.
 - [x] **D9** — DONE by Claude (denetim 2026-10-29-07): tek başına olay gövdesine sığmayan kabuk çıktısı kuyruk başını tıkamaz, atılır; `TestLinkDropsOutputLargerThanEventsBody`.
 - [ ] **1.15** — Okul logosu ve geliştirici imzası: tema derleme anında, `SchoolMark`, `Credit` (kullanıcı isteği 2026-10-29).
+- [ ] **1.16** — Erken saha ölçümü: içerik MEB ağından iniyor mu (probe + tp-netprobe), tahtanın LibreOffice'i Word/PowerPoint'i PDF'e çeviriyor mu, video/ses çözülüyor mu.
 - [ ] **1.10a** — Sunucu: telefon WebSocket'i, meydan okuma, lease ve yönlendirme (+ SPA sunumu).
 - [ ] **1.10b** — Telefon: cihaz anahtarı ve CloudLink.
 - [ ] **1.8d** — Telefon: eşleştirme ekranları.
 - [ ] **1.7b** — Daemon ↔ sahne: davet isteği ve sahiplik bilgisi.
 - [ ] **1.7c** — Sahne: QR kartı.
 - [ ] **1.8e** — Sahne: onay kartı.
+- [?] **2.1** — İçerik sözleşmesi (türler, niyetler, `system.material`). Claude ayrıntılandıracak.
+- [?] **2.2** — Sunucu spool: yükleme bileti, tekilleştirme, tür denetimi. Claude ayrıntılandıracak.
+- [?] **2.3** — Tahta indirme, kasa ve Office → PDF dönüştürme (tahtanın LibreOffice'i). Claude ayrıntılandıracak.
+- [?] **2.4** — Sahne içerik sahnesi: PDF, görsel, video, ses. Claude ayrıntılandıracak.
+- [?] **2.5** — Kumanda Gönder: "Dosya gönder", "Web adresi gönder", "Fotoğraf çek". Claude ayrıntılandıracak.
+- [?] **2.7** — Web adresi tahtanın tarayıcısında. Claude ayrıntılandıracak.
 - [ ] **1.11** — Kumanda arayüzü (Faz 1 kapsamı).
 - [ ] **1.12** — Sahne arayüzü (Faz 1 kapsamı).
-- [ ] **1.16** — Saha ölçümü: içerik (PDF/JPEG 1–50 MiB) MEB ağından iniyor mu; probe ucu + tp-netprobe kontrolleri (Faz 2 ön ölçümü).
 - [ ] **1.13** — Paketleme: tek `.deb`, tema ve saha doğrulaması.
 - [ ] **1.14** — Uçtan uca ve yük testi.
-- ⛔ **Kapı 1** — kullanıcı onayı olmadan Faz 2 başlamaz.
+- ⛔ **Kapı 1** — ilk okul teslimi (bağlantı + içerik gönderimi); kullanıcı onayı olmadan sonraki faz başlamaz.
 
 ## Kullanıcı kuyruğu (ajan yapamaz; ajan hazırlar ve hatırlatır)
 
@@ -79,6 +85,12 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-10-29 — Kullanıcı yönü: her türlü ders materyali, içerik ilk teslimde (Claude)
+- Amaç: PDF, Word, PowerPoint, Excel, görsel, video, ses, web adresi; telefonda ana düğme "Dosya gönder". Office dosyaları tahtanın kendi LibreOffice'iyle PDF'e çevrilir.
+- Eski Faz 2 içerik kartları Faz 1 kuyruğuna alındı (`[?] Claude ayrıntılandıracak`); Kapı 1 içerik ölçütlerini içerir. 1.16 erken saha ölçümü olarak öne alındı ve Office/medya denetimi eklendi.
+- Docker ETAP 23 test ortamı (`tools/etap-docker/`): Word ve PowerPoint PDF'e doğru çevrildi; H.264 MP4 yalnız `gstreamer1.0-libav` ile çözüldü.
+- İmza: kullanıcının hareketli GIF'i olduğu gibi (`brand/developer-mark.gif`); okul logosu yumuşak kenarla yeniden saydamlaştırıldı.
 
 ### 2026-10-29 — Denetim 2026-10-29-07 (Claude): 1.9b ve 1.9 temiz, D9, ürün hedefi
 - 1.9b ve 1.9 kartlara uygun: imzalı uçlar, sıra numaralı kuyruk, tek açık lease, `replaced`/`timeout`/`board`, süpürücü; yarış testleri ve Linux vet Claude'da yeniden geçti.
