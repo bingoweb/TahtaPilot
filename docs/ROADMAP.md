@@ -2217,7 +2217,7 @@ Kartlar burada tekrar edilmeyen şu ortak kurallara uyar; kartın kendi metni bu
 - **Bulgu (1.9b):** `link.push`, tek başına bir olay gövdesine (`MaxEventsBody`, 64 KiB) sığmayan bir `out` zarfını kuyruğa alıyordu. `nextBatch` böyle bir kuyruk başı için boş parti döndürür, `send` uyanma bekler; sonraki her çıktı onun arkasında kalır ve tahta→telefon durumu, 256 kayıt taşıp baş atılana kadar durur.
 - **Düzeltme (DONE by Claude):** `push`, tek başına gövdeye sığmayan zarfı Warn `"shell output too large; dropped"` ile kuyruğa almadan atar. Test: `TestLinkDropsOutputLargerThanEventsBody`. Ayrıca `daemon.go`'daki eski `TODO(faz-1, 1.9)` yorumu gerçeğe çevrildi (lease denetimi sunucuda, 1.10a).
 
-### Denetim 2026-10-29-11 — D13: kayıt testlerinin sahte sunucusu daemon'un long-poll'unu hata saymasın
+### Denetim 2026-10-29-11 — D13: kayıt testlerinin sahte sunucusu daemon'un long-poll'unu hata saymasın [x]
 - **Neden:** GitHub Actions'taki ilk Linux kapısı kırmızı: `TestDaemonEnrollmentOnFirstBootOnly` → `enroll_test.go:43: unexpected enrollment route`. 1.9b'den beri daemon kayıttan hemen sonra `GET /v1/board/poll` gönderir. Ortak `enrollmentServer` yardımcısı POST olmayan her isteği, kartın test gövdesindeki 404 korumasına ulaşmadan `t.Error` ile düşürür. Windows'ta test poll'dan önce bittiği için görünmedi; Linux'ta görünür. Hata 1.9b kartındadır (Claude).
 - **Oku:** `internal/board/enroll_test.go` (`enrollmentServer`), `internal/board/daemon_enroll_test.go` (satır 28–37, 96–103), `internal/board/transport.go` (`/v1/board/poll`, `/v1/board/events`).
 - **Dosyalar (yalnız bunlar):** `internal/board/enroll_test.go`.
@@ -2233,6 +2233,7 @@ Kartlar burada tekrar edilmeyen şu ortak kurallara uyar; kartın kendi metni bu
   Başka satır değişmez; `daemon_enroll_test.go`'daki mevcut 404 korumaları kalır.
 - **Yapma:** `t.Error` satırını silmek ya da gevşetmek (poll/events dışındaki beklenmeyen istekler hata olmaya devam eder); testi `t.Skip` ile atlamak; `time.Sleep` eklemek; daemon kodunu değiştirmek.
 - **Kabul:** Windows'ta `go test -count=1 ./internal/board/` ve CGO'suz Linux `go vet ./...`; tam kapı `Hepsi geçti.` Push'tan sonra GitHub Actions `ci` çalışması yeşil olur. Linux kanıtı CI'dır: Günlük'e çalışma bağlantısını (`gh run list` çıktısındaki numara) yaz. CI kırmızı kalırsa kartı `[?]` yap ve log satırını öneriye koy.
+- **Kanıt:** Önce `TestDaemonEnrollmentOnFirstBootOnly` 40 koşuda 4 kez kırmızı; ardından 40/40 yeşil. Windows `go test -count=1 ./internal/board/`, CGO'suz Linux `go vet ./...` ve tam kapı (`Hepsi geçti.`) başarılı; düzeltme öncesi [CI #40936707810](https://github.com/bingoweb/TahtaPilot/actions/runs/40936707810). Yeni CI sonucu push sonrası kontrol edilecek.
 
 ### Adım 1.10a — Sunucu: telefon WebSocket'i, meydan okuma, lease ve yönlendirme
 - **Neden:** Telefon mobil veriyle buluta bağlanır (D9); cihaz anahtarıyla kimliğini kanıtlar, lease alır, niyetleri tahta kuyruğuna yazar, tahtanın `ack`/`state` çıktısını alır (PROTOCOL §7, SECURITY §2 "Her gün").

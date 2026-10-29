@@ -1,15 +1,14 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-10-29T18:43:28.007Z",
-  "scope": "P-8: proposal only, 1.10a WebSocket API verified; PROTOCOL section number collision",
+  "verifiedAtUtc": "2026-10-29T19:11:49Z",
+  "scope": "D13: Go net/http handler and NotFound 404 in enrollment test server",
   "libraries": [
     {
-      "libraryId": "/coder/websocket",
-      "verified": "2026-10-29 P-8: Context7 checked websocket.Accept default origin verification, Conn.Close and websocket.Dial signatures. Sources: https://github.com/coder/websocket/blob/master/_autodocs/api-reference/accept.md and https://github.com/coder/websocket/blob/master/_autodocs/api-reference/dial.md"
+      "libraryId": "/golang/go",
+      "verified": "2026-10-29 D13: Context7 checked Go net/http HandlerFunc response rules and httptest.NewServer; official NotFound API confirmed at https://pkg.go.dev/net/http#NotFound"
     }
   ],
   "vendorSources": [
-    "2026-10-29 P-8: coder/websocket Accept and origin verification https://github.com/coder/websocket/blob/master/_autodocs/api-reference/accept.md",
-    "2026-10-29 P-8: coder/websocket Dial and Close signatures https://github.com/coder/websocket/blob/master/_autodocs/api-reference/dial.md"
+    "2026-10-29 D13: official net/http NotFound and status handling https://pkg.go.dev/net/http#NotFound"
   ]
 }

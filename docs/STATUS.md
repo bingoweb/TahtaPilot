@@ -42,7 +42,7 @@
 - [x] **D11** — DONE by Claude (denetim 2026-10-29-09, P-7): saha hedefleri eski haline döndü (yayımlanan 0.0.2'de ağ testi `targets_invalid` veriyordu); `TestShippedTargetsParse`.
 - [x] **D12** — DONE by Claude (denetim 2026-10-29-10): içerik ölçüm ucunun IP sınırı 12 → 30/dk (iki uç × beş ölçüm × MEB 503 yeniden denemeleri); `TestProbeBlobRateLimited`.
 - [x] **1.16** — Erken saha ölçümü: içerik MEB ağından iniyor mu (probe + tp-netprobe), tahtanın LibreOffice'i Word/PowerPoint'i PDF'e çeviriyor mu, video/ses çözülüyor mu. **[~] gerçek ETAP saha ölçümü bekliyor.**
-- [ ] **D13** — Kayıt testlerinin sahte sunucusu daemon'un `poll`/`events` isteklerine sessiz 404 dönsün (ilk Linux CI kırmızısı).
+- [x] **D13** — Kayıt testlerinin sahte sunucusu daemon'un `poll`/`events` isteklerine sessiz 404 döndürüyor; Windows, Linux vet ve tam kapı geçti.
 - [ ] **1.10a** — Sunucu: telefon WebSocket'i, meydan okuma, lease ve yönlendirme (+ SPA sunumu).
 - [ ] **1.13** — Paketleme: tek `.deb`, tema ve saha doğrulaması.
 - [ ] **1.17** — Otomatik güncelleme aracı: GitHub Releases + imzalı manifest, boşta kurulum, geri dönüş, günlük bağımlılık güncellemesi (ADR 0009).
@@ -100,6 +100,13 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-10-29 — D13: kayıt testi sahte sunucusu long-poll çağrılarını hata saymıyor
+- Kırmızı kanıt: `go test -count=40 -run ^TestDaemonEnrollmentOnFirstBootOnly$ ./internal/board/` → 4/40 `enroll_test.go:43: unexpected enrollment route`.
+- Yeşil kanıt: aynı test 40/40; `go test -count=1 ./internal/board/` başarılı.
+- CGO'suz Linux `go vet ./...` ve tam `node scripts/check.mjs` geçti; son satır: `Hepsi geçti.`
+- Yalnız `enroll_test.go` içinde GET `/v1/board/poll` ve POST `/v1/board/events` sessiz 404; diğer beklenmeyen yollar yine `t.Error`.
+- Linux CI başlangıç kanıtı: [ci #40936707810](https://github.com/bingoweb/TahtaPilot/actions/runs/40936707810) (düzeltme öncesi kırmızı); yeni `ci` sonucu push sonrasında doğrulanır.
 
 ### 2026-10-29 — Denetim 2026-10-29-11 (Claude): kod yazma kuralı, ilk CI bulgusu
 - Kullanıcı kuralı netleştirdi: Claude hiçbir kod yazmaz; denetim düzeltmeleri dahil her kod değişikliği ajan kartıdır. AGENTS.md madde 7 buna göre değişti ("DONE by Claude" artık yok; eski kayıtlar tarih).

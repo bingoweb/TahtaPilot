@@ -38,6 +38,12 @@ func enrollmentServer(t *testing.T, post http.HandlerFunc) *httptest.Server {
 			_, _ = io.WriteString(w, `{"ok":true,"product":"tahtapilot"}`)
 			return
 		}
+		// Adım 1.9b: after enrollment the daemon long-polls and sends events.
+		// These tests cover enrollment only, so those calls get a quiet 404.
+		if (r.Method == "GET" && r.URL.Path == "/v1/board/poll") || (r.Method == "POST" && r.URL.Path == "/v1/board/events") {
+			http.NotFound(w, r)
+			return
+		}
 		if r.Method != "POST" || r.URL.Path != "/v1/board/enroll" {
 			http.NotFound(w, r)
 			t.Error("unexpected enrollment route")
