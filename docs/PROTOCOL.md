@@ -180,6 +180,16 @@ Sözleşme: `contracts/schema/enrollment.schema.json`; Go ve TS ortak örnekleri
 - Sunucuda `TP_ACTIVATION_CODE` boşsa 503 `enrollment_disabled`; yanlış kod 401 `unauthorized`. Yanlış gövde 400, fazla büyük gövde 413, yanlış içerik türü 415; hız sınırı 429 `rate_limited` ve `Retry-After: 60`.
 - Enroll dışındaki tahta uçlarında `docs/SECURITY.md` §3 imzası gerekir. İmzalanan `PATH`, escape edilmiş yol **ve ham query string**dir (`URL.RequestURI()`); örneğin `/v1/board/poll?cursor=7`. HTTP metodu da imzaya girer. Gövdenin birebir baytları doğrulanır, sonra işleyiciye geri verilir.
 - Adım 1.4'te `poll` ve `events` geçerli imzadan sonra §7.1'i uygular; `invite` Adım 1.7a'dan beri gövdesiz imzalı istekle 60 sn'lik tek kullanımlık davet üretir (200, imzalı `{invite,url,expiresAt}`); gövdeli istek 400'dür. İmzasız/geçersiz/tekrar istek 401'dir.
+
+Adım 1.8b eşleştirme HTTP uçları:
+
+| Uç | İstek ve doğrulama | Başarı | Hata |
+|---|---|---|---|
+| `POST /v1/pair/redeem` | Telefon; `{invite,devicePublicKey,deviceName}`, en çok 4096 bayt; 22 karakterlik davet, padding'siz 65 bayt P-256 anahtar, 1–40 UTF-16 birimi ad; IP başına dakikada 5 (kayıttan ayrı) | 200 `{pairingId,status}` (`pending_approval` veya kayıtlı etkin cihaz için `approved`) | 400 `bad_request`; bilinmeyen/kullanılmış/süresi geçmiş davet 410 `invite_gone`; hız sınırı 429 `rate_limited`; kuyruk hatası 503 `board_unavailable` |
+| `GET /v1/pair/status/{pairingId}` | Telefon; 22 karakterlik eşleştirme kimliği | 200 `{status}`: `pending_approval`, `approved`, `rejected` veya 300 sn sonrası `expired` | Geçersiz/bilinmeyen kimlik 404 `not_found` |
+| `POST /v1/board/pairing/decide` | Tahta; imzalı `{pairingId,accept}`; yalnız eşleştirmenin ait olduğu tahta karar verir | 200, D6 imzalı `{status}` (`approved` veya `rejected`) | 400 `bad_request`; yabancı/bilinmeyen eşleştirme 404 `not_found`; zaman aşımı 409 `expired`; tekrar karar 409 `already_decided` |
+
+İlk eşleştirmede sunucu `system.approval` niyetini tahta kuyruğuna yazar; cihaz yalnız tahtadaki karar sonrasında kaydedilir.
 - Adım 1.3 istemcisi başarı yanıtını aynı iki alanla `TP_STATE_DIR/server_key.json` içine atomik kaydeder. Dosya yerel `identity.json` ile eşleşiyorsa ikinci açılışta POST atlanır. Yanıt kaybolur veya yerel yazma başarısız olursa kayıt tamamlanmış sayılmaz; sonraki deneme aynı diskteki tahta anahtarıyla yapılır.
 - Daemon ağ/geçici kayıt hatalarında aynı kimlikle içeriden yeniden dener: 1 saniyeden başlayan ve 60 saniyede sınırlanan üstel taban aralığına ±%20 jitter uygulanır. Her denemede uç nokta seçimi yenilenir. HTTP 401/403 kalıcı aktivasyon reddidir; tek hata logundan sonra IPC açık tutulur ve yeniden kayıt denenmeden iptal/yeniden başlatma beklenir. Bozuk/uyuşmayan yerel durum ve geçersiz yapılandırma süreç hatasıdır.
 - İstemci yalnız HTTP 200 + `application/json` + geçerli ve kendisine ait kayıt yanıtını kabul eder. 401/429/5xx, yanlış içerik türü, farklı boardId, bozuk/ek alanlı/4096 baytı aşan yanıt kayıt dosyası oluşturmaz. Sözleşme alanları değişmedi; mevcut Go/TS kayıt tipleri kullanılır.

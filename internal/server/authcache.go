@@ -75,13 +75,17 @@ func (s *Server) rememberRequest(key replayKey, now time.Time) (accepted, full b
 }
 
 func (s *Server) allowEnrollment(r *http.Request, now time.Time) bool {
+	return s.allowPerIP(r, now, "enroll")
+}
+
+func (s *Server) allowPerIP(r *http.Request, now time.Time, scope string) bool {
 	// All missing/malformed headers share a bucket; neither RemoteAddr nor XFF is trusted.
 	ip, err := netip.ParseAddr(r.Header.Get("CF-Connecting-IP"))
 	client := "unknown"
 	if err == nil && len(r.Header.Values("CF-Connecting-IP")) == 1 {
 		client = ip.Unmap().String()
 	}
-	key := sha256.Sum256([]byte(client))
+	key := sha256.Sum256([]byte(scope + "\x00" + client))
 	s.auth.mu.Lock()
 	defer s.auth.mu.Unlock()
 	for k, window := range s.auth.attempts {

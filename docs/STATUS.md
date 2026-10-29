@@ -34,7 +34,7 @@
 - [?] **1.7b** — Daemon ↔ sahne davet çerçeveleri. Claude 1.9b ile yazacak; ajan atlar.
 - [?] **1.7c** — Sahne QR kartı. Claude yazacak; ajan atlar.
 - [x] **1.8a** — Eşleştirme onayı sözleşmesi ve reducer eklendi; testler ve tam kapı geçti.
-- [ ] **1.8b** — Sunucu: davet tüketimi (410), eşleştirme durumu, tahtanın kararı (yöntem kartı).
+- [x] **1.8b** — Sunucu eşleştirme uçları eklendi; testler, yarış testi, Linux vet ve tam kapı geçti.
 - [?] **1.8c** — Sahne onay kartı ve kararın iletilmesi. Claude yazacak; ajan atlar.
 - [?] **1.8d** — Telefon eşleştirme ekranı. Claude yazacak; ajan atlar.
 - [?] **1.9** — Lease. Claude kesin kodla yeniden yazacak (P-5); ajan atlar.
@@ -73,6 +73,11 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-10-29 — 1.8b tamamlandı (ChatGPT/Talvora)
+- Dört eşleştirme kabul testi önce 501 ile kırmızı, uygulama sonrası yeşil; Go yarış testi (internal/...), Linux vet ve tam kapı geçti.
+- İlk tam kapıda yalnız `pair_test.go` biçimi başarısızdı; Talvora yamasıyla düzeltildikten sonra son satır `Hepsi geçti.` oldu.
+- Doldurulan boşluklar: `pair.go` içinde `validPairingID`, `newPairToken`, `decodePairJSON`, `pairingStatus`, yerel `expireFailed`; `pair_test.go` içinde `pairTestKey`, `pairTestInvite`, `pairTestRedeem`, `pairTestStatus`.
 
 ### 2026-10-29 — Denetim: audit/2026-10-29-03..1f248b6, 1 commit — TEMİZ (Claude)
 - 1.8a ilk yöntem kartıydı ve kodu ChatGPT yazdı: dosya listesi birebir, kesin değerler ve örnek koddaki yetki denetimleri aynı, istenen testler adlarıyla var, iç yardımcı (ctx) Günlük'te; tam kapı geçti.

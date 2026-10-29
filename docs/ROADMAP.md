@@ -1908,7 +1908,7 @@ Saha sonuçları gelene kadar ajan boş kalmasın diye **yalnız** Faz 1'in saha
 
 - **Kanıt:** Onay niyetlerinin iki kabul testi, IPC testleri, geçerli fixture doğrulaması ve tam kalite kapısı geçti.
 
-### Adım 1.8b — Sunucu: davet tüketimi (410), eşleştirme durumu, tahtanın kararı
+### Adım 1.8b — Sunucu: davet tüketimi (410), eşleştirme durumu, tahtanın kararı [x]
 - **Neden:** Telefon QR'daki daveti kullanır; sunucu daveti tek seferde tüketir, tahtaya onay kartı (`system.approval`, 1.8a) gönderir. Tahta kararını imzalı olarak bildirir; onaylanan cihaz `devices`'a sahip cihaz olarak yazılır (ADR 0005, SECURITY §2).
 - **Oku:** `docs/SECURITY.md` §2, ADR 0005, `internal/server/invite.go` (jeton/özet deseni), `internal/server/queue.go` (`Enqueue`), `internal/server/poll.go` (`writeSigned`), `internal/server/authcache.go` (`allowEnrollment`), `internal/server/store/migrations/0001_init.sql` (`invites`, `pairings`, `devices`).
 - **Dosyalar (yalnız bunlar):** `internal/server/pair.go` (yeni), `internal/server/pair_test.go` (yeni), `internal/server/authcache.go`, `internal/server/server.go`, `internal/server/server_test.go` (kasıtlı tek değişiklik, aşağıda), `docs/PROTOCOL.md`, `docs/SECURITY.md`, `docs/STATUS.md`, bu kart. Migration **eklenmez** (tablolar 0001'de var).
@@ -1962,6 +1962,8 @@ Saha sonuçları gelene kadar ajan boş kalmasın diye **yalnız** Faz 1'in saha
   - Claude bu yöntemi kopya depoda denedi: dört test, `-race ./internal/...` ve Linux vet geçti.
 
 - **Kayıt (ayrı küçük yamalar):** STATUS: `- [x] **1.8b** — Sunucu eşleştirme uçları eklendi; testler, yarış testi, Linux vet ve tam kapı geçti.` · Günlük: `### <tarih> — 1.8b tamamlandı (ChatGPT/Talvora)` + kısa kanıt + `Doldurulan boşluklar: <eklenen iç yardımcılar ya da yok>` · Başlığa ` [x]` ve `- **Kanıt:** …`. Kayıt yaması reddedilirse kod geri alınmaz.
+- **Kanıt:** Dört kabul testi, Go internal paketlerinde yarış testi, Linux vet ve tam kalite kapısı `Hepsi geçti.` sonucuyla tamamlandı.
+
 ### Adım 1.8c — Sahne: onay kartı ve kararın daemon'a iletilmesi
 - **Durum:** Claude yazacak. Ajan atlar.
 

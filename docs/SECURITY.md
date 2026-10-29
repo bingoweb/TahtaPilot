@@ -19,7 +19,7 @@ Güven üç şeye dayanır: tahtanın kayıtlı kimliği, öğretmen telefonunun
 **İlk kez (bir kere):**
 1. Tahta, `POST /v1/board/invite` (imzalı) ile 60 sn ömürlü tek kullanımlık davet alır, QR olarak gösterir. Jeton 16 rastgele bayttır; sunucu yalnız SHA-256 özetini saklar; yeni davet aynı tahtanın kullanılmamış davetlerini geçersiz kılar.
 2. Telefon ilk açılışta WebCrypto ile **non-extractable** P-256 anahtar çifti üretir, IndexedDB'de tutar.
-3. `POST /v1/pair/redeem { invite, devicePublicKey, deviceName }` → `pending_approval`; tahtaya `system` kaynaklı onay kartı gider.
+3. `POST /v1/pair/redeem { invite, devicePublicKey, deviceName }` → `pending_approval`; tahtaya `system` kaynaklı onay kartı gider. Davet tek işlemde tüketilir; bilinmeyen/kullanılmış/süresi geçmiş davet aynı 410'u alır. Onay 5 dk içinde verilmezse eşleştirme düşer. Kayıtlı cihaz yeniden davetle gelirse onaysız `approved` olur.
 4. Öğretmen tahtada "Onayla"ya dokunur → cihaz bu tahtanın **sahip cihazı** olur, lease verilir.
 
 **Her gün:** PWA son tahtasını hatırlar. `GET /v1/controller/ws` + cihaz anahtarıyla imzalı meydan okuma (challenge) → lease. QR ve onay yok.

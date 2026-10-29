@@ -76,10 +76,11 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("POST /v1/board/invite", s.withBoardAuth(http.HandlerFunc(s.handleInvite)))
 	mux.Handle("GET /v1/board/poll", s.withBoardAuth(http.HandlerFunc(s.handlePoll)))
 	mux.Handle("POST /v1/board/events", s.withBoardAuth(http.HandlerFunc(s.handleEvents)))
+	mux.Handle("POST /v1/board/pairing/decide", s.withBoardAuth(http.HandlerFunc(s.handlePairDecide)))
 
 	// Faz 1: phone API.
-	mux.HandleFunc("POST /v1/pair/redeem", notImplemented(1))
-	mux.HandleFunc("GET /v1/pair/status/{pairingId}", notImplemented(1))
+	mux.HandleFunc("POST /v1/pair/redeem", s.handlePairRedeem)
+	mux.HandleFunc("GET /v1/pair/status/{pairingId}", s.handlePairStatus)
 	mux.HandleFunc("GET /v1/controller/ws", notImplemented(1))
 
 	// TODO(faz-1): serve s.cfg.WebDir (built apps/kumanda) at "/" with SPA fallback.

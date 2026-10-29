@@ -1,19 +1,16 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-10-28T23:24:16.392Z",
-  "scope": "1.8a: JSON Schema oneOf and strict validation; Vitest assertions",
+  "verifiedAtUtc": "2026-10-29T00:44:15.171Z",
+  "scope": "1.8b: Go crypto/ecdh P-256 NewPublicKey, net/http MaxBytesReader, database/sql transactions and unicode/utf16",
   "libraries": [
     {
-      "libraryId": "/ajv-validator/ajv",
-      "verified": "2026-10-29 1.8a: Context7 verified oneOf, required, additionalProperties, and pattern JSON Schema validation. Source: https://github.com/ajv-validator/ajv/blob/master/docs/json-schema.md"
-    },
-    {
-      "libraryId": "/vitest-dev/vitest",
-      "verified": "2026-10-29 1.8a: Context7 verified describe, it, expect.toEqual and toMatchObject assertions. Source: https://github.com/vitest-dev/vitest/blob/main/docs/api/expect.md"
+      "libraryId": "/golang/go",
+      "verified": "2026-10-29 1.8b: Context7 verified crypto/ecdh.Curve.NewPublicKey checks uncompressed NIST points, unicode/utf16.Encode counts UTF-16 units, database/sql.BeginTx/Commit/Rollback and net/http.MaxBytesReader. Sources: https://github.com/golang/go/blob/master/src/crypto/ecdh/ecdh.go and https://github.com/golang/go/blob/master/src/database/sql/sql.go and https://github.com/golang/go/blob/master/src/net/http/request.go"
     }
   ],
   "vendorSources": [
-    "2026-10-29 1.8a: official Ajv JSON Schema reference https://github.com/ajv-validator/ajv/blob/master/docs/json-schema.md",
-    "2026-10-29 1.8a: official Vitest assertions reference https://github.com/vitest-dev/vitest/blob/main/docs/api/expect.md"
+    "2026-10-29 1.8b: Go P-256 public-key validation https://github.com/golang/go/blob/master/src/crypto/ecdh/ecdh.go",
+    "2026-10-29 1.8b: Go SQL transaction lifecycle https://github.com/golang/go/blob/master/src/database/sql/sql.go",
+    "2026-10-29 1.8b: Go bounded request bodies https://github.com/golang/go/blob/master/src/net/http/request.go"
   ]
 }

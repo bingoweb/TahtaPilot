@@ -51,7 +51,7 @@ func TestHealthz(t *testing.T) {
 
 func TestPhaseOneEndpointsAreExplicitlyUnimplemented(t *testing.T) {
 	ts := newTestServer(t)
-	res, err := http.Post(ts.URL+"/v1/pair/redeem", "application/json", strings.NewReader("{}"))
+	res, err := http.Get(ts.URL + "/v1/controller/ws")
 	if err != nil {
 		t.Fatal(err)
 	}
