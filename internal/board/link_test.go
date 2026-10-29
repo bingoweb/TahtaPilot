@@ -199,6 +199,23 @@ func TestLinkBatchFitsEventsBody(t *testing.T) {
 	}
 }
 
+func TestLinkDropsOutputLargerThanEventsBody(t *testing.T) {
+	l := newLinkTest(&linkTestShell{})
+	snapshot, err := json.Marshal(map[string]string{"data": strings.Repeat("x", protocol.MaxEventsBody)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	rev := int64(1)
+	l.push(protocol.Envelope{V: 1, Kind: protocol.KindState, Rev: &rev, Snapshot: snapshot})
+	l.push(linkTestAck(2))
+	l.mu.Lock()
+	batch, last := nextBatch(l.out)
+	l.mu.Unlock()
+	if len(batch) != 1 || batch[0].Kind != protocol.KindAck || last != 1 {
+		t.Fatalf("oversized frame must not block the queue: batch = %d, last = %d", len(batch), last)
+	}
+}
+
 func TestLinkOverflowDropsOldest(t *testing.T) {
 	l := newLinkTest(&linkTestShell{})
 	for n := 0; n < 266; n++ {

@@ -110,6 +110,11 @@ func (l *link) push(env protocol.Envelope) {
 		l.log.Warn("ipc out frame rejected")
 		return
 	}
+	// A frame that can never fit one events body would block the queue head forever.
+	if len(`{"envelopes":[]}`)+len(data)+1 > protocol.MaxEventsBody {
+		l.log.Warn("shell output too large; dropped")
+		return
+	}
 	l.mu.Lock()
 	l.seq++
 	l.out = append(l.out, pendingOut{seq: l.seq, env: env, raw: len(data)})

@@ -104,7 +104,7 @@ func (d *Daemon) Run(parent context.Context) (runErr error) {
 		cancel()
 		<-linkDone
 	}()
-	// TODO(faz-1, 1.9): lease check before forwarding controller intents.
+	// Controller intents are lease-checked by the server before they are queued (1.10a).
 
 	ticker := time.NewTicker(ReprobeInterval)
 	defer ticker.Stop()

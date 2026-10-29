@@ -36,6 +36,8 @@
 - [x] **1.8c** — Tahtanın kararı için IPC çerçevesi ve imzalı sunucu çağrısı eklendi; testler, yarış testi, Linux vet ve tam kapı geçti.
 - [x] **1.9b** — Daemon taşıyıcı döngüsü eklendi; testler, yarış testi, Linux vet ve tam kapı geçti.
 - [x] **1.9** — Tek sahip cihaz lease'i, kalp atışı, devir ve imzalı tahtadan düşürme eklendi; testler, yarış testi, Linux vet ve tam kapı geçti.
+- [x] **D9** — DONE by Claude (denetim 2026-10-29-07): tek başına olay gövdesine sığmayan kabuk çıktısı kuyruk başını tıkamaz, atılır; `TestLinkDropsOutputLargerThanEventsBody`.
+- [ ] **1.15** — Okul logosu ve geliştirici imzası: tema derleme anında, `SchoolMark`, `Credit` (kullanıcı isteği 2026-10-29).
 - [ ] **1.10a** — Sunucu: telefon WebSocket'i, meydan okuma, lease ve yönlendirme (+ SPA sunumu).
 - [ ] **1.10b** — Telefon: cihaz anahtarı ve CloudLink.
 - [ ] **1.8d** — Telefon: eşleştirme ekranları.
@@ -44,6 +46,7 @@
 - [ ] **1.8e** — Sahne: onay kartı.
 - [ ] **1.11** — Kumanda arayüzü (Faz 1 kapsamı).
 - [ ] **1.12** — Sahne arayüzü (Faz 1 kapsamı).
+- [ ] **1.16** — Saha ölçümü: içerik (PDF/JPEG 1–50 MiB) MEB ağından iniyor mu; probe ucu + tp-netprobe kontrolleri (Faz 2 ön ölçümü).
 - [ ] **1.13** — Paketleme: tek `.deb`, tema ve saha doğrulaması.
 - [ ] **1.14** — Uçtan uca ve yük testi.
 - ⛔ **Kapı 1** — kullanıcı onayı olmadan Faz 2 başlamaz.
@@ -70,11 +73,18 @@
 - Öğretmen telefonları **yalnız mobil veri** kullanır; MEB ağına bağlanmaz (AGENTS.md D9).
 - Kullanıcının bir VPS'i var; erişim Cloudflare Named Tunnel ile.
 - Ticari değil; yalnız bu okulda kullanılacak.
-- Geliştirme ajanı: OpenAI Codex (masaüstü uygulaması, Windows).
+- **Ürün hedefi (kullanıcı, 2026-10-29):** öğretmen telefonundan tahtaya en kolay yoldan içerik gönderimi; giriş/şifre yok, uygulama kurulumu yok, öğretmenin mobil verisi, MEB ağına bağlanmak yok; çok gelişmiş değil, kusursuz. Okulun logosu ve "Geliştiren: Taylan Soylu" görünür. Ayrıntı: ROADMAP "Ürün hedefi ve yön".
+- Geliştirme ajanı: ChatGPT (Talvora bağlayıcısı); zaman zaman Codex.
 - Tunnel adayı (Talvora, 2026-10-17): `https://tahta.taylansoylu.tech`; canlı yanıt `service=sahin-sevin-tahta`, yeni Go servisinin `product=tahtapilot` kimliği değil. Yalnız aday teşhisi; ürün backend'i olarak atanmadı.
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-10-29 — Denetim 2026-10-29-07 (Claude): 1.9b ve 1.9 temiz, D9, ürün hedefi
+- 1.9b ve 1.9 kartlara uygun: imzalı uçlar, sıra numaralı kuyruk, tek açık lease, `replaced`/`timeout`/`board`, süpürücü; yarış testleri ve Linux vet Claude'da yeniden geçti.
+- D9 (DONE by Claude): tek başına 64 KiB'ye sığmayan çıktı kuyruk başını kalıcı tıkıyordu; artık atılıyor.
+- Kullanıcı ürün hedefini yeniden tanımladı: ROADMAP'e "Ürün hedefi ve yön" (kurulumsuz, girişsiz, mobil veri, saha raporu dersleri). Faz 2 içerik gönderimi ana hedef olarak yeniden yazıldı; Faz 3 ertelendi.
+- Yeni kartlar: 1.15 (okul logosu + geliştirici imzası; varlıklar Claude tarafından yerleştirildi), 1.16 (içerik indirme saha ölçümü). 1.7c, 1.8d, 1.10b, 1.11, 1.12, 1.13 kartları güncellendi: tanınmış telefon QR'la onaysız bağlanır, 4401'de eşleştirmeye döner, tema derleme anında.
 
 ### 2026-10-29 — 1.9 tamamlandı (ChatGPT/Talvora)
 - Altı sunucu, bir tahta ve bir daemon release kabul testi önce kırmızı, sonra yeşil; dört sahne IPC testi geçti.

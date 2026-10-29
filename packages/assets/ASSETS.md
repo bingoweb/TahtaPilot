@@ -84,3 +84,6 @@ Görmek için: `packages/assets/gallery.html`. Kurallar: `docs/VISUAL.md`.
 | `brand/app-icon-maskable.svg` | Android maskable kaynak |
 | `brand/png/app-icon-{16…1024}.png` | Masaüstü, `.deb`, Tauri ikon üretimi |
 | `brand/pwa/icon-192.png`, `icon-512.png`, `icon-maskable-512.png` | Kumanda PWA manifest |
+| `brand/developer-mark.png` | Geliştirici imzası (`>_` işareti, 146 × 98, kullanıcının verdiği görsel, 2026-10-29). Yalnız `strings.credit` satırının yanında, satır yüksekliğinde (Adım 1.15). |
+
+Okul logosu buraya değil, tema paketine aittir: `packages/theme/themes/sahin-sevin-logo.png` (452 × 395, saydam dış zemin, kullanıcının verdiği okul logosu, 2026-10-29; AGENTS.md §6.4).

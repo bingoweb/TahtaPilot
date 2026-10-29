@@ -7,6 +7,33 @@ Aktif faz ve sıradaki adım `docs/STATUS.md`'dedir.
 
 ---
 
+## Ürün hedefi ve yön (kullanıcı, 2026-10-29) — bütün kartların üstündedir
+
+**Hedef:** Öğretmen cep telefonundan Pardus ETAP akıllı tahtaya **en kolay yoldan içerik gönderir** (fotoğraf, PDF, görsel, bağlantı) ve gösterimi yerinden yönetir. Araç çok gelişmiş değildir; yalnız bu işi kusursuz ve sorunsuz yapar.
+
+**Değişmez kullanıcı koşulları** (her kart bunlara uyar; uymayan kart öneri olur):
+1. **Giriş ve şifre yok.** Telefon bir kez tahtadaki QR ile tanınır (cihaz anahtarı, D5). Hesap, e-posta, SMS kodu ya da şifre hiçbir zaman sorulmaz.
+2. **Uygulama kurulumu yok.** Kumanda telefonun **normal tarayıcı sekmesinde** eksiksiz çalışır (Android Chrome, iPhone Safari). "Ana ekrana ekle" ve Share Target yalnız isteğe bağlı kolaylıktır; hiçbir özellik ve hiçbir kapı ölçütü kuruluma bağlı olamaz.
+3. **Öğretmenin kendi mobil verisi** kullanılır, MEB ağına bağlanılmaz (D9). Telefondan çıkan bayt az tutulur: görseller telefonda küçültülür (Adım 2.5), aynı içerik ikinci kez yüklenmez (Adım 2.2).
+4. **Okul kimliği ve geliştirici.** Tahtada ve telefonda okulun logosu (tema paketi) ve "Geliştiren: Taylan Soylu" imzası görünür (Adım 1.15). İmza ve logo ders içeriğinin üstüne çıkmaz (UX §1.1).
+
+**Günlük akış (hedef):**
+1. Öğretmen tahtanın kenar tutamacından **"Telefonla bağlan"**a dokunur ve QR'ı telefon kamerasıyla okutur. Daha önce tanınmış telefon onay beklemeden doğrudan Canlı ekranına girer (Adım 1.8d). Telefonda sayfa zaten açıksa ya da kayıtlı sekme açılırsa aynı yere çıkılır.
+2. Öğretmen **"Fotoğraf çek"** ya da **"Dosya seç"**e dokunur; içerik tahtada kendiliğinden açılır (Adım 2.4).
+3. Sayfa, yakınlaştırma ve kapatma telefondan yönetilir.
+
+**Saha raporundan (gerçek ETAP, 2026-10-27, `tools/etap-spike/RESULTS.md`) bağlayıcı dersler:**
+- **TLS:** MEB ara katmanı TLS'yi açıp yeniden imzalar (`CN=fatihca … mebca`). Pinning yapılmaz; bütünlük Ed25519 imzasıyla sağlanır (D8, ADR 0006). Bu karar korunur.
+- **Geçici 503:** Aynı Cloudflare alan adında bazı yollar ve ilk istekler cf-ray'siz `503 "MEB Erişim Engeli"` döndü, kısa süre sonra aynı yol geçti. Bu yüzden her tahta isteği **geçici 503'ü yeniden dener ve yedek uca geçer**.
+- **WebSocket:** workers.dev yedeği bütün bekletmelerde geçti ama orada WebSocket geçmedi. Tahta tarafında hiçbir özellik WebSocket'e bağlı olamaz (D4).
+- **Yeni bağlantı pahalı:** DNS ≈ 2 sn, TCP ≈ 2 sn sürüyor. Tahta HTTP istemcisi bağlantıları **yeniden kullanır** (tek `http.Client`, keep-alive). İçerik indirme de aynı istemciyle yapılır ve Range ile kaldığı yerden devam eder.
+- **Ekran ve PDF:** Ekran 3840 × 2160, ölçek 2, kullanılabilir yükseklik 2040 (görev çubuğu 120 px). pdf.js sayfa geçişi p95 65 ms; PDF tahtada sorun değildir, darboğaz ağdır.
+- **Ölçülmemiş risk:** İçeriğin (PDF/JPEG, 1–50 MiB) MEB ara katmanından **inip inmediği henüz ölçülmedi**. Bu, Faz 1 saha paketine eklenen Adım 1.16 ile ölçülür; ölçüm gelmeden Faz 2 spool'u yazılmaz.
+
+**Kapsam koruması:** Faz 3 (seçici, takımlar, lazer, zil) **ertelendi**; kullanıcı istemedikçe açılmaz. Yeni bir özellik ancak bu hedefe hizmet ettiği gösterilirse eklenir.
+
+---
+
 ## Ajan çalışma döngüsü (her adım için aynı)
 
 1. `docs/STATUS.md` → "Sıradaki adım"ı al. **Bir seferde tek adım.**
@@ -1879,14 +1906,14 @@ Kartlar burada tekrar edilmeyen şu ortak kurallara uyar; kartın kendi metni bu
 - **Kabul:** `invite_test.go` `TestInvite` (tablo: geçerli imzalı → URL; imzasız → `ErrServerSignature`; `url` `http://` → `ErrPollStatus`; `url` farklı jeton → `ErrPollStatus`; 401 → `ErrPollStatus`); `TestMarkPairedWelcome` (dosya içeriği ve izni Linux'ta 0600, ardından gelen `welcome.paired == true`, yeni bağlantıda da `true`); `link_test.go` `TestLinkInviteFrames` (başarı → `invite`, hata → `invite-error`, onaylanan karar → `MarkPaired` bir kez); `ipcLink.test.ts` yeni çerçeveler.
 
 ### Adım 1.7c — Sahne: QR kartı
-- **Neden:** Sahibi olmayan tahta veya "Telefon ekle" seçildiğinde öğretmen telefonla okutacağı kodu görür (UX §2).
+- **Neden:** Sahibi olmayan tahta veya "Telefonla bağlan" seçildiğinde öğretmen telefonla okutacağı kodu görür (UX §2). Tanınmış telefon da her gün bu kodla bağlanır (1.8d), bu yüzden kart okulun logosunu ve geliştirici imzasını taşır.
 - **Oku:** UX §2, ASSETS.md (ikon `qr`, `kapat`; animasyon `tp-fade-in`), 1.7b çerçeveleri.
 - **Dosyalar:** `apps/sahne/package.json` + `pnpm-lock.yaml` (`uqr` **0.1.2**, §3 izinli, yalnız `apps/sahne`), `apps/sahne/src/QrCard.tsx` (yeni), `apps/sahne/src/qrModel.ts` (yeni), `apps/sahne/src/qrModel.test.ts` (yeni), `apps/sahne/src/StageWindow.tsx`, `apps/sahne/src/bridge.ts`, `apps/sahne/src/app.css`, `packages/theme/src/strings.ts`.
 - **Kararlar (birebir):**
-  - Ne zaman: (a) son `welcome.paired === false` **ve** sahne `idle` ve onay kartı yok; veya (b) tutamaç menüsünden `tp://pairing-qr` olayı (1.12 "Telefon ekle") — bu durumda kart 3 dk açık kalır ya da kapat düğmesiyle kapanır. (a)'da kapat düğmesi yoktur.
+  - Ne zaman: (a) son `welcome.paired === false` **ve** sahne `idle` ve onay kartı yok; veya (b) tutamaç menüsünden `tp://pairing-qr` olayı (1.12 "Telefonla bağlan") — bu durumda kart 3 dk açık kalır ya da kapat düğmesiyle kapanır. (a)'da kapat düğmesi yoktur.
   - İstek: kart görünür olunca hemen ve görünür kaldıkça her **55 sn**'de `inviteRequestFrame()`; son `invite` URL'si gösterilir. `invite-error` veya 10 sn'de yanıt yok → kart içinde `pairing.qrError` "Kod alınamadı. İnternet bağlantısını kontrol et." (istek 55 sn düzeninde sürer).
   - Çizim: `import { encode } from 'uqr'`; `encode(url, { ecc: 'M', border: 2 })` matrisini tek `<svg viewBox="0 0 size size">` içinde siyah `<rect>`'lerle çiz (`shape-rendering="crispEdges"`), beyaz zemin. `dangerouslySetInnerHTML` yok. QR kenarı **min(36vh, 420px)**.
-  - Kart: ekranın ortasında, `--tp-surface` zemin, `--tp-radius`, iç boşluk 32 px; üstte `qr` ikonu 48 px + başlık `pairing.qrTitle` "Telefonla bağlan" (≥ 40 px), QR, altında `pairing.qrHint` "Telefon kamerasıyla okut. Kod her dakika yenilenir." (≥ 32 px). (b)'de sağ üstte `kapat` ikonlu düğme 64 × 64.
+  - Kart: ekranın ortasında, `--tp-surface` zemin, `--tp-radius`, iç boşluk 32 px; en üstte `SchoolMark` 96 px (1.15); altında `qr` ikonu 48 px + başlık `pairing.qrTitle` "Telefonla bağlan" (≥ 40 px), QR, altında `pairing.qrHint` "Telefon kamerasıyla okut. Kod her dakika yenilenir." (≥ 32 px); kartın en altında `Credit` (1.15), yazı 24 px. (b)'de sağ üstte `kapat` ikonlu düğme 64 × 64.
   - `StageWindow`: kart görünürken pencere görünür ve dokunma alır (`isVisible`/`needsInput` buna göre). `qrModel.ts` saf fonksiyon: `qrVisible({ paired, sceneKind, approval, manualUntil, now })`.
 - **Yapma:** QR'ı telefon önizlemesinde göstermek; davet URL'sini başka yere yazmak; yeni görsel.
 - **Kabul:** `qrModel.test.ts`: `paired false + idle → visible`, `paired true → hidden unless manual`, `approval shown → hidden`, `manual expires after 3 min`, `attention scene → hidden even if unpaired`; `uqr` `encode` çıktısı ile çizilen `rect` sayısı matristeki dolu hücre sayısına eşit. Görsel → `[~] görsel kontrol bekliyor (Claude)`.
@@ -2048,19 +2075,22 @@ Kartlar burada tekrar edilmeyen şu ortak kurallara uyar; kartın kendi metni bu
 ### Adım 1.8d — Telefon: eşleştirme ekranları
 - **Neden:** İlk kurulumda öğretmen tahtadaki QR'ı okutur, adını girer, tahtada onaylanınca Canlı sekmesine geçer (SECURITY §2, UX §3). Günlük açılışta QR yoktur.
 - **Oku:** UX §3, ASSETS.md (illüstrasyonlar `eslestirme-qr`, `eslestirme-onay`, `hosgeldin`; ikon `tahta`, `telefon`, `uyari`; animasyon `tp-scene-enter`, `tp-spin`), 1.8b uçları, 1.10b `deviceKey.ts`.
-- **Dosyalar:** `apps/kumanda/src/pairing/Pairing.tsx` (yeni), `apps/kumanda/src/pairing/pairingApi.ts` (yeni), `apps/kumanda/src/pairing/pairingApi.test.ts` (yeni), `apps/kumanda/src/main.tsx`, `apps/kumanda/src/app.css`, `packages/theme/src/strings.ts`.
+- **Dosyalar:** `apps/kumanda/src/pairing/Pairing.tsx` (yeni), `apps/kumanda/src/pairing/pairingApi.ts` (yeni), `apps/kumanda/src/pairing/pairingApi.test.ts` (yeni), `apps/kumanda/src/pairing/entry.ts` (yeni), `apps/kumanda/src/pairing/entry.test.ts` (yeni), `apps/kumanda/src/main.tsx`, `apps/kumanda/src/app.css`, `packages/theme/src/strings.ts`.
 - **Kararlar (birebir):**
   - Eşleşme kaydı: `localStorage['tp.paired'] = '1'` yalnız `approved` sonrası. Yoksa `main.tsx` `App` yerine `Pairing`'i çizer; varsa `App` + `CloudLink`.
   - Giriş: adres `/e/<invite>` (22 karakter) ise davet var. Yoksa ekran **A** (yalnız bilgi).
+  - **Tanınmış telefon (günlük kapı):** `tp.paired === '1'` iken adres `/e/<invite>` ise davet **kullanılmaz** (redeem çağrılmaz): `history.replaceState(null, '', '/')`, doğrudan `App` + `CloudLink`. Karar saf fonksiyondadır: `apps/kumanda/src/pairing/entry.ts` → `export function entryRoute(paired: boolean, path: string): 'app' | 'redeem' | 'scan'` (`paired` → `'app'`; değilse geçerli `/e/<22>` → `'redeem'`; diğer → `'scan'`).
+  - **Unutulmuş telefon:** `CloudLink` 4401 ile kapanırsa (1.10b `onForgotten`) `tp.paired` silinir, `Pairing` ekran A'yı açar ve üstünde `pairing.forgotten` "Bu telefon artık tanınmıyor. Tahtada “Telefonla bağlan”a dokun ve kodu yeniden okut." gösterir.
+  - **Logo ve imza (1.15):** her ekranın en üstünde `SchoolMark` 64 px; A ve D'nin en altında `Credit`.
   - Ekranlar (her biri `tp-scene-enter`, ortada illüstrasyon 160 × 160, altında başlık ve açıklama, birincil düğme alt %40'ta):
-    - **A — davet yok:** `eslestirme-qr`; `pairing.scanTitle` "Tahtadaki kodu okut"; `pairing.scanHint` "Tahtanın kenarındaki menüden “Telefon ekle”ye dokun, çıkan kodu telefonun kamerasıyla okut."
+    - **A — davet yok:** `eslestirme-qr`; `pairing.scanTitle` "Tahtadaki kodu okut"; `pairing.scanHint` "Tahtanın kenarındaki menüden “Telefonla bağlan”a dokun, çıkan kodu telefonun kamerasıyla okut."
     - **B — ad:** `eslestirme-qr`; `pairing.nameTitle` "Bu telefona bir ad ver"; metin kutusu (etiket `pairing.nameLabel` "Tahtada görünecek ad", en çok 40 karakter, varsayılan boş); düğme `pairing.connect` "Bağlan" (ad boşken devre dışı). Gönderimde `redeem`.
     - **C — onay bekleniyor:** `eslestirme-onay`; `pairing.waitTitle` "Tahtada “Onayla”ya dokun"; `pairing.waitHint` "Onay 5 dakika içinde verilmezse yeniden başla."; `yukleniyor` ikonu `tp-spin`. Her 2 sn `GET /v1/pair/status/{id}`.
-    - **D — bitti:** `hosgeldin`; `pairing.doneTitle` "Hazır!"; düğme `pairing.start` "Başla" → `tp.paired` yazılır, adres `/`'e çevrilir (`history.replaceState`), `App` açılır.
+    - **D — bitti:** `hosgeldin`; `pairing.doneTitle` "Hazır!"; `pairing.doneHint` "Bir dahaki sefere tahtadaki kodu okutman ya da bu sayfayı açman yeterli; onay gerekmez."; düğme `pairing.start` "Başla" → `tp.paired` yazılır, adres `/`'e çevrilir (`history.replaceState`), `App` açılır.
     - **Hata:** `uyari` ikonu ve tek satır: 410 → `pairing.inviteGone` "Bu kodun süresi geçmiş. Tahtada yeni kodu okut."; `rejected` → `pairing.rejected` "Tahtada reddedildi. Tekrar denemek için yeni kodu okut."; `expired` → `pairing.expired` "Onay süresi doldu. Tahtada yeni kodu okut."; 429 → `pairing.rateLimited` "Çok fazla deneme. Bir dakika sonra tekrar dene."; ağ hatası → `connection.offline`. Hata ekranı A'ya döner (davet artık kullanılmış sayılır).
   - `pairingApi.ts`: `redeem(invite, name, keys)` → `POST /v1/pair/redeem` gövde `{invite, devicePublicKey, deviceName}`; `pairingStatus(id)`. Dönen tip `{ kind: 'ok', pairingId, status } | { kind: 'gone' | 'rate' | 'bad' | 'network' }`.
 - **Yapma:** onayı telefonda vermek; davet jetonunu saklamak; kodla eşleştirme (Faz dışı); yeni görsel.
-- **Kabul:** `pairingApi.test.ts` (sahte `fetch`): `redeem maps 200/410/429/400/network`, `status maps pending/approved/rejected/expired`. Görsel: 320 ve 390 px genişlikte A–D ve bir hata ekranı → `[~] görsel kontrol bekliyor (Claude)`.
+- **Kabul:** `pairingApi.test.ts` (sahte `fetch`): `redeem maps 200/410/429/400/network`, `status maps pending/approved/rejected/expired`; `entry.test.ts`: `paired phone ignores invite`, `unpaired phone with invite redeems`, `bad invite path scans`. Görsel: 320 ve 390 px genişlikte A–D ve bir hata ekranı → `[~] görsel kontrol bekliyor (Claude)`.
 
 ### Adım 1.8e — Sahne: onay kartı
 - **Neden:** `BoardState.approval` doluyken öğretmen tahtada "Onayla" veya "Reddet"e dokunur (1.8a niyeti, 1.8c iletimi).
@@ -2167,6 +2197,10 @@ Kartlar burada tekrar edilmeyen şu ortak kurallara uyar; kartın kendi metni bu
 - **Kayıt (ayrı küçük yamalar):** STATUS: `- [x] **1.9b** — Daemon taşıyıcı döngüsü eklendi; testler, yarış testi, Linux vet ve tam kapı geçti.` · Günlük: `### <tarih> — 1.9b tamamlandı (ChatGPT/Talvora)` + kısa kanıt + `Doldurulan boşluklar: …` · Başlığa ` [x]` ve `- **Kanıt:** …`. Kayıt yaması reddedilirse kod geri alınmaz.
 - **Kanıt:** Beş link kabul testi, gerçek sunucu–daemon–kabuk uçtan uca testi ve `sync` sahne testleri geçti; yarış testi iki pakette üçer kez, Linux vet ve tam kalite kapısı `Hepsi geçti.` ile tamamlandı.
 
+### Denetim 2026-10-29-07 — D9: tek büyük çıktı kuyruğu tıkamasın [x]
+- **Bulgu (1.9b):** `link.push`, tek başına bir olay gövdesine (`MaxEventsBody`, 64 KiB) sığmayan bir `out` zarfını kuyruğa alıyordu. `nextBatch` böyle bir kuyruk başı için boş parti döndürür, `send` uyanma bekler; sonraki her çıktı onun arkasında kalır ve tahta→telefon durumu, 256 kayıt taşıp baş atılana kadar durur.
+- **Düzeltme (DONE by Claude):** `push`, tek başına gövdeye sığmayan zarfı Warn `"shell output too large; dropped"` ile kuyruğa almadan atar. Test: `TestLinkDropsOutputLargerThanEventsBody`. Ayrıca `daemon.go`'daki eski `TODO(faz-1, 1.9)` yorumu gerçeğe çevrildi (lease denetimi sunucuda, 1.10a).
+
 ### Adım 1.10a — Sunucu: telefon WebSocket'i, meydan okuma, lease ve yönlendirme
 - **Neden:** Telefon mobil veriyle buluta bağlanır (D9); cihaz anahtarıyla kimliğini kanıtlar, lease alır, niyetleri tahta kuyruğuna yazar, tahtanın `ack`/`state` çıktısını alır (PROTOCOL §7, SECURITY §2 "Her gün").
 - **Oku:** `docs/PROTOCOL.md` §2, §6, §7, `docs/SECURITY.md` §2, §4, `internal/server/queue.go` (`eventSink`), `internal/server/lease.go` (1.9), `internal/server/pair.go`, `internal/server/probe.go`.
@@ -2197,26 +2231,60 @@ Kartlar burada tekrar edilmeyen şu ortak kurallara uyar; kartın kendi metni bu
 - **Oku:** `apps/kumanda/src/link/*`, PROTOCOL §6, §7.2 (1.10a), SECURITY §2.
 - **Dosyalar:** `apps/kumanda/src/link/deviceKey.ts` (yeni), `apps/kumanda/src/link/CloudLink.ts`, `apps/kumanda/src/link/BoardLink.ts`, `apps/kumanda/src/link/cloudLink.test.ts` (yeni), `apps/kumanda/package.json` (yalnız `"test": "vitest run --passWithNoTests"` betiği, sahne ile aynı), `packages/theme/src/strings.ts`.
 - **Kararlar (birebir):**
-  - `deviceKey.ts`: IndexedDB veritabanı `tahtapilot`, sürüm 1, nesne deposu `keys`, anahtar `device`. `export async function deviceKey(): Promise<CryptoKeyPair>` — varsa okur, yoksa `crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign', 'verify'])` ve saklar. `export async function publicKeyBase64(keys): Promise<string>` → `exportKey('raw', keys.publicKey)` (65 bayt) padding'siz base64url. `export async function signChallenge(keys, nonce): Promise<string>` → `sign({ name: 'ECDSA', hash: 'SHA-256' }, privateKey, utf8("tahtapilot-controller-v1\n" + nonce))` sonucu (64 bayt) base64url.
+  - `deviceKey.ts`: IndexedDB veritabanı `tahtapilot`, sürüm 1, nesne deposu `keys`, anahtar `device`. `export async function deviceKey(): Promise<CryptoKeyPair>` — varsa okur, yoksa `crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign', 'verify'])` ve saklar; yeni anahtar üretildiğinde bir kez `navigator.storage?.persist?.()` çağrılır (sonuç yok sayılır; tarayıcının depoyu silmesini zorlaştırır, kurulum gerektirmez). `export async function publicKeyBase64(keys): Promise<string>` → `exportKey('raw', keys.publicKey)` (65 bayt) padding'siz base64url. `export async function signChallenge(keys, nonce): Promise<string>` → `sign({ name: 'ECDSA', hash: 'SHA-256' }, privateKey, utf8("tahtapilot-controller-v1\n" + nonce))` sonucu (64 bayt) base64url.
   - `CloudLink(url: string)` — `url` = `` `${location.origin.replace(/^http/, 'ws')}/v1/controller/ws` `` (main.tsx verir). Durumlar: bağlanırken `connecting`; `ready` + `board.online:true` → `board-online`; `ready` + `false` → `board-waiting`; bağlantı yok → `offline`.
   - `send(type, args)`: zarf `{v:1, kind:'intent', id:newIntentId(), baseRev:<son state.rev ya da 0>, type, args}`; bekleyenler `Map<id, …>`; `{"t":"intent","env":…}`. Aynı `id`'li `ack` gelince çöz. 10 sn'de ack yoksa `Error(strings.connection.noAck)` ile reddet ama niyeti bekleyenlerden **silme**; yeniden bağlanınca bekleyen her niyet **aynı id** ile yeniden gönderilir (en çok 2 dk yaşındakiler).
   - Durum: `{"t":"out"}` içindeki `state` `snapshot` → doğrudan; `patch` → `rev` tam `önceki+1` ise `applyPatch` (`@tahtapilot/core`), değilse `{"t":"sync"}` gönder ve snapshot bekle.
   - Kalp atışı: `ready`'den sonra her 25 sn `{"t":"ping"}`. Yeniden bağlanma gecikmesi 1, 2, 4, 8, 10, 10… sn, ±%20; `replaced` gelirse **yeniden bağlanma** (durum `offline`, `onReplaced` geri çağrısı). `clockOffsetMs()` = `challenge.serverTime − Date.now()` (alındığı an).
-  - `BoardLink`'e isteğe bağlı `onReplaced?(cb: () => void): void` eklenir (DemoLink boş bırakır).
+  - `BoardLink`'e isteğe bağlı `onReplaced?(cb: () => void): void` ve `onForgotten?(cb: () => void): void` eklenir (DemoLink boş bırakır). Kapanış kodu **4401** gelirse `onForgotten` çağrılır ve **yeniden bağlanılmaz** (durum `offline`); 1.8d telefonu eşleştirme ekranına döndürür.
   - Yeni metinler (`strings.connection`): `noAck: 'Tahta yanıt vermedi. Bağlantıyı kontrol edip tekrar dene.'`, `replaced: 'Kontrol başka bir cihaza geçti.'`.
 - **Yapma:** reducer çalıştırmak (yalnız `applyPatch`); anahtarı dışa aktarılabilir yapmak; `localStorage`'a anahtar yazmak; iyimser güncelleme (yalnız PROTOCOL §6 izinlileri, bu kartta hiçbiri).
-- **Kabul (`cloudLink.test.ts`, vitest; sahte `WebSocket` sınıfı ve sahte `deviceKey`):** `auth sends key and signature`, `resends unacked intents with the same id after reconnect`, `applies consecutive patches and asks for sync on a gap`, `maps board online/offline to link status`, `does not reconnect after replaced`, `rejects with noAck after 10 s but keeps the intent pending` (sahte zamanlayıcılar).
+- **Kabul (`cloudLink.test.ts`, vitest; sahte `WebSocket` sınıfı ve sahte `deviceKey`):** `auth sends key and signature`, `resends unacked intents with the same id after reconnect`, `applies consecutive patches and asks for sync on a gap`, `maps board online/offline to link status`, `does not reconnect after replaced`, `calls onForgotten on 4401 and stops`, `rejects with noAck after 10 s but keeps the intent pending` (sahte zamanlayıcılar).
+
+### Adım 1.15 — Okul logosu ve geliştirici imzası (tema derleme anında)
+- **Neden:** Kullanıcı isteği (2026-10-29): programda okulun logosu ve projeyi kullanıcının geliştirdiği görünür (Ürün hedefi madde 4). Ürün yalnız bu okulda kullanılır; tema derleme anında seçilir ve çalışma anında tema aktarımı gerekmez (1.13 sadeleşir).
+- **Oku:** ASSETS.md "Marka", UX §1 ve §5, `packages/theme/src/theme.ts`, `packages/theme/src/index.ts`, `apps/sahne/src/main.tsx`, `apps/kumanda/src/main.tsx`, `packages/scenes/src/index.ts`.
+- **Hazır varlıklar (Claude yerleştirdi, değiştirme):** `packages/theme/themes/sahin-sevin-logo.png` (okul logosu, saydam dış zemin) ve `packages/assets/brand/developer-mark.png` (geliştirici işareti `>_`).
+- **Dosyalar:** `packages/theme/src/theme.ts`, `packages/theme/src/index.ts`, `packages/theme/src/theme.test.ts`, `packages/theme/src/env.d.ts` (yeni), `packages/theme/themes/sahin-sevin.json`, `packages/theme/src/strings.ts`, `packages/scenes/src/SchoolMark.tsx` (yeni), `packages/scenes/src/Credit.tsx` (yeni), `packages/scenes/src/env.d.ts` (yeni), `packages/scenes/src/index.ts`, `packages/scenes/src/scenes.css`, `apps/sahne/src/main.tsx`, `apps/kumanda/src/main.tsx`, `apps/sahne/.env.production` (yeni), `apps/kumanda/.env.production` (yeni).
+- **Kararlar (birebir):**
+  1. **Tema tipi:** `ThemePack`'e `logo?: string` (tema JSON'unda; `packages/theme/themes/` içindeki dosya adı) ve `logoUrl?: string` (yalnız çalışma anında `themeById` doldurur) eklenir. `parseTheme`: `logo` varsa `^[a-z0-9-]+\.png$` olmalı, yoksa `{ ok:false, error:'logo invalid' }`. `parseTheme` artık `raw`'ı değil, **yalnız bilinen alanlardan yeni bir nesne** döndürür (`id`, `schoolName`, `shortMark`, `attentionMessage`, `colors`, `logo`); JSON'daki `logoUrl` ve bilinmeyen alanlar düşer.
+  2. **Seçim (`index.ts`):**
+     ```ts
+     const packs = import.meta.glob('../themes/*.json', { eager: true, import: 'default' }) as Record<string, unknown>
+     const logos = import.meta.glob('../themes/*.png', { eager: true, query: '?url', import: 'default' }) as Record<string, string>
+     export function themeById(id: string | undefined): ThemePack
+     ```
+     `id` boş/bilinmiyor ya da `parseTheme` başarısız → `defaultTheme`. Geçerliyse `logo` varsa `logoUrl = logos['../themes/' + logo]` (dosya yoksa `logoUrl` yok, `shortMark` kalır). `env.d.ts` içeriği tam: `/// <reference types="vite/client" />`. `defaultTheme` değişmez.
+  3. **Okul teması:** `sahin-sevin.json`'a `"logo": "sahin-sevin-logo.png"`. `apps/sahne/.env.production` ve `apps/kumanda/.env.production` içeriği tam `VITE_TP_THEME=sahin-sevin` + satır sonu. İki `main.tsx`: `const theme = themeById(import.meta.env.VITE_TP_THEME)`; `defaultTheme` yerine bu kullanılır (`applyTheme` dahil). Sahne'deki `TODO(faz-1): theme comes from the daemon's IPC "welcome" frame.` satırı silinir. Geliştirmede (`.env.production` okunmaz) varsayılan tema görünür.
+  4. **`SchoolMark` (`packages/scenes`):** `export function SchoolMark({ theme, size }: { theme: ThemePack; size: number })`. `theme.logoUrl` varsa `<img className="tp-school-mark" src={theme.logoUrl} alt={theme.schoolName} style={{ height: size, width: 'auto' }} />`. Yoksa `<span className="tp-school-mark tp-school-mark--text" aria-label={theme.schoolName} style={{ width: size, height: size, fontSize: size * 0.4 }}>{theme.shortMark}</span>`. CSS: `--text` daire (`border-radius: 50%`), zemin `var(--tp-accent)`, yazı `var(--tp-accent-ink)`, `display: inline-grid; place-items: center; font-weight: 700`. `img`'de `object-fit: contain`.
+  5. **`Credit` (`packages/scenes`):** `import developerMarkUrl from '@tahtapilot/assets/brand/developer-mark.png'`; `export function Credit()` → `<span className="tp-credit"><img className="tp-credit__mark" src={developerMarkUrl} alt="" aria-hidden="true" />{strings.credit.developer}</span>`. CSS: `.tp-credit { display: inline-flex; align-items: center; gap: 0.4em; color: var(--tp-ink-muted); }`, `.tp-credit__mark { height: 1.2em; width: auto; border-radius: 4px; }`. Yazı boyutu kullanıldığı yerden gelir. `scenes/src/env.d.ts` tema ile aynı.
+  6. **Metin:** `strings.credit = { developer: 'Geliştiren: Taylan Soylu' }`.
+  7. **Nerede görünür:** bu kart yalnız bileşenleri ve temayı kurar. Yerleşim 1.7c (QR kartı), 1.8d (eşleştirme ekranları) ve 1.11 (başlık, Araçlar) kartlarında yazılıdır. Tutamaçta ve ders sahnelerinde **yoktur** (UX §1.1).
+- **Yapma:** logoyu koda veya CSS'e gömmek (yalnız tema paketi, §6.4); logoyu uygulama ikonuna koymak (VISUAL.md); görselleri yeniden boyutlandırmak/değiştirmek; imzayı ders içeriğinin üstünde göstermek; çalışma anında tema dosyası okumak.
+- **Kabul:** `theme.test.ts`: `parseTheme accepts optional png logo`, `parseTheme rejects logo with a path or another extension`, `parseTheme drops unknown fields and logoUrl`, `themeById returns sahin-sevin with a logo url`, `themeById falls back to default for unknown id`. Tam kapı. Görsel → `[~] görsel kontrol bekliyor (Claude)` (bileşenler 1.7c/1.8d/1.11 ekranlarında birlikte bakılır).
+
+### Adım 1.16 — Saha ölçümü: içerik MEB ağından iniyor mu? (Faz 2 ön ölçümü)
+- **Neden:** Ana hedef içerik göndermek. Saha raporu, MEB ara katmanının bazı yollara cf-ray'siz `503 "MEB Erişim Engeli"` döndüğünü ve yeni bağlantının ≈ 4 sn sürdüğünü gösterdi. PDF ya da JPEG indirmesi ise hiç ölçülmedi. Bu ölçüm 1.13 saha paketiyle **aynı okul ziyaretinde** yapılır ve Faz 2'nin indirme yolunu belirler. Bu bir ölçümdür, özellik değildir (AGENTS.md §5'e uygun, kullanıcı kararıyla izinli).
+- **Oku:** `internal/server/probe.go`, `internal/server/server.go` (probe rotaları), `internal/server/enrollment.go` (IP hız sınırlayıcı deseni), `cmd/tp-netprobe/main.go` (`probeEndpoint`, kontrol JSON'u, ara katman yanıt tespiti), saha raporu (`network.endpoints[].checks`).
+- **Dosyalar:** `internal/server/probe.go`, `internal/server/probe_blob_test.go` (yeni), `internal/server/server.go`, `cmd/tp-netprobe/main.go`, `cmd/tp-netprobe/content.go` (yeni), `cmd/tp-netprobe/content_test.go` (yeni), `docs/PROTOCOL.md` (probe bölümü).
+- **Kararlar (birebir):**
+  1. **Sunucu:** `GET /v1/probe/blob/{name}`; `name` ∈ `1m.pdf` (1 MiB), `10m.pdf` (10 MiB), `50m.pdf` (50 MiB), `3m.jpg` (3 MiB); diğerleri 404 `{"error":"not_found"}`. İçerik belirlenimlidir: 32 baytlık blok `i` = `sha256(name + "\n" + uint64be(i))`, toplam boyuta kesilir; ilk baytlar gerçek imzadır (`.pdf` → `%PDF-1.7\n`, `.jpg` → `FF D8 FF E0`), üzerine yazılır. `io.ReadSeeker` uygulayan bir okuyucu ile `http.ServeContent` (Range, `Content-Length`, `Accept-Ranges` ondan gelir). Başlıklar: `Content-Type` `application/pdf` ya da `image/jpeg` (gerçek tür), `Cache-Control: no-store`, `X-TP-SHA256` (tam gövdenin hex SHA-256'sı, ad başına `sync.Once` ile bir kez hesaplanır). Hız sınırı: enrollment'taki IP sınırlayıcının **ayrı bir örneği**, `CF-Connecting-IP` başına dakikada 12 istek, aşımda 429 `{"error":"rate_limited"}` + `Retry-After: 60`.
+  2. **tp-netprobe (`content.go`):** her uç için mevcut kontrollerden sonra sırayla `blob1m`, `jpg3m`, `blob10m`, `blob50m`, `range` kontrolleri. Uç başına **tek** `http.Client` (keep-alive; yeni bağlantı ≈ 4 sn). Her indirme: tüm gövde okunur, SHA-256 `X-TP-SHA256` ile karşılaştırılır; kontrol alanları mevcut biçimdedir (`name`, `state`, `code`, `elapsedMs`, `httpStatus`) ve `detail` `"<MB/s, iki ondalık> MB/s"`. 503'te 2 sn arayla en çok 3 deneme (`attempt` alanı); ara katman sayfası mevcut tespitle `response` alanına yazılır. Kodlar: başarı `ok`; SHA uyuşmazlığı `sha_mismatch`; diğer HTTP `http_failed`; zaman aşımı (indirme başına 180 sn) `timeout`. `range`: `10m.pdf` için `Range: bytes=5242880-` → yalnız 206 ve tam 5 MiB gövde (`Content-Range` doğru) `ok`.
+  3. Yeni kontroller `diagnosis`'i **değiştirmez** (Kapı 0 ölçütleri aynı kalır); sonuçlar rapor JSON'unda uç kontrollerinin arasında görünür. Saha merkezinde yeni düğme ya da metin yoktur (§6.19: aynı tek düğme, aynı tek rapor).
+  4. **Dağıtım:** sunucu güncellemesi altyapıdır (§6.18). STATUS "Kullanıcı kuyruğu"na tek satır: `1.16 sunucu dağıtımı` (Claude ya da kullanıcı yapar).
+- **Yapma:** içerik türünü gizlemek, yanlış `Content-Type`, şifreleme ya da başka bir yolla filtre atlatmak (yasak; engel varsa yalnız raporlanır, karar kullanıcıyla verilir); sonuca göre otomatik yol seçimi; probe ucunu kimliksiz başka işe açmak.
+- **Kabul:** `probe_blob_test.go`: `TestProbeBlobFullBody` (`1m.pdf` tam 1 MiB, `%PDF-` ile başlar, `X-TP-SHA256` gövdeyle eşleşir, `Content-Type` `application/pdf`), `TestProbeBlobRange` (`bytes=100-199` → 206 ve tam gövdenin aynı dilimi), `TestProbeBlobUnknown` (404), `TestProbeBlobRateLimited` (13. istek 429). `content_test.go` (`httptest`): `TestContentChecksPass`, `TestContentChecksRetry503` (iki 503 + 200 → `ok`, `attempt` 3), `TestContentChecksShaMismatch`. `go test -race` server ve netprobe, Linux vet, tam kapı. Saha → `[~]` + Kullanıcı kuyruğu (1.13 ile aynı oturum).
 
 ### Adım 1.11 — Kumanda arayüzü (Faz 1 kapsamı)
 - **Neden:** Telefon günlük kullanımda doğrudan Canlı sekmesinde açılır; durum, hata ve bağlantı her an anlaşılır (UX §3). Mevcut `App.tsx` iskeleti varlıksız ve geri bildirimsizdir.
 - **Oku:** UX §3, `docs/VISUAL.md`, ASSETS.md, `apps/kumanda/src/App.tsx`, `app.css`, 1.10b `CloudLink`.
 - **Dosyalar:** `apps/kumanda/src/App.tsx`, `apps/kumanda/src/app.css`, `apps/kumanda/src/main.tsx`, `apps/kumanda/src/feedback.ts` (yeni), `apps/kumanda/src/feedback.test.ts` (yeni), `packages/theme/src/strings.ts`.
 - **Kararlar (birebir):**
-  1. **Başlık:** solda `tahta` ikonu 24 px + `boardName` (CloudLink `ready`'den; yoksa `strings.app.name`); sağda bağlantı göstergesi: `board-online` → `bulut` ikonu + `connection.boardOnline`, `--tp-good`; `board-waiting` → `bulut` + `connection.boardWaiting`, `--tp-warn`; `offline` → `cevrimdisi` + `connection.offline`, `--tp-ink-muted`; `connecting` → `yukleniyor` (`tp-spin`) + `connection.connecting` "Bağlanıyor…".
+  1. **Başlık:** solda `SchoolMark` 28 px (1.15) + `boardName` (CloudLink `ready`'den; yoksa `strings.app.name`); sağda bağlantı göstergesi: `board-online` → `bulut` ikonu + `connection.boardOnline`, `--tp-good`; `board-waiting` → `bulut` + `connection.boardWaiting`, `--tp-warn`; `offline` → `cevrimdisi` + `connection.offline`, `--tp-ink-muted`; `connecting` → `yukleniyor` (`tp-spin`) + `connection.connecting` "Bağlanıyor…".
   2. **Canlı sekmesi:** önizleme üstte; kontroller ekranın **alt %40**'ında, her düğme yüksekliği `var(--tp-touch-phone)`, `tp-press`. Sayaç açıkken önizlemenin altında `tp-ring` halkası (`--progress` = kalan/toplam), içinde kalan süre `mm:ss`. Düğmeler ikonlu: duraklat `duraklat`, devam `devam`, +1 dk `arti-dakika`, kapat `kapat`, derse dön `dikkat`.
   3. **Durum ekranları (Canlı):** `offline` → `internet-yok` illüstrasyonu 160 px + `connection.offline` + `connection.offlineHint` "Telefonun internetini kontrol et; bağlanınca kendiliğinden devam eder."; `board-waiting` → `tahta-kapali` + `connection.shellOffline`; sayaç `done` → önizlemenin yanında `sure-doldu` 96 px + `timer.done`.
   4. **Geri bildirim (`feedback.ts`, saf):** `ack.ok` → ilgili düğmede `onay` ikonu `tp-check-draw` ile 900 ms; hata → alt kısımda `uyari` ikonu + metin satırı 4 sn. Hata metni eşlemesi `ackMessage(code)`: `shell_offline` → `connection.shellOffline`, `lease_invalid` → `connection.replaced`, `forbidden` → `errors.forbidden` "Bu işlem buradan yapılamaz.", `rate_limited` → `errors.rateLimited` "Biraz yavaşla, bir saniye sonra tekrar dene.", diğer → `errors.generic` "İşlem tamamlanamadı. Tekrar dene."; `noAck` hatası → `connection.noAck`. Sunucu/kod metni **asla** kullanıcıya gösterilmez (mevcut `ack.message ?? ack.code` kaldırılır).
-  5. **Araçlar sekmesi:** mevcut ızgara korunur; ikonlar `dikkat`, `sayac`; sayaç seçenekleri 1, 3, 5, 10 dk (`tools.timerQuick(m)`).
+  5. **Araçlar sekmesi:** mevcut ızgara korunur; ikonlar `dikkat`, `sayac`; sayaç seçenekleri 1, 3, 5, 10 dk (`tools.timerQuick(m)`). Sekmenin en altında `Credit` (1.15).
   6. **Çanta sekmesi:** devre dışı kalır (Faz 2).
   7. **main.tsx:** eşleşmişse `new CloudLink(<1.10b url>)`; `DemoLink` yalnız `import.meta.env.DEV && ?demo`.
 - **Yapma:** yeni ikon/illüstrasyon/animasyon; UI kütüphanesi; telefon tarafında reducer; iyimser durum değişikliği.
@@ -2228,25 +2296,25 @@ Kartlar burada tekrar edilmeyen şu ortak kurallara uyar; kartın kendi metni bu
 - **Dosyalar:** `apps/sahne/src/HandleWindow.tsx`, `apps/sahne/src/StageWindow.tsx`, `apps/sahne/src/bridge.ts`, `apps/sahne/src/app.css`, `packages/scenes/src/ScenePresenter.tsx`, `packages/scenes/src/scenes.css`, `packages/theme/src/strings.ts`, `docs/UX.md` (§2 rozet satırı).
 - **Kararlar (birebir):**
   1. **Tutamaç (kapalı, 48 × 160):** `tutamac` ikonu 32 px ortada; kabuk açılışında bir kez `tp-handle-hint`. Lease varken alt uçta nokta `tp-badge-connect` (mevcut `h-handle__dot`).
-  2. **Yay menüsü (açık, 320 × 420):** en çok 6 öğe, her biri `tp-arc-item` ve `--i` sırası, yükseklik `var(--tp-touch)`, ikon 32 px + metin ≥ 24 px: sırayla `dikkat` + `tools.attention`; `sayac` + `tools.timerQuick(5)`; (dikkat açıksa) `dikkat` + `tools.backToLesson`; (sayaç varsa) `kapat` + `tools.timerClear`; `qr` + `edge.addPhone` "Telefon ekle" → `emitTo('stage', 'tp://pairing-qr')` (yeni sabit `EVT_PAIRING_QR` `bridge.ts`'te); en altta `kapat` + `edge.close` "Kapat". 5 sn dokunulmazsa kapanır (mevcut).
+  2. **Yay menüsü (açık, 320 × 420):** en çok 6 öğe, her biri `tp-arc-item` ve `--i` sırası, yükseklik `var(--tp-touch)`, ikon 32 px + metin ≥ 24 px: sırayla `dikkat` + `tools.attention`; `sayac` + `tools.timerQuick(5)`; (dikkat açıksa) `dikkat` + `tools.backToLesson`; (sayaç varsa) `kapat` + `tools.timerClear`; `qr` + `edge.connectPhone` "Telefonla bağlan" → `emitTo('stage', 'tp://pairing-qr')` (yeni sabit `EVT_PAIRING_QR` `bridge.ts`'te); en altta `kapat` + `edge.close` "Kapat". 5 sn dokunulmazsa kapanır (mevcut).
   3. **Rozet:** UX'teki "sol alt köşe" kararı değişir: rozet **tutamaç menüsünün en üstünde** kalır (sahne penceresi boşta tıklama geçirgendir, köşe rozeti dokunma alamaz). `telefon` ikonu + `badge.connected(name)`; dokununca menü içinde onay satırı `badge.disconnectConfirm` + iki düğme `badge.disconnect` "Bağlantıyı kes" / `badge.keep` "Vazgeç"; onayda `lease.end`. UX.md §2 "Kontrol rozeti" satırı bu metinle güncellenir.
   4. **Sahneler (`ScenePresenter`, tahta + önizleme):** Dikkat → kök `tp-scene-enter`, işaret `tp-attention-mark`, mesaj `tp-attention-message`, mesaj ≥ ekran yüksekliğinin %8'i (`cqmin` ile). Sayaç → `tp-ring` halkası, rakamlar ≥ %25 yükseklik (UX §2), sıfıra ulaşınca rakamlarda bir kez `tp-timer-done`. Geçişler ≤ 200 ms (`--tp-motion`).
-  5. Okul adı/logo yalnız tema paketinden (`theme.shortMark`); sabit metin yok.
+  5. Okul adı/logo yalnız tema paketinden (`SchoolMark`, 1.15); sabit metin yok. Logo ve imza tutamaçta ve sahnelerde **yok** (sınıf aracı görmez); yalnız QR kartında (1.7c).
 - **Yapma:** tam ekran yönetim penceresi; yanıp sönen öğe; yeni görsel; sahne durumu `StageWindow` dışında tutmak.
 - **Kabul:** mevcut testler + tam kapı; görsel → `[~] görsel kontrol bekliyor (Claude)`; saha: 4 m'den okunabilirlik → `[~]` + "Kullanıcı kuyruğu" satırı (1.13 paketiyle birlikte).
 
 ### Adım 1.13 — Paketleme: tek `.deb`, tema ve saha doğrulaması
 - **Neden:** Öğretmen tek dosya kurar; hizmet, kabuk, `tp-netprobe`, birimler ve tema birlikte gelir (§3 Sistem, packaging/debian/README).
 - **Oku:** `packaging/debian/README.md`, `tools/etap-spike/build-sahne.sh` (Docker deseni), `apps/sahne/src-tauri/tauri.conf.json` (`bundle.linux.deb.files`, `beforeBundleCommand`), `packaging/debian/*`.
-- **Dosyalar:** `packaging/debian/build.sh` (yeni), `packaging/debian/smoke.sh` (yeni), `packaging/debian/README.md`, `packaging/debian/postinst`, `apps/sahne/src-tauri/tauri.conf.json` (yalnız `bundle.linux.deb` alanları), `internal/config/config.go` + test (`TP_THEME_FILE`), `internal/board/ipc.go` + test (`welcome.theme`), `apps/sahne/src/main.tsx`, `apps/sahne/src/ipcLink.ts` + test.
+- **Dosyalar:** `packaging/debian/build.sh` (yeni), `packaging/debian/smoke.sh` (yeni), `packaging/debian/README.md`, `packaging/debian/postinst`, `apps/sahne/src-tauri/tauri.conf.json` (yalnız `bundle.linux.deb` alanları).
 - **Kararlar (birebir):**
-  1. **Yöntem:** Tauri deb paketleyicisi kullanılır; Go ikilileri ve birimler `bundle.linux.deb.files` ile pakete girer: `/opt/tahtapilot/bin/tahtapilotd`, `/opt/tahtapilot/bin/tp-netprobe`, `/lib/systemd/system/tahtapilotd.service`, `/etc/xdg/autostart/tahtapilot-sahne.desktop`, `/usr/share/applications/tahtapilot-sahne.desktop`, `/usr/share/tahtapilot/theme.json`, `/etc/tahtapilot/board.env` (mevcut). `postInstallScript` = `packaging/debian/postinst`. Paket adının `tahtapilot` olması Tauri'de mümkün değilse öneri yaz (adı değiştirmek için başka araç ekleme).
-  2. **build.sh:** `build-sahne.sh` ile aynı container (`node:26.11.1-bookworm-slim`), aynı önbellek birimi. Sıra: `server-key.mjs --check` → `CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags "-X …/internal/version.Version=<sürüm>"` ile `cmd/tahtapilotd` ve `cmd/tp-netprobe` → tema kopyası `packages/theme/themes/${TP_THEME:-sahin-sevin}.json` → `tauri build --bundles deb -- --locked` → tek `.deb` `dist/packages/`'a. Go sürümü container'a `go.mod`'daki sürümle kurulur.
-  3. **Tema:** `config.Board.ThemeFile` (`TP_THEME_FILE`, varsayılan `/usr/share/tahtapilot/theme.json`). `IPCServer` `welcome`'a `theme` ekler: dosya ≤ 32 KiB, tek JSON nesnesi; okunamaz/bozuk → alan yok + Warn `"theme file ignored"`. Sahne `main.tsx`: ilk `welcome.theme` `parseTheme` geçerse `applyTheme` + o temayla yeniden çizim; geçmezse `defaultTheme` kalır.
+  1. **Yöntem:** Tauri deb paketleyicisi kullanılır; Go ikilileri ve birimler `bundle.linux.deb.files` ile pakete girer: `/opt/tahtapilot/bin/tahtapilotd`, `/opt/tahtapilot/bin/tp-netprobe`, `/lib/systemd/system/tahtapilotd.service`, `/etc/xdg/autostart/tahtapilot-sahne.desktop`, `/usr/share/applications/tahtapilot-sahne.desktop`, `/etc/tahtapilot/board.env` (mevcut). `postInstallScript` = `packaging/debian/postinst`. Paket adının `tahtapilot` olması Tauri'de mümkün değilse öneri yaz (adı değiştirmek için başka araç ekleme).
+  2. **build.sh:** `build-sahne.sh` ile aynı container (`node:26.11.1-bookworm-slim`), aynı önbellek birimi. Sıra: `server-key.mjs --check` → `CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags "-X …/internal/version.Version=<sürüm>"` ile `cmd/tahtapilotd` ve `cmd/tp-netprobe` → Sahne derlemesi `apps/sahne/.env.production` temasıyla (1.15; `TP_THEME` verilirse `VITE_TP_THEME=$TP_THEME` ortamıyla) → `tauri build --bundles deb -- --locked` → tek `.deb` `dist/packages/`'a. Go sürümü container'a `go.mod`'daki sürümle kurulur.
+  3. **Tema:** derleme anındadır (1.15). Çalışma anında tema dosyası, `TP_THEME_FILE` ve `welcome.theme` **yoktur**.
   4. **smoke.sh:** temiz `debian:12` container'da `apt-get install ./<deb>` → dosyalar yerinde ve izinler (`tahtapilotd` 0755), `tahtapilotd --version` sürümü basar, `systemd-analyze verify /lib/systemd/system/tahtapilotd.service` (paket `systemd` kurulu), `/etc/tahtapilot/board.env` içinde `TP_SERVER_PUBKEY` dolu. Son satır `SMOKE OK`.
-  5. **Saha:** STATUS "Kullanıcı kuyruğu"na `1.13 saha` satırı: paket gerçek ETAP'a kurulur; açılışta tutamaç görünür, "Telefon ekle" QR'ı gösterir, telefon eşleşir, Dikkat ve Sayaç telefondan çalışır, öğrenci hesabıyla açılan kabuk bağlanamaz (`loginctl` politikası, Kapı 1 madde 4). Sonuç saha merkezinin tek raporuyla gelir (§6.19) — rapor maddeleri bu kartın Kabul'üne eklenir.
+  5. **Saha:** STATUS "Kullanıcı kuyruğu"na `1.13 saha` satırı: paket gerçek ETAP'a kurulur; açılışta tutamaç görünür, "Telefonla bağlan" QR'ı (okul logosu ve imzayla) gösterir, telefon eşleşir, ertesi gün aynı QR'la onaysız bağlanır, Dikkat ve Sayaç telefondan çalışır, öğrenci hesabıyla açılan kabuk bağlanamaz (`loginctl` politikası, Kapı 1 madde 4). Sonuç saha merkezinin tek raporuyla gelir (§6.19) — rapor maddeleri bu kartın Kabul'üne eklenir.
 - **Yapma:** Snap/Flatpak/AppImage; pakete özel anahtar, aktivasyon kodu veya gizli bilgi; ikinci bir paket yöneticisi; `postinst`'te ağ erişimi.
-- **Kabul:** `build.sh` ve `smoke.sh` Docker'da geçer (`SMOKE OK`); `config_test`/`ipc` testleri (`TestThemeFileWelcome`: geçerli → `welcome.theme`; 33 KiB ve bozuk → alan yok); `ipcLink.test.ts` `welcome.theme`; tam kapı; saha → `[~]`.
+- **Kabul:** `build.sh` ve `smoke.sh` Docker'da geçer (`SMOKE OK`); `.deb` içindeki Sahne derlemesinde `sahin-sevin-logo` dosyası bulunur (smoke: paket içeriğinde `grep`); tam kapı; saha → `[~]` (1.16 ölçümüyle aynı saha oturumu).
 
 ### Adım 1.14 — Uçtan uca ve yük testi
 - **Neden:** Kapı 1 madde 3: telefon → sunucu → tahta → kabuk → sunucu → telefon zincirinde kayıp/çift niyet olmamalı ve ack gecikmesi ölçülmeli.
@@ -2260,53 +2328,94 @@ Kartlar burada tekrar edilmeyen şu ortak kurallara uyar; kartın kendi metni bu
 2. [~] Sahada ack p95 < 1 sn.
 3. Adım 1.14 kabulü.
 4. Adım 1.5 kabulü (öğrenci uid'i reddedilir).
-5. [~] Sahip telefon: simgeye dokunmaktan kontrole < 3 sn; ilk eşleştirme < 15 sn.
+5. [~] Sahip telefon: QR'ı okutmaktan ya da kayıtlı sekmeyi açmaktan kontrole < 3 sn; ilk eşleştirme < 15 sn; hiçbir adımda giriş, şifre veya kurulum yok.
 
 ### Bu fazda YAPILMAZ
 İçerik/PDF, dosya aktarımı, seçici, takımlar, lazer, zil takvimi, tahta WSS.
 
 ---
 
-## Faz 2 — İçerik sahnesi
+## Faz 2 — İçerik gönderimi (ana hedef)
 
-**Amaç:** Öğretmen telefondan PDF/görsel gönderir ve sunumu tahtaya yürümeden yönetir.
+**Amaç:** Öğretmen telefonda "Fotoğraf çek" ya da "Dosya seç"e dokunur; içerik birkaç saniyede tahtada kendiliğinden açılır; sayfa, yakınlaştırma ve kapatma telefondan yönetilir. Kurulum, giriş ve MEB ağı yok (Ürün hedefi).
+**Ön koşul:** Kapı 1 ve Adım 1.16 saha ölçümü. Kartlar Kapı 1 yaklaşırken Faz 1 düzeninde (birebir değerler, adlı Kabul testleri) ayrıntılandırılır; aşağıdaki kararlar şimdiden bağlayıcıdır. 1.16 sonucu bir kararı geçersiz kılarsa (ör. içerik yalnız workers.dev'den iniyorsa) Claude kartı ona göre yazar.
 
 ### Adım 2.1 — Sözleşme
-- **Dosyalar:** `contracts/`, `packages/protocol`, `internal/protocol`, `packages/core`
-- **Yap:** `scene` birliğine `{ kind:'content', materialId, contentType, page, pageCount, zoom }`; niyetler `content.open`, `content.page {delta|to}`, `content.zoom {level}`, `content.close`, `bag.next`. Fixture + reducer testleri.
-- **Yapma:** Dosya içeriğini veya adını `BoardState`'e koymak (yalnız kimlik + meta).
+- `scene` birliğine `{ kind:'content', materialId, contentType:'pdf'|'image', page, pageCount, zoom }`.
+- Niyetler: `content.open {materialId}`, `content.page {delta|to}`, `content.zoom {level: 1|1.5|2|3}`, `content.close`, `content.link {url}`.
+- Sistem niyeti `system.material {materialId, contentType, size, sha256}`: yalnız sunucu üretir, telefon gönderemez (1.10a `forbidden`).
+- Fixture ve reducer testleri yazılır.
+- **Yapma:** dosya adını ya da içeriğini `BoardState`'e koymak. Dosya adı öğrenci adı içerebilir; durumda yalnız kimlik ve meta bulunur.
 
-### Adım 2.2 — Sunucu spool
-- **Yap:** `POST /v1/transfer` (lease'li telefon) → geçici spool, en çok 90 MiB, izin listesi (MIME + uzantı birlikte, akış sırasında bayt sayımı), SHA-256; kuyruğa `system.material` niyeti. Teslim ack'inden sonra veya 30 dk TTL ile silinir.
-- **Yapma:** Kalıcı depolama; içerik dönüştürme.
+### Adım 2.2 — Sunucu spool (yükleme)
+- **Yükleme izni:**
+  - Telefon WebSocket'ten `{"t":"upload","size","sha256","contentType"}` gönderir.
+  - Sunucu iki yanıttan birini verir:
+    - `{"t":"upload-ticket","url":"/v1/transfer/<ticket>","materialId"}` — bilet 16 bayt, 5 dk geçerli, tek kullanımlık; tahtaya, cihaza, boyuta ve sha'ya bağlıdır.
+    - `{"t":"upload-dedup","materialId"}` — aynı tahtada aynı sha256 spool'da ya da son 7 günde tahtaya teslim edilmişse yükleme gerekmez, telefonun verisi harcanmaz.
+- **Gövde:** `PUT` bilet URL'sine akış olarak gönderilir.
+  - Bayt sayılır, sha256 sonda doğrulanır; uyuşmazlıkta 422 döner ve dosya silinir.
+  - Sınır 90 MiB (Cloudflare gövde sınırı 100 MB).
+- **İzinli türler:** `application/pdf`, `image/jpeg`, `image/png`, `image/webp`. Hem bildirilen tür hem baştaki sihirli baytlar tutmalı (`%PDF-`, `FF D8 FF`, `89 50 4E 47`, `RIFF….WEBP`).
+- **Teslim:** başarıda tahta kuyruğuna `system.material` yazılır.
+- **Silme ve sınır:** dosya tahtanın `done` bildiriminden (2.3) sonra ya da 30 dk TTL dolunca silinir. Toplam spool en çok 1 GiB; dolarsa 507 `spool_full`.
+- **Yapma:** kalıcı depolama; içerik dönüştürme; dosya adını saklamak.
 
 ### Adım 2.3 — Tahta indirme ve kasa
-- **Yap:** Range ile devam eden indirme, SHA doğrulama, `/var/lib/tahtapilot/vault/<id>` (dizin 0755, dosya 0644; `identity.json` 0600 kalır; `StateDirectoryMode=0755`). Uyuşmazlıkta sil.
-- **Kabul:** Bağlantı %50'de kesilince kaldığı yerden devam testi.
+- **İndirme:** imzalı `GET /v1/board/material/{id}`, Range ile kaldığı yerden devam. Daemon'un mevcut tek `http.Client`'ı kullanılır (keep-alive).
+- **Hata ve yedek:** geçici 503 (MEB ara katmanı) ve ağ hatası `PollRetryDelay` ile yeniden denenir; uç seçici yedeğe geçer.
+- **Doğrulama:** SHA-256 doğrulanır, uyuşmazlıkta dosya silinir ve açılmaz.
+- **Kasa:** `/var/lib/tahtapilot/vault/<id>` (dizin 0755, dosya 0644; `identity.json` 0600 kalır).
+- **Bitiş:** tahta imzalı `POST /v1/board/material/{id}/done` gönderir, sunucu siler. Ardından kabuğa `{"t":"material","materialId","contentType"}` gider.
+- **Temizlik:** 7 günden eski ya da toplam 2 GiB'ı aşan kasa içeriği en eskiden silinir. Öğrenci çalışması fotoğrafları kalıcı kalmaz.
+- **Kabul:** bağlantı %50'de kesilince kaldığı yerden devam eder; SHA uyuşmazlığında dosya açılmaz (test).
 
 ### Adım 2.4 — İçerik sahnesi (Sahne)
-- **Yap:** pdf.js gömülü (worker dahil), görsel için zoom/pan; kabuk yalnız kasa yolundan okur (Tauri `fs` kapsamı yalnız vault).
-- **Varlıklar:** animasyon `tp-page-turn`; ikonlar `sonraki`, `onceki`, `yakinlastir`, `uzaklastir`.
-- **Yapma:** `xdg-open`; dış URL'den içerik.
+- **Açılış:** `material` çerçevesi gelince Sahne **kendiliğinden** `content.open` uygular; öğretmen tahtaya yürümez.
+- **Yerleşim:** tam sahne (3840 × 2040 kullanılabilir alan).
+- **PDF:** pdf.js gömülüdür (worker dahil, saha p95 65 ms).
+- **Görsel:** ekrana sığdırılır; `zoom` 1/1.5/2/3; tahtada parmakla kaydırılır.
+- **Tahtada kontroller:** sağ üstte `kapat` 64 px; PDF'te sol ve sağ altta `onceki`/`sonraki` 64 px (tahta başındaki öğretmen için).
+- **Okuma sınırı:** kabuk yalnız kasa yolundan okur (Tauri `fs` kapsamı yalnız vault).
+- **Varlıklar:** animasyon `tp-page-turn`; ikonlar `sonraki`, `onceki`, `yakinlastir`, `uzaklastir`, `kapat`.
+- **Yapma:** `xdg-open`; dış URL'den içerik; logo ya da imzayı içeriğin üstünde göstermek.
 
-### Adım 2.5 — Kumanda Çanta
-- **Yap:** Çanta sekmesi; yükleme ilerlemesi; liste; "Sıradaki".
+### Adım 2.5 — Kumanda: Gönder
+- **Düğmeler:** Canlı sekmesinin alt %40'ında üç büyük düğme:
+  - **"Fotoğraf çek"** — `<input type="file" accept="image/*" capture="environment">`, kamera doğrudan açılır.
+  - **"Dosya seç"** — `accept="application/pdf,image/jpeg,image/png,image/webp"`.
+  - **"Bağlantı gönder"** (2.7).
+- **Görseli küçültme (mobil veri):**
+  - `createImageBitmap(file, { imageOrientation: 'from-image' })` ile okunur.
+  - Uzun kenar 2560 px'i ya da boyut 1,5 MiB'ı aşarsa canvas'ta 2560 px'e küçültülür ve JPEG 0,85 kalitede yeniden kodlanır. Yeniden kodlama EXIF/GPS bilgisini de siler.
+  - Aksi halde dosya olduğu gibi gönderilir.
+- **Büyük PDF:** 20 MiB'ın üzerindeyse onay sorulur: "Bu dosya yaklaşık X MB mobil veri kullanacak. Gönderilsin mi?"
+- **Yükleme:** sha256 telefonda hesaplanır (`crypto.subtle.digest`). Ardından `upload` → (bilet → `XMLHttpRequest` ile ilerleme çubuklu `PUT`) ya da `dedup` → bekleme.
+- **Sonrası:** tahtada açıldığını gösteren `state` gelince içerik kontrolleri görünür: Önceki, Sonraki, Yakınlaştır, Uzaklaştır, Kapat. Telefon gönderdiği yerel kopyayı önizlemede gösterir.
+- **Çanta:** bu oturumda gönderilen son 10 öğe "Tekrar aç" düğmesiyle listelenir. `content.open` niyeti tahtanın kasasındaki dosyayı açar, yeniden yükleme yapılmaz; kasada yoksa ack `material_missing` gelir ve dosya yeniden yüklenir.
 - **Varlıklar:** ikonlar `canta`, `gonder`, `pdf`, `gorsel`, `baglanti`; illüstrasyon `bos-canta`.
 
-### Adım 2.6 — Share Target
-- **Yap:** `manifest.share_target` (POST, multipart) → Çanta'ya düşer. iOS'ta dosya seçici.
+### Adım 2.6 — Share Target (isteğe bağlı)
+- `manifest.share_target` (POST, multipart) → Gönder akışı.
+- Yalnız telefonu ana ekrana eklemiş Android kullanıcısına ek kolaylıktır. **Kapı ölçütü değildir**; kurulumsuz akış her zaman tamdır (Ürün hedefi madde 2).
 
-### Adım 2.7 — Link
-- **Yap:** `content.link` → tahtada onay kartı → onaylanırsa tarayıcı (tek istisna, AGENTS.md §6.5). Not: MEB ağı birçok siteyi engeller; engelli link için tahtada anlaşılır hata göster.
+### Adım 2.7 — Bağlantı
+- **Niyet:** `content.link {url}`, yalnız `http`/`https`, en çok 2048 karakter.
+- **Onay telefonda:** telefon "Tahtada tarayıcıda açılsın mı?" diye sorar. Bu, AGENTS.md §6.5'teki kullanıcı onayıdır; öğretmen tahtaya yürümez.
+- **Tahtada:** sistem tarayıcısı açılır (Tauri opener, yalnız http/https kapsamı) ve 3 sn `Tarayıcıda açılıyor` bildirimi görünür.
+- **MEB engeli:** MEB'in engellediği sayfayı tarayıcı kendi engel sayfasıyla gösterir; TahtaPilot onu atlatmaya çalışmaz.
 
 ### Kapı 2
-1. [~] Kullanıcı iki hafta her derste kullanır; sunumu tahtaya yürümeden yapar.
-2. 90 MiB PDF kesintiden sonra devam eder; SHA uyuşmazlığında açılmaz (test).
-3. [~] Android: Galeri → Paylaş → TahtaPilot tek dokunuş.
+1. [~] Gerçek ETAP + MEB ağı + telefonda **mobil veri**: "Fotoğraf çek" deklanşöründen tahtada görünmeye ≤ 10 sn, 10 denemenin en az 9'unda.
+2. [~] Kurulumsuz: Android Chrome ve iPhone Safari'nin normal sekmesinden fotoğraf ve PDF gönderilir; hiçbir adımda giriş, şifre ya da kurulum istenmez.
+3. 90 MiB PDF kesintiden sonra devam eder; SHA uyuşmazlığında açılmaz (test).
+4. [~] Kullanıcı iki hafta her derste kullanır ve sunumu tahtaya yürümeden yönetir.
 
 ---
 
 ## Faz 3 — Sınıf araçları
+
+**Ertelendi (kullanıcı, 2026-10-29):** araç çok gelişmiş olmayacak, yalnız içerik gönderimini kusursuz yapacak. Bu faz kullanıcı açıkça istemedikçe açılmaz; Faz 2'den sonra doğrudan Faz 4 (pilot ve güncelleme kanalı) gelir. Aşağıdaki maddeler yalnız kayıttır.
 
 ### Adım 3.1 — Zil takvimi ve teneffüs
 - **Yap:** Tema paketine `bellSchedule`; zilde içerik kapanır, `idle`; lease düşmez (ADR 0005).

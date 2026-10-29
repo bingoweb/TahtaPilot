@@ -29,7 +29,8 @@
 | **Araçlar** | Dikkat, Sayaç (+ Faz 3 araçları) | 1 |
 | **Çanta** | Ders çantası, gönderim | 2 |
 
-- Günlük açılış: ana ekrandaki TahtaPilot simgesi → doğrudan **Canlı** sekmesi, bağlı. QR yalnız ilk kurulumda.
+- **Kurulum yok, giriş yok:** Kumanda telefonun normal tarayıcı sekmesinde eksiksiz çalışır; hesap, şifre, uygulama kurulumu istenmez. "Ana ekrana ekle" yalnız isteğe bağlı kolaylıktır (ROADMAP "Ürün hedefi").
+- Günlük açılış: tahtadaki "Telefonla bağlan" QR'ını okutmak ya da kayıtlı sekmeyi açmak → doğrudan **Canlı** sekmesi, bağlı. Tanınmış telefon için onay yoktur; tahtada onay yalnız ilk eşleştirmede ve yeni telefonda istenir.
 - Tek elle kullanım: birincil kontroller ekranın alt %40'ında.
 - Her eylem 200 ms içinde görsel geri bildirim verir (basılı durumu); sonuç `ack` ile gelir.
 - Hata mesajları ne olduğunu ve ne yapılacağını söyler: "Tahta şu an kapalı görünüyor. Tahtayı açıp tekrar dene."
@@ -42,3 +43,5 @@ Tüm kullanıcı metinleri `packages/theme/src/strings.ts`'te. Ton: kısa, sıca
 ## 5. Tema paketi
 
 Okul adı, logo, renkler, varsayılan dikkat metni, zil takvimi (Faz 3). Örnek: `packages/theme/themes/sahin-sevin.json`. Kod tema içeriğini **asla** sabit yazmaz.
+
+Tema derleme anında seçilir (`VITE_TP_THEME`, Adım 1.15). Okul logosu (`SchoolMark`) ve geliştirici imzası (`Credit`, "Geliştiren: Taylan Soylu") yalnız şu yerlerde görünür: tahtada QR kartı; telefonda başlık, eşleştirme ekranları ve Araçlar sekmesinin altı. Tutamaçta, ders sahnelerinde ve içeriğin üstünde **görünmez** (§1.1).
