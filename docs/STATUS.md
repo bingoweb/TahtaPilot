@@ -45,14 +45,14 @@
 - [ ] **1.7b** — Daemon ↔ sahne: davet isteği ve sahiplik bilgisi.
 - [ ] **1.7c** — Sahne: QR kartı.
 - [ ] **1.8e** — Sahne: onay kartı.
-- [?] **2.1** — İçerik sözleşmesi (türler, niyetler, `system.material`). Claude ayrıntılandıracak.
-- [?] **2.2** — Sunucu spool: yükleme bileti, tekilleştirme, tür denetimi. Claude ayrıntılandıracak.
-- [?] **2.3** — Tahta indirme, kasa ve Office → PDF dönüştürme (tahtanın LibreOffice'i). Claude ayrıntılandıracak.
-- [?] **2.4** — Sahne içerik sahnesi: PDF, görsel, video, ses. Claude ayrıntılandıracak.
-- [?] **2.5** — Kumanda Gönder: "Dosya gönder", "Web adresi gönder", "Fotoğraf çek". Claude ayrıntılandıracak.
-- [?] **2.7** — Web adresi tahtanın tarayıcısında. Claude ayrıntılandıracak.
 - [ ] **1.11** — Kumanda arayüzü (Faz 1 kapsamı).
 - [ ] **1.12** — Sahne arayüzü (Faz 1 kapsamı).
+- [ ] **2.1** — İçerik sözleşmesi (türler, niyetler, `system.material`).
+- [ ] **2.2** — Sunucu spool: yükleme bileti, tekilleştirme, tür denetimi.
+- [ ] **2.3** — Tahta indirme, kasa ve Office → PDF dönüştürme (tahtanın LibreOffice'i).
+- [ ] **2.4** — Sahne içerik sahnesi: PDF, görsel, video, ses.
+- [ ] **2.5** — Kumanda Gönder: "Dosya gönder", "Web adresi gönder", "Fotoğraf çek".
+- [ ] **2.7** — Web adresi tahtanın tarayıcısında.
 - [ ] **1.13** — Paketleme: tek `.deb`, tema ve saha doğrulaması.
 - [ ] **1.14** — Uçtan uca ve yük testi.
 - ⛔ **Kapı 1** — ilk okul teslimi (bağlantı + içerik gönderimi); kullanıcı onayı olmadan sonraki faz başlamaz.
@@ -85,6 +85,11 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-10-29 — İçerik kartları 2.1–2.5, 2.7 yazıldı (Claude)
+- Sözleşme (content sahnesi, `incoming`, `system.material`/`system.incoming`), sunucu spool ve bilet, tahta indirme + LibreOffice dönüştürme, Sahne içerik sahnesi, Kumanda Gönder, web adresi. Kuyrukta `[ ]`.
+- Hizmet kullanıcısı DynamicUser'dan sabit `tahtapilot` kullanıcısına geçer (2.3): kasa oturum kullanıcısınca okunabilsin.
+- Yeni ikonlar (Claude, VISUAL.md §2): `kamera`, `video`, `ses`.
 
 ### 2026-10-29 — Kullanıcı yönü: her türlü ders materyali, içerik ilk teslimde (Claude)
 - Amaç: PDF, Word, PowerPoint, Excel, görsel, video, ses, web adresi; telefonda ana düğme "Dosya gönder". Office dosyaları tahtanın kendi LibreOffice'iyle PDF'e çevrilir.

@@ -4,10 +4,10 @@
 
 export const ICON_NAMES = [
   'arti-dakika', 'ayarlar', 'baglanti', 'bilgi', 'bulut', 'canta', 'cevrimdisi', 'devam',
-  'dikkat', 'dondur', 'duraklat', 'geri-al', 'gonder', 'gorsel', 'kapat', 'karart',
+  'dikkat', 'dondur', 'duraklat', 'geri-al', 'gonder', 'gorsel', 'kamera', 'kapat', 'karart',
   'kilit', 'kisi-yok', 'kupa', 'lazer', 'onay', 'onceki', 'pdf', 'qr',
-  'sayac', 'secici', 'sifirla', 'sinif-listesi', 'sonraki', 'tahta', 'takimlar', 'telefon',
-  'tutamac', 'uyari', 'uzaklastir', 'yakinlastir', 'yukleniyor', 'zil',
+  'sayac', 'secici', 'ses', 'sifirla', 'sinif-listesi', 'sonraki', 'tahta', 'takimlar', 'telefon',
+  'tutamac', 'uyari', 'uzaklastir', 'video', 'yakinlastir', 'yukleniyor', 'zil',
 ] as const
 
 export const ILLUSTRATION_NAMES = [

@@ -15,6 +15,9 @@ Görmek için: `packages/assets/gallery.html`. Kurallar: `docs/VISUAL.md`.
 | `tutamac` | Kenar tutamacı | Tahta tutamaç penceresi | 1 |
 | `telefon` | Bağlı telefon | Tahta kontrol rozeti, eşleştirme | 1 |
 | `tahta` | Tahta | Kumanda başlık, eşleştirme | 1 |
+| `kamera` | Fotoğraf çek | Kumanda Gönder (Adım 2.5) | 1 |
+| `video` | Video içerik | Tahta içerik sahnesi, telefon önizlemesi, Çanta (2.4, 2.5) | 1 |
+| `ses` | Ses içerik | Tahta içerik sahnesi, telefon önizlemesi, Çanta (2.4, 2.5) | 1 |
 | `bulut` / `cevrimdisi` | Bağlantı var / yok | Kumanda bağlantı göstergesi | 1 |
 | `yukleniyor` | Bağlanıyor | Kumanda (yalnız `tp-spin` ile) | 1 |
 | `onay` | Başarılı (ack ok) | Kumanda geri bildirim (`tp-check-draw`), tahta onay kartı | 1 |
