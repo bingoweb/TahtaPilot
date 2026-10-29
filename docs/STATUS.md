@@ -49,7 +49,7 @@
 - [x] **D21** — Stage engine now retains and patches every `approval` change, including clearing the card; three acceptance tests and the full gate passed. **[~] Visual verification pending (Claude).**
 - [x] **D16** — Board `last_seen_at` writes are throttled to at most once per 30 s; red/green fake-clock test, Go race and full gate passed.
 - [x] **1.10a** — Server phone WebSocket, P-256 challenge, device lease, ack/state routing and SPA; Go race, Linux vet, full gate passed. **[~] Visual check pending (Claude).**
-- [ ] **D19** — Close the Dependabot alerts in development tools (`undici`, `fast-uri` overrides in `pnpm-workspace.yaml`).
+- [x] **D19** — Development-only dependency overrides applied in `pnpm-workspace.yaml`: `undici` 7.30.1 and `fast-uri` 3.1.9; lockfile, contracts and full gate passed. GitHub alert closure pending Claude verification.
 - [ ] **D22** — Stale phone commands never run later (no queueing while the board is offline, 60 s age limit).
 - [ ] **D23** — A sleeping phone gets control back by itself; ending on the board closes with 4410.
 - [ ] **D20** — The audit script checks the Turkish commit style of AGENTS.md §8.
@@ -115,6 +115,14 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-10-30 — D19: patched development-only dependency versions
+- Red baseline: `pnpm why undici -r` showed `7.29.1` (wrangler -> miniflare); `pnpm why fast-uri -r` showed `3.1.8` (ajv).
+- Appended the exact D19 overrides to `pnpm-workspace.yaml`; the single permitted `pnpm install` regenerated `pnpm-lock.yaml` without upgrading wrangler or ajv.
+- Green: `pnpm why undici -r` shows only `7.30.1`; `pnpm why fast-uri -r` shows only `3.1.9`.
+- `pnpm install --frozen-lockfile` passed; `node scripts/validate-contracts.mjs` passed (existing ignored date-time format warnings).
+- Full `node scripts/check.mjs` passed all eight checks; last line `Hepsi geçti.` No UI changes.
+- Next open queue item: D22. GitHub Dependabot alert closure must be verified by Claude after push.
 
 ### 2026-10-30 — Audit 2026-10-30 (Claude): D21 and D16 correct, P-10 decided
 - D21 (ChatGPT) matches the card: the engine now tracks every top-level field; the three engine tests reproduce the former bug. The critical pairing failure is closed. CI green.

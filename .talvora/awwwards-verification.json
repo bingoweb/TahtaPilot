@@ -1,12 +1,12 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-10-29T21:06:51Z",
+  "verifiedAtUtc": "2026-10-29T21:16:25Z",
   "sourceUrl": "https://www.awwwards.com/",
   "references": [
     "https://www.awwwards.com/"
   ],
-  "scope": "P-10 / D19: non-UI package manager proposal; no visual changes",
+  "scope": "D19: non-UI development dependency overrides; no visual changes",
   "designDecisions": [
-    "P-10: D19 cannot be implemented as written with pnpm 12; no UI, visuals, assets or styles changed; nothing taken from Awwwards."
+    "D19: implements ROADMAP D19 exactly; visuals come only from packages/assets (D10); nothing taken from Awwwards."
   ]
 }

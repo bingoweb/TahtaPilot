@@ -1,15 +1,15 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-10-29T21:06:51Z",
-  "scope": "P-10 / D19: pnpm 12 overrides configuration compatibility",
+  "verifiedAtUtc": "2026-10-29T21:16:25Z",
+  "scope": "D19: pnpm 12 workspace overrides and lockfile updates for development-only dependencies",
   "libraries": [
     {
       "libraryId": "/pnpm/pnpm.io",
-      "verified": "2026-10-29 P-10: Context7 checked pnpm configuration and dependency overrides. pnpm 12 ignores the pnpm field in package.json; project overrides belong in pnpm-workspace.yaml. https://pnpm.io/configuring"
+      "verified": "2026-10-29 D19: Context7 verified pnpm overrides in pnpm-workspace.yaml with package version selectors (for example lodash@<2.1.0 to ^2.1.0) and dependency resolution. https://github.com/pnpm/pnpm.io/blob/main/docs/settings/dependency-resolution.md"
     }
   ],
   "vendorSources": [
-    "2026-10-29 P-10: pnpm 11 release notes confirm removal of package.json pnpm settings https://pnpm.io/blog/releases/11.0",
-    "2026-10-29 P-10: official pnpm overrides reference https://pnpm.io/settings"
+    "2026-10-29 D19: official pnpm audit documentation shows secure range-based overrides in pnpm-workspace.yaml https://github.com/pnpm/pnpm.io/blob/main/docs/cli/audit.md",
+    "2026-10-29 D19: official pnpm dependency resolution reference https://github.com/pnpm/pnpm.io/blob/main/docs/settings/dependency-resolution.md"
   ]
 }
