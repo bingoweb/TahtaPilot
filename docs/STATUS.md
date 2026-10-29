@@ -39,7 +39,7 @@
 - [x] **D9** — DONE by Claude (denetim 2026-10-29-07): tek başına olay gövdesine sığmayan kabuk çıktısı kuyruk başını tıkamaz, atılır; `TestLinkDropsOutputLargerThanEventsBody`.
 - [x] **D10** — DONE by Claude (denetim 2026-10-29-08, P-6): `packages/scenes` → `@tahtapilot/assets` bağlantısı ve kilit dosyası; GIF importu çözülüyor.
 - [x] **1.15** — Okul logosu ve geliştirici imzası: tema derleme anında, `SchoolMark`, `Credit` (kullanıcı isteği 2026-10-29). **[~] görsel kontrol bekliyor (Claude)**.
-- [ ] **1.16** — Erken saha ölçümü: içerik MEB ağından iniyor mu (probe + tp-netprobe), tahtanın LibreOffice'i Word/PowerPoint'i PDF'e çeviriyor mu, video/ses çözülüyor mu.
+- [?] **1.16** — Claude bekleniyor: P-7 — Erken saha ölçümü: içerik MEB ağından iniyor mu (probe + tp-netprobe), tahtanın LibreOffice'i Word/PowerPoint'i PDF'e çeviriyor mu, video/ses çözülüyor mu.
 - [ ] **1.10a** — Sunucu: telefon WebSocket'i, meydan okuma, lease ve yönlendirme (+ SPA sunumu).
 - [ ] **1.10b** — Telefon: cihaz anahtarı ve CloudLink.
 - [ ] **1.8d** — Telefon: eşleştirme ekranları.
@@ -74,7 +74,7 @@
 
 > Ajan kart dışında fark ettiği şeyleri buraya tek satırla yazar (dosya:satır + ne gördü); düzeltmez (AGENTS.md EXECUTION MANDATE kural 2). Claude denetimde işler ve siler.
 
-(yok)
+- `AGENTS.md` WHO MUST FOLLOW THESE RULES / araç reddi: kullanıcı (2026-10-29) aynı çağrı iki kez engellendiğinde işi bırakmak yerine engelin kök nedenini araştırıp izin verilen alternatiflerle çözerek geliştirmeye devam edilmesini istiyor; mevcut iki deneme sonrası durma kuralının değiştirilmesi Claude kararı gerektiriyor.
 
 ## Sabit bilgiler (kullanıcıdan)
 
@@ -90,6 +90,13 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-10-29 — 1.16 P-7: saha hedefleri doğrulaması kararı bekleniyor (ChatGPT/Talvora)
+- Docker Desktop Linux motoru çalıştırıldı; 10,96 MiB saha `.deb` üretildi ve beş içerik örneği pakette doğrulandı. Ancak bu paket ağ testi başarısız olduğundan teslim edilmedi.
+- Docker ETAP 23: LibreOffice Word (2 sayfa) ve PowerPoint (3 sayfa) PDF'e çevrildi; H.264, VP9 ve MP3 çözümü geçti. Gerçek tahta ölçümü değildir.
+- Önce kırmızı testler; ardından dört sunucu blob testi, beş netprobe içerik/Office testi, dört TS saha raporu testi, Go race ve Linux vet geçti; hızlı kapı ve geri alma sonrası tam kapı `Hepsi geçti.`
+- İzole X11/WebKit uygulaması açıldı; `package.test.ts` ağ verisi bulunmadığı için başarısız. Paket yardımcısı `targets_invalid` (çıkış 2) döndürüyor: `targets.json` yedi karşılaştırma adresi, `ParseTargets` en çok dört ve yalnız iki yol kabul ediyor.
+- Validasyon politikası değiştirilmedi. Claude kararı için P-7 açıldı; 1.16 kaynak/test/protokol değişiklikleri tamamen geri alındı. Gözlemler diğer kartlara taşınmadı.
 
 ### 2026-10-29 — 1.15 tamamlandı (ChatGPT/Talvora)
 - D10'un bağımlılık düzeltmesiyle okul logo paketi, `SchoolMark` ve GIF kullanan `Credit` bileşenleri eklendi; varlıklar değiştirilmedi.

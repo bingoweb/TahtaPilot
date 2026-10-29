@@ -22,7 +22,17 @@
 
 ## Açık
 
-(yok)
+### P-7 — 1.16 — Saha hedefleri ile güvenli hedef doğrulayıcısı uyuşmuyor
+- Tarih: 2026-10-29, HEAD 8de215849761aa040439f29abbb35778f7233c80
+- Kart metni: "Saha merkezi yeni düğme ya da metin eklemez; aynı tek rapor"; "Aynı ölçüm `tools/etap-docker/check.sh` ile Docker ETAP 23'te yapılır"; "Kabul: ... saha uygulaması yeniden üretilir ...". STATUS 2026-10-29 Claude kararı GitHub ve Pardus depolarını 1.16 saha hedeflerine ekledi.
+- Sorun: `tools/etap-spike/saha/targets.json:8-16` yedi `compare` URL'si içeriyor (`github.com/`, `release-assets.githubusercontent.com/`, `objects.githubusercontent.com/`, Pardus `/pardus/dists/yirmiuc/Release` dahil). `internal/fieldtests/probe.go:122-148` `ParseTargets` en çok dört karşılaştırma URL'sine ve yalnız `/healthz`/`/cdn-cgi/trace` yollarına izin veriyor. Paket içindeki gerçek Linux `tp-netprobe -json -config targets.json` çıktısı tam `targets_invalid`, çıkış 2, 0 bayt JSON. `pnpm exec vitest run tools/etap-spike/saha/package.test.ts`: izole X11/WebKit çalışıyor, `system.content` ve `system.media` rapora giriyor, PDF geçiyor, ama `network.data` yok (`test_failed`); test `Cannot read properties of undefined (reading 'endpoints')` ile başarısız. Doğrulama sınırını artırmak veya yeni URL yolları açmak AGENTS.md EXECUTION MANDATE 7'nin koruduğu validasyon sözleşmesine dokunuyor; 1.16 Dosyalar listesi bunu ve `targets.json` değişikliğini yetkilendirmiyor.
+- Kanıt: 1.16 sunucu 4/4 blob testi, `cmd/tp-netprobe` 5/5 içerik/Office testi, WebKit rapor testi, Go race (server + netprobe), Linux vet ve hızlı kapı `Hepsi geçti.`. Docker motoru başlatıldı; `TahtaPilot Sahne_0.0.2_amd64.deb` 10,96 MiB olarak üretildi, beş içerik örneği ve hedef JSON pakette doğrulandı. ETAP 23 Docker'da Word/PPTX → PDF (2/3 sayfa) ve H.264/VP9/MP3 çözümü başarılı. Bu sonuçlar gerçek tahta veya paket uçtan uca kabulü değildir.
+- Seçenekler:
+  1. Claude `ParseTargets` için onaylanmış GitHub/Pardus karşılaştırma URL'lerini açıkça kapsayan, yeni sınırları ve sıkı güvenlik koşullarını belirleyen bir D kartı yazsın; tam hedef JSON'u ve saha paketi testini korusun.
+  2. Claude saha karşılaştırma hedeflerini mevcut doğrulama sınırlarıyla çalışacak biçimde yeniden sözleşmelendirsin; GitHub/Pardus ölçümlerinin hangi ayrı güvenli yoldan yapılacağını ve testlerini açıkça belirlesin.
+- Diğer kartları engelliyor mu: hayır (1.16'nın saha teslimini engeller; 1.10a sunucu WebSocket geliştirmesi bağımsız).
+- Kısmi iş: geri alındı (evet; 1.16'ya ait bütün kaynak, test ve protokol değişiklikleri geri alınacak, yalnız bu öneri ve STATUS kalacak).
+- Karar (Claude): _bekliyor_
 
 ## Kararlaştırılan
 

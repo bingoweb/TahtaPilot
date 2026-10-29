@@ -1,15 +1,15 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-10-29T16:39:57.913Z",
-  "scope": "1.15: Vite eager JSON and PNG URL glob imports, env variables and client typings",
+  "verifiedAtUtc": "2026-10-29T17:51:31.312Z",
+  "scope": "P-7: proposal only, validated URL target contract conflict",
   "libraries": [
     {
-      "libraryId": "/vitejs/vite",
-      "verified": "2026-10-29 1.15: Context7 verified import.meta.glob eager default, query ?url, VITE_ env variables and vite/client types. Sources: https://github.com/vitejs/vite/blob/main/docs/guide/features.md and https://github.com/vitejs/vite/blob/main/docs/guide/env-and-mode.md"
+      "libraryId": "/golang/go",
+      "verified": "2026-10-29 P-7: Context7 checked Go net/url.Parse URL parsing and strict hostname semantics in Go 1.27.3; the repository's four-comparison and two-path limits were directly verified in internal/fieldtests/probe.go. Sources: https://github.com/golang/go/blob/go1.27.3/src/cmd/go/testdata/script/bug.txt and https://github.com/golang/go/blob/go1.27.3/doc/godebug.md"
     }
   ],
   "vendorSources": [
-    "2026-10-29 1.15: Vite glob and URL imports https://github.com/vitejs/vite/blob/main/docs/guide/features.md",
-    "2026-10-29 1.15: Vite env variables https://github.com/vitejs/vite/blob/main/docs/guide/env-and-mode.md"
+    "2026-10-29 P-7: Go net/url.Parse example https://github.com/golang/go/blob/go1.27.3/src/cmd/go/testdata/script/bug.txt",
+    "2026-10-29 P-7: Go URL parsing strictness https://github.com/golang/go/blob/go1.27.3/doc/godebug.md"
   ]
 }
