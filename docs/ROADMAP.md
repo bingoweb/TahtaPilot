@@ -2217,6 +2217,23 @@ Kartlar burada tekrar edilmeyen şu ortak kurallara uyar; kartın kendi metni bu
 - **Bulgu (1.9b):** `link.push`, tek başına bir olay gövdesine (`MaxEventsBody`, 64 KiB) sığmayan bir `out` zarfını kuyruğa alıyordu. `nextBatch` böyle bir kuyruk başı için boş parti döndürür, `send` uyanma bekler; sonraki her çıktı onun arkasında kalır ve tahta→telefon durumu, 256 kayıt taşıp baş atılana kadar durur.
 - **Düzeltme (DONE by Claude):** `push`, tek başına gövdeye sığmayan zarfı Warn `"shell output too large; dropped"` ile kuyruğa almadan atar. Test: `TestLinkDropsOutputLargerThanEventsBody`. Ayrıca `daemon.go`'daki eski `TODO(faz-1, 1.9)` yorumu gerçeğe çevrildi (lease denetimi sunucuda, 1.10a).
 
+### Denetim 2026-10-29-11 — D13: kayıt testlerinin sahte sunucusu daemon'un long-poll'unu hata saymasın
+- **Neden:** GitHub Actions'taki ilk Linux kapısı kırmızı: `TestDaemonEnrollmentOnFirstBootOnly` → `enroll_test.go:43: unexpected enrollment route`. 1.9b'den beri daemon kayıttan hemen sonra `GET /v1/board/poll` gönderir. Ortak `enrollmentServer` yardımcısı POST olmayan her isteği, kartın test gövdesindeki 404 korumasına ulaşmadan `t.Error` ile düşürür. Windows'ta test poll'dan önce bittiği için görünmedi; Linux'ta görünür. Hata 1.9b kartındadır (Claude).
+- **Oku:** `internal/board/enroll_test.go` (`enrollmentServer`), `internal/board/daemon_enroll_test.go` (satır 28–37, 96–103), `internal/board/transport.go` (`/v1/board/poll`, `/v1/board/events`).
+- **Dosyalar (yalnız bunlar):** `internal/board/enroll_test.go`.
+- **Teknik — birebir uygula:** `enrollmentServer` içinde `/healthz` dalından **sonra**, `if r.Method != "POST" || r.URL.Path != "/v1/board/enroll" {` satırından **önce** şu bloğu ekle:
+  ```go
+		// Adım 1.9b: after enrollment the daemon long-polls and sends events.
+		// These tests cover enrollment only, so those calls get a quiet 404.
+		if (r.Method == "GET" && r.URL.Path == "/v1/board/poll") || (r.Method == "POST" && r.URL.Path == "/v1/board/events") {
+			http.NotFound(w, r)
+			return
+		}
+  ```
+  Başka satır değişmez; `daemon_enroll_test.go`'daki mevcut 404 korumaları kalır.
+- **Yapma:** `t.Error` satırını silmek ya da gevşetmek (poll/events dışındaki beklenmeyen istekler hata olmaya devam eder); testi `t.Skip` ile atlamak; `time.Sleep` eklemek; daemon kodunu değiştirmek.
+- **Kabul:** Windows'ta `go test -count=1 ./internal/board/` ve CGO'suz Linux `go vet ./...`; tam kapı `Hepsi geçti.` Push'tan sonra GitHub Actions `ci` çalışması yeşil olur. Linux kanıtı CI'dır: Günlük'e çalışma bağlantısını (`gh run list` çıktısındaki numara) yaz. CI kırmızı kalırsa kartı `[?]` yap ve log satırını öneriye koy.
+
 ### Adım 1.10a — Sunucu: telefon WebSocket'i, meydan okuma, lease ve yönlendirme
 - **Neden:** Telefon mobil veriyle buluta bağlanır (D9); cihaz anahtarıyla kimliğini kanıtlar, lease alır, niyetleri tahta kuyruğuna yazar, tahtanın `ack`/`state` çıktısını alır (PROTOCOL §7, SECURITY §2 "Her gün").
 - **Oku:** `docs/PROTOCOL.md` §2, §6, §7, `docs/SECURITY.md` §2, §4, `internal/server/queue.go` (`eventSink`), `internal/server/lease.go` (1.9), `internal/server/pair.go`, `internal/server/probe.go`.

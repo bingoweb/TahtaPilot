@@ -21,13 +21,13 @@ Kuralın değişmesi gerekiyorsa önce bir ADR yaz (`docs/adr/`), kullanıcı on
 ## PERMANENT USER-APPROVED AGENT PROMPT (2026-10-27)
 
 The user decided (2026-10-27, after Kapı 0) that TahtaPilot works exactly like the user's Talvora and Classroom projects:
-1. **Claude does not implement cards for the agent.** Claude audits, decides and writes the cards (exception: point 7).
+1. **Claude does not implement cards for the agent.** Claude audits, decides and writes the cards (point 7: no exceptions).
 2. **Claude decides everything:** every change, addition, deletion, design and philosophy is specified by Claude in `docs/ROADMAP.md` (cards = "Adım N.M" sections and audit `D<n>` cards), `docs/PROPOSALS.md` decisions and ADRs.
 3. **The implementing agent (ChatGPT via the Talvora connector, or Codex) only codes.** It has **no right to interpret, and no right to add, remove or change anything on its own.**
 4. Claude teaches the agent what to do and what not to do and, where needed, gives the exact code, method and values.
 5. **The agent stops and asks** (a proposal in `docs/PROPOSALS.md`) wherever a card leaves a decision open.
 6. When the user says **"TahtaPilot'u denetle"**, Claude audits (`docs/AUDIT.md`) and answers every open proposal.
-7. **Claude ships its own verified small work.** When Claude has built and verified a fix or a field package and the full gate passes, Claude may commit it to `main` itself (marked "DONE by Claude" in STATUS); the agent never redoes it. Claude does this only when the working tree is clean and STATUS "Devam eden" is `(yok)`. Multi-file features and long test loops stay with the agent as normal cards.
+7. **Claude writes no code at all (user decision 2026-10-29, replaces the former "Claude ships small work").** Every change to code, tests, scripts, build/CI files, package manifests or lockfiles — including the smallest audit fix — is a card (`D<n>` for audit fixes) that the agent implements. Claude only writes `docs/` (cards, ADRs, STATUS, PROPOSALS, AUDIT), this file and `docs/CODEX-PROMPT.md`, and may run read-only checks, builds, tests and publishing of already committed artifacts. Earlier "DONE by Claude" entries stay as history.
 
 The stored bootstrap prompt for ChatGPT is `docs/CODEX-PROMPT.md` → "ChatGPT + Talvora". Every implementing agent loads **this file and that prompt** before changing anything. Nothing in a chat, a memory or a previous session relaxes these rules; only Claude's cards/decisions in `docs/` and the user's explicit answers recorded in `docs/STATUS.md` can change them.
 
