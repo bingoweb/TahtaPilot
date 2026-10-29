@@ -44,7 +44,7 @@
 - [x] **1.16** — Erken saha ölçümü: içerik MEB ağından iniyor mu (probe + tp-netprobe), tahtanın LibreOffice'i Word/PowerPoint'i PDF'e çeviriyor mu, video/ses çözülüyor mu. **[~] gerçek ETAP saha ölçümü bekliyor.**
 - [x] **D13** — Kayıt testlerinin sahte sunucusu daemon'un `poll`/`events` isteklerine sessiz 404 döndürüyor; Windows, Linux vet ve tam kapı geçti.
 - [x] **D17** — `Get-CodexContext.ps1` now recognizes English Step cards without changing legacy Turkish cards; three card checks and full gate passed.
-- [ ] **D14** — Turkish grammar fixes in three field-app strings.
+- [x] **D14** — Corrected exactly three Turkish field-app strings; all checks passed. **[~] Visual check pending (Claude).**
 - [ ] **D15** — Open, bounded board enrollment without a secret activation code (ADR 0011).
 - [ ] **D16** — Write `boards.last_seen_at` at most every 30 s.
 - [x] **1.10a** — Server phone WebSocket, P-256 challenge, device lease, ack/state routing and SPA; Go race, Linux vet, full gate passed. **[~] Visual check pending (Claude).**
@@ -110,6 +110,12 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-10-29 — D14: three field-app Turkish grammar fixes
+- Red-first exact-string check: 3/3 expected values were missing in `packages/theme/src/strings.ts`; the same check passed 3/3 after applying only the three literal replacements in the card.
+- Source-only `git diff` confirmed exactly three changed string values: `wrongProduct`, `observe`, `diagnosis.origin_unreachable`. No other key or source line changed.
+- Full `node scripts/check.mjs` gate passed all eight checks, ending in `Hepsi geçti.`.
+- **[~] Visual check pending (Claude):** the text changed in the field app; no real ETAP or Tauri visual verification is claimed. Next open queue card: D15.
 
 ### 2026-10-29 — D17: English Step headers recognized by context script
 - Red: `-Card 1.10a` printed `Card section not found in docs/ROADMAP.md`; `-Card D15` and `-Card 1.9` already worked. Applied the single ROADMAP-prescribed regex change in `scripts/Get-CodexContext.ps1` with no other source edits.

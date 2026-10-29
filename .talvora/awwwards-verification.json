@@ -1,12 +1,12 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-10-29T20:01:17Z",
+  "verifiedAtUtc": "2026-10-29T20:08:41Z",
   "sourceUrl": "https://www.awwwards.com/",
   "references": [
     "https://www.awwwards.com/"
   ],
-  "scope": "D17: non-UI; context script regex only",
+  "scope": "D14: field-app Turkish copy only; no layout or design changes",
   "designDecisions": [
-    "D17: implements ROADMAP D17 exactly; visuals come only from packages/assets (D10); nothing taken from Awwwards."
+    "D14: implements ROADMAP D14 exactly; visuals come only from packages/assets (D10); nothing taken from Awwwards."
   ]
 }

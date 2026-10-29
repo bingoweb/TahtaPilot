@@ -1,14 +1,14 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-10-29T20:01:17Z",
-  "scope": "D17: PowerShell 7 regular expression matching and double-quoted pattern interpolation",
+  "verifiedAtUtc": "2026-10-29T20:08:41Z",
+  "scope": "D14: literal TypeScript object string values for three field-app messages",
   "libraries": [
     {
-      "libraryId": "/microsoftdocs/powershell-docs",
-      "verified": "2026-10-29 D17: Context7 confirmed PowerShell -match uses regular expressions with capture groups and double-quoted strings interpolate variables. Official sources: https://github.com/microsoftdocs/powershell-docs/blob/main/reference/7.7/Microsoft.PowerShell.Core/About/about_Regular_Expressions.md and https://github.com/microsoftdocs/powershell-docs/blob/main/reference/docs-conceptual/lang-spec/chapter-07.md"
+      "libraryId": "/microsoft/typescript-website",
+      "verified": "2026-10-29 D14: Context7 checked TypeScript object literal property and string literal rules; all three user-visible values are preserved as single-quoted strings without changing keys. Official source: https://github.com/microsoft/typeScript-website/blob/v2/packages/documentation/copy/en/release-notes/TypeScript%201.6.md"
     }
   ],
   "vendorSources": [
-    "2026-10-29 D17: Official PowerShell about_Regular_Expressions and language spec -match operator; https://github.com/microsoftdocs/powershell-docs/blob/main/reference/7.7/Microsoft.PowerShell.Core/About/about_Regular_Expressions.md"
+    "2026-10-29 D14: TypeScript object literal property checks and literal values https://www.typescriptlang.org/docs/handbook/2/everyday-types.html"
   ]
 }

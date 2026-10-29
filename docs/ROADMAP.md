@@ -2197,7 +2197,7 @@ These rules apply to every card and are not repeated in the cards; if a card's o
 - **Acceptance:** `pwsh -NoProfile -File scripts/Get-CodexContext.ps1 -Card 1.10a` prints the `### Step 1.10a — Server: …` block; `-Card D15` prints the D15 block; `-Card 1.9` still prints the Turkish `### Adım 1.9` block. Quote the three first lines of each output in the Log. Full gate `Hepsi geçti.`
 - **Kanıt:** Red-before: English `-Card 1.10a` was missing. Green: `-Card 1.10a`, `-Card D15`, and legacy `-Card 1.9` all return their expected sections (first three section lines recorded in STATUS); full gate ended `Hepsi geçti.`.
 
-### Audit 2026-10-29-12 — D14: Turkish grammar fixes in field-app strings
+### Audit 2026-10-29-12 — D14: Turkish grammar fixes in field-app strings [x]
 - **Why:** The deep audit found three field-app strings with grammar errors (UI text must be correct Turkish).
 - **Read:** `packages/theme/src/strings.ts` (`fieldTests`).
 - **Files (only these):** `packages/theme/src/strings.ts`.
@@ -2207,6 +2207,7 @@ These rules apply to every card and are not repeated in the cards; if a card's o
   - `fieldTests.diagnosis.origin_unreachable`: `'Cloudflare’e ulaşılıyor ama sunucuya ulaşılamıyor'`
 - **Don't:** change any other string, key or file.
 - **Acceptance:** full gate `Hepsi geçti.`; `git diff` shows only these three lines changed.
+- **Kanıt:** Red-first exact-value check failed for all three old strings; after the literal changes, all three checks passed. Source diff shows only those three values changed; full project gate ended `Hepsi geçti.`. Visual verification pending Claude.
 
 ### Audit 2026-10-29-12 — D15: boards enroll without a secret activation code
 - **Why:** A freshly installed board cannot enroll: the server requires `TP_ACTIVATION_CODE`, but the package must not carry a secret (releases are public, ADR 0009) and no card delivers the code. Pairing already needs physical presence at the board (QR + approval card), so a secret code adds friction without protecting a teacher. Enrollment becomes open but bounded (ADR 0011).
