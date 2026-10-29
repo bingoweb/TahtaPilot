@@ -1,10 +1,17 @@
 {
-  "urls": ["https://tahtapilot.taylansoylu.tech", "https://tahtapilot-edge.taylansoylu.workers.dev"],
+  "urls": [
+    "https://tahtapilot.taylansoylu.tech",
+    "https://tahtapilot-edge.taylansoylu.workers.dev"
+  ],
   "source": "TahtaPilot Go server: own Named Tunnel first, workers.dev edge-forwarder second (ADR 0006); both verified 2026-10-26",
   "candidateOnly": false,
   "compare": [
     "https://tahtapilot.taylansoylu.tech/cdn-cgi/trace",
     "https://tahta.taylansoylu.tech/healthz",
-    "https://www.cloudflare.com/cdn-cgi/trace"
+    "https://www.cloudflare.com/cdn-cgi/trace",
+    "https://github.com/",
+    "https://release-assets.githubusercontent.com/",
+    "https://objects.githubusercontent.com/",
+    "https://depo.pardus.org.tr/pardus/dists/yirmiuc/Release"
   ]
 }

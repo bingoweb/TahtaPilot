@@ -53,6 +53,8 @@
 - [ ] **2.4** — Sahne içerik sahnesi: PDF, görsel, video, ses.
 - [ ] **2.5** — Kumanda Gönder: "Dosya gönder", "Web adresi gönder", "Fotoğraf çek".
 - [ ] **2.7** — Web adresi tahtanın tarayıcısında.
+- [ ] **1.17** — Otomatik güncelleme aracı: GitHub Releases + imzalı manifest, boşta kurulum, geri dönüş, günlük bağımlılık güncellemesi (ADR 0009).
+- [ ] **1.18** — Sürüm hattı: `tp-release` imzalama, GitHub Actions yayını, sunucu aynası (ADR 0009).
 - [ ] **1.13** — Paketleme: tek `.deb`, tema ve saha doğrulaması.
 - [ ] **1.14** — Uçtan uca ve yük testi.
 - ⛔ **Kapı 1** — ilk okul teslimi (bağlantı + içerik gönderimi); kullanıcı onayı olmadan sonraki faz başlamaz.
@@ -64,6 +66,8 @@
 - [x] **0.8b — 0.4b / 0.6 / 0.7b saha oturumu** — Gerçek ETAP raporları 2026-10-26 ve 2026-10-27 geldi ve `RESULTS.md`'ye işlendi.
 - [x] **Kapı 0 onayı** — 2026-10-27 kullanıcı onayladı (`RESULTS.md` → "Karar").
 - [x] **Gitea SSH** — 2026-10-27 kullanıcı `origin`'i `ssh://git@127.0.0.1:2222/taylan/TahtaPilot.git` yaptı (`core.sshCommand` Talvora-MCP ile aynı). Doğrulama: kullanıcı oturumunda fetch + `push --dry-run`, Talvora `talvora_git_run` ile `fetch origin` ve `fetch github` başarılı.
+
+- [ ] **1.18 GitHub** — Herkese açık `bingoweb/tahtapilot-releases` deposu (yalnız paketler, kaynak kodu yok), özel depoya iki sır: `TP_RELEASES_TOKEN` (yalnız bu depoya `contents: write` ince ayarlı jeton) ve `TP_RELEASE_SIGNING_KEY` (Claude'un vereceği özel anahtar; yedeğini sakla). ADR 0009.
 
 ## Claude için bulgular
 
@@ -85,6 +89,10 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-10-29 — Otomatik güncelleme ve bağımlılıklar (Claude, kullanıcı kararı)
+- ADR 0009: GitHub Releases (herkese açık `tahtapilot-releases`) birincil, sunucu aynası yedek; Ed25519 imzalı manifest; root `tahtapilot-update` timer'ı yalnız tahta boştayken kurar, başarısızsa geri döner. Bağımlılıklar `Depends` ile Pardus depolarından; günde bir yalnız kendi listemiz `--only-upgrade`. AGENTS.md §6.12'ye iki istisna.
+- Kartlar 1.17 ve 1.18 kuyrukta 1.13'ten önce; 1.13'e güncelleme/bağımlılık maddesi; 1.16 saha hedeflerine GitHub ve Pardus depoları eklendi.
 
 ### 2026-10-29 — İçerik kartları 2.1–2.5, 2.7 yazıldı (Claude)
 - Sözleşme (content sahnesi, `incoming`, `system.material`/`system.incoming`), sunucu spool ve bilet, tahta indirme + LibreOffice dönüştürme, Sahne içerik sahnesi, Kumanda Gönder, web adresi. Kuyrukta `[ ]`.
