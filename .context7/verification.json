@@ -1,14 +1,15 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-10-29T20:56:28Z",
-  "scope": "D16: Go database/sql ExecContext with parameterized conditional SQL UPDATE",
+  "verifiedAtUtc": "2026-10-29T21:06:51Z",
+  "scope": "P-10 / D19: pnpm 12 overrides configuration compatibility",
   "libraries": [
     {
-      "libraryId": "/golang/go",
-      "verified": "2026-10-29 D16: Context7 checked Go database/sql DB.ExecContext(ctx, query, args...) for a parameterized UPDATE without returning rows; existing context and SQL error handling remain unchanged. Official source: https://github.com/golang/go/blob/master/api/go1.8.txt"
+      "libraryId": "/pnpm/pnpm.io",
+      "verified": "2026-10-29 P-10: Context7 checked pnpm configuration and dependency overrides. pnpm 12 ignores the pnpm field in package.json; project overrides belong in pnpm-workspace.yaml. https://pnpm.io/configuring"
     }
   ],
   "vendorSources": [
-    "2026-10-29 D16: Go database/sql ExecContext reference https://pkg.go.dev/database/sql#DB.ExecContext"
+    "2026-10-29 P-10: pnpm 11 release notes confirm removal of package.json pnpm settings https://pnpm.io/blog/releases/11.0",
+    "2026-10-29 P-10: official pnpm overrides reference https://pnpm.io/settings"
   ]
 }

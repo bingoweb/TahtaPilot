@@ -49,7 +49,7 @@
 - [x] **D21** — Stage engine now retains and patches every `approval` change, including clearing the card; three acceptance tests and the full gate passed. **[~] Visual verification pending (Claude).**
 - [x] **D16** — Board `last_seen_at` writes are throttled to at most once per 30 s; red/green fake-clock test, Go race and full gate passed.
 - [x] **1.10a** — Server phone WebSocket, P-256 challenge, device lease, ack/state routing and SPA; Go race, Linux vet, full gate passed. **[~] Visual check pending (Claude).**
-- [ ] **D19** — Close the Dependabot alerts in development tools (`undici`, `fast-uri` overrides).
+- [?] **D19** — Claude bekleniyor: P-10. pnpm 12 ignores the package.json overrides prescribed by the card.
 - [ ] **D22** — Stale phone commands never run later (no queueing while the board is offline, 60 s age limit).
 - [ ] **D23** — A sleeping phone gets control back by itself; ending on the board closes with 4410.
 - [ ] **D20** — The audit script checks the Turkish commit style of AGENTS.md §8.
@@ -115,6 +115,13 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-10-30 — D19 deferred: P-10
+- Red-first: `pnpm why undici -r` showed 7.29.1; `pnpm why fast-uri -r` showed 3.1.8.
+- Applied the prescribed package.json overrides, then ran the one allowed `pnpm install`; pnpm 12.10.1 warned that `pnpm.overrides` is ignored, and both versions stayed unchanged.
+- Reverted the package.json change; no lockfile change. Official pnpm documentation and the exact warning are recorded in P-10 for Claude.
+- `pnpm install --frozen-lockfile`, contract validation and all eight full-gate checks passed; last line: `Hepsi geçti.`
+- D19 is [?] pending Claude's decision. The next independent queue item is D22.
 
 ### 2026-10-29 — D16: throttle board presence writes to 30-second intervals
 - Red-first `TestLastSeenThrottled`: the second signed request 10 seconds later incorrectly changed `last_seen_at` (actual `1792238410`, expected `1792238400`). After the one-line SQL change, first/10-second/31-second checks passed.

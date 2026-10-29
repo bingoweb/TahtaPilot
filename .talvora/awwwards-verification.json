@@ -1,12 +1,12 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-10-29T20:56:28Z",
+  "verifiedAtUtc": "2026-10-29T21:06:51Z",
   "sourceUrl": "https://www.awwwards.com/",
   "references": [
     "https://www.awwwards.com/"
   ],
-  "scope": "D16: server-only SQL presence write throttle; no UI or design changes",
+  "scope": "P-10 / D19: non-UI package manager proposal; no visual changes",
   "designDecisions": [
-    "D16: implements ROADMAP D16 exactly; no visual design created and no assets or styles changed."
+    "P-10: D19 cannot be implemented as written with pnpm 12; no UI, visuals, assets or styles changed; nothing taken from Awwwards."
   ]
 }
