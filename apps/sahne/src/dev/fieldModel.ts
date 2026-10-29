@@ -3,6 +3,13 @@ import { strings } from '@tahtapilot/theme'
 export const testIds = ['system', 'network', 'pdf', 'windows'] as const
 export type TestId = typeof testIds[number]
 export type TestState = 'pending' | 'running' | 'passed' | 'failed' | 'warning' | 'blocked'
+export function webkitMedia(canPlayType: (mime: string) => string) {
+  return {
+    mp4: canPlayType('video/mp4; codecs="avc1.42E01E, mp4a.40.2"'),
+    webm: canPlayType('video/webm; codecs="vp9"'),
+    mp3: canPlayType('audio/mpeg'),
+  }
+}
 export interface TestResult { state: TestState; code: string; at?: string; data?: unknown }
 export interface FieldReport {
   version: 1

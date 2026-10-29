@@ -5,7 +5,7 @@ import { getCurrentWindow } from '@tauri-apps/api/window'
 import { Icon } from '@tahtapilot/assets/react'
 import { strings } from '@tahtapilot/theme'
 import AutoPdf from './AutoPdf.tsx'
-import { createReport, networkDiagnosis, record, reportMarkdown, restoreReport, testIds, type FieldReport, type TestId, type TestResult } from './fieldModel.ts'
+import { createReport, networkDiagnosis, record, reportMarkdown, restoreReport, testIds, webkitMedia, type FieldReport, type TestId, type TestResult } from './fieldModel.ts'
 import { FIELD_OPEN, FIELD_REQUEST, handleProbe, nativeField, nativeProbe, stageProbe } from './fieldBridge.ts'
 import { windowEvidencePassed } from './windowEvidence.ts'
 import './field.css'
@@ -98,7 +98,10 @@ export default function FieldCenter() {
         if (!nativeField) setResult(id, { state: 'blocked', code: 'native_required' })
         else {
           const data = await nativeProbe(id)
-          if (id === 'system') data.windowSnapshot = await invoke('field_window_snapshot')
+          if (id === 'system') {
+            data.windowSnapshot = await invoke('field_window_snapshot')
+            data.media = webkitMedia((mime) => document.createElement('video').canPlayType(mime))
+          }
           const state = data.state === 'passed' ? 'passed' : data.state === 'warning' ? 'warning' : data.state === 'blocked' ? 'blocked' : 'failed'
           setResult(id, { state, code: wrongProduct(data) ? 'wrong_product' : state === 'passed' ? 'ok' : 'requirements_not_met', data })
         }

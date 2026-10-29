@@ -2,10 +2,17 @@ package server
 
 import (
 	"crypto/sha1" // #nosec G505 -- RFC 6455 handshake mandates SHA-1; not used for security.
+	"crypto/sha256"
 	"encoding/base64"
+	"encoding/binary"
+	"encoding/hex"
+	"errors"
+	"io"
 	"net/http"
+	"net/netip"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -78,4 +85,130 @@ func headerContainsToken(h http.Header, name, token string) bool {
 		}
 	}
 	return false
+}
+
+type probeBlobSpec struct {
+	size        int64
+	contentType string
+	signature   []byte
+	once        sync.Once
+	digest      string
+}
+
+var probeBlobs = map[string]*probeBlobSpec{
+	"1m.pdf":  {size: 1 << 20, contentType: "application/pdf", signature: []byte("%PDF-1.7\n")},
+	"10m.pdf": {size: 10 << 20, contentType: "application/pdf", signature: []byte("%PDF-1.7\n")},
+	"50m.pdf": {size: 50 << 20, contentType: "application/pdf", signature: []byte("%PDF-1.7\n")},
+	"3m.jpg":  {size: 3 << 20, contentType: "image/jpeg", signature: []byte{0xff, 0xd8, 0xff, 0xe0}},
+}
+
+// A seekable, streaming source so Range requests never buffer a whole file.
+type probeBlobReader struct {
+	name string
+	spec *probeBlobSpec
+	pos  int64
+}
+
+func (b *probeBlobReader) Read(dst []byte) (int, error) {
+	if b.pos >= b.spec.size {
+		return 0, io.EOF
+	}
+	count := len(dst)
+	if int64(count) > b.spec.size-b.pos {
+		count = int(b.spec.size - b.pos)
+	}
+	prefix := []byte(b.name + "\n")
+	var input [64]byte
+	copy(input[:], prefix)
+	copied := 0
+	for copied < count {
+		binary.BigEndian.PutUint64(input[len(prefix):], uint64(b.pos/32))
+		hash := sha256.Sum256(input[:len(prefix)+8])
+		n := copy(dst[copied:count], hash[int(b.pos%32):])
+		copied += n
+		b.pos += int64(n)
+	}
+	start := b.pos - int64(copied)
+	if start < int64(len(b.spec.signature)) {
+		end := min(int64(len(b.spec.signature)), b.pos)
+		copy(dst[:end-start], b.spec.signature[start:end])
+	}
+	return copied, nil
+}
+
+func (b *probeBlobReader) Seek(offset int64, whence int) (int64, error) {
+	var base int64
+	switch whence {
+	case io.SeekStart:
+	case io.SeekCurrent:
+		base = b.pos
+	case io.SeekEnd:
+		base = b.spec.size
+	default:
+		return b.pos, errors.New("invalid seek origin")
+	}
+	if offset < -base {
+		return b.pos, errors.New("negative seek")
+	}
+	b.pos = base + offset
+	return b.pos, nil
+}
+
+type probeBlobLimiter struct {
+	mu       sync.Mutex
+	attempts map[string]enrollWindow
+}
+
+func (l *probeBlobLimiter) allow(r *http.Request, now time.Time) bool {
+	client := "unknown"
+	if ip, err := netip.ParseAddr(r.Header.Get("CF-Connecting-IP")); err == nil && len(r.Header.Values("CF-Connecting-IP")) == 1 {
+		client = ip.Unmap().String()
+	}
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.attempts == nil {
+		l.attempts = make(map[string]enrollWindow)
+	}
+	for key, window := range l.attempts {
+		if !now.Before(window.start.Add(time.Minute)) {
+			delete(l.attempts, key)
+		}
+	}
+	window, exists := l.attempts[client]
+	if !exists {
+		if len(l.attempts) >= 4096 {
+			return false
+		}
+		window.start = now
+	}
+	if window.count >= 12 {
+		return false
+	}
+	window.count++
+	l.attempts[client] = window
+	return true
+}
+
+func (s *Server) handleProbeBlob(w http.ResponseWriter, r *http.Request) {
+	name := r.PathValue("name")
+	spec, ok := probeBlobs[name]
+	if !ok {
+		writeJSON(w, http.StatusNotFound, map[string]string{"error": "not_found"})
+		return
+	}
+	if !s.blob.allow(r, s.now()) {
+		w.Header().Set("Retry-After", "60")
+		writeJSON(w, http.StatusTooManyRequests, map[string]string{"error": "rate_limited"})
+		return
+	}
+	spec.once.Do(func() {
+		body := &probeBlobReader{name: name, spec: spec}
+		hash := sha256.New()
+		_, _ = io.Copy(hash, body)
+		spec.digest = hex.EncodeToString(hash.Sum(nil))
+	})
+	w.Header().Set("Content-Type", spec.contentType)
+	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("X-TP-SHA256", spec.digest)
+	http.ServeContent(w, r, name, time.Time{}, &probeBlobReader{name: name, spec: spec})
 }

@@ -38,10 +38,19 @@ func main() {
 	holdsFlag := flag.String("hold", "10,25,55,90", "denenecek long-poll süreleri (sn)")
 	jsonFlag := flag.Bool("json", false, "structured field-test output")
 	systemFlag := flag.Bool("system", false, "read-only environment snapshot")
+	contentFlag := flag.String("content", "", "bundled offline content fixtures")
 	configFlag := flag.String("config", "", "bundled field-test targets")
 	flag.Parse()
 	if *systemFlag {
-		_ = json.NewEncoder(os.Stdout).Encode(fieldtests.CollectSystem(context.Background()))
+		system := fieldtests.CollectSystem(context.Background())
+		if *contentFlag != "" {
+			_ = json.NewEncoder(os.Stdout).Encode(struct {
+				fieldtests.System
+				Content localContentResult `json:"content"`
+			}{System: system, Content: runLocalContentChecks(context.Background(), *contentFlag)})
+		} else {
+			_ = json.NewEncoder(os.Stdout).Encode(system)
+		}
 		return
 	}
 	if *jsonFlag {
@@ -158,7 +167,7 @@ func probeEndpoint(w io.Writer, u *url.URL, holds []int) {
 	}
 
 	client := &http.Client{
-		Timeout: 130 * time.Second,
+		Timeout: 180 * time.Second,
 		// Force HTTP/1.1 so the WebSocket probe and long requests behave like the daemon's.
 		Transport: &http.Transport{TLSNextProto: map[string]func(string, *tls.Conn) http.RoundTripper{}},
 	}
@@ -203,6 +212,9 @@ func probeEndpoint(w io.Writer, u *url.URL, holds []int) {
 		result = "geçiyor"
 	}
 	row("WebSocket", result, time.Since(start))
+	for _, check := range measureContentChecks(context.Background(), client, u.String()) {
+		row(check.Name, check.Code+" · "+check.Detail, time.Duration(check.ElapsedMS*float64(time.Millisecond)))
+	}
 	fmt.Fprintln(w)
 }
 

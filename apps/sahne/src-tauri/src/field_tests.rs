@@ -42,7 +42,7 @@ pub async fn run_field_probe(
         });
         let mut cmd = Command::new(helper);
         if task == "system" {
-            cmd.arg("-system");
+            cmd.arg("-system").arg("-content").arg(resources.join("content"));
         } else {
             cmd.arg("-json")
                 .arg("-config")

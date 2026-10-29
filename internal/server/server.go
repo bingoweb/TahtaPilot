@@ -31,6 +31,7 @@ type Server struct {
 	db     *sql.DB
 	key    *identity.Identity
 	auth   boardAuthState
+	blob   probeBlobLimiter
 	hub    pollHub
 	events eventSink
 }
@@ -70,6 +71,7 @@ func (s *Server) Handler() http.Handler {
 	// Faz 0: network measurement endpoints used by cmd/tp-netprobe (ADR 0006).
 	mux.HandleFunc("GET /v1/probe/hold", s.handleProbeHold)
 	mux.HandleFunc("GET /v1/probe/ws", s.handleProbeWS)
+	mux.HandleFunc("GET /v1/probe/blob/{name}", s.handleProbeBlob)
 
 	// Faz 1: board API (signed requests, docs/SECURITY.md §3).
 	mux.HandleFunc("POST /v1/board/enroll", s.handleEnroll)

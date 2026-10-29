@@ -22,10 +22,10 @@ if (mode === 'helper') {
   writeFileSync(join(folder, 'targets.json'), readFileSync(join(root, 'tools/etap-spike/saha/targets.json')))
   writeFileSync(join(folder, 'saha.desktop'), `[Desktop Entry]\nType=Application\nName=${strings.fieldTests.title}\nComment=${strings.fieldTests.intro}\nExec={{exec}}\nIcon={{icon}}\nTerminal=false\nCategories=Education;Utility;\n`)
   const config = {
-    version: '0.0.2',
+    version: '0.0.3',
     app: { windows: [...base.app.windows, { label: 'field-tests', title: strings.fieldTests.title, url: 'index.html#field-tests', width: 1280, height: 900, minWidth: 800, minHeight: 600, maximized: true, visible: true, center: true }] },
     bundle: {
-      resources: { 'field-resources/tp-netprobe': 'field-tests/tp-netprobe', 'field-resources/targets.json': 'field-tests/targets.json' },
+      resources: { 'field-resources/tp-netprobe': 'field-tests/tp-netprobe', 'field-resources/targets.json': 'field-tests/targets.json', 'field-resources/content': 'field-tests/content' },
       linux: { deb: { desktopTemplate: join(folder, 'saha.desktop') } },
     },
   }

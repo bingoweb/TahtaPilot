@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { createReport, restoreReport, reportMarkdown } from './fieldModel.ts'
+import { createReport, restoreReport, reportMarkdown, webkitMedia } from './fieldModel.ts'
 import { makePdfFixture } from './fixture.ts'
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs'
 
@@ -27,6 +27,15 @@ it('renders the automatic network verdict in Turkish and tolerates unknown codes
   expect(reportMarkdown(report)).toContain('(something_new)')
   report.tests.network.data = undefined
   expect(reportMarkdown(report)).not.toContain('Ağ teşhisi')
+})
+
+it('preserves WebKit media capability results in the system report', () => {
+  const report = createReport('media', '2026-10-29T00:00:00Z')
+  const media = webkitMedia((mime) => mime.includes('mp4') ? 'probably' : mime.includes('webm') ? 'maybe' : '')
+  report.tests.system = { state: 'passed', code: 'ok', data: { state: 'passed', media } }
+  const restored = restoreReport(JSON.stringify(report))!
+  expect(restored.tests.system.data).toMatchObject({ media: { mp4: 'probably', webm: 'maybe', mp3: '' } })
+  expect(reportMarkdown(restored)).toContain('"media"')
 })
 
 it('ships a real self-contained 20-page PDF fixture with extractable page numbers', async () => {

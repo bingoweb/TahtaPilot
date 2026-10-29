@@ -40,7 +40,7 @@
 - [x] **D10** — DONE by Claude (denetim 2026-10-29-08, P-6): `packages/scenes` → `@tahtapilot/assets` bağlantısı ve kilit dosyası; GIF importu çözülüyor.
 - [x] **1.15** — Okul logosu ve geliştirici imzası: tema derleme anında, `SchoolMark`, `Credit` (kullanıcı isteği 2026-10-29). **[~] görsel kontrol bekliyor (Claude)**.
 - [x] **D11** — DONE by Claude (denetim 2026-10-29-09, P-7): saha hedefleri eski haline döndü (yayımlanan 0.0.2'de ağ testi `targets_invalid` veriyordu); `TestShippedTargetsParse`.
-- [ ] **1.16** — Erken saha ölçümü: içerik MEB ağından iniyor mu (probe + tp-netprobe), tahtanın LibreOffice'i Word/PowerPoint'i PDF'e çeviriyor mu, video/ses çözülüyor mu.
+- [x] **1.16** — Erken saha ölçümü: içerik MEB ağından iniyor mu (probe + tp-netprobe), tahtanın LibreOffice'i Word/PowerPoint'i PDF'e çeviriyor mu, video/ses çözülüyor mu. **[~] gerçek ETAP saha ölçümü bekliyor.**
 - [ ] **1.10a** — Sunucu: telefon WebSocket'i, meydan okuma, lease ve yönlendirme (+ SPA sunumu).
 - [ ] **1.10b** — Telefon: cihaz anahtarı ve CloudLink.
 - [ ] **1.8d** — Telefon: eşleştirme ekranları.
@@ -62,6 +62,9 @@
 - ⛔ **Kapı 1** — ilk okul teslimi (bağlantı + içerik gönderimi); kullanıcı onayı olmadan sonraki faz başlamaz.
 
 ## Kullanıcı kuyruğu (ajan yapamaz; ajan hazırlar ve hatırlatır)
+
+- [ ] **1.16 sunucu dağıtımı** — `GET /v1/probe/blob/{name}` güncellemesini Claude ya da kullanıcı mevcut TahtaPilot sunucusuna dağıtır; ajan VPS/Cloudflare ayarlarına dokunmaz.
+- [~] **1.16 saha** — Claude `v0.0.3-saha` paketini yayımladıktan sonra yeniden üretilen saha uygulaması gerçek Pardus ETAP tahtada çalıştırılır; tek rapor Claude'a verilir.
 
 - [x] **0.2 altyapı** — 2026-10-26, kullanıcının tek seferlik §6.18 istisnasıyla ajan tarafından yayımlandı: `https://tahtapilot.taylansoylu.tech` (ayrı `tahtapilot` Named Tunnel) → VPS `127.0.0.1:8080`. Açık anahtar pakete kondu; saha `.deb`'i yeniden üretildi. Ayrıntı Günlük'te.
 - [x] **0.3 altyapı** — 2026-10-26, kullanıcının açık talimatıyla ("bunu sen yap") ajan yayımladı: `https://tahtapilot-edge.taylansoylu.workers.dev` → `TP_ORIGIN=https://tahtapilot.taylansoylu.tech`. Ayrıntı Günlük'te.
@@ -91,6 +94,14 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-10-29 — 1.16 tamamlandı (ChatGPT/Talvora)
+- D11 onaylı hedef JSON'u ve sıkı `ParseTargets` sınırları korundu; `1m.pdf`, `10m.pdf`, `50m.pdf`, `3m.jpg` için deterministik SHA-256, Range ve ayrı 12/dk IP sınırlaması; raporda 5 yeni indirme kontrolü eklendi.
+- `system.content` çevrimdışı LibreOffice/GStreamer; `system.media` WebKit codec sonuçları. `internal/fieldtests/probe.go` mevcut ağ ölçümüne bağlamak için zorunlu destek değişikliği; `diagnosis` değişmedi.
+- Önce kırmızı, sonra sunucu blob 4/4, içerik/Office 5/5, saha raporu 4/4; Go race ve Linux vet geçti.
+- `TahtaPilot Sahne_0.0.3_amd64.deb` (10,96 MiB) üretildi; izole X11/WebKit kurulum ve tek rapor paket testi 1/1 geçti; `cargo check --features field-tests` ve tam kalite kapısı `Hepsi geçti.`
+- Docker ETAP 23: Word 2 sayfa, PowerPoint 3 sayfa PDF'e dönüştü; H.264/VP9/MP3 çözüldü. Gerçek ETAP kanıtı değildir, `[~]` bekliyor.
+- Claude yayınlayacağı 0.0.3 paketini ve sunucu dağıtımını takip edecek; ajan paket yayımlamadı, VPS'e dokunmadı.
 
 ### 2026-10-29 — Denetim 2026-10-29-09 (Claude): 1.15 temiz, P-7, D11, araç reddi kuralı
 - 1.15 karta uygun (tema seçimi, logo doğrulaması, bilinmeyen alan düşürme, GIF olduğu gibi, adlı testler); tam kapı ve paket testi Claude'da geçti. Görsel kontrol bileşenler 1.7c/1.8d/1.11'de yerleşince yapılacak.

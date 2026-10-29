@@ -9,7 +9,7 @@ const output = process.env.TP_FIELD_PACKAGE_DIR ?? join(root, 'tools/etap-spike/
 interface NativeReport {
   purpose: string
   tests: {
-    system: { data: { os: string; arch: string; windowSnapshot: { windows: unknown[] } } }
+    system: { data: { os: string; arch: string; windowSnapshot: { windows: unknown[] }; content: { libreoffice: string | null; office: { file: string; state: string; pages: number }[]; media: { file: string; state: string }[] }; media: { mp4: string; webm: string; mp3: string } } }
     network: { state: string; data: { endpoints: unknown[] } }
     pdf: { data: { pages: number; samples: unknown[]; summary: { count: number; max: number; belowTarget: boolean }; sha256: string } }
     windows: { state: string }
@@ -19,7 +19,7 @@ interface NativeReport {
 it('installs the single package, runs actual unprivileged X11/WebKit and saves one report without desktop configuration', () => {
   const serverKey = readFileSync(join(root, 'packaging/server-pubkey.txt'), 'utf8').split(/\r?\n/).map((line) => line.trim()).find((line) => line && !line.startsWith('#'))
   expect(serverKey).toMatch(/^[A-Za-z0-9_-]{43}$/)
-  const packages = readdirSync(output).filter((file) => file.endsWith('_0.0.2_amd64.deb'))
+  const packages = readdirSync(output).filter((file) => file.endsWith('_0.0.3_amd64.deb'))
   expect(packages).toHaveLength(1)
   const file = packages[0]!
   const hash = createHash('sha256').update(readFileSync(join(output, file))).digest('hex')
@@ -37,7 +37,7 @@ it('installs the single package, runs actual unprivileged X11/WebKit and saves o
       ! grep -q 'not found' /out/ldd.log
       tp_helper=$(find /usr/lib -path '*/field-tests/tp-netprobe' -type f)
       test -x "$tp_helper"
-      "$tp_helper" -system > /out/system-package-check.json
+      "$tp_helper" -system -content "$(dirname "$tp_helper")/content" > /out/system-package-check.json
       grep -R -q 'Name=TahtaPilot Saha Testleri' /usr/share/applications
       test ! -f /home/fieldtester/.config/user-dirs.dirs
       test ! -d /home/fieldtester/Desktop
@@ -57,6 +57,9 @@ it('installs the single package, runs actual unprivileged X11/WebKit and saves o
     expect(report.tests.system.data.os).toBe('linux')
     expect(report.tests.system.data.arch).toBe('amd64')
     expect(report.tests.system.data.windowSnapshot.windows).toHaveLength(3)
+    expect(report.tests.system.data.content.office.map((item) => item.file)).toEqual(['ornek.docx', 'ornek.pptx'])
+    expect(report.tests.system.data.content.media.map((item) => item.file)).toEqual(['ornek-h264.mp4', 'ornek-vp9.webm', 'ornek.mp3'])
+    expect(report.tests.system.data.media).toMatchObject({ mp4: expect.any(String), webm: expect.any(String), mp3: expect.any(String) })
     expect(report.tests.network.state).not.toBe('running')
     expect(report.tests.network.data.endpoints.length).toBeGreaterThan(0)
     expect(report.tests.pdf.data.pages).toBe(20)

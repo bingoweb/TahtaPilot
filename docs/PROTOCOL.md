@@ -145,6 +145,14 @@ Tahta hizmeti çalışan en iyi taşıyıcıyı seçer; WSS koparsa long-poll'a 
 - **Eşzamanlılık:** `Receive` çağrıları sıralıdır; `Send` bekleyen bir poll'u beklemez (denetim 2026-10-28, D5), yani kabuk çıktısı sunucu bekletme süresi kadar gecikmez. Tahta yanıtı paketle gelen sunucu Ed25519 açık anahtarıyla doğrulamadan kullanmaz. Diğer 4xx/5xx hata gövdelerine güvenmez. Tüm yanıtlar `Cache-Control: no-store` taşır.
 - **Dayanıklılık:** Tahta imleci `<StateDir>/poll_cursor.json` içinde atomik ve 0600 izinli tutar; teslim edilen parti sonraki `Receive` öncesinde kalıcılaştırılır. Bozuk/negatif imleç 0'a çekilir ve tek uyarı yazılır. MEB 503 yanıtı kalıcı hata sayılmaz: çağıran 1–30 sn üstel ±%20 jitter gecikmesi uygular; üç ardışık hatadan sonra `EndpointSelector.Skip` sıradaki sağlıklı adrese geçer. Yol sabittir; ek rasgele yol veya query kullanılmaz.
 
+### 7.2 İçerik indirme saha ölçümü (Adım 1.16)
+
+- `GET /v1/probe/blob/{name}` yalnız `1m.pdf` (1 MiB), `10m.pdf` (10 MiB), `50m.pdf` (50 MiB) ve `3m.jpg` (3 MiB) adlarını kabul eder; diğerleri 404 `not_found` döner. Bunlar ders dosyaları değil, belirlenimli ağ ölçüm gövdeleridir.
+- Gövde 32 baytlık `SHA-256(name + "\n" + uint64be(blokSırası))` bloklarından oluşur ve istenen boyuta kesilir. PDF başında `%PDF-1.7\n`, JPEG başında `FF D8 FF E0` bulunur. Türler sırasıyla `application/pdf` ve `image/jpeg` olarak bildirilir; tür gizlenmez.
+- `Cache-Control: no-store`, tam gövdenin SHA-256 değerini taşıyan `X-TP-SHA256`, byte-range için `206 Content-Range` ve doğru içerik uzunluğu kullanılır. Hız sınırı kayıt işleminden ayrıdır: `CF-Connecting-IP` başına dakikada 12, aşımda 429 `rate_limited` ve `Retry-After: 60`.
+- Saha raporunda kontroller sırasıyla `blob1m`, `jpg3m`, `blob10m`, `blob50m` ve `range` (10 MiB dosyanın 5 MiB sonrası) olarak görünür. İndirme başına 180 sn sınır; 503'te 2 sn arayla en çok üç deneme; SHA uyuşmazlığı `sha_mismatch`, zaman aşımı `timeout`. Hız MB/s cinsinden iki ondalıkla kaydedilir. Mevcut `diagnosis` hesabı değişmez.
+- Aynı saha uygulamasının `system.content` alanı çevrimdışı LibreOffice Word/PowerPoint → PDF ve GStreamer video/ses ölçümlerini; `system.media` alanı WebKit codec desteğini raporlar. Bu ölçüm erişim engelini aşmak veya içerik gönderme yöntemi seçmek için kullanılmaz.
+
 ## 8. IPC: `tahtapilotd` ↔ Sahne kabuğu
 
 - Unix soket: `/run/tahtapilot/sahne.sock` (geliştirmede `TP_IPC_SOCKET`).

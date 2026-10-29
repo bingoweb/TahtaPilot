@@ -22,6 +22,7 @@ Kurulum sistemin paket yükleyicisinde yapılır; uygulama çalışırken yönet
   - `targets.json` → `compare` içindeki Cloudflare adresleri (`/healthz` veya `/cdn-cgi/trace`) her zaman bir kez ölçülür.
   - Sonunda otomatik bir **ağ teşhisi** kodu üretilir (ör. `hostname_blocked`, `domain_blocked`, `origin_unreachable`, `ok_browser_ua_only`) ve raporda Türkçe tek satırla gösterilir. Tüm ağ işi en çok 8 dakikadır; gelen port açılmaz.
 - **PDF:** hazır metin + mevcut uygulama ikonundan üretilen 20 sayfalık standart örnek; yerel worker/font/CMap/decoder kaynakları; 19 geçiş, tüm süreler, en uzun/p95, PDF kimliği ve SHA-256, çizim alanı ve renderer sürümü. İlk açılış/ilk sayfa dışlanır. Her geçiş `< 300 ms` olmalıdır; tam 300 geçmez. Wasm kapalıdır. PDF'nin standart örnek olduğu raporda belirtilir.
+- **İçerik (0.0.3):** iki TahtaPilot uç noktasında 1/3/10/50 MiB tam indirme ve 5 MiB Range; HTTP durumları, SHA-256, aktarım hızı ve 503 tekrarları aynı ağ raporunda. Tahtanın gömülü Word/PowerPoint örneklerini LibreOffice ile PDF'e dönüştürmesi, gömülü MP4/WebM/MP3 dosyalarının GStreamer ile çözülmesi ve WebKit codec sonuçları `system` raporunda. MEB engeli aşılmaz; başarısızlıklar raporlanır.
 - **Pencere:** yerel görünürlük/üstte kalma/konum/boyut, sahneye ve alttaki pencereye ulaşan gerçek pointer olayları, görsel gözlem ve 5 saniyelik menü kapanışı. Fare veya eksik kanıt dokunmatik kabulü sayılmaz. İstisna (ADR 0008): ETAP'ın dokunuşu fare olarak ilettiği Decenta `S24-RPLP-OPSC28-C` tahtasında `trusted=true` olaylar, üstte/görünür sahne, geçen tutamaç ve `good` gözlem birlikte kabul edilir.
 
 Rapor, başarısız/eksik testleri de içerir. Hiçbir sonuç Kapı 0'ı kendiliğinden onaylamaz. Öğrenci verisi, PDF adı/içeriği, seri numarası, erişim anahtarı veya IP adresi rapora alınmaz.
@@ -50,9 +51,9 @@ docker run --rm --platform linux/amd64 --env TP_FIELD_TESTS=1 `
 
 Hazırlık betiği gerçek CGO'suz Linux/amd64 Go yardımcısını üretir. Debian derlemesi onu aynı pakete alır; Sahne'nin `field-tests` Cargo özelliği ve Vite saha bayrakları yalnız bu derlemede açılır. Standart üretim derlemesi test merkezi/PDF kodunu içermez. Mevcut stage/handle pencereleri aynı kalır; yalnız saha paketinde ayrı bir test merkezi penceresi görünür. Yardımcı kısa ömürlüdür, arka plan hizmeti veya yerel HTTP sunucusu değildir.
 
-Yayın: saha paketi `bingoweb/tahtapilot-releases`'e ön sürüm (`v0.0.x-saha`, dosya adı `tahtapilot-saha_<sürüm>_amd64.deb` + `.sha256`) olarak yüklenir; öğretmen oradan indirir. İlk yayın `v0.0.2-saha` (2026-10-29).
+Yayın: saha paketi `bingoweb/tahtapilot-releases`'e ön sürüm (`v0.0.x-saha`, dosya adı `tahtapilot-saha_<sürüm>_amd64.deb` + `.sha256`) olarak yüklenir; öğretmen oradan indirir. İlk yayın `v0.0.2-saha` (2026-10-29); 1.16 saha ölçümü sürümü `0.0.3` yalnız Claude tarafından yayımlanır.
 
-Çıktı: `dist/field-app/TahtaPilot Sahne_0.0.2_amd64.deb`, checksum ve derleme bilgileri. Öğretmene **yalnız bu uygulama** teslim edilir. Önceki 0.0.1 paketinin yerine güncellenir; aynı Debian paket adı/binary kullanılır, menü adı Saha Testleri'dir. Binary ve raporlar Git'e alınmaz.
+Çıktı: `dist/field-app/TahtaPilot Sahne_0.0.3_amd64.deb`, checksum ve derleme bilgileri. Öğretmene **yalnız bu uygulama** teslim edilir. Önceki 0.0.2 paketinin yerine güncellenir; aynı Debian paket adı/binary kullanılır, menü adı Saha Testleri'dir. Binary ve raporlar Git'e alınmaz.
 
 ## Geliştirici: doğrulama ve yeni testler
 

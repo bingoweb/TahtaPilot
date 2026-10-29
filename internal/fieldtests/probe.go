@@ -5,8 +5,10 @@ import (
 	"context"
 	"crypto/rand"
 	"crypto/sha1" // RFC 6455 handshake only, not a security primitive.
+	"crypto/sha256"
 	"crypto/tls"
 	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -186,6 +188,10 @@ func MeasureNetwork(ctx context.Context, targets Targets) Network {
 			c.Variant = ws.name
 			endpoint.Checks = append(endpoint.Checks, c)
 		}
+		contentTransport := http1Transport(http.DefaultTransport.(*http.Transport))
+		contentClient := &http.Client{Transport: contentTransport, CheckRedirect: noRedirect}
+		endpoint.Checks = append(endpoint.Checks, MeasureContentChecks(ctx, contentClient, address)...)
+		contentTransport.CloseIdleConnections()
 		out.Endpoints = append(out.Endpoints, endpoint)
 	}
 	// Comparison runs even when the product target fails: that is when it matters.
@@ -627,4 +633,121 @@ func measureWebSocket(ctx context.Context, client *http.Client, address string) 
 		}
 	}
 	return row("websocket", "warning", "ws_failed", start)
+}
+
+type contentTransfer struct {
+	name       string
+	file       string
+	size       int64
+	rangeStart int64
+}
+
+var contentTransfers = []contentTransfer{
+	{name: "blob1m", file: "1m.pdf", size: 1 << 20},
+	{name: "jpg3m", file: "3m.jpg", size: 3 << 20},
+	{name: "blob10m", file: "10m.pdf", size: 10 << 20},
+	{name: "blob50m", file: "50m.pdf", size: 50 << 20},
+	{name: "range", file: "10m.pdf", size: 5 << 20, rangeStart: 5 << 20},
+}
+
+// MeasureContentChecks shares a keep-alive client for this endpoint's files.
+func MeasureContentChecks(ctx context.Context, client *http.Client, address string) []Check {
+	checks := make([]Check, 0, len(contentTransfers))
+	var full10Digest string
+	for _, transfer := range contentTransfers {
+		check, digest := measureContentTransfer(ctx, client, strings.TrimSuffix(address, "/"), transfer, full10Digest)
+		checks = append(checks, check)
+		if transfer.name == "blob10m" && check.State == "passed" {
+			full10Digest = digest
+		}
+	}
+	return checks
+}
+
+func measureContentTransfer(ctx context.Context, client *http.Client, address string, transfer contentTransfer, fullDigest string) (Check, string) {
+	started := time.Now()
+	check := row(transfer.name, "failed", "http_failed", started)
+	for attempt := 1; attempt <= 3; attempt++ {
+		check.Attempt = attempt
+		if attempt > 1 {
+			select {
+			case <-ctx.Done():
+				check.Code = "timeout"
+				check.ElapsedMS = float64(time.Since(started).Microseconds()) / 1000
+				return check, ""
+			case <-time.After(2 * time.Second):
+			}
+		}
+		transferStart := time.Now()
+		requestCtx, cancel := context.WithTimeout(ctx, 180*time.Second)
+		req, err := http.NewRequestWithContext(requestCtx, http.MethodGet, address+"/v1/probe/blob/"+transfer.file, nil)
+		if err == nil && transfer.rangeStart > 0 {
+			req.Header.Set("Range", fmt.Sprintf("bytes=%d-", transfer.rangeStart))
+		}
+		var res *http.Response
+		if err == nil {
+			res, err = client.Do(req)
+		}
+		check.ElapsedMS = float64(time.Since(started).Microseconds()) / 1000
+		if err != nil {
+			check.Code = "http_failed"
+			var netErr net.Error
+			if errors.Is(err, context.DeadlineExceeded) || errors.As(err, &netErr) && netErr.Timeout() {
+				check.Code = "timeout"
+			}
+			cancel()
+			return check, ""
+		}
+		check.HTTPStatus = res.StatusCode
+		wantStatus := http.StatusOK
+		if transfer.rangeStart != 0 {
+			wantStatus = http.StatusPartialContent
+		}
+		if res.StatusCode != wantStatus {
+			body, _ := io.ReadAll(io.LimitReader(res.Body, 16*1024))
+			if res.StatusCode == http.StatusServiceUnavailable {
+				check.Response = describeResponse(res.Header, body)
+			}
+			res.Body.Close()
+			cancel()
+			if res.StatusCode == http.StatusServiceUnavailable && attempt < 3 {
+				continue
+			}
+			return check, ""
+		}
+		hash := sha256.New()
+		bytesRead, readErr := io.Copy(hash, io.LimitReader(res.Body, transfer.size+1))
+		res.Body.Close()
+		cancel()
+		check.ElapsedMS = float64(time.Since(started).Microseconds()) / 1000
+		if readErr != nil {
+			check.Code = "http_failed"
+			if errors.Is(readErr, context.DeadlineExceeded) || ctx.Err() != nil {
+				check.Code = "timeout"
+			}
+			return check, ""
+		}
+		if bytesRead != transfer.size {
+			return check, ""
+		}
+		responseDigest := res.Header.Get("X-TP-SHA256")
+		if transfer.rangeStart == 0 && responseDigest != hex.EncodeToString(hash.Sum(nil)) {
+			check.Code = "sha_mismatch"
+			return check, ""
+		}
+		if transfer.rangeStart > 0 {
+			wantRange := fmt.Sprintf("bytes %d-%d/%d", transfer.rangeStart, (10<<20)-1, 10<<20)
+			if res.Header.Get("Content-Range") != wantRange || fullDigest == "" || responseDigest != fullDigest {
+				return check, ""
+			}
+		}
+		seconds := time.Since(transferStart).Seconds()
+		if seconds <= 0 {
+			seconds = 0.000001
+		}
+		check.State, check.Code = "passed", "ok"
+		check.Detail = fmt.Sprintf("%.2f MB/s", float64(bytesRead)/1_000_000/seconds)
+		return check, responseDigest
+	}
+	return check, ""
 }

@@ -61,10 +61,14 @@ cd "$tp_work"
 pnpm install --frozen-lockfile
 tp_bundle_version=0.0.0
 if [[ "${TP_FIELD_TESTS:-0}" == 1 ]]; then
-  tp_bundle_version=0.0.2
+  tp_bundle_version=0.0.3
   export VITE_ETAP_SPIKE=1
   export VITE_FIELD_TESTS=1
   node tools/etap-spike/saha/prepare.mjs config
+  mkdir -p apps/sahne/src-tauri/field-resources/content
+  for tp_fixture in ornek.docx ornek.pptx ornek-h264.mp4 ornek-vp9.webm ornek.mp3; do
+    install -m 644 "$tp_source/tools/etap-spike/fixtures/content/$tp_fixture" "apps/sahne/src-tauri/field-resources/content/$tp_fixture"
+  done
   install -m 755 "$tp_source/tools/etap-spike/dist/field-tests/tp-netprobe" apps/sahne/src-tauri/field-resources/tp-netprobe
   pnpm --filter @tahtapilot/sahne tauri build --bundles deb --features field-tests --config src-tauri/field-resources/tauri.saha.json -- --locked
 else

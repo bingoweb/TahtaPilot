@@ -1,15 +1,15 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-10-29T17:51:31.312Z",
-  "scope": "P-7: proposal only, validated URL target contract conflict",
+  "verifiedAtUtc": "2026-10-29T18:19:16.139Z",
+  "scope": "1.16: Go net/http ServeContent Range and io.ReadSeeker, bounded offline command execution",
   "libraries": [
     {
       "libraryId": "/golang/go",
-      "verified": "2026-10-29 P-7: Context7 checked Go net/url.Parse URL parsing and strict hostname semantics in Go 1.27.3; the repository's four-comparison and two-path limits were directly verified in internal/fieldtests/probe.go. Sources: https://github.com/golang/go/blob/go1.27.3/src/cmd/go/testdata/script/bug.txt and https://github.com/golang/go/blob/go1.27.3/doc/godebug.md"
+      "verified": "2026-10-29 1.16: Context7 checked Go 1.27.3 net/http.ServeContent range support and io.ReadSeeker, plus os/exec.CommandContext; verified examples in Go official source docs. Sources: https://github.com/golang/go/blob/go1.27.3/doc/godebug.md and https://github.com/golang/go/blob/go1.27.3/api/go1.txt"
     }
   ],
   "vendorSources": [
-    "2026-10-29 P-7: Go net/url.Parse example https://github.com/golang/go/blob/go1.27.3/src/cmd/go/testdata/script/bug.txt",
-    "2026-10-29 P-7: Go URL parsing strictness https://github.com/golang/go/blob/go1.27.3/doc/godebug.md"
+    "2026-10-29 1.16: ServeContent range semantics https://github.com/golang/go/blob/go1.27.3/doc/godebug.md",
+    "2026-10-29 1.16: io.ReadSeeker support https://github.com/golang/go/blob/go1.27.3/api/go1.txt"
   ]
 }
