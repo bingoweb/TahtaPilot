@@ -186,6 +186,8 @@
 
 ## Günlük
 
+### 2026-10-31 — Claude: live server read access checked (user approved SSH)
+- Read-only over SSH: server `0.082` healthy and updating itself; release webhook arrives (`update hook … v0.082`); `TP_UPDATE_HOOK_SECRET` set, `TP_GITHUB_STATUS_TOKEN` not set (no `tahta/<name>` commit status yet — optional, Claude reads reports directly). `sqlite3` present: `boards` 0, `board_reports` 0, devices 0 — the production database is clean before Monday. Journal readable, so D52/D54 `field` lines can be collected after the test.
 ### 2026-10-31 — Audit 2026-10-31-15 (Claude): remote test cycle, D54–D55
 - End-to-end check in the container with the real server and daemon binaries (open enrollment, poll hold 5 s, fake shell sending `hello`): the board enrolled, the self-test ran and the report was stored in `board_reports` (version, server, shell, Office passed; media failed only because the container has no GStreamer). Delivery works.
 - Gaps for testing from home: delivery gives up after 10 attempts; no way to repeat a test without a release; the report is only in the database → D54 (Monday-critical). The stage itself never opens content in the self-test → D55 (after D42).
