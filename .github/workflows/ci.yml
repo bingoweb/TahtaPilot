@@ -208,3 +208,69 @@ jobs:
             "dist/packages/tahtapilot_${TP_VERSION}_amd64.deb" \
             dist/packages/manifest.json \
             dist/packages/manifest.json.sig
+  release-page:
+    name: Public release page
+    needs: release
+    if: github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Check release page credentials
+        id: credentials
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.TP_RELEASES_TOKEN }}
+        run: |
+          if [[ -z "$GH_TOKEN" ]]; then
+            echo "::notice::release secrets not configured"
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Render and publish the public page
+        if: steps.credentials.outputs.enabled == 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.TP_RELEASES_TOKEN }}
+        run: |
+          set -euo pipefail
+          latest=none
+          published=$(date -u +%F)
+          if release_json=$(gh release view --repo bingoweb/tahtapilot-releases --json tagName,publishedAt 2>/dev/null); then
+            tag=$(jq -r '.tagName' <<< "$release_json")
+            if [[ ! "$tag" =~ ^v[0-9]+\.[0-9]{3}$ ]]; then
+              echo "Invalid latest release tag" >&2
+              exit 1
+            fi
+            latest="${tag#v}"
+            published=$(jq -r '.publishedAt | split("T")[0]' <<< "$release_json")
+          fi
+          go run ./cmd/tp-release page \
+            -template docs/release-page/README.md \
+            -changelog docs/release-page/CHANGELOG.md \
+            -latest "$latest" -date "$published" \
+            -out "$RUNNER_TEMP/tp-page.md"
+
+          gh auth setup-git --hostname github.com
+          gh repo clone https://github.com/bingoweb/tahtapilot-releases.git "$RUNNER_TEMP/tahtapilot-releases" -- --depth=1
+          target="$RUNNER_TEMP/tahtapilot-releases"
+          cp "$RUNNER_TEMP/tp-page.md" "$target/README.md"
+          cp docs/release-page/LICENSE.md "$target/LICENSE.md"
+          mkdir -p "$target/assets"
+          cp -R docs/release-page/assets/. "$target/assets/"
+          git -C "$target" add -- README.md LICENSE.md assets/
+          if git -C "$target" diff --cached --quiet; then
+            exit 0
+          fi
+          git -C "$target" -c user.name="TahtaPilot" \
+            -c user.email="6751394+bingoweb@users.noreply.github.com" \
+            commit -m "Sayfa güncellendi" -m "Kaynak: ${GITHUB_SHA:0:7}"
+          git -C "$target" push origin HEAD

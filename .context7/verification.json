@@ -1,25 +1,25 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-10-30T12:08:10Z",
-  "scope": "1.18: Ed25519 signed releases, GitHub Actions queued publisher, and Range-capable server mirror",
+  "verifiedAtUtc": "2026-10-30T12:42:35Z",
+  "scope": "1.18b: Go page renderer, latest GitHub release metadata, and dependent page publication job",
   "libraries": [
     {
       "libraryId": "/golang/go",
-      "verified": "2026-10-30 1.18: Context7 checked crypto/ed25519.GenerateKey, NewKeyFromSeed, Sign and Verify and net/http.ServeContent Range/Content-Range support for a seekable file. https://github.com/golang/go/blob/master/src/crypto/ed25519/ed25519.go https://github.com/golang/go/blob/master/src/net/http/fs.go"
+      "verified": "2026-10-30 1.18b: Context7 checked time.Parse DateOnly layout and conversion from UTF-8 strings to []rune for Unicode-safe 160-character history rows. https://github.com/golang/go/blob/master/src/time/format.go https://github.com/golang/go/blob/master/doc/go_spec.html"
     },
     {
       "libraryId": "/websites/github_en_actions",
-      "verified": "2026-10-30 1.18: Context7 checked concurrency queue:max with cancel-in-progress:false, including its documented 100-pending limit and the default queue:single pending cancellation. https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/control-workflow-concurrency"
+      "verified": "2026-10-30 1.18b: Context7 checked jobs.needs ordering and dependent-job success rules. https://docs.github.com/en/actions/how-tos/write-workflows/choose-what-workflows-do/use-jobs"
     },
     {
       "libraryId": "/websites/cli_github_manual",
-      "verified": "2026-10-30 1.18: Context7 checked gh release list --limit --json and gh release create --latest --title --notes-file with assets. https://cli.github.com/manual/gh_release_list https://cli.github.com/manual/gh_release_create"
+      "verified": "2026-10-30 1.18b: Context7 checked gh release view default latest and tagName/publishedAt JSON, gh repo clone and gh auth setup-git. https://cli.github.com/manual/gh_release_view https://cli.github.com/manual/gh_repo_clone https://cli.github.com/manual/gh_auth_setup-git"
     }
   ],
   "vendorSources": [
-    "2026-10-30 1.18: Go Ed25519 seed/signature APIs https://github.com/golang/go/blob/master/src/crypto/ed25519/ed25519.go",
-    "2026-10-30 1.18: Go ServeContent supports byte-range requests https://github.com/golang/go/blob/master/src/net/http/fs.go",
-    "2026-10-30 1.18: GitHub Actions queue:max and its 100-pending cap https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/control-workflow-concurrency",
-    "2026-10-30 1.18: GitHub CLI release list and create flags https://cli.github.com/manual/gh_release_list https://cli.github.com/manual/gh_release_create"
+    "2026-10-30 1.18b: Go date parsing and string/rune conversion https://github.com/golang/go/blob/master/src/time/format.go https://github.com/golang/go/blob/master/doc/go_spec.html",
+    "2026-10-30 1.18b: GitHub Actions dependent jobs https://docs.github.com/en/actions/how-tos/write-workflows/choose-what-workflows-do/use-jobs",
+    "2026-10-30 1.18b: GitHub CLI latest release fields https://cli.github.com/manual/gh_release_view",
+    "2026-10-30 1.18b: GitHub CLI clone and git credential helper https://cli.github.com/manual/gh_repo_clone https://cli.github.com/manual/gh_auth_setup-git"
   ]
 }

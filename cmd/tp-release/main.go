@@ -39,7 +39,7 @@ func main() {
 
 func runCommand(args []string, getenv func(string) string, stdout io.Writer, now func() time.Time) error {
 	if len(args) == 0 {
-		return errors.New("expected keygen, next-version or sign")
+		return errors.New("expected keygen, next-version, sign or page")
 	}
 	flags := flag.NewFlagSet(args[0], flag.ContinueOnError)
 	flags.SetOutput(io.Discard)
@@ -72,6 +72,20 @@ func runCommand(args []string, getenv func(string) string, stdout io.Writer, now
 		}
 		_, err = fmt.Fprintln(stdout, next)
 		return err
+	case "page":
+		template := flags.String("template", "", "page template")
+		changelog := flags.String("changelog", "", "release changelog")
+		latest := flags.String("latest", "", "latest release or none")
+		date := flags.String("date", "", "release date (YYYY-MM-DD)")
+		out := flags.String("out", "", "rendered page")
+		if err := flags.Parse(args[1:]); err != nil {
+			return err
+		}
+		if flags.NArg() != 0 || *template == "" || *changelog == "" || *latest == "" ||
+			*date == "" || *out == "" {
+			return errors.New("page requires template, changelog, latest, date and output")
+		}
+		return writeReleasePage(*template, *changelog, *latest, *date, *out)
 	case "sign":
 		keyEnv := flags.String("key-env", "", "environment variable with private seed")
 		deb := flags.String("deb", "", "Debian package")

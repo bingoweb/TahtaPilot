@@ -65,7 +65,7 @@
 - [x] **D30** — Updater: `Acquire::Retries=3` on every apt call; a verified package survives an install failure and the next round reuses it. Four red/green acceptance cases, Go race, Linux vet and full gate passed.
 - [x] **1.13** — Single Pardus `.deb` with updater, dependencies and theme; both `0.0.0-dev` and `0.023` builds and clean Pardus `SMOKE OK` installs passed. Full gate passed. **[~] Real ETAP field verification pending.**
 - [x] **1.18** — Signed release publisher, `A.BBB` versions, one-channel GitHub Actions release job, and cached HTTP Range mirror. Acceptance tests, Go race, Linux vet and full gate passed; secrets/live boards [~].
-- [ ] **1.18b** — The public release page updates itself (latest version, release history from Claude's Turkish changelog).
+- [x] **1.18b** — Public release page renderer and automated README/LICENSE/assets sync added; three acceptance tests, Go race, Bash syntax and full gate passed. **[~] First real GitHub page sync pending Claude.**
 - [ ] **1.19** — Board self-test and its result as a GitHub commit status (remote testing, ADR 0010).
 - [ ] **1.20** — The server updates itself from signed releases, phone app included (VPS timer, health check, rollback).
 - [ ] **1.10b** — Phone: device key and CloudLink.
@@ -86,6 +86,8 @@
 - ⛔ **Kapı 1** — first school delivery (connection + content sending); the next phase does not start without the user's approval.
 
 ## Kullanıcı kuyruğu (ajan yapamaz; ajan hazırlar ve hatırlatır)
+
+- [~] **1.18b page** — After TP_RELEASES_TOKEN is configured, Claude verifies the first public README/LICENSE/assets publication on bingoweb/tahtapilot-releases and that a changed page creates exactly one source-referenced commit.
 
 - [ ] **1.16 sunucu dağıtımı** — `GET /v1/probe/blob/{name}` güncellemesini Claude ya da kullanıcı mevcut TahtaPilot sunucusuna dağıtır; ajan VPS/Cloudflare ayarlarına dokunmaz.
 - [~] **1.16 saha** — Claude `v0.0.3-saha` paketini yayımladıktan sonra yeniden üretilen saha uygulaması gerçek Pardus ETAP tahtada çalıştırılır; tek rapor Claude'a verilir.
@@ -130,6 +132,13 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-10-30 — 1.18b: automatic public release page
+- Added tp-release page: only LATEST/HISTORY markers change; Turkish dates, the 10 newest releases and Unicode-safe 160-character notes; empty sources retain the template.
+- Added release-page after the release job: read the latest tag/date, render, copy README/LICENSE/assets and commit only when changed; missing credentials emit a notice.
+- Three acceptance tests failed first and then passed; Go race and Bash syntax checks of 11 workflow blocks passed.
+- Full gate passed with the final line "Hepsi geçti."; first live GitHub page sync remains [~] for Claude.
+- Self-review — cosmetics: other markers and layout unchanged; usability: page updates without manual steps; Turkish: prescribed copy and month names exact; correctness/security: token not printed and unrelated release files retained.
 
 ### 2026-10-30 — 1.18: signed continuous releases and server mirror
 - Added `tp-release` keygen, ADR 0010 version selection and a signed manifest exactly accepted by the 1.17 verifier. The seed is only written to a private 0600 file; CI reads it only from the environment.
