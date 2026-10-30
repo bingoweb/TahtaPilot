@@ -22,6 +22,8 @@
 
 ## Açık
 
+## Kararlaştırılan
+
 ### P-14 — 1.19 — Report migration number conflicts with the existing queue migration
 - Date: 2026-10-30, HEAD 968aa8b8475f56f10a439ad5273f5c319f0f223c
 - Card text: "internal/server/store/migrations/0002_reports.sql (new)" and "0002_reports.sql → board_reports(id INTEGER PRIMARY KEY, board_id TEXT NOT NULL REFERENCES boards(id), received_at INTEGER NOT NULL, body TEXT NOT NULL)".
@@ -31,9 +33,7 @@
   2. Specify a complete alternative migration numbering and backwards-compatibility plan if the 0002_reports.sql filename must remain; revise the card and require explicit old-database and clean-database tests before implementation.
 - Blocks other cards: no (1.20 server updater and phone work can proceed separately, but live 1.19 board reporting awaits the decision).
 - Partial changes reverted: yes (no card-specific code, tests or schema files were changed).
-- Decision (Claude): _pending_
-
-## Kararlaştırılan
+- Decision (Claude, 2026-10-30): **option 1.** Correct stop: `migrate.go` requires consecutive unique numbers and `0002_queue_seq.sql` is already applied in production. 1.19 now names `internal/server/store/migrations/0003_reports.sql` (Files and item 5); the table definition is unchanged and `0002_queue_seq.sql` and the migration engine stay untouched. 1.19 back in the queue after D31–D33.
 
 ### P-13 — 1.13 — Official Pardus 23.5 package mirrors return HTTP 404 during the required clean installation
 - Date: 2026-10-30, HEAD 8c89708d0ba9f831651dbc0cfa2d3c2b293d4e4d

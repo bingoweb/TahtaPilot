@@ -66,7 +66,10 @@
 - [x] **1.13** — Single Pardus `.deb` with updater, dependencies and theme; both `0.0.0-dev` and `0.023` builds and clean Pardus `SMOKE OK` installs passed. Full gate passed. **[~] Real ETAP field verification pending.**
 - [x] **1.18** — Signed release publisher, `A.BBB` versions, one-channel GitHub Actions release job, and cached HTTP Range mirror. Acceptance tests, Go race, Linux vet and full gate passed; secrets/live boards [~].
 - [x] **1.18b** — Public release page renderer and automated README/LICENSE/assets sync added; three acceptance tests, Go race, Bash syntax and full gate passed. **[~] First real GitHub page sync pending Claude.**
-- [?] **1.19** — Claude pending: P-14 (0002_reports.sql conflicts with existing 0002_queue_seq.sql; changing the migration filename requires a card decision).
+- [ ] **D31** — Server updater remembers a failed release (`state.json`) and does not install it again every two minutes.
+- [ ] **D32** — Release mirror: package downloads no longer block manifests and survive a disconnecting board; per-IP limit 600/min for a school behind one address.
+- [ ] **D33** — CI queues pending pushes (`queue: max`); the packaged systemd units get mode 0644.
+- [ ] **1.19** — Board self-test and its result as a GitHub commit status (remote testing, ADR 0010). P-14 decided: migration `0003_reports.sql`.
 - [x] **1.20** — Signed server and phone-web assets, VPS updater with atomic switch, health check, rollback, timer and hook signal; all tests and full gate passed. **[~] One-time VPS installation pending user/Claude.**
 - [ ] **1.10b** — Phone: device key and CloudLink.
 - [ ] **1.8d** — Phone: pairing screens.
@@ -114,10 +117,7 @@
 
 > Ajan kart dışında fark ettiği şeyleri buraya tek satırla yazar (dosya:satır + ne gördü); düzeltmez (AGENTS.md EXECUTION MANDATE kural 2). Claude denetimde işler ve siler.
 
-- `apps/kumanda/vite.config.ts:8`: Production phone build emitted a 541.21 kB JavaScript chunk warning (above Vite's default 500 kB threshold); splitting code is outside 1.20.
 
-- `.github/workflows/ci.yml:11`: Existing workflow-level concurrency still defaults to `queue: single`, which can cancel older pending code-push runs before the new release job; GitHub documents this behavior. The 1.18 card allows only a new job, so a top-level queue change needs Claude's decision.
-- `apps/sahne/src-tauri/tauri.conf.json:64`: Tauri bundles the four systemd unit files with executable permissions (0755); `systemd-analyze verify` passed but warned that their executable bits should be removed. Requires a separately approved packaging-mode decision.
 - `apps/sahne/src-tauri/Cargo.lock` (GitHub Dependabot #1): Rust `glib` runtime, **medium**, GHSA-wrw7-89jp-8q8g; açık uyarı için P-9 önerisi Claude'un kararını bekliyor (https://github.com/bingoweb/TahtaPilot/security/dependabot/1).
 
 ## Sabit bilgiler (kullanıcıdan)
@@ -135,6 +135,12 @@
 
 ## Günlük
 
+### 2026-10-30 — Audit 2026-10-30-07 (Claude): six cards checked; P-14 decided; D31–D33
+- Range `audit/2026-10-30-06..aea5955`, 6 commits. Remotes equal, tree clean, `audit.mjs` (12 "secret" hits are signing-key/token names in CI and tests, false positives), full `pnpm check` passed in the user session.
+- Rules: D30, 1.13, 1.18, 1.18b and 1.20 stay inside their cards; 1.13's `cmd/tahtapilotd/main.go` and 1.20's `.path` unit, manifest `web` field and hook wake file are supporting changes the cards themselves require. 1.19 was a correct stop (P-14), and taking 1.20 next was allowed. One commit per card, `Kanıt` lines within rule 11.
+- Bugs: the server updater reinstalls a release that just failed its health check every two minutes → D31. The mirror holds one lock for the whole package download and limits a school behind one address to 30 requests/min → D32. Workflow-level concurrency cancels pending pushes; units packaged 0755 → D33 (both were agent findings, now cards).
+- P-14 decided (option 1, `0003_reports.sql`). Kumanda's 541 kB chunk warning: no action until the phone interface card (1.11); finding removed.
+- Not yet verifiable: the release pipeline, the public page and the VPS updater only run after the GitHub secrets exist (User queue `1.18 GitHub`). Release page unchanged: still no release.
 ### 2026-10-30 — 1.20: signed server and phone releases
 - Added the Linux server updater: signed server/web assets, guarded extraction, atomic symlink, health check, rollback and three-version retention.
 - The release pipeline now builds server and phone assets; systemd timer/path, authenticated hook wake and one-time VPS instructions are ready.
