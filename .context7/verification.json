@@ -1,15 +1,15 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-10-30T19:49:14Z",
-  "scope": "1.12: Tauri v2 cross-window events and listener cleanup for stage and handle",
+  "verifiedAtUtc": "2026-10-30T20:03:00Z",
+  "scope": "2.1: Ajv JSON Schema 2020-12 oneOf and additionalProperties object validation",
   "libraries": [
     {
-      "libraryId": "/tauri-apps/tauri-docs",
-      "verified": "2026-10-30 1.12: Context7 confirmed Tauri v2 emit broadcasts to all listeners, emitTo targets one webview, and event.listen provides an unlisten function. Source: https://github.com/tauri-apps/tauri-docs/blob/v2/src/content/docs/start/migrate/from-tauri-1.mdx"
+      "libraryId": "/ajv-validator/ajv",
+      "verified": "2026-10-30 2.1: Context7 confirmed oneOf variants each need their own additionalProperties restriction, because properties from other subschemas are not considered. Source: https://github.com/ajv-validator/ajv/blob/master/docs/faq.md"
     }
   ],
   "vendorSources": [
-    "2026-10-30 1.12: Tauri v2 event targeting and emit-to behavior https://github.com/tauri-apps/tauri-docs/blob/v2/src/content/docs/start/migrate/from-tauri-1.mdx",
-    "2026-10-30 1.12: Tauri v2 JavaScript listener lifecycle https://github.com/tauri-apps/tauri-docs/blob/v2/src/content/docs/develop/_sections/frontend-listen.mdx"
+    "2026-10-30 2.1: Ajv JSON Schema FAQ documents oneOf sub-schema additionalProperties behavior https://github.com/ajv-validator/ajv/blob/master/docs/faq.md",
+    "2026-10-30 2.1: Ajv JSON Schema discriminated union examples use required fields in each oneOf branch https://github.com/ajv-validator/ajv/blob/master/docs/json-schema.md"
   ]
 }

@@ -67,10 +67,14 @@ Tam görüntü isteği. Kabuk bir `state` + `snapshot` ile yanıtlar.
 ```ts
 type BoardState = {
   rev: number
-  scene: { kind: 'idle' } | { kind: 'attention'; message: string }   // Faz 2: 'content'
+  scene: { kind: 'idle' } | { kind: 'attention'; message: string }
+    | { kind: 'content'; materialId: string; media: 'pdf'|'image'|'video'|'audio';
+        page: number; pageCount: number; zoom: 1|1.5|2|3; playing: boolean }
   overlays: { timer: TimerState | null }
   controller: { name: string; since: string } | null                 // lease sahibi (rozet)
   approval: { pairingId: string; deviceName: string } | null        // tahtada bekleyen eşleştirme onayı
+  incoming: { materialId: string; status: 'downloading'|'converting' } |
+    { materialId: string; status: 'failed'; reason: 'download'|'checksum'|'convert'|'unsupported' } | null
 }
 type TimerState =
   | { status: 'running'; durationMs: number; endsAt: number }        // epoch ms, tahta saati
@@ -79,6 +83,8 @@ type TimerState =
 ```
 
 Kalan süreyi alıcı kendi hesaplar (`endsAt - now`). Tahta her saniye durum yayınlamaz.
+
+İçerik sahnesinde `materialId` 22 karakterlik base64url'dir (16 bayt). `page` en az 1, `pageCount` 0…2000 (0: henüz bilinmiyor), `zoom` 1/1.5/2/3. `incoming` yalnız indirme/hazırlama/hata durumlarını gösterir; hata için `reason` zorunludur ve diğer durumlarda bulunmaz. Dosya adı, dosya yolu ve içerik hiçbir zaman durum modelinde bulunmaz. Sayaç içeriğin üzerinde çalışmaya devam eder.
 
 ## 4. Niyet tipleri
 
@@ -94,13 +100,21 @@ Kalan süreyi alıcı kendi hesaplar (`endsAt - now`). Tahta her saniye durum ya
 | `approval.decide` | `{ pairingId: string; accept: boolean }` | yalnız `board` | 1 |
 | `system.controller` | `{ name: string ≤ 40, since: ISO-8601 } \| { name: null }` | yalnız `system` | 1 |
 | `system.approval` | `{ pairingId: string; deviceName: string ≤ 40 } \| { pairingId: null }` | yalnız `system` | 1 |
-| `content.open` / `content.page` / `content.zoom` / `content.close` | §Faz 2'de tanımlanacak | | 2 |
+| `content.open` | `{materialId,media}` (medya: pdf/image/video/audio) | telefon/tahta | 2 |
+| `content.page` | `{delta:-1\|1}` veya `{to:1…pageCount}`; yalnız PDF, sayfa sayısı bilinmeli | telefon/tahta | 2 |
+| `content.zoom` | `{level:1\|1.5\|2\|3}`; PDF ve resim | telefon/tahta | 2 |
+| `content.play` / `content.pause` | `{}`; video ve ses, yinelenebilir | telefon/tahta | 2 |
+| `content.close` | `{}`; yalnız açık içerikte | telefon/tahta | 2 |
+| `content.pages` | `{count:1…2000}`; açık içerikte sayfa sayısını bildirir | yalnız `board` | 2 |
+| `content.link` | `{url:1…2048 karakter}`; yalnız HTTP/HTTPS, sahneyi boşaltır | telefon/tahta | 2 |
+| `system.material` | `{materialId,status:'downloading'\|'converting'}`, `{materialId,status:'failed',reason}` veya `{materialId,status:'ready',media}` | yalnız `system` | 2 |
+| `system.incoming` | `{materialId,ext,size:1…94371840,sha256:64 küçük hex}` | yalnız sunucu → daemon; reducer her kaynaktan reddeder | 2 |
 | `bag.next` | | | 2 |
 | `picker.draw`, `teams.score`, `board.blank` | | | 3 |
 
 Yeni tip eklemek: önce `contracts/schema/intents.schema.json`, sonra fixture, sonra `packages/protocol`, sonra reducer + test, sonra `internal/protocol` sabit listesi.
 
-Telefon kendi onayını veremez; `approval.decide` yalnız tahtadaki dokunuştur.
+Telefon kendi onayını veremez; `approval.decide` yalnız tahtadaki dokunuştur. `content.pages` yalnız tahtadan gelir; `system.material` yalnız daemon'un sistem kaynağından gelir. `system.incoming` yalnız daemon'a bildirimdir; kabuğa niyet olarak gönderilmez. `system.material` `ready` olduğunda içerik sahnesi kendiliğinden açılır ve `incoming` sıfırlanır. `content.link` dış tarayıcı açma yan etkisini 2.7 adımında kazanır.
 
 ## 5. Hata kodları
 

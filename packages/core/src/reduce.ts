@@ -9,13 +9,18 @@
 import {
   BOARD_ONLY,
   LIMITS,
+  MATERIAL_ID_PATTERN,
+  MEDIA,
   PAIRING_ID_PATTERN,
   SYSTEM_ONLY,
+  ZOOM_LEVELS,
   isIntentType,
   type BoardState,
   type ErrorCode,
   type IntentType,
+  type Media,
   type Origin,
+  type Scene,
 } from '@tahtapilot/protocol'
 
 export type ReduceContext = {
@@ -31,7 +36,7 @@ export type ReduceResult =
   | { ok: false; code: ErrorCode; message: string }
 
 export function initialState(): BoardState {
-  return { rev: 0, scene: { kind: 'idle' }, overlays: { timer: null }, controller: null, approval: null }
+  return { rev: 0, scene: { kind: 'idle' }, overlays: { timer: null }, controller: null, approval: null, incoming: null }
 }
 
 const reject = (code: ErrorCode, message: string): ReduceResult => ({ ok: false, code, message })
@@ -47,6 +52,14 @@ function isInt(x: unknown): x is number {
   return typeof x === 'number' && Number.isInteger(x)
 }
 
+const isMaterialId = (x: unknown): x is string =>
+  typeof x === 'string' && MATERIAL_ID_PATTERN.test(x)
+const isMedia = (x: unknown): x is Media => MEDIA.some((media) => media === x)
+
+function contentScene(materialId: string, media: Media): Scene {
+  return { kind: 'content', materialId, media, page: 1, pageCount: 0, zoom: 1, playing: false }
+}
+
 export function reduce(state: BoardState, type: string, args: unknown, ctx: ReduceContext): ReduceResult {
   if (!isIntentType(type)) return reject('unknown_type', `unknown intent type ${type}`)
   if (!isObj(args)) return reject('bad_args', 'args must be an object')
@@ -59,9 +72,105 @@ function apply(state: BoardState, type: IntentType, args: Record<string, unknown
   const timer = state.overlays.timer
 
   switch (type) {
+    case 'system.incoming':
+      return reject('forbidden', 'daemon only')
+
     case 'scene.idle': {
       if (!onlyKeys(args, [])) return reject('bad_args', 'scene.idle takes no args')
       return { ok: true, state: { ...state, scene: { kind: 'idle' } } }
+    }
+
+    case 'content.open': {
+      if (!onlyKeys(args, ['materialId', 'media']) || !isMaterialId(args.materialId) || !isMedia(args.media)) {
+        return reject('bad_args', 'invalid materialId or media')
+      }
+      return { ok: true, state: { ...state, scene: contentScene(args.materialId, args.media) } }
+    }
+
+    case 'content.page': {
+      const delta = Object.hasOwn(args, 'delta')
+      const to = Object.hasOwn(args, 'to')
+      if (delta === to || !onlyKeys(args, ['delta', 'to']) ||
+        (delta && args.delta !== -1 && args.delta !== 1) ||
+        (to && (!isInt(args.to) || args.to < 1))) {
+        return reject('bad_args', 'expected delta -1/1 or positive to')
+      }
+      if (state.scene.kind !== 'content' || state.scene.media !== 'pdf' || state.scene.pageCount === 0) {
+        return reject('invalid_state', 'pdf with pages required')
+      }
+      const page = to ? args.to as number : state.scene.page + (args.delta as number)
+      if (page < 1 || page > state.scene.pageCount) return reject('invalid_state', 'page out of range')
+      return { ok: true, state: { ...state, scene: { ...state.scene, page } } }
+    }
+
+    case 'content.zoom': {
+      if (!onlyKeys(args, ['level']) || !ZOOM_LEVELS.some((level) => level === args.level)) {
+        return reject('bad_args', 'unknown zoom level')
+      }
+      if (state.scene.kind !== 'content' || !['pdf', 'image'].includes(state.scene.media)) {
+        return reject('invalid_state', 'pdf or image required')
+      }
+      return { ok: true, state: { ...state, scene: { ...state.scene, zoom: args.level as 1 | 1.5 | 2 | 3 } } }
+    }
+
+    case 'content.play':
+    case 'content.pause': {
+      if (!onlyKeys(args, [])) return reject('bad_args', `${type} takes no args`)
+      if (state.scene.kind !== 'content' || !['video', 'audio'].includes(state.scene.media)) {
+        return reject('invalid_state', 'video or audio required')
+      }
+      return { ok: true, state: { ...state, scene: { ...state.scene, playing: type === 'content.play' } } }
+    }
+
+    case 'content.close': {
+      if (!onlyKeys(args, [])) return reject('bad_args', 'content.close takes no args')
+      if (state.scene.kind !== 'content') return reject('invalid_state', 'no content scene')
+      return { ok: true, state: { ...state, scene: { kind: 'idle' } } }
+    }
+
+    case 'content.pages': {
+      if (!onlyKeys(args, ['count']) || !isInt(args.count) ||
+        args.count < 1 || args.count > LIMITS.pageCountMax) return reject('bad_args', 'count out of range')
+      if (state.scene.kind !== 'content') return reject('invalid_state', 'no content scene')
+      return { ok: true, state: { ...state, scene: {
+        ...state.scene, pageCount: args.count, page: Math.min(state.scene.page, args.count),
+      } } }
+    }
+
+    case 'content.link': {
+      if (!onlyKeys(args, ['url']) || typeof args.url !== 'string' ||
+        args.url.length < 1 || args.url.length > LIMITS.urlMax) return reject('bad_args', 'invalid url')
+      try {
+        const url = new URL(args.url)
+        if (url.protocol !== 'http:' && url.protocol !== 'https:') return reject('bad_args', 'unsupported url scheme')
+      } catch {
+        return reject('bad_args', 'invalid url')
+      }
+      return { ok: true, state: { ...state, scene: { kind: 'idle' } } }
+    }
+
+    case 'system.material': {
+      if (!isMaterialId(args.materialId) || !onlyKeys(args, ['materialId', 'status', 'reason', 'media'])) {
+        return reject('bad_args', 'invalid material')
+      }
+      const materialId = args.materialId
+      if (args.status === 'downloading' || args.status === 'converting') {
+        if (args.reason !== undefined || args.media !== undefined) return reject('bad_args', 'unexpected fields')
+        return { ok: true, state: { ...state, incoming: { materialId, status: args.status } } }
+      }
+      if (args.status === 'failed') {
+        if (args.media !== undefined || !['download', 'checksum', 'convert', 'unsupported'].includes(args.reason as string)) {
+          return reject('bad_args', 'invalid failure reason')
+        }
+        return { ok: true, state: { ...state, incoming: {
+          materialId, status: 'failed', reason: args.reason as 'download' | 'checksum' | 'convert' | 'unsupported',
+        } } }
+      }
+      if (args.status === 'ready') {
+        if (args.reason !== undefined || !isMedia(args.media)) return reject('bad_args', 'invalid ready media')
+        return { ok: true, state: { ...state, incoming: null, scene: contentScene(materialId, args.media) } }
+      }
+      return reject('bad_args', 'unknown material status')
     }
 
     case 'attention.show': {

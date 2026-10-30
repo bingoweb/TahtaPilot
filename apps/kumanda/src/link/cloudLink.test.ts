@@ -48,6 +48,7 @@ const state: BoardState = {
   overlays: { timer: null },
   controller: null,
   approval: null,
+  incoming: null,
 }
 
 const flush = async () => {
@@ -148,6 +149,16 @@ describe('CloudLink', () => {
     socket.receive({ t: 'out', env: { v: 1, kind: 'state', rev: 7, patch: [] } })
     expect(observed.at(-1)?.rev).toBe(5)
     expect(findFrame(socket, 'sync')).toBeDefined()
+  })
+
+  it('accepts a content snapshot with file progress', async () => {
+    const link = new CloudLink('wss://example.test/ws')
+    const observed: BoardState[] = []
+    link.subscribe((value) => observed.push(value), () => {})
+    const socket = await makeReady()
+    const content = { ...state, scene: { kind: 'content', materialId: 'AAAAAAAAAAAAAAAAAAAAAA', media: 'image', page: 1, pageCount: 0, zoom: 1, playing: false }, incoming: { materialId: 'BBBBBBBBBBBBBBBBBBBBBB', status: 'downloading' } }
+    socket.receive({ t: 'out', env: { v: 1, kind: 'state', rev: 4, snapshot: content } })
+    expect(observed.at(-1)).toEqual(content)
   })
 
   it('maps board online/offline to link status', async () => {

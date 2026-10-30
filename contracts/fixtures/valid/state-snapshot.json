@@ -19,6 +19,7 @@
       "name": "Taylan'ın telefonu",
       "since": "2026-10-17T10:40:00Z"
     },
-    "approval": null
+    "approval": null,
+    "incoming": null
   }
 }

@@ -8,6 +8,7 @@ const saved: BoardState = {
   overlays: { timer: { status: 'running', durationMs: 60_000, endsAt: 1_900_000_000_000 } },
   controller: { name: 'Öğretmen', since: '2026-10-29T08:00:00Z' },
   approval: { pairingId: 'Qm9hcmRQYWlyaW5nMDAwMQ', deviceName: 'Ayşe' },
+  incoming: null,
 }
 const intent = { v: 1, kind: 'intent', id: 'abcdefghijklmnop', baseRev: 0, type: 'scene.idle', args: {} }
 
@@ -110,5 +111,24 @@ describe('ipcLink', () => {
       { rev: 1, scene: { kind: 'idle' }, overlays: { timer: null } },
       [],
     ]) expect(parseBoardState(bad)).toBeNull()
+  })
+  it('parseBoardState accepts content scene and incoming', () => {
+    const content = { ...saved, scene: {
+      kind: 'content', materialId: 'AAAAAAAAAAAAAAAAAAAAAA', media: 'pdf',
+      page: 2, pageCount: 20, zoom: 1.5, playing: false,
+    }, incoming: { materialId: 'BBBBBBBBBBBBBBBBBBBBBB', status: 'converting' } }
+    expect(parseBoardState(content)).toEqual(content)
+    const failed = { ...content, incoming: {
+      materialId: 'BBBBBBBBBBBBBBBBBBBBBB', status: 'failed', reason: 'checksum',
+    } }
+    expect(parseBoardState(failed)).toEqual(failed)
+    expect(parseBoardState({ ...content, incoming: null })).toEqual({ ...content, incoming: null })
+  })
+  it('parseBoardState rejects content with a bad materialId', () => {
+    const scene = { kind: 'content', materialId: 'bad', media: 'pdf', page: 1, pageCount: 0, zoom: 1, playing: false }
+    expect(parseBoardState({ ...saved, scene })).toBeNull()
+    expect(parseBoardState({ ...saved, incoming: { materialId: 'bad', status: 'downloading' } })).toBeNull()
+    expect(parseBoardState({ ...saved, incoming: { materialId: 'AAAAAAAAAAAAAAAAAAAAAA', status: 'failed' } })).toBeNull()
+    expect(parseBoardState({ ...saved, incoming: { materialId: 'AAAAAAAAAAAAAAAAAAAAAA', status: 'downloading', reason: 'download' } })).toBeNull()
   })
 })

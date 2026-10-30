@@ -85,7 +85,7 @@
 - [x] **1.12** — Stage handle, ordered tool menu, QR access, disconnect/forget confirmations and timer-ring scene logic; four red/green tests, stage production build and full gate passed. **[~] Visual review and real ETAP 23 readability pending (Claude/user).**
 - [C] **1.11v** — Claude: phone interface look (1.11 Design line, DESIGN.md §7.1, §7.3).
 - [C] **1.12v** — Claude: stage interface look (1.12 Design line, DESIGN.md §7.4, §7.7, §7.9).
-- [ ] **2.1** — Content contract (types, intents, `system.material`).
+- [x] **2.1** — Content scene, incoming progress/failure state, content intents and daemon-only notification contract; red/green tests, cross-language fixtures and full gate passed.
 - [ ] **2.2** — Server spool: upload ticket, de-duplication, type check.
 - [ ] **2.3** — Board download, vault and Office → PDF conversion (the board's LibreOffice).
 - [ ] **2.4** — Stage content scene: PDF, image, video, audio (skip its Design line).
@@ -142,6 +142,7 @@
 
 > Ajan kart dışında fark ettiği şeyleri buraya tek satırla yazar (dosya:satır + ne gördü); düzeltmez (AGENTS.md EXECUTION MANDATE kural 2). Claude denetimde işler ve siler.
 
+- `docs/ROADMAP.md:2934`: `content.pages {count}` has no materialId in its args, so the reducer can require an active content scene but cannot independently verify a same-materialId condition; Claude should resolve the stale-page-result case before 2.4.
 
 - `apps/sahne/src-tauri/Cargo.lock` (GitHub Dependabot #1): Rust `glib` runtime, **medium**, GHSA-wrw7-89jp-8q8g; açık uyarı için P-9 önerisi Claude'un kararını bekliyor (https://github.com/bingoweb/TahtaPilot/security/dependabot/1).
 
@@ -159,6 +160,16 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-10-30 — 2.1: Content state and intent contract
+- Added a strict content scene, incoming file status and ten intent schemas, with four new valid cross-language fixtures; existing snapshot fixture gained incoming=null.
+- Reducer implements content open/page/zoom/play/pause/close/pages/link and system.material; daemon-only system.incoming is forbidden at every shell origin.
+- Stage and phone snapshot validators now accept content/incoming; necessary supporting changes: CloudLink, existing typed test states and the legacy snapshot fixture.
+- Red/green: 12 reducer tests, 2 stage IPC tests and 1 phone snapshot test; contract schema, Go fixture package, TypeScript and full gate (`Hepsi geçti.`) passed.
+- Self-review cosmetics: contract-only change, no design or UI strings.
+- Self-review usability: progress/failure is visible via BoardState; ready opens the content scene without a separate phone intent, and the timer overlay remains.
+- Self-review Turkish: no new product copy; protocol documentation reflects the exact types and limits.
+- Self-review correctness/security: IDs and media/zoom values validated, invalid origins denied, no file names/paths in state; same-materialId ambiguity recorded under findings.
 
 ### 2026-10-30 — 1.12: Stage handle and scene controls
 - Added 48×160 icon handle, one-shot hint and lease dot; 320×500 seven-action menu with 5 s idle close, QR access, disconnect confirmation and forget confirmation.

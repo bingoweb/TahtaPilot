@@ -3,7 +3,7 @@
   "$id": "https://tahtapilot.local/contracts/state.schema.json",
   "title": "BoardState v1",
   "type": "object",
-  "required": ["rev", "scene", "overlays", "controller", "approval"],
+  "required": ["rev", "scene", "overlays", "controller", "approval", "incoming"],
   "additionalProperties": false,
   "properties": {
     "rev": { "type": "integer", "minimum": 0 },
@@ -22,6 +22,20 @@
           "properties": {
             "kind": { "const": "attention" },
             "message": { "type": "string", "minLength": 1, "maxLength": 120 }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["kind", "materialId", "media", "page", "pageCount", "zoom", "playing"],
+          "additionalProperties": false,
+          "properties": {
+            "kind": { "const": "content" },
+            "materialId": { "type": "string", "pattern": "^[A-Za-z0-9_-]{22}$" },
+            "media": { "enum": ["pdf", "image", "video", "audio"] },
+            "page": { "type": "integer", "minimum": 1 },
+            "pageCount": { "type": "integer", "minimum": 0, "maximum": 2000 },
+            "zoom": { "enum": [1, 1.5, 2, 3] },
+            "playing": { "type": "boolean" }
           }
         }
       ]
@@ -77,6 +91,30 @@
           "properties": {
             "name": { "type": "string", "minLength": 1, "maxLength": 40 },
             "since": { "type": "string", "format": "date-time" }
+          }
+        }
+      ]
+    },
+    "incoming": {
+      "oneOf": [
+        { "type": "null" },
+        {
+          "type": "object",
+          "required": ["materialId", "status"],
+          "additionalProperties": false,
+          "properties": {
+            "materialId": { "type": "string", "pattern": "^[A-Za-z0-9_-]{22}$" },
+            "status": { "enum": ["downloading", "converting"] }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["materialId", "status", "reason"],
+          "additionalProperties": false,
+          "properties": {
+            "materialId": { "type": "string", "pattern": "^[A-Za-z0-9_-]{22}$" },
+            "status": { "const": "failed" },
+            "reason": { "enum": ["download", "checksum", "convert", "unsupported"] }
           }
         }
       ]

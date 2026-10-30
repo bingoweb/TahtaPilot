@@ -23,3 +23,15 @@ Kayıt örnekleri ayrı `internal/protocol/enrollment_test.go` ve `packages/prot
 ## Değişiklik sırası
 
 `docs/CONVENTIONS.md` → "Sözleşme değişikliği sırası".
+
+## Content file extensions (2.1)
+
+| Processing class | Accepted extensions | Board media |
+|---|---|---|
+| PDF | `pdf` | `pdf` |
+| Office | `docx doc odt rtf txt pptx ppt ppsx odp xlsx xls ods` | `pdf` after local conversion |
+| Image | `jpg png webp gif` | `image` |
+| Video | `mp4 webm` | `video` |
+| Audio | `mp3 m4a wav ogg` | `audio` |
+
+The accepted extensions are shared by the sender, server and board. No file name or path is included in `BoardState`; `materialId` is 16 random bytes encoded as 22 base64url characters.

@@ -1,5 +1,5 @@
 import { applyPatch } from '@tahtapilot/core'
-import { LIMITS, PAIRING_ID_PATTERN, newIntentId, parseEnvelope, type AckEnvelope, type BoardState, type IntentEnvelope, type IntentType } from '@tahtapilot/protocol'
+import { LIMITS, MATERIAL_ID_PATTERN, MEDIA, PAIRING_ID_PATTERN, ZOOM_LEVELS, newIntentId, parseEnvelope, type AckEnvelope, type BoardState, type IntentEnvelope, type IntentType } from '@tahtapilot/protocol'
 import { strings } from '@tahtapilot/theme'
 import { deviceKey, publicKeyBase64, signChallenge } from './deviceKey.ts'
 import type { BoardLink, LinkStatus } from './BoardLink.ts'
@@ -27,7 +27,8 @@ const onlyKeys = (value: Obj, keys: string[]) => Object.keys(value).every((key) 
 
 // Keep the same strict snapshot validation as the stage IPC receiver.
 function parseBoardState(raw: unknown): BoardState | null {
-  if (!isObj(raw) || !onlyKeys(raw, ['rev', 'scene', 'overlays', 'controller', 'approval']) || !isInt(raw.rev, 0)) return null
+  if (!isObj(raw) || !onlyKeys(raw, ['rev', 'scene', 'overlays', 'controller', 'approval', 'incoming']) ||
+    !('incoming' in raw) || !isInt(raw.rev, 0)) return null
   const scene = raw.scene
   if (!isObj(scene)) return null
   if (scene.kind === 'idle') {
@@ -35,6 +36,12 @@ function parseBoardState(raw: unknown): BoardState | null {
   } else if (scene.kind === 'attention') {
     if (!onlyKeys(scene, ['kind', 'message']) || typeof scene.message !== 'string' ||
       scene.message.length < 1 || scene.message.length > LIMITS.attentionMessageMax) return null
+  } else if (scene.kind === 'content') {
+    if (!onlyKeys(scene, ['kind', 'materialId', 'media', 'page', 'pageCount', 'zoom', 'playing']) ||
+      typeof scene.materialId !== 'string' || !MATERIAL_ID_PATTERN.test(scene.materialId) ||
+      !MEDIA.some((media) => media === scene.media) || !isInt(scene.page, 1) ||
+      !isInt(scene.pageCount, 0, LIMITS.pageCountMax) || !ZOOM_LEVELS.some((level) => level === scene.zoom) ||
+      typeof scene.playing !== 'boolean') return null
   } else return null
   const overlays = raw.overlays
   if (!isObj(overlays) || !onlyKeys(overlays, ['timer'])) return null
@@ -62,6 +69,17 @@ function parseBoardState(raw: unknown): BoardState | null {
       typeof approval.pairingId !== 'string' || !PAIRING_ID_PATTERN.test(approval.pairingId) ||
       typeof approval.deviceName !== 'string' || approval.deviceName.length < 1 ||
       approval.deviceName.length > LIMITS.deviceNameMax) return null
+  }
+  const incoming = raw.incoming
+  if (incoming !== null) {
+    if (!isObj(incoming) || typeof incoming.materialId !== 'string' ||
+      !MATERIAL_ID_PATTERN.test(incoming.materialId)) return null
+    if (incoming.status === 'failed') {
+      if (!onlyKeys(incoming, ['materialId', 'status', 'reason']) ||
+        !['download', 'checksum', 'convert', 'unsupported'].includes(incoming.reason as string)) return null
+    } else if (incoming.status === 'downloading' || incoming.status === 'converting') {
+      if (!onlyKeys(incoming, ['materialId', 'status'])) return null
+    } else return null
   }
   return raw as BoardState
 }

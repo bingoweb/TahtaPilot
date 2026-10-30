@@ -9,6 +9,7 @@ const saved: BoardState = {
   overlays: { timer: null },
   controller: null,
   approval: null,
+  incoming: null,
 }
 
 describe('SceneEngine.restore', () => {

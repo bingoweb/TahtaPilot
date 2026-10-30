@@ -1,6 +1,11 @@
 // Mirrors contracts/schema/state.schema.json. The schema is the source of truth.
 
-export type Scene = { kind: 'idle' } | { kind: 'attention'; message: string }
+import type { Media, ZoomLevel } from './intents.ts'
+
+export type Scene =
+  | { kind: 'idle' }
+  | { kind: 'attention'; message: string }
+  | { kind: 'content'; materialId: string; media: Media; page: number; pageCount: number; zoom: ZoomLevel; playing: boolean }
 
 export type TimerState =
   | { status: 'running'; durationMs: number; endsAt: number }
@@ -11,10 +16,15 @@ export type Controller = { name: string; since: string }
 
 export type Approval = { pairingId: string; deviceName: string }
 
+export type Incoming =
+  | { materialId: string; status: 'downloading' | 'converting' }
+  | { materialId: string; status: 'failed'; reason: 'download' | 'checksum' | 'convert' | 'unsupported' }
+
 export type BoardState = {
   rev: number
   scene: Scene
   overlays: { timer: TimerState | null }
   controller: Controller | null
   approval: Approval | null
+  incoming: Incoming | null
 }

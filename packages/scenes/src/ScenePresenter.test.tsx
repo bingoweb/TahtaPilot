@@ -10,6 +10,7 @@ const idle: BoardState = {
   overlays: { timer: null },
   controller: null,
   approval: null,
+  incoming: null,
 }
 
 describe('stage scene presentation', () => {

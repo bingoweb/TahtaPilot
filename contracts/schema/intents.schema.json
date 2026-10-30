@@ -27,6 +27,99 @@
       "additionalProperties": false,
       "properties": { "deltaMs": { "type": "integer", "minimum": -600000, "maximum": 600000, "not": { "const": 0 } } }
     },
+    "content.open": {
+      "type": "object",
+      "required": ["materialId", "media"],
+      "additionalProperties": false,
+      "properties": {
+        "materialId": { "type": "string", "pattern": "^[A-Za-z0-9_-]{22}$" },
+        "media": { "enum": ["pdf", "image", "video", "audio"] }
+      }
+    },
+    "content.page": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": ["delta"],
+          "additionalProperties": false,
+          "properties": { "delta": { "enum": [-1, 1] } }
+        },
+        {
+          "type": "object",
+          "required": ["to"],
+          "additionalProperties": false,
+          "properties": { "to": { "type": "integer", "minimum": 1 } }
+        }
+      ]
+    },
+    "content.zoom": {
+      "type": "object",
+      "required": ["level"],
+      "additionalProperties": false,
+      "properties": { "level": { "enum": [1, 1.5, 2, 3] } }
+    },
+    "content.play": { "type": "object", "additionalProperties": false },
+    "content.pause": { "type": "object", "additionalProperties": false },
+    "content.close": { "type": "object", "additionalProperties": false },
+    "content.pages": {
+      "description": "origin=board only",
+      "type": "object",
+      "required": ["count"],
+      "additionalProperties": false,
+      "properties": { "count": { "type": "integer", "minimum": 1, "maximum": 2000 } }
+    },
+    "content.link": {
+      "type": "object",
+      "required": ["url"],
+      "additionalProperties": false,
+      "properties": { "url": { "type": "string", "minLength": 1, "maxLength": 2048 } }
+    },
+    "system.material": {
+      "description": "origin=system only",
+      "oneOf": [
+        {
+          "type": "object",
+          "required": ["materialId", "status"],
+          "additionalProperties": false,
+          "properties": {
+            "materialId": { "type": "string", "pattern": "^[A-Za-z0-9_-]{22}$" },
+            "status": { "enum": ["downloading", "converting"] }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["materialId", "status", "reason"],
+          "additionalProperties": false,
+          "properties": {
+            "materialId": { "type": "string", "pattern": "^[A-Za-z0-9_-]{22}$" },
+            "status": { "const": "failed" },
+            "reason": { "enum": ["download", "checksum", "convert", "unsupported"] }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["materialId", "status", "media"],
+          "additionalProperties": false,
+          "properties": {
+            "materialId": { "type": "string", "pattern": "^[A-Za-z0-9_-]{22}$" },
+            "status": { "const": "ready" },
+            "media": { "enum": ["pdf", "image", "video", "audio"] }
+          }
+        }
+      ]
+    },
+    "system.incoming": {
+      "description": "daemon-only; reducer rejects every origin",
+      "type": "object",
+      "required": ["materialId", "ext", "size", "sha256"],
+      "additionalProperties": false,
+      "properties": {
+        "materialId": { "type": "string", "pattern": "^[A-Za-z0-9_-]{22}$" },
+        "ext": { "enum": ["pdf", "docx", "doc", "odt", "rtf", "txt", "pptx", "ppt", "ppsx", "odp", "xlsx", "xls", "ods", "jpg", "png", "webp", "gif", "mp4", "webm", "mp3", "m4a", "wav", "ogg"] },
+        "size": { "type": "integer", "minimum": 1, "maximum": 94371840 },
+        "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+      }
+    },
     "lease.end": { "type": "object", "additionalProperties": false },
     "approval.decide": {
       "description": "origin=board only",
