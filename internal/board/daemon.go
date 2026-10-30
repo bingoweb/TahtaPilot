@@ -140,6 +140,12 @@ func (d *Daemon) Run(parent context.Context) (runErr error) {
 		ServerKey: serverKey, StateDir: d.Cfg.StateDir, Log: d.Log,
 		Signal:        newUpdateSignalWriter(updateSignalPath(d.Cfg.StateDir, d.Cfg.Dev), d.Log),
 		OnPollSuccess: func() { serverOnce.Do(func() { close(serverReady) }) }}
+	l.materials = &materialQueue{
+		vault:     filepath.Join(d.Cfg.StateDir, "vault"),
+		transport: carrier, shell: ipc, log: d.Log, sleep: linkSleep,
+		onLocalIntent: l.trackLocalIntent,
+		pending:       make(chan materialNotice, materialQueueSize),
+	}
 	reportCarrier = carrier
 	close(carrierReady)
 	linkDone := make(chan struct{})

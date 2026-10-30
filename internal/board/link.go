@@ -42,16 +42,41 @@ type pendingOut struct {
 }
 
 type link struct {
-	shell shell
-	log   *slog.Logger
-	sleep func(context.Context, time.Duration) bool
+	shell     shell
+	log       *slog.Logger
+	sleep     func(context.Context, time.Duration) bool
+	materials *materialQueue
 
-	mu      sync.Mutex
-	carrier carrier
-	ctx     context.Context
-	out     []pendingOut
-	seq     uint64
-	wake    chan struct{}
+	mu           sync.Mutex
+	carrier      carrier
+	ctx          context.Context
+	out          []pendingOut
+	seq          uint64
+	wake         chan struct{}
+	localIntents map[string]bool
+}
+
+func (l *link) trackLocalIntent(id string, add bool) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if add {
+		if l.localIntents == nil {
+			l.localIntents = make(map[string]bool)
+		}
+		l.localIntents[id] = true
+	} else {
+		delete(l.localIntents, id)
+	}
+}
+
+func (l *link) consumeLocalAck(id string) bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if !l.localIntents[id] {
+		return false
+	}
+	delete(l.localIntents, id)
+	return true
 }
 
 func linkSleep(ctx context.Context, d time.Duration) bool {
@@ -97,6 +122,9 @@ func (l *link) OnShellFrame(f Frame) {
 		env, err := protocol.Decode(f.Env)
 		if err != nil || (env.Kind != protocol.KindAck && env.Kind != protocol.KindState) {
 			l.log.Warn("ipc out frame rejected")
+			return
+		}
+		if env.Kind == protocol.KindAck && l.consumeLocalAck(env.ID) {
 			return
 		}
 		l.push(*env)
@@ -198,6 +226,15 @@ func (l *link) deliver(ctx context.Context, envs []protocol.Envelope) {
 		}
 		switch env.Kind {
 		case protocol.KindIntent:
+			if env.Type == "system.incoming" {
+				if l.materials != nil {
+					var notice materialNotice
+					if err := json.Unmarshal(env.Args, &notice); err == nil {
+						l.materials.enqueue(ctx, notice)
+					}
+				}
+				continue
+			}
 			raw, err := json.Marshal(env)
 			if err != nil {
 				l.log.Warn("intent not forwarded")
@@ -327,6 +364,15 @@ func (l *link) start(ctx context.Context, c carrier) {
 	l.mu.Lock()
 	l.carrier, l.ctx = c, ctx
 	l.mu.Unlock()
+	materialDone := make(chan struct{})
+	if l.materials != nil {
+		go func() {
+			defer close(materialDone)
+			l.materials.run(ctx)
+		}()
+	} else {
+		close(materialDone)
+	}
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
@@ -334,6 +380,7 @@ func (l *link) start(ctx context.Context, c carrier) {
 	}()
 	l.receive(ctx)
 	<-done
+	<-materialDone
 }
 
 var _ ShellHandler = (*link)(nil)

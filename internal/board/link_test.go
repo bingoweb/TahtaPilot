@@ -292,6 +292,31 @@ func linkTestAck(n int) protocol.Envelope {
 	return protocol.Envelope{V: 1, Kind: protocol.KindAck, ID: "abcdefghijklmnop", OK: &ok, Rev: &rev}
 }
 
+func TestLinkMaterialAckStaysLocal(t *testing.T) {
+	s := &materialTestShell{}
+	l := newLinkTest(s)
+	m := &materialQueue{shell: s, onLocalIntent: l.trackLocalIntent}
+	if err := m.notify(context.Background(), materialTestID, "ready", "", "pdf"); err != nil {
+		t.Fatal(err)
+	}
+	s.muGot.Lock()
+	if len(s.got) != 1 {
+		s.muGot.Unlock()
+		t.Fatalf("notifications = %d", len(s.got))
+	}
+	id := s.got[0].ID
+	s.muGot.Unlock()
+	ack := linkTestAck(1)
+	ack.ID = id
+	raw, _ := json.Marshal(ack)
+	l.OnShellFrame(Frame{T: "out", Env: raw})
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if len(l.out) != 0 || len(l.localIntents) != 0 {
+		t.Fatalf("system.material ack leaked: pending=%d tracking=%d", len(l.out), len(l.localIntents))
+	}
+}
+
 func TestLinkOriginAndShellOffline(t *testing.T) {
 	if originFor(protocol.Envelope{Type: "system.approval"}) != "system" ||
 		originFor(protocol.Envelope{Type: "timer.start"}) != "controller" {

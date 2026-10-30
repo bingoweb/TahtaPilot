@@ -57,7 +57,7 @@ Telefon (yalnız mobil veri) ────────────▶ aynı iki a
 ### `cmd/tahtapilotd` (tahta, sistem hizmeti)
 - **Yapar:** Ed25519 kimlik, enroll, taşıma merdiveni, lease doğrulama (sunucudan gelen lease listesiyle), niyetleri kabuğa iletme, kabuk çıktısını sunucuya taşıma, durum anlık görüntüsünü diske yazma, kasa (Faz 2).
 - **Yapmaz:** UI çizmez, reducer çalıştırmaz, gelen port açmaz.
-- Çalışma: `DynamicUser=yes`, `StateDirectory=tahtapilot`, `RuntimeDirectory=tahtapilot`.
+- Çalışma: `User=tahtapilot`, `Group=tahtapilot`, `StateDirectory=tahtapilot` (0755), `RuntimeDirectory=tahtapilot`.
 
 Adım 1.3'te açılış `Enroll` üzerinden geçer. D4/ADR 0007 ile `TP_SERVER_PUBKEY` her açılışta zorunludur; paket girdisinden otomatik gelir ve yok/geçersizse ağ/disk öncesinde hata verilir. İlk HTTP kayıt isteğinden önce `identity.json` kalıcıdır; başarılı yanıtın `boardId` ve `serverPublicKey` alanları aynı dizindeki `server_key.json` dosyasına 0600 ve atomik yazılır. Yanıttaki ve önceden kaydedilmiş sunucu anahtarı paket anahtarıyla ham baytlarda sabit zamanlı eşleşmelidir. Geçerli yerel kayıt varsa yeniden enroll yapılmaz; aktivasyon kodu veya ağ gerekmez. Kayıt yerel kimliğin açık anahtar özetiyle de eşleşmelidir; bozuk/uyuşmayan kayıt sessizce yenilenmez. Ağ/disk hatası sonrası aynı kimlikle yeniden denenir. Long-poll, davet ve lease sonraki adımlardadır.
 

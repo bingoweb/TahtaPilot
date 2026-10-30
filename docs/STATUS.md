@@ -88,7 +88,7 @@
 - [x] **2.1** — Content scene, incoming progress/failure state, content intents and daemon-only notification contract; red/green tests, cross-language fixtures and full gate passed.
 - [x] **2.2** — Server spool: 5-minute upload tickets, SHA-256/type checks, 8-hour retention, deduplication, signed ranged downloads, quota/error tests, Go race, Linux vet and full gate passed.
 - [x] **D37** — `content.pages` names its file (`materialId`); a late count for another file is rejected as stale.
-- [ ] **2.3** — Board download, vault and Office → PDF conversion (the board's LibreOffice).
+- [x] **2.3** — Signed board download, resumable Range, SHA-256 checks, local vault and Office → PDF; red/green tests, board race, Linux vet and full gate passed. **[~] Real soffice in Docker ETAP 23 pending (Claude).**
 - [ ] **2.4** — Stage content scene: PDF, image, video, audio (skip its Design line).
 - [ ] **2.5** — Phone Send: "Dosya gönder", "Web adresi gönder", "Fotoğraf çek" (skip its Design line).
 - [C] **2.4v** — Claude: content scene look (2.4 Design line, DESIGN.md §7.8).
@@ -99,6 +99,8 @@
 - ⛔ **Kapı 1** — first school delivery (connection + content sending); the next phase does not start without the user's approval.
 
 ## Kullanıcı kuyruğu (ajan yapamaz; ajan hazırlar ve hatırlatır)
+
+- [~] **2.3 Docker Office conversion** — Claude runs the board material and conversion tests with the real LibreOffice `soffice` in the ETAP 23 Docker environment; this is not acceptance on a physical classroom board.
 
 - [~] **1.12 stage visual and ETAP field** — Claude reviews the 48×160 handle and 320×500 tool menu, connected badge, both confirmation rows, errors and scene animations; on the actual Pardus ETAP 23 classroom board, verify legibility from 4 m with the 1.13 package. Container tests are not field acceptance.
 
@@ -144,6 +146,7 @@
 > Ajan kart dışında fark ettiği şeyleri buraya tek satırla yazar (dosya:satır + ne gördü); düzeltmez (AGENTS.md EXECUTION MANDATE kural 2). Claude denetimde işler ve siler.
 
 - `apps/sahne/src-tauri/Cargo.lock` (GitHub Dependabot #1): Rust `glib` runtime, **medium**, GHSA-wrw7-89jp-8q8g; açık uyarı için P-9 önerisi Claude'un kararını bekliyor (https://github.com/bingoweb/TahtaPilot/security/dependabot/1).
+- `docs/SECURITY.md:92`: the legacy JPEG/PNG/PDF-only MIME/extension sentence conflicts with the expanded 2.1 material extensions; only vault permissions were changed in 2.3, pending Claude's security-document decision.
 
 ## Sabit bilgiler (kullanıcıdan)
 
@@ -159,6 +162,15 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-10-30 — 2.3: Board download, vault and conversion
+- Implemented signed, bounded material downloads with six retries, endpoint fallback, Range continuation and HTTP 200 restart; size/SHA-256 mismatches remove the file and report checksum failure.
+- One worker with eight waiting tasks handles signed material notices; local status intents are retried offline and their acknowledgments never travel to the server.
+- Final files use a 0755 vault and 0644 permissions; a seven-day/2-GiB sweep removes old files first; Office uses the existing serialized, 120-second LibreOffice conversion.
+- Red/green material tests, 11 targeted material regressions plus a local-ack test, existing Office tests, board Go race, Linux vet and full gate passed (`Hepsi geçti.`).
+- Self-review cosmetics: no visual elements changed; actual ETAP display checks remain open.
+- Self-review usability: downloads, resumes, cached reopening, conversion status and failure reports follow the required sequence.
+- Self-review Turkish/security: no UI strings changed; file names stay out of state/logs, board signatures and hashes remain enforced, and the outdated security-doc allowlist is recorded for review.
 
 ### 2026-10-30 — D37: File-specific PDF page counts
 - Schema, intent type and reducer now require a 22-character materialId; stale page counts are rejected without changing the open file. Board-only policy and count clamping remain intact.

@@ -1,15 +1,15 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-10-30T20:43:28Z",
-  "scope": "D37: Vitest object subset assertions and targeted regression test execution",
+  "verifiedAtUtc": "2026-10-30T20:58:18Z",
+  "scope": "2.3: Go HTTP streaming without whole-response timeout, redirect prevention and bounded file reads",
   "libraries": [
     {
-      "libraryId": "/vitest-dev/vitest",
-      "verified": "2026-10-30 D37: Context7 verified that expect(...).toMatchObject checks an object-property subset and vitest run accepts a test-file path. Sources: https://github.com/vitest-dev/vitest/blob/main/docs/api/expect.md and https://github.com/vitest-dev/vitest/blob/main/docs/guide/learn/writing-tests-with-ai.md"
+      "libraryId": "/golang/go",
+      "verified": "2026-10-30 2.3: Context7 verified Go net/http Client.Timeout covers response-body reads, a zero value disables the deadline, and CheckRedirect with ErrUseLastResponse prevents redirect following; io.LimitReader bounds streaming reads. Sources: https://github.com/golang/go/blob/master/src/net/http/client.go and https://github.com/golang/go/blob/master/src/io/io.go"
     }
   ],
   "vendorSources": [
-    "2026-10-30 D37: Vitest toMatchObject supports object subset matching https://github.com/vitest-dev/vitest/blob/main/docs/api/expect.md",
-    "2026-10-30 D37: Vitest run accepts a single test file https://github.com/vitest-dev/vitest/blob/main/docs/guide/learn/writing-tests-with-ai.md"
+    "2026-10-30 2.3: Go net/http Client.Timeout and CheckRedirect contract https://github.com/golang/go/blob/master/src/net/http/client.go",
+    "2026-10-30 2.3: Go io.LimitReader bounds response reads https://github.com/golang/go/blob/master/src/io/io.go"
   ]
 }

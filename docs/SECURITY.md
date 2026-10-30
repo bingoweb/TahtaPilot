@@ -93,6 +93,7 @@ Kayıttan önce seçilen sağlık yanıtı TahtaPilot ürün işaretini taşıma
 - Boyut akış sırasında sayılır; `Content-Length`'e güvenilmez.
 - İndirme SHA-256 ile doğrulanır; uyuşmazsa dosya silinir, açılmaz.
 - Kabuk yalnız kasa dizinindeki dosyaları açar; dış URL'den içerik çekmez.
+- Materyal kasası `/var/lib/tahtapilot/vault/` 0755, içindeki tamamlanmış dosyalar 0644 izinlidir. Daemon `tahtapilot` kullanıcısıyla çalışır; kimlik ve kayıt dosyaları 0600 kalır.
 
 ## 7. Veri ilkeleri
 
