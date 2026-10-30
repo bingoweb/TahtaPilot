@@ -90,18 +90,21 @@
 - [x] **D37** — `content.pages` names its file (`materialId`); a late count for another file is rejected as stale.
 - [x] **2.3** — Signed board download, resumable Range, SHA-256 checks, local vault and Office → PDF; red/green tests, board race, Linux vet and full gate passed. **[~] Real soffice in Docker ETAP 23 pending (Claude).**
 - [x] **2.4** — Stage content scene: PDF, image, video, audio (skip its Design line). Four content-model and three Rust vault tests, production build and full gate passed. **[~] Visual check pending (Claude); real ETAP field check pending.**
-- [ ] **D42** — Board: never two signatures for the same path in one second (a retried download no longer fails as a replay).
-- [ ] **D44** — Board: a timed-out LibreOffice is killed with its whole process group.
 - [ ] **D46** — Board + server: the board corrects its clock from signed server time (no lockout above 180 s, one timer clock on board and phone). Server part first.
-- [ ] **D47** — Stage: an unanswered "Yoklama" card closes itself after 5 minutes.
-- [ ] **D49** — Updater: a failed install that touched the package marks the release failed and rolls back.
-- [ ] **D38** — Stage: controller intents run strictly in arrival order (the `content.open` vault check no longer lets later intents overtake it).
+- [ ] **D51** — Board + server: the self-test also reports the clock difference and whether the session can read the vault.
+- [ ] **D52** — Server: field measurements in the journal (ack time, board and phone breaks, time to control).
+- [ ] **D53** — Board + updater: no update installs while a phone holds control (at most 12 h of waiting).
 - [ ] **D39** — Stage: the QR view forgets the last invite when it closes (no expired code on reopen).
-- [ ] **D40** — Stage: an autoplay refusal pauses instead of showing "file cannot be opened".
 - [ ] **D41** — Stage: approving a phone ends the manual QR view.
 - [ ] **D43** — Phone: the paired flag is written as soon as the board approves.
+- [ ] **D47** — Stage: an unanswered "Yoklama" card closes itself after 5 minutes.
+- [ ] **D42** — Board: never two signatures for the same path in one second (a retried download no longer fails as a replay).
+- [ ] **D44** — Board: a timed-out LibreOffice is killed with its whole process group.
+- [ ] **D38** — Stage: controller intents run strictly in arrival order (the `content.open` vault check no longer lets later intents overtake it).
+- [ ] **D40** — Stage: an autoplay refusal pauses instead of showing "file cannot be opened".
 - [ ] **D45** — Server: orphan upload parts are removed at start-up.
 - [ ] **D48** — Phone: an intent reported as failed is never sent again.
+- [ ] **D49** — Updater: a failed install that touched the package marks the release failed and rolls back.
 - [ ] **D50** — Server: the board online window follows `TP_POLL_HOLD`.
 - [ ] **2.5** — Phone Send: "Dosya gönder", "Web adresi gönder", "Fotoğraf çek" (skip its Design line).
 - [C] **2.4v** — Claude: content scene look (2.4 Design line, DESIGN.md §7.8).
@@ -112,6 +115,8 @@
 - ⛔ **Kapı 1** — first school delivery (connection + content sending); the next phase does not start without the user's approval.
 
 ## Kullanıcı kuyruğu (ajan yapamaz; ajan hazırlar ve hatırlatır)
+
+- [ ] **Monday field test (2 Nov 2026)** — Before it, the agent finishes the queue head D46, D51, D52, D53, D39, D41, D43, D47, D42 (all needed for a clean pairing test); during the test nobody commits code (every code commit is a release); Claude checks that the latest release contains them and that the server has updated itself. On the board: install the latest package (no other step). The self-test reports by itself (version, server, clock, shell, Office, media, vault). Then the user: scan the QR, approve on the board, control attention and timer from the phone for a lesson, lock and unlock the phone once, restart the board once (the phone must reconnect without a QR), look at the timer and attention screen from the back of the room (4 m). Afterwards Claude reads the report and the server journal `field` lines (ack p95, breaks, time to control) and writes the result here. Covers 1.7b, 1.10b, 1.12 (4 m), 1.19 and the measurable parts of Kapı 1 (1, 2, 5); content sending (Kapı 2) waits for 2.5.
 
 - [~] **2.4 content stage visual and field** — Claude reviews PDF/image/video/audio screenshots in the Pardus ETAP 23 Docker environment and the 2.4v design pass; a real classroom ETAP 23 board still needs physical field verification.
 
@@ -179,6 +184,9 @@
 
 ## Günlük
 
+### 2026-10-31 — Audit 2026-10-31-14 (Claude): Monday field test coverage, D51–D52
+- Checked what Monday's real-board test needs against the cards and the self-test. Missing: the clock difference and vault readability in the automatic report (D51), and any measurement for Kapı 1 ack time/breaks/time to control (D52, server journal, nothing asked of the teacher). D53: every code commit is a release and installs within 2 minutes, restarting the stage mid-lesson — updates now wait while a phone holds control.
+- Queue reordered for Monday: D46, D51, D52, D53, D39 (stale QR on reopen would fail a scan), D41, D43, D47, D42 first; content/update fixes after. One "Monday field test" entry in the user queue lists the whole run.
 ### 2026-10-31 — Audit 2026-10-31-13 (Claude, core-first pass): D46–D50
 - Read from the core outward: protocol (Go/TS parsers), reducer, engine, ledger, patches; reqsign, board auth, replay cache, lease, queue, poll, controller hub, pairing, invite, forget; daemon, IPC, long-poll, link, endpoints, session policy; Rust IPC/vault; the updater; the phone link.
 - D46 (high): no clock correction on the board — >180 s skew locks it out (and flips endpoints), a lagging clock is refused after each server restart, and board/phone timers disagree. D47: the approval card never expires and blocks every scene. D49: a failed install has no rollback.
