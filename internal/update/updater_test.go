@@ -21,11 +21,12 @@ import (
 )
 
 type fakeRunner struct {
-	calls         []string
-	installed     string
-	serviceActive bool
-	onInstall     func(string)
-	onUpdate      func()
+	calls           []string
+	installed       string
+	serviceActive   bool
+	failInstallOnce bool
+	onInstall       func(string)
+	onUpdate        func()
 }
 
 func (r *fakeRunner) Run(_ context.Context, name string, args ...string) (string, error) {
@@ -43,6 +44,10 @@ func (r *fakeRunner) Run(_ context.Context, name string, args ...string) (string
 			r.onUpdate()
 		}
 		if len(args) >= 2 && args[len(args)-2] == "install" && strings.HasSuffix(args[len(args)-1], ".deb") {
+			if r.failInstallOnce {
+				r.failInstallOnce = false
+				return "", errors.New("package install failed")
+			}
 			if r.onInstall != nil {
 				r.onInstall(args[len(args)-1])
 			}
@@ -59,6 +64,7 @@ type updateFixture struct {
 	version        string
 	oldFor         int
 	manifestGets   int
+	packageGets    int
 	badSHA         bool
 	packageBytes   []byte
 	rangeRequested bool
@@ -145,6 +151,7 @@ func (f *updateFixture) serve(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if strings.HasSuffix(r.URL.Path, ".deb") {
+		f.packageGets++
 		if got := r.Header.Get("Range"); got != "" {
 			f.rangeRequested = true
 			var n int
@@ -244,18 +251,42 @@ func TestUpdaterInstallsAtOnce(t *testing.T) {
 		t.Fatalf("commands: %v", f.runner.calls)
 	}
 	if !strings.HasPrefix(f.runner.calls[0], "dpkg-query -W -f=") ||
-		!strings.Contains(f.runner.calls[1], " update") ||
+		f.runner.calls[1] != "apt-get -o DPkg::Lock::Timeout=600 -o Acquire::Retries=3 update" ||
 		!strings.Contains(f.runner.calls[2], " -y install ") ||
 		f.runner.calls[3] != "systemctl is-active tahtapilotd" {
 		t.Fatalf("command order: %v", f.runner.calls)
 	}
-	wantInstall := "apt-get -o DPkg::Lock::Timeout=600 -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold -y install " +
+	wantInstall := "apt-get -o DPkg::Lock::Timeout=600 -o Acquire::Retries=3 -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold -y install " +
 		filepath.Join(f.updater.CacheDir, "tahtapilot_0.023_amd64.deb")
 	if f.runner.calls[2] != wantInstall {
 		t.Fatalf("install command = %q, want %q", f.runner.calls[2], wantInstall)
 	}
 	if f.state().InstalledVersion != "0.023" {
 		t.Fatal("state version missing")
+	}
+}
+
+func TestUpdaterKeepsPackageAfterInstallFailure(t *testing.T) {
+	f := newUpdateFixture(t)
+	f.runner.failInstallOnce = true
+	if err := f.round(); err == nil {
+		t.Fatal("first package install unexpectedly succeeded")
+	}
+	if f.state().LastResult != "install-failed" {
+		t.Fatalf("first result = %q", f.state().LastResult)
+	}
+	packagePath := filepath.Join(f.updater.CacheDir, "tahtapilot_0.023_amd64.deb")
+	if _, err := os.Stat(packagePath); err != nil {
+		t.Fatalf("verified package removed after failed installation: %v", err)
+	}
+	if f.packageGets != 1 {
+		t.Fatalf("first package downloads = %d, want 1", f.packageGets)
+	}
+	if err := f.round(); err != nil {
+		t.Fatal(err)
+	}
+	if f.state().LastResult != "installed" || f.packageGets != 1 {
+		t.Fatalf("second result=%q package downloads=%d, want installed and 1", f.state().LastResult, f.packageGets)
 	}
 }
 
@@ -357,7 +388,7 @@ func TestUpdaterCachesInstalledReleaseForRollback(t *testing.T) {
 	if err != nil || string(b) != string(f.packageBytes) {
 		t.Fatalf("cached installed release: %q, %v", b, err)
 	}
-	wantRollback := "apt-get -o DPkg::Lock::Timeout=600 -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold -y --allow-downgrades install " + previous
+	wantRollback := "apt-get -o DPkg::Lock::Timeout=600 -o Acquire::Retries=3 -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold -y --allow-downgrades install " + previous
 	rollback := false
 	for _, call := range f.runner.calls {
 		if call == wantRollback {
@@ -411,7 +442,7 @@ func TestUpdaterRollsBackWhenServiceFails(t *testing.T) {
 		t.Fatal("failedVersion not written")
 	}
 	rollback := false
-	wantRollback := "apt-get -o DPkg::Lock::Timeout=600 -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold -y --allow-downgrades install " +
+	wantRollback := "apt-get -o DPkg::Lock::Timeout=600 -o Acquire::Retries=3 -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold -y --allow-downgrades install " +
 		filepath.Join(f.updater.CacheDir, "tahtapilot_0.022_amd64.deb")
 	for _, call := range f.runner.calls {
 		if strings.Contains(call, "--allow-downgrades") {
@@ -532,7 +563,7 @@ func TestDepsUpgradeOncePerDay(t *testing.T) {
 		t.Fatal(err)
 	}
 	deps := 0
-	wantUpgrade := "apt-get -o DPkg::Lock::Timeout=600 -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold -y install --only-upgrade " +
+	wantUpgrade := "apt-get -o DPkg::Lock::Timeout=600 -o Acquire::Retries=3 -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold -y install --only-upgrade " +
 		strings.Join(requiredDependencies, " ")
 	for _, call := range f.runner.calls {
 		if strings.Contains(call, "--only-upgrade") {

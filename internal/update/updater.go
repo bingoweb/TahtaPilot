@@ -286,16 +286,15 @@ func (u *Updater) checkRelease(ctx context.Context, key ed25519.PublicKey, insta
 			state.LastResult = "download-failed"
 			return err
 		}
-		if _, err := u.Runner.Run(ctx, "apt-get", "-o", "DPkg::Lock::Timeout=600", "update"); err != nil {
+		if _, err := u.Runner.Run(ctx, "apt-get", "-o", "DPkg::Lock::Timeout=600", "-o", "Acquire::Retries=3", "update"); err != nil {
 			state.LastResult = "apt-update-failed"
 			return err
 		}
 		installStart := u.now()
-		installArgs := append([]string{"-o", "DPkg::Lock::Timeout=600"}, aptConfOptions...)
+		installArgs := append([]string{"-o", "DPkg::Lock::Timeout=600", "-o", "Acquire::Retries=3"}, aptConfOptions...)
 		installArgs = append(installArgs, "-y", "install", pkg)
 		if _, err := u.Runner.Run(ctx, "apt-get", installArgs...); err != nil {
 			state.LastResult = "install-failed"
-			_ = os.Remove(pkg)
 			return err
 		}
 		if err := u.checkHealth(ctx, m.Version, installStart, u.now()); err != nil {
@@ -306,7 +305,7 @@ func (u *Updater) checkRelease(ctx context.Context, key ed25519.PublicKey, insta
 			if _, statErr := os.Stat(previous); statErr != nil {
 				return fmt.Errorf("health check: %w; previous package unavailable: %v", err, statErr)
 			}
-			rollbackArgs := append([]string{"-o", "DPkg::Lock::Timeout=600"}, aptConfOptions...)
+			rollbackArgs := append([]string{"-o", "DPkg::Lock::Timeout=600", "-o", "Acquire::Retries=3"}, aptConfOptions...)
 			rollbackArgs = append(rollbackArgs, "-y", "--allow-downgrades", "install", previous)
 			_, rollbackErr := u.Runner.Run(ctx, "apt-get", rollbackArgs...)
 			return errors.Join(fmt.Errorf("health check: %w", err), rollbackErr)
@@ -380,7 +379,7 @@ func (u *Updater) upgradeDependencies(ctx context.Context, state *State) error {
 			return nil
 		}
 	}
-	args := append([]string{"-o", "DPkg::Lock::Timeout=600"}, aptConfOptions...)
+	args := append([]string{"-o", "DPkg::Lock::Timeout=600", "-o", "Acquire::Retries=3"}, aptConfOptions...)
 	args = append(args, "-y", "install", "--only-upgrade")
 	args = append(args, requiredDependencies...)
 	if _, err := u.Runner.Run(ctx, "apt-get", args...); err != nil {

@@ -1,15 +1,15 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-10-30T10:46:00Z",
-  "scope": "P-13: proposal only; Pardus 23.5 dependency archives unavailable during clean Docker installation",
+  "verifiedAtUtc": "2026-10-30T11:09:27Z",
+  "scope": "D30: apt Acquire::Retries=3 and preservation of a verified Debian package after install failure",
   "libraries": [
     {
-      "libraryId": "/tauri-apps/tauri-docs",
-      "verified": "2026-10-30 P-13: Context7 verified Tauri v2 Debian bundle.linux.deb.files path mappings and the JSON --config override. The Debian bundler succeeded; the later clean Pardus apt dependency install returned 404. https://github.com/tauri-apps/tauri-docs/blob/v2/src/content/docs/distribute/debian.mdx"
+      "libraryId": "/golang/go",
+      "verified": "2026-10-30 D30: Context7 Go os.Stat reports existing cached files and errors on missing paths; the updater retains the already verified package after an apt install error, and removes it only for failed health checks. https://github.com/golang/go/blob/master/src/os/stat.go"
     }
   ],
   "vendorSources": [
-    "2026-10-30 P-13: Official Tauri Debian bundling and extra-file mapping docs https://github.com/tauri-apps/tauri-docs/blob/v2/src/content/docs/distribute/debian.mdx",
-    "2026-10-30 P-13: Pardus archive InRelease and ETAP InRelease downloaded in the Docker apt update; install returned 404 for referenced .deb files https://ulakbimdepo1.pardus.org.tr/pardus"
+    "2026-10-30 D30: Debian bookworm apt.conf(5) Acquire::Retries is the number of times failed files are retried when nonzero https://manpages.debian.org/bookworm/apt/apt.conf.5.en.html",
+    "2026-10-30 D30: Go os.Stat returns file information or a PathError for a missing file https://github.com/golang/go/blob/master/src/os/stat.go"
   ]
 }

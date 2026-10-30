@@ -62,7 +62,7 @@
 - [x] **1.17b** — Authenticated release webhook, atomic update signal, notify-all long-poll wake-up and durable board trigger file implemented. Race, Linux vet and full gate passed; live field [~].
 - [x] **D28** — 1.17 follows its amended card: updater reads `/usr/lib/tahtapilot/board.env` first, `Dpkg::Options` confdef/confold on every `apt-get install`, stale `.deb.part` files pruned. Red/green tests, Go race, Linux vet and full gate passed.
 - [x] **D29** — Before upgrading, the updater caches the signed package of the installed release so the first automatic upgrade can roll back too. Three red/green acceptance tests, Go race, Linux vet and full gate passed.
-- [ ] **D30** — Updater: `Acquire::Retries=3` on every apt call; a verified package is kept after an install failure instead of being downloaded again.
+- [x] **D30** — Updater: `Acquire::Retries=3` on every apt call; a verified package survives an install failure and the next round reuses it. Four red/green acceptance cases, Go race, Linux vet and full gate passed.
 - [ ] **1.13** — Packaging: one `.deb` with update tool, dependencies and theme. P-12 and P-13 decided: Tauri SemVer build value + `dpkg-deb`; smoke test uses the `ulakbimdepo2` Pardus mirror.
 - [ ] **1.18** — Release pipeline: `tp-release`, continuous prereleases, `A.BBB` numbers, channels, server mirror.
 - [ ] **1.18b** — The public release page updates itself (latest version, release history from Claude's Turkish changelog).
@@ -126,6 +126,12 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-10-30 — D30: retry apt downloads and retain a verified package on install failure
+- Added `Acquire::Retries=3` after the lock timeout for update, install, rollback and dependency upgrade apt commands.
+- Kept the verified package after `install-failed`; the next round reuses it without a second download. Health-check failure still removes the rejected package.
+- Four red/green acceptance cases passed, including the new cache-reuse test; Go race, Linux vet and full `node scripts/check.mjs` passed with `Hepsi geçti.`.
+- Self-review — cosmetics: no UI change; usability: retries reuse the cached release; Turkish: no user-facing strings changed; correctness/security: no apt sources, in-round retry flow or signature checks changed.
 
 ### 2026-10-30 — Audit 2026-10-30-06 (Claude): D28, D29 correct; P-13 decided; D30
 - Range `audit/2026-10-30-05..33bb22c`, 3 commits. Remotes equal, tree clean, `audit.mjs` 0 findings, full `pnpm check` passed in the user session.
