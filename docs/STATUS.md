@@ -66,7 +66,7 @@
 - [x] **1.13** — Single Pardus `.deb` with updater, dependencies and theme; both `0.0.0-dev` and `0.023` builds and clean Pardus `SMOKE OK` installs passed. Full gate passed. **[~] Real ETAP field verification pending.**
 - [x] **1.18** — Signed release publisher, `A.BBB` versions, one-channel GitHub Actions release job, and cached HTTP Range mirror. Acceptance tests, Go race, Linux vet and full gate passed; secrets/live boards [~].
 - [x] **1.18b** — Public release page renderer and automated README/LICENSE/assets sync added; three acceptance tests, Go race, Bash syntax and full gate passed. **[~] First real GitHub page sync pending Claude.**
-- [ ] **1.19** — Board self-test and its result as a GitHub commit status (remote testing, ADR 0010).
+- [?] **1.19** — Claude pending: P-14 (0002_reports.sql conflicts with existing 0002_queue_seq.sql; changing the migration filename requires a card decision).
 - [ ] **1.20** — The server updates itself from signed releases, phone app included (VPS timer, health check, rollback).
 - [ ] **1.10b** — Phone: device key and CloudLink.
 - [ ] **1.8d** — Phone: pairing screens.
@@ -132,6 +132,12 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-10-30 — 1.19 blocked: P-14 migration sequence collision
+- Synced origin/main at 968aa8b; clean starting tree and fast gate ended "Hepsi geçti.".
+- The card requires 0002_reports.sql, but 0002_queue_seq.sql already exists and the migration engine demands unique consecutive 0001, 0002, 0003 names.
+- Raised P-14 with the exact conflicting files and migration code; no card-specific source, schema or tests changed.
+- Self-review — cosmetics: no UI changes; usability: blocked before affecting deployed boards; Turkish: no UI strings changed; correctness/security: existing migration history preserved.
 
 ### 2026-10-30 — 1.18b: automatic public release page
 - Added tp-release page: only LATEST/HISTORY markers change; Turkish dates, the 10 newest releases and Unicode-safe 160-character notes; empty sources retain the template.

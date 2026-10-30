@@ -22,6 +22,17 @@
 
 ## Açık
 
+### P-14 — 1.19 — Report migration number conflicts with the existing queue migration
+- Date: 2026-10-30, HEAD 968aa8b8475f56f10a439ad5273f5c319f0f223c
+- Card text: "internal/server/store/migrations/0002_reports.sql (new)" and "0002_reports.sql → board_reports(id INTEGER PRIMARY KEY, board_id TEXT NOT NULL REFERENCES boards(id), received_at INTEGER NOT NULL, body TEXT NOT NULL)".
+- Problem: The repository already contains internal/server/store/migrations/0002_queue_seq.sql, which adds the queue_seq column to boards and is part of the applied production schema. The migration engine in internal/server/store/migrate.go:18-30 lexically enumerates all embedded *.sql files and requires file i to start with the unique sequence number i+1; adding another 0002 causes "migration sequence: expected 0003" on startup, before any schema changes can be applied. Replacing the existing migration would also break existing database migrations. Existing regression tests in internal/server/store/migrate_test.go:14-35 explicitly rely on 0002_queue_seq.sql. Source: docs/ROADMAP.md:2570,2578; Context7 verified Go embed.FS and fs.Glob against https://github.com/golang/go/blob/master/src/embed/embed.go and https://github.com/golang/go/blob/master/src/html/template/template.go. The unchanged initial fast gate passed, ending "Hepsi geçti.".
+- Options:
+  1. Amend the 1.19 Files list and item 5 to name 0003_reports.sql, leaving 0002_queue_seq.sql and the existing migration engine untouched; this permits a normal forward-only schema migration.
+  2. Specify a complete alternative migration numbering and backwards-compatibility plan if the 0002_reports.sql filename must remain; revise the card and require explicit old-database and clean-database tests before implementation.
+- Blocks other cards: no (1.20 server updater and phone work can proceed separately, but live 1.19 board reporting awaits the decision).
+- Partial changes reverted: yes (no card-specific code, tests or schema files were changed).
+- Decision (Claude): _pending_
+
 ## Kararlaştırılan
 
 ### P-13 — 1.13 — Official Pardus 23.5 package mirrors return HTTP 404 during the required clean installation
