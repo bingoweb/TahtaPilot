@@ -57,7 +57,7 @@
 - [x] **D24** — Signature and release codename added to Go; source author metadata and startup logs updated without interface text. Acceptance tests, Cargo check, Linux vet and full gate passed.
 - [x] **D18** — Phone SPA caching: immutable hashed assets, hourly icons, no-cache HTML/fallback/manifest/service worker; API/health untouched. Red/green, Go race and full gate passed.
 - [ ] **D26** — Commit check: the AI-word pattern must also catch "yapay zekâ".
-- [ ] **1.17** — Board update tool: GitHub Releases + signed manifest, installs at once (no idle wait, no password), rollback on a missing new version, daily dependency upgrade (ADR 0009, 0010, 0012).
+- [ ] **1.17** — Board update tool: GitHub Releases + signed manifest, one channel for every board, installs at once (no idle wait, no password), rollback on a missing new version, daily dependency upgrade (ADR 0009, 0010, 0012).
 - [ ] **1.17b** — Instant update signal: GitHub webhook → server → long-poll `update` field → board starts its update round within seconds (ADR 0012).
 - [ ] **1.13** — Packaging: one `.deb` with update tool, dependencies and theme.
 - [ ] **1.18** — Release pipeline: `tp-release`, continuous prereleases, `A.BBB` numbers, channels, server mirror.
@@ -93,9 +93,9 @@
 - [x] **Gitea SSH** — 2026-10-27 kullanıcı `origin`'i `ssh://git@127.0.0.1:2222/taylan/TahtaPilot.git` yaptı (`core.sshCommand` Talvora-MCP ile aynı). Doğrulama: kullanıcı oturumunda fetch + `push --dry-run`, Talvora `talvora_git_run` ile `fetch origin` ve `fetch github` başarılı.
 
 - [ ] **1.18 GitHub** — Herkese açık `bingoweb/tahtapilot-releases` **açıldı** (2026-10-29). Kalan, 1.18 kodlanınca Claude'un vereceği adımlarla: (1) `TP_RELEASES_TOKEN` — yalnız `tahtapilot-releases`'e *Contents: write* ince ayarlı jeton, TahtaPilot deposuna Actions sırrı; (2) `TP_RELEASE_SIGNING_KEY` — Claude'un üreteceği özel anahtar, Actions sırrı (yedeğini sakla); (3) `TP_GITHUB_STATUS_TOKEN` — yalnız TahtaPilot'a *Commit statuses: write* jetonu, sunucu ortamına (1.19). ADR 0009–0010.
-- [ ] **1.17b webhook** — After 1.17b is deployed: set `TP_UPDATE_HOOK_SECRET` (≥ 32 random characters) in the server environment and add the Releases webhook to `bingoweb/tahtapilot-releases` with the same secret (user, or Claude with permission). Without it boards still update, but through the 2-minute timer.
+- [ ] **1.17b webhook** — GitHub webhook created by Claude on 2026-10-30 (Releases event → `/v1/update/hook`). Remaining: put `TP_UPDATE_HOOK_SECRET` into `/etc/tahtapilot/server.env` on the VPS; the value is in `C:\Users\tayla\.tahtapilot\update-hook-secret.txt` (user, or Claude once the user allows the VPS write). Until then deliveries fail harmlessly and boards update through the 2-minute timer.
 - [ ] **1.20 VPS** — Sunucu güncelleme aracının bir kerelik kurulumu (`infra/vps/README.md`); kullanıcı ya da kullanıcı izniyle Claude.
-- [ ] **Sınıf tahtası test kanalı** — 1.13/1.17 paketi kurulduktan sonra sınıf tahtasına `tahtapilot-test-kanali` paketi bir kez çift tıklanarak kurulur; tahta açık ve öğretmen oturumu açık bırakılır.
+- [ ] **Sınıf tahtası** — 1.13 paketi kurulduktan sonra sınıf tahtası açık ve öğretmen oturumu açık bırakılır; her yeni sürüm bütün tahtalarla aynı anda gelir (test kanalı yok, ADR 0012).
 
 - [ ] **D15 server** — After D15 is deployed: set `TP_ENROLLMENT_MODE=open` and `TP_MAX_BOARDS=200` in `/etc/tahtapilot/server.env` (user, or Claude with permission).
 - [ ] **Release key** — The release signing key is in `C:\Users\tayla\.tahtapilot\` (`release-signing-key.seed.txt` goes into the GitHub secret `TP_RELEASE_SIGNING_KEY`; keep `release-signing-key.pem` as a backup outside the repository). Its public half is `packaging/debian/release-key.pub`.
@@ -120,6 +120,10 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-10-30 — Claude: one channel, webhook created (user decision)
+- User decision: every board gets every release at the same time. ADR 0012 item 6: no test channel, no prereleases, no promotion; every gated push becomes the latest release. 1.17, 1.17b, 1.18, 1.18b, 1.19 and 1.20 updated (mirror path `/v1/update/{file}`, release notes from the commit subjects, the server updates with the boards).
+- The GitHub Releases webhook of `bingoweb/tahtapilot-releases` was created by Claude at the user's request; its secret stays outside the repository. Writing it into the server environment needs the user's permission for the VPS (User queue `1.17b webhook`).
 
 ### 2026-10-30 — Audit 2026-10-30-03 (Claude): D18, D20, D24, D25 correct; instant updates
 - D25, D18 and D24 match their cards; CI green on every commit. D24 keeps the names out of every interface (only metadata, codenames and logs).

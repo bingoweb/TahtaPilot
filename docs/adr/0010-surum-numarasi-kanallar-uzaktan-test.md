@@ -12,6 +12,8 @@ Kullanıcı (2026-10-29) şunları istedi:
 
 ADR 0009 güncellemeyi tasarladı (imzalı manifest, boştayken kurulum (ADR 0012 ile anında kuruluma döndü), geri dönüş). Ancak sürüm biçimini, sürekli yayını, test kanalını ve test sonuçlarının geri gelmesini kapsamıyordu.
 
+> **Not (2026-10-30):** Kanallar (`test`/`stable`), test kanalı paketi ve elle kararlı yapma ADR 0012 madde 6 ile kaldırıldı; bütün tahtalar her sürümü aynı anda alır. Sürüm numaralama ve tahtanın kendi testi aynen geçerlidir.
+
 ## Karar
 
 **1. Sürüm biçimi `A.BBB`.** Örnekler: `0.001`, `0.014`, `1.000`. Debian sürümü ve git etiketi aynıdır: `v0.014`. `A` ana sürümdür; `BBB` her zaman üç basamaktır.
