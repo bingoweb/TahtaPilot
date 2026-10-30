@@ -2348,6 +2348,28 @@ These rules apply to every card and are not repeated in the cards; if a card's o
 - **Don't:** check old commits before `audit/2026-10-29-14` differently (the script already works on a range); change other checks.
 - **Acceptance:** run `node scripts/audit.mjs` on a temporary range with three fixture commits made in a throwaway clone (one `feat(x): y`, one with `Co-Authored-By`, one correct Turkish) — exactly the first two are reported; quote the output in the Log. Full gate `Hepsi geçti.`
 
+### Audit 2026-10-31-11 — D38: intents right after "open file" are rejected
+- **Why:** For a phone `content.open`, `StageWindow` first awaits the async `vault_lookup` and only then hands the envelope to the engine; every other controller intent goes to the engine at once. A teacher who opens a PDF and quickly taps "next page" gets `invalid_state` for the page (the scene is not `content` yet), and the order of intents is no longer the order they were sent.
+- **Read:** `apps/sahne/src/StageWindow.tsx` (the `EVT_IPC_IN` handler, `deliver`, the `content.open` branch).
+- **Files (only these):** `apps/sahne/src/StageWindow.tsx`, `apps/sahne/src/content/intentQueue.ts` (new), `apps/sahne/src/content/intentQueue.test.ts` (new).
+- **Technique — apply literally:** a small pure-ish queue `createIntentQueue(run: (task: () => Promise<void> | void) => …)`: every inbound `intent` frame becomes a task appended to one promise chain (`chain = chain.then(task).catch(() => {})`), so tasks run strictly in arrival order; the `content.open` task awaits `vault_lookup` inside the chain. `sync`, `welcome`, `invite`, `invite-error` frames stay outside the queue (handled at once, as today).
+- **Don't:** change the vault check itself, the ack text, or board-origin dispatches.
+- **Acceptance:** `intentQueue.test.ts`: `runs tasks in arrival order even when the first one awaits` (first task resolves after 50 ms with fake timers, second is synchronous → second runs after the first), `a failing task does not stop the queue`. sahne tests, tsc, full gate.
+
+### Audit 2026-10-31-11 — D39: the QR view can show an expired code for a moment
+- **Why:** `StageWindow` keeps the last invite URL when the QR view closes. When the view opens again minutes later, the old (expired) code is shown until the new invite arrives; a teacher who scans it fast gets "Kodun süresi doldu".
+- **Read:** `apps/sahne/src/StageWindow.tsx` (the 1.7c QR state and the `showQr` effect).
+- **Files (only these):** `apps/sahne/src/StageWindow.tsx`.
+- **Technique — apply literally:** in the `showQr` effect, when `showQr` is false, `setInvite({ url: null, error: false, requestedAt: null })`. Nothing else changes (the card draws an empty white sheet until a URL exists).
+- **Acceptance:** tsc, sahne tests, full gate; Claude checks the view in the next audit.
+
+### Audit 2026-10-31-11 — D40: a blocked autoplay shows "file cannot be opened"
+- **Why:** `ContentStage` treats any rejection of `element.play()` as a broken file (`setError(true)` → `content.openFailed`). A browser autoplay refusal (`NotAllowedError`) is not a broken file; the teacher then sees a false error.
+- **Read:** `apps/sahne/src/content/ContentStage.tsx` (the play/pause effect).
+- **Files (only these):** `apps/sahne/src/content/ContentStage.tsx`, `apps/sahne/src/content/contentModel.ts`, `apps/sahne/src/content/contentModel.test.ts`.
+- **Technique — apply literally:** pure helper `playFailure(error: unknown): 'pause' | 'broken'` in `contentModel.ts` → `'pause'` when `error instanceof DOMException && (error.name === 'NotAllowedError' || error.name === 'AbortError')`, otherwise `'broken'`. In the effect: `'pause'` → `dispatch('content.pause')`; `'broken'` → `setError(true)`. Media `onError` handlers stay as they are.
+- **Acceptance:** `contentModel.test.ts`: `NotAllowedError and AbortError pause`, `other errors are broken`. tsc, full gate.
+
 ### Audit 2026-10-30-10 — D37: a late page count can land on the wrong file
 - **Why:** The stage dispatches `content.pages {count}` after pdf.js opened a PDF (2.4). If the teacher opens file A and, before A finishes loading, opens file B, A's late result sets B's page count (and may clamp B's page). The agent noted it (STATUS finding, `docs/ROADMAP.md:2934`). The intent must name the file it measured.
 - **Read:** `contracts/schema/intents.schema.json` (`content.pages`), `packages/protocol/src/intents.ts`, `packages/core/src/reduce.ts` (`case 'content.pages'`), `packages/core/src/content.test.ts`.
@@ -3016,6 +3038,7 @@ Picker, teams, laser, bell schedule, board WSS.
 - **Evidence:** 2026-10-31: Four content-model tests and three Rust vault tests passed; production Vite build, Cargo check, stage test suite (33), and full gate passed (`Hepsi geçti.`). `[~]` Claude's four-media Docker screenshots, 2.4v design and real ETAP field verification remain pending.
 - **Design (2026-10-30):** `docs/DESIGN.md` §7.8 (needs 1.21): the content scene background is `Whiteboard` (content fills the area inside the frame); the first page/image enters once with `tp-magnet-in` and two magnets at its top corners; on arrival a note at the top right for 4 s: `content.arrived` "Tahtaya geldi" (highlighted) and `content.arrivedFrom(name)` → `` `${name} gönderdi` `` from the board state's controller name (omitted when unknown); the `incoming` card is a white sheet with one magnet; board buttons are white with a 3u ink border.
 - **Split (2026-10-30, AGENTS.md point 8):** the agent implements this card without its `Design (2026-10-30)` line — behaviour, strings, structure and tests, with plain markup and existing styles; no new colours, fonts, shadows or motion. Claude adds the look afterwards in `[C] 2.4v`.
+- **Note for 2.4v (Claude, audit 2026-10-31-11):** the board's incoming card uses `tp-spin`, which DESIGN.md §6 allows only on the phone — 2.4v replaces it; while content is open the timer overlay is not drawn at all — 2.4v draws the corner timer note over `ContentStage`.
 
 ### Step 2.5 — Phone: Send (file, web address, photo)
 - **Why:** The product's main button. The teacher picks any lesson file on the phone and sends it; no installation, no login, little data (product goal).

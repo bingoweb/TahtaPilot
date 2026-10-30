@@ -90,6 +90,9 @@
 - [x] **D37** — `content.pages` names its file (`materialId`); a late count for another file is rejected as stale.
 - [x] **2.3** — Signed board download, resumable Range, SHA-256 checks, local vault and Office → PDF; red/green tests, board race, Linux vet and full gate passed. **[~] Real soffice in Docker ETAP 23 pending (Claude).**
 - [x] **2.4** — Stage content scene: PDF, image, video, audio (skip its Design line). Four content-model and three Rust vault tests, production build and full gate passed. **[~] Visual check pending (Claude); real ETAP field check pending.**
+- [ ] **D38** — Stage: controller intents run strictly in arrival order (the `content.open` vault check no longer lets later intents overtake it).
+- [ ] **D39** — Stage: the QR view forgets the last invite when it closes (no expired code on reopen).
+- [ ] **D40** — Stage: an autoplay refusal pauses instead of showing "file cannot be opened".
 - [ ] **2.5** — Phone Send: "Dosya gönder", "Web adresi gönder", "Fotoğraf çek" (skip its Design line).
 - [C] **2.4v** — Claude: content scene look (2.4 Design line, DESIGN.md §7.8).
 - [C] **2.5v** — Claude: send flow look (2.5 Design line, DESIGN.md §7.3).
@@ -166,6 +169,10 @@
 
 ## Günlük
 
+### 2026-10-31 — Audit 2026-10-31-11 (Claude, deep): D37, 2.3, 2.4 + UI/UX pass; D38–D40
+- D37 matches its card. 2.3: signed ranged download with resume, size/SHA-256 checks, 0600 parts, atomic rename, LibreOffice with a 120 s limit as the system user, 7-day/2 GiB vault sweep — matches; the switch from `DynamicUser` to a static `tahtapilot` user relies on systemd moving `/var/lib/private/tahtapilot` back (field check with 1.13). 2.4: vault lookup rejects bad ids and symlinks; CSP scope limited to the vault — matches.
+- Bugs found → cards: D38 (intents after `content.open` overtake it / get `invalid_state`), D39 (QR view can show an expired code on reopen; Claude's 1.7c state), D40 (autoplay refusal shown as a broken file).
+- UI/UX: phone pairing, live/tools, board QR, Yoklama, timer/attention and menu were checked in the browser while building 1.7c–1.12v at 320/390 px and 1600×900/1920×1080 — no overflow, Turkish copy correct. Design notes for 2.4v recorded on the 2.4 card (no `tp-spin` on the board; timer note over content).
 ### 2026-10-31 — 1.12v (Claude): stage look in the notebook design
 - `ScenePresenter`: attention and idle-timer scenes on `Whiteboard` (scene unit `100cqh / 900`); attention = highlighted message + red `MarkerLine`; timer = title, marker digits re-written per digit (`tp-rewrite`), `Ruler` (5 parts, elapsed fraction), `Bell` ringing once at zero, `--warn` red in the last 10 s; over attention/content a corner note (`tp-sheet`). Idle phone preview shows the school mark and name. The ring is gone (DESIGN.md §7.7).
 - Handle: three grooves instead of the `tutamac` icon on aluminium; menu rows white with ink border and offset shadow; confirm card on white; `.s-btn` sticker buttons (yellow primary).
