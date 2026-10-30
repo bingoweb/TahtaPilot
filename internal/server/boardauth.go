@@ -6,11 +6,13 @@ import (
 	"crypto/ed25519"
 	"database/sql"
 	"encoding/base64"
+	"encoding/json"
 	"errors"
 	"io"
 	"net/http"
 	"strconv"
 
+	"github.com/taylansoylu/tahtapilot/internal/protocol"
 	"github.com/taylansoylu/tahtapilot/internal/reqsign"
 )
 
@@ -52,6 +54,11 @@ func (s *Server) withBoardAuth(next http.Handler) http.Handler {
 		now := s.now()
 		// RequestURI includes the escaped path and query: cursor changes must invalidate the signature.
 		if err := reqsign.Verify(pub, r.Method, r.URL.RequestURI(), ts, sig, body, now); err != nil {
+			if errors.Is(err, reqsign.ErrSkew) {
+				answer, _ := json.Marshal(protocol.ClockSkew{Error: "clock_skew", ServerTime: s.now().UnixMilli()})
+				s.writeSigned(w, r, http.StatusUnauthorized, answer)
+				return
+			}
 			unauthorized()
 			return
 		}

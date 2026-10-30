@@ -29,6 +29,8 @@ func TestSignVerify(t *testing.T) {
 		{"within skew", "POST", "/v1/board/events", body, now.Add(170 * time.Second), nil},
 		{"too late", "POST", "/v1/board/events", body, now.Add(181 * time.Second), ErrSkew},
 		{"too early", "POST", "/v1/board/events", body, now.Add(-181 * time.Second), ErrSkew},
+		{"skewed valid signature", "POST", "/v1/board/events", body, now.Add(300 * time.Second), ErrSkew},
+		{"skewed invalid signature", "POST", "/v1/board/events", []byte(`{"items":[1]}`), now.Add(300 * time.Second), ErrSignature},
 		{"body tampered", "POST", "/v1/board/events", []byte(`{"items":[1]}`), now, ErrSignature},
 		{"path tampered", "POST", "/v1/board/poll", body, now, ErrSignature},
 		{"method tampered", "GET", "/v1/board/events", body, now, ErrSignature},

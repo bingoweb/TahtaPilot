@@ -139,6 +139,7 @@ func (d *Daemon) Run(parent context.Context) (runErr error) {
 	carrier := &LongPoll{Endpoints: endpoints, Identity: id, BoardID: enrolled.BoardID,
 		ServerKey: serverKey, StateDir: d.Cfg.StateDir, Log: d.Log,
 		Signal:        newUpdateSignalWriter(updateSignalPath(d.Cfg.StateDir, d.Cfg.Dev), d.Log),
+		OnClock:       func(o time.Duration) { ipc.SetClockOffset(o.Milliseconds()) },
 		OnPollSuccess: func() { serverOnce.Do(func() { close(serverReady) }) }}
 	l.materials = &materialQueue{
 		vault:     filepath.Join(d.Cfg.StateDir, "vault"),

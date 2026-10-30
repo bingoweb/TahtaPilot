@@ -112,12 +112,12 @@ func TestLongPollCursorPersistsBeforeNextReceive(t *testing.T) {
 			t.Error("request was not signed")
 		}
 		if requests.Load() == 1 {
-			if r.URL.RawQuery != "cursor=0" {
+			if r.URL.RawQuery != "cursor=0&clock=1" {
 				t.Errorf("first cursor = %s", r.URL.RawQuery)
 			}
 			return 200, jsonPoll(t, 1, testPollIntent()), true
 		}
-		if r.URL.RawQuery != "cursor=1" {
+		if r.URL.RawQuery != "cursor=1&clock=1" {
 			t.Errorf("next cursor = %s", r.URL.RawQuery)
 		}
 		return 200, jsonPoll(t, 1), true

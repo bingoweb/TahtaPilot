@@ -53,23 +53,32 @@ func Sign(priv ed25519.PrivateKey, method, path string, at time.Time, body []byt
 	return strconv.FormatInt(unix, 10), base64.RawURLEncoding.EncodeToString(sig)
 }
 
-// Verify checks skew and signature. Replay protection (same board, time and
+// Verify checks signature and skew. Replay protection (same board, time and
 // signature seen twice) is the caller's job: see internal/server.
 func Verify(pub ed25519.PublicKey, method, path, timeHeader, sigHeader string, body []byte, now time.Time) error {
-	unix, err := strconv.ParseInt(timeHeader, 10, 64)
+	unix, err := VerifySignature(pub, method, path, timeHeader, sigHeader, body)
 	if err != nil {
-		return fmt.Errorf("%w: bad time header", ErrSignature)
+		return err
 	}
 	skew := now.Sub(time.Unix(unix, 0))
 	if skew < -MaxSkew || skew > MaxSkew {
 		return ErrSkew
 	}
+	return nil
+}
+
+// VerifySignature validates the request signature without checking the clock.
+func VerifySignature(pub ed25519.PublicKey, method, path, timeHeader, sigHeader string, body []byte) (unix int64, err error) {
+	unix, err = strconv.ParseInt(timeHeader, 10, 64)
+	if err != nil {
+		return 0, fmt.Errorf("%w: bad time header", ErrSignature)
+	}
 	sig, err := base64.RawURLEncoding.DecodeString(sigHeader)
 	if err != nil || len(sig) != ed25519.SignatureSize {
-		return ErrSignature
+		return 0, ErrSignature
 	}
 	if !ed25519.Verify(pub, Canonical(method, path, unix, body), sig) {
-		return ErrSignature
+		return 0, ErrSignature
 	}
-	return nil
+	return unix, nil
 }

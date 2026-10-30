@@ -131,7 +131,7 @@ func TestDaemonForwardsServerIntentsToShell(t *testing.T) {
 				t.Fatalf("read intent %d: %v", i, err)
 			}
 			var frame board.Frame
-			if json.Unmarshal(line, &frame) == nil && frame.T == "welcome" {
+			if json.Unmarshal(line, &frame) == nil && (frame.T == "welcome" || frame.T == "clock") {
 				continue
 			}
 			break

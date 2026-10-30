@@ -42,7 +42,8 @@ export function shouldRestartShell(
 }
 
 export type Inbound =
-  | { t: 'welcome'; version: string; enrollment: 'unregistered' | 'registered'; snapshot: BoardState | null; paired: boolean | null }
+  | { t: 'welcome'; version: string; enrollment: 'unregistered' | 'registered'; snapshot: BoardState | null; paired: boolean | null; clockOffsetMs: number | null }
+  | { t: 'clock'; offsetMs: number }
   | { t: 'invite'; url: string; expiresAt: number }
   | { t: 'invite-error' }
   | { t: 'forget-error' }
@@ -155,10 +156,16 @@ export function parseInbound(line: string): Inbound | null {
     if (raw.enrollment !== 'unregistered' && raw.enrollment !== 'registered') return null
     if (typeof raw.version !== 'string') return null
     if (raw.paired !== undefined && typeof raw.paired !== 'boolean') return null
+    if (raw.clockOffsetMs !== undefined && !Number.isSafeInteger(raw.clockOffsetMs)) return null
+    const clockOffsetMs = typeof raw.clockOffsetMs === 'number' ? raw.clockOffsetMs : null
     const paired = typeof raw.paired === 'boolean' ? raw.paired : null
-    if (raw.snapshot === undefined) return { t: 'welcome', version: raw.version, enrollment: raw.enrollment, snapshot: null, paired }
+    if (raw.snapshot === undefined) return { t: 'welcome', version: raw.version, enrollment: raw.enrollment, snapshot: null, paired, clockOffsetMs }
     const snapshot = parseBoardState(raw.snapshot)
-    return { t: 'welcome', version: raw.version, enrollment: raw.enrollment, snapshot, paired }
+    return { t: 'welcome', version: raw.version, enrollment: raw.enrollment, snapshot, paired, clockOffsetMs }
+  }
+  if (raw.t === 'clock') {
+    if (!onlyKeys(raw, ['t', 'clockOffsetMs']) || !Number.isSafeInteger(raw.clockOffsetMs)) return null
+    return { t: 'clock', offsetMs: raw.clockOffsetMs as number }
   }
   if (raw.t === 'invite') {
     if (!onlyKeys(raw, ['t', 'url', 'expiresAt']) ||

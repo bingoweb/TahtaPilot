@@ -1,15 +1,19 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-10-30T21:12:42Z",
-  "scope": "2.4: Tauri v2 asset protocol static scope and convertFileSrc for local WebView media",
+  "verifiedAtUtc": "2026-10-30T22:35:00Z",
+  "scope": "D46: Go time arithmetic, mutex synchronization and React ref/state clock propagation",
   "libraries": [
     {
-      "libraryId": "/tauri-apps/tauri-docs",
-      "verified": "2026-10-31 2.4: Context7 verified the fixed app.security.assetProtocol enable/scope configuration and convertFileSrc for WebView access restricted to matching filesystem paths. Source: https://github.com/tauri-apps/tauri-docs/blob/v2/src/content/docs/security/asset-protocol.mdx"
+      "libraryId": "/golang/go",
+      "verified": "2026-10-31 D46: Context7 checked Time.Add, Time.Sub, Unix time arithmetic and mutex synchronization. Source: https://github.com/golang/go/blob/master/src/time/time.go"
+    },
+    {
+      "libraryId": "/reactjs/react.dev",
+      "verified": "2026-10-31 D46: Context7 checked that useRef stores mutable values without rendering and useState triggers rendering. Source: https://github.com/reactjs/react.dev/blob/main/src/content/learn/referencing-values-with-refs.md"
     }
   ],
   "vendorSources": [
-    "2026-10-31 2.4: Tauri assetProtocol static scopes https://github.com/tauri-apps/tauri-docs/blob/v2/src/content/docs/security/asset-protocol.mdx",
-    "2026-10-31 2.4: Tauri convertFileSrc asset URL and CSP references https://github.com/tauri-apps/tauri-docs/blob/v2/src/content/docs/security/asset-protocol.mdx"
+    "2026-10-31 D46: Go Time.Sub and Time.Add implementation https://github.com/golang/go/blob/master/src/time/time.go",
+    "2026-10-31 D46: React ref and state semantics https://github.com/reactjs/react.dev/blob/main/src/content/learn/referencing-values-with-refs.md"
   ]
 }

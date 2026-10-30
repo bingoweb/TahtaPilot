@@ -55,7 +55,10 @@ export function StageWindow({ theme }: { theme: ThemePack }) {
     if (fieldRequest.kind !== 'through') setFieldRequest(null)
   }, [fieldRequest])
   const closePdfSpike = useCallback(() => setPdfSpikeOpen(false), [])
-  const now = useNow(250)
+  const clockOffset = useRef(0)
+  const [offsetMs, setOffsetMs] = useState(0)
+  const boardNow = () => Date.now() + clockOffset.current
+  const now = useNow(250, offsetMs)
 
   useEffect(() => {
     if (state.scene.kind !== 'content') {
@@ -93,7 +96,7 @@ export function StageWindow({ theme }: { theme: ThemePack }) {
   }, [])
 
   useEffect(() => {
-    const un = listen(EVT_PAIRING_QR, () => setManualUntil(Date.now() + QR_MANUAL_MS))
+    const un = listen(EVT_PAIRING_QR, () => setManualUntil(boardNow() + QR_MANUAL_MS))
     return () => { void un.then((f) => f()) }
   }, [])
 
@@ -103,7 +106,7 @@ export function StageWindow({ theme }: { theme: ThemePack }) {
     let answerTimer: ReturnType<typeof setTimeout> | undefined
     const request = () => {
       answered.current = false
-      setInvite((v) => ({ ...v, requestedAt: Date.now() }))
+      setInvite((v) => ({ ...v, requestedAt: boardNow() }))
       sendToDaemon(inviteRequestFrame())
       clearTimeout(answerTimer)
       answerTimer = setTimeout(() => {
@@ -126,7 +129,7 @@ export function StageWindow({ theme }: { theme: ThemePack }) {
     const out = engine.handle(
       { v: 1, kind: 'intent', id: newIntentId(), baseRev: engine.state.rev, type, args },
       'board',
-      Date.now(),
+      boardNow(),
     )
     if (out.state) {
       setState(engine.state)
@@ -156,7 +159,7 @@ export function StageWindow({ theme }: { theme: ThemePack }) {
   // Clock: settle finished timers.
   useEffect(() => {
     const id = setInterval(() => {
-      const patch = engine.tick(Date.now())
+      const patch = engine.tick(boardNow())
       if (patch) {
         setState(engine.state)
         sendToDaemon(outFrame(patch))
@@ -189,8 +192,17 @@ export function StageWindow({ theme }: { theme: ThemePack }) {
         void emitTo('handle', EVT_FORGET_ERROR)
         return
       }
+      if (frame.t === 'clock') {
+        clockOffset.current = frame.offsetMs
+        setOffsetMs(frame.offsetMs)
+        return
+      }
       if (frame.t === 'welcome') {
         setPaired(frame.paired)
+        if (frame.clockOffsetMs !== null) {
+          clockOffset.current = frame.clockOffsetMs
+          setOffsetMs(frame.clockOffsetMs)
+        }
         let restart = false
         try {
           restart = shouldRestartShell(frame.version, SHELL_VERSION, window.localStorage)
@@ -207,7 +219,7 @@ export function StageWindow({ theme }: { theme: ThemePack }) {
       }
       if (frame.t !== 'intent') return
       const deliver = () => {
-        const out = engine.handle(frame.env, frame.origin, Date.now())
+        const out = engine.handle(frame.env, frame.origin, boardNow())
         sendToDaemon(outFrame(out.ack))
         if (out.state) {
           setState(engine.state)

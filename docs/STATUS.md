@@ -90,7 +90,7 @@
 - [x] **D37** — `content.pages` names its file (`materialId`); a late count for another file is rejected as stale.
 - [x] **2.3** — Signed board download, resumable Range, SHA-256 checks, local vault and Office → PDF; red/green tests, board race, Linux vet and full gate passed. **[~] Real soffice in Docker ETAP 23 pending (Claude).**
 - [x] **2.4** — Stage content scene: PDF, image, video, audio (skip its Design line). Four content-model and three Rust vault tests, production build and full gate passed. **[~] Visual check pending (Claude); real ETAP field check pending.**
-- [ ] **D46** — Board + server: the board corrects its clock from signed server time (no lockout above 180 s, one timer clock on board and phone). Server part first.
+- [x] **D46** — Signed server clock correction, opt-in poll server time, board in-memory offset and Stage shared clock; red/green tests, three Go race packages, Linux vet and full gate passed. **[~] Monday real ETAP 23 clock field check and visual review pending (Claude/user).**
 - [ ] **D51** — Board + server: the self-test also reports the clock difference and whether the session can read the vault.
 - [ ] **D52** — Server: field measurements in the journal (ack time, board and phone breaks, time to control).
 - [ ] **D53** — Board + updater: no update installs while a phone holds control (at most 12 h of waiting).
@@ -185,6 +185,15 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-10-31 — D46: signed board clock correction
+- Tests: red/green signing, 401, poll, IPC and Stage cases; Go race (-count=1) in three packages, Linux vet, 12 Stage IPC tests and full gate `Hepsi geçti.`
+- Supporting tests: updated two poll query expectations in `transport_test.go` and skipped the new clock notification in the `e2e/daemon_link_test.go` intent reader.
+- Self-review cosmetics: no style changes; scene timer and QR labels use the corrected clock. [~] Real ETAP visual check pending.
+- Self-review usability: board learns server time without endpoint switching; Monday physical board clock check pending.
+- Self-review Turkish: no user-facing strings changed.
+- Self-review correctness/security: signature-first 401, strict signed time, unchanged skew/replay and in-memory-only offset.
+- Filled gaps: none.
 
 ### 2026-10-31 — Claude: live server read access checked (user approved SSH)
 - Read-only over SSH: server `0.082` healthy and updating itself; release webhook arrives (`update hook … v0.082`); `TP_UPDATE_HOOK_SECRET` set, `TP_GITHUB_STATUS_TOKEN` not set (no `tahta/<name>` commit status yet — optional, Claude reads reports directly). `sqlite3` present: `boards` 0, `board_reports` 0, devices 0 — the production database is clean before Monday. Journal readable, so D52/D54 `field` lines can be collected after the test.

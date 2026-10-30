@@ -20,9 +20,15 @@ const (
 )
 
 type PollResponse struct {
-	Cursor    int64             `json:"cursor"`
-	Envelopes []json.RawMessage `json:"envelopes"`
-	Update    int64             `json:"update,omitempty"`
+	Cursor     int64             `json:"cursor"`
+	Envelopes  []json.RawMessage `json:"envelopes"`
+	Update     int64             `json:"update,omitempty"`
+	ServerTime int64             `json:"serverTime,omitempty"`
+}
+
+type ClockSkew struct {
+	Error      string `json:"error"`
+	ServerTime int64  `json:"serverTime"`
 }
 
 type EventsRequest struct {

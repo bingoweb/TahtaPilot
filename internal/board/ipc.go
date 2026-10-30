@@ -47,6 +47,7 @@ type Frame struct {
 	URL          string          `json:"url,omitempty"`          // invite
 	ExpiresAt    int64           `json:"expiresAt,omitempty"`    // invite
 	Paired       *bool           `json:"paired,omitempty"`       // welcome
+	ClockOffset  *int64          `json:"clockOffsetMs,omitempty"`
 }
 
 // PeerPolicy decides whether the process on the other end of the socket may
@@ -79,11 +80,13 @@ type IPCServer struct {
 	Log       *slog.Logger
 	OnHello   func(string) // records a validated local shell's version for selftest
 
-	mu         sync.Mutex
-	conn       net.Conn
-	registered bool
-	greeted    bool          // the current shell sent hello, so its stage listens
-	ready      chan struct{} // optional startup notification for the daemon
+	mu            sync.Mutex
+	conn          net.Conn
+	registered    bool
+	greeted       bool // the current shell sent hello, so its stage listens
+	clockOffsetMs int64
+	clockKnown    bool
+	ready         chan struct{} // optional startup notification for the daemon
 }
 
 // Serve listens until ctx is cancelled.
@@ -164,6 +167,15 @@ func (s *IPCServer) Connected() bool {
 	return s.conn != nil
 }
 
+func (s *IPCServer) SetClockOffset(ms int64) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.clockOffsetMs, s.clockKnown = ms, true
+	if s.conn != nil && s.greeted {
+		_ = s.writeLocked(Frame{T: "clock", ClockOffset: &ms})
+	}
+}
+
 // ErrShellOffline maps to protocol.CodeShellOffline.
 var ErrShellOffline = errors.New("sahne shell not connected")
 
@@ -173,6 +185,10 @@ func (s *IPCServer) welcomeLocked() Frame {
 		state = "registered"
 	}
 	f := Frame{T: "welcome", Version: version.Version, BoardName: s.BoardName, Enrollment: state, Snapshot: s.loadSnapshot()}
+	if s.clockKnown {
+		ms := s.clockOffsetMs
+		f.ClockOffset = &ms
+	}
 	if s.StateDir != "" {
 		_, err := os.Stat(filepath.Join(s.StateDir, "owner.json"))
 		paired := err == nil

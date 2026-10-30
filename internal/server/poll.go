@@ -19,6 +19,11 @@ const StaleIntentAge = 60 * time.Second
 func (s *Server) handlePoll(w http.ResponseWriter, r *http.Request) {
 	board := authenticatedBoard(r)
 	raw := r.URL.Query()["cursor"]
+	clock := r.URL.Query()["clock"]
+	if len(clock) > 1 || (len(clock) == 1 && clock[0] != "1") {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "bad_cursor"})
+		return
+	}
 	if len(raw) != 1 {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "bad_cursor"})
 		return
@@ -60,6 +65,9 @@ func (s *Server) handlePoll(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	resp.Update = s.updateSignal.Load()
+	if len(clock) == 1 {
+		resp.ServerTime = s.now().UnixMilli()
+	}
 	body, err := json.Marshal(resp)
 
 	if err != nil {

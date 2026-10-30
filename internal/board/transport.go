@@ -47,6 +47,7 @@ var (
 	ErrServerSignature = errors.New("server response signature invalid")
 	ErrPollStatus      = errors.New("unexpected server status")
 	ErrTooManyEvents   = errors.New("too many events in one request")
+	ErrClockAdjusted   = errors.New("board clock adjusted from server")
 )
 
 type LongPoll struct {
@@ -60,22 +61,47 @@ type LongPoll struct {
 	Log           *slog.Logger
 	Signal        *updateSignalWriter
 	OnPollSuccess func()
+	OnClock       func(offset time.Duration)
 
-	recv      sync.Mutex // serialises Receive; Send never takes it
-	mu        sync.Mutex // guards the fields below; never held during a network request
-	loaded    bool
-	cursor    int64
-	persisted int64
-	failures  int
+	recv       sync.Mutex // serialises Receive; Send never takes it
+	mu         sync.Mutex // guards the fields below; never held during a network request
+	loaded     bool
+	cursor     int64
+	persisted  int64
+	failures   int
+	offset     time.Duration
+	clockKnown bool
 }
 
 func (l *LongPoll) Name() string { return "long-poll" }
 
-func (l *LongPoll) now() time.Time {
+func (l *LongPoll) baseNow() time.Time {
 	if l.Now != nil {
 		return l.Now()
 	}
 	return time.Now()
+}
+
+func (l *LongPoll) now() time.Time {
+	local := l.baseNow()
+	l.mu.Lock()
+	offset := l.offset
+	l.mu.Unlock()
+	return local.Add(offset)
+}
+
+func (l *LongPoll) adjustClock(serverMs int64, local time.Time) {
+	if serverMs <= 0 {
+		return
+	}
+	next := time.UnixMilli(serverMs).Sub(local)
+	l.mu.Lock()
+	old, known := l.offset, l.clockKnown
+	l.offset, l.clockKnown = next, true
+	l.mu.Unlock()
+	if l.OnClock != nil && (!known || next-old >= time.Second || old-next >= time.Second) {
+		l.OnClock(next)
+	}
 }
 
 func (l *LongPoll) logger() *slog.Logger {
@@ -173,6 +199,24 @@ func (l *LongPoll) verifySignature(res *http.Response, method, path, requestTime
 	return nil
 }
 
+func (l *LongPoll) receiveClockSkew(res *http.Response, method, path, when, sig string) bool {
+	data, err := io.ReadAll(io.LimitReader(res.Body, 1024))
+	if err != nil || len(data) >= 1024 ||
+		l.verifySignature(res, method, path, when, sig, data) != nil {
+		return false
+	}
+	dec := json.NewDecoder(bytes.NewReader(data))
+	dec.DisallowUnknownFields()
+	var answer protocol.ClockSkew
+	if err := dec.Decode(&answer); err != nil || dec.Decode(new(any)) != io.EOF ||
+		answer.Error != "clock_skew" || answer.ServerTime <= 0 {
+		return false
+	}
+	l.adjustClock(answer.ServerTime, l.baseNow())
+	l.succeeded()
+	return true
+}
+
 func (l *LongPoll) Receive(ctx context.Context) ([]protocol.Envelope, error) {
 	l.recv.Lock()
 	defer l.recv.Unlock()
@@ -191,12 +235,12 @@ func (l *LongPoll) Receive(ctx context.Context) ([]protocol.Envelope, error) {
 	if err != nil {
 		return nil, err
 	}
-	path := "/v1/board/poll?cursor=" + strconv.FormatInt(cursor, 10)
+	path := "/v1/board/poll?cursor=" + strconv.FormatInt(cursor, 10) + "&clock=1"
 	target, err := endpointRequestURL(u, "/v1/board/poll")
 	if err != nil {
 		return nil, l.failed(ctx, u, err)
 	}
-	req, err := http.NewRequestWithContext(ctx, "GET", target+"?cursor="+strconv.FormatInt(cursor, 10), nil)
+	req, err := http.NewRequestWithContext(ctx, "GET", target+"?cursor="+strconv.FormatInt(cursor, 10)+"&clock=1", nil)
 	if err != nil {
 		return nil, l.failed(ctx, u, err)
 	}
@@ -209,6 +253,9 @@ func (l *LongPoll) Receive(ctx context.Context) ([]protocol.Envelope, error) {
 		return nil, l.failed(ctx, u, err)
 	}
 	defer res.Body.Close()
+	if res.StatusCode == http.StatusUnauthorized && l.receiveClockSkew(res, "GET", path, when, sig) {
+		return nil, ErrClockAdjusted
+	}
 	if res.StatusCode != http.StatusOK && res.StatusCode != http.StatusConflict {
 		return nil, l.failed(ctx, u, fmt.Errorf("%w (HTTP %d)", ErrPollStatus, res.StatusCode))
 	}
@@ -244,6 +291,9 @@ func (l *LongPoll) Receive(ctx context.Context) ([]protocol.Envelope, error) {
 		response.Cursor > protocol.MaxCursor ||
 		(len(response.Envelopes) > 0 && response.Cursor == cursor) {
 		return nil, l.failed(ctx, u, ErrPollStatus)
+	}
+	if response.ServerTime > 0 {
+		l.adjustClock(response.ServerTime, l.baseNow())
 	}
 	if response.Update != 0 {
 		l.Signal.Notify(response.Update)
@@ -312,6 +362,9 @@ func (l *LongPoll) Send(ctx context.Context, envs []protocol.Envelope) error {
 		return l.failed(ctx, u, err)
 	}
 	defer res.Body.Close()
+	if res.StatusCode == http.StatusUnauthorized && l.receiveClockSkew(res, "POST", path, when, sig) {
+		return ErrClockAdjusted
+	}
 	if res.StatusCode != http.StatusNoContent {
 		return l.failed(ctx, u, fmt.Errorf("%w (HTTP %d)", ErrPollStatus, res.StatusCode))
 	}

@@ -27,18 +27,37 @@ describe('ipcLink', () => {
 
   it('parses welcome with and without a valid snapshot', () => {
     expect(parseInbound(JSON.stringify({ t: 'welcome', version: '0.023', boardName: 'B', enrollment: 'registered', snapshot: saved })))
-      .toEqual({ t: 'welcome', version: '0.023', enrollment: 'registered', snapshot: saved, paired: null })
+      .toEqual({ t: 'welcome', version: '0.023', enrollment: 'registered', snapshot: saved, paired: null, clockOffsetMs: null })
     expect(parseInbound('{"t":"welcome","version":"0.023","boardName":"B","enrollment":"unregistered"}'))
-      .toEqual({ t: 'welcome', version: '0.023', enrollment: 'unregistered', snapshot: null, paired: null })
+      .toEqual({ t: 'welcome', version: '0.023', enrollment: 'unregistered', snapshot: null, paired: null, clockOffsetMs: null })
     expect(parseInbound(JSON.stringify({ t: 'welcome', version: '0.023', enrollment: 'registered', snapshot: { ...saved, extra: 1 } })))
-      .toEqual({ t: 'welcome', version: '0.023', enrollment: 'registered', snapshot: null, paired: null })
+      .toEqual({ t: 'welcome', version: '0.023', enrollment: 'registered', snapshot: null, paired: null, clockOffsetMs: null })
     expect(parseInbound('{"t":"welcome","version":"0.023","enrollment":"registered","paired":true}'))
-      .toEqual({ t: 'welcome', version: '0.023', enrollment: 'registered', snapshot: null, paired: true })
+      .toEqual({ t: 'welcome', version: '0.023', enrollment: 'registered', snapshot: null, paired: true, clockOffsetMs: null })
     expect(parseInbound('{"t":"welcome","version":"0.023","enrollment":"unregistered","paired":false}'))
-      .toEqual({ t: 'welcome', version: '0.023', enrollment: 'unregistered', snapshot: null, paired: false })
+      .toEqual({ t: 'welcome', version: '0.023', enrollment: 'unregistered', snapshot: null, paired: false, clockOffsetMs: null })
     expect(parseInbound('{"t":"welcome","version":"0.023","enrollment":"unregistered","paired":"yes"}')).toBeNull()
     expect(parseInbound('{"t":"welcome","enrollment":"maybe"}')).toBeNull()
     expect(parseInbound('{"t":"welcome","version":23,"enrollment":"registered"}')).toBeNull()
+  })
+
+  it('parses clock frames and welcome offsets only as safe integers', () => {
+    expect(parseInbound('{"t":"clock","clockOffsetMs":-1200}'))
+      .toEqual({ t: 'clock', offsetMs: -1200 })
+    expect(parseInbound('{"t":"clock","clockOffsetMs":0}'))
+      .toEqual({ t: 'clock', offsetMs: 0 })
+    for (const invalid of [
+      '{"t":"clock","clockOffsetMs":1,"extra":true}',
+      '{"t":"clock","clockOffsetMs":2.5}',
+      '{"t":"clock","clockOffsetMs":"2"}',
+      '{"t":"clock","clockOffsetMs":9007199254740992}',
+      '{"t":"clock"}',
+    ]) expect(parseInbound(invalid)).toBeNull()
+    const welcome = { t: 'welcome', version: '0.023', enrollment: 'registered', clockOffsetMs: -2500 }
+    expect(parseInbound(JSON.stringify(welcome)))
+      .toEqual({ ...welcome, snapshot: null, paired: null })
+    expect(parseInbound(JSON.stringify({ ...welcome, clockOffsetMs: 1.5 }))).toBeNull()
+    expect(parseInbound(JSON.stringify({ ...welcome, clockOffsetMs: '2' }))).toBeNull()
   })
 
   it('parses invite and invite-error without allowing malformed frames', () => {
