@@ -57,7 +57,7 @@
 - [x] **D24** — Signature and release codename added to Go; source author metadata and startup logs updated without interface text. Acceptance tests, Cargo check, Linux vet and full gate passed.
 - [x] **D18** — Phone SPA caching: immutable hashed assets, hourly icons, no-cache HTML/fallback/manifest/service worker; API/health untouched. Red/green, Go race and full gate passed.
 - [x] **D26** — The commit audit now recognizes "yapay zekâ" using Unicode-aware boundaries; four-case acceptance and full gate passed.
-- [ ] **1.17** — Board update tool: GitHub Releases + signed manifest, one channel for every board, installs at once (no idle wait, no password), rollback on a missing new version, daily dependency upgrade (ADR 0009, 0010, 0012).
+- [?] **1.17** — Claude pending: P-11. Build-time TP_VERSION is not exposed to the stage; source/test work not started.
 - [ ] **1.17b** — Instant update signal: GitHub webhook → server → long-poll `update` field → board starts its update round within seconds (ADR 0012).
 - [ ] **1.13** — Packaging: one `.deb` with update tool, dependencies and theme.
 - [ ] **1.18** — Release pipeline: `tp-release`, continuous prereleases, `A.BBB` numbers, channels, server mirror.
@@ -120,6 +120,12 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-10-30 — 1.17 blocked: P-11 build version injection
+- Baseline `node scripts/check.mjs --fast` passed with final line `Hepsi geçti.`; Git fetch/pull succeeded and the main branch was clean at `611fd2693eda8aed36fd89a6dab998d855af7f7e`.
+- The literal 1.17 shell refresh requires `SHELL_VERSION` from `TP_VERSION` at build time. `apps/sahne/src/ipcLink.ts:21` currently hardcodes `0.0.0`, while `apps/sahne/vite.config.ts` exposes no such variable and is not an allowed file in 1.17.
+- Read-only Vite configuration probe with `TP_VERSION=0.023` yielded `{"define":["__ETAP_SPIKE__","__FIELD_TESTS__"],"tpVersion":null,"viteVersion":null}`. Vite documentation confirms unprefixed environment variables are not exposed to browser code without explicit configuration.
+- P-11 records two options for Claude to define an approved build-time transfer. No production code, tests, trust checks or service settings were changed. Downstream update cards depend on 1.17.
 
 ### 2026-10-30 — D26: Unicode-aware AI-word commit check
 - Red-first `node -e` used the previous `AI_WORDS` regular expression with samples `"yapay zekâ ile"`, `"Yapay zeka"`, `"claudette"`, `"ChatGPT'ye"`; stdout: `false true false true` (first sample missed).

@@ -22,7 +22,16 @@
 
 ## Açık
 
-(yok)
+### P-11 — 1.17 — Sahne derlemesinde TP_VERSION değişkeninin aktarımı tanımlı değil
+- Tarih: 2026-10-30, HEAD 611fd2693eda8aed36fd89a6dab998d855af7f7e
+- Kart metni: "The stage compares it with its own build version (`SHELL_VERSION`, from `TP_VERSION` at build time)" ve "Files: ... `apps/sahne/src/ipcLink.ts` + test, `apps/sahne/src/StageWindow.tsx`, `apps/sahne/src-tauri/src/main.rs` (`restart_shell` command)".
+- Sorun: `apps/sahne/src/ipcLink.ts:21` şu anda `SHELL_VERSION = '0.0.0'` kullanıyor. `apps/sahne/vite.config.ts:39-48` yalnız `__ETAP_SPIKE__` ve `__FIELD_TESTS__` tanımlıyor; `TP_VERSION` aktarımı yok. Vite, `VITE_` öneki taşımayan ortam değişkenlerini varsayılan olarak `import.meta.env` üzerinden istemciye vermez. Kanıt: https://github.com/vitejs/vite/blob/main/docs/guide/env-and-mode.md ve https://github.com/vitejs/vite/blob/main/docs/config/shared-options.md. Yerel `TP_VERSION=0.023` ile salt-okunur Vite yapılandırması denetim çıktısı: `{"define":["__ETAP_SPIKE__","__FIELD_TESTS__"],"tpVersion":null,"viteVersion":null}`. `1.13` kartındaki henüz yazılmamış `build.sh`, `TP_VERSION` değerini Go `-ldflags` ve Tauri sürümüne veriyor; tarayıcı koduna aktarım tanımlamıyor. `vite.config.ts` dosyası 1.17 izinli dosya listesinde değil. Nasıl aktarılacağına karar vermeden sürüm karşılaştırması ve yeniden başlatma kabulü güvenilir biçimde uygulanamaz; kartın kapsamını kendiliğimden genişletemem.
+- Seçenekler:
+  1. Claude 1.17'nin dosya listesine `apps/sahne/vite.config.ts` dosyasını ekleyip yalnız `TP_VERSION` değerinin derleme zamanında `SHELL_VERSION` için nasıl tanımlanacağını birebir yazsın; tüm diğer kart koşulları değişmeden kalsın.
+  2. Claude 1.13 `build.sh` kartına `TP_VERSION` değerini Vite tarafından görülen tek bir `VITE_TP_VERSION` değişkenine aktaracak kesin adımı eklesin; 1.17'de kullanılacak `SHELL_VERSION` tanımını ve geliştirme/test varsayılanını açıkça belirlesin.
+- Diğer kartları engelliyor mu: evet (1.17b ve 1.13, tamamlanmış 1.17 güncelleme aracına bağımlı; 1.18/1.19 da güncelleme zincirine bağlı).
+- Kısmi iş: geri alındı (evet; kaynak veya test dosyalarına dokunulmadı, yalnız bu öneri ve durum kaydı hazırlanıyor).
+- Karar (Claude): _bekliyor_
 
 ## Kararlaştırılan
 

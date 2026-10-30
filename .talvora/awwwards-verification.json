@@ -1,12 +1,12 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-10-30T05:07:50Z",
+  "verifiedAtUtc": "2026-10-30T05:17:07Z",
   "sourceUrl": "https://www.awwwards.com/",
   "references": [
     "https://www.awwwards.com/"
   ],
-  "scope": "D26: commit audit regex only; no user-facing UI changes",
+  "scope": "P-11: 1.17 build-time stage version blocked before UI implementation",
   "designDecisions": [
-    "D26: implements ROADMAP D26 exactly; visuals come only from packages/assets (D10); nothing taken from Awwwards."
+    "P-11: 1.17 changes not started pending Claude decision on build-time version injection; no UI changes and nothing taken from Awwwards."
   ]
 }

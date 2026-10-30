@@ -1,15 +1,15 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-10-30T05:07:50Z",
-  "scope": "D26: JavaScript Unicode property escapes for Turkish word boundaries in commit messages",
+  "verifiedAtUtc": "2026-10-30T05:17:07Z",
+  "scope": "P-11: Vite build-time environment variable exposure for board stage version",
   "libraries": [
     {
-      "libraryId": "/nodejs/node",
-      "verified": "2026-10-30 D26: Context7 verified JavaScript V8 Unicode property category escapes with the /u flag and ASCII-only basic word ranges. https://github.com/nodejs/node/blob/main/deps/v8/src/regexp/regexp-parser.cc and https://github.com/nodejs/node/blob/main/deps/v8/src/regexp/regexp-compiler.h"
+      "libraryId": "/vitejs/vite",
+      "verified": "2026-10-30 P-11: Context7 verified Vite envPrefix defaults to VITE_ and unprefixed TP_VERSION cannot be read from browser import.meta.env without explicit define or a Vite-prefixed transfer. https://github.com/vitejs/vite/blob/main/docs/config/shared-options.md and https://github.com/vitejs/vite/blob/main/docs/guide/env-and-mode.md"
     }
   ],
   "vendorSources": [
-    "2026-10-30 D26: V8 Unicode property category reference https://github.com/nodejs/node/blob/main/deps/v8/src/regexp/regexp-parser.cc",
-    "2026-10-30 D26: V8 ASCII word class reference https://github.com/nodejs/node/blob/main/deps/v8/src/regexp/regexp-compiler.h"
+    "2026-10-30 P-11: Vite envPrefix and define reference https://github.com/vitejs/vite/blob/main/docs/config/shared-options.md",
+    "2026-10-30 P-11: Client env variable exposure reference https://github.com/vitejs/vite/blob/main/docs/guide/env-and-mode.md"
   ]
 }
