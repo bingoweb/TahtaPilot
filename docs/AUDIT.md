@@ -87,5 +87,5 @@ Sonuç: TEMİZ | DÜZELTME GEREKLİ | DURDUR (kritik)
 ## Sürüm sayfası (her denetimde, 2026-10-29)
 
 - `docs/release-page/README.md` içindeki "Şu anki durum" tablosunu ve "Gelecekte" listesini kodun gerçek durumuna göre güncelle; arayüz değiştiyse `docs/release-page/assets/` altındaki ekran görüntülerini yenile ve "Ekran görüntüleri" bölümüne ekle.
-- Kararlı yapılan her sürüm için `docs/release-page/CHANGELOG.md`'ye öğretmenin anlayacağı Türkçe maddeleri yaz (`## A.BBB — YYYY-AA-GG`), sonra `tp-release promote`.
+- Denetlenen dönemde çıkan sürümler için `docs/release-page/CHANGELOG.md`'ye öğretmenin anlayacağı Türkçe maddeleri yaz (`## A.BBB — YYYY-AA-GG`). Elle kararlı yapma yok; her sürüm zaten bütün tahtalara gidiyor (ADR 0012).
 - Herkese açık metinlerde Cloudflare, `workers.dev`, tünel, MEB filtresi ya da ağ yolu geçmediğini denetle (AGENTS.md §6.20).
