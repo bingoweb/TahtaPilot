@@ -104,9 +104,18 @@ func (s *Server) Handler() http.Handler {
 			cleaned := path.Clean("/" + r.URL.Path)
 			target := filepath.Join(s.cfg.WebDir, strings.TrimPrefix(cleaned, "/"))
 			if info, err := os.Stat(target); err == nil && !info.IsDir() {
+				switch {
+				case cleaned == "/index.html" || cleaned == "/manifest.webmanifest" || cleaned == "/sw.js":
+					w.Header().Set("Cache-Control", "no-cache")
+				case strings.HasPrefix(cleaned, "/assets/"):
+					w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+				default:
+					w.Header().Set("Cache-Control", "public, max-age=3600")
+				}
 				files.ServeHTTP(w, r)
 				return
 			}
+			w.Header().Set("Cache-Control", "no-cache")
 			http.ServeFile(w, r, filepath.Join(s.cfg.WebDir, "index.html"))
 		})
 	}

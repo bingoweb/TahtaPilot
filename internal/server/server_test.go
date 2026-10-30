@@ -8,6 +8,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -46,6 +47,55 @@ func TestHealthz(t *testing.T) {
 	}
 	if res.StatusCode != 200 || body["ok"] != true {
 		t.Fatalf("unexpected health response %d %v", res.StatusCode, body)
+	}
+}
+
+func TestSPACacheHeaders(t *testing.T) {
+	f := newControllerTestFixture(t)
+	dir := t.TempDir()
+	f.server.cfg.WebDir = dir
+	if err := os.MkdirAll(filepath.Join(dir, "assets"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	for name, content := range map[string]string{
+		"index.html":           "TP_SPA_INDEX",
+		"assets/x-1a2b.js":     "TP_ASSET",
+		"icon-192.png":         "TP_ICON",
+		"manifest.webmanifest": "{}",
+		"sw.js":                "TP_SW",
+	} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(content), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	web := httptest.NewServer(f.server.Handler())
+	defer web.Close()
+
+	for _, tc := range []struct {
+		path  string
+		cache string
+	}{
+		{"/", "no-cache"},
+		{"/e/abc", "no-cache"},
+		{"/index.html", "no-cache"},
+		{"/assets/x-1a2b.js", "public, max-age=31536000, immutable"},
+		{"/icon-192.png", "public, max-age=3600"},
+		{"/manifest.webmanifest", "no-cache"},
+		{"/sw.js", "no-cache"},
+	} {
+		t.Run(tc.path, func(t *testing.T) {
+			resp, err := http.Get(web.URL + tc.path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer resp.Body.Close()
+			if resp.StatusCode != http.StatusOK {
+				t.Fatalf("%s returned %d, want 200", tc.path, resp.StatusCode)
+			}
+			if got := resp.Header.Get("Cache-Control"); got != tc.cache {
+				t.Fatalf("%s Cache-Control = %q, want %q", tc.path, got, tc.cache)
+			}
+		})
 	}
 }
 

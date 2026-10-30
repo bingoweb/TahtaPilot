@@ -55,7 +55,7 @@
 - [x] **D25** — An unreadable queue row is skipped without blocking valid commands; only its sequence is logged. Red/green test, Go race and full gate passed.
 - [x] **D20** — The audit script checks Turkish commit style: subject length, English prefixes, AI/tool references in subject/body and emoji; email check retained. Three-commit fixture and full gate passed.
 - [x] **D24** — Signature and release codename added to Go; source author metadata and startup logs updated without interface text. Acceptance tests, Cargo check, Linux vet and full gate passed.
-- [ ] **D18** — Cache headers for the phone app (after 1.10a; mobile data).
+- [x] **D18** — Phone SPA caching: immutable hashed assets, hourly icons, no-cache HTML/fallback/manifest/service worker; API/health untouched. Red/green, Go race and full gate passed.
 - [ ] **1.17** — Board update tool: GitHub Releases + signed manifest, install only when idle, rollback, daily dependency upgrade (ADR 0009–0010).
 - [ ] **1.13** — Packaging: one `.deb` with update tool, dependencies and theme.
 - [ ] **1.18** — Release pipeline: `tp-release`, continuous prereleases, `A.BBB` numbers, channels, server mirror.
@@ -117,6 +117,13 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-10-30 — D18: cache headers for the mobile phone SPA
+- Red-first `TestSPACacheHeaders`: all seven requests returned no `Cache-Control` header. Green after the prescribed static-file branch changes.
+- `/assets/` files: `public, max-age=31536000, immutable`; other static files: `public, max-age=3600`. `index.html`, SPA fallback, `manifest.webmanifest` and `sw.js`: `no-cache`.
+- No route, `/v1/`, `/healthz`, compression or phone UI changes; source/test edits limited to `internal/server/server.go` and `internal/server/server_test.go`.
+- `go test -race -count=1 ./internal/server/` passed. First full gate failed only `gofmt` because the new test fixture map entries were not aligned; the prescribed formatting was applied.
+- Final `node scripts/check.mjs`: eight checks passed, ending with `Hepsi geçti.`. Next card: 1.17.
 
 ### 2026-10-30 — D24: signature and release codenames outside the UI
 - Red-first `go test -count=1 ./internal/version/` failed to compile: `undefined: Codename` and `undefined: Signature`. Green after the prescribed implementation; `TestCodename` covers all nine requested versions, and `TestSignature` verifies the exact three names and order.

@@ -1,19 +1,15 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-10-29T22:15:40Z",
-  "scope": "D24: Go strconv.Atoi for A.BBB release codenames and Cargo package authors metadata",
+  "verifiedAtUtc": "2026-10-30T04:40:46Z",
+  "scope": "D18: Go net/http response headers for phone SPA caching",
   "libraries": [
     {
       "libraryId": "/golang/go",
-      "verified": "2026-10-29 D24: Context7 verified Go strconv.Atoi base-10 integer conversion for the release BBB suffix. Official Go source: https://github.com/golang/go/blob/master/src/internal/strconv/atoi.go"
-    },
-    {
-      "libraryId": "/websites/doc_rust-lang_cargo",
-      "verified": "2026-10-29 D24: Context7 verified Cargo.toml [package] authors as an array exposed by Cargo metadata; the field is deprecated but is required exactly by D24. https://doc.rust-lang.org/cargo/reference/manifest.html"
+      "verified": "2026-10-30 D18: Context7 verified net/http ResponseWriter.Header and Header.Set before the HTTP response is written, including ServeFile behavior. https://github.com/golang/go/blob/master/src/net/http/server.go and https://github.com/golang/go/blob/master/src/net/http/header.go"
     }
   ],
   "vendorSources": [
-    "2026-10-29 D24: Go decimal conversion https://github.com/golang/go/blob/master/src/internal/strconv/atoi.go",
-    "2026-10-29 D24: Cargo package authors reference https://doc.rust-lang.org/cargo/reference/manifest.html"
+    "2026-10-30 D18: Go response header timing reference https://github.com/golang/go/blob/master/src/net/http/server.go",
+    "2026-10-30 D18: Go HTTP Header.Set reference https://github.com/golang/go/blob/master/src/net/http/header.go"
   ]
 }
