@@ -189,6 +189,37 @@ func TestControllerAuthAndLease(t *testing.T) {
 	}
 }
 
+func TestControllerDatabaseErrorIsNotForgotten(t *testing.T) {
+	f := newControllerTestFixture(t)
+	key := controllerTestKey(t)
+	controllerTestDevice(t, f, key, "Phone")
+	c := controllerTestDial(t, f)
+	if err := f.server.db.Close(); err != nil {
+		t.Fatal(err)
+	}
+	controllerTestAuth(t, c, key, false)
+	controllerTestClose(t, c, websocket.StatusInternalError)
+}
+
+func TestControllerReadyWhenNoticeQueueFull(t *testing.T) {
+	f := newControllerTestFixture(t)
+	key := controllerTestKey(t)
+	device := controllerTestDevice(t, f, key, "Phone")
+	for i := 1; i <= MaxQueuedPerBoard; i++ {
+		if _, err := f.server.Enqueue(context.Background(), f.board, intentForPoll(t, i)); err != nil {
+			t.Fatalf("enqueue %d: %v", i, err)
+		}
+	}
+	c := controllerTestDial(t, f)
+	controllerTestAuth(t, c, key, false)
+	controllerTestReady(t, c)
+	var id string
+	if err := f.server.db.QueryRow("SELECT id FROM leases WHERE board_id = ? AND device_id = ? AND ended_at IS NULL",
+		f.board, device).Scan(&id); err != nil || id == "" {
+		t.Fatalf("active lease = %q, %v", id, err)
+	}
+}
+
 func TestControllerRejectsBadAuth(t *testing.T) {
 	f := newControllerTestFixture(t)
 	t.Run("bad signature", func(t *testing.T) {

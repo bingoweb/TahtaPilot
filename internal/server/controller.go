@@ -275,12 +275,20 @@ func (s *Server) handleControllerWS(w http.ResponseWriter, r *http.Request) {
 		"SELECT devices.id, devices.board_id, devices.name, boards.name FROM devices JOIN boards ON boards.id = devices.board_id WHERE devices.public_key = ? AND devices.revoked_at IS NULL ORDER BY devices.approved_at DESC LIMIT 1",
 		pub).Scan(&deviceID, &board, &deviceName, &boardName)
 	if err != nil {
-		_ = socket.Close(websocket.StatusCode(4401), "unauthorized")
+		if errors.Is(err, sql.ErrNoRows) {
+			_ = socket.Close(websocket.StatusCode(4401), "unauthorized")
+		} else {
+			_ = socket.Close(websocket.StatusInternalError, "internal")
+		}
 		return
 	}
 	lease, err := s.AcquireLease(r.Context(), board, deviceID)
 	if err != nil {
-		_ = socket.Close(websocket.StatusCode(4401), "unauthorized")
+		if errors.Is(err, ErrDeviceUnknown) {
+			_ = socket.Close(websocket.StatusCode(4401), "unauthorized")
+		} else {
+			_ = socket.Close(websocket.StatusInternalError, "internal")
+		}
 		return
 	}
 	c := &controllerConn{socket: socket, board: board, deviceID: deviceID, lease: lease}

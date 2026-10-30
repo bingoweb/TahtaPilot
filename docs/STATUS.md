@@ -5,7 +5,7 @@
 ## Şu an
 
 - **Aktif faz:** Faz 1 — Bağlantı ve içerik gönderimi, ilk okul teslimi (Kapı 0 geçti, 2026-10-27, `faz-0-tamam`; eski Faz 2 içerik kartları bu faza alındı, 2026-10-29)
-- **Devam eden:** D34
+- **Devam eden:** (yok)
 - **Saha teslim standardı:** Tek uygulama, gömülü test dosyaları/hedefler, test düğmeleri, otomatik ortam bilgisi ve tek rapor. Kullanıcıya terminal komutu, ayar alanı veya doldurulacak şablon verilmez; yeni saha testleri de aynı uygulamaya eklenir.
 
 ## Ajan kuyruğu (sırayla, ilk `[ ]` alınır)
@@ -69,7 +69,7 @@
 - [x] **D31** — Server updater persists a failed release in `state.json`, skips retries for the same version, and allows newer versions. Red/green, Go race, Linux vet and full gate passed. VPS tool redeployment pending.
 - [x] **D32** — Mirror package downloads no longer block manifest requests, survive board disconnects and support 600 requests/min per school IP. Red/green acceptance, five repeated race checks, Linux vet and full gate passed. **[~] VPS deployment pending.**
 - [x] **D33** — GitHub Actions queues pending runs (`queue: max`) without cancelling earlier pushes; all four packaged systemd units use mode 0644. Red/green checks, YAML validation, Debian package build, Pardus container `SMOKE OK`, zero executable warnings and full gate passed. **[~] Real ETAP 23 field verification pending.**
-- [ ] **D34** — Controller WebSocket: only a bad signature or an unknown device closes with 4401; database or queue problems close with 1011, so phones keep their pairing.
+- [x] **D34** — Controller WebSocket: only a bad signature or an unknown device closes with 4401; database or queue problems close with 1011, so phones keep their pairing. Two red/green regression tests, Go race, Linux vet and full gate passed.
 - [ ] **D35** — Board-side "forget all phones": signed endpoint revokes devices, ends the lease, closes the phone with 4401; IPC `forget-devices`/`forget-error`; owner flag cleared.
 - [ ] **D36** — CI release publish retries a GitHub API error (3 attempts, finishes a half-created release).
 - [ ] **1.21** — Design system "Sınıf Defteri": tokens, three bundled fonts, motion classes and shared primitives (docs/DESIGN.md).
@@ -149,6 +149,14 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-10-30 — D34: transient controller errors preserve phone pairing
+- Baseline: clean `857f985`, initial fast gate ended `Hepsi geçti.`.
+- Red first: `TestControllerDatabaseErrorIsNotForgotten` returned 4401 instead of 1011; `TestControllerReadyWhenNoticeQueueFull` could not receive `ready`.
+- Device lookup now distinguishes `sql.ErrNoRows` from DB failures; lease acquisition keeps the committed lease when the controller notice cannot be queued, logging the prescribed warning.
+- Acceptance: both new tests passed after the fix; `go test -race -count=1 ./internal/server/`, Linux/amd64 `go vet ./...` and the full gate passed (`Hepsi geçti.`).
+- Self-review — cosmetics: no UI changes; usability: a full board queue no longer rejects a valid phone.
+- Self-review — Turkish: no user-facing strings changed; correctness/security: bad signatures and unknown devices still get 4401; 4409/4410 and all other controller paths remain unchanged.
 
 ### 2026-10-30 — Claude: "Sınıf Defteri" design chosen; DESIGN.md and visual cards
 - The user rejected the generic look and chose the classroom-notebook design (primary school, white boards): `docs/DESIGN.md` is binding and replaces VISUAL.md §1 and older visual values.

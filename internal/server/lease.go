@@ -76,11 +76,13 @@ func (s *Server) AcquireLease(ctx context.Context, board, deviceID string) (leas
 	if err := tx.Commit(); err != nil {
 		return "", err
 	}
-	err = s.enqueueController(ctx, board, map[string]any{
+	if err := s.enqueueController(ctx, board, map[string]any{
 		"name":  name,
 		"since": s.now().UTC().Format(time.RFC3339),
-	})
-	return id, err
+	}); err != nil {
+		s.log.Warn("controller notice enqueue failed")
+	}
+	return id, nil
 }
 
 // Heartbeat extends only an active control lease.
