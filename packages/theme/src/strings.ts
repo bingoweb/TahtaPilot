@@ -103,9 +103,17 @@ export const strings = {
   badge: {
     connected: (name: string) => `${name} bağlı`,
     disconnectConfirm: 'Telefon bağlantısı kesilsin mi?',
+    disconnect: 'Bağlantıyı kes',
+    keep: 'Vazgeç',
   },
   edge: {
     open: 'Araçları aç',
+    connectPhone: 'Telefonla bağlan',
+    close: 'Kapat',
+    forgetPhones: 'Telefonları unut',
+    forgetConfirm: 'Bu tahtaya bağlı bütün telefonlar unutulsun mu? Telefonları yeniden eşleştirmen gerekir.',
+    forgetYes: 'Unut',
+    forgetError: 'Telefonlar unutulamadı. İnternet bağlantısını kontrol et.',
   },
   phase: {
     comingSoon: 'Yakında',

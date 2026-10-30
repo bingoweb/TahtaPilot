@@ -17,6 +17,8 @@ export const EVT_STATE = 'tp://state'
 export const EVT_STATE_REQUEST = 'tp://state-request'
 // 1.7c/1.12: "Telefonla bağlan" in the handle menu asks the stage for the QR view.
 export const EVT_PAIRING_QR = 'tp://pairing-qr'
+// The stage forwards a daemon forget error to the handle that owns the menu.
+export const EVT_FORGET_ERROR = 'tp://forget-error'
 // Development-only shell event, outside the product intent/state protocol.
 export const EVT_PDF_SPIKE = 'tp://pdf-spike'
 

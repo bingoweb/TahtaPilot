@@ -13,8 +13,8 @@
 |---|---|
 | Kök pencere | Şeffaf, her zaman üstte, boşta click-through. Yalnız görünür öğeler dokunma alır. |
 | Kenar tutamacı | Sağ kenar, ekranın **alt yarısında**, 48 px genişlik, 160 px yükseklik. 75" tahtada çocuk boyuna erişilebilir. |
-| Yay menüsü | Tutamaçtan açılır, en çok 6 araç, 5 sn dokunulmazsa kapanır. |
-| Kontrol rozeti | Sol alt köşe, "<cihaz adı> bağlı". Dokununca onay ister, sonra `lease.end`. |
+| Yay menüsü | Tutamaçtan açılır, en çok 7 araç, 5 sn dokunulmazsa kapanır. |
+| Kontrol rozeti | Tutamaç menüsünün üstünde, "<cihaz adı> bağlı". Dokununca menü içinde onay satırı açılır; "Bağlantıyı kes" `lease.end` gönderir, "Vazgeç" işlemi iptal eder. |
 | `idle` sahnesi | Yalnız tahta boşta ve kullanıcı açtıysa: saat, tema logosu. QR **yalnız** tahtanın henüz sahibi yoksa veya "yeni cihaz ekle" seçildiyse görünür (60 sn'de yenilenir). |
 | Dokunma hedefi | En az 64 × 64 px. |
 | Yazı | Okunacak metin en az 32 px; sayaç rakamları ekran yüksekliğinin en az %25'i. |

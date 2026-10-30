@@ -1,16 +1,18 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { LogicalSize, PhysicalPosition } from '@tauri-apps/api/dpi'
-import { emitTo, listen } from '@tauri-apps/api/event'
+import { emit, emitTo, listen } from '@tauri-apps/api/event'
 import { currentMonitor, getCurrentWindow } from '@tauri-apps/api/window'
+import { Icon } from '@tahtapilot/assets/react'
 import type { BoardState, IntentType } from '@tahtapilot/protocol'
 import { strings, type ThemePack } from '@tahtapilot/theme'
-import { EVT_BOARD_INTENT, EVT_STATE, EVT_STATE_REQUEST, EVT_PDF_SPIKE, type BoardIntentPayload } from './bridge.ts'
+import { EVT_BOARD_INTENT, EVT_FORGET_ERROR, EVT_PAIRING_QR, EVT_STATE, EVT_STATE_REQUEST, EVT_PDF_SPIKE, type BoardIntentPayload } from './bridge.ts'
+import { EVT_IPC_OUT, forgetDevicesFrame } from './ipcLink.ts'
 import { FIELD_HANDLE, FIELD_HANDLE_RESULT, FIELD_OPEN } from './dev/fieldBridge.ts'
 import { record } from './dev/fieldModel.ts'
 
 // docs/UX.md §2: right edge, lower half, 48x160 collapsed; menu closes after 5 s idle.
 const COLLAPSED = { w: 48, h: 160 }
-const EXPANDED = { w: 320, h: 420 }
+const EXPANDED = { w: 320, h: 500 }
 const AUTO_CLOSE_MS = 5_000
 const VERTICAL_ANCHOR = 0.55 // fraction of screen height for the window's top edge
 
@@ -26,13 +28,39 @@ async function placeWindow(size: { w: number; h: number }) {
   await win.setPosition(new PhysicalPosition(x, Math.min(y, maxY)))
 }
 
-export function HandleWindow({ theme }: { theme: ThemePack }) {
+type Confirmation = 'disconnect' | 'forget' | null
+
+export function HandleWindow(_props: { theme: ThemePack }) {
   const [open, setOpen] = useState(false)
   const [state, setState] = useState<BoardState | null>(null)
+  const [confirmation, setConfirmation] = useState<Confirmation>(null)
+  const [forgetError, setForgetError] = useState(false)
   const closeTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  const errorTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  const hintShown = useRef(false)
   const fieldRun = useRef<string | null>(null)
   const openRef = useRef(open)
   openRef.current = open
+
+  useEffect(() => {
+    hintShown.current = true
+    return () => {
+      clearTimeout(closeTimer.current)
+      clearTimeout(errorTimer.current)
+    }
+  }, [])
+
+  useEffect(() => {
+    const un = listen(EVT_FORGET_ERROR, () => {
+      setForgetError(true)
+      setConfirmation(null)
+      setOpen(true)
+      clearTimeout(errorTimer.current)
+      errorTimer.current = setTimeout(() => setForgetError(false), AUTO_CLOSE_MS)
+      bumpAutoClose()
+    })
+    return () => { void un.then((f) => f()) }
+  }, [])
 
   useEffect(() => {
     if (!__FIELD_TESTS__) return
@@ -64,56 +92,113 @@ export function HandleWindow({ theme }: { theme: ThemePack }) {
 
   const bumpAutoClose = () => {
     clearTimeout(closeTimer.current)
-    closeTimer.current = setTimeout(() => setOpen(false), AUTO_CLOSE_MS)
+    closeTimer.current = setTimeout(() => {
+      setOpen(false)
+      setConfirmation(null)
+    }, AUTO_CLOSE_MS)
+  }
+
+  const closeMenu = () => {
+    clearTimeout(closeTimer.current)
+    setConfirmation(null)
+    setOpen(false)
   }
 
   const send = (type: IntentType, args?: Record<string, unknown>) => {
     const payload: BoardIntentPayload = args ? { type, args } : { type }
     void emitTo('stage', EVT_BOARD_INTENT, payload)
-    setOpen(false)
+    closeMenu()
+  }
+
+  const openQr = () => {
+    void emitTo('stage', EVT_PAIRING_QR)
+    closeMenu()
+  }
+
+  const forgetPhones = () => {
+    setForgetError(false)
+    void emit(EVT_IPC_OUT, forgetDevicesFrame())
+    closeMenu()
   }
 
   if (!open) {
     return (
       <button
-        className={`h-handle ${state?.controller ? 'h-handle--linked' : ''}`}
+        className={`h-handle${state?.controller ? ' h-handle--linked' : ''}${!hintShown.current ? ' tp-handle-hint' : ''}`}
         aria-label={strings.edge.open}
         onClick={() => {
           setOpen(true)
           bumpAutoClose()
         }}
       >
-        <span className="h-handle__mark">{theme.shortMark}</span>
-        {state?.controller && <span className="h-handle__dot" />}
+        <Icon name="tutamac" size={32} />
+        {state?.controller && <span className="h-handle__dot tp-badge-connect" />}
       </button>
     )
   }
 
+  let itemIndex = 0
+  const nextStyle = (): CSSProperties => ({ '--i': itemIndex++ }) as CSSProperties
   return (
     <div className={`h-menu${__ETAP_SPIKE__ ? ' h-menu--spike' : ''}`} onPointerDown={bumpAutoClose}>
       {state?.controller && (
-        <button className="h-badge" onClick={() => send('lease.end')} title={strings.badge.disconnectConfirm}>
+        <button className="h-badge" onClick={() => setConfirmation('disconnect')} title={strings.badge.disconnectConfirm}>
+          <Icon name="telefon" size={32} />
           {strings.badge.connected(state.controller.name)}
         </button>
       )}
-      <button className="h-item" onClick={() => send('attention.show')}>{strings.tools.attention}</button>
-      <button className="h-item" onClick={() => send('timer.start', { durationMs: 5 * 60_000 })}>
+      {confirmation === 'disconnect' && state?.controller && (
+        <div className="h-confirm">
+          <p>{strings.badge.disconnectConfirm}</p>
+          <div className="h-confirm__actions">
+            <button onClick={() => send('lease.end')}>{strings.badge.disconnect}</button>
+            <button onClick={() => setConfirmation(null)}>{strings.badge.keep}</button>
+          </div>
+        </div>
+      )}
+      <button className="h-item tp-arc-item" style={nextStyle()} onClick={() => send('attention.show')}>
+        <Icon name="dikkat" size={32} />{strings.tools.attention}
+      </button>
+      <button className="h-item tp-arc-item" style={nextStyle()} onClick={() => send('timer.start', { durationMs: 5 * 60_000 })}>
+        <Icon name="sayac" size={32} />
         {strings.tools.timerQuick(5)}
       </button>
       {state?.scene.kind === 'attention' && (
-        <button className="h-item" onClick={() => send('attention.hide')}>{strings.tools.backToLesson}</button>
+        <button className="h-item tp-arc-item" style={nextStyle()} onClick={() => send('attention.hide')}>
+          <Icon name="dikkat" size={32} />{strings.tools.backToLesson}
+        </button>
       )}
       {state?.overlays.timer && (
-        <button className="h-item" onClick={() => send('timer.clear')}>{strings.tools.timerClear}</button>
+        <button className="h-item tp-arc-item" style={nextStyle()} onClick={() => send('timer.clear')}>
+          <Icon name="kapat" size={32} />{strings.tools.timerClear}
+        </button>
       )}
+      <button className="h-item tp-arc-item" style={nextStyle()} onClick={openQr}>
+        <Icon name="qr" size={32} />{strings.edge.connectPhone}
+      </button>
       {__ETAP_SPIKE__ && (
         <button className="h-item h-item--pdf-spike" onClick={() => {
           if (__FIELD_TESTS__) void emitTo('field-tests', FIELD_OPEN)
           else void emitTo('stage', EVT_PDF_SPIKE)
-          setOpen(false)
+          closeMenu()
         }}>{__FIELD_TESTS__ ? strings.fieldTests.title : strings.pdfSpike.menu}</button>
       )}
-      <button className="h-close" onClick={() => setOpen(false)} aria-label="Kapat">×</button>
+      <button className="h-item tp-arc-item" style={nextStyle()} onClick={() => setConfirmation('forget')}>
+        <Icon name="telefon" size={32} />{strings.edge.forgetPhones}
+      </button>
+      {confirmation === 'forget' && (
+        <div className="h-confirm">
+          <p>{strings.edge.forgetConfirm}</p>
+          <div className="h-confirm__actions">
+            <button className="h-confirm__danger" onClick={forgetPhones}>{strings.edge.forgetYes}</button>
+            <button onClick={() => setConfirmation(null)}>{strings.badge.keep}</button>
+          </div>
+        </div>
+      )}
+      {forgetError && <p className="h-forget-error" role="alert">{strings.edge.forgetError}</p>}
+      <button className="h-close tp-arc-item" style={nextStyle()} onClick={closeMenu}>
+        <Icon name="kapat" size={32} />{strings.edge.close}
+      </button>
     </div>
   )
 }

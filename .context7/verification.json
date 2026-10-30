@@ -1,15 +1,15 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-10-30T19:36:37Z",
-  "scope": "1.11: React effect cleanup for phone feedback and connectivity status",
+  "verifiedAtUtc": "2026-10-30T19:49:14Z",
+  "scope": "1.12: Tauri v2 cross-window events and listener cleanup for stage and handle",
   "libraries": [
     {
-      "libraryId": "/reactjs/react.dev",
-      "verified": "2026-10-30 1.11: Context7 confirmed React useEffect cleanup for subscriptions and pending timeouts, including StrictMode extra setup/cleanup. Source: https://github.com/reactjs/react.dev/blob/main/src/content/learn/synchronizing-with-effects.md"
+      "libraryId": "/tauri-apps/tauri-docs",
+      "verified": "2026-10-30 1.12: Context7 confirmed Tauri v2 emit broadcasts to all listeners, emitTo targets one webview, and event.listen provides an unlisten function. Source: https://github.com/tauri-apps/tauri-docs/blob/v2/src/content/docs/start/migrate/from-tauri-1.mdx"
     }
   ],
   "vendorSources": [
-    "2026-10-30 1.11: React's official useEffect reference confirms subscription and cleanup behavior https://github.com/reactjs/react.dev/blob/main/src/content/reference/react/useEffect.md",
-    "2026-10-30 1.11: React's official guide illustrates cancelling setTimeout in effect cleanup https://github.com/reactjs/react.dev/blob/main/src/content/learn/synchronizing-with-effects.md"
+    "2026-10-30 1.12: Tauri v2 event targeting and emit-to behavior https://github.com/tauri-apps/tauri-docs/blob/v2/src/content/docs/start/migrate/from-tauri-1.mdx",
+    "2026-10-30 1.12: Tauri v2 JavaScript listener lifecycle https://github.com/tauri-apps/tauri-docs/blob/v2/src/content/docs/develop/_sections/frontend-listen.mdx"
   ]
 }

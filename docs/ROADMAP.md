@@ -2841,6 +2841,8 @@ These rules apply to every card and are not repeated in the cards; if a card's o
 - **D35 entry (2026-10-30):** add the arc menu item `telefon` + `edge.forgetPhones` "Telefonları unut" directly before "Kapat" (the menu may hold 7 items; its height becomes 500 px). Touching it shows a confirmation row inside the menu: `edge.forgetConfirm` "Bu tahtaya bağlı bütün telefonlar unutulsun mu? Telefonları yeniden eşleştirmen gerekir." with `edge.forgetYes` "Unut" (`tp-btn--danger` look, red text) and `badge.keep` "Vazgeç". "Unut" sends `forgetDevicesFrame()` (D35); `forget-error` shows `edge.forgetError` "Telefonlar unutulamadı. İnternet bağlantısını kontrol et." for 5 s in the menu; success needs no text (the next `welcome` has `paired:false`, so the QR view of 1.7c appears). Add `apps/sahne/src/ipcLink.ts` to the files only for the import.
 - **Split (2026-10-30, AGENTS.md point 8):** the agent implements this card without its `Design (2026-10-30)` line — behaviour, strings, structure and tests, with plain markup and existing styles; no new colours, fonts, shadows or motion. Claude adds the look afterwards in `[C] 1.12v`.
 
+- **Evidence:** 2026-10-30: Four red/green scene/handle acceptance tests, Stage production build and full gate (`Hepsi geçti.`) passed. Visual review [~] Claude, physical 4 m readability [~] real ETAP 23; 1.12v design remains Claude-owned.
+
 ### Step 1.14 — End-to-end and load test
 - **Why:** Kapı 1 item 3: the chain phone → server → board → shell → server → phone must neither lose nor duplicate intents, and the ack latency must be measured.
 - **Read:** `internal/e2e/longpoll_test.go`, `internal/e2e/daemon_link_test.go` (1.9b), the 1.10a contract.

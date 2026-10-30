@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react'
 import type { BoardState, TimerState } from '@tahtapilot/protocol'
 import { strings, type ThemePack } from '@tahtapilot/theme'
 import { formatClock, remainingMs } from './time.ts'
@@ -23,7 +24,7 @@ export type ScenePresenterProps = {
  */
 export function ScenePresenter({ state, theme, now, mode }: ScenePresenterProps) {
   return (
-    <div className={`tp-stage tp-stage--${mode}`} data-scene={state.scene.kind}>
+    <div className={`tp-stage tp-stage--${mode}${state.scene.kind === 'attention' ? ' tp-scene-enter' : ''}`} data-scene={state.scene.kind}>
       {state.scene.kind === 'attention' && <AttentionScene message={state.scene.message} theme={theme} />}
       {state.scene.kind === 'idle' && mode === 'preview' && <IdlePreview theme={theme} />}
       {state.overlays.timer && (
@@ -35,7 +36,7 @@ export function ScenePresenter({ state, theme, now, mode }: ScenePresenterProps)
 
 function AttentionScene({ message, theme }: { message: string; theme: ThemePack }) {
   return (
-    <section className="tp-attention tp-scene-enter" aria-live="assertive">
+    <section className="tp-attention" aria-live="assertive">
       <div className="tp-attention__mark tp-attention-mark">{theme.shortMark}</div>
       <h1 className="tp-attention__message tp-attention-message">{message}</h1>
     </section>
@@ -53,13 +54,20 @@ function IdlePreview({ theme }: { theme: ThemePack }) {
 
 function TimerOverlay({ timer, now, prominent }: { timer: TimerState; now: number; prominent: boolean }) {
   const ms = remainingMs(timer, now)
+  const progress = Math.max(0, Math.min(1, ms / Math.max(1, timer.durationMs)))
   const label = timer.status === 'done' ? strings.timer.done : timer.status === 'paused' ? strings.timer.paused : null
   return (
     <section
       className={`tp-timer tp-timer--${timer.status} ${prominent ? 'tp-timer--prominent' : 'tp-timer--corner'}`}
       role="timer"
     >
-      <div className={`tp-timer__digits ${timer.status === 'done' ? 'tp-timer-done' : ''}`}>{formatClock(ms)}</div>
+      <div className="tp-timer__dial">
+        <svg className="tp-ring tp-timer__ring" viewBox="0 0 100 100" aria-hidden="true">
+          <circle className="tp-ring__track" cx="50" cy="50" r="45" pathLength="1" />
+          <circle className="tp-ring__value" cx="50" cy="50" r="45" pathLength="1" style={{ '--progress': progress } as CSSProperties} />
+        </svg>
+        <div className={`tp-timer__digits ${timer.status === 'done' ? 'tp-timer-done' : ''}`}>{formatClock(ms)}</div>
+      </div>
       {label && <div className="tp-timer__label">{label}</div>}
     </section>
   )

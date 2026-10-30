@@ -82,7 +82,7 @@
 - [x] **1.8d** — Phone pairing screens A–D, QR invite routing, board approval polling, secure device-key redemption, session persistence and forgotten-phone reset. Red/green acceptance tests, TypeScript, production phone build and full gate passed. **[~] Visual review at 320/390 px pending (Claude).**
 - [x] **1.7b** — Daemon-to-stage QR invitation request and owner persistence: signed bounded invite response, one-shot IPC delivery, atomic 0600 owner file, paired welcome and typed Sahne frames. Red/green acceptance, Go race, Linux vet, TypeScript, Vitest and full gate passed. **[~] Actual ETAP 23 flow pending after QR and approval cards.**
 - [x] **1.11** — Phone Live and Tools logic, safe ACK feedback, timed offline states and board-name header with plain existing styles; four red/green feedback tests, 34 phone tests, production build and full gate passed. **[~] Visual check pending (Claude, 320/390 px).**
-- [ ] **1.12** — Stage interface (Faz 1 scope) incl. the D35 menu entry: logic and plain markup only, skip its Design (2026-10-30) line (AGENTS.md point 8).
+- [x] **1.12** — Stage handle, ordered tool menu, QR access, disconnect/forget confirmations and timer-ring scene logic; four red/green tests, stage production build and full gate passed. **[~] Visual review and real ETAP 23 readability pending (Claude/user).**
 - [C] **1.11v** — Claude: phone interface look (1.11 Design line, DESIGN.md §7.1, §7.3).
 - [C] **1.12v** — Claude: stage interface look (1.12 Design line, DESIGN.md §7.4, §7.7, §7.9).
 - [ ] **2.1** — Content contract (types, intents, `system.material`).
@@ -98,6 +98,8 @@
 - ⛔ **Kapı 1** — first school delivery (connection + content sending); the next phase does not start without the user's approval.
 
 ## Kullanıcı kuyruğu (ajan yapamaz; ajan hazırlar ve hatırlatır)
+
+- [~] **1.12 stage visual and ETAP field** — Claude reviews the 48×160 handle and 320×500 tool menu, connected badge, both confirmation rows, errors and scene animations; on the actual Pardus ETAP 23 classroom board, verify legibility from 4 m with the 1.13 package. Container tests are not field acceptance.
 
 - [~] **1.11 phone visual** — Claude reviews Live (idle/attention/timer running, paused and done), Tools, offline and board-waiting at 320 and 390 px; confirm no horizontal overflow (document.documentElement.scrollWidth === innerWidth). Final 1.11v appearance is Claude-owned.
 
@@ -157,6 +159,15 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-10-30 — 1.12: Stage handle and scene controls
+- Added 48×160 icon handle, one-shot hint and lease dot; 320×500 seven-action menu with 5 s idle close, QR access, disconnect confirmation and forget confirmation.
+- Routed `forget-devices` directly through the existing Rust IPC listener and `forget-error` through the stage to the handle for 5 s.
+- Attention uses existing entry classes; stage/preview timers share a progress ring and readable digits; no theme/design changes.
+- Four red/green tests, Stage production build and full gate (`Hepsi geçti.`) passed.
+- Self-review cosmetics: existing assets, typography and tokens only; visual check [~] awaiting Claude.
+- Self-review usability: 64 px menu targets, confirmation/cancel paths and 5 s feedback; actual ETAP 23/4 m check [~].
+- Self-review Turkish/correctness: card text copied exactly into strings; Tauri v2 event semantics and single stage state owner preserved.
 
 ### 2026-10-30 — 1.11: Phone Live and Tools functional interface
 - Four feedback acceptance tests and ready-board-name assertion were red then green; 34 phone tests, production build and full gate (`Hepsi geçti.`) passed.
