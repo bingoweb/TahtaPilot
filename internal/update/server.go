@@ -18,6 +18,8 @@ import (
 	"sort"
 	"strings"
 	"time"
+
+	"github.com/taylansoylu/tahtapilot/internal/identity"
 )
 
 const (
@@ -48,6 +50,7 @@ type ServerUpdater struct {
 	Client        *http.Client
 	Runner        Runner
 	RootDir       string
+	StatePath     string
 	KeyPath       string
 	Source        Source
 	HealthURL     string
@@ -59,6 +62,43 @@ type ServerUpdater struct {
 
 func (u *ServerUpdater) releaseRoot() string {
 	return filepath.Join(u.RootDir, "releases")
+}
+
+func (u *ServerUpdater) stateFile() string {
+	if u.StatePath != "" {
+		return u.StatePath
+	}
+	return filepath.Join(u.RootDir, "state.json")
+}
+
+func (u *ServerUpdater) failedVersion() (string, error) {
+	raw, err := os.ReadFile(u.stateFile())
+	if errors.Is(err, os.ErrNotExist) {
+		return "", nil
+	}
+	if err != nil {
+		return "", fmt.Errorf("read server update state: %w", err)
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(raw, &fields); err != nil || len(fields) != 1 {
+		return "", errors.New("invalid server update state")
+	}
+	var version string
+	if err := json.Unmarshal(fields["failedVersion"], &version); err != nil ||
+		!versionPattern.MatchString(version) {
+		return "", errors.New("invalid server update state")
+	}
+	return version, nil
+}
+
+func (u *ServerUpdater) saveFailedVersion(version string) error {
+	raw, err := json.Marshal(struct {
+		FailedVersion string `json:"failedVersion"`
+	}{FailedVersion: version})
+	if err != nil {
+		return err
+	}
+	return identity.WriteFileAtomic(u.stateFile(), append(raw, '\n'), 0600)
 }
 
 func (u *ServerUpdater) currentVersion() (string, error) {
@@ -162,6 +202,13 @@ func (u *ServerUpdater) Round(parent context.Context) error {
 	if err := webAsset.validate("tahtapilot-web_" + m.Version + ".tar.gz"); err != nil {
 		return err
 	}
+	failedVersion, err := u.failedVersion()
+	if err != nil {
+		return err
+	}
+	if m.Version == failedVersion {
+		return nil
+	}
 	previous, err := u.currentVersion()
 	if err != nil {
 		return err
@@ -208,9 +255,10 @@ func (u *ServerUpdater) Round(parent context.Context) error {
 		healthErr = u.waitHealthy(ctx, m.Version)
 	}
 	if healthErr != nil {
+		stateErr := u.saveFailedVersion(m.Version)
 		if previous != "" {
 			if err := u.switchVersion(previous); err != nil {
-				return errors.Join(healthErr, err)
+				return errors.Join(healthErr, stateErr, err)
 			}
 			_, rollbackErr := u.Runner.Run(ctx, "systemctl", "restart", "tahtapilot-server")
 			if rollbackErr == nil {
@@ -218,13 +266,13 @@ func (u *ServerUpdater) Round(parent context.Context) error {
 			}
 			if rollbackErr != nil {
 				if err := u.switchVersion(m.Version); err != nil {
-					return errors.Join(healthErr, rollbackErr, err)
+					return errors.Join(healthErr, stateErr, rollbackErr, err)
 				}
 				_, restoreErr := u.Runner.Run(ctx, "systemctl", "restart", "tahtapilot-server")
-				return errors.Join(healthErr, fmt.Errorf("previous server version cannot start after forward database migrations: %w", rollbackErr), restoreErr)
+				return errors.Join(healthErr, stateErr, fmt.Errorf("previous server version cannot start after forward database migrations: %w", rollbackErr), restoreErr)
 			}
 		}
-		return fmt.Errorf("server health check failed; rollback attempted: %w", healthErr)
+		return errors.Join(fmt.Errorf("server health check failed; rollback attempted: %w", healthErr), stateErr)
 	}
 	return u.pruneThree()
 }

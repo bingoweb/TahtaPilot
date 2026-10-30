@@ -66,7 +66,7 @@
 - [x] **1.13** — Single Pardus `.deb` with updater, dependencies and theme; both `0.0.0-dev` and `0.023` builds and clean Pardus `SMOKE OK` installs passed. Full gate passed. **[~] Real ETAP field verification pending.**
 - [x] **1.18** — Signed release publisher, `A.BBB` versions, one-channel GitHub Actions release job, and cached HTTP Range mirror. Acceptance tests, Go race, Linux vet and full gate passed; secrets/live boards [~].
 - [x] **1.18b** — Public release page renderer and automated README/LICENSE/assets sync added; three acceptance tests, Go race, Bash syntax and full gate passed. **[~] First real GitHub page sync pending Claude.**
-- [ ] **D31** — Server updater remembers a failed release (`state.json`) and does not install it again every two minutes.
+- [x] **D31** — Server updater persists a failed release in `state.json`, skips retries for the same version, and allows newer versions. Red/green, Go race, Linux vet and full gate passed. VPS tool redeployment pending.
 - [ ] **D32** — Release mirror: package downloads no longer block manifests and survive a disconnecting board; per-IP limit 600/min for a school behind one address.
 - [ ] **D33** — CI queues pending pushes (`queue: max`); the packaged systemd units get mode 0644.
 - [ ] **1.19** — Board self-test and its result as a GitHub commit status (remote testing, ADR 0010). P-14 decided: migration `0003_reports.sql`.
@@ -136,6 +136,14 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-10-30 — D31: failed server release is not retried
+- Baseline: origin/main at bfc3f06; clean tree and fast gate ended "Hepsi geçti.".
+- Added `StatePath` defaulting to `<RootDir>/state.json`; missing state is accepted, invalid or unreadable state fails the round. Failed versions are written atomically with mode 0600 before rollback and are never cleared automatically.
+- An equal signed manifest version is skipped before assets download or service restart; a newer signed version is installed normally. State write failures are joined to the health error.
+- Red first: `TestServerUpdateRollsBack` and `TestServerUpdateSkipsFailedVersion` failed because `state.json` did not exist. Green: both passed, plus `TestServerUpdateRejectsInvalidState`; race tests and Linux vet passed.
+- Full gate ended "Hepsi geçti.". The VPS updater binary is not redeployed here; user queue `D31 VPS` remains open.
+- Self-review — cosmetics: no UI change; usability: failed updates no longer interrupt classrooms repeatedly; Turkish: no product text changed; correctness/security: file contents and permissions follow the card, invalid state never triggers an install.
 
 ### 2026-10-30 — Claude: sunucu kurulumu ve sürüm sırları (kullanıcı izniyle)
 - `TP_RELEASE_SIGNING_KEY` Actions sırrı tanımlandı; tohumdan türetilen açık anahtar `packaging/debian/release-key.pub` ile aynı.

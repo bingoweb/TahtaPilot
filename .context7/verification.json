@@ -1,19 +1,15 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-10-30T13:11:17Z",
-  "scope": "1.20: Signed server and web release assets, safe TAR extraction, atomic Linux release switch and GitHub Actions ordering",
+  "verifiedAtUtc": "2026-10-30T14:12:44Z",
+  "scope": "D31: Server updater failed-version persistence and strict state file validation",
   "libraries": [
     {
       "libraryId": "/golang/go",
-      "verified": "2026-10-30 1.20: Context7 checked archive/tar.Reader.Next, compress/gzip.NewReader, path traversal behavior and os.Rename replacement semantics on Linux. https://github.com/golang/go/blob/master/src/archive/tar/example_test.go https://github.com/golang/go/blob/master/src/compress/gzip/gunzip.go https://github.com/golang/go/blob/master/src/os/file_unix.go"
-    },
-    {
-      "libraryId": "/websites/github_en_actions",
-      "verified": "2026-10-30 1.20: Context7 checked GitHub Actions step order, job dependencies and successful gate prerequisite. https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax https://docs.github.com/en/actions/how-tos/write-workflows/choose-what-workflows-do/use-jobs"
+      "verified": "2026-10-30 D31: Context7 confirmed Go encoding/json.Unmarshal ignores unknown struct fields unless explicitly checked and rejects invalid JSON; verified identity.WriteFileAtomic locally uses same-directory temp, fsync, rename and 0600 permissions. https://github.com/golang/go/blob/master/src/encoding/json/decode.go https://github.com/golang/go/blob/master/src/os/file_unix.go"
     }
   ],
   "vendorSources": [
-    "2026-10-30 1.20: Go TAR, gzip and Linux atomic rename https://github.com/golang/go/blob/master/src/archive/tar/example_test.go https://github.com/golang/go/blob/master/src/compress/gzip/gunzip.go https://github.com/golang/go/blob/master/src/os/file_unix.go",
-    "2026-10-30 1.20: GitHub Actions ordered steps and gate dependency https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax https://docs.github.com/en/actions/how-tos/write-workflows/choose-what-workflows-do/use-jobs"
+    "2026-10-30 D31: Go JSON unmarshal handles type errors and unknown fields https://github.com/golang/go/blob/master/src/encoding/json/decode.go",
+    "2026-10-30 D31: Linux rename replaces a file atomically https://github.com/golang/go/blob/master/src/os/file_unix.go"
   ]
 }
