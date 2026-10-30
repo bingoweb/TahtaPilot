@@ -73,7 +73,7 @@
 - [x] **1.20** — Signed server and phone-web assets, VPS updater with atomic switch, health check, rollback, timer and hook signal; all tests and full gate passed. **[~] One-time VPS installation pending user/Claude.**
 - [x] **1.10b** — Phone P-256 device key in IndexedDB, signed WebSocket authentication, reconnect after sleep/background, intent resend, snapshot sync, persistent last state and standby handling. 12 red/green acceptance tests, TypeScript, phone build and full gate passed. **[~] Visual/real phone verification pending (Claude).**
 - [x] **1.8d** — Phone pairing screens A–D, QR invite routing, board approval polling, secure device-key redemption, session persistence and forgotten-phone reset. Red/green acceptance tests, TypeScript, production phone build and full gate passed. **[~] Visual review at 320/390 px pending (Claude).**
-- [ ] **1.7b** — Daemon ↔ stage: invite request and ownership.
+- [x] **1.7b** — Daemon-to-stage QR invitation request and owner persistence: signed bounded invite response, one-shot IPC delivery, atomic 0600 owner file, paired welcome and typed Sahne frames. Red/green acceptance, Go race, Linux vet, TypeScript, Vitest and full gate passed. **[~] Actual ETAP 23 flow pending after QR and approval cards.**
 - [ ] **1.7c** — Stage: QR card.
 - [ ] **1.8e** — Stage: approval card.
 - [ ] **1.11** — Phone interface (Faz 1 scope).
@@ -89,6 +89,8 @@
 - ⛔ **Kapı 1** — first school delivery (connection + content sending); the next phase does not start without the user's approval.
 
 ## Kullanıcı kuyruğu (ajan yapamaz; ajan hazırlar ve hatırlatır)
+
+- [~] **1.7b ETAP field** — Once the board QR (1.7c) and approval card (1.8e) are ready, verify on a real Pardus ETAP 23 board that an initial welcome has paired=false, an approved phone causes paired=true, and the owner survives a board restart.
 
 - [~] **1.8d visual** — Review pairing screens A–D and the error state at 320 px and 390 px on a real phone; confirm logo, illustration, approval spinner, buttons and developer credit. Claude or the user performs this review.
 
@@ -143,6 +145,15 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-10-30 — 1.7b: signed QR invites and persistent board ownership
+- Baseline: clean `9091ea8` after fast gate ended "Hepsi geçti.". Red-first checks: `TestInvite` lacked the transport method, `TestMarkPairedWelcome` lacked paired/welcome persistence, `TestLinkInviteFrames` lacked delivery/ownership, and stage Vitest lacked the invitation frame parser. All passed after implementation.
+- Added a signed, bodyless `POST /v1/board/invite` with a 1024-byte response limit, signature verification, unknown-field rejection, complete JSON decoding, the prescribed 22-character invite check and matching HTTPS URL. Only signed HTTP 200 with a valid body yields `Invite{URL, ExpiresAt}`.
+- The daemon handles `invite-request` with one carrier call in a separate goroutine, responds with `invite` or `invite-error` and returns `invite-error` before enrollment. The invitation token/address is not logged or written to disk.
+- After an `approved` decision, `link.decide` calls `MarkPaired` once. The IPC server writes exactly `{"paired":true}\n` to `owner.json` atomically with mode 0600, sends a fresh welcome and reports the persisted owner on later connections; `paired` is omitted when StateDir is empty. The stage parser exposes typed invitation/error frames, `inviteRequestFrame` and a nullable welcome paired flag.
+- Supporting file outside the card list: `apps/sahne/src/StageWindow.tsx:134` gained only `if (frame.t !== 'intent') return` because widening `Inbound` caused `TS2339: Property 'env' does not exist on type ... invite ...`; rendering of the future QR card remains in 1.7c. Stage fixture URLs were changed to allowed `http://localhost` to satisfy the existing external-resource guard, with no production URL change.
+- Acceptance: Go board tests, `go test -race -count=1 ./internal/board/`, Linux/amd64 `go vet ./...`, stage Vitest and TypeScript passed; fast and full gates ended `Hepsi geçti.` after Go formatting. Self-review: no new visuals or Turkish UI copy, no invite logging/persistence, signature and 0600 permissions retained, and existing IPC behavior unchanged.
+- [~] Real ETAP 23 first-pairing and restart verification awaits the board QR and approval cards; no physical board was accessible.
 
 ### 2026-10-30 — 1.8d: phone QR entry and pairing experience
 - Baseline: origin/main at 6e016e6 with a clean working tree; initial fast gate ended "Hepsi geçti.".

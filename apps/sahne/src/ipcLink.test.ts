@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { BoardState } from '@tahtapilot/protocol'
-import { SHELL_VERSION, decisionFrame, helloFrame, outFrame, parseBoardState, parseInbound, persistFrame, releaseFrame, shouldRestartShell } from './ipcLink.ts'
+import { SHELL_VERSION, decisionFrame, helloFrame, inviteRequestFrame, outFrame, parseBoardState, parseInbound, persistFrame, releaseFrame, shouldRestartShell } from './ipcLink.ts'
 
 const saved: BoardState = {
   rev: 7,
@@ -20,17 +20,32 @@ describe('ipcLink', () => {
     expect(decisionFrame('Qm9hcmRQYWlyaW5nMDAwMQ', false))
       .toBe('{"t":"decision","pairingId":"Qm9hcmRQYWlyaW5nMDAwMQ","accept":false}')
     expect(releaseFrame()).toBe('{"t":"release"}')
+    expect(inviteRequestFrame()).toBe('{"t":"invite-request"}')
   })
 
   it('parses welcome with and without a valid snapshot', () => {
     expect(parseInbound(JSON.stringify({ t: 'welcome', version: '0.023', boardName: 'B', enrollment: 'registered', snapshot: saved })))
-      .toEqual({ t: 'welcome', version: '0.023', enrollment: 'registered', snapshot: saved })
+      .toEqual({ t: 'welcome', version: '0.023', enrollment: 'registered', snapshot: saved, paired: null })
     expect(parseInbound('{"t":"welcome","version":"0.023","boardName":"B","enrollment":"unregistered"}'))
-      .toEqual({ t: 'welcome', version: '0.023', enrollment: 'unregistered', snapshot: null })
+      .toEqual({ t: 'welcome', version: '0.023', enrollment: 'unregistered', snapshot: null, paired: null })
     expect(parseInbound(JSON.stringify({ t: 'welcome', version: '0.023', enrollment: 'registered', snapshot: { ...saved, extra: 1 } })))
-      .toEqual({ t: 'welcome', version: '0.023', enrollment: 'registered', snapshot: null })
+      .toEqual({ t: 'welcome', version: '0.023', enrollment: 'registered', snapshot: null, paired: null })
+    expect(parseInbound('{"t":"welcome","version":"0.023","enrollment":"registered","paired":true}'))
+      .toEqual({ t: 'welcome', version: '0.023', enrollment: 'registered', snapshot: null, paired: true })
+    expect(parseInbound('{"t":"welcome","version":"0.023","enrollment":"unregistered","paired":false}'))
+      .toEqual({ t: 'welcome', version: '0.023', enrollment: 'unregistered', snapshot: null, paired: false })
+    expect(parseInbound('{"t":"welcome","version":"0.023","enrollment":"unregistered","paired":"yes"}')).toBeNull()
     expect(parseInbound('{"t":"welcome","enrollment":"maybe"}')).toBeNull()
     expect(parseInbound('{"t":"welcome","version":23,"enrollment":"registered"}')).toBeNull()
+  })
+
+  it('parses invite and invite-error without allowing malformed frames', () => {
+    const invite = { t: 'invite', url: 'http://localhost/e/Qm9hcmRQYWlyaW5nMDAwMQ', expiresAt: 1761900000 }
+    expect(parseInbound(JSON.stringify(invite))).toEqual(invite)
+    expect(parseInbound('{"t":"invite-error"}')).toEqual({ t: 'invite-error' })
+    expect(parseInbound('{"t":"invite","url":123,"expiresAt":1761900000}')).toBeNull()
+    expect(parseInbound('{"t":"invite","url":"http://localhost","expiresAt":"not-a-number"}')).toBeNull()
+    expect(parseInbound('{"t":"invite-error","reason":"secret"}')).toBeNull()
   })
 
   it('SHELL_VERSION falls back to a dev build without Vite define', () => {

@@ -2701,6 +2701,7 @@ These rules apply to every card and are not repeated in the cards; if a card's o
   - Stage `ipcLink.ts`: `inviteRequestFrame()` → exactly `{"t":"invite-request"}`; `Inbound` gains `{ t: 'invite'; url: string; expiresAt: number }` and `{ t: 'invite-error' }`; `welcome` gains `paired: boolean | null` (`null` when the field is missing).
 - **Don't:** log the invite address; write the invite to disk; draw the QR (1.7c).
 - **Acceptance:** `invite_test.go` `TestInvite` (table: valid signed → URL; unsigned → `ErrServerSignature`; `url` `http://` → `ErrPollStatus`; `url` with another token → `ErrPollStatus`; 401 → `ErrPollStatus`); `TestMarkPairedWelcome` (file content, mode 0600 on Linux, the following `welcome.paired == true`, also `true` on a new connection); `link_test.go` `TestLinkInviteFrames` (success → `invite`, error → `invite-error`, approved decision → `MarkPaired` once); `ipcLink.test.ts` for the new frames.
+- **Kanıt:** 2026-10-30: red/green tests for signed invite, persistent owner, link delivery and stage frames passed. Go race test, Linux vet, stage TypeScript/Vitest, fast and full quality gates passed (`Hepsi geçti.`). StageWindow received one required type-only guard after `Inbound` expansion. Real ETAP field validation remains [~] after 1.7c and 1.8e.
 
 ### Step 1.7c — Stage: QR card
 - **Why:** On a board without an owner, or after "Telefonla bağlan", the teacher sees the code to scan (UX §2). A known phone also connects with this code every day (1.8d), so the card carries the school logo and the developer credit.

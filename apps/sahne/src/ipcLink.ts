@@ -39,7 +39,9 @@ export function shouldRestartShell(
 }
 
 export type Inbound =
-  | { t: 'welcome'; version: string; enrollment: 'unregistered' | 'registered'; snapshot: BoardState | null }
+  | { t: 'welcome'; version: string; enrollment: 'unregistered' | 'registered'; snapshot: BoardState | null; paired: boolean | null }
+  | { t: 'invite'; url: string; expiresAt: number }
+  | { t: 'invite-error' }
   | { t: 'sync' }
   | { t: 'intent'; origin: 'controller' | 'system'; env: IntentEnvelope }
 
@@ -51,6 +53,10 @@ const onlyKeys = (o: Obj, keys: string[]) => Object.keys(o).every((k) => keys.in
 
 export function helloFrame(): string {
   return JSON.stringify({ t: 'hello', shellVersion: SHELL_VERSION })
+}
+
+export function inviteRequestFrame(): string {
+  return JSON.stringify({ t: 'invite-request' })
 }
 
 export function outFrame(env: AckEnvelope | StateEnvelope): string {
@@ -122,9 +128,19 @@ export function parseInbound(line: string): Inbound | null {
   if (raw.t === 'welcome') {
     if (raw.enrollment !== 'unregistered' && raw.enrollment !== 'registered') return null
     if (typeof raw.version !== 'string') return null
-    if (raw.snapshot === undefined) return { t: 'welcome', version: raw.version, enrollment: raw.enrollment, snapshot: null }
+    if (raw.paired !== undefined && typeof raw.paired !== 'boolean') return null
+    const paired = typeof raw.paired === 'boolean' ? raw.paired : null
+    if (raw.snapshot === undefined) return { t: 'welcome', version: raw.version, enrollment: raw.enrollment, snapshot: null, paired }
     const snapshot = parseBoardState(raw.snapshot)
-    return { t: 'welcome', version: raw.version, enrollment: raw.enrollment, snapshot }
+    return { t: 'welcome', version: raw.version, enrollment: raw.enrollment, snapshot, paired }
+  }
+  if (raw.t === 'invite') {
+    if (!onlyKeys(raw, ['t', 'url', 'expiresAt']) ||
+      typeof raw.url !== 'string' || !isInt(raw.expiresAt, 0)) return null
+    return { t: 'invite', url: raw.url, expiresAt: raw.expiresAt }
+  }
+  if (raw.t === 'invite-error') {
+    return onlyKeys(raw, ['t']) ? { t: 'invite-error' } : null
   }
   if (raw.t === 'sync') {
     return onlyKeys(raw, ['t']) ? { t: 'sync' } : null

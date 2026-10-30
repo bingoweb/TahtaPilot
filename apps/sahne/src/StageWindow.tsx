@@ -131,6 +131,7 @@ export function StageWindow({ theme }: { theme: ThemePack }) {
         sendToDaemon(outFrame(engine.snapshot()))
         return
       }
+      if (frame.t !== 'intent') return
       const out = engine.handle(frame.env, frame.origin, Date.now())
       sendToDaemon(outFrame(out.ack))
       if (out.state) {

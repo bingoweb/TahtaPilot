@@ -44,6 +44,9 @@ type Frame struct {
 	Env          json.RawMessage `json:"env,omitempty"`          // intent, out
 	PairingID    string          `json:"pairingId,omitempty"`    // decision
 	Accept       *bool           `json:"accept,omitempty"`       // decision
+	URL          string          `json:"url,omitempty"`          // invite
+	ExpiresAt    int64           `json:"expiresAt,omitempty"`    // invite
+	Paired       *bool           `json:"paired,omitempty"`       // welcome
 }
 
 // PeerPolicy decides whether the process on the other end of the socket may
@@ -168,7 +171,29 @@ func (s *IPCServer) welcomeLocked() Frame {
 	if s.registered {
 		state = "registered"
 	}
-	return Frame{T: "welcome", Version: version.Version, BoardName: s.BoardName, Enrollment: state, Snapshot: s.loadSnapshot()}
+	f := Frame{T: "welcome", Version: version.Version, BoardName: s.BoardName, Enrollment: state, Snapshot: s.loadSnapshot()}
+	if s.StateDir != "" {
+		_, err := os.Stat(filepath.Join(s.StateDir, "owner.json"))
+		paired := err == nil
+		f.Paired = &paired
+	}
+	return f
+}
+
+// MarkPaired persists the successful board approval and notifies the attached shell.
+func (s *IPCServer) MarkPaired() error {
+	if s.StateDir == "" {
+		return fmt.Errorf("ipc state directory missing")
+	}
+	if err := identity.WriteFileAtomic(filepath.Join(s.StateDir, "owner.json"), []byte("{\"paired\":true}\n"), 0o600); err != nil {
+		return err
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.conn != nil {
+		return s.writeLocked(s.welcomeLocked())
+	}
+	return nil
 }
 
 func (s *IPCServer) sendWelcome() error {

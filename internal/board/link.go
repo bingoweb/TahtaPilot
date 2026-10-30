@@ -21,6 +21,7 @@ const (
 type carrier interface {
 	Receive(context.Context) ([]protocol.Envelope, error)
 	Send(context.Context, []protocol.Envelope) error
+	Invite(context.Context) (Invite, error)
 	DecidePairing(context.Context, string, bool) (string, error)
 	EndLease(context.Context) error
 }
@@ -28,6 +29,7 @@ type carrier interface {
 type shell interface {
 	ForwardIntent(string, json.RawMessage) error
 	Send(Frame) error
+	MarkPaired() error
 }
 
 // Sıra numaralı kayıt: taşmada atılanlar gönderimden sonra yanlış silinmez.
@@ -71,6 +73,15 @@ func originFor(env protocol.Envelope) string {
 
 func (l *link) OnShellFrame(f Frame) {
 	switch f.T {
+	case "invite-request":
+		l.mu.Lock()
+		c, ctx := l.carrier, l.ctx
+		l.mu.Unlock()
+		if c == nil || ctx == nil {
+			_ = l.shell.Send(Frame{T: "invite-error"})
+			return
+		}
+		go l.invite(ctx, c)
 	case "out":
 		env, err := protocol.Decode(f.Env)
 		if err != nil || (env.Kind != protocol.KindAck && env.Kind != protocol.KindState) {
@@ -102,6 +113,18 @@ func (l *link) OnShellFrame(f Frame) {
 		}
 		go l.release(ctx, c)
 	}
+}
+
+func (l *link) invite(ctx context.Context, c carrier) {
+	value, err := c.Invite(ctx)
+	if ctx.Err() != nil {
+		return
+	}
+	if err != nil {
+		_ = l.shell.Send(Frame{T: "invite-error"})
+		return
+	}
+	_ = l.shell.Send(Frame{T: "invite", URL: value.URL, ExpiresAt: value.ExpiresAt})
 }
 
 func (l *link) push(env protocol.Envelope) {
@@ -236,6 +259,11 @@ func (l *link) decide(ctx context.Context, c carrier, pairingID string, accept b
 			return
 		}
 		if err == nil {
+			if status == "approved" {
+				if err := l.shell.MarkPaired(); err != nil {
+					l.log.Warn("pairing ownership persistence failed")
+				}
+			}
 			l.log.Info("pairing decision delivered", "status", status)
 			return
 		}

@@ -19,6 +19,7 @@ type linkTestShell struct {
 	forward []string
 	frames  []Frame
 	offline bool
+	marked  int
 }
 
 func (s *linkTestShell) ForwardIntent(origin string, _ json.RawMessage) error {
@@ -38,14 +39,34 @@ func (s *linkTestShell) Send(f Frame) error {
 	return nil
 }
 
+func (s *linkTestShell) MarkPaired() error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.marked++
+	return nil
+}
+
 type linkTestCarrier struct {
 	mu            sync.Mutex
+	inviteValue   Invite
+	inviteErr     error
+	inviteCalls   chan struct{}
 	sends         [][]protocol.Envelope
 	sendFailures  int
 	decideErrors  []error
 	decideCalls   chan struct{}
 	releaseErrors []error
 	releaseCalls  chan struct{}
+}
+
+func (c *linkTestCarrier) Invite(_ context.Context) (Invite, error) {
+	c.mu.Lock()
+	value, err, calls := c.inviteValue, c.inviteErr, c.inviteCalls
+	c.mu.Unlock()
+	if calls != nil {
+		calls <- struct{}{}
+	}
+	return value, err
 }
 
 func (c *linkTestCarrier) Receive(ctx context.Context) ([]protocol.Envelope, error) {
@@ -100,6 +121,99 @@ func newLinkTest(s shell) *link {
 		wake:  make(chan struct{}, 1),
 		sleep: func(ctx context.Context, _ time.Duration) bool { return ctx.Err() == nil },
 	}
+}
+
+func TestLinkInviteFrames(t *testing.T) {
+	t.Run("before enrollment", func(t *testing.T) {
+		s := &linkTestShell{}
+		l := newLinkTest(s)
+		l.OnShellFrame(Frame{T: "invite-request"})
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		if len(s.frames) != 1 || s.frames[0].T != "invite-error" {
+			t.Fatalf("before enrollment frames = %+v", s.frames)
+		}
+	})
+
+	for _, tc := range []struct {
+		name string
+		err  error
+		want string
+	}{
+		{"success", nil, "invite"},
+		{"error", errors.New("offline"), "invite-error"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s := &linkTestShell{}
+			c := &linkTestCarrier{
+				inviteValue: Invite{URL: "https://tahtapilot.example/e/Qm9hcmRQYWlyaW5nMDAwMQ", ExpiresAt: 1761900000},
+				inviteErr:   tc.err, inviteCalls: make(chan struct{}, 2),
+			}
+			l := newLinkTest(s)
+			l.carrier, l.ctx = c, context.Background()
+			l.OnShellFrame(Frame{T: "invite-request"})
+			select {
+			case <-c.inviteCalls:
+			case <-time.After(2 * time.Second):
+				t.Fatal("invite request missing")
+			}
+			deadline := time.Now().Add(2 * time.Second)
+			for {
+				s.mu.Lock()
+				frames := append([]Frame(nil), s.frames...)
+				s.mu.Unlock()
+				if len(frames) > 0 {
+					if len(frames) != 1 || frames[0].T != tc.want ||
+						(tc.err == nil && (frames[0].URL != c.inviteValue.URL ||
+							frames[0].ExpiresAt != c.inviteValue.ExpiresAt)) {
+						t.Fatalf("invite response = %+v", frames)
+					}
+					break
+				}
+				if time.Now().After(deadline) {
+					t.Fatal("no invite response")
+				}
+				time.Sleep(time.Millisecond)
+			}
+			select {
+			case <-c.inviteCalls:
+				t.Fatal("invite unexpectedly retried")
+			case <-time.After(20 * time.Millisecond):
+			}
+		})
+	}
+
+	t.Run("approved decision marks paired once", func(t *testing.T) {
+		s := &linkTestShell{}
+		c := &linkTestCarrier{decideCalls: make(chan struct{}, 2)}
+		l := newLinkTest(s)
+		l.carrier, l.ctx = c, context.Background()
+		yes := true
+		l.OnShellFrame(Frame{T: "decision", PairingID: "Qm9hcmRQYWlyaW5nMDAwMQ", Accept: &yes})
+		select {
+		case <-c.decideCalls:
+		case <-time.After(2 * time.Second):
+			t.Fatal("approval not delivered")
+		}
+		deadline := time.Now().Add(2 * time.Second)
+		for {
+			s.mu.Lock()
+			count := s.marked
+			s.mu.Unlock()
+			if count == 1 {
+				break
+			}
+			if time.Now().After(deadline) {
+				t.Fatalf("mark count = %d", count)
+			}
+			time.Sleep(time.Millisecond)
+		}
+		s.mu.Lock()
+		if s.marked != 1 {
+			t.Fatalf("marked %d times", s.marked)
+		}
+		s.mu.Unlock()
+	})
 }
 
 func linkTestAck(n int) protocol.Envelope {

@@ -188,7 +188,10 @@ Tahta hizmeti çalışan en iyi taşıyıcıyı seçer; WSS koparsa long-poll'a 
 | `t` | Yön | İçerik |
 |---|---|---|
 | `hello` | kabuk → hizmet | `{ shellVersion }` |
-| `welcome` | hizmet → kabuk | `{ boardName, enrollment, snapshot? }` (son kayıtlı durum) |
+| `welcome` | hizmet → kabuk | `{ boardName, enrollment, snapshot?, paired? }` (son kayıtlı durum; `paired` yalnız durum dizini varsa `true` veya `false`) |
+| `invite-request` | kabuk → hizmet | `{}` (QR daveti isteği) |
+| `invite` | hizmet → kabuk | `{ url, expiresAt }` (imzalı sunucu yanıtından alınan HTTPS davet adresi) |
+| `invite-error` | hizmet → kabuk | `{}` (kayıt yok veya davet alınamadı) |
 | `intent` | hizmet → kabuk | `{ origin: "controller"\|"system", env: <intent> }` |
 | `sync` | hizmet → kabuk | `{}` (izleyici `rev` boşluğu gördü; kabuk tam `state` gönderir) |
 | `out` | kabuk → hizmet | `{ env: <ack\|state> }` |
@@ -202,6 +205,8 @@ Tahtadaki dokunmatik niyetler kabuğun içinde kalır (`origin: "board"`); yaln�
 Sunucu kuyruğundan gelen `system.` önekli niyetler `origin: "system"`, diğer niyetler `origin: "controller"` olarak kabuğa iletilir. Kaynak ataması yalnız sunucudan alınan niyetlerde yapılır.
 
 IPC, bulut kaydı beklenmeden dinlemeye başlar. `welcome.enrollment` yerel kaydın hazır olup olmadığını bildirir; kayıt henüz tamamlanmadıysa `unregistered` olur. Kayıt diske kalıcı yazıldığında mevcut kabuk bağlantısına da `registered` içeren yeni bir `welcome` gönderilir. Bu alan aktivasyon kodunu veya anahtarı içermez; HTTP intent/state zarf sözleşmesini değiştirmez.
+
+QR isteği için daemon, sunucunun `POST /v1/board/invite` ucuna tek bir gövdesiz, imzalı istek gönderir. Yalnızca doğrulanmış 200 yanıtı, 22 karakterlik davet kimliği ve eşleşen HTTPS adresi `invite` çerçevesine dönüşür; hata durumunda veya kayıt öncesinde `invite-error` gönderilir. Davet adresi diske yazılmaz ve günlüğe kaydedilmez. Tahtadan gelen onay `approved` olunca `owner.json` dosyasına tam olarak `{"paired":true}` ve satır sonu, atomik ve 0600 izinleriyle yazılır; bağlı kabuğa yeni `welcome.paired=true` iletilir. Daha sonraki bağlantılarda bu dosyanın varlığı `paired` alanını belirler.
 
 Kabukta Rust yalnız aktarıcıdır: daemon satırlarını `tp://ipc-in` olayıyla (yük: satırın kendisi, JSON dizesi) `stage` penceresine verir, `tp://ipc-out` olayındaki dizeyi tek satır olarak yazar, bağlantı durumunu `tp://ipc-status` (`true`/`false`) ile bildirir. Yeniden bağlanma 1 sn'den 30 sn'ye iki katına çıkar ve yalnız daemon'dan ilk satır alındığında sıfırlanır; böylece reddedilen bir kabuk saniyede bir yeniden denemez (denetim 2026-10-29, D7). Hizmet bir niyeti ancak o bağlantı `hello` gönderdikten sonra iletir; öncesinde `ForwardIntent` `ErrShellOffline` döner (D8). `hello` gönderimi ve çerçeve ayrıştırması sahnededir.
 

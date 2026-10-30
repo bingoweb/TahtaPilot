@@ -1,20 +1,16 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-10-30T15:42:14Z",
-  "scope": "1.8d: React useEffect polling cleanup and controlled form inputs; fetch POST with JSON and History.replaceState for QR pairing",
+  "verifiedAtUtc": "2026-10-30T16:10:54Z",
+  "scope": "1.7b: Go signed, bounded HTTP invite response; strict JSON decoding and atomic owner-file persistence",
   "libraries": [
     {
-      "libraryId": "/reactjs/react.dev",
-      "verified": "2026-10-30 1.8d: Context7 verified React useEffect interval setup/cleanup and useState controlled input value/onChange. Source: https://github.com/reactjs/react.dev/blob/main/src/content/learn/synchronizing-with-effects.md and https://github.com/reactjs/react.dev/blob/main/src/content/reference/react-dom/components/input.md"
-    },
-    {
-      "libraryId": "/mdn/content",
-      "verified": "2026-10-30 1.8d: Context7 verified History.replaceState modifies the current entry without navigation, Storage.setItem updates a key, and fetch POST accepts application/json body. Source: https://github.com/mdn/content/blob/main/files/en-us/web/api/history_api/index.md https://github.com/mdn/content/blob/main/files/en-us/web/api/storage/index.md https://github.com/mdn/content/blob/main/files/en-us/web/security/attacks/csrf/index.md"
+      "libraryId": "/golang/go",
+      "verified": "2026-10-30 1.7b: Context7 verified net/http request context and bodyless POST, io.LimitReader for bounded response reads, encoding/json.Decoder.DisallowUnknownFields for strict replies, os.FileMode.Perm and Unix os.Rename replacement semantics for the existing identity.WriteFileAtomic owner file. Sources: https://github.com/golang/go/blob/master/src/net/http/request.go https://github.com/golang/go/blob/master/src/io/io.go https://github.com/golang/go/blob/master/src/encoding/json/stream.go https://github.com/golang/go/blob/master/src/os/file_unix.go"
     }
   ],
   "vendorSources": [
-    "2026-10-30 1.8d: React official useEffect polling cleanup https://github.com/reactjs/react.dev/blob/main/src/content/learn/synchronizing-with-effects.md",
-    "2026-10-30 1.8d: MDN History.replaceState https://github.com/mdn/content/blob/main/files/en-us/web/api/history/replacestate/index.md",
-    "2026-10-30 1.8d: MDN fetch JSON request and Storage.setItem https://github.com/mdn/content/blob/main/files/en-us/web/security/attacks/csrf/index.md https://github.com/mdn/content/blob/main/files/en-us/web/api/storage/index.md"
+    "2026-10-30 1.7b: Go io.LimitReader bounds response bytes https://github.com/golang/go/blob/master/src/io/io.go",
+    "2026-10-30 1.7b: Go JSON Decoder rejects unknown fields https://github.com/golang/go/blob/master/src/encoding/json/stream.go",
+    "2026-10-30 1.7b: Go Unix atomic rename and file permission handling https://github.com/golang/go/blob/master/src/os/file_unix.go"
   ]
 }
