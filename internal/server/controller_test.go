@@ -335,6 +335,25 @@ func TestControllerIntentWhileBoardOffline(t *testing.T) {
 	}
 }
 
+func TestControllerUploadRequiresLease(t *testing.T) {
+	f, c := uploadConnected(t)
+	var active string
+	if err := f.server.db.QueryRow(
+		"SELECT id FROM leases WHERE board_id = ? AND ended_at IS NULL", f.board,
+	).Scan(&active); err != nil {
+		t.Fatal(err)
+	}
+	if !f.server.EndLease(context.Background(), active, "phone") {
+		t.Fatal("lease did not end")
+	}
+	data := []byte("%PDF-1.7\nno lease")
+	response := offerFile(t, c, "pdf", data, uploadSum(data), int64(len(data)))
+	controllerTestType(t, response, "upload-error")
+	if string(response["code"]) != `"lease_invalid"` {
+		t.Fatalf("closed lease accepted upload: %v", response)
+	}
+}
+
 func TestControllerForbidsSystemIntents(t *testing.T) {
 	f := newControllerTestFixture(t)
 	key := controllerTestKey(t)

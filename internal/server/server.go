@@ -11,8 +11,12 @@ package server
 
 import (
 	"context"
+	"crypto/sha256"
 	"database/sql"
+	"encoding/hex"
 	"encoding/json"
+	"errors"
+	"io"
 	"log/slog"
 	"net/http"
 	"os"
@@ -47,6 +51,7 @@ type Server struct {
 	hub              pollHub
 	events           eventSink
 	controllers      *controllerHub
+	spool            *materialSpool
 }
 
 // New constructs a Server. now may be nil (time.Now).
@@ -66,10 +71,20 @@ func New(cfg config.Server, log *slog.Logger, now func() time.Time) (*Server, er
 		_ = db.Close()
 		return nil, err
 	}
+	spoolDir := cfg.SpoolDir
+	if spoolDir == "" {
+		spoolDir = filepath.Join(filepath.Dir(cfg.DBPath), "spool")
+	}
+	spool, err := newMaterialSpool(spoolDir, now)
+	if err != nil {
+		_ = db.Close()
+		return nil, err
+	}
 	s := &Server{cfg: cfg, log: log, now: now, db: db, key: key, auth: boardAuthState{
 		started: started,
 		seen:    make(map[replayKey]time.Time), attempts: make(map[[32]byte]enrollWindow),
 	}}
+	s.spool = spool
 	s.mirrorLimiter.limit = 600
 	s.controllers = newControllerHub(s)
 	s.events = s.controllers
@@ -101,6 +116,8 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("POST /v1/board/pairing/decide", s.withBoardAuth(http.HandlerFunc(s.handlePairDecide)))
 	mux.Handle("POST /v1/board/lease/end", s.withBoardAuth(http.HandlerFunc(s.handleBoardLeaseEnd)))
 	mux.Handle("POST /v1/board/devices/forget", s.withBoardAuth(http.HandlerFunc(s.handleForgetDevices)))
+	mux.Handle("GET /v1/board/material/{materialId}", s.withBoardAuth(http.HandlerFunc(s.handleBoardMaterial)))
+	mux.HandleFunc("PUT /v1/transfer/{ticket}", s.handleUploadPut)
 
 	// Faz 1: phone API.
 	mux.HandleFunc("POST /v1/pair/redeem", s.handlePairRedeem)
@@ -171,4 +188,87 @@ func writeJSON(w http.ResponseWriter, status int, v any) {
 	w.Header().Set("Cache-Control", "no-store")
 	w.WriteHeader(status)
 	_ = json.NewEncoder(w).Encode(v)
+}
+
+func (s *Server) handleUploadPut(w http.ResponseWriter, r *http.Request) {
+	ticket, err := s.spool.consumeTicket(r.PathValue("ticket"))
+	if err != nil {
+		if errors.Is(err, errUploadBusy) {
+			writeJSON(w, http.StatusTooManyRequests, map[string]string{"error": "busy"})
+		} else {
+			writeJSON(w, http.StatusGone, map[string]string{"error": "ticket_gone"})
+		}
+		return
+	}
+	defer s.spool.release(ticket)
+	if r.ContentLength != ticket.size {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "bad_request"})
+		return
+	}
+	path := filepath.Join(s.spool.dir, ticket.materialID+".part")
+	file, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
+	if err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "internal"})
+		return
+	}
+	defer os.Remove(path)
+	defer file.Close()
+	reader := http.MaxBytesReader(w, r.Body, ticket.size)
+	defer reader.Close()
+	head := make([]byte, 512)
+	n, readErr := io.ReadFull(reader, head)
+	if readErr != nil && readErr != io.EOF && readErr != io.ErrUnexpectedEOF {
+		writeJSON(w, http.StatusUnprocessableEntity, map[string]string{"error": "checksum"})
+		return
+	}
+	if !sniffOK(ticket.ext, head[:n]) {
+		writeJSON(w, http.StatusUnsupportedMediaType, map[string]string{"error": "unsupported_type"})
+		return
+	}
+	hash := sha256.New()
+	dest := io.MultiWriter(file, hash)
+	written, err := dest.Write(head[:n])
+	if err != nil || written != n {
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "internal"})
+		return
+	}
+	copied, err := io.Copy(dest, reader)
+	if err != nil || int64(n)+copied != ticket.size || hex.EncodeToString(hash.Sum(nil)) != ticket.sha256 {
+		writeJSON(w, http.StatusUnprocessableEntity, map[string]string{"error": "checksum"})
+		return
+	}
+	if err := file.Close(); err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "internal"})
+		return
+	}
+	if err := s.spool.complete(ticket, path); err != nil {
+		if errors.Is(err, errSpoolFull) {
+			writeJSON(w, http.StatusInsufficientStorage, map[string]string{"error": "spool_full"})
+		} else {
+			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "internal"})
+		}
+		return
+	}
+	if err := s.enqueueIncoming(r.Context(), ticket.board, ticket); err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "internal"})
+		return
+	}
+	writeJSON(w, http.StatusCreated, map[string]string{"materialId": ticket.materialID})
+}
+
+func (s *Server) handleBoardMaterial(w http.ResponseWriter, r *http.Request) {
+	filePath, modtime, ok := s.spool.lookup(authenticatedBoard(r), r.PathValue("materialId"))
+	if !ok {
+		writeJSON(w, http.StatusNotFound, map[string]string{"error": "not_found"})
+		return
+	}
+	file, err := os.Open(filePath)
+	if err != nil {
+		writeJSON(w, http.StatusNotFound, map[string]string{"error": "not_found"})
+		return
+	}
+	defer file.Close()
+	w.Header().Set("Content-Type", "application/octet-stream")
+	w.Header().Set("Cache-Control", "no-store")
+	http.ServeContent(w, r, filepath.Base(filePath), modtime, file)
 }

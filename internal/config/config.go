@@ -29,6 +29,7 @@ type Server struct {
 	Listen            string        // TP_LISTEN
 	PublicURL         string        // TP_PUBLIC_URL
 	DBPath            string        // TP_DB
+	SpoolDir          string        // TP_SPOOL_DIR: empty uses TP_DB's sibling spool directory
 	PollHold          time.Duration // TP_POLL_HOLD
 	WebDir            string        // TP_WEB_DIR: built apps/kumanda (optional)
 	ActivationCode    string        // TP_ACTIVATION_CODE: used in code enrollment mode
@@ -95,6 +96,7 @@ func LoadServer(get Getenv) (Server, error) {
 		Listen:            valueOr(get, "TP_LISTEN", "127.0.0.1:8080"),
 		PublicURL:         valueOr(get, "TP_PUBLIC_URL", "http://127.0.0.1:8080"),
 		DBPath:            valueOr(get, "TP_DB", filepath.Join("var", "server.db")),
+		SpoolDir:          valueOr(get, "TP_SPOOL_DIR", ""),
 		PollHold:          hold,
 		WebDir:            valueOr(get, "TP_WEB_DIR", ""),
 		ActivationCode:    valueOr(get, "TP_ACTIVATION_CODE", ""),

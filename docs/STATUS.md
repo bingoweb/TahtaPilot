@@ -86,7 +86,7 @@
 - [C] **1.11v** — Claude: phone interface look (1.11 Design line, DESIGN.md §7.1, §7.3).
 - [C] **1.12v** — Claude: stage interface look (1.12 Design line, DESIGN.md §7.4, §7.7, §7.9).
 - [x] **2.1** — Content scene, incoming progress/failure state, content intents and daemon-only notification contract; red/green tests, cross-language fixtures and full gate passed.
-- [ ] **2.2** — Server spool: upload ticket, de-duplication, type check.
+- [x] **2.2** — Server spool: 5-minute upload tickets, SHA-256/type checks, 8-hour retention, deduplication, signed ranged downloads, quota/error tests, Go race, Linux vet and full gate passed.
 - [ ] **2.3** — Board download, vault and Office → PDF conversion (the board's LibreOffice).
 - [ ] **2.4** — Stage content scene: PDF, image, video, audio (skip its Design line).
 - [ ] **2.5** — Phone Send: "Dosya gönder", "Web adresi gönder", "Fotoğraf çek" (skip its Design line).
@@ -160,6 +160,16 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-10-30 — 2.2: Server upload tickets and temporary material spool
+- Implemented 5-minute single-use upload tickets, active phone lease checks, SHA-256, 23 allowed file signatures and quotas of 90 MiB/file, 300 MiB/board and 1 GiB total; 8-hour retention, five-minute sweep and restart indexing.
+- Streaming PUT returns 201 on success, cleans temporary files on failure and handles 400/410/415/422/429/507; dedup adds a fresh `system.incoming` notification without reuploading.
+- Signed board GET enforces board ownership, returns 404 for other boards and supports HTTP byte ranges; file names, paths and contents are never included in board state.
+- Red/green integration tests, updated `go test -race -count=1 ./internal/server/`, Linux Go vet and full gate passed (`Hepsi geçti.`). Linux cross-vet first hit Windows GCC `fatal error: sys/mman.h: No such file or directory`; `CGO_ENABLED=0` enabled the intended Go Linux check without changing code or checks.
+- Self-review cosmetics: server-only change; no visual design or UI changes.
+- Self-review usability: tickets, duplicate sends, failures and ranged download follow the specified response contract.
+- Self-review Turkish: no new product strings; the new PROTOCOL section documents the HTTP contracts in Turkish.
+- Self-review correctness/security: replay protection stays intact, files are scoped to their signed board, quotas and expiration are enforced; no uploader file names are stored or logged.
 
 ### 2026-10-30 — 2.1: Content state and intent contract
 - Added a strict content scene, incoming file status and ten intent schemas, with four new valid cross-language fixtures; existing snapshot fixture gained incoming=null.

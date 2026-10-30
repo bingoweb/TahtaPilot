@@ -1,6 +1,9 @@
 package config
 
-import "testing"
+import (
+	"path/filepath"
+	"testing"
+)
 
 func env(m map[string]string) Getenv {
 	return func(k string) string { return m[k] }
@@ -41,6 +44,17 @@ func TestServerMustListenOnLoopback(t *testing.T) {
 	}
 	if cfg.Listen != "127.0.0.1:8080" || cfg.PollHold.Seconds() != 25 {
 		t.Fatalf("unexpected defaults: %+v", cfg)
+	}
+}
+
+func TestServerSpoolDir(t *testing.T) {
+	cfg, err := LoadServer(env(map[string]string{"TP_DB": filepath.Join("var", "custom.db")}))
+	if err != nil || cfg.SpoolDir != "" {
+		t.Fatalf("default spool must follow the final DB path: %q %v", cfg.SpoolDir, err)
+	}
+	cfg, err = LoadServer(env(map[string]string{"TP_SPOOL_DIR": filepath.Join("data", "transfer")}))
+	if err != nil || cfg.SpoolDir != filepath.Join("data", "transfer") {
+		t.Fatalf("explicit spool directory not loaded: %q %v", cfg.SpoolDir, err)
 	}
 }
 

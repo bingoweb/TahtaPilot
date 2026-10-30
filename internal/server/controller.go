@@ -27,8 +27,11 @@ type controllerAuthFrame struct {
 }
 
 type controllerMessage struct {
-	T   string          `json:"t"`
-	Env json.RawMessage `json:"env"`
+	T      string          `json:"t"`
+	Env    json.RawMessage `json:"env"`
+	Ext    string          `json:"ext"`
+	Size   int64           `json:"size"`
+	SHA256 string          `json:"sha256"`
 }
 
 // controllerVerify proves possession of a paired P-256 key over one fresh nonce.
@@ -194,6 +197,43 @@ func (s *Server) controllerIntent(ctx context.Context, c *controllerConn, raw js
 	}
 }
 
+func (s *Server) controllerUpload(ctx context.Context, c *controllerConn, msg controllerMessage) {
+	respond := func(code string) {
+		_ = c.send(ctx, map[string]string{"t": "upload-error", "code": code})
+	}
+	if !s.controllerLeaseActive(ctx, c.board, c.currentLease()) {
+		respond("lease_invalid")
+		return
+	}
+	if !validUploadMeta(msg.Ext, msg.Size, msg.SHA256) {
+		respond("bad_request")
+		return
+	}
+	offer, err := s.spool.offer(c.board, c.deviceID, msg.Ext, msg.Size, msg.SHA256)
+	if err != nil {
+		if errors.Is(err, errSpoolFull) {
+			respond("spool_full")
+		} else {
+			respond("internal")
+		}
+		return
+	}
+	if offer.kind == "dedup" {
+		if err := s.enqueueIncoming(ctx, c.board, uploadTicket{
+			board: c.board, materialID: offer.materialID, ext: msg.Ext,
+			size: msg.Size, sha256: msg.SHA256,
+		}); err != nil {
+			respond("internal")
+			return
+		}
+		_ = c.send(ctx, map[string]string{"t": "upload-dedup", "materialId": offer.materialID})
+		return
+	}
+	_ = c.send(ctx, map[string]string{
+		"t": "upload-ticket", "url": "/v1/transfer/" + offer.token, "materialId": offer.materialID,
+	})
+}
+
 func (s *Server) controllerRead(ctx context.Context, c *controllerConn) {
 	for {
 		readCtx, cancel := context.WithTimeout(ctx, 70*time.Second)
@@ -210,6 +250,8 @@ func (s *Server) controllerRead(ctx context.Context, c *controllerConn) {
 			continue
 		}
 		switch msg.T {
+		case "upload":
+			s.controllerUpload(ctx, c, msg)
 		case "intent":
 			s.controllerIntent(ctx, c, msg.Env)
 		case "sync":

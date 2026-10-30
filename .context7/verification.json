@@ -1,15 +1,15 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-10-30T20:03:00Z",
-  "scope": "2.1: Ajv JSON Schema 2020-12 oneOf and additionalProperties object validation",
+  "verifiedAtUtc": "2026-10-30T20:24:43Z",
+  "scope": "2.2: Go net/http bounded file uploads, ServeContent byte ranges and ServeMux PathValue",
   "libraries": [
     {
-      "libraryId": "/ajv-validator/ajv",
-      "verified": "2026-10-30 2.1: Context7 confirmed oneOf variants each need their own additionalProperties restriction, because properties from other subschemas are not considered. Source: https://github.com/ajv-validator/ajv/blob/master/docs/faq.md"
+      "libraryId": "/golang/go",
+      "verified": "2026-10-30 2.2: Context7 verified Go net/http ServeContent delegates byte-range processing to its io.ReadSeeker, MaxBytesReader limits uploaded request bodies, and PathValue reads the named route wildcard. Sources: https://github.com/golang/go/blob/master/src/net/http/fs.go and https://github.com/golang/go/blob/master/src/net/http/request.go"
     }
   ],
   "vendorSources": [
-    "2026-10-30 2.1: Ajv JSON Schema FAQ documents oneOf sub-schema additionalProperties behavior https://github.com/ajv-validator/ajv/blob/master/docs/faq.md",
-    "2026-10-30 2.1: Ajv JSON Schema discriminated union examples use required fields in each oneOf branch https://github.com/ajv-validator/ajv/blob/master/docs/json-schema.md"
+    "2026-10-30 2.2: Go ServeContent supports Range, Content-Range and seekable file responses https://github.com/golang/go/blob/master/src/net/http/fs.go",
+    "2026-10-30 2.2: Go MaxBytesReader and Request.PathValue behavior https://github.com/golang/go/blob/master/src/net/http/request.go"
   ]
 }
