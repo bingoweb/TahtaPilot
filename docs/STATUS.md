@@ -81,13 +81,17 @@
 - [x] **1.10b** — Phone P-256 device key in IndexedDB, signed WebSocket authentication, reconnect after sleep/background, intent resend, snapshot sync, persistent last state and standby handling. 12 red/green acceptance tests, TypeScript, phone build and full gate passed. **[~] Visual/real phone verification pending (Claude).**
 - [x] **1.8d** — Phone pairing screens A–D, QR invite routing, board approval polling, secure device-key redemption, session persistence and forgotten-phone reset. Red/green acceptance tests, TypeScript, production phone build and full gate passed. **[~] Visual review at 320/390 px pending (Claude).**
 - [x] **1.7b** — Daemon-to-stage QR invitation request and owner persistence: signed bounded invite response, one-shot IPC delivery, atomic 0600 owner file, paired welcome and typed Sahne frames. Red/green acceptance, Go race, Linux vet, TypeScript, Vitest and full gate passed. **[~] Actual ETAP 23 flow pending after QR and approval cards.**
-- [C] **1.11** — Claude builds it: Phone interface (Faz 1 scope).
-- [C] **1.12** — Claude builds it: Stage interface (Faz 1 scope).
+- [ ] **1.11** — Phone interface (Faz 1 scope): logic and plain markup only, skip its Design (2026-10-30) line (AGENTS.md point 8).
+- [ ] **1.12** — Stage interface (Faz 1 scope) incl. the D35 menu entry: logic and plain markup only, skip its Design (2026-10-30) line (AGENTS.md point 8).
+- [C] **1.11v** — Claude: phone interface look (1.11 Design line, DESIGN.md §7.1, §7.3).
+- [C] **1.12v** — Claude: stage interface look (1.12 Design line, DESIGN.md §7.4, §7.7, §7.9).
 - [ ] **2.1** — Content contract (types, intents, `system.material`).
 - [ ] **2.2** — Server spool: upload ticket, de-duplication, type check.
 - [ ] **2.3** — Board download, vault and Office → PDF conversion (the board's LibreOffice).
-- [ ] **2.4** — Stage content scene: PDF, image, video, audio.
-- [ ] **2.5** — Phone Send: "Dosya gönder", "Web adresi gönder", "Fotoğraf çek".
+- [ ] **2.4** — Stage content scene: PDF, image, video, audio (skip its Design line).
+- [ ] **2.5** — Phone Send: "Dosya gönder", "Web adresi gönder", "Fotoğraf çek" (skip its Design line).
+- [C] **2.4v** — Claude: content scene look (2.4 Design line, DESIGN.md §7.8).
+- [C] **2.5v** — Claude: send flow look (2.5 Design line, DESIGN.md §7.3).
 - [ ] **2.6** — Android "Paylaş" menu (Share Target) with an optional home-screen hint.
 - [ ] **2.7** — Web address in the board's browser.
 - [ ] **1.14** — End-to-end and load test.
@@ -150,6 +154,9 @@
 
 ## Günlük
 
+### 2026-10-30 — Claude: design split refined (user decision)
+- The user narrowed Claude's coding to theme and design only; logic stays with the agent (AGENTS.md point 8 rewritten).
+- 1.11 and 1.12 are agent cards again (logic + plain markup, skipping their Design lines); Claude restyles them in `[C] 1.11v` / `1.12v`. Same split for 2.4/2.5 (`2.4v`, `2.5v`). Next agent card: 1.19.
 ### 2026-10-30 — 1.8f (Claude): pairing screens in the notebook design
 - `Pairing.tsx` rebuilt with Paper, NameLabel, MarkerLine, Highlight, Stamp, StarSticker; routing, API, polling and storage of 1.8d unchanged; failures now land on screen E (`errorView`/`errorKind` in `pairingView.ts`, four tests) instead of a line on screen A.
 - Strings per the card (tuples for highlighted headings; `connect` "Tahtaya bağlan", `doneTitle` "Hazırsın", `start` "Derse başla"; `waitTitle` removed).
