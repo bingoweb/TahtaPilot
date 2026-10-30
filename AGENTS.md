@@ -187,7 +187,7 @@ When the user says **"TahtaPilot'a devam et"**, **"devam et"**, **"sıradaki ad�
 1. `AGENTS.md` (bu dosya) — tamamı.
 2. `docs/STATUS.md` — şu an hangi fazdayız, son yapılan, sıradaki iş.
 3. `docs/ROADMAP.md` — yalnız **aktif fazın** bölümü ve kapı ölçütleri.
-4. Dokunacağın alanın belgesi: `docs/ARCHITECTURE.md`, `docs/PROTOCOL.md`, `docs/SECURITY.md`, `docs/UX.md`, `docs/VISUAL.md`, `docs/CONVENTIONS.md`.
+4. Dokunacağın alanın belgesi: `docs/ARCHITECTURE.md`, `docs/PROTOCOL.md`, `docs/SECURITY.md`, `docs/UX.md`, `docs/DESIGN.md`, `docs/VISUAL.md`, `docs/CONVENTIONS.md`.
 5. İlgili ADR'ler (`docs/adr/`).
 
 Bunları okumadan kod yazma. Okuduğunu varsayma; oku.
@@ -234,7 +234,7 @@ Bu listede olmayan bir dil, çatı veya runtime bağımlılığı ekleme. Gereki
 - React + Vite + TypeScript `strict`. Test: Vitest.
 - UI kütüphanesi (MUI, Chakra, Tailwind vb.) **yok**. Stil: CSS dosyaları + `packages/theme` CSS değişkenleri.
 - Durum yönetimi kütüphanesi (Redux, Zustand vb.) **yok**. Durum `packages/core` reducer'ındadır.
-- İzinli çalışma zamanı paketleri: `react`, `react-dom`, `@tauri-apps/api` (yalnız `apps/sahne`), `pdfjs-dist` (Faz 2, yalnız `apps/sahne`), `uqr` (QR üretimi, Faz 1, yalnız `apps/sahne`), `@fontsource-variable/inter` (font gömme).
+- İzinli çalışma zamanı paketleri: `react`, `react-dom`, `@tauri-apps/api` (yalnız `apps/sahne`), `pdfjs-dist` (Faz 2, yalnız `apps/sahne`), `uqr` (QR üretimi, Faz 1, yalnız `apps/sahne`), `@fontsource-variable/atkinson-hyperlegible-next`, `@fontsource-variable/atkinson-hyperlegible-mono`, `@fontsource-variable/playpen-sans` (font gömme, hepsi 5.3.0; `docs/DESIGN.md` §3).
 - İzinli geliştirme paketleri: `typescript`, `vite`, `@vitejs/plugin-react`, `vitest`, `@types/*`, `@tauri-apps/cli`, `ajv` (yalnız `scripts/validate-contracts.mjs`), `wrangler` (yalnız `infra/edge-forwarder`).
 - Animasyon ve ikon kütüphanesi **yok** (D10).
 

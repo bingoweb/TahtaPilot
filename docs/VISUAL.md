@@ -9,8 +9,7 @@ Ajanların görevi bu varlıkları **doğru yerde kullanmaktır**, yenisini çiz
 
 ## 1. Karakter
 
-"Sakin sahne". Sınıf ekranında dikkat dağıtmayan, 4 metreden okunan, yuvarlak hatlı, düz (flat) bir dil.
-Gölge, gradyan, cam efekti (glassmorphism), neon yok. Sevimli ama çocukça değil: öğretmenin aracı.
+**“Sınıf Defteri”** (kullanıcı kararı, 2026-10-30): telefon öğretmenin kareli defteri, tahta sınıfın beyaz tahtası. Renk, yazı tipi, gölge, ölçü ve hareketin tamamı `docs/DESIGN.md` içindedir; bu dosyayla çeliştiği her yerde DESIGN.md geçerlidir. Bu dosya yalnız varlık düzenini (ikon, illüstrasyon, animasyon sınıfları) anlatır.
 
 ## 2. İkonlar (`packages/assets/icons/*.svg`)
 
@@ -43,7 +42,7 @@ Tüm animasyonlar **yalnız CSS** (keyframes + sınıf). Animasyon kütüphanesi
 | Kutlama (`tp-timer-done`, `tp-confetti`, `tp-picker-*`, `tp-score-bump`) | ≤ 1500 ms | Süre bitti, seçim yapıldı, puan |
 
 Değişmez kurallar:
-1. **Sonsuz döngü yok** — tek istisna telefonda `tp-spin` (bağlanıyor) ve tahtada lazer noktası (`tp-laser`).
+1. **Sonsuz döngü yok** — istisnalar: telefonda `tp-spin` (bağlanıyor), tahtada lazer noktası (`tp-laser`) ve yalnız bekleme ekranlarında `tp-ruler-scan` ile `tp-circle-wait` (DESIGN.md §6).
 2. **Yanıp sönme yok** (saniyede 3'ten fazla parlaklık değişimi yasak; nöbet riski).
 3. `prefers-reduced-motion: reduce` → her animasyon 0–1 kez, yalnız opaklık. Bu, `animations/index.css` içinde merkezi olarak uygulanır; bileşen bunu yeniden yazmaz.
 4. Animasyon durumu değiştirmez; yalnız görüntüdür. Durum reducer'dadır.
