@@ -1,15 +1,15 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-10-30T11:09:27Z",
-  "scope": "D30: apt Acquire::Retries=3 and preservation of a verified Debian package after install failure",
+  "verifiedAtUtc": "2026-10-30T11:35:40Z",
+  "scope": "1.13: one Tauri Debian package with Go tools, A.BBB Debian version, and clean Pardus 23.5 installation",
   "libraries": [
     {
-      "libraryId": "/golang/go",
-      "verified": "2026-10-30 D30: Context7 Go os.Stat reports existing cached files and errors on missing paths; the updater retains the already verified package after an apt install error, and removes it only for failed health checks. https://github.com/golang/go/blob/master/src/os/stat.go"
+      "libraryId": "/tauri-apps/tauri-docs",
+      "verified": "2026-10-30 1.13: Context7 confirmed Tauri v2 bundle.linux.deb.files destination-to-source mappings are relative to tauri.conf.json, Debian dependencies, and CLI --config override. Both Debian 12 builds and clean Pardus 23.5 smoke installs passed for 0.0.0-dev and 0.023. https://github.com/tauri-apps/tauri-docs/blob/v2/src/content/docs/distribute/debian.mdx"
     }
   ],
   "vendorSources": [
-    "2026-10-30 D30: Debian bookworm apt.conf(5) Acquire::Retries is the number of times failed files are retried when nonzero https://manpages.debian.org/bookworm/apt/apt.conf.5.en.html",
-    "2026-10-30 D30: Go os.Stat returns file information or a PathError for a missing file https://github.com/golang/go/blob/master/src/os/stat.go"
+    "2026-10-30 1.13: Tauri's official Debian bundle docs describe dependency fields and custom file path mappings https://github.com/tauri-apps/tauri-docs/blob/v2/src/content/docs/distribute/debian.mdx",
+    "2026-10-30 1.13: Tauri's official CLI docs show overriding a build configuration with --config https://github.com/tauri-apps/tauri-docs/blob/v2/src/content/docs/develop/configuration-files.mdx"
   ]
 }

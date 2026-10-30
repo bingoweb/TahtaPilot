@@ -1,10 +1,12 @@
 #!/bin/sh
 set -e
-# TODO(faz-1): finalize together with the package build script (ROADMAP Adım 1.12).
 if [ "$1" = "configure" ]; then
   if [ -d /run/systemd/system ]; then
     systemctl daemon-reload || true
-    systemctl enable --now tahtapilotd.service || true
+    systemctl enable tahtapilotd.service || true
+    systemctl restart tahtapilotd.service || true
+    systemctl enable --now tahtapilot-update.timer || true
+    systemctl enable --now tahtapilot-update.path || true
   fi
 fi
 exit 0

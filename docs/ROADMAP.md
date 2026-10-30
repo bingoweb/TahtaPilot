@@ -2520,6 +2520,7 @@ These rules apply to every card and are not repeated in the cards; if a card's o
   6. **Field:** User queue line `1.13 field`: the package is installed on a real ETAP board; the board enrolls by itself (ADR 0011); the handle appears. The rest of the field checklist runs at Kapı 1.
 - **Don't:** Snap/Flatpak/AppImage; a secret in the package (the release **public** key and `TP_ACTIVATION_CODE=open` are not secrets, ADR 0011); a second package manager; network access in `postinst`; editing any control field other than `Package` and `Version`.
 - **Acceptance:** `build.sh` and `smoke.sh` pass in Docker (`SMOKE OK`) twice: with the default `TP_VERSION` and with `TP_VERSION=0.023`; full gate; field → `[~]`.
+- **Kanıt:** 2026-10-30: both `0.0.0-dev` and `0.023` built in Node/Debian 12; clean Pardus 23.5 `smoke.sh` ended `SMOKE OK` twice; full gate ended `Hepsi geçti.`. Real ETAP field check is `[~]`.
 
 ### Step 1.18 — Release pipeline: continuous releases, four-digit versions, one channel, mirror
 - **Why:** Every code change on `main` that passes the gate becomes a signed release at once, and **every board installs it at the same time** (user decision 2026-10-30, ADR 0012 item 6). There is no test channel and no manual promotion; the gate, the signature, the board health check with rollback (1.17) and the self-test (1.19) protect the boards.

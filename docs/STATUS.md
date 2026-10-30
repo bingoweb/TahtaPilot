@@ -63,7 +63,7 @@
 - [x] **D28** — 1.17 follows its amended card: updater reads `/usr/lib/tahtapilot/board.env` first, `Dpkg::Options` confdef/confold on every `apt-get install`, stale `.deb.part` files pruned. Red/green tests, Go race, Linux vet and full gate passed.
 - [x] **D29** — Before upgrading, the updater caches the signed package of the installed release so the first automatic upgrade can roll back too. Three red/green acceptance tests, Go race, Linux vet and full gate passed.
 - [x] **D30** — Updater: `Acquire::Retries=3` on every apt call; a verified package survives an install failure and the next round reuses it. Four red/green acceptance cases, Go race, Linux vet and full gate passed.
-- [ ] **1.13** — Packaging: one `.deb` with update tool, dependencies and theme. P-12 and P-13 decided: Tauri SemVer build value + `dpkg-deb`; smoke test uses the `ulakbimdepo2` Pardus mirror.
+- [x] **1.13** — Single Pardus `.deb` with updater, dependencies and theme; both `0.0.0-dev` and `0.023` builds and clean Pardus `SMOKE OK` installs passed. Full gate passed. **[~] Real ETAP field verification pending.**
 - [ ] **1.18** — Release pipeline: `tp-release`, continuous prereleases, `A.BBB` numbers, channels, server mirror.
 - [ ] **1.18b** — The public release page updates itself (latest version, release history from Claude's Turkish changelog).
 - [ ] **1.19** — Board self-test and its result as a GitHub commit status (remote testing, ADR 0010).
@@ -100,6 +100,7 @@
 - [x] **1.17b webhook** — 2026-10-30, with the user's permission: Claude created the GitHub webhook (Releases event → `/v1/update/hook`) and added `TP_UPDATE_HOOK_SECRET` to `/etc/tahtapilot/server.env` (root:tahtapilot 0640, backup `server.env.bak-hook`, value checked by hash, server not restarted). The value is kept in `C:\Users\tayla\.tahtapilot\update-hook-secret.txt`. It takes effect when the 1.17b server is deployed.
 - [~] **1.17b field** — After deployment of the 1.17b server and installation of the 1.13 board package, publish a signed GitHub release and verify that the classroom board starts the update round within 10 seconds (journal). Requires a real ETAP board; Claude or user completes this check.
 - [~] **1.17 field** — After the 1.13 package is installed on the classroom board, a newer signed release installs by itself without any question and the shell restarts once with the new version (journal + `/var/lib/tahtapilot-update/state.json`). Claude or user completes this check.
+- [~] **1.13 field** — Install the one `.deb` on a real Pardus ETAP board; confirm unattended board enrollment and that the Sahne handle appears. Claude or user must perform this physical check.
 - [ ] **1.20 VPS** — Sunucu güncelleme aracının bir kerelik kurulumu (`infra/vps/README.md`); kullanıcı ya da kullanıcı izniyle Claude.
 - [ ] **Sınıf tahtası** — 1.13 paketi kurulduktan sonra sınıf tahtası açık ve öğretmen oturumu açık bırakılır; her yeni sürüm bütün tahtalarla aynı anda gelir (test kanalı yok, ADR 0012).
 
@@ -110,6 +111,7 @@
 
 > Ajan kart dışında fark ettiği şeyleri buraya tek satırla yazar (dosya:satır + ne gördü); düzeltmez (AGENTS.md EXECUTION MANDATE kural 2). Claude denetimde işler ve siler.
 
+- `apps/sahne/src-tauri/tauri.conf.json:64`: Tauri bundles the four systemd unit files with executable permissions (0755); `systemd-analyze verify` passed but warned that their executable bits should be removed. Requires a separately approved packaging-mode decision.
 - `apps/sahne/src-tauri/Cargo.lock` (GitHub Dependabot #1): Rust `glib` runtime, **medium**, GHSA-wrw7-89jp-8q8g; açık uyarı için P-9 önerisi Claude'un kararını bekliyor (https://github.com/bingoweb/TahtaPilot/security/dependabot/1).
 
 ## Sabit bilgiler (kullanıcıdan)
@@ -126,6 +128,13 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-10-30 — 1.13: one Pardus Debian package
+- The default `0.0.0-dev` and release `0.023` packages built successfully in the prescribed Node/Debian 12 container; `dpkg-deb` preserved the requested Debian version.
+- Both clean `pardus/yirmiuc:23.5` installs with the approved P-13 mirror passed dependency, file, metadata, permission, service, logo and no-prompt reinstall checks (`SMOKE OK` twice).
+- `cmd/tahtapilotd/main.go` is the minimum supporting change for the card's `--version` acceptance; script syntax passed and full `node scripts/check.mjs` ended `Hepsi geçti.`.
+- Real ETAP field enrollment and handle remain `[~]`; systemd verify permission warnings were recorded as a finding.
+- Self-review — cosmetics: original school theme/logo embedded; usability: one installer package; Turkish: no UI strings changed; correctness/security: no private key or local override packaged.
 
 ### 2026-10-30 — D30: retry apt downloads and retain a verified package on install failure
 - Added `Acquire::Retries=3` after the lock timeout for update, install, rollback and dependency upgrade apt commands.

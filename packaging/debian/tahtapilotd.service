@@ -5,6 +5,7 @@ Wants=network-online.target
 
 [Service]
 Type=simple
+EnvironmentFile=/usr/lib/tahtapilot/board.env
 EnvironmentFile=-/etc/tahtapilot/board.env
 ExecStart=/opt/tahtapilot/bin/tahtapilotd
 Restart=on-failure

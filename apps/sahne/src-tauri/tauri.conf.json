@@ -59,8 +59,33 @@
     ],
     "linux": {
       "deb": {
-        "depends": ["libwebkit2gtk-4.1-0"],
-        "files": { "/etc/tahtapilot/board.env": "field-resources/board.env" }
+        "depends": [
+          "libwebkit2gtk-4.1-0",
+          "gstreamer1.0-plugins-good",
+          "gstreamer1.0-libav",
+          "libreoffice-writer",
+          "libreoffice-impress",
+          "libreoffice-calc",
+          "adduser"
+        ],
+        "files": {
+          "/opt/tahtapilot/bin/tahtapilotd": "field-resources/package/tahtapilotd",
+          "/opt/tahtapilot/bin/tahtapilot-update": "field-resources/package/tahtapilot-update",
+          "/opt/tahtapilot/bin/tp-netprobe": "field-resources/package/tp-netprobe",
+          "/lib/systemd/system/tahtapilotd.service": "../../../packaging/debian/tahtapilotd.service",
+          "/lib/systemd/system/tahtapilot-update.service": "../../../packaging/debian/tahtapilot-update.service",
+          "/lib/systemd/system/tahtapilot-update.timer": "../../../packaging/debian/tahtapilot-update.timer",
+          "/lib/systemd/system/tahtapilot-update.path": "../../../packaging/debian/tahtapilot-update.path",
+          "/etc/xdg/autostart/tahtapilot-sahne.desktop": "../../../packaging/debian/tahtapilot-sahne.desktop",
+          "/usr/share/applications/tahtapilot-sahne.desktop": "../../../packaging/debian/tahtapilot-sahne.desktop",
+          "/usr/lib/tahtapilot/board.env": "field-resources/board.env",
+          "/usr/share/tahtapilot/release-key.pub": "../../../packaging/debian/release-key.pub",
+          "/usr/share/tahtapilot/build.json": "field-resources/package/build.json",
+          "/usr/share/tahtapilot/selftest/ornek.docx": "field-resources/package/selftest/ornek.docx",
+          "/usr/share/tahtapilot/selftest/ornek-h264.mp4": "field-resources/package/selftest/ornek-h264.mp4",
+          "/usr/share/tahtapilot/selftest/ornek.mp3": "field-resources/package/selftest/ornek.mp3"
+        },
+        "postInstallScript": "../../../packaging/debian/postinst"
       }
     }
   }
