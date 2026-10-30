@@ -1,16 +1,15 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-10-30T22:54:58Z",
-  "scope": "D51: Go directory modes, symlink resolution and session-readable vault self-test",
+  "verifiedAtUtc": "2026-10-30T23:05:11Z",
+  "scope": "D52: Go slog JSON field logs and time duration arithmetic for server field metrics",
   "libraries": [
     {
       "libraryId": "/golang/go",
-      "verified": "2026-10-31 D51: Context7 checked os.MkdirAll, FileMode.Perm, filepath.EvalSymlinks, and Unix-only chmod test limits. Source: https://github.com/golang/go/blob/master/src/path/filepath/symlink.go"
+      "verified": "2026-10-31 D52: Context7 checked slog.NewJSONHandler structured log entries, concurrent handler writes, Time.Sub, and duration arithmetic. Source: https://github.com/golang/go/blob/master/src/log/slog/json_handler.go"
     }
   ],
   "vendorSources": [
-    "2026-10-31 D51: Go filepath.EvalSymlinks resolves symlinks https://github.com/golang/go/blob/master/src/path/filepath/symlink.go",
-    "2026-10-31 D51: Go os.MkdirAll and FileMode.Perm https://github.com/golang/go/blob/master/api/except.txt",
-    "2026-10-31 D51: Go tests skip Unix-style chmod checks on Windows https://github.com/golang/go/blob/master/src/cmd/go/testdata/script/mod_permissions.txt"
+    "2026-10-31 D52: slog JSONHandler writes structured JSON records https://github.com/golang/go/blob/master/src/log/slog/json_handler.go",
+    "2026-10-31 D52: Go Time.Sub elapsed duration https://github.com/golang/go/blob/master/src/time/time.go"
   ]
 }

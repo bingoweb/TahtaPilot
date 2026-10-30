@@ -186,7 +186,7 @@ func (s *Server) controllerIntent(ctx context.Context, c *controllerConn, raw js
 	if env.Type == "lease.end" {
 		s.EndLease(ctx, lease, "phone")
 	}
-	s.controllers.track(c, env.ID)
+	s.controllers.track(c, env.ID, env.Type)
 	if _, err := s.Enqueue(ctx, c.board, payload); err != nil {
 		s.controllers.untrack(c, env.ID)
 		code := protocol.CodeInternal
@@ -281,6 +281,7 @@ func (s *Server) handleControllerWS(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		return
 	}
+	acceptedAt := s.now()
 	defer socket.CloseNow()
 	socket.SetReadLimit(16 * 1024)
 	rawNonce := make([]byte, 32)
@@ -343,6 +344,13 @@ func (s *Server) handleControllerWS(w http.ResponseWriter, r *http.Request) {
 	if err := c.send(r.Context(), map[string]any{"t": "ready", "boardName": boardName, "deviceName": deviceName}); err != nil {
 		return
 	}
+	s.log.Info("field phone ready", "board", board[:8], "ms", s.now().Sub(acceptedAt).Milliseconds())
+	s.controllers.mu.Lock()
+	if previous, ok := s.controllers.gone[deviceID]; ok && s.now().Sub(previous) < time.Hour {
+		s.log.Info("field phone gap", "board", board[:8], "ms", s.now().Sub(previous).Milliseconds())
+		delete(s.controllers.gone, deviceID)
+	}
+	s.controllers.mu.Unlock()
 	syncEnvelope, _ := json.Marshal(protocol.Envelope{V: 1, Kind: protocol.KindSync})
 	_, _ = s.Enqueue(r.Context(), board, syncEnvelope)
 	online, err := s.controllerBoardStatus(r.Context(), c)

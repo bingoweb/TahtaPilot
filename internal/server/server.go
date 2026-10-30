@@ -23,6 +23,7 @@ import (
 	"path"
 	"path/filepath"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -52,6 +53,8 @@ type Server struct {
 	events           eventSink
 	controllers      *controllerHub
 	spool            *materialSpool
+	fieldMu          sync.Mutex
+	boardSeen        map[string]time.Time
 }
 
 // New constructs a Server. now may be nil (time.Now).
@@ -83,7 +86,7 @@ func New(cfg config.Server, log *slog.Logger, now func() time.Time) (*Server, er
 	s := &Server{cfg: cfg, log: log, now: now, db: db, key: key, auth: boardAuthState{
 		started: started,
 		seen:    make(map[replayKey]time.Time), attempts: make(map[[32]byte]enrollWindow),
-	}}
+	}, boardSeen: make(map[string]time.Time)}
 	s.spool = spool
 	s.mirrorLimiter.limit = 600
 	s.controllers = newControllerHub(s)

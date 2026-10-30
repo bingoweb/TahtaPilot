@@ -38,6 +38,8 @@ func (c *controllerConn) send(ctx context.Context, value any) error {
 type controllerPending struct {
 	conn    *controllerConn
 	expires time.Time
+	sentAt  time.Time
+	kind    string
 }
 
 // controllerHub routes board replies to the originating phone and board state
@@ -47,6 +49,7 @@ type controllerHub struct {
 	server  *Server
 	active  map[string]*controllerConn
 	pending map[string]map[string]controllerPending
+	gone    map[string]time.Time
 }
 
 func newControllerHub(s *Server) *controllerHub {
@@ -54,6 +57,7 @@ func newControllerHub(s *Server) *controllerHub {
 		server:  s,
 		active:  make(map[string]*controllerConn),
 		pending: make(map[string]map[string]controllerPending),
+		gone:    make(map[string]time.Time),
 	}
 }
 
@@ -90,10 +94,11 @@ func (h *controllerHub) detach(c *controllerConn) {
 	if h.active[c.board] == c {
 		delete(h.active, c.board)
 	}
+	h.gone[c.deviceID] = h.server.now()
 	h.mu.Unlock()
 }
 
-func (h *controllerHub) track(c *controllerConn, id string) {
+func (h *controllerHub) track(c *controllerConn, id, kind string) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	if h.pending[c.board] == nil {
@@ -105,7 +110,7 @@ func (h *controllerHub) track(c *controllerConn, id string) {
 			delete(h.pending[c.board], key)
 		}
 	}
-	h.pending[c.board][id] = controllerPending{conn: c, expires: now.Add(2 * time.Minute)}
+	h.pending[c.board][id] = controllerPending{conn: c, expires: now.Add(2 * time.Minute), sentAt: now, kind: kind}
 }
 
 func (h *controllerHub) untrack(c *controllerConn, id string) {
@@ -128,6 +133,9 @@ func (h *controllerHub) Publish(board string, envs []json.RawMessage) {
 		case protocol.KindAck:
 			if item, ok := h.pending[board][env.ID]; ok && item.expires.After(h.server.now()) {
 				target = item.conn
+				h.server.log.Info("field ack", "board", board[:8], "type", item.kind,
+					"ms", h.server.now().Sub(item.sentAt).Milliseconds(), "ok", *env.OK)
+				delete(h.pending[board], env.ID)
 			}
 		case protocol.KindState:
 			target = h.active[board]

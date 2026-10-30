@@ -11,6 +11,7 @@ import (
 	"io"
 	"net/http"
 	"strconv"
+	"time"
 
 	"github.com/taylansoylu/tahtapilot/internal/protocol"
 	"github.com/taylansoylu/tahtapilot/internal/reqsign"
@@ -75,6 +76,12 @@ func (s *Server) withBoardAuth(next http.Handler) http.Handler {
 			}
 			return
 		}
+		s.fieldMu.Lock()
+		if previous, ok := s.boardSeen[board]; ok && now.Sub(previous) > s.cfg.PollHold+15*time.Second {
+			s.log.Info("field board gap", "board", board[:8], "s", int64(now.Sub(previous)/time.Second))
+		}
+		s.boardSeen[board] = now
+		s.fieldMu.Unlock()
 		if _, err := s.db.ExecContext(r.Context(), "UPDATE boards SET last_seen_at = ? WHERE id = ? AND (last_seen_at IS NULL OR last_seen_at <= ?)", now.Unix(), board, now.Unix()-30); err != nil {
 			writeJSON(w, 500, map[string]string{"error": "internal"})
 			return

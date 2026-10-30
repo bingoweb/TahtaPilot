@@ -524,6 +524,19 @@ func TestControllerReplacedAndPing(t *testing.T) {
 	controllerTestReady(t, c2)
 	controllerTestType(t, controllerTestRead(t, c1), "replaced")
 	controllerTestClose(t, c1, websocket.StatusCode(4409))
+	deadline := time.Now().Add(2 * time.Second)
+	for {
+		f.server.controllers.mu.Lock()
+		_, detached := f.server.controllers.gone[first]
+		f.server.controllers.mu.Unlock()
+		if detached {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("replaced controller did not detach")
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
 	*f.clock = f.clock.Add(30 * time.Second)
 	controllerTestSend(t, c2, map[string]any{"t": "ping"})
 	controllerTestType(t, controllerTestRead(t, c2), "pong")
