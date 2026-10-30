@@ -72,7 +72,7 @@
 - [?] **1.19** — Board self-test and its result as a GitHub commit status (remote testing, ADR 0010). Claude pending: P-16 (office command environment versus fake helper-process test). P-14 decided: migration `0003_reports.sql`.
 - [x] **1.20** — Signed server and phone-web assets, VPS updater with atomic switch, health check, rollback, timer and hook signal; all tests and full gate passed. **[~] One-time VPS installation pending user/Claude.**
 - [x] **1.10b** — Phone P-256 device key in IndexedDB, signed WebSocket authentication, reconnect after sleep/background, intent resend, snapshot sync, persistent last state and standby handling. 12 red/green acceptance tests, TypeScript, phone build and full gate passed. **[~] Visual/real phone verification pending (Claude).**
-- [ ] **1.8d** — Phone: pairing screens.
+- [x] **1.8d** — Phone pairing screens A–D, QR invite routing, board approval polling, secure device-key redemption, session persistence and forgotten-phone reset. Red/green acceptance tests, TypeScript, production phone build and full gate passed. **[~] Visual review at 320/390 px pending (Claude).**
 - [ ] **1.7b** — Daemon ↔ stage: invite request and ownership.
 - [ ] **1.7c** — Stage: QR card.
 - [ ] **1.8e** — Stage: approval card.
@@ -89,6 +89,8 @@
 - ⛔ **Kapı 1** — first school delivery (connection + content sending); the next phase does not start without the user's approval.
 
 ## Kullanıcı kuyruğu (ajan yapamaz; ajan hazırlar ve hatırlatır)
+
+- [~] **1.8d visual** — Review pairing screens A–D and the error state at 320 px and 390 px on a real phone; confirm logo, illustration, approval spinner, buttons and developer credit. Claude or the user performs this review.
 
 - [~] **1.10b phone field** — After pairing screens (1.8d), verify on a real phone that an approved device reconnects automatically after sleep, app backgrounding and browser restart; Claude or the user performs this test.
 
@@ -141,6 +143,16 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-10-30 — 1.8d: phone QR entry and pairing experience
+- Baseline: origin/main at 6e016e6 with a clean working tree; initial fast gate ended "Hepsi geçti.".
+- Red first: `entry.test.ts` and `pairingApi.test.ts` could not import the not-yet-created implementations. After implementation, all 14 route/API tests passed, alongside the 12 prior CloudLink tests.
+- Added a pure entry-route decision for paired phones and valid 22-character invites; known phones ignore an invite and open App directly. New phones render scan or name screens without creating a WebSocket session before approval.
+- Implemented strict pairing response status mapping, the public-key-only redeem POST and the two-second board approval status poll. A successfully approved pairing displays the done screen, and only its Start action sets `tp.paired` and navigates to App. Rejected, expired, used-code and network cases return to scan; the invite is not persisted. A `4401` callback clears the paired flag and shows the exact forgotten-phone notice.
+- Used the existing SchoolMark (64 px), Credit (200 px), three specified illustrations, existing icons and animations, exact approved Turkish strings, a name field limited to 40 characters and the lower 40% action area. No additional visuals, packages or installation prompt.
+- Doldurulan boşluklar (minor layout only): centered illustration and header with flex, spacing/padding derived from `--tp-radius`, existing `k-btn` and touch-size tokens; the error appears together with the scan instructions after an immediate return to A, without inventing an extra button or timeout. The card supplies no user-facing text for HTTP 400; `bad` returns to scan without a misleading label.
+- TypeScript and the production phone build passed; the full gate ended "Hepsi geçti.". The existing Vite large-chunk warning was not changed. Self-review — cosmetics: provided assets and tokens only; usability: no account or manual repeat pairing for known devices; Turkish: all strings copied exactly; security: the invite is not stored and the private key remains in the 1.10b IndexedDB store.
+- [~] Visual review of A–D and one error screen at 320 and 390 px, as well as live phone/board approval, is pending Claude or the user; the agent did not access an actual phone or ETAP board.
 
 ### 2026-10-30 — 1.10b: persistent device key and seamless phone connection
 - Baseline: 8174853 after P-16, clean working tree. The unchanged fast gate ended "Hepsi geçti." before starting 1.19; all 1.19 source changes were avoided when P-16 was raised.

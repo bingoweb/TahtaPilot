@@ -1,15 +1,20 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-10-30T15:21:31Z",
-  "scope": "1.10b: WebCrypto P-256 device key, IndexedDB persistence, StorageManager persistent storage and WebSocket reconnect",
+  "verifiedAtUtc": "2026-10-30T15:42:14Z",
+  "scope": "1.8d: React useEffect polling cleanup and controlled form inputs; fetch POST with JSON and History.replaceState for QR pairing",
   "libraries": [
     {
+      "libraryId": "/reactjs/react.dev",
+      "verified": "2026-10-30 1.8d: Context7 verified React useEffect interval setup/cleanup and useState controlled input value/onChange. Source: https://github.com/reactjs/react.dev/blob/main/src/content/learn/synchronizing-with-effects.md and https://github.com/reactjs/react.dev/blob/main/src/content/reference/react-dom/components/input.md"
+    },
+    {
       "libraryId": "/mdn/content",
-      "verified": "2026-10-30 1.10b: Context7 verified SubtleCrypto.generateKey for asymmetric ECDSA uses extractable=false for private while public remains exportable, CryptoKey is serializable into IndexedDB, and navigator.storage.persist requests storage retention. https://github.com/mdn/content/blob/main/files/en-us/web/api/subtlecrypto/generatekey/index.md https://github.com/mdn/content/blob/main/files/en-us/web/api/subtlecrypto/index.md https://github.com/mdn/content/blob/main/files/en-us/web/api/storagemanager/persist/index.md"
+      "verified": "2026-10-30 1.8d: Context7 verified History.replaceState modifies the current entry without navigation, Storage.setItem updates a key, and fetch POST accepts application/json body. Source: https://github.com/mdn/content/blob/main/files/en-us/web/api/history_api/index.md https://github.com/mdn/content/blob/main/files/en-us/web/api/storage/index.md https://github.com/mdn/content/blob/main/files/en-us/web/security/attacks/csrf/index.md"
     }
   ],
   "vendorSources": [
-    "2026-10-30 1.10b: MDN WebCrypto ECDSA asymmetric public/private extractable behavior https://github.com/mdn/content/blob/main/files/en-us/web/api/subtlecrypto/generatekey/index.md",
-    "2026-10-30 1.10b: MDN IndexedDB CryptoKey serialization and persistent storage request https://github.com/mdn/content/blob/main/files/en-us/web/api/subtlecrypto/index.md https://github.com/mdn/content/blob/main/files/en-us/web/api/storagemanager/persist/index.md"
+    "2026-10-30 1.8d: React official useEffect polling cleanup https://github.com/reactjs/react.dev/blob/main/src/content/learn/synchronizing-with-effects.md",
+    "2026-10-30 1.8d: MDN History.replaceState https://github.com/mdn/content/blob/main/files/en-us/web/api/history/replacestate/index.md",
+    "2026-10-30 1.8d: MDN fetch JSON request and Storage.setItem https://github.com/mdn/content/blob/main/files/en-us/web/security/attacks/csrf/index.md https://github.com/mdn/content/blob/main/files/en-us/web/api/storage/index.md"
   ]
 }

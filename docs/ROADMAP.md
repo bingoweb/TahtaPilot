@@ -2687,6 +2687,7 @@ These rules apply to every card and are not repeated in the cards; if a card's o
   - `pairingApi.ts`: `redeem(invite, name, keys)` → `POST /v1/pair/redeem` with body `{invite, devicePublicKey, deviceName}`; `pairingStatus(id)`. Return type `{ kind: 'ok', pairingId, status } | { kind: 'gone' | 'rate' | 'bad' | 'network' }`.
 - **Don't:** approve on the phone; store the invite token; pairing by typed code (out of scope); new visuals.
 - **Acceptance:** `pairingApi.test.ts` (fake `fetch`): `redeem maps 200/410/429/400/network`, `status maps pending/approved/rejected/expired`; `entry.test.ts`: `paired phone ignores invite`, `unpaired phone with invite redeems`, `bad invite path scans`. Visual: A–D and one error screen at 320 and 390 px wide → `[~] visual check pending (Claude)`.
+- **Kanıt:** 2026-10-30: route and API acceptance tests were red until their modules existed, then all fourteen passed; prior CloudLink tests also passed. TypeScript, phone build and the full quality gate (`Hepsi geçti.`) passed. Phone visual QA at 320/390 px and live board approval remain [~] pending Claude/user.
 
 ### Step 1.7b — Daemon ↔ stage: invite request and ownership
 - **Why:** The QR card (1.7c) gets the invite address from the daemon; while the board has no owner the QR appears by itself (UX §2 `idle`).
