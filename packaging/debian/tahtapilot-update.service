@@ -6,6 +6,7 @@ Wants=network-online.target
 [Service]
 Type=oneshot
 User=root
+EnvironmentFile=/usr/lib/tahtapilot/board.env
 EnvironmentFile=-/etc/tahtapilot/board.env
 ExecStart=/opt/tahtapilot/bin/tahtapilot-update
 Nice=10

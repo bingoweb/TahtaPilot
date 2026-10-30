@@ -201,6 +201,11 @@ func TestUpdaterInstallsAtOnce(t *testing.T) {
 		f.runner.calls[3] != "systemctl is-active tahtapilotd" {
 		t.Fatalf("command order: %v", f.runner.calls)
 	}
+	wantInstall := "apt-get -o DPkg::Lock::Timeout=600 -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold -y install " +
+		filepath.Join(f.updater.CacheDir, "tahtapilot_0.023_amd64.deb")
+	if f.runner.calls[2] != wantInstall {
+		t.Fatalf("install command = %q, want %q", f.runner.calls[2], wantInstall)
+	}
 	if f.state().InstalledVersion != "0.023" {
 		t.Fatal("state version missing")
 	}
@@ -306,8 +311,13 @@ func TestUpdaterRollsBackWhenServiceFails(t *testing.T) {
 		t.Fatal("failedVersion not written")
 	}
 	rollback := false
+	wantRollback := "apt-get -o DPkg::Lock::Timeout=600 -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold -y --allow-downgrades install " +
+		filepath.Join(f.updater.CacheDir, "tahtapilot_0.022_amd64.deb")
 	for _, call := range f.runner.calls {
-		if strings.Contains(call, "--allow-downgrades") && strings.Contains(call, "0.022") {
+		if strings.Contains(call, "--allow-downgrades") {
+			if call != wantRollback {
+				t.Fatalf("rollback command = %q, want %q", call, wantRollback)
+			}
 			rollback = true
 		}
 	}
@@ -369,6 +379,48 @@ func TestUpdaterResumesDownload(t *testing.T) {
 	}
 }
 
+func TestUpdaterPrunesStalePartials(t *testing.T) {
+	t.Run("installed", func(t *testing.T) {
+		f := newUpdateFixture(t)
+		if err := os.MkdirAll(f.updater.CacheDir, 0700); err != nil {
+			t.Fatal(err)
+		}
+		stale := filepath.Join(f.updater.CacheDir, "tahtapilot_0.021_amd64.deb.part")
+		if err := os.WriteFile(stale, []byte("interrupted download"), 0600); err != nil {
+			t.Fatal(err)
+		}
+		if err := f.round(); err != nil {
+			t.Fatal(err)
+		}
+		if f.state().LastResult != "installed" {
+			t.Fatalf("last result = %q", f.state().LastResult)
+		}
+		if _, err := os.Stat(stale); !os.IsNotExist(err) {
+			t.Fatalf("stale partial retained after install: %v", err)
+		}
+	})
+	t.Run("up-to-date", func(t *testing.T) {
+		f := newUpdateFixture(t)
+		f.oldFor = 10
+		if err := os.MkdirAll(f.updater.CacheDir, 0700); err != nil {
+			t.Fatal(err)
+		}
+		stale := filepath.Join(f.updater.CacheDir, "tahtapilot_0.021_amd64.deb.part")
+		if err := os.WriteFile(stale, []byte("interrupted download"), 0600); err != nil {
+			t.Fatal(err)
+		}
+		if err := f.round(); err != nil {
+			t.Fatal(err)
+		}
+		if f.state().LastResult != "up-to-date" {
+			t.Fatalf("last result = %q", f.state().LastResult)
+		}
+		if _, err := os.Stat(stale); err != nil {
+			t.Fatalf("partial removed during up-to-date round: %v", err)
+		}
+	})
+}
+
 func TestDepsUpgradeOncePerDay(t *testing.T) {
 	f := newUpdateFixture(t)
 	f.oldFor = 10
@@ -380,8 +432,13 @@ func TestDepsUpgradeOncePerDay(t *testing.T) {
 		t.Fatal(err)
 	}
 	deps := 0
+	wantUpgrade := "apt-get -o DPkg::Lock::Timeout=600 -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold -y install --only-upgrade " +
+		strings.Join(requiredDependencies, " ")
 	for _, call := range f.runner.calls {
 		if strings.Contains(call, "--only-upgrade") {
+			if call != wantUpgrade {
+				t.Fatalf("dependency upgrade command = %q, want %q", call, wantUpgrade)
+			}
 			deps++
 		}
 	}

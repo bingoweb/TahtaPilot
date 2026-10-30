@@ -1,19 +1,16 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-10-30T07:04:30Z",
-  "scope": "P-12: Tauri v2 strict SemVer configuration conflicts with the required A.BBB Debian release version",
+  "verifiedAtUtc": "2026-10-30T10:10:56Z",
+  "scope": "D28: updater apt conffile options, nil stdin, and regular-file cache pruning",
   "libraries": [
     {
-      "libraryId": "/tauri-apps/tauri",
-      "verified": "2026-10-30 P-12: Context7 verified the Tauri v2 PackageVersion visitor parses version with semver::Version::from_str and fails for two-component A.BBB. Repository CLI with version 0.023 confirmed 'tauri.conf.json > version must be a semver string'. https://github.com/tauri-apps/tauri/blob/dev/crates/tauri-utils/src/config.rs"
-    },
-    {
-      "libraryId": "/tauri-apps/tauri-docs",
-      "verified": "2026-10-30 P-12: Context7 verified Tauri --config supports JSON Merge Patch and can override productName, but cannot bypass the version deserializer. https://github.com/tauri-apps/tauri-docs/blob/v2/src/content/docs/develop/configuration-files.mdx"
+      "libraryId": "/golang/go",
+      "verified": "2026-10-30 D28: Context7 confirmed os.FileMode.IsRegular identifies regular files and Go append accepts slice expansion; Go os/exec documentation confirms a nil Cmd.Stdin reads from os.DevNull. https://pkg.go.dev/os#FileMode.IsRegular https://pkg.go.dev/os/exec#Cmd"
     }
   ],
   "vendorSources": [
-    "2026-10-30 P-12: Tauri strict SemVer parse https://github.com/tauri-apps/tauri/blob/dev/crates/tauri-utils/src/config.rs",
-    "2026-10-30 P-12: Tauri configuration override https://github.com/tauri-apps/tauri-docs/blob/v2/src/content/docs/develop/configuration-files.mdx"
+    "2026-10-30 D28: Debian documents passing --force-confdef and --force-confold through apt -o Dpkg::Options:: to avoid conffile questions https://www.debian.org/doc/manuals/debian-handbook/sect.package-meta-information.el.html",
+    "2026-10-30 D28: apt.conf documents -o list append syntax and Dpkg options https://manpages.debian.org/unstable/apt/apt.conf.5.en.html",
+    "2026-10-30 D28: Go Cmd.Stdin nil uses the null device https://pkg.go.dev/os/exec"
   ]
 }

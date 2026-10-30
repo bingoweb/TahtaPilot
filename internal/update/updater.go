@@ -38,6 +38,8 @@ var requiredDependencies = []string{
 	"libreoffice-impress", "libreoffice-calc",
 }
 
+var aptConfOptions = []string{"-o", "Dpkg::Options::=--force-confdef", "-o", "Dpkg::Options::=--force-confold"}
+
 // Runner permits verifying fixed commands without executing them on a test host.
 type Runner interface {
 	Run(context.Context, string, ...string) (string, error)
@@ -52,6 +54,7 @@ func (ExecRunner) Run(ctx context.Context, name string, args ...string) (string,
 	}
 	cmd := exec.CommandContext(ctx, name, args...)
 	cmd.Env = []string{"DEBIAN_FRONTEND=noninteractive", "PATH=/usr/sbin:/usr/bin:/sbin:/bin"}
+	// A nil Stdin makes Go connect the child process to the null device.
 	out, err := cmd.CombinedOutput()
 	if err != nil {
 		if len(out) > 4096 {
@@ -287,7 +290,9 @@ func (u *Updater) checkRelease(ctx context.Context, key ed25519.PublicKey, insta
 			return err
 		}
 		installStart := u.now()
-		if _, err := u.Runner.Run(ctx, "apt-get", "-o", "DPkg::Lock::Timeout=600", "-y", "install", pkg); err != nil {
+		installArgs := append([]string{"-o", "DPkg::Lock::Timeout=600"}, aptConfOptions...)
+		installArgs = append(installArgs, "-y", "install", pkg)
+		if _, err := u.Runner.Run(ctx, "apt-get", installArgs...); err != nil {
 			state.LastResult = "install-failed"
 			_ = os.Remove(pkg)
 			return err
@@ -300,7 +305,9 @@ func (u *Updater) checkRelease(ctx context.Context, key ed25519.PublicKey, insta
 			if _, statErr := os.Stat(previous); statErr != nil {
 				return fmt.Errorf("health check: %w; previous package unavailable: %v", err, statErr)
 			}
-			_, rollbackErr := u.Runner.Run(ctx, "apt-get", "-o", "DPkg::Lock::Timeout=600", "-y", "--allow-downgrades", "install", previous)
+			rollbackArgs := append([]string{"-o", "DPkg::Lock::Timeout=600"}, aptConfOptions...)
+			rollbackArgs = append(rollbackArgs, "-y", "--allow-downgrades", "install", previous)
+			_, rollbackErr := u.Runner.Run(ctx, "apt-get", rollbackArgs...)
 			return errors.Join(fmt.Errorf("health check: %w", err), rollbackErr)
 		}
 		state.InstalledVersion = m.Version
@@ -341,7 +348,9 @@ func (u *Updater) upgradeDependencies(ctx context.Context, state *State) error {
 			return nil
 		}
 	}
-	args := append([]string{"-o", "DPkg::Lock::Timeout=600", "-y", "install", "--only-upgrade"}, requiredDependencies...)
+	args := append([]string{"-o", "DPkg::Lock::Timeout=600"}, aptConfOptions...)
+	args = append(args, "-y", "install", "--only-upgrade")
+	args = append(args, requiredDependencies...)
 	if _, err := u.Runner.Run(ctx, "apt-get", args...); err != nil {
 		return err
 	}
@@ -360,6 +369,12 @@ func (u *Updater) prunePackages() {
 	}
 	var packages []cached
 	for _, entry := range entries {
+		if strings.HasSuffix(entry.Name(), ".deb.part") {
+			if info, err := entry.Info(); err == nil && info.Mode().IsRegular() {
+				_ = os.Remove(filepath.Join(u.CacheDir, entry.Name()))
+			}
+			continue
+		}
 		if entry.IsDir() || !strings.HasPrefix(entry.Name(), "tahtapilot_") || !strings.HasSuffix(entry.Name(), "_amd64.deb") {
 			continue
 		}

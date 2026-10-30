@@ -60,7 +60,7 @@
 - [x] **D27** — End-to-end intent test skips repeated `welcome` frames while preserving intent/origin/ID checks; 20 race repetitions and full gate passed.
 - [x] **1.17** — Signed board updater, instant verified installation, cached-package rollback, daily dependencies, daemon status, systemd timer/path and guarded shell restart implemented. Go race, Linux vet, TypeScript/Cargo and full gate passed; field [~].
 - [x] **1.17b** — Authenticated release webhook, atomic update signal, notify-all long-poll wake-up and durable board trigger file implemented. Race, Linux vet and full gate passed; live field [~].
-- [ ] **D28** — 1.17 follows its amended card: updater reads `/usr/lib/tahtapilot/board.env` first, `Dpkg::Options` confdef/confold on every `apt-get install`, stale `.deb.part` files pruned.
+- [x] **D28** — 1.17 follows its amended card: updater reads `/usr/lib/tahtapilot/board.env` first, `Dpkg::Options` confdef/confold on every `apt-get install`, stale `.deb.part` files pruned. Red/green tests, Go race, Linux vet and full gate passed.
 - [ ] **D29** — Before upgrading, the updater caches the signed package of the installed release so the first automatic upgrade can roll back too.
 - [ ] **1.13** — Packaging: one `.deb` with update tool, dependencies and theme. P-12 decided: Tauri SemVer build value, then `dpkg-deb` sets `Package`/`Version` (A.BBB).
 - [ ] **1.18** — Release pipeline: `tp-release`, continuous prereleases, `A.BBB` numbers, channels, server mirror.
@@ -125,6 +125,13 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-10-30 — D28: silent apt installs and stale partial pruning
+- Added the packaged default board environment before the optional local override in the updater service.
+- All three apt install paths now pass exactly the two dpkg conffile options; stdin remains connected to the null device.
+- Successful installs remove regular `.deb.part` files; an up-to-date round leaves existing partials alone.
+- Acceptance tests failed first on all four cases, then passed. `go test -race -count=1 ./internal/update/` and Linux `go vet ./...` passed.
+- Full `node scripts/check.mjs` ended with `Hepsi geçti.`; Context7 evidence refreshed for D28.
 
 ### 2026-10-30 — Audit 2026-10-30-05 (Claude): D27, 1.17, 1.17b correct; two updater gaps; P-12 decided
 - Range `audit/2026-10-30-04..e4b212e`, 5 commits. Remotes equal, tree clean, `audit.mjs` (29 "secret" hits are the hook-secret config/test names, false positives; the D6 note is a Go-only poll field, no TS/schema counterpart), full `pnpm check` passed in the user session.
