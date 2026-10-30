@@ -1,15 +1,15 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-10-30T14:12:44Z",
-  "scope": "D31: Server updater failed-version persistence and strict state file validation",
+  "verifiedAtUtc": "2026-10-30T14:38:25Z",
+  "scope": "D32: Go HTTP upstream package request survives client disconnect while maintaining the HTTP client timeout",
   "libraries": [
     {
       "libraryId": "/golang/go",
-      "verified": "2026-10-30 D31: Context7 confirmed Go encoding/json.Unmarshal ignores unknown struct fields unless explicitly checked and rejects invalid JSON; verified identity.WriteFileAtomic locally uses same-directory temp, fsync, rename and 0600 permissions. https://github.com/golang/go/blob/master/src/encoding/json/decode.go https://github.com/golang/go/blob/master/src/os/file_unix.go"
+      "verified": "2026-10-30 D32: Context7 confirmed that context.WithoutCancel preserves values while detaching parent cancellation, net/http.NewRequestWithContext binds request and body lifetime to context, and http.Client.Timeout still bounds response-body reads. https://github.com/golang/go/blob/master/src/context/context.go https://github.com/golang/go/blob/master/src/net/http/request.go https://github.com/golang/go/blob/master/src/net/http/client.go"
     }
   ],
   "vendorSources": [
-    "2026-10-30 D31: Go JSON unmarshal handles type errors and unknown fields https://github.com/golang/go/blob/master/src/encoding/json/decode.go",
-    "2026-10-30 D31: Linux rename replaces a file atomically https://github.com/golang/go/blob/master/src/os/file_unix.go"
+    "2026-10-30 D32: Go context.WithoutCancel implementation and its transport usage https://github.com/golang/go/blob/master/src/context/context.go https://github.com/golang/go/blob/master/src/net/http/transport.go",
+    "2026-10-30 D32: Request lifecycle and http.Client timeout through response body https://github.com/golang/go/blob/master/src/net/http/request.go https://github.com/golang/go/blob/master/src/net/http/client.go"
   ]
 }

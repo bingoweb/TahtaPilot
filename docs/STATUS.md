@@ -67,7 +67,7 @@
 - [x] **1.18** — Signed release publisher, `A.BBB` versions, one-channel GitHub Actions release job, and cached HTTP Range mirror. Acceptance tests, Go race, Linux vet and full gate passed; secrets/live boards [~].
 - [x] **1.18b** — Public release page renderer and automated README/LICENSE/assets sync added; three acceptance tests, Go race, Bash syntax and full gate passed. **[~] First real GitHub page sync pending Claude.**
 - [x] **D31** — Server updater persists a failed release in `state.json`, skips retries for the same version, and allows newer versions. Red/green, Go race, Linux vet and full gate passed. VPS tool redeployment pending.
-- [ ] **D32** — Release mirror: package downloads no longer block manifests and survive a disconnecting board; per-IP limit 600/min for a school behind one address.
+- [x] **D32** — Mirror package downloads no longer block manifest requests, survive board disconnects and support 600 requests/min per school IP. Red/green acceptance, five repeated race checks, Linux vet and full gate passed. **[~] VPS deployment pending.**
 - [ ] **D33** — CI queues pending pushes (`queue: max`); the packaged systemd units get mode 0644.
 - [ ] **1.19** — Board self-test and its result as a GitHub commit status (remote testing, ADR 0010). P-14 decided: migration `0003_reports.sql`.
 - [x] **1.20** — Signed server and phone-web assets, VPS updater with atomic switch, health check, rollback, timer and hook signal; all tests and full gate passed. **[~] One-time VPS installation pending user/Claude.**
@@ -89,6 +89,8 @@
 - ⛔ **Kapı 1** — first school delivery (connection + content sending); the next phase does not start without the user's approval.
 
 ## Kullanıcı kuyruğu (ajan yapamaz; ajan hazırlar ve hatırlatır)
+
+- [~] **D32 VPS** — After the D32 server change is deployed by the user or Claude, verify that manifests stay available during package downloads and that a disconnected board's package remains cached; the agent cannot deploy to VPS.
 
 - [~] **1.18b page** — After TP_RELEASES_TOKEN is configured, Claude verifies the first public README/LICENSE/assets publication on bingoweb/tahtapilot-releases and that a changed page creates exactly one source-referenced commit.
 
@@ -136,6 +138,15 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-10-30 — D32: independent mirror downloads and school-wide IP capacity
+- Starting tree at 471efc3 was clean; the fast gate ended "Hepsi geçti.".
+- Red first: `TestMirrorRateLimit` rejected request 31, `TestMirrorManifestNotBlockedByPackageDownload` waited over 1 second, and `TestMirrorDownloadSurvivesClientCancel` found no cached package.
+- Implemented the specified separate package mutex and context.WithoutCancel for upstream package requests. The existing HTTP client timeout, 30-second manifest cache, byte preservation, filename restrictions and three-package cache remain unchanged.
+- Set the mirror-specific per-IP limit to 600 per minute; probe blob and webhook limits remain 30. Updated only PROTOCOL §7.1b's limit sentence.
+- All three acceptance tests passed, five repeat runs under the race detector passed and the full `go test -race -count=1 ./internal/server/` passed. Linux vet passed; the full gate ended "Hepsi geçti.".
+- Self-review — cosmetics: no visible UI changed; usability: package downloads do not delay metadata for other boards; Turkish: no product strings changed; correctness/security: only the prescribed limiter and upstream cancellation behavior changed, with existing cache checks intact.
+- Field [~]: live server deployment and verification remain for the user or Claude.
 
 ### 2026-10-30 — D31: failed server release is not retried
 - Baseline: origin/main at bfc3f06; clean tree and fast gate ended "Hepsi geçti.".

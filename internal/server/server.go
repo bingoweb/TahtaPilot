@@ -68,6 +68,7 @@ func New(cfg config.Server, log *slog.Logger, now func() time.Time) (*Server, er
 		started: started,
 		seen:    make(map[replayKey]time.Time), attempts: make(map[[32]byte]enrollWindow),
 	}}
+	s.mirrorLimiter.limit = 600
 	s.controllers = newControllerHub(s)
 	s.events = s.controllers
 	return s, nil

@@ -2,6 +2,7 @@ package server
 
 import (
 	"bytes"
+	"context"
 	"io"
 	"log/slog"
 	"net/http"
@@ -168,7 +169,7 @@ func TestMirrorRejectsOtherNames(t *testing.T) {
 
 func TestMirrorRateLimit(t *testing.T) {
 	f := newUpdateMirrorFixture(t)
-	for i := 0; i < 30; i++ {
+	for i := 0; i < 600; i++ {
 		got := mirrorRequest(t, f.server, "manifest.json", "", "192.0.2.5")
 		if got.Code != http.StatusOK {
 			t.Fatalf("request %d returned %d", i+1, got.Code)
@@ -176,6 +177,142 @@ func TestMirrorRateLimit(t *testing.T) {
 	}
 	got := mirrorRequest(t, f.server, "manifest.json", "", "192.0.2.5")
 	if got.Code != http.StatusTooManyRequests || got.Header().Get("Retry-After") != "60" {
-		t.Fatalf("31st request = %d, Retry-After %q", got.Code, got.Header().Get("Retry-After"))
+		t.Fatalf("601st request = %d, Retry-After %q", got.Code, got.Header().Get("Retry-After"))
+	}
+}
+
+func redirectedMirrorClient(t *testing.T, upstream *httptest.Server) *http.Client {
+	t.Helper()
+	base, err := url.Parse(upstream.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return &http.Client{Transport: mirrorRoundTrip(func(req *http.Request) (*http.Response, error) {
+		clone := req.Clone(req.Context())
+		u := *clone.URL
+		u.Scheme, u.Host = base.Scheme, base.Host
+		clone.URL = &u
+		return http.DefaultTransport.RoundTrip(clone)
+	})}
+}
+
+func TestMirrorManifestNotBlockedByPackageDownload(t *testing.T) {
+	f := newUpdateMirrorFixture(t)
+	packageStarted := make(chan struct{})
+	releasePackage := make(chan struct{})
+	released := false
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case strings.HasSuffix(r.URL.Path, "_amd64.deb"):
+			close(packageStarted)
+			<-releasePackage
+			_, _ = w.Write([]byte("0123456789"))
+		case strings.HasSuffix(r.URL.Path, "/manifest.json"):
+			_, _ = w.Write([]byte("raw unverified manifest"))
+		case strings.HasSuffix(r.URL.Path, "/manifest.json.sig"):
+			_, _ = w.Write([]byte("raw unverified signature"))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer upstream.Close()
+	defer func() {
+		if !released {
+			close(releasePackage)
+		}
+	}()
+	f.server.mirrorHTTPClient = redirectedMirrorClient(t, upstream)
+
+	packageDone := make(chan int, 1)
+	go func() {
+		packageDone <- mirrorRequest(t, f.server, "tahtapilot_0.023_amd64.deb", "", "192.0.2.6").Code
+	}()
+	select {
+	case <-packageStarted:
+	case <-time.After(time.Second):
+		t.Fatal("upstream package request did not start")
+	}
+
+	manifestDone := make(chan int, 1)
+	go func() {
+		manifestDone <- mirrorRequest(t, f.server, "manifest.json", "", "192.0.2.7").Code
+	}()
+	select {
+	case status := <-manifestDone:
+		if status != http.StatusOK {
+			t.Errorf("manifest during package download returned %d", status)
+		}
+	case <-time.After(time.Second):
+		t.Error("manifest was blocked by the package download for over 1 second")
+	}
+	close(releasePackage)
+	released = true
+	select {
+	case status := <-packageDone:
+		if status != http.StatusOK {
+			t.Errorf("package download returned %d", status)
+		}
+	case <-time.After(2 * time.Second):
+		t.Error("package download did not finish")
+	}
+}
+
+func TestMirrorDownloadSurvivesClientCancel(t *testing.T) {
+	f := newUpdateMirrorFixture(t)
+	firstPartSent := make(chan struct{})
+	continueDownload := make(chan struct{})
+	released := false
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !strings.HasSuffix(r.URL.Path, "_amd64.deb") {
+			http.NotFound(w, r)
+			return
+		}
+		f.packageGets.Add(1)
+		_, _ = w.Write([]byte("01234"))
+		w.(http.Flusher).Flush()
+		close(firstPartSent)
+		<-continueDownload
+		_, _ = w.Write([]byte("56789"))
+	}))
+	defer upstream.Close()
+	defer func() {
+		if !released {
+			close(continueDownload)
+		}
+	}()
+	f.server.mirrorHTTPClient = redirectedMirrorClient(t, upstream)
+
+	name := "tahtapilot_0.023_amd64.deb"
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	req := httptest.NewRequest(http.MethodGet, "/v1/update/"+name, nil).WithContext(ctx)
+	req.Header.Set("CF-Connecting-IP", "192.0.2.8")
+	firstDone := make(chan int, 1)
+	go func() {
+		w := httptest.NewRecorder()
+		f.server.Handler().ServeHTTP(w, req)
+		firstDone <- w.Code
+	}()
+	select {
+	case <-firstPartSent:
+	case <-time.After(time.Second):
+		t.Fatal("package did not start streaming")
+	}
+	cancel()
+	time.Sleep(40 * time.Millisecond)
+	close(continueDownload)
+	released = true
+	select {
+	case <-firstDone:
+	case <-time.After(2 * time.Second):
+		t.Fatal("cancelled client request did not complete")
+	}
+	target := filepath.Join(filepath.Dir(f.server.cfg.DBPath), "update-cache", name)
+	if contents, err := os.ReadFile(target); err != nil || string(contents) != "0123456789" {
+		t.Fatalf("cancelled client prevented cache fill: contents=%q err=%v", contents, err)
+	}
+	got := mirrorRequest(t, f.server, name, "", "192.0.2.9")
+	if got.Code != http.StatusOK || got.Body.String() != "0123456789" || f.packageGets.Load() != 1 {
+		t.Fatalf("cached second request: status=%d body=%q upstream=%d", got.Code, got.Body.String(), f.packageGets.Load())
 	}
 }

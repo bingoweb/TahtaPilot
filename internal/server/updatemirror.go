@@ -21,6 +21,7 @@ var mirrorPackageName = regexp.MustCompile(`^tahtapilot_([0-9]+\.[0-9]{3})_amd64
 
 type updateMirrorState struct {
 	mu         sync.Mutex
+	pkg        sync.Mutex
 	manifest   []byte
 	signature  []byte
 	expires    time.Time
@@ -129,8 +130,8 @@ func (s *Server) mirrorLatest(ctx context.Context, name string) ([]byte, error) 
 
 func (s *Server) mirrorPackage(ctx context.Context, name string) (*os.File, error) {
 	state := &s.mirrorState
-	state.mu.Lock()
-	defer state.mu.Unlock()
+	state.pkg.Lock()
+	defer state.pkg.Unlock()
 
 	dir := filepath.Join(filepath.Dir(s.cfg.DBPath), "update-cache")
 	if err := os.MkdirAll(dir, 0700); err != nil {
@@ -149,7 +150,7 @@ func (s *Server) mirrorPackage(ctx context.Context, name string) (*os.File, erro
 	}
 
 	version := mirrorPackageName.FindStringSubmatch(name)[1]
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, s.mirrorURL("download/v"+version+"/"+name), nil)
+	req, err := http.NewRequestWithContext(context.WithoutCancel(ctx), http.MethodGet, s.mirrorURL("download/v"+version+"/"+name), nil)
 	if err != nil {
 		return nil, err
 	}

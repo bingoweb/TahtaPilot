@@ -157,6 +157,7 @@ func (b *probeBlobReader) Seek(offset int64, whence int) (int64, error) {
 type probeBlobLimiter struct {
 	mu       sync.Mutex
 	attempts map[string]enrollWindow
+	limit    int
 }
 
 func (l *probeBlobLimiter) allow(r *http.Request, now time.Time) bool {
@@ -182,7 +183,11 @@ func (l *probeBlobLimiter) allow(r *http.Request, now time.Time) bool {
 		window.start = now
 	}
 	// Two endpoints x five checks x up to three attempts on MEB 503s = 30 (audit 2026-10-29-10, D12).
-	if window.count >= 30 {
+	limit := l.limit
+	if limit <= 0 {
+		limit = 30
+	}
+	if window.count >= limit {
 		return false
 	}
 	window.count++
