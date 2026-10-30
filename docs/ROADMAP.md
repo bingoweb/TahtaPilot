@@ -2348,6 +2348,42 @@ These rules apply to every card and are not repeated in the cards; if a card's o
 - **Don't:** check old commits before `audit/2026-10-29-14` differently (the script already works on a range); change other checks.
 - **Acceptance:** run `node scripts/audit.mjs` on a temporary range with three fixture commits made in a throwaway clone (one `feat(x): y`, one with `Co-Authored-By`, one correct Turkish) — exactly the first two are reported; quote the output in the Log. Full gate `Hepsi geçti.`
 
+### Audit 2026-10-31-12 — D41: the QR view comes back after the teacher approves
+- **Why:** "Telefonla bağlan" from the menu opens the QR view for 3 minutes (`manualUntil`). The phone scans, the Yoklama card replaces the QR view, the teacher touches "Onayla" — and the QR view returns for the rest of the 3 minutes, so the teacher has to close it by hand right after pairing.
+- **Files (only these):** `apps/sahne/src/StageWindow.tsx`.
+- **Technique — apply literally:** in the `approval.decide` branch of `dispatch` (where `decisionFrame` is sent after `out.ack.ok`), also call `setManualUntil(null)`. Nothing else changes.
+- **Acceptance:** tsc, sahne tests, full gate; Claude checks the flow on the board.
+
+### Audit 2026-10-31-12 — D42: two board requests in the same second look like a replay
+- **Why:** Board requests are signed with Ed25519 over method, path, Unix second and body (`reqsign.Sign`). Ed25519 signatures are deterministic, so the same bodiless request to the same path in the same second produces the identical signature, and the server's replay cache (`boardauth.go`, key = board + second + signature) answers 401. Concretely: a material download that breaks and is retried after 0.8–1.2 s (`PollRetryDelay`) can land in the same second; `receiveMaterial` treats the 401 as permanent (`errMaterialDownload`) and the file fails with "download". Opening the QR view twice within a second gets `invite-error` the same way.
+- **Read:** `internal/reqsign/reqsign.go`, `internal/server/boardauth.go`, `internal/board/transport.go`, `material.go`, `invite.go`, `lease.go`, `forget.go`, `pairing.go`, `report.go` (every `reqsign.Sign` call).
+- **Files (only these):** `internal/board/transport.go`, `internal/board/material.go`, `internal/board/invite.go`, `internal/board/lease.go`, `internal/board/forget.go`, `internal/board/pairing.go`, `internal/board/report.go`, `internal/board/signtime_test.go` (new).
+- **Technique — apply literally:**
+  1. `LongPoll` gains `signMu sync.Mutex` and `lastSigned map[string]int64` (key `method + " " + path`).
+  2. `func (l *LongPoll) signTime(ctx context.Context, method, path string) (time.Time, error)`: under `signMu`, `t := l.now()`; while `t.Unix() <= lastSigned[key]`, release the lock, wait until the next whole second (`time.Until(time.Unix(lastSigned[key]+1, 0))`, at most 1 s, honouring `ctx`), lock and read `l.now()` again; then store `lastSigned[key] = t.Unix()` and return `t`.
+  3. Every `reqsign.Sign(l.Identity.Private, M, path, l.now(), body)` in the files above uses `t, err := l.signTime(ctx, M, path)` instead of `l.now()` (on error return it like the surrounding code returns a context error). The server side does not change.
+- **Don't:** weaken the replay cache; add a nonce header; change the signed canonical string.
+- **Acceptance:** `signtime_test.go` with a fake clock: `two signatures for the same path never share a second` (two calls at the same fake time → the second waits and gets the next second), `different paths do not wait`, `a cancelled context returns its error`. `go test -race ./internal/board/`, Linux vet, full gate.
+
+### Audit 2026-10-31-12 — D43: reloading the "Hazırsın" screen forgets an approved phone
+- **Why:** `tp.paired` is written only when the teacher touches "Derse başla". If the page is reloaded or closed on the "Hazırsın" screen (an approved device), the phone opens the scan screen again and needs a new code, although the board already trusts it.
+- **Files (only these):** `apps/kumanda/src/pairing/Pairing.tsx`.
+- **Technique — apply literally:** at both places that call `setStep('done')`, first `localStorage.setItem('tp.paired', '1')`. The button keeps its own write (harmless) and its `history.replaceState` + `onStart()`.
+- **Acceptance:** existing pairing tests green; kumanda tsc, full gate.
+
+### Audit 2026-10-31-12 — D44: a timed-out LibreOffice keeps running and blocks every later conversion
+- **Why:** `convertToPDF` kills only the started `soffice` process when the 120 s limit hits. On Debian/Pardus `soffice` is a wrapper that starts `soffice.bin`; the child survives, keeps the fixed profile (`lo-profile`), and the next `soffice` call hands its job to that stuck instance and exits — no PDF appears, so every later Office file fails with "convert" until the daemon restarts.
+- **Read:** `internal/board/convert.go`; Go `os/exec` (`Cmd.Cancel`, `Cmd.WaitDelay`), `syscall.SysProcAttr`.
+- **Files (only these):** `internal/board/convert.go`, `internal/board/convert_linux.go` (new), `internal/board/convert_other.go` (new, `//go:build !linux`), `internal/board/convert_test.go`.
+- **Technique — apply literally:** a helper `prepareOffice(cmd *exec.Cmd)` — Linux: `cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}` and `cmd.Cancel = func() error { return syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL) }`; other systems: no-op. Call it in `convertToPDF` before `Run`, and set `cmd.WaitDelay = 5 * time.Second`.
+- **Acceptance:** `convert_test.go` (Linux only, `runtime.GOOS` guard): a fake `soffice` shell script that starts a background `sleep 300` child and waits → with `sofficeTimeout` set to 1 s the call fails and, after it returns, the child process no longer exists (`kill -0` fails). `go test -race ./internal/board/`, Linux vet, full gate.
+
+### Audit 2026-10-31-12 — D45: broken uploads leave files in the server spool forever
+- **Why:** An upload writes `<spool>/<materialId>.part` and removes it with a `defer`. If the server stops during an upload, the file stays in the spool root; the start-up scan only reads board folders, and the sweep never sees it.
+- **Files (only these):** `internal/server/spool.go`, `internal/server/spool_test.go`.
+- **Technique — apply literally:** in `newMaterialSpool`, while reading `dir`, remove every regular file in the spool root whose name ends with `.part` (ignore a remove error, log nothing).
+- **Acceptance:** `spool_test.go`: `TestSpoolRemovesOrphanParts` (a `.part` file in the root before `newMaterialSpool` → gone afterwards; a board folder file stays). `go test -race ./internal/server/`, full gate.
+
 ### Audit 2026-10-31-11 — D38: intents right after "open file" are rejected
 - **Why:** For a phone `content.open`, `StageWindow` first awaits the async `vault_lookup` and only then hands the envelope to the engine; every other controller intent goes to the engine at once. A teacher who opens a PDF and quickly taps "next page" gets `invalid_state` for the page (the scene is not `content` yet), and the order of intents is no longer the order they were sent.
 - **Read:** `apps/sahne/src/StageWindow.tsx` (the `EVT_IPC_IN` handler, `deliver`, the `content.open` branch).

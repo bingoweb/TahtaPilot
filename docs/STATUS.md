@@ -90,9 +90,14 @@
 - [x] **D37** — `content.pages` names its file (`materialId`); a late count for another file is rejected as stale.
 - [x] **2.3** — Signed board download, resumable Range, SHA-256 checks, local vault and Office → PDF; red/green tests, board race, Linux vet and full gate passed. **[~] Real soffice in Docker ETAP 23 pending (Claude).**
 - [x] **2.4** — Stage content scene: PDF, image, video, audio (skip its Design line). Four content-model and three Rust vault tests, production build and full gate passed. **[~] Visual check pending (Claude); real ETAP field check pending.**
+- [ ] **D42** — Board: never two signatures for the same path in one second (a retried download no longer fails as a replay).
+- [ ] **D44** — Board: a timed-out LibreOffice is killed with its whole process group.
 - [ ] **D38** — Stage: controller intents run strictly in arrival order (the `content.open` vault check no longer lets later intents overtake it).
 - [ ] **D39** — Stage: the QR view forgets the last invite when it closes (no expired code on reopen).
 - [ ] **D40** — Stage: an autoplay refusal pauses instead of showing "file cannot be opened".
+- [ ] **D41** — Stage: approving a phone ends the manual QR view.
+- [ ] **D43** — Phone: the paired flag is written as soon as the board approves.
+- [ ] **D45** — Server: orphan upload parts are removed at start-up.
 - [ ] **2.5** — Phone Send: "Dosya gönder", "Web adresi gönder", "Fotoğraf çek" (skip its Design line).
 - [C] **2.4v** — Claude: content scene look (2.4 Design line, DESIGN.md §7.8).
 - [C] **2.5v** — Claude: send flow look (2.5 Design line, DESIGN.md §7.3).
@@ -169,6 +174,11 @@
 
 ## Günlük
 
+### 2026-10-31 — Audit 2026-10-31-12 (Claude, deeper pass): five more bugs, D41–D45
+- Went through the server spool, board download/conversion, auth/replay, stage flows and pairing again, plus `go test -race ./internal/...` (all green).
+- D42 (high): deterministic Ed25519 + replay cache → a retried material download in the same second gets 401 and fails permanently; same for repeated bodiless calls (invite). D44 (high): a timed-out `soffice` leaves `soffice.bin` running and blocks every later conversion.
+- D41: the manual QR view returns after approval. D43: reloading "Hazırsın" forgets an approved phone. D45: orphan `.part` files in the spool after a crash.
+- Order: D42, D44 first (field-breaking), then D38–D41, D43, D45, then 2.5.
 ### 2026-10-31 — Audit 2026-10-31-11 (Claude, deep): D37, 2.3, 2.4 + UI/UX pass; D38–D40
 - D37 matches its card. 2.3: signed ranged download with resume, size/SHA-256 checks, 0600 parts, atomic rename, LibreOffice with a 120 s limit as the system user, 7-day/2 GiB vault sweep — matches; the switch from `DynamicUser` to a static `tahtapilot` user relies on systemd moving `/var/lib/private/tahtapilot` back (field check with 1.13). 2.4: vault lookup rejects bad ids and symlinks; CSP scope limited to the vault — matches.
 - Bugs found → cards: D38 (intents after `content.open` overtake it / get `invalid_state`), D39 (QR view can show an expired code on reopen; Claude's 1.7c state), D40 (autoplay refusal shown as a broken file).
