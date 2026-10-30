@@ -89,6 +89,8 @@ func runCommand(args []string, getenv func(string) string, stdout io.Writer, now
 	case "sign":
 		keyEnv := flags.String("key-env", "", "environment variable with private seed")
 		deb := flags.String("deb", "", "Debian package")
+		server := flags.String("server", "", "Linux server binary")
+		web := flags.String("web", "", "phone web bundle")
 		release := flags.String("version", "", "release version")
 		commit := flags.String("commit", "", "source revision")
 		rollout := flags.Int("rollout", -1, "rollout percentage")
@@ -98,8 +100,11 @@ func runCommand(args []string, getenv func(string) string, stdout io.Writer, now
 		}
 		if flags.NArg() != 0 || *keyEnv != "TP_RELEASE_SIGNING_KEY" || *deb == "" || *out == "" ||
 			!releaseVersionPattern.MatchString(*release) || !releaseCommitPattern.MatchString(*commit) ||
-			*rollout < 0 || *rollout > 100 {
+			*rollout < 0 || *rollout > 100 || (*server == "") != (*web == "") {
 			return errors.New("sign requires a valid key environment, package, version, commit, rollout and output")
+		}
+		if *server != "" {
+			return signRelease(getenv(*keyEnv), *deb, *release, *commit, *rollout, *out, now(), *server, *web)
 		}
 		return signRelease(getenv(*keyEnv), *deb, *release, *commit, *rollout, *out, now())
 	default:
@@ -170,7 +175,7 @@ func nextVersion(last, message string) (string, error) {
 	return fmt.Sprintf("%d.%03d", major, part), nil
 }
 
-func signRelease(encodedSeed, deb, release, commit string, rollout int, out string, now time.Time) error {
+func signRelease(encodedSeed, deb, release, commit string, rollout int, out string, now time.Time, assets ...string) error {
 	seed, err := base64.RawURLEncoding.Strict().DecodeString(encodedSeed)
 	if err != nil || len(seed) != ed25519.SeedSize ||
 		base64.RawURLEncoding.EncodeToString(seed) != encodedSeed {
@@ -203,6 +208,27 @@ func signRelease(encodedSeed, deb, release, commit string, rollout int, out stri
 		Rollout:     rollout,
 		PublishedAt: now.UTC().Format(time.RFC3339),
 	}
+	if len(assets) != 0 {
+		if len(assets) != 2 {
+			return errors.New("expected both server and web release files")
+		}
+		server, err := signReleaseAsset(assets[0], "tahtapilot-server_"+release+"_linux_amd64")
+		if err != nil {
+			return err
+		}
+		web, err := signReleaseAsset(assets[1], "tahtapilot-web_"+release+".tar.gz")
+		if err != nil {
+			return err
+		}
+		m.Server, err = json.Marshal(server)
+		if err != nil {
+			return err
+		}
+		m.Web, err = json.Marshal(web)
+		if err != nil {
+			return err
+		}
+	}
 	raw, err := json.Marshal(m)
 	if err != nil {
 		return err
@@ -217,4 +243,25 @@ func signRelease(encodedSeed, deb, release, commit string, rollout int, out stri
 		return err
 	}
 	return os.WriteFile(filepath.Join(out, "manifest.json.sig"), []byte(encodedSignature), 0644)
+}
+
+func signReleaseAsset(filePath, expected string) (update.ReleaseAsset, error) {
+	var asset update.ReleaseAsset
+	if filepath.Base(filePath) != expected {
+		return asset, errors.New("release asset filename does not match version")
+	}
+	f, err := os.Open(filePath)
+	if err != nil {
+		return asset, err
+	}
+	defer f.Close()
+	hash := sha256.New()
+	size, err := io.Copy(hash, io.LimitReader(f, update.MaxPackageBytes+1))
+	if err != nil {
+		return asset, err
+	}
+	if size <= 0 || size > update.MaxPackageBytes {
+		return asset, errors.New("release asset exceeds size limit")
+	}
+	return update.ReleaseAsset{File: expected, SHA256: hex.EncodeToString(hash.Sum(nil)), Size: size}, nil
 }

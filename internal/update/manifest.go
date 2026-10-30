@@ -33,7 +33,7 @@ var (
 	repoPattern      = regexp.MustCompile(`^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$`)
 )
 
-// Manifest is the signed release descriptor. Server is reserved for 1.20.
+// Manifest is the signed release descriptor, including optional server assets.
 type Manifest struct {
 	Version     string          `json:"version"`
 	Codename    string          `json:"codename"`
@@ -45,6 +45,7 @@ type Manifest struct {
 	Rollout     int             `json:"rollout"`
 	PublishedAt string          `json:"publishedAt"`
 	Server      json.RawMessage `json:"server,omitempty"`
+	Web         json.RawMessage `json:"web,omitempty"`
 }
 
 func releaseLine(raw []byte) ([]byte, error) {

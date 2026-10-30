@@ -158,6 +158,32 @@ jobs:
             -v tahtapilot-sahne-cache:/cache \
             node:26.11.1-bookworm-slim bash /src/packaging/debian/build.sh
 
+      - uses: pnpm/action-setup@v4
+        if: steps.credentials.outputs.enabled == 'true'
+        with:
+          version: 12.10.1
+
+      - uses: actions/setup-node@v4
+        if: steps.credentials.outputs.enabled == 'true'
+        with:
+          node-version: 26
+          cache: pnpm
+
+      - name: Build VPS server and phone bundle
+        if: steps.credentials.outputs.enabled == 'true'
+        shell: bash
+        env:
+          TP_VERSION: ${{ steps.version.outputs.value }}
+        run: |
+          set -euo pipefail
+          pnpm install --frozen-lockfile
+          pnpm --filter @tahtapilot/kumanda build
+          CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build \
+            -ldflags "-X github.com/taylansoylu/tahtapilot/internal/version.Version=$TP_VERSION" \
+            -o "dist/packages/tahtapilot-server_${TP_VERSION}_linux_amd64" \
+            ./cmd/tahtapilot-server
+          tar -C apps/kumanda/dist -czf "dist/packages/tahtapilot-web_${TP_VERSION}.tar.gz" .
+
       - name: Sign manifest
         if: steps.credentials.outputs.enabled == 'true'
         shell: bash
@@ -169,6 +195,8 @@ jobs:
           go run ./cmd/tp-release sign \
             -key-env TP_RELEASE_SIGNING_KEY \
             -deb "dist/packages/tahtapilot_${TP_VERSION}_amd64.deb" \
+            -server "dist/packages/tahtapilot-server_${TP_VERSION}_linux_amd64" \
+            -web "dist/packages/tahtapilot-web_${TP_VERSION}.tar.gz" \
             -version "$TP_VERSION" -commit "$GITHUB_SHA" \
             -rollout 100 -out dist/packages
 
@@ -206,6 +234,8 @@ jobs:
             --title "TahtaPilot $TP_VERSION ($codename)" \
             --notes-file dist/packages/release-notes.md \
             "dist/packages/tahtapilot_${TP_VERSION}_amd64.deb" \
+            "dist/packages/tahtapilot-server_${TP_VERSION}_linux_amd64" \
+            "dist/packages/tahtapilot-web_${TP_VERSION}.tar.gz" \
             dist/packages/manifest.json \
             dist/packages/manifest.json.sig
   release-page:

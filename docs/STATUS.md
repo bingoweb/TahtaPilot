@@ -67,7 +67,7 @@
 - [x] **1.18** — Signed release publisher, `A.BBB` versions, one-channel GitHub Actions release job, and cached HTTP Range mirror. Acceptance tests, Go race, Linux vet and full gate passed; secrets/live boards [~].
 - [x] **1.18b** — Public release page renderer and automated README/LICENSE/assets sync added; three acceptance tests, Go race, Bash syntax and full gate passed. **[~] First real GitHub page sync pending Claude.**
 - [?] **1.19** — Claude pending: P-14 (0002_reports.sql conflicts with existing 0002_queue_seq.sql; changing the migration filename requires a card decision).
-- [ ] **1.20** — The server updates itself from signed releases, phone app included (VPS timer, health check, rollback).
+- [x] **1.20** — Signed server and phone-web assets, VPS updater with atomic switch, health check, rollback, timer and hook signal; all tests and full gate passed. **[~] One-time VPS installation pending user/Claude.**
 - [ ] **1.10b** — Phone: device key and CloudLink.
 - [ ] **1.8d** — Phone: pairing screens.
 - [ ] **1.7b** — Daemon ↔ stage: invite request and ownership.
@@ -114,6 +114,8 @@
 
 > Ajan kart dışında fark ettiği şeyleri buraya tek satırla yazar (dosya:satır + ne gördü); düzeltmez (AGENTS.md EXECUTION MANDATE kural 2). Claude denetimde işler ve siler.
 
+- `apps/kumanda/vite.config.ts:8`: Production phone build emitted a 541.21 kB JavaScript chunk warning (above Vite's default 500 kB threshold); splitting code is outside 1.20.
+
 - `.github/workflows/ci.yml:11`: Existing workflow-level concurrency still defaults to `queue: single`, which can cancel older pending code-push runs before the new release job; GitHub documents this behavior. The 1.18 card allows only a new job, so a top-level queue change needs Claude's decision.
 - `apps/sahne/src-tauri/tauri.conf.json:64`: Tauri bundles the four systemd unit files with executable permissions (0755); `systemd-analyze verify` passed but warned that their executable bits should be removed. Requires a separately approved packaging-mode decision.
 - `apps/sahne/src-tauri/Cargo.lock` (GitHub Dependabot #1): Rust `glib` runtime, **medium**, GHSA-wrw7-89jp-8q8g; açık uyarı için P-9 önerisi Claude'un kararını bekliyor (https://github.com/bingoweb/TahtaPilot/security/dependabot/1).
@@ -132,6 +134,14 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-10-30 — 1.20: signed server and phone releases
+- Added the Linux server updater: signed server/web assets, guarded extraction, atomic symlink, health check, rollback and three-version retention.
+- The release pipeline now builds server and phone assets; systemd timer/path, authenticated hook wake and one-time VPS instructions are ready.
+- Supporting files: internal/update/manifest.go, internal/server/updatehook.go, infra/vps/tahtapilot-server-update.path and cmd/tp-release/main_test.go, necessary for signed asset fields, wake-up and verification.
+- Four acceptance tests failed before implementation and then passed; Go race, 10 repeated rollback race tests, Linux vet/build, phone production build and 12 Bash blocks passed.
+- Full gate ended "Hepsi geçti."; VPS setup and real release remain [~] for user/Claude.
+- Self-review — cosmetics: existing UI unchanged; usability: automatic delivery and rollback; Turkish: no UI text altered; correctness/security: signature, hashes, TAR paths and health timeout enforced.
 
 ### 2026-10-30 — 1.19 blocked: P-14 migration sequence collision
 - Synced origin/main at 968aa8b; clean starting tree and fast gate ended "Hepsi geçti.".

@@ -8,6 +8,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"os"
 	"regexp"
 )
 
@@ -71,6 +72,9 @@ func (s *Server) handleUpdateHook(w http.ResponseWriter, r *http.Request) {
 			if (action == "published" || action == "released" || action == "edited") && updateHookTagPattern.MatchString(tag) {
 				s.advanceUpdateSignal()
 				s.hub.notifyAll()
+				if err := os.WriteFile("/run/tahtapilot-server/update-now", nil, 0600); err != nil {
+					s.log.Warn("server update wake signal failed", "err", err)
+				}
 			}
 		}
 	}

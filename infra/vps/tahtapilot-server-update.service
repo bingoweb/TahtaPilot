@@ -1,0 +1,11 @@
+[Unit]
+Description=TahtaPilot signed server release updater
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=root
+EnvironmentFile=-/etc/tahtapilot/server.env
+ExecStart=/usr/local/bin/tahtapilot-server-update
+

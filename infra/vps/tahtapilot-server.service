@@ -8,10 +8,12 @@ Type=simple
 User=tahtapilot
 Group=tahtapilot
 EnvironmentFile=/etc/tahtapilot/server.env
-ExecStart=/usr/local/bin/tahtapilot-server
+Environment=TP_WEB_DIR=/opt/tahtapilot-server/current/web
+ExecStart=/opt/tahtapilot-server/current/tahtapilot-server
 Restart=on-failure
 RestartSec=2
 StateDirectory=tahtapilot-server
+RuntimeDirectory=tahtapilot-server
 NoNewPrivileges=true
 PrivateTmp=true
 ProtectSystem=strict

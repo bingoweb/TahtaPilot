@@ -33,3 +33,36 @@ pnpm --filter @tahtapilot/edge-forwarder run deploy
 
 ## 5. Kapı 0 ölçümü
 Tahtada: `./tp-netprobe -urls "$TP_SERVER_URLS" > rapor.md` → `tools/etap-spike/RESULTS.md`'ye ekle.
+
+## 6. Sunucunun imzalı sürümlerle otomatik güncellenmesi (1.20)
+
+Bu bölüm bir kez uygulanır. Uygulayıcı ajan VPS'e bağlanmaz; kurulum kullanıcı veya izin verdiği Claude tarafından yapılır. İlk kurulumdan önce `bingoweb/tahtapilot-releases` deposunda sunucu ve web dosyalarını taşıyan imzalı bir sürüm bulunmalıdır.
+
+Depodaki kaynaklardan Linux güncelleme aracını derle, ardından bu dosyayı, `packaging/debian/release-key.pub` dosyasını ve `infra/vps/tahtapilot-server*.service`, `infra/vps/tahtapilot-server-update.timer`, `infra/vps/tahtapilot-server-update.path` dosyalarını VPS'e aktar:
+
+```sh
+CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -o tahtapilot-server-update ./cmd/tahtapilot-server-update
+```
+
+VPS üzerinde:
+
+```sh
+sudo install -d -m 0755 /opt/tahtapilot-server/releases /etc/tahtapilot-server
+sudo install -m 0755 tahtapilot-server-update /usr/local/bin/tahtapilot-server-update
+sudo install -m 0644 release-key.pub /etc/tahtapilot-server/release-key.pub
+sudo install -m 0644 tahtapilot-server.service /etc/systemd/system/
+sudo install -m 0644 tahtapilot-server-update.service /etc/systemd/system/
+sudo install -m 0644 tahtapilot-server-update.timer /etc/systemd/system/
+sudo install -m 0644 tahtapilot-server-update.path /etc/systemd/system/
+```
+
+`/etc/tahtapilot/server.env` içindeki `TP_WEB_DIR` değerini `/opt/tahtapilot-server/current/web` olarak ayarla. Sunucu servisi bundan sonra `/opt/tahtapilot-server/current/tahtapilot-server` programını çalıştırır. İlk sürümü kurup `current` bağlantısını oluşturmadan sunucu servisini ayrıca yeniden başlatma.
+
+```sh
+sudo systemctl daemon-reload
+sudo systemctl start tahtapilot-server-update.service
+curl -fsS http://127.0.0.1:8080/healthz
+sudo systemctl enable --now tahtapilot-server-update.timer tahtapilot-server-update.path
+```
+
+Güncelleme aracı her iki dakikada bir son imzalı sürümü kontrol eder; geçerli sürüm bildirimi geldiğinde de tetiklenir. Yeni sunucu ve telefon arayüzü birlikte kurulur. Sağlık kontrolü 30 saniye içinde geçmezse önceki sürüme dönülür; veritabanı geçişleri geri alınmaz. Son üç sürüm saklanır.

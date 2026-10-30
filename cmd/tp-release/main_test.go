@@ -4,7 +4,10 @@ import (
 	"bytes"
 	"crypto/ed25519"
 	"crypto/rand"
+	"crypto/sha256"
 	"encoding/base64"
+	"encoding/hex"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -113,5 +116,76 @@ func TestSignProducesVerifiableManifest(t *testing.T) {
 		manifest.Size != int64(len("fixed deb bytes")) || manifest.Rollout != 100 ||
 		manifest.PublishedAt != now.Format(time.RFC3339) {
 		t.Fatalf("wrong signed manifest: %+v", manifest)
+	}
+}
+
+func TestSignIncludesServerAndWeb(t *testing.T) {
+	pub, priv, err := ed25519.GenerateKey(rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	deb := filepath.Join(dir, "tahtapilot_0.023_amd64.deb")
+	server := filepath.Join(dir, "tahtapilot-server_0.023_linux_amd64")
+	web := filepath.Join(dir, "tahtapilot-web_0.023.tar.gz")
+	contents := []struct {
+		file string
+		raw  []byte
+	}{
+		{deb, []byte("board binary package")},
+		{server, []byte("server executable")},
+		{web, []byte("web archive")},
+	}
+	for _, item := range contents {
+		if err := os.WriteFile(item.file, item.raw, 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	out := filepath.Join(dir, "output")
+	seed := base64.RawURLEncoding.EncodeToString(priv.Seed())
+	if err := runCommand([]string{"sign", "-key-env", "TP_RELEASE_SIGNING_KEY",
+		"-deb", deb, "-server", server, "-web", web, "-version", "0.023",
+		"-commit", strings.Repeat("a", 40), "-rollout", "100", "-out", out},
+		func(key string) string {
+			if key == "TP_RELEASE_SIGNING_KEY" {
+				return seed
+			}
+			return ""
+		}, &bytes.Buffer{}, time.Now); err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile(filepath.Join(out, "manifest.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	sig, err := os.ReadFile(filepath.Join(out, "manifest.json.sig"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	manifest, err := update.VerifyManifest(raw, sig, pub)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		raw  json.RawMessage
+		file string
+		data []byte
+	}{
+		{manifest.Server, filepath.Base(server), contents[1].raw},
+		{manifest.Web, filepath.Base(web), contents[2].raw},
+	} {
+		var asset update.ReleaseAsset
+		if err := json.Unmarshal(tc.raw, &asset); err != nil {
+			t.Fatal(err)
+		}
+		sum := sha256.Sum256(tc.data)
+		if asset.File != tc.file || asset.Size != int64(len(tc.data)) ||
+			asset.SHA256 != hex.EncodeToString(sum[:]) {
+			t.Fatalf("signed release asset mismatch: %+v", asset)
+		}
+	}
+	tampered := bytes.Replace(raw, []byte(filepath.Base(web)), []byte("tahtapilot-web_0.024.tar.gz"), 1)
+	if _, err := update.VerifyManifest(tampered, sig, pub); err == nil {
+		t.Fatal("modified web asset name accepted with an old signature")
 	}
 }

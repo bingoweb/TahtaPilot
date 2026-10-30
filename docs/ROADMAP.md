@@ -2605,6 +2605,7 @@ These rules apply to every card and are not repeated in the cards; if a card's o
   4. **One-time setup by the user, or by Claude with the user's permission** (§6.18, User queue). `infra/vps/README.md` lists the steps: copy the units, put `release-key.pub` into `/etc/tahtapilot-server/`, set `TP_WEB_DIR=/opt/tahtapilot-server/current/web`, enable the timer.
 - **Don't:** roll back the database; touch Cloudflare/Tunnel settings; write a token or key into the repository.
 - **Acceptance:** `server_test.go`: `TestServerUpdateSwapsAndChecksHealth` (fake health), `TestServerUpdateRollsBack`, `TestServerUpdateKeepsThree`, `TestWebBundleRejectsTraversal`. Linux vet, full gate. Setup → User queue line `1.20 VPS`.
+- **Kanıt:** 2026-10-30: four red/green acceptance cases, signed asset verification, Go race and 10 repeated rollback checks, Linux vet/build, phone production build, 12 workflow Bash syntax checks and full gate (`Hepsi geçti.`) passed. One-time VPS setup [~] pending user/Claude.
 
 ### Step 1.10b — Phone: device key and CloudLink
 - **Why:** The phone app's only path to the board is `BoardLink`; `CloudLink` speaks the 1.10a WebSocket. The key never leaves the device (SECURITY §2). **Seamless session (user decision 2026-10-30):** every teacher owns one board and must never have to reconnect by hand during the day — not after the phone sleeps, the tab goes to the background, the browser is closed or the phone restarts. Only a deleted browser storage (or a revoked device) needs the QR again.

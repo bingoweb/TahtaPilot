@@ -1,0 +1,10 @@
+[Unit]
+Description=TahtaPilot immediate server release update
+
+[Path]
+PathModified=/run/tahtapilot-server/update-now
+Unit=tahtapilot-server-update.service
+
+[Install]
+WantedBy=paths.target
+
