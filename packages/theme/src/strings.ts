@@ -55,6 +55,13 @@ export const strings = {
     rejected: 'Tahtada reddedildi. Tekrar denemek için yeni kodu okut.',
     expired: 'Onay süresi doldu. Tahtadaki yeni kodu okut.',
     rateLimited: 'Çok fazla deneme. Bir dakika sonra tekrar dene.',
+    qrKicker: 'Sınıf tahtası',
+    qrTitle: ['Telefonla', 'bağlan'],
+    qrHint: 'Telefonunun kamerasını bu koda tut.',
+    qrNext: 'Yeni kod',
+    qrCaption: 'Telefonla okut',
+    qrError: 'Kod alınamadı. İnternet bağlantısını kontrol et.',
+    qrClose: 'Kapat',
   },
   badge: {
     connected: (name: string) => `${name} bağlı`,

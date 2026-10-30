@@ -73,7 +73,7 @@
 - [x] **D35** — Board-side "forget all phones": signed endpoint revokes devices, ends the lease, closes the phone with 4401; IPC `forget-devices`/`forget-error`; owner flag cleared. Red/green acceptance, server and board Go race, stage Vitest, Linux vet and full gate passed.
 - [x] **D36** — CI release publish retries a GitHub API error (3 attempts, finishes a half-created release). Red/green, four mocked execution paths, YAML, Bash syntax and full gate passed.
 - [x] **1.21** — (Claude) Design system "Sınıf Defteri": fixed tokens, three bundled OFL fonts, eleven motion classes with reduced-motion end states, eleven shared primitives in `packages/scenes/src/school`. Theme, assets and scenes tests, both production builds and the full gate passed.
-- [C] **1.7c** — Claude builds it: Stage: QR card (with its Design 2026-10-30 line).
+- [x] **1.7c** — (Claude) Stage QR view in the "Sınıf Defteri" design: invite every 55 s with a countdown, 10 s error, manual 3-minute mode with close button, `uqr` 0.1.2 matrix. Tests, tsc and full gate passed; screenshots at 1600×900 and 1920×1080 checked. **[~] Real ETAP flow with 1.8e (User queue 1.7b).**
 - [C] **1.8e** — Claude builds it: Stage: approval card ("Yoklama", Design 2026-10-30 line).
 - [C] **1.8f** — Claude builds it: Phone: pairing screens in the "Sınıf Defteri" design.
 - [ ] **1.19** — Board self-test and its result as a GitHub commit status (remote testing, ADR 0010). P-14, P-15, P-16 decided (migration `0003_reports.sql`; real board is the field target; fake `soffice` via `TestMain`).
@@ -150,6 +150,12 @@
 
 ## Günlük
 
+### 2026-10-30 — 1.7c (Claude): QR view on the board
+- `qrModel.ts`: `qrVisible`, `nextRefreshLabel`, `qrMatrix` (uqr 0.1.2, ECC M, border 2); seven acceptance tests incl. one rect per dark module.
+- `QrCard.tsx` on `Whiteboard`: kicker, highlighted title, hint or red error, "Yeni kod" countdown, blue marker arrow, QR on a magnet sheet, doodles, school mark + name, credit, 72u close in manual mode.
+- `StageWindow`: `paired` from welcome, `tp://pairing-qr` (new `EVT_PAIRING_QR`, sent by 1.12) opens 3 minutes; invite request at once and every 55 s, 10 s without answer → error; the window shows and takes touch while visible.
+- Visual check (Chromium, Sınıf Defteri fonts): 1920×1080 manual and 1600×900 error; fixed overlaps (credit vs. tray, arrow vs. long error).
+- Filled gaps: `pairing.qrClose` "Kapat" as the close button's label; text column 600u, arrow 770u/300u, credit 84u from the bottom.
 ### 2026-10-30 — 1.21 (Claude): "Sınıf Defteri" design system
 - `tokens.css` holds the DESIGN §2 palette, compatibility aliases, `--tp-u` and the three font tokens; `applyTheme` only sets `--tp-school-accent`.
 - Inter replaced by Atkinson Hyperlegible Next/Mono and Playpen Sans (`@fontsource-variable/*` 5.3.0) in both apps; builds bundle the woff2 files, no `fonts.googleapis.com`.

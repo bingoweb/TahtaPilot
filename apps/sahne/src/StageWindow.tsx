@@ -6,9 +6,11 @@ import { SceneEngine } from '@tahtapilot/core'
 import { newIntentId, type BoardState, type IntentType } from '@tahtapilot/protocol'
 import { ScenePresenter, useNow } from '@tahtapilot/scenes'
 import { strings, type ThemePack } from '@tahtapilot/theme'
-import { EVT_BOARD_INTENT, EVT_STATE, EVT_STATE_REQUEST, EVT_PDF_SPIKE, type BoardIntentPayload } from './bridge.ts'
+import { EVT_BOARD_INTENT, EVT_PAIRING_QR, EVT_STATE, EVT_STATE_REQUEST, EVT_PDF_SPIKE, type BoardIntentPayload } from './bridge.ts'
 import { FIELD_REQUEST, FIELD_RESULT, validRequest, type FieldRequest } from './dev/fieldBridge.ts'
-import { EVT_IPC_IN, EVT_IPC_OUT, EVT_IPC_STATUS, PERSIST_INTERVAL_MS, SHELL_VERSION, decisionFrame, helloFrame, outFrame, parseInbound, persistFrame, releaseFrame, shouldRestartShell } from './ipcLink.ts'
+import { EVT_IPC_IN, EVT_IPC_OUT, EVT_IPC_STATUS, PERSIST_INTERVAL_MS, SHELL_VERSION, decisionFrame, helloFrame, inviteRequestFrame, outFrame, parseInbound, persistFrame, releaseFrame, shouldRestartShell } from './ipcLink.ts'
+import { QrCard } from './QrCard.tsx'
+import { nextRefreshLabel, qrVisible, QR_ANSWER_TIMEOUT_MS, QR_MANUAL_MS, QR_REFRESH_MS } from './qrModel.ts'
 import { applyStageWindow } from './windowBehavior.ts'
 
 const PdfSpike = __ETAP_SPIKE__ ? lazy(() => import('./dev/PdfSpike.tsx')) : null
@@ -48,6 +50,13 @@ export function StageWindow({ theme }: { theme: ThemePack }) {
   const closePdfSpike = useCallback(() => setPdfSpikeOpen(false), [])
   const now = useNow(250)
 
+  // 1.7c: QR view. `paired` comes from the daemon's welcome; manual mode from the handle menu.
+  const [paired, setPaired] = useState<boolean | null>(null)
+  const [manualUntil, setManualUntil] = useState<number | null>(null)
+  const [invite, setInvite] = useState<{ url: string | null; error: boolean; requestedAt: number | null }>({ url: null, error: false, requestedAt: null })
+  const answered = useRef(true)
+  const showQr = qrVisible({ paired, sceneKind: state.scene.kind, approval: state.approval, manualUntil, now })
+
   useEffect(() => {
     if (!__FIELD_TESTS__) return
     const un = listen<unknown>(FIELD_REQUEST, (event) => {
@@ -55,6 +64,29 @@ export function StageWindow({ theme }: { theme: ThemePack }) {
     })
     return () => { void un.then((f) => f()) }
   }, [])
+
+  useEffect(() => {
+    const un = listen(EVT_PAIRING_QR, () => setManualUntil(Date.now() + QR_MANUAL_MS))
+    return () => { void un.then((f) => f()) }
+  }, [])
+
+  // While the QR view is visible: one invite request at once and every 55 s; no answer in 10 s is an error.
+  useEffect(() => {
+    if (!showQr) return
+    let answerTimer: ReturnType<typeof setTimeout> | undefined
+    const request = () => {
+      answered.current = false
+      setInvite((v) => ({ ...v, requestedAt: Date.now() }))
+      sendToDaemon(inviteRequestFrame())
+      clearTimeout(answerTimer)
+      answerTimer = setTimeout(() => {
+        if (!answered.current) setInvite((v) => ({ ...v, error: true }))
+      }, QR_ANSWER_TIMEOUT_MS)
+    }
+    request()
+    const id = setInterval(request, QR_REFRESH_MS)
+    return () => { clearInterval(id); clearTimeout(answerTimer) }
+  }, [showQr])
 
   useEffect(() => {
     if (!__ETAP_SPIKE__) return
@@ -116,7 +148,18 @@ export function StageWindow({ theme }: { theme: ThemePack }) {
         sendToDaemon(outFrame(engine.snapshot()))
         return
       }
+      if (frame.t === 'invite') {
+        answered.current = true
+        setInvite((v) => ({ ...v, url: frame.url, error: false }))
+        return
+      }
+      if (frame.t === 'invite-error') {
+        answered.current = true
+        setInvite((v) => ({ ...v, error: true }))
+        return
+      }
       if (frame.t === 'welcome') {
+        setPaired(frame.paired)
         let restart = false
         try {
           restart = shouldRestartShell(frame.version, SHELL_VERSION, window.localStorage)
@@ -160,8 +203,8 @@ export function StageWindow({ theme }: { theme: ThemePack }) {
   useEffect(() => {
     void emitTo('handle', EVT_STATE, state)
     const win = getCurrentWindow()
-    void applyStageWindow(win, Boolean(fieldRequest || pdfSpikeOpen || isVisible(state)), fieldRequest?.kind === 'through' || !(fieldRequest || pdfSpikeOpen || needsInput(state)))
-  }, [state, pdfSpikeOpen, fieldRequest])
+    void applyStageWindow(win, Boolean(fieldRequest || pdfSpikeOpen || showQr || isVisible(state)), fieldRequest?.kind === 'through' || !(fieldRequest || pdfSpikeOpen || showQr || needsInput(state)))
+  }, [state, pdfSpikeOpen, fieldRequest, showQr])
 
   if (fieldRequest && FieldStage) return <Suspense fallback={<p>{strings.fieldTests.pdfReady}</p>}><FieldStage request={fieldRequest} onComplete={finishField} /></Suspense>
 
@@ -170,6 +213,11 @@ export function StageWindow({ theme }: { theme: ThemePack }) {
       <PdfSpike onClose={closePdfSpike} />
     </Suspense>
   )
+
+  if (showQr) {
+    const manual = manualUntil !== null && now < manualUntil
+    return <QrCard theme={theme} url={invite.url} error={invite.error} nextLabel={nextRefreshLabel(invite.requestedAt, now)} onClose={manual ? () => setManualUntil(null) : null} />
+  }
 
   return (
     <div className="s-stage">
