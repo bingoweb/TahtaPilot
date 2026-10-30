@@ -1,15 +1,15 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-10-30T14:38:25Z",
-  "scope": "D32: Go HTTP upstream package request survives client disconnect while maintaining the HTTP client timeout",
+  "verifiedAtUtc": "2026-10-30T14:59:05Z",
+  "scope": "D33: GitHub Actions workflow concurrency queue max and package systemd unit permissions",
   "libraries": [
     {
-      "libraryId": "/golang/go",
-      "verified": "2026-10-30 D32: Context7 confirmed that context.WithoutCancel preserves values while detaching parent cancellation, net/http.NewRequestWithContext binds request and body lifetime to context, and http.Client.Timeout still bounds response-body reads. https://github.com/golang/go/blob/master/src/context/context.go https://github.com/golang/go/blob/master/src/net/http/request.go https://github.com/golang/go/blob/master/src/net/http/client.go"
+      "libraryId": "/websites/github_en_actions",
+      "verified": "2026-10-30 D33: Context7 confirmed workflow concurrency queue: max allows 100 waiting runs and requires cancel-in-progress not true. Source: https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/control-workflow-concurrency"
     }
   ],
   "vendorSources": [
-    "2026-10-30 D32: Go context.WithoutCancel implementation and its transport usage https://github.com/golang/go/blob/master/src/context/context.go https://github.com/golang/go/blob/master/src/net/http/transport.go",
-    "2026-10-30 D32: Request lifecycle and http.Client timeout through response body https://github.com/golang/go/blob/master/src/net/http/request.go https://github.com/golang/go/blob/master/src/net/http/client.go"
+    "2026-10-30 D33: GitHub Actions queue max keeps up to 100 pending runs https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax",
+    "2026-10-30 D33: GitHub Actions concurrent run limits https://docs.github.com/en/actions/reference/limits"
   ]
 }

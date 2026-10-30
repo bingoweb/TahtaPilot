@@ -41,6 +41,7 @@ done
 for tp_unit in tahtapilotd.service tahtapilot-update.service \
   tahtapilot-update.timer tahtapilot-update.path; do
   test -f "/lib/systemd/system/$tp_unit"
+  test "$(stat -c %a "/lib/systemd/system/$tp_unit")" = 644
 done
 test -f /etc/xdg/autostart/tahtapilot-sahne.desktop
 test -f /usr/share/applications/tahtapilot-sahne.desktop

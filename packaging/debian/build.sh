@@ -115,6 +115,7 @@ fi
 
 tp_repackage=$(mktemp -d /tmp/tahtapilot-repackage.XXXXXX)
 dpkg-deb -R "${tp_packages[0]}" "$tp_repackage"
+chmod 0644 "$tp_repackage"/lib/systemd/system/tahtapilotd.service "$tp_repackage"/lib/systemd/system/tahtapilot-update.service "$tp_repackage"/lib/systemd/system/tahtapilot-update.timer "$tp_repackage"/lib/systemd/system/tahtapilot-update.path
 sed -i -e 's/^Package: .*/Package: tahtapilot/' \
   -e "s/^Version: .*/Version: $TP_VERSION/" "$tp_repackage/DEBIAN/control"
 rm -f "$tp_output"/tahtapilot_*.deb

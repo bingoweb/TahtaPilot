@@ -68,7 +68,7 @@
 - [x] **1.18b** — Public release page renderer and automated README/LICENSE/assets sync added; three acceptance tests, Go race, Bash syntax and full gate passed. **[~] First real GitHub page sync pending Claude.**
 - [x] **D31** — Server updater persists a failed release in `state.json`, skips retries for the same version, and allows newer versions. Red/green, Go race, Linux vet and full gate passed. VPS tool redeployment pending.
 - [x] **D32** — Mirror package downloads no longer block manifest requests, survive board disconnects and support 600 requests/min per school IP. Red/green acceptance, five repeated race checks, Linux vet and full gate passed. **[~] VPS deployment pending.**
-- [ ] **D33** — CI queues pending pushes (`queue: max`); the packaged systemd units get mode 0644.
+- [x] **D33** — GitHub Actions queues pending runs (`queue: max`) without cancelling earlier pushes; all four packaged systemd units use mode 0644. Red/green checks, YAML validation, Debian package build, Pardus container `SMOKE OK`, zero executable warnings and full gate passed. **[~] Real ETAP 23 field verification pending.**
 - [ ] **1.19** — Board self-test and its result as a GitHub commit status (remote testing, ADR 0010). P-14 decided: migration `0003_reports.sql`.
 - [x] **1.20** — Signed server and phone-web assets, VPS updater with atomic switch, health check, rollback, timer and hook signal; all tests and full gate passed. **[~] One-time VPS installation pending user/Claude.**
 - [ ] **1.10b** — Phone: device key and CloudLink.
@@ -138,6 +138,14 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-10-30 — D33: queued CI releases and systemd file modes
+- Baseline: origin/main at aad1fd2, clean tree, fast gate ended "Hepsi geçti.".
+- Before changes, three checks failed: workflow-level `queue: max` absent, post-unpack chmod absent, smoke unit-mode assertion absent. After the literal card changes, all three passed.
+- Verified `.github/workflows/ci.yml` with the patch tool's YAML validator; `bash -n` for both Debian scripts passed. Only the top-level concurrency block, post-unpack chmod and unit test loop were changed.
+- Built the default `0.0.0-dev` package in the prescribed Node 26/Debian 12 Docker container: `Built /out/tahtapilot_0.0.0-dev_amd64.deb`, `EXIT:0`. Installed and reinstalled it in a fresh `pardus/yirmiuc:23.5` container: `SMOKE OK`, `EXIT:0`; `systemd-analyze verify` reported **0 executable warnings** and **0 unit permission warnings**.
+- Full `node scripts/check.mjs` ended "Hepsi geçti.". The container is Pardus 23.5, **not** a native ETAP 23 installation or an actual classroom board; real ETAP verification remains [~].
+- Self-review — cosmetics: no UI was changed; usability: all pending release jobs can queue; Turkish: no product strings changed; correctness/security: only systemd file permissions, deployment queue and explicit smoke assertions changed.
 
 ### 2026-10-30 — D32: independent mirror downloads and school-wide IP capacity
 - Starting tree at 471efc3 was clean; the fast gate ended "Hepsi geçti.".
