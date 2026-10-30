@@ -21,13 +21,6 @@ Kuralın değişmesi gerekiyorsa önce bir ADR yaz (`docs/adr/`), kullanıcı on
 
 Older Turkish cards and log entries stay as history; Claude translates open cards before the agent reaches them.
 
----|---|
-| Agent-governance sections of this file (the English sections below), the ChatGPT prompt block in `docs/CODEX-PROMPT.md` | English |
-| `docs/STATUS.md`, `docs/ROADMAP.md`, `docs/PROPOSALS.md`, `docs/QUEUE-ADDITIONS.md`, all other `docs/` (§9) | **Turkish** (technical terms may stay English) |
-| **Every reply/report to the user in chat** | **Turkish — always** |
-| Product text shown on the board or the phone | **Turkish**, only in `packages/theme/src/strings.ts` (§7) |
-| Code identifiers, comments, log messages, error codes, test names | English (§9) |
-
 ---
 
 ## PERMANENT USER-APPROVED AGENT PROMPT (2026-10-27)
@@ -344,7 +337,7 @@ Bir iş ancak şunların hepsi doğruysa bitmiştir:
 ## 9. Dil kuralları
 
 - Kullanıcıya görünen metin: **Türkçe**.
-- Ajan için yazılan her şey (kartlar, öneriler, STATUS kayıtları, commit mesajları) **İngilizce**; kullanıcıyla konuşma ve ürün arayüzü **Türkçe** (Language policy, 2026-10-29). ADR'ler ve başvuru belgeleri şimdilik Türkçe.
+- Ajan için yazılan her şey (kartlar, öneriler, STATUS kayıtları) **İngilizce**; commit mesajları ve GitHub metinleri **Türkçe** ve geliştiricinin ağzından (§8); kullanıcıyla konuşma ve ürün arayüzü **Türkçe** (Language policy, 2026-10-29). ADR'ler ve başvuru belgeleri şimdilik Türkçe.
 - Kod: tanımlayıcılar, yorumlar, log mesajları, hata kodları **İngilizce**.
 
 ---
