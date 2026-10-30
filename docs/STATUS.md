@@ -60,7 +60,9 @@
 - [x] **D27** — End-to-end intent test skips repeated `welcome` frames while preserving intent/origin/ID checks; 20 race repetitions and full gate passed.
 - [x] **1.17** — Signed board updater, instant verified installation, cached-package rollback, daily dependencies, daemon status, systemd timer/path and guarded shell restart implemented. Go race, Linux vet, TypeScript/Cargo and full gate passed; field [~].
 - [x] **1.17b** — Authenticated release webhook, atomic update signal, notify-all long-poll wake-up and durable board trigger file implemented. Race, Linux vet and full gate passed; live field [~].
-- [?] **1.13** — Claude pending: P-12. Tauri rejects the required A.BBB release version as non-SemVer; no package or source change was made.
+- [ ] **D28** — 1.17 follows its amended card: updater reads `/usr/lib/tahtapilot/board.env` first, `Dpkg::Options` confdef/confold on every `apt-get install`, stale `.deb.part` files pruned.
+- [ ] **D29** — Before upgrading, the updater caches the signed package of the installed release so the first automatic upgrade can roll back too.
+- [ ] **1.13** — Packaging: one `.deb` with update tool, dependencies and theme. P-12 decided: Tauri SemVer build value, then `dpkg-deb` sets `Package`/`Version` (A.BBB).
 - [ ] **1.18** — Release pipeline: `tp-release`, continuous prereleases, `A.BBB` numbers, channels, server mirror.
 - [ ] **1.18b** — The public release page updates itself (latest version, release history from Claude's Turkish changelog).
 - [ ] **1.19** — Board self-test and its result as a GitHub commit status (remote testing, ADR 0010).
@@ -96,6 +98,7 @@
 - [ ] **1.18 GitHub** — Herkese açık `bingoweb/tahtapilot-releases` **açıldı** (2026-10-29). Kalan, 1.18 kodlanınca Claude'un vereceği adımlarla: (1) `TP_RELEASES_TOKEN` — yalnız `tahtapilot-releases`'e *Contents: write* ince ayarlı jeton, TahtaPilot deposuna Actions sırrı; (2) `TP_RELEASE_SIGNING_KEY` — Claude'un üreteceği özel anahtar, Actions sırrı (yedeğini sakla); (3) `TP_GITHUB_STATUS_TOKEN` — yalnız TahtaPilot'a *Commit statuses: write* jetonu, sunucu ortamına (1.19). ADR 0009–0010.
 - [x] **1.17b webhook** — 2026-10-30, with the user's permission: Claude created the GitHub webhook (Releases event → `/v1/update/hook`) and added `TP_UPDATE_HOOK_SECRET` to `/etc/tahtapilot/server.env` (root:tahtapilot 0640, backup `server.env.bak-hook`, value checked by hash, server not restarted). The value is kept in `C:\Users\tayla\.tahtapilot\update-hook-secret.txt`. It takes effect when the 1.17b server is deployed.
 - [~] **1.17b field** — After deployment of the 1.17b server and installation of the 1.13 board package, publish a signed GitHub release and verify that the classroom board starts the update round within 10 seconds (journal). Requires a real ETAP board; Claude or user completes this check.
+- [~] **1.17 field** — After the 1.13 package is installed on the classroom board, a newer signed release installs by itself without any question and the shell restarts once with the new version (journal + `/var/lib/tahtapilot-update/state.json`). Claude or user completes this check.
 - [ ] **1.20 VPS** — Sunucu güncelleme aracının bir kerelik kurulumu (`infra/vps/README.md`); kullanıcı ya da kullanıcı izniyle Claude.
 - [ ] **Sınıf tahtası** — 1.13 paketi kurulduktan sonra sınıf tahtası açık ve öğretmen oturumu açık bırakılır; her yeni sürüm bütün tahtalarla aynı anda gelir (test kanalı yok, ADR 0012).
 
@@ -122,6 +125,13 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-10-30 — Audit 2026-10-30-05 (Claude): D27, 1.17, 1.17b correct; two updater gaps; P-12 decided
+- Range `audit/2026-10-30-04..e4b212e`, 5 commits. Remotes equal, tree clean, `audit.mjs` (29 "secret" hits are the hook-secret config/test names, false positives; the D6 note is a Go-only poll field, no TS/schema counterpart), full `pnpm check` passed in the user session.
+- Rules: D27, 1.17 and 1.17b stay inside their cards (files, decisions, acceptance tests; the `tahtapilotd.service` change is the one 1.17b allows). One commit per card, `Card:` lines correct; `c52a72b` is Claude's own card change. Missing: the User queue line for the 1.17 field check — added here.
+- Bugs: Claude amended 1.17 three minutes after it was implemented, so the updater lacks `/usr/lib/tahtapilot/board.env` and the confdef/confold options (also needed for rollback and the daily dependency upgrade); stale `.deb.part` files are never pruned → D28. The first automatic upgrade can never roll back because the hand-installed version is not in the cache, and all boards upgrade together → D29.
+- Noted, no card: after every board reboot `/run` is empty, so the first poll rewrites `update-now` and starts one extra round with the 3-minute signal window (a few 4 KiB manifest requests). A board between two polls or in 503 back-off sees a release only at the end of its next hold; the 1.17b field check will show whether 10 s holds. Tauri `app.restart()` after dpkg replaced the binary and `PathModified` with an atomic rename are verified in the field checks.
+- P-12 decided (option 1, specified); 1.13 amended and back in the queue after D28, D29. Release page unchanged: no release yet, its status list is still accurate.
 
 ### 2026-10-30 — 1.13 blocked: P-12 Tauri SemVer versus A.BBB
 - Git fetch/pull succeeded; working tree was clean at `29e1b34c10c2c8d1f119c5679e06846ef2565804`. Baseline `node scripts/check.mjs --fast` ended in `Hepsi geçti.`

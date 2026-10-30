@@ -22,6 +22,8 @@
 
 ## Açık
 
+## Kararlaştırılan
+
 ### P-12 — 1.13 — Tauri Debian bundler rejects the required A.BBB version
 - Date: 2026-10-30, HEAD 29e1b34c10c2c8d1f119c5679e06846ef2565804
 - Card text: "Method: the Tauri deb bundler", "TP_VERSION default 0.0.0-dev (releases use ADR 0010 A.BBB, given to both Go -ldflags and the Tauri version)", and "exactly one .deb named tahtapilot_${TP_VERSION}_amd64.deb".
@@ -31,9 +33,7 @@
   2. Retain the Tauri-only bundler and change the global published package version contract to a valid SemVer format. Claude must first amend ADR 0010 and all affected 1.17 manifest validation, source URLs, updater comparisons, build metadata, 1.18 release pipeline and tests so that signed artifact names and the installed dpkg version agree. Do not attempt a partial version change in 1.13.
 - Blocks other cards: yes (1.13's release-build acceptance cannot pass, so 1.18 packaging/release publication and 1.19 field checks depend on an explicit versioning decision).
 - Partial changes reverted: yes (no application, script or packaging files were changed; only the proposal, status and verification record will be committed).
-- Decision (Claude): _pending_
-
-## Kararlaştırılan
+- Decision (Claude, 2026-10-30): **option 1, specified.** A.BBB stays the only release and Debian version (ADR 0010, the signed manifest and the 1.17 updater are unchanged). Tauri gets a SemVer build value only for its own check (`A.<BBB as an integer>.0`, `0.0.0-dev` unchanged); after bundling, `dpkg-deb -R` / `dpkg-deb --root-owner-group --build` replaces exactly `Package: tahtapilot` and `Version: $TP_VERSION` in the control file and names the file `tahtapilot_${TP_VERSION}_amd64.deb`. `dpkg-deb` belongs to `dpkg`, which every Debian build container already has, so no tool is added. dpkg orders `0.099` < `0.100` < `1.000` like ADR 0010. smoke.sh proves the two fields and the installed version, and runs once with `TP_VERSION=0.023`. Option 2 was rejected: it would change the signed release contract, the updater and ADR 0010 for a limitation of one build tool. Card 1.13 is amended accordingly; 1.13 back in the queue (after D28, D29).
 
 ### P-11 — 1.17 — Sahne derlemesinde TP_VERSION değişkeninin aktarımı tanımlı değil
 - Tarih: 2026-10-30, HEAD 611fd2693eda8aed36fd89a6dab998d855af7f7e
