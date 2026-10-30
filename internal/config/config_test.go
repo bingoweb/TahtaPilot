@@ -69,6 +69,22 @@ func TestUpdateHookSecretLength(t *testing.T) {
 	}
 }
 
+func TestServerUpdateRepo(t *testing.T) {
+	cfg, err := LoadServer(env(nil))
+	if err != nil || cfg.UpdateRepo != "bingoweb/tahtapilot-releases" {
+		t.Fatalf("default update repo: %q, %v", cfg.UpdateRepo, err)
+	}
+	cfg, err = LoadServer(env(map[string]string{"TP_UPDATE_REPO": "owner/release-artifacts"}))
+	if err != nil || cfg.UpdateRepo != "owner/release-artifacts" {
+		t.Fatalf("configured update repo: %q, %v", cfg.UpdateRepo, err)
+	}
+	for _, invalid := range []string{"https://example.org/foo", "owner/repo/other", "../repo"} {
+		if _, err := LoadServer(env(map[string]string{"TP_UPDATE_REPO": invalid})); err == nil {
+			t.Fatalf("invalid update repository accepted: %q", invalid)
+		}
+	}
+}
+
 func TestBoardDefaults(t *testing.T) {
 	cfg, err := LoadBoard(env(map[string]string{"STATE_DIRECTORY": "/var/lib/tahtapilot", "TP_SERVER_PUBKEY": configTestServerKey}))
 	if err != nil {

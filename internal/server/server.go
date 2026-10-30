@@ -30,18 +30,21 @@ import (
 
 // Server wires HTTP routes to their handlers.
 type Server struct {
-	cfg          config.Server
-	log          *slog.Logger
-	now          func() time.Time
-	db           *sql.DB
-	key          *identity.Identity
-	auth         boardAuthState
-	blob         probeBlobLimiter
-	hookLimiter  probeBlobLimiter
-	updateSignal atomic.Int64
-	hub          pollHub
-	events       eventSink
-	controllers  *controllerHub
+	cfg              config.Server
+	log              *slog.Logger
+	now              func() time.Time
+	db               *sql.DB
+	key              *identity.Identity
+	auth             boardAuthState
+	blob             probeBlobLimiter
+	mirrorLimiter    probeBlobLimiter
+	mirrorHTTPClient *http.Client
+	mirrorState      updateMirrorState
+	hookLimiter      probeBlobLimiter
+	updateSignal     atomic.Int64
+	hub              pollHub
+	events           eventSink
+	controllers      *controllerHub
 }
 
 // New constructs a Server. now may be nil (time.Now).
@@ -79,6 +82,7 @@ func (s *Server) Handler() http.Handler {
 
 	mux.HandleFunc("GET /healthz", s.handleHealth)
 	mux.HandleFunc("POST /v1/update/hook", s.handleUpdateHook)
+	mux.HandleFunc("GET /v1/update/{file}", s.handleUpdateMirror)
 
 	// Faz 0: network measurement endpoints used by cmd/tp-netprobe (ADR 0006).
 	mux.HandleFunc("GET /v1/probe/hold", s.handleProbeHold)

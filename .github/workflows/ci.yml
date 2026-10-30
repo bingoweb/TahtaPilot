@@ -61,3 +61,150 @@ jobs:
 
       - name: Go race tests
         run: go test -race -count=1 ./...
+  release:
+    name: Signed release
+    needs: gate
+    if: github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    concurrency:
+      group: release
+      queue: max
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Check changed files and commit type
+        id: scope
+        shell: bash
+        env:
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          trailer=$(git log -1 --format=%B "$AFTER" | sed '/^[[:space:]]*$/d' | tail -n 1)
+          if [[ "$trailer" =~ ^Card:[[:space:]]P-[0-9]+$ ]]; then
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+            range="$BEFORE..$AFTER"
+            paths=$(git diff --name-only "$BEFORE" "$AFTER")
+          else
+            range="$AFTER"
+            paths=$(git diff-tree --root --no-commit-id --name-only -r "$AFTER")
+          fi
+          echo "range=$range" >> "$GITHUB_OUTPUT"
+          publish=false
+          while IFS= read -r path; do
+            [[ -z "$path" ]] && continue
+            case "$path" in
+              docs/*|*.md|.context7/*|.talvora/*) ;;
+              *) publish=true; break ;;
+            esac
+          done <<< "$paths"
+          echo "publish=$publish" >> "$GITHUB_OUTPUT"
+
+      - name: Check release credentials
+        id: credentials
+        if: steps.scope.outputs.publish == 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.TP_RELEASES_TOKEN }}
+          TP_RELEASE_SIGNING_KEY: ${{ secrets.TP_RELEASE_SIGNING_KEY }}
+        run: |
+          if [[ -z "$GH_TOKEN" || -z "$TP_RELEASE_SIGNING_KEY" ]]; then
+            echo "::notice::release secrets not configured"
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Choose next release version
+        id: version
+        if: steps.credentials.outputs.enabled == 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.TP_RELEASES_TOKEN }}
+        run: |
+          set -euo pipefail
+          tags=$(gh release list --repo bingoweb/tahtapilot-releases --limit 100 --json tagName)
+          last=$(printf '%s\n' "$tags" | jq -r '.[].tagName' |
+            awk '/^v[0-9]+\.[0-9]{3}$/ { print substr($0, 2) }' | sort -V | tail -n 1)
+          [[ -z "$last" ]] && last=none
+          git log -1 --format=%B "$GITHUB_SHA" > "$RUNNER_TEMP/tp-commit-message.txt"
+          next=$(go run ./cmd/tp-release next-version -last "$last" -message-file "$RUNNER_TEMP/tp-commit-message.txt")
+          echo "value=$next" >> "$GITHUB_OUTPUT"
+
+      - name: Build the single Debian package
+        if: steps.credentials.outputs.enabled == 'true'
+        shell: bash
+        env:
+          TP_VERSION: ${{ steps.version.outputs.value }}
+        run: |
+          set -euo pipefail
+          mkdir -p dist/packages
+          docker run --rm \
+            -e TP_VERSION="$TP_VERSION" -e TP_COMMIT="$GITHUB_SHA" \
+            -v "$GITHUB_WORKSPACE:/src:ro" \
+            -v "$GITHUB_WORKSPACE/dist/packages:/out" \
+            -v tahtapilot-sahne-cache:/cache \
+            node:26.11.1-bookworm-slim bash /src/packaging/debian/build.sh
+
+      - name: Sign manifest
+        if: steps.credentials.outputs.enabled == 'true'
+        shell: bash
+        env:
+          TP_VERSION: ${{ steps.version.outputs.value }}
+          TP_RELEASE_SIGNING_KEY: ${{ secrets.TP_RELEASE_SIGNING_KEY }}
+        run: |
+          set -euo pipefail
+          go run ./cmd/tp-release sign \
+            -key-env TP_RELEASE_SIGNING_KEY \
+            -deb "dist/packages/tahtapilot_${TP_VERSION}_amd64.deb" \
+            -version "$TP_VERSION" -commit "$GITHUB_SHA" \
+            -rollout 100 -out dist/packages
+
+      - name: Write release notes
+        if: steps.credentials.outputs.enabled == 'true'
+        shell: bash
+        env:
+          RANGE: ${{ steps.scope.outputs.range }}
+        run: |
+          set -euo pipefail
+          count=0
+          {
+            while IFS= read -r revision; do
+              trailer=$(git show -s --format=%B "$revision" | sed '/^[[:space:]]*$/d' | tail -n 1)
+              [[ "$trailer" =~ ^Card:[[:space:]]P-[0-9]+$ ]] && continue
+              subject=$(git show -s --format=%s "$revision")
+              printf -- '- %s\n' "$subject"
+              count=$((count+1))
+              [[ "$count" -ge 20 ]] && break
+            done < <(git rev-list "$RANGE")
+            printf '\nKaynak: %.7s\n' "$GITHUB_SHA"
+          } > dist/packages/release-notes.md
+
+      - name: Publish signed release
+        if: steps.credentials.outputs.enabled == 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.TP_RELEASES_TOKEN }}
+          TP_VERSION: ${{ steps.version.outputs.value }}
+        run: |
+          set -euo pipefail
+          codename=$(jq -r '.codename' dist/packages/manifest.json)
+          gh release create "v$TP_VERSION" \
+            --repo bingoweb/tahtapilot-releases --latest \
+            --title "TahtaPilot $TP_VERSION ($codename)" \
+            --notes-file dist/packages/release-notes.md \
+            "dist/packages/tahtapilot_${TP_VERSION}_amd64.deb" \
+            dist/packages/manifest.json \
+            dist/packages/manifest.json.sig

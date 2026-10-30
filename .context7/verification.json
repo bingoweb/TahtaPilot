@@ -1,15 +1,25 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-10-30T11:35:40Z",
-  "scope": "1.13: one Tauri Debian package with Go tools, A.BBB Debian version, and clean Pardus 23.5 installation",
+  "verifiedAtUtc": "2026-10-30T12:08:10Z",
+  "scope": "1.18: Ed25519 signed releases, GitHub Actions queued publisher, and Range-capable server mirror",
   "libraries": [
     {
-      "libraryId": "/tauri-apps/tauri-docs",
-      "verified": "2026-10-30 1.13: Context7 confirmed Tauri v2 bundle.linux.deb.files destination-to-source mappings are relative to tauri.conf.json, Debian dependencies, and CLI --config override. Both Debian 12 builds and clean Pardus 23.5 smoke installs passed for 0.0.0-dev and 0.023. https://github.com/tauri-apps/tauri-docs/blob/v2/src/content/docs/distribute/debian.mdx"
+      "libraryId": "/golang/go",
+      "verified": "2026-10-30 1.18: Context7 checked crypto/ed25519.GenerateKey, NewKeyFromSeed, Sign and Verify and net/http.ServeContent Range/Content-Range support for a seekable file. https://github.com/golang/go/blob/master/src/crypto/ed25519/ed25519.go https://github.com/golang/go/blob/master/src/net/http/fs.go"
+    },
+    {
+      "libraryId": "/websites/github_en_actions",
+      "verified": "2026-10-30 1.18: Context7 checked concurrency queue:max with cancel-in-progress:false, including its documented 100-pending limit and the default queue:single pending cancellation. https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/control-workflow-concurrency"
+    },
+    {
+      "libraryId": "/websites/cli_github_manual",
+      "verified": "2026-10-30 1.18: Context7 checked gh release list --limit --json and gh release create --latest --title --notes-file with assets. https://cli.github.com/manual/gh_release_list https://cli.github.com/manual/gh_release_create"
     }
   ],
   "vendorSources": [
-    "2026-10-30 1.13: Tauri's official Debian bundle docs describe dependency fields and custom file path mappings https://github.com/tauri-apps/tauri-docs/blob/v2/src/content/docs/distribute/debian.mdx",
-    "2026-10-30 1.13: Tauri's official CLI docs show overriding a build configuration with --config https://github.com/tauri-apps/tauri-docs/blob/v2/src/content/docs/develop/configuration-files.mdx"
+    "2026-10-30 1.18: Go Ed25519 seed/signature APIs https://github.com/golang/go/blob/master/src/crypto/ed25519/ed25519.go",
+    "2026-10-30 1.18: Go ServeContent supports byte-range requests https://github.com/golang/go/blob/master/src/net/http/fs.go",
+    "2026-10-30 1.18: GitHub Actions queue:max and its 100-pending cap https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/control-workflow-concurrency",
+    "2026-10-30 1.18: GitHub CLI release list and create flags https://cli.github.com/manual/gh_release_list https://cli.github.com/manual/gh_release_create"
   ]
 }

@@ -64,7 +64,7 @@
 - [x] **D29** — Before upgrading, the updater caches the signed package of the installed release so the first automatic upgrade can roll back too. Three red/green acceptance tests, Go race, Linux vet and full gate passed.
 - [x] **D30** — Updater: `Acquire::Retries=3` on every apt call; a verified package survives an install failure and the next round reuses it. Four red/green acceptance cases, Go race, Linux vet and full gate passed.
 - [x] **1.13** — Single Pardus `.deb` with updater, dependencies and theme; both `0.0.0-dev` and `0.023` builds and clean Pardus `SMOKE OK` installs passed. Full gate passed. **[~] Real ETAP field verification pending.**
-- [ ] **1.18** — Release pipeline: `tp-release`, continuous prereleases, `A.BBB` numbers, channels, server mirror.
+- [x] **1.18** — Signed release publisher, `A.BBB` versions, one-channel GitHub Actions release job, and cached HTTP Range mirror. Acceptance tests, Go race, Linux vet and full gate passed; secrets/live boards [~].
 - [ ] **1.18b** — The public release page updates itself (latest version, release history from Claude's Turkish changelog).
 - [ ] **1.19** — Board self-test and its result as a GitHub commit status (remote testing, ADR 0010).
 - [ ] **1.20** — The server updates itself from signed releases, phone app included (VPS timer, health check, rollback).
@@ -97,6 +97,7 @@
 - [x] **Gitea SSH** — 2026-10-27 kullanıcı `origin`'i `ssh://git@127.0.0.1:2222/taylan/TahtaPilot.git` yaptı (`core.sshCommand` Talvora-MCP ile aynı). Doğrulama: kullanıcı oturumunda fetch + `push --dry-run`, Talvora `talvora_git_run` ile `fetch origin` ve `fetch github` başarılı.
 
 - [ ] **1.18 GitHub** — Herkese açık `bingoweb/tahtapilot-releases` **açıldı** (2026-10-29). Kalan, 1.18 kodlanınca Claude'un vereceği adımlarla: (1) `TP_RELEASES_TOKEN` — yalnız `tahtapilot-releases`'e *Contents: write* ince ayarlı jeton, TahtaPilot deposuna Actions sırrı; (2) `TP_RELEASE_SIGNING_KEY` — Claude'un üreteceği özel anahtar, Actions sırrı (yedeğini sakla); (3) `TP_GITHUB_STATUS_TOKEN` — yalnız TahtaPilot'a *Commit statuses: write* jetonu, sunucu ortamına (1.19). ADR 0009–0010.
+- [~] **1.18 field** — After Claude or the user configures the GitHub Actions release secrets, verify a code push publishes a latest signed `v0.00x` release and every real classroom board installs it. The agent cannot configure secrets or access a physical ETAP board.
 - [x] **1.17b webhook** — 2026-10-30, with the user's permission: Claude created the GitHub webhook (Releases event → `/v1/update/hook`) and added `TP_UPDATE_HOOK_SECRET` to `/etc/tahtapilot/server.env` (root:tahtapilot 0640, backup `server.env.bak-hook`, value checked by hash, server not restarted). The value is kept in `C:\Users\tayla\.tahtapilot\update-hook-secret.txt`. It takes effect when the 1.17b server is deployed.
 - [~] **1.17b field** — After deployment of the 1.17b server and installation of the 1.13 board package, publish a signed GitHub release and verify that the classroom board starts the update round within 10 seconds (journal). Requires a real ETAP board; Claude or user completes this check.
 - [~] **1.17 field** — After the 1.13 package is installed on the classroom board, a newer signed release installs by itself without any question and the shell restarts once with the new version (journal + `/var/lib/tahtapilot-update/state.json`). Claude or user completes this check.
@@ -111,6 +112,7 @@
 
 > Ajan kart dışında fark ettiği şeyleri buraya tek satırla yazar (dosya:satır + ne gördü); düzeltmez (AGENTS.md EXECUTION MANDATE kural 2). Claude denetimde işler ve siler.
 
+- `.github/workflows/ci.yml:11`: Existing workflow-level concurrency still defaults to `queue: single`, which can cancel older pending code-push runs before the new release job; GitHub documents this behavior. The 1.18 card allows only a new job, so a top-level queue change needs Claude's decision.
 - `apps/sahne/src-tauri/tauri.conf.json:64`: Tauri bundles the four systemd unit files with executable permissions (0755); `systemd-analyze verify` passed but warned that their executable bits should be removed. Requires a separately approved packaging-mode decision.
 - `apps/sahne/src-tauri/Cargo.lock` (GitHub Dependabot #1): Rust `glib` runtime, **medium**, GHSA-wrw7-89jp-8q8g; açık uyarı için P-9 önerisi Claude'un kararını bekliyor (https://github.com/bingoweb/TahtaPilot/security/dependabot/1).
 
@@ -128,6 +130,15 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-10-30 — 1.18: signed continuous releases and server mirror
+- Added `tp-release` keygen, ADR 0010 version selection and a signed manifest exactly accepted by the 1.17 verifier. The seed is only written to a private 0600 file; CI reads it only from the environment.
+- Added the `release` job after the untouched `gate`: code-push filter, queued signing, latest `vA.BBB`, one-channel release and a safe notice when secrets are absent.
+- Added `TP_UPDATE_REPO`, a byte-preserving HTTP mirror with 30-second hook-invalidated manifest cache, three disk packages, Range and 30/min/IP limit.
+- Red/green tests: three tp-release cases, four mirror cases and one config test; `go test -race -count=1 ./cmd/tp-release/ ./internal/server/` and Linux vet passed.
+- YAML validator and Bash syntax checks passed (9 blocks, 12 valid Actions expressions); full `node scripts/check.mjs` ended `Hepsi geçti.`.
+- Field [~]: secret setup, live release and board installation remain for Claude or the user. Workflow-level concurrency caveat recorded in findings.
+- Self-review — cosmetics: no UI changes; usability: no manual promotion; Turkish: no new UI strings; correctness/security: signature never printed and mirror bytes remain unchanged.
 
 ### 2026-10-30 — 1.13: one Pardus Debian package
 - The default `0.0.0-dev` and release `0.023` packages built successfully in the prescribed Node/Debian 12 container; `dpkg-deb` preserved the requested Debian version.

@@ -11,6 +11,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"strconv"
 	"strings"
@@ -20,6 +21,8 @@ import (
 
 // Getenv abstracts os.Getenv for tests.
 type Getenv func(string) string
+
+var updateRepositoryPattern = regexp.MustCompile(`^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$`)
 
 // Server is the cloud control server configuration.
 type Server struct {
@@ -32,6 +35,7 @@ type Server struct {
 	EnrollmentMode   string        // TP_ENROLLMENT_MODE: code (default) or open
 	MaxBoards        int           // TP_MAX_BOARDS: maximum total enrolled boards
 	UpdateHookSecret string        // TP_UPDATE_HOOK_SECRET: optional GitHub release HMAC secret
+	UpdateRepo       string        // TP_UPDATE_REPO: public release-artifact repository
 }
 
 // Board is the board daemon configuration.
@@ -73,6 +77,12 @@ func LoadServer(get Getenv) (Server, error) {
 	if hookSecret != "" && utf8.RuneCountInString(hookSecret) < 32 {
 		return Server{}, errors.New("TP_UPDATE_HOOK_SECRET must have at least 32 characters")
 	}
+	repo := valueOr(get, "TP_UPDATE_REPO", "bingoweb/tahtapilot-releases")
+	parts := strings.Split(repo, "/")
+	if !updateRepositoryPattern.MatchString(repo) || parts[0] == "." || parts[0] == ".." ||
+		parts[1] == "." || parts[1] == ".." {
+		return Server{}, errors.New("TP_UPDATE_REPO must be owner/repository")
+	}
 	cfg := Server{
 		Listen:           valueOr(get, "TP_LISTEN", "127.0.0.1:8080"),
 		PublicURL:        valueOr(get, "TP_PUBLIC_URL", "http://127.0.0.1:8080"),
@@ -83,6 +93,7 @@ func LoadServer(get Getenv) (Server, error) {
 		EnrollmentMode:   mode,
 		MaxBoards:        maxBoards,
 		UpdateHookSecret: hookSecret,
+		UpdateRepo:       repo,
 	}
 	host, _, err := net.SplitHostPort(cfg.Listen)
 	if err != nil {
