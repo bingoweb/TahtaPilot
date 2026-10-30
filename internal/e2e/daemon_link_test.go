@@ -123,9 +123,18 @@ func TestDaemonForwardsServerIntentsToShell(t *testing.T) {
 		}
 	}
 	for i, origin := range []string{"controller", "system"} {
-		line, err := reader.ReadBytes(10)
-		if err != nil {
-			t.Fatalf("read intent %d: %v", i, err)
+		var line []byte
+		for {
+			var err error
+			line, err = reader.ReadBytes(10)
+			if err != nil {
+				t.Fatalf("read intent %d: %v", i, err)
+			}
+			var frame board.Frame
+			if json.Unmarshal(line, &frame) == nil && frame.T == "welcome" {
+				continue
+			}
+			break
 		}
 		var f board.Frame
 		if err := json.Unmarshal(line, &f); err != nil || f.T != "intent" || f.Origin != origin {

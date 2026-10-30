@@ -57,7 +57,7 @@
 - [x] **D24** — Signature and release codename added to Go; source author metadata and startup logs updated without interface text. Acceptance tests, Cargo check, Linux vet and full gate passed.
 - [x] **D18** — Phone SPA caching: immutable hashed assets, hourly icons, no-cache HTML/fallback/manifest/service worker; API/health untouched. Red/green, Go race and full gate passed.
 - [x] **D26** — The commit audit now recognizes "yapay zekâ" using Unicode-aware boundaries; four-case acceptance and full gate passed.
-- [ ] **D27** — Flaky e2e test: skip repeated `welcome` frames before reading intents.
+- [x] **D27** — End-to-end intent test skips repeated `welcome` frames while preserving intent/origin/ID checks; 20 race repetitions and full gate passed.
 - [ ] **1.17** — Board update tool: GitHub Releases + signed manifest, one channel, installs at once (no idle wait, no password), rollback on a missing new version, daily dependency upgrade (ADR 0009, 0010, 0012). P-11 decided: build version through a Vite define, localStorage restart guard.
 - [ ] **1.17b** — Instant update signal: GitHub webhook → server → long-poll `update` field → board starts its update round within seconds (ADR 0012).
 - [ ] **1.13** — Packaging: one `.deb` with update tool, dependencies and theme.
@@ -121,6 +121,13 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-10-30 — D27: repeatable daemon-to-shell intent test
+- CI run `41006765373` previously failed when a repeated registered `welcome` arrived before the expected first intent. Re-reading the unmodified test confirms that it expected exactly one welcome before the intent loop.
+- Baseline `go test -race -count=20 -run '^TestDaemonForwardsServerIntentsToShell$' ./internal/e2e/`: 20 passing runs, demonstrating intermittent timing; the documented CI failure is the red evidence.
+- `internal/e2e/daemon_link_test.go` now skips any valid JSON `welcome` frame in the intent read loop. The existing checks for intent type, origin, decoded ID and decoded intent type are unchanged; no sleep or production code change.
+- After the fix, `go test -race -count=20 -run '^TestDaemonForwardsServerIntentsToShell$' ./internal/e2e/`: 20 passing runs (exit 0). `gofmt -l` returned no files.
+- Full `node scripts/check.mjs` passed all eight checks; last line `Hepsi geçti.` Next card: 1.17.
 
 ### 2026-10-30 — Audit 2026-10-30-04 (Claude): D26 correct, P-11 decided, flaky test
 - D26 matches its card (Unicode-aware boundaries, four-case acceptance). P-11 was a correct stop: the stage had no build-time version. Decided (option 1, extended); 1.17 back in the queue with the exact define and a localStorage restart guard that also fixes a restart loop the card would have caused (sessionStorage does not survive `app.restart()`), and dev builds never restart.
