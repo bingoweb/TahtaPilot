@@ -69,7 +69,7 @@
 - [x] **D31** — Server updater persists a failed release in `state.json`, skips retries for the same version, and allows newer versions. Red/green, Go race, Linux vet and full gate passed. VPS tool redeployment pending.
 - [x] **D32** — Mirror package downloads no longer block manifest requests, survive board disconnects and support 600 requests/min per school IP. Red/green acceptance, five repeated race checks, Linux vet and full gate passed. **[~] VPS deployment pending.**
 - [x] **D33** — GitHub Actions queues pending runs (`queue: max`) without cancelling earlier pushes; all four packaged systemd units use mode 0644. Red/green checks, YAML validation, Debian package build, Pardus container `SMOKE OK`, zero executable warnings and full gate passed. **[~] Real ETAP 23 field verification pending.**
-- [ ] **1.19** — Board self-test and its result as a GitHub commit status (remote testing, ADR 0010). P-14 decided: migration `0003_reports.sql`.
+- [?] **1.19** — Board self-test and its result as a GitHub commit status (remote testing, ADR 0010). Claude pending: P-16 (office command environment versus fake helper-process test). P-14 decided: migration `0003_reports.sql`.
 - [x] **1.20** — Signed server and phone-web assets, VPS updater with atomic switch, health check, rollback, timer and hook signal; all tests and full gate passed. **[~] One-time VPS installation pending user/Claude.**
 - [ ] **1.10b** — Phone: device key and CloudLink.
 - [ ] **1.8d** — Phone: pairing screens.

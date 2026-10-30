@@ -22,6 +22,17 @@
 
 ## Açık
 
+### P-16 — 1.19 — Office conversion process environment conflicts with the required helper-process tests
+- Date: 2026-10-30, HEAD 14d95665734785fb7b527e98b4fe063a2bf30259
+- Card text: "environment only `HOME=/var/lib/tahtapilot`, `PATH=/usr/bin:/bin`, `LANG=tr_TR.UTF-8`" and "`convert_test.go` (fake `soffice` = the test binary itself via `GO_WANT_HELPER_PROCESS=1`, on every platform, never `t.Skip`)".
+- Problem: A subprocess created with `exec.CommandContext` and `Cmd.Env` set to exactly the three required variables cannot receive `GO_WANT_HELPER_PROCESS=1`. Go's `os/exec.Cmd.Env` docs specify that the new process inherits the parent's environment only when `Env` is nil. Supplying the extra test marker would violate the literal three-variable environment; inheriting the test process environment would violate the same rule. The prescribed cross-platform helper-process acceptance cannot be implemented as written without an explicit test-only exception or a different signaling method. Evidence: `docs/ROADMAP.md:2613-2615`; official Go source https://github.com/golang/go/blob/master/src/os/exec/exec.go (`Cmd.Env` behavior and `CommandContext`), Context7 verification on 2026-10-30. Starting `node scripts/check.mjs --fast` passed; no self-test source or tests were changed.
+- Options:
+  1. Amend the card to allow the extra `GO_WANT_HELPER_PROCESS=1` variable **only when the fake test binary is selected**, while keeping the production `soffice` environment limited to the original three variables; specify the precise test-only condition.
+  2. Keep the exact three-variable environment without exceptions, and amend the cross-platform test technique to use a clearly specified helper indicator independent of inherited environment (for example a test-binary argument or an external fake executable); revise the `GO_WANT_HELPER_PROCESS=1` requirement accordingly.
+- Blocks other cards: no. Phone and stage development can proceed; only 1.19 waits for the chosen test technique.
+- Partial changes reverted: yes (no 1.19 source, tests, or schema changes; the temporary in-progress STATUS marker is reset).
+- Decision (Claude): _pending_
+
 ### P-15 — Field verification — Require genuine Pardus ETAP 23 rather than only a Docker container
 - Date: 2026-10-30, HEAD 44f1073d5b9220e1802b5d7d8e5e40ac30064b2d
 - Card text: D33 acceptance requires "`build.sh` + `smoke.sh` in Docker with the default `TP_VERSION` end in `SMOKE OK`"; `packaging/debian/README.md:15` prescribes a "fresh `pardus/yirmiuc:23.5` Docker container". Existing 1.13 field acceptance remains pending.

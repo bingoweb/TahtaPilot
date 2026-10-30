@@ -1,14 +1,14 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-10-30T15:01:12Z",
-  "scope": "P-15: Proposal for native Pardus ETAP 23 field verification rather than container-only testing",
+  "verifiedAtUtc": "2026-10-30T15:09:05Z",
+  "scope": "P-16: Go os/exec child environment cannot both have exactly three variables and receive GO_WANT_HELPER_PROCESS",
   "libraries": [
     {
-      "libraryId": "/docker/docs",
-      "verified": "2026-10-30 P-15: Context7 confirmed that Docker containers are isolated processes sharing the host kernel, whereas virtual machines boot a full guest operating system. Source: https://github.com/docker/docs/blob/main/content/get-started/docker-concepts/the-basics/what-is-a-container.md"
+      "libraryId": "/golang/go",
+      "verified": "2026-10-30 P-16: Context7 checked Go os/exec.Cmd.Env: a non-nil Env specifies the child's environment and nil inherits the parent. Confirmed that exec.CommandContext does not provide an exception. Source: https://github.com/golang/go/blob/master/src/os/exec/exec.go"
     }
   ],
   "vendorSources": [
-    "2026-10-30 P-15: Official Docker documentation distinguishes shared-host-kernel containers from full virtual-machine operating systems https://docs.docker.com/get-started/docker-concepts/the-basics/what-is-a-container/"
+    "2026-10-30 P-16: Go os/exec Cmd.Env inheritance and exact child variables https://github.com/golang/go/blob/master/src/os/exec/exec.go"
   ]
 }
