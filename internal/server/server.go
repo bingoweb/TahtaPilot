@@ -39,6 +39,8 @@ type Server struct {
 	blob             probeBlobLimiter
 	mirrorLimiter    probeBlobLimiter
 	mirrorHTTPClient *http.Client
+	githubHTTPClient *http.Client
+	githubStatusURL  string
 	mirrorState      updateMirrorState
 	hookLimiter      probeBlobLimiter
 	updateSignal     atomic.Int64
@@ -95,6 +97,7 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("POST /v1/board/invite", s.withBoardAuth(http.HandlerFunc(s.handleInvite)))
 	mux.Handle("GET /v1/board/poll", s.withBoardAuth(http.HandlerFunc(s.handlePoll)))
 	mux.Handle("POST /v1/board/events", s.withBoardAuth(http.HandlerFunc(s.handleEvents)))
+	mux.Handle("POST /v1/board/report", s.withBoardAuth(http.HandlerFunc(s.handleBoardReport)))
 	mux.Handle("POST /v1/board/pairing/decide", s.withBoardAuth(http.HandlerFunc(s.handlePairDecide)))
 	mux.Handle("POST /v1/board/lease/end", s.withBoardAuth(http.HandlerFunc(s.handleBoardLeaseEnd)))
 	mux.Handle("POST /v1/board/devices/forget", s.withBoardAuth(http.HandlerFunc(s.handleForgetDevices)))

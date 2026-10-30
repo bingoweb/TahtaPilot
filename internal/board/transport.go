@@ -50,15 +50,16 @@ var (
 )
 
 type LongPoll struct {
-	Endpoints *EndpointSelector
-	Identity  *identity.Identity
-	BoardID   string
-	ServerKey ed25519.PublicKey
-	StateDir  string
-	Client    *http.Client
-	Now       func() time.Time
-	Log       *slog.Logger
-	Signal    *updateSignalWriter
+	Endpoints     *EndpointSelector
+	Identity      *identity.Identity
+	BoardID       string
+	ServerKey     ed25519.PublicKey
+	StateDir      string
+	Client        *http.Client
+	Now           func() time.Time
+	Log           *slog.Logger
+	Signal        *updateSignalWriter
+	OnPollSuccess func()
 
 	recv      sync.Mutex // serialises Receive; Send never takes it
 	mu        sync.Mutex // guards the fields below; never held during a network request
@@ -246,6 +247,9 @@ func (l *LongPoll) Receive(ctx context.Context) ([]protocol.Envelope, error) {
 	}
 	if response.Update != 0 {
 		l.Signal.Notify(response.Update)
+	}
+	if l.OnPollSuccess != nil {
+		l.OnPollSuccess()
 	}
 	envs := make([]protocol.Envelope, 0, len(response.Envelopes))
 	for i, raw := range response.Envelopes {

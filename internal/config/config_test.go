@@ -85,6 +85,25 @@ func TestServerUpdateRepo(t *testing.T) {
 	}
 }
 
+func TestGitHubStatusConfig(t *testing.T) {
+	cfg, err := LoadServer(env(nil))
+	if err != nil || cfg.GitHubStatusToken != "" || cfg.GitHubStatusRepo != "bingoweb/TahtaPilot" {
+		t.Fatalf("unexpected status defaults: %+v %v", cfg, err)
+	}
+	cfg, err = LoadServer(env(map[string]string{
+		"TP_GITHUB_STATUS_TOKEN": "private-test-value",
+		"TP_GITHUB_STATUS_REPO":  "example/test-repository",
+	}))
+	if err != nil || cfg.GitHubStatusToken != "private-test-value" || cfg.GitHubStatusRepo != "example/test-repository" {
+		t.Fatalf("status configuration not preserved: %v", err)
+	}
+	for _, invalid := range []string{"http://example.org/repo", "owner/repo/extra", "../repo"} {
+		if _, err := LoadServer(env(map[string]string{"TP_GITHUB_STATUS_REPO": invalid})); err == nil {
+			t.Fatalf("invalid GitHub status repository accepted: %q", invalid)
+		}
+	}
+}
+
 func TestBoardDefaults(t *testing.T) {
 	cfg, err := LoadBoard(env(map[string]string{"STATE_DIRECTORY": "/var/lib/tahtapilot", "TP_SERVER_PUBKEY": configTestServerKey}))
 	if err != nil {

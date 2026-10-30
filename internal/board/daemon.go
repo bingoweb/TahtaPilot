@@ -16,11 +16,13 @@ import (
 	"log/slog"
 	"math/rand/v2"
 	"path/filepath"
+	"sync"
 	"time"
 
 	"github.com/taylansoylu/tahtapilot/internal/config"
 	"github.com/taylansoylu/tahtapilot/internal/identity"
 	"github.com/taylansoylu/tahtapilot/internal/protocol"
+	"github.com/taylansoylu/tahtapilot/internal/version"
 )
 
 // ReprobeInterval is how often a fallback endpoint re-tries the preferred one (ADR 0006).
@@ -44,6 +46,11 @@ func (d *Daemon) Run(parent context.Context) (runErr error) {
 	ctx, cancel := context.WithCancel(parent)
 	go runStatus(ctx, statusPath(d.Cfg.StateDir, d.Cfg.Dev), d.Log)
 	l := &link{log: d.Log, wake: make(chan struct{}, 1), sleep: linkSleep}
+	serverReady := make(chan struct{})
+	shellReady := make(chan struct{})
+	carrierReady := make(chan struct{})
+	var reportCarrier *LongPoll
+	var serverOnce, shellOnce sync.Once
 
 	policy := PeerPolicy(ActiveSessionPolicy{}.Check)
 	if d.Cfg.Dev {
@@ -58,6 +65,11 @@ func (d *Daemon) Run(parent context.Context) (runErr error) {
 		Log:       d.Log,
 		Handler:   l,
 		ready:     make(chan struct{}),
+		OnHello: func(shellVersion string) {
+			if shellVersion == version.Version {
+				shellOnce.Do(func() { close(shellReady) })
+			}
+		},
 	}
 	l.shell = ipc
 	ipcDone := make(chan error, 1)
@@ -69,6 +81,36 @@ func (d *Daemon) Run(parent context.Context) (runErr error) {
 		cancel()
 		if err := <-ipcDone; err != nil && runErr == nil && parent.Err() == nil {
 			runErr = fmt.Errorf("IPC configuration: %w", err)
+		}
+	}()
+	tester := &selftestRunner{
+		stateDir: d.Cfg.StateDir, buildPath: selftestBuildPath,
+		fixturesDir: selftestFixturesPath, expectedVersion: version.Version,
+		now: time.Now,
+		waitServer: func(ctx context.Context, limit time.Duration) bool {
+			return waitSelftestSignal(ctx, serverReady, limit)
+		},
+		waitShell: func(ctx context.Context, shellVersion string, limit time.Duration) bool {
+			if shellVersion != version.Version {
+				return false
+			}
+			return waitSelftestSignal(ctx, shellReady, limit)
+		},
+		convert: convertToPDF,
+		media:   checkSelftestMedia,
+		report: func(ctx context.Context, report selftestReport) error {
+			select {
+			case <-ctx.Done():
+				return ctx.Err()
+			case <-carrierReady:
+				return reportCarrier.Report(ctx, report)
+			}
+		},
+		sleep: linkSleep,
+	}
+	go func() {
+		if _, err := tester.run(ctx); err != nil && ctx.Err() == nil {
+			d.Log.Warn("board selftest incomplete", "err", err)
 		}
 	}()
 	// Listening is independent of network availability, including a blocked
@@ -96,7 +138,10 @@ func (d *Daemon) Run(parent context.Context) (runErr error) {
 	}
 	carrier := &LongPoll{Endpoints: endpoints, Identity: id, BoardID: enrolled.BoardID,
 		ServerKey: serverKey, StateDir: d.Cfg.StateDir, Log: d.Log,
-		Signal: newUpdateSignalWriter(updateSignalPath(d.Cfg.StateDir, d.Cfg.Dev), d.Log)}
+		Signal:        newUpdateSignalWriter(updateSignalPath(d.Cfg.StateDir, d.Cfg.Dev), d.Log),
+		OnPollSuccess: func() { serverOnce.Do(func() { close(serverReady) }) }}
+	reportCarrier = carrier
+	close(carrierReady)
 	linkDone := make(chan struct{})
 	go func() {
 		defer close(linkDone)

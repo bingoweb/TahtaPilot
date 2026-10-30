@@ -77,6 +77,7 @@ type IPCServer struct {
 	StateDir  string // holds SnapshotFile; "" disables snapshots
 	Handler   ShellHandler
 	Log       *slog.Logger
+	OnHello   func(string) // records a validated local shell's version for selftest
 
 	mu         sync.Mutex
 	conn       net.Conn
@@ -322,6 +323,9 @@ func (s *IPCServer) handle(ctx context.Context, c net.Conn) {
 		case "hello":
 			if err := s.sendWelcome(); err != nil {
 				return
+			}
+			if s.OnHello != nil {
+				s.OnHello(f.ShellVersion)
 			}
 			continue
 		case "persist":

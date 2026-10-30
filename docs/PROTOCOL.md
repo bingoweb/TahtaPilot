@@ -159,6 +159,13 @@ Tahta hizmeti çalışan en iyi taşıyıcıyı seçer; WSS koparsa long-poll'a 
 - A Debian package is fetched from `https://github.com/<TP_UPDATE_REPO>/releases/download/vA.BBB/tahtapilot_A.BBB_amd64.deb` and cached as-is in the `update-cache` directory beside the server's `TP_DB` file. At most three packages remain cached. `http.ServeContent` handles byte ranges, including 206 responses.
 - This mirror does not verify or alter signatures, manifests or packages: the board's 1.17 updater always verifies the Ed25519 signature and SHA-256. A separate per-IP limit allows 600 requests per minute (all boards of a school share one address); subsequent requests receive 429 and `Retry-After: 60`.
 
+### 7.1c Signed board self-test report (1.19)
+
+- After each new installed build version, the daemon reads `/usr/share/tahtapilot/build.json` and runs the five checks in order: `version`, `server`, `shell`, `office` and `media`. A matching `<StateDir>/selftest.json` version suppresses a repeated run. The marker is written atomically with mode 0600 only after a report receives a verified response.
+- `POST /v1/board/report` uses the existing board Ed25519 request headers and anti-replay checks. The JSON body is at most 16 KiB: `{"version":"0.023","commit":"<40 lowercase hex characters>","checks":[{"name":"version","state":"passed","detail":"matched"}],"at":<Unix seconds>}`. Only the five named checks, `passed` or `failed`, 1–8 checks and detail lengths at most 120 characters are valid. Unknown JSON fields and invalid version/commit formats return 400 `{"error":"bad_request"}`.
+- Successful storage returns bodyless, D6-signed 204. The board verifies the response signature and retries failed delivery at most ten times using `PollRetryDelay`. The server retains only the last 50 reports per board in `board_reports`; insert and retention share a transaction. No report includes student, teacher, network, secret or lesson-file information.
+- A server configured with `TP_GITHUB_STATUS_TOKEN` publishes one asynchronous GitHub status for the report's commit in `TP_GITHUB_STATUS_REPO` (default `bingoweb/TahtaPilot`), under context `tahta/<board name>`. The token is never sent to a board; GitHub status failures do not change the signed 204.
+
 ### 7.2 İçerik indirme saha ölçümü (Adım 1.16)
 
 - `GET /v1/probe/blob/{name}` yalnız `1m.pdf` (1 MiB), `10m.pdf` (10 MiB), `50m.pdf` (50 MiB) ve `3m.jpg` (3 MiB) adlarını kabul eder; diğerleri 404 `not_found` döner. Bunlar ders dosyaları değil, belirlenimli ağ ölçüm gövdeleridir.

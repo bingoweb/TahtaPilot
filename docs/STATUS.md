@@ -76,7 +76,7 @@
 - [x] **1.7c** — (Claude) Stage QR view in the "Sınıf Defteri" design: invite every 55 s with a countdown, 10 s error, manual 3-minute mode with close button, `uqr` 0.1.2 matrix. Tests, tsc and full gate passed; screenshots at 1600×900 and 1920×1080 checked. **[~] Real ETAP flow with 1.8e (User queue 1.7b).**
 - [x] **1.8e** — (Claude) Stage approval card "Yoklama": full-screen white board, magnet index card, phone name with ellipsis, 132u "Onayla"/"Reddet" dispatching `approval.decide`; shown before the QR view and every scene. tsc and full gate passed; screenshots checked. **[~] Real ETAP approval (User queue 1.7b).**
 - [x] **1.8f** — (Claude) Phone pairing screens A–E on the notebook page: highlighted headings, scan picture with ruler, three steps, live name label, waiting circle, tick + stamp + star, red error banner with crossed label and margin note; `pairingView.ts` maps the five errors. Tests, tsc and full gate passed; 320/390 px and reduced motion checked. **[~] Real phone (User queue 1.10b phone field).**
-- [ ] **1.19** — Board self-test and its result as a GitHub commit status (remote testing, ADR 0010). P-14, P-15, P-16 decided (migration `0003_reports.sql`; real board is the field target; fake `soffice` via `TestMain`).
+- [x] **1.19** — Board self-test runs five checks once per installed version; reports are signed, validated, retained (last 50), and published as optional GitHub commit statuses. Red/green acceptance, Go race, Linux vet and full gate passed. **[~] Real ETAP 23 field verification pending.**
 - [x] **1.20** — Signed server and phone-web assets, VPS updater with atomic switch, health check, rollback, timer and hook signal; all tests and full gate passed. **[~] One-time VPS installation pending user/Claude.**
 - [x] **1.10b** — Phone P-256 device key in IndexedDB, signed WebSocket authentication, reconnect after sleep/background, intent resend, snapshot sync, persistent last state and standby handling. 12 red/green acceptance tests, TypeScript, phone build and full gate passed. **[~] Visual/real phone verification pending (Claude).**
 - [x] **1.8d** — Phone pairing screens A–D, QR invite routing, board approval polling, secure device-key redemption, session persistence and forgotten-phone reset. Red/green acceptance tests, TypeScript, production phone build and full gate passed. **[~] Visual review at 320/390 px pending (Claude).**
@@ -98,6 +98,8 @@
 - ⛔ **Kapı 1** — first school delivery (connection + content sending); the next phase does not start without the user's approval.
 
 ## Kullanıcı kuyruğu (ajan yapamaz; ajan hazırlar ve hatırlatır)
+
+- [~] **1.19 ETAP field** — After a release is installed on the actual classroom Pardus ETAP 23 board, Claude checks that its commit has a `tahta/<name>` GitHub status. The server-only `TP_GITHUB_STATUS_TOKEN` must be configured before GitHub status publishing can work; the agent does not change server settings or handle the credential.
 
 - [~] **1.7b ETAP field** — Once the board QR (1.7c) and approval card (1.8e) are ready, verify on a real Pardus ETAP 23 board that an initial welcome has paired=false, an approved phone causes paired=true, and the owner survives a board restart.
 
@@ -153,6 +155,16 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-10-30 — 1.19: Board self-test and GitHub commit statuses
+- Five fixed checks run once per version, independently of enrollment; reports use the existing signed board channel and verified 204 responses.
+- The server strictly validates and stores at most 50 reports per board; an optional server-side GitHub status publisher never logs its token.
+- Red/green acceptance, board/server Go race, Linux vet and full gate (`Hepsi geçti.`) passed; real ETAP field status remains [~].
+- Supporting changes: the IPC hello and signed poll callbacks, plus schema migration test expectations, were required for the card.
+- Self-review cosmetics: no visible screen changes or new UI states.
+- Self-review usability: automatic on-version startup flow; physical board validation remains pending.
+- Self-review Turkish: prescribed status descriptions preserved; no UI strings changed.
+- Self-review correctness/security: signature checks, request bounds, retention, subprocess timeouts and token secrecy checked.
 
 ### 2026-10-30 — Claude: design split refined (user decision)
 - The user narrowed Claude's coding to theme and design only; logic stays with the agent (AGENTS.md point 8 rewritten).

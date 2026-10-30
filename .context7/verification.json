@@ -1,15 +1,15 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-10-30T18:29:38Z",
-  "scope": "P-17: proposal on Git commit trailer collision and immutable implementation card identity",
+  "verifiedAtUtc": "2026-10-30T18:50:00Z",
+  "scope": "1.19: Go command contexts and SQL transactions; GitHub commit status API",
   "libraries": [
     {
-      "libraryId": "/git/htmldocs",
-      "verified": "2026-10-30 P-17: Context7 confirmed Git commit message trailers and `git show`/pretty format `%B` for inspecting complete historical messages. Sources: https://github.com/git/htmldocs/blob/gh-pages/git-commit.adoc https://github.com/git/htmldocs/blob/gh-pages/git-rev-list.html"
+      "libraryId": "/golang/go",
+      "verified": "2026-10-30 1.19: Context7 confirmed os/exec.CommandContext child cancellation and database/sql Tx.ExecContext behavior. Source: https://github.com/golang/go/blob/master/src/os/exec/exec.go"
     }
   ],
   "vendorSources": [
-    "2026-10-30 P-17: Git pretty formats including %B for raw body https://git-scm.com/docs/pretty-formats",
-    "2026-10-30 P-17: Git trailers in commit messages https://git-scm.com/docs/git-interpret-trailers"
+    "2026-10-30 1.19: GitHub REST API commit statuses endpoint, write permissions, request headers and 201 creation response https://docs.github.com/en/rest/commits/statuses",
+    "2026-10-30 1.19: Go os/exec CommandContext cancels child processes by killing them https://github.com/golang/go/blob/master/src/os/exec/exec.go"
   ]
 }

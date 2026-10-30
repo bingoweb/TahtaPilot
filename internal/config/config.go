@@ -26,16 +26,18 @@ var updateRepositoryPattern = regexp.MustCompile(`^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-
 
 // Server is the cloud control server configuration.
 type Server struct {
-	Listen           string        // TP_LISTEN
-	PublicURL        string        // TP_PUBLIC_URL
-	DBPath           string        // TP_DB
-	PollHold         time.Duration // TP_POLL_HOLD
-	WebDir           string        // TP_WEB_DIR: built apps/kumanda (optional)
-	ActivationCode   string        // TP_ACTIVATION_CODE: used in code enrollment mode
-	EnrollmentMode   string        // TP_ENROLLMENT_MODE: code (default) or open
-	MaxBoards        int           // TP_MAX_BOARDS: maximum total enrolled boards
-	UpdateHookSecret string        // TP_UPDATE_HOOK_SECRET: optional GitHub release HMAC secret
-	UpdateRepo       string        // TP_UPDATE_REPO: public release-artifact repository
+	Listen            string        // TP_LISTEN
+	PublicURL         string        // TP_PUBLIC_URL
+	DBPath            string        // TP_DB
+	PollHold          time.Duration // TP_POLL_HOLD
+	WebDir            string        // TP_WEB_DIR: built apps/kumanda (optional)
+	ActivationCode    string        // TP_ACTIVATION_CODE: used in code enrollment mode
+	EnrollmentMode    string        // TP_ENROLLMENT_MODE: code (default) or open
+	MaxBoards         int           // TP_MAX_BOARDS: maximum total enrolled boards
+	UpdateHookSecret  string        // TP_UPDATE_HOOK_SECRET: optional GitHub release HMAC secret
+	UpdateRepo        string        // TP_UPDATE_REPO: public release-artifact repository
+	GitHubStatusToken string        // TP_GITHUB_STATUS_TOKEN: server-only commit status authorization
+	GitHubStatusRepo  string        // TP_GITHUB_STATUS_REPO: source repository
 }
 
 // Board is the board daemon configuration.
@@ -83,17 +85,25 @@ func LoadServer(get Getenv) (Server, error) {
 		parts[1] == "." || parts[1] == ".." {
 		return Server{}, errors.New("TP_UPDATE_REPO must be owner/repository")
 	}
+	statusRepo := valueOr(get, "TP_GITHUB_STATUS_REPO", "bingoweb/TahtaPilot")
+	statusParts := strings.Split(statusRepo, "/")
+	if !updateRepositoryPattern.MatchString(statusRepo) || statusParts[0] == "." || statusParts[0] == ".." ||
+		statusParts[1] == "." || statusParts[1] == ".." {
+		return Server{}, errors.New("TP_GITHUB_STATUS_REPO must be owner/repository")
+	}
 	cfg := Server{
-		Listen:           valueOr(get, "TP_LISTEN", "127.0.0.1:8080"),
-		PublicURL:        valueOr(get, "TP_PUBLIC_URL", "http://127.0.0.1:8080"),
-		DBPath:           valueOr(get, "TP_DB", filepath.Join("var", "server.db")),
-		PollHold:         hold,
-		WebDir:           valueOr(get, "TP_WEB_DIR", ""),
-		ActivationCode:   valueOr(get, "TP_ACTIVATION_CODE", ""),
-		EnrollmentMode:   mode,
-		MaxBoards:        maxBoards,
-		UpdateHookSecret: hookSecret,
-		UpdateRepo:       repo,
+		Listen:            valueOr(get, "TP_LISTEN", "127.0.0.1:8080"),
+		PublicURL:         valueOr(get, "TP_PUBLIC_URL", "http://127.0.0.1:8080"),
+		DBPath:            valueOr(get, "TP_DB", filepath.Join("var", "server.db")),
+		PollHold:          hold,
+		WebDir:            valueOr(get, "TP_WEB_DIR", ""),
+		ActivationCode:    valueOr(get, "TP_ACTIVATION_CODE", ""),
+		EnrollmentMode:    mode,
+		MaxBoards:         maxBoards,
+		UpdateHookSecret:  hookSecret,
+		UpdateRepo:        repo,
+		GitHubStatusToken: get("TP_GITHUB_STATUS_TOKEN"),
+		GitHubStatusRepo:  statusRepo,
 	}
 	host, _, err := net.SplitHostPort(cfg.Listen)
 	if err != nil {
