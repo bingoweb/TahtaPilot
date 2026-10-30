@@ -71,7 +71,7 @@
 - [x] **D33** — GitHub Actions queues pending runs (`queue: max`) without cancelling earlier pushes; all four packaged systemd units use mode 0644. Red/green checks, YAML validation, Debian package build, Pardus container `SMOKE OK`, zero executable warnings and full gate passed. **[~] Real ETAP 23 field verification pending.**
 - [x] **D34** — Controller WebSocket: only a bad signature or an unknown device closes with 4401; database or queue problems close with 1011, so phones keep their pairing. Two red/green regression tests, Go race, Linux vet and full gate passed.
 - [x] **D35** — Board-side "forget all phones": signed endpoint revokes devices, ends the lease, closes the phone with 4401; IPC `forget-devices`/`forget-error`; owner flag cleared. Red/green acceptance, server and board Go race, stage Vitest, Linux vet and full gate passed.
-- [ ] **D36** — CI release publish retries a GitHub API error (3 attempts, finishes a half-created release).
+- [x] **D36** — CI release publish retries a GitHub API error (3 attempts, finishes a half-created release). Red/green, four mocked execution paths, YAML, Bash syntax and full gate passed.
 - [ ] **1.21** — Design system "Sınıf Defteri": tokens, three bundled fonts, motion classes and shared primitives (docs/DESIGN.md).
 - [ ] **1.7c** — Stage: QR card (with its Design 2026-10-30 line).
 - [ ] **1.8e** — Stage: approval card ("Yoklama", Design 2026-10-30 line).
@@ -149,6 +149,15 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-10-30 — D36: retry transient GitHub release API failures
+- Baseline: clean `bd677e9`; fast gate `Hepsi geçti.`; red check proved no retry or recovery existed.
+- Preserved the release command, version, title, notes and five assets; added three attempts, 20-second pauses and existing-release upload/edit recovery.
+- Four mocked command flows passed: immediate success, success on retry, partial release recovery, and final failure after three attempts.
+- YAML validated (YamlDotNet), extracted release step passed `bash -n`, and full gate ended `Hepsi geçti.`.
+- Self-review — cosmetics: no UI or other workflow steps changed; usability: temporary publish errors can recover without losing the release.
+- Self-review — Turkish: no interface strings changed; release title and notes retain their previous text.
+- Self-review — correctness/security: only the specified step changed; credentials, version selection and the five asset paths are unchanged; third unrecovered failure exits 1.
 
 ### 2026-10-30 — D35: revoke every paired phone from the board
 - Baseline: clean `809d05e`; initial fast gate ended `Hepsi geçti.`.

@@ -230,15 +230,34 @@ jobs:
         run: |
           set -euo pipefail
           codename=$(jq -r '.codename' dist/packages/manifest.json)
-          gh release create "v$TP_VERSION" \
-            --repo bingoweb/tahtapilot-releases --latest \
-            --title "TahtaPilot $TP_VERSION ($codename)" \
-            --notes-file dist/packages/release-notes.md \
-            "dist/packages/tahtapilot_${TP_VERSION}_amd64.deb" \
-            "dist/packages/tahtapilot-server_${TP_VERSION}_linux_amd64" \
-            "dist/packages/tahtapilot-web_${TP_VERSION}.tar.gz" \
-            dist/packages/manifest.json \
-            dist/packages/manifest.json.sig
+          for attempt in 1 2 3; do
+            if gh release create "v$TP_VERSION" \
+              --repo bingoweb/tahtapilot-releases --latest \
+              --title "TahtaPilot $TP_VERSION ($codename)" \
+              --notes-file dist/packages/release-notes.md \
+              "dist/packages/tahtapilot_${TP_VERSION}_amd64.deb" \
+              "dist/packages/tahtapilot-server_${TP_VERSION}_linux_amd64" \
+              "dist/packages/tahtapilot-web_${TP_VERSION}.tar.gz" \
+              dist/packages/manifest.json \
+              dist/packages/manifest.json.sig; then
+              break
+            fi
+            sleep 20
+            if gh release view "v$TP_VERSION" --repo bingoweb/tahtapilot-releases; then
+              gh release upload "v$TP_VERSION" \
+                "dist/packages/tahtapilot_${TP_VERSION}_amd64.deb" \
+                "dist/packages/tahtapilot-server_${TP_VERSION}_linux_amd64" \
+                "dist/packages/tahtapilot-web_${TP_VERSION}.tar.gz" \
+                dist/packages/manifest.json \
+                dist/packages/manifest.json.sig \
+                --repo bingoweb/tahtapilot-releases --clobber
+              gh release edit "v$TP_VERSION" --repo bingoweb/tahtapilot-releases --latest
+              break
+            fi
+            if [[ "$attempt" -eq 3 ]]; then
+              exit 1
+            fi
+          done
   release-page:
     name: Public release page
     needs: release

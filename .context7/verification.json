@@ -1,15 +1,16 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-10-30T17:45:05Z",
-  "scope": "D35: transactional device revocation, signed board HTTP request, and local owner removal",
+  "verifiedAtUtc": "2026-10-30T17:51:32Z",
+  "scope": "D36: GitHub CLI release publish retry and recovery of an already-created release",
   "libraries": [
     {
-      "libraryId": "/golang/go",
-      "verified": "2026-10-30 D35: Context7 confirmed database/sql DB.BeginTx, Tx.ExecContext, Tx.Commit and Tx.Rollback for atomic updates, and Go errors unwrapping for os.ErrNotExist handling. Sources: https://github.com/golang/go/blob/master/src/database/sql/sql.go https://github.com/golang/go/blob/master/src/errors/errors.go"
+      "libraryId": "/websites/cli_github_manual",
+      "verified": "2026-10-30 D36: Context7 confirmed gh release create with --latest and --notes-file, release view by tag, release upload with --clobber, and release edit --latest. Sources: https://cli.github.com/manual/gh_release_create https://cli.github.com/manual/gh_release_view https://cli.github.com/manual/gh_release_upload https://cli.github.com/manual/gh_release_edit"
     }
   ],
   "vendorSources": [
-    "2026-10-30 D35: Go database/sql BeginTx transaction execution and commit semantics https://github.com/golang/go/blob/master/src/database/sql/sql.go",
-    "2026-10-30 D35: Go errors wrapping/unwrapping semantics https://github.com/golang/go/blob/master/src/errors/errors.go"
+    "2026-10-30 D36: gh release upload --clobber replaces same-name assets https://cli.github.com/manual/gh_release_upload",
+    "2026-10-30 D36: gh release view accepts the tag and repository flag https://cli.github.com/manual/gh_release_view",
+    "2026-10-30 D36: gh release edit --latest is supported https://cli.github.com/manual/gh_release_edit"
   ]
 }
