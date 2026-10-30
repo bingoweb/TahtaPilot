@@ -87,6 +87,7 @@
 - [C] **1.12v** — Claude: stage interface look (1.12 Design line, DESIGN.md §7.4, §7.7, §7.9).
 - [x] **2.1** — Content scene, incoming progress/failure state, content intents and daemon-only notification contract; red/green tests, cross-language fixtures and full gate passed.
 - [x] **2.2** — Server spool: 5-minute upload tickets, SHA-256/type checks, 8-hour retention, deduplication, signed ranged downloads, quota/error tests, Go race, Linux vet and full gate passed.
+- [ ] **D37** — `content.pages` names its file (`materialId`); a late count for another file is rejected as stale.
 - [ ] **2.3** — Board download, vault and Office → PDF conversion (the board's LibreOffice).
 - [ ] **2.4** — Stage content scene: PDF, image, video, audio (skip its Design line).
 - [ ] **2.5** — Phone Send: "Dosya gönder", "Web adresi gönder", "Fotoğraf çek" (skip its Design line).
@@ -142,8 +143,6 @@
 
 > Ajan kart dışında fark ettiği şeyleri buraya tek satırla yazar (dosya:satır + ne gördü); düzeltmez (AGENTS.md EXECUTION MANDATE kural 2). Claude denetimde işler ve siler.
 
-- `docs/ROADMAP.md:2934`: `content.pages {count}` has no materialId in its args, so the reducer can require an active content scene but cannot independently verify a same-materialId condition; Claude should resolve the stale-page-result case before 2.4.
-
 - `apps/sahne/src-tauri/Cargo.lock` (GitHub Dependabot #1): Rust `glib` runtime, **medium**, GHSA-wrw7-89jp-8q8g; açık uyarı için P-9 önerisi Claude'un kararını bekliyor (https://github.com/bingoweb/TahtaPilot/security/dependabot/1).
 
 ## Sabit bilgiler (kullanıcıdan)
@@ -161,6 +160,11 @@
 
 ## Günlük
 
+### 2026-10-30 — Audit 2026-10-30-10 (Claude): 1.19, 1.11, 1.12, 2.1, 2.2 accepted; D37
+- 1.19 (signed self-test reports, GitHub statuses), 2.1 (content contract) and 2.2 (upload spool: 90 MiB file, 300 MiB per board, 1 GiB total, 5-minute single-use tickets, one upload per device) match their cards; CI green on every commit.
+- 1.11 and 1.12 respected the split: only layout CSS with existing tokens, no new colours, fonts or motion; their look is `[C] 1.11v` / `1.12v`.
+- Finding resolved: `content.pages` gets `materialId` (D37, before 2.3); 2.4's dispatch line amended.
+- Dependabot glib alert (P-9) stays under findings; not part of this audit.
 ### 2026-10-30 — 2.2: Server upload tickets and temporary material spool
 - Implemented 5-minute single-use upload tickets, active phone lease checks, SHA-256, 23 allowed file signatures and quotas of 90 MiB/file, 300 MiB/board and 1 GiB total; 8-hour retention, five-minute sweep and restart indexing.
 - Streaming PUT returns 201 on success, cleans temporary files on failure and handles 400/410/415/422/429/507; dedup adds a fresh `system.incoming` notification without reuploading.
