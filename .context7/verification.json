@@ -1,16 +1,15 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-10-30T17:51:32Z",
-  "scope": "D36: GitHub CLI release publish retry and recovery of an already-created release",
+  "verifiedAtUtc": "2026-10-30T18:29:38Z",
+  "scope": "P-17: proposal on Git commit trailer collision and immutable implementation card identity",
   "libraries": [
     {
-      "libraryId": "/websites/cli_github_manual",
-      "verified": "2026-10-30 D36: Context7 confirmed gh release create with --latest and --notes-file, release view by tag, release upload with --clobber, and release edit --latest. Sources: https://cli.github.com/manual/gh_release_create https://cli.github.com/manual/gh_release_view https://cli.github.com/manual/gh_release_upload https://cli.github.com/manual/gh_release_edit"
+      "libraryId": "/git/htmldocs",
+      "verified": "2026-10-30 P-17: Context7 confirmed Git commit message trailers and `git show`/pretty format `%B` for inspecting complete historical messages. Sources: https://github.com/git/htmldocs/blob/gh-pages/git-commit.adoc https://github.com/git/htmldocs/blob/gh-pages/git-rev-list.html"
     }
   ],
   "vendorSources": [
-    "2026-10-30 D36: gh release upload --clobber replaces same-name assets https://cli.github.com/manual/gh_release_upload",
-    "2026-10-30 D36: gh release view accepts the tag and repository flag https://cli.github.com/manual/gh_release_view",
-    "2026-10-30 D36: gh release edit --latest is supported https://cli.github.com/manual/gh_release_edit"
+    "2026-10-30 P-17: Git pretty formats including %B for raw body https://git-scm.com/docs/pretty-formats",
+    "2026-10-30 P-17: Git trailers in commit messages https://git-scm.com/docs/git-interpret-trailers"
   ]
 }

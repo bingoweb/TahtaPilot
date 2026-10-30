@@ -72,7 +72,7 @@
 - [x] **D34** — Controller WebSocket: only a bad signature or an unknown device closes with 4401; database or queue problems close with 1011, so phones keep their pairing. Two red/green regression tests, Go race, Linux vet and full gate passed.
 - [x] **D35** — Board-side "forget all phones": signed endpoint revokes devices, ends the lease, closes the phone with 4401; IPC `forget-devices`/`forget-error`; owner flag cleared. Red/green acceptance, server and board Go race, stage Vitest, Linux vet and full gate passed.
 - [x] **D36** — CI release publish retries a GitHub API error (3 attempts, finishes a half-created release). Red/green, four mocked execution paths, YAML, Bash syntax and full gate passed.
-- [ ] **1.21** — Design system "Sınıf Defteri": tokens, three bundled fonts, motion classes and shared primitives (docs/DESIGN.md).
+- [?] **1.21** — Claude pending: P-17. Planning commits already use `Card: 1.21`; WorkContract refuses the implementation commit, despite acceptance tests passing. Partial work reverted.
 - [ ] **1.7c** — Stage: QR card (with its Design 2026-10-30 line).
 - [ ] **1.8e** — Stage: approval card ("Yoklama", Design 2026-10-30 line).
 - [ ] **1.8f** — Phone: pairing screens in the "Sınıf Defteri" design.
@@ -149,6 +149,14 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-10-30 — P-17: 1.21 commit blocked by duplicate planning trailers
+- Baseline: clean `440e0ce`; fast gate passed. Red-first design-system tests were made green; 87 focused tests, both production builds and the full gate passed (`Hepsi geçti.`).
+- Git WorkContract rejected the required 1.21 commit twice: `A commit for card 1.21 already exists after the newest audit tag.`
+- Read-only history confirmed `857f985` and `4282ea8` both end in `Card: 1.21`, though both are planning commits, not the completed implementation.
+- All uncommitted 1.21 sources, tests, dependencies, lockfile and records were reverted via `talvora_apply_patch`; the index was reconciled and the working tree verified clean.
+- Self-review — cosmetics/usability: no design-system UI was shipped; implementation remains queued for Claude to resolve its identity.
+- Self-review — Turkish/security: no product strings were shipped; the commit guard was not bypassed or weakened. See `docs/PROPOSALS.md` P-17.
 
 ### 2026-10-30 — D36: retry transient GitHub release API failures
 - Baseline: clean `bd677e9`; fast gate `Hepsi geçti.`; red check proved no retry or recovery existed.

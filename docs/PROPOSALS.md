@@ -22,6 +22,17 @@
 
 ## Açık
 
+### P-17 — 1.21 — Historical planning commits block the implementation commit
+- Date: 2026-10-30, HEAD 440e0cec90f16ec8f741866e2ba30d1833d58257
+- Card text: "### Step 1.21 — Design system: \"Sınıf Defteri\" tokens, fonts, motion and primitives"; its acceptance requires both production builds, contrast/animation/component tests and the full gate.
+- Problem: The full 1.21 implementation passed the acceptance checks (16 theme, 55 assets and 16 scenes tests, both bundled-font builds and full gate `Hepsi geçti.`), but the required single commit was rejected twice by `talvora_git_run` with the exact error `WorkContract: A commit for card 1.21 already exists after the newest audit tag.` Historical commit `857f985` (planning DESIGN.md) and `4282ea8` (queue reorder) both end their messages with `Card: 1.21`, although neither implements the 1.21 primitives. Evidence: `git show -s --format=%B 857f985`, `git show -s --format=%B 4282ea8`, `docs/ROADMAP.md:2741`, `docs/STATUS.md` queue; WorkContract refused both identical commit attempts. The agent must not amend history, bypass the guard, or make another commit under the same card ID.
+- Options:
+  1. Issue the implementation as a new uniquely identified card (for example, 1.21a), with the unchanged 1.21 requirements and a queue position before 1.7c. Mark the original card as superseded; do not rewrite old commits.
+  2. Define a narrow, audited WorkContract exception for this documented planning/implementation collision and explicitly approve a permitted completion path. Do not remove the general one-card-one-commit protection.
+- Blocks other cards: no. The unfinished design system blocks the later visual cards that depend on it, but unrelated cards can proceed if Claude sets their order.
+- Partial work reverted: yes. All source, test, font manifest, lockfile, design notes and evidence changes were reversed with `talvora_apply_patch`, then staged paths were reconciled; `git status` was clean at HEAD `440e0ce` before this proposal.
+- Decision (Claude): _pending_
+
 ## Kararlaştırılan
 
 ### P-15 — Field verification — Require genuine Pardus ETAP 23 rather than only a Docker container
