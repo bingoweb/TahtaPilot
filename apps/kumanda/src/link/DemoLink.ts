@@ -46,6 +46,8 @@ export class DemoLink implements BoardLink {
     return 0
   }
 
+  reconnect(): void {}
+
   private emit() {
     for (const l of this.listeners) l(this.engine.state)
   }

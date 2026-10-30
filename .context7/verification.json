@@ -1,14 +1,15 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-10-30T15:09:05Z",
-  "scope": "P-16: Go os/exec child environment cannot both have exactly three variables and receive GO_WANT_HELPER_PROCESS",
+  "verifiedAtUtc": "2026-10-30T15:21:31Z",
+  "scope": "1.10b: WebCrypto P-256 device key, IndexedDB persistence, StorageManager persistent storage and WebSocket reconnect",
   "libraries": [
     {
-      "libraryId": "/golang/go",
-      "verified": "2026-10-30 P-16: Context7 checked Go os/exec.Cmd.Env: a non-nil Env specifies the child's environment and nil inherits the parent. Confirmed that exec.CommandContext does not provide an exception. Source: https://github.com/golang/go/blob/master/src/os/exec/exec.go"
+      "libraryId": "/mdn/content",
+      "verified": "2026-10-30 1.10b: Context7 verified SubtleCrypto.generateKey for asymmetric ECDSA uses extractable=false for private while public remains exportable, CryptoKey is serializable into IndexedDB, and navigator.storage.persist requests storage retention. https://github.com/mdn/content/blob/main/files/en-us/web/api/subtlecrypto/generatekey/index.md https://github.com/mdn/content/blob/main/files/en-us/web/api/subtlecrypto/index.md https://github.com/mdn/content/blob/main/files/en-us/web/api/storagemanager/persist/index.md"
     }
   ],
   "vendorSources": [
-    "2026-10-30 P-16: Go os/exec Cmd.Env inheritance and exact child variables https://github.com/golang/go/blob/master/src/os/exec/exec.go"
+    "2026-10-30 1.10b: MDN WebCrypto ECDSA asymmetric public/private extractable behavior https://github.com/mdn/content/blob/main/files/en-us/web/api/subtlecrypto/generatekey/index.md",
+    "2026-10-30 1.10b: MDN IndexedDB CryptoKey serialization and persistent storage request https://github.com/mdn/content/blob/main/files/en-us/web/api/subtlecrypto/index.md https://github.com/mdn/content/blob/main/files/en-us/web/api/storagemanager/persist/index.md"
   ]
 }

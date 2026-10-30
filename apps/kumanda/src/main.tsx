@@ -18,7 +18,7 @@ async function createLink(): Promise<BoardLink> {
     const { DemoLink } = await import('./link/DemoLink.ts')
     return new DemoLink(theme.attentionMessage)
   }
-  return new CloudLink()
+  return new CloudLink(`${location.origin.replace(/^http/, 'ws')}/v1/controller/ws`)
 }
 
 applyTheme(document.documentElement, theme)

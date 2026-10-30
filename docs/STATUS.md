@@ -71,7 +71,7 @@
 - [x] **D33** — GitHub Actions queues pending runs (`queue: max`) without cancelling earlier pushes; all four packaged systemd units use mode 0644. Red/green checks, YAML validation, Debian package build, Pardus container `SMOKE OK`, zero executable warnings and full gate passed. **[~] Real ETAP 23 field verification pending.**
 - [?] **1.19** — Board self-test and its result as a GitHub commit status (remote testing, ADR 0010). Claude pending: P-16 (office command environment versus fake helper-process test). P-14 decided: migration `0003_reports.sql`.
 - [x] **1.20** — Signed server and phone-web assets, VPS updater with atomic switch, health check, rollback, timer and hook signal; all tests and full gate passed. **[~] One-time VPS installation pending user/Claude.**
-- [ ] **1.10b** — Phone: device key and CloudLink.
+- [x] **1.10b** — Phone P-256 device key in IndexedDB, signed WebSocket authentication, reconnect after sleep/background, intent resend, snapshot sync, persistent last state and standby handling. 12 red/green acceptance tests, TypeScript, phone build and full gate passed. **[~] Visual/real phone verification pending (Claude).**
 - [ ] **1.8d** — Phone: pairing screens.
 - [ ] **1.7b** — Daemon ↔ stage: invite request and ownership.
 - [ ] **1.7c** — Stage: QR card.
@@ -89,6 +89,8 @@
 - ⛔ **Kapı 1** — first school delivery (connection + content sending); the next phase does not start without the user's approval.
 
 ## Kullanıcı kuyruğu (ajan yapamaz; ajan hazırlar ve hatırlatır)
+
+- [~] **1.10b phone field** — After pairing screens (1.8d), verify on a real phone that an approved device reconnects automatically after sleep, app backgrounding and browser restart; Claude or the user performs this test.
 
 - [~] **D32 VPS** — After the D32 server change is deployed by the user or Claude, verify that manifests stay available during package downloads and that a disconnected board's package remains cached; the agent cannot deploy to VPS.
 
@@ -139,6 +141,15 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-10-30 — 1.10b: persistent device key and seamless phone connection
+- Baseline: 8174853 after P-16, clean working tree. The unchanged fast gate ended "Hepsi geçti." before starting 1.19; all 1.19 source changes were avoided when P-16 was raised.
+- Added IndexedDB `tahtapilot/keys/device` storage for a P-256, non-extractable private key, public-key base64url encoding, signed nonce response and one best-effort storage persistence request on key generation.
+- Implemented CloudLink challenge/auth, online/waiting/offline/standby statuses, 25-second ping, clock offset, signed-out stop, immediate visibility/online/pageshow/focus wake, 1/2/4/8/10-second jittered reconnect, 10-second no-ack rejection with pending intent retention, 30-second resend age limit, and state revision/snapshot/patch recovery. Strict last state is saved to localStorage; the private key never is.
+- Supporting changes: `apps/kumanda/src/main.tsx` passes the WebSocket URL required by the card; `apps/kumanda/src/link/DemoLink.ts` implements the new required no-op `reconnect()` interface method. The existing `apps/kumanda/package.json` test script already matches the card and was left unchanged.
+- Twelve cloudLink acceptance tests failed first on the stub; after implementation all 12 passed. The extra queued-send/heartbeat case was covered; a test-only unhandled promise rejection was corrected without weakening the timeout. TypeScript, phone production build and full gate all passed (`Hepsi geçti.`). The existing Vite 500 kB chunk-size warning remains for the 1.11 phone UI card; it was not changed.
+- Self-review — cosmetics: existing appearance and Turkish copy untouched except two exact approved connection strings; usability: transient connection loss does not require manual pairing; Turkish: `noAck` and `replaced` copied exactly; correctness/security: key only in IndexedDB, strict snapshot check, no optimistic reducer, no stale intent resend.
+- [~] A real-phone sleep/background and visual connection status check remains pending after pairing screens are complete; no real ETAP board or phone was available to the agent.
 
 ### 2026-10-30 — D33: queued CI releases and systemd file modes
 - Baseline: origin/main at aad1fd2, clean tree, fast gate ended "Hepsi geçti.".

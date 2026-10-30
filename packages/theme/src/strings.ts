@@ -35,6 +35,8 @@ export const strings = {
     boardWaiting: 'Tahta bekleniyor',
     offline: 'İnternet yok',
     shellOffline: 'Tahta şu an kapalı görünüyor. Tahtayı açıp tekrar dene.',
+    noAck: 'Tahta yanıt vermedi. Bağlantıyı kontrol edip tekrar dene.',
+    replaced: 'Kontrol başka bir cihaza geçti.',
   },
   badge: {
     connected: (name: string) => `${name} bağlı`,
