@@ -115,6 +115,16 @@ Violations found in Claude's audits become `D<n>` cards that revert the unreques
   `libraryId` is the canonical Context7 `/org/project` id. If Context7 is not available in the chat, `verified` says `Context7 not available in this ChatGPT session; checked <official URL> instead`. Never write an entry for something you did not look up.
 - The file holds **only the current change**: replace `verifiedAtUtc`, `scope`, `libraries` (at most 12) and `vendorSources` (at most 12) each time, never append; earlier evidence lives in git history. It is refreshed in the card's commit; no secrets, no personal data.
 
+### QUALITY CRAFT — how the agent builds what Claude designed (user decision 2026-10-30, part of the EXECUTION MANDATE)
+
+The user wants every product to look original, move beautifully and speak flawless Turkish, and every quality check to cover cosmetics and usability, not only security. Claude decides the design; the agent builds it with the same care and checks its own work. Nothing here gives design freedom: rules 6 and 9–10 still apply.
+
+1. **No generic AI look.** Never introduce on your own: purple/indigo/pink gradients, glowing blobs or orbs, glassmorphism cards, the "centred hero + two buttons + three icon cards" layout, emoji or icon-library icons as decoration, a default system/Inter font where the card names another, everything centred in identical white rounded cards. If a card's values seem to produce such a look or leave a visible detail open, write a finding or a proposal; do not "improve" it.
+2. **Motion and graphics exactly as specified.** Implement durations, easing, delays, sequences and frame budgets from the card literally; animate `transform`/`opacity` (or the canvas the card names) rather than layout properties; honour reduced motion exactly as the card says; remove every timer, listener and animation frame on teardown. Use only the libraries this project allows (§3 and D10: no animation, icon or UI libraries; motion is CSS/Canvas, assets only from `packages/assets`).
+3. **Turkish quality gate.** Copy every UI string character for character from the card into `packages/theme/src/strings.ts`. Before committing, reread each new or changed string for missing diacritics (ç ğ ı İ ö ş ü), apostrophes after proper nouns and abbreviations, `de/da`, `ki`, `mi` spelling, Turkish quotation marks and Turkish-locale casing and sorting (`tr-TR`). A doubt is a finding; never reword a string yourself.
+4. **Self-review before done.** After the gate passes and before ticking the card, check four lenses and write them as one short "Self-review" block (at most four lines) in the card's log entry: **cosmetics** (matches the card's values; loading, empty and error states built as specified), **usability** (the main task path works end to end, every action gives feedback, targets and focus as the card says), **Turkish** (item 3), **correctness and security** (tests, limits, errors handled). Anything wrong outside the card's files goes to "Claude için bulgular"; never fix outside the card.
+5. Cards that change what users see still end with `[~] visual check pending (Claude)`: Claude looks at the real screens at the next audit.
+
 ### REPORTING TO CLAUDE
 
 Claude is reached **only through files in this repository**; Claude reads them when the user says "TahtaPilot'u denetle". There is no other channel.
