@@ -171,6 +171,13 @@ func (s Source) Package(m Manifest) string {
 	return s.PackageBase + "/" + m.Deb
 }
 
+func (s Source) ReleaseManifest(tag string) (manifest, signature string, ok bool) {
+	if s.TagDir {
+		return s.PackageBase + "/" + tag + "/manifest.json", s.PackageBase + "/" + tag + "/manifest.json.sig", true
+	}
+	return "", "", false
+}
+
 // SourceURLs orders GitHub Releases before every configured server mirror.
 func SourceURLs(repo string, endpoints []*url.URL) ([]Source, error) {
 	if !repoPattern.MatchString(repo) {

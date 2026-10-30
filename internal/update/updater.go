@@ -280,6 +280,7 @@ func (u *Updater) checkRelease(ctx context.Context, key ed25519.PublicKey, insta
 			return nil
 		}
 
+		u.cachePrevious(ctx, key, installed)
 		pkg, err := u.downloadWithFallback(ctx, m, source, key)
 		if err != nil {
 			state.LastResult = "download-failed"
@@ -314,6 +315,37 @@ func (u *Updater) checkRelease(ctx context.Context, key ed25519.PublicKey, insta
 		state.LastResult = "installed"
 		u.prunePackages()
 		return nil
+	}
+}
+
+func (u *Updater) cachePrevious(ctx context.Context, key ed25519.PublicKey, installed string) {
+	if !versionPattern.MatchString(installed) {
+		return
+	}
+	previous := filepath.Join(u.CacheDir, "tahtapilot_"+installed+"_amd64.deb")
+	if _, err := os.Stat(previous); err == nil {
+		return
+	}
+	for _, source := range u.Sources {
+		manifest, signature, ok := source.ReleaseManifest("v" + installed)
+		if !ok {
+			continue
+		}
+		raw, err := u.fetchBytes(ctx, manifest, MaxManifestBytes)
+		if err != nil {
+			continue
+		}
+		sig, err := u.fetchBytes(ctx, signature, MaxSignatureBytes)
+		if err != nil {
+			continue
+		}
+		m, err := VerifyManifest(raw, sig, key)
+		if err != nil || m.Version != installed {
+			continue
+		}
+		if _, err := u.downloadPackage(ctx, source.Package(m), m); err == nil {
+			return
+		}
 	}
 }
 

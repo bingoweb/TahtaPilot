@@ -61,7 +61,7 @@
 - [x] **1.17** — Signed board updater, instant verified installation, cached-package rollback, daily dependencies, daemon status, systemd timer/path and guarded shell restart implemented. Go race, Linux vet, TypeScript/Cargo and full gate passed; field [~].
 - [x] **1.17b** — Authenticated release webhook, atomic update signal, notify-all long-poll wake-up and durable board trigger file implemented. Race, Linux vet and full gate passed; live field [~].
 - [x] **D28** — 1.17 follows its amended card: updater reads `/usr/lib/tahtapilot/board.env` first, `Dpkg::Options` confdef/confold on every `apt-get install`, stale `.deb.part` files pruned. Red/green tests, Go race, Linux vet and full gate passed.
-- [ ] **D29** — Before upgrading, the updater caches the signed package of the installed release so the first automatic upgrade can roll back too.
+- [x] **D29** — Before upgrading, the updater caches the signed package of the installed release so the first automatic upgrade can roll back too. Three red/green acceptance tests, Go race, Linux vet and full gate passed.
 - [ ] **1.13** — Packaging: one `.deb` with update tool, dependencies and theme. P-12 decided: Tauri SemVer build value, then `dpkg-deb` sets `Package`/`Version` (A.BBB).
 - [ ] **1.18** — Release pipeline: `tp-release`, continuous prereleases, `A.BBB` numbers, channels, server mirror.
 - [ ] **1.18b** — The public release page updates itself (latest version, release history from Claude's Turkish changelog).
@@ -125,6 +125,13 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-10-30 — D29: first-upgrade rollback cache
+- Added per-tag signed manifest URLs for GitHub sources and verified the installed version before caching its package.
+- The existing rollback path and new-version installation continue unchanged; missing or invalid previous releases do not block upgrades.
+- Three acceptance tests failed first, then passed with an HTTP fake covering signed archives, HTTP 404 and invalid signatures.
+- `go test -race -count=1 ./internal/update/`, Linux `go vet ./...` and the full gate passed (final line: `Hepsi geçti.`).
+- Added one architecture sentence and refreshed D29-only Context7 evidence.
 
 ### 2026-10-30 — D28: silent apt installs and stale partial pruning
 - Added the packaged default board environment before the optional local override in the updater service.

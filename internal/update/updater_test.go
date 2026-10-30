@@ -15,6 +15,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -162,6 +163,53 @@ func (f *updateFixture) serve(w http.ResponseWriter, r *http.Request) {
 	http.NotFound(w, r)
 }
 
+func (f *updateFixture) useGitHubArchive(t *testing.T, available, validSignature bool) *atomic.Int32 {
+	t.Helper()
+	var archiveRequests atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasPrefix(r.URL.Path, "/download/v0.022/") {
+			archiveRequests.Add(1)
+			if !available {
+				http.NotFound(w, r)
+				return
+			}
+			m := f.currentManifest()
+			m.Version = "0.022"
+			m.Codename = "Arya"
+			m.Tag = "v0.022"
+			m.Deb = "tahtapilot_0.022_amd64.deb"
+			raw, err := json.Marshal(m)
+			if err != nil {
+				f.t.Error(err)
+				return
+			}
+			switch r.URL.Path {
+			case "/download/v0.022/manifest.json":
+				_, _ = w.Write(raw)
+			case "/download/v0.022/manifest.json.sig":
+				sig := ed25519.Sign(f.priv, raw)
+				if !validSignature {
+					sig[0] ^= 1
+				}
+				_, _ = w.Write([]byte(base64.RawURLEncoding.EncodeToString(sig)))
+			case "/download/v0.022/tahtapilot_0.022_amd64.deb":
+				_, _ = w.Write(f.packageBytes)
+			default:
+				http.NotFound(w, r)
+			}
+			return
+		}
+		f.serve(w, r)
+	}))
+	t.Cleanup(server.Close)
+	f.updater.Client = server.Client()
+	f.updater.Sources = []Source{{
+		Manifest: server.URL + "/manifest.json", Signature: server.URL + "/manifest.json.sig",
+		PackageBase: server.URL + "/download", TagDir: true,
+	}}
+	return &archiveRequests
+}
+
 func (f *updateFixture) round() error { return f.updater.Round(context.Background()) }
 func (f *updateFixture) state() State {
 	f.t.Helper()
@@ -294,6 +342,58 @@ func TestUpdaterRejectsBadSha(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(f.updater.CacheDir, "tahtapilot_0.023_amd64.deb.part")); !os.IsNotExist(err) {
 		t.Fatalf("part kept after sha mismatch: %v", err)
+	}
+}
+
+func TestUpdaterCachesInstalledReleaseForRollback(t *testing.T) {
+	f := newUpdateFixture(t)
+	f.useGitHubArchive(t, true, true)
+	f.runner.serviceActive = false
+	if err := f.round(); err == nil {
+		t.Fatal("unhealthy update unexpectedly succeeded")
+	}
+	previous := filepath.Join(f.updater.CacheDir, "tahtapilot_0.022_amd64.deb")
+	b, err := os.ReadFile(previous)
+	if err != nil || string(b) != string(f.packageBytes) {
+		t.Fatalf("cached installed release: %q, %v", b, err)
+	}
+	wantRollback := "apt-get -o DPkg::Lock::Timeout=600 -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold -y --allow-downgrades install " + previous
+	rollback := false
+	for _, call := range f.runner.calls {
+		if call == wantRollback {
+			rollback = true
+		}
+	}
+	if !rollback || f.state().LastResult != "rollback" {
+		t.Fatalf("installed release not restored: %v, state=%+v", f.runner.calls, f.state())
+	}
+}
+
+func TestUpdaterInstallsWhenPreviousReleaseUnavailable(t *testing.T) {
+	f := newUpdateFixture(t)
+	archiveRequests := f.useGitHubArchive(t, false, false)
+	if err := f.round(); err != nil {
+		t.Fatal(err)
+	}
+	if archiveRequests.Load() == 0 || !f.installed() || f.state().LastResult != "installed" {
+		t.Fatalf("new release not installed after 404: requests=%d, calls=%v, state=%+v", archiveRequests.Load(), f.runner.calls, f.state())
+	}
+	if _, err := os.Stat(filepath.Join(f.updater.CacheDir, "tahtapilot_0.022_amd64.deb")); !os.IsNotExist(err) {
+		t.Fatalf("unavailable previous package cached: %v", err)
+	}
+}
+
+func TestUpdaterRejectsUnsignedPreviousRelease(t *testing.T) {
+	f := newUpdateFixture(t)
+	archiveRequests := f.useGitHubArchive(t, true, false)
+	if err := f.round(); err != nil {
+		t.Fatal(err)
+	}
+	if archiveRequests.Load() < 2 || !f.installed() || f.state().LastResult != "installed" {
+		t.Fatalf("new release not installed after invalid prior signature: requests=%d, calls=%v, state=%+v", archiveRequests.Load(), f.runner.calls, f.state())
+	}
+	if _, err := os.Stat(filepath.Join(f.updater.CacheDir, "tahtapilot_0.022_amd64.deb")); !os.IsNotExist(err) {
+		t.Fatalf("unsigned previous release cached: %v", err)
 	}
 }
 

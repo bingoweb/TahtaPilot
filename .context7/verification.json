@@ -1,16 +1,15 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-10-30T10:10:56Z",
-  "scope": "D28: updater apt conffile options, nil stdin, and regular-file cache pruning",
+  "verifiedAtUtc": "2026-10-30T10:19:59Z",
+  "scope": "D29: verify the installed release's signed manifest and cache its package before a newer upgrade",
   "libraries": [
     {
       "libraryId": "/golang/go",
-      "verified": "2026-10-30 D28: Context7 confirmed os.FileMode.IsRegular identifies regular files and Go append accepts slice expansion; Go os/exec documentation confirms a nil Cmd.Stdin reads from os.DevNull. https://pkg.go.dev/os#FileMode.IsRegular https://pkg.go.dev/os/exec#Cmd"
+      "verified": "2026-10-30 D29: Context7 verified Go crypto/ed25519.Sign and Verify for raw byte signatures and net/http/httptest.NewServer for controlled HTTP fixture requests. https://github.com/golang/go/blob/master/src/crypto/ed25519/ed25519.go https://github.com/golang/go/blob/master/src/net/http/httptest/example_test.go"
     }
   ],
   "vendorSources": [
-    "2026-10-30 D28: Debian documents passing --force-confdef and --force-confold through apt -o Dpkg::Options:: to avoid conffile questions https://www.debian.org/doc/manuals/debian-handbook/sect.package-meta-information.el.html",
-    "2026-10-30 D28: apt.conf documents -o list append syntax and Dpkg options https://manpages.debian.org/unstable/apt/apt.conf.5.en.html",
-    "2026-10-30 D28: Go Cmd.Stdin nil uses the null device https://pkg.go.dev/os/exec"
+    "2026-10-30 D29: Go Ed25519 API verifies signatures over exact message bytes https://github.com/golang/go/blob/master/src/crypto/ed25519/ed25519.go",
+    "2026-10-30 D29: Go httptest example demonstrates a local HTTP test server https://github.com/golang/go/blob/master/src/net/http/httptest/example_test.go"
   ]
 }
