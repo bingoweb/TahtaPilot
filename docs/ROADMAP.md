@@ -2838,6 +2838,7 @@ These rules apply to every card and are not repeated in the cards; if a card's o
 - **Design (2026-10-30):** visuals follow `docs/DESIGN.md` §7.1 and §7.3 (needs 1.21): `Paper` background; the header is the phone frame's top row — the board name in a `tp-chip` with the connection dot and text inside the chip, `SchoolMark` 42 px on the right (instead of 28 px on the left); tab bar and buttons as §7.3; `ack.ok` feedback is a red `MarkerLine` tick on the button for 900 ms (instead of `tp-check-draw`); `Credit width={140}` in the Tools tab's bottom row. Colours come only from the new tokens; the state illustrations stay.
 - **Split (2026-10-30, AGENTS.md point 8):** the agent implements this card without its `Design (2026-10-30)` line — behaviour, strings, structure and tests, with plain markup and existing styles; no new colours, fonts, shadows or motion. Claude adds the look afterwards in `[C] 1.11v`.
 - **Kanıt:** 2026-10-30: four red/green feedback acceptance tests and CloudLink board-name assertion; 34 phone tests, production phone build and full gate (`Hepsi geçti.`) passed. 320/390 px visual and overflow checks [~] pending Claude; 1.11v design remains Claude-owned.
+- **Kanıt (1.11v, Claude, 2026-10-31):** look per the Design line built on top of the agent's logic; phone tsc/tests and full gate passed; screenshots at 390 and 320 px checked.
 
 ### Step 1.12 — Stage interface (Faz 1 scope)
 - **Why:** On the board the teacher's tool is only the edge handle and its arc menu; scenes are read from 4 m (UX §1–2).

@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import type { BoardState, IntentType, TimerState } from '@tahtapilot/protocol'
 import { Icon, Illustration } from '@tahtapilot/assets/react'
-import { Credit, ScenePresenter, SchoolMark, remainingMs, useNow } from '@tahtapilot/scenes'
+import { Credit, MarkerLine, Paper, ScenePresenter, SchoolMark, remainingMs, useNow } from '@tahtapilot/scenes'
+import type { IconName } from '@tahtapilot/assets'
 import { strings, type ThemePack } from '@tahtapilot/theme'
 import type { BoardLink, LinkStatus } from './link/BoardLink.ts'
 import { ackMessage, showOfflineScreen } from './feedback.ts'
@@ -99,13 +100,11 @@ export function App({ link, theme }: { link: BoardLink; theme: ThemePack }) {
   }
 
   return (
+    <Paper>
     <main className="k-shell">
       <header className="k-header">
-        <div className="k-brand">
-          <SchoolMark theme={theme} size={28} />
-          <strong className="k-board-name" title={boardName}>{boardName}</strong>
-        </div>
-        <ConnectionPill status={status} />
+        <ConnectionChip status={status} boardName={boardName} />
+        <SchoolMark theme={theme} size={42} />
       </header>
 
       <section className="k-body">
@@ -121,29 +120,40 @@ export function App({ link, theme }: { link: BoardLink; theme: ThemePack }) {
       <nav className="k-tabs">
         {(['live', 'tools', 'bag'] as const).map((t) => (
           <button key={t} className={t === tab ? 'is-active' : ''} onClick={() => setTab(t)} disabled={t === 'bag'}>
-            {strings.tabs[t]}
+            <Icon name={TAB_ICONS[t]} size={24} />
+            <span>{strings.tabs[t]}</span>
           </button>
         ))}
       </nav>
     </main>
+    </Paper>
   )
 }
 
-function ConnectionPill({ status }: { status: LinkStatus }) {
-  if (status === 'demo') return <span className="k-pill k-pill--demo">{strings.phase.demoMode}</span>
+const TAB_ICONS: Record<Tab, IconName> = { live: 'tahta', tools: 'sayac', bag: 'canta' }
+
+/** 1.11v: an action icon that turns into the teacher's red tick for 900 ms after a confirmed ack. */
+function ActionIcon({ name, done, size = 24 }: { name: IconName; done: boolean; size?: number }) {
+  if (!done) return <Icon name={name} size={size} />
+  return <MarkerLine className="k-tick" d="M5 13 L10 18 L20 5" color="#C8302A" width={3.5} viewBox="0 0 24 24" w={size} h={size} />
+}
+
+function ConnectionChip({ status, boardName }: { status: LinkStatus; boardName: string }) {
+  if (status === 'demo') return <span className="tp-chip k-chip k-chip--demo">{strings.phase.demoMode}</span>
   const label = status === 'board-online' ? strings.connection.boardOnline
     : status === 'board-waiting' ? strings.connection.boardWaiting
     : status === 'connecting' ? strings.connection.connecting
     : status === 'standby' ? strings.connection.standby
     : strings.connection.offline
-  const icon = status === 'board-online' || status === 'board-waiting' ? 'bulut'
-    : status === 'connecting' ? 'yukleniyor'
-    : status === 'standby' ? 'telefon'
-    : 'cevrimdisi'
   return (
-    <span className={'k-pill k-pill--' + status}>
-      <Icon name={icon} size={18} className={status === 'connecting' ? 'tp-spin' : undefined} />
-      {label}
+    <span className={'tp-chip k-chip k-chip--' + status}>
+      {status === 'connecting'
+        ? <Icon name="yukleniyor" size={14} className="tp-spin" />
+        : <span className="k-chip__dot" aria-hidden="true" />}
+      <span className="k-chip__text">
+        <strong className="k-board-name" title={boardName}>{boardName}</strong>
+        <span className="k-chip__state">{label}</span>
+      </span>
     </span>
   )
 }
@@ -215,37 +225,32 @@ function LiveTab({ state, theme, now, status, offlineVisible, standbyReason, con
       )}
       <div className="k-controls">
         {state?.scene.kind === 'attention' && (
-          <button className="k-btn k-btn--primary tp-press" onClick={() => void send('lesson', 'attention.hide')}>
-            <Icon name={confirmed.has('lesson') ? 'onay' : 'dikkat'} size={24}
-              className={confirmed.has('lesson') ? 'tp-check-draw' : undefined} />
+          <button className="k-btn tp-btn tp-press" onClick={() => void send('lesson', 'attention.hide')}>
+            <ActionIcon name="dikkat" done={confirmed.has('lesson')} />
             {strings.tools.backToLesson}
           </button>
         )}
         {timer?.status === 'running' && (
-          <button className="k-btn tp-press" onClick={() => void send('pause', 'timer.pause')}>
-            <Icon name={confirmed.has('pause') ? 'onay' : 'duraklat'} size={24}
-              className={confirmed.has('pause') ? 'tp-check-draw' : undefined} />
+          <button className="k-btn tp-btn tp-btn--quiet tp-press" onClick={() => void send('pause', 'timer.pause')}>
+            <ActionIcon name="duraklat" done={confirmed.has('pause')} />
             {strings.tools.timerPause}
           </button>
         )}
         {timer?.status === 'paused' && (
-          <button className="k-btn tp-press" onClick={() => void send('resume', 'timer.resume')}>
-            <Icon name={confirmed.has('resume') ? 'onay' : 'devam'} size={24}
-              className={confirmed.has('resume') ? 'tp-check-draw' : undefined} />
+          <button className="k-btn tp-btn tp-btn--quiet tp-press" onClick={() => void send('resume', 'timer.resume')}>
+            <ActionIcon name="devam" done={confirmed.has('resume')} />
             {strings.tools.timerResume}
           </button>
         )}
         {timer && timer.status !== 'done' && (
-          <button className="k-btn tp-press" onClick={() => void send('add-minute', 'timer.adjust', { deltaMs: 60_000 })}>
-            <Icon name={confirmed.has('add-minute') ? 'onay' : 'arti-dakika'} size={24}
-              className={confirmed.has('add-minute') ? 'tp-check-draw' : undefined} />
+          <button className="k-btn tp-btn tp-btn--quiet tp-press" onClick={() => void send('add-minute', 'timer.adjust', { deltaMs: 60_000 })}>
+            <ActionIcon name="arti-dakika" done={confirmed.has('add-minute')} />
             {strings.tools.timerAddMinute}
           </button>
         )}
         {timer && (
-          <button className="k-btn tp-press" onClick={() => void send('clear', 'timer.clear')}>
-            <Icon name={confirmed.has('clear') ? 'onay' : 'kapat'} size={24}
-              className={confirmed.has('clear') ? 'tp-check-draw' : undefined} />
+          <button className="k-btn tp-btn tp-btn--quiet tp-press" onClick={() => void send('clear', 'timer.clear')}>
+            <ActionIcon name="kapat" done={confirmed.has('clear')} />
             {strings.tools.timerClear}
           </button>
         )}
@@ -259,22 +264,20 @@ function ToolsTab({ confirmed, send }: { confirmed: ReadonlySet<string>; send: S
     <div className="k-tools">
       <div className="k-grid">
         <button className="k-tool tp-press" onClick={() => void send('attention', 'attention.show')}>
-          <Icon name={confirmed.has('attention') ? 'onay' : 'dikkat'} size={28}
-            className={confirmed.has('attention') ? 'tp-check-draw' : undefined} />
+          <ActionIcon name="dikkat" done={confirmed.has('attention')} size={28} />
           <strong>{strings.tools.attention}</strong>
           <span>{strings.tools.attentionHint}</span>
         </button>
         {[1, 3, 5, 10].map((m) => (
           <button key={m} className="k-tool tp-press"
             onClick={() => void send('timer-' + m, 'timer.start', { durationMs: m * 60_000 })}>
-            <Icon name={confirmed.has('timer-' + m) ? 'onay' : 'sayac'} size={28}
-              className={confirmed.has('timer-' + m) ? 'tp-check-draw' : undefined} />
+            <ActionIcon name="sayac" done={confirmed.has('timer-' + m)} size={28} />
             <strong>{strings.tools.timerQuick(m)}</strong>
             <span>{strings.tools.timer}</span>
           </button>
         ))}
       </div>
-      <div className="k-tools-credit"><Credit width={200} /></div>
+      <div className="k-tools-credit"><Credit width={140} /></div>
     </div>
   )
 }

@@ -83,7 +83,7 @@
 - [x] **1.7b** — Daemon-to-stage QR invitation request and owner persistence: signed bounded invite response, one-shot IPC delivery, atomic 0600 owner file, paired welcome and typed Sahne frames. Red/green acceptance, Go race, Linux vet, TypeScript, Vitest and full gate passed. **[~] Actual ETAP 23 flow pending after QR and approval cards.**
 - [x] **1.11** — Phone Live and Tools logic, safe ACK feedback, timed offline states and board-name header with plain existing styles; four red/green feedback tests, 34 phone tests, production build and full gate passed. **[~] Visual check pending (Claude, 320/390 px).**
 - [x] **1.12** — Stage handle, ordered tool menu, QR access, disconnect/forget confirmations and timer-ring scene logic; four red/green tests, stage production build and full gate passed. **[~] Visual review and real ETAP 23 readability pending (Claude/user).**
-- [C] **1.11v** — Claude: phone interface look (1.11 Design line, DESIGN.md §7.1, §7.3).
+- [x] **1.11v** — (Claude) Phone app look: notebook page, board-name chip with connection dot, notebook tab bar, sticker buttons and tool tiles, red tick feedback, credit row. tsc, 35 phone tests and full gate passed; 390/320 px checked. The preview scene itself is restyled in 1.12v.
 - [C] **1.12v** — Claude: stage interface look (1.12 Design line, DESIGN.md §7.4, §7.7, §7.9).
 - [x] **2.1** — Content scene, incoming progress/failure state, content intents and daemon-only notification contract; red/green tests, cross-language fixtures and full gate passed.
 - [x] **2.2** — Server spool: 5-minute upload tickets, SHA-256/type checks, 8-hour retention, deduplication, signed ranged downloads, quota/error tests, Go race, Linux vet and full gate passed.
@@ -166,6 +166,11 @@
 
 ## Günlük
 
+### 2026-10-31 — 1.11v (Claude): phone app in the notebook design
+- `App.tsx` markup only: `Paper` root, `ConnectionChip` (board name, state text, green/amber/grey dot, `tp-spin` while connecting), `SchoolMark` 42 px, tab icons (`tahta`, `sayac`, `canta`), `ActionIcon` swaps the icon for a red `MarkerLine` tick while an ack is confirmed (same 900 ms timer as before), buttons use `tp-btn`/`tp-btn--quiet`, credit 140 px.
+- `app.css` app section rewritten from DESIGN.md §7.1/§7.3; logic, timers and tests untouched.
+- Visual check (Chromium, demo link): live idle, tools, tick feedback, running timer, attention at 390×844 and 320×640; no horizontal overflow.
+- Filled gaps: the attention tool tile is yellow (main action); preview framed as a small white board (`--tp-frame` border).
 ### 2026-10-31 — 2.4: Stage content and vault lookup
 - Added restricted Rust vault lookup with valid material IDs, fixed extension precedence and three passing tests; Tauri asset protocol exposes only the configured vault directory.
 - Implemented PDF/image/video/audio content and touch controls, PDF page counts, zoom pan and five-second incoming notices; phone preview shows only media icons and status.
