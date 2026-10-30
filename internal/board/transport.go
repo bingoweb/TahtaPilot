@@ -58,6 +58,7 @@ type LongPoll struct {
 	Client    *http.Client
 	Now       func() time.Time
 	Log       *slog.Logger
+	Signal    *updateSignalWriter
 
 	recv      sync.Mutex // serialises Receive; Send never takes it
 	mu        sync.Mutex // guards the fields below; never held during a network request
@@ -238,10 +239,13 @@ func (l *LongPoll) Receive(ctx context.Context) ([]protocol.Envelope, error) {
 	}
 	var response protocol.PollResponse
 	if err := dec.Decode(&response); err != nil || dec.Decode(new(any)) != io.EOF ||
-		len(response.Envelopes) > protocol.MaxPollEnvelopes || response.Cursor < cursor ||
+		len(response.Envelopes) > protocol.MaxPollEnvelopes || response.Cursor < cursor || response.Update < 0 ||
 		response.Cursor > protocol.MaxCursor ||
 		(len(response.Envelopes) > 0 && response.Cursor == cursor) {
 		return nil, l.failed(ctx, u, ErrPollStatus)
+	}
+	if response.Update != 0 {
+		l.Signal.Notify(response.Update)
 	}
 	envs := make([]protocol.Envelope, 0, len(response.Envelopes))
 	for i, raw := range response.Envelopes {

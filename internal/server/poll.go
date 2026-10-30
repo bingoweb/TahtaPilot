@@ -59,6 +59,7 @@ func (s *Server) handlePoll(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "internal"})
 		return
 	}
+	resp.Update = s.updateSignal.Load()
 	body, err := json.Marshal(resp)
 
 	if err != nil {

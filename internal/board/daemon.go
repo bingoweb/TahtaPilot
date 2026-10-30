@@ -95,7 +95,8 @@ func (d *Daemon) Run(parent context.Context) (runErr error) {
 		return err
 	}
 	carrier := &LongPoll{Endpoints: endpoints, Identity: id, BoardID: enrolled.BoardID,
-		ServerKey: serverKey, StateDir: d.Cfg.StateDir, Log: d.Log}
+		ServerKey: serverKey, StateDir: d.Cfg.StateDir, Log: d.Log,
+		Signal: newUpdateSignalWriter(updateSignalPath(d.Cfg.StateDir, d.Cfg.Dev), d.Log)}
 	linkDone := make(chan struct{})
 	go func() {
 		defer close(linkDone)

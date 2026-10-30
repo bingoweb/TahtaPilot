@@ -59,7 +59,7 @@
 - [x] **D26** — The commit audit now recognizes "yapay zekâ" using Unicode-aware boundaries; four-case acceptance and full gate passed.
 - [x] **D27** — End-to-end intent test skips repeated `welcome` frames while preserving intent/origin/ID checks; 20 race repetitions and full gate passed.
 - [x] **1.17** — Signed board updater, instant verified installation, cached-package rollback, daily dependencies, daemon status, systemd timer/path and guarded shell restart implemented. Go race, Linux vet, TypeScript/Cargo and full gate passed; field [~].
-- [ ] **1.17b** — Instant update signal: GitHub webhook → server → long-poll `update` field → board starts its update round within seconds (ADR 0012).
+- [x] **1.17b** — Authenticated release webhook, atomic update signal, notify-all long-poll wake-up and durable board trigger file implemented. Race, Linux vet and full gate passed; live field [~].
 - [ ] **1.13** — Packaging: one `.deb` with update tool, dependencies and theme.
 - [ ] **1.18** — Release pipeline: `tp-release`, continuous prereleases, `A.BBB` numbers, channels, server mirror.
 - [ ] **1.18b** — The public release page updates itself (latest version, release history from Claude's Turkish changelog).
@@ -95,6 +95,7 @@
 
 - [ ] **1.18 GitHub** — Herkese açık `bingoweb/tahtapilot-releases` **açıldı** (2026-10-29). Kalan, 1.18 kodlanınca Claude'un vereceği adımlarla: (1) `TP_RELEASES_TOKEN` — yalnız `tahtapilot-releases`'e *Contents: write* ince ayarlı jeton, TahtaPilot deposuna Actions sırrı; (2) `TP_RELEASE_SIGNING_KEY` — Claude'un üreteceği özel anahtar, Actions sırrı (yedeğini sakla); (3) `TP_GITHUB_STATUS_TOKEN` — yalnız TahtaPilot'a *Commit statuses: write* jetonu, sunucu ortamına (1.19). ADR 0009–0010.
 - [x] **1.17b webhook** — 2026-10-30, with the user's permission: Claude created the GitHub webhook (Releases event → `/v1/update/hook`) and added `TP_UPDATE_HOOK_SECRET` to `/etc/tahtapilot/server.env` (root:tahtapilot 0640, backup `server.env.bak-hook`, value checked by hash, server not restarted). The value is kept in `C:\Users\tayla\.tahtapilot\update-hook-secret.txt`. It takes effect when the 1.17b server is deployed.
+- [~] **1.17b field** — After deployment of the 1.17b server and installation of the 1.13 board package, publish a signed GitHub release and verify that the classroom board starts the update round within 10 seconds (journal). Requires a real ETAP board; Claude or user completes this check.
 - [ ] **1.20 VPS** — Sunucu güncelleme aracının bir kerelik kurulumu (`infra/vps/README.md`); kullanıcı ya da kullanıcı izniyle Claude.
 - [ ] **Sınıf tahtası** — 1.13 paketi kurulduktan sonra sınıf tahtası açık ve öğretmen oturumu açık bırakılır; her yeni sürüm bütün tahtalarla aynı anda gelir (test kanalı yok, ADR 0012).
 
@@ -121,6 +122,14 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-10-30 — 1.17b: authenticated GitHub release wake-up
+- Baseline `node scripts/check.mjs --fast` passed. Red-first `go test` initially failed for missing webhook configuration, update signal and board signal writer. The acceptance tests now cover disabled hooks, missing/wrong/uppercase signatures, ping, valid published releases waking a held signed poll in under one second, ignored actions/tags, per-IP rate limit, secret-safe logs and the 1 MiB body bound.
+- `TP_UPDATE_HOOK_SECRET` remains optional and requires at least 32 characters when set. The webhook checks the exact raw body with HMAC-SHA256 and `hmac.Equal` before reading event metadata; accepted tags are `vA.BBB` with actions `published`, `released` or `edited` only. A signal uses a monotonic atomic int64 and wakes all current poll waiters without a database write.
+- Signed board poll responses carry the new `update` int64. After Ed25519 verification and strict JSON decoding, the daemon writes only changed nonzero decimal values to `/run/tahtapilot/update-now` using `WriteFileAtomic` (0644). Write errors are logged once per value and never interrupt polling. The existing updater's systemd path/timer handles the actual signed release check.
+- Supporting systemd change: `packaging/debian/tahtapilotd.service` already specified `RuntimeDirectory=tahtapilot` and lacked `RuntimeDirectoryPreserve=yes`; the latter was added to keep the update signal across daemon restarts. No external deployment or secret was modified.
+- The targeted Go acceptance tests passed; `go test -race -count=1 ./internal/server/ ./internal/board/ ./internal/config/` passed; Linux `GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go vet ./...` passed. The final full `node scripts/check.mjs` passed all eight checks with the last line `Hepsi geçti.`
+- [~] Live GitHub release to board update within ten seconds awaits server deployment and 1.13 .deb installation, recorded in the User queue. Next card: 1.13.
 
 ### 2026-10-30 — Claude: silent updates without any password (user decision)
 - User: updates must be fully automatic and silent, never ask for the root/administrator password, and restart the app automatically when needed. The design already does this (root systemd service, postinst restarts the daemon, the shell restarts itself on a new version); one gap fixed before coding: a package file under `/etc` could become a configuration file and stop an unattended upgrade with a question. 1.13 moves package defaults to `/usr/lib/tahtapilot/board.env` and the smoke test proves a silent upgrade; 1.17 adds `--force-confdef/--force-confold` and stdin `/dev/null`.

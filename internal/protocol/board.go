@@ -22,6 +22,7 @@ const (
 type PollResponse struct {
 	Cursor    int64             `json:"cursor"`
 	Envelopes []json.RawMessage `json:"envelopes"`
+	Update    int64             `json:"update,omitempty"`
 }
 
 type EventsRequest struct {

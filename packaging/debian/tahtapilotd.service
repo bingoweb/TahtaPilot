@@ -14,6 +14,7 @@ StateDirectory=tahtapilot
 StateDirectoryMode=0750
 RuntimeDirectory=tahtapilot
 RuntimeDirectoryMode=0755
+RuntimeDirectoryPreserve=yes
 NoNewPrivileges=true
 PrivateTmp=true
 ProtectSystem=strict

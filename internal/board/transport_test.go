@@ -85,6 +85,24 @@ func jsonPoll(t *testing.T, cursor int64, envs ...protocol.Envelope) []byte {
 	return data
 }
 
+func TestPollAcceptsUpdateField(t *testing.T) {
+	key, _ := identity.Generate(time.Now())
+	ts := fakeLongPollServer(t, key, func(*http.Request) (int, []byte, bool) {
+		return 200, []byte(`{"cursor":0,"envelopes":[],"update":777}`), true
+	})
+	defer ts.Close()
+	l := newFakePoll(t, key, ts)
+	path := filepath.Join(t.TempDir(), "update-now")
+	l.Signal = newUpdateSignalWriter(path, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	if messages, err := l.Receive(context.Background()); err != nil || len(messages) != 0 {
+		t.Fatalf("signed update poll failed: %v, messages=%v", err, messages)
+	}
+	b, err := os.ReadFile(path)
+	if err != nil || string(b) != "777" {
+		t.Fatalf("update file = %q, err=%v", b, err)
+	}
+}
+
 func TestLongPollCursorPersistsBeforeNextReceive(t *testing.T) {
 	key, _ := identity.Generate(time.Now())
 	var requests atomic.Int32

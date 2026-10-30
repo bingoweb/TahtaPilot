@@ -15,6 +15,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 )
 
 // Getenv abstracts os.Getenv for tests.
@@ -22,14 +23,15 @@ type Getenv func(string) string
 
 // Server is the cloud control server configuration.
 type Server struct {
-	Listen         string        // TP_LISTEN
-	PublicURL      string        // TP_PUBLIC_URL
-	DBPath         string        // TP_DB
-	PollHold       time.Duration // TP_POLL_HOLD
-	WebDir         string        // TP_WEB_DIR: built apps/kumanda (optional)
-	ActivationCode string        // TP_ACTIVATION_CODE: used in code enrollment mode
-	EnrollmentMode string        // TP_ENROLLMENT_MODE: code (default) or open
-	MaxBoards      int           // TP_MAX_BOARDS: maximum total enrolled boards
+	Listen           string        // TP_LISTEN
+	PublicURL        string        // TP_PUBLIC_URL
+	DBPath           string        // TP_DB
+	PollHold         time.Duration // TP_POLL_HOLD
+	WebDir           string        // TP_WEB_DIR: built apps/kumanda (optional)
+	ActivationCode   string        // TP_ACTIVATION_CODE: used in code enrollment mode
+	EnrollmentMode   string        // TP_ENROLLMENT_MODE: code (default) or open
+	MaxBoards        int           // TP_MAX_BOARDS: maximum total enrolled boards
+	UpdateHookSecret string        // TP_UPDATE_HOOK_SECRET: optional GitHub release HMAC secret
 }
 
 // Board is the board daemon configuration.
@@ -67,15 +69,20 @@ func LoadServer(get Getenv) (Server, error) {
 	if err != nil || maxBoards < 1 || maxBoards > 100000 {
 		return Server{}, fmt.Errorf("TP_MAX_BOARDS must be between 1 and 100000")
 	}
+	hookSecret := get("TP_UPDATE_HOOK_SECRET")
+	if hookSecret != "" && utf8.RuneCountInString(hookSecret) < 32 {
+		return Server{}, errors.New("TP_UPDATE_HOOK_SECRET must have at least 32 characters")
+	}
 	cfg := Server{
-		Listen:         valueOr(get, "TP_LISTEN", "127.0.0.1:8080"),
-		PublicURL:      valueOr(get, "TP_PUBLIC_URL", "http://127.0.0.1:8080"),
-		DBPath:         valueOr(get, "TP_DB", filepath.Join("var", "server.db")),
-		PollHold:       hold,
-		WebDir:         valueOr(get, "TP_WEB_DIR", ""),
-		ActivationCode: valueOr(get, "TP_ACTIVATION_CODE", ""),
-		EnrollmentMode: mode,
-		MaxBoards:      maxBoards,
+		Listen:           valueOr(get, "TP_LISTEN", "127.0.0.1:8080"),
+		PublicURL:        valueOr(get, "TP_PUBLIC_URL", "http://127.0.0.1:8080"),
+		DBPath:           valueOr(get, "TP_DB", filepath.Join("var", "server.db")),
+		PollHold:         hold,
+		WebDir:           valueOr(get, "TP_WEB_DIR", ""),
+		ActivationCode:   valueOr(get, "TP_ACTIVATION_CODE", ""),
+		EnrollmentMode:   mode,
+		MaxBoards:        maxBoards,
+		UpdateHookSecret: hookSecret,
 	}
 	host, _, err := net.SplitHostPort(cfg.Listen)
 	if err != nil {

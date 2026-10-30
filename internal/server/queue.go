@@ -50,6 +50,16 @@ func (h *pollHub) notify(board string) {
 	}
 }
 
+// notifyAll wakes every pending board poll after a signed release arrives.
+func (h *pollHub) notifyAll() {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	for board, ch := range h.waiters {
+		close(ch)
+		delete(h.waiters, board)
+	}
+}
+
 // eventSink receives ack/state envelopes from boards. Adım 1.10 replaces the
 // discard sink with the controller fan-out.
 type eventSink interface {

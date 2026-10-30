@@ -1,24 +1,16 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-10-30T06:30:29Z",
-  "scope": "1.17: Ed25519 signed board release verification, Vite build version and Tauri shell restart",
+  "verifiedAtUtc": "2026-10-30T06:52:25Z",
+  "scope": "1.17b: authenticated GitHub release webhook, atomic signed long-poll wake-up and bounded request body",
   "libraries": [
     {
       "libraryId": "/golang/go",
-      "verified": "2026-10-30 1.17: Context7 verified Go crypto/ed25519 Verify over raw bytes and os/exec CommandContext process invocation. https://github.com/golang/go/blob/master/src/crypto/ed25519/ed25519.go and https://github.com/golang/go/blob/master/src/os/exec/exec_test.go"
-    },
-    {
-      "libraryId": "/tauri-apps/tauri",
-      "verified": "2026-10-30 1.17: Context7 verified Tauri AppHandle.restart and invoke_handler registration for a Rust command used by the stage. https://github.com/tauri-apps/tauri/blob/dev/crates/tauri/src/app.rs and https://github.com/tauri-apps/tauri/blob/dev/crates/tauri-macros/src/lib.rs"
-    },
-    {
-      "libraryId": "/vitejs/vite",
-      "verified": "2026-10-30 1.17: Context7 verified using define to expose one selected build-time version variable without exposing other environment variables. https://github.com/vitejs/vite/blob/main/docs/config/shared-options.md"
+      "verified": "2026-10-30 1.17b: Context7 verified crypto/hmac.Equal constant-time MAC comparison, net/http.MaxBytesReader with MaxBytesError for request body limits, and sync/atomic.Int64.CompareAndSwap for monotone concurrent signals. https://github.com/golang/go/blob/master/src/crypto/hmac/hmac.go, https://github.com/golang/go/blob/master/src/net/http/request.go and https://github.com/golang/go/blob/master/src/sync/atomic/type.go"
     }
   ],
   "vendorSources": [
-    "2026-10-30 1.17: Go Ed25519 verification https://github.com/golang/go/blob/master/src/crypto/ed25519/ed25519.go",
-    "2026-10-30 1.17: Tauri AppHandle restart https://github.com/tauri-apps/tauri/blob/dev/crates/tauri/src/app.rs",
-    "2026-10-30 1.17: Vite define build-time configuration https://github.com/vitejs/vite/blob/main/docs/config/shared-options.md"
+    "2026-10-30 1.17b: Go constant-time HMAC comparison https://github.com/golang/go/blob/master/src/crypto/hmac/hmac.go",
+    "2026-10-30 1.17b: Go HTTP request body limit https://github.com/golang/go/blob/master/src/net/http/request.go",
+    "2026-10-30 1.17b: Go atomic monotone value https://github.com/golang/go/blob/master/src/sync/atomic/type.go"
   ]
 }

@@ -52,6 +52,23 @@ func TestPollHoldBounds(t *testing.T) {
 	}
 }
 
+func TestUpdateHookSecretLength(t *testing.T) {
+	cfg, err := LoadServer(env(nil))
+	if err != nil || cfg.UpdateHookSecret != "" {
+		t.Fatalf("disabled hook config: %+v, err=%v", cfg, err)
+	}
+	for _, invalid := range []string{"x", "0123456789012345678901234567890"} {
+		if _, err := LoadServer(env(map[string]string{"TP_UPDATE_HOOK_SECRET": invalid})); err == nil {
+			t.Fatal("accepted short update hook secret")
+		}
+	}
+	value := "test-only-secret-that-is-long-enough"
+	cfg, err = LoadServer(env(map[string]string{"TP_UPDATE_HOOK_SECRET": value}))
+	if err != nil || cfg.UpdateHookSecret != value {
+		t.Fatal("valid update hook secret not preserved")
+	}
+}
+
 func TestBoardDefaults(t *testing.T) {
 	cfg, err := LoadBoard(env(map[string]string{"STATE_DIRECTORY": "/var/lib/tahtapilot", "TP_SERVER_PUBKEY": configTestServerKey}))
 	if err != nil {
