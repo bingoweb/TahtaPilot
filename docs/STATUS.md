@@ -122,6 +122,9 @@
 
 ## Günlük
 
+### 2026-10-30 — Claude: silent updates without any password (user decision)
+- User: updates must be fully automatic and silent, never ask for the root/administrator password, and restart the app automatically when needed. The design already does this (root systemd service, postinst restarts the daemon, the shell restarts itself on a new version); one gap fixed before coding: a package file under `/etc` could become a configuration file and stop an unattended upgrade with a question. 1.13 moves package defaults to `/usr/lib/tahtapilot/board.env` and the smoke test proves a silent upgrade; 1.17 adds `--force-confdef/--force-confold` and stdin `/dev/null`.
+
 ### 2026-10-30 — 1.17: signed board updates with health checks and rollback
 - Red-first Go manifest acceptance failed with undefined Manifest and VerifyManifest. Ed25519 verification of raw JSON now precedes strict parsing; version/codename/tag/commit/package/SHA-256/size/rollout/date rules, stable FNV bucket, and ordered GitHub-plus-mirror URLs pass targeted tests.
 - The new root oneshot tool checks a signed manifest on every round, uses one HTTP client and a 30-minute context, retries during the three-minute signal window, resumes .deb downloads using Range, enforces size and SHA-256, and retains at most two successful packages. Failed packages are not retained (red-first rollback-cache test, then green).
