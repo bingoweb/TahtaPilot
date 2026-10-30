@@ -15,6 +15,8 @@ export interface BoardLink {
   subscribe(onState: (state: BoardState) => void, onStatus: (status: LinkStatus) => void): () => void
   /** Estimated board clock minus local clock, ms (used by useNow). */
   clockOffsetMs(): number
+  /** Name from the server's ready frame, if available. */
+  boardName?(): string | null
   onReplaced?(cb: () => void): void
   onEnded?(cb: () => void): void
   onForgotten?(cb: () => void): void

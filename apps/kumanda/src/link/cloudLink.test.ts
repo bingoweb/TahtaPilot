@@ -113,6 +113,7 @@ describe('CloudLink', () => {
       t: 'auth', devicePublicKey: 'public-key', signature: 'signed-nonce',
     })
     expect(link.clockOffsetMs()).toBe(1000)
+    expect(link.boardName()).toBe('Board')
   })
 
   it('resends unacked intents with the same id after reconnect', async () => {

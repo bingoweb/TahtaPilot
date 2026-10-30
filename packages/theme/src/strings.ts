@@ -33,10 +33,19 @@ export const strings = {
   connection: {
     boardOnline: 'Tahta bağlı',
     boardWaiting: 'Tahta bekleniyor',
+    connecting: 'Bağlanıyor…',
+    standby: 'Beklemede',
     offline: 'İnternet yok',
+    offlineHint: 'Telefonun internetini kontrol et; bağlanınca kendiliğinden devam eder.',
     shellOffline: 'Tahta şu an kapalı görünüyor. Tahtayı açıp tekrar dene.',
     noAck: 'Tahta yanıt vermedi. Bağlantıyı kontrol edip tekrar dene.',
     replaced: 'Kontrol başka bir cihaza geçti.',
+    endedByBoard: 'Bağlantı tahtadan kesildi. Bir düğmeye dokunduğunda yeniden bağlanır.',
+  },
+  errors: {
+    forbidden: 'Bu işlem buradan yapılamaz.',
+    rateLimited: 'Biraz yavaşla, bir saniye sonra tekrar dene.',
+    generic: 'İşlem tamamlanamadı. Tekrar dene.',
   },
   pairing: {
     forgotten: 'Bu telefon artık tanınmıyor. Tahtada “Telefonla bağlan”a dokun ve kodu yeniden okut.',

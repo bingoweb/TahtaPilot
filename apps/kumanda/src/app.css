@@ -9,26 +9,46 @@ body {
 
 .k-shell {
   height: 100%;
+  width: 100%;
+  min-width: 0;
+  overflow-x: clip;
   display: grid;
-  grid-template-rows: auto 1fr auto;
+  grid-template-rows: auto minmax(0, 1fr) auto;
   padding: env(safe-area-inset-top) 16px env(safe-area-inset-bottom);
 }
-.k-header { display: flex; align-items: center; justify-content: space-between; padding: 12px 0; }
-.k-brand { display: flex; align-items: center; gap: 10px; }
-.k-mark {
-  display: grid; place-items: center; width: 32px; height: 32px; border-radius: 10px;
-  background: var(--tp-accent); color: var(--tp-accent-ink); font-weight: 700; font-size: 13px;
+.k-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; padding: 12px 0; }
+.k-brand { display: flex; align-items: center; gap: 10px; flex: 1 1 auto; min-width: 0; }
+.k-brand .tp-school-mark { flex: none; }
+.k-board-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.k-pill {
+  display: inline-flex; align-items: center; gap: 4px; flex: none;
+  white-space: nowrap; font-size: 12px; padding: 4px 10px;
+  border-radius: 999px; border: 1px solid var(--tp-line); color: var(--tp-ink-muted);
 }
-.k-pill { font-size: 12px; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--tp-line); color: var(--tp-ink-muted); }
 .k-pill--board-online { color: var(--tp-good); border-color: var(--tp-good); }
 .k-pill--board-waiting { color: var(--tp-warn); border-color: var(--tp-warn); }
 .k-pill--demo { color: var(--tp-warn); border-color: var(--tp-warn); }
 
 /* docs/UX.md §3: primary controls in the bottom 40% of the screen */
-.k-body { display: flex; flex-direction: column; justify-content: flex-end; gap: 16px; padding-bottom: 12px; overflow: auto; }
-.k-preview { aspect-ratio: 16 / 9; width: 100%; }
-.k-controls { display: flex; flex-wrap: wrap; gap: 8px; }
-.k-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.k-body {
+  display: flex; flex-direction: column; gap: 16px; min-width: 0; min-height: 0;
+  padding-bottom: 12px; overflow-x: hidden; overflow-y: auto;
+}
+.k-live { display: flex; flex: 1 1 auto; min-height: 0; min-width: 0; flex-direction: column; gap: 16px; }
+.k-preview-row { display: flex; align-items: center; gap: 8px; min-width: 0; width: 100%; }
+.k-preview { aspect-ratio: 16 / 9; flex: 1 1 auto; min-width: 0; }
+.k-timer-finished { display: flex; flex: 0 0 96px; flex-direction: column; align-items: center; text-align: center; }
+.k-timer-finished .tp-illustration { max-width: 96px; }
+.k-timer-ring { position: relative; width: calc(var(--tp-touch-phone) * 2); align-self: center; }
+.k-timer-ring .tp-ring { display: block; width: 100%; }
+.k-timer-remaining { position: absolute; inset: 0; display: grid; place-items: center; }
+.k-standby { margin: 0; }
+.k-state-screen { display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; min-width: 0; }
+.k-state-screen p { margin: 0; }
+.k-controls { display: flex; flex: 0 0 40%; flex-wrap: wrap; align-content: flex-end; align-items: flex-end; gap: 8px; overflow-y: auto; }
+.k-tools { display: flex; flex: 1 1 auto; flex-direction: column; gap: 16px; min-width: 0; }
+.k-tools-credit { margin-top: auto; align-self: center; max-width: 100%; }
+.k-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; min-width: 0; }
 
 .k-btn, .k-tool, .k-tabs button {
   min-height: var(--tp-touch-phone);
@@ -40,17 +60,18 @@ body {
   transition: transform var(--tp-motion) ease-out, background var(--tp-motion);
 }
 .k-btn:active, .k-tool:active { transform: scale(0.97); background: color-mix(in srgb, var(--tp-ink) 14%, transparent); }
-.k-btn { padding: 0 18px; }
+.k-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; max-width: 100%; padding: 0 18px; }
 .k-btn--primary { background: var(--tp-accent); color: var(--tp-accent-ink); border-color: transparent; }
-.k-tool { display: grid; gap: 4px; padding: 16px; text-align: left; min-height: 96px; align-content: end; }
+.k-tool { display: grid; min-width: 0; gap: 4px; padding: 16px; text-align: left; min-height: 96px; align-content: end; }
 .k-tool span { font-size: 13px; color: var(--tp-ink-muted); }
 
-.k-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 8px 0 12px; }
+.k-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; min-width: 0; padding: 8px 0 12px; }
+.k-tabs button { min-width: 0; width: 100%; padding-inline: 4px; }
 .k-tabs button.is-active { background: var(--tp-accent); color: var(--tp-accent-ink); border-color: transparent; }
 .k-tabs button:disabled { opacity: 0.4; }
 
 .k-placeholder { color: var(--tp-ink-muted); text-align: center; }
-.k-error { color: var(--tp-danger); margin: 0; }
+.k-error { display: flex; align-items: center; gap: 8px; min-width: 0; color: var(--tp-danger); margin: 0; }
 
 /* Pairing (1.8f, docs/DESIGN.md §7.1–§7.2): the teacher's notebook page. */
 #root > .tp-paper { min-height: 100%; }

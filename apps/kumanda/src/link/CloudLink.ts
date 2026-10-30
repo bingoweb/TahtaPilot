@@ -92,6 +92,7 @@ export class CloudLink implements BoardLink {
   private online = false
   private ready = false
   private clockOffset = 0
+  private currentBoardName: string | null = null
   private backoffAttempt = 0
   private reconnectTimer: ReturnType<typeof setTimeout> | undefined
   private heartbeat: ReturnType<typeof setInterval> | undefined
@@ -121,6 +122,10 @@ export class CloudLink implements BoardLink {
 
   clockOffsetMs(): number {
     return this.clockOffset
+  }
+
+  boardName(): string | null {
+    return this.currentBoardName
   }
 
   onReplaced(cb: () => void): void {
@@ -221,6 +226,7 @@ export class CloudLink implements BoardLink {
       return
     }
     if (frame.t === 'ready') {
+      this.currentBoardName = typeof frame.boardName === 'string' && frame.boardName !== '' ? frame.boardName : null
       this.ready = true
       this.backoffAttempt = 0
       this.changeStatus(this.online ? 'board-online' : 'board-waiting')

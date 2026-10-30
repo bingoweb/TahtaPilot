@@ -1,15 +1,15 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-10-30T18:50:00Z",
-  "scope": "1.19: Go command contexts and SQL transactions; GitHub commit status API",
+  "verifiedAtUtc": "2026-10-30T19:36:37Z",
+  "scope": "1.11: React effect cleanup for phone feedback and connectivity status",
   "libraries": [
     {
-      "libraryId": "/golang/go",
-      "verified": "2026-10-30 1.19: Context7 confirmed os/exec.CommandContext child cancellation and database/sql Tx.ExecContext behavior. Source: https://github.com/golang/go/blob/master/src/os/exec/exec.go"
+      "libraryId": "/reactjs/react.dev",
+      "verified": "2026-10-30 1.11: Context7 confirmed React useEffect cleanup for subscriptions and pending timeouts, including StrictMode extra setup/cleanup. Source: https://github.com/reactjs/react.dev/blob/main/src/content/learn/synchronizing-with-effects.md"
     }
   ],
   "vendorSources": [
-    "2026-10-30 1.19: GitHub REST API commit statuses endpoint, write permissions, request headers and 201 creation response https://docs.github.com/en/rest/commits/statuses",
-    "2026-10-30 1.19: Go os/exec CommandContext cancels child processes by killing them https://github.com/golang/go/blob/master/src/os/exec/exec.go"
+    "2026-10-30 1.11: React's official useEffect reference confirms subscription and cleanup behavior https://github.com/reactjs/react.dev/blob/main/src/content/reference/react/useEffect.md",
+    "2026-10-30 1.11: React's official guide illustrates cancelling setTimeout in effect cleanup https://github.com/reactjs/react.dev/blob/main/src/content/learn/synchronizing-with-effects.md"
   ]
 }
