@@ -30,6 +30,15 @@ export const strings = {
     done: 'Süre doldu',
     paused: 'Duraklatıldı',
   },
+  content: {
+    openFailed: 'Bu dosya açılamadı. Telefondan yeniden gönder.',
+    downloading: 'Dosya geliyor…',
+    converting: 'Dosya hazırlanıyor…',
+    failedOnBoard: 'Dosya açılamadı.',
+    pageOf: (page: number, count: number) => `Sayfa ${page} / ${count}`,
+    playing: 'Oynatılıyor',
+    paused: 'Duraklatıldı',
+  },
   connection: {
     boardOnline: 'Tahta bağlı',
     boardWaiting: 'Tahta bekleniyor',

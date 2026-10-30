@@ -4,7 +4,7 @@ import { readFileSync, readdirSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
 
-// Phase 0 only. Both the browser demo and packaged spike use these local files.
+// The production PDF scene and the field spike both use these local resources.
 function pdfResources(): Plugin {
   const base = dirname(createRequire(import.meta.url).resolve('pdfjs-dist/package.json'))
   const folders = ['cmaps', 'standard_fonts', 'wasm', 'iccs']
@@ -35,7 +35,7 @@ function pdfResources(): Plugin {
 export default defineConfig(({ command }) => {
   const spike = command === 'serve' || process.env.VITE_ETAP_SPIKE === '1'
   return {
-    plugins: [react(), ...(spike ? [pdfResources()] : [])],
+    plugins: [react(), pdfResources()],
     define: { __ETAP_SPIKE__: JSON.stringify(spike), __FIELD_TESTS__: JSON.stringify(process.env.VITE_FIELD_TESTS === '1'), __TP_VERSION__: JSON.stringify(process.env.TP_VERSION ?? '0.0.0-dev') },
     clearScreen: false,
     server: { port: 5174, strictPort: true },

@@ -89,7 +89,7 @@
 - [x] **2.2** — Server spool: 5-minute upload tickets, SHA-256/type checks, 8-hour retention, deduplication, signed ranged downloads, quota/error tests, Go race, Linux vet and full gate passed.
 - [x] **D37** — `content.pages` names its file (`materialId`); a late count for another file is rejected as stale.
 - [x] **2.3** — Signed board download, resumable Range, SHA-256 checks, local vault and Office → PDF; red/green tests, board race, Linux vet and full gate passed. **[~] Real soffice in Docker ETAP 23 pending (Claude).**
-- [ ] **2.4** — Stage content scene: PDF, image, video, audio (skip its Design line).
+- [x] **2.4** — Stage content scene: PDF, image, video, audio (skip its Design line). Four content-model and three Rust vault tests, production build and full gate passed. **[~] Visual check pending (Claude); real ETAP field check pending.**
 - [ ] **2.5** — Phone Send: "Dosya gönder", "Web adresi gönder", "Fotoğraf çek" (skip its Design line).
 - [C] **2.4v** — Claude: content scene look (2.4 Design line, DESIGN.md §7.8).
 - [C] **2.5v** — Claude: send flow look (2.5 Design line, DESIGN.md §7.3).
@@ -99,6 +99,8 @@
 - ⛔ **Kapı 1** — first school delivery (connection + content sending); the next phase does not start without the user's approval.
 
 ## Kullanıcı kuyruğu (ajan yapamaz; ajan hazırlar ve hatırlatır)
+
+- [~] **2.4 content stage visual and field** — Claude reviews PDF/image/video/audio screenshots in the Pardus ETAP 23 Docker environment and the 2.4v design pass; a real classroom ETAP 23 board still needs physical field verification.
 
 - [~] **2.3 Docker Office conversion** — Claude runs the board material and conversion tests with the real LibreOffice `soffice` in the ETAP 23 Docker environment; this is not acceptance on a physical classroom board.
 
@@ -146,6 +148,7 @@
 > Ajan kart dışında fark ettiği şeyleri buraya tek satırla yazar (dosya:satır + ne gördü); düzeltmez (AGENTS.md EXECUTION MANDATE kural 2). Claude denetimde işler ve siler.
 
 - `apps/sahne/src-tauri/Cargo.lock` (GitHub Dependabot #1): Rust `glib` runtime, **medium**, GHSA-wrw7-89jp-8q8g; açık uyarı için P-9 önerisi Claude'un kararını bekliyor (https://github.com/bingoweb/TahtaPilot/security/dependabot/1).
+- `apps/sahne/src-tauri/Cargo.lock` (reminder 2026-10-31): Recheck GitHub Dependabot #1, medium `glib` advisory GHSA-wrw7-89jp-8q8g, and resolve existing P-9 during the next audit; do not change dependencies without a dedicated card.
 - `docs/SECURITY.md:92`: the legacy JPEG/PNG/PDF-only MIME/extension sentence conflicts with the expanded 2.1 material extensions; only vault permissions were changed in 2.3, pending Claude's security-document decision.
 
 ## Sabit bilgiler (kullanıcıdan)
@@ -162,6 +165,15 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-10-31 — 2.4: Stage content and vault lookup
+- Added restricted Rust vault lookup with valid material IDs, fixed extension precedence and three passing tests; Tauri asset protocol exposes only the configured vault directory.
+- Implemented PDF/image/video/audio content and touch controls, PDF page counts, zoom pan and five-second incoming notices; phone preview shows only media icons and status.
+- Red/green: four pure scene model tests; Rust vault tests (3), stage tests (33), TypeScript, production stage bundle, Cargo check and full gate passed (`Hepsi geçti.`).
+- Supporting changes beyond card file list: `apps/sahne/src/dev/bundle.test.ts` now requires PDF resources in production; Cargo.lock gained `http-range` for the prescribed `protocol-asset` Tauri feature.
+- Self-review cosmetics: plain existing token styles only; Claude-owned `2.4v` appearance and physical ETAP verification remain `[~]`.
+- Self-review usability/security: no external file paths or video control bar, missing material returns `invalid_state`, and local asset scope stays in the vault.
+- GitHub reminder repeated under "Claude için bulgular": Dependabot #1 medium `glib`, advisory GHSA-wrw7-89jp-8q8g; P-9 still awaits a Claude decision.
 
 ### 2026-10-30 — 2.3: Board download, vault and conversion
 - Implemented signed, bounded material downloads with six retries, endpoint fallback, Range continuation and HTTP 200 restart; size/SHA-256 mismatches remove the file and report checksum failure.

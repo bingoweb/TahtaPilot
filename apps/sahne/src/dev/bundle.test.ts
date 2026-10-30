@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { expect, it } from 'vitest'
 
-it('excludes the spike from normal builds and embeds the matching worker and all local PDF resources in spike builds', () => {
+it('excludes the spike from normal builds and embeds the matching worker and all local PDF resources in every build', () => {
   const require = createRequire(import.meta.url)
   const app = resolve(import.meta.dirname, '../..')
   const vite = join(dirname(require.resolve('vite/package.json')), 'bin/vite.js')
@@ -23,9 +23,8 @@ it('excludes the spike from normal builds and embeds the matching worker and all
       expect(build.status, `${build.stdout}\n${build.stderr}`).toBe(0)
       const files = readdirSync(out, { recursive: true }).map(String).map((file) => file.replaceAll('\\', '/'))
       expect(files.some((file) => /PdfSpike-.*\.js$/.test(file))).toBe(enabled)
-      expect(files.some((file) => file.startsWith('pdf-spike/'))).toBe(enabled)
+      expect(files.some((file) => file.startsWith('pdf-spike/'))).toBe(true)
       expect(files.some((file) => /FieldCenter-.*\.js$/.test(file))).toBe(mode === 'field')
-      if (!enabled) continue
       const worker = files.find((file) => /pdf\.worker\.min-.*\.mjs$/.test(file))
       expect(worker).toBeDefined()
       expect(hash(join(out, worker!))).toBe(hash(join(pdf, 'legacy/build/pdf.worker.min.mjs')))

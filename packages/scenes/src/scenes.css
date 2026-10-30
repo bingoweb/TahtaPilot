@@ -17,6 +17,17 @@
   pointer-events: none; /* only explicit controls take touches (docs/UX.md §2) */
 }
 
+.tp-content-preview {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 3cqmin;
+  font-size: 5cqmin;
+  color: var(--tp-ink);
+}
+
 .tp-attention {
   position: absolute;
   inset: 0;

@@ -1,5 +1,6 @@
 import type { CSSProperties } from 'react'
 import type { BoardState, TimerState } from '@tahtapilot/protocol'
+import { Icon } from '@tahtapilot/assets/react'
 import { strings, type ThemePack } from '@tahtapilot/theme'
 import { formatClock, remainingMs } from './time.ts'
 
@@ -27,6 +28,17 @@ export function ScenePresenter({ state, theme, now, mode }: ScenePresenterProps)
     <div className={`tp-stage tp-stage--${mode}${state.scene.kind === 'attention' ? ' tp-scene-enter' : ''}`} data-scene={state.scene.kind}>
       {state.scene.kind === 'attention' && <AttentionScene message={state.scene.message} theme={theme} />}
       {state.scene.kind === 'idle' && mode === 'preview' && <IdlePreview theme={theme} />}
+      {state.scene.kind === 'content' && mode === 'preview' && (
+        <section className="tp-content-preview">
+          <Icon name={{ pdf: 'pdf', image: 'gorsel', video: 'video', audio: 'ses' }[state.scene.media] as 'pdf' | 'gorsel' | 'video' | 'ses'} size={96} />
+          {state.scene.media === 'pdf' && state.scene.pageCount > 0 && (
+            <div>{strings.content.pageOf(state.scene.page, state.scene.pageCount)}</div>
+          )}
+          {(state.scene.media === 'video' || state.scene.media === 'audio') && (
+            <div>{state.scene.playing ? strings.content.playing : strings.content.paused}</div>
+          )}
+        </section>
+      )}
       {state.overlays.timer && (
         <TimerOverlay timer={state.overlays.timer} now={now} prominent={state.scene.kind === 'idle'} />
       )}

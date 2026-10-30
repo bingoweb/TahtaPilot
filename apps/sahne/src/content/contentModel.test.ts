@@ -1,0 +1,26 @@
+import { describe, expect, it } from 'vitest'
+import { initialState } from '@tahtapilot/core'
+import { contentButtons, clampPan, fitToStage, needsInput } from './contentModel.ts'
+
+describe('content stage behavior', () => {
+  it('fit scales page into the stage', () => {
+    expect(fitToStage(1200, 1600, 1920, 1080)).toEqual({ width: 810, height: 1080 })
+    expect(fitToStage(2000, 1000, 1000, 800)).toEqual({ width: 1000, height: 500 })
+  })
+
+  it('zoom keeps pan inside bounds', () => {
+    expect(clampPan(1000, -1000, 800, 600, 2, 1000, 800)).toEqual({ x: 300, y: -200 })
+    expect(clampPan(30, -20, 800, 600, 1, 1000, 800)).toEqual({ x: 0, y: 0 })
+  })
+
+  it('buttons per media', () => {
+    expect(contentButtons('pdf', false)).toEqual(['close', 'previous', 'next'])
+    expect(contentButtons('image', false)).toEqual(['close'])
+    expect(contentButtons('video', false)).toEqual(['close', 'play'])
+    expect(contentButtons('audio', true)).toEqual(['close', 'pause'])
+  })
+
+  it('needsInput true for content', () => {
+    expect(needsInput({ ...initialState(), scene: { kind: 'content', materialId: 'AAAAAAAAAAAAAAAAAAAAAA', media: 'pdf', page: 1, pageCount: 3, zoom: 1, playing: false } })).toBe(true)
+  })
+})

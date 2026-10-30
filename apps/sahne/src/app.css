@@ -32,6 +32,22 @@ html, body, #root {
 }
 .s-btn--primary { background: var(--tp-accent); color: var(--tp-accent-ink); border-color: transparent; }
 
+.s-content { position: absolute; inset: 0; background: var(--tp-surface); pointer-events: auto; touch-action: none; overflow: hidden; }
+.s-content__media { position: absolute; inset: 0; display: grid; place-items: center; transform-origin: center; }
+.s-content__media canvas { display: block; }
+.s-content__media img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.s-content__video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.s-content__audio { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; }
+.s-content__audio audio { display: none; }
+.s-content__error { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 24px; font-size: 32px; color: var(--tp-ink); }
+.s-content__buttons { position: absolute; inset: 0; pointer-events: none; }
+.s-content__button { position: absolute; width: var(--tp-touch); height: var(--tp-touch); display: grid; place-items: center; pointer-events: auto; color: var(--tp-ink); background: var(--tp-surface); border: 1px solid var(--tp-line); border-radius: var(--tp-radius); }
+.s-content__button--close { right: 2vw; top: 2vh; }
+.s-content__button--previous { left: 2vw; bottom: 2vh; }
+.s-content__button--next { right: 2vw; bottom: 2vh; }
+.s-content__button--play, .s-content__button--pause { left: 50%; bottom: 2vh; transform: translateX(-50%); }
+.s-content-notice { position: absolute; right: 2vw; top: 2vh; z-index: 2; display: flex; align-items: center; gap: 16px; padding: 16px; color: var(--tp-ink); background: var(--tp-surface); border: 1px solid var(--tp-line); border-radius: var(--tp-radius); font-size: 32px; pointer-events: none; }
+
 /* ---------- handle window ---------- */
 .h-handle {
   position: fixed;

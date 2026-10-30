@@ -3,6 +3,7 @@ import { emit, emitTo, listen } from '@tauri-apps/api/event'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import { invoke } from '@tauri-apps/api/core'
 import { SceneEngine } from '@tahtapilot/core'
+import { Icon } from '@tahtapilot/assets/react'
 import { newIntentId, type BoardState, type IntentType } from '@tahtapilot/protocol'
 import { ScenePresenter, useNow } from '@tahtapilot/scenes'
 import { strings, type ThemePack } from '@tahtapilot/theme'
@@ -13,6 +14,8 @@ import { ApprovalCard } from './ApprovalCard.tsx'
 import { QrCard } from './QrCard.tsx'
 import { nextRefreshLabel, qrVisible, QR_ANSWER_TIMEOUT_MS, QR_MANUAL_MS, QR_REFRESH_MS } from './qrModel.ts'
 import { applyStageWindow } from './windowBehavior.ts'
+import { ContentStage, type VaultEntry } from './content/ContentStage.tsx'
+import { needsInput } from './content/contentModel.ts'
 
 const PdfSpike = __ETAP_SPIKE__ ? lazy(() => import('./dev/PdfSpike.tsx')) : null
 const FieldStage = __FIELD_TESTS__ ? lazy(() => import('./dev/FieldStage.tsx')) : null
@@ -31,10 +34,6 @@ function sendToDaemon(line: string): void {
   void emit(EVT_IPC_OUT, line)
 }
 
-function needsInput(s: BoardState): boolean {
-  return isVisible(s)
-}
-
 /** 1.8e: the approval card comes before the QR view and every scene. */
 function showsApproval(s: BoardState): boolean {
   return s.approval !== null
@@ -46,6 +45,8 @@ export function StageWindow({ theme }: { theme: ThemePack }) {
   const engine = engineRef.current
 
   const [state, setState] = useState<BoardState>(engine.state)
+  const [vault, setVault] = useState<{ id: string; entry: VaultEntry | null } | null>(null)
+  const [incomingNotice, setIncomingNotice] = useState<BoardState['incoming']>(null)
   const [pdfSpikeOpen, setPdfSpikeOpen] = useState(false)
   const [fieldRequest, setFieldRequest] = useState<FieldRequest | null>(null)
   const finishField = useCallback((data: unknown) => {
@@ -55,6 +56,26 @@ export function StageWindow({ theme }: { theme: ThemePack }) {
   }, [fieldRequest])
   const closePdfSpike = useCallback(() => setPdfSpikeOpen(false), [])
   const now = useNow(250)
+
+  useEffect(() => {
+    if (state.scene.kind !== 'content') {
+      setVault(null)
+      return
+    }
+    const materialId = state.scene.materialId
+    let active = true
+    void invoke<VaultEntry | null>('vault_lookup', { materialId })
+      .then((entry) => { if (active) setVault({ id: materialId, entry }) })
+      .catch(() => { if (active) setVault({ id: materialId, entry: null }) })
+    return () => { active = false }
+  }, [state.scene.kind === 'content' ? state.scene.materialId : null])
+
+  useEffect(() => {
+    setIncomingNotice(state.incoming)
+    if (!state.incoming) return
+    const timer = setTimeout(() => setIncomingNotice(null), 5_000)
+    return () => clearTimeout(timer)
+  }, [state.incoming?.materialId, state.incoming?.status])
 
   // 1.7c: QR view. `paired` comes from the daemon's welcome; manual mode from the handle menu.
   const [paired, setPaired] = useState<boolean | null>(null)
@@ -185,12 +206,26 @@ export function StageWindow({ theme }: { theme: ThemePack }) {
         return
       }
       if (frame.t !== 'intent') return
-      const out = engine.handle(frame.env, frame.origin, Date.now())
-      sendToDaemon(outFrame(out.ack))
-      if (out.state) {
-        setState(engine.state)
-        sendToDaemon(outFrame(out.state))
+      const deliver = () => {
+        const out = engine.handle(frame.env, frame.origin, Date.now())
+        sendToDaemon(outFrame(out.ack))
+        if (out.state) {
+          setState(engine.state)
+          sendToDaemon(outFrame(out.state))
+        }
       }
+      if (frame.origin === 'controller' && frame.env.type === 'content.open') {
+        const args = frame.env.args as { materialId?: unknown; media?: unknown }
+        if (typeof args.materialId === 'string') {
+          const missing = () => sendToDaemon(outFrame({ v: 1, kind: 'ack', id: frame.env.id,
+            ok: false, code: 'invalid_state', message: 'material missing' }))
+          void invoke<VaultEntry | null>('vault_lookup', { materialId: args.materialId })
+            .then((entry) => { if (!entry || entry.media !== args.media) missing(); else deliver() })
+            .catch(missing)
+          return
+        }
+      }
+      deliver()
     })
     const unStatus = listen<boolean>(EVT_IPC_STATUS, (e) => {
       if (e.payload) sendToDaemon(helloFrame())
@@ -237,7 +272,19 @@ export function StageWindow({ theme }: { theme: ThemePack }) {
 
   return (
     <div className="s-stage">
-      <ScenePresenter state={state} theme={theme} now={now} mode="board" />
+      {state.scene.kind === 'content' ? (
+        vault?.id === state.scene.materialId && (
+          <ContentStage key={state.scene.materialId} scene={state.scene} entry={vault.entry} dispatch={dispatch} />
+        )
+      ) : <ScenePresenter state={state} theme={theme} now={now} mode="board" />}
+      {incomingNotice && (
+        <div className="s-content-notice tp-fade-in">
+          <Icon name={incomingNotice.status === 'failed' ? 'uyari' : 'yukleniyor'} size={40}
+            className={incomingNotice.status === 'failed' ? '' : 'tp-spin'} />
+          {incomingNotice.status === 'failed' ? strings.content.failedOnBoard :
+            incomingNotice.status === 'converting' ? strings.content.converting : strings.content.downloading}
+        </div>
+      )}
       {needsInput(state) && (
         <div className="s-stage__controls">
           {state.scene.kind === 'attention' && (

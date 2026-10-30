@@ -1,15 +1,15 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-10-30T20:58:18Z",
-  "scope": "2.3: Go HTTP streaming without whole-response timeout, redirect prevention and bounded file reads",
+  "verifiedAtUtc": "2026-10-30T21:12:42Z",
+  "scope": "2.4: Tauri v2 asset protocol static scope and convertFileSrc for local WebView media",
   "libraries": [
     {
-      "libraryId": "/golang/go",
-      "verified": "2026-10-30 2.3: Context7 verified Go net/http Client.Timeout covers response-body reads, a zero value disables the deadline, and CheckRedirect with ErrUseLastResponse prevents redirect following; io.LimitReader bounds streaming reads. Sources: https://github.com/golang/go/blob/master/src/net/http/client.go and https://github.com/golang/go/blob/master/src/io/io.go"
+      "libraryId": "/tauri-apps/tauri-docs",
+      "verified": "2026-10-31 2.4: Context7 verified the fixed app.security.assetProtocol enable/scope configuration and convertFileSrc for WebView access restricted to matching filesystem paths. Source: https://github.com/tauri-apps/tauri-docs/blob/v2/src/content/docs/security/asset-protocol.mdx"
     }
   ],
   "vendorSources": [
-    "2026-10-30 2.3: Go net/http Client.Timeout and CheckRedirect contract https://github.com/golang/go/blob/master/src/net/http/client.go",
-    "2026-10-30 2.3: Go io.LimitReader bounds response reads https://github.com/golang/go/blob/master/src/io/io.go"
+    "2026-10-31 2.4: Tauri assetProtocol static scopes https://github.com/tauri-apps/tauri-docs/blob/v2/src/content/docs/security/asset-protocol.mdx",
+    "2026-10-31 2.4: Tauri convertFileSrc asset URL and CSP references https://github.com/tauri-apps/tauri-docs/blob/v2/src/content/docs/security/asset-protocol.mdx"
   ]
 }
