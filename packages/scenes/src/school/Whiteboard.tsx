@@ -4,8 +4,8 @@ const u = (n: number) => `calc(${n} * var(--tp-u))`
 const MARKERS: [number, string][] = [[900, '#1E2328'], [1010, '#1D3F9E'], [1120, '#C8302A']]
 
 /** The class white board with its aluminium frame and marker tray (docs/DESIGN.md §5, §7.4). */
-export function Whiteboard({ children }: { children?: ReactNode }) {
-  const root = { position: 'relative', width: '100%', height: '100%', overflow: 'hidden', '--tp-u': 'calc(100vh / 900)' } as CSSProperties
+export function Whiteboard({ children, unit = 'calc(100vh / 900)' }: { children?: ReactNode; unit?: string }) {
+  const root = { position: 'relative', width: '100%', height: '100%', overflow: 'hidden', '--tp-u': unit } as CSSProperties
   return (
     <div className="tp-board" style={root}>
       <span className="tp-board__smudge" aria-hidden="true" style={{ left: u(180), top: u(120), width: u(520), height: u(120) }} />

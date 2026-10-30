@@ -29,6 +29,7 @@ export const strings = {
   timer: {
     done: 'Süre doldu',
     paused: 'Duraklatıldı',
+    elapsed: (minutes: number) => `Geçen süre, toplam ${minutes} dakika`,
   },
   content: {
     openFailed: 'Bu dosya açılamadı. Telefondan yeniden gönder.',

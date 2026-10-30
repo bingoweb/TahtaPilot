@@ -17,6 +17,8 @@
   pointer-events: none; /* only explicit controls take touches (docs/UX.md §2) */
 }
 
+.tp-stage > * { --tp-u: calc(100cqh / 900); }
+
 .tp-content-preview {
   position: absolute;
   inset: 0;
@@ -28,107 +30,33 @@
   color: var(--tp-ink);
 }
 
-.tp-attention {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-content: center;
-  justify-items: center;
-  gap: 4cqmin;
-  background: var(--tp-surface);
-}
-.tp-attention__mark {
-  width: 14cqmin;
-  height: 14cqmin;
-  display: grid;
-  place-items: center;
-  border-radius: 3cqmin;
-  background: var(--tp-accent);
-  color: var(--tp-accent-ink);
-  font-weight: 700;
-  font-size: 6cqmin;
-}
-.tp-attention__message {
-  margin: 0;
-  font-size: 12cqmin;
-  font-weight: 800;
-  letter-spacing: -0.02em;
-  text-align: center;
-}
+/* Attention (DESIGN.md §7.9): the message written large on the white board. */
+.tp-attention { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: calc(10 * var(--tp-u)); padding: 0 calc(120 * var(--tp-u)); }
+.tp-attention__message { margin: 0; font-size: max(8cqh, calc(120 * var(--tp-u))); line-height: 1.1; font-weight: 800; letter-spacing: -0.01em; text-align: center; color: var(--tp-ink); }
+.tp-attention__message .tp-highlight-in { animation-delay: 300ms; }
+.tp-attention__underline { width: calc(560 * var(--tp-u)); height: calc(24 * var(--tp-u)); }
 
-.tp-idle {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-content: center;
-  justify-items: center;
-  gap: 3cqmin;
-}
-.tp-idle__mark {
-  width: 16cqmin;
-  height: 16cqmin;
-  display: grid;
-  place-items: center;
-  border-radius: 4cqmin;
-  background: var(--tp-accent);
-  color: var(--tp-accent-ink);
-  font-weight: 700;
-  font-size: 7cqmin;
-}
-.tp-idle__school {
-  color: var(--tp-ink-muted);
-  font-size: 5cqmin;
-}
+/* Idle phone preview: the empty white board with the school mark. */
+.tp-idle { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: calc(24 * var(--tp-u)); }
+.tp-idle .tp-school-mark { width: calc(160 * var(--tp-u)) !important; height: calc(160 * var(--tp-u)) !important; font-size: calc(56 * var(--tp-u)) !important; }
+.tp-idle__school { color: var(--tp-ink-muted); font-size: calc(40 * var(--tp-u)); font-weight: 700; }
 
-.tp-timer {
-  position: absolute;
-  display: grid;
-  justify-items: center;
-  font-variant-numeric: tabular-nums;
-  transition: all var(--tp-motion) ease-out;
-}
-.tp-timer--prominent {
-  inset: 0;
-  place-content: center;
-  background: var(--tp-surface);
-}
-.tp-timer--prominent .tp-timer__digits {
-  font-size: 32cqmin; /* docs/UX.md: >= 25% of screen height */
-  font-weight: 800;
-  letter-spacing: -0.03em;
-}
-.tp-timer__dial {
-  position: relative;
-  display: grid;
-  place-items: center;
-}
-.tp-timer__ring {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-}
-.tp-timer__digits { position: relative; }
-.tp-timer--prominent .tp-timer__dial { width: 60cqmin; height: 60cqmin; }
-.tp-timer--corner {
-  right: 3cqmin;
-  top: 3cqmin;
-  padding: 1.5cqmin 3cqmin;
-  border-radius: 2cqmin;
-  background: color-mix(in srgb, var(--tp-surface) 88%, transparent);
-}
-.tp-timer--corner .tp-timer__digits {
-  font-size: 25cqmin;
-  font-weight: 700;
-}
-.tp-timer--corner .tp-timer__dial { width: 36cqmin; height: 36cqmin; }
-.tp-timer__label {
-  font-size: 4cqmin;
-  color: var(--tp-ink-muted);
-}
-.tp-timer--done .tp-timer__digits {
-  color: var(--tp-warn);
-}
+/* Timer (DESIGN.md §7.7): marker digits, a wooden ruler with a marker, the school bell. */
+.tp-timer { position: absolute; inset: 0; font-variant-numeric: tabular-nums; }
+.tp-timer__title { position: absolute; left: calc(120 * var(--tp-u)); top: calc(60 * var(--tp-u)); display: flex; align-items: baseline; gap: calc(22 * var(--tp-u)); font-size: calc(54 * var(--tp-u)); font-weight: 800; color: var(--tp-ink); }
+.tp-timer__label { font-size: calc(30 * var(--tp-u)); font-weight: 700; color: var(--tp-ink-muted); }
+.tp-timer--done .tp-timer__label { color: var(--tp-red); }
+.tp-timer .tp-timer__digits { position: absolute; left: 0; right: 0; top: calc(130 * var(--tp-u)); display: flex; justify-content: center; font-size: calc(300 * var(--tp-u)); line-height: calc(330 * var(--tp-u)); }
+.tp-timer__digits { font-family: var(--tp-font-mono); font-weight: 800; color: var(--tp-ink); }
+.tp-timer__digit { display: inline-block; }
+.tp-timer__colon { display: inline-block; margin: 0 -0.05em; color: var(--tp-ink-muted); }
+.tp-timer--warn .tp-timer__digits, .tp-timer--done .tp-timer__digits { color: var(--tp-red); }
+.tp-timer__ruler { position: absolute; left: calc(140 * var(--tp-u)); right: calc(230 * var(--tp-u)); top: calc(560 * var(--tp-u)); }
+
+/* Over attention/content: a small note in the corner. */
+.tp-timer-note { position: absolute; right: calc(40 * var(--tp-u)); top: calc(40 * var(--tp-u)); display: grid; justify-items: center; padding: calc(10 * var(--tp-u)) calc(26 * var(--tp-u)); border-radius: 4px; transform: rotate(1.5deg); font-variant-numeric: tabular-nums; }
+.tp-timer-note .tp-timer__digits { font-size: calc(96 * var(--tp-u)); line-height: 1.05; }
+.tp-timer-note .tp-timer__label { font-size: calc(24 * var(--tp-u)); }
 
 .tp-school-mark {
   object-fit: contain;

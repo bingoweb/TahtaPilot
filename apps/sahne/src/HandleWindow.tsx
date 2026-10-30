@@ -131,7 +131,7 @@ export function HandleWindow(_props: { theme: ThemePack }) {
           bumpAutoClose()
         }}
       >
-        <Icon name="tutamac" size={32} />
+        <span className="h-handle__grooves" aria-hidden="true"><span /><span /><span /></span>
         {state?.controller && <span className="h-handle__dot tp-badge-connect" />}
       </button>
     )

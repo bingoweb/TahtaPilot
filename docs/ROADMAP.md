@@ -2857,6 +2857,7 @@ These rules apply to every card and are not repeated in the cards; if a card's o
 - **Split (2026-10-30, AGENTS.md point 8):** the agent implements this card without its `Design (2026-10-30)` line — behaviour, strings, structure and tests, with plain markup and existing styles; no new colours, fonts, shadows or motion. Claude adds the look afterwards in `[C] 1.12v`.
 
 - **Evidence:** 2026-10-30: Four red/green scene/handle acceptance tests, Stage production build and full gate (`Hepsi geçti.`) passed. Visual review [~] Claude, physical 4 m readability [~] real ETAP 23; 1.12v design remains Claude-owned.
+- **Kanıt (1.12v, Claude, 2026-10-31):** look per the Design line on top of the agent's logic; scenes/sahne tests updated, tsc and full gate passed; screenshots of timer, attention, menu and preview checked. Readability from 4 m pending on a real board.
 
 ### Step 1.14 — End-to-end and load test
 - **Why:** Kapı 1 item 3: the chain phone → server → board → shell → server → phone must neither lose nor duplicate intents, and the ack latency must be measured.

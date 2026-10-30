@@ -84,7 +84,7 @@
 - [x] **1.11** — Phone Live and Tools logic, safe ACK feedback, timed offline states and board-name header with plain existing styles; four red/green feedback tests, 34 phone tests, production build and full gate passed. **[~] Visual check pending (Claude, 320/390 px).**
 - [x] **1.12** — Stage handle, ordered tool menu, QR access, disconnect/forget confirmations and timer-ring scene logic; four red/green tests, stage production build and full gate passed. **[~] Visual review and real ETAP 23 readability pending (Claude/user).**
 - [x] **1.11v** — (Claude) Phone app look: notebook page, board-name chip with connection dot, notebook tab bar, sticker buttons and tool tiles, red tick feedback, credit row. tsc, 35 phone tests and full gate passed; 390/320 px checked. The preview scene itself is restyled in 1.12v.
-- [C] **1.12v** — Claude: stage interface look (1.12 Design line, DESIGN.md §7.4, §7.7, §7.9).
+- [x] **1.12v** — (Claude) Stage look: aluminium handle with grooves, white sticker rows in the menu, sticker stage buttons; scenes on the white board: attention with highlighter and red underline, timer with marker digits, ruler and bell (red in the last 10 s), corner timer note over other scenes; same look in the phone preview. Tests, tsc and full gate passed; screenshots checked. **[~] 4 m readability on a real board (User queue).**
 - [x] **2.1** — Content scene, incoming progress/failure state, content intents and daemon-only notification contract; red/green tests, cross-language fixtures and full gate passed.
 - [x] **2.2** — Server spool: 5-minute upload tickets, SHA-256/type checks, 8-hour retention, deduplication, signed ranged downloads, quota/error tests, Go race, Linux vet and full gate passed.
 - [x] **D37** — `content.pages` names its file (`materialId`); a late count for another file is rejected as stale.
@@ -166,6 +166,12 @@
 
 ## Günlük
 
+### 2026-10-31 — 1.12v (Claude): stage look in the notebook design
+- `ScenePresenter`: attention and idle-timer scenes on `Whiteboard` (scene unit `100cqh / 900`); attention = highlighted message + red `MarkerLine`; timer = title, marker digits re-written per digit (`tp-rewrite`), `Ruler` (5 parts, elapsed fraction), `Bell` ringing once at zero, `--warn` red in the last 10 s; over attention/content a corner note (`tp-sheet`). Idle phone preview shows the school mark and name. The ring is gone (DESIGN.md §7.7).
+- Handle: three grooves instead of the `tutamac` icon on aluminium; menu rows white with ink border and offset shadow; confirm card on white; `.s-btn` sticker buttons (yellow primary).
+- Tests updated to the new look (scenes 20, sahne 33): highlighter + underline, ruler at 50%, warn class, bell, corner note, nothing on an idle board.
+- Visual check (Chromium): timer running/last 7 s/done, attention with and without timer, menu and forget confirmation, phone preview.
+- Filled gaps: new string `timer.elapsed(minutes)` as the ruler's accessible label; the phone preview loses its own frame (the white board brings one).
 ### 2026-10-31 — 1.11v (Claude): phone app in the notebook design
 - `App.tsx` markup only: `Paper` root, `ConnectionChip` (board name, state text, green/amber/grey dot, `tp-spin` while connecting), `SchoolMark` 42 px, tab icons (`tahta`, `sayac`, `canta`), `ActionIcon` swaps the icon for a red `MarkerLine` tick while an ack is confirmed (same 900 ms timer as before), buttons use `tp-btn`/`tp-btn--quiet`, credit 140 px.
 - `app.css` app section rewritten from DESIGN.md §7.1/§7.3; logic, timers and tests untouched.
