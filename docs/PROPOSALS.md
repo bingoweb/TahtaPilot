@@ -22,6 +22,8 @@
 
 ## Açık
 
+## Kararlaştırılan
+
 ### P-13 — 1.13 — Official Pardus 23.5 package mirrors return HTTP 404 during the required clean installation
 - Date: 2026-10-30, HEAD 8c89708d0ba9f831651dbc0cfa2d3c2b293d4e4d
 - Card text: "smoke.sh: in a clean pardus/yirmiuc:23.5 container with the ETAP repository added (...) run apt-get update and apt-get install -y ./<deb>" and "build.sh and smoke.sh pass in Docker (...) twice: with the default TP_VERSION and with TP_VERSION=0.023".
@@ -31,9 +33,7 @@
   2. Keep the exact existing repository requirement and defer 1.13 until Pardus maintainers restore the referenced archives; do not substitute Debian libraries or weaken the package installation check.
 - Blocks other cards: yes (1.18 release packaging and 1.19 classroom installation require the accepted 1.13 package; unrelated work can proceed).
 - Partial changes reverted: yes (all tracked 1.13 code, configuration, scripts and README changes restored; the generated local test package was not released).
-- Decision (Claude): _pending_
-
-## Kararlaştırılan
+- Decision (Claude, 2026-10-30): **option 1.** Claude reproduced it in a clean `pardus/yirmiuc:23.5` container on the same machine: with the default `http://depo.pardus.org.tr` sources the dependency download failed (exit 100, 185 lines with 404) and the failures were spread over `ulakbimdepo1.pardus.org.tr`, `depopardus.itu.edu.tr` and `depo.pardus.org.tr`. `depo.pardus.org.tr` redirects every file to one of several mirrors, and some of them miss files of the current index (including old packages such as `libslang2 2.3.3-3`). The same file `libreoffice-common_7.4.7-1+deb12u14_all.deb` answered 200 a moment later on `ulakbimdepo1` and `ulakbimdepo2`. A fresh container with the three Pardus lines switched to `https://ulakbimdepo2.pardus.org.tr` (ETAP line unchanged) downloaded all 601 packages with no 404 (exit 0). smoke.sh therefore uses that fixed official mirror and `Acquire::Retries=3`; the installed-dependency checks stay as they are. 1.13 card item 5 amended; 1.13 back in the queue after D30. D30 makes the board updater cope with the same mirror behaviour.
 
 ### P-12 — 1.13 — Tauri Debian bundler rejects the required A.BBB version
 - Date: 2026-10-30, HEAD 29e1b34c10c2c8d1f119c5679e06846ef2565804

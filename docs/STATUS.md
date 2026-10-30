@@ -62,7 +62,8 @@
 - [x] **1.17b** — Authenticated release webhook, atomic update signal, notify-all long-poll wake-up and durable board trigger file implemented. Race, Linux vet and full gate passed; live field [~].
 - [x] **D28** — 1.17 follows its amended card: updater reads `/usr/lib/tahtapilot/board.env` first, `Dpkg::Options` confdef/confold on every `apt-get install`, stale `.deb.part` files pruned. Red/green tests, Go race, Linux vet and full gate passed.
 - [x] **D29** — Before upgrading, the updater caches the signed package of the installed release so the first automatic upgrade can roll back too. Three red/green acceptance tests, Go race, Linux vet and full gate passed.
-- [?] **1.13** — Claude awaiting P-13: the required clean Pardus 23.5 dependency installation fails with package-mirror HTTP 404. P-12 remains decided; no package is released.
+- [ ] **D30** — Updater: `Acquire::Retries=3` on every apt call; a verified package is kept after an install failure instead of being downloaded again.
+- [ ] **1.13** — Packaging: one `.deb` with update tool, dependencies and theme. P-12 and P-13 decided: Tauri SemVer build value + `dpkg-deb`; smoke test uses the `ulakbimdepo2` Pardus mirror.
 - [ ] **1.18** — Release pipeline: `tp-release`, continuous prereleases, `A.BBB` numbers, channels, server mirror.
 - [ ] **1.18b** — The public release page updates itself (latest version, release history from Claude's Turkish changelog).
 - [ ] **1.19** — Board self-test and its result as a GitHub commit status (remote testing, ADR 0010).
@@ -126,6 +127,12 @@
 
 ## Günlük
 
+### 2026-10-30 — Audit 2026-10-30-06 (Claude): D28, D29 correct; P-13 decided; D30
+- Range `audit/2026-10-30-05..33bb22c`, 3 commits. Remotes equal, tree clean, `audit.mjs` 0 findings, full `pnpm check` passed in the user session.
+- Rules: D28 and D29 match their cards literally (files, techniques, acceptance tests); one `- **Kanıt:**` line per card is allowed (AGENTS.md rule 11). P-13 was a correct stop with real evidence; no partial 1.13 change was left behind.
+- Bugs: none in D28/D29. `cachePrevious` runs before the new download, so pruning keeps the previous and the new package.
+- P-13 reproduced: `depo.pardus.org.tr` redirects to mirrors that miss files (exit 100, 185 × 404); a fresh run against `https://ulakbimdepo2.pardus.org.tr` fetched all 601 packages (exit 0). Decided option 1; 1.13 item 5 amended.
+- Same mirror behaviour on boards: a failed install deletes the verified package and the next rounds download it again → D30 (`Acquire::Retries=3`, keep the package). First installs by teachers go through the board's own sources; if Pardus Package Installer reports a download error, trying again is enough.
 ### 2026-10-30 — 1.13 blocked: P-13 Pardus archive 404
 - Synced origin/main at 8c89708; clean baseline fast gate ended with `Hepsi geçti.`
 - The default `0.0.0-dev` package built in node:26.11.1-bookworm-slim (EXIT:0); it was not released.
