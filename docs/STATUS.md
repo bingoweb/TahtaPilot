@@ -92,12 +92,17 @@
 - [x] **2.4** — Stage content scene: PDF, image, video, audio (skip its Design line). Four content-model and three Rust vault tests, production build and full gate passed. **[~] Visual check pending (Claude); real ETAP field check pending.**
 - [ ] **D42** — Board: never two signatures for the same path in one second (a retried download no longer fails as a replay).
 - [ ] **D44** — Board: a timed-out LibreOffice is killed with its whole process group.
+- [ ] **D46** — Board + server: the board corrects its clock from signed server time (no lockout above 180 s, one timer clock on board and phone). Server part first.
+- [ ] **D47** — Stage: an unanswered "Yoklama" card closes itself after 5 minutes.
+- [ ] **D49** — Updater: a failed install that touched the package marks the release failed and rolls back.
 - [ ] **D38** — Stage: controller intents run strictly in arrival order (the `content.open` vault check no longer lets later intents overtake it).
 - [ ] **D39** — Stage: the QR view forgets the last invite when it closes (no expired code on reopen).
 - [ ] **D40** — Stage: an autoplay refusal pauses instead of showing "file cannot be opened".
 - [ ] **D41** — Stage: approving a phone ends the manual QR view.
 - [ ] **D43** — Phone: the paired flag is written as soon as the board approves.
 - [ ] **D45** — Server: orphan upload parts are removed at start-up.
+- [ ] **D48** — Phone: an intent reported as failed is never sent again.
+- [ ] **D50** — Server: the board online window follows `TP_POLL_HOLD`.
 - [ ] **2.5** — Phone Send: "Dosya gönder", "Web adresi gönder", "Fotoğraf çek" (skip its Design line).
 - [C] **2.4v** — Claude: content scene look (2.4 Design line, DESIGN.md §7.8).
 - [C] **2.5v** — Claude: send flow look (2.5 Design line, DESIGN.md §7.3).
@@ -174,6 +179,12 @@
 
 ## Günlük
 
+### 2026-10-31 — Audit 2026-10-31-13 (Claude, core-first pass): D46–D50
+- Read from the core outward: protocol (Go/TS parsers), reducer, engine, ledger, patches; reqsign, board auth, replay cache, lease, queue, poll, controller hub, pairing, invite, forget; daemon, IPC, long-poll, link, endpoints, session policy; Rust IPC/vault; the updater; the phone link.
+- D46 (high): no clock correction on the board — >180 s skew locks it out (and flips endpoints), a lagging clock is refused after each server restart, and board/phone timers disagree. D47: the approval card never expires and blocks every scene. D49: a failed install has no rollback.
+- D48: a "failed" phone intent is resent after reconnect. D50: online window vs. `TP_POLL_HOLD`.
+- Checked and sound: parser parity Go/TS, reducer guards (system/board-only), ledger, patch/rev recovery on the phone, server forbids `system.*`/`approval.decide` from phones, queue staleness, lease replace/timeout, IPC peer policy, vault path checks, updater signature/downgrade/rollout.
+- Order: D42, D44, D46, D47, D49, then D38–D45, D48, D50, then 2.5.
 ### 2026-10-31 — Audit 2026-10-31-12 (Claude, deeper pass): five more bugs, D41–D45
 - Went through the server spool, board download/conversion, auth/replay, stage flows and pairing again, plus `go test -race ./internal/...` (all green).
 - D42 (high): deterministic Ed25519 + replay cache → a retried material download in the same second gets 401 and fails permanently; same for repeated bodiless calls (invite). D44 (high): a timed-out `soffice` leaves `soffice.bin` running and blocks every later conversion.

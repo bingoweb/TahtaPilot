@@ -210,7 +210,8 @@ Tahta hizmeti çalışan en iyi taşıyıcıyı seçer; WSS koparsa long-poll'a 
 | `t` | Yön | İçerik |
 |---|---|---|
 | `hello` | kabuk → hizmet | `{ shellVersion }` |
-| `welcome` | hizmet → kabuk | `{ boardName, enrollment, snapshot?, paired? }` (son kayıtlı durum; `paired` yalnız durum dizini varsa `true` veya `false`) |
+| `welcome` | hizmet → kabuk | `{ boardName, enrollment, snapshot?, paired?, clockOffsetMs? }` (son kayıtlı durum; `paired` yalnız durum dizini varsa `true` veya `false`; `clockOffsetMs` D46 ile, sunucu saati biliniyorsa) |
+| `clock` | hizmet → kabuk | `{ clockOffsetMs }` (D46: sunucu saati − tahta saati, ms; en az 1 sn değişince) |
 | `invite-request` | kabuk → hizmet | `{}` (QR daveti isteği) |
 | `invite` | hizmet → kabuk | `{ url, expiresAt }` (imzalı sunucu yanıtından alınan HTTPS davet adresi) |
 | `invite-error` | hizmet → kabuk | `{}` (kayıt yok veya davet alınamadı) |
