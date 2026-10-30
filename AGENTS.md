@@ -93,7 +93,7 @@ This section overrides any other wording in this file or in `docs/` that seems t
 **Design and cosmetics (zero autonomy)**
 9. Everything visible — layout, colours, fonts, sizes, spacing, radii, shadows, icons, images, motion, timing, Turkish wording, empty/loading/error states — comes **only** from the card text (ROADMAP), `packages/theme` tokens, `packages/assets` (D10, at the place `ASSETS.md` names) or a decided proposal. Never invent a colour, icon, animation, string, visual element or behaviour.
 10. Where a card is silent about a **minor layout detail** inside an element the card defines (an alignment or a gap), use only existing tokens (`packages/theme/src/tokens.css`) and list each such choice in the Günlük under "Doldurulan boşluklar" so Claude can audit it. Anything else visible and not specified (a new element, text, icon, colour, state, animation) → proposal, never a guess.
-10b. Awwwards research (DELIVERY EVIDENCE) is **evidence only**; it must never change a card or add a design idea.
+10b. There is no Awwwards evidence any more (removed with Talvora's gate, user decision 2026-10-28): the look comes only from the card. Do not create or refresh `.talvora/awwwards-verification.json`.
 10c. Every card that changes what the board or the phone shows ends with `[~] görsel kontrol bekliyor (Claude)` (ChatGPT cannot open the Tauri shell or a phone); Claude approves the look in the next audit. Field acceptance on a real ETAP board is never claimed by the agent (§5): mark `[~]` and add a line to "Kullanıcı kuyruğu".
 
 **Ownership (the agent never edits Claude's material)**
@@ -102,9 +102,9 @@ This section overrides any other wording in this file or in `docs/` that seems t
 
 Violations found in Claude's audits become `D<n>` cards that revert the unrequested change.
 
-### DELIVERY EVIDENCE (Context7 + Awwwards)
+### DELIVERY EVIDENCE (Context7)
 
-`talvora_git_run` refuses every push unless two fresh evidence files exist (Talvora `ProjectDeliveryGate`; `verifiedAtUtc` ≤ 14 days old, not in the future). TahtaPilot keeps them for **every** agent:
+`talvora_git_run` refuses every push unless a fresh `.context7/verification.json` exists (Talvora `ProjectDeliveryGate`; `verifiedAtUtc` ≤ 14 days old, not in the future; at least one library and one vendor source). TahtaPilot keeps it for **every** agent:
 - **`.context7/verification.json`** — before relying on a library, standard-library package, CLI or protocol detail (Go `net/http`, `crypto/ed25519`, `database/sql`, modernc SQLite, Tauri, Vite, Vitest, cloudflared…), look up the current official docs (Context7 if available) and record it:
   ```json
   { "schemaVersion": 1, "verifiedAtUtc": "2026-10-27T12:00:00Z",
@@ -113,14 +113,13 @@ Violations found in Claude's audits become `D<n>` cards that revert the unreques
     "vendorSources": [ "2026-10-27 <card>: <official page confirmed> <URL>" ] }
   ```
   `libraryId` is the canonical Context7 `/org/project` id. If Context7 is not available in the chat, `verified` says `Context7 not available in this ChatGPT session; checked <official URL> instead`. Never write an entry for something you did not look up.
-- **`.talvora/awwwards-verification.json`** — must also be fresh. TahtaPilot's visuals are fixed (D10), so for every card: `"sourceUrl":"https://www.awwwards.com/"`, `"references":["https://www.awwwards.com/"]`, `"scope":"<card>: non-UI"` (or the visible element), and one `designDecisions` line `"<card>: implements ROADMAP <card> exactly; visuals come only from packages/assets (D10); nothing taken from Awwwards."`.
-- Both files are refreshed in the same commit as the card; no secrets, no personal data.
+- The file holds **only the current change**: replace `verifiedAtUtc`, `scope`, `libraries` (at most 12) and `vendorSources` (at most 12) each time, never append; earlier evidence lives in git history. It is refreshed in the card's commit; no secrets, no personal data.
 
 ### REPORTING TO CLAUDE
 
 Claude is reached **only through files in this repository**; Claude reads them when the user says "TahtaPilot'u denetle". There is no other channel.
 1. **What:** every open decision in a card (rule 7) and every **operational blocker** you cannot clear inside these rules (a tool that still fails after the retry and the cause search of the tool-refusal row, a permission/environment problem, a gate you cannot run).
-2. **How:** write `P-<n>` in `docs/PROPOSALS.md` with evidence (exact error text, command, file:line, what was ruled out) and 1–3 options; record it in STATUS; commit `docs: proposal P-<n>` with the trailer `Card: P-<n>` (evidence timestamps refreshed, scope `P-<n>: proposal only`) and push.
+2. **How:** write `P-<n>` in `docs/PROPOSALS.md` with evidence (exact error text, command, file:line, what was ruled out) and 1–3 options; record it in STATUS; commit `P-<n> önerisi yazıldı` with the trailer `Card: P-<n>` (evidence timestamps refreshed, scope `P-<n>: proposal only`) and push.
 3. **Then** tell the user in Turkish: "Bunu Claude'a P-<n> olarak bildirdim. Claude'a «TahtaPilot'u denetle» demeniz yeterli." Continue with the next `[ ]` card unless the proposal blocks every card — then stop.
 4. "Claude'a bildir / sor / danış" from the user means exactly this section. Never use `talvora_claude_*`, `talvora_codex_*` or any other tool or chat to contact Claude.
 5. Apart from the cause search of the tool-refusal row, do not keep investigating a blocker beyond collecting read-only evidence. Claude decides the fix.
@@ -153,7 +152,7 @@ When the user says **"TahtaPilot'a devam et"**, **"devam et"**, **"sıradaki ad�
 3. **Environment:** `node_modules` missing → install. Then the fast gate. Red at the start → this message's task is a `B<n>` baseline repair or a proposal (rule 5), not the queue.
 4. **Select:** apply QUEUE ADDITIONS; read "## Kararlaştırılan" in `docs/PROPOSALS.md` for the card; then the "Devam eden" item if set, otherwise the first `[ ]` in STATUS → "Ajan kuyruğu" (skip `[?]` and `[~]`). Write "Devam eden: <item>" in STATUS (ChatGPT: then `talvora_worklog_note`).
 5. **Implement:** the card's **Oku / Dosyalar / Yap / Yapma / Tam uygulama / Kabul** in `docs/ROADMAP.md`, under the EXECUTION MANDATE. **Test first (red), then code (green).** Verify APIs first (DELIVERY EVIDENCE).
-6. **Verify:** full gate → last line **`Hepsi geçti.`**; plus every extra command the card's Kabul names (e.g. Linux vet, `-race`). Refresh both evidence files.
+6. **Verify:** full gate → last line **`Hepsi geçti.`**; plus every extra command the card's Kabul names (e.g. Linux vet, `-race`). Refresh the evidence file.
 7. **Record:** STATUS item `[x]` (`[~]` + a "Kullanıcı kuyruğu" line if field evidence is needed; `[~] görsel kontrol bekliyor (Claude)` for visual checks), evidence in "Günlük" (newest on top, Turkish, ≤ 8 lines), "Devam eden: (yok)". Tick the card in ROADMAP.
 8. **Commit:** exactly one commit, §8 format, last line `Card: <ID>` (`Card: 1.4`).
 9. **Push:** origin, then github (ChatGPT: "Commit / push" row). Never force-push.

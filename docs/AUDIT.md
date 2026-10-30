@@ -32,7 +32,7 @@ Her commit için:
 - [ ] **Tasarım ve görünüş (AGENTS.md 9–10c):** görünen her öğe kart, tema belirteçleri veya `ASSETS.md`'den mi; "Doldurulan boşluklar" yalnız küçük hizalama/boşluk mu; görsel kartlar `[~] görsel kontrol bekliyor (Claude)` olarak mı kapandı?
 - [ ] **Uygulama yetkisi (AGENTS.md EXECUTION MANDATE):** "Tam uygulama" bloğu birebir mi (yalnız boşluk farkı)? Kartta yazmayan gözlemlenebilir bir şey (HTTP kodu, alan, hata, log, zaman aşımı, dosya biçimi, dışa açık ad, bağımlılık) eklenmiş mi? Günlük'teki "Doldurulan boşluklar" kural 6b sınırında mı? Belirsizlikte öneri yerine kendi seçimi yapılmış mı?
 - [ ] **Sahiplik (kural 11–12):** ajan kart metnini, `Karar (Claude)` satırını, yönetişim bölümlerini, ADR'yi veya bu dosyayı değiştirmiş mi; kendi önerisini kapatmış veya `[?]`'i açmış mı; kullanıcının sohbetteki kart dışı isteğini uygulamış mı?
-- [ ] **Commit sözleşmesi:** son satır tam bir kez `Card: <ID>`; STATUS commit'te; kart başına tek commit; kanıt dosyaları (`.context7/verification.json`, `.talvora/awwwards-verification.json`) gerçekten bakılmış kaynakları mı anlatıyor (uydurma kanıt KRİTİK)?
+- [ ] **Commit sözleşmesi:** son satır tam bir kez `Card: <ID>`; STATUS commit'te; kart başına tek commit; kanıt dosyası (`.context7/verification.json`) gerçekten bakılmış kaynakları mı anlatıyor (uydurma kanıt KRİTİK)?
 
 - [ ] **Tek adım mı?** Commit, `docs/STATUS.md` kuyruğundaki tek öğeye karşılık geliyor mu? Birden fazla adım birleşmiş mi?
 - [ ] **Sıra doğru mu?** Ajan kuyruğundaki ilk `[ ]` öğe mi yapılmış? Kapı (⛔) aşılmış mı?
