@@ -1,15 +1,15 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-10-30T04:40:46Z",
-  "scope": "D18: Go net/http response headers for phone SPA caching",
+  "verifiedAtUtc": "2026-10-30T05:07:50Z",
+  "scope": "D26: JavaScript Unicode property escapes for Turkish word boundaries in commit messages",
   "libraries": [
     {
-      "libraryId": "/golang/go",
-      "verified": "2026-10-30 D18: Context7 verified net/http ResponseWriter.Header and Header.Set before the HTTP response is written, including ServeFile behavior. https://github.com/golang/go/blob/master/src/net/http/server.go and https://github.com/golang/go/blob/master/src/net/http/header.go"
+      "libraryId": "/nodejs/node",
+      "verified": "2026-10-30 D26: Context7 verified JavaScript V8 Unicode property category escapes with the /u flag and ASCII-only basic word ranges. https://github.com/nodejs/node/blob/main/deps/v8/src/regexp/regexp-parser.cc and https://github.com/nodejs/node/blob/main/deps/v8/src/regexp/regexp-compiler.h"
     }
   ],
   "vendorSources": [
-    "2026-10-30 D18: Go response header timing reference https://github.com/golang/go/blob/master/src/net/http/server.go",
-    "2026-10-30 D18: Go HTTP Header.Set reference https://github.com/golang/go/blob/master/src/net/http/header.go"
+    "2026-10-30 D26: V8 Unicode property category reference https://github.com/nodejs/node/blob/main/deps/v8/src/regexp/regexp-parser.cc",
+    "2026-10-30 D26: V8 ASCII word class reference https://github.com/nodejs/node/blob/main/deps/v8/src/regexp/regexp-compiler.h"
   ]
 }

@@ -1,12 +1,12 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-10-30T04:40:46Z",
+  "verifiedAtUtc": "2026-10-30T05:07:50Z",
   "sourceUrl": "https://www.awwwards.com/",
   "references": [
     "https://www.awwwards.com/"
   ],
-  "scope": "D18: server-only cache headers for phone SPA; no visual UI changes",
+  "scope": "D26: commit audit regex only; no user-facing UI changes",
   "designDecisions": [
-    "D18: implements ROADMAP D18 exactly; visuals come only from packages/assets (D10); nothing taken from Awwwards."
+    "D26: implements ROADMAP D26 exactly; visuals come only from packages/assets (D10); nothing taken from Awwwards."
   ]
 }

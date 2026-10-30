@@ -56,7 +56,7 @@
 - [x] **D20** — The audit script checks Turkish commit style: subject length, English prefixes, AI/tool references in subject/body and emoji; email check retained. Three-commit fixture and full gate passed.
 - [x] **D24** — Signature and release codename added to Go; source author metadata and startup logs updated without interface text. Acceptance tests, Cargo check, Linux vet and full gate passed.
 - [x] **D18** — Phone SPA caching: immutable hashed assets, hourly icons, no-cache HTML/fallback/manifest/service worker; API/health untouched. Red/green, Go race and full gate passed.
-- [ ] **D26** — Commit check: the AI-word pattern must also catch "yapay zekâ".
+- [x] **D26** — The commit audit now recognizes "yapay zekâ" using Unicode-aware boundaries; four-case acceptance and full gate passed.
 - [ ] **1.17** — Board update tool: GitHub Releases + signed manifest, one channel for every board, installs at once (no idle wait, no password), rollback on a missing new version, daily dependency upgrade (ADR 0009, 0010, 0012).
 - [ ] **1.17b** — Instant update signal: GitHub webhook → server → long-poll `update` field → board starts its update round within seconds (ADR 0012).
 - [ ] **1.13** — Packaging: one `.deb` with update tool, dependencies and theme.
@@ -120,6 +120,12 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-10-30 — D26: Unicode-aware AI-word commit check
+- Red-first `node -e` used the previous `AI_WORDS` regular expression with samples `"yapay zekâ ile"`, `"Yapay zeka"`, `"claudette"`, `"ChatGPT'ye"`; stdout: `false true false true` (first sample missed).
+- Replaced only the `AI_WORDS` line in `scripts/audit.mjs` with the exact negative-lookaround and Unicode-property expression prescribed by D26; no other audit check changed.
+- Green acceptance `node -e` using the D26 expression on the same four samples: `true true false true`; `node --check scripts/audit.mjs` passed.
+- Full `node scripts/check.mjs` passed all eight checks with final line `Hepsi geçti.` No visual or interface changes. Next card: 1.17.
 
 ### 2026-10-30 — Claude: one channel, webhook created (user decision)
 - User decision: every board gets every release at the same time. ADR 0012 item 6: no test channel, no prereleases, no promotion; every gated push becomes the latest release. 1.17, 1.17b, 1.18, 1.18b, 1.19 and 1.20 updated (mirror path `/v1/update/{file}`, release notes from the commit subjects, the server updates with the boards).

@@ -118,7 +118,7 @@ for (const f of files.filter((f) => f.path.endsWith('package.json') || f.path ==
 }
 
 // ---------------------------------------------------------------- commits
-const AI_WORDS = /\b(co-authored-by|generated with|claude|chatgpt|codex|talvora|openai|anthropic|yapay zek[aâ])\b/i
+const AI_WORDS = /(?<![\p{L}\p{N}_])(co-authored-by|generated with|claude|chatgpt|codex|talvora|openai|anthropic|yapay zek[aâ])(?![\p{L}\p{N}_])/iu
 const EMOJI = /\p{Extended_Pictographic}/u
 for (const c of commits) {
   if (c.s.length > 72) F('ORTA', '§8 commit biçimi', `${c.h} konu satırı 72 karakteri aşıyor`)
