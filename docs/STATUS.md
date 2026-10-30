@@ -62,7 +62,7 @@
 - [x] **1.17b** — Authenticated release webhook, atomic update signal, notify-all long-poll wake-up and durable board trigger file implemented. Race, Linux vet and full gate passed; live field [~].
 - [x] **D28** — 1.17 follows its amended card: updater reads `/usr/lib/tahtapilot/board.env` first, `Dpkg::Options` confdef/confold on every `apt-get install`, stale `.deb.part` files pruned. Red/green tests, Go race, Linux vet and full gate passed.
 - [x] **D29** — Before upgrading, the updater caches the signed package of the installed release so the first automatic upgrade can roll back too. Three red/green acceptance tests, Go race, Linux vet and full gate passed.
-- [ ] **1.13** — Packaging: one `.deb` with update tool, dependencies and theme. P-12 decided: Tauri SemVer build value, then `dpkg-deb` sets `Package`/`Version` (A.BBB).
+- [?] **1.13** — Claude awaiting P-13: the required clean Pardus 23.5 dependency installation fails with package-mirror HTTP 404. P-12 remains decided; no package is released.
 - [ ] **1.18** — Release pipeline: `tp-release`, continuous prereleases, `A.BBB` numbers, channels, server mirror.
 - [ ] **1.18b** — The public release page updates itself (latest version, release history from Claude's Turkish changelog).
 - [ ] **1.19** — Board self-test and its result as a GitHub commit status (remote testing, ADR 0010).
@@ -125,6 +125,13 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-10-30 — 1.13 blocked: P-13 Pardus archive 404
+- Synced origin/main at 8c89708; clean baseline fast gate ended with `Hepsi geçti.`
+- The default `0.0.0-dev` package built in node:26.11.1-bookworm-slim (EXIT:0); it was not released.
+- Clean pardus/yirmiuc:23.5 apt update succeeded with the required ETAP source, but package installation failed (EXIT:100).
+- The Pardus mirrors return 404 for LibreOffice, libxmlsec1 and numerous other referenced dependency archives; evidence in P-13.
+- Reverted all tracked 1.13 application, packaging, script and README changes; awaiting a Claude-approved repository decision.
 
 ### 2026-10-30 — D29: first-upgrade rollback cache
 - Added per-tag signed manifest URLs for GitHub sources and verified the installed version before caching its package.

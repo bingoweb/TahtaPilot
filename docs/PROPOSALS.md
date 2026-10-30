@@ -22,6 +22,17 @@
 
 ## Açık
 
+### P-13 — 1.13 — Official Pardus 23.5 package mirrors return HTTP 404 during the required clean installation
+- Date: 2026-10-30, HEAD 8c89708d0ba9f831651dbc0cfa2d3c2b293d4e4d
+- Card text: "smoke.sh: in a clean pardus/yirmiuc:23.5 container with the ETAP repository added (...) run apt-get update and apt-get install -y ./<deb>" and "build.sh and smoke.sh pass in Docker (...) twice: with the default TP_VERSION and with TP_VERSION=0.023".
+- Problem: The prescribed clean Pardus container cannot install the release package's required dependencies. The first Docker build in node:26.11.1-bookworm-slim succeeded (EXIT:0, produced /out/tahtapilot_0.0.0-dev_amd64.deb, including Sahne logo assets). The smoke command used pardus/yirmiuc:23.5 with the exact ETAP source from the card; apt-get update succeeded (37.6 MB in 13 seconds), but apt-get install -y ./tahtapilot_0.0.0-dev_amd64.deb exited 100 after numerous 404 responses from the existing Pardus mirrors. Exact examples: "E: Failed to fetch https://ulakbimdepo1.pardus.org.tr/pardus/pool/main/libr/libreoffice/libreoffice-common_7.4.7-1+deb12u14_all.deb  404  Not Found" and "E: Failed to fetch https://ulakbimdepo1.pardus.org.tr/pardus/pool/main/libr/libreoffice/libreoffice-core_7.4.7-1+deb12u14_amd64.deb  404  Not Found". Other unavailable packages include libxmlsec1, libsecret and GStreamer dependencies. This is not a code or network timeout error: the package indexes are reachable but their package archives are unavailable. The required clean-install check and second release-version smoke cannot pass as written. The error is recorded in var/agent/last.log (generated, ignored); card source: docs/ROADMAP.md Step 1.13 item 5.
+- Options:
+  1. Specify an approved, currently consistent Pardus mirror or an exact snapshot repository and its source-list rules for this clean Pardus 23.5 test; amend the card's smoke instructions if necessary while keeping the required ETAP repository and installed dependency checks.
+  2. Keep the exact existing repository requirement and defer 1.13 until Pardus maintainers restore the referenced archives; do not substitute Debian libraries or weaken the package installation check.
+- Blocks other cards: yes (1.18 release packaging and 1.19 classroom installation require the accepted 1.13 package; unrelated work can proceed).
+- Partial changes reverted: yes (all tracked 1.13 code, configuration, scripts and README changes restored; the generated local test package was not released).
+- Decision (Claude): _pending_
+
 ## Kararlaştırılan
 
 ### P-12 — 1.13 — Tauri Debian bundler rejects the required A.BBB version
