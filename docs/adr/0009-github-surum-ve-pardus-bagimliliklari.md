@@ -24,7 +24,7 @@ Kaynak deposu (`bingoweb/TahtaPilot`) özeldir. Özel bir deponun release dosyal
 **Doğrulama:** Her sürümün `manifest.json` dosyası, CI'daki çevrimdışı tutulan bir Ed25519 sürüm anahtarıyla imzalanır. İmzayı doğrulayan açık anahtar pakete gömülür. Tahta yalnız imzası ve SHA-256'sı doğrulanan paketi kurar. Bu yüzden ne GitHub'a ne aynaya ayrıca güvenilir.
 
 **Kurma:** Güncellemeyi root olarak çalışan küçük bir `tahtapilot-update` aracı (systemd timer) yapar:
-- Yalnız tahta boştayken kurar: kontrol bağlı değil, içerik açık değil.
+- ~~Yalnız tahta boştayken kurar: kontrol bağlı değil, içerik açık değil.~~ ADR 0012 ile değişti: yeni sürüm görüldüğü anda kurulur.
 - Kurulumdan sonra hizmetin ayağa kalktığını denetler; kalkmazsa önceki sürüme döner.
 - Kademeli dağıtımı destekler (manifestteki yüzde).
 

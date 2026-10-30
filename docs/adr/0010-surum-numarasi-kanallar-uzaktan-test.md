@@ -10,7 +10,7 @@ Kullanıcı (2026-10-29) şunları istedi:
 - **Sürüm biçimi:** sürüm numarası `0.000` biçiminde, dört haneli olmalı. Numarayı önem derecesine göre Claude yönetmeli.
 - **Uzaktan test:** kullanıcı sınıfındaki tahtayı açık bırakıp evden geliştirme yapabilmeli. Tahta yeni sürümü kendiliğinden kurmalı, testlerini çalıştırmalı ve sonucu kullanıcı evden görebilmeli. Bu "çok profesyonel" çalışmalı.
 
-ADR 0009 güncellemeyi tasarladı (imzalı manifest, boştayken kurulum, geri dönüş). Ancak sürüm biçimini, sürekli yayını, test kanalını ve test sonuçlarının geri gelmesini kapsamıyordu.
+ADR 0009 güncellemeyi tasarladı (imzalı manifest, boştayken kurulum (ADR 0012 ile anında kuruluma döndü), geri dönüş). Ancak sürüm biçimini, sürekli yayını, test kanalını ve test sonuçlarının geri gelmesini kapsamıyordu.
 
 ## Karar
 

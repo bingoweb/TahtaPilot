@@ -56,7 +56,9 @@
 - [x] **D20** — The audit script checks Turkish commit style: subject length, English prefixes, AI/tool references in subject/body and emoji; email check retained. Three-commit fixture and full gate passed.
 - [x] **D24** — Signature and release codename added to Go; source author metadata and startup logs updated without interface text. Acceptance tests, Cargo check, Linux vet and full gate passed.
 - [x] **D18** — Phone SPA caching: immutable hashed assets, hourly icons, no-cache HTML/fallback/manifest/service worker; API/health untouched. Red/green, Go race and full gate passed.
-- [ ] **1.17** — Board update tool: GitHub Releases + signed manifest, install only when idle, rollback, daily dependency upgrade (ADR 0009–0010).
+- [ ] **D26** — Commit check: the AI-word pattern must also catch "yapay zekâ".
+- [ ] **1.17** — Board update tool: GitHub Releases + signed manifest, installs at once (no idle wait, no password), rollback on a missing new version, daily dependency upgrade (ADR 0009, 0010, 0012).
+- [ ] **1.17b** — Instant update signal: GitHub webhook → server → long-poll `update` field → board starts its update round within seconds (ADR 0012).
 - [ ] **1.13** — Packaging: one `.deb` with update tool, dependencies and theme.
 - [ ] **1.18** — Release pipeline: `tp-release`, continuous prereleases, `A.BBB` numbers, channels, server mirror.
 - [ ] **1.18b** — The public release page updates itself (latest version, release history from Claude's Turkish changelog).
@@ -91,6 +93,7 @@
 - [x] **Gitea SSH** — 2026-10-27 kullanıcı `origin`'i `ssh://git@127.0.0.1:2222/taylan/TahtaPilot.git` yaptı (`core.sshCommand` Talvora-MCP ile aynı). Doğrulama: kullanıcı oturumunda fetch + `push --dry-run`, Talvora `talvora_git_run` ile `fetch origin` ve `fetch github` başarılı.
 
 - [ ] **1.18 GitHub** — Herkese açık `bingoweb/tahtapilot-releases` **açıldı** (2026-10-29). Kalan, 1.18 kodlanınca Claude'un vereceği adımlarla: (1) `TP_RELEASES_TOKEN` — yalnız `tahtapilot-releases`'e *Contents: write* ince ayarlı jeton, TahtaPilot deposuna Actions sırrı; (2) `TP_RELEASE_SIGNING_KEY` — Claude'un üreteceği özel anahtar, Actions sırrı (yedeğini sakla); (3) `TP_GITHUB_STATUS_TOKEN` — yalnız TahtaPilot'a *Commit statuses: write* jetonu, sunucu ortamına (1.19). ADR 0009–0010.
+- [ ] **1.17b webhook** — After 1.17b is deployed: set `TP_UPDATE_HOOK_SECRET` (≥ 32 random characters) in the server environment and add the Releases webhook to `bingoweb/tahtapilot-releases` with the same secret (user, or Claude with permission). Without it boards still update, but through the 2-minute timer.
 - [ ] **1.20 VPS** — Sunucu güncelleme aracının bir kerelik kurulumu (`infra/vps/README.md`); kullanıcı ya da kullanıcı izniyle Claude.
 - [ ] **Sınıf tahtası test kanalı** — 1.13/1.17 paketi kurulduktan sonra sınıf tahtasına `tahtapilot-test-kanali` paketi bir kez çift tıklanarak kurulur; tahta açık ve öğretmen oturumu açık bırakılır.
 
@@ -117,6 +120,12 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-10-30 — Audit 2026-10-30-03 (Claude): D18, D20, D24, D25 correct; instant updates
+- D25, D18 and D24 match their cards; CI green on every commit. D24 keeps the names out of every interface (only metadata, codenames and logs).
+- D20: the AI-word pattern ends with `\b` without the `u` flag, so "yapay zekâ" is never caught → D26.
+- User decision: only the user publishes, outside school hours, and every update must apply at once without a password. ADR 0012: no idle wait, the shell restarts at once, a GitHub webhook wakes the boards through the server (new card 1.17b), the timer stays as a 2-minute fallback. 1.17 rewritten; the health check now requires the daemon to report the new version.
+- Bug found in 1.13 before coding: `systemctl enable --now` would keep the old daemon running after an upgrade; `postinst` now restarts it. The `.path` unit was added to the package.
 
 ### 2026-10-30 — D18: cache headers for the mobile phone SPA
 - Red-first `TestSPACacheHeaders`: all seven requests returned no `Cache-Control` header. Green after the prescribed static-file branch changes.
