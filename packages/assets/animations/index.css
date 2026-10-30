@@ -6,7 +6,7 @@
  * Re-trigger a one-shot animation by re-mounting (change React `key`).
  *
  * Durations: micro <= 200ms, scene <= 600ms, celebration <= 1500ms.
- * No infinite loops except .tp-spin (phone) and .tp-laser (board pointer).
+ * No infinite loops except .tp-spin, .tp-laser, .tp-ruler-scan and .tp-circle-wait (waiting screens only).
  */
 
 :root {
@@ -201,6 +201,31 @@
 }
 @keyframes tp-laser { 0%, 100% { scale: 1; } 50% { scale: 1.12; } }
 
+/* ------------------------------------------------- "Sınıf Defteri" (DESIGN.md §6) */
+
+.tp-marker-draw { stroke-dasharray: 1; stroke-dashoffset: 1; animation: tp-marker-draw 700ms cubic-bezier(.4,0,.2,1) var(--tp-delay, 0ms) forwards; }
+@keyframes tp-marker-draw { to { stroke-dashoffset: 0; } }
+.tp-highlight-in { animation: tp-highlight-in 700ms cubic-bezier(.3,.7,.2,1) 200ms both; }
+@keyframes tp-highlight-in { from { background-size: 0% 42%; } to { background-size: 100% 42%; } }
+.tp-tear-off { animation: tp-tear-off 650ms cubic-bezier(.5,0,.2,1) forwards; }
+@keyframes tp-tear-off { 0% { transform: rotate(0); } 18% { transform: rotate(-3deg) translateY(4px); } 100% { transform: translateY(-520px) rotate(8deg) scale(.8); opacity: 0; } }
+.tp-magnet-in { animation: tp-magnet-in 600ms cubic-bezier(.2,.8,.25,1) both; }
+@keyframes tp-magnet-in { 0% { transform: translateX(70px) rotate(4deg); opacity: 0; } 70% { transform: translateX(-4px) rotate(var(--tp-tilt, 0deg)); opacity: 1; } 100% { transform: rotate(var(--tp-tilt, 0deg)); opacity: 1; } }
+.tp-magnet-snap { animation: tp-magnet-snap 280ms cubic-bezier(.3,1.8,.5,1) 500ms both; }
+@keyframes tp-magnet-snap { from { transform: scale(0); } to { transform: scale(1); } }
+.tp-stamp-in { animation: tp-stamp-in 380ms cubic-bezier(.2,1.4,.4,1) 650ms both; }
+@keyframes tp-stamp-in { from { transform: scale(1.7) rotate(-8deg); opacity: 0; } to { transform: scale(1) rotate(-8deg); opacity: 1; } }
+.tp-sticker { animation: tp-sticker 420ms cubic-bezier(.2,1.5,.4,1) 900ms both; }
+@keyframes tp-sticker { from { transform: scale(1.5) rotate(-30deg); opacity: 0; } to { transform: scale(1) rotate(12deg); opacity: 1; } }
+.tp-rewrite { animation: tp-rewrite 420ms steps(10) both; }
+@keyframes tp-rewrite { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+.tp-bell { transform-origin: 50% 10%; animation: tp-bell 500ms ease-in-out 3; }
+@keyframes tp-bell { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(14deg); } 75% { transform: rotate(-14deg); } }
+.tp-ruler-scan { animation: tp-ruler-scan 3s ease-in-out infinite alternate; }
+@keyframes tp-ruler-scan { from { top: 8%; } to { top: 86%; } }
+.tp-circle-wait { stroke-dasharray: 1; stroke-dashoffset: 1; animation: tp-circle-wait 3s ease-in-out infinite; }
+@keyframes tp-circle-wait { 0% { stroke-dashoffset: 1; opacity: 1; } 45%, 80% { stroke-dashoffset: 0; opacity: 1; } 100% { stroke-dashoffset: 0; opacity: 0; } }
+
 /* ------------------------------------------------------- reduced motion */
 
 @media (prefers-reduced-motion: reduce) {
@@ -212,4 +237,7 @@
   }
   .tp-spin { animation: none !important; opacity: 0.7; }
   .tp-laser { animation: none !important; }
+  .tp-marker-draw, .tp-circle-wait { animation: none !important; stroke-dashoffset: 0 !important; opacity: 1 !important; }
+  .tp-highlight-in, .tp-tear-off, .tp-magnet-in, .tp-magnet-snap, .tp-stamp-in, .tp-sticker, .tp-rewrite, .tp-bell { animation: none !important; }
+  .tp-ruler-scan { animation: none !important; top: 50% !important; }
 }

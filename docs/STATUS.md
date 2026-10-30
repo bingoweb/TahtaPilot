@@ -72,7 +72,7 @@
 - [x] **D34** — Controller WebSocket: only a bad signature or an unknown device closes with 4401; database or queue problems close with 1011, so phones keep their pairing. Two red/green regression tests, Go race, Linux vet and full gate passed.
 - [x] **D35** — Board-side "forget all phones": signed endpoint revokes devices, ends the lease, closes the phone with 4401; IPC `forget-devices`/`forget-error`; owner flag cleared. Red/green acceptance, server and board Go race, stage Vitest, Linux vet and full gate passed.
 - [x] **D36** — CI release publish retries a GitHub API error (3 attempts, finishes a half-created release). Red/green, four mocked execution paths, YAML, Bash syntax and full gate passed.
-- [C] **1.21** — Claude builds it (AGENTS.md point 8; P-17 decided): design system "Sınıf Defteri": tokens, three bundled fonts, motion classes and shared primitives.
+- [x] **1.21** — (Claude) Design system "Sınıf Defteri": fixed tokens, three bundled OFL fonts, eleven motion classes with reduced-motion end states, eleven shared primitives in `packages/scenes/src/school`. Theme, assets and scenes tests, both production builds and the full gate passed.
 - [C] **1.7c** — Claude builds it: Stage: QR card (with its Design 2026-10-30 line).
 - [C] **1.8e** — Claude builds it: Stage: approval card ("Yoklama", Design 2026-10-30 line).
 - [C] **1.8f** — Claude builds it: Phone: pairing screens in the "Sınıf Defteri" design.
@@ -150,6 +150,12 @@
 
 ## Günlük
 
+### 2026-10-30 — 1.21 (Claude): "Sınıf Defteri" design system
+- `tokens.css` holds the DESIGN §2 palette, compatibility aliases, `--tp-u` and the three font tokens; `applyTheme` only sets `--tp-school-accent`.
+- Inter replaced by Atkinson Hyperlegible Next/Mono and Playpen Sans (`@fontsource-variable/*` 5.3.0) in both apps; builds bundle the woff2 files, no `fonts.googleapis.com`.
+- Motion: eleven DESIGN §6 classes; reduced motion shows end states; loop list test now names the two waiting loops.
+- Primitives: Paper, NameLabel, MarkerLine, Highlight, Stamp, StarSticker, Doodle, Bell, Magnet, Ruler, Whiteboard (+ `school.css`); `react-dom` dev dependency for the render tests.
+- Tests: theme 17 (contrast + applyTheme), assets 65, scenes 14; tsc; full gate. No screen changed yet (1.7c, 1.8e, 1.8f restyle them).
 ### 2026-10-30 — Audit 2026-10-30-09 (Claude): D34–D36 accepted; P-17 decided; design work moves to Claude
 - D34 (1011 instead of 4401 for server errors, lease kept when the notice queue is full), D35 (board forgets every phone; server, board, IPC frames) and D36 (three release attempts with recovery) match their cards; no findings.
 - User decision: Claude builds the design itself. AGENTS.md PERMANENT PROMPT point 8; queue marker `[C]` for 1.21, 1.7c, 1.8e, 1.8f, 1.11, 1.12; the agent continues with 1.19.

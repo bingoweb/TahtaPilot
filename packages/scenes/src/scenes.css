@@ -110,8 +110,8 @@
 }
 .tp-school-mark--text {
   border-radius: 50%;
-  background: var(--tp-accent);
-  color: var(--tp-accent-ink);
+  background: var(--tp-school-accent, var(--tp-blue));
+  color: #FFFFFF;
   display: inline-grid;
   place-items: center;
   font-weight: 700;

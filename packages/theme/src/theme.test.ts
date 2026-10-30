@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { defaultTheme, themeById } from './index.ts'
-import { parseTheme } from './theme.ts'
+import { applyTheme, parseTheme } from './theme.ts'
 
 const dir = join(import.meta.dirname, '..', 'themes')
 const sahinSevin = JSON.parse(readFileSync(join(dir, 'sahin-sevin.json'), 'utf8')) as Record<string, unknown>
@@ -50,5 +50,14 @@ describe('theme packs', () => {
   it('themeById falls back to default for unknown id', () => {
     expect(themeById('unknown')).toBe(defaultTheme)
     expect(themeById(undefined)).toBe(defaultTheme)
+  })
+})
+
+describe('applyTheme', () => {
+  it('applyTheme sets only the school accent', () => {
+    const set: [string, string][] = []
+    const el = { style: { setProperty: (name: string, value: string) => { set.push([name, value]) } } } as unknown as HTMLElement
+    applyTheme(el, themeById('sahin-sevin'))
+    expect(set).toEqual([['--tp-school-accent', '#2D8CFF']])
   })
 })

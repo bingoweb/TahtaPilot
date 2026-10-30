@@ -1,0 +1,46 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { describe, expect, it } from 'vitest'
+
+// docs/DESIGN.md §2 and §8: every text colour stays readable on every surface (WCAG 2.1).
+const css = readFileSync(join(import.meta.dirname, 'tokens.css'), 'utf8')
+
+function token(name: string): string {
+  const m = css.match(new RegExp(`${name}:\\s*(#[0-9A-Fa-f]{6})\\s*;`))
+  if (!m?.[1]) throw new Error(`missing hex token ${name}`)
+  return m[1]
+}
+
+function luminance(hex: string): number {
+  const channel = (i: number) => {
+    const c = parseInt(hex.slice(i, i + 2), 16) / 255
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
+  }
+  return 0.2126 * channel(1) + 0.7152 * channel(3) + 0.0722 * channel(5)
+}
+
+function contrast(a: string, b: string): number {
+  const la = luminance(a)
+  const lb = luminance(b)
+  return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05)
+}
+
+const surfaces = ['--tp-paper', '--tp-board', '--tp-sheet']
+
+describe('token contrast', () => {
+  it.each(['--tp-ink', '--tp-ink-muted'])('%s is at least 7:1 on every surface', (ink) => {
+    for (const s of surfaces) expect(contrast(token(ink), token(s)), `${ink} on ${s}`).toBeGreaterThanOrEqual(7)
+  })
+
+  it.each(['--tp-blue', '--tp-green', '--tp-red', '--tp-amber'])('%s is at least 4.5:1 on every surface', (ink) => {
+    for (const s of surfaces) expect(contrast(token(ink), token(s)), `${ink} on ${s}`).toBeGreaterThanOrEqual(4.5)
+  })
+
+  it('ink is readable on the highlighter yellow', () => {
+    expect(contrast(token('--tp-ink'), token('--tp-yellow'))).toBeGreaterThanOrEqual(4.5)
+  })
+
+  it('white is readable on the red banner', () => {
+    expect(contrast('#FFFFFF', token('--tp-red'))).toBeGreaterThanOrEqual(4.5)
+  })
+})

@@ -42,11 +42,16 @@ describe('illustrations', () => {
 
 describe('animations', () => {
   const css = readFileSync(join(root, 'animations', 'index.css'), 'utf8')
-  it('only .tp-spin and .tp-laser loop forever', () => {
+  it('only .tp-spin, .tp-laser and the two waiting loops run forever', () => {
     const loops = [...css.matchAll(/^\.([a-z-]+)\s*\{[^}]*\binfinite\b/gm)].map((m) => m[1])
-    expect(loops.sort()).toEqual(['tp-laser', 'tp-spin'])
+    expect(loops.sort()).toEqual(['tp-circle-wait', 'tp-laser', 'tp-ruler-scan', 'tp-spin'])
   })
   it('respects reduced motion centrally', () => {
     expect(css).toContain('@media (prefers-reduced-motion: reduce)')
+  })
+  it.each(['tp-marker-draw', 'tp-highlight-in', 'tp-tear-off', 'tp-magnet-in', 'tp-magnet-snap', 'tp-stamp-in', 'tp-sticker', 'tp-rewrite', 'tp-bell', 'tp-ruler-scan', 'tp-circle-wait'])('%s exists and stops under reduced motion', (name) => {
+    expect(css).toMatch(new RegExp(`^\\.${name}\\s*\\{`, 'm'))
+    const reduced = css.slice(css.indexOf('@media (prefers-reduced-motion: reduce)'))
+    expect(reduced).toContain(`.${name}`)
   })
 })

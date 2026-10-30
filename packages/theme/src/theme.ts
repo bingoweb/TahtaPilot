@@ -56,10 +56,10 @@ export function parseTheme(raw: unknown): ThemeResult {
   }
 }
 
-/** Apply theme colours as CSS variables on an element (usually document.documentElement). */
+/**
+ * The interface colours are fixed (docs/DESIGN.md §2). A theme only lends its accent to the
+ * school mark's text fallback.
+ */
 export function applyTheme(el: HTMLElement, theme: ThemePack): void {
-  el.style.setProperty('--tp-accent', theme.colors.accent)
-  el.style.setProperty('--tp-accent-ink', theme.colors.accentInk)
-  el.style.setProperty('--tp-surface', theme.colors.surface)
-  el.style.setProperty('--tp-ink', theme.colors.ink)
+  el.style.setProperty('--tp-school-accent', theme.colors.accent)
 }

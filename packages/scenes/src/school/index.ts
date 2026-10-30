@@ -1,0 +1,13 @@
+import './school.css'
+
+export * from './Bell.tsx'
+export * from './Doodle.tsx'
+export * from './Highlight.tsx'
+export * from './Magnet.tsx'
+export * from './MarkerLine.tsx'
+export * from './NameLabel.tsx'
+export * from './Paper.tsx'
+export * from './Ruler.tsx'
+export * from './Stamp.tsx'
+export * from './StarSticker.tsx'
+export * from './Whiteboard.tsx'

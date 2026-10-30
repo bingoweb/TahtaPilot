@@ -1,0 +1,49 @@
+/* "Sınıf Defteri" primitives (docs/DESIGN.md §5). */
+.tp-paper { background-color: var(--tp-paper); background-image: linear-gradient(var(--tp-paper-grid) 1px, transparent 1px), linear-gradient(90deg, var(--tp-paper-grid) 1px, transparent 1px); background-size: 22px 22px; color: var(--tp-ink); font-family: var(--tp-font); }
+.tp-paper__margin { position: absolute; top: 0; bottom: 0; left: 52px; width: 2px; background: var(--tp-margin); }
+.tp-paper__spiral { position: absolute; top: 10px; left: 18px; right: 18px; display: flex; justify-content: space-between; } /* 14 holes */
+.tp-paper__spiral span { width: 12px; height: 12px; border-radius: 50%; background: #C9C3B4; box-shadow: inset 0 2px 0 #9C9586; }
+
+.tp-chip { display: inline-flex; align-items: center; gap: 8px; background: var(--tp-sheet); border: 2px solid var(--tp-blue); outline: 2px solid var(--tp-sheet); box-shadow: 0 0 0 4px var(--tp-blue); border-radius: 10px; padding: 6px 12px; font-weight: 700; font-size: 13px; color: var(--tp-blue); }
+
+.tp-name-label { position: relative; background: var(--tp-sheet); border: 3px double var(--tp-blue); border-radius: 16px; padding: 14px 18px; box-shadow: 0 2px 0 rgba(0,0,0,.08); }
+.tp-name-label__row { display: grid; grid-template-columns: 78px 1fr; align-items: end; gap: 8px; padding: 6px 0; border-bottom: 1.5px dotted #9FB0D6; }
+.tp-name-label__row:last-child { border-bottom: 0; }
+.tp-name-label__key { font-size: 11px; font-weight: 800; letter-spacing: .1em; color: var(--tp-blue); }
+.tp-name-label__value { font-family: var(--tp-font-hand); font-weight: 600; font-size: 18px; line-height: 1.2; color: var(--tp-blue); min-height: 22px; overflow-wrap: anywhere; }
+
+.tp-btn { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 58px; width: 100%; border-radius: 10px; border: 2px solid var(--tp-ink); background: var(--tp-yellow); color: var(--tp-ink); font: 800 18px var(--tp-font); box-shadow: 3px 3px 0 var(--tp-ink); }
+.tp-btn:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 var(--tp-ink); }
+.tp-btn--quiet { background: var(--tp-sheet); }
+.tp-btn--danger { background: var(--tp-sheet); border-color: var(--tp-red); color: #A3241F; box-shadow: none; }
+.tp-btn:disabled { opacity: .5; }
+
+.tp-tape { position: absolute; width: 90px; height: 26px; background: rgba(238,224,178,.88); }
+.tp-sheet { background: var(--tp-sheet); border: 1px solid #DDE2E6; box-shadow: 0 14px 26px rgba(0,0,0,.16); }
+
+.tp-board { background-color: var(--tp-board); color: var(--tp-ink); box-shadow: inset 0 0 0 calc(14 * var(--tp-u)) var(--tp-frame), inset 0 0 0 calc(16 * var(--tp-u)) var(--tp-frame-edge), inset 0 0 0 calc(18 * var(--tp-u)) #ECEEEF; }
+.tp-board__smudge { position: absolute; border-radius: 50%; background: #8E979F; opacity: .07; filter: blur(22px); }
+.tp-board__tray { position: absolute; left: calc(18 * var(--tp-u)); right: calc(18 * var(--tp-u)); bottom: calc(18 * var(--tp-u)); height: calc(30 * var(--tp-u)); background: var(--tp-frame); border-top: 3px solid #E7EAEC; box-shadow: inset 0 -4px 0 var(--tp-frame-edge), 0 -2px 6px rgba(0,0,0,.08); }
+/* on the tray: three markers 96u × 16u at left 900u/1010u/1120u (caps #1E2328, #1D3F9E, #C8302A, 30u × 20u), eraser 130u × 32u at 1290u (#2F5DA8 with a #3A3F45 felt band) */
+
+.tp-magnet { position: absolute; width: calc(34 * var(--tp-u)); height: calc(34 * var(--tp-u)); border-radius: 50%; box-shadow: inset -4px -5px 0 rgba(0,0,0,.22), 0 5px 8px rgba(0,0,0,.25); }
+.tp-magnet::after { content: ""; position: absolute; left: 24%; top: 18%; width: 26%; height: 20%; border-radius: 50%; background: rgba(255,255,255,.55); }
+
+.tp-highlight { background-image: linear-gradient(var(--tp-yellow), var(--tp-yellow)); background-repeat: no-repeat; background-position: 0 70%; background-size: 100% 42%; }
+
+.tp-stamp { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; width: 167px; height: 92px; border: 4px solid currentColor; outline: 2px solid currentColor; outline-offset: 4px; border-radius: 50%; color: var(--tp-green); transform: rotate(-8deg); }
+/* content: "★ ★ ★" 11px letter-spacing .3em / text 19px 800 letter-spacing .08em / date "30.10" mono 10px */
+
+.tp-ruler { position: relative; height: calc(96 * var(--tp-u)); background: var(--tp-wood); border-radius: 6px; box-shadow: 0 6px 0 rgba(0,0,0,.25); background-image: repeating-linear-gradient(90deg, #6F5118 0 2px, transparent 2px 27.6px); background-size: 100% calc(26 * var(--tp-u)); background-repeat: no-repeat; }
+
+/* Parts the components above need (values from docs/DESIGN.md §5 and the 1.21 card). */
+.tp-board__scribble { position: absolute; left: calc(1200 * var(--tp-u)); top: calc(60 * var(--tp-u)); width: calc(300 * var(--tp-u)); height: calc(80 * var(--tp-u)); opacity: .07; }
+.tp-board__marker { position: absolute; bottom: calc(33 * var(--tp-u)); width: calc(96 * var(--tp-u)); height: calc(16 * var(--tp-u)); border-radius: calc(8 * var(--tp-u)); background: #F2F3F4; box-shadow: inset 0 -3px 0 #D0D4D8; }
+.tp-board__marker span { position: absolute; right: calc(-4 * var(--tp-u)); top: calc(-2 * var(--tp-u)); width: calc(30 * var(--tp-u)); height: calc(20 * var(--tp-u)); border-radius: calc(6 * var(--tp-u)); }
+.tp-board__eraser { position: absolute; bottom: calc(30 * var(--tp-u)); left: calc(1290 * var(--tp-u)); width: calc(130 * var(--tp-u)); height: calc(32 * var(--tp-u)); border-radius: calc(6 * var(--tp-u)); background: #2F5DA8; box-shadow: inset 0 calc(-12 * var(--tp-u)) 0 #3A3F45; }
+.tp-stamp__stars { font-size: 11px; letter-spacing: .3em; font-weight: 800; }
+.tp-stamp__text { font-size: 19px; font-weight: 800; letter-spacing: .08em; }
+.tp-stamp__date { font-family: var(--tp-font-mono); font-size: 10px; font-weight: 700; letter-spacing: .1em; }
+.tp-ruler__mark { position: absolute; top: calc(34 * var(--tp-u)); transform: translateX(-50%); font-family: var(--tp-font-mono); font-weight: 800; font-size: calc(26 * var(--tp-u)); color: #5A4210; }
+.tp-ruler__marker { position: absolute; top: calc(-44 * var(--tp-u)); width: calc(26 * var(--tp-u)); height: calc(84 * var(--tp-u)); border-radius: 6px; background: #F2F3F4; box-shadow: inset 0 calc(-26 * var(--tp-u)) 0 #1D3F9E, 0 3px 0 rgba(0,0,0,.2); transform: translateX(-50%) rotate(14deg); transition: left 1s linear; }
+.tp-doodle { opacity: .75; }

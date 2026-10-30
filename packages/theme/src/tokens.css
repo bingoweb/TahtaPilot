@@ -1,21 +1,41 @@
-/* Design tokens. Components use only --tp-* variables (docs/CONVENTIONS.md).
-   Colours are overridden at runtime by applyTheme(); sizes are fixed by docs/UX.md. */
+/* Design tokens: "Sınıf Defteri" (docs/DESIGN.md §2–§4). Components use only --tp-* variables.
+   Colours are fixed for every school; a school's identity is its logo and name (theme pack). */
 :root {
-  --tp-accent: #2d6cdf;
-  --tp-accent-ink: #ffffff;
-  --tp-surface: #0b1422;
-  --tp-ink: #f4f7fb;
-  --tp-ink-muted: color-mix(in srgb, var(--tp-ink) 65%, transparent);
-  --tp-line: color-mix(in srgb, var(--tp-ink) 14%, transparent);
-  --tp-good: #3ccf7e;
-  --tp-warn: #f2b84b;
-  --tp-danger: #ef5b5b;
+  --tp-paper: #FBF8EF;
+  --tp-paper-grid: #DCE6EF;
+  --tp-margin: #E79A93;
+  --tp-board: #F7F8F5;
+  --tp-frame: #D3D7DB;
+  --tp-frame-edge: #A9AFB5;
+  --tp-sheet: #FFFFFF;
+  --tp-ink: #1E2328;
+  --tp-ink-muted: #4F555C;
+  --tp-blue: #1D3F9E;
+  --tp-green: #1C7C45;
+  --tp-red: #C8302A;
+  --tp-yellow: #FFE14D;
+  --tp-star: #FFC93C;
+  --tp-wood: #F2C14E;
+  --tp-amber: #9A5B00;
 
-  --tp-radius: 16px;
+  /* Compatibility aliases until every screen is restyled. */
+  --tp-accent: var(--tp-blue);
+  --tp-accent-ink: #FFFFFF;
+  --tp-surface: var(--tp-sheet);
+  --tp-good: var(--tp-green);
+  --tp-warn: var(--tp-amber);
+  --tp-danger: var(--tp-red);
+  --tp-line: var(--tp-paper-grid);
+
+  --tp-u: calc(100vh / 900); /* board unit: designed at 1600 × 900 */
+  --tp-radius: 10px;
+  --tp-radius-label: 16px;
   --tp-touch: 64px; /* minimum touch target on the board */
   --tp-touch-phone: 48px;
   --tp-motion: 180ms; /* docs/UX.md: transitions <= 200ms */
 
-  /* Inter is bundled by each app; never loaded from a CDN (AGENTS.md §6.12). */
-  --tp-font: 'Inter', 'Noto Sans', 'DejaVu Sans', system-ui, sans-serif;
+  /* Bundled by each app (@fontsource-variable/*); never loaded from a CDN (AGENTS.md §6.12). */
+  --tp-font: 'Atkinson Hyperlegible Next Variable', 'Noto Sans', 'DejaVu Sans', sans-serif;
+  --tp-font-mono: 'Atkinson Hyperlegible Mono Variable', 'DejaVu Sans Mono', monospace;
+  --tp-font-hand: 'Playpen Sans Variable', var(--tp-font);
 }

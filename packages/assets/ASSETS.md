@@ -78,6 +78,16 @@ Görmek için: `packages/assets/gallery.html`. Kurallar: `docs/VISUAL.md`.
 | `tp-picker-window` / `tp-picker-reel` / `tp-picker-reveal` | Öğrenci seçici | 3 |
 | `tp-laser` | Lazer noktası | 3 |
 | `tp-blank-in` | Ekranı karart | 3 |
+| `tp-marker-draw` (+ `--tp-delay`) | Kalemle çizilen alt çizgi, tik, daire, ok (DESIGN.md §6) | 1 |
+| `tp-highlight-in` | Fosforlu kalem vurgusu | 1 |
+| `tp-tear-off` | Gönderilen sayfa defterden kopar | 2 |
+| `tp-magnet-in` / `tp-magnet-snap` | Kâğıt tahtaya kayar, mıknatıs oturur | 1 |
+| `tp-stamp-in` | Onay damgası | 1 |
+| `tp-sticker` | Yıldız çıkartması | 1 |
+| `tp-rewrite` | Sayaç rakamı yeniden yazılır | 1 |
+| `tp-bell` | Süre bitince zil (üç sallanma) | 1 |
+| `tp-ruler-scan` | Eşleştirme A: kodu bekleme (yalnız bekleme ekranı) | 1 |
+| `tp-circle-wait` | Eşleştirme C: onay bekleme (yalnız bekleme ekranı) | 1 |
 
 ## Marka
 
