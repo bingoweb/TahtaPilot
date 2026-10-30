@@ -2789,7 +2789,7 @@ These rules apply to every card and are not repeated in the cards; if a card's o
 - **Design (2026-10-30):** the card's look is replaced by `docs/DESIGN.md` §7.6 "Yoklama" (needs 1.21): the approval view fills the stage window inside `Whiteboard`; the illustration is not shown; the phone name stands alone (80u, one line, ellipsis) and `approval.title(name)` is no longer used on the board. Strings: new `approval.heading` "Yoklama", `approval.kicker` "YENİ TELEFON"; `approval.hint` becomes "Bu telefon tahtayı yönetmek istiyor. Senin telefonunsa onayla."; `approval.accept` and `approval.reject` unchanged. Button sizes 132u high (≥ `--tp-touch`). Still no countdown.
 - **Kanıt:** 2026-10-30 (Claude): sahne tsc and full gate passed; screenshots at 1920×1080 and 1600×900 (long name) match DESIGN.md §7.6. Real ETAP approval pending (User queue 1.7b).
 
-### Step 1.8f — Phone: pairing screens in the "Sınıf Defteri" design
+### Step 1.8f — Phone: pairing screens in the "Sınıf Defteri" design [x]
 - **Why:** 1.8d works, but its screens use the old look. The user chose the classroom-notebook design (DESIGN.md); pairing is the first thing every teacher sees.
 - **Read:** `docs/DESIGN.md` §7.1, §7.2, §8; 1.8d; 1.21 components; `apps/kumanda/src/pairing/Pairing.tsx`.
 - **Files (only these):** `apps/kumanda/src/pairing/Pairing.tsx`, `apps/kumanda/src/pairing/pairingView.ts` (new), `apps/kumanda/src/pairing/pairingView.test.ts` (new), `apps/kumanda/src/app.css`, `packages/theme/src/strings.ts`.
@@ -2803,6 +2803,7 @@ These rules apply to every card and are not repeated in the cards; if a card's o
   7. **Forgotten phone (1.8d):** `pairing.forgotten` appears in the red banner style at the top of screen A.
 - **Don't:** change pairing logic or the API; show a countdown or a cancel link; use the handwriting font on buttons or headings; new visuals beyond DESIGN.
 - **Acceptance:** `pairingView.test.ts`: `maps every error kind` (all five, exact strings), `note only for gone, expired, rejected`; existing `pairingApi.test.ts` and `entry.test.ts` unchanged and green; TypeScript, phone build, full gate. Visual: A, B (empty and long name), C, D, E (gone and network) at 320 and 390 px, reduced motion on and off → `[~] visual check pending (Claude)`.
+- **Kanıt:** 2026-10-30 (Claude): `pairingView.test.ts` 4 tests, existing pairing tests green, kumanda tsc and full gate passed; screenshots of A–E at 390 and 320 px with reduced motion on and off match DESIGN.md §7.2. Real phone pending.
 
 ### Step 1.11 — Phone interface (Faz 1 scope)
 - **Why:** In daily use the phone opens straight on the Live tab; state, errors and connection are always clear (UX §3). Today's `App.tsx` skeleton has no assets and no feedback, and at 390 px the header badge and the third tab overflow the screen (audit 2026-10-29-12).

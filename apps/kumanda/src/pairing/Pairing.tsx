@@ -1,21 +1,40 @@
-import { useEffect, useState, type FormEvent } from 'react'
-import { Icon, Illustration } from '@tahtapilot/assets/react'
-import { Credit, SchoolMark } from '@tahtapilot/scenes'
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
+import { Icon } from '@tahtapilot/assets/react'
+import { Credit, Highlight, MarkerLine, NameLabel, Paper, SchoolMark, Stamp, StarSticker } from '@tahtapilot/scenes'
 import { strings, type ThemePack } from '@tahtapilot/theme'
 import { deviceKey } from '../link/deviceKey.ts'
 import { entryRoute } from './entry.ts'
-import { pairingStatus, redeem, type PairingResult } from './pairingApi.ts'
+import { pairingStatus, redeem } from './pairingApi.ts'
+import { errorKind, errorView, stampDate, type ErrorKind } from './pairingView.ts'
 
-type Step = 'scan' | 'name' | 'waiting' | 'done'
+type Step = 'scan' | 'name' | 'waiting' | 'done' | 'error'
+const p = strings.pairing
 
-function errorText(result: PairingResult): string | null {
-  if (result.kind === 'gone') return strings.pairing.inviteGone
-  if (result.kind === 'rate') return strings.pairing.rateLimited
-  if (result.kind === 'network') return strings.connection.offline
-  if (result.kind !== 'ok') return null
-  if (result.status === 'rejected') return strings.pairing.rejected
-  if (result.status === 'expired') return strings.pairing.expired
-  return strings.pairing.inviteGone
+function Title({ text, big = false }: { text: readonly [string, string] | string; big?: boolean }) {
+  const cls = big ? 'k-pair__title k-pair__title--big' : 'k-pair__title'
+  if (typeof text === 'string') return <h1 className={cls}>{text}</h1>
+  return <h1 className={cls}>{text[0]} <Highlight>{text[1]}</Highlight></h1>
+}
+
+function Label({ name, school, tilt, children }: { name: string; school: string; tilt: number; children?: ReactNode }) {
+  return (
+    <div className="k-pair__label" style={{ transform: `rotate(${tilt}deg)` }}>
+      <NameLabel rows={[{ key: p.labelName, value: name.trim() || p.labelEmpty }, { key: p.labelSchool, value: school }]} />
+      {children}
+    </div>
+  )
+}
+
+const CORNERS = ['M6 60 C 5 30, 8 10, 58 6', 'M232 6 C 262 7, 284 12, 284 60', 'M284 230 C 285 262, 280 284, 232 284', 'M58 284 C 26 285, 7 280, 6 230']
+
+function ScanPicture() {
+  return (
+    <div className="k-pair__scan" aria-hidden="true">
+      {CORNERS.map((d, i) => <MarkerLine key={d} className="k-pair__corner" d={d} color="#2F3338" width={5} viewBox="0 0 290 290" w="100%" h="100%" delayMs={i * 120} />)}
+      <div className="k-pair__mini-board"><span className="k-pair__mini-code" /></div>
+      <div className="k-pair__scanbar tp-ruler-scan" />
+    </div>
+  )
 }
 
 export function Pairing({ theme, forgotten = false, onStart }: {
@@ -28,13 +47,13 @@ export function Pairing({ theme, forgotten = false, onStart }: {
   const [name, setName] = useState('')
   const [busy, setBusy] = useState(false)
   const [pairingId, setPairingId] = useState<string | null>(null)
-  const [error, setError] = useState<string | null>(null)
+  const [failure, setFailure] = useState<ErrorKind>('gone')
 
-  function returnToScan(message: string | null) {
+  function fail(kind: ErrorKind) {
     history.replaceState(null, '', '/')
     setPairingId(null)
-    setError(message)
-    setStep('scan')
+    setFailure(kind)
+    setStep('error')
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -47,7 +66,7 @@ export function Pairing({ theme, forgotten = false, onStart }: {
       const result = await redeem(invite, name, keys)
       history.replaceState(null, '', '/')
       if (result.kind !== 'ok' || result.status === 'rejected' || result.status === 'expired') {
-        returnToScan(errorText(result))
+        fail(errorKind(result))
       } else if (result.status === 'approved') {
         setStep('done')
       } else {
@@ -55,7 +74,7 @@ export function Pairing({ theme, forgotten = false, onStart }: {
         setStep('waiting')
       }
     } catch {
-      returnToScan(strings.connection.offline)
+      fail('network')
     } finally {
       setBusy(false)
     }
@@ -71,7 +90,7 @@ export function Pairing({ theme, forgotten = false, onStart }: {
       void pairingStatus(pairingId).then((result) => {
         if (!active) return
         if (result.kind !== 'ok' || result.status === 'rejected' || result.status === 'expired') {
-          returnToScan(errorText(result))
+          fail(errorKind(result))
         } else if (result.status === 'approved') {
           setStep('done')
         }
@@ -83,70 +102,104 @@ export function Pairing({ theme, forgotten = false, onStart }: {
     }
   }, [step, pairingId])
 
-  const illustration = step === 'waiting' ? 'eslestirme-onay' : step === 'done' ? 'hosgeldin' : 'eslestirme-qr'
-  const title =
-    step === 'name' ? strings.pairing.nameTitle
-    : step === 'waiting' ? strings.pairing.waitTitle
-    : step === 'done' ? strings.pairing.doneTitle
-    : strings.pairing.scanTitle
-  const hint =
-    step === 'waiting' ? strings.pairing.waitHint
-    : step === 'done' ? strings.pairing.doneHint
-    : step === 'scan' ? strings.pairing.scanHint
-    : null
+  const err = errorView(failure)
 
   return (
-    <main className="tp-pairing">
-      <header className="tp-pairing__header">
-        <SchoolMark theme={theme} size={64} />
-      </header>
-      <section key={step} className="tp-pairing__content tp-scene-enter">
-        {forgotten && step === 'scan' && <p className="tp-pairing__notice">{strings.pairing.forgotten}</p>}
-        {error && step === 'scan' && (
-          <div className="tp-pairing__error" role="alert">
-            <Icon name="uyari" />
-            <p>{error}</p>
-          </div>
-        )}
-        <Illustration name={illustration} className="tp-pairing__illustration" style={{ width: 160, height: 160, maxWidth: 160 }} />
-        <h1 className="tp-pairing__title">{title}</h1>
-        {hint && <p className="tp-pairing__hint">{hint}</p>}
-        {step === 'done' && <p className="tp-pairing__secondary">{strings.pairing.homeHint}</p>}
-      </section>
-      <section className="tp-pairing__bottom">
-        {step === 'name' && (
-          <form className="tp-pairing__form" onSubmit={(event) => { void submit(event) }}>
-            <label htmlFor="tp-device-name">{strings.pairing.nameLabel}</label>
-            <input
-              id="tp-device-name"
-              name="deviceName"
-              type="text"
-              value={name}
-              onChange={(event) => setName(event.target.value)}
-              maxLength={40}
-              autoComplete="off"
-            />
-            <button className="k-btn k-btn--primary tp-press" type="submit" disabled={busy || name.length === 0}>
-              {strings.pairing.connect}
-            </button>
-          </form>
-        )}
-        {step === 'waiting' && <div className="tp-pairing__waiting"><Icon name="yukleniyor" className="tp-spin" /></div>}
-        {step === 'done' && (
-          <button
-            className="k-btn k-btn--primary tp-press"
-            type="button"
-            onClick={() => {
+    <Paper>
+      <main className="k-pair">
+        <header className="k-pair__top">
+          <span className="tp-chip">{strings.app.name}</span>
+          <SchoolMark theme={theme} size={42} />
+        </header>
+
+        <section key={step} className="k-pair__body">
+          {step === 'scan' && (
+            <>
+              {forgotten && <div className="k-pair__banner" role="alert"><Icon name="uyari" size={22} />{p.forgotten}</div>}
+              <Title text={p.scanTitle} />
+              <p className="k-pair__text">{p.scanHint}</p>
+              <ScanPicture />
+              <ol className="k-pair__steps">
+                {[p.step1, p.step2, p.step3].map((s, i) => <li key={s}><span className="k-pair__num" aria-hidden="true">{i + 1}</span>{s}</li>)}
+              </ol>
+            </>
+          )}
+
+          {step === 'name' && (
+            <>
+              <Title text={p.nameTitle} />
+              <p className="k-pair__text">{p.nameHint}</p>
+              <Label name={name} school={theme.schoolName} tilt={-1.2}><span className="tp-tape k-pair__tape" aria-hidden="true" /></Label>
+              <form id="k-pair-form" className="k-pair__form" onSubmit={(event) => { void submit(event) }}>
+                <label htmlFor="tp-device-name">{p.nameLabel}</label>
+                <input id="tp-device-name" name="deviceName" type="text" value={name} onChange={(event) => setName(event.target.value)} maxLength={40} autoComplete="off" />
+                <span className="k-pair__count" aria-live="polite">{`${name.length}/40`}</span>
+              </form>
+            </>
+          )}
+
+          {step === 'waiting' && (
+            <>
+              <Title text={p.waitHeading} />
+              <p className="k-pair__text">{p.waitBody}</p>
+              <div className="k-pair__action">
+                <span>{p.waitAction}</span>
+                <MarkerLine className="k-pair__circle" d="M 150 6 C 292 4, 298 126, 150 126 C 2 126, 8 6, 152 8" color="#C8302A" width={4} viewBox="0 0 300 132" w="100%" h="100%" loop preserveAspectRatio="none" />
+              </div>
+              <Label name={name} school={theme.schoolName} tilt={1} />
+              <p className="k-pair__text">{p.waitHint}</p>
+            </>
+          )}
+
+          {step === 'done' && (
+            <>
+              <div className="k-pair__approved">
+                <MarkerLine className="k-pair__tick" d="M10 70 C 30 84, 44 100, 56 118 C 80 70, 112 30, 152 8" color="#1C7C45" width={12} viewBox="0 0 160 130" w={120} h={98} />
+                <Stamp text={p.stamp} date={stampDate(new Date())} />
+              </div>
+              <Title text={p.doneTitle} big />
+              <p className="k-pair__text">{p.doneHint}</p>
+              <p className="k-pair__small">{p.homeHint}</p>
+              <Label name={name} school={theme.schoolName} tilt={-0.8}><StarSticker size={60} style={{ position: 'absolute', right: 6, top: -36 }} /></Label>
+            </>
+          )}
+
+          {step === 'error' && (
+            <>
+              <div className="k-pair__banner" role="alert"><Icon name="uyari" size={22} />{err.banner}</div>
+              <Title text={err.heading} />
+              <p className="k-pair__text">{err.body}</p>
+              <div className="k-pair__crossed">
+                <Label name={name} school={theme.schoolName} tilt={0} />
+                <MarkerLine className="k-pair__cross" d="M160 12 C 290 6, 306 92, 270 150 C 230 196, 60 190, 20 140 C -8 96, 30 20, 168 16" color="#C8302A" width={4} viewBox="0 0 310 190" w="100%" h="100%" delayMs={200} preserveAspectRatio="none" />
+              </div>
+              {err.note && (
+                <div className="k-pair__note">
+                  <MarkerLine className="k-pair__note-arrow" d="M52 44 C 30 40, 14 28, 8 6 M8 6 L 4 18 M8 6 L 18 12" color="#C8302A" width={3} viewBox="0 0 60 50" w={48} h={40} delayMs={900} />
+                  <span>{err.note}</span>
+                </div>
+              )}
+            </>
+          )}
+        </section>
+
+        <footer className="k-pair__bottom">
+          {step === 'name' && (
+            <button form="k-pair-form" className="tp-btn tp-press" type="submit" disabled={busy || name.length === 0}>{p.connect}</button>
+          )}
+          {step === 'done' && (
+            <button className="tp-btn tp-press" type="button" onClick={() => {
               localStorage.setItem('tp.paired', '1')
               history.replaceState(null, '', '/')
               onStart()
-            }}
-          >
-            {strings.pairing.start}
-          </button>
-        )}
-        {(step === 'scan' || step === 'done') && <Credit width={200} />}
-      </section>
-    </main>
+            }}>{p.start}</button>
+          )}
+          {step === 'error' && (
+            <button className="tp-btn tp-press" type="button" onClick={() => setStep('scan')}>{p.retry}</button>
+          )}
+          {(step === 'scan' || step === 'done') && <div className="k-pair__credit"><Credit width={140} /></div>}
+        </footer>
+      </main>
+    </Paper>
   )
 }

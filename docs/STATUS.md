@@ -75,7 +75,7 @@
 - [x] **1.21** — (Claude) Design system "Sınıf Defteri": fixed tokens, three bundled OFL fonts, eleven motion classes with reduced-motion end states, eleven shared primitives in `packages/scenes/src/school`. Theme, assets and scenes tests, both production builds and the full gate passed.
 - [x] **1.7c** — (Claude) Stage QR view in the "Sınıf Defteri" design: invite every 55 s with a countdown, 10 s error, manual 3-minute mode with close button, `uqr` 0.1.2 matrix. Tests, tsc and full gate passed; screenshots at 1600×900 and 1920×1080 checked. **[~] Real ETAP flow with 1.8e (User queue 1.7b).**
 - [x] **1.8e** — (Claude) Stage approval card "Yoklama": full-screen white board, magnet index card, phone name with ellipsis, 132u "Onayla"/"Reddet" dispatching `approval.decide`; shown before the QR view and every scene. tsc and full gate passed; screenshots checked. **[~] Real ETAP approval (User queue 1.7b).**
-- [C] **1.8f** — Claude builds it: Phone: pairing screens in the "Sınıf Defteri" design.
+- [x] **1.8f** — (Claude) Phone pairing screens A–E on the notebook page: highlighted headings, scan picture with ruler, three steps, live name label, waiting circle, tick + stamp + star, red error banner with crossed label and margin note; `pairingView.ts` maps the five errors. Tests, tsc and full gate passed; 320/390 px and reduced motion checked. **[~] Real phone (User queue 1.10b phone field).**
 - [ ] **1.19** — Board self-test and its result as a GitHub commit status (remote testing, ADR 0010). P-14, P-15, P-16 decided (migration `0003_reports.sql`; real board is the field target; fake `soffice` via `TestMain`).
 - [x] **1.20** — Signed server and phone-web assets, VPS updater with atomic switch, health check, rollback, timer and hook signal; all tests and full gate passed. **[~] One-time VPS installation pending user/Claude.**
 - [x] **1.10b** — Phone P-256 device key in IndexedDB, signed WebSocket authentication, reconnect after sleep/background, intent resend, snapshot sync, persistent last state and standby handling. 12 red/green acceptance tests, TypeScript, phone build and full gate passed. **[~] Visual/real phone verification pending (Claude).**
@@ -150,6 +150,12 @@
 
 ## Günlük
 
+### 2026-10-30 — 1.8f (Claude): pairing screens in the notebook design
+- `Pairing.tsx` rebuilt with Paper, NameLabel, MarkerLine, Highlight, Stamp, StarSticker; routing, API, polling and storage of 1.8d unchanged; failures now land on screen E (`errorView`/`errorKind` in `pairingView.ts`, four tests) instead of a line on screen A.
+- Strings per the card (tuples for highlighted headings; `connect` "Tahtaya bağlan", `doneTitle` "Hazırsın", `start` "Derse başla"; `waitTitle` removed).
+- Shared fixes in `school.css`/`MarkerLine`: label key column 64 px with baseline alignment and word breaking (a 40-character name at 320 px broke mid-word); `preserveAspectRatio` + non-scaling stroke for circles around text.
+- Visual check (Chromium, mocked pairing API): A, B (empty, 40 characters), C, D, E (gone, network) at 390×844 and 320×760, reduced motion; no horizontal overflow.
+- Filled gaps: chip shows `strings.app.name` (no board name during pairing); circled action uses `clamp(19px, 6.6vw, 26px)` so it fits 320 px; sticker 60 px at the label's top right.
 ### 2026-10-30 — 1.8e (Claude): "Yoklama" approval card
 - `ApprovalCard.tsx` on `Whiteboard`: heading "Yoklama" with a red marker underline, index card (`tp-sheet`, `tp-magnet-in`, green magnet), kicker, name (80u, ellipsis), hint, accept/reject buttons (132u, ≥ `--tp-touch`).
 - `StageWindow`: approval comes first (before QR and scenes); the window shows and takes touch while it is set; a touch dispatches `approval.decide` (the existing decision frame path).
