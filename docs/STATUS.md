@@ -72,17 +72,17 @@
 - [x] **D34** — Controller WebSocket: only a bad signature or an unknown device closes with 4401; database or queue problems close with 1011, so phones keep their pairing. Two red/green regression tests, Go race, Linux vet and full gate passed.
 - [x] **D35** — Board-side "forget all phones": signed endpoint revokes devices, ends the lease, closes the phone with 4401; IPC `forget-devices`/`forget-error`; owner flag cleared. Red/green acceptance, server and board Go race, stage Vitest, Linux vet and full gate passed.
 - [x] **D36** — CI release publish retries a GitHub API error (3 attempts, finishes a half-created release). Red/green, four mocked execution paths, YAML, Bash syntax and full gate passed.
-- [?] **1.21** — Claude pending: P-17. Planning commits already use `Card: 1.21`; WorkContract refuses the implementation commit, despite acceptance tests passing. Partial work reverted.
-- [ ] **1.7c** — Stage: QR card (with its Design 2026-10-30 line).
-- [ ] **1.8e** — Stage: approval card ("Yoklama", Design 2026-10-30 line).
-- [ ] **1.8f** — Phone: pairing screens in the "Sınıf Defteri" design.
+- [C] **1.21** — Claude builds it (AGENTS.md point 8; P-17 decided): design system "Sınıf Defteri": tokens, three bundled fonts, motion classes and shared primitives.
+- [C] **1.7c** — Claude builds it: Stage: QR card (with its Design 2026-10-30 line).
+- [C] **1.8e** — Claude builds it: Stage: approval card ("Yoklama", Design 2026-10-30 line).
+- [C] **1.8f** — Claude builds it: Phone: pairing screens in the "Sınıf Defteri" design.
 - [ ] **1.19** — Board self-test and its result as a GitHub commit status (remote testing, ADR 0010). P-14, P-15, P-16 decided (migration `0003_reports.sql`; real board is the field target; fake `soffice` via `TestMain`).
 - [x] **1.20** — Signed server and phone-web assets, VPS updater with atomic switch, health check, rollback, timer and hook signal; all tests and full gate passed. **[~] One-time VPS installation pending user/Claude.**
 - [x] **1.10b** — Phone P-256 device key in IndexedDB, signed WebSocket authentication, reconnect after sleep/background, intent resend, snapshot sync, persistent last state and standby handling. 12 red/green acceptance tests, TypeScript, phone build and full gate passed. **[~] Visual/real phone verification pending (Claude).**
 - [x] **1.8d** — Phone pairing screens A–D, QR invite routing, board approval polling, secure device-key redemption, session persistence and forgotten-phone reset. Red/green acceptance tests, TypeScript, production phone build and full gate passed. **[~] Visual review at 320/390 px pending (Claude).**
 - [x] **1.7b** — Daemon-to-stage QR invitation request and owner persistence: signed bounded invite response, one-shot IPC delivery, atomic 0600 owner file, paired welcome and typed Sahne frames. Red/green acceptance, Go race, Linux vet, TypeScript, Vitest and full gate passed. **[~] Actual ETAP 23 flow pending after QR and approval cards.**
-- [ ] **1.11** — Phone interface (Faz 1 scope).
-- [ ] **1.12** — Stage interface (Faz 1 scope).
+- [C] **1.11** — Claude builds it: Phone interface (Faz 1 scope).
+- [C] **1.12** — Claude builds it: Stage interface (Faz 1 scope).
 - [ ] **2.1** — Content contract (types, intents, `system.material`).
 - [ ] **2.2** — Server spool: upload ticket, de-duplication, type check.
 - [ ] **2.3** — Board download, vault and Office → PDF conversion (the board's LibreOffice).
@@ -150,6 +150,10 @@
 
 ## Günlük
 
+### 2026-10-30 — Audit 2026-10-30-09 (Claude): D34–D36 accepted; P-17 decided; design work moves to Claude
+- D34 (1011 instead of 4401 for server errors, lease kept when the notice queue is full), D35 (board forgets every phone; server, board, IPC frames) and D36 (three release attempts with recovery) match their cards; no findings.
+- User decision: Claude builds the design itself. AGENTS.md PERMANENT PROMPT point 8; queue marker `[C]` for 1.21, 1.7c, 1.8e, 1.8f, 1.11, 1.12; the agent continues with 1.19.
+- P-17 decided: no WorkContract change; Claude commits 1.21 after the audit tag. 2.4 and 2.5 will be split into agent logic + Claude look before the agent reaches them.
 ### 2026-10-30 — P-17: 1.21 commit blocked by duplicate planning trailers
 - Baseline: clean `440e0ce`; fast gate passed. Red-first design-system tests were made green; 87 focused tests, both production builds and the full gate passed (`Hepsi geçti.`).
 - Git WorkContract rejected the required 1.21 commit twice: `A commit for card 1.21 already exists after the newest audit tag.`

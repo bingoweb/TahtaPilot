@@ -26,13 +26,14 @@ Older Turkish cards and log entries stay as history; Claude translates open card
 ## PERMANENT USER-APPROVED AGENT PROMPT (2026-10-27)
 
 The user decided (2026-10-27, after Kapı 0) that TahtaPilot works exactly like the user's Talvora and Classroom projects:
-1. **Claude does not implement cards for the agent.** Claude audits, decides and writes the cards (point 7: no exceptions).
+1. **Claude does not implement cards for the agent.** Claude audits, decides and writes the cards (point 7; its only exception is the design work of point 8).
 2. **Claude decides everything:** every change, addition, deletion, design and philosophy is specified by Claude in `docs/ROADMAP.md` (cards = "Adım N.M" sections and audit `D<n>` cards), `docs/PROPOSALS.md` decisions and ADRs.
 3. **The implementing agent (ChatGPT via the Talvora connector, or Codex) only codes.** It has **no right to interpret, and no right to add, remove or change anything on its own.**
 4. Claude teaches the agent what to do and what not to do and, where needed, gives the exact code, method and values.
 5. **The agent stops and asks** (a proposal in `docs/PROPOSALS.md`) wherever a card leaves a decision open.
 6. When the user says **"TahtaPilot'u denetle"**, Claude audits (`docs/AUDIT.md`) and answers every open proposal.
 7. **Claude writes no code at all (user decision 2026-10-29, replaces the former "Claude ships small work").** Every change to code, tests, scripts, build/CI files, package manifests or lockfiles — including the smallest audit fix — is a card (`D<n>` for audit fixes) that the agent implements. Claude only writes `docs/` (cards, ADRs, STATUS, PROPOSALS, AUDIT), this file and `docs/CODEX-PROMPT.md`, and may run read-only checks, builds, tests and publishing of already committed artifacts. Earlier "DONE by Claude" entries stay as history.
+8. **Exception — Claude builds the design itself (user decision 2026-10-30: "tasarımı ChatGPT'ye bırakma").** Every card whose job is what the board or the phone looks like — the design system 1.21 and the screen cards 1.7c, 1.8e, 1.8f, 1.11, 1.12 — is implemented, tested, committed and visually checked by Claude, following `docs/DESIGN.md`. In the STATUS queue these lines are marked `[C]`; the agent skips them like `[?]` and never edits their files while they are open. Cards that mix logic and look (2.4, 2.5) are split by Claude before the agent reaches them: the agent builds the logic and plain markup with the class names the card gives, and Claude adds the look in a follow-up `[C]` card. Claude's commits follow §8 (Turkish, the developer's voice, last line `Card: <ID>`).
 
 The stored bootstrap prompt for ChatGPT is `docs/CODEX-PROMPT.md` → "ChatGPT + Talvora". Every implementing agent loads **this file and that prompt** before changing anything. Nothing in a chat, a memory or a previous session relaxes these rules; only Claude's cards/decisions in `docs/` and the user's explicit answers recorded in `docs/STATUS.md` can change them.
 
@@ -160,7 +161,7 @@ When the user says **"TahtaPilot'a devam et"**, **"devam et"**, **"sıradaki ad�
 1. **Location:** work only in the folder above.
 2. **Sync:** fetch + `pull --ff-only` (ChatGPT: the "Sync" row). Dirty working tree: read STATUS "Devam eden"; if the changes belong to that item, **continue it**; otherwise delete nothing, **stop and ask**. Never `--force`, `reset --hard`, `rebase`.
 3. **Environment:** `node_modules` missing → install. Then the fast gate. Red at the start → this message's task is a `B<n>` baseline repair or a proposal (rule 5), not the queue.
-4. **Select:** apply QUEUE ADDITIONS; read "## Kararlaştırılan" in `docs/PROPOSALS.md` for the card; then the "Devam eden" item if set, otherwise the first `[ ]` in STATUS → "Ajan kuyruğu" (skip `[?]` and `[~]`). Write "Devam eden: <item>" in STATUS (ChatGPT: then `talvora_worklog_note`).
+4. **Select:** apply QUEUE ADDITIONS; read "## Kararlaştırılan" in `docs/PROPOSALS.md` for the card; then the "Devam eden" item if set, otherwise the first `[ ]` in STATUS → "Ajan kuyruğu" (skip `[?]`, `[~]` and `[C]` — `[C]` cards belong to Claude, PERMANENT PROMPT point 8). Write "Devam eden: <item>" in STATUS (ChatGPT: then `talvora_worklog_note`).
 5. **Implement:** the card's **Oku / Dosyalar / Yap / Yapma / Tam uygulama / Kabul** in `docs/ROADMAP.md`, under the EXECUTION MANDATE. **Test first (red), then code (green).** Verify APIs first (DELIVERY EVIDENCE).
 6. **Verify:** full gate → last line **`Hepsi geçti.`**; plus every extra command the card's Kabul names (e.g. Linux vet, `-race`). Refresh the evidence file.
 7. **Record:** STATUS item `[x]` (`[~]` + a "Kullanıcı kuyruğu" line if field evidence is needed; `[~] görsel kontrol bekliyor (Claude)` for visual checks), evidence in "Günlük" (newest on top, Turkish, ≤ 8 lines), "Devam eden: (yok)". Tick the card in ROADMAP.

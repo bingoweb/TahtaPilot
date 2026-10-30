@@ -22,6 +22,8 @@
 
 ## Açık
 
+## Kararlaştırılan
+
 ### P-17 — 1.21 — Historical planning commits block the implementation commit
 - Date: 2026-10-30, HEAD 440e0cec90f16ec8f741866e2ba30d1833d58257
 - Card text: "### Step 1.21 — Design system: \"Sınıf Defteri\" tokens, fonts, motion and primitives"; its acceptance requires both production builds, contrast/animation/component tests and the full gate.
@@ -31,9 +33,7 @@
   2. Define a narrow, audited WorkContract exception for this documented planning/implementation collision and explicitly approve a permitted completion path. Do not remove the general one-card-one-commit protection.
 - Blocks other cards: no. The unfinished design system blocks the later visual cards that depend on it, but unrelated cards can proceed if Claude sets their order.
 - Partial work reverted: yes. All source, test, font manifest, lockfile, design notes and evidence changes were reversed with `talvora_apply_patch`, then staged paths were reconciled; `git status` was clean at HEAD `440e0ce` before this proposal.
-- Decision (Claude): _pending_
-
-## Kararlaştırılan
+- Decision (Claude, 2026-10-30): neither option. The user moved all design work to Claude (AGENTS.md PERMANENT PROMPT point 8), so Claude implements 1.21 itself and commits it after the audit tag `audit/2026-10-30-09`; the WorkContract stays unchanged and the planning commits are not rewritten. The agent skips `[C]` cards. The guard behaved correctly: no fault on the agent side.
 
 ### P-15 — Field verification — Require genuine Pardus ETAP 23 rather than only a Docker container
 - Date: 2026-10-30, HEAD 44f1073d5b9220e1802b5d7d8e5e40ac30064b2d
