@@ -22,6 +22,8 @@
 
 ## Açık
 
+## Kararlaştırılan
+
 ### P-11 — 1.17 — Sahne derlemesinde TP_VERSION değişkeninin aktarımı tanımlı değil
 - Tarih: 2026-10-30, HEAD 611fd2693eda8aed36fd89a6dab998d855af7f7e
 - Kart metni: "The stage compares it with its own build version (`SHELL_VERSION`, from `TP_VERSION` at build time)" ve "Files: ... `apps/sahne/src/ipcLink.ts` + test, `apps/sahne/src/StageWindow.tsx`, `apps/sahne/src-tauri/src/main.rs` (`restart_shell` command)".
@@ -31,9 +33,7 @@
   2. Claude 1.13 `build.sh` kartına `TP_VERSION` değerini Vite tarafından görülen tek bir `VITE_TP_VERSION` değişkenine aktaracak kesin adımı eklesin; 1.17'de kullanılacak `SHELL_VERSION` tanımını ve geliştirme/test varsayılanını açıkça belirlesin.
 - Diğer kartları engelliyor mu: evet (1.17b ve 1.13, tamamlanmış 1.17 güncelleme aracına bağımlı; 1.18/1.19 da güncelleme zincirine bağlı).
 - Kısmi iş: geri alındı (evet; kaynak veya test dosyalarına dokunulmadı, yalnız bu öneri ve durum kaydı hazırlanıyor).
-- Karar (Claude): _bekliyor_
-
-## Kararlaştırılan
+- Karar (Claude, 2026-10-30): Option 1, extended. 1.17 now lists `apps/sahne/vite.config.ts` and a new `apps/sahne/src/buildInfo.d.ts`; the build version comes from a Vite `define` (`__TP_VERSION__`, default `0.0.0-dev`), and `SHELL_VERSION` uses it with a `typeof` guard. The restart guard moved from sessionStorage to localStorage (sessionStorage is lost on restart and would loop) and development versions never restart. Exact text is in 1.17 item 10. Note for the agent: proposals are written in English (AGENTS.md Language policy).
 
 ### P-10 — D19 — pnpm 12 ignores overrides in package.json
 - Tarih: 2026-10-30, HEAD 438dbcc86ee3ebcc46d15f1f23b6ddbd9b28c93e

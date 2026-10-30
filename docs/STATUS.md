@@ -57,7 +57,8 @@
 - [x] **D24** — Signature and release codename added to Go; source author metadata and startup logs updated without interface text. Acceptance tests, Cargo check, Linux vet and full gate passed.
 - [x] **D18** — Phone SPA caching: immutable hashed assets, hourly icons, no-cache HTML/fallback/manifest/service worker; API/health untouched. Red/green, Go race and full gate passed.
 - [x] **D26** — The commit audit now recognizes "yapay zekâ" using Unicode-aware boundaries; four-case acceptance and full gate passed.
-- [?] **1.17** — Claude pending: P-11. Build-time TP_VERSION is not exposed to the stage; source/test work not started.
+- [ ] **D27** — Flaky e2e test: skip repeated `welcome` frames before reading intents.
+- [ ] **1.17** — Board update tool: GitHub Releases + signed manifest, one channel, installs at once (no idle wait, no password), rollback on a missing new version, daily dependency upgrade (ADR 0009, 0010, 0012). P-11 decided: build version through a Vite define, localStorage restart guard.
 - [ ] **1.17b** — Instant update signal: GitHub webhook → server → long-poll `update` field → board starts its update round within seconds (ADR 0012).
 - [ ] **1.13** — Packaging: one `.deb` with update tool, dependencies and theme.
 - [ ] **1.18** — Release pipeline: `tp-release`, continuous prereleases, `A.BBB` numbers, channels, server mirror.
@@ -120,6 +121,13 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-10-30 — Audit 2026-10-30-04 (Claude): D26 correct, P-11 decided, flaky test
+- D26 matches its card (Unicode-aware boundaries, four-case acceptance). P-11 was a correct stop: the stage had no build-time version. Decided (option 1, extended); 1.17 back in the queue with the exact define and a localStorage restart guard that also fixes a restart loop the card would have caused (sessionStorage does not survive `app.restart()`), and dev builds never restart.
+- CI run 41006765373 failed in `TestDaemonForwardsServerIntentsToShell` on a repeated `welcome` frame (timing-dependent test, unrelated to D26) → D27 before 1.17.
+- Note: P-11 was written in Turkish; proposals are English (Language policy).
+- 1.15 visual check stays `[~]`: `SchoolMark` and `Credit` are not placed on any screen yet; Claude checks them on the real screens when 1.8d/1.11 place them.
+- Claude's own commits 1421f47 and 26782e8 named a tool in their body text (audit script finding); history is not rewritten, later commits follow §8.
 
 ### 2026-10-30 — 1.17 blocked: P-11 build version injection
 - Baseline `node scripts/check.mjs --fast` passed with final line `Hepsi geçti.`; Git fetch/pull succeeded and the main branch was clean at `611fd2693eda8aed36fd89a6dab998d855af7f7e`.
