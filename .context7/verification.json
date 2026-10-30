@@ -1,15 +1,14 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-10-30T14:59:05Z",
-  "scope": "D33: GitHub Actions workflow concurrency queue max and package systemd unit permissions",
+  "verifiedAtUtc": "2026-10-30T15:01:12Z",
+  "scope": "P-15: Proposal for native Pardus ETAP 23 field verification rather than container-only testing",
   "libraries": [
     {
-      "libraryId": "/websites/github_en_actions",
-      "verified": "2026-10-30 D33: Context7 confirmed workflow concurrency queue: max allows 100 waiting runs and requires cancel-in-progress not true. Source: https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/control-workflow-concurrency"
+      "libraryId": "/docker/docs",
+      "verified": "2026-10-30 P-15: Context7 confirmed that Docker containers are isolated processes sharing the host kernel, whereas virtual machines boot a full guest operating system. Source: https://github.com/docker/docs/blob/main/content/get-started/docker-concepts/the-basics/what-is-a-container.md"
     }
   ],
   "vendorSources": [
-    "2026-10-30 D33: GitHub Actions queue max keeps up to 100 pending runs https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax",
-    "2026-10-30 D33: GitHub Actions concurrent run limits https://docs.github.com/en/actions/reference/limits"
+    "2026-10-30 P-15: Official Docker documentation distinguishes shared-host-kernel containers from full virtual-machine operating systems https://docs.docker.com/get-started/docker-concepts/the-basics/what-is-a-container/"
   ]
 }

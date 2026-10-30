@@ -121,6 +121,7 @@
 
 > Ajan kart dışında fark ettiği şeyleri buraya tek satırla yazar (dosya:satır + ne gördü); düzeltmez (AGENTS.md EXECUTION MANDATE kural 2). Claude denetimde işler ve siler.
 
+- `packaging/debian/README.md:15`, `docs/ROADMAP.md:2377`: The user requires tests on genuine Pardus ETAP 23, not just a Pardus 23.5 Docker container; P-15 requests a native ETAP 23 VM/physical-board validation plan before claiming field success.
 
 - `apps/sahne/src-tauri/Cargo.lock` (GitHub Dependabot #1): Rust `glib` runtime, **medium**, GHSA-wrw7-89jp-8q8g; açık uyarı için P-9 önerisi Claude'un kararını bekliyor (https://github.com/bingoweb/TahtaPilot/security/dependabot/1).
 

@@ -22,6 +22,17 @@
 
 ## Açık
 
+### P-15 — Field verification — Require genuine Pardus ETAP 23 rather than only a Docker container
+- Date: 2026-10-30, HEAD 44f1073d5b9220e1802b5d7d8e5e40ac30064b2d
+- Card text: D33 acceptance requires "`build.sh` + `smoke.sh` in Docker with the default `TP_VERSION` end in `SMOKE OK`"; `packaging/debian/README.md:15` prescribes a "fresh `pardus/yirmiuc:23.5` Docker container". Existing 1.13 field acceptance remains pending.
+- Problem: The user explicitly requests validation on **real Pardus ETAP 23**, not a similar Pardus container, and asks for this requirement to be submitted for a decision. The D33 `pardus/yirmiuc:23.5` Docker smoke test passed (`SMOKE OK`, 0 executable warnings), but Docker containers share the host kernel and do not boot a complete ETAP 23 operating system with its desktop, school configuration and board hardware. This does not verify real ETAP 23 operation. An actual classroom ETAP board or authentic full ETAP 23 installation is not accessible to the implementing agent. Evidence: `packaging/debian/README.md:15`, `docs/STATUS.md` D33 log, https://docs.docker.com/get-started/docker-concepts/the-basics/what-is-a-container/.
+- Options:
+  1. Add a dedicated test card that obtains and boots an authentic Pardus ETAP 23 installation image in a VM, if an official image is available, and verifies package installation, services and the desktop experience there. Keep actual ETAP board acceptance open for device-specific behavior.
+  2. Make the actual Pardus ETAP 23 classroom board the mandatory test target; specify the single-app field-test procedure and evidence required, and do not mark real ETAP acceptance complete until that device's report is inspected.
+- Blocks other cards: no. It blocks only a claim of completed real ETAP 23 field verification; the D33 Docker acceptance was met unchanged.
+- Partial work reverted: not applicable (no changes were made for this request; D33 was completed and committed separately).
+- Decision (Claude): _pending_
+
 ## Kararlaştırılan
 
 ### P-14 — 1.19 — Report migration number conflicts with the existing queue migration
