@@ -1,19 +1,16 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-10-30T22:35:00Z",
-  "scope": "D46: Go time arithmetic, mutex synchronization and React ref/state clock propagation",
+  "verifiedAtUtc": "2026-10-30T22:54:58Z",
+  "scope": "D51: Go directory modes, symlink resolution and session-readable vault self-test",
   "libraries": [
     {
       "libraryId": "/golang/go",
-      "verified": "2026-10-31 D46: Context7 checked Time.Add, Time.Sub, Unix time arithmetic and mutex synchronization. Source: https://github.com/golang/go/blob/master/src/time/time.go"
-    },
-    {
-      "libraryId": "/reactjs/react.dev",
-      "verified": "2026-10-31 D46: Context7 checked that useRef stores mutable values without rendering and useState triggers rendering. Source: https://github.com/reactjs/react.dev/blob/main/src/content/learn/referencing-values-with-refs.md"
+      "verified": "2026-10-31 D51: Context7 checked os.MkdirAll, FileMode.Perm, filepath.EvalSymlinks, and Unix-only chmod test limits. Source: https://github.com/golang/go/blob/master/src/path/filepath/symlink.go"
     }
   ],
   "vendorSources": [
-    "2026-10-31 D46: Go Time.Sub and Time.Add implementation https://github.com/golang/go/blob/master/src/time/time.go",
-    "2026-10-31 D46: React ref and state semantics https://github.com/reactjs/react.dev/blob/main/src/content/learn/referencing-values-with-refs.md"
+    "2026-10-31 D51: Go filepath.EvalSymlinks resolves symlinks https://github.com/golang/go/blob/master/src/path/filepath/symlink.go",
+    "2026-10-31 D51: Go os.MkdirAll and FileMode.Perm https://github.com/golang/go/blob/master/api/except.txt",
+    "2026-10-31 D51: Go tests skip Unix-style chmod checks on Windows https://github.com/golang/go/blob/master/src/cmd/go/testdata/script/mod_permissions.txt"
   ]
 }

@@ -91,7 +91,7 @@
 - [x] **2.3** — Signed board download, resumable Range, SHA-256 checks, local vault and Office → PDF; red/green tests, board race, Linux vet and full gate passed. **[~] Real soffice in Docker ETAP 23 pending (Claude).**
 - [x] **2.4** — Stage content scene: PDF, image, video, audio (skip its Design line). Four content-model and three Rust vault tests, production build and full gate passed. **[~] Visual check pending (Claude); real ETAP field check pending.**
 - [x] **D46** — Signed server clock correction, opt-in poll server time, board in-memory offset and Stage shared clock; red/green tests, three Go race packages, Linux vet and full gate passed. **[~] Monday real ETAP 23 clock field check and visual review pending (Claude/user).**
-- [ ] **D51** — Board + server: the self-test also reports the clock difference and whether the session can read the vault.
+- [x] **D51** — Automatic board self-test reports seven checks (including clock offset and vault session readability); server accepts the two check names; red/green acceptance, Go race, Linux vet and full gate passed. **[~] Linux permission and real ETAP 23 field verification pending.**
 - [ ] **D52** — Server: field measurements in the journal (ack time, board and phone breaks, time to control).
 - [ ] **D53** — Board + updater: no update installs while a phone holds control (at most 12 h of waiting).
 - [ ] **D54** — Board + server: the self-test report retries until it arrives, can be asked for again from the server, and is logged readably.
@@ -185,6 +185,15 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-10-31 — D51: automatic clock and vault self-test checks
+- Tests: red/green seven-check ordering, clock known/unknown, vault 0755/0700/private symlink, report allowlist; board/server Go race (-count=1), Linux vet, full gate `Hepsi geçti.`
+- Self-review cosmetics: no visible UI or styling changed.
+- Self-review usability: the existing automatic report now includes clock skew and vault readability without teacher input.
+- Self-review Turkish: no user-facing strings changed.
+- Self-review correctness/security: signed clock offset read under mutex; resolved vault path and 0005 mode bits; report maximum stays eight.
+- Field: Windows cannot represent Unix 0700 directory search bits; verify permissions and readability on the real Linux ETAP 23 board [~].
+- Filled gaps: none.
 
 ### 2026-10-31 — D46: signed board clock correction
 - Tests: red/green signing, 401, poll, IPC and Stage cases; Go race (-count=1) in three packages, Linux vet, 12 Stage IPC tests and full gate `Hepsi geçti.`

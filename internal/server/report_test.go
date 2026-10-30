@@ -27,6 +27,35 @@ func validReport() boardReport {
 	}
 }
 
+func TestBoardReportAcceptsClockAndVaultButRejectsOther(t *testing.T) {
+	s, id, board, now := authFixture(t)
+	report := validReport()
+	report.Checks = append(report.Checks,
+		boardCheck{Name: "clock", State: "passed", Detail: "+1500 ms"},
+		boardCheck{Name: "vault", State: "passed", Detail: "readable by the session"})
+	if !validBoardReport(report) {
+		t.Fatal("clock and vault must be supported check names")
+	}
+	body, err := json.Marshal(report)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if w := sendReport(t, s, id, board, *now, body); w.Code != http.StatusNoContent {
+		t.Fatalf("clock and vault report: %d %s", w.Code, w.Body.String())
+	}
+	report.Checks[5].Name = "other"
+	if validBoardReport(report) {
+		t.Fatal("unrecognized check name accepted")
+	}
+	body, err = json.Marshal(report)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if w := sendReport(t, s, id, board, *now, body); w.Code != http.StatusBadRequest {
+		t.Fatalf("unknown check name: %d %s", w.Code, w.Body.String())
+	}
+}
+
 func sendReport(t *testing.T, s *Server, id *identity.Identity, board string, at time.Time, data []byte) *httptest.ResponseRecorder {
 	t.Helper()
 	return pollSigned(t, s, id, board, at, "POST", "/v1/board/report", data)

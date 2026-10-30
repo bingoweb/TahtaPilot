@@ -86,7 +86,16 @@ func (d *Daemon) Run(parent context.Context) (runErr error) {
 	tester := &selftestRunner{
 		stateDir: d.Cfg.StateDir, buildPath: selftestBuildPath,
 		fixturesDir: selftestFixturesPath, expectedVersion: version.Version,
-		now: time.Now,
+		vaultDir: filepath.Join(d.Cfg.StateDir, "vault"),
+		now:      time.Now,
+		clock: func() (time.Duration, bool) {
+			select {
+			case <-carrierReady:
+				return reportCarrier.ClockOffset()
+			default:
+				return 0, false
+			}
+		},
 		waitServer: func(ctx context.Context, limit time.Duration) bool {
 			return waitSelftestSignal(ctx, serverReady, limit)
 		},

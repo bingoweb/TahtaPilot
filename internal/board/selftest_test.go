@@ -6,6 +6,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -16,11 +17,16 @@ const selftestCommit = "0123456789abcdef0123456789abcdef01234567"
 func selftestFixture(t *testing.T) (*selftestRunner, *[]selftestReport) {
 	t.Helper()
 	dir := t.TempDir()
+	if err := os.Chmod(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
 	buildPath := filepath.Join(dir, "build.json")
 	writeSelftestBuild(t, buildPath, "0.023")
 	var reports []selftestReport
 	r := &selftestRunner{
 		stateDir: dir, buildPath: buildPath, fixturesDir: dir, expectedVersion: "0.023",
+		vaultDir:   filepath.Join(dir, "vault"),
+		clock:      func() (time.Duration, bool) { return 0, true },
 		now:        func() time.Time { return time.Unix(1793394000, 0) },
 		waitServer: func(context.Context, time.Duration) bool { return true },
 		waitShell:  func(context.Context, string, time.Duration) bool { return true },
@@ -53,10 +59,10 @@ func TestSelftestRunsOncePerVersion(t *testing.T) {
 		t.Fatalf("first run: ran=%t err=%v reports=%d", ran, err, len(*reports))
 	}
 	if got := (*reports)[0]; got.Version != "0.023" || got.Commit != selftestCommit ||
-		got.At != 1793394000 || len(got.Checks) != 5 {
+		got.At != 1793394000 || len(got.Checks) != 7 {
 		t.Fatalf("wrong report: %+v", got)
 	}
-	names := []string{"version", "server", "shell", "office", "media"}
+	names := []string{"version", "server", "clock", "shell", "office", "media", "vault"}
 	for i, check := range (*reports)[0].Checks {
 		if check.Name != names[i] || check.State != "passed" || len(check.Detail) > 120 {
 			t.Fatalf("unexpected check %d: %+v", i, check)
@@ -95,7 +101,7 @@ func TestSelftestReportsShellMissing(t *testing.T) {
 	if _, err := r.run(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	got := (*reports)[0].Checks[2]
+	got := (*reports)[0].Checks[3]
 	if got.State != "failed" || got.Detail != "shell not connected (session closed?)" {
 		t.Fatalf("shell failure not reported: %+v", got)
 	}
@@ -128,11 +134,104 @@ func TestSelftestOfficeAndMedia(t *testing.T) {
 		t.Fatalf("missing media checks: %v", seen)
 	}
 	checks := (*reports)[0].Checks
-	if checks[3].State != "passed" || !strings.Contains(checks[3].Detail, "2 pages") {
-		t.Fatalf("office details incorrect: %+v", checks[3])
+	if checks[4].State != "passed" || !strings.Contains(checks[4].Detail, "2 pages") {
+		t.Fatalf("office details incorrect: %+v", checks[4])
 	}
-	if checks[4].State != "failed" || strings.Contains(checks[4].Detail, "private") ||
-		!strings.Contains(checks[4].Detail, "ornek-h264.mp4") {
-		t.Fatalf("media failure details incorrect: %+v", checks[4])
+	if checks[5].State != "failed" || strings.Contains(checks[5].Detail, "private") ||
+		!strings.Contains(checks[5].Detail, "ornek-h264.mp4") {
+		t.Fatalf("media failure details incorrect: %+v", checks[5])
 	}
+}
+
+func TestClockOffsetReturnsKnownState(t *testing.T) {
+	l := &LongPoll{}
+	if offset, known := l.ClockOffset(); offset != 0 || known {
+		t.Fatalf("clock before server time: %v, known=%v", offset, known)
+	}
+	local := time.UnixMilli(1793394000000)
+	l.adjustClock(local.Add(1500*time.Millisecond).UnixMilli(), local)
+	if offset, known := l.ClockOffset(); offset != 1500*time.Millisecond || !known {
+		t.Fatalf("clock after server time: %v, known=%v", offset, known)
+	}
+}
+
+func TestSelftestClockDifference(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		offset time.Duration
+		known  bool
+		state  string
+		detail string
+	}{
+		{"known", 1500 * time.Millisecond, true, "passed", "+1500 ms"},
+		{"unknown", 0, false, "failed", "no server time"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			r, reports := selftestFixture(t)
+			r.clock = func() (time.Duration, bool) { return tc.offset, tc.known }
+			if _, err := r.run(context.Background()); err != nil {
+				t.Fatal(err)
+			}
+			clock := (*reports)[0].Checks[2]
+			if clock.Name != "clock" || clock.State != tc.state || clock.Detail != tc.detail {
+				t.Fatalf("clock check = %+v", clock)
+			}
+		})
+	}
+}
+
+func TestSelftestVaultReadability(t *testing.T) {
+	t.Run("0755 state and vault are readable", func(t *testing.T) {
+		r, reports := selftestFixture(t)
+		if err := os.Chmod(r.stateDir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := r.run(context.Background()); err != nil {
+			t.Fatal(err)
+		}
+		vault := (*reports)[0].Checks[6]
+		if vault.Name != "vault" || vault.State != "passed" || vault.Detail != "readable by the session" {
+			t.Fatalf("readable vault: %+v", vault)
+		}
+	})
+	t.Run("0700 state blocks session access", func(t *testing.T) {
+		r, reports := selftestFixture(t)
+		if err := os.Chmod(r.stateDir, 0o700); err != nil {
+			t.Fatal(err)
+		}
+		// Windows chmod cannot represent Unix search permissions on directories.
+		if runtime.GOOS == "windows" {
+			return
+		}
+		if _, err := r.run(context.Background()); err != nil {
+			t.Fatal(err)
+		}
+		vault := (*reports)[0].Checks[6]
+		if vault.State != "failed" || vault.Detail != "state directory not readable by the session" {
+			t.Fatalf("0700 vault: %+v", vault)
+		}
+	})
+	t.Run("private symlink blocks session access", func(t *testing.T) {
+		dir := t.TempDir()
+		private := filepath.Join(dir, "private")
+		if err := os.MkdirAll(private, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		link := filepath.Join(dir, "linked-state")
+		if err := os.Symlink(private, link); err != nil {
+			if runtime.GOOS == "windows" {
+				return // Windows may not permit test-user directory symlinks.
+			}
+			t.Fatal(err)
+		}
+		r, reports := selftestFixture(t)
+		r.stateDir, r.vaultDir = link, filepath.Join(link, "vault")
+		if _, err := r.run(context.Background()); err != nil {
+			t.Fatal(err)
+		}
+		vault := (*reports)[0].Checks[6]
+		if vault.State != "failed" || vault.Detail != "state directory not readable by the session" {
+			t.Fatalf("private symlink vault: %+v", vault)
+		}
+	})
 }

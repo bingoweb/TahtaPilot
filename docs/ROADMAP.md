@@ -2409,7 +2409,7 @@ These rules apply to every card and are not repeated in the cards; if a card's o
 - **Technique — apply literally:** in `controllerBoardOnline` replace `<= 60` with `<= int64(max(60*time.Second, s.cfg.PollHold+40*time.Second)/time.Second)` (40 s = the 30 s write throttle + 10 s margin).
 - **Acceptance:** with `PollHold` 25 s: last seen 60 s ago online, 61 s offline; with 90 s: 130 s online, 131 s offline. `go test -race ./internal/server/`, full gate.
 
-### Audit 2026-10-31-14 — D51: the automatic self-test also reports the clock and the vault
+### Audit 2026-10-31-14 — D51: the automatic self-test also reports the clock and the vault [x]
 - **Why:** Monday's first real install (2 Nov) is judged by the automatic self-test report (`selftest.go` → `POST /v1/board/report`). It checks version, server, shell, Office and media, but not the two things most likely to break on a real board: the clock difference to the server (D46) and whether the session user can read the vault after the switch from `DynamicUser` to the static `tahtapilot` user (otherwise every sent file fails on the stage although the daemon downloaded it).
 - **Depends on:** D46 (offset).
 - **Files (only these):** `internal/board/selftest.go`, `internal/board/selftest_test.go`, `internal/board/daemon.go`, `internal/board/transport.go`, `internal/server/report.go`, `internal/server/report_test.go`.
@@ -2421,6 +2421,7 @@ These rules apply to every card and are not repeated in the cards; if a card's o
   5. `report.go`: `validBoardReport` also accepts the names `clock` and `vault` (limit of 8 checks unchanged).
 - **Deploy order:** server first (an old server rejects the two new names with 400).
 - **Acceptance:** `selftest_test.go`: report has 7 checks in the order version, server, clock, shell, office, media, vault; `clock` failed when unknown and `+1500 ms` for 1.5 s; `vault` failed for a 0700 state directory and for a state directory reached through a `private` symlink (temp dirs), passed for 0755. `report_test.go`: `clock` and `vault` accepted, `other` rejected. `go test -race ./internal/board/ ./internal/server/`, Linux vet, full gate.
+- **Evidence:** 2026-10-31 D51: red/green seven-check report, known/unknown clock, vault permissions and symlink tests, server allowlist, board/server Go race (-count=1), Linux vet and full gate `Hepsi geçti.` Real ETAP 23 vault permission check remains [~].
 
 ### Audit 2026-10-31-14 — D52: the server writes field measurements for the gate (ack time, breaks)
 - **Why:** Kapı 1 asks for numbers from the real classroom — ack p95 < 1 s, a 40-minute lesson without a break (or breaks that heal within 5 s), phone to control < 3 s — and AGENTS §6.19 forbids asking the teacher to measure anything. Today nothing records them. The server sees every intent, ack and reconnect, so it logs them; Claude reads the server journal (read-only) after the test.

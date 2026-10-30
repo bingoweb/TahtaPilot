@@ -90,6 +90,12 @@ func (l *LongPoll) now() time.Time {
 	return local.Add(offset)
 }
 
+func (l *LongPoll) ClockOffset() (time.Duration, bool) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.offset, l.clockKnown
+}
+
 func (l *LongPoll) adjustClock(serverMs int64, local time.Time) {
 	if serverMs <= 0 {
 		return

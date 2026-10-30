@@ -34,10 +34,12 @@ type selftestReport struct {
 
 type selftestRunner struct {
 	stateDir        string
+	vaultDir        string
 	buildPath       string
 	fixturesDir     string
 	expectedVersion string
 	now             func() time.Time
+	clock           func() (time.Duration, bool)
 	waitServer      func(context.Context, time.Duration) bool
 	waitShell       func(context.Context, string, time.Duration) bool
 	convert         func(context.Context, string, string) (int, error)
@@ -118,6 +120,13 @@ func (r *selftestRunner) run(ctx context.Context) (bool, error) {
 	}
 	add("server", serverOK, serverDetail)
 
+	offset, known := r.clock()
+	clockDetail := "no server time"
+	if known {
+		clockDetail = fmt.Sprintf("%+d ms", offset.Milliseconds())
+	}
+	add("clock", known, clockDetail)
+
 	shellOK := r.waitShell(ctx, build.Version, 180*time.Second)
 	shellDetail := "shell not connected (session closed?)"
 	if shellOK {
@@ -156,6 +165,34 @@ func (r *selftestRunner) run(ctx context.Context) (bool, error) {
 		mediaDetail = "none"
 	}
 	add("media", mediaOK, mediaDetail)
+
+	vaultOK := os.MkdirAll(r.vaultDir, 0o755) == nil
+	if vaultOK {
+		real, err := filepath.EvalSymlinks(r.stateDir)
+		vaultOK = err == nil
+		if vaultOK {
+			for _, part := range strings.Split(filepath.Clean(real), string(filepath.Separator)) {
+				if part == "private" {
+					vaultOK = false
+					break
+				}
+			}
+		}
+	}
+	if vaultOK {
+		for _, path := range []string{r.stateDir, r.vaultDir} {
+			info, err := os.Stat(path)
+			if err != nil || info.Mode().Perm()&0o005 != 0o005 {
+				vaultOK = false
+				break
+			}
+		}
+	}
+	vaultDetail := "state directory not readable by the session"
+	if vaultOK {
+		vaultDetail = "readable by the session"
+	}
+	add("vault", vaultOK, vaultDetail)
 
 	for attempt := 0; attempt < 10; attempt++ {
 		if ctx.Err() != nil {

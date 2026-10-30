@@ -33,7 +33,7 @@ func validBoardReport(report boardReport) bool {
 	}
 	for _, check := range report.Checks {
 		switch check.Name {
-		case "version", "server", "shell", "office", "media":
+		case "version", "server", "clock", "shell", "office", "media", "vault":
 		default:
 			return false
 		}
