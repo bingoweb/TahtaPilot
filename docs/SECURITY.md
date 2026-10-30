@@ -102,3 +102,12 @@ Kayıttan önce seçilen sağlık yanıtı TahtaPilot ürün işaretini taşıma
 | Hiç tutulmaz | Soyad, öğrenci numarası, fotoğraf, not | — |
 
 Loglar: kişi adı, dosya adı, IP'nin tamamı loglanmaz. Cihaz ve tahta kimlikleri kısaltılmış (ilk 8 karakter) yazılır.
+
+## 8. Signed automatic board releases (1.17)
+
+- The updater runs as a separate root `Type=oneshot` systemd unit. The board daemon and Sahne never gain package-install privileges. No password prompt, polkit invocation or shell command is used during updates (ADR 0012).
+- `/usr/share/tahtapilot/release-key.pub` is a packaged, single-line, canonical base64url Ed25519 trust anchor. A missing, malformed or wrong key prevents an update. The updater checks the Ed25519 signature of the exact raw `manifest.json` bytes before JSON decoding; unknown fields and invalid version/package names are rejected.
+- Only a SHA-256-matching package with the exact signed filename and size can reach `apt-get install`. Manifest and signature responses are limited to 4 KiB and 256 bytes, packages to 300 MiB. HTTP failures or invalid signatures fall back to the next configured source without disabling TLS verification. No GitHub token, API endpoint or remote command is trusted.
+- System commands are limited to fixed `dpkg-query`, `apt-get` and `systemctl is-active tahtapilotd` invocations; `DEBIAN_FRONTEND=noninteractive` and a fixed PATH are used. The only daily upgrades are the explicitly listed WebKitGTK, GStreamer and LibreOffice dependencies, not the rest of ETAP.
+- The daemon's atomic 0644 status file contains only the current build version and Unix timestamp. After an update, the updater requires a running service and matching fresh daemon version. A failed version is persisted in a root-owned 0600 state file; rollback uses the cached previous package if available. The updater never considers an unreported or stale daemon version healthy.
+- The update wake-up file only triggers a new manifest check; it does not carry a command or trusted URL. Sahne restart requests require two different valid release versions and a durable one-time guard in localStorage, preventing repeated restarts on unchanged or development versions.

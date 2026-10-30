@@ -10,14 +10,22 @@ mod ipc;
 #[cfg(feature = "field-tests")]
 use tauri::Manager;
 
+#[tauri::command]
+fn restart_shell(app: tauri::AppHandle) {
+    app.restart();
+}
+
 fn main() {
     let builder = tauri::Builder::default().setup(|app| {
         ipc::start(app.handle());
         Ok(())
     });
+    #[cfg(not(feature = "field-tests"))]
+    let builder = builder.invoke_handler(tauri::generate_handler![restart_shell]);
     #[cfg(feature = "field-tests")]
     let builder = builder
         .invoke_handler(tauri::generate_handler![
+            restart_shell,
             field_tests::run_field_probe,
             field_tests::save_field_report,
             field_tests::field_window_snapshot,

@@ -1,0 +1,9 @@
+[Unit]
+Description=TahtaPilot immediate update signal
+
+[Path]
+PathModified=/run/tahtapilot/update-now
+Unit=tahtapilot-update.service
+
+[Install]
+WantedBy=paths.target

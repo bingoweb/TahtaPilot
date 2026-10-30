@@ -42,6 +42,7 @@ func (d *Daemon) Run(parent context.Context) (runErr error) {
 	}
 	endpoints := NewEndpointSelector(d.Cfg.ServerURLs, nil)
 	ctx, cancel := context.WithCancel(parent)
+	go runStatus(ctx, statusPath(d.Cfg.StateDir, d.Cfg.Dev), d.Log)
 	l := &link{log: d.Log, wake: make(chan struct{}, 1), sleep: linkSleep}
 
 	policy := PeerPolicy(ActiveSessionPolicy{}.Check)

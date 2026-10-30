@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/taylansoylu/tahtapilot/internal/identity"
+	"github.com/taylansoylu/tahtapilot/internal/version"
 )
 
 // IPC framing (docs/PROTOCOL.md §8): newline-delimited JSON over a Unix
@@ -33,6 +34,7 @@ const (
 // Frame is one IPC message. T selects the meaning; other fields depend on T.
 type Frame struct {
 	T            string          `json:"t"`
+	Version      string          `json:"version,omitempty"`      // welcome: daemon build version
 	ShellVersion string          `json:"shellVersion,omitempty"` // hello
 	BoardName    string          `json:"boardName,omitempty"`    // welcome
 	Enrollment   string          `json:"enrollment,omitempty"`   // welcome: unregistered or registered
@@ -166,7 +168,7 @@ func (s *IPCServer) welcomeLocked() Frame {
 	if s.registered {
 		state = "registered"
 	}
-	return Frame{T: "welcome", BoardName: s.BoardName, Enrollment: state, Snapshot: s.loadSnapshot()}
+	return Frame{T: "welcome", Version: version.Version, BoardName: s.BoardName, Enrollment: state, Snapshot: s.loadSnapshot()}
 }
 
 func (s *IPCServer) sendWelcome() error {

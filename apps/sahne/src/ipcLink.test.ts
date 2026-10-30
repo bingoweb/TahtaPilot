@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { BoardState } from '@tahtapilot/protocol'
-import { decisionFrame, helloFrame, outFrame, parseBoardState, parseInbound, persistFrame, releaseFrame } from './ipcLink.ts'
+import { SHELL_VERSION, decisionFrame, helloFrame, outFrame, parseBoardState, parseInbound, persistFrame, releaseFrame, shouldRestartShell } from './ipcLink.ts'
 
 const saved: BoardState = {
   rev: 7,
@@ -13,7 +13,7 @@ const intent = { v: 1, kind: 'intent', id: 'abcdefghijklmnop', baseRev: 0, type:
 
 describe('ipcLink', () => {
   it('builds hello, out and persist frames', () => {
-    expect(helloFrame()).toBe('{"t":"hello","shellVersion":"0.0.0"}')
+    expect(helloFrame()).toBe('{"t":"hello","shellVersion":"0.0.0-dev"}')
     expect(outFrame({ v: 1, kind: 'ack', id: 'abcdefghijklmnop', ok: true, rev: 1 }))
       .toBe('{"t":"out","env":{"v":1,"kind":"ack","id":"abcdefghijklmnop","ok":true,"rev":1}}')
     expect(JSON.parse(persistFrame(saved))).toEqual({ t: 'persist', snapshot: saved })
@@ -23,13 +23,45 @@ describe('ipcLink', () => {
   })
 
   it('parses welcome with and without a valid snapshot', () => {
-    expect(parseInbound(JSON.stringify({ t: 'welcome', boardName: 'B', enrollment: 'registered', snapshot: saved })))
-      .toEqual({ t: 'welcome', enrollment: 'registered', snapshot: saved })
-    expect(parseInbound('{"t":"welcome","boardName":"B","enrollment":"unregistered"}'))
-      .toEqual({ t: 'welcome', enrollment: 'unregistered', snapshot: null })
-    expect(parseInbound(JSON.stringify({ t: 'welcome', enrollment: 'registered', snapshot: { ...saved, extra: 1 } })))
-      .toEqual({ t: 'welcome', enrollment: 'registered', snapshot: null })
+    expect(parseInbound(JSON.stringify({ t: 'welcome', version: '0.023', boardName: 'B', enrollment: 'registered', snapshot: saved })))
+      .toEqual({ t: 'welcome', version: '0.023', enrollment: 'registered', snapshot: saved })
+    expect(parseInbound('{"t":"welcome","version":"0.023","boardName":"B","enrollment":"unregistered"}'))
+      .toEqual({ t: 'welcome', version: '0.023', enrollment: 'unregistered', snapshot: null })
+    expect(parseInbound(JSON.stringify({ t: 'welcome', version: '0.023', enrollment: 'registered', snapshot: { ...saved, extra: 1 } })))
+      .toEqual({ t: 'welcome', version: '0.023', enrollment: 'registered', snapshot: null })
     expect(parseInbound('{"t":"welcome","enrollment":"maybe"}')).toBeNull()
+    expect(parseInbound('{"t":"welcome","version":23,"enrollment":"registered"}')).toBeNull()
+  })
+
+  it('SHELL_VERSION falls back to a dev build without Vite define', () => {
+    expect(SHELL_VERSION).toBe('0.0.0-dev')
+  })
+
+  it('restarts once when version differs, including during a scene', () => {
+    const values = new Map<string, string>()
+    const storage = {
+      getItem: (key: string) => values.get(key) ?? null,
+      setItem: (key: string, val: string) => { values.set(key, val) },
+    }
+    const visibleScene = saved.scene
+    expect(visibleScene.kind).toBe('attention')
+    expect(shouldRestartShell('0.023', '0.022', storage)).toBe(true)
+    expect(values.get('tp.restartedFor')).toBe('0.023')
+    expect(shouldRestartShell('0.023', '0.022', storage)).toBe(false)
+    expect(shouldRestartShell('0.024', '0.022', storage)).toBe(true)
+  })
+
+  it('never restarts for dev builds and fails closed on inaccessible storage', () => {
+    const storage = { getItem: () => null, setItem: () => {} }
+    for (const daemon of ['dev', '0.0.0-dev', '', '0.23']) {
+      expect(shouldRestartShell(daemon, '0.022', storage)).toBe(false)
+    }
+    expect(shouldRestartShell('0.023', '0.0.0-dev', storage)).toBe(false)
+    expect(shouldRestartShell('0.023', '0.023', storage)).toBe(false)
+    expect(shouldRestartShell('0.023', '0.022', {
+      getItem: () => { throw new Error('storage blocked') },
+      setItem: () => {},
+    })).toBe(false)
   })
 
   it('parses intents only from controller or system', () => {

@@ -11,6 +11,8 @@ import (
 	"path/filepath"
 	"testing"
 	"time"
+
+	"github.com/taylansoylu/tahtapilot/internal/version"
 )
 
 func shortSocketPath(t *testing.T) string {
@@ -68,7 +70,7 @@ func TestIPCHelloWelcome(t *testing.T) {
 	if err := json.Unmarshal(line, &f); err != nil {
 		t.Fatal(err)
 	}
-	if f.T != "welcome" || f.BoardName != "3/A Akıllı Tahta" {
+	if f.T != "welcome" || f.BoardName != "3/A Akıllı Tahta" || f.Version != version.Version {
 		t.Fatalf("unexpected frame %+v", f)
 	}
 }

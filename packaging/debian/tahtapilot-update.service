@@ -1,0 +1,12 @@
+[Unit]
+Description=TahtaPilot signed release updater
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=root
+EnvironmentFile=-/etc/tahtapilot/board.env
+ExecStart=/opt/tahtapilot/bin/tahtapilot-update
+Nice=10
+IOSchedulingClass=idle

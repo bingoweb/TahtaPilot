@@ -1,13 +1,14 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { emit, emitTo, listen } from '@tauri-apps/api/event'
 import { getCurrentWindow } from '@tauri-apps/api/window'
+import { invoke } from '@tauri-apps/api/core'
 import { SceneEngine } from '@tahtapilot/core'
 import { newIntentId, type BoardState, type IntentType } from '@tahtapilot/protocol'
 import { ScenePresenter, useNow } from '@tahtapilot/scenes'
 import { strings, type ThemePack } from '@tahtapilot/theme'
 import { EVT_BOARD_INTENT, EVT_STATE, EVT_STATE_REQUEST, EVT_PDF_SPIKE, type BoardIntentPayload } from './bridge.ts'
 import { FIELD_REQUEST, FIELD_RESULT, validRequest, type FieldRequest } from './dev/fieldBridge.ts'
-import { EVT_IPC_IN, EVT_IPC_OUT, EVT_IPC_STATUS, PERSIST_INTERVAL_MS, decisionFrame, helloFrame, outFrame, parseInbound, persistFrame, releaseFrame } from './ipcLink.ts'
+import { EVT_IPC_IN, EVT_IPC_OUT, EVT_IPC_STATUS, PERSIST_INTERVAL_MS, SHELL_VERSION, decisionFrame, helloFrame, outFrame, parseInbound, persistFrame, releaseFrame, shouldRestartShell } from './ipcLink.ts'
 import { applyStageWindow } from './windowBehavior.ts'
 
 const PdfSpike = __ETAP_SPIKE__ ? lazy(() => import('./dev/PdfSpike.tsx')) : null
@@ -116,6 +117,16 @@ export function StageWindow({ theme }: { theme: ThemePack }) {
         return
       }
       if (frame.t === 'welcome') {
+        let restart = false
+        try {
+          restart = shouldRestartShell(frame.version, SHELL_VERSION, window.localStorage)
+        } catch {
+          // Inaccessible storage cannot be used to guard a restart loop.
+        }
+        if (restart) {
+          void invoke('restart_shell')
+          return
+        }
         if (frame.snapshot && engine.restore(frame.snapshot)) setState(engine.state)
         sendToDaemon(outFrame(engine.snapshot()))
         return

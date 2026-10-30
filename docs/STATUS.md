@@ -58,7 +58,7 @@
 - [x] **D18** — Phone SPA caching: immutable hashed assets, hourly icons, no-cache HTML/fallback/manifest/service worker; API/health untouched. Red/green, Go race and full gate passed.
 - [x] **D26** — The commit audit now recognizes "yapay zekâ" using Unicode-aware boundaries; four-case acceptance and full gate passed.
 - [x] **D27** — End-to-end intent test skips repeated `welcome` frames while preserving intent/origin/ID checks; 20 race repetitions and full gate passed.
-- [ ] **1.17** — Board update tool: GitHub Releases + signed manifest, one channel, installs at once (no idle wait, no password), rollback on a missing new version, daily dependency upgrade (ADR 0009, 0010, 0012). P-11 decided: build version through a Vite define, localStorage restart guard.
+- [x] **1.17** — Signed board updater, instant verified installation, cached-package rollback, daily dependencies, daemon status, systemd timer/path and guarded shell restart implemented. Go race, Linux vet, TypeScript/Cargo and full gate passed; field [~].
 - [ ] **1.17b** — Instant update signal: GitHub webhook → server → long-poll `update` field → board starts its update round within seconds (ADR 0012).
 - [ ] **1.13** — Packaging: one `.deb` with update tool, dependencies and theme.
 - [ ] **1.18** — Release pipeline: `tp-release`, continuous prereleases, `A.BBB` numbers, channels, server mirror.
@@ -121,6 +121,16 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-10-30 — 1.17: signed board updates with health checks and rollback
+- Red-first Go manifest acceptance failed with undefined Manifest and VerifyManifest. Ed25519 verification of raw JSON now precedes strict parsing; version/codename/tag/commit/package/SHA-256/size/rollout/date rules, stable FNV bucket, and ordered GitHub-plus-mirror URLs pass targeted tests.
+- The new root oneshot tool checks a signed manifest on every round, uses one HTTP client and a 30-minute context, retries during the three-minute signal window, resumes .deb downloads using Range, enforces size and SHA-256, and retains at most two successful packages. Failed packages are not retained (red-first rollback-cache test, then green).
+- Installation uses fixed dpkg-query, apt-get and systemctl commands, with no shell or prompts; new versions are installed immediately. Failed health or mismatched daemon version causes a cached previous package rollback and records failedVersion for subsequent rounds. A separate red-first test confirmed the 90-second health period must start after apt install returns, not before apt update. Daily dependency updates are limited to the six specified packages.
+- Daemon status writes the build version and Unix timestamp atomically at startup and every 30 seconds; IPC welcome includes the daemon version. Stage uses the approved Vite __TP_VERSION__ define and localStorage restart guard, with no restart for development versions or inaccessible storage. A build configuration probe with TP_VERSION=0.023 returned that exact version.
+- The three systemd units implement a root oneshot, two-minute polling fallback and update-now path trigger. Architecture/security docs and Context7 evidence were refreshed. No production key, deployment secret, VPS or host setting was changed.
+- Targeted Go manifest/updater/board and seven Stage IPC tests passed; Go race tests for internal/update and internal/board passed; Linux go vet ./... passed. The final full node scripts/check.mjs gate passed all eight checks, ending with Hepsi geçti.
+- [~] Field: a real signed package upgrade and automatic rollback on an ETAP board require the unified .deb delivered by card 1.13. Rollback is verified in tests with a previous cached .deb; the first on-site upgrade must confirm a previous package is available for rollback.
+- Next card: 1.17b.
 
 ### 2026-10-30 — D27: repeatable daemon-to-shell intent test
 - CI run `41006765373` previously failed when a repeated registered `welcome` arrived before the expected first intent. Re-reading the unmodified test confirms that it expected exactly one welcome before the intent loop.

@@ -18,10 +18,28 @@ export const EVT_IPC_STATUS = 'tp://ipc-status'
 
 /** The shell persists at most this often, and only after the revision changed. */
 export const PERSIST_INTERVAL_MS = 5000
-export const SHELL_VERSION = '0.0.0'
+export const SHELL_VERSION: string = typeof __TP_VERSION__ === 'string' ? __TP_VERSION__ : '0.0.0-dev'
+
+const releaseVersion = /^\d+\.\d{3}$/
+
+// localStorage survives a Tauri restart; refuse restart if storage is unavailable.
+export function shouldRestartShell(
+  daemonVersion: string,
+  shellVersion: string,
+  storage: Pick<Storage, 'getItem' | 'setItem'>,
+): boolean {
+  if (!releaseVersion.test(daemonVersion) || !releaseVersion.test(shellVersion) || daemonVersion === shellVersion) return false
+  try {
+    if (storage.getItem('tp.restartedFor') === daemonVersion) return false
+    storage.setItem('tp.restartedFor', daemonVersion)
+    return true
+  } catch {
+    return false
+  }
+}
 
 export type Inbound =
-  | { t: 'welcome'; enrollment: 'unregistered' | 'registered'; snapshot: BoardState | null }
+  | { t: 'welcome'; version: string; enrollment: 'unregistered' | 'registered'; snapshot: BoardState | null }
   | { t: 'sync' }
   | { t: 'intent'; origin: 'controller' | 'system'; env: IntentEnvelope }
 
@@ -103,9 +121,10 @@ export function parseInbound(line: string): Inbound | null {
   if (!isObj(raw)) return null
   if (raw.t === 'welcome') {
     if (raw.enrollment !== 'unregistered' && raw.enrollment !== 'registered') return null
-    if (raw.snapshot === undefined) return { t: 'welcome', enrollment: raw.enrollment, snapshot: null }
+    if (typeof raw.version !== 'string') return null
+    if (raw.snapshot === undefined) return { t: 'welcome', version: raw.version, enrollment: raw.enrollment, snapshot: null }
     const snapshot = parseBoardState(raw.snapshot)
-    return { t: 'welcome', enrollment: raw.enrollment, snapshot }
+    return { t: 'welcome', version: raw.version, enrollment: raw.enrollment, snapshot }
   }
   if (raw.t === 'sync') {
     return onlyKeys(raw, ['t']) ? { t: 'sync' } : null

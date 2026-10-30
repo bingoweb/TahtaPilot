@@ -36,7 +36,7 @@ export default defineConfig(({ command }) => {
   const spike = command === 'serve' || process.env.VITE_ETAP_SPIKE === '1'
   return {
     plugins: [react(), ...(spike ? [pdfResources()] : [])],
-    define: { __ETAP_SPIKE__: JSON.stringify(spike), __FIELD_TESTS__: JSON.stringify(process.env.VITE_FIELD_TESTS === '1') },
+    define: { __ETAP_SPIKE__: JSON.stringify(spike), __FIELD_TESTS__: JSON.stringify(process.env.VITE_FIELD_TESTS === '1'), __TP_VERSION__: JSON.stringify(process.env.TP_VERSION ?? '0.0.0-dev') },
     clearScreen: false,
     server: { port: 5174, strictPort: true },
     preview: {
