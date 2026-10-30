@@ -1,16 +1,19 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-10-30T06:52:25Z",
-  "scope": "1.17b: authenticated GitHub release webhook, atomic signed long-poll wake-up and bounded request body",
+  "verifiedAtUtc": "2026-10-30T07:04:30Z",
+  "scope": "P-12: Tauri v2 strict SemVer configuration conflicts with the required A.BBB Debian release version",
   "libraries": [
     {
-      "libraryId": "/golang/go",
-      "verified": "2026-10-30 1.17b: Context7 verified crypto/hmac.Equal constant-time MAC comparison, net/http.MaxBytesReader with MaxBytesError for request body limits, and sync/atomic.Int64.CompareAndSwap for monotone concurrent signals. https://github.com/golang/go/blob/master/src/crypto/hmac/hmac.go, https://github.com/golang/go/blob/master/src/net/http/request.go and https://github.com/golang/go/blob/master/src/sync/atomic/type.go"
+      "libraryId": "/tauri-apps/tauri",
+      "verified": "2026-10-30 P-12: Context7 verified the Tauri v2 PackageVersion visitor parses version with semver::Version::from_str and fails for two-component A.BBB. Repository CLI with version 0.023 confirmed 'tauri.conf.json > version must be a semver string'. https://github.com/tauri-apps/tauri/blob/dev/crates/tauri-utils/src/config.rs"
+    },
+    {
+      "libraryId": "/tauri-apps/tauri-docs",
+      "verified": "2026-10-30 P-12: Context7 verified Tauri --config supports JSON Merge Patch and can override productName, but cannot bypass the version deserializer. https://github.com/tauri-apps/tauri-docs/blob/v2/src/content/docs/develop/configuration-files.mdx"
     }
   ],
   "vendorSources": [
-    "2026-10-30 1.17b: Go constant-time HMAC comparison https://github.com/golang/go/blob/master/src/crypto/hmac/hmac.go",
-    "2026-10-30 1.17b: Go HTTP request body limit https://github.com/golang/go/blob/master/src/net/http/request.go",
-    "2026-10-30 1.17b: Go atomic monotone value https://github.com/golang/go/blob/master/src/sync/atomic/type.go"
+    "2026-10-30 P-12: Tauri strict SemVer parse https://github.com/tauri-apps/tauri/blob/dev/crates/tauri-utils/src/config.rs",
+    "2026-10-30 P-12: Tauri configuration override https://github.com/tauri-apps/tauri-docs/blob/v2/src/content/docs/develop/configuration-files.mdx"
   ]
 }

@@ -22,6 +22,17 @@
 
 ## Açık
 
+### P-12 — 1.13 — Tauri Debian bundler rejects the required A.BBB version
+- Date: 2026-10-30, HEAD 29e1b34c10c2c8d1f119c5679e06846ef2565804
+- Card text: "Method: the Tauri deb bundler", "TP_VERSION default 0.0.0-dev (releases use ADR 0010 A.BBB, given to both Go -ldflags and the Tauri version)", and "exactly one .deb named tahtapilot_${TP_VERSION}_amd64.deb".
+- Problem: ADR 0010 requires release numbers such as 0.023 and 1.000, but Tauri v2's tauri.conf.json version field is parsed strictly as SemVer; A.BBB has only two components and fails parsing. The actual repository CLI validation with a JSON config override containing productName=tahtapilot and version=0.023 returned exactly: "failed to parse config: \`tauri.conf.json > version\` must be a semver string" (exit 1, 2026-10-30). Official Tauri source: https://github.com/tauri-apps/tauri/blob/dev/crates/tauri-utils/src/config.rs (PackageVersion calls semver::Version::from_str and rejects invalid values); Tauri configuration extension is documented at https://github.com/tauri-apps/tauri-docs/blob/v2/src/content/docs/develop/configuration-files.mdx. The existing apps/sahne/src-tauri/tauri.conf.json version is "0.0.0", while its productName is "TahtaPilot Sahne". A build-time productName override could supply the requested Debian package name, but cannot overcome the SemVer version restriction. Converting 0.023 to 0.23.0 or 0.0.23 independently would change the package version and filename, contradict the manifest and updater's A.BBB contract, and violate the card's "exactly one" acceptance. The card also forbids using another packaging tool for a rename. No allowed implementation can satisfy the release acceptance as written.
+- Options:
+  1. Amend 1.13 to explicitly authorize a Tauri-compatible SemVer build value and a precisely specified Debian control-version/filename conversion after the Tauri bundler, including the additional permitted packaging command, regression smoke checks and alignment with 1.17's signed-manifest package naming. Preserve A.BBB for installed Debian versions and release artifacts; explicitly revise the Tauri-only/no-renaming restriction.
+  2. Retain the Tauri-only bundler and change the global published package version contract to a valid SemVer format. Claude must first amend ADR 0010 and all affected 1.17 manifest validation, source URLs, updater comparisons, build metadata, 1.18 release pipeline and tests so that signed artifact names and the installed dpkg version agree. Do not attempt a partial version change in 1.13.
+- Blocks other cards: yes (1.13's release-build acceptance cannot pass, so 1.18 packaging/release publication and 1.19 field checks depend on an explicit versioning decision).
+- Partial changes reverted: yes (no application, script or packaging files were changed; only the proposal, status and verification record will be committed).
+- Decision (Claude): _pending_
+
 ## Kararlaştırılan
 
 ### P-11 — 1.17 — Sahne derlemesinde TP_VERSION değişkeninin aktarımı tanımlı değil

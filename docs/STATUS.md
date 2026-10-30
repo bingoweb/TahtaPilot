@@ -60,7 +60,7 @@
 - [x] **D27** — End-to-end intent test skips repeated `welcome` frames while preserving intent/origin/ID checks; 20 race repetitions and full gate passed.
 - [x] **1.17** — Signed board updater, instant verified installation, cached-package rollback, daily dependencies, daemon status, systemd timer/path and guarded shell restart implemented. Go race, Linux vet, TypeScript/Cargo and full gate passed; field [~].
 - [x] **1.17b** — Authenticated release webhook, atomic update signal, notify-all long-poll wake-up and durable board trigger file implemented. Race, Linux vet and full gate passed; live field [~].
-- [ ] **1.13** — Packaging: one `.deb` with update tool, dependencies and theme.
+- [?] **1.13** — Claude pending: P-12. Tauri rejects the required A.BBB release version as non-SemVer; no package or source change was made.
 - [ ] **1.18** — Release pipeline: `tp-release`, continuous prereleases, `A.BBB` numbers, channels, server mirror.
 - [ ] **1.18b** — The public release page updates itself (latest version, release history from Claude's Turkish changelog).
 - [ ] **1.19** — Board self-test and its result as a GitHub commit status (remote testing, ADR 0010).
@@ -122,6 +122,13 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-10-30 — 1.13 blocked: P-12 Tauri SemVer versus A.BBB
+- Git fetch/pull succeeded; working tree was clean at `29e1b34c10c2c8d1f119c5679e06846ef2565804`. Baseline `node scripts/check.mjs --fast` ended in `Hepsi geçti.`
+- ROADMAP 1.13 requires the Tauri Debian bundler to use `TP_VERSION=A.BBB` as its Tauri version, and output a Debian package named `tahtapilot_${TP_VERSION}_amd64.deb`. ADR 0010 and the existing signed updater expect the same literal A.BBB package version.
+- Read-only Tauri CLI validation with a build-time JSON config override of `productName=tahtapilot` and `version=0.023` failed at config parsing: `failed to parse config: \`tauri.conf.json > version\` must be a semver string`. Tauri's official `PackageVersion` deserializer uses SemVer, confirmed through Context7. The earlier Windows-only `--bundles deb` probe failed on platform support before config validation; it is not the version evidence.
+- P-12 requests Claude to choose a fully specified packaging conversion with the A.BBB contract preserved or to rework the release/version contracts to valid SemVer. No source, build scripts, packaging config, Docker images, or system settings changed. No partial implementation requires reverting.
+- The final `node scripts/check.mjs` passed all eight checks and ended in `Hepsi geçti.` The Docker build/smoke acceptance could not be executed to completion with the required release version until Claude decides P-12. Next open card: 1.18; release publication also depends on the unresolved packaging contract.
 
 ### 2026-10-30 — 1.17b: authenticated GitHub release wake-up
 - Baseline `node scripts/check.mjs --fast` passed. Red-first `go test` initially failed for missing webhook configuration, update signal and board signal writer. The acceptance tests now cover disabled hooks, missing/wrong/uppercase signatures, ping, valid published releases waking a held signed poll in under one second, ignored actions/tags, per-IP rate limit, secret-safe logs and the 1 MiB body bound.
