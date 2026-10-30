@@ -74,7 +74,7 @@
 - [x] **D36** — CI release publish retries a GitHub API error (3 attempts, finishes a half-created release). Red/green, four mocked execution paths, YAML, Bash syntax and full gate passed.
 - [x] **1.21** — (Claude) Design system "Sınıf Defteri": fixed tokens, three bundled OFL fonts, eleven motion classes with reduced-motion end states, eleven shared primitives in `packages/scenes/src/school`. Theme, assets and scenes tests, both production builds and the full gate passed.
 - [x] **1.7c** — (Claude) Stage QR view in the "Sınıf Defteri" design: invite every 55 s with a countdown, 10 s error, manual 3-minute mode with close button, `uqr` 0.1.2 matrix. Tests, tsc and full gate passed; screenshots at 1600×900 and 1920×1080 checked. **[~] Real ETAP flow with 1.8e (User queue 1.7b).**
-- [C] **1.8e** — Claude builds it: Stage: approval card ("Yoklama", Design 2026-10-30 line).
+- [x] **1.8e** — (Claude) Stage approval card "Yoklama": full-screen white board, magnet index card, phone name with ellipsis, 132u "Onayla"/"Reddet" dispatching `approval.decide`; shown before the QR view and every scene. tsc and full gate passed; screenshots checked. **[~] Real ETAP approval (User queue 1.7b).**
 - [C] **1.8f** — Claude builds it: Phone: pairing screens in the "Sınıf Defteri" design.
 - [ ] **1.19** — Board self-test and its result as a GitHub commit status (remote testing, ADR 0010). P-14, P-15, P-16 decided (migration `0003_reports.sql`; real board is the field target; fake `soffice` via `TestMain`).
 - [x] **1.20** — Signed server and phone-web assets, VPS updater with atomic switch, health check, rollback, timer and hook signal; all tests and full gate passed. **[~] One-time VPS installation pending user/Claude.**
@@ -150,6 +150,12 @@
 
 ## Günlük
 
+### 2026-10-30 — 1.8e (Claude): "Yoklama" approval card
+- `ApprovalCard.tsx` on `Whiteboard`: heading "Yoklama" with a red marker underline, index card (`tp-sheet`, `tp-magnet-in`, green magnet), kicker, name (80u, ellipsis), hint, accept/reject buttons (132u, ≥ `--tp-touch`).
+- `StageWindow`: approval comes first (before QR and scenes); the window shows and takes touch while it is set; a touch dispatches `approval.decide` (the existing decision frame path).
+- Strings: new `approval.heading`, `approval.kicker`, `approval.hint`, `approval.accept`, `approval.reject`.
+- Visual check (Chromium): 1920×1080 and 1600×900 with a 50-character name (ellipsis works).
+- Filled gaps: the index card keeps only its red header rule at 100u (blue ruling crossed the 80u name); `tp-check-draw` is not used because the card disappears on the same touch.
 ### 2026-10-30 — 1.7c (Claude): QR view on the board
 - `qrModel.ts`: `qrVisible`, `nextRefreshLabel`, `qrMatrix` (uqr 0.1.2, ECC M, border 2); seven acceptance tests incl. one rect per dark module.
 - `QrCard.tsx` on `Whiteboard`: kicker, highlighted title, hint or red error, "Yeni kod" countdown, blue marker arrow, QR on a magnet sheet, doodles, school mark + name, credit, 72u close in manual mode.

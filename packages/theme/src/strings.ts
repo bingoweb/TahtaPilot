@@ -63,6 +63,13 @@ export const strings = {
     qrError: 'Kod alınamadı. İnternet bağlantısını kontrol et.',
     qrClose: 'Kapat',
   },
+  approval: {
+    heading: 'Yoklama',
+    kicker: 'YENİ TELEFON',
+    hint: 'Bu telefon tahtayı yönetmek istiyor. Senin telefonunsa onayla.',
+    accept: 'Onayla',
+    reject: 'Reddet',
+  },
   badge: {
     connected: (name: string) => `${name} bağlı`,
     disconnectConfirm: 'Telefon bağlantısı kesilsin mi?',

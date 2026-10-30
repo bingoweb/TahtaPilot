@@ -2779,7 +2779,7 @@ These rules apply to every card and are not repeated in the cards; if a card's o
 - **Design (2026-10-30):** the card's look is replaced by `docs/DESIGN.md` §7.4–§7.5 (needs 1.21): the QR view fills the stage window inside `Whiteboard`; the `qr` icon is not shown; `SchoolMark` 84u bottom left with the school name, `Credit` 220u bottom right; the QR (340u) sits on a white magnet sheet. Strings: new `pairing.qrKicker` "Sınıf tahtası", `pairing.qrNext` "Yeni kod", `pairing.qrCaption` "Telefonla okut"; `pairing.qrHint` becomes "Telefonunun kamerasını bu koda tut."; `pairing.qrTitle` is rendered as "Telefonla " + `Highlight`("bağlan") (split it into `qrTitle: ['Telefonla', 'bağlan']`). `pairing.qrError` replaces the hint line in `--tp-red`. The countdown shows the time to the next 55 s request as `m:ss` from a pure helper `nextRefreshLabel(lastRequestAt, now)` in `qrModel.ts` (55 s → "0:55", never negative). Extra acceptance: `nextRefreshLabel counts down from 0:55 and stops at 0:00`.
 - **Kanıt:** 2026-10-30 (Claude): `qrModel.test.ts` 7 tests (visibility, countdown, one rect per dark module), sahne tsc and full gate passed; screenshots at 1920×1080 (manual) and 1600×900 (error) match DESIGN.md §7.5. Real ETAP flow pending with 1.8e.
 
-### Step 1.8e — Stage: approval card
+### Step 1.8e — Stage: approval card [x]
 - **Why:** While `BoardState.approval` is set the teacher touches "Onayla" or "Reddet" on the board (1.8a intent, 1.8c delivery).
 - **Read:** ASSETS.md (`eslestirme-onay`, `onay`, `kapat`, `tp-check-draw`, `tp-fade-in`), UX §2.
 - **Files:** `apps/sahne/src/ApprovalCard.tsx` (new), `apps/sahne/src/StageWindow.tsx`, `apps/sahne/src/app.css`, `packages/theme/src/strings.ts`.
@@ -2787,6 +2787,7 @@ These rules apply to every card and are not repeated in the cards; if a card's o
 - **Don't:** show a countdown; change the phone name beyond shortening it (one line in CSS, `text-overflow: ellipsis`); new visuals.
 - **Acceptance:** no unit test needed (no pure logic); tsc + full gate; visual → `[~] visual check pending (Claude)`.
 - **Design (2026-10-30):** the card's look is replaced by `docs/DESIGN.md` §7.6 "Yoklama" (needs 1.21): the approval view fills the stage window inside `Whiteboard`; the illustration is not shown; the phone name stands alone (80u, one line, ellipsis) and `approval.title(name)` is no longer used on the board. Strings: new `approval.heading` "Yoklama", `approval.kicker` "YENİ TELEFON"; `approval.hint` becomes "Bu telefon tahtayı yönetmek istiyor. Senin telefonunsa onayla."; `approval.accept` and `approval.reject` unchanged. Button sizes 132u high (≥ `--tp-touch`). Still no countdown.
+- **Kanıt:** 2026-10-30 (Claude): sahne tsc and full gate passed; screenshots at 1920×1080 and 1600×900 (long name) match DESIGN.md §7.6. Real ETAP approval pending (User queue 1.7b).
 
 ### Step 1.8f — Phone: pairing screens in the "Sınıf Defteri" design
 - **Why:** 1.8d works, but its screens use the old look. The user chose the classroom-notebook design (DESIGN.md); pairing is the first thing every teacher sees.

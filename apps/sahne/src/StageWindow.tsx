@@ -9,6 +9,7 @@ import { strings, type ThemePack } from '@tahtapilot/theme'
 import { EVT_BOARD_INTENT, EVT_PAIRING_QR, EVT_STATE, EVT_STATE_REQUEST, EVT_PDF_SPIKE, type BoardIntentPayload } from './bridge.ts'
 import { FIELD_REQUEST, FIELD_RESULT, validRequest, type FieldRequest } from './dev/fieldBridge.ts'
 import { EVT_IPC_IN, EVT_IPC_OUT, EVT_IPC_STATUS, PERSIST_INTERVAL_MS, SHELL_VERSION, decisionFrame, helloFrame, inviteRequestFrame, outFrame, parseInbound, persistFrame, releaseFrame, shouldRestartShell } from './ipcLink.ts'
+import { ApprovalCard } from './ApprovalCard.tsx'
 import { QrCard } from './QrCard.tsx'
 import { nextRefreshLabel, qrVisible, QR_ANSWER_TIMEOUT_MS, QR_MANUAL_MS, QR_REFRESH_MS } from './qrModel.ts'
 import { applyStageWindow } from './windowBehavior.ts'
@@ -32,6 +33,11 @@ function sendToDaemon(line: string): void {
 
 function needsInput(s: BoardState): boolean {
   return isVisible(s)
+}
+
+/** 1.8e: the approval card comes before the QR view and every scene. */
+function showsApproval(s: BoardState): boolean {
+  return s.approval !== null
 }
 
 export function StageWindow({ theme }: { theme: ThemePack }) {
@@ -203,7 +209,8 @@ export function StageWindow({ theme }: { theme: ThemePack }) {
   useEffect(() => {
     void emitTo('handle', EVT_STATE, state)
     const win = getCurrentWindow()
-    void applyStageWindow(win, Boolean(fieldRequest || pdfSpikeOpen || showQr || isVisible(state)), fieldRequest?.kind === 'through' || !(fieldRequest || pdfSpikeOpen || showQr || needsInput(state)))
+    const overlay = showQr || showsApproval(state)
+    void applyStageWindow(win, Boolean(fieldRequest || pdfSpikeOpen || overlay || isVisible(state)), fieldRequest?.kind === 'through' || !(fieldRequest || pdfSpikeOpen || overlay || needsInput(state)))
   }, [state, pdfSpikeOpen, fieldRequest, showQr])
 
   if (fieldRequest && FieldStage) return <Suspense fallback={<p>{strings.fieldTests.pdfReady}</p>}><FieldStage request={fieldRequest} onComplete={finishField} /></Suspense>
@@ -213,6 +220,11 @@ export function StageWindow({ theme }: { theme: ThemePack }) {
       <PdfSpike onClose={closePdfSpike} />
     </Suspense>
   )
+
+  if (state.approval) {
+    const { pairingId } = state.approval
+    return <ApprovalCard approval={state.approval} onDecide={(accept) => dispatch('approval.decide', { pairingId, accept })} />
+  }
 
   if (showQr) {
     const manual = manualUntil !== null && now < manualUntil
