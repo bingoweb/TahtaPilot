@@ -28,6 +28,8 @@ Güven üç şeye dayanır: tahtanın kayıtlı kimliği, öğretmen telefonunun
 
 **Sahiplik sıfırlama:** yalnız tahtada fiziksel işlem veya yönetim ekranı.
 
+**Telefon yetkisini iptal etme (D35):** Yalnız kayıtlı tahtanın Ed25519 ile imzaladığı, gövdesiz `POST /v1/board/devices/forget` isteği bütün etkin cihazların satırlarını silmeden `revoked_at` alanını doldurur; aynı veritabanı işleminde açık lease `board` nedeniyle sonlandırılır, bekleyen eşleştirmeler reddedilir ve kullanılmamış davetler kaldırılır. Bağlı telefon 4401 ile düşürülür; yeniden bağlanan iptal edilmiş cihaz da 4401 alır. Daemon yalnız doğrulanmış sunucu yanıtından sonra yerel `owner.json` sahiplik işaretini siler. Telefon bu ucu çağıramaz; yeniden eşleşme için tahtada tekrar onay gerekir.
+
 ## 3. Tahta istek imzası
 
 Her tahta isteği (enroll hariç) şu başlıkları taşır:

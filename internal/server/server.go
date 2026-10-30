@@ -97,6 +97,7 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("POST /v1/board/events", s.withBoardAuth(http.HandlerFunc(s.handleEvents)))
 	mux.Handle("POST /v1/board/pairing/decide", s.withBoardAuth(http.HandlerFunc(s.handlePairDecide)))
 	mux.Handle("POST /v1/board/lease/end", s.withBoardAuth(http.HandlerFunc(s.handleBoardLeaseEnd)))
+	mux.Handle("POST /v1/board/devices/forget", s.withBoardAuth(http.HandlerFunc(s.handleForgetDevices)))
 
 	// Faz 1: phone API.
 	mux.HandleFunc("POST /v1/pair/redeem", s.handlePairRedeem)

@@ -15,11 +15,12 @@ import (
 )
 
 type linkTestShell struct {
-	mu      sync.Mutex
-	forward []string
-	frames  []Frame
-	offline bool
-	marked  int
+	mu        sync.Mutex
+	forward   []string
+	frames    []Frame
+	offline   bool
+	marked    int
+	forgotten int
 }
 
 func (s *linkTestShell) ForwardIntent(origin string, _ json.RawMessage) error {
@@ -46,6 +47,13 @@ func (s *linkTestShell) MarkPaired() error {
 	return nil
 }
 
+func (s *linkTestShell) ForgetPaired() error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.forgotten++
+	return nil
+}
+
 type linkTestCarrier struct {
 	mu            sync.Mutex
 	inviteValue   Invite
@@ -57,6 +65,8 @@ type linkTestCarrier struct {
 	decideCalls   chan struct{}
 	releaseErrors []error
 	releaseCalls  chan struct{}
+	forgetErrors  []error
+	forgetCalls   chan struct{}
 }
 
 func (c *linkTestCarrier) Invite(_ context.Context) (Invite, error) {
@@ -114,12 +124,72 @@ func (c *linkTestCarrier) EndLease(_ context.Context) error {
 	return err
 }
 
+func (c *linkTestCarrier) ForgetDevices(_ context.Context) error {
+	c.mu.Lock()
+	var err error
+	if len(c.forgetErrors) > 0 {
+		err, c.forgetErrors = c.forgetErrors[0], c.forgetErrors[1:]
+	}
+	c.mu.Unlock()
+	if c.forgetCalls != nil {
+		c.forgetCalls <- struct{}{}
+	}
+	return err
+}
+
 func newLinkTest(s shell) *link {
 	return &link{
 		shell: s,
 		log:   slog.New(slog.NewTextHandler(io.Discard, nil)),
 		wake:  make(chan struct{}, 1),
 		sleep: func(ctx context.Context, _ time.Duration) bool { return ctx.Err() == nil },
+	}
+}
+
+func TestLinkForgetFrames(t *testing.T) {
+	t.Run("before enrollment", func(t *testing.T) {
+		s := &linkTestShell{}
+		l := newLinkTest(s)
+		l.OnShellFrame(Frame{T: "forget-devices"})
+		if len(s.frames) != 1 || s.frames[0].T != "forget-error" {
+			t.Fatalf("before enrollment frames = %+v", s.frames)
+		}
+	})
+	for _, tc := range []struct {
+		name string
+		err  error
+	}{
+		{"success", nil},
+		{"error", errors.New("network error")},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s := &linkTestShell{}
+			c := &linkTestCarrier{forgetErrors: []error{tc.err}, forgetCalls: make(chan struct{}, 2)}
+			l := newLinkTest(s)
+			l.carrier, l.ctx = c, context.Background()
+			l.OnShellFrame(Frame{T: "forget-devices"})
+			select {
+			case <-c.forgetCalls:
+			case <-time.After(2 * time.Second):
+				t.Fatal("forget request missing")
+			}
+			deadline := time.Now().Add(2 * time.Second)
+			for {
+				s.mu.Lock()
+				forgotten, frames := s.forgotten, append([]Frame(nil), s.frames...)
+				s.mu.Unlock()
+				if (tc.err == nil && forgotten == 1) || (tc.err != nil && len(frames) == 1) {
+					if tc.err == nil && len(frames) != 0 || tc.err != nil && (forgotten != 0 || frames[0].T != "forget-error") {
+						t.Fatalf("forget outcome: forgotten=%d frames=%+v", forgotten, frames)
+					}
+					break
+				}
+				if time.Now().After(deadline) {
+					t.Fatalf("forget incomplete: count=%d frames=%+v", forgotten, frames)
+				}
+				time.Sleep(time.Millisecond)
+			}
+		})
 	}
 }
 

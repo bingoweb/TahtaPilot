@@ -70,7 +70,7 @@
 - [x] **D32** — Mirror package downloads no longer block manifest requests, survive board disconnects and support 600 requests/min per school IP. Red/green acceptance, five repeated race checks, Linux vet and full gate passed. **[~] VPS deployment pending.**
 - [x] **D33** — GitHub Actions queues pending runs (`queue: max`) without cancelling earlier pushes; all four packaged systemd units use mode 0644. Red/green checks, YAML validation, Debian package build, Pardus container `SMOKE OK`, zero executable warnings and full gate passed. **[~] Real ETAP 23 field verification pending.**
 - [x] **D34** — Controller WebSocket: only a bad signature or an unknown device closes with 4401; database or queue problems close with 1011, so phones keep their pairing. Two red/green regression tests, Go race, Linux vet and full gate passed.
-- [ ] **D35** — Board-side "forget all phones": signed endpoint revokes devices, ends the lease, closes the phone with 4401; IPC `forget-devices`/`forget-error`; owner flag cleared.
+- [x] **D35** — Board-side "forget all phones": signed endpoint revokes devices, ends the lease, closes the phone with 4401; IPC `forget-devices`/`forget-error`; owner flag cleared. Red/green acceptance, server and board Go race, stage Vitest, Linux vet and full gate passed.
 - [ ] **D36** — CI release publish retries a GitHub API error (3 attempts, finishes a half-created release).
 - [ ] **1.21** — Design system "Sınıf Defteri": tokens, three bundled fonts, motion classes and shared primitives (docs/DESIGN.md).
 - [ ] **1.7c** — Stage: QR card (with its Design 2026-10-30 line).
@@ -149,6 +149,16 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-10-30 — D35: revoke every paired phone from the board
+- Baseline: clean `809d05e`; initial fast gate ended `Hepsi geçti.`.
+- Red first: server forget route returned 404, board client and IPC methods were missing, and Stage did not recognize the two forget frames.
+- Added signed, bodyless board-only revocation; one transaction revokes devices, ends the lease, rejects pending pairings and removes unused invites; active phone closes with 4401 and controller notice clears.
+- The board client verifies signed 204; IPC clears `owner.json` and sends `welcome.paired=false`. Stage sends `forget-devices` and strictly validates `forget-error`, with no UI added.
+- Acceptance: server and board `go test -race -count=1`, Linux/amd64 `go vet ./...`, Stage Vitest (9 tests) and full gate passed (`Hepsi geçti.`).
+- Self-review — cosmetics: no visible layout, animation or new UI; usability: existing shell link reports failures and refreshes ownership on success.
+- Self-review — Turkish: no product strings changed; docs follow existing terminology and spelling.
+- Self-review — correctness/security: devices stay in the database with `revoked_at`, unsigned/bodyful requests are rejected, original phone credentials cannot reconnect, and signatures remain mandatory.
 
 ### 2026-10-30 — D34: transient controller errors preserve phone pairing
 - Baseline: clean `857f985`, initial fast gate ended `Hepsi geçti.`.

@@ -14,6 +14,60 @@ import (
 	"time"
 )
 
+func TestForgetPairedWelcome(t *testing.T) {
+	stateDir := t.TempDir()
+	path := shortSocketPath(t)
+	srv := &IPCServer{Path: path, Policy: AllowAnyForDev, StateDir: stateDir,
+		Log: slog.New(slog.NewTextHandler(io.Discard, nil))}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go func() { _ = srv.Serve(ctx) }()
+	for i := 0; i < 200; i++ {
+		if _, err := os.Stat(path); err == nil {
+			break
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	c, err := net.Dial("unix", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+	_ = c.SetDeadline(time.Now().Add(3 * time.Second))
+	read := func(reader *bufio.Reader) Frame {
+		t.Helper()
+		line, err := reader.ReadBytes('\n')
+		if err != nil {
+			t.Fatal(err)
+		}
+		var f Frame
+		if err := json.Unmarshal(line, &f); err != nil {
+			t.Fatal(err)
+		}
+		return f
+	}
+	reader := bufio.NewReader(c)
+	_, _ = c.Write([]byte("{\"t\":\"hello\"}\n"))
+	if f := read(reader); f.Paired == nil || *f.Paired {
+		t.Fatalf("initial welcome = %+v", f)
+	}
+	if err := srv.MarkPaired(); err != nil {
+		t.Fatal(err)
+	}
+	if f := read(reader); f.Paired == nil || !*f.Paired {
+		t.Fatalf("paired welcome = %+v", f)
+	}
+	if err := srv.ForgetPaired(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(stateDir, "owner.json")); !os.IsNotExist(err) {
+		t.Fatalf("owner file remains: %v", err)
+	}
+	if f := read(reader); f.T != "welcome" || f.Paired == nil || *f.Paired {
+		t.Fatalf("forgotten welcome = %+v", f)
+	}
+}
+
 func TestMarkPairedWelcome(t *testing.T) {
 	stateDir := t.TempDir()
 	path := shortSocketPath(t)

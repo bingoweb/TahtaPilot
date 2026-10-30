@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { BoardState } from '@tahtapilot/protocol'
-import { SHELL_VERSION, decisionFrame, helloFrame, inviteRequestFrame, outFrame, parseBoardState, parseInbound, persistFrame, releaseFrame, shouldRestartShell } from './ipcLink.ts'
+import { SHELL_VERSION, decisionFrame, forgetDevicesFrame, helloFrame, inviteRequestFrame, outFrame, parseBoardState, parseInbound, persistFrame, releaseFrame, shouldRestartShell } from './ipcLink.ts'
 
 const saved: BoardState = {
   rev: 7,
@@ -21,6 +21,7 @@ describe('ipcLink', () => {
       .toBe('{"t":"decision","pairingId":"Qm9hcmRQYWlyaW5nMDAwMQ","accept":false}')
     expect(releaseFrame()).toBe('{"t":"release"}')
     expect(inviteRequestFrame()).toBe('{"t":"invite-request"}')
+    expect(forgetDevicesFrame()).toBe('{"t":"forget-devices"}')
   })
 
   it('parses welcome with and without a valid snapshot', () => {
@@ -46,6 +47,11 @@ describe('ipcLink', () => {
     expect(parseInbound('{"t":"invite","url":123,"expiresAt":1761900000}')).toBeNull()
     expect(parseInbound('{"t":"invite","url":"http://localhost","expiresAt":"not-a-number"}')).toBeNull()
     expect(parseInbound('{"t":"invite-error","reason":"secret"}')).toBeNull()
+  })
+
+  it('parses forget-error with no extra fields', () => {
+    expect(parseInbound('{"t":"forget-error"}')).toEqual({ t: 'forget-error' })
+    expect(parseInbound('{"t":"forget-error","message":"unexpected"}')).toBeNull()
   })
 
   it('SHELL_VERSION falls back to a dev build without Vite define', () => {

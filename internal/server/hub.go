@@ -72,6 +72,19 @@ func (h *controllerHub) attach(c *controllerConn) {
 	}
 }
 
+func (h *controllerHub) forget(board string) {
+	h.mu.Lock()
+	old := h.active[board]
+	delete(h.active, board)
+	delete(h.pending, board)
+	h.mu.Unlock()
+	if old != nil {
+		go func() {
+			_ = old.socket.Close(websocket.StatusCode(4401), "unauthorized")
+		}()
+	}
+}
+
 func (h *controllerHub) detach(c *controllerConn) {
 	h.mu.Lock()
 	if h.active[c.board] == c {

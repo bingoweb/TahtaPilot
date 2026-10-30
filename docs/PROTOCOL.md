@@ -192,6 +192,8 @@ Tahta hizmeti çalışan en iyi taşıyıcıyı seçer; WSS koparsa long-poll'a 
 | `invite-request` | kabuk → hizmet | `{}` (QR daveti isteği) |
 | `invite` | hizmet → kabuk | `{ url, expiresAt }` (imzalı sunucu yanıtından alınan HTTPS davet adresi) |
 | `invite-error` | hizmet → kabuk | `{}` (kayıt yok veya davet alınamadı) |
+| `forget-devices` | kabuk → hizmet | `{}` (tahtanın bütün telefonları unutma isteği) |
+| `forget-error` | hizmet → kabuk | `{}` (kayıt yok veya unutma çağrısı başarısız) |
 | `intent` | hizmet → kabuk | `{ origin: "controller"\|"system", env: <intent> }` |
 | `sync` | hizmet → kabuk | `{}` (izleyici `rev` boşluğu gördü; kabuk tam `state` gönderir) |
 | `out` | kabuk → hizmet | `{ env: <ack\|state> }` |
@@ -207,6 +209,8 @@ Sunucu kuyruğundan gelen `system.` önekli niyetler `origin: "system"`, diğer 
 IPC, bulut kaydı beklenmeden dinlemeye başlar. `welcome.enrollment` yerel kaydın hazır olup olmadığını bildirir; kayıt henüz tamamlanmadıysa `unregistered` olur. Kayıt diske kalıcı yazıldığında mevcut kabuk bağlantısına da `registered` içeren yeni bir `welcome` gönderilir. Bu alan aktivasyon kodunu veya anahtarı içermez; HTTP intent/state zarf sözleşmesini değiştirmez.
 
 QR isteği için daemon, sunucunun `POST /v1/board/invite` ucuna tek bir gövdesiz, imzalı istek gönderir. Yalnızca doğrulanmış 200 yanıtı, 22 karakterlik davet kimliği ve eşleşen HTTPS adresi `invite` çerçevesine dönüşür; hata durumunda veya kayıt öncesinde `invite-error` gönderilir. Davet adresi diske yazılmaz ve günlüğe kaydedilmez. Tahtadan gelen onay `approved` olunca `owner.json` dosyasına tam olarak `{"paired":true}` ve satır sonu, atomik ve 0600 izinleriyle yazılır; bağlı kabuğa yeni `welcome.paired=true` iletilir. Daha sonraki bağlantılarda bu dosyanın varlığı `paired` alanını belirler.
+
+Tahtadan `forget-devices` çerçevesi gelince daemon kayıtlıysa `POST /v1/board/devices/forget` çağrısını bir kez yapar. Doğrulanmış, gövdesiz 204 yanıtında `owner.json` silinir ve bağlı kabuğa `welcome.paired=false` yeniden gönderilir; kayıt yoksa veya çağrı başarısızsa `forget-error` bildirilir.
 
 Kabukta Rust yalnız aktarıcıdır: daemon satırlarını `tp://ipc-in` olayıyla (yük: satırın kendisi, JSON dizesi) `stage` penceresine verir, `tp://ipc-out` olayındaki dizeyi tek satır olarak yazar, bağlantı durumunu `tp://ipc-status` (`true`/`false`) ile bildirir. Yeniden bağlanma 1 sn'den 30 sn'ye iki katına çıkar ve yalnız daemon'dan ilk satır alındığında sıfırlanır; böylece reddedilen bir kabuk saniyede bir yeniden denemez (denetim 2026-10-29, D7). Hizmet bir niyeti ancak o bağlantı `hello` gönderdikten sonra iletir; öncesinde `ForwardIntent` `ErrShellOffline` döner (D8). `hello` gönderimi ve çerçeve ayrıştırması sahnededir.
 
@@ -224,6 +228,7 @@ Sözleşme: `contracts/schema/enrollment.schema.json`; Go ve TS ortak örnekleri
 - Enroll dışındaki tahta uçlarında `docs/SECURITY.md` §3 imzası gerekir. İmzalanan `PATH`, escape edilmiş yol **ve ham query string**dir (`URL.RequestURI()`); örneğin `/v1/board/poll?cursor=7`. HTTP metodu da imzaya girer. Gövdenin birebir baytları doğrulanır, sonra işleyiciye geri verilir.
 - Adım 1.4'te `poll` ve `events` geçerli imzadan sonra §7.1'i uygular; `invite` Adım 1.7a'dan beri gövdesiz imzalı istekle 60 sn'lik tek kullanımlık davet üretir (200, imzalı `{invite,url,expiresAt}`); gövdeli istek 400'dür. İmzasız/geçersiz/tekrar istek 401'dir.
 - Adım 1.9: `POST /v1/board/lease/end` yalnız tahtadan imzalı, gövdesiz istektir; mevcut kontrol hakkını düşürür. Açık lease yoksa da 204 (D6 imzalı, gövdesiz) döner. İstek gövdesi varsa 400 `{"error":"bad_request"}`, imza yoksa/geçersizse 401 döner.
+- D35: `POST /v1/board/devices/forget` yalnız `withBoardAuth` ile doğrulanmış tahtadan, gövdesiz POST kabul eder. Tek işlemde bu tahtanın etkin cihazları `revoked_at` ile iptal edilir, açık lease `board` nedeniyle sonlandırılır, bekleyen onaylar reddedilir, kullanılmamış davetler silinir. Bağlı telefon 4401 ile kapatılır, `system.controller` `name:null` kuyruğa eklenir. Başarıda D6 imzalı, gövdesiz 204; gövdeli istekte 400 `bad_request`, imzasız istekte 401 döner.
 
 Adım 1.8b eşleştirme HTTP uçları:
 

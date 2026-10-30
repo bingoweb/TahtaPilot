@@ -1,15 +1,15 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-10-30T17:33:05Z",
-  "scope": "D34: Go database/sql device lookup error classification and WebSocket 1011 internal close status",
+  "verifiedAtUtc": "2026-10-30T17:45:05Z",
+  "scope": "D35: transactional device revocation, signed board HTTP request, and local owner removal",
   "libraries": [
     {
       "libraryId": "/golang/go",
-      "verified": "2026-10-30 D34: Context7 verified Go database/sql DB.QueryRowContext defers query errors to Row.Scan and errors.Is matches sentinel errors such as sql.ErrNoRows. Source: https://github.com/golang/go/blob/master/src/database/sql/sql.go"
+      "verified": "2026-10-30 D35: Context7 confirmed database/sql DB.BeginTx, Tx.ExecContext, Tx.Commit and Tx.Rollback for atomic updates, and Go errors unwrapping for os.ErrNotExist handling. Sources: https://github.com/golang/go/blob/master/src/database/sql/sql.go https://github.com/golang/go/blob/master/src/errors/errors.go"
     }
   ],
   "vendorSources": [
-    "2026-10-30 D34: Go database/sql Row.Scan returns sql.ErrNoRows only when there is no matching row, not for general DB errors https://pkg.go.dev/database/sql",
-    "2026-10-30 D34: coder/websocket StatusInternalError is close code 1011, distinct from application-specific 4401 https://pkg.go.dev/github.com/coder/websocket"
+    "2026-10-30 D35: Go database/sql BeginTx transaction execution and commit semantics https://github.com/golang/go/blob/master/src/database/sql/sql.go",
+    "2026-10-30 D35: Go errors wrapping/unwrapping semantics https://github.com/golang/go/blob/master/src/errors/errors.go"
   ]
 }

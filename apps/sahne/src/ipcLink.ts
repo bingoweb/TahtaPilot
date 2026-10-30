@@ -42,6 +42,7 @@ export type Inbound =
   | { t: 'welcome'; version: string; enrollment: 'unregistered' | 'registered'; snapshot: BoardState | null; paired: boolean | null }
   | { t: 'invite'; url: string; expiresAt: number }
   | { t: 'invite-error' }
+  | { t: 'forget-error' }
   | { t: 'sync' }
   | { t: 'intent'; origin: 'controller' | 'system'; env: IntentEnvelope }
 
@@ -57,6 +58,10 @@ export function helloFrame(): string {
 
 export function inviteRequestFrame(): string {
   return JSON.stringify({ t: 'invite-request' })
+}
+
+export function forgetDevicesFrame(): string {
+  return JSON.stringify({ t: 'forget-devices' })
 }
 
 export function outFrame(env: AckEnvelope | StateEnvelope): string {
@@ -141,6 +146,9 @@ export function parseInbound(line: string): Inbound | null {
   }
   if (raw.t === 'invite-error') {
     return onlyKeys(raw, ['t']) ? { t: 'invite-error' } : null
+  }
+  if (raw.t === 'forget-error') {
+    return onlyKeys(raw, ['t']) ? { t: 'forget-error' } : null
   }
   if (raw.t === 'sync') {
     return onlyKeys(raw, ['t']) ? { t: 'sync' } : null

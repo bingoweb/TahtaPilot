@@ -24,12 +24,14 @@ type carrier interface {
 	Invite(context.Context) (Invite, error)
 	DecidePairing(context.Context, string, bool) (string, error)
 	EndLease(context.Context) error
+	ForgetDevices(context.Context) error
 }
 
 type shell interface {
 	ForwardIntent(string, json.RawMessage) error
 	Send(Frame) error
 	MarkPaired() error
+	ForgetPaired() error
 }
 
 // Sıra numaralı kayıt: taşmada atılanlar gönderimden sonra yanlış silinmez.
@@ -82,6 +84,15 @@ func (l *link) OnShellFrame(f Frame) {
 			return
 		}
 		go l.invite(ctx, c)
+	case "forget-devices":
+		l.mu.Lock()
+		c, ctx := l.carrier, l.ctx
+		l.mu.Unlock()
+		if c == nil || ctx == nil {
+			_ = l.shell.Send(Frame{T: "forget-error"})
+			return
+		}
+		go l.forget(ctx, c)
 	case "out":
 		env, err := protocol.Decode(f.Env)
 		if err != nil || (env.Kind != protocol.KindAck && env.Kind != protocol.KindState) {
@@ -112,6 +123,18 @@ func (l *link) OnShellFrame(f Frame) {
 			return
 		}
 		go l.release(ctx, c)
+	}
+}
+
+func (l *link) forget(ctx context.Context, c carrier) {
+	if err := c.ForgetDevices(ctx); err != nil {
+		if ctx.Err() == nil {
+			_ = l.shell.Send(Frame{T: "forget-error"})
+		}
+		return
+	}
+	if err := l.shell.ForgetPaired(); err != nil {
+		_ = l.shell.Send(Frame{T: "forget-error"})
 	}
 }
 

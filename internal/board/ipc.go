@@ -196,6 +196,22 @@ func (s *IPCServer) MarkPaired() error {
 	return nil
 }
 
+// ForgetPaired removes the local owner flag and refreshes the connected shell.
+func (s *IPCServer) ForgetPaired() error {
+	if s.StateDir == "" {
+		return fmt.Errorf("ipc state directory missing")
+	}
+	if err := os.Remove(filepath.Join(s.StateDir, "owner.json")); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.conn != nil {
+		return s.writeLocked(s.welcomeLocked())
+	}
+	return nil
+}
+
 func (s *IPCServer) sendWelcome() error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
