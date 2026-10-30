@@ -92,7 +92,7 @@
 
 - [~] **1.18b page** — After TP_RELEASES_TOKEN is configured, Claude verifies the first public README/LICENSE/assets publication on bingoweb/tahtapilot-releases and that a changed page creates exactly one source-referenced commit.
 
-- [ ] **1.16 sunucu dağıtımı** — `GET /v1/probe/blob/{name}` güncellemesini Claude ya da kullanıcı mevcut TahtaPilot sunucusuna dağıtır; ajan VPS/Cloudflare ayarlarına dokunmaz.
+- [x] **1.16 sunucu dağıtımı** — 2026-10-30, Claude: 1.20 düzeniyle güncel sunucu (`0.000`) kuruldu, ölçüm ucu canlıda. Önceki not: `GET /v1/probe/blob/{name}` güncellemesini Claude ya da kullanıcı mevcut TahtaPilot sunucusuna dağıtır; ajan VPS/Cloudflare ayarlarına dokunmaz.
 - [~] **1.16 saha** — Claude `v0.0.3-saha` paketini yayımladıktan sonra yeniden üretilen saha uygulaması gerçek Pardus ETAP tahtada çalıştırılır; tek rapor Claude'a verilir.
 
 - [x] **0.2 altyapı** — 2026-10-26, kullanıcının tek seferlik §6.18 istisnasıyla ajan tarafından yayımlandı: `https://tahtapilot.taylansoylu.tech` (ayrı `tahtapilot` Named Tunnel) → VPS `127.0.0.1:8080`. Açık anahtar pakete kondu; saha `.deb`'i yeniden üretildi. Ayrıntı Günlük'te.
@@ -101,16 +101,18 @@
 - [x] **Kapı 0 onayı** — 2026-10-27 kullanıcı onayladı (`RESULTS.md` → "Karar").
 - [x] **Gitea SSH** — 2026-10-27 kullanıcı `origin`'i `ssh://git@127.0.0.1:2222/taylan/TahtaPilot.git` yaptı (`core.sshCommand` Talvora-MCP ile aynı). Doğrulama: kullanıcı oturumunda fetch + `push --dry-run`, Talvora `talvora_git_run` ile `fetch origin` ve `fetch github` başarılı.
 
-- [ ] **1.18 GitHub** — Herkese açık `bingoweb/tahtapilot-releases` **açıldı** (2026-10-29). Kalan, 1.18 kodlanınca Claude'un vereceği adımlarla: (1) `TP_RELEASES_TOKEN` — yalnız `tahtapilot-releases`'e *Contents: write* ince ayarlı jeton, TahtaPilot deposuna Actions sırrı; (2) `TP_RELEASE_SIGNING_KEY` — Claude'un üreteceği özel anahtar, Actions sırrı (yedeğini sakla); (3) `TP_GITHUB_STATUS_TOKEN` — yalnız TahtaPilot'a *Commit statuses: write* jetonu, sunucu ortamına (1.19). ADR 0009–0010.
+- [ ] **1.18 GitHub** — 2026-10-30, Claude: `TP_RELEASE_SIGNING_KEY` Actions sırrı tanımlandı (açık yarısı `release-key.pub` ile eşleşiyor). **Eksik yalnız `TP_RELEASES_TOKEN`** (yalnız `tahtapilot-releases`, *Contents: write*); kullanıcı oluşturup Claude'a verir. Önceki not: Herkese açık `bingoweb/tahtapilot-releases` **açıldı** (2026-10-29). Kalan, 1.18 kodlanınca Claude'un vereceği adımlarla: (1) `TP_RELEASES_TOKEN` — yalnız `tahtapilot-releases`'e *Contents: write* ince ayarlı jeton, TahtaPilot deposuna Actions sırrı; (2) `TP_RELEASE_SIGNING_KEY` — Claude'un üreteceği özel anahtar, Actions sırrı (yedeğini sakla); (3) `TP_GITHUB_STATUS_TOKEN` — yalnız TahtaPilot'a *Commit statuses: write* jetonu, sunucu ortamına (1.19). ADR 0009–0010.
 - [~] **1.18 field** — After Claude or the user configures the GitHub Actions release secrets, verify a code push publishes a latest signed `v0.00x` release and every real classroom board installs it. The agent cannot configure secrets or access a physical ETAP board.
-- [x] **1.17b webhook** — 2026-10-30, with the user's permission: Claude created the GitHub webhook (Releases event → `/v1/update/hook`) and added `TP_UPDATE_HOOK_SECRET` to `/etc/tahtapilot/server.env` (root:tahtapilot 0640, backup `server.env.bak-hook`, value checked by hash, server not restarted). The value is kept in `C:\Users\tayla\.tahtapilot\update-hook-secret.txt`. It takes effect when the 1.17b server is deployed.
+- [x] **1.17b webhook** — 2026-10-30 13:41 UTC: yeni sunucu kuruldu, GitHub ping teslimi `204` (imza doğrulandı; sabahki teslim `404` idi). Önceki not: 2026-10-30, with the user's permission: Claude created the GitHub webhook (Releases event → `/v1/update/hook`) and added `TP_UPDATE_HOOK_SECRET` to `/etc/tahtapilot/server.env` (root:tahtapilot 0640, backup `server.env.bak-hook`, value checked by hash, server not restarted). The value is kept in `C:\Users\tayla\.tahtapilot\update-hook-secret.txt`. It takes effect when the 1.17b server is deployed.
 - [~] **1.17b field** — After deployment of the 1.17b server and installation of the 1.13 board package, publish a signed GitHub release and verify that the classroom board starts the update round within 10 seconds (journal). Requires a real ETAP board; Claude or user completes this check.
 - [~] **1.17 field** — After the 1.13 package is installed on the classroom board, a newer signed release installs by itself without any question and the shell restarts once with the new version (journal + `/var/lib/tahtapilot-update/state.json`). Claude or user completes this check.
 - [~] **1.13 field** — Install the one `.deb` on a real Pardus ETAP board; confirm unattended board enrollment and that the Sahne handle appears. Claude or user must perform this physical check.
-- [ ] **1.20 VPS** — Sunucu güncelleme aracının bir kerelik kurulumu (`infra/vps/README.md`); kullanıcı ya da kullanıcı izniyle Claude.
+- [x] **1.20 VPS** — 2026-10-30, Claude (kullanıcı izniyle): güncel `main` (25b7b1a) `0.000` sürümü olarak derlendi ve `/opt/tahtapilot-server/releases/0.000` + `current` bağlantısıyla kuruldu; yeni `tahtapilot-server.service`, `/etc/tahtapilot-server/release-key.pub`, `TP_WEB_DIR=/opt/tahtapilot-server/current/web`, güncelleyici + timer + path etkin. Sağlık `0.000`, telefon sayfası 200, iki dış adres 200. Yedek: `/root/tp-backup-20261030134125` (eski program, birim, ayar, veritabanı). İlk gerçek sürüm (`0.001`) yayımlanınca sunucu kendini günceller; o zamana kadar güncelleyici her turda `HTTP 404` yazar (beklenen).
+- [ ] **D31 VPS** — `tahtapilot-server-update` kendini güncellemez: D31 birleşince Claude aracı yeniden derleyip `/usr/local/bin/`e kurar.
+- [ ] **1.20 VPS (eski not)** — Sunucu güncelleme aracının bir kerelik kurulumu (`infra/vps/README.md`); kullanıcı ya da kullanıcı izniyle Claude.
 - [ ] **Sınıf tahtası** — 1.13 paketi kurulduktan sonra sınıf tahtası açık ve öğretmen oturumu açık bırakılır; her yeni sürüm bütün tahtalarla aynı anda gelir (test kanalı yok, ADR 0012).
 
-- [ ] **D15 server** — After D15 is deployed: set `TP_ENROLLMENT_MODE=open` and `TP_MAX_BOARDS=200` in `/etc/tahtapilot/server.env` (user, or Claude with permission).
+- [x] **D15 server** — 2026-10-30, Claude: `TP_ENROLLMENT_MODE=open`, `TP_MAX_BOARDS=200` yazıldı (yedek `server.env.bak-d15-*`), `0.000` sunucusu bu ayarlarla çalışıyor. Önceki not: After D15 is deployed: set `TP_ENROLLMENT_MODE=open` and `TP_MAX_BOARDS=200` in `/etc/tahtapilot/server.env` (user, or Claude with permission).
 - [ ] **Release key** — The release signing key is in `C:\Users\tayla\.tahtapilot\` (`release-signing-key.seed.txt` goes into the GitHub secret `TP_RELEASE_SIGNING_KEY`; keep `release-signing-key.pem` as a backup outside the repository). Its public half is `packaging/debian/release-key.pub`.
 
 ## Claude için bulgular
@@ -135,6 +137,10 @@
 
 ## Günlük
 
+### 2026-10-30 — Claude: sunucu kurulumu ve sürüm sırları (kullanıcı izniyle)
+- `TP_RELEASE_SIGNING_KEY` Actions sırrı tanımlandı; tohumdan türetilen açık anahtar `packaging/debian/release-key.pub` ile aynı.
+- VPS: D15 ayarları yazıldı; güncel kod `0.000` olarak 1.20 düzeniyle kuruldu (yedekli, sağlık kontrolü ve kendiliğinden geri dönüşle). Webhook ping `204`, ayna yanıt veriyor (sürüm yokken 502), güncelleyici turu `HTTP 404` (sürüm yok).
+- Açık: `TP_RELEASES_TOKEN` yok; o gelmeden CI sürüm yayımlamaz, sayfa güncellenmez. D31 sonrası VPS güncelleyicisi elle yenilenecek.
 ### 2026-10-30 — Audit 2026-10-30-07 (Claude): six cards checked; P-14 decided; D31–D33
 - Range `audit/2026-10-30-06..aea5955`, 6 commits. Remotes equal, tree clean, `audit.mjs` (12 "secret" hits are signing-key/token names in CI and tests, false positives), full `pnpm check` passed in the user session.
 - Rules: D30, 1.13, 1.18, 1.18b and 1.20 stay inside their cards; 1.13's `cmd/tahtapilotd/main.go` and 1.20's `.path` unit, manifest `web` field and hook wake file are supporting changes the cards themselves require. 1.19 was a correct stop (P-14), and taking 1.20 next was allowed. One commit per card, `Kanıt` lines within rule 11.
