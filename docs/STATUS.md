@@ -5,7 +5,7 @@
 ## Şu an
 
 - **Aktif faz:** Faz 1 — Bağlantı ve içerik gönderimi, ilk okul teslimi (Kapı 0 geçti, 2026-10-27, `faz-0-tamam`; eski Faz 2 içerik kartları bu faza alındı, 2026-10-29)
-- **Devam eden:** (yok)
+- **Devam eden:** D34
 - **Saha teslim standardı:** Tek uygulama, gömülü test dosyaları/hedefler, test düğmeleri, otomatik ortam bilgisi ve tek rapor. Kullanıcıya terminal komutu, ayar alanı veya doldurulacak şablon verilmez; yeni saha testleri de aynı uygulamaya eklenir.
 
 ## Ajan kuyruğu (sırayla, ilk `[ ]` alınır)
@@ -72,15 +72,15 @@
 - [ ] **D34** — Controller WebSocket: only a bad signature or an unknown device closes with 4401; database or queue problems close with 1011, so phones keep their pairing.
 - [ ] **D35** — Board-side "forget all phones": signed endpoint revokes devices, ends the lease, closes the phone with 4401; IPC `forget-devices`/`forget-error`; owner flag cleared.
 - [ ] **D36** — CI release publish retries a GitHub API error (3 attempts, finishes a half-created release).
+- [ ] **1.21** — Design system "Sınıf Defteri": tokens, three bundled fonts, motion classes and shared primitives (docs/DESIGN.md).
+- [ ] **1.7c** — Stage: QR card (with its Design 2026-10-30 line).
+- [ ] **1.8e** — Stage: approval card ("Yoklama", Design 2026-10-30 line).
+- [ ] **1.8f** — Phone: pairing screens in the "Sınıf Defteri" design.
 - [ ] **1.19** — Board self-test and its result as a GitHub commit status (remote testing, ADR 0010). P-14, P-15, P-16 decided (migration `0003_reports.sql`; real board is the field target; fake `soffice` via `TestMain`).
 - [x] **1.20** — Signed server and phone-web assets, VPS updater with atomic switch, health check, rollback, timer and hook signal; all tests and full gate passed. **[~] One-time VPS installation pending user/Claude.**
 - [x] **1.10b** — Phone P-256 device key in IndexedDB, signed WebSocket authentication, reconnect after sleep/background, intent resend, snapshot sync, persistent last state and standby handling. 12 red/green acceptance tests, TypeScript, phone build and full gate passed. **[~] Visual/real phone verification pending (Claude).**
 - [x] **1.8d** — Phone pairing screens A–D, QR invite routing, board approval polling, secure device-key redemption, session persistence and forgotten-phone reset. Red/green acceptance tests, TypeScript, production phone build and full gate passed. **[~] Visual review at 320/390 px pending (Claude).**
 - [x] **1.7b** — Daemon-to-stage QR invitation request and owner persistence: signed bounded invite response, one-shot IPC delivery, atomic 0600 owner file, paired welcome and typed Sahne frames. Red/green acceptance, Go race, Linux vet, TypeScript, Vitest and full gate passed. **[~] Actual ETAP 23 flow pending after QR and approval cards.**
-- [ ] **1.21** — Design system "Sınıf Defteri": tokens, three bundled fonts, motion classes and shared primitives (docs/DESIGN.md).
-- [ ] **1.7c** — Stage: QR card (with its Design 2026-10-30 line).
-- [ ] **1.8e** — Stage: approval card ("Yoklama", Design 2026-10-30 line).
-- [ ] **1.8f** — Phone: pairing screens in the "Sınıf Defteri" design.
 - [ ] **1.11** — Phone interface (Faz 1 scope).
 - [ ] **1.12** — Stage interface (Faz 1 scope).
 - [ ] **2.1** — Content contract (types, intents, `system.material`).
@@ -154,6 +154,7 @@
 - The user rejected the generic look and chose the classroom-notebook design (primary school, white boards): `docs/DESIGN.md` is binding and replaces VISUAL.md §1 and older visual values.
 - New cards: 1.21 (tokens, three bundled OFL fonts at 5.3.0, motion classes, shared primitives) before 1.7c; 1.8f (pairing screens restyled) after 1.8e.
 - Amended with a `Design (2026-10-30)` line: 1.7c, 1.8e, 1.11, 1.12 (also the D35 "Telefonları unut" menu entry and its confirmation), 2.4, 2.5. AGENTS.md font allowlist updated.
+- Queue order (Claude's decision): after D34–D36 the pairing chain 1.21 → 1.7c → 1.8e → 1.8f comes before 1.19, because the real-board pairing test (User queue 1.7b) waits for the QR and approval cards. Claude does the visual checks of every design card from screenshots.
 ### 2026-10-30 — Audit 2026-10-30-08 (Claude, deep): nine commits, whole-repo security pass, visual check, releases live
 - Range `audit/2026-10-30-07..3ea0dcb`, 9 commits; remotes equal, tree clean, full `pnpm check` passed in the user session. D31, D32, D33, 1.10b, 1.8d and 1.7b match their cards; supporting changes (`main.tsx` URL, `DemoLink.reconnect`, one `StageWindow` type guard) are minimal and logged. P-15 and P-16 were correct stops.
 - Whole-repo security pass (request signing and replay cache, enrollment, invites, pairing, lease, controller WebSocket, poll/events, IPC peer policy, board clients): signatures, replay and size limits hold. Two real gaps: a temporary server error closes the phone with 4401 and makes it forget its pairing → D34; a lost phone can never be removed (nothing sets `revoked_at`) → D35. A one-off GitHub HTTP 500 dropped the D31 release → D36.
