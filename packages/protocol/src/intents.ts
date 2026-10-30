@@ -34,7 +34,7 @@ export type IntentArgs = {
   'content.play': Record<string, never>
   'content.pause': Record<string, never>
   'content.close': Record<string, never>
-  'content.pages': { count: number }
+  'content.pages': { materialId: string; count: number }
   'content.link': { url: string }
   'system.material':
     | { materialId: string; status: 'downloading' | 'converting' }

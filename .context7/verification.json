@@ -1,15 +1,15 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-10-30T20:24:43Z",
-  "scope": "2.2: Go net/http bounded file uploads, ServeContent byte ranges and ServeMux PathValue",
+  "verifiedAtUtc": "2026-10-30T20:43:28Z",
+  "scope": "D37: Vitest object subset assertions and targeted regression test execution",
   "libraries": [
     {
-      "libraryId": "/golang/go",
-      "verified": "2026-10-30 2.2: Context7 verified Go net/http ServeContent delegates byte-range processing to its io.ReadSeeker, MaxBytesReader limits uploaded request bodies, and PathValue reads the named route wildcard. Sources: https://github.com/golang/go/blob/master/src/net/http/fs.go and https://github.com/golang/go/blob/master/src/net/http/request.go"
+      "libraryId": "/vitest-dev/vitest",
+      "verified": "2026-10-30 D37: Context7 verified that expect(...).toMatchObject checks an object-property subset and vitest run accepts a test-file path. Sources: https://github.com/vitest-dev/vitest/blob/main/docs/api/expect.md and https://github.com/vitest-dev/vitest/blob/main/docs/guide/learn/writing-tests-with-ai.md"
     }
   ],
   "vendorSources": [
-    "2026-10-30 2.2: Go ServeContent supports Range, Content-Range and seekable file responses https://github.com/golang/go/blob/master/src/net/http/fs.go",
-    "2026-10-30 2.2: Go MaxBytesReader and Request.PathValue behavior https://github.com/golang/go/blob/master/src/net/http/request.go"
+    "2026-10-30 D37: Vitest toMatchObject supports object subset matching https://github.com/vitest-dev/vitest/blob/main/docs/api/expect.md",
+    "2026-10-30 D37: Vitest run accepts a single test file https://github.com/vitest-dev/vitest/blob/main/docs/guide/learn/writing-tests-with-ai.md"
   ]
 }

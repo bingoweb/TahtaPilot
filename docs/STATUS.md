@@ -87,7 +87,7 @@
 - [C] **1.12v** — Claude: stage interface look (1.12 Design line, DESIGN.md §7.4, §7.7, §7.9).
 - [x] **2.1** — Content scene, incoming progress/failure state, content intents and daemon-only notification contract; red/green tests, cross-language fixtures and full gate passed.
 - [x] **2.2** — Server spool: 5-minute upload tickets, SHA-256/type checks, 8-hour retention, deduplication, signed ranged downloads, quota/error tests, Go race, Linux vet and full gate passed.
-- [ ] **D37** — `content.pages` names its file (`materialId`); a late count for another file is rejected as stale.
+- [x] **D37** — `content.pages` names its file (`materialId`); a late count for another file is rejected as stale.
 - [ ] **2.3** — Board download, vault and Office → PDF conversion (the board's LibreOffice).
 - [ ] **2.4** — Stage content scene: PDF, image, video, audio (skip its Design line).
 - [ ] **2.5** — Phone Send: "Dosya gönder", "Web adresi gönder", "Fotoğraf çek" (skip its Design line).
@@ -159,6 +159,14 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-10-30 — D37: File-specific PDF page counts
+- Schema, intent type and reducer now require a 22-character materialId; stale page counts are rejected without changing the open file. Board-only policy and count clamping remain intact.
+- Red/green: four failing assertions before implementation; 14 core tests passed afterward (two new regression tests). JSON Schema, Go and TypeScript fixtures, type checks and full gate passed (`Hepsi geçti.`).
+- Self-review cosmetics: no appearance, motion or display state changes.
+- Self-review usability: late counts cannot modify another document; active-document page clamping still works.
+- Self-review Turkish: no product strings changed; the protocol row follows D37 verbatim.
+- Self-review correctness/security: invalid or missing material IDs are `bad_args`, stale valid IDs are `invalid_state`; origin and count limits are unchanged.
 
 ### 2026-10-30 — Audit 2026-10-30-10 (Claude): 1.19, 1.11, 1.12, 2.1, 2.2 accepted; D37
 - 1.19 (signed self-test reports, GitHub statuses), 2.1 (content contract) and 2.2 (upload spool: 90 MiB file, 300 MiB per board, 1 GiB total, 5-minute single-use tickets, one upload per device) match their cards; CI green on every commit.

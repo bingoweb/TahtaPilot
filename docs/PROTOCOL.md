@@ -105,7 +105,7 @@ Kalan süreyi alıcı kendi hesaplar (`endsAt - now`). Tahta her saniye durum ya
 | `content.zoom` | `{level:1\|1.5\|2\|3}`; PDF ve resim | telefon/tahta | 2 |
 | `content.play` / `content.pause` | `{}`; video ve ses, yinelenebilir | telefon/tahta | 2 |
 | `content.close` | `{}`; yalnız açık içerikte | telefon/tahta | 2 |
-| `content.pages` | `{count:1…2000}`; açık içerikte sayfa sayısını bildirir | yalnız `board` | 2 |
+| `content.pages` | `{materialId, count}`; ignored unless it names the open file | yalnız `board` | 2 |
 | `content.link` | `{url:1…2048 karakter}`; yalnız HTTP/HTTPS, sahneyi boşaltır | telefon/tahta | 2 |
 | `system.material` | `{materialId,status:'downloading'\|'converting'}`, `{materialId,status:'failed',reason}` veya `{materialId,status:'ready',media}` | yalnız `system` | 2 |
 | `system.incoming` | `{materialId,ext,size:1…94371840,sha256:64 küçük hex}` | yalnız sunucu → daemon; reducer her kaynaktan reddeder | 2 |

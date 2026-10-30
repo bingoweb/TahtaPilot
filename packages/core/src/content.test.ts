@@ -19,7 +19,7 @@ function rejected(result: ReturnType<typeof run>, code: string) {
   expect(result).toMatchObject({ ok: false, code })
 }
 const opened = (media: string = 'pdf') => ok(run(initialState(), 'content.open', { materialId: MATERIAL, media }))
-const pages = (state: BoardState, count: number) => ok(run(state, 'content.pages', { count }, 'board'))
+const pages = (state: BoardState, count: number) => ok(run(state, 'content.pages', { materialId: MATERIAL, count }, 'board'))
 
 describe('content intents', () => {
   it('opens content with defaults', () => {
@@ -81,13 +81,26 @@ describe('content intents', () => {
   })
 
   it('pages is board-only and clamps page', () => {
-    rejected(run(opened(), 'content.pages', { count: 5 }), 'forbidden')
-    rejected(run(opened(), 'content.pages', { count: 5 }, 'system'), 'forbidden')
-    rejected(run(initialState(), 'content.pages', { count: 5 }, 'board'), 'invalid_state')
+    rejected(run(opened(), 'content.pages', { materialId: MATERIAL, count: 5 }), 'forbidden')
+    rejected(run(opened(), 'content.pages', { materialId: MATERIAL, count: 5 }, 'system'), 'forbidden')
+    rejected(run(initialState(), 'content.pages', { materialId: MATERIAL, count: 5 }, 'board'), 'invalid_state')
     const state = ok(run(pages(opened(), 12), 'content.page', { to: 10 }))
     expect(pages(state, 3).scene).toMatchObject({ pageCount: 3, page: 3 })
-    rejected(run(opened(), 'content.pages', { count: 0 }, 'board'), 'bad_args')
-    rejected(run(opened(), 'content.pages', { count: 2001 }, 'board'), 'bad_args')
+    rejected(run(opened(), 'content.pages', { materialId: MATERIAL, count: 0 }, 'board'), 'bad_args')
+    rejected(run(opened(), 'content.pages', { materialId: MATERIAL, count: 2001 }, 'board'), 'bad_args')
+  })
+
+  it('pages for another file is rejected as stale', () => {
+    const state = opened()
+    const result = run(state, 'content.pages', { materialId: OTHER, count: 5 }, 'board')
+    rejected(result, 'invalid_state')
+    expect(result).toMatchObject({ message: 'stale page count' })
+    expect(state.scene).toMatchObject({ pageCount: 0 })
+  })
+
+  it('pages without materialId is bad_args', () => {
+    rejected(run(opened(), 'content.pages', { count: 5 }, 'board'), 'bad_args')
+    rejected(run(opened(), 'content.pages', { materialId: 'bad', count: 5 }, 'board'), 'bad_args')
   })
 
   it('link accepts http and https only and goes idle', () => {

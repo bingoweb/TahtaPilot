@@ -129,9 +129,10 @@ function apply(state: BoardState, type: IntentType, args: Record<string, unknown
     }
 
     case 'content.pages': {
-      if (!onlyKeys(args, ['count']) || !isInt(args.count) ||
+      if (!onlyKeys(args, ['materialId', 'count']) || !isMaterialId(args.materialId) || !isInt(args.count) ||
         args.count < 1 || args.count > LIMITS.pageCountMax) return reject('bad_args', 'count out of range')
       if (state.scene.kind !== 'content') return reject('invalid_state', 'no content scene')
+      if (state.scene.materialId !== args.materialId) return reject('invalid_state', 'stale page count')
       return { ok: true, state: { ...state, scene: {
         ...state.scene, pageCount: args.count, page: Math.min(state.scene.page, args.count),
       } } }
