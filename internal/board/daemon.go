@@ -44,8 +44,9 @@ func (d *Daemon) Run(parent context.Context) (runErr error) {
 	}
 	endpoints := NewEndpointSelector(d.Cfg.ServerURLs, nil)
 	ctx, cancel := context.WithCancel(parent)
-	go runStatus(ctx, statusPath(d.Cfg.StateDir, d.Cfg.Dev), d.Log)
-	l := &link{log: d.Log, wake: make(chan struct{}, 1), sleep: linkSleep}
+	use := &useTracker{changed: make(chan struct{}, 1)}
+	go runStatus(ctx, statusPath(d.Cfg.StateDir, d.Cfg.Dev), d.Log, use)
+	l := &link{log: d.Log, wake: make(chan struct{}, 1), sleep: linkSleep, use: use}
 	serverReady := make(chan struct{})
 	shellReady := make(chan struct{})
 	carrierReady := make(chan struct{})

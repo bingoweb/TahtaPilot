@@ -93,7 +93,7 @@
 - [x] **D46** — Signed server clock correction, opt-in poll server time, board in-memory offset and Stage shared clock; red/green tests, three Go race packages, Linux vet and full gate passed. **[~] Monday real ETAP 23 clock field check and visual review pending (Claude/user).**
 - [x] **D51** — Automatic board self-test reports seven checks (including clock offset and vault session readability); server accepts the two check names; red/green acceptance, Go race, Linux vet and full gate passed. **[~] Linux permission and real ETAP 23 field verification pending.**
 - [x] **D52** — Server field journal measures one ACK per intent with type and milliseconds, board gaps above the configured hold margin, and phone ready/reconnect times; fake-clock tests, Go race, Linux vet and full gate passed. **[~] Monday classroom field metrics pending (existing user queue).**
-- [ ] **D53** — Board + updater: no update installs while a phone holds control (at most 12 h of waiting).
+- [x] **D53** — Board status writes in-use changes immediately; release installation defers while phone control is active, with a 12-hour cap and stale-status fallback. Red/green, board/update Go race, Linux vet and full gate passed. **[~] Real ETAP 23 classroom update verification pending (Monday field test).**
 - [ ] **D54** — Board + server: the self-test report retries until it arrives, can be asked for again from the server, and is logged readably.
 - [ ] **D39** — Stage: the QR view forgets the last invite when it closes (no expired code on reopen).
 - [ ] **D41** — Stage: approving a phone ends the manual QR view.
@@ -167,6 +167,7 @@
 
 > Ajan kart dışında fark ettiği şeyleri buraya tek satırla yazar (dosya:satır + ne gördü); düzeltmez (AGENTS.md EXECUTION MANDATE kural 2). Claude denetimde işler ve siler.
 
+- `internal/update/updater.go:186-188,397-409` (D53 observation): `Round` still runs `upgradeDependencies` (`apt-get install --only-upgrade`) after a release is deferred; D53 guards the application release, not the separate daily dependency upgrade. Claude should decide whether this also needs an in-use guard.
 - `apps/sahne/src-tauri/Cargo.lock` (GitHub Dependabot #1): Rust `glib` runtime, **medium**, GHSA-wrw7-89jp-8q8g; açık uyarı için P-9 önerisi Claude'un kararını bekliyor (https://github.com/bingoweb/TahtaPilot/security/dependabot/1).
 - `apps/sahne/src-tauri/Cargo.lock` (reminder 2026-10-31): Recheck GitHub Dependabot #1, medium `glib` advisory GHSA-wrw7-89jp-8q8g, and resolve existing P-9 during the next audit; do not change dependencies without a dedicated card.
 - `docs/SECURITY.md:92`: the legacy JPEG/PNG/PDF-only MIME/extension sentence conflicts with the expanded 2.1 material extensions; only vault permissions were changed in 2.3, pending Claude's security-document decision.
@@ -185,6 +186,15 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-10-31 — D53: postpone release installation during phone control
+- Tests: red/green immediate status changes, controller name/null, lease.end and release, active/stale status, 12-hour cap and state clearing; board/update Go race (-count=1), Linux vet, full gate `Hepsi geçti.`
+- Self-review cosmetics: no visual, layout or animation changes.
+- Self-review usability: in-use status writes immediately; the updater postpones release installation without user interaction; existing 30 s status ticker and update units stay unchanged.
+- Self-review Turkish: no user-facing strings changed.
+- Self-review correctness/security: bounded 120 s status age, persisted RFC3339 deferral, 12-hour cap; no server, signing, content or scene changes.
+- Field: real ETAP 23 lesson update verification pending in the existing Monday user queue [~]; separate daily dependency upgrades remain a finding for Claude.
+- Filled gaps: none.
 
 ### 2026-10-31 — D52: server field performance metrics
 - Tests: red/green JSON slog cases for one ACK, 35/45 s board gap and 20 s phone reconnect; server Go race (-count=1), Linux vet and full gate `Hepsi geçti.`

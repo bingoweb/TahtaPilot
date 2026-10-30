@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"path/filepath"
 	"runtime"
+	"sync"
 	"time"
 
 	"github.com/taylansoylu/tahtapilot/internal/identity"
@@ -15,12 +16,38 @@ import (
 const DaemonStatusPath = "/run/tahtapilot/status.json"
 const DaemonStatusInterval = 30 * time.Second
 
+type useTracker struct {
+	mu      sync.Mutex
+	inUse   bool
+	changed chan struct{}
+}
+
+func (u *useTracker) Set(v bool) {
+	u.mu.Lock()
+	changed := u.inUse != v
+	u.inUse = v
+	u.mu.Unlock()
+	if changed {
+		select {
+		case u.changed <- struct{}{}:
+		default:
+		}
+	}
+}
+
+func (u *useTracker) Get() bool {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	return u.inUse
+}
+
 // WriteStatus publishes the daemon's build version and current Unix timestamp atomically.
-func WriteStatus(path string, at time.Time) error {
+func WriteStatus(path string, at time.Time, inUse bool) error {
 	data, err := json.Marshal(struct {
 		Version string `json:"version"`
 		At      int64  `json:"at"`
-	}{Version: version.Version, At: at.Unix()})
+		InUse   bool   `json:"inUse"`
+	}{Version: version.Version, At: at.Unix(), InUse: inUse})
 	if err != nil {
 		return err
 	}
@@ -34,9 +61,9 @@ func statusPath(stateDir string, dev bool) string {
 	return DaemonStatusPath
 }
 
-func runStatus(ctx context.Context, path string, log *slog.Logger) {
+func runStatus(ctx context.Context, path string, log *slog.Logger, use *useTracker) {
 	write := func() {
-		if err := WriteStatus(path, time.Now()); err != nil {
+		if err := WriteStatus(path, time.Now(), use.Get()); err != nil {
 			log.Warn("daemon status write failed", "err", err)
 		}
 	}
@@ -48,6 +75,8 @@ func runStatus(ctx context.Context, path string, log *slog.Logger) {
 		case <-ctx.Done():
 			return
 		case <-ticker.C:
+			write()
+		case <-use.changed:
 			write()
 		}
 	}

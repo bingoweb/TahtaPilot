@@ -239,6 +239,106 @@ func (f *updateFixture) installed() bool {
 	return false
 }
 
+func writeInUseStatus(t *testing.T, f *updateFixture, at time.Time, inUse bool) {
+	t.Helper()
+	raw, err := json.Marshal(struct {
+		At    int64 `json:"at"`
+		InUse bool  `json:"inUse"`
+	}{At: at.Unix(), InUse: inUse})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(f.updater.StatusPath, raw, 0600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestUpdaterDefersWhileBoardIsInUse(t *testing.T) {
+	f := newUpdateFixture(t)
+	writeInUseStatus(t, f, f.clock, true)
+	if err := f.round(); err != nil {
+		t.Fatal(err)
+	}
+	state := f.state()
+	if state.LastResult != "deferred-in-use" || state.DeferredSince != f.clock.UTC().Format(time.RFC3339) {
+		t.Fatalf("deferred state = %+v", state)
+	}
+	if f.installed() || f.packageGets != 0 {
+		t.Fatalf("in-use package installation started: %v, downloads=%d", f.runner.calls, f.packageGets)
+	}
+	first := state.DeferredSince
+	f.clock = f.clock.Add(90 * time.Second)
+	if err := f.round(); err != nil {
+		t.Fatal(err)
+	}
+	if state = f.state(); state.DeferredSince != first || state.LastResult != "deferred-in-use" {
+		t.Fatalf("deferred timestamp was restarted: %+v", state)
+	}
+}
+
+func TestUpdaterInstallsWithStaleInUseStatus(t *testing.T) {
+	f := newUpdateFixture(t)
+	writeInUseStatus(t, f, f.clock.Add(-121*time.Second), true)
+	if err := f.round(); err != nil {
+		t.Fatal(err)
+	}
+	if !f.installed() || f.state().LastResult != "installed" || f.state().DeferredSince != "" {
+		t.Fatalf("stale status blocked install: calls=%v state=%+v", f.runner.calls, f.state())
+	}
+}
+
+func TestUpdaterInstallsAfterTwelveHoursInUse(t *testing.T) {
+	f := newUpdateFixture(t)
+	writeInUseStatus(t, f, f.clock, true)
+	if err := f.round(); err != nil {
+		t.Fatal(err)
+	}
+	f.clock = f.clock.Add(12*time.Hour + time.Second)
+	writeInUseStatus(t, f, f.clock, true)
+	if err := f.round(); err != nil {
+		t.Fatal(err)
+	}
+	if !f.installed() || f.state().LastResult != "installed" || f.state().DeferredSince != "" {
+		t.Fatalf("12-hour cap did not install and clear deferral: calls=%v state=%+v", f.runner.calls, f.state())
+	}
+}
+
+func TestUpdaterClearsDeferralWhenUpToDate(t *testing.T) {
+	f := newUpdateFixture(t)
+	writeInUseStatus(t, f, f.clock, true)
+	if err := f.round(); err != nil {
+		t.Fatal(err)
+	}
+	f.runner.installed = f.version
+	if err := f.round(); err != nil {
+		t.Fatal(err)
+	}
+	if state := f.state(); state.LastResult != "up-to-date" || state.DeferredSince != "" {
+		t.Fatalf("up-to-date deferral not cleared: %+v", state)
+	}
+}
+
+func TestUpdaterClearsDeferralOnRollback(t *testing.T) {
+	f := newUpdateFixture(t)
+	writeInUseStatus(t, f, f.clock, true)
+	if err := f.round(); err != nil {
+		t.Fatal(err)
+	}
+	f.runner.serviceActive = false
+	if err := os.MkdirAll(f.updater.CacheDir, 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(f.updater.CacheDir, "tahtapilot_0.022_amd64.deb"), []byte("previous"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	f.clock = f.clock.Add(12*time.Hour + time.Second)
+	writeInUseStatus(t, f, f.clock, true)
+	_ = f.round()
+	if state := f.state(); state.LastResult != "rollback" || state.DeferredSince != "" {
+		t.Fatalf("rollback deferral not cleared: %+v", state)
+	}
+}
+
 func TestUpdaterInstallsAtOnce(t *testing.T) {
 	f := newUpdateFixture(t)
 	if err := f.round(); err != nil {

@@ -46,6 +46,7 @@ type link struct {
 	log       *slog.Logger
 	sleep     func(context.Context, time.Duration) bool
 	materials *materialQueue
+	use       *useTracker
 
 	mu           sync.Mutex
 	carrier      carrier
@@ -143,6 +144,9 @@ func (l *link) OnShellFrame(f Frame) {
 		}
 		go l.decide(ctx, c, pairingID, accept)
 	case "release":
+		if l.use != nil {
+			l.use.Set(false)
+		}
 		l.mu.Lock()
 		c, ctx := l.carrier, l.ctx
 		l.mu.Unlock()
@@ -235,6 +239,14 @@ func (l *link) deliver(ctx context.Context, envs []protocol.Envelope) {
 				}
 				continue
 			}
+			if env.Type == "system.controller" && l.use != nil {
+				var controller struct {
+					Name *string `json:"name"`
+				}
+				if json.Unmarshal(env.Args, &controller) == nil {
+					l.use.Set(controller.Name != nil)
+				}
+			}
 			raw, err := json.Marshal(env)
 			if err != nil {
 				l.log.Warn("intent not forwarded")
@@ -246,6 +258,8 @@ func (l *link) deliver(ctx context.Context, envs []protocol.Envelope) {
 				} else {
 					l.log.Warn("intent not forwarded")
 				}
+			} else if env.Type == "lease.end" && l.use != nil {
+				l.use.Set(false)
 			}
 		case protocol.KindSync:
 			_ = l.shell.Send(Frame{T: "sync"})

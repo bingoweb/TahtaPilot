@@ -72,6 +72,7 @@ type State struct {
 	InstalledVersion string `json:"installedVersion"`
 	FailedVersion    string `json:"failedVersion"`
 	LastDepsUpgrade  string `json:"lastDepsUpgrade"`
+	DeferredSince    string `json:"deferredSince,omitempty"`
 }
 
 // Updater has one bounded round and no background process.
@@ -273,11 +274,29 @@ func (u *Updater) checkRelease(ctx context.Context, key ed25519.PublicKey, insta
 				}
 				continue
 			}
+			state.DeferredSince = ""
 			state.LastResult = "up-to-date"
 			return nil
 		case RolloutBucket(u.boardFingerprint()) >= m.Rollout:
 			state.LastResult = "rollout-skipped"
 			return nil
+		}
+
+		if raw, err := os.ReadFile(u.StatusPath); err == nil {
+			var status struct {
+				At    int64 `json:"at"`
+				InUse bool  `json:"inUse"`
+			}
+			if json.Unmarshal(raw, &status) == nil && status.InUse && u.now().Sub(time.Unix(status.At, 0)) <= 120*time.Second {
+				if state.DeferredSince == "" {
+					state.DeferredSince = u.now().UTC().Format(time.RFC3339)
+				}
+				since, err := time.Parse(time.RFC3339, state.DeferredSince)
+				if err == nil && u.now().Sub(since) < 12*time.Hour {
+					state.LastResult = "deferred-in-use"
+					return nil
+				}
+			}
 		}
 
 		u.cachePrevious(ctx, key, installed)
@@ -300,6 +319,7 @@ func (u *Updater) checkRelease(ctx context.Context, key ed25519.PublicKey, insta
 		if err := u.checkHealth(ctx, m.Version, installStart, u.now()); err != nil {
 			state.FailedVersion = m.Version
 			state.LastResult = "rollback"
+			state.DeferredSince = ""
 			_ = os.Remove(pkg)
 			previous := filepath.Join(u.CacheDir, "tahtapilot_"+installed+"_amd64.deb")
 			if _, statErr := os.Stat(previous); statErr != nil {
@@ -312,6 +332,7 @@ func (u *Updater) checkRelease(ctx context.Context, key ed25519.PublicKey, insta
 		}
 		state.InstalledVersion = m.Version
 		state.LastResult = "installed"
+		state.DeferredSince = ""
 		u.prunePackages()
 		return nil
 	}

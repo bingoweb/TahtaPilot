@@ -146,6 +146,35 @@ func newLinkTest(s shell) *link {
 	}
 }
 
+func TestLinkTracksPhoneControl(t *testing.T) {
+	s := &linkTestShell{}
+	l := newLinkTest(s)
+	u := &useTracker{changed: make(chan struct{}, 1)}
+	l.use = u
+	intent := func(kind string, args json.RawMessage) {
+		t.Helper()
+		l.deliver(context.Background(), []protocol.Envelope{{V: 1, Kind: protocol.KindIntent, ID: "BoardControl0001", Type: kind, Args: args}})
+	}
+	intent("system.controller", json.RawMessage(`{"name":"Teacher phone"}`))
+	if !u.Get() {
+		t.Fatal("controller name must mark board in use")
+	}
+	intent("system.controller", json.RawMessage(`{"name":null}`))
+	if u.Get() {
+		t.Fatal("null controller name must mark board available")
+	}
+	intent("system.controller", json.RawMessage(`{"name":"Teacher phone"}`))
+	intent("lease.end", json.RawMessage(`{}`))
+	if u.Get() {
+		t.Fatal("forwarded lease.end must clear in-use flag")
+	}
+	intent("system.controller", json.RawMessage(`{"name":"Teacher phone"}`))
+	l.OnShellFrame(Frame{T: "release"})
+	if u.Get() {
+		t.Fatal("shell release must clear in-use flag")
+	}
+}
+
 func TestLinkForgetFrames(t *testing.T) {
 	t.Run("before enrollment", func(t *testing.T) {
 		s := &linkTestShell{}
