@@ -142,6 +142,7 @@ export function StageWindow({ theme }: { theme: ThemePack }) {
     if (type === 'approval.decide' && out.ack.ok) {
       const { pairingId, accept } = args as { pairingId: string; accept: boolean }
       sendToDaemon(decisionFrame(pairingId, accept))
+      setManualUntil(null)
     }
     if (type === 'lease.end' && out.ack.ok) {
       sendToDaemon(releaseFrame())

@@ -1,15 +1,15 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-10-31T02:45:40Z",
-  "scope": "D39: React useEffect dependency changes and clearing stale QR invitation state when hidden",
+  "verifiedAtUtc": "2026-10-31T02:49:54Z",
+  "scope": "D41: React useState setter updates manual QR visibility on a successful pairing decision",
   "libraries": [
     {
       "libraryId": "/reactjs/react.dev",
-      "verified": "2026-10-31 D39: Context7 checked official React useEffect documentation: an Effect re-runs on reactive dependency changes and may set component state. Source: https://github.com/reactjs/react.dev/blob/main/src/content/reference/react/useEffect.md"
+      "verified": "2026-10-31 D41: Context7 checked React useState setter behavior when called in an event handler, including next-render state updates. Source: https://github.com/reactjs/react.dev/blob/main/src/content/reference/react/useState.md"
     }
   ],
   "vendorSources": [
-    "2026-10-31 D39: React useEffect dependency semantics https://github.com/reactjs/react.dev/blob/main/src/content/reference/react/useEffect.md",
-    "2026-10-31 D39: React effects re-synchronize on dependency changes https://github.com/reactjs/react.dev/blob/main/src/content/learn/lifecycle-of-reactive-effects.md"
+    "2026-10-31 D41: React useState setter and next render https://github.com/reactjs/react.dev/blob/main/src/content/reference/react/useState.md",
+    "2026-10-31 D41: React setState in event handlers https://github.com/reactjs/react.dev/blob/main/src/content/learn/index.md"
   ]
 }

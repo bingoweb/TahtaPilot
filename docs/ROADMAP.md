@@ -2513,11 +2513,12 @@ These rules apply to every card and are not repeated in the cards; if a card's o
 - **Acceptance:** `updater_test.go`: deferred round → no `apt-get … --only-upgrade` call; up-to-date round → the call happens as today. `status_test.go`: `initialInUse` true for `{"controller":{"name":"A","since":"…"}}`, false for `{"controller":null}`, `{}`, invalid JSON. `go test -race ./internal/board/ ./internal/update/`, Linux vet, full gate.
 - **Evidence:** 2026-10-31 D56: red/green deferred vs up-to-date dependency upgrade and 10 initial snapshot JSON cases; board/update Go race (-count=1), Linux vet and full gate `Hepsi geçti.` Real classroom ETAP 23 active-lease restart verification pending [~].
 
-### Audit 2026-10-31-12 — D41: the QR view comes back after the teacher approves
+### Audit 2026-10-31-12 — D41: the QR view comes back after the teacher approves [x]
 - **Why:** "Telefonla bağlan" from the menu opens the QR view for 3 minutes (`manualUntil`). The phone scans, the Yoklama card replaces the QR view, the teacher touches "Onayla" — and the QR view returns for the rest of the 3 minutes, so the teacher has to close it by hand right after pairing.
 - **Files (only these):** `apps/sahne/src/StageWindow.tsx`.
 - **Technique — apply literally:** in the `approval.decide` branch of `dispatch` (where `decisionFrame` is sent after `out.ack.ok`), also call `setManualUntil(null)`. Nothing else changes.
 - **Acceptance:** tsc, sahne tests, full gate; Claude checks the flow on the board.
+- **Evidence:** 2026-10-31 D41: focused red/green approval-decision branch check, Sahne 34 tests, TypeScript and complete gate `Hepsi geçti.`; visual check by Claude and real ETAP 23 acceptance remain [~].
 
 ### Audit 2026-10-31-12 — D42: two board requests in the same second look like a replay
 - **Why:** Board requests are signed with Ed25519 over method, path, Unix second and body (`reqsign.Sign`). Ed25519 signatures are deterministic, so the same bodiless request to the same path in the same second produces the identical signature, and the server's replay cache (`boardauth.go`, key = board + second + signature) answers 401. Concretely: a material download that breaks and is retried after 0.8–1.2 s (`PollRetryDelay`) can land in the same second; `receiveMaterial` treats the 401 as permanent (`errMaterialDownload`) and the file fails with "download". Opening the QR view twice within a second gets `invite-error` the same way.

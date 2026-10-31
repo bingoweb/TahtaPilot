@@ -97,7 +97,7 @@
 - [x] **D54** — Board self-test delivery retries until success or cancellation; signed polls carry remote repeat requests with durable handled tokens; the server records readable field logs. Red/green, 10 repeated concurrency race checks, board/server Go race, Linux vet and full gate passed. **[~] Real ETAP 23 remote repeat and journal verification pending (Monday field test).**
 - [x] **D56** — Dependency upgrades skip deferred-in-use rounds; daemon initializes in-use from a persisted controller object on restart. Red/green, board/update Go race, Linux vet and full gate passed. **[~] Real ETAP 23 lesson and restart verification pending (existing Monday field test).**
 - [x] **D39** — Stage clears the QR invitation URL, error and request timestamp when the QR view closes; red/green check, Sahne 34 tests, TypeScript and full gate passed. **[~] Visual verification pending (Claude); real ETAP 23 QR reopen pending (Monday field test).**
-- [ ] **D41** — Stage: approving a phone ends the manual QR view.
+- [x] **D41** — Successful board pairing decisions end manual QR mode after sending the decision frame; focused red/green check, Sahne 34 tests, TypeScript and full gate passed. **[~] Visual verification pending (Claude); real ETAP 23 pairing check pending (Monday field test).**
 - [ ] **D43** — Phone: the paired flag is written as soon as the board approves.
 - [ ] **D47** — Stage: an unanswered "Yoklama" card closes itself after 5 minutes.
 - [ ] **D42** — Board: never two signatures for the same path in one second (a retried download no longer fails as a replay).
@@ -122,6 +122,8 @@
 ## Kullanıcı kuyruğu (ajan yapamaz; ajan hazırlar ve hatırlatır)
 
 - [ ] **Monday field test (2 Nov 2026)** — Goal (user, 2026-10-31): install once, leave the board on, then update and test it from home. Also check on the board: no automatic shutdown or sleep, and the teacher session logs in by itself after a restart (the stage runs only in a logged-in session). Before it, the agent finishes the queue head D46, D51, D52, D53, D54, D56, D39, D41, D43, D47, D42 (all needed for a clean pairing test); during the test nobody commits code (every code commit is a release); Claude checks that the latest release contains them and that the server has updated itself. On the board: install the latest package (no other step). The self-test reports by itself (version, server, clock, shell, Office, media, vault). Then the user: scan the QR, approve on the board, control attention and timer from the phone for a lesson, lock and unlock the phone once, restart the board once (the phone must reconnect without a QR), look at the timer and attention screen from the back of the room (4 m). Afterwards Claude reads the report and the server journal `field` lines (ack p95, breaks, time to control) and writes the result here. Covers 1.7b, 1.10b, 1.12 (4 m), 1.19 and the measurable parts of Kapı 1 (1, 2, 5); content sending (Kapı 2) waits for 2.5.
+
+- [~] **D41 pairing QR closure visual and field** — Claude checks that after a successful board pairing decision, the manual QR view does not return; verify on the real ETAP 23 board in the existing Monday pairing test.
 
 - [~] **D39 QR reopen visual and field** — Claude checks that closing and reopening the QR view displays no previous invite before a new invite arrives; confirm on the actual ETAP 23 board in the existing Monday pairing test.
 
@@ -190,6 +192,15 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-10-31 — D41: close manual QR mode after a board pairing decision
+- Tests: focused red/green decision-branch assertion, Sahne Vitest 34 tests, Sahne TypeScript, full gate `Hepsi geçti.`
+- Self-review cosmetics: existing QR, approval card and every visual state remain unchanged.
+- Self-review usability: the manual QR view ends when the board accepts the pairing decision, without requiring a second close action.
+- Self-review Turkish: no UI copy changed.
+- Self-review correctness/security: `setManualUntil(null)` executes only after `out.ack.ok` and the existing decision frame; no change to pairing validation or transport.
+- Field: Claude visual review and real ETAP 23 pairing check remain [~] in the existing Monday field test.
+- Filled gaps: none.
 
 ### 2026-10-31 — D39: clear the previous invitation when the QR view closes
 - Tests: red/green focused QR-effect assertion, Sahne Vitest (34 tests), Sahne TypeScript, full gate ending `Hepsi geçti.`
