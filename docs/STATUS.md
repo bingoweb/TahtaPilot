@@ -105,6 +105,7 @@
 - [x] **D44** — Timed-out Linux LibreOffice receives process-group SIGKILL and a 5-second WaitDelay; other platforms retain their prior setup. Red/green helper check, board Go race, Linux vet and full gate passed. **[~] Linux-only shell child exit test skipped on Windows; Linux runtime verification pending (Claude).**
 - [x] **D38** — Stage: controller intents run strictly in arrival order (the `content.open` vault check no longer lets later intents overtake it). Red/green queue tests, Sahne 42 tests, TypeScript and full gate passed.
 - [x] **D40** — Stage: an autoplay refusal pauses instead of showing "file cannot be opened". Red/green playback classification tests, Sahne 44 tests, TypeScript and full gate passed. Visual: approved by Claude (audit 2026-10-31-20; the existing pause state, no new screen).
+- [x] **B1** — Baseline: self-test request marker polling deadline tolerates disk delays under a loaded full suite; ten race repetitions and full gate passed, runtime unchanged.
 - [ ] **D45** — Server: orphan upload parts are removed at start-up (P-20 decided: deliver as written; card unchanged).
 - [ ] **D59** — Board: a fast board clock no longer spins the CPU while waiting for a new signature second.
 - [ ] **D60** — Stage: an overtaken play promise never pauses or breaks the next file.
@@ -200,6 +201,15 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-10-31 — B1: stabilize the self-test request marker assertion under load
+- Initial fast gate failed once: `TestSelftestRequestArrivingDuringRunIsQueued` still saw handled `1793394000` after the third report; 10 focused repeats and the second fast gate passed before this test-only adjustment.
+- The marker polling deadline changed from 3 to 10 seconds, retaining the same final handled-value assertion and 5 ms polling interval.
+- Tests: ten focused Go race repetitions passed, and the full gate ended `Hepsi geçti.`
+- Self-review cosmetics: no visual changes; usability: runtime and user workflows unchanged.
+- Self-review Turkish: no product strings changed.
+- Self-review correctness/security: the durable marker is still mandatory; test-only timeout tolerance changed, no application or safety logic changed.
+- Filled gaps: none.
 
 ### 2026-10-31 — Audit 2026-10-31-20 (Claude): D42, D55, D44, D38, D40 accepted; P-20 decided; D59–D61
 - Range `audit/2026-10-31-19..8779347`, 6 commits; full gate `Hepsi geçti.` (Claude's own run), CI green for every card commit. Commit texts Turkish and human, one card per commit, self-review blocks present and honest.

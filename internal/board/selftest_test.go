@@ -329,7 +329,7 @@ func TestSelftestRequestArrivingDuringRunIsQueued(t *testing.T) {
 	close(release)
 	wait(2)
 	wait(3)
-	deadline := time.Now().Add(3 * time.Second)
+	deadline := time.Now().Add(10 * time.Second)
 	for {
 		data, err := os.ReadFile(filepath.Join(r.stateDir, "selftest-request.json"))
 		var marker struct {
