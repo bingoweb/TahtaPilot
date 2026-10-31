@@ -33,6 +33,8 @@ func convertToPDF(ctx context.Context, source, dir string) (int, error) {
 		"--headless", "--norestore", "--nolockcheck",
 		"--convert-to", "pdf", "--outdir", dir, source)
 	cmd.Env = []string{"HOME=/var/lib/tahtapilot", "PATH=/usr/bin:/bin", "LANG=tr_TR.UTF-8"}
+	prepareOffice(cmd)
+	cmd.WaitDelay = 5 * time.Second
 	if err := cmd.Run(); err != nil {
 		if errors.Is(limitCtx.Err(), context.DeadlineExceeded) {
 			return 0, fmt.Errorf("office conversion timed out")

@@ -2541,12 +2541,13 @@ These rules apply to every card and are not repeated in the cards; if a card's o
 - **Acceptance:** existing pairing tests green; kumanda tsc, full gate.
 - **Evidence:** 2026-10-31 D43: red/green two-approval-path assertion, Kumanda 35 tests, TypeScript and full gate `Hepsi geçti.`; real-phone ready-screen reload and visual verification pending [~].
 
-### Audit 2026-10-31-12 — D44: a timed-out LibreOffice keeps running and blocks every later conversion
+### Audit 2026-10-31-12 — D44: a timed-out LibreOffice keeps running and blocks every later conversion [x]
 - **Why:** `convertToPDF` kills only the started `soffice` process when the 120 s limit hits. On Debian/Pardus `soffice` is a wrapper that starts `soffice.bin`; the child survives, keeps the fixed profile (`lo-profile`), and the next `soffice` call hands its job to that stuck instance and exits — no PDF appears, so every later Office file fails with "convert" until the daemon restarts.
 - **Read:** `internal/board/convert.go`; Go `os/exec` (`Cmd.Cancel`, `Cmd.WaitDelay`), `syscall.SysProcAttr`.
 - **Files (only these):** `internal/board/convert.go`, `internal/board/convert_linux.go` (new), `internal/board/convert_other.go` (new, `//go:build !linux`), `internal/board/convert_test.go`.
 - **Technique — apply literally:** a helper `prepareOffice(cmd *exec.Cmd)` — Linux: `cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}` and `cmd.Cancel = func() error { return syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL) }`; other systems: no-op. Call it in `convertToPDF` before `Run`, and set `cmd.WaitDelay = 5 * time.Second`.
 - **Acceptance:** `convert_test.go` (Linux only, `runtime.GOOS` guard): a fake `soffice` shell script that starts a background `sleep 300` child and waits → with `sofficeTimeout` set to 1 s the call fails and, after it returns, the child process no longer exists (`kill -0` fails). `go test -race ./internal/board/`, Linux vet, full gate.
+- **Evidence:** 2026-10-31 D44: red/green helper test, fake soffice child process regression added (runtime skipped on Windows), board Go race, Linux vet and complete gate `Hepsi geçti.`; Linux `kill -0` runtime confirmation remains [~] for Claude.
 
 ### Audit 2026-10-31-12 — D45: broken uploads leave files in the server spool forever
 - **Why:** An upload writes `<spool>/<materialId>.part` and removes it with a `defer`. If the server stops during an upload, the file stays in the spool root; the start-up scan only reads board folders, and the sweep never sees it.

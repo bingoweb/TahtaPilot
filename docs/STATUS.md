@@ -102,7 +102,7 @@
 - [x] **D47** — Stage rejects an unanswered pairing approval after five minutes using a per-pairing timeout, with cleanup on replacement or dismissal; red/green QR model test, Sahne 35 tests, TypeScript and full gate passed. **[~] Visual review (Claude) and real ETAP 23 timeout test pending (Monday field test).**
 - [x] **D42** — Board signs the same method and path only in distinct Unix seconds; all eight signing sites use a context-cancellable wait. P-19 fixture clocks advance with server time; red/green tests, board Go race, Linux vet and full gate passed. **[~] Real ETAP 23 retry/pairing verification pending (Monday field test).**
 - [x] **D55** — Self-test probes PDF pages, silent video and audio readiness in the stage via an IPC round-trip; atomically writes temporary vault fixtures and removes them after success or timeout. Board/server Go race, Linux vet, Sahne 40 tests, TypeScript and full gate passed. **[~] Actual ETAP 23 playback verification pending.**
-- [ ] **D44** — Board: a timed-out LibreOffice is killed with its whole process group.
+- [x] **D44** — Timed-out Linux LibreOffice receives process-group SIGKILL and a 5-second WaitDelay; other platforms retain their prior setup. Red/green helper check, board Go race, Linux vet and full gate passed. **[~] Linux-only shell child exit test skipped on Windows; Linux runtime verification pending (Claude).**
 - [ ] **D38** — Stage: controller intents run strictly in arrival order (the `content.open` vault check no longer lets later intents overtake it).
 - [ ] **D40** — Stage: an autoplay refusal pauses instead of showing "file cannot be opened".
 - [ ] **D45** — Server: orphan upload parts are removed at start-up.
@@ -120,6 +120,8 @@
 - ⛔ **Kapı 1** — first school delivery (connection + content sending); the next phase does not start without the user's approval.
 
 ## Kullanıcı kuyruğu (ajan yapamaz; ajan hazırlar ve hatırlatır)
+
+- [~] **D44 Linux process-group runtime** — Claude verifies on Linux/Pardus that the fake soffice shell's background `sleep 300` child no longer exists after the one-second conversion timeout; the regression test is skipped on the Windows development host.
 
 - [~] **D55 stage media probe field** — On the actual ETAP 23 board, Claude checks the remote self-test report's eighth `stage` result (PDF page count, video and audio readiness), verifies the scene remains unchanged and confirms the temporary vault files were removed.
 
@@ -195,6 +197,15 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-10-31 — D44: terminate timed-out LibreOffice process groups
+- Tests: red/green `prepareOffice` test, existing Office conversion/timeout tests, board Go race, Linux vet and full gate `Hepsi geçti.`; Linux child-process test skipped on Windows [~].
+- Self-review cosmetics: no screens, animations, loading states or other visuals changed.
+- Self-review usability: the Linux process-group cancellation targets soffice descendants that could otherwise retain the shared LibreOffice profile.
+- Self-review Turkish: no user-facing strings changed.
+- Self-review correctness/security: Linux `Setpgid` and negative-PID `SIGKILL` follow the card; `WaitDelay` is five seconds, non-Linux remains a no-op and existing environment arguments are unchanged.
+- Field: a Linux/Pardus runtime test must still confirm `kill -0` fails for the background child after timeout [~].
+- Filled gaps: none.
 
 ### 2026-10-31 — D55: verify stage PDF, video and audio through the self-test
 - Tests: red/green Go stage response/timeout and vault cleanup, server report, Stage media/error/20-second timeout/missing entry and strict IPC tests; board/server Go race, Linux vet, Sahne 40 tests, TypeScript and full gate `Hepsi geçti.`
