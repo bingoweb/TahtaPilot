@@ -104,8 +104,11 @@
 - [x] **D55** — Self-test probes PDF pages, silent video and audio readiness in the stage via an IPC round-trip; atomically writes temporary vault fixtures and removes them after success or timeout. Board/server Go race, Linux vet, Sahne 40 tests, TypeScript and full gate passed. **[~] Actual ETAP 23 playback verification pending.**
 - [x] **D44** — Timed-out Linux LibreOffice receives process-group SIGKILL and a 5-second WaitDelay; other platforms retain their prior setup. Red/green helper check, board Go race, Linux vet and full gate passed. **[~] Linux-only shell child exit test skipped on Windows; Linux runtime verification pending (Claude).**
 - [x] **D38** — Stage: controller intents run strictly in arrival order (the `content.open` vault check no longer lets later intents overtake it). Red/green queue tests, Sahne 42 tests, TypeScript and full gate passed.
-- [x] **D40** — Stage: an autoplay refusal pauses instead of showing "file cannot be opened". Red/green playback classification tests, Sahne 44 tests, TypeScript and full gate passed. **[~] Visual verification pending (Claude).**
-- [?] **D45** — Server: orphan upload parts are removed at start-up. Claude bekleniyor: P-20 (Git delivery blocked).
+- [x] **D40** — Stage: an autoplay refusal pauses instead of showing "file cannot be opened". Red/green playback classification tests, Sahne 44 tests, TypeScript and full gate passed. Visual: approved by Claude (audit 2026-10-31-20; the existing pause state, no new screen).
+- [ ] **D45** — Server: orphan upload parts are removed at start-up (P-20 decided: deliver as written; card unchanged).
+- [ ] **D59** — Board: a fast board clock no longer spins the CPU while waiting for a new signature second.
+- [ ] **D60** — Stage: an overtaken play promise never pauses or breaks the next file.
+- [ ] **D61** — Board: the stage self-test detail names unprepared files and a missing stage.
 - [ ] **D48** — Phone: an intent reported as failed is never sent again.
 - [ ] **D49** — Updater: a failed install that touched the package marks the release failed and rolls back.
 - [ ] **D58** — Updater: TahtaPilot releases install at once again, even during a lesson (user confirmed ADR 0012).
@@ -121,7 +124,7 @@
 
 ## Kullanıcı kuyruğu (ajan yapamaz; ajan hazırlar ve hatırlatır)
 
-- [~] **D44 Linux process-group runtime** — Claude verifies on Linux/Pardus that the fake soffice shell's background `sleep 300` child no longer exists after the one-second conversion timeout; the regression test is skipped on the Windows development host.
+- [x] **D44 Linux process-group runtime** — Verified by Claude (audit 2026-10-31-20): CI run 41168021561 on ubuntu-24.04 ran `go test -race ./...`, `internal/board` passed, so the Linux-only child-process test ran green. Original note: Claude verifies on Linux/Pardus that the fake soffice shell's background `sleep 300` child no longer exists after the one-second conversion timeout; the regression test is skipped on the Windows development host.
 
 - [~] **D55 stage media probe field** — On the actual ETAP 23 board, Claude checks the remote self-test report's eighth `stage` result (PDF page count, video and audio readiness), verifies the scene remains unchanged and confirms the temporary vault files were removed.
 
@@ -197,6 +200,13 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-10-31 — Audit 2026-10-31-20 (Claude): D42, D55, D44, D38, D40 accepted; P-20 decided; D59–D61
+- Range `audit/2026-10-31-19..8779347`, 6 commits; full gate `Hepsi geçti.` (Claude's own run), CI green for every card commit. Commit texts Turkish and human, one card per commit, self-review blocks present and honest.
+- Audit script KRİTİK `t.Skip` in `convert_test.go` is the card's Linux-only guard (D44 Acceptance), not a skipped red test; CI on Linux ran it green → D44 field line closed.
+- P-20: intermittent connector refusal, no rule broken by the agent; D45 reopened unchanged.
+- D59: `signTime` wait uses the raw clock against the corrected second → busy loop on fast board clocks. D60: an overtaken `AbortError` from the previous file dispatches a stray pause. D61: misleading `stage` detail when files were never prepared.
+- D40 visual approved (no new visual state). No new strings in this range; nothing to check for Turkish.
 
 ### 2026-10-31 — D40: distinguish blocked playback from a broken media file
 - Tests: two red/green regressions, Sahne 44 tests, TypeScript and full gate `Hepsi geçti.`

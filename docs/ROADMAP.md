@@ -2461,6 +2461,30 @@ These rules apply to every card and are not repeated in the cards; if a card's o
 - **Acceptance:** `selftest_test.go`: delivery keeps retrying past 10 failures and writes the marker after the first success (fake report and sleep); a larger `selftest` value runs again with an unchanged version, an equal value does not. `selftest_request_test.go`: no file → no field; file → `selftest` equals its mtime; without `clock=1` never present. `report_test.go`: the `field selftest` log line (JSON `slog` handler). `go test -race ./internal/board/ ./internal/server/`, Linux vet, full gate.
 - **Evidence:** 2026-10-31 D54: red/green signed poll request, 13-attempt delivery, queued repeat and durable marker, cancellation, JSON field journal; concurrent request race repeated 10 times, full board/server Go race (-count=1), Linux vet, complete gate `Hepsi geçti.` Real ETAP 23 remote test remains [~].
 
+### Audit 2026-10-31-20 — D59: a board whose clock runs fast spins the CPU while signing
+- **Why:** `signTime` (D42) waits with `wait := min(time.Until(time.Unix(last+1, 0)), time.Second)`. `time.Until` uses the board's raw local clock, but `last` is in the corrected clock (`l.now()` = local + D46 offset). On a board whose clock is ahead of the server (negative offset — common on MEB boards, the reason D46 exists) the wait is ≤ 0, the timer fires at once and the loop spins until the corrected second changes: up to one second of busy CPU for every repeated request on the same path (download retries, invite, send).
+- **Files (only these):** `internal/board/transport.go`, `internal/board/signtime_test.go`.
+- **Technique — apply literally:** inside the loop of `signTime` replace the `wait :=` line with
+  ```go
+  wait := min(max(time.Unix(last+1, 0).Sub(t), time.Millisecond), time.Second)
+  ```
+  (`t` is the corrected time the loop just checked). Nothing else in `signTime` changes.
+- **Don't:** change the signature format, the per-path map, the mutex, `now()` or the clock correction.
+- **Acceptance:** `signtime_test.go`: `TestSignTimeFastBoardClockDoesNotSpin` — a `LongPoll` with `offset = -10 * time.Minute` and `Now` = a wrapper around `time.Now` that counts its calls; two `signTime` calls on the same path → the second returns a later second than the first, and `Now` was called at most 5 times during the second call (a spin calls it thousands of times). Red before, green after. `go test -race ./internal/board/`, Linux vet, full gate.
+
+### Audit 2026-10-31-20 — D60: an old playback promise can pause the next file
+- **Why:** D40 sends `content.pause` when `play()` rejects with `NotAllowedError` or `AbortError`. `AbortError` also comes from a play promise that was overtaken: the teacher pauses quickly, or opens another file and the old `ContentStage` (keyed by `materialId`) unmounts. The old effect's `catch` still runs and dispatches `content.pause` (or `setError(true)` on an unmounted component) for a scene that is no longer its own — an extra intent and a stray state change for the new file.
+- **Files (only these):** `apps/sahne/src/content/ContentStage.tsx`.
+- **Technique — apply literally:** in the playback `useEffect` (the one with `element.play()`), start with `let live = true`, wrap the body of the `catch` callback in `if (!live) return` as its first line, and end the effect with `return () => { live = false }`. `element.pause()` for `!scene.playing` stays as it is. `playFailure` and its tests do not change.
+- **Don't:** change `playFailure`, the media `onError`/`onEnded` handlers, the dependency list or any markup.
+- **Acceptance:** sahne tests, tsc, full gate. `[~] visual check pending (Claude)` is not needed (nothing visible changes); write `Visual: none` in the log.
+
+### Audit 2026-10-31-20 — D61: the self-test reports "no answer from the stage" when the files were never prepared
+- **Why:** In `runWithForce` the `stage` detail stays `no answer from the stage` when the vault or the Office PDF failed and the files were never written, or when `sendStage` itself failed. A remote reader then looks for a stage problem although the cause is the vault or Office (already reported as their own checks).
+- **Files (only these):** `internal/board/selftest.go`, `internal/board/selftest_test.go`.
+- **Technique — apply literally:** after the preparation loop, `if !prepared { stageDetail = "test files not prepared" }`. When `r.sendStage(...)` returns an error, set `stageDetail = "stage not connected"`. The success detail and the timeout detail (`no answer from the stage`) stay as they are; vault cleanup stays unconditional.
+- **Acceptance:** `selftest_test.go`: a failing `convert` (no PDF) → `stage` failed with detail `test files not prepared` and `sendStage` never called; a `sendStage` returning an error → detail `stage not connected`; existing stage tests unchanged. `go test -race ./internal/board/`, Linux vet, full gate.
+
 ### Audit 2026-10-31-15 — D55: the self-test opens a PDF, a video and an audio file in the real stage [x]
 - **Why:** For testing from home, "the daemon downloaded and converted the file" is not enough: the teacher sees what the stage (WebKit on the board) renders. The self-test today stops at the daemon (Office conversion, GStreamer decode). This card lets the stage itself open the test files from the vault — the same path a sent file takes — which also proves that the session can read the vault.
 - **Depends on:** D51 (check list), D54.
