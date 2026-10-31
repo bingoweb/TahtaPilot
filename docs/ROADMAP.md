@@ -2555,13 +2555,14 @@ These rules apply to every card and are not repeated in the cards; if a card's o
 - **Technique — apply literally:** in `newMaterialSpool`, while reading `dir`, remove every regular file in the spool root whose name ends with `.part` (ignore a remove error, log nothing).
 - **Acceptance:** `spool_test.go`: `TestSpoolRemovesOrphanParts` (a `.part` file in the root before `newMaterialSpool` → gone afterwards; a board folder file stays). `go test -race ./internal/server/`, full gate.
 
-### Audit 2026-10-31-11 — D38: intents right after "open file" are rejected
+### Audit 2026-10-31-11 — D38: intents right after "open file" are rejected [x]
 - **Why:** For a phone `content.open`, `StageWindow` first awaits the async `vault_lookup` and only then hands the envelope to the engine; every other controller intent goes to the engine at once. A teacher who opens a PDF and quickly taps "next page" gets `invalid_state` for the page (the scene is not `content` yet), and the order of intents is no longer the order they were sent.
 - **Read:** `apps/sahne/src/StageWindow.tsx` (the `EVT_IPC_IN` handler, `deliver`, the `content.open` branch).
 - **Files (only these):** `apps/sahne/src/StageWindow.tsx`, `apps/sahne/src/content/intentQueue.ts` (new), `apps/sahne/src/content/intentQueue.test.ts` (new).
 - **Technique — apply literally:** a small pure-ish queue `createIntentQueue(run: (task: () => Promise<void> | void) => …)`: every inbound `intent` frame becomes a task appended to one promise chain (`chain = chain.then(task).catch(() => {})`), so tasks run strictly in arrival order; the `content.open` task awaits `vault_lookup` inside the chain. `sync`, `welcome`, `invite`, `invite-error` frames stay outside the queue (handled at once, as today).
 - **Don't:** change the vault check itself, the ack text, or board-origin dispatches.
 - **Acceptance:** `intentQueue.test.ts`: `runs tasks in arrival order even when the first one awaits` (first task resolves after 50 ms with fake timers, second is synchronous → second runs after the first), `a failing task does not stop the queue`. sahne tests, tsc, full gate.
+- **Evidence:** 2026-10-31 D38: two red/green queue tests, stage daemon intents chained through awaited vault lookup; Sahne 42 tests, TypeScript and full gate `Hepsi geçti.`
 
 ### Audit 2026-10-31-11 — D39: the QR view can show an expired code for a moment [x]
 - **Why:** `StageWindow` keeps the last invite URL when the QR view closes. When the view opens again minutes later, the old (expired) code is shown until the new invite arrives; a teacher who scans it fast gets "Kodun süresi doldu".

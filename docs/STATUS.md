@@ -103,7 +103,7 @@
 - [x] **D42** — Board signs the same method and path only in distinct Unix seconds; all eight signing sites use a context-cancellable wait. P-19 fixture clocks advance with server time; red/green tests, board Go race, Linux vet and full gate passed. **[~] Real ETAP 23 retry/pairing verification pending (Monday field test).**
 - [x] **D55** — Self-test probes PDF pages, silent video and audio readiness in the stage via an IPC round-trip; atomically writes temporary vault fixtures and removes them after success or timeout. Board/server Go race, Linux vet, Sahne 40 tests, TypeScript and full gate passed. **[~] Actual ETAP 23 playback verification pending.**
 - [x] **D44** — Timed-out Linux LibreOffice receives process-group SIGKILL and a 5-second WaitDelay; other platforms retain their prior setup. Red/green helper check, board Go race, Linux vet and full gate passed. **[~] Linux-only shell child exit test skipped on Windows; Linux runtime verification pending (Claude).**
-- [ ] **D38** — Stage: controller intents run strictly in arrival order (the `content.open` vault check no longer lets later intents overtake it).
+- [x] **D38** — Stage: controller intents run strictly in arrival order (the `content.open` vault check no longer lets later intents overtake it). Red/green queue tests, Sahne 42 tests, TypeScript and full gate passed.
 - [ ] **D40** — Stage: an autoplay refusal pauses instead of showing "file cannot be opened".
 - [ ] **D45** — Server: orphan upload parts are removed at start-up.
 - [ ] **D48** — Phone: an intent reported as failed is never sent again.
@@ -197,6 +197,14 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-10-31 — D38: serialize daemon intents behind content vault lookup
+- Tests: red/green two queue regressions, Sahne 42 tests, TypeScript and full gate `Hepsi geçti.`
+- Self-review cosmetics: no UI or visual state changed.
+- Self-review usability: later controller intents wait until the content vault check completes; non-intent frames stay immediate.
+- Self-review Turkish: no user-facing strings changed.
+- Self-review correctness/security: vault validation and ACK text remain unchanged; task failures do not block later tasks; board-handle dispatch is unchanged.
+- Filled gaps: none.
 
 ### 2026-10-31 — D44: terminate timed-out LibreOffice process groups
 - Tests: red/green `prepareOffice` test, existing Office conversion/timeout tests, board Go race, Linux vet and full gate `Hepsi geçti.`; Linux child-process test skipped on Windows [~].

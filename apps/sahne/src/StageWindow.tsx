@@ -16,6 +16,7 @@ import { nextRefreshLabel, qrVisible, APPROVAL_TIMEOUT_MS, QR_ANSWER_TIMEOUT_MS,
 import { applyStageWindow } from './windowBehavior.ts'
 import { ContentStage, type VaultEntry } from './content/ContentStage.tsx'
 import { needsInput } from './content/contentModel.ts'
+import { createIntentQueue } from './content/intentQueue.ts'
 import { createPdfBackend } from './content/pdfDoc.ts'
 import { runStageSelfTest } from './content/selfTestProbe.ts'
 
@@ -184,6 +185,7 @@ export function StageWindow({ theme }: { theme: ThemePack }) {
   // Daemon link (docs/PROTOCOL.md §8): welcome restores a newer saved state,
   // intents from the server run through the same engine as board intents.
   useEffect(() => {
+    const runIntent = createIntentQueue()
     const unIn = listen<string>(EVT_IPC_IN, (e) => {
       const frame = parseInbound(e.payload)
       if (!frame) return
@@ -260,26 +262,28 @@ export function StageWindow({ theme }: { theme: ThemePack }) {
         return
       }
       if (frame.t !== 'intent') return
-      const deliver = () => {
-        const out = engine.handle(frame.env, frame.origin, boardNow())
-        sendToDaemon(outFrame(out.ack))
-        if (out.state) {
-          setState(engine.state)
-          sendToDaemon(outFrame(out.state))
+      void runIntent(async () => {
+        const deliver = () => {
+          const out = engine.handle(frame.env, frame.origin, boardNow())
+          sendToDaemon(outFrame(out.ack))
+          if (out.state) {
+            setState(engine.state)
+            sendToDaemon(outFrame(out.state))
+          }
         }
-      }
-      if (frame.origin === 'controller' && frame.env.type === 'content.open') {
-        const args = frame.env.args as { materialId?: unknown; media?: unknown }
-        if (typeof args.materialId === 'string') {
-          const missing = () => sendToDaemon(outFrame({ v: 1, kind: 'ack', id: frame.env.id,
-            ok: false, code: 'invalid_state', message: 'material missing' }))
-          void invoke<VaultEntry | null>('vault_lookup', { materialId: args.materialId })
-            .then((entry) => { if (!entry || entry.media !== args.media) missing(); else deliver() })
-            .catch(missing)
-          return
+        if (frame.origin === 'controller' && frame.env.type === 'content.open') {
+          const args = frame.env.args as { materialId?: unknown; media?: unknown }
+          if (typeof args.materialId === 'string') {
+            const missing = () => sendToDaemon(outFrame({ v: 1, kind: 'ack', id: frame.env.id,
+              ok: false, code: 'invalid_state', message: 'material missing' }))
+            await invoke<VaultEntry | null>('vault_lookup', { materialId: args.materialId })
+              .then((entry) => { if (!entry || entry.media !== args.media) missing(); else deliver() })
+              .catch(missing)
+            return
+          }
         }
-      }
-      deliver()
+        deliver()
+      })
     })
     const unStatus = listen<boolean>(EVT_IPC_STATUS, (e) => {
       if (e.payload) sendToDaemon(helloFrame())

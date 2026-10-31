@@ -1,15 +1,14 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-10-31T04:15:54Z",
-  "scope": "D44: Go exec.Cmd cancellation, WaitDelay and Linux process-group signals",
+  "verifiedAtUtc": "2026-10-31T05:40:23Z",
+  "scope": "D38: Vitest fake timers for asynchronous intent queue ordering",
   "libraries": [
     {
-      "libraryId": "/golang/go",
-      "verified": "2026-10-31 D44: Context7 checked os/exec Cmd.Cancel overriding CommandContext's default single-process kill and Cmd.WaitDelay bounds after cancellation; syscall.Kill sends signals to a process or group. Sources: https://github.com/golang/go/blob/master/src/os/exec/exec.go and https://github.com/golang/go/blob/master/api/go1.txt"
+      "libraryId": "/vitest-dev/vitest",
+      "verified": "2026-10-31 D38: Context7 checked vi.useFakeTimers, vi.advanceTimersByTimeAsync and vi.useRealTimers for promise-driven tasks. Source: https://github.com/vitest-dev/vitest/blob/main/docs/api/vi.md"
     }
   ],
   "vendorSources": [
-    "2026-10-31 D44: Go exec.Cmd Cancel and WaitDelay behavior https://github.com/golang/go/blob/master/src/os/exec/exec.go",
-    "2026-10-31 D44: Go syscall Kill process/group API https://github.com/golang/go/blob/master/api/go1.txt"
+    "2026-10-31 D38: Vitest asynchronous fake timer advance and timer cleanup https://github.com/vitest-dev/vitest/blob/main/docs/api/vi.md"
   ]
 }
