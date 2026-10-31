@@ -1,5 +1,9 @@
 import type { BoardState, Media } from '@tahtapilot/protocol'
 
+export function playFailure(error: unknown): 'pause' | 'broken' {
+  return error instanceof DOMException && (error.name === 'NotAllowedError' || error.name === 'AbortError') ? 'pause' : 'broken'
+}
+
 export function fitToStage(width: number, height: number, stageWidth: number, stageHeight: number) {
   const scale = Math.min(stageWidth / width, stageHeight / height)
   return { width: width * scale, height: height * scale }

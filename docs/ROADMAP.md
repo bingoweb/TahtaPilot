@@ -2572,12 +2572,13 @@ These rules apply to every card and are not repeated in the cards; if a card's o
 - **Acceptance:** tsc, sahne tests, full gate; Claude checks the view in the next audit.
 - **Evidence:** 2026-10-31 D39: focused red/green QR hide assertion, Sahne Vitest (34 tests), TypeScript, full gate `Hepsi geçti.` Visual check by Claude and real ETAP 23 QR reopen remain [~].
 
-### Audit 2026-10-31-11 — D40: a blocked autoplay shows "file cannot be opened"
+### Audit 2026-10-31-11 — D40: a blocked autoplay shows "file cannot be opened" [x]
 - **Why:** `ContentStage` treats any rejection of `element.play()` as a broken file (`setError(true)` → `content.openFailed`). A browser autoplay refusal (`NotAllowedError`) is not a broken file; the teacher then sees a false error.
 - **Read:** `apps/sahne/src/content/ContentStage.tsx` (the play/pause effect).
 - **Files (only these):** `apps/sahne/src/content/ContentStage.tsx`, `apps/sahne/src/content/contentModel.ts`, `apps/sahne/src/content/contentModel.test.ts`.
 - **Technique — apply literally:** pure helper `playFailure(error: unknown): 'pause' | 'broken'` in `contentModel.ts` → `'pause'` when `error instanceof DOMException && (error.name === 'NotAllowedError' || error.name === 'AbortError')`, otherwise `'broken'`. In the effect: `'pause'` → `dispatch('content.pause')`; `'broken'` → `setError(true)`. Media `onError` handlers stay as they are.
 - **Acceptance:** `contentModel.test.ts`: `NotAllowedError and AbortError pause`, `other errors are broken`. tsc, full gate.
+- **Evidence:** 2026-10-31 D40: red/green autoplay and broken-file classifications, Sahne 44 tests, TypeScript and full gate `Hepsi geçti.`; stage visual review pending Claude [~].
 
 ### Audit 2026-10-30-10 — D37: a late page count can land on the wrong file
 - **Why:** The stage dispatches `content.pages {count}` after pdf.js opened a PDF (2.4). If the teacher opens file A and, before A finishes loading, opens file B, A's late result sets B's page count (and may clamp B's page). The agent noted it (STATUS finding, `docs/ROADMAP.md:2934`). The intent must name the file it measured.

@@ -3,7 +3,7 @@ import { convertFileSrc } from '@tauri-apps/api/core'
 import { Icon } from '@tahtapilot/assets/react'
 import type { BoardState, IntentType } from '@tahtapilot/protocol'
 import { strings } from '@tahtapilot/theme'
-import { clampPan, contentButtons, fitToStage } from './contentModel.ts'
+import { clampPan, contentButtons, fitToStage, playFailure } from './contentModel.ts'
 import { createPdfBackend } from './pdfDoc.ts'
 
 export type VaultEntry = { path: string; media: string }
@@ -67,7 +67,10 @@ export function ContentStage({ scene, entry, dispatch }: { scene: Content; entry
   useEffect(() => {
     const element = scene.media === 'video' ? video.current : scene.media === 'audio' ? audio.current : null
     if (!element || error) return
-    if (scene.playing) void element.play().catch(() => setError(true))
+    if (scene.playing) void element.play().catch((error: unknown) => {
+      if (playFailure(error) === 'pause') dispatch('content.pause')
+      else setError(true)
+    })
     else element.pause()
   }, [scene.media, scene.playing, path, error])
 

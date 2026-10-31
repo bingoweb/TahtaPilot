@@ -1,14 +1,15 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-10-31T05:40:23Z",
-  "scope": "D38: Vitest fake timers for asynchronous intent queue ordering",
+  "verifiedAtUtc": "2026-10-31T05:44:55Z",
+  "scope": "D40: HTMLMediaElement.play rejection classification and Vitest assertions",
   "libraries": [
     {
       "libraryId": "/vitest-dev/vitest",
-      "verified": "2026-10-31 D38: Context7 checked vi.useFakeTimers, vi.advanceTimersByTimeAsync and vi.useRealTimers for promise-driven tasks. Source: https://github.com/vitest-dev/vitest/blob/main/docs/api/vi.md"
+      "verified": "2026-10-31 D40: Context7 checked Vitest describe, it and expect(...).toBe(...) for TypeScript unit tests. Source: https://github.com/vitest-dev/vitest/blob/main/docs/api/expect.md"
     }
   ],
   "vendorSources": [
-    "2026-10-31 D38: Vitest asynchronous fake timer advance and timer cleanup https://github.com/vitest-dev/vitest/blob/main/docs/api/vi.md"
+    "2026-10-31 D40: MDN confirms HTMLMediaElement.play rejects with DOMException NotAllowedError for blocked playback and NotSupportedError for unsupported media https://developer.mozilla.org/en-US/docs/Web/API/HTMLMediaElement/play",
+    "2026-10-31 D40: HTML Standard confirms denied playback rejects with NotAllowedError https://html.spec.whatwg.org/multipage/media.html"
   ]
 }

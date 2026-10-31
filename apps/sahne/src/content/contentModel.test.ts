@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { initialState } from '@tahtapilot/core'
-import { contentButtons, clampPan, fitToStage, needsInput } from './contentModel.ts'
+import { contentButtons, clampPan, fitToStage, needsInput, playFailure } from './contentModel.ts'
 
 describe('content stage behavior', () => {
   it('fit scales page into the stage', () => {
@@ -22,5 +22,16 @@ describe('content stage behavior', () => {
 
   it('needsInput true for content', () => {
     expect(needsInput({ ...initialState(), scene: { kind: 'content', materialId: 'AAAAAAAAAAAAAAAAAAAAAA', media: 'pdf', page: 1, pageCount: 3, zoom: 1, playing: false } })).toBe(true)
+  })
+
+  it('NotAllowedError and AbortError pause', () => {
+    expect(playFailure(new DOMException('autoplay blocked', 'NotAllowedError'))).toBe('pause')
+    expect(playFailure(new DOMException('play interrupted', 'AbortError'))).toBe('pause')
+  })
+
+  it('other errors are broken', () => {
+    expect(playFailure(new DOMException('unsupported source', 'NotSupportedError'))).toBe('broken')
+    expect(playFailure(new Error('media failed'))).toBe('broken')
+    expect(playFailure({ name: 'NotAllowedError' })).toBe('broken')
   })
 })
