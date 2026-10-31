@@ -105,7 +105,7 @@
 - [x] **D44** — Timed-out Linux LibreOffice receives process-group SIGKILL and a 5-second WaitDelay; other platforms retain their prior setup. Red/green helper check, board Go race, Linux vet and full gate passed. **[~] Linux-only shell child exit test skipped on Windows; Linux runtime verification pending (Claude).**
 - [x] **D38** — Stage: controller intents run strictly in arrival order (the `content.open` vault check no longer lets later intents overtake it). Red/green queue tests, Sahne 42 tests, TypeScript and full gate passed.
 - [x] **D40** — Stage: an autoplay refusal pauses instead of showing "file cannot be opened". Red/green playback classification tests, Sahne 44 tests, TypeScript and full gate passed. **[~] Visual verification pending (Claude).**
-- [ ] **D45** — Server: orphan upload parts are removed at start-up.
+- [?] **D45** — Server: orphan upload parts are removed at start-up. Claude bekleniyor: P-20 (Git delivery blocked).
 - [ ] **D48** — Phone: an intent reported as failed is never sent again.
 - [ ] **D49** — Updater: a failed install that touched the package marks the release failed and rolls back.
 - [ ] **D58** — Updater: TahtaPilot releases install at once again, even during a lesson (user confirmed ADR 0012).

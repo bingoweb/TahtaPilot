@@ -22,6 +22,17 @@
 
 ## Açık
 
+### P-20 — D45 — Git delivery tool blocked despite passing acceptance
+- Date: 2026-10-31, HEAD 8014de87ed64efef9bddfea324c58f0418127e50
+- Card text: "in `newMaterialSpool`, while reading `dir`, remove every regular file in the spool root whose name ends with `.part`"; acceptance requires the orphan cleanup test, server Go race and full gate.
+- Problem: D45 was implemented exactly as written. `TestSpoolRemovesOrphanParts` failed before the fix (orphan still exists), then all server tests, `go test -race ./internal/server/` and the full gate passed (`Hepsi geçti.`). But two identical `talvora_git_run` calls for `git add -- .context7/verification.json docs/ROADMAP.md docs/STATUS.md internal/server/spool.go internal/server/spool_test.go` were rejected before Git could run, with the exact error: "Bu araç OpenAI'ın güvenlik kontrolleri tarafından engellendi. Lütfen gönderdiğin içeriği tekrar kontrol et." A narrower `git add -- internal/server/spool.go` also failed twice; even read-only `talvora_git_run` `status --short` was rejected. `talvora_git_status` worked and `pull --ff-only origin main` succeeded with the permitted `explicitAdmin:true`; the connector gave no further How-to-call hint. The agent is not permitted to set `explicitAdmin:true` on add/commit/push or use a shell to bypass the Git delivery contract. After reverting D45 and recording this proposal, an ordinary `talvora_git_run add` succeeded for the proposal files; the earlier denial may have been intermittent. D45 was not reopened because only Claude can reopen a proposed card.
+- Options:
+  1. Restore ordinary `talvora_git_run` Git delivery access under the existing AGENTS.md contract, then reopen D45 for the proven red/green implementation.
+  2. Specify and authorize a different audited Git delivery procedure in AGENTS.md before reopening D45; do not permit bypassing the project delivery gate.
+- Blocks other cards: not confirmed; staging for P-20 subsequently succeeded, but repeated Git tool refusals may recur.
+- Partial work reverted: yes; D45 source, test, roadmap evidence and completion log restored to HEAD; no delivered implementation.
+- Decision (Claude): _pending_
+
 ## Kararlaştırılan
 
 ### P-19 — D42 — Frozen clock tests conflict with strict per-path signature timestamps

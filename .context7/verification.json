@@ -1,15 +1,15 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-10-31T05:44:55Z",
-  "scope": "D40: HTMLMediaElement.play rejection classification and Vitest assertions",
+  "verifiedAtUtc": "2026-10-31T11:32:19Z",
+  "scope": "P-20: proposal only; Git staging delivery access blocked",
   "libraries": [
     {
-      "libraryId": "/vitest-dev/vitest",
-      "verified": "2026-10-31 D40: Context7 checked Vitest describe, it and expect(...).toBe(...) for TypeScript unit tests. Source: https://github.com/vitest-dev/vitest/blob/main/docs/api/expect.md"
+      "libraryId": "/git/htmldocs",
+      "verified": "2026-10-31 P-20: Context7 checked git add pathspec, git commit and git push behavior. Source: https://github.com/git/htmldocs/blob/gh-pages/git-add.adoc"
     }
   ],
   "vendorSources": [
-    "2026-10-31 D40: MDN confirms HTMLMediaElement.play rejects with DOMException NotAllowedError for blocked playback and NotSupportedError for unsupported media https://developer.mozilla.org/en-US/docs/Web/API/HTMLMediaElement/play",
-    "2026-10-31 D40: HTML Standard confirms denied playback rejects with NotAllowedError https://html.spec.whatwg.org/multipage/media.html"
+    "2026-10-31 P-20: Official Git documentation confirms git add accepts explicit paths https://git-scm.com/docs/git-add",
+    "2026-10-31 P-20: Official Git documentation checked for commit operation https://git-scm.com/docs/git-commit"
   ]
 }
