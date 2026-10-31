@@ -32,7 +32,11 @@ func (l *LongPoll) Invite(ctx context.Context) (Invite, error) {
 	if err != nil {
 		return Invite{}, err
 	}
-	when, sig := reqsign.Sign(l.Identity.Private, http.MethodPost, path, l.now(), nil)
+	t, err := l.signTime(ctx, http.MethodPost, path)
+	if err != nil {
+		return Invite{}, err
+	}
+	when, sig := reqsign.Sign(l.Identity.Private, http.MethodPost, path, t, nil)
 	req.Header.Set(reqsign.HeaderBoard, l.BoardID)
 	req.Header.Set(reqsign.HeaderTime, when)
 	req.Header.Set(reqsign.HeaderSig, sig)

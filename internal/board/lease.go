@@ -24,7 +24,11 @@ func (l *LongPoll) EndLease(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	when, sig := reqsign.Sign(l.Identity.Private, "POST", path, l.now(), nil)
+	t, err := l.signTime(ctx, "POST", path)
+	if err != nil {
+		return err
+	}
+	when, sig := reqsign.Sign(l.Identity.Private, "POST", path, t, nil)
 	req.Header.Set(reqsign.HeaderBoard, l.BoardID)
 	req.Header.Set(reqsign.HeaderTime, when)
 	req.Header.Set(reqsign.HeaderSig, sig)

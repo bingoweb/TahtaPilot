@@ -1,15 +1,15 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-10-31T03:18:20Z",
-  "scope": "P-19: D42 proposal only — Go context-cancellable timers and per-path clock gating",
+  "verifiedAtUtc": "2026-10-31T03:32:04Z",
+  "scope": "D42: Go mutex-protected per-path signing times and context-cancellable waits",
   "libraries": [
     {
       "libraryId": "/golang/go",
-      "verified": "2026-10-31 P-19: Context7 checked Go time.NewTimer and select with context.Done for cancellable waiting, plus time.Timer.Stop behavior. Source: https://github.com/golang/go/blob/master/src/context/x_test.go"
+      "verified": "2026-10-31 D42: Context7 checked Go time.NewTimer and select with context.Done for a cancellable wait, time.Timer.Stop and context timeout semantics. Sources: https://github.com/golang/go/blob/master/src/context/x_test.go and https://github.com/golang/go/blob/master/src/time/sleep.go"
     }
   ],
   "vendorSources": [
-    "2026-10-31 P-19: Go context.Done and time.NewTimer pattern https://github.com/golang/go/blob/master/src/context/x_test.go",
-    "2026-10-31 P-19: Go time.Timer.Stop behavior https://github.com/golang/go/blob/master/src/time/sleep.go"
+    "2026-10-31 D42: Go context.Done and time.NewTimer pattern https://github.com/golang/go/blob/master/src/context/x_test.go",
+    "2026-10-31 D42: Go time.Timer.Stop behavior https://github.com/golang/go/blob/master/src/time/sleep.go"
   ]
 }

@@ -100,7 +100,7 @@
 - [x] **D41** — Successful board pairing decisions end manual QR mode after sending the decision frame; focused red/green check, Sahne 34 tests, TypeScript and full gate passed. **[~] Visual verification pending (Claude); real ETAP 23 pairing check pending (Monday field test).**
 - [x] **D43** — Both successful phone approval paths write `tp.paired` before the ready screen; focused red/green assertion, Kumanda 35 tests, TypeScript and full gate passed. **[~] Real phone reload and visual review pending (Claude / Monday field test).**
 - [x] **D47** — Stage rejects an unanswered pairing approval after five minutes using a per-pairing timeout, with cleanup on replacement or dismissal; red/green QR model test, Sahne 35 tests, TypeScript and full gate passed. **[~] Visual review (Claude) and real ETAP 23 timeout test pending (Monday field test).**
-- [ ] **D42** — Board: never two signatures for the same path in one second (a retried download no longer fails as a replay). P-19 decided: fixture clocks in `clock_test.go` advance per request.
+- [x] **D42** — Board signs the same method and path only in distinct Unix seconds; all eight signing sites use a context-cancellable wait. P-19 fixture clocks advance with server time; red/green tests, board Go race, Linux vet and full gate passed. **[~] Real ETAP 23 retry/pairing verification pending (Monday field test).**
 - [ ] **D55** — Board + stage: the self-test opens a PDF, a video and an audio file in the real stage (remote content check).
 - [ ] **D44** — Board: a timed-out LibreOffice is killed with its whole process group.
 - [ ] **D38** — Stage: controller intents run strictly in arrival order (the `content.open` vault check no longer lets later intents overtake it).
@@ -193,6 +193,15 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-10-31 — D42: unique signature seconds for each board request path
+- Tests: new red/green `signTime` tests for matching/different paths and cancellation; both P-19 clock tests, board Go race, Linux vet and full gate `Hepsi geçti.`
+- Self-review cosmetics: no screen, animation, loading or error presentation changes.
+- Self-review usability: a repeated download or invite request no longer reuses the prior second's identical signature.
+- Self-review Turkish: no user-facing strings changed.
+- Self-review correctness/security: eight board signing call sites use the shared mutex and cancellable clock; server replay protection and signed canonical bytes remain unchanged.
+- P-19: only `clock_test.go` fake local and server times advance together per request, preserving clock-skew and callback checks.
+- Field: real ETAP 23 request retry and pairing verification remain [~] in Monday's existing test.
 
 ### 2026-10-31 — Audit 2026-10-31-19 (Claude): D54, D56, D39, D41, D43, D47 accepted; P-19 decided
 - Reviewed against the cards: D54 (retry forever, signed `selftest` repeat with durable marker, `field selftest` line), D56 (no dependency upgrade while deferred; in-use restored from the snapshot's controller), D39 (invite reset when the QR view closes), D41, D43 (both approval paths), D47 (5-minute auto-reject, cleanup on change). All match.

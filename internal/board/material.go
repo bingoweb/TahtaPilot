@@ -310,7 +310,11 @@ func (m *materialQueue) receiveMaterial(ctx context.Context, n materialNotice, p
 	if err != nil {
 		return err
 	}
-	when, sig := reqsign.Sign(l.Identity.Private, "GET", path, l.now(), nil)
+	t, err := l.signTime(ctx, "GET", path)
+	if err != nil {
+		return err
+	}
+	when, sig := reqsign.Sign(l.Identity.Private, "GET", path, t, nil)
 	req.Header.Set(reqsign.HeaderBoard, l.BoardID)
 	req.Header.Set(reqsign.HeaderTime, when)
 	req.Header.Set(reqsign.HeaderSig, sig)

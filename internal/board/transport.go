@@ -66,6 +66,8 @@ type LongPoll struct {
 
 	recv       sync.Mutex // serialises Receive; Send never takes it
 	mu         sync.Mutex // guards the fields below; never held during a network request
+	signMu     sync.Mutex
+	lastSigned map[string]int64
 	loaded     bool
 	cursor     int64
 	persisted  int64
@@ -89,6 +91,35 @@ func (l *LongPoll) now() time.Time {
 	offset := l.offset
 	l.mu.Unlock()
 	return local.Add(offset)
+}
+
+func (l *LongPoll) signTime(ctx context.Context, method, path string) (time.Time, error) {
+	if err := ctx.Err(); err != nil {
+		return time.Time{}, err
+	}
+	key := method + " " + path
+	l.signMu.Lock()
+	if l.lastSigned == nil {
+		l.lastSigned = make(map[string]int64)
+	}
+	t := l.now()
+	for t.Unix() <= l.lastSigned[key] {
+		last := l.lastSigned[key]
+		l.signMu.Unlock()
+		wait := min(time.Until(time.Unix(last+1, 0)), time.Second)
+		timer := time.NewTimer(wait)
+		select {
+		case <-ctx.Done():
+			timer.Stop()
+			return time.Time{}, ctx.Err()
+		case <-timer.C:
+		}
+		l.signMu.Lock()
+		t = l.now()
+	}
+	l.lastSigned[key] = t.Unix()
+	l.signMu.Unlock()
+	return t, nil
 }
 
 func (l *LongPoll) ClockOffset() (time.Duration, bool) {
@@ -251,7 +282,11 @@ func (l *LongPoll) Receive(ctx context.Context) ([]protocol.Envelope, error) {
 	if err != nil {
 		return nil, l.failed(ctx, u, err)
 	}
-	when, sig := reqsign.Sign(l.Identity.Private, "GET", path, l.now(), nil)
+	t, err := l.signTime(ctx, "GET", path)
+	if err != nil {
+		return nil, err
+	}
+	when, sig := reqsign.Sign(l.Identity.Private, "GET", path, t, nil)
 	req.Header.Set(reqsign.HeaderBoard, l.BoardID)
 	req.Header.Set(reqsign.HeaderTime, when)
 	req.Header.Set(reqsign.HeaderSig, sig)
@@ -362,7 +397,11 @@ func (l *LongPoll) Send(ctx context.Context, envs []protocol.Envelope) error {
 	if err != nil {
 		return l.failed(ctx, u, err)
 	}
-	when, sig := reqsign.Sign(l.Identity.Private, "POST", path, l.now(), body)
+	t, err := l.signTime(ctx, "POST", path)
+	if err != nil {
+		return err
+	}
+	when, sig := reqsign.Sign(l.Identity.Private, "POST", path, t, body)
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set(reqsign.HeaderBoard, l.BoardID)
 	req.Header.Set(reqsign.HeaderTime, when)

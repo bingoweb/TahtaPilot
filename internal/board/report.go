@@ -34,7 +34,11 @@ func (l *LongPoll) Report(ctx context.Context, result selftestReport) error {
 	if err != nil {
 		return l.failed(ctx, u, err)
 	}
-	when, sig := reqsign.Sign(l.Identity.Private, "POST", path, l.now(), body)
+	t, err := l.signTime(ctx, "POST", path)
+	if err != nil {
+		return err
+	}
+	when, sig := reqsign.Sign(l.Identity.Private, "POST", path, t, body)
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set(reqsign.HeaderBoard, l.BoardID)
 	req.Header.Set(reqsign.HeaderTime, when)

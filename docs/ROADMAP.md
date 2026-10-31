@@ -2521,7 +2521,7 @@ These rules apply to every card and are not repeated in the cards; if a card's o
 - **Acceptance:** tsc, sahne tests, full gate; Claude checks the flow on the board.
 - **Evidence:** 2026-10-31 D41: focused red/green approval-decision branch check, Sahne 34 tests, TypeScript and complete gate `Hepsi geçti.`; visual check by Claude and real ETAP 23 acceptance remain [~].
 
-### Audit 2026-10-31-12 — D42: two board requests in the same second look like a replay
+### Audit 2026-10-31-12 — D42: two board requests in the same second look like a replay [x]
 - **Why:** Board requests are signed with Ed25519 over method, path, Unix second and body (`reqsign.Sign`). Ed25519 signatures are deterministic, so the same bodiless request to the same path in the same second produces the identical signature, and the server's replay cache (`boardauth.go`, key = board + second + signature) answers 401. Concretely: a material download that breaks and is retried after 0.8–1.2 s (`PollRetryDelay`) can land in the same second; `receiveMaterial` treats the 401 as permanent (`errMaterialDownload`) and the file fails with "download". Opening the QR view twice within a second gets `invite-error` the same way.
 - **Read:** `internal/reqsign/reqsign.go`, `internal/server/boardauth.go`, `internal/board/transport.go`, `material.go`, `invite.go`, `lease.go`, `forget.go`, `pairing.go`, `report.go` (every `reqsign.Sign` call).
 - **Files (only these):** `internal/board/transport.go`, `internal/board/material.go`, `internal/board/invite.go`, `internal/board/lease.go`, `internal/board/forget.go`, `internal/board/pairing.go`, `internal/board/report.go`, `internal/board/signtime_test.go` (new), `internal/board/clock_test.go` (fixture clocks only, P-19).
@@ -2531,6 +2531,7 @@ These rules apply to every card and are not repeated in the cards; if a card's o
   3. Every `reqsign.Sign(l.Identity.Private, M, path, l.now(), body)` in the files above uses `t, err := l.signTime(ctx, M, path)` instead of `l.now()` (on error return it like the surrounding code returns a context error). The server side does not change.
 - **Don't:** weaken the replay cache; add a nonce header; change the signed canonical string.
 - **Acceptance:** `signtime_test.go` with a fake clock: `two signatures for the same path never share a second` (two calls at the same fake time → the second waits and gets the next second), `different paths do not wait`, `a cancelled context returns its error`. `go test -race ./internal/board/`, Linux vet, full gate.
+- **Evidence:** 2026-10-31 D42: red/green same-path, different-path and cancellation tests; P-19 frozen-clock fixtures advanced with fake server times; board Go race, Linux vet and full gate `Hepsi geçti.` Real ETAP 23 validation remains [~].
 
 ### Audit 2026-10-31-12 — D43: reloading the "Hazırsın" screen forgets an approved phone [x]
 - **Why:** `tp.paired` is written only when the teacher touches "Derse başla". If the page is reloaded or closed on the "Hazırsın" screen (an approved device), the phone opens the scan screen again and needs a new code, although the board already trusts it.
