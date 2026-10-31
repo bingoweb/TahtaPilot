@@ -10,7 +10,7 @@ Kullanıcı (2026-10-31): "Pardus'a güncellemeler geldiğinde projemiz bu günc
 
 ## Karar
 1. **Kapsam:** `tahtapilot-update`, Pardus/ETAP depolarındaki bütün paket güncellemelerini kurar (`apt-get upgrade --with-new-pkgs`). Yeni bağımlılık kurulabilir; **hiçbir paket kaldırılmaz** (`dist-upgrade`, `full-upgrade`, `autoremove` yok). Kaldırma gerektiren güncelleme bekletilir.
-2. **Zaman:** Telefon tahtayı kontrol ederken başlamaz (D53/D56 ile aynı "kullanımda" bilgisi). Başka zaman penceresi yoktur. Başarılı turdan sonra 24 saat, başarısız turdan sonra 6 saat beklenir.
+2. **Zaman:** Telefon tahtayı kontrol ederken başlamaz (D53/D56 ile aynı "kullanımda" bilgisi). Başka zaman penceresi yoktur. TahtaPilot'un kendi sürümleri bundan etkilenmez: ADR 0012 gereği ders sırasında da hemen kurulur (kullanıcı onayı, 2026-10-31). Başarılı turdan sonra 24 saat, başarısız turdan sonra 6 saat beklenir.
 3. **Sessiz:** Ekranda soru, bildirim ya da parola yok. İndirme hızı okul ağını doldurmamak için sınırlanır (2 MB/sn); hizmet düşük öncelikle çalışır (mevcut `Nice=10`, `IOSchedulingClass=idle`).
 4. **Asla kendiliğinden yeniden başlatmaz.** Yeni çekirdek tahtanın bir sonraki olağan açılışında devreye girer.
 5. **Güvenlik payı:** Kökte 2 GiB'tan az boş yer varsa tur atlanır. Yarım kalmış dpkg işi önce `dpkg --configure -a` ile tamamlanır. Tur bitince indirilen paketler silinir (`apt-get clean`). Tur kendi üç saatlik süresiyle çalışır; uygulama güncellemesinin 30 dakikalık sınırı onu yarıda kesmez.

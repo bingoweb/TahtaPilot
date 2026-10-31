@@ -2472,15 +2472,25 @@ These rules apply to every card and are not repeated in the cards; if a card's o
 - **Don't:** show anything on the board; change the board state; keep test files in the vault.
 - **Acceptance:** Go: a fake shell answering the frame → `stage` passed with the detail; no answer → failed after the (shortened in test) timeout; vault files removed in both cases. TS: `selfTestProbe.test.ts` — all good → `{pdfPages: 2, video: true, audio: true}`; media `error` → false; 20 s timeout (fake timers) → false; missing vault entry → 0/false. `ipcLink.test.ts`: frame parsed, extra key rejected. `go test -race ./internal/board/ ./internal/server/`, Linux vet, sahne tests, full gate.
 
+### Audit 2026-10-31-18 — D58: app releases install at once again, even during a lesson (ADR 0012 stands)
+- **Why:** D53 made a new TahtaPilot release wait while a phone holds control, which contradicts ADR 0012 ("install at once, no busy check"). Asked on 2026-10-31, the user confirmed ADR 0012: releases install immediately, even during a lesson. The in-use state itself stays — Pardus system updates (ADR 0013, D57) still wait for it.
+- **Files (only these):** `internal/update/updater.go`, `internal/update/updater_test.go`.
+- **Technique — apply literally:**
+  1. Move the D53 status read out of `checkRelease` into `func (u *Updater) inUse() bool` (unchanged rule: status decodes, `inUse == true`, `at` at most 120 s old).
+  2. In `checkRelease`, delete the whole deferral block and every `DeferredSince` assignment; delete the `DeferredSince` field from `State`. `checkRelease` no longer reads the status file except through `checkHealth` as before.
+  3. In `Round`, replace `if state.LastResult != "deferred-in-use"` with `if !u.inUse()` around the `upgradeDependencies` call (dependency upgrades keep waiting during a lesson, D56).
+  4. Keep `useTracker`, the `inUse` status field and D56's `initialInUse` on the board unchanged.
+- **Acceptance:** replace the D53 updater tests: a newer release with a fresh `inUse: true` status **installs** (no `deferred-in-use`); `inUse()` true only for a fresh in-use status; `Round` skips `upgradeDependencies` when in use and runs it when not. The D56 updater test stays green. `go test -race ./internal/update/`, Linux vet, full gate.
+
 ### Audit 2026-10-31-17 — D57: silent, fully automatic Pardus system updates (ADR 0013)
 - **Why:** Almost no board in the school has ever received Pardus updates: teachers do not know how, and their accounts have no administrator password. `tahtapilot-update` already runs as root and reaches the Pardus/ETAP repositories, but only upgrades our six dependencies. User decision (2026-10-31, ADR 0013): install every Pardus update silently whenever the board is not under phone control; never reboot.
-- **Depends on:** D49 (`dpkg --configure -a` in the runner allowlist), D55 (eight checks), D56 (`inUse`).
+- **Depends on:** D49 (`dpkg --configure -a` in the runner allowlist), D55 (eight checks), D56 (board in-use state), D58 (`Updater.inUse()`).
 - **Read:** ADR 0013, `internal/update/updater.go` (`Round`, `upgradeDependencies`, the D53 status read, `ExecRunner`), `internal/board/selftest.go`, `internal/server/report.go`, `packaging/debian/postinst`.
 - **Files (only these):** `internal/update/updater.go`, `internal/update/updater_test.go`, `internal/update/system_linux.go` (new), `internal/update/system_other.go` (new, `//go:build !linux`), `internal/board/selftest.go`, `internal/board/selftest_test.go`, `internal/server/report.go`, `internal/server/report_test.go`, `docs/PROTOCOL.md` (one line in the self-test check list if it lists checks).
 - **Technique — apply literally:**
-  1. Extract the D53 status read into `func (u *Updater) inUse() bool` (same rule: `inUse == true` and `at` at most 120 s old) and use it in `checkRelease`.
+  1. Use the existing `func (u *Updater) inUse() bool` (D58); do not touch `checkRelease`.
   2. `State` gains `LastSystemAttempt string` and `LastSystemUpgrade string` (`omitempty`, RFC 3339). New constant `SystemStatusPath = "/var/lib/tahtapilot-update/system.json"`; `Updater` gains `SystemStatusPath string` and `FreeBytes func(path string) (uint64, error)` (`cmd/tahtapilot-update` is not changed: zero values fall back to the constant and to `systemFreeBytes`). `system_linux.go`: `systemFreeBytes` uses `syscall.Statfs` (`Bavail * Bsize`); `system_other.go` returns an error.
-  3. Replace `upgradeDependencies` with `func (u *Updater) upgradeSystem(parent context.Context, state *State) error`, called from `Round` where `upgradeDependencies` is called today (still only when `LastResult != "deferred-in-use"`). Remove `requiredDependencies` and `upgradeDependencies` (their packages are part of the system upgrade). Steps, in order:
+  3. Replace `upgradeDependencies` with `func (u *Updater) upgradeSystem(parent context.Context, state *State) error`, called from `Round` where `upgradeDependencies` is called today, without the surrounding `if !u.inUse()` (the function checks it itself). Remove `requiredDependencies` and `upgradeDependencies` (their packages are part of the system upgrade). Steps, in order:
      - return nil if `u.inUse()`;
      - return nil if `LastSystemUpgrade` is less than 24 h old, or `LastSystemAttempt` is less than 6 h old and newer than `LastSystemUpgrade`;
      - set `LastSystemAttempt = now`;

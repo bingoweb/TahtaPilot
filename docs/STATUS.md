@@ -108,6 +108,7 @@
 - [ ] **D45** — Server: orphan upload parts are removed at start-up.
 - [ ] **D48** — Phone: an intent reported as failed is never sent again.
 - [ ] **D49** — Updater: a failed install that touched the package marks the release failed and rolls back.
+- [ ] **D58** — Updater: TahtaPilot releases install at once again, even during a lesson (user confirmed ADR 0012).
 - [ ] **D57** — Updater: silent, fully automatic Pardus system updates whenever the board is not under phone control; never reboots (ADR 0013).
 - [ ] **D50** — Server: the board online window follows `TP_POLL_HOLD`.
 - [ ] **2.5** — Phone Send: "Dosya gönder", "Web adresi gönder", "Fotoğraf çek" (skip its Design line).
@@ -188,9 +189,11 @@
 
 ## Günlük
 
+### 2026-10-31 — User decision: releases install at once, even during a lesson
+- Answer to the ADR 0012 / D53 conflict: "Ders sırasında da olsa hemen kurulsun." ADR 0012 stands; D58 removes the release deferral of D53. The in-use state stays for dependency and Pardus system updates (D56, ADR 0013 / D57).
 ### 2026-10-31 — Claude: ADR 0013 and D57 — automatic Pardus system updates
 - User decision: Pardus updates install silently and fully automatically; timing "whenever the board is idle" (not under phone control). ADR 0013 written, AGENTS.md §6.12 exception extended, D57 queued after D49 (needs its dpkg allowlist, D55's eight checks and D56's in-use state).
-- Found while writing it: ADR 0012 (2026-10-30) says app releases install at once with no busy check, but D53/D56 (Claude, 2026-10-31) defer them while a phone holds control. Asked the user; until answered D53/D56 stay as built.
+- Found while writing it: ADR 0012 (2026-10-30) says app releases install at once with no busy check, but D53/D56 (Claude, 2026-10-31) defer them while a phone holds control. Asked the user (answer: install at once → D58).
 ### 2026-10-31 — D56: defer dependency upgrades and restore in-use status after restart
 - Tests: red/green upgrade skip during deferred-in-use and retained up-to-date upgrade; 10 snapshot JSON cases, board/update Go race (-count=1), Linux vet and full gate `Hepsi geçti.`
 - Self-review cosmetics: no layout, visual or animation changes.
@@ -255,7 +258,7 @@
 - End-to-end check in the container with the real server and daemon binaries (open enrollment, poll hold 5 s, fake shell sending `hello`): the board enrolled, the self-test ran and the report was stored in `board_reports` (version, server, shell, Office passed; media failed only because the container has no GStreamer). Delivery works.
 - Gaps for testing from home: delivery gives up after 10 attempts; no way to repeat a test without a release; the report is only in the database → D54 (Monday-critical). The stage itself never opens content in the self-test → D55 (after D42).
 ### 2026-10-31 — Audit 2026-10-31-14 (Claude): Monday field test coverage, D51–D52
-- Checked what Monday's real-board test needs against the cards and the self-test. Missing: the clock difference and vault readability in the automatic report (D51), and any measurement for Kapı 1 ack time/breaks/time to control (D52, server journal, nothing asked of the teacher). D53: every code commit is a release and installs within 2 minutes, restarting the stage mid-lesson — updates now wait while a phone holds control.
+- Checked what Monday's real-board test needs against the cards and the self-test. Missing: the clock difference and vault readability in the automatic report (D51), and any measurement for Kapı 1 ack time/breaks/time to control (D52, server journal, nothing asked of the teacher). D53: every code commit is a release and installs within 2 minutes, restarting the stage mid-lesson — updates now wait while a phone holds control (reverted for app releases by D58, user decision).
 - Queue reordered for Monday: D46, D51, D52, D53, D39 (stale QR on reopen would fail a scan), D41, D43, D47, D42 first; content/update fixes after. One "Monday field test" entry in the user queue lists the whole run.
 ### 2026-10-31 — Audit 2026-10-31-13 (Claude, core-first pass): D46–D50
 - Read from the core outward: protocol (Go/TS parsers), reducer, engine, ledger, patches; reqsign, board auth, replay cache, lease, queue, poll, controller hub, pairing, invite, forget; daemon, IPC, long-poll, link, endpoints, session policy; Rust IPC/vault; the updater; the phone link.
