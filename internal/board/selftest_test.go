@@ -26,7 +26,14 @@ func selftestFixture(t *testing.T) (*selftestRunner, *[]selftestReport) {
 	}
 	buildPath := filepath.Join(dir, "build.json")
 	writeSelftestBuild(t, buildPath, "0.023")
+	for _, name := range []string{"ornek-h264.mp4", "ornek.mp3"} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(name), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
 	var reports []selftestReport
+	stageResult := make(chan Frame, 1)
+	pages, ready := 2, true
 	r := &selftestRunner{
 		stateDir: dir, buildPath: buildPath, fixturesDir: dir, expectedVersion: "0.023",
 		vaultDir:   filepath.Join(dir, "vault"),
@@ -34,8 +41,19 @@ func selftestFixture(t *testing.T) (*selftestRunner, *[]selftestReport) {
 		now:        func() time.Time { return time.Unix(1793394000, 0) },
 		waitServer: func(context.Context, time.Duration) bool { return true },
 		waitShell:  func(context.Context, string, time.Duration) bool { return true },
-		convert:    func(context.Context, string, string) (int, error) { return 1, nil },
-		media:      func(context.Context, string) error { return nil },
+		convert: func(_ context.Context, _ string, output string) (int, error) {
+			return 1, os.WriteFile(filepath.Join(output, "ornek.pdf"), []byte("%PDF-1.7 fixture"), 0o600)
+		},
+		media:        func(context.Context, string) error { return nil },
+		stageResult:  stageResult,
+		stageTimeout: time.Second,
+		sendStage: func(frame Frame) error {
+			if frame.T != "selftest-stage" {
+				t.Fatalf("unexpected stage request: %+v", frame)
+			}
+			stageResult <- Frame{T: "selftest-stage-result", PdfPages: &pages, Video: &ready, Audio: &ready}
+			return nil
+		},
 		report: func(_ context.Context, body selftestReport) error {
 			reports = append(reports, body)
 			return nil
@@ -56,6 +74,73 @@ func writeSelftestBuild(t *testing.T, path, version string) {
 	}
 }
 
+func TestSelftestStageChecksShellAndCleansVault(t *testing.T) {
+	r, reports := selftestFixture(t)
+	called := false
+	response := r.sendStage
+	r.sendStage = func(frame Frame) error {
+		called = true
+		if frame.T != "selftest-stage" {
+			t.Fatalf("wrong frame: %+v", frame)
+		}
+		for path, contents := range map[string]string{
+			"selftestpdf00000000000.pdf": "%PDF-1.7 fixture",
+			"selftestvideo000000000.mp4": "ornek-h264.mp4",
+			"selftestaudio000000000.mp3": "ornek.mp3",
+		} {
+			data, err := os.ReadFile(filepath.Join(r.vaultDir, path))
+			if err != nil || string(data) != contents {
+				t.Fatalf("stage vault %s = %q, %v", path, data, err)
+			}
+			info, err := os.Stat(filepath.Join(r.vaultDir, path))
+			if err != nil || (runtime.GOOS != "windows" && info.Mode().Perm() != 0o644) {
+				t.Fatalf("stage vault mode %s: %v, %v", path, info, err)
+			}
+		}
+		return response(frame)
+	}
+	if _, err := r.run(context.Background()); err != nil || !called {
+		t.Fatalf("stage did not run: called=%t err=%v", called, err)
+	}
+	check := (*reports)[0].Checks[7]
+	if check.Name != "stage" || check.State != "passed" ||
+		check.Detail != "pdf 2 pages, video ok, audio ok" {
+		t.Fatalf("stage check: %+v", check)
+	}
+	for _, path := range []string{
+		"selftestpdf00000000000.pdf", "selftestvideo000000000.mp4", "selftestaudio000000000.mp3",
+	} {
+		if _, err := os.Stat(filepath.Join(r.vaultDir, path)); !os.IsNotExist(err) {
+			t.Fatalf("temporary stage file not removed: %s, %v", path, err)
+		}
+	}
+}
+
+func TestSelftestStageTimeoutFailsAndCleansVault(t *testing.T) {
+	r, reports := selftestFixture(t)
+	r.sendStage = func(frame Frame) error {
+		if frame.T != "selftest-stage" {
+			t.Fatalf("wrong frame: %+v", frame)
+		}
+		return nil
+	}
+	r.stageTimeout = 5 * time.Millisecond
+	if _, err := r.run(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	check := (*reports)[0].Checks[7]
+	if check.State != "failed" || check.Detail != "no answer from the stage" {
+		t.Fatalf("stage timeout: %+v", check)
+	}
+	for _, path := range []string{
+		"selftestpdf00000000000.pdf", "selftestvideo000000000.mp4", "selftestaudio000000000.mp3",
+	} {
+		if _, err := os.Stat(filepath.Join(r.vaultDir, path)); !os.IsNotExist(err) {
+			t.Fatalf("stage timeout kept file %s: %v", path, err)
+		}
+	}
+}
+
 func TestSelftestRunsOncePerVersion(t *testing.T) {
 	r, reports := selftestFixture(t)
 	ran, err := r.run(context.Background())
@@ -63,10 +148,10 @@ func TestSelftestRunsOncePerVersion(t *testing.T) {
 		t.Fatalf("first run: ran=%t err=%v reports=%d", ran, err, len(*reports))
 	}
 	if got := (*reports)[0]; got.Version != "0.023" || got.Commit != selftestCommit ||
-		got.At != 1793394000 || len(got.Checks) != 7 {
+		got.At != 1793394000 || len(got.Checks) != 8 {
 		t.Fatalf("wrong report: %+v", got)
 	}
-	names := []string{"version", "server", "clock", "shell", "office", "media", "vault"}
+	names := []string{"version", "server", "clock", "shell", "office", "media", "vault", "stage"}
 	for i, check := range (*reports)[0].Checks {
 		if check.Name != names[i] || check.State != "passed" || len(check.Detail) > 120 {
 			t.Fatalf("unexpected check %d: %+v", i, check)

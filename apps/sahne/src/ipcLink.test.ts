@@ -13,6 +13,11 @@ const saved: BoardState = {
 const intent = { v: 1, kind: 'intent', id: 'abcdefghijklmnop', baseRev: 0, type: 'scene.idle', args: {} }
 
 describe('ipcLink', () => {
+  it('accepts only the exact stage self-test notification', () => {
+    expect(parseInbound('{"t":"selftest-stage"}')).toEqual({ t: 'selftest-stage' })
+    expect(parseInbound('{"t":"selftest-stage","extra":true}')).toBeNull()
+  })
+
   it('builds hello, out and persist frames', () => {
     expect(helloFrame()).toBe('{"t":"hello","shellVersion":"0.0.0-dev"}')
     expect(outFrame({ v: 1, kind: 'ack', id: 'abcdefghijklmnop', ok: true, rev: 1 }))

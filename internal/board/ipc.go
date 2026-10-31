@@ -48,6 +48,9 @@ type Frame struct {
 	ExpiresAt    int64           `json:"expiresAt,omitempty"`    // invite
 	Paired       *bool           `json:"paired,omitempty"`       // welcome
 	ClockOffset  *int64          `json:"clockOffsetMs,omitempty"`
+	PdfPages     *int            `json:"pdfPages,omitempty"`
+	Video        *bool           `json:"video,omitempty"`
+	Audio        *bool           `json:"audio,omitempty"`
 }
 
 // PeerPolicy decides whether the process on the other end of the socket may
@@ -72,13 +75,14 @@ type ShellHandler interface {
 
 // IPCServer accepts a single Sahne shell connection at a time.
 type IPCServer struct {
-	Path      string
-	Policy    PeerPolicy
-	BoardName string
-	StateDir  string // holds SnapshotFile; "" disables snapshots
-	Handler   ShellHandler
-	Log       *slog.Logger
-	OnHello   func(string) // records a validated local shell's version for selftest
+	Path             string
+	Policy           PeerPolicy
+	BoardName        string
+	StateDir         string // holds SnapshotFile; "" disables snapshots
+	Handler          ShellHandler
+	Log              *slog.Logger
+	OnHello          func(string) // records a validated local shell's version for selftest
+	OnSelftestResult func(Frame)
 
 	mu            sync.Mutex
 	conn          net.Conn
@@ -346,6 +350,11 @@ func (s *IPCServer) handle(ctx context.Context, c net.Conn) {
 			continue
 		case "persist":
 			s.persist(f.Snapshot)
+			continue
+		case "selftest-stage-result":
+			if s.OnSelftestResult != nil {
+				s.OnSelftestResult(f)
+			}
 			continue
 		}
 		if s.Handler != nil {

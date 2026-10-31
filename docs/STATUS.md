@@ -101,7 +101,7 @@
 - [x] **D43** — Both successful phone approval paths write `tp.paired` before the ready screen; focused red/green assertion, Kumanda 35 tests, TypeScript and full gate passed. **[~] Real phone reload and visual review pending (Claude / Monday field test).**
 - [x] **D47** — Stage rejects an unanswered pairing approval after five minutes using a per-pairing timeout, with cleanup on replacement or dismissal; red/green QR model test, Sahne 35 tests, TypeScript and full gate passed. **[~] Visual review (Claude) and real ETAP 23 timeout test pending (Monday field test).**
 - [x] **D42** — Board signs the same method and path only in distinct Unix seconds; all eight signing sites use a context-cancellable wait. P-19 fixture clocks advance with server time; red/green tests, board Go race, Linux vet and full gate passed. **[~] Real ETAP 23 retry/pairing verification pending (Monday field test).**
-- [ ] **D55** — Board + stage: the self-test opens a PDF, a video and an audio file in the real stage (remote content check).
+- [x] **D55** — Self-test probes PDF pages, silent video and audio readiness in the stage via an IPC round-trip; atomically writes temporary vault fixtures and removes them after success or timeout. Board/server Go race, Linux vet, Sahne 40 tests, TypeScript and full gate passed. **[~] Actual ETAP 23 playback verification pending.**
 - [ ] **D44** — Board: a timed-out LibreOffice is killed with its whole process group.
 - [ ] **D38** — Stage: controller intents run strictly in arrival order (the `content.open` vault check no longer lets later intents overtake it).
 - [ ] **D40** — Stage: an autoplay refusal pauses instead of showing "file cannot be opened".
@@ -120,6 +120,8 @@
 - ⛔ **Kapı 1** — first school delivery (connection + content sending); the next phase does not start without the user's approval.
 
 ## Kullanıcı kuyruğu (ajan yapamaz; ajan hazırlar ve hatırlatır)
+
+- [~] **D55 stage media probe field** — On the actual ETAP 23 board, Claude checks the remote self-test report's eighth `stage` result (PDF page count, video and audio readiness), verifies the scene remains unchanged and confirms the temporary vault files were removed.
 
 - [ ] **Monday field test (2 Nov 2026)** — Goal (user, 2026-10-31): install once, leave the board on, then update and test it from home. Also check on the board: no automatic shutdown or sleep, and the teacher session logs in by itself after a restart (the stage runs only in a logged-in session). Before it, the agent finishes the queue head D46, D51, D52, D53, D54, D56, D39, D41, D43, D47, D42 (all needed for a clean pairing test); during the test nobody commits code (every code commit is a release); Claude checks that the latest release contains them and that the server has updated itself. On the board: install the latest package (no other step). The self-test reports by itself (version, server, clock, shell, Office, media, vault). Then the user: scan the QR, approve on the board, control attention and timer from the phone for a lesson, lock and unlock the phone once, restart the board once (the phone must reconnect without a QR), look at the timer and attention screen from the back of the room (4 m). Afterwards Claude reads the report and the server journal `field` lines (ack p95, breaks, time to control) and writes the result here. Covers 1.7b, 1.10b, 1.12 (4 m), 1.19 and the measurable parts of Kapı 1 (1, 2, 5); content sending (Kapı 2) waits for 2.5.
 
@@ -193,6 +195,15 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-10-31 — D55: verify stage PDF, video and audio through the self-test
+- Tests: red/green Go stage response/timeout and vault cleanup, server report, Stage media/error/20-second timeout/missing entry and strict IPC tests; board/server Go race, Linux vet, Sahne 40 tests, TypeScript and full gate `Hepsi geçti.`
+- Self-review cosmetics: no new UI, overlays, audio playback, animations or visible scene changes.
+- Self-review usability: the existing self-test reports actual WebKit PDF pages and detached media readiness without interrupting the lesson.
+- Self-review Turkish: no user-facing strings changed.
+- Self-review correctness/security: a trusted shell returns the IPC result; files are atomically written with 0644 and removed on success/timeout; 60-second daemon and 20-second media limits apply.
+- Verification: Windows file permissions are not POSIX-readable, so 0644 assertions run on POSIX; physical ETAP 23 playback and cleanup remain [~].
+- Filled gaps: none.
 
 ### 2026-10-31 — D42: unique signature seconds for each board request path
 - Tests: new red/green `signTime` tests for matching/different paths and cancellation; both P-19 clock tests, board Go race, Linux vet and full gate `Hepsi geçti.`

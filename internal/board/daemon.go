@@ -130,6 +130,7 @@ func (d *Daemon) Run(parent context.Context) (runErr error) {
 	carrierReady := make(chan struct{})
 	var reportCarrier *LongPoll
 	var serverOnce, shellOnce sync.Once
+	stageResponses := make(chan Frame, 1)
 
 	policy := PeerPolicy(ActiveSessionPolicy{}.Check)
 	if d.Cfg.Dev {
@@ -144,6 +145,12 @@ func (d *Daemon) Run(parent context.Context) (runErr error) {
 		Log:       d.Log,
 		Handler:   l,
 		ready:     make(chan struct{}),
+		OnSelftestResult: func(f Frame) {
+			select {
+			case stageResponses <- f:
+			default:
+			}
+		},
 		OnHello: func(shellVersion string) {
 			if shellVersion == version.Version {
 				shellOnce.Do(func() { close(shellReady) })
@@ -184,8 +191,10 @@ func (d *Daemon) Run(parent context.Context) (runErr error) {
 			}
 			return waitSelftestSignal(ctx, shellReady, limit)
 		},
-		convert: convertToPDF,
-		media:   checkSelftestMedia,
+		convert:     convertToPDF,
+		media:       checkSelftestMedia,
+		sendStage:   ipc.Send,
+		stageResult: stageResponses,
 		report: func(ctx context.Context, report selftestReport) error {
 			select {
 			case <-ctx.Done():

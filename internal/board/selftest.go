@@ -44,6 +44,9 @@ type selftestRunner struct {
 	waitShell       func(context.Context, string, time.Duration) bool
 	convert         func(context.Context, string, string) (int, error)
 	media           func(context.Context, string) error
+	sendStage       func(Frame) error
+	stageResult     <-chan Frame
+	stageTimeout    time.Duration
 	report          func(context.Context, selftestReport) error
 	sleep           func(context.Context, time.Duration) bool
 }
@@ -142,10 +145,14 @@ func (r *selftestRunner) runWithForce(ctx context.Context, force bool) (bool, er
 	tmp, tempErr := os.MkdirTemp("", "tahtapilot-selftest-*")
 	officePages := 0
 	var officeErr error
+	var pdfData []byte
 	if tempErr != nil {
 		officeErr = tempErr
 	} else {
 		officePages, officeErr = r.convert(ctx, filepath.Join(r.fixturesDir, "ornek.docx"), tmp)
+		if officeErr == nil {
+			pdfData, _ = os.ReadFile(filepath.Join(tmp, "ornek.pdf"))
+		}
 		_ = os.RemoveAll(tmp)
 	}
 	officeOK := officeErr == nil && officePages > 0
@@ -197,6 +204,66 @@ func (r *selftestRunner) runWithForce(ctx context.Context, force bool) (bool, er
 		vaultDetail = "readable by the session"
 	}
 	add("vault", vaultOK, vaultDetail)
+
+	stageDetail := "no answer from the stage"
+	stageOK := false
+	stageFiles := []struct {
+		name string
+		data []byte
+	}{
+		{"selftestpdf00000000000.pdf", pdfData},
+		{"selftestvideo000000000.mp4", nil},
+		{"selftestaudio000000000.mp3", nil},
+	}
+	stageFiles[1].data, _ = os.ReadFile(filepath.Join(r.fixturesDir, "ornek-h264.mp4"))
+	stageFiles[2].data, _ = os.ReadFile(filepath.Join(r.fixturesDir, "ornek.mp3"))
+	prepared := vaultOK
+	for _, file := range stageFiles {
+		if !prepared || len(file.data) == 0 {
+			prepared = false
+			break
+		}
+		if err := identity.WriteFileAtomic(filepath.Join(r.vaultDir, file.name), file.data, 0o644); err != nil {
+			prepared = false
+			break
+		}
+	}
+	if prepared && r.sendStage != nil && r.stageResult != nil {
+		// Discard any response to a prior timed-out self-test before sending a new request.
+		select {
+		case <-r.stageResult:
+		default:
+		}
+		if err := r.sendStage(Frame{T: "selftest-stage"}); err == nil {
+			limit := r.stageTimeout
+			if limit <= 0 || limit > 60*time.Second {
+				limit = 60 * time.Second
+			}
+			timer := time.NewTimer(limit)
+			select {
+			case frame := <-r.stageResult:
+				if frame.T == "selftest-stage-result" && frame.PdfPages != nil &&
+					frame.Video != nil && frame.Audio != nil {
+					stageOK = *frame.PdfPages > 0 && *frame.Video && *frame.Audio
+					video, audio := "failed", "failed"
+					if *frame.Video {
+						video = "ok"
+					}
+					if *frame.Audio {
+						audio = "ok"
+					}
+					stageDetail = fmt.Sprintf("pdf %d pages, video %s, audio %s", *frame.PdfPages, video, audio)
+				}
+			case <-ctx.Done():
+			case <-timer.C:
+			}
+			timer.Stop()
+		}
+	}
+	for _, file := range stageFiles {
+		_ = os.Remove(filepath.Join(r.vaultDir, file.name))
+	}
+	add("stage", stageOK, stageDetail)
 
 	for attempt := 0; ; attempt++ {
 		if ctx.Err() != nil {

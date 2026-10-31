@@ -1,15 +1,21 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-10-31T03:32:04Z",
-  "scope": "D42: Go mutex-protected per-path signing times and context-cancellable waits",
+  "verifiedAtUtc": "2026-10-31T04:08:35Z",
+  "scope": "D55: atomic temporary stage fixtures, IPC reply timeout and HTML media readiness",
   "libraries": [
     {
       "libraryId": "/golang/go",
-      "verified": "2026-10-31 D42: Context7 checked Go time.NewTimer and select with context.Done for a cancellable wait, time.Timer.Stop and context timeout semantics. Sources: https://github.com/golang/go/blob/master/src/context/x_test.go and https://github.com/golang/go/blob/master/src/time/sleep.go"
+      "verified": "2026-10-31 D55: Context7 checked Go atomic file publication with fsync and rename, and timer cancellation with context.Done. Sources: https://github.com/golang/go/blob/master/src/os/file_posix.go and https://github.com/golang/go/blob/master/src/context/x_test.go"
+    },
+    {
+      "libraryId": "/mdn/content",
+      "verified": "2026-10-31 D55: Context7 checked HTMLMediaElement canplay, preload=auto and clearing src followed by load() to stop downloads. Sources: https://github.com/mdn/content/blob/main/files/en-us/web/api/htmlmediaelement/canplay_event/index.md and https://github.com/mdn/content/blob/main/files/en-us/web/media/guides/audio_and_video_delivery/index.md"
     }
   ],
   "vendorSources": [
-    "2026-10-31 D42: Go context.Done and time.NewTimer pattern https://github.com/golang/go/blob/master/src/context/x_test.go",
-    "2026-10-31 D42: Go time.Timer.Stop behavior https://github.com/golang/go/blob/master/src/time/sleep.go"
+    "2026-10-31 D55: Go atomic file sync and rename https://github.com/golang/go/blob/master/src/os/file_posix.go",
+    "2026-10-31 D55: Go timer with context cancellation https://github.com/golang/go/blob/master/src/context/x_test.go",
+    "2026-10-31 D55: HTMLMediaElement readiness event https://github.com/mdn/content/blob/main/files/en-us/web/api/htmlmediaelement/canplay_event/index.md",
+    "2026-10-31 D55: Stop HTML media download by clearing source and loading https://github.com/mdn/content/blob/main/files/en-us/web/media/guides/audio_and_video_delivery/index.md"
   ]
 }

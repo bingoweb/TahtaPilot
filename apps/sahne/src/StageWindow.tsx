@@ -1,7 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { emit, emitTo, listen } from '@tauri-apps/api/event'
 import { getCurrentWindow } from '@tauri-apps/api/window'
-import { invoke } from '@tauri-apps/api/core'
+import { convertFileSrc, invoke } from '@tauri-apps/api/core'
 import { SceneEngine } from '@tahtapilot/core'
 import { Icon } from '@tahtapilot/assets/react'
 import { newIntentId, type BoardState, type IntentType } from '@tahtapilot/protocol'
@@ -16,6 +16,8 @@ import { nextRefreshLabel, qrVisible, APPROVAL_TIMEOUT_MS, QR_ANSWER_TIMEOUT_MS,
 import { applyStageWindow } from './windowBehavior.ts'
 import { ContentStage, type VaultEntry } from './content/ContentStage.tsx'
 import { needsInput } from './content/contentModel.ts'
+import { createPdfBackend } from './content/pdfDoc.ts'
+import { runStageSelfTest } from './content/selfTestProbe.ts'
 
 const PdfSpike = __ETAP_SPIKE__ ? lazy(() => import('./dev/PdfSpike.tsx')) : null
 const FieldStage = __FIELD_TESTS__ ? lazy(() => import('./dev/FieldStage.tsx')) : null
@@ -185,6 +187,35 @@ export function StageWindow({ theme }: { theme: ThemePack }) {
     const unIn = listen<string>(EVT_IPC_IN, (e) => {
       const frame = parseInbound(e.payload)
       if (!frame) return
+      if (frame.t === 'selftest-stage') {
+        void runStageSelfTest(
+          async (materialId) => {
+            const entry = await invoke<VaultEntry | null>('vault_lookup', { materialId })
+            return entry ? { ...entry, path: convertFileSrc(entry.path) } : null
+          },
+          (kind) => document.createElement(kind),
+          async (url) => {
+            const backend = createPdfBackend()
+            try {
+              const response = await fetch(url)
+              if (!response.ok) throw new Error('stage selftest pdf fetch failed')
+              const doc = await backend.open(new Uint8Array(await response.arrayBuffer()))
+              try {
+                return doc.total
+              } finally {
+                await doc.destroy()
+              }
+            } finally {
+              backend.destroy()
+            }
+          },
+        ).then((result) => {
+          sendToDaemon(JSON.stringify({ t: 'selftest-stage-result', ...result }))
+        }).catch(() => {
+          sendToDaemon(JSON.stringify({ t: 'selftest-stage-result', pdfPages: 0, video: false, audio: false }))
+        })
+        return
+      }
       if (frame.t === 'sync') {
         sendToDaemon(outFrame(engine.snapshot()))
         return

@@ -47,6 +47,7 @@ export type Inbound =
   | { t: 'invite'; url: string; expiresAt: number }
   | { t: 'invite-error' }
   | { t: 'forget-error' }
+  | { t: 'selftest-stage' }
   | { t: 'sync' }
   | { t: 'intent'; origin: 'controller' | 'system'; env: IntentEnvelope }
 
@@ -177,6 +178,9 @@ export function parseInbound(line: string): Inbound | null {
   }
   if (raw.t === 'forget-error') {
     return onlyKeys(raw, ['t']) ? { t: 'forget-error' } : null
+  }
+  if (raw.t === 'selftest-stage') {
+    return onlyKeys(raw, ['t']) ? { t: 'selftest-stage' } : null
   }
   if (raw.t === 'sync') {
     return onlyKeys(raw, ['t']) ? { t: 'sync' } : null

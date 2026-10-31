@@ -33,7 +33,8 @@ func TestBoardReportAcceptsClockAndVaultButRejectsOther(t *testing.T) {
 	report := validReport()
 	report.Checks = append(report.Checks,
 		boardCheck{Name: "clock", State: "passed", Detail: "+1500 ms"},
-		boardCheck{Name: "vault", State: "passed", Detail: "readable by the session"})
+		boardCheck{Name: "vault", State: "passed", Detail: "readable by the session"},
+		boardCheck{Name: "stage", State: "passed", Detail: "pdf 2 pages, video ok, audio ok"})
 	if !validBoardReport(report) {
 		t.Fatal("clock and vault must be supported check names")
 	}
