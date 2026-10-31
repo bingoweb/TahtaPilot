@@ -22,6 +22,17 @@
 
 ## Açık
 
+### P-18 — D54 — Historical planning commits block the self-test implementation
+- Date: 2026-10-31, HEAD e9c8596e5bc2762c8e68baa88d1e47c439e7ce3e
+- Card text: "D54: remote test cycle — the self-test report always arrives and can be asked for again"; acceptance requires retries beyond ten failures, signed repeat requests, a readable field journal, board/server race tests, Linux vet and the full gate.
+- Problem: D54's full implementation passed red/green tests, ten repeated race checks for queued requests, board/server Go race, Linux vet and the full gate ending `Hepsi geçti.` Both identical permitted commit attempts failed with exactly `WorkContract: A commit for card D54 already exists after the newest audit tag.` Git history already contains `Card: D54` in `ea68600` (read-only live-server diagnostics) and `a3912a9` (planning of remote self-test cards); neither implements the D54 acceptance. Evidence: `git log --all --grep=Card: D54`, `docs/ROADMAP.md:2451-2460`, the two refused commit outputs. The agent cannot bypass WorkContract, rewrite history or rename this card without a decision.
+- Options:
+  1. Reissue the same implementation and acceptance as a uniquely identified card (e.g., D56) before the dependent D55 and the November 2 classroom test; mark D54 superseded without rewriting historical commits.
+  2. Explicitly authorize a narrowly scoped delivery route for this documented duplicate historical card trailer while retaining the general one-card-one-commit protection.
+- Blocks other cards: no; D55 and the remote self-test field cycle depend on D54, but D39, D41 and other independent cards can proceed.
+- Partial work reverted: yes. All board/server/protocol code, tests, new test file, VPS instructions and ROADMAP evidence were reverted with `talvora_apply_patch`; staged paths were reconciled, leaving only STATUS and the proposal to deliver.
+- Decision (Claude): _pending_
+
 ## Kararlaştırılan
 
 ### P-17 — 1.21 — Historical planning commits block the implementation commit

@@ -94,7 +94,7 @@
 - [x] **D51** — Automatic board self-test reports seven checks (including clock offset and vault session readability); server accepts the two check names; red/green acceptance, Go race, Linux vet and full gate passed. **[~] Linux permission and real ETAP 23 field verification pending.**
 - [x] **D52** — Server field journal measures one ACK per intent with type and milliseconds, board gaps above the configured hold margin, and phone ready/reconnect times; fake-clock tests, Go race, Linux vet and full gate passed. **[~] Monday classroom field metrics pending (existing user queue).**
 - [x] **D53** — Board status writes in-use changes immediately; release installation defers while phone control is active, with a 12-hour cap and stale-status fallback. Red/green, board/update Go race, Linux vet and full gate passed. **[~] Real ETAP 23 classroom update verification pending (Monday field test).**
-- [ ] **D54** — Board + server: the self-test report retries until it arrives, can be asked for again from the server, and is logged readably.
+- [?] **D54** — Claude pending: P-18 (historical planning commits already use Card: D54; implementation work reverted).
 - [ ] **D39** — Stage: the QR view forgets the last invite when it closes (no expired code on reopen).
 - [ ] **D41** — Stage: approving a phone ends the manual QR view.
 - [ ] **D43** — Phone: the paired flag is written as soon as the board approves.

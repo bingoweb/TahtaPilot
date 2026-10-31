@@ -1,17 +1,15 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-10-30T23:15:09Z",
-  "scope": "D53: Go mutex, buffered signal, JSON status and RFC3339 update deferral timestamps",
+  "verifiedAtUtc": "2026-10-31T02:05:36Z",
+  "scope": "P-18: proposal only, verified Git commit-message search for D54 historical trailer collision",
   "libraries": [
     {
-      "libraryId": "/golang/go",
-      "verified": "2026-10-31 D53: Context7 checked sync.Mutex, non-blocking select, encoding/json tags and time RFC3339/Time.Sub. Source: https://github.com/golang/go/blob/master/doc/go_spec.html"
+      "libraryId": "/git/htmldocs",
+      "verified": "2026-10-31 P-18: Context7 confirmed git log --grep searches commit messages and Git's trailer formatting. Source: https://github.com/git/htmldocs/blob/gh-pages/git-rev-list.html"
     }
   ],
   "vendorSources": [
-    "2026-10-31 D53: Go mutex locking https://github.com/golang/go/blob/master/src/sync/mutex.go",
-    "2026-10-31 D53: Buffered channel and select default https://github.com/golang/go/blob/master/doc/go_spec.html",
-    "2026-10-31 D53: RFC3339 formatting and parsing https://github.com/golang/go/blob/master/src/time/format_rfc3339.go",
-    "2026-10-31 D53: Go JSON struct tags https://github.com/golang/go/blob/master/src/encoding/json/encode.go"
+    "2026-10-31 P-18: Git --grep commit limiting documented in https://github.com/git/htmldocs/blob/gh-pages/git-rev-list.html",
+    "2026-10-31 P-18: Git trailer formatting documented in https://github.com/git/htmldocs/blob/gh-pages/pretty-formats.adoc"
   ]
 }
