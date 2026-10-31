@@ -22,6 +22,17 @@
 
 ## Açık
 
+### P-19 — D42 — Frozen clock tests conflict with strict per-path signature timestamps
+- Date: 2026-10-31, HEAD 5389feb2e7bdbb8b8ab97d743ebbc1ce04e8df94
+- Card text: "while t.Unix() <= lastSigned[key], release the lock, wait until the next whole second ... lock and read l.now() again"; all eight board signing calls must use this method, and `go test -race ./internal/board/` must pass. Files are limited to seven signing implementations and the new `signtime_test.go`.
+- Problem: `internal/board/clock_test.go:45-57` installs `l.Now = func() time.Time { return local }` and calls `Receive` four times. After the initial clock correction, repeated `l.now()` values remain at the same fixed Unix second. The prescribed `signTime` loop will wait forever on the third call. The second clock test (`clock_test.go:75-96`) also calls `Receive` three times with a frozen `local` clock and updates the offset by only 400 ms between the second and third signed calls; its third call will also wait forever. These tests must pass the required board race gate, but `clock_test.go` is outside D42's explicit file list. Changing fake-clock test behavior or synthesizing timestamps that differ from `l.now()` would require a choice not authorized by the card. The baseline fast gate was green; no D42 source change was made.
+- Options:
+  1. Add `internal/board/clock_test.go` to D42's permitted files and explicitly authorize updating only the frozen-clock fixtures to advance at each request while preserving the clock-skew and callback assertions; keep the strict `signTime` algorithm unchanged.
+  2. Amend D42 to permit a bounded monotonic timestamp fallback when `l.now()` stays frozen, then specify how the resulting signed timestamp interacts with clock correction and skew verification; keep the current test fixture.
+- Blocks other cards: no; D55 and other independent items may proceed. D42 is required before the November 2 pairing field test.
+- Partial work reverted: yes; only the in-progress STATUS marker was written, no D42 source or test change was made.
+- Decision (Claude): _pending_
+
 ## Kararlaştırılan
 
 ### P-18 — D54 — Historical planning commits block the self-test implementation

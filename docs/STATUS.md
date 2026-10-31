@@ -100,7 +100,7 @@
 - [x] **D41** — Successful board pairing decisions end manual QR mode after sending the decision frame; focused red/green check, Sahne 34 tests, TypeScript and full gate passed. **[~] Visual verification pending (Claude); real ETAP 23 pairing check pending (Monday field test).**
 - [x] **D43** — Both successful phone approval paths write `tp.paired` before the ready screen; focused red/green assertion, Kumanda 35 tests, TypeScript and full gate passed. **[~] Real phone reload and visual review pending (Claude / Monday field test).**
 - [x] **D47** — Stage rejects an unanswered pairing approval after five minutes using a per-pairing timeout, with cleanup on replacement or dismissal; red/green QR model test, Sahne 35 tests, TypeScript and full gate passed. **[~] Visual review (Claude) and real ETAP 23 timeout test pending (Monday field test).**
-- [ ] **D42** — Board: never two signatures for the same path in one second (a retried download no longer fails as a replay).
+- [?] **D42** — Claude decision pending: P-19. Frozen-clock regression tests conflict with the literal per-path signature-time loop; no source code changed.
 - [ ] **D55** — Board + stage: the self-test opens a PDF, a video and an audio file in the real stage (remote content check).
 - [ ] **D44** — Board: a timed-out LibreOffice is killed with its whole process group.
 - [ ] **D38** — Stage: controller intents run strictly in arrival order (the `content.open` vault check no longer lets later intents overtake it).
@@ -196,6 +196,14 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-10-31 — P-19: D42 frozen-clock test contradiction
+- Baseline fast gate passed before selecting D42; no D42 code or tests were modified.
+- `internal/board/clock_test.go:45-57,85-95` uses frozen fake clocks for repeated signed Receive calls, conflicting with D42's strict per-path timestamp progression.
+- D42 marked [?] pending a test-fixture scope or timestamp-behavior decision from Claude; other cards can proceed.
+- Self-review cosmetics/usability/Turkish: no product UI or strings changed.
+- Self-review correctness/security: no signature implementation, replay cache or verification rule was weakened.
+- Filled gaps: none.
 
 ### 2026-10-31 — D47: expire unanswered approval cards after five minutes
 - Tests: red/green QR lifetime assertion (300000 ms), Sahne Vitest 35 tests, Sahne TypeScript and full gate `Hepsi geçti.`

@@ -1,15 +1,15 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-10-31T03:13:07Z",
-  "scope": "D47: React useEffect timeout scheduling and cleanup when pairing approval IDs change",
+  "verifiedAtUtc": "2026-10-31T03:18:20Z",
+  "scope": "P-19: D42 proposal only — Go context-cancellable timers and per-path clock gating",
   "libraries": [
     {
-      "libraryId": "/reactjs/react.dev",
-      "verified": "2026-10-31 D47: Context7 confirmed a React useEffect cleanup cancels the previous setTimeout before a dependency change or unmount. Source: https://github.com/reactjs/react.dev/blob/main/src/content/learn/synchronizing-with-effects.md"
+      "libraryId": "/golang/go",
+      "verified": "2026-10-31 P-19: Context7 checked Go time.NewTimer and select with context.Done for cancellable waiting, plus time.Timer.Stop behavior. Source: https://github.com/golang/go/blob/master/src/context/x_test.go"
     }
   ],
   "vendorSources": [
-    "2026-10-31 D47: React timeout cleanup when Effect dependencies change https://github.com/reactjs/react.dev/blob/main/src/content/learn/synchronizing-with-effects.md",
-    "2026-10-31 D47: React cancels timed notifications on effect cleanup https://github.com/reactjs/react.dev/blob/main/src/content/learn/separating-events-from-effects.md"
+    "2026-10-31 P-19: Go context.Done and time.NewTimer pattern https://github.com/golang/go/blob/master/src/context/x_test.go",
+    "2026-10-31 P-19: Go time.Timer.Stop behavior https://github.com/golang/go/blob/master/src/time/sleep.go"
   ]
 }
