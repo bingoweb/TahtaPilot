@@ -108,6 +108,7 @@
 - [ ] **D45** — Server: orphan upload parts are removed at start-up.
 - [ ] **D48** — Phone: an intent reported as failed is never sent again.
 - [ ] **D49** — Updater: a failed install that touched the package marks the release failed and rolls back.
+- [ ] **D57** — Updater: silent, fully automatic Pardus system updates whenever the board is not under phone control; never reboots (ADR 0013).
 - [ ] **D50** — Server: the board online window follows `TP_POLL_HOLD`.
 - [ ] **2.5** — Phone Send: "Dosya gönder", "Web adresi gönder", "Fotoğraf çek" (skip its Design line).
 - [C] **2.4v** — Claude: content scene look (2.4 Design line, DESIGN.md §7.8).
@@ -187,6 +188,9 @@
 
 ## Günlük
 
+### 2026-10-31 — Claude: ADR 0013 and D57 — automatic Pardus system updates
+- User decision: Pardus updates install silently and fully automatically; timing "whenever the board is idle" (not under phone control). ADR 0013 written, AGENTS.md §6.12 exception extended, D57 queued after D49 (needs its dpkg allowlist, D55's eight checks and D56's in-use state).
+- Found while writing it: ADR 0012 (2026-10-30) says app releases install at once with no busy check, but D53/D56 (Claude, 2026-10-31) defer them while a phone holds control. Asked the user; until answered D53/D56 stay as built.
 ### 2026-10-31 — D56: defer dependency upgrades and restore in-use status after restart
 - Tests: red/green upgrade skip during deferred-in-use and retained up-to-date upgrade; 10 snapshot JSON cases, board/update Go race (-count=1), Linux vet and full gate `Hepsi geçti.`
 - Self-review cosmetics: no layout, visual or animation changes.
