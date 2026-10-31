@@ -183,8 +183,10 @@ func (u *Updater) Round(parent context.Context) error {
 	installed = strings.TrimSpace(installed)
 	state.InstalledVersion = installed
 	workErr := u.checkRelease(ctx, key, installed, &state)
-	if depsErr := u.upgradeDependencies(ctx, &state); depsErr != nil {
-		workErr = errors.Join(workErr, depsErr)
+	if state.LastResult != "deferred-in-use" {
+		if depsErr := u.upgradeDependencies(ctx, &state); depsErr != nil {
+			workErr = errors.Join(workErr, depsErr)
+		}
 	}
 	if err := u.saveState(state); err != nil {
 		return errors.Join(workErr, err)

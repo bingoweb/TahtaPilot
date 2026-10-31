@@ -95,7 +95,7 @@
 - [x] **D52** — Server field journal measures one ACK per intent with type and milliseconds, board gaps above the configured hold margin, and phone ready/reconnect times; fake-clock tests, Go race, Linux vet and full gate passed. **[~] Monday classroom field metrics pending (existing user queue).**
 - [x] **D53** — Board status writes in-use changes immediately; release installation defers while phone control is active, with a 12-hour cap and stale-status fallback. Red/green, board/update Go race, Linux vet and full gate passed. **[~] Real ETAP 23 classroom update verification pending (Monday field test).**
 - [x] **D54** — Board self-test delivery retries until success or cancellation; signed polls carry remote repeat requests with durable handled tokens; the server records readable field logs. Red/green, 10 repeated concurrency race checks, board/server Go race, Linux vet and full gate passed. **[~] Real ETAP 23 remote repeat and journal verification pending (Monday field test).**
-- [ ] **D56** — Updater + board: dependency upgrades also wait while in use; "in use" survives a daemon restart.
+- [x] **D56** — Dependency upgrades skip deferred-in-use rounds; daemon initializes in-use from a persisted controller object on restart. Red/green, board/update Go race, Linux vet and full gate passed. **[~] Real ETAP 23 lesson and restart verification pending (existing Monday field test).**
 - [ ] **D39** — Stage: the QR view forgets the last invite when it closes (no expired code on reopen).
 - [ ] **D41** — Stage: approving a phone ends the manual QR view.
 - [ ] **D43** — Phone: the paired flag is written as soon as the board approves.
@@ -186,6 +186,15 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-10-31 — D56: defer dependency upgrades and restore in-use status after restart
+- Tests: red/green upgrade skip during deferred-in-use and retained up-to-date upgrade; 10 snapshot JSON cases, board/update Go race (-count=1), Linux vet and full gate `Hepsi geçti.`
+- Self-review cosmetics: no layout, visual or animation changes.
+- Self-review usability: no dependency upgrade while a phone controls an active deferred release; daemon startup restores the saved controller state before status writes.
+- Self-review Turkish: no UI copy or theme strings changed.
+- Self-review correctness/security: only JSON object controllers mark in-use; null/missing/invalid data are ignored, original 12-hour cap and signed flow remain unchanged.
+- Field: real classroom ETAP 23 active phone lease across a daemon restart and dependency-upgrade guard remain [~] for Monday.
+- Filled gaps: none.
 
 ### 2026-10-31 — D54: reliable delivery, remote repeat and readable self-test results
 - Tests: red/green 13th-attempt delivery, cancellation, signed vs unsigned poll, higher/equal tokens, in-flight request serialization, file mtime, JSON journal; 10 concurrency race repetitions, board/server Go race (-count=1), Linux vet and full gate `Hepsi geçti.`

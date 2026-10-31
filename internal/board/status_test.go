@@ -75,6 +75,32 @@ func TestUseTrackerSignalsChangesOnly(t *testing.T) {
 	}
 }
 
+func TestInitialInUseRestoresControllerObject(t *testing.T) {
+	cases := []struct {
+		name     string
+		snapshot string
+		want     bool
+	}{
+		{name: "active controller", snapshot: `{"controller":{"name":"A","since":"2026-10-31T08:00:00Z"}}`, want: true},
+		{name: "empty controller object", snapshot: `{"controller":{}}`, want: true},
+		{name: "null controller", snapshot: `{"controller":null}`},
+		{name: "missing controller", snapshot: `{}`},
+		{name: "invalid JSON", snapshot: `{broken`},
+		{name: "controller array", snapshot: `{"controller":[]}`},
+		{name: "controller string", snapshot: `{"controller":"A"}`},
+		{name: "root array", snapshot: `[{"controller":{}}]`},
+		{name: "root null", snapshot: `null`},
+		{name: "missing snapshot"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := initialInUse([]byte(tc.snapshot)); got != tc.want {
+				t.Fatalf("initialInUse(%s) = %t, want %t", tc.snapshot, got, tc.want)
+			}
+		})
+	}
+}
+
 func TestStatusWritesImmediatelyOnUseChange(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "status.json")
 	u := &useTracker{changed: make(chan struct{}, 1)}

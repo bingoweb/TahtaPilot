@@ -16,6 +16,15 @@ import (
 const DaemonStatusPath = "/run/tahtapilot/status.json"
 const DaemonStatusInterval = 30 * time.Second
 
+func initialInUse(snapshot []byte) bool {
+	var state map[string]json.RawMessage
+	if json.Unmarshal(snapshot, &state) != nil || state == nil {
+		return false
+	}
+	var controller map[string]json.RawMessage
+	return json.Unmarshal(state["controller"], &controller) == nil && controller != nil
+}
+
 type useTracker struct {
 	mu      sync.Mutex
 	inUse   bool

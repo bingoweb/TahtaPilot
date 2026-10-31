@@ -276,6 +276,39 @@ func TestUpdaterDefersWhileBoardIsInUse(t *testing.T) {
 	}
 }
 
+func TestUpdaterSkipsDependencyUpgradeWhileReleaseDeferred(t *testing.T) {
+	f := newUpdateFixture(t)
+	writeInUseStatus(t, f, f.clock, true)
+	if err := f.round(); err != nil {
+		t.Fatal(err)
+	}
+	if got := f.state().LastResult; got != "deferred-in-use" {
+		t.Fatalf("last result = %q", got)
+	}
+	for _, call := range f.runner.calls {
+		if strings.Contains(call, "--only-upgrade") {
+			t.Fatalf("dependency upgrade ran during phone control: %q", call)
+		}
+	}
+}
+
+func TestUpdaterRunsDependencyUpgradeWhenUpToDate(t *testing.T) {
+	f := newUpdateFixture(t)
+	f.runner.installed = f.version
+	if err := f.round(); err != nil {
+		t.Fatal(err)
+	}
+	if got := f.state().LastResult; got != "up-to-date" {
+		t.Fatalf("last result = %q", got)
+	}
+	for _, call := range f.runner.calls {
+		if strings.Contains(call, "--only-upgrade") {
+			return
+		}
+	}
+	t.Fatalf("up-to-date round did not upgrade dependencies: %v", f.runner.calls)
+}
+
 func TestUpdaterInstallsWithStaleInUseStatus(t *testing.T) {
 	f := newUpdateFixture(t)
 	writeInUseStatus(t, f, f.clock.Add(-121*time.Second), true)

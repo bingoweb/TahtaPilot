@@ -1,17 +1,16 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-10-31T02:22:51Z",
-  "scope": "D54: Go signed poll self-test requests, filesystem modification timestamps, serialized delivery and JSON field logs",
+  "verifiedAtUtc": "2026-10-31T02:29:36Z",
+  "scope": "D56: Go JSON object/null decoding and snapshot file reading for daemon in-use state",
   "libraries": [
     {
       "libraryId": "/golang/go",
-      "verified": "2026-10-31 D54: Context7 checked os.Stat FileInfo.ModTime, mutex and nonblocking select, and slog JSONHandler with structured Info logging. Source: https://github.com/golang/go/blob/master/api/except.txt"
+      "verified": "2026-10-31 D56: Context7 checked encoding/json Unmarshal object/map and null behavior and os.ReadFile error behavior. Sources: https://github.com/golang/go/blob/master/src/encoding/json/decode.go and https://github.com/golang/go/blob/master/src/os/file.go"
     }
   ],
   "vendorSources": [
-    "2026-10-31 D54: Go os.Stat FileInfo.ModTime API https://github.com/golang/go/blob/master/api/except.txt",
-    "2026-10-31 D54: Go synchronized channels and select https://github.com/golang/go/blob/master/doc/go_spec.html",
-    "2026-10-31 D54: Go structured JSON slog handler https://github.com/golang/go/blob/master/api/go1.21.txt",
-    "2026-10-31 D54: Go atomic rename for state markers https://github.com/golang/go/blob/master/src/os/file_unix.go"
+    "2026-10-31 D56: Go JSON map and null decoding https://github.com/golang/go/blob/master/src/encoding/json/decode.go",
+    "2026-10-31 D56: Go raw JSON message validation https://github.com/golang/go/blob/master/src/encoding/json/stream.go",
+    "2026-10-31 D56: Go os.ReadFile failed-open semantics https://github.com/golang/go/blob/master/src/os/file.go"
   ]
 }
