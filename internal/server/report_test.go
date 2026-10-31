@@ -3,6 +3,7 @@ package server
 import (
 	"bytes"
 	"encoding/json"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -53,6 +54,41 @@ func TestBoardReportAcceptsClockAndVaultButRejectsOther(t *testing.T) {
 	}
 	if w := sendReport(t, s, id, board, *now, body); w.Code != http.StatusBadRequest {
 		t.Fatalf("unknown check name: %d %s", w.Code, w.Body.String())
+	}
+}
+
+func TestBoardReportWritesReadableFieldLog(t *testing.T) {
+	s, id, board, clock := authFixture(t)
+	var output bytes.Buffer
+	s.log = slog.New(slog.NewJSONHandler(&output, nil))
+	report := validReport()
+	report.Checks[2].State = "failed"
+	report.Checks[3].State = "failed"
+	raw, err := json.Marshal(report)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if w := sendReport(t, s, id, board, *clock, raw); w.Code != http.StatusNoContent {
+		t.Fatalf("report status = %d %s", w.Code, w.Body.String())
+	}
+	var lines []map[string]any
+	for _, line := range strings.Split(strings.TrimSpace(output.String()), "\n") {
+		if line == "" {
+			continue
+		}
+		var record map[string]any
+		if err := json.Unmarshal([]byte(line), &record); err != nil {
+			t.Fatal(err)
+		}
+		if record["msg"] == "field selftest" {
+			lines = append(lines, record)
+		}
+	}
+	if len(lines) != 1 || lines[0]["board"] != board[:8] || lines[0]["version"] != report.Version || lines[0]["failed"] != "shell,office" {
+		t.Fatalf("field selftest logs = %+v", lines)
+	}
+	if strings.Contains(output.String(), board) || strings.Contains(output.String(), report.Commit) {
+		t.Fatal("field log includes full board id or source commit")
 	}
 }
 

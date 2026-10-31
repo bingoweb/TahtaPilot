@@ -6,6 +6,8 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"net/http"
+	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
@@ -67,6 +69,9 @@ func (s *Server) handlePoll(w http.ResponseWriter, r *http.Request) {
 	resp.Update = s.updateSignal.Load()
 	if len(clock) == 1 {
 		resp.ServerTime = s.now().UnixMilli()
+		if info, err := os.Stat(filepath.Join(filepath.Dir(s.cfg.DBPath), "selftest-request")); err == nil {
+			resp.Selftest = info.ModTime().Unix()
+		}
 	}
 	body, err := json.Marshal(resp)
 

@@ -1,15 +1,17 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-10-31T02:05:36Z",
-  "scope": "P-18: proposal only, verified Git commit-message search for D54 historical trailer collision",
+  "verifiedAtUtc": "2026-10-31T02:22:51Z",
+  "scope": "D54: Go signed poll self-test requests, filesystem modification timestamps, serialized delivery and JSON field logs",
   "libraries": [
     {
-      "libraryId": "/git/htmldocs",
-      "verified": "2026-10-31 P-18: Context7 confirmed git log --grep searches commit messages and Git's trailer formatting. Source: https://github.com/git/htmldocs/blob/gh-pages/git-rev-list.html"
+      "libraryId": "/golang/go",
+      "verified": "2026-10-31 D54: Context7 checked os.Stat FileInfo.ModTime, mutex and nonblocking select, and slog JSONHandler with structured Info logging. Source: https://github.com/golang/go/blob/master/api/except.txt"
     }
   ],
   "vendorSources": [
-    "2026-10-31 P-18: Git --grep commit limiting documented in https://github.com/git/htmldocs/blob/gh-pages/git-rev-list.html",
-    "2026-10-31 P-18: Git trailer formatting documented in https://github.com/git/htmldocs/blob/gh-pages/pretty-formats.adoc"
+    "2026-10-31 D54: Go os.Stat FileInfo.ModTime API https://github.com/golang/go/blob/master/api/except.txt",
+    "2026-10-31 D54: Go synchronized channels and select https://github.com/golang/go/blob/master/doc/go_spec.html",
+    "2026-10-31 D54: Go structured JSON slog handler https://github.com/golang/go/blob/master/api/go1.21.txt",
+    "2026-10-31 D54: Go atomic rename for state markers https://github.com/golang/go/blob/master/src/os/file_unix.go"
   ]
 }

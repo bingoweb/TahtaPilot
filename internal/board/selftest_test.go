@@ -4,12 +4,16 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"net/http"
 	"os"
 	"path/filepath"
 	"runtime"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/taylansoylu/tahtapilot/internal/identity"
 )
 
 const selftestCommit = "0123456789abcdef0123456789abcdef01234567"
@@ -81,6 +85,210 @@ func TestSelftestRunsOncePerVersion(t *testing.T) {
 	raw, err := os.ReadFile(filepath.Join(r.stateDir, "selftest.json"))
 	if err != nil || !strings.Contains(string(raw), "\"version\":\"0.024\"") {
 		t.Fatalf("missing version marker: %s, %v", raw, err)
+	}
+}
+
+func TestSelftestRetriesDeliveryPastTenFailures(t *testing.T) {
+	r, _ := selftestFixture(t)
+	attempts, delays := 0, 0
+	r.report = func(_ context.Context, _ selftestReport) error {
+		attempts++
+		if _, err := os.Stat(filepath.Join(r.stateDir, "selftest.json")); !os.IsNotExist(err) {
+			t.Fatalf("marker written before delivery: %v", err)
+		}
+		if attempts <= 12 {
+			return errors.New("temporary network outage")
+		}
+		return nil
+	}
+	r.sleep = func(_ context.Context, delay time.Duration) bool {
+		delays++
+		if delay > 36*time.Second {
+			t.Fatalf("retry delay unbounded: %v", delay)
+		}
+		return true
+	}
+	if ran, err := r.run(context.Background()); err != nil || !ran || attempts != 13 || delays != 12 {
+		t.Fatalf("delivery ran=%t err=%v attempts=%d delays=%d", ran, err, attempts, delays)
+	}
+	if _, err := os.Stat(filepath.Join(r.stateDir, "selftest.json")); err != nil {
+		t.Fatalf("success marker missing: %v", err)
+	}
+}
+
+func TestSelftestRemoteRequestRunsAgainWithSameVersion(t *testing.T) {
+	r, _ := selftestFixture(t)
+	var count atomic.Int32
+	delivered := make(chan int32, 4)
+	r.report = func(_ context.Context, _ selftestReport) error {
+		n := count.Add(1)
+		delivered <- n
+		return nil
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	c := newSelftestCoordinator(r.stateDir, r)
+	done := make(chan struct{})
+	go func() { defer close(done); c.run(ctx, nil) }()
+	await := func(want int32) {
+		t.Helper()
+		select {
+		case n := <-delivered:
+			if n != want {
+				t.Fatalf("run=%d, want=%d", n, want)
+			}
+		case <-time.After(3 * time.Second):
+			t.Fatalf("timed out waiting for run %d", want)
+		}
+	}
+	await(1)
+	c.request(1793394000)
+	await(2)
+	marker := filepath.Join(r.stateDir, "selftest-request.json")
+	deadline := time.Now().Add(2 * time.Second)
+	for {
+		raw, err := os.ReadFile(marker)
+		var state struct {
+			Handled int64 `json:"handled"`
+		}
+		if err == nil && json.Unmarshal(raw, &state) == nil && state.Handled == 1793394000 {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("handled marker missing: %s, %v", raw, err)
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	c.request(1793394000)
+	select {
+	case n := <-delivered:
+		t.Fatalf("duplicate token reran selftest: %d", n)
+	case <-time.After(40 * time.Millisecond):
+	}
+	c.request(1793394001)
+	await(3)
+	cancel()
+	select {
+	case <-done:
+	case <-time.After(2 * time.Second):
+		t.Fatal("worker did not stop")
+	}
+}
+
+func TestSelftestDeliveryStopsOnCancellation(t *testing.T) {
+	r, _ := selftestFixture(t)
+	ctx, cancel := context.WithCancel(context.Background())
+	var attempts int
+	r.report = func(_ context.Context, _ selftestReport) error {
+		attempts++
+		return errors.New("offline")
+	}
+	r.sleep = func(_ context.Context, _ time.Duration) bool {
+		cancel()
+		return false
+	}
+	if ran, err := r.run(ctx); !ran || !errors.Is(err, context.Canceled) || attempts != 1 {
+		t.Fatalf("cancelled delivery: ran=%t err=%v attempts=%d", ran, err, attempts)
+	}
+	if _, err := os.Stat(filepath.Join(r.stateDir, "selftest.json")); !os.IsNotExist(err) {
+		t.Fatalf("cancelled delivery wrote marker: %v", err)
+	}
+}
+
+func TestSelftestRequestArrivingDuringRunIsQueued(t *testing.T) {
+	r, _ := selftestFixture(t)
+	var count atomic.Int32
+	started := make(chan struct{})
+	release := make(chan struct{})
+	delivered := make(chan int32, 4)
+	r.report = func(ctx context.Context, _ selftestReport) error {
+		n := count.Add(1)
+		if n == 2 {
+			close(started)
+			select {
+			case <-release:
+			case <-ctx.Done():
+				return ctx.Err()
+			}
+		}
+		delivered <- n
+		return nil
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	c := newSelftestCoordinator(r.stateDir, r)
+	done := make(chan struct{})
+	go func() { defer close(done); c.run(ctx, nil) }()
+	wait := func(want int32) {
+		t.Helper()
+		select {
+		case n := <-delivered:
+			if n != want {
+				t.Fatalf("got run %d, want %d", n, want)
+			}
+		case <-time.After(3 * time.Second):
+			t.Fatalf("timed out waiting for run %d", want)
+		}
+	}
+	wait(1)
+	c.request(1793394000)
+	select {
+	case <-started:
+	case <-time.After(3 * time.Second):
+		t.Fatal("second run did not begin")
+	}
+	c.request(1793394001)
+	if count.Load() != 2 {
+		t.Fatalf("overlapping runs: %d", count.Load())
+	}
+	close(release)
+	wait(2)
+	wait(3)
+	deadline := time.Now().Add(3 * time.Second)
+	for {
+		data, err := os.ReadFile(filepath.Join(r.stateDir, "selftest-request.json"))
+		var marker struct {
+			Handled int64 `json:"handled"`
+		}
+		if err == nil && json.Unmarshal(data, &marker) == nil && marker.Handled == 1793394001 {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("latest request marker missing: %s, %v", data, err)
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	cancel()
+	select {
+	case <-done:
+	case <-time.After(2 * time.Second):
+		t.Fatal("worker did not stop")
+	}
+}
+
+func TestSelftestSignedPollNotifiesOnce(t *testing.T) {
+	key, err := identity.Generate(time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	server := fakeLongPollServer(t, key, func(_ *http.Request) (int, []byte, bool) {
+		return 200, []byte(`{"cursor":0,"envelopes":[],"selftest":1793394001}`), true
+	})
+	defer server.Close()
+	l := newFakePoll(t, key, server)
+	var got atomic.Int64
+	l.OnSelftest = func(n int64) { got.Store(n) }
+	if _, err := l.Receive(context.Background()); err != nil || got.Load() != 1793394001 {
+		t.Fatalf("verified poll: err=%v token=%d", err, got.Load())
+	}
+	bad := fakeLongPollServer(t, key, func(_ *http.Request) (int, []byte, bool) {
+		return 200, []byte(`{"cursor":0,"envelopes":[],"selftest":1793394002}`), false
+	})
+	defer bad.Close()
+	l2 := newFakePoll(t, key, bad)
+	l2.OnSelftest = func(n int64) { got.Store(n) }
+	if _, err := l2.Receive(context.Background()); err == nil || got.Load() != 1793394001 {
+		t.Fatalf("unsigned poll reached callback: err=%v token=%d", err, got.Load())
 	}
 }
 

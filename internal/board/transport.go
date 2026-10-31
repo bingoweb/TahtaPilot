@@ -62,6 +62,7 @@ type LongPoll struct {
 	Signal        *updateSignalWriter
 	OnPollSuccess func()
 	OnClock       func(offset time.Duration)
+	OnSelftest    func(int64)
 
 	recv       sync.Mutex // serialises Receive; Send never takes it
 	mu         sync.Mutex // guards the fields below; never held during a network request
@@ -303,6 +304,9 @@ func (l *LongPoll) Receive(ctx context.Context) ([]protocol.Envelope, error) {
 	}
 	if response.Update != 0 {
 		l.Signal.Notify(response.Update)
+	}
+	if response.Selftest > 0 && l.OnSelftest != nil {
+		l.OnSelftest(response.Selftest)
 	}
 	if l.OnPollSuccess != nil {
 		l.OnPollSuccess()

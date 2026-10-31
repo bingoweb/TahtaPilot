@@ -11,10 +11,12 @@ package board
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
 	"math/rand/v2"
+	"os"
 	"path/filepath"
 	"sync"
 	"time"
@@ -27,6 +29,80 @@ import (
 
 // ReprobeInterval is how often a fallback endpoint re-tries the preferred one (ADR 0006).
 const ReprobeInterval = 10 * time.Minute
+
+type selftestCoordinator struct {
+	stateDir string
+	runner   *selftestRunner
+	mu       sync.Mutex
+	latest   int64
+	wake     chan struct{}
+}
+
+func newSelftestCoordinator(stateDir string, runner *selftestRunner) *selftestCoordinator {
+	return &selftestCoordinator{
+		stateDir: stateDir, runner: runner, wake: make(chan struct{}, 1),
+	}
+}
+
+func (c *selftestCoordinator) request(n int64) {
+	c.mu.Lock()
+	if n > c.latest {
+		c.latest = n
+	}
+	c.mu.Unlock()
+	select {
+	case c.wake <- struct{}{}:
+	default:
+	}
+}
+
+func (c *selftestCoordinator) run(ctx context.Context, log *slog.Logger) {
+	if _, err := c.runner.run(ctx); err != nil && ctx.Err() == nil && log != nil {
+		log.Warn("board selftest incomplete", "err", err)
+	}
+	path := filepath.Join(c.stateDir, "selftest-request.json")
+	var stored struct {
+		Handled int64 `json:"handled"`
+	}
+	if data, err := os.ReadFile(path); err == nil {
+		_ = json.Unmarshal(data, &stored)
+	}
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-c.wake:
+		}
+		c.mu.Lock()
+		n := c.latest
+		c.mu.Unlock()
+		if n <= stored.Handled {
+			continue
+		}
+		if _, err := c.runner.runWithForce(ctx, true); err != nil {
+			if ctx.Err() != nil {
+				return
+			}
+			if log != nil {
+				log.Warn("requested board selftest incomplete", "err", err)
+			}
+			continue
+		}
+		data, err := json.Marshal(struct {
+			Handled int64 `json:"handled"`
+		}{Handled: n})
+		if err == nil {
+			err = identity.WriteFileAtomic(path, append(data, '\n'), 0o600)
+		}
+		if err != nil {
+			if log != nil {
+				log.Warn("selftest request marker write failed", "err", err)
+			}
+			continue
+		}
+		stored.Handled = n
+	}
+}
 
 // Daemon ties the board components together.
 type Daemon struct {
@@ -118,11 +194,8 @@ func (d *Daemon) Run(parent context.Context) (runErr error) {
 		},
 		sleep: linkSleep,
 	}
-	go func() {
-		if _, err := tester.run(ctx); err != nil && ctx.Err() == nil {
-			d.Log.Warn("board selftest incomplete", "err", err)
-		}
-	}()
+	selftests := newSelftestCoordinator(d.Cfg.StateDir, tester)
+	go selftests.run(ctx, d.Log)
 	// Listening is independent of network availability, including a blocked
 	// activation code. Sahne receives an unregistered welcome until enrollment.
 	select {
@@ -150,6 +223,7 @@ func (d *Daemon) Run(parent context.Context) (runErr error) {
 		ServerKey: serverKey, StateDir: d.Cfg.StateDir, Log: d.Log,
 		Signal:        newUpdateSignalWriter(updateSignalPath(d.Cfg.StateDir, d.Cfg.Dev), d.Log),
 		OnClock:       func(o time.Duration) { ipc.SetClockOffset(o.Milliseconds()) },
+		OnSelftest:    selftests.request,
 		OnPollSuccess: func() { serverOnce.Do(func() { close(serverReady) }) }}
 	l.materials = &materialQueue{
 		vault:     filepath.Join(d.Cfg.StateDir, "vault"),

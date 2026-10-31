@@ -66,3 +66,17 @@ sudo systemctl enable --now tahtapilot-server-update.timer tahtapilot-server-upd
 ```
 
 Güncelleme aracı her iki dakikada bir son imzalı sürümü kontrol eder; geçerli sürüm bildirimi geldiğinde de tetiklenir. Yeni sunucu ve telefon arayüzü birlikte kurulur. Sağlık kontrolü 30 saniye içinde geçmezse önceki sürüme dönülür; veritabanı geçişleri geri alınmaz. Son üç sürüm saklanır.
+
+## 7. Uzaktan öz test
+
+Sunucuda yeniden öz test istemek için:
+
+```sh
+sudo -u tahtapilot touch /var/lib/tahtapilot-server/selftest-request
+```
+
+Tahta bir sonraki imzalı yoklamada isteği alır. Sonuçları sunucu günlüğünden okumak için:
+
+```sh
+journalctl -u tahtapilot-server | grep field
+```

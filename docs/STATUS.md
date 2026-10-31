@@ -94,7 +94,7 @@
 - [x] **D51** — Automatic board self-test reports seven checks (including clock offset and vault session readability); server accepts the two check names; red/green acceptance, Go race, Linux vet and full gate passed. **[~] Linux permission and real ETAP 23 field verification pending.**
 - [x] **D52** — Server field journal measures one ACK per intent with type and milliseconds, board gaps above the configured hold margin, and phone ready/reconnect times; fake-clock tests, Go race, Linux vet and full gate passed. **[~] Monday classroom field metrics pending (existing user queue).**
 - [x] **D53** — Board status writes in-use changes immediately; release installation defers while phone control is active, with a 12-hour cap and stale-status fallback. Red/green, board/update Go race, Linux vet and full gate passed. **[~] Real ETAP 23 classroom update verification pending (Monday field test).**
-- [ ] **D54** — Board + server: the self-test report retries until it arrives, can be asked for again from the server, and is logged readably. (P-18 decided: implement again as written.)
+- [x] **D54** — Board self-test delivery retries until success or cancellation; signed polls carry remote repeat requests with durable handled tokens; the server records readable field logs. Red/green, 10 repeated concurrency race checks, board/server Go race, Linux vet and full gate passed. **[~] Real ETAP 23 remote repeat and journal verification pending (Monday field test).**
 - [ ] **D56** — Updater + board: dependency upgrades also wait while in use; "in use" survives a daemon restart.
 - [ ] **D39** — Stage: the QR view forgets the last invite when it closes (no expired code on reopen).
 - [ ] **D41** — Stage: approving a phone ends the manual QR view.
@@ -186,6 +186,15 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-10-31 — D54: reliable delivery, remote repeat and readable self-test results
+- Tests: red/green 13th-attempt delivery, cancellation, signed vs unsigned poll, higher/equal tokens, in-flight request serialization, file mtime, JSON journal; 10 concurrency race repetitions, board/server Go race (-count=1), Linux vet and full gate `Hepsi geçti.`
+- Self-review cosmetics: no board or phone layout, motion or graphics changed.
+- Self-review usability: report delivery continues through a network outage; remote repeat uses the existing signed poll; logs expose only short board id, version and failed check names.
+- Self-review Turkish: prescribed VPS self-test heading and two commands added; no product UI strings changed.
+- Self-review correctness/security: signed response verified before callback, one serialized test runner, handled tokens stored atomically at 0600, version marker written only after report delivery.
+- Field: real classroom ETAP 23 report, request and server journal verification remains [~] under the existing Monday field test.
+- Filled gaps: none.
 
 ### 2026-10-31 — Audit 2026-10-31-16 (Claude): D46, D51, D52, D53 accepted; P-18 decided; D56
 - Reviewed the four commits against their cards: signature-first skew check with a signed `clock_skew` answer only for valid signatures, opt-in `clock=1`, in-memory offset, stage uses one clock; seven self-test checks; `field` journal lines without device data; release deferral with stale-status fallback and 12-hour cap. All match. Re-ran in the container: `go test -race ./internal/...` all green, sahne 34 tests green; audit pre-report: one ORTA (Go-only `PollResponse` change) — expected, HTTP board messages have no TS twin.

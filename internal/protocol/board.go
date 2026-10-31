@@ -24,6 +24,7 @@ type PollResponse struct {
 	Envelopes  []json.RawMessage `json:"envelopes"`
 	Update     int64             `json:"update,omitempty"`
 	ServerTime int64             `json:"serverTime,omitempty"`
+	Selftest   int64             `json:"selftest,omitempty"`
 }
 
 type ClockSkew struct {

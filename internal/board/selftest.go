@@ -70,6 +70,10 @@ func checkSelftestMedia(ctx context.Context, file string) error {
 }
 
 func (r *selftestRunner) run(ctx context.Context) (bool, error) {
+	return r.runWithForce(ctx, false)
+}
+
+func (r *selftestRunner) runWithForce(ctx context.Context, force bool) (bool, error) {
 	raw, err := os.ReadFile(r.buildPath)
 	if err != nil {
 		return false, fmt.Errorf("selftest build metadata unavailable: %w", err)
@@ -82,7 +86,7 @@ func (r *selftestRunner) run(ctx context.Context) (bool, error) {
 		return false, fmt.Errorf("selftest build metadata invalid: %w", err)
 	}
 	marker := filepath.Join(r.stateDir, "selftest.json")
-	if data, err := os.ReadFile(marker); err == nil {
+	if data, err := os.ReadFile(marker); err == nil && !force {
 		var previous struct {
 			Version string `json:"version"`
 		}
@@ -194,7 +198,7 @@ func (r *selftestRunner) run(ctx context.Context) (bool, error) {
 	}
 	add("vault", vaultOK, vaultDetail)
 
-	for attempt := 0; attempt < 10; attempt++ {
+	for attempt := 0; ; attempt++ {
 		if ctx.Err() != nil {
 			return true, ctx.Err()
 		}
@@ -210,12 +214,9 @@ func (r *selftestRunner) run(ctx context.Context) (bool, error) {
 				return true, err
 			}
 			return true, nil
-		} else if attempt == 9 {
-			return true, fmt.Errorf("selftest report delivery failed after 10 attempts")
 		}
-		if !r.sleep(ctx, PollRetryDelay(attempt, rand.Float64())) {
+		if !r.sleep(ctx, PollRetryDelay(min(attempt, 5), rand.Float64())) && ctx.Err() != nil {
 			return true, ctx.Err()
 		}
 	}
-	return true, nil
 }
