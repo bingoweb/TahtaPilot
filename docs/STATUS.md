@@ -107,6 +107,7 @@
 - [x] **D40** — Stage: an autoplay refusal pauses instead of showing "file cannot be opened". Red/green playback classification tests, Sahne 44 tests, TypeScript and full gate passed. Visual: approved by Claude (audit 2026-10-31-20; the existing pause state, no new screen).
 - [x] **B1** — Baseline: self-test request marker polling deadline tolerates disk delays under a loaded full suite; ten race repetitions and full gate passed, runtime unchanged.
 - [x] **D45** — Server: orphan upload parts are removed at start-up. Red/green acceptance, server Go race and full gate passed (P-20 decided).
+- [ ] **D62** — Release: no release without a product change; release notes from `Sürüm notu:` lines; the page's release table fills itself.
 - [ ] **D59** — Board: a fast board clock no longer spins the CPU while waiting for a new signature second.
 - [ ] **D60** — Stage: an overtaken play promise never pauses or breaks the next file.
 - [ ] **D61** — Board: the stage self-test detail names unprepared files and a missing stage.
@@ -201,6 +202,10 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-10-31 — Claude: release faults found, D62; user decisions on releases
+- User report: the version number keeps rising but the release seems unchanged. Found: 0.098 came from a test-only commit (no product change); release notes are commit subjects; the page's release table reads an empty `CHANGELOG.md` ("Henüz sürüm yok.").
+- User decisions (2026-10-31): no release without a product change; each card carries a Turkish `Sürüm notu:` line that goes into the commit and the release notes; the page's release table fills itself from the releases. AGENTS.md §8 and the commit row updated; open user-visible cards got their release note lines.
 
 ### 2026-10-31 — D45: remove orphan upload parts at server startup
 - Tests: `TestSpoolRemovesOrphanParts` failed before the change and passed after; server `go test -race -count=1` passed; full gate ended `Hepsi geçti.`
