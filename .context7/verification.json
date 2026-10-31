@@ -1,16 +1,15 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-10-31T02:29:36Z",
-  "scope": "D56: Go JSON object/null decoding and snapshot file reading for daemon in-use state",
+  "verifiedAtUtc": "2026-10-31T02:45:40Z",
+  "scope": "D39: React useEffect dependency changes and clearing stale QR invitation state when hidden",
   "libraries": [
     {
-      "libraryId": "/golang/go",
-      "verified": "2026-10-31 D56: Context7 checked encoding/json Unmarshal object/map and null behavior and os.ReadFile error behavior. Sources: https://github.com/golang/go/blob/master/src/encoding/json/decode.go and https://github.com/golang/go/blob/master/src/os/file.go"
+      "libraryId": "/reactjs/react.dev",
+      "verified": "2026-10-31 D39: Context7 checked official React useEffect documentation: an Effect re-runs on reactive dependency changes and may set component state. Source: https://github.com/reactjs/react.dev/blob/main/src/content/reference/react/useEffect.md"
     }
   ],
   "vendorSources": [
-    "2026-10-31 D56: Go JSON map and null decoding https://github.com/golang/go/blob/master/src/encoding/json/decode.go",
-    "2026-10-31 D56: Go raw JSON message validation https://github.com/golang/go/blob/master/src/encoding/json/stream.go",
-    "2026-10-31 D56: Go os.ReadFile failed-open semantics https://github.com/golang/go/blob/master/src/os/file.go"
+    "2026-10-31 D39: React useEffect dependency semantics https://github.com/reactjs/react.dev/blob/main/src/content/reference/react/useEffect.md",
+    "2026-10-31 D39: React effects re-synchronize on dependency changes https://github.com/reactjs/react.dev/blob/main/src/content/learn/lifecycle-of-reactive-effects.md"
   ]
 }

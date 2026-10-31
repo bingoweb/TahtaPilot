@@ -2557,12 +2557,13 @@ These rules apply to every card and are not repeated in the cards; if a card's o
 - **Don't:** change the vault check itself, the ack text, or board-origin dispatches.
 - **Acceptance:** `intentQueue.test.ts`: `runs tasks in arrival order even when the first one awaits` (first task resolves after 50 ms with fake timers, second is synchronous → second runs after the first), `a failing task does not stop the queue`. sahne tests, tsc, full gate.
 
-### Audit 2026-10-31-11 — D39: the QR view can show an expired code for a moment
+### Audit 2026-10-31-11 — D39: the QR view can show an expired code for a moment [x]
 - **Why:** `StageWindow` keeps the last invite URL when the QR view closes. When the view opens again minutes later, the old (expired) code is shown until the new invite arrives; a teacher who scans it fast gets "Kodun süresi doldu".
 - **Read:** `apps/sahne/src/StageWindow.tsx` (the 1.7c QR state and the `showQr` effect).
 - **Files (only these):** `apps/sahne/src/StageWindow.tsx`.
 - **Technique — apply literally:** in the `showQr` effect, when `showQr` is false, `setInvite({ url: null, error: false, requestedAt: null })`. Nothing else changes (the card draws an empty white sheet until a URL exists).
 - **Acceptance:** tsc, sahne tests, full gate; Claude checks the view in the next audit.
+- **Evidence:** 2026-10-31 D39: focused red/green QR hide assertion, Sahne Vitest (34 tests), TypeScript, full gate `Hepsi geçti.` Visual check by Claude and real ETAP 23 QR reopen remain [~].
 
 ### Audit 2026-10-31-11 — D40: a blocked autoplay shows "file cannot be opened"
 - **Why:** `ContentStage` treats any rejection of `element.play()` as a broken file (`setError(true)` → `content.openFailed`). A browser autoplay refusal (`NotAllowedError`) is not a broken file; the teacher then sees a false error.

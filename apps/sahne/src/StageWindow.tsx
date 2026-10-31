@@ -102,7 +102,10 @@ export function StageWindow({ theme }: { theme: ThemePack }) {
 
   // While the QR view is visible: one invite request at once and every 55 s; no answer in 10 s is an error.
   useEffect(() => {
-    if (!showQr) return
+    if (!showQr) {
+      setInvite({ url: null, error: false, requestedAt: null })
+      return
+    }
     let answerTimer: ReturnType<typeof setTimeout> | undefined
     const request = () => {
       answered.current = false
