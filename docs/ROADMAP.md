@@ -2531,11 +2531,12 @@ These rules apply to every card and are not repeated in the cards; if a card's o
 - **Don't:** weaken the replay cache; add a nonce header; change the signed canonical string.
 - **Acceptance:** `signtime_test.go` with a fake clock: `two signatures for the same path never share a second` (two calls at the same fake time → the second waits and gets the next second), `different paths do not wait`, `a cancelled context returns its error`. `go test -race ./internal/board/`, Linux vet, full gate.
 
-### Audit 2026-10-31-12 — D43: reloading the "Hazırsın" screen forgets an approved phone
+### Audit 2026-10-31-12 — D43: reloading the "Hazırsın" screen forgets an approved phone [x]
 - **Why:** `tp.paired` is written only when the teacher touches "Derse başla". If the page is reloaded or closed on the "Hazırsın" screen (an approved device), the phone opens the scan screen again and needs a new code, although the board already trusts it.
 - **Files (only these):** `apps/kumanda/src/pairing/Pairing.tsx`.
 - **Technique — apply literally:** at both places that call `setStep('done')`, first `localStorage.setItem('tp.paired', '1')`. The button keeps its own write (harmless) and its `history.replaceState` + `onStart()`.
 - **Acceptance:** existing pairing tests green; kumanda tsc, full gate.
+- **Evidence:** 2026-10-31 D43: red/green two-approval-path assertion, Kumanda 35 tests, TypeScript and full gate `Hepsi geçti.`; real-phone ready-screen reload and visual verification pending [~].
 
 ### Audit 2026-10-31-12 — D44: a timed-out LibreOffice keeps running and blocks every later conversion
 - **Why:** `convertToPDF` kills only the started `soffice` process when the 120 s limit hits. On Debian/Pardus `soffice` is a wrapper that starts `soffice.bin`; the child survives, keeps the fixed profile (`lo-profile`), and the next `soffice` call hands its job to that stuck instance and exits — no PDF appears, so every later Office file fails with "convert" until the daemon restarts.

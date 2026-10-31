@@ -68,6 +68,7 @@ export function Pairing({ theme, forgotten = false, onStart }: {
       if (result.kind !== 'ok' || result.status === 'rejected' || result.status === 'expired') {
         fail(errorKind(result))
       } else if (result.status === 'approved') {
+        localStorage.setItem('tp.paired', '1')
         setStep('done')
       } else {
         setPairingId(result.pairingId)
@@ -92,6 +93,7 @@ export function Pairing({ theme, forgotten = false, onStart }: {
         if (result.kind !== 'ok' || result.status === 'rejected' || result.status === 'expired') {
           fail(errorKind(result))
         } else if (result.status === 'approved') {
+          localStorage.setItem('tp.paired', '1')
           setStep('done')
         }
       }).finally(() => { polling = false })

@@ -1,15 +1,15 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-10-31T02:49:54Z",
-  "scope": "D41: React useState setter updates manual QR visibility on a successful pairing decision",
+  "verifiedAtUtc": "2026-10-31T03:08:06Z",
+  "scope": "D43: Browser localStorage persists paired state as soon as board approval arrives",
   "libraries": [
     {
-      "libraryId": "/reactjs/react.dev",
-      "verified": "2026-10-31 D41: Context7 checked React useState setter behavior when called in an event handler, including next-render state updates. Source: https://github.com/reactjs/react.dev/blob/main/src/content/reference/react/useState.md"
+      "libraryId": "/mdn/content",
+      "verified": "2026-10-31 D43: Context7 checked Web Storage localStorage persistence across browser sessions and Storage.setItem(key, value) string storage semantics. Sources: https://github.com/mdn/content/blob/main/files/en-us/web/api/window/localstorage/index.md and https://github.com/mdn/content/blob/main/files/en-us/web/api/storage/setitem/index.md"
     }
   ],
   "vendorSources": [
-    "2026-10-31 D41: React useState setter and next render https://github.com/reactjs/react.dev/blob/main/src/content/reference/react/useState.md",
-    "2026-10-31 D41: React setState in event handlers https://github.com/reactjs/react.dev/blob/main/src/content/learn/index.md"
+    "2026-10-31 D43: localStorage session persistence https://github.com/mdn/content/blob/main/files/en-us/web/api/window/localstorage/index.md",
+    "2026-10-31 D43: Storage.setItem string key/value write https://github.com/mdn/content/blob/main/files/en-us/web/api/storage/setitem/index.md"
   ]
 }
