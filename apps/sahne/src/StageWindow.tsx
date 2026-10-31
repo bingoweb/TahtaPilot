@@ -12,7 +12,7 @@ import { FIELD_REQUEST, FIELD_RESULT, validRequest, type FieldRequest } from './
 import { EVT_IPC_IN, EVT_IPC_OUT, EVT_IPC_STATUS, PERSIST_INTERVAL_MS, SHELL_VERSION, decisionFrame, helloFrame, inviteRequestFrame, outFrame, parseInbound, persistFrame, releaseFrame, shouldRestartShell } from './ipcLink.ts'
 import { ApprovalCard } from './ApprovalCard.tsx'
 import { QrCard } from './QrCard.tsx'
-import { nextRefreshLabel, qrVisible, QR_ANSWER_TIMEOUT_MS, QR_MANUAL_MS, QR_REFRESH_MS } from './qrModel.ts'
+import { nextRefreshLabel, qrVisible, APPROVAL_TIMEOUT_MS, QR_ANSWER_TIMEOUT_MS, QR_MANUAL_MS, QR_REFRESH_MS } from './qrModel.ts'
 import { applyStageWindow } from './windowBehavior.ts'
 import { ContentStage, type VaultEntry } from './content/ContentStage.tsx'
 import { needsInput } from './content/contentModel.ts'
@@ -148,6 +148,13 @@ export function StageWindow({ theme }: { theme: ThemePack }) {
       sendToDaemon(releaseFrame())
     }
   }
+
+  useEffect(() => {
+    const pairingId = state.approval?.pairingId ?? null
+    if (typeof pairingId !== 'string') return
+    const id = setTimeout(() => dispatch('approval.decide', { pairingId, accept: false }), APPROVAL_TIMEOUT_MS)
+    return () => clearTimeout(id)
+  }, [state.approval?.pairingId ?? null])
 
   // Board intents from the handle window.
   useEffect(() => {

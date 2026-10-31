@@ -2378,7 +2378,7 @@ These rules apply to every card and are not repeated in the cards; if a card's o
   - `go test -race ./internal/reqsign/ ./internal/server/ ./internal/board/`, Linux vet, sahne tests, full gate. Field: the field centre's existing clock check shows the real skew on Monday's board.
 - **Evidence:** 2026-10-31 D46: new red/green Go and Stage tests; signed 401 and opted-in poll time, in-memory board offset and IPC/Stage clock; Go race in three packages, Linux vet, Stage tests and full gate `Hepsi geçti.` Field clock and visual verification remain [~] for real ETAP 23.
 
-### Audit 2026-10-31-13 — D47: the "Yoklama" card never goes away on its own
+### Audit 2026-10-31-13 — D47: the "Yoklama" card never goes away on its own [x]
 - **Why:** The server lets a pairing wait 5 minutes (`PairingTTL`), but nothing ever tells the board that it expired: there is no `system.approval` with `pairingId: null` anywhere, and "forget devices" rejects pending pairings only on the server. The card is drawn before every scene (`StageWindow`: `if (state.approval) return <ApprovalCard …/>`), so a phone that scans and walks away blocks the board — the lesson content, the timer, everything — until someone touches a button. It is also persisted and comes back after a reboot. A late "Onayla" then fails silently on the server (409).
 - **Files (only these):** `apps/sahne/src/StageWindow.tsx`, `apps/sahne/src/qrModel.ts`, `apps/sahne/src/qrModel.test.ts`.
 - **Technique — apply literally:**
@@ -2386,6 +2386,7 @@ These rules apply to every card and are not repeated in the cards; if a card's o
   2. `StageWindow.tsx`: one effect keyed on `state.approval?.pairingId ?? null`: when it is a string, `const id = setTimeout(() => dispatch('approval.decide', { pairingId, accept: false }), APPROVAL_TIMEOUT_MS)`; cleanup `clearTimeout(id)`. This also covers a card restored from the saved state. A card replaced by a newer pairing restarts the timer; a stale id is rejected by the reducer and sends nothing.
 - **Don't:** add a new intent, frame or string; change the server.
 - **Acceptance:** `qrModel.test.ts`: `approval timeout matches the server pairing lifetime` (`APPROVAL_TIMEOUT_MS === 5 * 60 * 1000`). sahne tsc + tests, full gate.
+- **Evidence:** 2026-10-31 D47: red/green approval timeout test (300000 ms), Sahne 35 tests, TypeScript and full gate `Hepsi geçti.`; Claude visual and real ETAP 23 timeout validation pending [~].
 
 ### Audit 2026-10-31-13 — D48: an intent the phone reported as failed still runs later
 - **Why:** `CloudLink.send` rejects after 10 s ("no answer") but keeps the entry in `pending`; `resendPending` sends every entry younger than 30 s again after the next `ready`. So the teacher sees the error, taps again — and after the reconnect both copies arrive: two page turns, a second timer start, an attention screen that the teacher already gave up on.

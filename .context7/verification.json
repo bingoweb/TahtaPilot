@@ -1,15 +1,15 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-10-31T03:08:06Z",
-  "scope": "D43: Browser localStorage persists paired state as soon as board approval arrives",
+  "verifiedAtUtc": "2026-10-31T03:13:07Z",
+  "scope": "D47: React useEffect timeout scheduling and cleanup when pairing approval IDs change",
   "libraries": [
     {
-      "libraryId": "/mdn/content",
-      "verified": "2026-10-31 D43: Context7 checked Web Storage localStorage persistence across browser sessions and Storage.setItem(key, value) string storage semantics. Sources: https://github.com/mdn/content/blob/main/files/en-us/web/api/window/localstorage/index.md and https://github.com/mdn/content/blob/main/files/en-us/web/api/storage/setitem/index.md"
+      "libraryId": "/reactjs/react.dev",
+      "verified": "2026-10-31 D47: Context7 confirmed a React useEffect cleanup cancels the previous setTimeout before a dependency change or unmount. Source: https://github.com/reactjs/react.dev/blob/main/src/content/learn/synchronizing-with-effects.md"
     }
   ],
   "vendorSources": [
-    "2026-10-31 D43: localStorage session persistence https://github.com/mdn/content/blob/main/files/en-us/web/api/window/localstorage/index.md",
-    "2026-10-31 D43: Storage.setItem string key/value write https://github.com/mdn/content/blob/main/files/en-us/web/api/storage/setitem/index.md"
+    "2026-10-31 D47: React timeout cleanup when Effect dependencies change https://github.com/reactjs/react.dev/blob/main/src/content/learn/synchronizing-with-effects.md",
+    "2026-10-31 D47: React cancels timed notifications on effect cleanup https://github.com/reactjs/react.dev/blob/main/src/content/learn/separating-events-from-effects.md"
   ]
 }

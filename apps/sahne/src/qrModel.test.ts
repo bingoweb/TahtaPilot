@@ -1,10 +1,14 @@
 import { encode } from 'uqr'
 import { describe, expect, it } from 'vitest'
-import { nextRefreshLabel, qrMatrix, qrVisible, QR_MANUAL_MS } from './qrModel.ts'
+import { nextRefreshLabel, qrMatrix, qrVisible, APPROVAL_TIMEOUT_MS, QR_MANUAL_MS } from './qrModel.ts'
 
 const base = { paired: false as boolean | null, sceneKind: 'idle', approval: null, manualUntil: null as number | null, now: 1_000 }
 
 describe('qrModel', () => {
+  it('approval timeout matches the server pairing lifetime', () => {
+    expect(APPROVAL_TIMEOUT_MS).toBe(5 * 60 * 1000)
+  })
+
   it('paired false + idle → visible', () => {
     expect(qrVisible(base)).toBe(true)
   })

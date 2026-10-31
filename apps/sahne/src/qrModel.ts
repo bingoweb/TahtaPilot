@@ -6,6 +6,8 @@ export const QR_REFRESH_MS = 55_000
 export const QR_ANSWER_TIMEOUT_MS = 10_000
 /** 1.7c: "Telefonla bağlan" from the handle menu keeps the QR view this long. */
 export const QR_MANUAL_MS = 180_000
+/** Same as the server's PairingTTL: an unanswered card closes itself. */
+export const APPROVAL_TIMEOUT_MS = 300_000
 
 export type QrVisibilityInput = {
   paired: boolean | null

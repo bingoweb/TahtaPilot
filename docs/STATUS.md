@@ -99,7 +99,7 @@
 - [x] **D39** — Stage clears the QR invitation URL, error and request timestamp when the QR view closes; red/green check, Sahne 34 tests, TypeScript and full gate passed. **[~] Visual verification pending (Claude); real ETAP 23 QR reopen pending (Monday field test).**
 - [x] **D41** — Successful board pairing decisions end manual QR mode after sending the decision frame; focused red/green check, Sahne 34 tests, TypeScript and full gate passed. **[~] Visual verification pending (Claude); real ETAP 23 pairing check pending (Monday field test).**
 - [x] **D43** — Both successful phone approval paths write `tp.paired` before the ready screen; focused red/green assertion, Kumanda 35 tests, TypeScript and full gate passed. **[~] Real phone reload and visual review pending (Claude / Monday field test).**
-- [ ] **D47** — Stage: an unanswered "Yoklama" card closes itself after 5 minutes.
+- [x] **D47** — Stage rejects an unanswered pairing approval after five minutes using a per-pairing timeout, with cleanup on replacement or dismissal; red/green QR model test, Sahne 35 tests, TypeScript and full gate passed. **[~] Visual review (Claude) and real ETAP 23 timeout test pending (Monday field test).**
 - [ ] **D42** — Board: never two signatures for the same path in one second (a retried download no longer fails as a replay).
 - [ ] **D55** — Board + stage: the self-test opens a PDF, a video and an audio file in the real stage (remote content check).
 - [ ] **D44** — Board: a timed-out LibreOffice is killed with its whole process group.
@@ -122,6 +122,8 @@
 ## Kullanıcı kuyruğu (ajan yapamaz; ajan hazırlar ve hatırlatır)
 
 - [ ] **Monday field test (2 Nov 2026)** — Goal (user, 2026-10-31): install once, leave the board on, then update and test it from home. Also check on the board: no automatic shutdown or sleep, and the teacher session logs in by itself after a restart (the stage runs only in a logged-in session). Before it, the agent finishes the queue head D46, D51, D52, D53, D54, D56, D39, D41, D43, D47, D42 (all needed for a clean pairing test); during the test nobody commits code (every code commit is a release); Claude checks that the latest release contains them and that the server has updated itself. On the board: install the latest package (no other step). The self-test reports by itself (version, server, clock, shell, Office, media, vault). Then the user: scan the QR, approve on the board, control attention and timer from the phone for a lesson, lock and unlock the phone once, restart the board once (the phone must reconnect without a QR), look at the timer and attention screen from the back of the room (4 m). Afterwards Claude reads the report and the server journal `field` lines (ack p95, breaks, time to control) and writes the result here. Covers 1.7b, 1.10b, 1.12 (4 m), 1.19 and the measurable parts of Kapı 1 (1, 2, 5); content sending (Kapı 2) waits for 2.5.
+
+- [~] **D47 approval timeout visual and field** — Claude verifies that an unanswered pairing card closes after five minutes and restores the board scene, including after a restart; confirm on the real ETAP 23 board in the existing Monday pairing test.
 
 - [~] **D43 approved phone reload visual and field** — Claude verifies that a phone reloaded on the ready screen remains paired without scanning another QR code; confirm with a real phone during Monday field testing.
 
@@ -194,6 +196,15 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-10-31 — D47: expire unanswered approval cards after five minutes
+- Tests: red/green QR lifetime assertion (300000 ms), Sahne Vitest 35 tests, Sahne TypeScript and full gate `Hepsi geçti.`
+- Self-review cosmetics: the existing approval card, underlying scene and all visual states are unchanged.
+- Self-review usability: an unanswered card closes after the server pairing lifetime, allowing the board's existing scene to return.
+- Self-review Turkish: no user-facing strings were added or changed.
+- Self-review correctness/security: the existing `approval.decide` path sends `accept: false` only for the active pairing; timer cleanup handles dismissal and ID replacement.
+- Field: Claude visual verification and a physical ETAP 23 five-minute pairing timeout remain [~] in the existing Monday field test.
+- Filled gaps: none.
 
 ### 2026-10-31 — D43: remember approval before the phone ready screen
 - Tests: red/green assertion covering both approved branches, Kumanda Vitest (35 tests), Kumanda TypeScript, full gate `Hepsi geçti.`
