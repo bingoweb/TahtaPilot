@@ -1,15 +1,16 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-10-31T13:32:36Z",
-  "scope": "P-21: proposal only; D59 board race gate blocked by unrelated self-test marker failure",
+  "verifiedAtUtc": "2026-10-31T13:36:50Z",
+  "scope": "P-22: one-time read-only anomaly audit; proposals only, no implementation changes",
   "libraries": [
     {
       "libraryId": "/golang/go",
-      "verified": "2026-10-31 P-21: Context7 confirmed Go time.Time.Sub clock behavior and time.NewTimer behavior with nonpositive durations; source: https://github.com/golang/go/blob/master/src/time/time.go"
+      "verified": "2026-10-31 P-22: Context7 checked os.Rename replacement semantics, Windows non-atomic behavior and returned errors; source: https://github.com/golang/go/blob/master/src/os/file_windows.go"
     }
   ],
   "vendorSources": [
-    "2026-10-31 P-21: Go standard time.Time.Sub documentation and implementation https://github.com/golang/go/blob/master/src/time/time.go",
-    "2026-10-31 P-21: Go time.NewTimer negative-duration behavior https://github.com/golang/go/blob/master/src/time/sleep.go"
+    "2026-10-31 P-22: Go os.Rename documentation and platform behavior https://github.com/golang/go/blob/master/src/os/file.go",
+    "2026-10-31 P-22: Go Windows rename implementation https://github.com/golang/go/blob/master/src/os/file_windows.go",
+    "2026-10-31 P-22: Go regression context for concurrent Windows readers and rename failures https://github.com/golang/go/blob/master/src/cmd/go/testdata/script/mod_download_concurrent_read.txt"
   ]
 }

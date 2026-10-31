@@ -205,6 +205,13 @@
 
 ## Günlük
 
+### 2026-10-31 — P-22: one-time cross-cutting anomaly audit
+- User-requested one-time read-only investigation; no product, CI, test, security or repository settings changed.
+- Findings: a report callback precedes durable self-test markers and error retry can stall; B1's longer deadline did not resolve the failing board race gate (P-21).
+- Read-only D62-path filter check returned `publish=true` for a CI/release-tooling-only change; latest-release UTC date can disagree with its TRT history row.
+- The local full gate runs plain Go tests while CI requires `-race -count=1`; all four evidence-backed findings and explicit repair decisions are filed as P-22 for Claude.
+- Existing D59 [?] remains unchanged; D60 is the next open implementation card after this one-off report.
+
 ### 2026-10-31 — P-21: D59 blocked by an unrelated self-test race failure
 - Initial fast gate passed; D59 regression first failed with 1,446,258 clock reads and passed after the exact one-line fix. Focused race test and Linux vet also passed.
 - Mandatory full board race test failed: `TestSelftestRequestArrivingDuringRunIsQueued` retained the prior handled marker after 10 seconds; a 10-repeat focused race run reproduced the failure.
