@@ -22,7 +22,7 @@ Aktif faz ve sıradaki adım `docs/STATUS.md`'dedir.
 | PowerPoint | `.pptx` `.ppt` `.ppsx` `.odp` | LibreOffice → PDF (her slayt bir sayfa; slayt animasyonu yok, bilinçli sadelik) |
 | Excel | `.xlsx` `.xls` `.ods` | LibreOffice → PDF |
 | Görsel | `.jpg` `.jpeg` `.png` `.webp` `.gif` (iPhone HEIC telefonda JPEG'e çevrilir) | Sahne içinde görsel |
-| Video | `.mp4` (H.264/AAC) `.webm` (VP8/VP9) | Sahne içinde `<video>` (WebKitGTK + GStreamer) |
+| Video | `.mp4` (H.264/AAC) `.webm` (VP8/VP9) `.mov` (iPhone, D69) | Sahne içinde `<video>` (WebKitGTK + GStreamer) |
 | Ses | `.mp3` `.m4a` `.wav` `.ogg` | Sahne içinde `<audio>`, büyük oynat/duraklat |
 | Web adresi | `http://` `https://` (YouTube, EBA, herhangi bir sayfa) | Tahtanın tarayıcısı, telefondan onayla (AGENTS.md §6.5) |
 
@@ -2501,6 +2501,109 @@ These rules apply to every card and are not repeated in the cards; if a card's o
 - **Technique — apply literally:** after the preparation loop, `if !prepared { stageDetail = "test files not prepared" }`. When `r.sendStage(...)` returns an error, set `stageDetail = "stage not connected"`. The success detail and the timeout detail (`no answer from the stage`) stay as they are; vault cleanup stays unconditional.
 - **Acceptance:** `selftest_test.go`: a failing `convert` (no PDF) → `stage` failed with detail `test files not prepared` and `sendStage` never called; a `sendStage` returning an error → detail `stage not connected`; existing stage tests unchanged. `go test -race ./internal/board/`, Linux vet, full gate.
 
+### Audit 2026-10-31-22 — D63: a failed self-test marker write waits for the next request (P-21 root cause)
+- **Why (P-21, P-22 finding 1, verified by Claude):** On Windows `os.Rename` onto a file fails with "access denied" while another handle reads that file (scratch check: 663 of 2000 renames failed while a loop read the target). `TestSelftestRequestArrivingDuringRunIsQueued` polls `selftest-request.json` every 5 ms while the coordinator renames its new marker over it; when the rename loses, `selftestCoordinator.run` logs (with `log=nil`: nothing) and `continue`s to wait for a new `wake`, which the test never sends. A longer deadline (B1) cannot help. On the board (Linux) the next poll re-sends the request, but a transient write error should not need one.
+- **Files (only these):** `internal/board/daemon.go`, `internal/board/selftest_test.go`.
+- **Technique — apply literally:**
+  1. `daemon.go`: add `var writeMarkerFile = identity.WriteFileAtomic` (package level, beside `selftestCoordinator`) and
+     ```go
+     // writeHandled retries briefly: on Windows a rename fails while another
+     // handle reads the target (P-21).
+     func writeHandled(ctx context.Context, path string, n int64) error {
+     	data, err := json.Marshal(struct {
+     		Handled int64 `json:"handled"`
+     	}{Handled: n})
+     	if err != nil {
+     		return err
+     	}
+     	for attempt := 0; ; attempt++ {
+     		err = writeMarkerFile(path, append(data, '\n'), 0o600)
+     		if err == nil || attempt == 9 {
+     			return err
+     		}
+     		select {
+     		case <-ctx.Done():
+     			return ctx.Err()
+     		case <-time.After(50 * time.Millisecond):
+     		}
+     	}
+     }
+     ```
+  2. In `run`, replace the `json.Marshal` + `identity.WriteFileAtomic` block after a successful `runWithForce` with `err := writeHandled(ctx, path, n)`; the existing `if err != nil { … log … continue }` and `stored.Handled = n` stay.
+- **Don't:** change B1's 10 s deadline or the 5 ms polling in the existing test; touch `selftest.go` or `identity`; add a retry of the whole self-test.
+- **Acceptance:** `selftest_test.go`: `TestSelftestHandledMarkerRetriesWrite` — replace `writeMarkerFile` (restore with `t.Cleanup`) by a wrapper that fails the first 3 calls, then calls `identity.WriteFileAtomic`; one request → the marker holds that value. Red before, green after. On Windows: `go test -race -count=20 -run "TestSelftestRequestArrivingDuringRunIsQueued|TestSelftestHandledMarkerRetriesWrite" ./internal/board/` green; then `go test -race -count=1 ./internal/board/`, Linux vet, full gate.
+
+### Audit 2026-10-31-22 — D64: tooling-only commits still publish; the page shows empty releases and a UTC date (P-22 findings 2 and 3)
+- **Why (verified on GitHub):** release 0.100 was built from D62 (`b3f35d4`), which changed only CI, `cmd/tp-release` and tests — every board reinstalled an unchanged product. The skip list is a deny list, so anything not listed (`.github/`, `cmd/tp-release/`, `scripts/`, `tools/`) counts as product. The page's table now shows three rows of "Küçük düzeltmeler ve iyileştirmeler." in a row. LATEST takes the UTC date while HISTORY uses TRT, so a release published after 21:00 UTC shows two different days.
+- **User decisions (2026-10-31):** only a product change makes a release; the page's table hides releases without a real note (they stay under GitHub Releases).
+- **Files (only these):** `.github/workflows/ci.yml`, `cmd/tp-release/page.go`, `cmd/tp-release/page_test.go`.
+- **Technique — apply literally:**
+  1. Step "Check changed files and commit type": replace the `case` block inside the `while` loop with an allow list (tests and documents first):
+     ```bash
+     case "$path" in
+       *_test.go|*.test.ts|*.test.tsx|*.md|docs/*|*/testdata/*) ;;
+       apps/*|packages/*|internal/*|contracts/*|packaging/*|cmd/tahtapilotd/*|cmd/tahtapilot-update/*|cmd/tahtapilot-server/*|cmd/tahtapilot-server-update/*|cmd/tp-netprobe/*|tools/etap-spike/fixtures/content/*|go.mod|go.sum|package.json|pnpm-lock.yaml|pnpm-workspace.yaml|tsconfig.base.json)
+         publish=true; break ;;
+     esac
+     ```
+  2. `pageHistory`: after collecting `bullets` of a release, skip the release when `bullets` is empty or is exactly `["Küçük düzeltmeler ve iyileştirmeler."]`. Do this **before** the 10-row cut (filter first, then sort and cut). If nothing remains, return `""` (the template content stays).
+  3. Step "Render and publish the public page": `gh release list … --limit 30` instead of `--limit 10`; `published=$(TZ=Europe/Istanbul date +%F)` instead of `date -u +%F`; for an existing release `published=$(TZ=Europe/Istanbul date -d "$(jq -r '.publishedAt' <<< "$release_json")" +%F)` instead of the `split("T")` line.
+- **Don't:** change `nextVersion`, the release-note step, signing, the manifest, the template wording or the LATEST format.
+- **Acceptance:** `page_test.go`: `TestPageHistorySkipsReleasesWithoutNotes` (2 real + 3 fallback-only + 1 without bullets → 2 rows; only fallback releases → template kept); existing page tests green. Scope dry run in the log (extract the step's `case` to a temp script, as P-22 did): `.github/workflows/ci.yml` → false, `cmd/tp-release/page.go` → false, `scripts/check.mjs` → false, `internal/board/selftest_test.go` → false, `internal/board/link.go` → true, `cmd/tahtapilotd/main.go` → true, `tools/etap-spike/fixtures/content/ornek.mp3` → true, `pnpm-lock.yaml` → true. `bash -n` on both changed `run:` blocks, Go race for `./cmd/tp-release/`, full gate. Claude checks the next real release and page.
+
+### Audit 2026-10-31-22 — D65: the full gate says "Hepsi geçti." while the CI race test fails (P-22 finding 4)
+- **Why:** `scripts/check.mjs` runs plain `go test ./...`; CI runs `go test -race -count=1 ./...`. The D59 attempt had a green local full gate and a red race test.
+- **Files (only these):** `scripts/check.mjs`.
+- **Technique — apply literally:** the `go test` step gets `args: fast ? ['test', './...'] : ['test', '-race', '-count=1', './...']` and `name: fast ? 'go test' : 'go test -race'`. Nothing else changes.
+- **Acceptance:** `node scripts/check.mjs --fast` shows `go test`; the full gate shows `go test -race` and ends `Hepsi geçti.` (with the long-command technique; note the new duration in the log).
+
+### Audit 2026-10-31-22 — D66: Turkish text files are refused at random
+- **Why (verified in a scratch program):** `sniffOK` checks `.txt` with `utf8.Valid(head)` on exactly the first 512 bytes. When a two- or three-byte character (ş, ç, ğ, €) straddles byte 512, the cut makes the head invalid and the upload gets 415. With ordinary Turkish text about one file in four is refused.
+- **Files (only these):** `internal/server/sniff.go`, `internal/server/sniff_test.go`.
+- **Technique — apply literally:** replace the `txt` case with
+  ```go
+  case "txt":
+  	text := head
+  	if len(text) == 512 {
+  		// The read may have cut the last character in half.
+  		for i := 1; i < utf8.UTFMax && i <= len(text); i++ {
+  			if utf8.RuneStart(text[len(text)-i]) {
+  				if !utf8.FullRune(text[len(text)-i:]) {
+  					text = text[:len(text)-i]
+  				}
+  				break
+  			}
+  		}
+  	}
+  	return utf8.Valid(text) && !bytes.ContainsRune(text, 0)
+  ```
+- **Don't:** accept other encodings (Windows-1254, UTF-16) or change any other signature.
+- **Acceptance:** `sniff_test.go`: `TestSniffTxtCutCharacter` — 511 × `a` + `şçğ` cut to 512 bytes → true; 510 × `a` + `€x` cut to 512 → true; 511 × `a` + `0xff` → false; NUL still false. Red before, green after. Server Go race, full gate.
+
+### Audit 2026-10-31-22 — D67: a cleanup error leaves a converted file "being prepared" forever
+- **Why:** In `materialQueue.process`, after a successful download and conversion, an error from `os.Remove(sourcePath)` or from `sweepVault` (an unrelated old file it cannot delete) returns before `notify(…, "ready", …)`. The file is ready in the vault, but the stage and the phone stay on "Dosya hazırlanıyor…" with no way out.
+- **Files (only these):** `internal/board/material.go`, `internal/board/material_test.go`.
+- **Technique — apply literally:** add `var sweepVaultFunc = sweepVault` and call it instead of `sweepVault` in `process`. In `process`: an `os.Chmod(finalPath, 0o644)` error → `_ = m.notify(ctx, n.MaterialID, "failed", "convert", "")` and return the error; an `os.Remove(sourcePath)` error → `m.log.Warn("material source cleanup failed")` (only if `m.log != nil`) and continue; a `sweepVaultFunc` error → `m.log.Warn("vault sweep failed")` (same guard) and continue. Then `notify(…, "ready", …)` as today.
+- **Don't:** change download, retries, conversion, the vault limits or the notice format.
+- **Acceptance:** `material_test.go`: with `sweepVaultFunc` replaced (restored by `t.Cleanup`) by one returning an error, a valid PDF material still ends with a `ready` notice. Red before, green after. Board Go race, Linux vet, full gate.
+
+### Audit 2026-10-31-22 — D68: a phone paired with two boards controls the wrong one
+- **Why (verified in code):** one phone has one key for every board. The controller socket picks the device row with the newest `approved_at`, and scanning a board that already knows the phone does not change that row. A teacher paired with class A and later with class B who scans A's code the next day controls B's board.
+- **User decision (2026-10-31):** the board whose code the phone scanned last wins.
+- **Files (only these):** `internal/server/pair.go`, `internal/server/controller.go`, `internal/server/controller_test.go`.
+- **Technique — apply literally:** in `handlePairRedeem`, when the existing-device lookup succeeds (`err == nil`, status approved), inside the same transaction run `UPDATE devices SET approved_at = ? WHERE id = ?` with `now` and `existingID`; an error → 500 `internal` as the other statements. In `handleControllerWS` change the order to `ORDER BY devices.approved_at DESC, devices.rowid DESC LIMIT 1`. (PROTOCOL.md was updated by Claude.)
+- **Don't:** add a column or migration; change the phone, the board, leases or the pairing statuses.
+- **Release note (Turkish, copy literally into the commit, AGENTS.md §8):** `Sürüm notu: Bir telefon iki tahtayla eşleştiyse, en son kodunu okuttuğun tahtaya bağlanıyor.`
+- **Acceptance:** `controller_test.go`: `TestControllerConnectsToLastScannedBoard` — boards A and B, the same key approved on A then on B (later `approved_at`); a new invite of A is redeemed → `approved`; the controller socket's `ready` carries A's board name. Red before, green after. Server Go race, full gate.
+
+### Audit 2026-10-31-22 — D69: iPhone videos (.mov) can be sent
+- **Why:** a video picked from the iPhone gallery reaches the browser as `.mov` (QuickTime, H.264/AAC); the type list rejects it, so an iPhone teacher cannot send a video. The board already has `gstreamer1.0-plugins-good` (QuickTime demuxer) and `gstreamer1.0-libav`.
+- **User decision (2026-10-31):** `.mov` is accepted as video.
+- **Files (only these):** `packages/protocol/src/intents.ts`, any `packages/protocol/src/*.test.ts` that lists the extensions, `contracts/schema/intents.schema.json`, `internal/server/spool.go`, `internal/server/sniff.go`, `internal/server/sniff_test.go`, `internal/board/material.go`, `internal/board/material_test.go`, `apps/sahne/src-tauri/src/vault.rs`.
+- **Technique — apply literally:** add `mov` after `webm` everywhere the video extensions are listed (`MATERIAL_EXTENSIONS.video`, the schema `ext` enum, `spoolExtensions`, `materialMedia` → `"video", "mov"`, `EXTENSIONS` in `vault.rs` → `("mov", "video")`). `sniffOK`: `case "mov": return len(head) >= 8 && (bytes.Equal(head[4:8], []byte("ftyp")) || bytes.Equal(head[4:8], []byte("moov")) || bytes.Equal(head[4:8], []byte("mdat")) || bytes.Equal(head[4:8], []byte("wide")) || bytes.Equal(head[4:8], []byte("free")) || bytes.Equal(head[4:8], []byte("skip")))`.
+- **Don't:** transcode, add other extensions, or touch the phone (card 2.5 already lists `.mov`).
+- **Acceptance:** `sniff_test.go`: a `ftyp qt  ` head and a `moov` head → true, a PDF head named `.mov` → false; `material_test.go`: `mov` → media `video`, final extension `mov`; the vault lookup test finds a `.mov` as `video`; contracts validation, protocol tests, cargo check, server/board Go race, full gate. `[~] field (Claude/user):` an iPhone video plays on the ETAP board after 2.5.
+
 ### Audit 2026-10-31-15 — D55: the self-test opens a PDF, a video and an audio file in the real stage [x]
 - **Why:** For testing from home, "the daemon downloaded and converted the file" is not enough: the teacher sees what the stage (WebKit on the board) renders. The self-test today stops at the daemon (Office conversion, GStreamer decode). This card lets the stage itself open the test files from the vault — the same path a sent file takes — which also proves that the session can read the vault.
 - **Depends on:** D51 (check list), D54.
@@ -3299,7 +3402,7 @@ Picker, teams, laser, bell schedule, board WSS.
 - **Files:** `apps/kumanda/src/send/Send.tsx` (new), `apps/kumanda/src/send/prepare.ts` (new), `apps/kumanda/src/send/prepare.test.ts` (new), `apps/kumanda/src/send/upload.ts` (new), `apps/kumanda/src/send/upload.test.ts` (new), `apps/kumanda/src/send/bag.ts` (new), `apps/kumanda/src/send/bag.test.ts` (new), `apps/kumanda/src/link/BoardLink.ts`, `apps/kumanda/src/link/CloudLink.ts`, `apps/kumanda/src/link/DemoLink.ts`, `apps/kumanda/src/App.tsx`, `apps/kumanda/src/app.css`, `packages/theme/src/strings.ts`.
 - **Decisions (literal):**
   1. **Buttons** (Live tab, bottom 40%, height `var(--tp-touch-phone)`, in this order): `gonder` icon + `send.file` "Dosya gönder" (primary, full width); side by side `baglanti` + `send.link` "Web adresi gönder" and `kamera` + `send.photo` "Fotoğraf çek". While content is open, the content controls (item 6) appear above these buttons.
-  2. **Pickers:** "Dosya gönder" → `<input type="file">` **without** `capture` and without `multiple`, with `accept` = every 2.1 extension (`.pdf,.docx,…`) + `application/pdf,image/*,video/mp4,video/webm,audio/*`. Without `capture`, iPhone offers "Fotoğraf Arşivi", "Fotoğraf veya Video Çek" and "Dosya Seç" (Files, iCloud Drive, downloads), and Android opens its file picker with the gallery, downloads and Drive. "Fotoğraf çek" → `accept="image/*" capture="environment"` (camera directly). Field check (Kapı 2 item 2): on both an iPhone and an Android phone, "Dosya gönder" reaches a photo in the gallery and a PDF in the downloads folder.
+  2. **Pickers:** "Dosya gönder" → `<input type="file">` **without** `capture` and without `multiple`, with `accept` = every 2.1 extension (`.pdf,.docx,…`) + `application/pdf,image/*,video/mp4,video/webm,video/quicktime,audio/*` (`.mov` is in the 2.1 list since D69). Without `capture`, iPhone offers "Fotoğraf Arşivi", "Fotoğraf veya Video Çek" and "Dosya Seç" (Files, iCloud Drive, downloads), and Android opens its file picker with the gallery, downloads and Drive. "Fotoğraf çek" → `accept="image/*" capture="environment"` (camera directly). Field check (Kapı 2 item 2): on both an iPhone and an Android phone, "Dosya gönder" reaches a photo in the gallery and a PDF in the downloads folder.
   3. **`prepare.ts` (pure + browser API):** the extension comes from the file name in lower case; `jpeg` → `jpg`; not in the list → `send.unsupported` "Bu dosya türü gönderilemiyor. PDF, Word, PowerPoint, Excel, resim, video ya da ses gönder." Images (`jpg png webp`, plus iPhone `heic`/`heif`): `createImageBitmap(file, { imageOrientation: 'from-image' })`; when the long edge > 2560 or the size > 1.5 MiB or the type is `heic/heif`, draw it on a canvas with the long edge 2560 and `toBlob('image/jpeg', 0.85)` → `jpg` (EXIF/GPS dropped). A `heic` that cannot be decoded → `send.unsupported`. `gif` unchanged. Other types unchanged. Size > 90 MiB → `send.tooLarge` "Dosya 90 MB'tan büyük. Daha küçük bir dosya seç." Size > 20 MiB → confirmation `send.dataConfirm(mb)` "Bu dosya yaklaşık {mb} MB mobil veri kullanacak. Gönderilsin mi?" (`send.confirm` "Gönder" / `send.cancel` "Vazgeç"). SHA-256: `crypto.subtle.digest('SHA-256', await blob.arrayBuffer())` → lower-case hex.
   4. **`upload.ts`:** `BoardLink` gains `requestUpload(meta: {ext, size, sha256}): Promise<{kind:'ticket', url, materialId} | {kind:'dedup', materialId} | {kind:'error', code}>` (CloudLink: the 2.2 WebSocket messages, no answer within 15 s → `{kind:'error', code:'timeout'}`; DemoLink: always `dedup`). With a ticket, `PUT url` through `XMLHttpRequest` (body = the prepared blob), `upload.onprogress` → percent. 201 → done; 410/415/422/507 and network errors → `send.failedType` "Bu dosya türü tahtada açılamaz.", `send.failedNetwork` "Gönderilemedi. İnterneti kontrol edip tekrar dene.", `send.serverFull` "Sunucu şu an dolu. Biraz sonra tekrar dene.". With `dedup` nothing is uploaded.
   5. **Status line** (one line above the buttons): while uploading `send.uploading(pct)` "Gönderiliyor… %{pct}" with a progress bar (`--tp-accent`); then, when `state.incoming.materialId` is this file: `downloading` → `send.boardDownloading` "Tahtaya iniyor…", `converting` → `send.boardConverting` "Tahtada hazırlanıyor…", `failed` → `send.boardFailed` "Tahta bu dosyayı açamadı." (for `convert` an extra line `send.convertHint` "PDF olarak kaydedip tekrar gönder."); once the scene is `content` with this `materialId` → `send.opened` "Tahtada açıldı" + `onay` icon with `tp-check-draw` for 3 s.
@@ -3326,7 +3429,7 @@ Picker, teams, laser, bell schedule, board WSS.
          "title": "title",
          "text": "text",
          "url": "url",
-         "files": [{ "name": "dosya", "accept": ["application/pdf", "image/*", "video/mp4", "video/webm", "audio/*", "application/msword", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "application/vnd.ms-powerpoint", "application/vnd.openxmlformats-officedocument.presentationml.presentation", "application/vnd.ms-excel", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "application/vnd.oasis.opendocument.text", "application/vnd.oasis.opendocument.presentation", "application/vnd.oasis.opendocument.spreadsheet", "application/rtf", "text/plain", ".pdf", ".docx", ".doc", ".odt", ".rtf", ".txt", ".pptx", ".ppt", ".ppsx", ".odp", ".xlsx", ".xls", ".ods", ".jpg", ".jpeg", ".png", ".webp", ".gif", ".heic", ".mp4", ".webm", ".mp3", ".m4a", ".wav", ".ogg"] }]
+         "files": [{ "name": "dosya", "accept": ["application/pdf", "image/*", "video/mp4", "video/webm", "video/quicktime", "audio/*", "application/msword", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "application/vnd.ms-powerpoint", "application/vnd.openxmlformats-officedocument.presentationml.presentation", "application/vnd.ms-excel", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "application/vnd.oasis.opendocument.text", "application/vnd.oasis.opendocument.presentation", "application/vnd.oasis.opendocument.spreadsheet", "application/rtf", "text/plain", ".pdf", ".docx", ".doc", ".odt", ".rtf", ".txt", ".pptx", ".ppt", ".ppsx", ".odp", ".xlsx", ".xls", ".ods", ".jpg", ".jpeg", ".png", ".webp", ".gif", ".heic", ".mp4", ".webm", ".mp3", ".m4a", ".wav", ".ogg"] }]
        }
      }
      ```

@@ -108,9 +108,16 @@
 - [x] **B1** — Baseline: self-test request marker polling deadline tolerates disk delays under a loaded full suite; ten race repetitions and full gate passed, runtime unchanged.
 - [x] **D45** — Server: orphan upload parts are removed at start-up. Red/green acceptance, server Go race and full gate passed (P-20 decided).
 - [x] **D62** — Release: test-only commits no longer trigger a release; notes use unique `Sürüm notu:` lines and public history comes from published releases. Red/green page tests, release Go race, shell syntax and full gate passed. **[~] First published release/page verification pending (Claude).**
-- [?] **D59** — Board: a fast board clock no longer spins the CPU while waiting for a new signature second. Claude pending: P-21 (mandatory board race gate blocked by unrelated self-test marker failure; partial D59 work reverted).
+- [ ] **D63** — Board: a failed self-test marker write is retried briefly instead of waiting for the next request (P-21 root cause).
+- [ ] **D59** — Board: a fast board clock no longer spins the CPU while waiting for a new signature second (P-21 decided: unchanged, after D63).
+- [ ] **D64** — Release: only product paths publish; the page table hides releases without a note; LATEST date in TRT.
+- [ ] **D65** — Gate: the full gate runs the Go race test like CI.
 - [ ] **D60** — Stage: an overtaken play promise never pauses or breaks the next file.
 - [ ] **D61** — Board: the stage self-test detail names unprepared files and a missing stage.
+- [ ] **D66** — Server: Turkish `.txt` files are no longer refused when byte 512 cuts a character.
+- [ ] **D67** — Board: a cleanup error after conversion no longer leaves the file "being prepared".
+- [ ] **D68** — Server: a phone paired with two boards connects to the board whose code it scanned last.
+- [ ] **D69** — Protocol/server/board/stage: iPhone `.mov` videos are accepted as video.
 - [ ] **D48** — Phone: an intent reported as failed is never sent again.
 - [ ] **D49** — Updater: a failed install that touched the package marks the release failed and rolls back.
 - [ ] **D58** — Updater: TahtaPilot releases install at once again, even during a lesson (user confirmed ADR 0012).
@@ -126,7 +133,8 @@
 
 ## Kullanıcı kuyruğu (ajan yapamaz; ajan hazırlar ve hatırlatır)
 
-- [~] **D62 live release and public history** — Claude checks the first actual GitHub release after D62: no version increment for test-only changes, teacher-readable release notes, and a populated public release table with the newest 10 releases.
+- [x] **D62 live release and public history** — Checked by Claude (audit 2026-10-31-22): release notes come from `Sürüm notu:` lines and the page table fills itself (0.091–0.100). Found: 0.100 was published from a tooling-only commit and note-less rows repeat → D64.
+- [~] **D64 live release** — Claude checks the next release after D64: no release for CI/tooling-only commits, the page table shows only releases with a note, LATEST date in TRT.
 
 - [x] **D44 Linux process-group runtime** — Verified by Claude (audit 2026-10-31-20): CI run 41168021561 on ubuntu-24.04 ran `go test -race ./...`, `internal/board` passed, so the Linux-only child-process test ran green. Original note: Claude verifies on Linux/Pardus that the fake soffice shell's background `sleep 300` child no longer exists after the one-second conversion timeout; the regression test is skipped on the Windows development host.
 
@@ -204,6 +212,12 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-10-31 — Audit 2026-10-31-22 (Claude): full code audit; P-21, P-22 decided; D63–D69
+- Range `audit/2026-10-31-20..ef4b62b`: B1, D45, D62 accepted (B1 did not fix the cause, see D63). Local full gate and `go test -race -count=1 ./...` green; CI green on every commit.
+- Whole-project read (server auth, pairing, controller, queue, spool, update mirror; board transport, material, self-test, updater; phone link; live phone page at 375 px). Verified findings: Windows rename vs reader stalls the self-test marker (D63, root cause of P-21); tooling-only release 0.100, note-less table rows, UTC LATEST date (D64); local gate without race (D65); Turkish `.txt` refused when byte 512 cuts a character, about one file in four (D66); cleanup error leaves "converting" (D67); a phone paired with two boards controls the board approved last, not the one scanned (D68); iPhone `.mov` rejected (D69).
+- User decisions (2026-10-31): last scanned board wins; the page table hides note-less releases; `.mov` accepted as video. Card 2.5/2.6 pickers now include `video/quicktime`; PROTOCOL.md updated for D68.
+- Look-ahead: D58 restores immediate installs (the D53 12-hour deferral is still live until then).
 
 ### 2026-10-31 — P-22: one-time cross-cutting anomaly audit
 - User-requested one-time read-only investigation; no product, CI, test, security or repository settings changed.

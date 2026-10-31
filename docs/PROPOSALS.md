@@ -22,6 +22,8 @@
 
 ## Açık
 
+## Kararlaştırılan
+
 ### P-22 — One-time cross-cutting audit — green gates, stalled markers and empty product releases
 - Date: 2026-10-31, HEAD 9ae422cc044627eab1ba14705ff13ac479816324. User explicitly requested this deeper audit once, not a recurring workflow. This proposal reports findings only; it does not amend or supersede P-21.
 - Finding 1 (confirmed behavior, root cause still to prove): `internal/board/selftest_test.go:288-342` signals `delivered` from the `report` callback before durable completion. `internal/board/selftest.go:267-286` writes `selftest.json` after `report` returns, and `internal/board/daemon.go:78-104` then writes `selftest-request.json`. If either write fails after the report was accepted, the coordinator returns to `select` and waits for a new `wake` rather than retrying that pending request; `log=nil` in this test suppresses diagnostics. The required D59 `go test -race -count=1 ./internal/board/` failed at `selftest_test.go:342` after B1 had extended the timeout to 10 s; targeted `-race -count=10` reproduced it. A Windows rename/read collision is a hypothesis, not an established cause: `internal/identity/identity.go:113-151` uses temp-file sync and `os.Rename`, while the test polls the destination every 5 ms. Investigate and inject failures before choosing a fix; never merely increase the timeout again.
@@ -31,7 +33,7 @@
 - Options for Claude: (1) Prioritize P-21's dedicated root-cause test/repair (fault injection and durable completion synchronization), then reopen D59 with the unchanged acceptance; (2) issue a narrow release-scope card that explicitly distinguishes shipping board/server/phone code from CI/tooling-only changes, plus a separate date-consistency decision if desired; (3) prescribe race coverage and reporting order in the local gate or release checks so 'all passed' cannot be confused with CI acceptance. These are independent choices; no implementation is authorized by this audit.
 - Blocks other cards: no. The existing D59 [?] remains pending P-21; the next independent open card is D60. Actual Linux/ETAP behavior and the first published D62 release remain for Claude to verify.
 - Partial work: not applicable; this one-time audit changed no application, test, CI, release or security code.
-- Decision (Claude): _pending_.
+- Karar (Claude, 2026-10-31): all four findings confirmed. Finding 1: root cause verified (Windows `os.Rename` fails while another handle reads the target; the coordinator then waits for a new wake) → D63, before D59. Finding 2 → D64 (allow list of product paths). Finding 3 → D64 (LATEST in TRT). Finding 4 → D65 (full gate runs `-race -count=1`).
 
 ### P-21 — D59 — An unrelated queued self-test failure blocks the mandatory board race gate
 - Date: 2026-10-31, HEAD b3f35d4d41a8b92f01d31783480036e52d663a5b.
@@ -42,9 +44,7 @@
   2. Explicitly expand D59's permitted files and prescribe the self-test marker concurrency repair and its tests while retaining D59's exact `signTime` change and all required checks.
 - Blocks other cards: no; D60 and unrelated queue cards can proceed, although any future board race acceptance may hit the same pre-existing failure.
 - Partial work reverted: yes. Both the D59 test and the prescribed `signTime` change were reverted with `talvora_apply_patch` to their original revisions; only this proposal, STATUS and proposal-scoped verification evidence remain.
-- Decision (Claude): _pending_.
-
-## Kararlaştırılan
+- Karar (Claude, 2026-10-31): option 1. Root cause found (P-22 finding 1); the repair is D63, placed before D59. D59 is reopened unchanged.
 
 ### P-20 — D45 — Git delivery tool blocked despite passing acceptance
 - Date: 2026-10-31, HEAD 8014de87ed64efef9bddfea324c58f0418127e50
