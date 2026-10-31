@@ -74,18 +74,18 @@ func runCommand(args []string, getenv func(string) string, stdout io.Writer, now
 		return err
 	case "page":
 		template := flags.String("template", "", "page template")
-		changelog := flags.String("changelog", "", "release changelog")
+		releases := flags.String("releases", "", "published releases JSON")
 		latest := flags.String("latest", "", "latest release or none")
 		date := flags.String("date", "", "release date (YYYY-MM-DD)")
 		out := flags.String("out", "", "rendered page")
 		if err := flags.Parse(args[1:]); err != nil {
 			return err
 		}
-		if flags.NArg() != 0 || *template == "" || *changelog == "" || *latest == "" ||
+		if flags.NArg() != 0 || *template == "" || *releases == "" || *latest == "" ||
 			*date == "" || *out == "" {
-			return errors.New("page requires template, changelog, latest, date and output")
+			return errors.New("page requires template, releases, latest, date and output")
 		}
-		return writeReleasePage(*template, *changelog, *latest, *date, *out)
+		return writeReleasePage(*template, *releases, *latest, *date, *out)
 	case "sign":
 		keyEnv := flags.String("key-env", "", "environment variable with private seed")
 		deb := flags.String("deb", "", "Debian package")

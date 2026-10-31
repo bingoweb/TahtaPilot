@@ -1,15 +1,20 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-10-31T12:41:10Z",
-  "scope": "D45: Go spool startup cleanup of orphan regular .part files",
+  "verifiedAtUtc": "2026-10-31T13:15:08Z",
+  "scope": "D62: GitHub releases JSON page history, release notes, and CI publish filter",
   "libraries": [
     {
       "libraryId": "/golang/go",
-      "verified": "2026-10-31 D45: Context7 checked FileMode.IsRegular and os.Remove for directory-entry cleanup. Source: https://github.com/golang/go/blob/master/api/except.txt"
+      "verified": "2026-10-31 D62: Context7 checked RFC3339 time parsing, FixedZone and encoding/json struct handling. Source: https://github.com/golang/go/blob/master/src/time/format_rfc3339.go"
+    },
+    {
+      "libraryId": "/websites/cli_github_manual",
+      "verified": "2026-10-31 D62: Context7 checked gh release list tagName, --jq and gh release view tagName,publishedAt,body. Source: https://cli.github.com/manual/gh_release_view"
     }
   ],
   "vendorSources": [
-    "2026-10-31 D45: Go official standard library FileMode.IsRegular API checked https://github.com/golang/go/blob/master/api/except.txt",
-    "2026-10-31 D45: Go official os.Remove Windows implementation checked https://github.com/golang/go/blob/master/src/os/file_windows.go"
+    "2026-10-31 D62: Go RFC3339 parsing and JSON field mapping https://github.com/golang/go/blob/master/src/time/format_rfc3339.go",
+    "2026-10-31 D62: GitHub CLI release list JSON fields https://cli.github.com/manual/gh_release_list",
+    "2026-10-31 D62: GitHub CLI release view JSON fields https://cli.github.com/manual/gh_release_view"
   ]
 }

@@ -107,7 +107,7 @@ jobs:
           while IFS= read -r path; do
             [[ -z "$path" ]] && continue
             case "$path" in
-              docs/*|*.md|.context7/*|.talvora/*) ;;
+              docs/*|*.md|.context7/*|.talvora/*|*_test.go|*.test.ts|*.test.tsx) ;;
               *) publish=true; break ;;
             esac
           done <<< "$paths"
@@ -209,15 +209,29 @@ jobs:
         run: |
           set -euo pipefail
           count=0
+          declare -A seen=()
           {
             while IFS= read -r revision; do
               trailer=$(git show -s --format=%B "$revision" | sed '/^[[:space:]]*$/d' | tail -n 1)
               [[ "$trailer" =~ ^Card:[[:space:]]P-[0-9]+$ ]] && continue
-              subject=$(git show -s --format=%s "$revision")
-              printf -- '- %s\n' "$subject"
-              count=$((count+1))
-              [[ "$count" -ge 20 ]] && break
+              while IFS= read -r line; do
+                [[ "$line" == "Sürüm notu: "* ]] || continue
+                note="${line#Sürüm notu: }"
+                [[ -n "$note" ]] || continue
+                if [[ -n "${seen[$note]+x}" ]]; then
+                  continue
+                fi
+                seen["$note"]=1
+                printf -- '- %s\n' "$note"
+                count=$((count+1))
+                if [[ "$count" -ge 20 ]]; then
+                  break 2
+                fi
+              done < <(git show -s --format=%B "$revision")
             done < <(git rev-list "$RANGE")
+            if [[ "$count" -eq 0 ]]; then
+              printf '%s\n' '- Küçük düzeltmeler ve iyileştirmeler.'
+            fi
             printf '\nKaynak: %.7s\n' "$GITHUB_SHA"
           } > dist/packages/release-notes.md
 
@@ -303,9 +317,17 @@ jobs:
             latest="${tag#v}"
             published=$(jq -r '.publishedAt | split("T")[0]' <<< "$release_json")
           fi
+          release_tags=$(gh release list --repo bingoweb/tahtapilot-releases --limit 10 --json tagName --jq '.[].tagName')
+          if [[ -n "$release_tags" ]]; then
+            while IFS= read -r tag; do
+              gh release view "$tag" --repo bingoweb/tahtapilot-releases --json tagName,publishedAt,body
+            done <<< "$release_tags" | jq -s '.' > "$RUNNER_TEMP/tp-releases.json"
+          else
+            printf '[]\n' > "$RUNNER_TEMP/tp-releases.json"
+          fi
           go run ./cmd/tp-release page \
             -template docs/release-page/README.md \
-            -changelog docs/release-page/CHANGELOG.md \
+            -releases "$RUNNER_TEMP/tp-releases.json" \
             -latest "$latest" -date "$published" \
             -out "$RUNNER_TEMP/tp-page.md"
 

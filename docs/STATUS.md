@@ -107,7 +107,7 @@
 - [x] **D40** — Stage: an autoplay refusal pauses instead of showing "file cannot be opened". Red/green playback classification tests, Sahne 44 tests, TypeScript and full gate passed. Visual: approved by Claude (audit 2026-10-31-20; the existing pause state, no new screen).
 - [x] **B1** — Baseline: self-test request marker polling deadline tolerates disk delays under a loaded full suite; ten race repetitions and full gate passed, runtime unchanged.
 - [x] **D45** — Server: orphan upload parts are removed at start-up. Red/green acceptance, server Go race and full gate passed (P-20 decided).
-- [ ] **D62** — Release: no release without a product change; release notes from `Sürüm notu:` lines; the page's release table fills itself.
+- [x] **D62** — Release: test-only commits no longer trigger a release; notes use unique `Sürüm notu:` lines and public history comes from published releases. Red/green page tests, release Go race, shell syntax and full gate passed. **[~] First published release/page verification pending (Claude).**
 - [ ] **D59** — Board: a fast board clock no longer spins the CPU while waiting for a new signature second.
 - [ ] **D60** — Stage: an overtaken play promise never pauses or breaks the next file.
 - [ ] **D61** — Board: the stage self-test detail names unprepared files and a missing stage.
@@ -125,6 +125,8 @@
 - ⛔ **Kapı 1** — first school delivery (connection + content sending); the next phase does not start without the user's approval.
 
 ## Kullanıcı kuyruğu (ajan yapamaz; ajan hazırlar ve hatırlatır)
+
+- [~] **D62 live release and public history** — Claude checks the first actual GitHub release after D62: no version increment for test-only changes, teacher-readable release notes, and a populated public release table with the newest 10 releases.
 
 - [x] **D44 Linux process-group runtime** — Verified by Claude (audit 2026-10-31-20): CI run 41168021561 on ubuntu-24.04 ran `go test -race ./...`, `internal/board` passed, so the Linux-only child-process test ran green. Original note: Claude verifies on Linux/Pardus that the fake soffice shell's background `sleep 300` child no longer exists after the one-second conversion timeout; the regression test is skipped on the Windows development host.
 
@@ -202,6 +204,14 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-10-31 — D62: publish only product changes and generate release history
+- Red/green `TestPageHistoryFromReleases` and `TestPageHistoryEmptyKeepsTemplate`; release Go race passed; all three modified workflow shell blocks passed `bash -n` and YAML validation; full gate `Hepsi geçti.`
+- Self-review cosmetics: no template wording, markup or release title changed; table uses existing formatting.
+- Self-review usability: test-only changes do not publish; release notes deduplicate teacher-facing lines; the page reads published releases directly.
+- Self-review Turkish: existing product strings preserved; the specified fallback release note is copied verbatim.
+- Self-review correctness/security: versioning, signing and manifest untouched; invalid tags excluded, newest ten sorted and timestamps converted to TRT.
+- Live GitHub release/page validation: [~] Claude-owned; no deployment or GitHub settings changed here.
 
 ### 2026-10-31 — Claude: release faults found, D62; user decisions on releases
 - User report: the version number keeps rising but the release seems unchanged. Found: 0.098 came from a test-only commit (no product change); release notes are commit subjects; the page's release table reads an empty `CHANGELOG.md` ("Henüz sürüm yok.").

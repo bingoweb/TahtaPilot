@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -13,7 +14,7 @@ import (
 	"github.com/taylansoylu/tahtapilot/internal/version"
 )
 
-var pageSectionPattern = regexp.MustCompile(`^## ([0-9]+\.[0-9]{3}) — ([0-9]{4}-[0-9]{2}-[0-9]{2})$`)
+var pageReleaseTagPattern = regexp.MustCompile(`^v[0-9]+\.[0-9]{3}$`)
 
 var pageMonthNames = [...]string{
 	"Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran",
@@ -21,28 +22,28 @@ var pageMonthNames = [...]string{
 }
 
 type pageRelease struct {
-	version string
-	date    string
-	bullets []string
+	TagName     string `json:"tagName"`
+	PublishedAt string `json:"publishedAt"`
+	Body        string `json:"body"`
 }
 
-func writeReleasePage(templatePath, changelogPath, latest, date, outputPath string) error {
+func writeReleasePage(templatePath, releasesPath, latest, date, outputPath string) error {
 	template, err := os.ReadFile(templatePath)
 	if err != nil {
 		return err
 	}
-	changelog, err := os.ReadFile(changelogPath)
+	releases, err := os.ReadFile(releasesPath)
 	if err != nil {
 		return err
 	}
-	page, err := renderReleasePage(string(template), string(changelog), latest, date)
+	page, err := renderReleasePage(string(template), string(releases), latest, date)
 	if err != nil {
 		return err
 	}
 	return os.WriteFile(outputPath, []byte(page), 0644)
 }
 
-func renderReleasePage(template, changelog, latest, date string) (string, error) {
+func renderReleasePage(template, releases, latest, date string) (string, error) {
 	if latest != "none" {
 		if !releaseVersionPattern.MatchString(latest) {
 			return "", errors.New("invalid latest release version")
@@ -60,7 +61,7 @@ func renderReleasePage(template, changelog, latest, date string) (string, error)
 			return "", err
 		}
 	}
-	history, err := pageHistory(changelog)
+	history, err := pageHistory(releases)
 	if err != nil {
 		return "", err
 	}
@@ -94,24 +95,22 @@ func replacePageMarker(template, section, contents string) (string, error) {
 	return template[:start] + "\n" + contents + "\n" + template[end:], nil
 }
 
-func pageHistory(changelog string) (string, error) {
+func pageHistory(releasesJSON string) (string, error) {
+	var published []pageRelease
+	if err := json.Unmarshal([]byte(releasesJSON), &published); err != nil {
+		return "", fmt.Errorf("invalid releases JSON: %w", err)
+	}
 	var releases []pageRelease
-	for _, line := range strings.Split(changelog, "\n") {
-		line = strings.TrimSuffix(line, "\r")
-		if match := pageSectionPattern.FindStringSubmatch(line); match != nil {
-			releases = append(releases, pageRelease{version: match[1], date: match[2]})
-			continue
-		}
-		if len(releases) != 0 && strings.HasPrefix(line, "- ") {
-			last := &releases[len(releases)-1]
-			last.bullets = append(last.bullets, strings.TrimPrefix(line, "- "))
+	for _, release := range published {
+		if pageReleaseTagPattern.MatchString(release.TagName) {
+			releases = append(releases, release)
 		}
 	}
 	if len(releases) == 0 {
 		return "", nil
 	}
 	sort.SliceStable(releases, func(i, j int) bool {
-		return update.CompareVersion(releases[i].version, releases[j].version) > 0
+		return update.CompareVersion(strings.TrimPrefix(releases[i].TagName, "v"), strings.TrimPrefix(releases[j].TagName, "v")) > 0
 	})
 	if len(releases) > 10 {
 		releases = releases[:10]
@@ -119,15 +118,26 @@ func pageHistory(changelog string) (string, error) {
 	var table strings.Builder
 	table.WriteString("| Sürüm | Tarih | Yenilikler |\n| --- | --- | --- |")
 	for _, release := range releases {
-		date, err := pageDate(release.date)
+		publishedAt, err := time.Parse(time.RFC3339, release.PublishedAt)
+		if err != nil {
+			return "", fmt.Errorf("invalid release publication timestamp: %w", err)
+		}
+		date, err := pageDate(publishedAt.In(time.FixedZone("TRT", 3*60*60)).Format("2006-01-02"))
 		if err != nil {
 			return "", err
 		}
-		notes := strings.Join(release.bullets, "; ")
+		var bullets []string
+		for _, line := range strings.Split(release.Body, "\n") {
+			line = strings.TrimSuffix(line, "\r")
+			if strings.HasPrefix(line, "- ") {
+				bullets = append(bullets, strings.TrimPrefix(line, "- "))
+			}
+		}
+		notes := strings.Join(bullets, "; ")
 		if runes := []rune(notes); len(runes) > 160 {
 			notes = string(runes[:159]) + "…"
 		}
-		fmt.Fprintf(&table, "\n| %s | %s | %s |", release.version, date, notes)
+		fmt.Fprintf(&table, "\n| %s | %s | %s |", strings.TrimPrefix(release.TagName, "v"), date, notes)
 	}
 	return table.String(), nil
 }
