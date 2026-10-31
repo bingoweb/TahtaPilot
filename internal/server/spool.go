@@ -103,6 +103,10 @@ func newMaterialSpool(dir string, now func() time.Time) (*materialSpool, error) 
 		return nil, err
 	}
 	for _, board := range boards {
+		if board.Type().IsRegular() && strings.HasSuffix(board.Name(), ".part") {
+			_ = os.Remove(filepath.Join(dir, board.Name()))
+			continue
+		}
 		if !board.IsDir() || len(board.Name()) != 16 {
 			continue
 		}

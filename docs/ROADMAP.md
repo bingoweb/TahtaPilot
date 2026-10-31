@@ -2573,11 +2573,12 @@ These rules apply to every card and are not repeated in the cards; if a card's o
 - **Acceptance:** `convert_test.go` (Linux only, `runtime.GOOS` guard): a fake `soffice` shell script that starts a background `sleep 300` child and waits → with `sofficeTimeout` set to 1 s the call fails and, after it returns, the child process no longer exists (`kill -0` fails). `go test -race ./internal/board/`, Linux vet, full gate.
 - **Evidence:** 2026-10-31 D44: red/green helper test, fake soffice child process regression added (runtime skipped on Windows), board Go race, Linux vet and complete gate `Hepsi geçti.`; Linux `kill -0` runtime confirmation remains [~] for Claude.
 
-### Audit 2026-10-31-12 — D45: broken uploads leave files in the server spool forever
+### Audit 2026-10-31-12 — D45: broken uploads leave files in the server spool forever [x]
 - **Why:** An upload writes `<spool>/<materialId>.part` and removes it with a `defer`. If the server stops during an upload, the file stays in the spool root; the start-up scan only reads board folders, and the sweep never sees it.
 - **Files (only these):** `internal/server/spool.go`, `internal/server/spool_test.go`.
 - **Technique — apply literally:** in `newMaterialSpool`, while reading `dir`, remove every regular file in the spool root whose name ends with `.part` (ignore a remove error, log nothing).
 - **Acceptance:** `spool_test.go`: `TestSpoolRemovesOrphanParts` (a `.part` file in the root before `newMaterialSpool` → gone afterwards; a board folder file stays). `go test -race ./internal/server/`, full gate.
+- **Evidence:** 2026-10-31 D45: red/green orphan part test, uncached server Go race and full gate `Hepsi geçti.`; no real-board check required by this card.
 
 ### Audit 2026-10-31-11 — D38: intents right after "open file" are rejected [x]
 - **Why:** For a phone `content.open`, `StageWindow` first awaits the async `vault_lookup` and only then hands the envelope to the engine; every other controller intent goes to the engine at once. A teacher who opens a PDF and quickly taps "next page" gets `invalid_state` for the page (the scene is not `content` yet), and the order of intents is no longer the order they were sent.

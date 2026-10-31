@@ -106,7 +106,7 @@
 - [x] **D38** — Stage: controller intents run strictly in arrival order (the `content.open` vault check no longer lets later intents overtake it). Red/green queue tests, Sahne 42 tests, TypeScript and full gate passed.
 - [x] **D40** — Stage: an autoplay refusal pauses instead of showing "file cannot be opened". Red/green playback classification tests, Sahne 44 tests, TypeScript and full gate passed. Visual: approved by Claude (audit 2026-10-31-20; the existing pause state, no new screen).
 - [x] **B1** — Baseline: self-test request marker polling deadline tolerates disk delays under a loaded full suite; ten race repetitions and full gate passed, runtime unchanged.
-- [ ] **D45** — Server: orphan upload parts are removed at start-up (P-20 decided: deliver as written; card unchanged).
+- [x] **D45** — Server: orphan upload parts are removed at start-up. Red/green acceptance, server Go race and full gate passed (P-20 decided).
 - [ ] **D59** — Board: a fast board clock no longer spins the CPU while waiting for a new signature second.
 - [ ] **D60** — Stage: an overtaken play promise never pauses or breaks the next file.
 - [ ] **D61** — Board: the stage self-test detail names unprepared files and a missing stage.
@@ -201,6 +201,14 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-10-31 — D45: remove orphan upload parts at server startup
+- Tests: `TestSpoolRemovesOrphanParts` failed before the change and passed after; server `go test -race -count=1` passed; full gate ended `Hepsi geçti.`
+- Self-review cosmetics: no UI or visual changes.
+- Self-review usability: interrupted root-level `.part` uploads are cleaned on restart; board folder files remain intact.
+- Self-review Turkish: no product text changed.
+- Self-review correctness/security: only regular root files ending in `.part` are removed; removal errors are ignored silently as prescribed.
+- Filled gaps: none.
 
 ### 2026-10-31 — B1: stabilize the self-test request marker assertion under load
 - Initial fast gate failed once: `TestSelftestRequestArrivingDuringRunIsQueued` still saw handled `1793394000` after the third report; 10 focused repeats and the second fast gate passed before this test-only adjustment.

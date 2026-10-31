@@ -402,3 +402,28 @@ func TestSpoolRestartRestoresDedup(t *testing.T) {
 		t.Fatalf("dedup after restart: %+v, first %v", again, reply)
 	}
 }
+
+func TestSpoolRemovesOrphanParts(t *testing.T) {
+	dir := t.TempDir()
+	orphan := filepath.Join(dir, "abandoned.part")
+	if err := os.WriteFile(orphan, []byte("incomplete"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	boardDir := filepath.Join(dir, "1234567890abcdef")
+	if err := os.Mkdir(boardDir, 0700); err != nil {
+		t.Fatal(err)
+	}
+	boardFile := filepath.Join(boardDir, "keep.part")
+	if err := os.WriteFile(boardFile, []byte("keep"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := newMaterialSpool(dir, time.Now); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(orphan); !os.IsNotExist(err) {
+		t.Fatalf("orphan part still exists or cannot be checked: %v", err)
+	}
+	if _, err := os.Stat(boardFile); err != nil {
+		t.Fatalf("board folder file was removed: %v", err)
+	}
+}

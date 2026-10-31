@@ -1,15 +1,15 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-10-31T12:21:30Z",
-  "scope": "B1: Go self-test marker polling timeout under full-suite load",
+  "verifiedAtUtc": "2026-10-31T12:41:10Z",
+  "scope": "D45: Go spool startup cleanup of orphan regular .part files",
   "libraries": [
     {
       "libraryId": "/golang/go",
-      "verified": "2026-10-31 B1: Context7 checked Go testing deadlines and time values for bounded test waits. Source: https://github.com/golang/go/blob/master/src/cmd/go/testdata/script/test_deadline.txt"
+      "verified": "2026-10-31 D45: Context7 checked FileMode.IsRegular and os.Remove for directory-entry cleanup. Source: https://github.com/golang/go/blob/master/api/except.txt"
     }
   ],
   "vendorSources": [
-    "2026-10-31 B1: Go standard-library testing deadline API confirmed https://github.com/golang/go/blob/master/api/go1.15.txt",
-    "2026-10-31 B1: Go test deadline examples confirmed https://github.com/golang/go/blob/master/src/cmd/go/testdata/script/test_deadline.txt"
+    "2026-10-31 D45: Go official standard library FileMode.IsRegular API checked https://github.com/golang/go/blob/master/api/except.txt",
+    "2026-10-31 D45: Go official os.Remove Windows implementation checked https://github.com/golang/go/blob/master/src/os/file_windows.go"
   ]
 }
