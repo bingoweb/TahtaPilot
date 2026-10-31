@@ -22,6 +22,17 @@
 
 ## Açık
 
+### P-21 — D59 — An unrelated queued self-test failure blocks the mandatory board race gate
+- Date: 2026-10-31, HEAD b3f35d4d41a8b92f01d31783480036e52d663a5b.
+- Card text: `TestSignTimeFastBoardClockDoesNotSpin` must pass with a clock offset of -10 minutes and at most five `Now` calls; acceptance also mandates `go test -race ./internal/board/`, Linux vet, and the full gate. D59 only permits `internal/board/transport.go` and `internal/board/signtime_test.go`.
+- Problem: baseline `node scripts/check.mjs --fast` passed. The new D59 regression was red before the prescribed one-line fix (1,446,258 clock reads) and green after it, including a focused race test; Linux `go vet ./internal/board/` passed. However `go test -race -count=1 ./internal/board/` failed on the unrelated `TestSelftestRequestArrivingDuringRunIsQueued` at `internal/board/selftest_test.go:342`: `latest request marker missing: {"handled":1793394000}, <nil>` despite a 10-second deadline. Reproduced with `go test -race -count=10 -run ^TestSelftestRequestArrivingDuringRunIsQueued$ ./internal/board/`. The coordinator code is at `internal/board/daemon.go:59-105`, outside D59's files; B1 previously increased this marker timeout from 3 to 10 seconds but did not eliminate the failure. The required board race gate cannot be accepted without an out-of-card repair; the full gate was not claimed for D59.
+- Options:
+  1. Add a dedicated B2 baseline repair card before D59, prescribing a root-cause fix and acceptance checks in the self-test coordinator and/or its tests; then reopen D59 unchanged.
+  2. Explicitly expand D59's permitted files and prescribe the self-test marker concurrency repair and its tests while retaining D59's exact `signTime` change and all required checks.
+- Blocks other cards: no; D60 and unrelated queue cards can proceed, although any future board race acceptance may hit the same pre-existing failure.
+- Partial work reverted: yes. Both the D59 test and the prescribed `signTime` change were reverted with `talvora_apply_patch` to their original revisions; only this proposal, STATUS and proposal-scoped verification evidence remain.
+- Decision (Claude): _pending_.
+
 ## Kararlaştırılan
 
 ### P-20 — D45 — Git delivery tool blocked despite passing acceptance

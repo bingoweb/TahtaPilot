@@ -1,20 +1,15 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-10-31T13:15:08Z",
-  "scope": "D62: GitHub releases JSON page history, release notes, and CI publish filter",
+  "verifiedAtUtc": "2026-10-31T13:32:36Z",
+  "scope": "P-21: proposal only; D59 board race gate blocked by unrelated self-test marker failure",
   "libraries": [
     {
       "libraryId": "/golang/go",
-      "verified": "2026-10-31 D62: Context7 checked RFC3339 time parsing, FixedZone and encoding/json struct handling. Source: https://github.com/golang/go/blob/master/src/time/format_rfc3339.go"
-    },
-    {
-      "libraryId": "/websites/cli_github_manual",
-      "verified": "2026-10-31 D62: Context7 checked gh release list tagName, --jq and gh release view tagName,publishedAt,body. Source: https://cli.github.com/manual/gh_release_view"
+      "verified": "2026-10-31 P-21: Context7 confirmed Go time.Time.Sub clock behavior and time.NewTimer behavior with nonpositive durations; source: https://github.com/golang/go/blob/master/src/time/time.go"
     }
   ],
   "vendorSources": [
-    "2026-10-31 D62: Go RFC3339 parsing and JSON field mapping https://github.com/golang/go/blob/master/src/time/format_rfc3339.go",
-    "2026-10-31 D62: GitHub CLI release list JSON fields https://cli.github.com/manual/gh_release_list",
-    "2026-10-31 D62: GitHub CLI release view JSON fields https://cli.github.com/manual/gh_release_view"
+    "2026-10-31 P-21: Go standard time.Time.Sub documentation and implementation https://github.com/golang/go/blob/master/src/time/time.go",
+    "2026-10-31 P-21: Go time.NewTimer negative-duration behavior https://github.com/golang/go/blob/master/src/time/sleep.go"
   ]
 }

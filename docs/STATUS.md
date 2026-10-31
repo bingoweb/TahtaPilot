@@ -108,7 +108,7 @@
 - [x] **B1** — Baseline: self-test request marker polling deadline tolerates disk delays under a loaded full suite; ten race repetitions and full gate passed, runtime unchanged.
 - [x] **D45** — Server: orphan upload parts are removed at start-up. Red/green acceptance, server Go race and full gate passed (P-20 decided).
 - [x] **D62** — Release: test-only commits no longer trigger a release; notes use unique `Sürüm notu:` lines and public history comes from published releases. Red/green page tests, release Go race, shell syntax and full gate passed. **[~] First published release/page verification pending (Claude).**
-- [ ] **D59** — Board: a fast board clock no longer spins the CPU while waiting for a new signature second.
+- [?] **D59** — Board: a fast board clock no longer spins the CPU while waiting for a new signature second. Claude pending: P-21 (mandatory board race gate blocked by unrelated self-test marker failure; partial D59 work reverted).
 - [ ] **D60** — Stage: an overtaken play promise never pauses or breaks the next file.
 - [ ] **D61** — Board: the stage self-test detail names unprepared files and a missing stage.
 - [ ] **D48** — Phone: an intent reported as failed is never sent again.
@@ -204,6 +204,12 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-10-31 — P-21: D59 blocked by an unrelated self-test race failure
+- Initial fast gate passed; D59 regression first failed with 1,446,258 clock reads and passed after the exact one-line fix. Focused race test and Linux vet also passed.
+- Mandatory full board race test failed: `TestSelftestRequestArrivingDuringRunIsQueued` retained the prior handled marker after 10 seconds; a 10-repeat focused race run reproduced the failure.
+- D59 source and test changes reverted; no D59 delivery or full-gate success claimed. The failure requires files outside D59's scope.
+- P-21 requests a separate baseline repair or an explicit amended card. D59 awaits Claude; D60 is the next open card.
 
 ### 2026-10-31 — D62: publish only product changes and generate release history
 - Red/green `TestPageHistoryFromReleases` and `TestPageHistoryEmptyKeepsTemplate`; release Go race passed; all three modified workflow shell blocks passed `bash -n` and YAML validation; full gate `Hepsi geçti.`
