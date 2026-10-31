@@ -100,7 +100,7 @@
 - [x] **D41** — Successful board pairing decisions end manual QR mode after sending the decision frame; focused red/green check, Sahne 34 tests, TypeScript and full gate passed. **[~] Visual verification pending (Claude); real ETAP 23 pairing check pending (Monday field test).**
 - [x] **D43** — Both successful phone approval paths write `tp.paired` before the ready screen; focused red/green assertion, Kumanda 35 tests, TypeScript and full gate passed. **[~] Real phone reload and visual review pending (Claude / Monday field test).**
 - [x] **D47** — Stage rejects an unanswered pairing approval after five minutes using a per-pairing timeout, with cleanup on replacement or dismissal; red/green QR model test, Sahne 35 tests, TypeScript and full gate passed. **[~] Visual review (Claude) and real ETAP 23 timeout test pending (Monday field test).**
-- [?] **D42** — Claude decision pending: P-19. Frozen-clock regression tests conflict with the literal per-path signature-time loop; no source code changed.
+- [ ] **D42** — Board: never two signatures for the same path in one second (a retried download no longer fails as a replay). P-19 decided: fixture clocks in `clock_test.go` advance per request.
 - [ ] **D55** — Board + stage: the self-test opens a PDF, a video and an audio file in the real stage (remote content check).
 - [ ] **D44** — Board: a timed-out LibreOffice is killed with its whole process group.
 - [ ] **D38** — Stage: controller intents run strictly in arrival order (the `content.open` vault check no longer lets later intents overtake it).
@@ -178,9 +178,6 @@
 
 > Ajan kart dışında fark ettiği şeyleri buraya tek satırla yazar (dosya:satır + ne gördü); düzeltmez (AGENTS.md EXECUTION MANDATE kural 2). Claude denetimde işler ve siler.
 
-- `apps/sahne/src-tauri/Cargo.lock` (GitHub Dependabot #1): Rust `glib` runtime, **medium**, GHSA-wrw7-89jp-8q8g; açık uyarı için P-9 önerisi Claude'un kararını bekliyor (https://github.com/bingoweb/TahtaPilot/security/dependabot/1).
-- `apps/sahne/src-tauri/Cargo.lock` (reminder 2026-10-31): Recheck GitHub Dependabot #1, medium `glib` advisory GHSA-wrw7-89jp-8q8g, and resolve existing P-9 during the next audit; do not change dependencies without a dedicated card.
-- `docs/SECURITY.md:92`: the legacy JPEG/PNG/PDF-only MIME/extension sentence conflicts with the expanded 2.1 material extensions; only vault permissions were changed in 2.3, pending Claude's security-document decision.
 
 ## Sabit bilgiler (kullanıcıdan)
 
@@ -197,6 +194,12 @@
 
 ## Günlük
 
+### 2026-10-31 — Audit 2026-10-31-19 (Claude): D54, D56, D39, D41, D43, D47 accepted; P-19 decided
+- Reviewed against the cards: D54 (retry forever, signed `selftest` repeat with durable marker, `field selftest` line), D56 (no dependency upgrade while deferred; in-use restored from the snapshot's controller), D39 (invite reset when the QR view closes), D41, D43 (both approval paths), D47 (5-minute auto-reject, cleanup on change). All match.
+- Re-ran here: `go test -race` board/server/update green, sahne 35 and kumanda 35 tests green. Note: the daemon tests failed once only because this container still had `/usr/share/tahtapilot/build.json` from Claude's own end-to-end run (the self-test then wrote into the test's temp dir after `Run` returned); removed, green. Not a product bug — on a board the process exits with the daemon.
+- P-19: Option 1 (advance the fixture clocks; strict `signTime` unchanged); D42 back to `[ ]` with `clock_test.go` in its files.
+- Findings closed: Dependabot `glib` reminders (P-9 stands: accepted risk, re-check at Tauri upgrades and before Kapı 1); SECURITY.md §6 file list updated to the 2.1 extensions.
+- Queue: D42 next (needed for Monday), then D55 and the rest.
 ### 2026-10-31 — P-19: D42 frozen-clock test contradiction
 - Baseline fast gate passed before selecting D42; no D42 code or tests were modified.
 - `internal/board/clock_test.go:45-57,85-95` uses frozen fake clocks for repeated signed Receive calls, conflicting with D42's strict per-path timestamp progression.

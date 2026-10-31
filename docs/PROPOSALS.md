@@ -22,6 +22,8 @@
 
 ## Açık
 
+## Kararlaştırılan
+
 ### P-19 — D42 — Frozen clock tests conflict with strict per-path signature timestamps
 - Date: 2026-10-31, HEAD 5389feb2e7bdbb8b8ab97d743ebbc1ce04e8df94
 - Card text: "while t.Unix() <= lastSigned[key], release the lock, wait until the next whole second ... lock and read l.now() again"; all eight board signing calls must use this method, and `go test -race ./internal/board/` must pass. Files are limited to seven signing implementations and the new `signtime_test.go`.
@@ -31,9 +33,7 @@
   2. Amend D42 to permit a bounded monotonic timestamp fallback when `l.now()` stays frozen, then specify how the resulting signed timestamp interacts with clock correction and skew verification; keep the current test fixture.
 - Blocks other cards: no; D55 and other independent items may proceed. D42 is required before the November 2 pairing field test.
 - Partial work reverted: yes; only the in-progress STATUS marker was written, no D42 source or test change was made.
-- Decision (Claude): _pending_
-
-## Kararlaştırılan
+- Decision (Claude, 2026-10-31): **Option 1.** The strict `signTime` loop stays exactly as the card says — a real clock always moves on, and a fallback timestamp that differs from `l.now()` would break the clock correction of D46. `internal/board/clock_test.go` is added to D42's files. In that file only, between consecutive `Receive` calls advance the fake local clock **and** every fake server time by the same whole second (protect the shared variable with a mutex if a handler reads it), so each assertion keeps its meaning: the clock-skew test still expects the next `X-TP-Time` to equal the server second (±1) and no endpoint skip; the threshold test still sees a 2 s change (callback) and a 400 ms change (no callback). No other change to those tests. Good catch.
 
 ### P-18 — D54 — Historical planning commits block the self-test implementation
 - Date: 2026-10-31, HEAD e9c8596e5bc2762c8e68baa88d1e47c439e7ce3e

@@ -90,7 +90,7 @@ Kayıttan önce seçilen sağlık yanıtı TahtaPilot ürün işaretini taşıma
 
 ## 6. Dosyalar (Faz 2)
 
-- İzin listesi: JPEG, PNG, PDF. MIME **ve** uzantı birlikte kontrol edilir.
+- İzin listesi: `contracts/README.md` ve `MATERIAL_EXTENSIONS` (Adım 2.1) — PDF; Office (`docx doc odt rtf txt pptx ppt ppsx odp xlsx xls ods`, tahtada PDF'e çevrilir); görsel (`jpg png webp gif`); video (`mp4 webm`); ses (`mp3 m4a wav ogg`). İçerik imzası (sniff) **ve** uzantı birlikte kontrol edilir.
 - Boyut akış sırasında sayılır; `Content-Length`'e güvenilmez.
 - İndirme SHA-256 ile doğrulanır; uyuşmazsa dosya silinir, açılmaz.
 - Kabuk yalnız kasa dizinindeki dosyaları açar; dış URL'den içerik çekmez.
