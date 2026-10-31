@@ -2471,6 +2471,14 @@ These rules apply to every card and are not repeated in the cards; if a card's o
 - **Don't:** show anything on the board; change the board state; keep test files in the vault.
 - **Acceptance:** Go: a fake shell answering the frame → `stage` passed with the detail; no answer → failed after the (shortened in test) timeout; vault files removed in both cases. TS: `selfTestProbe.test.ts` — all good → `{pdfPages: 2, video: true, audio: true}`; media `error` → false; 20 s timeout (fake timers) → false; missing vault entry → 0/false. `ipcLink.test.ts`: frame parsed, extra key rejected. `go test -race ./internal/board/ ./internal/server/`, Linux vet, sahne tests, full gate.
 
+### Audit 2026-10-31-16 — D56: dependency upgrades also wait during a lesson; "in use" survives a daemon restart
+- **Why (audit of D53):** (1) `Round` still runs `upgradeDependencies` (`apt-get install --only-upgrade` of WebKitGTK, GStreamer and LibreOffice) after the release was deferred; upgrading WebKitGTK under a running stage can break the next web process it starts, i.e. the lesson. (2) The in-use tracker starts as "not in use" after every daemon start; if the board restarts during a lesson, the phone keeps its lease, no new `system.controller` arrives, and an update can install while the teacher works.
+- **Files (only these):** `internal/update/updater.go`, `internal/update/updater_test.go`, `internal/board/daemon.go`, `internal/board/status.go`, `internal/board/status_test.go`.
+- **Technique — apply literally:**
+  1. `Round`: call `upgradeDependencies` only when `state.LastResult != "deferred-in-use"` after `checkRelease`.
+  2. `status.go`: `func initialInUse(snapshot []byte) bool` — true only if `snapshot` decodes as a JSON object whose `controller` is a JSON object (anything else, including errors, → false). `daemon.go`: before `runStatus`, read `<StateDir>/state.json` (`SnapshotFile`; ignore read errors) and `use.Set(initialInUse(data))`. A stale value is cleared by the server's `system.controller` `null` (queued `system.*` intents are delivered after a restart) or by the 12-hour cap.
+- **Acceptance:** `updater_test.go`: deferred round → no `apt-get … --only-upgrade` call; up-to-date round → the call happens as today. `status_test.go`: `initialInUse` true for `{"controller":{"name":"A","since":"…"}}`, false for `{"controller":null}`, `{}`, invalid JSON. `go test -race ./internal/board/ ./internal/update/`, Linux vet, full gate.
+
 ### Audit 2026-10-31-12 — D41: the QR view comes back after the teacher approves
 - **Why:** "Telefonla bağlan" from the menu opens the QR view for 3 minutes (`manualUntil`). The phone scans, the Yoklama card replaces the QR view, the teacher touches "Onayla" — and the QR view returns for the rest of the 3 minutes, so the teacher has to close it by hand right after pairing.
 - **Files (only these):** `apps/sahne/src/StageWindow.tsx`.

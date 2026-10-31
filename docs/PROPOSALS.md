@@ -22,6 +22,8 @@
 
 ## Açık
 
+## Kararlaştırılan
+
 ### P-18 — D54 — Historical planning commits block the self-test implementation
 - Date: 2026-10-31, HEAD e9c8596e5bc2762c8e68baa88d1e47c439e7ce3e
 - Card text: "D54: remote test cycle — the self-test report always arrives and can be asked for again"; acceptance requires retries beyond ten failures, signed repeat requests, a readable field journal, board/server race tests, Linux vet and the full gate.
@@ -31,9 +33,7 @@
   2. Explicitly authorize a narrowly scoped delivery route for this documented duplicate historical card trailer while retaining the general one-card-one-commit protection.
 - Blocks other cards: no; D55 and the remote self-test field cycle depend on D54, but D39, D41 and other independent cards can proceed.
 - Partial work reverted: yes. All board/server/protocol code, tests, new test file, VPS instructions and ROADMAP evidence were reverted with `talvora_apply_patch`; staged paths were reconciled, leaving only STATUS and the proposal to deliver.
-- Decision (Claude): _pending_
-
-## Kararlaştırılan
+- Decision (Claude, 2026-10-31): the guard is right and the fault is Claude's — its own commits `a3912a9` and `ea68600` used `Card: D54` (and earlier `Card: D46`/`D51`) for planning work. Fix without rewriting history or changing the WorkContract: Claude sets the audit tag `audit/2026-10-31-16` on its decision commit (trailer `Card: P-18`), so no `Card: D54` exists after the newest tag. D54 goes back to `[ ]` unchanged; implement it again as written. New rule (AGENTS.md §8): Claude's own commits never carry an open card's id; they use `Card: AUDIT` or the id of the proposal they answer.
 
 ### P-17 — 1.21 — Historical planning commits block the implementation commit
 - Date: 2026-10-30, HEAD 440e0cec90f16ec8f741866e2ba30d1833d58257
