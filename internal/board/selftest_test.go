@@ -231,9 +231,10 @@ func TestSelftestSystemDetails(t *testing.T) {
 		name, raw, wantState, wantDetail string
 	}{
 		{"missing", "", "failed", "no system update yet"},
-		{"upgraded", `{"at":"2026-11-01T00:00:00Z","result":"upgraded","rebootRequired":false}`, "passed", "upgraded 2026-11-01T00:00:00Z"},
-		{"failed with restart pending", `{"at":"2026-11-01T00:00:00Z","result":"failed","rebootRequired":true}`, "failed", "failed 2026-11-01T00:00:00Z · restart pending"},
-		{"low disk", `{"at":"2026-11-01T00:00:00Z","result":"low-disk","rebootRequired":false}`, "failed", "low-disk 2026-11-01T00:00:00Z"},
+		{"upgraded", `{"at":"2026-11-01T00:00:00Z","result":"upgraded","rebootRequired":false,"remaining":0}`, "passed", "upgraded 2026-11-01T00:00:00Z remaining=0"},
+		{"paused in use", `{"at":"2026-11-01T00:00:00Z","result":"paused-in-use","rebootRequired":false,"remaining":3}`, "passed", "paused-in-use 2026-11-01T00:00:00Z remaining=3"},
+		{"failed with restart pending", `{"at":"2026-11-01T00:00:00Z","result":"failed","rebootRequired":true,"remaining":2}`, "failed", "failed 2026-11-01T00:00:00Z remaining=2 · restart pending"},
+		{"low disk", `{"at":"2026-11-01T00:00:00Z","result":"low-disk","rebootRequired":false,"remaining":0}`, "failed", "low-disk 2026-11-01T00:00:00Z remaining=0"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			r, reports := selftestFixture(t)

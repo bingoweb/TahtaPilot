@@ -122,7 +122,7 @@
 - [x] **D49** — Updater: a failed install that touched the package marks the release failed and rolls back. Red/green fake-runner tests, update race, Linux vet and full gate passed.
 - [x] **D58** — Updater: TahtaPilot releases install at once again, even during a lesson (user confirmed ADR 0012). Red/green regression, update race, Linux vet and full gate passed. **[~] Visual check pending (Claude).**
 - [x] **D57** — Updater: silent, fully automatic Pardus system updates whenever the board is not under phone control; never reboots (ADR 0013). Red/green command/order/schedule/disk/error tests, board system self-test and nine-check report validation; Go race, Linux vet, full gate passed. **[~] First real ETAP system round pending Claude.**
-- [ ] **D70** — Pardus updates in their own service, package by package, pausing when a phone takes control (ADR 0013 amended 2026-11-01).
+- [x] **D70** — Pardus updates run independently, package by package, pausing between packages during phone control (ADR 0013 amended 2026-11-01). Red/green system/CLI tests, update/board Go race, Linux vet, shell syntax and full gate passed. **[~] Physical ETAP 23 system service and ninth self-test check pending.**
 - [ ] **D71** — A damaged update state file must not stop updates for ever.
 - [ ] **D72** — Spool eviction never deletes files younger than 15 minutes.
 - [ ] **D50** — Server: the board online window follows `TP_POLL_HOLD`. P-23 decided (option 1: 25 s hold → online at 65 s, offline at 66 s).
@@ -136,6 +136,8 @@
 - ⛔ **Kapı 1** — first school delivery (connection + content sending); the next phase does not start without the user's approval.
 
 ## Kullanıcı kuyruğu (ajan yapamaz; ajan hazırlar ve hatırlatır)
+
+- [~] **D70 first real ETAP 23 package-by-package system update** — On the first board installation after D70, Claude/user verifies the separate systemd service and timer, the ninth `system` self-test result and `remaining` count, pausing between packages when phone control starts, and independent TahtaPilot release updates. No real board commands were executed by the agent.
 
 - [~] **D57 first physical ETAP 23 system upgrade** — On the first board round after the D57 release, Claude reads the ninth `system` self-test check, confirms idle-only package upgrades, and verifies no automatic reboot. No physical board command was executed by the agent.
 
@@ -224,6 +226,16 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-11-01 — D70: independent package-by-package Pardus system updates
+- Red/green: the standalone system tests first failed for missing SystemRound/state fields; exact download, simulation, per-package install and cleanup order, pause/resume, invalid package names, low disk, separate state and cooldowns passed after implementation.
+- App release checks no longer run system upgrades; a separate root oneshot unit and hourly timer are included in the Debian package, while board self-test reports the status and remaining package count.
+- Supporting file `cmd/tahtapilot-update/main_test.go` was required to test the card's unknown-argument exit code 2; this is the only added test file outside the card's explicit files list.
+- Update and board Go race tests, Linux vet, gofmt, shell syntax, and full gate all passed, ending `Hepsi geçti.`; physical ETAP 23 verification remains [~].
+- Self-review cosmetics: no new screens, layouts, fonts, colours or animations.
+- Self-review usability: no prompts or automatic reboot; phone control stops the round between packages, and TahtaPilot release checking has its own unit.
+- Self-review Turkish: no UI strings changed; technical logs remain in English as required.
+- Self-review correctness/security: simulated package names are validated before any install, package removal is disallowed, state/status writes are atomic, and failure/cooldown guards remain in place.
 
 ### 2026-11-01 — D73v (Claude): three visual fixes on the phone
 - Pairing screen A: the scanning ruler spans only the mini board and no longer crosses the corner brackets. Live: the timer ring uses `formatClock` (`2:59`, as on the board) instead of `02:59`. Tools: timer tiles show `tools.timerHint` "Tahtada geri sayım" instead of repeating "Sayaç".

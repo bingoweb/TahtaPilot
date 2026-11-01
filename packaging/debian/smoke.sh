@@ -39,7 +39,8 @@ for tp_exe in tahtapilotd tahtapilot-update tp-netprobe; do
 done
 
 for tp_unit in tahtapilotd.service tahtapilot-update.service \
-  tahtapilot-update.timer tahtapilot-update.path; do
+  tahtapilot-update.timer tahtapilot-update.path \
+  tahtapilot-system-update.service tahtapilot-system-update.timer; do
   test -f "/lib/systemd/system/$tp_unit"
   test "$(stat -c %a "/lib/systemd/system/$tp_unit")" = 644
 done
@@ -73,7 +74,9 @@ systemd-analyze verify \
   /lib/systemd/system/tahtapilotd.service \
   /lib/systemd/system/tahtapilot-update.service \
   /lib/systemd/system/tahtapilot-update.timer \
-  /lib/systemd/system/tahtapilot-update.path
+  /lib/systemd/system/tahtapilot-update.path \
+  /lib/systemd/system/tahtapilot-system-update.service \
+  /lib/systemd/system/tahtapilot-system-update.timer
 
 while IFS= read -r tp_path; do
   if [[ "$tp_path" == /etc/* && -f "$tp_path" && "$tp_path" != /etc/xdg/autostart/tahtapilot-sahne.desktop ]]; then

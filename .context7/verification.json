@@ -1,15 +1,16 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-11-01T09:12:33Z",
-  "scope": "P-23: D50 proposal only; Go duration arithmetic and SQL row scanning verified, no application changes delivered",
+  "verifiedAtUtc": "2026-11-01T09:47:04Z",
+  "scope": "D70: Go regexp/context, Debian apt simulated/download-only/package installation and systemd timer/service options",
   "libraries": [
     {
       "libraryId": "/golang/go",
-      "verified": "2026-11-01 P-23: Context7 confirmed time.Duration is int64 nanoseconds and time.Second unit; QueryRowContext returns a row for Scan. Source: https://github.com/golang/go/blob/master/src/time/time.go"
+      "verified": "2026-11-01 D70: Context7 confirmed context.WithTimeout deadline, time.Parse RFC3339 and regexp submatch behavior. Sources: https://github.com/golang/go/blob/master/api/go1.7.txt and https://github.com/golang/go/blob/master/src/regexp/regexp.go"
     }
   ],
   "vendorSources": [
-    "2026-11-01 P-23: Go time.Duration declaration and Second constant https://github.com/golang/go/blob/master/src/time/time.go",
-    "2026-11-01 P-23: Go QueryRowContext behavior https://pkg.go.dev/database/sql#DB.QueryRowContext"
+    "2026-11-01 D70: Debian apt-get --download-only and upgrade/install options https://manpages.debian.org/testing/apt/apt-get.8.en.html",
+    "2026-11-01 D70: systemd timer OnBootSec, OnUnitActiveSec, RandomizedDelaySec and Persistent options https://www.freedesktop.org/software/systemd/man/260/systemd.timer.html",
+    "2026-11-01 D70: systemd oneshot TimeoutStartSec option https://freedesktop.org/software/systemd/man/latest/systemd.service.html"
   ]
 }

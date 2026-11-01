@@ -283,10 +283,11 @@ func (r *selftestRunner) runWithForce(ctx context.Context, force bool) (bool, er
 			At             string `json:"at"`
 			Result         string `json:"result"`
 			RebootRequired bool   `json:"rebootRequired"`
+			Remaining      int    `json:"remaining"`
 		}
 		if json.Unmarshal(raw, &status) == nil && status.Result != "" {
-			systemOK = status.Result == "upgraded"
-			systemDetail = status.Result + " " + status.At
+			systemOK = status.Result == "upgraded" || status.Result == "paused-in-use"
+			systemDetail = fmt.Sprintf("%s %s remaining=%d", status.Result, status.At, status.Remaining)
 			if status.RebootRequired {
 				systemDetail += " · restart pending"
 			}

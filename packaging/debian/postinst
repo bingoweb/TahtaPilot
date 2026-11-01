@@ -7,6 +7,7 @@ if [ "$1" = "configure" ]; then
     systemctl enable tahtapilotd.service || true
     systemctl restart tahtapilotd.service || true
     systemctl enable --now tahtapilot-update.timer || true
+    systemctl enable --now tahtapilot-system-update.timer || true
     systemctl enable --now tahtapilot-update.path || true
   fi
 fi

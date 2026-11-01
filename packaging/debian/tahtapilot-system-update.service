@@ -1,0 +1,14 @@
+[Unit]
+Description=TahtaPilot Pardus system updater
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=root
+ExecStart=/opt/tahtapilot/bin/tahtapilot-update --system
+EnvironmentFile=/usr/lib/tahtapilot/board.env
+EnvironmentFile=-/etc/tahtapilot/board.env
+Nice=19
+IOSchedulingClass=idle
+TimeoutStartSec=4h

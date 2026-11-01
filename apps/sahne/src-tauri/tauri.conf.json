@@ -76,6 +76,8 @@
           "/lib/systemd/system/tahtapilotd.service": "../../../packaging/debian/tahtapilotd.service",
           "/lib/systemd/system/tahtapilot-update.service": "../../../packaging/debian/tahtapilot-update.service",
           "/lib/systemd/system/tahtapilot-update.timer": "../../../packaging/debian/tahtapilot-update.timer",
+          "/lib/systemd/system/tahtapilot-system-update.service": "../../../packaging/debian/tahtapilot-system-update.service",
+          "/lib/systemd/system/tahtapilot-system-update.timer": "../../../packaging/debian/tahtapilot-system-update.timer",
           "/lib/systemd/system/tahtapilot-update.path": "../../../packaging/debian/tahtapilot-update.path",
           "/etc/xdg/autostart/tahtapilot-sahne.desktop": "../../../packaging/debian/tahtapilot-sahne.desktop",
           "/usr/share/applications/tahtapilot-sahne.desktop": "../../../packaging/debian/tahtapilot-sahne.desktop",

@@ -24,6 +24,7 @@ const (
 	ReleaseKeyPath   = "/usr/share/tahtapilot/release-key.pub"
 	CachePath        = "/var/cache/tahtapilot-update"
 	StatePath        = "/var/lib/tahtapilot-update/state.json"
+	SystemStatePath  = "/var/lib/tahtapilot-update/system-state.json"
 	SystemStatusPath = "/var/lib/tahtapilot-update/system.json"
 	BoardKeyPath     = "/var/lib/tahtapilot/server_key.json"
 	StatusPath       = "/run/tahtapilot/status.json"
@@ -66,13 +67,11 @@ func (ExecRunner) Run(ctx context.Context, name string, args ...string) (string,
 
 // State records the most recent round and any release that must never be retried.
 type State struct {
-	LastCheck         string `json:"lastCheck"`
-	LastResult        string `json:"lastResult"`
-	InstalledVersion  string `json:"installedVersion"`
-	FailedVersion     string `json:"failedVersion"`
-	LastDepsUpgrade   string `json:"lastDepsUpgrade"`
-	LastSystemAttempt string `json:"lastSystemAttempt,omitempty"`
-	LastSystemUpgrade string `json:"lastSystemUpgrade,omitempty"`
+	LastCheck        string `json:"lastCheck"`
+	LastResult       string `json:"lastResult"`
+	InstalledVersion string `json:"installedVersion"`
+	FailedVersion    string `json:"failedVersion"`
+	LastDepsUpgrade  string `json:"lastDepsUpgrade"`
 }
 
 // Updater has one bounded round and no background process.
@@ -85,6 +84,7 @@ type Updater struct {
 	StatePath        string
 	BoardKeyPath     string
 	StatusPath       string
+	SystemStatePath  string
 	SystemStatusPath string
 	SignalPath       string
 	Now              func() time.Time
@@ -198,9 +198,6 @@ func (u *Updater) Round(parent context.Context) error {
 	installed = strings.TrimSpace(installed)
 	state.InstalledVersion = installed
 	workErr := u.checkRelease(ctx, key, installed, &state)
-	if systemErr := u.upgradeSystem(parent, &state); systemErr != nil {
-		workErr = errors.Join(workErr, systemErr)
-	}
 	if err := u.saveState(state); err != nil {
 		return errors.Join(workErr, err)
 	}
@@ -400,69 +397,6 @@ func (u *Updater) checkHealth(ctx context.Context, want string, installStart, in
 			return err
 		}
 	}
-}
-
-func (u *Updater) upgradeSystem(parent context.Context, state *State) error {
-	if u.inUse() {
-		return nil
-	}
-	now := u.now().UTC()
-	lastUpgrade, upgradeErr := time.Parse(time.RFC3339, state.LastSystemUpgrade)
-	if upgradeErr == nil && now.Sub(lastUpgrade) < 24*time.Hour {
-		return nil
-	}
-	lastAttempt, attemptErr := time.Parse(time.RFC3339, state.LastSystemAttempt)
-	if attemptErr == nil && now.Sub(lastAttempt) < 6*time.Hour &&
-		(upgradeErr != nil || lastAttempt.After(lastUpgrade)) {
-		return nil
-	}
-	at := now.Format(time.RFC3339)
-	state.LastSystemAttempt = at
-	statusPath := u.SystemStatusPath
-	if statusPath == "" {
-		statusPath = SystemStatusPath
-	}
-	writeStatus := func(result string) error {
-		_, rebootErr := os.Stat("/run/reboot-required")
-		raw, err := json.Marshal(struct {
-			At             string `json:"at"`
-			Result         string `json:"result"`
-			RebootRequired bool   `json:"rebootRequired"`
-		}{At: at, Result: result, RebootRequired: rebootErr == nil})
-		if err != nil {
-			return err
-		}
-		return identity.WriteFileAtomic(statusPath, append(raw, '\n'), 0o644)
-	}
-	freeBytes := u.FreeBytes
-	if freeBytes == nil {
-		freeBytes = systemFreeBytes
-	}
-	available, err := freeBytes("/")
-	if err != nil {
-		return errors.Join(err, writeStatus("failed"))
-	}
-	if available < 2<<30 {
-		return writeStatus("low-disk")
-	}
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(parent), 3*time.Hour)
-	defer cancel()
-	steps := []struct {
-		name string
-		args []string
-	}{
-		{"dpkg", []string{"--configure", "-a"}},
-		{"apt-get", []string{"-o", "DPkg::Lock::Timeout=600", "-o", "Acquire::Retries=3", "update"}},
-		{"apt-get", append(append([]string{"-o", "DPkg::Lock::Timeout=600", "-o", "Acquire::Retries=3", "-o", "Acquire::http::Dl-Limit=2048"}, aptConfOptions...), "-y", "upgrade", "--with-new-pkgs")},
-		{"apt-get", []string{"clean"}},
-	}
-	for _, step := range steps {
-		if _, err := u.Runner.Run(ctx, step.name, step.args...); err != nil {
-			return errors.Join(err, writeStatus("failed"))
-		}
-	}
-	state.LastSystemUpgrade = at
-	return writeStatus("upgraded")
 }
 
 func (u *Updater) prunePackages() {
