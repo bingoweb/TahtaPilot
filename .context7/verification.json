@@ -1,11 +1,12 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-11-01T13:42:42Z",
-  "scope": "D84: verify reference script SHA-256",
+  "verifiedAtUtc": "2026-11-01T13:50:56Z",
+  "scope": "P-27: proposal only; signed request body limit",
   "libraries": [
-    { "libraryId": "/microsoftdocs/powershell-docs", "verified": "2026-11-01 D84: Get-FileHash computes the SHA256 hash of file contents (query: \"PowerShell 7 Get-FileHash -Algorithm SHA256 calculates file contents hash\")" }
+    { "libraryId": "/websites/pkg_go_dev_go1_25_3", "verified": "2026-11-01 P-27: MaxBytesReader returns MaxBytesError when its request-body read limit is exceeded (query: \"net/http MaxBytesReader MaxBytesError when body exceeds limit\")." }
   ],
   "vendorSources": [
-    "2026-11-01 D84: PowerShell 7.6 Get-FileHash reference https://github.com/MicrosoftDocs/PowerShell-Docs/blob/main/reference/7.6/Microsoft.PowerShell.Utility/Get-FileHash.md"
+    "2026-11-01 P-27: https://pkg.go.dev/net/http#MaxBytesReader",
+    "2026-11-01 P-27: https://go.dev/doc/go1.26"
   ]
 }

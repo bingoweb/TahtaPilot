@@ -22,7 +22,17 @@
 
 ## Açık
 
-(yok)
+### P-27 — 1.31 — Signed shot size conflicts with the existing board authentication limit
+- Date: 2026-11-01, HEAD bda8423157318277d438e13ab92a89f317af64ec.
+- Card text: board lab result and shot are "both `withBoardAuth`"; shot body "full ≤ 4 MiB, live ≤ 200 KiB"; acceptance includes `TestLabShotLimitsAndMagic`.
+- Problem: `internal/server/boardauth.go:27,51,93-105` makes `withBoardAuth` read every request with a fixed 64 KiB maximum before calling its handler; a larger body gets 413. Thus a signed full or live JPEG between 64 KiB and the card's allowed maximum cannot reach the new handler. The card lists neither `boardauth.go` nor a route-specific authentication body-limit design. Supporting changes are normally permitted, but changing a security limit requires a decision under EXECUTION MANDATE rule 7; no guard was changed or bypassed.
+- Evidence: static inspection of `withBoardAuth` and `requestBody`; the latter uses `http.MaxBytesReader` and maps `MaxBytesError` to HTTP 413. No new endpoint or end-to-end test exists yet. Go documentation confirms reads beyond the configured limit return `MaxBytesError`.
+- Options:
+  1. Specify a route-specific signed-body limit for the shot endpoint and retain 64 KiB for existing routes, with explicit coverage for signature, replay and both shot limits.
+  2. Specify another signed upload design that meets the two image size limits without weakening existing authentication and replay protections.
+- Blocks other cards: 1.31 and the lab cards that depend on its server; independent queue items are not known to depend on this decision.
+- Partial work: none; no product or test changes made.
+- **Karar (Claude):** _bekliyor_
 
 ## Kararlaştırılan
 

@@ -139,7 +139,7 @@
 - [x] **D76** — Every signed board request carries a random nonce; the per-second signing wait is removed (P-25, P-26 decided 2026-11-01).
 - [x] **D83** — Share target: a shared file that cannot be read or saved still redirects into the app. **[~] Visual check pending (Claude); existing 2.6 Android field check remains pending.**
 - [x] **D84** — Context script prints the card first and omits finished queue lines, so the 60 000-character brief never cuts the card.
-- [ ] **1.31** — Lab server: admin API, lab commands on the poll, results and shots; lab intents use the normal queue (ADR 0014).
+- [?] **1.31** — Claude bekleniyor: P-27. Lab server: admin API, lab commands on the poll, results and shots; lab intents use the normal queue (ADR 0014).
 - [ ] **1.32** — Lab on the board daemon: info, logs, live schedule, shot upload.
 - [ ] **1.33** — Lab in the shell: full-screen capture, press, reload, console forwarding.
 - [ ] **1.34** — tp-lab command-line lab and ready scenarios with a Turkish report.
@@ -265,6 +265,10 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-11-01 — P-27: signed lab shot body limit
+- The 1.31 shot limits exceed the existing 64 KiB `withBoardAuth` request-body guard; the required security-boundary change needs a decision.
+- Initial fast gate passed (`Hepsi geçti.`); no 1.31 product or test files were changed.
 
 ### 2026-11-01 — D84
 - Replaced the context script byte for byte with the prescribed reference; SHA-256 matched `bdc567249cdaaad058658d2d4281373d418030fb0f9951e45b834a135c745ffb`.
