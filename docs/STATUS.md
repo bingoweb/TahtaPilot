@@ -136,8 +136,9 @@
 - [x] **D75** — Gate: one exact approved browser opener in `link.rs` is permitted; other files, duplicate openers and system viewers stay blocked. Three required scratch cases, four audit checks, JS syntax checks and full gate passed.
 - [x] **2.7** — Confirmed phone web addresses open in the board's system browser through a strictly validated Tauri command. Four red/green URL tests, two Rust tests, 60 phone tests, both Rust configurations and full gate passed. **[~] Visual (Claude) and physical ETAP browser checks pending.**
 - [x] **2.6** — Android share target: an optional installed Chrome app receives files and URLs from the Android Share menu, confirms them, and uses the existing 2.5/2.7 sending flow; a no-cache service worker and fallback POST route are in place. Four red/green inbox tests, two server acceptance tests, phone production build and full gate passed. **[~] 390 px visual review (Claude) and actual Android/ETAP 23 field verification pending.**
-- [?] **D76** — Claude pending: P-26 (three-second pruning can reproduce an identical signed request after clock rollback; partial implementation reverted).
-- [ ] **1.31** — Lab server: admin API, lab commands on the poll, results, shots, origin "lab" (ADR 0014).
+- [ ] **D76** — Every signed board request carries a random nonce; the per-second signing wait is removed (P-25, P-26 decided 2026-11-01).
+- [ ] **D83** — Share target: a shared file that cannot be read or saved still redirects into the app.
+- [ ] **1.31** — Lab server: admin API, lab commands on the poll, results and shots; lab intents use the normal queue (ADR 0014).
 - [ ] **1.32** — Lab on the board daemon: info, logs, live schedule, shot upload.
 - [ ] **1.33** — Lab in the shell: full-screen capture, press, reload, console forwarding.
 - [ ] **1.34** — tp-lab command-line lab and ready scenarios with a Turkish report.
@@ -149,7 +150,7 @@
 - [ ] **D80** — Board QR: a shrinking line replaces the "Yeni kod" countdown.
 - [ ] **D81** — Pairing name screen: two one-touch name suggestions and an example in the field.
 - [C] **D82v** — (Claude) Cosmetic audit look pass.
-- [?] **1.14** — Claude pending: P-25 (all 1,000 unique intents and acks delivered, but observed p95 3,000 ms exceeds the required 1,000 ms; partial test changes reverted). Amended 2026-11-01 (P-25): after D76, two runs, healthy p95 < 300 ms, faulty p95 < 2000 ms.
+- [ ] **1.14** — End-to-end and load test (P-25 decided). Amended 2026-11-01 (P-25): after D76, two runs, healthy p95 < 300 ms, faulty p95 < 2000 ms.
 - [ ] **2.8** — Sending never asks the teacher to try again: automatic retries, screen kept awake, data question above 50 MiB.
 - [ ] **2.9** — Several files in one go: picker and Android Paylaş take up to 10 files, sent in order, board ends on the first, phone moves between them.
 - [ ] **2.10** — "Kopyaladığını gönder": a copied photo or link is sent with one touch (iPhone path).
@@ -259,6 +260,14 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-11-01 — Audit 2026-11-01-05 (Claude)
+- Range `audit/2026-11-01-02..3ff1a14`: 2.5v (Claude), D74, D75, 2.7, 2.6, proposals P-25 and P-26. Full gate `Hepsi geçti.` as the signed-in user; CI green.
+- D75 guard exception verified narrow (one exact call in `link.rs`); 2.7 URL check rejects other schemes, whitespace and control characters.
+- P-26 decided with the user: random query nonce on every signed board request; D76 rewritten and reopened; 1.14 reopened after it.
+- New D83: the share-target service worker must redirect into the app even when reading or saving the shared file fails.
+- Look-ahead: 1.31 no longer invents an origin `lab` (envelopes carry no origin; the board derives it from the type); lab intents use the normal queue.
+- Possible (not a card): a cross-site page could POST a file to `/paylas`; the app still asks "Tahtaya gönderilsin mi?" before anything is sent.
 
 ### 2026-11-01 — P-26: D76 clock rollback conflicts with identical-request serialization
 - The three acceptance tests, board/e2e race tests, Linux vet and full `pnpm check` passed on the attempted D76 implementation.

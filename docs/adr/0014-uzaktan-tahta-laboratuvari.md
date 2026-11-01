@@ -13,7 +13,7 @@ Bugün tahta sunucuya yalnız kendisi bağlanır: imzalı long-poll ile komut al
 2. **Ekran görüntüsü tam ekrandır.** Sınıfın gördüğü her şey (TahtaPilot, tahtada açılan tarayıcı, başka uygulamalar) yakalanır. Görüntüyü öğretmen oturumunda çalışan kabuk (Rust) X11 kök penceresinden alır, JPEG'e çevirir ve parçalar hâlinde daemon'a verir; daemon imzalı olarak yükler. Bunun için kabuğa iki küçük Rust kütüphanesi eklenir: `x11rb` (saf Rust X11 istemcisi) ve `jpeg-encoder` (bağımlılıksız JPEG kodlayıcı). Başka kütüphane eklenmez.
 3. **Kullanıcı kararları (2026-11-01):**
    - Tahtada **hiçbir işaret görünmez** (rozet yok).
-   - Görüntüyü değiştiren testler **her zaman** çalışabilir; öğretmenin telefonu bağlı olsa da. Laboratuvar niyetleri `lab` kaynağıyla gelir ve kira (lease) kuralına takılmaz.
+   - Görüntüyü değiştiren testler **her zaman** çalışabilir; öğretmenin telefonu bağlı olsa da. Laboratuvar niyetleri sunucu kuyruğuna telefon niyetiyle aynı biçimde girer; kira (lease) kuralı yalnız telefonlara uygulanır, laboratuvara uygulanmaz.
    - Görüntü isteğe bağlı alınır; **canlı izleme** açıkken 3 saniyede bir küçük bir kare gelir ve en geç 10 dakikada kendiliğinden kapanır.
    - Ekran görüntüleri sunucuda **24 saat**, test sonuçları ve kayıtlar **30 gün** saklanır.
 4. **Erişim yalnız geliştiricidedir.** Laboratuvar API'si (`/v1/lab/…`) yalnız sunucudaki `TP_LAB_TOKEN` ile açılır (en az 32 rastgele bayt, sabit zamanlı karşılaştırma). Değişken boşsa laboratuvar tamamen kapalıdır. Anahtar yalnız VPS'teki ortam dosyasında ve geliştiricinin bilgisayarında (`%USERPROFILE%\.tahtapilot\lab-token.txt`) durur; depoya, tahtaya ve telefona girmez. Her laboratuvar komutu sunucu günlüğüne `field lab` satırıyla yazılır.

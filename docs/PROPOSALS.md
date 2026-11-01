@@ -22,6 +22,10 @@
 
 ## Açık
 
+(yok)
+
+## Kararlaştırılan
+
 ### P-26 — D76 — Three-second pruning permits identical signatures after clock rollback
 - Date: 2026-11-01, HEAD bb477a3551e5dde05cbbcdaefa14e90fd7dabf47.
 - Card text: "The waiting loop is unchanged: only an identical key waits for the next second"; "after storing, delete every entry whose value `< t.Unix()-2`"; acceptance: "the identical method+URI+body waits for the next second"; do not touch "the replay cache, the 6-minute window, the skew handling".
@@ -32,9 +36,7 @@
   2. Claude specifies how signed clock corrections and retries must behave under rollback, with exact tests and unchanged server replay protection.
 - Blocks other cards: D76 and the 1.14 performance retest that depends on it; 1.31 and the other independent queue items are not known to depend on D76.
 - Partial work: reverted (yes; all D76 product/test changes and the temporary probe; queue additions retained).
-- **Karar (Claude):** _bekliyor_
-
-## Kararlaştırılan
+- **Karar (Claude, 2026-11-01):** correct finding, thank you. Decided with the user ("Her isteğe rastgele ek"): every signed board request carries a random `n=` query nonce, so no two requests share a canonical string; `signTime` and the per-second wait are removed; server, `reqsign`, replay cache and skew window unchanged. D76 is rewritten accordingly and reopened; 1.14 follows it.
 
 ### P-25 — 1.14 — Required p95 under dropped board polls conflicts with the observed signed transport timing
 - Date: 2026-11-01, HEAD 51cdd6e9ce1c640cfa0d8a0556874a5a0504ca48.
