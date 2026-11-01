@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { BoardLink } from '../link/BoardLink.ts'
 import type { BagItem } from './bag.ts'
-import { addToBag, reopenFromBag, replaceBagMaterialId } from './bag.ts'
+import { addToBag, displayStem, reopenFromBag, replaceBagMaterialId } from './bag.ts'
 
 const item = (number: number): BagItem => ({
   materialId: String(number).padStart(22, 'A'),
@@ -15,6 +15,14 @@ const item = (number: number): BagItem => ({
 })
 
 describe('in-memory lesson bag', () => {
+  it('displayStem drops only the last extension', () => {
+    expect(displayStem('Hayvanlar.png')).toBe('Hayvanlar')
+    expect(displayStem('a.b.pdf')).toBe('a.b')
+    expect(displayStem('README')).toBe('README')
+    expect(displayStem('.pdf')).toBe('.pdf')
+    expect(displayStem('lesson.')).toBe('lesson.')
+  })
+
   it('keeps last 10', () => {
     let bag: BagItem[] = []
     for (let i = 0; i < 12; i++) bag = addToBag(bag, item(i))

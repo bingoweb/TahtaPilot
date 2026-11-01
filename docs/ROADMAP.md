@@ -2473,6 +2473,8 @@ These rules apply to every card and are not repeated in the cards; if a card's o
 - **Release note:** `Sürüm notu: Gönderdiğin dosya ekranda bir defter sayfası olarak görünüyor; son üç dosyayı Canlı ekranından tek dokunuşla yeniden açabiliyorsun.`
 - **Acceptance:** `bag.test.ts`: `displayStem drops only the last extension`. New `RecentStrip` test: `shows the three newest`, `reopens through the Bag flow`, `marks the open item current`. New `SendingSheet` test: `shown while sending`, `is-sent after opened then unmounts after 900 ms` (fake timers). Phone tests, typecheck, full gate `Hepsi geçti.`. `[~] visual check pending (Claude)`.
 
+- **Kanıt:** 2026-11-01: all six D78 acceptance tests and 79 phone tests passed; phone typecheck, production build and full gate passed ("Hepsi geçti."). [~] Visual check pending (Claude).
+
 ### Audit 2026-11-01-04 — D79: Tools tab — attention switch and one timer row (cosmetic audit, user 2026-11-01)
 - **Why:** The Tools tab shows a yellow "Dikkat" tile that looks switched on when it is not, and four nearly identical timer tiles ("1 dk sayaç / Tahtada geri sayım" ×4) with an orphan fifth tile. The user chose (2026-11-01): Dikkat becomes a switch whose state is visible, and the timer becomes one row of minute buttons.
 - **Read:** `apps/kumanda/src/App.tsx` (`ToolsTab`, `LiveTab` timer controls, tab bar), `packages/theme/src/strings.ts` (`tools`).

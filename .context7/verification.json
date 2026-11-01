@@ -1,19 +1,19 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-11-01T15:19:21Z",
-  "scope": "D77: focused React address field and hoisted component test mocks",
+  "verifiedAtUtc": "2026-11-01T15:34:33Z",
+  "scope": "D78: React Effect cleanup and Vitest fake timers for the 900 ms sending sheet",
   "libraries": [
     {
-      "libraryId": "/react/react/v19.2.8",
-      "verified": "2026-11-01 D77: React DOM triggers focus for input autoFocus during mount; a controlled input uses value and onChange (query: \"React 19 input element autoFocus prop focuses on mount\")."
+      "libraryId": "/reactjs/react.dev",
+      "verified": "2026-11-01 D78: React Effects run cleanup before changed dependencies are set up again or on unmount; clearTimeout cancels the prior delayed action (query: \"useEffect reference: cleanup function returned by effect, setup reruns when dependencies change, clearing timeout during cleanup\")."
     },
     {
       "libraryId": "/vitest-dev/vitest/v4.1.6",
-      "verified": "2026-11-01 D77: vi.hoisted prepares shared state before imports; vi.mock with importOriginal retains the module's original exports (query: \"Vitest vi.hoisted and vi.mock factory with importOriginal\")."
+      "verified": "2026-11-01 D78: vi.useFakeTimers replaces timeouts; vi.advanceTimersByTime(900) fires due callbacks and vi.useRealTimers restores the test environment (query: \"vi.useFakeTimers vi.advanceTimersByTime vi.runOnlyPendingTimers vi.useRealTimers how to test timeout 900ms in component\")."
     }
   ],
   "vendorSources": [
-    "2026-11-01 D77: https://github.com/react/react/blob/v19.2.8/packages/react-reconciler/README.md",
-    "2026-11-01 D77: https://github.com/vitest-dev/vitest/blob/v4.1.6/docs/api/vi.md"
+    "2026-11-01 D78: https://github.com/reactjs/react.dev/blob/main/src/content/learn/synchronizing-with-effects.md",
+    "2026-11-01 D78: https://github.com/vitest-dev/vitest/blob/v4.1.6/docs/api/vi.md"
   ]
 }

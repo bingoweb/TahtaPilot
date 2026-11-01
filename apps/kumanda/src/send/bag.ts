@@ -8,6 +8,12 @@ export type BagItem = PreparedFile & {
   sentAt: number
 }
 
+export function displayStem(name: string): string {
+  const dot = name.lastIndexOf('.')
+  if (dot <= 0 || dot === name.length - 1) return name
+  return name.slice(0, dot) || name
+}
+
 export function addToBag(items: readonly BagItem[], item: BagItem): BagItem[] {
   return [...items, item].slice(-10)
 }

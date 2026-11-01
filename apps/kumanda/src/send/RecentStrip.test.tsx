@@ -1,0 +1,93 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { isValidElement, type ReactElement, type ReactNode } from 'react'
+import type { BoardLink } from '../link/BoardLink.ts'
+import type { BagItem } from './bag.ts'
+import { RecentStrip } from './RecentStrip.tsx'
+
+const hooks = vi.hoisted(() => ({ values: [] as unknown[], index: 0 }))
+vi.mock('react', async (importOriginal) => {
+  const original = await importOriginal<typeof import('react')>()
+  return {
+    ...original,
+    useState<T>(initial: T) {
+      const index = hooks.index++
+      if (!(index in hooks.values)) hooks.values[index] = initial
+      const set = (next: T | ((current: T) => T)) => {
+        hooks.values[index] = typeof next === 'function'
+          ? (next as (current: T) => T)(hooks.values[index] as T) : next
+      }
+      return [hooks.values[index] as T, set] as [T, typeof set]
+    },
+  }
+})
+
+type Element = ReactElement<{ children?: ReactNode; [key: string]: unknown }>
+function elements(node: ReactNode): Element[] {
+  if (Array.isArray(node)) return node.flatMap(elements)
+  if (!isValidElement(node)) return []
+  const element = node as Element
+  return [element, ...elements(element.props.children)]
+}
+
+const item = (n: number): BagItem => ({
+  materialId: String(n).repeat(22), ext: 'pdf', media: 'pdf',
+  displayName: 'lesson-' + n + '.pdf', blob: new Blob(['x']),
+  size: 1, sha256: 'a'.repeat(64), sentAt: n,
+})
+
+const board = () => ({
+  send: vi.fn(async () => ({ ok: true })),
+  requestUpload: vi.fn(async () => ({ kind: 'dedup', materialId: 'X'.repeat(22) })),
+}) as unknown as BoardLink
+
+function strip(props: Parameters<typeof RecentStrip>[0]) {
+  hooks.index = 0
+  return RecentStrip(props)
+}
+function buttons(tree: ReactNode) {
+  return elements(tree).filter((element) =>
+    element.type === 'button' && element.props.className === 'k-recent__item tp-press')
+}
+
+describe('recent sent files', () => {
+  beforeEach(() => { hooks.values = []; hooks.index = 0 })
+
+  it('shows the three newest', () => {
+    const tree = strip({ items: [1, 2, 3, 4, 5].map(item), link: board(),
+      currentMaterialId: null, onReopen: vi.fn() })
+    expect(buttons(tree).map((button) => button.props['aria-label'])).toEqual([
+      'lesson-5 dosyasını tahtada aç',
+      'lesson-4 dosyasını tahtada aç',
+      'lesson-3 dosyasını tahtada aç',
+    ])
+    expect(elements(tree).some((element) => element.props.children === 'Son gönderilenler')).toBe(true)
+  })
+
+  it('reopens through the Bag flow', async () => {
+    const link = board()
+    vi.mocked(link.send).mockResolvedValueOnce({
+      v: 1, kind: 'ack', id: 'A'.repeat(22), ok: false, code: 'invalid_state',
+    })
+    const onReopen = vi.fn()
+    const current = item(1)
+    const tree = strip({ items: [current], link, currentMaterialId: null, onReopen })
+    ;(buttons(tree)[0]?.props.onClick as () => void)()
+    await vi.waitFor(() => expect(onReopen).toHaveBeenCalledWith(current, 'X'.repeat(22)))
+    expect(link.send).toHaveBeenCalledWith('content.open', {
+      materialId: current.materialId, media: 'pdf',
+    })
+    expect(link.requestUpload).toHaveBeenCalledWith({
+      ext: 'pdf', size: 1, sha256: 'a'.repeat(64),
+    })
+  })
+
+  it('marks the open item current', () => {
+    const items = [item(1), item(2)]
+    const tree = strip({ items, link: board(), currentMaterialId: items[1]!.materialId,
+      onReopen: vi.fn() })
+    const actions = buttons(tree)
+    expect(actions[0]?.props['aria-current']).toBe('true')
+    expect(actions[0]?.props.disabled).toBe(true)
+    expect(actions[1]?.props.disabled).toBe(false)
+  })
+})

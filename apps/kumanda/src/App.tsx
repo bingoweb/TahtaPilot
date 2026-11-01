@@ -8,6 +8,7 @@ import type { BoardLink, LinkStatus } from './link/BoardLink.ts'
 import { ackMessage, showOfflineScreen } from './feedback.ts'
 import { addToBag, replaceBagMaterialId, type BagItem } from './send/bag.ts'
 import { BagPanel, SendPanel } from './send/Send.tsx'
+import { RecentStrip } from './send/RecentStrip.tsx'
 import { InstallHint, type InstallPrompt } from './send/InstallHint.tsx'
 import { takeShared, type Shared } from './send/shareInbox.ts'
 
@@ -142,6 +143,13 @@ export function App({ link, theme, shareLaunch = false, shareAt }: { link: Board
     }
   }
 
+  const onReopen = (item: BagItem, materialId: string) => {
+    if (materialId !== item.materialId) {
+      setBag((current) => replaceBagMaterialId(current, item, materialId))
+    }
+    setActiveMaterialId(materialId)
+  }
+
   return (
     <Paper>
     <main className="k-shell">
@@ -155,6 +163,7 @@ export function App({ link, theme, shareLaunch = false, shareAt }: { link: Board
           <LiveTab state={state} theme={theme} now={now} status={status}
             offlineVisible={offlineVisible} standbyReason={standbyReason} confirmed={confirmed} send={send}
             link={link} activeMaterialId={activeMaterialId} onActive={setActiveMaterialId}
+            bag={bag} onReopen={onReopen}
             shared={shared} onSharedHandled={() => setShared(null)}
             onSent={(item) => setBag((current) => addToBag(current, { ...item, sentAt: Date.now() }))} />
         )}
@@ -162,10 +171,7 @@ export function App({ link, theme, shareLaunch = false, shareAt }: { link: Board
           installPrompt={installPrompt} onInstallUsed={() => setInstallPrompt(null)} />}
         {tab === 'bag' && (
           <BagPanel items={bag} link={link} onReopen={(item, materialId) => {
-            if (materialId !== item.materialId) {
-              setBag((current) => replaceBagMaterialId(current, item, materialId))
-            }
-            setActiveMaterialId(materialId)
+            onReopen(item, materialId)
             setTab('live')
           }} />
         )}
@@ -231,7 +237,7 @@ function TimerRing({ timer, now }: { timer: TimerState; now: number }) {
 }
 
 function LiveTab({ state, theme, now, status, offlineVisible, standbyReason, confirmed, send,
-  link, activeMaterialId, onActive, onSent, shared, onSharedHandled }: {
+  link, activeMaterialId, onActive, onSent, shared, onSharedHandled, bag, onReopen }: {
   state: BoardState | null
   theme: ThemePack
   now: number
@@ -246,7 +252,10 @@ function LiveTab({ state, theme, now, status, offlineVisible, standbyReason, con
   onSent: (item: Omit<BagItem, 'sentAt'>) => void
   shared: Shared
   onSharedHandled: () => void
+  bag: readonly BagItem[]
+  onReopen: (item: BagItem, materialId: string) => void
 }) {
+  const [sheetVisible, setSheetVisible] = useState(false)
   const timer = state?.overlays.timer
   const offline = status === 'offline' && offlineVisible
   const waiting = status === 'board-waiting'
@@ -284,6 +293,11 @@ function LiveTab({ state, theme, now, status, offlineVisible, standbyReason, con
           )}
         </>
       )}
+      {!sheetVisible && bag.length > 0 && (
+        <RecentStrip items={bag} link={link}
+          currentMaterialId={state?.scene.kind === 'content' ? state.scene.materialId : null}
+          onReopen={onReopen} />
+      )}
       <div className="k-controls">
         {state?.scene.kind === 'attention' && (
           <button className="k-btn tp-btn tp-press" onClick={() => void send('lesson', 'attention.hide')}>
@@ -317,7 +331,7 @@ function LiveTab({ state, theme, now, status, offlineVisible, standbyReason, con
         )}
         <SendPanel link={link} state={state} status={status} send={send} onSent={onSent}
           activeMaterialId={activeMaterialId} onActive={onActive}
-          shared={shared} onSharedHandled={onSharedHandled} />
+          shared={shared} onSharedHandled={onSharedHandled} onSheetVisible={setSheetVisible} />
       </div>
     </div>
   )

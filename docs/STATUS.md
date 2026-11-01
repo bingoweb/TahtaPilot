@@ -142,7 +142,7 @@
 - [x] **D85** — Each share attempt carries a time stamp; the app accepts only a record with the matching stamp (P-28 decided). **[~] Visual check pending (Claude); existing 2.6 Android field check remains pending.**
 - [x] **D86** — The daemon waits for its status writer before Run returns (flaky Windows test).
 - [x] **D77** — Web-address sheet: a real focused field, one primary action, send buttons hidden while open. **[~] Visual check pending (Claude).**
-- [ ] **D78** — Live tab: the sent file as a notebook sheet and the last three files as one-touch sheets; names without extension.
+- [x] **D78** — Live tab: the sent file as a notebook sheet and the last three files as one-touch sheets; names without extension. **[~] Visual check pending (Claude).**
 - [ ] **D79** — Tools tab: attention switch with visible state, one timer row, accessible tab bar.
 - [ ] **D80** — Board QR: a shrinking line replaces the "Yeni kod" countdown.
 - [ ] **D81** — Pairing name screen: two one-touch name suggestions and an example in the field.
@@ -263,6 +263,15 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-11-01 — D78
+- displayStem drops the last extension; Bag and new file components show the stem and preserve the type badge.
+- SendingSheet covers preparing/uploading/waiting, adds is-sent on opened, and unmounts after 900 ms. RecentStrip shows the newest three, uses reopenFromBag with invalid_state re-upload, and disables the board-current item.
+- Red/green: displayStem failed and both component suites were missing before implementation; all six D78 acceptance tests passed after it.
+- Phone tests 79/79, typecheck and production build passed; full gate passed with Go race, vet, contracts, TypeScript, Vitest and cargo. Last line: "Hepsi geçti.".
+- Supporting files: RecentStrip.test.tsx and SendingSheet.test.tsx for the required new-component tests; corrected the fake ACK fields after TS2345.
+- Context7: React Effect timeout cleanup and Vitest fake timers verified from current mapped references.
+- Self-review: no CSS, storage, Bag-limit, or wire-name change; only the specified 900 ms completion timeout. [~] Visual check pending (Claude).
 
 ### 2026-11-01 — D77
 - The web-address input now focuses on mount and has the prescribed attributes and placeholder; sheet action buttons follow the required two-row markup.

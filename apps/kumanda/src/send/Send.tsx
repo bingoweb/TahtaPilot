@@ -8,10 +8,11 @@ import { MarkerLine } from '@tahtapilot/scenes'
 import type { BoardLink, LinkStatus } from '../link/BoardLink.ts'
 import { ackMessage } from '../feedback.ts'
 import type { BagItem } from './bag.ts'
-import { reopenFromBag } from './bag.ts'
+import { displayStem, reopenFromBag } from './bag.ts'
 import { dataMegabytes, extensionFor, needsDataConfirmation, prepareFile, PrepareError, type PreparedFile } from './prepare.ts'
 import { uploadFile, UploadError } from './upload.ts'
 import { LinkSheet } from './LinkSheet.tsx'
+import { SendingSheet, type SheetFile } from './SendingSheet.tsx'
 import type { Shared } from './shareInbox.ts'
 
 const PICKER_ACCEPT = '.pdf,.docx,.doc,.odt,.rtf,.txt,.pptx,.ppt,.ppsx,.odp,.xlsx,.xls,.ods,.jpg,.jpeg,.png,.webp,.gif,.heic,.heif,.mp4,.webm,.mov,.mp3,.m4a,.wav,.ogg,application/pdf,image/*,video/mp4,video/webm,video/quicktime,audio/*'
@@ -33,7 +34,7 @@ function sharedFileIcon(name: string): IconName {
 }
 
 export function SendPanel({ link, state, status, send, onSent, activeMaterialId, onActive,
-  shared, onSharedHandled }: {
+  shared, onSharedHandled, onSheetVisible }: {
   link: BoardLink
   state: BoardState | null
   status: LinkStatus
@@ -43,6 +44,7 @@ export function SendPanel({ link, state, status, send, onSent, activeMaterialId,
   onActive: (id: string) => void
   shared: Shared
   onSharedHandled: () => void
+  onSheetVisible?: (visible: boolean) => void
 }) {
   const filePicker = useRef<HTMLInputElement>(null)
   const cameraPicker = useRef<HTMLInputElement>(null)
@@ -51,6 +53,7 @@ export function SendPanel({ link, state, status, send, onSent, activeMaterialId,
   const [phase, setPhase] = useState<'idle' | 'preparing' | 'uploading' | 'waiting' | 'opened'>('idle')
   const [progress, setProgress] = useState(0)
   const [error, setError] = useState<string | null>(null)
+  const [sheetFile, setSheetFile] = useState<SheetFile | null>(null)
   const openedTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const working = useRef(false)
   const openSceneId = state?.scene.kind === 'content' ? state.scene.materialId : null
@@ -66,7 +69,8 @@ export function SendPanel({ link, state, status, send, onSent, activeMaterialId,
     openedTimer.current = setTimeout(() => {
       openedTimer.current = null
       setPhase('idle')
-    }, 3_000)
+      setSheetFile(null)
+    }, 900)
     return () => {
       if (openedTimer.current !== null) {
         clearTimeout(openedTimer.current)
@@ -75,8 +79,13 @@ export function SendPanel({ link, state, status, send, onSent, activeMaterialId,
     }
   }, [activeMaterialId, openSceneId])
 
+  useEffect(() => {
+    onSheetVisible?.(sheetFile !== null && phase !== 'idle')
+  }, [onSheetVisible, sheetFile, phase])
+
   async function transmit(prepared: PreparedFile, displayName: string) {
     working.current = true
+    setSheetFile({ name: displayName, ext: prepared.ext, media: prepared.media })
     setPhase('uploading')
     setProgress(0)
     setError(null)
@@ -87,6 +96,7 @@ export function SendPanel({ link, state, status, send, onSent, activeMaterialId,
       setPhase('waiting')
     } catch (failure) {
       setPhase('idle')
+      setSheetFile(null)
       setError(sendErrorMessage(failure))
     } finally {
       working.current = false
@@ -96,6 +106,12 @@ export function SendPanel({ link, state, status, send, onSent, activeMaterialId,
   async function choose(file: File, photo: boolean) {
     if (working.current) return
     working.current = true
+    const icon = sharedFileIcon(file.name)
+    setSheetFile({
+      name: file.name,
+      ext: extensionFor(file.name) || '',
+      media: icon === 'gorsel' ? 'image' : icon === 'video' ? 'video' : icon === 'ses' ? 'audio' : 'pdf',
+    })
     setError(null)
     setPhase('preparing')
     setProgress(0)
@@ -104,6 +120,7 @@ export function SendPanel({ link, state, status, send, onSent, activeMaterialId,
       const displayName = photo
         ? strings.send.photoName(new Date().toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' }))
         : file.name
+      setSheetFile({ name: displayName, ext: prepared.ext, media: prepared.media })
       if (needsDataConfirmation(prepared.size)) {
         setPending({ prepared, displayName })
         setPhase('idle')
@@ -113,6 +130,7 @@ export function SendPanel({ link, state, status, send, onSent, activeMaterialId,
       }
     } catch (failure) {
       setPhase('idle')
+      setSheetFile(null)
       setError(sendErrorMessage(failure))
     } finally {
       working.current = false
@@ -217,7 +235,10 @@ export function SendPanel({ link, state, status, send, onSent, activeMaterialId,
             setPending(null)
             void transmit(next.prepared, next.displayName)
           }}>{strings.send.confirm}</button>
-          <button className="tp-btn tp-btn--quiet tp-press" onClick={() => setPending(null)}>{strings.send.cancel}</button>
+          <button className="tp-btn tp-btn--quiet tp-press" onClick={() => {
+            setPending(null)
+            setSheetFile(null)
+          }}>{strings.send.cancel}</button>
         </div>
       )}
       <input ref={filePicker} type="file" accept={PICKER_ACCEPT} hidden onChange={(event) => {
@@ -230,6 +251,9 @@ export function SendPanel({ link, state, status, send, onSent, activeMaterialId,
         event.currentTarget.value = ''
         if (chosen) void choose(chosen, true)
       }} />
+      {sheetFile && phase !== 'idle' && (
+        <SendingSheet file={sheetFile} phase={phase} progress={progress} />
+      )}
       {!linkOpen && <div className="k-send-actions">
         <button className="tp-btn tp-press" disabled={working.current || pending !== null}
           onClick={() => filePicker.current?.click()}><Icon name="gonder" size={24} />{strings.send.file}</button>
@@ -288,7 +312,7 @@ export function BagPanel({ items, link, onReopen }: {
         <div className="k-bag-row" key={item.materialId + '-' + index}>
           <MarkerLine className="k-bag-tick" d="M5 13 L10 18 L20 5" color="#C8302A" width={3.5} viewBox="0 0 24 24" w={22} h={22} />
           <span className="k-bag-file">
-            <span className="k-bag-name">{item.displayName}</span>
+            <span className="k-bag-name">{displayStem(item.displayName)}</span>
             <span className="k-bag-meta">
               <span className={'k-badge k-badge--' + item.media}>
                 <Icon name={BAG_ICONS[item.media]} size={14} />{item.ext.toUpperCase()}

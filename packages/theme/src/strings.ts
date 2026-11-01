@@ -90,6 +90,10 @@ export const strings = {
     reopen: 'Tekrar aç',
     empty: 'Bu derste gönderdiğin dosyalar burada görünür.',
   },
+  recent: {
+    title: 'Son gönderilenler',
+    reopen: (stem: string) => `${stem} dosyasını tahtada aç`,
+  },
   connection: {
     boardOnline: 'Tahta bağlı',
     boardWaiting: 'Tahta bekleniyor',
