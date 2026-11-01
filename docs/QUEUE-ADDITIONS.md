@@ -4,10 +4,12 @@
 
 ## Bekleyen
 
-- **2026-11-01 — D84 (brief order, audit 2026-11-01-06).** Insert this line into "Ajan kuyruğu" directly after the `D83` line and before the `1.31` line:
-  - `- [ ] **D84** — Context script prints the card first and omits finished queue lines, so the 60 000-character brief never cuts the card.`
+(yok)
 
 ## Uygulanan
+
+- **2026-11-01 — D84 (brief order, audit 2026-11-01-06).** Insert this line into "Ajan kuyruğu" directly after the `D83` line and before the `1.31` line:
+  - `- [ ] **D84** — Context script prints the card first and omits finished queue lines, so the 60 000-character brief never cuts the card.`
 
 - **2026-11-01 — Remote board lab (ADR 0014, user: "hemen başlayalım").** Insert these lines into "Ajan kuyruğu" directly after the `D76` line and before the `D77` line (apply the P-25 and cosmetic-audit entries below first), in this order:
   - `- [ ] **1.31** — Lab server: admin API, lab commands on the poll, results, shots, origin "lab" (ADR 0014).`

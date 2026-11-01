@@ -2516,7 +2516,7 @@ These rules apply to every card and are not repeated in the cards; if a card's o
   8. **Phone looks of D77–D81:** `k-field` (56 px, 2 px ink border, radius 10, 18 px, full width), `k-sheet-actions`; `k-sending` (white sheet with spiral holes, badge, blue progress bar, `is-sent` → `tp-tear-off` toward the preview), `k-recent__item` (small rotated sheets in a row, ±1.5°, badge + name); `k-switch` (track 56 × 32, knob, on = `--tp-green` with the highlighter on the hint), `k-minute` (four equal 64 px buttons, mono numbers replaced by text font as in 3); `k-suggest__chip` (`tp-chip` look, 44 px high); tab bar highlighter only under the label, not under the icon.
 - **Acceptance:** screenshots at 320/390 px (phone) and 1600 × 900, 1920 × 1080 (board), reduced motion checked; full gate `Hepsi geçti.`.
 
-### Audit 2026-11-01-06 — D84: the brief starts with the card, so a cut never loses it
+### Audit 2026-11-01-06 — D84: the brief starts with the card, so a cut never loses it [x]
 - **Why:** `talvora_agent_brief` caps its output at 60 000 characters and cuts from the **end** (`Talvora-MCP/src/Talvora/Tools/AgentBriefTools.cs`). Today the AGENTS.md sections are ≈ 31 000 characters and `Get-CodexContext.ps1` prints ≈ 54 000, with the current card, the open proposals and the pending queue additions **last** — so they are cut off. Claude measured it on 2026-11-01. The new script prints the card first and leaves out finished `[x]` queue lines (≈ 23 000 characters in total).
 - **Read:** `scripts/Get-CodexContext.ps1`, `docs/reference/d84/Get-CodexContext.ps1`, `docs/reference/d84/SHA256SUMS`.
 - **Files (only these):** `scripts/Get-CodexContext.ps1`.
@@ -2524,6 +2524,7 @@ These rules apply to every card and are not repeated in the cards; if a card's o
 - **Don't:** change the reference file, the card-id regexes or the STATUS section names; add output.
 - **Release note:** none (tooling only, makes no release).
 - **Acceptance:** the hash matches; `pwsh -NoProfile -File scripts/Get-CodexContext.ps1` prints `===== current card:` as its first line and its output is under 30 000 characters; `-Card 1.31` prints that card first; full gate `Hepsi geçti.`.
+- **Kanıt:** Reference SHA-256 matched; default output starts with the current card and is 17,694 characters; explicit 1.31 starts with its card; full `pnpm check` passed (`Hepsi geçti.`).
 
 ### Audit 2026-11-01-05 — D83: a shared file that cannot be read still lands in the app [x]
 - **Why:** In `apps/kumanda/src/sw.ts` the share-target handler awaits `event.request.formData()` and `saveShared(...)` without a `catch`. If Android hands over a body the browser cannot parse, or IndexedDB refuses the write (storage full, private mode), `respondWith` rejects and the teacher sees the browser's network error page instead of TahtaPilot. The app already shows `share.noFile` "Paylaşılan dosya bulunamadı. Tekrar dene." when the inbox is empty, so every failure should simply land there.

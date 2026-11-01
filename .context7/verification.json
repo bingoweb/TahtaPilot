@@ -1,15 +1,11 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-11-01T13:38:42Z",
-  "scope": "D83: share target error handling and redirect tests",
+  "verifiedAtUtc": "2026-11-01T13:42:42Z",
+  "scope": "D84: verify reference script SHA-256",
   "libraries": [
-    { "libraryId": "/mdn/content", "verified": "2026-11-01 D83: service workers can respond to share POSTs with a relative 303 redirect (query: \"Fetch API Response.redirect URL parsing relative URL and status 303 in a service worker\")" },
-    { "libraryId": "/vitest-dev/vitest/v4.1.6", "verified": "2026-11-01 D83: mockRejectedValue makes an async mock reject; 5.0 migration checked (query: \"Vitest mockRejectedValue simulates a rejected async promise in a test\")" }
+    { "libraryId": "/microsoftdocs/powershell-docs", "verified": "2026-11-01 D84: Get-FileHash computes the SHA256 hash of file contents (query: \"PowerShell 7 Get-FileHash -Algorithm SHA256 calculates file contents hash\")" }
   ],
   "vendorSources": [
-    "2026-11-01 D83: https://developer.mozilla.org/en-US/docs/Web/API/Request/formData",
-    "2026-11-01 D83: https://developer.mozilla.org/en-US/docs/Web/API/Response/redirect_static",
-    "2026-11-01 D83: https://developer.mozilla.org/en-US/docs/Web/API/FetchEvent/respondWith",
-    "2026-11-01 D83: https://vitest.dev/guide/migration"
+    "2026-11-01 D84: PowerShell 7.6 Get-FileHash reference https://github.com/MicrosoftDocs/PowerShell-Docs/blob/main/reference/7.6/Microsoft.PowerShell.Utility/Get-FileHash.md"
   ]
 }

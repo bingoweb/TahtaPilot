@@ -1,6 +1,9 @@
 # Prints the context an implementing agent needs for one card (AGENTS.md TOKEN ECONOMY).
 # talvora_agent_brief runs this script as the signed-in user; Codex may run it directly:
 #   pwsh -NoProfile -File scripts/Get-CodexContext.ps1 [-Card 1.4]
+# The brief is capped at 60 000 characters and cut from the END, so the most
+# important parts come first (D84): card, open proposals, pending queue
+# additions, then a compact STATUS (finished [x] lines are left out).
 param([string]$Card)
 
 $ErrorActionPreference = 'Stop'
@@ -29,7 +32,12 @@ function Get-Block([string[]]$lines, [string]$start, [string]$stop) {
 
 $status = Read-Lines 'docs/STATUS.md'
 $head = New-Object System.Collections.Generic.List[string]
-foreach ($line in $status) { if ($line -match '^## Günlük') { break }; $head.Add($line) }
+$done = 0
+foreach ($line in $status) {
+    if ($line -match '^## Günlük') { break }
+    if ($line -match '^- \[x\] ') { $done++; continue }
+    $head.Add($line)
+}
 $newestLog = Get-Block $status '^### ' '^(### |## )'
 
 if (-not $Card) {
@@ -51,10 +59,6 @@ if ($Card) {
 $proposals = Get-Block (Read-Lines 'docs/PROPOSALS.md') '^## Açık' '^## '
 $additions = Get-Block (Read-Lines 'docs/QUEUE-ADDITIONS.md') '^## Bekleyen' '^## '
 
-Write-Output '===== docs/STATUS.md (up to Günlük) ====='
-$head | ForEach-Object { Write-Output $_ }
-Write-Output '===== newest Günlük entry ====='
-$newestLog | ForEach-Object { Write-Output $_ }
 Write-Output ("===== current card: {0} (docs/ROADMAP.md) =====" -f ($(if ($Card) { $Card } else { '(none — queue empty)' })))
 if ($Card -and $cardText.Count -eq 0) { Write-Output "Card section not found in docs/ROADMAP.md: write a proposal (AGENTS.md rule 7)." }
 $cardText | ForEach-Object { Write-Output $_ }
@@ -62,4 +66,8 @@ Write-Output '===== docs/PROPOSALS.md — open ====='
 $proposals | ForEach-Object { Write-Output $_ }
 Write-Output '===== docs/QUEUE-ADDITIONS.md — pending ====='
 $additions | ForEach-Object { Write-Output $_ }
+Write-Output ("===== docs/STATUS.md (up to Günlük; {0} finished [x] lines omitted) =====" -f $done)
+$head | ForEach-Object { Write-Output $_ }
+Write-Output '===== newest Günlük entry ====='
+$newestLog | ForEach-Object { Write-Output $_ }
 exit 0

@@ -138,6 +138,7 @@
 - [x] **2.6** — Android share target: an optional installed Chrome app receives files and URLs from the Android Share menu, confirms them, and uses the existing 2.5/2.7 sending flow; a no-cache service worker and fallback POST route are in place. Four red/green inbox tests, two server acceptance tests, phone production build and full gate passed. **[~] 390 px visual review (Claude) and actual Android/ETAP 23 field verification pending.**
 - [x] **D76** — Every signed board request carries a random nonce; the per-second signing wait is removed (P-25, P-26 decided 2026-11-01).
 - [x] **D83** — Share target: a shared file that cannot be read or saved still redirects into the app. **[~] Visual check pending (Claude); existing 2.6 Android field check remains pending.**
+- [x] **D84** — Context script prints the card first and omits finished queue lines, so the 60 000-character brief never cuts the card.
 - [ ] **1.31** — Lab server: admin API, lab commands on the poll, results and shots; lab intents use the normal queue (ADR 0014).
 - [ ] **1.32** — Lab on the board daemon: info, logs, live schedule, shot upload.
 - [ ] **1.33** — Lab in the shell: full-screen capture, press, reload, console forwarding.
@@ -240,6 +241,8 @@
 
 > Ajan kart dışında fark ettiği şeyleri buraya tek satırla yazar (dosya:satır + ne gördü); düzeltmez (AGENTS.md EXECUTION MANDATE kural 2). Claude denetimde işler ve siler.
 
+- 2026-11-01 D84: `.gitattributes:6` assigns `eol=crlf` to `*.ps1`; a future Windows checkout can change the LF script bytes and invalidate the prescribed reference SHA-256.
+
 - 2026-11-01 D83: `apps/kumanda/src/sw.ts:23` leaves an earlier unconsumed inbox entry intact when parsing or saving a later share fails; the app could show that earlier entry instead of the missing-file message.
 
 - 2026-11-01 P-25: the 1.14 queue line still has `[?]` and no longer contains the insertion anchor "End-to-end and load test."; the amendment was appended to its existing line and the `[?]` was preserved for Claude to reopen.
@@ -262,6 +265,12 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-11-01 — D84
+- Replaced the context script byte for byte with the prescribed reference; SHA-256 matched `bdc567249cdaaad058658d2d4281373d418030fb0f9951e45b834a135c745ffb`.
+- Before: STATUS first and 58,218 characters; after: current card first, 17,694 characters, and explicit `-Card 1.31` first. Full `pnpm check`: `Hepsi geçti.`
+- Context7 map candidate: PowerShell 7.6.9 → `/microsoftdocs/powershell-docs`.
+- Self-review: no product appearance, usability or Turkish copy change; script output and hash verified.
 
 ### 2026-11-01 — D83
 - Share-target requests redirect into the app after successful saves and after form parsing or inbox writes fail.
