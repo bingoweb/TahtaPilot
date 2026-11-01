@@ -1,16 +1,21 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-11-01T06:53:54Z",
-  "scope": "D59: corrected board clock determines signature-second wait, avoiding CPU spin",
+  "verifiedAtUtc": "2026-11-01T07:02:16Z",
+  "scope": "D64: product-only release scope, history filtering of note-less releases, and latest date in TRT",
   "libraries": [
     {
       "libraryId": "/golang/go",
-      "verified": "2026-11-01 D59: Context7 checked time.Time.Sub wall-clock behavior when one value lacks a monotonic reading and nonpositive timer durations; sources: https://github.com/golang/go/blob/master/src/time/time.go and https://github.com/golang/go/blob/master/src/time/sleep.go"
+      "verified": "2026-11-01 D64: Context7 checked stable slice sorting and RFC3339 timestamps; sources: https://github.com/golang/go/blob/master/src/sort/slice.go and https://github.com/golang/go/blob/master/src/time/format.go"
+    },
+    {
+      "libraryId": "/websites/cli_github_manual",
+      "verified": "2026-11-01 D64: Context7 checked gh release list --limit and --json tagName, and gh release view --json tagName,publishedAt,body; sources: https://cli.github.com/manual/gh_release_list and https://cli.github.com/manual/gh_release_view"
     }
   ],
   "vendorSources": [
-    "2026-11-01 D59: Go time.Time.Sub and monotonic clock semantics https://github.com/golang/go/blob/master/src/time/time.go",
-    "2026-11-01 D59: Go timer immediate firing for negative duration https://github.com/golang/go/blob/master/src/time/sleep.go",
-    "2026-11-01 D59: Go cancellable wait select pattern https://github.com/golang/go/blob/master/src/context/x_test.go"
+    "2026-11-01 D64: Go sort.SliceStable https://github.com/golang/go/blob/master/src/sort/slice.go",
+    "2026-11-01 D64: Go RFC3339 parsing https://github.com/golang/go/blob/master/src/time/format.go",
+    "2026-11-01 D64: GitHub CLI release list JSON and limit https://cli.github.com/manual/gh_release_list",
+    "2026-11-01 D64: GitHub CLI release view JSON fields https://cli.github.com/manual/gh_release_view"
   ]
 }

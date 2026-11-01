@@ -110,7 +110,7 @@
 - [x] **D62** — Release: test-only commits no longer trigger a release; notes use unique `Sürüm notu:` lines and public history comes from published releases. Red/green page tests, release Go race, shell syntax and full gate passed. **[~] First published release/page verification pending (Claude).**
 - [x] **D63** — Board: self-test handled markers retry transient write failures without rerunning the self-test. Red/green regression, 20 repeated Windows race checks, board race, Linux vet and full gate passed.
 - [x] **D59** — Board: corrected-time signature waits no longer spin the CPU on fast board clocks. Red/green regression, full board Go race, Linux vet and full gate passed (after D63).
-- [ ] **D64** — Release: only product paths publish; the page table hides releases without a note; LATEST date in TRT.
+- [x] **D64** — Release: only product paths publish, history excludes note-less releases, and LATEST uses TRT. Red/green page test, Go race, eight-path Bash scope check, shell syntax and full gate passed. **[~] Live release/page check pending (Claude).**
 - [ ] **D65** — Gate: the full gate runs the Go race test like CI.
 - [ ] **D60** — Stage: an overtaken play promise never pauses or breaks the next file.
 - [ ] **D61** — Board: the stage self-test detail names unprepared files and a missing stage.
@@ -214,6 +214,15 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-11-01 — D64: publish only product changes and show real release notes
+- Red/green `TestPageHistorySkipsReleasesWithoutNotes` (2 real, 3 fallback-only, 1 without bullets); existing page tests and release Go race passed.
+- Extracted Bash scope case: all 8 specified paths classified correctly; both changed workflow run blocks passed `bash -n`, YAML validation passed; full gate `Hepsi geçti.`
+- Self-review cosmetics: LATEST format, template wording and markup unchanged; only empty history rows are removed.
+- Self-review usability: tooling-only commits no longer trigger releases; the page uses meaningful notes from up to 30 releases and TRT dates.
+- Self-review Turkish: existing Turkish fallback string matched exactly; no new UI text introduced.
+- Self-review correctness/security: signing, manifest, version step and note generation untouched; filter precedes sort and ten-row truncation.
+- [~] Claude-owned next-live-release/page verification pending; local Windows Git Bash ignores the named Europe/Istanbul time zone (UTC-3 works), unlike the intended Ubuntu runner.
 
 ### 2026-11-01 — D59: correct signature wait for fast board clocks
 - Red/green `TestSignTimeFastBoardClockDoesNotSpin`: 2,268,356 clock reads before the one-line change, at most 5 after; full board `go test -race -count=1`, Linux vet and full gate `Hepsi geçti.`

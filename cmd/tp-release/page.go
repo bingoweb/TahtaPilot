@@ -102,9 +102,20 @@ func pageHistory(releasesJSON string) (string, error) {
 	}
 	var releases []pageRelease
 	for _, release := range published {
-		if pageReleaseTagPattern.MatchString(release.TagName) {
-			releases = append(releases, release)
+		if !pageReleaseTagPattern.MatchString(release.TagName) {
+			continue
 		}
+		var bullets []string
+		for _, line := range strings.Split(release.Body, "\n") {
+			line = strings.TrimSuffix(line, "\r")
+			if strings.HasPrefix(line, "- ") {
+				bullets = append(bullets, strings.TrimPrefix(line, "- "))
+			}
+		}
+		if len(bullets) == 0 || (len(bullets) == 1 && bullets[0] == "Küçük düzeltmeler ve iyileştirmeler.") {
+			continue
+		}
+		releases = append(releases, release)
 	}
 	if len(releases) == 0 {
 		return "", nil

@@ -107,8 +107,9 @@ jobs:
           while IFS= read -r path; do
             [[ -z "$path" ]] && continue
             case "$path" in
-              docs/*|*.md|.context7/*|.talvora/*|*_test.go|*.test.ts|*.test.tsx) ;;
-              *) publish=true; break ;;
+              *_test.go|*.test.ts|*.test.tsx|*.md|docs/*|*/testdata/*) ;;
+              apps/*|packages/*|internal/*|contracts/*|packaging/*|cmd/tahtapilotd/*|cmd/tahtapilot-update/*|cmd/tahtapilot-server/*|cmd/tahtapilot-server-update/*|cmd/tp-netprobe/*|tools/etap-spike/fixtures/content/*|go.mod|go.sum|package.json|pnpm-lock.yaml|pnpm-workspace.yaml|tsconfig.base.json)
+                publish=true; break ;;
             esac
           done <<< "$paths"
           echo "publish=$publish" >> "$GITHUB_OUTPUT"
@@ -307,7 +308,7 @@ jobs:
         run: |
           set -euo pipefail
           latest=none
-          published=$(date -u +%F)
+          published=$(TZ=Europe/Istanbul date +%F)
           if release_json=$(gh release view --repo bingoweb/tahtapilot-releases --json tagName,publishedAt 2>/dev/null); then
             tag=$(jq -r '.tagName' <<< "$release_json")
             if [[ ! "$tag" =~ ^v[0-9]+\.[0-9]{3}$ ]]; then
@@ -315,9 +316,9 @@ jobs:
               exit 1
             fi
             latest="${tag#v}"
-            published=$(jq -r '.publishedAt | split("T")[0]' <<< "$release_json")
+            published=$(TZ=Europe/Istanbul date -d "$(jq -r '.publishedAt' <<< "$release_json")" +%F)
           fi
-          release_tags=$(gh release list --repo bingoweb/tahtapilot-releases --limit 10 --json tagName --jq '.[].tagName')
+          release_tags=$(gh release list --repo bingoweb/tahtapilot-releases --limit 30 --json tagName --jq '.[].tagName')
           if [[ -n "$release_tags" ]]; then
             while IFS= read -r tag; do
               gh release view "$tag" --repo bingoweb/tahtapilot-releases --json tagName,publishedAt,body

@@ -113,6 +113,37 @@ func TestPageHistoryEmptyKeepsTemplate(t *testing.T) {
 	}
 }
 
+func TestPageHistorySkipsReleasesWithoutNotes(t *testing.T) {
+	releases := []pageRelease{
+		{TagName: "v0.101", PublishedAt: "2026-11-01T08:00:00Z", Body: "- First real change\n\nKaynak: 1111111"},
+		{TagName: "v0.102", PublishedAt: "2026-11-01T08:01:00Z", Body: "- Küçük düzeltmeler ve iyileştirmeler.\n\nKaynak: 2222222"},
+		{TagName: "v0.103", PublishedAt: "2026-11-01T08:02:00Z", Body: "- Küçük düzeltmeler ve iyileştirmeler.\n\nKaynak: 3333333"},
+		{TagName: "v0.104", PublishedAt: "2026-11-01T08:03:00Z", Body: "- Second real change\n\nKaynak: 4444444"},
+		{TagName: "v0.105", PublishedAt: "2026-11-01T08:04:00Z", Body: "Kaynak: 5555555"},
+		{TagName: "v0.106", PublishedAt: "2026-11-01T08:05:00Z", Body: "- Küçük düzeltmeler ve iyileştirmeler.\n\nKaynak: 6666666"},
+	}
+	data, err := json.Marshal(releases)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := renderTestPage(t, samplePage, string(data), "none", "2026-11-01")
+	if strings.Count(got, "| 0.") != 2 ||
+		!strings.Contains(got, "| 0.104 | 1 Kasım 2026 | Second real change |") ||
+		!strings.Contains(got, "| 0.101 | 1 Kasım 2026 | First real change |") ||
+		strings.Index(got, "| 0.104 |") >= strings.Index(got, "| 0.101 |") ||
+		strings.Contains(got, "Küçük düzeltmeler ve iyileştirmeler.") {
+		t.Fatalf("history must contain only the two releases with real notes: %q", got)
+	}
+	data, err = json.Marshal([]pageRelease{releases[1], releases[2], releases[5]})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got = renderTestPage(t, samplePage, string(data), "none", "2026-11-01")
+	if got != samplePage {
+		t.Fatalf("fallback-only history must keep the template unchanged: %q", got)
+	}
+}
+
 func TestPageKeepsTemplateOutsideMarkers(t *testing.T) {
 	template := "Preserved header\r\n" + samplePage +
 		"<!-- AUTO:SCREENSHOTS -->\n<img src=\"assets/demo.png\">\n<!-- /AUTO:SCREENSHOTS -->\nPreserved footer\r\n"
