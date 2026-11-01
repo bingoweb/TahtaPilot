@@ -150,7 +150,7 @@
 - [x] **D91** — Every release deletes the older ones itself: the release list always holds only the newest five (user rule, 2026-11-01). **[~] Live check pending (Claude).**
 - [?] **D89** — VPS updater takes the server and web files from the new public repository bingoweb/tahtapilot-sunucu; CI publishes them there first (transition). Waiting for User queue "D89 setup" (after the field test).
 - [?] **D90** — The board release carries only the deb and its two signature files. Waiting for User queue "D89 VPS".
-- [ ] **D81** — Pairing name screen: two one-touch name suggestions and an example in the field.
+- [x] **D81** — Pairing name screen: two one-touch name suggestions and an example in the field. **[~] Visual check pending (Claude).**
 - [C] **D82w** — (Claude) Cosmetic audit look pass on the board and pairing screens, after D80 and D81.
 - [x] **1.31** — Lab server: token-protected developer API, lab commands on the signed poll, results, full and live shots (4 MiB route only), lab intent acks, 24 h / 30 day retention. Implemented by Claude at the user's request (P-29). Race, Linux vet and full gate passed. **[~] Live use needs TP_LAB_TOKEN on the VPS (User queue).**
 - [ ] **D87** — Lab state route returns the whole board state (patches applied, sync on a gap); finished lab waiters are released.
@@ -169,6 +169,7 @@
 ## Kullanıcı kuyruğu (ajan yapamaz; ajan hazırlar ve hatırlatır)
 
 - [~] **D91 live release cleanup** — After the next product release, Claude checks that bingoweb/tahtapilot-releases contains exactly the newest five releases; this CI-only commit does not publish a product release.
+- [~] **D81 phone visual** — Claude checks the pairing name placeholder, the two suggestion buttons and focus on the connect button on a physical phone. No physical phone was opened by the agent.
 
 - [ ] **D89 setup** — After the 2 Nov field test, with the user's go-ahead for that action: Claude creates the public repository bingoweb/tahtapilot-sunucu (one-line Turkish README), and the user (or Claude in the browser with the go-ahead) gives the TP_RELEASES_TOKEN token write access to it. Then D89 becomes `[ ]`.
 - [ ] **D89 VPS** — After D89's release: with the user's go-ahead, Claude rebuilds tahtapilot-server-update from that commit, reinstalls it on the VPS as in infra/vps/README.md, runs one round and checks /healthz. Then D90 becomes `[ ]`.
@@ -273,6 +274,15 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-11-01 — D81
+- The name input has the prescribed example and two one-touch choices; the 40-character cap, redemption, and existing pairing flow are unchanged.
+- Selecting a chip changes the name and label, then focuses the enabled connect button without submitting.
+- Red/green: all three new tests failed before implementation, then passed; phone tests 87/87 and typecheck passed.
+- Full gate: `Hepsi geçti.` (Go race, contracts, TypeScript, Vitest, Cargo).
+- Context7 and official React docs verified refs, effects and controlled inputs.
+- Self-review: cosmetics plain for D82w; usability both choices and focus; Turkish copied verbatim; correctness/security unchanged.
+- [~] Visual check pending (Claude); no physical phone tested.
 
 ### 2026-11-01 — D91
 - Added the cleanup step after publishing; the red missing-step check failed before the edit and passed afterward; workflow YAML validated.

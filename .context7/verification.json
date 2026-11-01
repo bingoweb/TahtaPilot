@@ -1,16 +1,20 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-11-01T20:42:41.489Z",
-  "scope": "D91: GitHub Actions release cleanup step and gh CLI flags",
+  "verifiedAtUtc": "2026-11-01T20:51:42.483Z",
+  "scope": "D81: React controlled pairing input and deferred focus on the enabled connect button",
   "libraries": [
     {
-      "libraryId": "/websites/github_en_actions",
-      "verified": "2026-11-01 D91: GitHub Actions supports conditional bash run steps with environment variables and uses the script exit status for the step result (query: \"GitHub Actions workflow YAML steps: sequential run steps after publish, env GH_TOKEN secrets mapping, conditional if steps.credentials.outputs.enabled, shell bash; how failed commands and exit status control job, and expressions syntax\")."
+      "libraryId": "/react/react/v19.2.8",
+      "verified": "2026-11-01 D81: React DOM refs store button elements and useEffect with [name] runs after the state change commits, making focus safe after the button is enabled (query: \"React 19.2 useEffect setup function runs after component commit when dependency [name] changes, and refs to DOM elements can be accessed there for `.focus()` after state update. Specify scheduling relative to DOM update.\")."
+    },
+    {
+      "libraryId": "/react/react/v19.2.8",
+      "verified": "2026-11-01 D81: useRef may access DOM nodes from a button event and controlled input uses value with onChange (query: \"React 19.2 useRef HTMLButtonElement, ref attached to button and `.current?.focus()` in an onClick handler; controlled input value onChange and button type=button preventing form submit. Exact React API signatures and focus behavior.\")."
     }
   ],
   "vendorSources": [
-    "2026-11-01 D91: https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax",
-    "2026-11-01 D91: https://cli.github.com/manual/gh_release_list",
-    "2026-11-01 D91: https://cli.github.com/manual/gh_release_delete"
+    "2026-11-01 D81: https://react.dev/reference/react/useRef",
+    "2026-11-01 D81: https://react.dev/reference/react/useEffect",
+    "2026-11-01 D81: https://react.dev/reference/react-dom/components/input"
   ]
 }

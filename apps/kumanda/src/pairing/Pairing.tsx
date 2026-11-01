@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Icon } from '@tahtapilot/assets/react'
 import { Credit, Highlight, MarkerLine, NameLabel, Paper, SchoolMark, Stamp, StarSticker } from '@tahtapilot/scenes'
 import { strings, type ThemePack } from '@tahtapilot/theme'
@@ -48,6 +48,23 @@ export function Pairing({ theme, forgotten = false, onStart }: {
   const [busy, setBusy] = useState(false)
   const [pairingId, setPairingId] = useState<string | null>(null)
   const [failure, setFailure] = useState<ErrorKind>('gone')
+  const connectButtonRef = useRef<HTMLButtonElement>(null)
+  const focusAfterChoice = useRef(false)
+
+  useEffect(() => {
+    if (!focusAfterChoice.current) return
+    focusAfterChoice.current = false
+    connectButtonRef.current?.focus()
+  }, [name])
+
+  function chooseName(value: string) {
+    if (name === value) {
+      connectButtonRef.current?.focus()
+      return
+    }
+    focusAfterChoice.current = true
+    setName(value)
+  }
 
   function fail(kind: ErrorKind) {
     history.replaceState(null, '', '/')
@@ -134,8 +151,12 @@ export function Pairing({ theme, forgotten = false, onStart }: {
               <Label name={name} school={theme.schoolName} tilt={-1.2}><span className="tp-tape k-pair__tape" aria-hidden="true" /></Label>
               <form id="k-pair-form" className="k-pair__form" onSubmit={(event) => { void submit(event) }}>
                 <label htmlFor="tp-device-name">{p.nameLabel}</label>
-                <input id="tp-device-name" name="deviceName" type="text" value={name} onChange={(event) => setName(event.target.value)} maxLength={40} autoComplete="off" />
+                <input id="tp-device-name" name="deviceName" type="text" value={name} onChange={(event) => setName(event.target.value)} maxLength={40} autoComplete="off" placeholder={strings.pairing.namePlaceholder} enterKeyHint="go" autoCapitalize="words" />
                 <span className="k-pair__count" aria-live="polite">{`${name.length}/40`}</span>
+                <div className="k-suggest">
+                  <button className="k-suggest__chip tp-press" type="button" onClick={() => chooseName(p.suggestTeacher)}>{p.suggestTeacher}</button>
+                  <button className="k-suggest__chip tp-press" type="button" onClick={() => chooseName(p.suggestLesson)}>{p.suggestLesson}</button>
+                </div>
               </form>
             </>
           )}
@@ -187,7 +208,7 @@ export function Pairing({ theme, forgotten = false, onStart }: {
 
         <footer className="k-pair__bottom">
           {step === 'name' && (
-            <button form="k-pair-form" className="tp-btn tp-press" type="submit" disabled={busy || name.length === 0}>{p.connect}</button>
+            <button ref={connectButtonRef} form="k-pair-form" className="tp-btn tp-press" type="submit" disabled={busy || name.length === 0}>{p.connect}</button>
           )}
           {step === 'done' && (
             <button className="tp-btn tp-press" type="button" onClick={() => {

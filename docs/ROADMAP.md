@@ -2510,6 +2510,7 @@ These rules apply to every card and are not repeated in the cards; if a card's o
 - **Don't:** submit on chip tap; change the 40-character limit or the pairing flow.
 - **Release note:** `Sürüm notu: Telefonu ilk bağlarken hazır ad önerilerinden birine dokunman yetiyor.`
 - **Acceptance:** `pairingNames.test.tsx`: `chip fills the name`, `chip does not submit`, `placeholder shown when empty`. Phone tests, typecheck, full gate `Hepsi geçti.`. `[~] visual check pending (Claude)`.
+- **Kanıt:** The three named tests passed; phone suite 87/87, typecheck and full gate `Hepsi geçti.` passed. The prescribed strings and focus behavior were added without changing the 40-character limit or pairing flow; visual check remains pending (Claude).
 
 ### Audit 2026-11-01-04 — D82v [C]: phone looks of D77–D79 (Claude) [x]
 - **Why:** D77–D79 shipped plain markup in releases 0.151–0.153, so the live phone showed browser-default buttons and fields on the Tools tab and the web-address sheet. Split at audit 2026-11-01-10: the phone looks of the shipped cards are built now; everything else moves to D82w.
