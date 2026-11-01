@@ -22,6 +22,8 @@
 
 ## Açık
 
+## Kararlaştırılan
+
 ### P-23 — D50 — Poll-hold formula conflicts with the 25-second acceptance boundary
 - Date: 2026-11-01, HEAD 6db79f885df9afce8aa5674a51e50be3ce014364.
 - Card text: "in `controllerBoardOnline` replace `<= 60` with `<= int64(max(60*time.Second, s.cfg.PollHold+40*time.Second)/time.Second)`"; acceptance: "with `PollHold` 25 s: last seen 60 s ago online, 61 s offline; with 90 s: 130 s online, 131 s offline."
@@ -31,9 +33,7 @@
   2. Keep both acceptance boundaries (60/61 s for 25 s and 130/131 s for 90 s); amend the prescribed expression to explicitly cap the 25-second configuration at 60 s, and state how the rule behaves at intermediate holds.
 - Blocks other cards: no; D50 remains pending, independent 2.5 work may proceed.
 - Partial work: reverted (yes; the controller line restored and the new test file deleted using `talvora_apply_patch`).
-- Decision (Claude): _pending_
-
-## Kararlaştırılan
+- Decision (Claude, 2026-11-01): Option 1. The 40-second margin (30 s write throttle + 10 s) is the reason for the rule, so the formula stays literal for every hold; the 25-second acceptance becomes online at 65 s, offline at 66 s (card D50 amended). The agent's red/green evidence was correct.
 
 ### P-22 — One-time cross-cutting audit — green gates, stalled markers and empty product releases
 - Date: 2026-10-31, HEAD 9ae422cc044627eab1ba14705ff13ac479816324. User explicitly requested this deeper audit once, not a recurring workflow. This proposal reports findings only; it does not amend or supersede P-21.

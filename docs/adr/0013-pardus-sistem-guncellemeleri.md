@@ -20,3 +20,10 @@ Kullanıcı (2026-10-31): "Pardus'a güncellemeler geldiğinde projemiz bu günc
 - Hiç güncellenmemiş bir tahtada ilk tur uzun sürebilir (yüzlerce paket). Bu sırada tahta kullanılabilir kalır, yalnız yavaşlayabilir.
 - ETAP'a özgü bir paket güncellemesi tahtayı bozarsa geri alma yoktur; Pardus'un kendi güncellemesine güvenilir. Sorun öz test raporunda görünür.
 - Pardus/ETAP depolarına erişim MEB ağında doğrulanmıştır (ADR 0009); başka host eklenmez.
+
+## Değişiklik (kullanıcı kararı, 2026-11-01)
+Denetimde iki sorun görüldü: tek parça `apt-get upgrade` turu üç saate kadar sürüp TahtaPilot'un kendi güncellemelerini bekletiyordu ve tahta bu sırada fişten çekilirse yüzlerce paketlik yarım bir kurulum sistemi açılmaz hâle getirebilirdi. Kullanıcı "güvenli adımlarla" seçeneğini seçti:
+- Pardus güncellemeleri ayrı bir hizmette (`tahtapilot-system-update`) çalışır; TahtaPilot sürümleri hiç beklemez.
+- Önce bütün paketler indirilir, sonra **paket paket** kurulur. Kapanma anında en fazla bir paket yarım kalır ve sonraki turda `dpkg --configure -a` ile tamamlanır.
+- Telefon tahtayı kontrol etmeye başlarsa tur iki paket arasında durur ve sonra kaldığı yerden sürer.
+Kapsam (bütün Pardus güncellemeleri, hiçbir paket kaldırılmaz, yeniden başlatma yok) aynen geçerlidir.

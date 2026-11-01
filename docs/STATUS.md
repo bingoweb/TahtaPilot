@@ -122,7 +122,11 @@
 - [x] **D49** — Updater: a failed install that touched the package marks the release failed and rolls back. Red/green fake-runner tests, update race, Linux vet and full gate passed.
 - [x] **D58** — Updater: TahtaPilot releases install at once again, even during a lesson (user confirmed ADR 0012). Red/green regression, update race, Linux vet and full gate passed. **[~] Visual check pending (Claude).**
 - [x] **D57** — Updater: silent, fully automatic Pardus system updates whenever the board is not under phone control; never reboots (ADR 0013). Red/green command/order/schedule/disk/error tests, board system self-test and nine-check report validation; Go race, Linux vet, full gate passed. **[~] First real ETAP system round pending Claude.**
-- [?] **D50** — Server: the board online window follows `TP_POLL_HOLD`. Claude decision pending: P-23 (literal 65-second threshold conflicts with 60/61-second acceptance at 25-second hold). Partial code and test reverted.
+- [ ] **D70** — Pardus updates in their own service, package by package, pausing when a phone takes control (ADR 0013 amended 2026-11-01).
+- [ ] **D71** — A damaged update state file must not stop updates for ever.
+- [ ] **D72** — Spool eviction never deletes files younger than 15 minutes.
+- [ ] **D50** — Server: the board online window follows `TP_POLL_HOLD`. P-23 decided (option 1: 25 s hold → online at 65 s, offline at 66 s).
+- [C] **D73v** — (Claude) three visual fixes on the phone: ruler over the viewfinder, timer shown twice, repeated "Sayaç" subtitle.
 - [ ] **2.5** — Phone Send: "Dosya gönder", "Web adresi gönder", "Fotoğraf çek" (skip its Design line).
 - [C] **2.4v** — Claude: content scene look (2.4 Design line, DESIGN.md §7.8).
 - [C] **2.5v** — Claude: send flow look (2.5 Design line, DESIGN.md §7.3).
@@ -220,6 +224,12 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-11-01 — Audit 2026-11-01-01 (Claude): deep audit, bug hunt and visual check
+- Range `audit/2026-10-31-22..a7b14d3`, 16 commits (D48, D49, D57–D69, P-23). Every card matches its text; full gate `Hepsi geçti.` with Go race tests; CI green (runs take 12–17 min with the release jobs).
+- User decision (audit question): Pardus updates stay automatic but go package by package in their own service → D70; the D57 design blocked TahtaPilot releases for up to 3 h and was unsafe on abrupt power-off. ADR 0013 amended.
+- Bug hunt: a damaged `state.json` stopped all updates (D71); spool eviction could delete a file another board had not fetched (D72). P-23 decided (option 1).
+- Visual check on the phone at 390 px (pairing, Live, Tools): three fixes for Claude (D73v). The board shell needs Tauri and cannot be opened in a browser; its scenes were checked through the phone preview.
 
 ### 2026-11-01 — P-23: D50 formula conflicts with acceptance boundaries
 - Starting fast gate passed (`Hepsi geçti.`), with a clean repository after origin fast-forward sync.
