@@ -106,7 +106,7 @@ func (l *LongPoll) signTime(ctx context.Context, method, path string) (time.Time
 	for t.Unix() <= l.lastSigned[key] {
 		last := l.lastSigned[key]
 		l.signMu.Unlock()
-		wait := min(time.Until(time.Unix(last+1, 0)), time.Second)
+		wait := min(max(time.Unix(last+1, 0).Sub(t), time.Millisecond), time.Second)
 		timer := time.NewTimer(wait)
 		select {
 		case <-ctx.Done():

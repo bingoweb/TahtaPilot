@@ -109,7 +109,7 @@
 - [x] **D45** — Server: orphan upload parts are removed at start-up. Red/green acceptance, server Go race and full gate passed (P-20 decided).
 - [x] **D62** — Release: test-only commits no longer trigger a release; notes use unique `Sürüm notu:` lines and public history comes from published releases. Red/green page tests, release Go race, shell syntax and full gate passed. **[~] First published release/page verification pending (Claude).**
 - [x] **D63** — Board: self-test handled markers retry transient write failures without rerunning the self-test. Red/green regression, 20 repeated Windows race checks, board race, Linux vet and full gate passed.
-- [ ] **D59** — Board: a fast board clock no longer spins the CPU while waiting for a new signature second (P-21 decided: unchanged, after D63).
+- [x] **D59** — Board: corrected-time signature waits no longer spin the CPU on fast board clocks. Red/green regression, full board Go race, Linux vet and full gate passed (after D63).
 - [ ] **D64** — Release: only product paths publish; the page table hides releases without a note; LATEST date in TRT.
 - [ ] **D65** — Gate: the full gate runs the Go race test like CI.
 - [ ] **D60** — Stage: an overtaken play promise never pauses or breaks the next file.
@@ -214,6 +214,14 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-11-01 — D59: correct signature wait for fast board clocks
+- Red/green `TestSignTimeFastBoardClockDoesNotSpin`: 2,268,356 clock reads before the one-line change, at most 5 after; full board `go test -race -count=1`, Linux vet and full gate `Hepsi geçti.`
+- Self-review cosmetics: no UI or visual changes.
+- Self-review usability: repeated same-path requests wait for the next corrected signature second without a CPU spin.
+- Self-review Turkish: no product strings changed.
+- Self-review correctness/security: signature format, corrected time, per-path map, mutex and context cancellation remain unchanged; wait is bounded to 1 ms–1 s.
+- The actual ETAP 23 field retry/pairing check remains pending under D42; not claimed as physically verified.
 
 ### 2026-11-01 — D63: retry self-test handled marker writes
 - Red/green `TestSelftestHandledMarkerRetriesWrite` (three injected write failures, fourth succeeds), 20 repeated Windows race runs for both marker tests, full board race and Linux vet passed; final full gate `Hepsi geçti.`

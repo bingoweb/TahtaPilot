@@ -73,3 +73,35 @@ func TestSignTimeCancelledContextReturnsError(t *testing.T) {
 		t.Fatalf("cancelled signature = %v, want context.Canceled", err)
 	}
 }
+
+func TestSignTimeFastBoardClockDoesNotSpin(t *testing.T) {
+	if until := time.Until(time.Now().Truncate(time.Second).Add(time.Second)); until < 500*time.Millisecond {
+		time.Sleep(until)
+	}
+	var calls atomic.Int32
+	l := &LongPoll{
+		offset: -10 * time.Minute,
+		Now: func() time.Time {
+			calls.Add(1)
+			return time.Now()
+		},
+	}
+	const path = "/v1/board/material/example"
+	first, err := l.signTime(context.Background(), "GET", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	before := calls.Load()
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	second, err := l.signTime(ctx, "GET", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if second.Unix() <= first.Unix() {
+		t.Fatalf("second signature did not advance: first=%v second=%v", first, second)
+	}
+	if got := calls.Load() - before; got > 5 {
+		t.Fatalf("fast board clock spun while signing: %d clock reads", got)
+	}
+}

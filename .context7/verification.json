@@ -1,16 +1,16 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-11-01T06:45:25Z",
-  "scope": "D63: bounded retry of board self-test request marker after transient Windows rename errors",
+  "verifiedAtUtc": "2026-11-01T06:53:54Z",
+  "scope": "D59: corrected board clock determines signature-second wait, avoiding CPU spin",
   "libraries": [
     {
       "libraryId": "/golang/go",
-      "verified": "2026-11-01 D63: Context7 checked cancellable timer waits with context.Done and Windows os.Rename error behavior; sources: https://github.com/golang/go/blob/master/src/context/x_test.go and https://github.com/golang/go/blob/master/src/os/file_windows.go"
+      "verified": "2026-11-01 D59: Context7 checked time.Time.Sub wall-clock behavior when one value lacks a monotonic reading and nonpositive timer durations; sources: https://github.com/golang/go/blob/master/src/time/time.go and https://github.com/golang/go/blob/master/src/time/sleep.go"
     }
   ],
   "vendorSources": [
-    "2026-11-01 D63: Go context cancellation with timers https://github.com/golang/go/blob/master/src/context/x_test.go",
-    "2026-11-01 D63: Go Windows os.Rename implementation https://github.com/golang/go/blob/master/src/os/file_windows.go",
-    "2026-11-01 D63: Go Windows concurrent reader rename regression https://github.com/golang/go/blob/master/src/cmd/go/testdata/script/mod_download_concurrent_read.txt"
+    "2026-11-01 D59: Go time.Time.Sub and monotonic clock semantics https://github.com/golang/go/blob/master/src/time/time.go",
+    "2026-11-01 D59: Go timer immediate firing for negative duration https://github.com/golang/go/blob/master/src/time/sleep.go",
+    "2026-11-01 D59: Go cancellable wait select pattern https://github.com/golang/go/blob/master/src/context/x_test.go"
   ]
 }
