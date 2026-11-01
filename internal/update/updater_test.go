@@ -262,37 +262,62 @@ func writeInUseStatus(t *testing.T, f *updateFixture, at time.Time, inUse bool) 
 	}
 }
 
-func TestUpdaterDefersWhileBoardIsInUse(t *testing.T) {
+func TestUpdaterInstallsReleaseWhileBoardIsInUse(t *testing.T) {
 	f := newUpdateFixture(t)
 	writeInUseStatus(t, f, f.clock, true)
 	if err := f.round(); err != nil {
 		t.Fatal(err)
 	}
-	state := f.state()
-	if state.LastResult != "deferred-in-use" || state.DeferredSince != f.clock.UTC().Format(time.RFC3339) {
-		t.Fatalf("deferred state = %+v", state)
-	}
-	if f.installed() || f.packageGets != 0 {
-		t.Fatalf("in-use package installation started: %v, downloads=%d", f.runner.calls, f.packageGets)
-	}
-	first := state.DeferredSince
-	f.clock = f.clock.Add(90 * time.Second)
-	if err := f.round(); err != nil {
-		t.Fatal(err)
-	}
-	if state = f.state(); state.DeferredSince != first || state.LastResult != "deferred-in-use" {
-		t.Fatalf("deferred timestamp was restarted: %+v", state)
+	if state := f.state(); !f.installed() || state.LastResult != "installed" || f.packageGets != 1 {
+		t.Fatalf("in-use release was not installed immediately: calls=%v downloads=%d state=%+v", f.runner.calls, f.packageGets, state)
 	}
 }
 
-func TestUpdaterSkipsDependencyUpgradeWhileReleaseDeferred(t *testing.T) {
+func TestUpdaterInUseOnlyForFreshActiveStatus(t *testing.T) {
+	f := newUpdateFixture(t)
+	if f.updater.inUse() {
+		t.Fatal("missing status reported as in use")
+	}
+	for _, tc := range []struct {
+		name   string
+		age    time.Duration
+		active bool
+		want   bool
+	}{
+		{"fresh active", 0, true, true},
+		{"120-second boundary", 120 * time.Second, true, true},
+		{"stale active", 121 * time.Second, true, false},
+		{"fresh inactive", 0, false, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			writeInUseStatus(t, f, f.clock.Add(-tc.age), tc.active)
+			if got := f.updater.inUse(); got != tc.want {
+				t.Fatalf("inUse() = %t, want %t", got, tc.want)
+			}
+		})
+	}
+	if err := os.WriteFile(f.updater.StatusPath, []byte("invalid status"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if f.updater.inUse() {
+		t.Fatal("invalid status reported as in use")
+	}
+}
+
+func TestUpdaterSkipsDependencyUpgradeWhileBoardInUse(t *testing.T) {
 	f := newUpdateFixture(t)
 	writeInUseStatus(t, f, f.clock, true)
+	f.runner.onInstall = func(string) {
+		raw, _ := json.Marshal(map[string]any{"version": f.version, "at": f.clock.Unix(), "inUse": true})
+		if err := os.WriteFile(f.updater.StatusPath, raw, 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
 	if err := f.round(); err != nil {
 		t.Fatal(err)
 	}
-	if got := f.state().LastResult; got != "deferred-in-use" {
-		t.Fatalf("last result = %q", got)
+	if state := f.state(); state.LastResult != "installed" || state.LastDepsUpgrade != "" || !f.installed() {
+		t.Fatalf("release should install without upgrading dependencies: calls=%v state=%+v", f.runner.calls, state)
 	}
 	for _, call := range f.runner.calls {
 		if strings.Contains(call, "--only-upgrade") {
@@ -304,6 +329,10 @@ func TestUpdaterSkipsDependencyUpgradeWhileReleaseDeferred(t *testing.T) {
 func TestUpdaterRunsDependencyUpgradeWhenUpToDate(t *testing.T) {
 	f := newUpdateFixture(t)
 	f.runner.installed = f.version
+	writeInUseStatus(t, f, f.clock, false)
+	if f.updater.inUse() {
+		t.Fatal("inactive board reported as in use")
+	}
 	if err := f.round(); err != nil {
 		t.Fatal(err)
 	}
@@ -324,48 +353,31 @@ func TestUpdaterInstallsWithStaleInUseStatus(t *testing.T) {
 	if err := f.round(); err != nil {
 		t.Fatal(err)
 	}
-	if !f.installed() || f.state().LastResult != "installed" || f.state().DeferredSince != "" {
+	if !f.installed() || f.state().LastResult != "installed" {
 		t.Fatalf("stale status blocked install: calls=%v state=%+v", f.runner.calls, f.state())
 	}
 }
 
-func TestUpdaterInstallsAfterTwelveHoursInUse(t *testing.T) {
+func TestUpdaterSkipsDependenciesWhenUpToDateAndBoardInUse(t *testing.T) {
 	f := newUpdateFixture(t)
 	writeInUseStatus(t, f, f.clock, true)
-	if err := f.round(); err != nil {
-		t.Fatal(err)
-	}
-	f.clock = f.clock.Add(12*time.Hour + time.Second)
-	writeInUseStatus(t, f, f.clock, true)
-	if err := f.round(); err != nil {
-		t.Fatal(err)
-	}
-	if !f.installed() || f.state().LastResult != "installed" || f.state().DeferredSince != "" {
-		t.Fatalf("12-hour cap did not install and clear deferral: calls=%v state=%+v", f.runner.calls, f.state())
-	}
-}
-
-func TestUpdaterClearsDeferralWhenUpToDate(t *testing.T) {
-	f := newUpdateFixture(t)
-	writeInUseStatus(t, f, f.clock, true)
-	if err := f.round(); err != nil {
-		t.Fatal(err)
-	}
 	f.runner.installed = f.version
 	if err := f.round(); err != nil {
 		t.Fatal(err)
 	}
-	if state := f.state(); state.LastResult != "up-to-date" || state.DeferredSince != "" {
-		t.Fatalf("up-to-date deferral not cleared: %+v", state)
+	if state := f.state(); state.LastResult != "up-to-date" || state.LastDepsUpgrade != "" {
+		t.Fatalf("up-to-date in-use status: %+v", state)
+	}
+	for _, call := range f.runner.calls {
+		if strings.Contains(call, "--only-upgrade") {
+			t.Fatalf("dependency upgrade ran during phone control: %q", call)
+		}
 	}
 }
 
-func TestUpdaterClearsDeferralOnRollback(t *testing.T) {
+func TestUpdaterRollsBackDuringLesson(t *testing.T) {
 	f := newUpdateFixture(t)
 	writeInUseStatus(t, f, f.clock, true)
-	if err := f.round(); err != nil {
-		t.Fatal(err)
-	}
 	f.runner.serviceActive = false
 	if err := os.MkdirAll(f.updater.CacheDir, 0700); err != nil {
 		t.Fatal(err)
@@ -373,11 +385,9 @@ func TestUpdaterClearsDeferralOnRollback(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(f.updater.CacheDir, "tahtapilot_0.022_amd64.deb"), []byte("previous"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	f.clock = f.clock.Add(12*time.Hour + time.Second)
-	writeInUseStatus(t, f, f.clock, true)
 	_ = f.round()
-	if state := f.state(); state.LastResult != "rollback" || state.DeferredSince != "" {
-		t.Fatalf("rollback deferral not cleared: %+v", state)
+	if state := f.state(); state.LastResult != "rollback" || state.FailedVersion != f.version {
+		t.Fatalf("in-use rollback state: %+v", state)
 	}
 }
 

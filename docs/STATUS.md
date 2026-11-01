@@ -120,7 +120,7 @@
 - [x] **D69** — Protocol/server/board/stage: iPhone `.mov` videos are accepted as video. Red/green Go and Rust regressions, contracts, protocol tests, server/board race, cargo check and full gate passed. **[~] Real ETAP field playback pending after 2.5.**
 - [x] **D48** — Phone: an intent reported as failed is never sent again. Red/green timeout and reconnect regression, kumanda tests and full gate passed. **[~] Visual check pending (Claude).**
 - [x] **D49** — Updater: a failed install that touched the package marks the release failed and rolls back. Red/green fake-runner tests, update race, Linux vet and full gate passed.
-- [ ] **D58** — Updater: TahtaPilot releases install at once again, even during a lesson (user confirmed ADR 0012).
+- [x] **D58** — Updater: TahtaPilot releases install at once again, even during a lesson (user confirmed ADR 0012). Red/green regression, update race, Linux vet and full gate passed. **[~] Visual check pending (Claude).**
 - [ ] **D57** — Updater: silent, fully automatic Pardus system updates whenever the board is not under phone control; never reboots (ADR 0013).
 - [ ] **D50** — Server: the board online window follows `TP_POLL_HOLD`.
 - [ ] **2.5** — Phone Send: "Dosya gönder", "Web adresi gönder", "Fotoğraf çek" (skip its Design line).
@@ -132,6 +132,8 @@
 - ⛔ **Kapı 1** — first school delivery (connection + content sending); the next phase does not start without the user's approval.
 
 ## Kullanıcı kuyruğu (ajan yapamaz; ajan hazırlar ve hatırlatır)
+
+- [~] **D58 real ETAP release update** — Claude/user: on a physical ETAP 23, verify a signed TahtaPilot release installs during active phone control while separate dependency upgrades wait; no field installation was performed by the agent.
 
 - [~] **D69 MOV video field after 2.5** — Claude/user: send a real iPhone `.mov` video and confirm it plays as video on the physical Pardus ETAP 23 board after the 2.5 phone send flow; automated vault and media tests are not field acceptance.
 
@@ -216,6 +218,15 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-11-01 — D58: install app releases during phone control
+- Red/green `TestUpdaterInstallsReleaseWhileBoardIsInUse`: a new signed release no longer ends in `deferred-in-use` during an active lesson.
+- Replaced D53 deferral tests: `inUse()` requires fresh active status (including 120 s boundary); dependencies wait during phone control and run when idle; rollback still works during a lesson.
+- Update package Go race and Linux vet passed; full gate Go race (76.4 s), contracts, TypeScript, Vitest and Rust passed, final `Hepsi geçti.`
+- Self-review cosmetics: no visible styles or strings changed; [~] visual check pending (Claude) on a real board.
+- Self-review usability: app releases install during control, while separate dependency updates remain deferred when in use.
+- Self-review Turkish: no product copy changed; prescribed release note copied verbatim into the commit.
+- Self-review correctness/security: signed manifests, health checks, rollback and board in-use tracking preserved; physical ETAP installation not tested.
 
 ### 2026-11-01 — D49: recover from half-installed packages
 - Red/green: renamed `TestUpdaterKeepsPackageAfterInstallFailure` to `TestUpdaterInstallFailureWithUntouchedPackageRetriesLater` and added half-installed rollback plus restricted-dpkg tests; package status/query and rollback initially failed, then passed.

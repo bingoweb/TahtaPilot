@@ -2629,7 +2629,7 @@ These rules apply to every card and are not repeated in the cards; if a card's o
 - **Acceptance:** Go: a fake shell answering the frame → `stage` passed with the detail; no answer → failed after the (shortened in test) timeout; vault files removed in both cases. TS: `selfTestProbe.test.ts` — all good → `{pdfPages: 2, video: true, audio: true}`; media `error` → false; 20 s timeout (fake timers) → false; missing vault entry → 0/false. `ipcLink.test.ts`: frame parsed, extra key rejected. `go test -race ./internal/board/ ./internal/server/`, Linux vet, sahne tests, full gate.
 - **Evidence:** 2026-10-31 D55: red/green Go stage reply/timeout/cleanup and server `stage` report tests; Sahne media readiness/error/timeout/missing tests and strict IPC; board/server Go race, Linux vet, Sahne 40 tests, TypeScript and full gate `Hepsi geçti.`; real ETAP 23 field verification pending [~].
 
-### Audit 2026-10-31-18 — D58: app releases install at once again, even during a lesson (ADR 0012 stands)
+### Audit 2026-10-31-18 — D58: app releases install at once again, even during a lesson (ADR 0012 stands) [x]
 - **Why:** D53 made a new TahtaPilot release wait while a phone holds control, which contradicts ADR 0012 ("install at once, no busy check"). Asked on 2026-10-31, the user confirmed ADR 0012: releases install immediately, even during a lesson. The in-use state itself stays — Pardus system updates (ADR 0013, D57) still wait for it.
 - **Files (only these):** `internal/update/updater.go`, `internal/update/updater_test.go`.
 - **Technique — apply literally:**
@@ -2639,6 +2639,7 @@ These rules apply to every card and are not repeated in the cards; if a card's o
   4. Keep `useTracker`, the `inUse` status field and D56's `initialInUse` on the board unchanged.
 - **Release note (Turkish, copy literally into the commit, AGENTS.md §8):** `Sürüm notu: Yeni sürümler yayımlandığı anda bütün tahtalara kuruluyor.`
 - **Acceptance:** replace the D53 updater tests: a newer release with a fresh `inUse: true` status **installs** (no `deferred-in-use`); `inUse()` true only for a fresh in-use status; `Round` skips `upgradeDependencies` when in use and runs it when not. The D56 updater test stays green. `go test -race ./internal/update/`, Linux vet, full gate.
+- **Evidence:** 2026-11-01 D58: red/green in-use immediate install, freshness and dependency skip/run tests; updater Go race, Linux vet and full gate passed (`Hepsi geçti.`). Real ETAP field and visual checks pending (Claude/user).
 
 ### Audit 2026-10-31-17 — D57: silent, fully automatic Pardus system updates (ADR 0013)
 - **Why:** Almost no board in the school has ever received Pardus updates: teachers do not know how, and their accounts have no administrator password. `tahtapilot-update` already runs as root and reaches the Pardus/ETAP repositories, but only upgrades our six dependencies. User decision (2026-10-31, ADR 0013): install every Pardus update silently whenever the board is not under phone control; never reboot.
