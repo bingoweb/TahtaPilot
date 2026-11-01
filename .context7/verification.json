@@ -1,15 +1,19 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-11-01T12:21:08Z",
-  "scope": "2.6: Vite 8 multi-entry service worker output and Chrome Web Share Target handling",
+  "verifiedAtUtc": "2026-11-01T12:39:51Z",
+  "scope": "P-25: proposal only; Go timing and Coder websocket client behavior checked for 1.14 failure evidence",
   "libraries": [
     {
-      "libraryId": "/vitejs/vite",
-      "verified": "2026-11-01 2.6: Context7 confirmed Vite 8 build.rolldownOptions.input and output.entryFileNames for a root-level service worker next to the HTML entry. Source: https://github.com/vitejs/vite/blob/main/docs/config/build-options.md"
+      "libraryId": "/golang/go",
+      "verified": "2026-11-01 P-25: Context7 verified Go context.WithTimeout deadline cancellation and time.Time monotonic elapsed measurement semantics. Source: https://github.com/golang/go/blob/master/src/time/time.go"
+    },
+    {
+      "libraryId": "/coder/websocket",
+      "verified": "2026-11-01 P-25: Context7 verified wsjson.Read context behavior and concurrent WebSocket read/write guarantees for the fake phone diagnostics. Source: https://github.com/coder/websocket/blob/master/_autodocs/api-reference/conn.md"
     }
   ],
   "vendorSources": [
-    "2026-11-01 2.6: Chrome Web Share Target multipart POST and service worker forwarding https://developer.chrome.com/docs/capabilities/web-apis/web-share-target",
-    "2026-11-01 2.6: Fetch-event interception without caching https://developer.mozilla.org/en-US/docs/Web/API/ServiceWorkerGlobalScope/fetch_event"
+    "2026-11-01 P-25: Go time implementation and monotonic clock semantics https://github.com/golang/go/blob/master/src/time/time.go",
+    "2026-11-01 P-25: Coder websocket concurrency and context behavior https://github.com/coder/websocket/blob/master/_autodocs/api-reference/conn.md"
   ]
 }

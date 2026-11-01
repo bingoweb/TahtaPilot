@@ -136,7 +136,7 @@
 - [x] **D75** — Gate: one exact approved browser opener in `link.rs` is permitted; other files, duplicate openers and system viewers stay blocked. Three required scratch cases, four audit checks, JS syntax checks and full gate passed.
 - [x] **2.7** — Confirmed phone web addresses open in the board's system browser through a strictly validated Tauri command. Four red/green URL tests, two Rust tests, 60 phone tests, both Rust configurations and full gate passed. **[~] Visual (Claude) and physical ETAP browser checks pending.**
 - [x] **2.6** — Android share target: an optional installed Chrome app receives files and URLs from the Android Share menu, confirms them, and uses the existing 2.5/2.7 sending flow; a no-cache service worker and fallback POST route are in place. Four red/green inbox tests, two server acceptance tests, phone production build and full gate passed. **[~] 390 px visual review (Claude) and actual Android/ETAP 23 field verification pending.**
-- [ ] **1.14** — End-to-end and load test.
+- [?] **1.14** — Claude pending: P-25 (all 1,000 unique intents and acks delivered, but observed p95 3,000 ms exceeds the required 1,000 ms; partial test changes reverted).
 - ⛔ **Kapı 1** — first school delivery (connection + content sending); the next phase does not start without the user's approval.
 
 ## Kullanıcı kuyruğu (ajan yapamaz; ajan hazırlar ve hatırlatır)
@@ -219,6 +219,7 @@
 
 > Ajan kart dışında fark ettiği şeyleri buraya tek satırla yazar (dosya:satır + ne gördü); düzeltmez (AGENTS.md EXECUTION MANDATE kural 2). Claude denetimde işler ve siler.
 
+- 2026-11-01 P-25: `internal/board/transport.go:96-117` enforces one signed request per method/path/Unix second; the real 1.14 proxy-loss test delivered 1,000/1,000 distinct acks in 76.31 s but p50=1,998 ms and p95=3,000 ms, versus p95 <1,000 ms required. Claude decision requested; no product change.
 - 2026-11-01 P-24: `AGENTS.md:306` explicitly exempts approved web links, but `scripts/guards.mjs:62` and `scripts/audit.mjs:84` reject all `xdg-open` uses; the prescribed 2.7 implementation cannot pass the mandatory guards without a Claude decision.
 - 2026-11-01 D63: `internal/board/daemon.go:145`, `internal/board/status.go:73`, `internal/board/daemon_retry_test.go:242`: `runStatus` writes asynchronously while parallel daemon tests clean `t.TempDir`; `TestDaemonConfigurationErrorsStopWithoutNetwork` intermittently fails on Windows with `TempDir RemoveAll cleanup: ... Dizin boş değil.` (first full gate and targeted 10-repeat test). A second full gate passed. Investigate lifecycle coordination; not part of D63.
 
@@ -237,6 +238,12 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-11-01 — P-25: 1.14 latency acceptance needs a Claude decision
+- Test-first: the missing load fixture failed to compile, then the real server/daemon, fake shell, P-256 phone, signed pairing and seeded 10% poll-loss test ran.
+- All 1,000 intent IDs had one successful ack and one unique shell execution in 76.31 s; p50=1,998 ms and p95=3,000 ms. The stated p95 <1,000 ms acceptance failed.
+- The initial fast gate passed; neither race nor full gate was claimed for the failed card. Both new test files were reverted, leaving the original product unchanged.
+- Claude decides the exact transport or load acceptance adjustment in P-25; the first agent queue has no other open card.
 
 ### 2026-11-01 — 2.6: Android share target for files and links
 - Red/green: four IndexedDB inbox tests first failed on the missing module, then passed; the server share redirect first returned 404, then 303; both server acceptance tests passed.

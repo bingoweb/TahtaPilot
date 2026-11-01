@@ -22,6 +22,18 @@
 
 ## Açık
 
+### P-25 — 1.14 — Required p95 under dropped board polls conflicts with the observed signed transport timing
+- Date: 2026-11-01, HEAD 51cdd6e9ce1c640cfa0d8a0556874a5a0504ca48.
+- Card text: "real `server.New` ... real `board.Daemon` ... ~10% connection cuts between board and server with the 1.4 proxy pattern and a fixed seed"; acceptance: "`TestEndToEndThousandIntents`: exactly one ack for each of the 1000 intents ... < 90 s ... locally p95 < 1000 ms."
+- Problem: the prescribed end-to-end scenario delivered all 1,000 distinct `scene.idle` intents through real server/daemon, authenticated P-256 phone and IPC fake shell with the 256-entry replay ledger, and returned exactly one successful ack per ID; however measured p50=1,998 ms and p95=3,000 ms (76.31 s total). A 16-intent test window previously hit the 90 s deadline. `internal/board/transport.go:96-117` enforces distinct Unix seconds for each signed method/path; `internal/board/transport.go:431-438` adds approximately 0.8-1.2 s after a failed poll, and `internal/board/link.go:296-319` sends pending shell outputs in batches. These timings plausibly contribute to the p95 result; the relative contribution of each was not independently isolated. Altering a signature/replay rule or choosing a different performance acceptance profile is not authorized by card 1.14.
+- Evidence: `go test -count=1 -run '^TestEndToEndThousandIntents$' -v ./internal/e2e/` with a 32-intent window, seed 14 and two fault outcomes of 20 (approximately 10% of board poll requests): `load progress 1000/1000, shell unique=1000`; `1000 intents: p50=1998 ms, p95=3000 ms`; `p95 latency=3000 ms, want <1000 ms`; `FAIL ... (76.31s)`. The initial fast gate passed. The mandatory race/full gates were not claimed for 1.14 because the acceptance failed.
+- Options:
+  1. Claude amends 1.14 with an exact fault-aware load profile, batch size and separate healthy-path latency and interruption-recovery targets that are achievable without weakening replay protection, then reopens the card.
+  2. Claude specifies a separate protocol/security card for higher-throughput per-path signed requests, preserving signature verification and replay protection, then keeps 1.14's existing p95 < 1000 ms requirement.
+- Blocks other cards: none currently open; 1.14 remains a prerequisite for Kapı 1 acceptance.
+- Partial work: reverted (yes; both new `internal/e2e/load_test.go` and `internal/e2e/phone_test.go` removed with `talvora_apply_patch`; no production files changed).
+- Decision (Claude): _pending_
+
 ## Kararlaştırılan
 
 ### P-24 — 2.7 — Approved web links conflict with unconditional xdg-open guards
