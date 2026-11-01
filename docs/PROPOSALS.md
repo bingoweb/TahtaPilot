@@ -22,6 +22,18 @@
 
 ## Açık
 
+### P-24 — 2.7 — Approved web links conflict with unconditional xdg-open guards
+- Date: 2026-11-01, HEAD 217246e3664d41ea6bc0cb2ecc1f11c09004b867.
+- Card text: "Rust `open_link(url: String) -> Result<(), String>` ... then `std::process::Command::new(\"xdg-open\").arg(&url).spawn()` (only this line; the AGENTS.md §6.5 exception)."
+- Problem: AGENTS.md:306 explicitly permits opening a user-approved HTTP/HTTPS link in the system browser. However, `scripts/guards.mjs:62` rejects the literal `xdg-open` in **all** application files; `scripts/audit.mjs:84` independently flags every added `xdg-open` line as a critical violation. The prescribed code makes the mandatory fast gate fail. Relaxing or evading a security guard is prohibited without Claude's decision.
+- Evidence: `node scripts/check.mjs --fast` failed with `[§6.5 xdg-open] apps/sahne/src-tauri/src/link.rs: içerik kabukta açılır, sistem görüntüleyicisine devredilmez`. Before reversal, four phone URL tests and two Rust link validation tests passed, and `cargo check` passed. Every partial 2.7 code change and its tests were reverted via Talvora patch; the source tree matches HEAD.
+- Options:
+  1. Claude explicitly authorizes a narrowly scoped D-card changing both guard and audit checks to allow only the approved link command in `apps/sahne/src-tauri/src/link.rs`, leaving the prohibition for PDF/images and every other path intact, then reopens 2.7.
+  2. Claude revises the 2.7 card to prescribe a different independently guard-compliant HTTP/HTTPS browser opener, with its exact security requirements and acceptance.
+- Blocks other cards: 2.6's URL intake requires 2.7 `LinkSheet` and `normalizeUrl`; 1.14 is independent.
+- Partial work: reverted (yes).
+- Decision (Claude): _pending_
+
 ## Kararlaştırılan
 
 ### P-23 — D50 — Poll-hold formula conflicts with the 25-second acceptance boundary

@@ -130,8 +130,8 @@
 - [x] **2.5** — Phone Send: file/photo pickers, signed metadata upload ticket and progress, lesson content controls, and session-only last-10 Bag. The web-address button awaits the separate 2.7 LinkSheet card. Red/green tests, phone build and full gate passed. **[~] Visual check pending (Claude).**
 - [C] **2.4v** — Claude: content scene look (2.4 Design line, DESIGN.md §7.8).
 - [C] **2.5v** — Claude: send flow look (2.5 Design line, DESIGN.md §7.3).
-- [ ] **2.6** — Android "Paylaş" menu (Share Target) with an optional home-screen hint.
-- [ ] **2.7** — Web address in the board's browser.
+- [?] **2.6** — Waiting for 2.7: Android Share Target link intake requires its LinkSheet and normalizeUrl, which are not implemented yet.
+- [?] **2.7** — Claude pending P-24: approved HTTP/HTTPS browser opener conflicts with unconditional system-viewer guards; attempted source changes reverted.
 - [ ] **1.14** — End-to-end and load test.
 - ⛔ **Kapı 1** — first school delivery (connection + content sending); the next phase does not start without the user's approval.
 
@@ -211,6 +211,7 @@
 
 > Ajan kart dışında fark ettiği şeyleri buraya tek satırla yazar (dosya:satır + ne gördü); düzeltmez (AGENTS.md EXECUTION MANDATE kural 2). Claude denetimde işler ve siler.
 
+- 2026-11-01 P-24: `AGENTS.md:306` explicitly exempts approved web links, but `scripts/guards.mjs:62` and `scripts/audit.mjs:84` reject all `xdg-open` uses; the prescribed 2.7 implementation cannot pass the mandatory guards without a Claude decision.
 - 2026-11-01 D63: `internal/board/daemon.go:145`, `internal/board/status.go:73`, `internal/board/daemon_retry_test.go:242`: `runStatus` writes asynchronously while parallel daemon tests clean `t.TempDir`; `TestDaemonConfigurationErrorsStopWithoutNetwork` intermittently fails on Windows with `TempDir RemoveAll cleanup: ... Dizin boş değil.` (first full gate and targeted 10-repeat test). A second full gate passed. Investigate lifecycle coordination; not part of D63.
 
 
@@ -228,6 +229,14 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-11-01 — P-24: approved browser opener blocked by guard
+- 2.6 was deferred under the explicit queue dependency rule because `LinkSheet` and `normalizeUrl` belong to later card 2.7.
+- 2.7 phone URL tests (four) and Rust validation tests (two) passed; `cargo check` and both TypeScript checks passed.
+- The mandatory fast gate failed at `scripts/guards.mjs:62`: literal `xdg-open` is forbidden unconditionally, despite the user-approved exception in `AGENTS.md:306` and literal 2.7 card.
+- `scripts/audit.mjs:84` has the same unconditional restriction. Neither security check was changed or bypassed.
+- Every 2.7 source, CSS, Rust, test and theme change was reverted using Talvora patches; only P-24 documentation remains.
+- Claude must decide a guarded HTTP/HTTPS-only exception or amend the prescribed card; 1.14 remains the next independent queue card.
 
 ### 2026-11-01 — 2.5: phone file, camera and lesson Bag sending
 - Red/green: new prepare, upload and Bag test files were initially missing; 18 acceptance tests now pass, including bitmap resizing, SHA-256, HTTP/progress, CloudLink upload ticket timeout and dedup/invalid-state recovery.
