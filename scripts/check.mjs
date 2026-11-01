@@ -12,7 +12,7 @@ const steps = [
   { name: 'guards (AGENTS.md rules)', cmd: 'node', args: ['scripts/guards.mjs'] },
   { name: 'gofmt', cmd: 'gofmt', args: ['-l', 'cmd', 'internal'], emptyStdout: true },
   { name: 'go vet', cmd: 'go', args: ['vet', './...'] },
-  { name: 'go test', cmd: 'go', args: ['test', './...'] },
+  { name: fast ? 'go test' : 'go test -race', cmd: 'go', args: fast ? ['test', './...'] : ['test', '-race', '-count=1', './...'] },
   { name: 'contracts (JSON Schema)', cmd: 'node', args: ['scripts/validate-contracts.mjs'] },
   { name: 'tsc (all packages)', cmd: 'pnpm', args: ['-r', '--if-present', 'typecheck'] },
   { name: 'vitest (all packages)', cmd: 'pnpm', args: ['-r', '--if-present', 'test'] },

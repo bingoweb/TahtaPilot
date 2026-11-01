@@ -2554,11 +2554,12 @@ These rules apply to every card and are not repeated in the cards; if a card's o
 - **Acceptance:** `page_test.go`: `TestPageHistorySkipsReleasesWithoutNotes` (2 real + 3 fallback-only + 1 without bullets → 2 rows; only fallback releases → template kept); existing page tests green. Scope dry run in the log (extract the step's `case` to a temp script, as P-22 did): `.github/workflows/ci.yml` → false, `cmd/tp-release/page.go` → false, `scripts/check.mjs` → false, `internal/board/selftest_test.go` → false, `internal/board/link.go` → true, `cmd/tahtapilotd/main.go` → true, `tools/etap-spike/fixtures/content/ornek.mp3` → true, `pnpm-lock.yaml` → true. `bash -n` on both changed `run:` blocks, Go race for `./cmd/tp-release/`, full gate. Claude checks the next real release and page.
 - **Evidence:** 2026-11-01 D64: red/green release-history test (2 real, 3 fallback-only, 1 no bullets), Go release race, both changed YAML `run:` blocks pass `bash -n`, eight scope dry-run cases pass and full gate `Hepsi geçti.` Next live release/page check is [~] for Claude on Ubuntu.
 
-### Audit 2026-10-31-22 — D65: the full gate says "Hepsi geçti." while the CI race test fails (P-22 finding 4)
+### Audit 2026-10-31-22 — D65: the full gate says "Hepsi geçti." while the CI race test fails (P-22 finding 4) [x]
 - **Why:** `scripts/check.mjs` runs plain `go test ./...`; CI runs `go test -race -count=1 ./...`. The D59 attempt had a green local full gate and a red race test.
 - **Files (only these):** `scripts/check.mjs`.
 - **Technique — apply literally:** the `go test` step gets `args: fast ? ['test', './...'] : ['test', '-race', '-count=1', './...']` and `name: fast ? 'go test' : 'go test -race'`. Nothing else changes.
 - **Acceptance:** `node scripts/check.mjs --fast` shows `go test`; the full gate shows `go test -race` and ends `Hepsi geçti.` (with the long-command technique; note the new duration in the log).
+- **Evidence:** 2026-11-01 D65: red/green gate configuration assertion; fast gate shows `go test` and passes; full gate shows `go test -race` (76.7 s), finishes in 93.8 s and ends `Hepsi geçti.`
 
 ### Audit 2026-10-31-22 — D66: Turkish text files are refused at random
 - **Why (verified in a scratch program):** `sniffOK` checks `.txt` with `utf8.Valid(head)` on exactly the first 512 bytes. When a two- or three-byte character (ş, ç, ğ, €) straddles byte 512, the cut makes the head invalid and the upload gets 415. With ordinary Turkish text about one file in four is refused.

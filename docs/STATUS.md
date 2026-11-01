@@ -111,7 +111,7 @@
 - [x] **D63** — Board: self-test handled markers retry transient write failures without rerunning the self-test. Red/green regression, 20 repeated Windows race checks, board race, Linux vet and full gate passed.
 - [x] **D59** — Board: corrected-time signature waits no longer spin the CPU on fast board clocks. Red/green regression, full board Go race, Linux vet and full gate passed (after D63).
 - [x] **D64** — Release: only product paths publish, history excludes note-less releases, and LATEST uses TRT. Red/green page test, Go race, eight-path Bash scope check, shell syntax and full gate passed. **[~] Live release/page check pending (Claude).**
-- [ ] **D65** — Gate: the full gate runs the Go race test like CI.
+- [x] **D65** — Gate: full checks run Go race tests like CI; fast checks retain plain Go tests. Red/green assertion, fast and full gates passed.
 - [ ] **D60** — Stage: an overtaken play promise never pauses or breaks the next file.
 - [ ] **D61** — Board: the stage self-test detail names unprepared files and a missing stage.
 - [ ] **D66** — Server: Turkish `.txt` files are no longer refused when byte 512 cuts a character.
@@ -214,6 +214,14 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-11-01 — D65: full gate runs Go race checks like CI
+- Red/green configuration assertion: `--fast` still uses `go test ./...`; the full gate now runs `go test -race -count=1 ./...`.
+- Fast gate `Hepsi geçti.`; full gate completed in 93.8 s, Go race step 76.7 s, final line `Hepsi geçti.`
+- Self-review cosmetics: no product UI, layout or visual changes.
+- Self-review usability: fast checks remain quick; full local checks now catch the race failures that CI can detect.
+- Self-review Turkish: no visible product strings changed.
+- Self-review correctness/security: only the prescribed Go step's name and arguments changed; other gate steps and CI remain intact.
 
 ### 2026-11-01 — D64: publish only product changes and show real release notes
 - Red/green `TestPageHistorySkipsReleasesWithoutNotes` (2 real, 3 fallback-only, 1 without bullets); existing page tests and release Go race passed.
