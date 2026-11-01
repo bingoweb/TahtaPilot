@@ -136,10 +136,30 @@
 - [x] **D75** — Gate: one exact approved browser opener in `link.rs` is permitted; other files, duplicate openers and system viewers stay blocked. Three required scratch cases, four audit checks, JS syntax checks and full gate passed.
 - [x] **2.7** — Confirmed phone web addresses open in the board's system browser through a strictly validated Tauri command. Four red/green URL tests, two Rust tests, 60 phone tests, both Rust configurations and full gate passed. **[~] Visual (Claude) and physical ETAP browser checks pending.**
 - [x] **2.6** — Android share target: an optional installed Chrome app receives files and URLs from the Android Share menu, confirms them, and uses the existing 2.5/2.7 sending flow; a no-cache service worker and fallback POST route are in place. Four red/green inbox tests, two server acceptance tests, phone production build and full gate passed. **[~] 390 px visual review (Claude) and actual Android/ETAP 23 field verification pending.**
-- [?] **1.14** — Claude pending: P-25 (all 1,000 unique intents and acks delivered, but observed p95 3,000 ms exceeds the required 1,000 ms; partial test changes reverted).
+- [?] **D76** — Claude pending: P-26 (three-second pruning can reproduce an identical signed request after clock rollback; partial implementation reverted).
+- [ ] **1.31** — Lab server: admin API, lab commands on the poll, results, shots, origin "lab" (ADR 0014).
+- [ ] **1.32** — Lab on the board daemon: info, logs, live schedule, shot upload.
+- [ ] **1.33** — Lab in the shell: full-screen capture, press, reload, console forwarding.
+- [ ] **1.34** — tp-lab command-line lab and ready scenarios with a Turkish report.
+- [ ] **1.35** — Lab page at /lab (plain markup).
+- [C] **1.35v** — (Claude) Look of the lab page.
+- [ ] **D77** — Web-address sheet: a real focused field, one primary action, send buttons hidden while open.
+- [ ] **D78** — Live tab: the sent file as a notebook sheet and the last three files as one-touch sheets; names without extension.
+- [ ] **D79** — Tools tab: attention switch with visible state, one timer row, accessible tab bar.
+- [ ] **D80** — Board QR: a shrinking line replaces the "Yeni kod" countdown.
+- [ ] **D81** — Pairing name screen: two one-touch name suggestions and an example in the field.
+- [C] **D82v** — (Claude) Cosmetic audit look pass.
+- [?] **1.14** — Claude pending: P-25 (all 1,000 unique intents and acks delivered, but observed p95 3,000 ms exceeds the required 1,000 ms; partial test changes reverted). Amended 2026-11-01 (P-25): after D76, two runs, healthy p95 < 300 ms, faulty p95 < 2000 ms.
+- [ ] **2.8** — Sending never asks the teacher to try again: automatic retries, screen kept awake, data question above 50 MiB.
+- [ ] **2.9** — Several files in one go: picker and Android Paylaş take up to 10 files, sent in order, board ends on the first, phone moves between them.
+- [ ] **2.10** — "Kopyaladığını gönder": a copied photo or link is sent with one touch (iPhone path).
+- [C] **2.9v** — (Claude) Look of batch, retry and paste.
 - ⛔ **Kapı 1** — first school delivery (connection + content sending); the next phase does not start without the user's approval.
 
 ## Kullanıcı kuyruğu (ajan yapamaz; ajan hazırlar ve hatırlatır)
+
+- [~] **2.8–2.10 field** — On a physical Android phone and an iPhone: send a PDF while switching to WhatsApp and back (it must finish by itself), select 5 photos at once, copy a photo in WhatsApp (iPhone) and a link (both) and use "Kopyaladığını gönder"; confirm everything opens on the physical ETAP 23 board without any setting or question.
+- [ ] **1.31 lab token** — After the first release containing 1.31: Claude creates the lab token (stored only in %USERPROFILE%\.tahtapilot\lab-token.txt) and, with the user's go-ahead for that action, writes TP_LAB_TOKEN into the VPS server environment and restarts the server. After 1.33 ships, Claude runs tp-lab smoke/handle/content on the classroom board and writes the result here.
 
 - [~] **2.6 field** — Claude reviews the shared-file confirmation sheet and optional install card at 390 px. On a physical Android Chrome phone add TahtaPilot to the home screen, open a PDF in WhatsApp or Drive, choose Share → TahtaPilot → Gönder and confirm that the PDF opens on the physical Pardus ETAP 23 board. Neither Android sharing nor actual board opening was field-tested by the agent.
 
@@ -219,6 +239,7 @@
 
 > Ajan kart dışında fark ettiği şeyleri buraya tek satırla yazar (dosya:satır + ne gördü); düzeltmez (AGENTS.md EXECUTION MANDATE kural 2). Claude denetimde işler ve siler.
 
+- 2026-11-01 P-25: the 1.14 queue line still has `[?]` and no longer contains the insertion anchor "End-to-end and load test."; the amendment was appended to its existing line and the `[?]` was preserved for Claude to reopen.
 - 2026-11-01 P-25: `internal/board/transport.go:96-117` enforces one signed request per method/path/Unix second; the real 1.14 proxy-loss test delivered 1,000/1,000 distinct acks in 76.31 s but p50=1,998 ms and p95=3,000 ms, versus p95 <1,000 ms required. Claude decision requested; no product change.
 - 2026-11-01 P-24: `AGENTS.md:306` explicitly exempts approved web links, but `scripts/guards.mjs:62` and `scripts/audit.mjs:84` reject all `xdg-open` uses; the prescribed 2.7 implementation cannot pass the mandatory guards without a Claude decision.
 - 2026-11-01 D63: `internal/board/daemon.go:145`, `internal/board/status.go:73`, `internal/board/daemon_retry_test.go:242`: `runStatus` writes asynchronously while parallel daemon tests clean `t.TempDir`; `TestDaemonConfigurationErrorsStopWithoutNetwork` intermittently fails on Windows with `TempDir RemoveAll cleanup: ... Dizin boş değil.` (first full gate and targeted 10-repeat test). A second full gate passed. Investigate lifecycle coordination; not part of D63.
@@ -238,6 +259,13 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-11-01 — P-26: D76 clock rollback conflicts with identical-request serialization
+- The three acceptance tests, board/e2e race tests, Linux vet and full `pnpm check` passed on the attempted D76 implementation.
+- A temporary fake-clock probe reproduced the same time and Ed25519 signature after time 100 → 103 → 100; server replay rejection follows from the existing replay key, but was not tested over HTTP.
+- The literal pruning rule removes the earlier key, while signed server clock corrections can move the signing clock backwards; P-26 asks Claude for the safe behavior and exact acceptance.
+- All D76 product and test changes were reverted; the baseline source is unchanged. Queue additions were applied; the existing 1.14 `[?]` marker was left for Claude.
+- On the restored source, `pnpm check --fast` ended with `Hepsi geçti.`
 
 ### 2026-11-01 — P-25: 1.14 latency acceptance needs a Claude decision
 - Test-first: the missing load fixture failed to compile, then the real server/daemon, fake shell, P-256 phone, signed pairing and seeded 10% poll-loss test ran.

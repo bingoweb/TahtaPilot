@@ -1,19 +1,15 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-11-01T12:39:51Z",
-  "scope": "P-25: proposal only; Go timing and Coder websocket client behavior checked for 1.14 failure evidence",
+  "verifiedAtUtc": "2026-11-01T13:19:51Z",
+  "scope": "P-26: proposal only; Go signature and timestamp APIs checked for the D76 rollback finding",
   "libraries": [
     {
-      "libraryId": "/golang/go",
-      "verified": "2026-11-01 P-25: Context7 verified Go context.WithTimeout deadline cancellation and time.Time monotonic elapsed measurement semantics. Source: https://github.com/golang/go/blob/master/src/time/time.go"
-    },
-    {
-      "libraryId": "/coder/websocket",
-      "verified": "2026-11-01 P-25: Context7 verified wsjson.Read context behavior and concurrent WebSocket read/write guarantees for the fake phone diagnostics. Source: https://github.com/coder/websocket/blob/master/_autodocs/api-reference/conn.md"
+      "libraryId": "/websites/pkg_go_dev_go1_25_3",
+      "verified": "2026-11-01 P-26: Context7 verified Go Ed25519 signing and Unix-second conversion; duplicate signature behavior was also reproduced locally. Sources: https://pkg.go.dev/crypto/ed25519#Sign and https://pkg.go.dev/time#Time.Unix"
     }
   ],
   "vendorSources": [
-    "2026-11-01 P-25: Go time implementation and monotonic clock semantics https://github.com/golang/go/blob/master/src/time/time.go",
-    "2026-11-01 P-25: Coder websocket concurrency and context behavior https://github.com/coder/websocket/blob/master/_autodocs/api-reference/conn.md"
+    "2026-11-01 P-26: Go Ed25519 signing documentation https://pkg.go.dev/crypto/ed25519#Sign",
+    "2026-11-01 P-26: Go Unix timestamp documentation https://pkg.go.dev/time#Time.Unix"
   ]
 }

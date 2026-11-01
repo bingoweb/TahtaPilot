@@ -4,6 +4,10 @@
 
 ## Bekleyen
 
+(yok)
+
+## Uygulanan
+
 - **2026-11-01 — Remote board lab (ADR 0014, user: "hemen başlayalım").** Insert these lines into "Ajan kuyruğu" directly after the `D76` line and before the `D77` line (apply the P-25 and cosmetic-audit entries below first), in this order:
   - `- [ ] **1.31** — Lab server: admin API, lab commands on the poll, results, shots, origin "lab" (ADR 0014).`
   - `- [ ] **1.32** — Lab on the board daemon: info, logs, live schedule, shot upload.`
@@ -30,7 +34,3 @@
   - `- [C] **2.9v** — (Claude) Look of batch, retry and paste.`
   And this line into "Kullanıcı kuyruğu" at the top:
   - `- [~] **2.8–2.10 field** — On a physical Android phone and an iPhone: send a PDF while switching to WhatsApp and back (it must finish by itself), select 5 photos at once, copy a photo in WhatsApp (iPhone) and a link (both) and use "Kopyaladığını gönder"; confirm everything opens on the physical ETAP 23 board without any setting or question.`
-
-## Uygulanan
-
-(henüz yok)

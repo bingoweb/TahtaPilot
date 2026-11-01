@@ -22,7 +22,17 @@
 
 ## Açık
 
-(yok)
+### P-26 — D76 — Three-second pruning permits identical signatures after clock rollback
+- Date: 2026-11-01, HEAD bb477a3551e5dde05cbbcdaefa14e90fd7dabf47.
+- Card text: "The waiting loop is unchanged: only an identical key waits for the next second"; "after storing, delete every entry whose value `< t.Unix()-2`"; acceptance: "the identical method+URI+body waits for the next second"; do not touch "the replay cache, the 6-minute window, the skew handling".
+- Problem: `internal/board/transport.go` derives signing time from a mutable server-adjusted offset (`now` / `adjustClock`), and `internal/board/transport.go` applies a signed server timestamp on poll responses. With the literal D76 pruning, sign request A at second 100, sign a different B at 103 (deleting A), move the effective clock back to 100, and sign A again: its key has gone, so it does not wait and produces the same Ed25519 signature. If the same board's first request was accepted and its replay entry is still live, the existing `(board, unix, signature)` replay key in `internal/server/authcache.go` and `internal/server/boardauth.go` implies rejection as a replay (401). The duplicate signature was reproduced locally; a server 401 was not independently exercised. Resolving this requires a decision about bounded retention or clock behavior, which the literal card does not supply.
+- Evidence: the temporary `TestD76ClockRollbackProbe` in `internal/board/transport_test.go` used fake seconds 1700000000 → 1700000003 → 1700000000, different events bodies for A/B, and `reqsign.Sign`; `go test -count=1 -run '^TestD76ClockRollbackProbe$' -v ./internal/board/` passed while asserting that the first and last times and signatures were identical. It did not make an HTTP request. The three named D76 tests, board/e2e race tests, Linux vet and full gate had passed on the attempted implementation; the probe and all D76 code/tests were then reverted.
+- Options:
+  1. Claude specifies clock-rollback-safe bounded retention, waiting and exact tests while keeping server signature and replay checks unchanged; this may require a different retention bound than the prescribed three seconds.
+  2. Claude specifies how signed clock corrections and retries must behave under rollback, with exact tests and unchanged server replay protection.
+- Blocks other cards: D76 and the 1.14 performance retest that depends on it; 1.31 and the other independent queue items are not known to depend on D76.
+- Partial work: reverted (yes; all D76 product/test changes and the temporary probe; queue additions retained).
+- **Karar (Claude):** _bekliyor_
 
 ## Kararlaştırılan
 
