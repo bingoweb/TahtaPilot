@@ -53,8 +53,8 @@ func renderReleasePage(template, releases, latest, date string) (string, error) 
 			return "", err
 		}
 		latestHTML := fmt.Sprintf(
-			`<p align="center"><b>Son sürüm: %s (%s)</b> · %s · <a href="../../releases/latest">İndir</a></p>`,
-			latest, version.Codename(latest), turkishDate,
+			`<p align="center"><b>Son sürüm: %s (%s)</b> · %s · <a href="../../releases/download/v%s/tahtapilot_%s_amd64.deb">Tahta paketini indir</a></p>`,
+			latest, version.Codename(latest), turkishDate, latest, latest,
 		)
 		template, err = replacePageMarker(template, "LATEST", latestHTML)
 		if err != nil {

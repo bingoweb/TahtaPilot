@@ -207,11 +207,15 @@ jobs:
         shell: bash
         env:
           RANGE: ${{ steps.scope.outputs.range }}
+          TP_VERSION: ${{ steps.version.outputs.value }}
         run: |
           set -euo pipefail
           count=0
           declare -A seen=()
           {
+            printf '**Tahtaya kuracağın dosya:** `tahtapilot_%s_amd64.deb`\n\n' "$TP_VERSION"
+            printf '%s\n\n' 'Tahtada yalnızca bu dosyayı indirip çift tıklaman yeterli; uygulama, arka plan hizmeti ve otomatik güncelleme bu tek pakette. Aşağıdaki öteki dosyalar sunucunun ve güncellemenin kendi dosyaları, onları indirmen gerekmiyor.'
+            printf '%s\n\n' '**Bu sürümde:**'
             while IFS= read -r revision; do
               trailer=$(git show -s --format=%B "$revision" | sed '/^[[:space:]]*$/d' | tail -n 1)
               [[ "$trailer" =~ ^Card:[[:space:]]P-[0-9]+$ ]] && continue

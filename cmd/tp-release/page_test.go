@@ -42,7 +42,7 @@ func renderTestPage(t *testing.T, template, releases, latest, date string) strin
 
 func TestPageLatest(t *testing.T) {
 	got := renderTestPage(t, samplePage, "[]", "0.023", "2026-11-02")
-	want := `<p align="center"><b>Son sürüm: 0.023 (Melinda)</b> · 2 Kasım 2026 · <a href="../../releases/latest">İndir</a></p>`
+	want := `<p align="center"><b>Son sürüm: 0.023 (Melinda)</b> · 2 Kasım 2026 · <a href="../../releases/download/v0.023/tahtapilot_0.023_amd64.deb">Tahta paketini indir</a></p>`
 	if !strings.Contains(got, want) || strings.Contains(got, "Original latest.") {
 		t.Fatalf("latest release not rendered as specified: %q", got)
 	}
@@ -103,6 +103,25 @@ func TestPageHistoryFromReleases(t *testing.T) {
 	}
 	if strings.Contains(history, "Kaynak:") {
 		t.Fatalf("source attribution is not part of the history row: %q", history)
+	}
+}
+
+func TestPageHistoryIgnoresInstallHeader(t *testing.T) {
+	header := "**Tahtaya kuracağın dosya:** `tahtapilot_0.110_amd64.deb`\n\n" +
+		"Tahtada yalnızca bu dosyayı indirip çift tıklaman yeterli; uygulama, arka plan hizmeti ve otomatik güncelleme bu tek pakette. Aşağıdaki öteki dosyalar sunucunun ve güncellemenin kendi dosyaları, onları indirmen gerekmiyor.\n\n" +
+		"**Bu sürümde:**\n\n"
+	releases := []pageRelease{
+		{TagName: "v0.110", PublishedAt: "2026-11-01T08:00:00Z", Body: header + "- Yeni not.\n\nKaynak: 1111111"},
+		{TagName: "v0.111", PublishedAt: "2026-11-01T08:01:00Z", Body: header + "- Küçük düzeltmeler ve iyileştirmeler.\n\nKaynak: 2222222"},
+	}
+	data, err := json.Marshal(releases)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := renderTestPage(t, samplePage, string(data), "none", "2026-11-01")
+	if strings.Count(got, "| 0.") != 1 || !strings.Contains(got, "| 0.110 | 1 Kasım 2026 | Yeni not. |") ||
+		strings.Contains(got, "Tahtaya kuracağın dosya") {
+		t.Fatalf("history must hold only the bullet of the release with a real note: %q", got)
 	}
 }
 

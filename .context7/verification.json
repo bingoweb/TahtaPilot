@@ -1,14 +1,19 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-11-01T19:46:00Z",
-  "scope": "D80: React inline CSS custom property for QR invite life",
+  "verifiedAtUtc": "2026-11-01T21:05:00Z",
+  "scope": "D88: release notes install header and direct board package link on the release page",
   "libraries": [
     {
-      "libraryId": "/reactjs/react.dev",
-      "verified": "2026-11-01 D80: React accepts a numeric dynamic style value; a CSS custom property requires a CSSProperties assertion in TypeScript (query: \"Set the style prop of a DOM element with React JSX and CSS custom properties (variables), using object style syntax, and use aria-hidden for decorative elements.\")."
+      "libraryId": "/websites/pkg_go_dev_go1_25_3",
+      "verified": "2026-11-01 D88: fmt.Sprintf formats its operands in order according to the format specifier, so the two added %s take latest twice (query: \"fmt Sprintf %s verb operands in order\")."
+    },
+    {
+      "libraryId": "/websites/github_en_actions",
+      "verified": "2026-11-01 D88: a later step reads an earlier step's output as steps.<step_id>.outputs.<name>, also in its env (query: \"steps.<step_id>.outputs context in step env of a later step\")."
     }
   ],
   "vendorSources": [
-    "2026-11-01 D80: https://react.dev/reference/react-dom/components/common#style"
+    "2026-11-01 D88: https://pkg.go.dev/fmt",
+    "2026-11-01 D88: https://docs.github.com/en/actions/reference/workflows-and-actions/contexts"
   ]
 }

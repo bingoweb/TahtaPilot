@@ -26,3 +26,4 @@ The boards run **Pardus ETAP 23 = Debian 12 (bookworm)**: systemd 252, apt 2.6, 
 | Service units | systemd 252 (Debian 12) | `/systemd/systemd/v252` | https://www.freedesktop.org/software/systemd/man/252/ |
 | Packages and updates | apt 2.6 / dpkg (Debian 12) | `/debian/apt` | https://manpages.debian.org/bookworm/apt/apt-get.8.en.html |
 | Debian packaging | Debian policy | `/websites/debian_doc` | https://www.debian.org/doc/debian-policy/ |
+| CI and releases | GitHub Actions (`.github/workflows/ci.yml`), `gh` CLI | `/websites/github_en_actions` | https://docs.github.com/en/actions · https://cli.github.com/manual/ |

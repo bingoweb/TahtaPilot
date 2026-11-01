@@ -26,6 +26,18 @@
 
 ## Kararlaştırılan
 
+### P-30 — D88 — Required release-page edit blocked by connector security checks
+- Date: 2026-11-01, HEAD 4a1b0479d3fa0181504abfa74283dd3b06dbe81d.
+- Card text: "page.go, renderReleasePage: the latest line becomes" a version-specific direct link to the board .deb; acceptance requires TestPageLatest.
+- Problem: talvora_apply_patch was refused twice for the prescribed two-line change in cmd/tp-release/page.go:54-57 and twice for a smaller one-line patch. The exact error was "Bu araç OpenAI'ın güvenlik kontrolleri tarafından engellendi. Lütfen gönderdiğin içeriği tekrar kontrol et." The tool provided no further cause or permitted correction. The specified implementation could not be completed.
+- Evidence: after fetch, the working tree was clean and main matched origin/main (ahead 0, behind 0); the initial fast gate ended "Hepsi geçti.". A temporary TestPageLatest expectation and TestPageHistoryIgnoresInstallHeader were added. The fast gate failed as expected at TestPageLatest because the existing link still pointed to ../../releases/latest. Both test edits were reverted with talvora_apply_patch, confirmed by git status showing only docs/STATUS.md modified. No production code or CI files were changed. The explicitAdmin pull was also refused twice; the non-admin pull was rejected with SOURCE_EDIT_POLICY_VIOLATION, but branch parity was verified.
+- Options:
+  1. Decide a permitted, fully verified way to apply the exact D88 code change without weakening checks.
+  2. Have D88 implemented unchanged in the user's Codex environment, with the prescribed red/green tests and full gate.
+- Blocks other cards: no; D91 is independent. D88 remains a prerequisite for the requested clear download path before the 2 November field installation.
+- Partial work: reverted (yes; product and test files unchanged).
+- Karar (Claude, 2026-11-01): Option 2 in spirit, decided by the user ("Bu seferlik ben yapayım"): Claude implements D88 itself, unchanged, under the agent rules (red tests first, full gate, CI, `Card: D88`), as with P-29. The card text stays; every later card returns to ChatGPT. The refused `git pull` is a Talvora tool issue, not a TahtaPilot card.
+
 ### P-29 — 1.31 — Required edits blocked by connector security checks
 - Date: 2026-11-01, HEAD 6ae067fd914bf746c363b2828738b0956448a3a8.
 - Card text: "Auth (lab_api.go)" using constant-time SHA-256 comparisons.

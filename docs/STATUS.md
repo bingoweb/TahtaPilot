@@ -146,7 +146,7 @@
 - [x] **D79** — Tools tab: attention switch with visible state, one timer row, accessible tab bar.
 - [x] **D82v** — (Claude) Phone looks of D77–D79: address field, sending sheet, recent sheets, attention switch, minute row (audit 2026-11-01-10).
 - [x] **D80** — Board QR: a shrinking line replaces the "Yeni kod" countdown. **[~] Visual check pending (Claude).**
-- [ ] **D88** — Release notes start with the one file to install on the board; the page links straight to that board package (user, 2026-11-01). Needed before the 2 Nov installation.
+- [x] **D88** — Release notes start with the one file to install on the board; the page links straight to that board package (user, 2026-11-01). Implemented by Claude at the user's request (P-30). **[~] Live check pending (Claude): next product release body and page link.**
 - [ ] **D91** — Every release deletes the older ones itself: the release list always holds only the newest five (user rule, 2026-11-01).
 - [?] **D89** — VPS updater takes the server and web files from the new public repository bingoweb/tahtapilot-sunucu; CI publishes them there first (transition). Waiting for User queue "D89 setup" (after the field test).
 - [?] **D90** — The board release carries only the deb and its two signature files. Waiting for User queue "D89 VPS".
@@ -271,6 +271,21 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-11-01 — D88 (Claude, P-30)
+- Executor: Claude, at the user's request after the connector refused the page.go edit (P-30 decided). Card applied literally: notes header (three printf lines + TP_VERSION env) and the direct `releases/download/v<v>/tahtapilot_<v>_amd64.deb` link "Tahta paketini indir".
+- Red/green: TestPageLatest failed on the old `releases/latest` link, then passed; new TestPageHistoryIgnoresInstallHeader passes (header lines never reach the history). `go test ./cmd/tp-release/` ok.
+- Notes step run locally in Git Bash (TP_VERSION=0.155, RANGE=1f5aa83~1..1f5aa83): `**Tahtaya kuracağın dosya:** \`tahtapilot_0.155_amd64.deb\``, blank, the explanation sentence, `**Bu sürümde:**`, the fallback bullet, `Kaynak: 1f5aa83`.
+- Context7: `/websites/pkg_go_dev_go1_25_3` (fmt.Sprintf operand order), `/websites/github_en_actions` (steps.<id>.outputs in env; added to the map).
+- Self-review: cosmetics/usability — the page shows one obvious download link; Turkish — header copied from the card, diacritics checked; correctness — no release file, manifest or updater touched; D64: no release from this commit.
+
+### 2026-11-01 — P-30 (D88 blocked)
+- Initial branch parity with origin/main confirmed; baseline fast gate passed.
+- New D88 acceptance tests were added; the red fast gate failed at TestPageLatest as expected (old latest-release link).
+- Both prescribed and smaller page.go patches were refused twice by the connector security check; exact error and options are recorded in P-30.
+- All D88 test edits were reverted with the approved editor; no product or CI files changed.
+- Self-review: cosmetics and usability unchanged; prescribed Turkish copy not published; red failure confirmed, baseline restored.
+- D88 waits for a decision before the 2 November field installation.
 
 ### 2026-11-01 — One board file on the release page (Claude)
 - User: the release shows several files and it is unclear what goes where; wants one all-in-one deb. Finding: the board deb is already all-in-one (shell, daemon, updater, system update, self-test files; Pardus-repo dependencies). The other assets are the VPS server binary, the web bundle and the signed manifest pair; the second deb was the old field app v0.0.2-saha.
