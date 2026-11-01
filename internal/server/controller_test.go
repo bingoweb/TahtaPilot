@@ -20,6 +20,7 @@ import (
 
 	"github.com/coder/websocket"
 	"github.com/coder/websocket/wsjson"
+	"github.com/taylansoylu/tahtapilot/internal/identity"
 	"github.com/taylansoylu/tahtapilot/internal/protocol"
 )
 
@@ -166,6 +167,59 @@ func controllerTestOut(t *testing.T, c *websocket.Conn) protocol.Envelope {
 		t.Fatal(err)
 	}
 	return env
+}
+
+func TestControllerConnectsToLastScannedBoard(t *testing.T) {
+	s, boardKey, boardA, clock := authFixture(t)
+	ts := httptest.NewServer(s.Handler())
+	t.Cleanup(ts.Close)
+	f := controllerTestFixture{server: s, board: boardA, clock: clock, http: ts}
+	phoneKey := controllerTestKey(t)
+	controllerTestDevice(t, f, phoneKey, "Teacher phone")
+
+	boardBKey, err := identity.Generate(*clock)
+	if err != nil {
+		t.Fatal(err)
+	}
+	enrolledB := enroll(t, s, protocol.EnrollmentRequest{
+		ActivationCode: s.cfg.ActivationCode,
+		PublicKey:      boardBKey.PublicKeyBase64(),
+		Name:           "Board B",
+	}, "203.0.113.71")
+	var boardB protocol.EnrollmentResponse
+	if enrolledB.Code != http.StatusOK || json.Unmarshal(enrolledB.Body.Bytes(), &boardB) != nil || boardB.BoardID == boardA {
+		t.Fatalf("second board enrollment = %d: %s", enrolledB.Code, enrolledB.Body.String())
+	}
+	phonePublicKey := elliptic.Marshal(elliptic.P256(), phoneKey.PublicKey.X, phoneKey.PublicKey.Y)
+	deviceB, err := newPairToken()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.db.Exec("INSERT INTO devices (id, board_id, public_key, name, approved_at) VALUES (?, ?, ?, ?, ?)",
+		deviceB, boardB.BoardID, phonePublicKey, "Teacher phone", clock.Unix()+1); err != nil {
+		t.Fatal(err)
+	}
+
+	*clock = clock.Add(2 * time.Second)
+	inviteA := pairTestInvite(t, s, boardKey, boardA, *clock)
+	redeemed := pairTestRedeem(t, s, map[string]any{
+		"invite":          inviteA,
+		"devicePublicKey": base64.RawURLEncoding.EncodeToString(phonePublicKey),
+		"deviceName":      "Teacher phone",
+	}, "203.0.113.72")
+	var result struct {
+		Status string `json:"status"`
+	}
+	if redeemed.Code != http.StatusOK || json.Unmarshal(redeemed.Body.Bytes(), &result) != nil || result.Status != PairingApproved {
+		t.Fatalf("repeat A scan = %d: %s", redeemed.Code, redeemed.Body.String())
+	}
+
+	c := controllerTestDial(t, f)
+	controllerTestAuth(t, c, phoneKey, false)
+	ready := controllerTestReady(t, c)
+	if got := string(ready["boardName"]); got != strconv.Quote("Board") {
+		t.Fatalf("connected board = %s, want Board A after rescan: %v", got, ready)
+	}
 }
 
 func TestControllerAuthAndLease(t *testing.T) {

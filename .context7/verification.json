@@ -1,16 +1,19 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-11-01T07:56:14Z",
-  "scope": "D67: material cleanup errors do not block ready notification; chmod failure reports convert failure",
+  "verifiedAtUtc": "2026-11-01T08:05:02Z",
+  "scope": "D68: update existing pairing approval order transactionally and resolve controller board by latest scan",
   "libraries": [
     {
       "libraryId": "/golang/go",
-      "verified": "2026-11-01 D67: Context7 checked os.Chmod errors, testing.T.Cleanup restoration and slog.Logger.Warn usage; sources: https://github.com/golang/go/blob/master/src/os/file_posix.go, https://github.com/golang/go/blob/master/src/testing/testing.go and https://github.com/golang/go/blob/master/src/log/slog/handler_test.go"
+      "verified": "2026-11-01 D68: Context7 checked database/sql Tx.ExecContext and transaction Commit semantics; sources: https://github.com/golang/go/blob/master/api/go1.8.txt and https://github.com/golang/go/blob/master/src/database/sql/sql.go"
+    },
+    {
+      "libraryId": "/websites/sqlite_docs",
+      "verified": "2026-11-01 D68: Context7 checked SQLite ORDER BY multiple expressions with descending rowid tie-break; source: https://www.sqlite.org/lang_select.html"
     }
   ],
   "vendorSources": [
-    "2026-11-01 D67: Go os.Chmod mode and error handling https://github.com/golang/go/blob/master/src/os/file_posix.go",
-    "2026-11-01 D67: Go testing.Cleanup callbacks https://github.com/golang/go/blob/master/src/testing/testing.go",
-    "2026-11-01 D67: Go slog.Logger.Warn invocation https://github.com/golang/go/blob/master/src/log/slog/handler_test.go"
+    "2026-11-01 D68: Go database/sql Tx.ExecContext https://github.com/golang/go/blob/master/api/go1.8.txt",
+    "2026-11-01 D68: SQLite ORDER BY expressions and tie-breaking https://www.sqlite.org/lang_select.html"
   ]
 }

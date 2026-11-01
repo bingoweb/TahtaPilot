@@ -116,7 +116,7 @@
 - [x] **D61** — Board: stage self-test distinguishes unprepared files from failed stage connection. Red/green cases, board race, Linux vet and full gate passed.
 - [x] **D66** — Server: Turkish `.txt` files survive a split UTF-8 character at byte 512. Red/green acceptance, server Go race and full gate passed.
 - [x] **D67** — Board: cleanup errors do not strand prepared files. Red/green regression, board Go race, Linux vet and full gate passed. **[~] Visual check pending (Claude).**
-- [ ] **D68** — Server: a phone paired with two boards connects to the board whose code it scanned last.
+- [x] **D68** — Server: a phone paired with two boards connects to the last scanned board. Red/green end-to-end regression, server race and full gate passed. **[~] Visual check pending (Claude).**
 - [ ] **D69** — Protocol/server/board/stage: iPhone `.mov` videos are accepted as video.
 - [ ] **D48** — Phone: an intent reported as failed is never sent again.
 - [ ] **D49** — Updater: a failed install that touched the package marks the release failed and rolls back.
@@ -214,6 +214,14 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-11-01 — D68: connect the controller to the last scanned board
+- Red/green `TestControllerConnectsToLastScannedBoard`: after A and B approvals then A rescan, the old socket reported `Board B`; the updated code reports A's `Board` name with approved redemption.
+- Server `go test -race -count=1 ./internal/server/` passed (54.0 s); full gate Go race (70.7 s), TypeScript, Vitest, Rust and all checks passed, ending `Hepsi geçti.`
+- Self-review cosmetics: no UI/layout changes; **[~] visual check pending (Claude)** for the board name shown on the phone.
+- Self-review usability: rescanning an already paired board immediately selects that board on the next controller connection.
+- Self-review Turkish: no product-facing copy changed; prescribed Turkish release note preserved verbatim.
+- Self-review correctness/security: approval order is updated inside the existing transaction; same-second SQL ordering is deterministic; approval status, leases and authentication unchanged.
 
 ### 2026-11-01 — D67: prepared files reach ready after cleanup errors
 - Red/green `TestMaterialSweepFailureStillNotifiesReady`: the new injectable sweep hook was absent before the fix (compile red); injected cleanup failure now keeps the PDF and delivers `[downloading ready]`.

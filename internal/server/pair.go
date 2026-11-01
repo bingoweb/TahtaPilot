@@ -131,6 +131,10 @@ func (s *Server) handlePairRedeem(w http.ResponseWriter, r *http.Request) {
 		board, pub).Scan(&existingID)
 	if err == nil {
 		status = PairingApproved
+		if _, err := tx.ExecContext(r.Context(), "UPDATE devices SET approved_at = ? WHERE id = ?", now, existingID); err != nil {
+			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "internal"})
+			return
+		}
 	} else if !errors.Is(err, sql.ErrNoRows) {
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "internal"})
 		return

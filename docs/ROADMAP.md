@@ -2595,7 +2595,7 @@ These rules apply to every card and are not repeated in the cards; if a card's o
 - **Acceptance:** `material_test.go`: with `sweepVaultFunc` replaced (restored by `t.Cleanup`) by one returning an error, a valid PDF material still ends with a `ready` notice. Red before, green after. Board Go race, Linux vet, full gate.
 - **Evidence:** 2026-11-01 D67: red before the sweep injection hook, green after the literal cleanup/notify change; injected sweep failure preserves PDF and `[downloading ready]` notice. Board Go race, Linux vet and full gate `Hepsi geçti.`; visual status check pending (Claude).
 
-### Audit 2026-10-31-22 — D68: a phone paired with two boards controls the wrong one
+### Audit 2026-10-31-22 — D68: a phone paired with two boards controls the wrong one [x]
 - **Why (verified in code):** one phone has one key for every board. The controller socket picks the device row with the newest `approved_at`, and scanning a board that already knows the phone does not change that row. A teacher paired with class A and later with class B who scans A's code the next day controls B's board.
 - **User decision (2026-10-31):** the board whose code the phone scanned last wins.
 - **Files (only these):** `internal/server/pair.go`, `internal/server/controller.go`, `internal/server/controller_test.go`.
@@ -2603,6 +2603,7 @@ These rules apply to every card and are not repeated in the cards; if a card's o
 - **Don't:** add a column or migration; change the phone, the board, leases or the pairing statuses.
 - **Release note (Turkish, copy literally into the commit, AGENTS.md §8):** `Sürüm notu: Bir telefon iki tahtayla eşleştiyse, en son kodunu okuttuğun tahtaya bağlanıyor.`
 - **Acceptance:** `controller_test.go`: `TestControllerConnectsToLastScannedBoard` — boards A and B, the same key approved on A then on B (later `approved_at`); a new invite of A is redeemed → `approved`; the controller socket's `ready` carries A's board name. Red before, green after. Server Go race, full gate.
+- **Evidence:** 2026-11-01 D68: red/green HTTP pairing and controller WebSocket test proved B was selected before the fix and A after the fix; server Go race and full gate passed (`Hepsi geçti.`). Visual check pending (Claude).
 
 ### Audit 2026-10-31-22 — D69: iPhone videos (.mov) can be sent
 - **Why:** a video picked from the iPhone gallery reaches the browser as `.mov` (QuickTime, H.264/AAC); the type list rejects it, so an iPhone teacher cannot send a video. The board already has `gstreamer1.0-plugins-good` (QuickTime demuxer) and `gstreamer1.0-libav`.

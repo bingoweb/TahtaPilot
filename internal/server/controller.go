@@ -315,7 +315,7 @@ func (s *Server) handleControllerWS(w http.ResponseWriter, r *http.Request) {
 	}
 	var deviceID, board, deviceName, boardName string
 	err = s.db.QueryRowContext(r.Context(),
-		"SELECT devices.id, devices.board_id, devices.name, boards.name FROM devices JOIN boards ON boards.id = devices.board_id WHERE devices.public_key = ? AND devices.revoked_at IS NULL ORDER BY devices.approved_at DESC LIMIT 1",
+		"SELECT devices.id, devices.board_id, devices.name, boards.name FROM devices JOIN boards ON boards.id = devices.board_id WHERE devices.public_key = ? AND devices.revoked_at IS NULL ORDER BY devices.approved_at DESC, devices.rowid DESC LIMIT 1",
 		pub).Scan(&deviceID, &board, &deviceName, &boardName)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
