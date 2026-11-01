@@ -141,13 +141,15 @@
 - [x] **D84** — Context script prints the card first and omits finished queue lines, so the 60 000-character brief never cuts the card.
 - [x] **D85** — Each share attempt carries a time stamp; the app accepts only a record with the matching stamp (P-28 decided). **[~] Visual check pending (Claude); existing 2.6 Android field check remains pending.**
 - [x] **D86** — The daemon waits for its status writer before Run returns (flaky Windows test).
-- [x] **D77** — Web-address sheet: a real focused field, one primary action, send buttons hidden while open. **[~] Visual check pending (Claude).**
-- [x] **D78** — Live tab: the sent file as a notebook sheet and the last three files as one-touch sheets; names without extension. **[~] Visual check pending (Claude).**
-- [x] **D79** — Tools tab: attention switch with visible state, one timer row, accessible tab bar. **[~] Visual check pending (Claude).**
+- [x] **D77** — Web-address sheet: a real focused field, one primary action, send buttons hidden while open.
+- [x] **D78** — Live tab: the sent file as a notebook sheet and the last three files as one-touch sheets; names without extension.
+- [x] **D79** — Tools tab: attention switch with visible state, one timer row, accessible tab bar.
+- [x] **D82v** — (Claude) Phone looks of D77–D79: address field, sending sheet, recent sheets, attention switch, minute row (audit 2026-11-01-10).
 - [ ] **D80** — Board QR: a shrinking line replaces the "Yeni kod" countdown.
 - [ ] **D81** — Pairing name screen: two one-touch name suggestions and an example in the field.
-- [C] **D82v** — (Claude) Cosmetic audit look pass.
+- [C] **D82w** — (Claude) Cosmetic audit look pass on the board and pairing screens, after D80 and D81.
 - [x] **1.31** — Lab server: token-protected developer API, lab commands on the signed poll, results, full and live shots (4 MiB route only), lab intent acks, 24 h / 30 day retention. Implemented by Claude at the user's request (P-29). Race, Linux vet and full gate passed. **[~] Live use needs TP_LAB_TOKEN on the VPS (User queue).**
+- [ ] **D87** — Lab state route returns the whole board state (patches applied, sync on a gap); finished lab waiters are released.
 - [ ] **1.32** — Lab on the board daemon: info, logs, live schedule, shot upload.
 - [ ] **1.33** — Lab in the shell: full-screen capture, press, reload, console forwarding.
 - [ ] **1.34** — tp-lab command-line lab and ready scenarios with a Turkish report.
@@ -243,7 +245,6 @@
 
 > Ajan kart dışında fark ettiği şeyleri buraya tek satırla yazar (dosya:satır + ne gördü); düzeltmez (AGENTS.md EXECUTION MANDATE kural 2). Claude denetimde işler ve siler.
 
-- 2026-11-01 D85: `apps/kumanda/src/sw.ts:22` uses `Date.now()` as the attempt identifier; identical timestamps (including reduced clock precision or clock rollback) can match an older record, so uniqueness is not guaranteed.
 
 
 
@@ -263,6 +264,12 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-11-01 — Audit 2026-11-01-10 (Claude)
+- Range `audit/2026-11-01-09..b187421`: 1.31 (lab server, Claude at the user's request), D77, D78, D79. Full gate run by Claude `Hepsi geçti.`; CI green for all four; audit script's six "secret" hits are test tokens and the empty example value.
+- D77–D79 follow their cards (attributes, markup, strings, tests). Their plain markup reached releases 0.151–0.153 unstyled → Claude built the phone looks now (D82v, split); the board and pairing part becomes D82w after D80/D81. Atkinson Next also slashes the zero → D82w item 3 corrected.
+- 1.31 findings → D87: `/state` returned the newest envelope, which is a patch after the first change; the waiter map never shrank. 1.34/1.35 amended to read the state document and treat 404 `no_state` as "not yet".
+- Finding D85 (`Date.now()` stamp uniqueness): accepted. Two share attempts are two separate user actions on one phone; a match needs the same millisecond, and the record is deleted on read. No card.
 
 ### 2026-11-01 — D79
 - Attention switch reflects only BoardState scene and uses the theme attention message; its show/hide actions retain the existing intents and confirmed keys without an optimistic toggle.
