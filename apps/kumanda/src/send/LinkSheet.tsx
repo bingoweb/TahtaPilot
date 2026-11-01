@@ -54,24 +54,34 @@ export function LinkSheet({ onClose, onSend, initialUrl = '' }: {
         <div className="k-send-confirm">
           <p>{strings.link.confirm}</p>
           <div className="k-send-sheet"><strong>{confirmed.hostname}</strong></div>
-          <button className="tp-btn tp-press" type="button" disabled={sending}
-            onClick={() => void confirm()}>{strings.send.confirm}</button>
-          <button className="tp-btn tp-btn--quiet tp-press" type="button" disabled={sending}
-            onClick={onClose}>{strings.send.cancel}</button>
+          <div className="k-sheet-actions">
+            <button className="tp-btn tp-press" type="button" disabled={sending}
+              onClick={() => void confirm()}>{strings.send.confirm}</button>
+            <div className="k-sheet-actions__row">
+              <button className="tp-btn tp-btn--quiet tp-press" type="button" disabled={sending}
+                onClick={onClose}>{strings.send.cancel}</button>
+            </div>
+          </div>
         </div>
       ) : (
         <form className="k-send-confirm" onSubmit={prepare}>
           <label className="k-send-sheet" htmlFor="tp-web-address">
             {strings.link.label}
-            <input id="tp-web-address" type="text" inputMode="url" value={text}
+            <input id="tp-web-address" type="text" inputMode="url" autoFocus enterKeyHint="go"
+              autoCapitalize="off" autoCorrect="off" spellCheck={false}
+              placeholder={strings.link.placeholder} className="k-field" value={text}
               onChange={(event) => { setText(event.target.value); setInvalid(false) }} />
           </label>
           {invalid && <p role="alert">{strings.link.invalid}</p>}
-          <button className="tp-btn tp-btn--quiet tp-press" type="button"
-            onClick={() => void paste()}>{strings.link.paste}</button>
-          <button className="tp-btn tp-press" type="submit">{strings.link.send}</button>
-          <button className="tp-btn tp-btn--quiet tp-press" type="button"
-            onClick={onClose}>{strings.send.cancel}</button>
+          <div className="k-sheet-actions">
+            <button className="tp-btn tp-press" type="submit">{strings.link.send}</button>
+            <div className="k-sheet-actions__row">
+              <button className="tp-btn tp-btn--quiet tp-press" type="button"
+                onClick={() => void paste()}>{strings.link.paste}</button>
+              <button className="tp-btn tp-btn--quiet tp-press" type="button"
+                onClick={onClose}>{strings.send.cancel}</button>
+            </div>
+          </div>
         </form>
       )}
     </div>

@@ -1,19 +1,19 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-11-01T15:04:00Z",
-  "scope": "1.31: lab server token comparison and route-specific signed body limit",
+  "verifiedAtUtc": "2026-11-01T15:19:21Z",
+  "scope": "D77: focused React address field and hoisted component test mocks",
   "libraries": [
     {
-      "libraryId": "/websites/pkg_go_dev_go1_25_3",
-      "verified": "2026-11-01 1.31: crypto/subtle.ConstantTimeCompare returns 1 only for identical, equal-length slices; both sides are SHA-256 digests (query: \"crypto/subtle ConstantTimeCompare returns 1 equal length slices\")"
+      "libraryId": "/react/react/v19.2.8",
+      "verified": "2026-11-01 D77: React DOM triggers focus for input autoFocus during mount; a controlled input uses value and onChange (query: \"React 19 input element autoFocus prop focuses on mount\")."
     },
     {
-      "libraryId": "/websites/pkg_go_dev_go1_25_3",
-      "verified": "2026-11-01 1.31: net/http.MaxBytesReader(w, r, n) stops reading past n and returns *http.MaxBytesError, mapped to 413 (query: \"net/http MaxBytesReader MaxBytesError request body limit\")"
+      "libraryId": "/vitest-dev/vitest/v4.1.6",
+      "verified": "2026-11-01 D77: vi.hoisted prepares shared state before imports; vi.mock with importOriginal retains the module's original exports (query: \"Vitest vi.hoisted and vi.mock factory with importOriginal\")."
     }
   ],
   "vendorSources": [
-    "2026-11-01 1.31: https://pkg.go.dev/crypto/subtle#ConstantTimeCompare",
-    "2026-11-01 1.31: https://pkg.go.dev/net/http#MaxBytesReader"
+    "2026-11-01 D77: https://github.com/react/react/blob/v19.2.8/packages/react-reconciler/README.md",
+    "2026-11-01 D77: https://github.com/vitest-dev/vitest/blob/v4.1.6/docs/api/vi.md"
   ]
 }

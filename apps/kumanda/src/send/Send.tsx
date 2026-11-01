@@ -230,14 +230,14 @@ export function SendPanel({ link, state, status, send, onSent, activeMaterialId,
         event.currentTarget.value = ''
         if (chosen) void choose(chosen, true)
       }} />
-      <div className="k-send-actions">
+      {!linkOpen && <div className="k-send-actions">
         <button className="tp-btn tp-press" disabled={working.current || pending !== null}
           onClick={() => filePicker.current?.click()}><Icon name="gonder" size={24} />{strings.send.file}</button>
         <button className="tp-btn tp-btn--quiet tp-press" disabled={working.current || pending !== null}
           onClick={() => setLinkOpen(true)}><Icon name="baglanti" size={24} />{strings.send.link}</button>
         <button className="tp-btn tp-btn--quiet tp-press" disabled={working.current || pending !== null}
           onClick={() => cameraPicker.current?.click()}><Icon name="kamera" size={24} />{strings.send.photo}</button>
-      </div>
+      </div>}
       {linkOpen && <LinkSheet initialUrl={shared?.kind === 'link' ? shared.url : ''}
         onClose={() => {
           setLinkOpen(false)

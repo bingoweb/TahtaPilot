@@ -2458,6 +2458,8 @@ These rules apply to every card and are not repeated in the cards; if a card's o
 - **Release note:** `Sürüm notu: Web adresi gönderirken yazma alanı hemen açılıyor ve daha kolay kullanılıyor.`
 - **Acceptance:** `linkSheet.test.tsx`: `focuses the address field on open`, `hides the three send buttons while open`, `enter submits`. Phone tests, typecheck, full gate `Hepsi geçti.`. `[~] visual check pending (Claude)`.
 
+- **Kanıt:** 2026-11-01: all 3 D77 acceptance tests and 73 phone tests passed; phone typecheck, production build and full gate passed ("Hepsi geçti."). [~] Visual check pending (Claude).
+
 ### Audit 2026-11-01-04 — D78: recent files on the Live tab and the torn-off page (cosmetic audit, user 2026-11-01)
 - **Why:** The Live tab has about 300 px of empty paper between the board preview and the buttons, and the chosen file is never shown while it is sent, although the design's central idea is "a page torn out of the notebook" (DESIGN §1, §7.3). The user chose (2026-11-01): the last three files of this lesson as one-touch sheets, and the sent file shown as a sheet that tears off toward the board preview.
 - **Read:** `apps/kumanda/src/App.tsx` (LiveTab), `apps/kumanda/src/send/{Send.tsx,bag.ts,bag.test.ts}`, DESIGN §7.3.

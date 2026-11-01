@@ -70,6 +70,7 @@ export const strings = {
   },
   link: {
     label: 'Web adresi',
+    placeholder: 'örnek: eba.gov.tr',
     paste: 'Yapıştır',
     send: 'Tahtada aç',
     invalid: 'Geçerli bir web adresi yaz.',

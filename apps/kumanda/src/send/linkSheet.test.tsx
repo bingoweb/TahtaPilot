@@ -1,0 +1,120 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { isValidElement, type ReactElement, type ReactNode } from 'react'
+import { strings } from '@tahtapilot/theme'
+import { LinkSheet } from './LinkSheet.tsx'
+import { SendPanel } from './Send.tsx'
+import type { BoardLink } from '../link/BoardLink.ts'
+
+// Exercise the real component element trees and handlers without a browser test dependency.
+const hooks = vi.hoisted(() => ({ slots: [] as unknown[], index: 0 }))
+vi.mock('react', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('react')>()
+  return {
+    ...actual,
+    useState<S>(initial: S | (() => S)) {
+      const index = hooks.index++
+      if (!(index in hooks.slots)) hooks.slots[index] = typeof initial === 'function'
+        ? (initial as () => S)() : initial
+      const set = (next: S | ((prev: S) => S)) => {
+        hooks.slots[index] = typeof next === 'function'
+          ? (next as (prev: S) => S)(hooks.slots[index] as S) : next
+      }
+      return [hooks.slots[index] as S, set] as [S, typeof set]
+    },
+    useRef<T>(initial: T) {
+      const index = hooks.index++
+      if (!(index in hooks.slots)) hooks.slots[index] = { current: initial }
+      return hooks.slots[index] as { current: T }
+    },
+    useEffect() {},
+  }
+})
+
+type Element = ReactElement<{ children?: ReactNode; [name: string]: unknown }>
+
+function allElements(node: ReactNode): Element[] {
+  if (Array.isArray(node)) return node.flatMap(allElements)
+  if (!isValidElement(node)) return []
+  const element = node as Element
+  return [element, ...allElements(element.props.children)]
+}
+
+function findElement(node: ReactNode, type: string): Element {
+  const found = allElements(node).find((element) => element.type === type)
+  if (!found) throw new Error('Missing ' + type)
+  return found
+}
+
+function rerenderSheet(props: Parameters<typeof LinkSheet>[0]): ReactNode {
+  hooks.index = 0
+  return LinkSheet(props)
+}
+
+describe('web address sheet', () => {
+  beforeEach(() => { hooks.slots = []; hooks.index = 0 })
+
+  it('focuses the address field on open', () => {
+    const tree = rerenderSheet({ onClose: vi.fn(), onSend: vi.fn() })
+    const input = findElement(tree, 'input').props
+    expect(input).toMatchObject({
+      type: 'text', inputMode: 'url', autoFocus: true, enterKeyHint: 'go',
+      autoCapitalize: 'off', autoCorrect: 'off', spellCheck: false,
+      placeholder: 'örnek: eba.gov.tr', className: 'k-field',
+    })
+    const actions = allElements(tree).find((element) =>
+      element.type === 'div' && element.props.className === 'k-sheet-actions')
+    expect(actions).toBeDefined()
+    const buttons = allElements(actions).filter((element) => element.type === 'button')
+    expect(buttons.map((button) => button.props.children)).toEqual([
+      strings.link.send, strings.link.paste, strings.send.cancel,
+    ])
+    expect(buttons.map((button) => button.props.type)).toEqual(['submit', 'button', 'button'])
+  })
+
+  it('hides the three send buttons while open', () => {
+    const props: Parameters<typeof SendPanel>[0] = {
+      link: {} as BoardLink, state: null, status: 'board-online',
+      send: vi.fn(async () => {}), onSent: vi.fn(), activeMaterialId: null,
+      onActive: vi.fn(), shared: null, onSharedHandled: vi.fn(),
+    }
+    const renderPanel = () => {
+      hooks.index = 0
+      return SendPanel(props)
+    }
+    const actions = (tree: ReactNode) => allElements(tree).find((element) =>
+      element.type === 'div' && element.props.className === 'k-send-actions')
+    let tree = renderPanel()
+    let buttons = allElements(actions(tree)).filter((element) => element.type === 'button')
+    expect(buttons).toHaveLength(3)
+    const linkButton = buttons.find((button) =>
+      allElements(button).some((element) => element.props.name === 'baglanti'))
+    expect(linkButton).toBeDefined()
+    ;(linkButton?.props.onClick as () => void)()
+    tree = renderPanel()
+    expect(actions(tree)).toBeUndefined()
+    const sheet = allElements(tree).find((element) => element.type === LinkSheet)
+    expect(sheet).toBeDefined()
+    ;(sheet?.props.onClose as () => void)()
+    tree = renderPanel()
+    buttons = allElements(actions(tree)).filter((element) => element.type === 'button')
+    expect(buttons).toHaveLength(3)
+  })
+
+  it('enter submits', async () => {
+    const onSend = vi.fn(async () => {})
+    const onClose = vi.fn()
+    const props = { onClose, onSend, initialUrl: 'eba.gov.tr' }
+    const tree = rerenderSheet(props)
+    const form = findElement(tree, 'form')
+    const preventDefault = vi.fn()
+    ;(form.props.onSubmit as (event: { preventDefault: () => void }) => void)({ preventDefault })
+    expect(preventDefault).toHaveBeenCalledOnce()
+    const confirmTree = rerenderSheet(props)
+    const confirmButtons = allElements(confirmTree).filter((element) => element.type === 'button')
+    expect(confirmButtons).toHaveLength(2)
+    expect(confirmButtons[0]?.props.children).toBe(strings.send.confirm)
+    ;(confirmButtons[0]?.props.onClick as () => void)()
+    await vi.waitFor(() => expect(onSend).toHaveBeenCalledWith('https://eba.gov.tr/'))
+    expect(onClose).toHaveBeenCalledOnce()
+  })
+})

@@ -5,7 +5,7 @@
 ## Şu an
 
 - **Aktif faz:** Faz 1 — Bağlantı ve içerik gönderimi, ilk okul teslimi (Kapı 0 geçti, 2026-10-27, `faz-0-tamam`; eski Faz 2 içerik kartları bu faza alındı, 2026-10-29)
-- **Devam eden:** D77 — Focused web-address sheet and hidden send actions.
+- **Devam eden:** (yok)
 - **Saha teslim standardı:** Tek uygulama, gömülü test dosyaları/hedefler, test düğmeleri, otomatik ortam bilgisi ve tek rapor. Kullanıcıya terminal komutu, ayar alanı veya doldurulacak şablon verilmez; yeni saha testleri de aynı uygulamaya eklenir.
 
 ## Ajan kuyruğu (sırayla, ilk `[ ]` alınır)
@@ -141,7 +141,7 @@
 - [x] **D84** — Context script prints the card first and omits finished queue lines, so the 60 000-character brief never cuts the card.
 - [x] **D85** — Each share attempt carries a time stamp; the app accepts only a record with the matching stamp (P-28 decided). **[~] Visual check pending (Claude); existing 2.6 Android field check remains pending.**
 - [x] **D86** — The daemon waits for its status writer before Run returns (flaky Windows test).
-- [ ] **D77** — Web-address sheet: a real focused field, one primary action, send buttons hidden while open.
+- [x] **D77** — Web-address sheet: a real focused field, one primary action, send buttons hidden while open. **[~] Visual check pending (Claude).**
 - [ ] **D78** — Live tab: the sent file as a notebook sheet and the last three files as one-touch sheets; names without extension.
 - [ ] **D79** — Tools tab: attention switch with visible state, one timer row, accessible tab bar.
 - [ ] **D80** — Board QR: a shrinking line replaces the "Yeni kod" countdown.
@@ -263,6 +263,14 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-11-01 — D77
+- The web-address input now focuses on mount and has the prescribed attributes and placeholder; sheet action buttons follow the required two-row markup.
+- The three send actions disappear while the link sheet is open and return on close; URL normalization, confirmation and clipboard behavior remain unchanged.
+- Red/green: 2 acceptance tests failed before implementation, then all 3 passed; phone 73/73, typecheck and production build passed.
+- Full gate passed after 1.31 was committed: Go race, vet, contracts, TypeScript, Vitest and cargo; final line "Hepsi geçti.".
+- Context7: React 19.2.8 focus behavior and Vitest 4.1.6 hoisted partial mocks confirmed.
+- Self-review: no CSS, visual design or unrequested behavior changes; [~] visual check pending (Claude).
 
 ### 2026-11-01 — 1.31: lab server (implemented by Claude, P-29)
 - New `lab.go`, `lab_api.go`, `lab_store.go`, migration `0004_lab.sql`; `TP_LAB_TOKEN` (empty = lab off, < 43 characters = start refused).
