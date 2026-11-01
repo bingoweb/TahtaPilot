@@ -20,6 +20,7 @@ const (
 	spoolBoardMaxBytes int64 = 300 * 1024 * 1024
 	spoolTotalMaxBytes int64 = 1024 * 1024 * 1024
 	spoolRetention           = 8 * time.Hour
+	spoolEvictMinAge         = 15 * time.Minute
 	spoolTicketTTL           = 5 * time.Minute
 	spoolSweepInterval       = 5 * time.Minute
 )
@@ -246,6 +247,9 @@ func (sp *materialSpool) offer(board, device, ext string, size int64, hash strin
 		for _, item := range items {
 			if total+size <= spoolTotalMaxBytes {
 				break
+			}
+			if sp.now().Sub(item.created) < spoolEvictMinAge {
+				continue
 			}
 			if sp.removeLocked(item) {
 				total -= item.size

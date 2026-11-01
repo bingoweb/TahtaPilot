@@ -2438,11 +2438,12 @@ These rules apply to every card and are not repeated in the cards; if a card's o
 - **Acceptance:** `TestRoundRecoversFromDamagedState` (garbage in `state.json` → the round checks the manifest and installs; `state.json.bad` exists). Full gate.
 - **Evidence:** 2026-11-01 D71: red/green `TestRoundRecoversFromDamagedState` validated recovery, release installation and replacement of an older `.bad` backup; full gate with Go race, contracts, TypeScript, Vitest and Cargo ended `Hepsi geçti.`.
 
-### Audit 2026-11-01-01 — D72: freeing spool space must not delete files a board has not fetched
+### Audit 2026-11-01-01 — D72: freeing spool space must not delete files a board has not fetched [x]
 - **Why:** when the 1 GiB spool is full, `offer` deletes the oldest files of **any** board to make room. A file that another board has not downloaded yet (a teacher just sent it) disappears; that board's download gets 404 and the teacher's file never appears.
 - **Files (only these):** `internal/server/spool.go`, `internal/server/spool_test.go`.
 - **Technique — apply literally:** in `offer`, the eviction loop skips items whose `created` is less than 15 minutes ago (constant `spoolEvictMinAge = 15 * time.Minute`); if the space still does not fit, return `errSpoolFull` as today. `sweepLocked` keeps its behaviour.
 - **Acceptance:** `TestSpoolOfferDoesNotEvictFreshFiles` (a fresh file of board A survives an offer from board B that would need its space → `errSpoolFull`), `TestSpoolOfferEvictsOldFiles` (a 20-minute-old file is evicted). `go test -race ./internal/server/`, full gate.
+- **Evidence:** 2026-11-01 D72: red/green 10-minute protection and 20-minute eviction tests passed, existing quota test fixture adjusted to one-hour-old evictable files, server race passed. First full gate hit the known unrelated Windows board TempDir cleanup flake (see STATUS D63 finding); second full gate passed, ending `Hepsi geçti.`. `sweepLocked` unchanged.
 
 ### Audit 2026-11-01-01 — D73v [C]: three visual fixes on the phone (Claude) [x]
 - **Why:** visual audit of 2026-11-01 on the real phone screens (390 px): (1) on the "Tahtadaki kodu okut" screen the yellow ruler crosses the viewfinder corners; (2) on the Live tab the running timer is shown twice — on the board preview as `2:58` and below it in a ring as `02:58` — two formats for one value, and a large empty gap above the buttons; (3) every timer tile in Tools repeats the subtitle "Sayaç" under "1 dk sayaç", which says nothing new.

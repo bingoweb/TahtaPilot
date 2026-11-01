@@ -1,15 +1,15 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-11-01T09:57:28Z",
-  "scope": "D71: recovery from malformed application updater JSON state using os.Rename with replacement of an existing .bad file",
+  "verifiedAtUtc": "2026-11-01T10:28:16Z",
+  "scope": "D72: Go time.Time.Sub elapsed-duration calculation for 15-minute spool eviction protection",
   "libraries": [
     {
       "libraryId": "/golang/go",
-      "verified": "2026-11-01 D71: Context7 confirmed os.Rename replaces an existing non-directory destination; Unix and Windows implementations support replacement, with platform-specific atomicity. Source: https://github.com/golang/go/blob/master/src/os/file_unix.go"
+      "verified": "2026-11-01 D72: Context7 confirmed time.Time.Sub returns a time.Duration suitable for comparison with 15 * time.Minute; see Go source https://github.com/golang/go/blob/master/src/time/time.go"
     }
   ],
   "vendorSources": [
-    "2026-11-01 D71: Go os.Rename replacement semantics https://pkg.go.dev/os#Rename",
-    "2026-11-01 D71: Go Windows MoveFileEx replacement implementation https://github.com/golang/go/blob/master/src/os/file_windows.go"
+    "2026-11-01 D72: Go time.Time.Sub semantics https://github.com/golang/go/blob/master/src/time/time.go",
+    "2026-11-01 D72: Official Go time package documentation https://pkg.go.dev/time#Time.Sub"
   ]
 }

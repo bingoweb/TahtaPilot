@@ -124,7 +124,7 @@
 - [x] **D57** — Updater: silent, fully automatic Pardus system updates whenever the board is not under phone control; never reboots (ADR 0013). Red/green command/order/schedule/disk/error tests, board system self-test and nine-check report validation; Go race, Linux vet, full gate passed. **[~] First real ETAP system round pending Claude.**
 - [x] **D70** — Pardus updates run independently, package by package, pausing between packages during phone control (ADR 0013 amended 2026-11-01). Red/green system/CLI tests, update/board Go race, Linux vet, shell syntax and full gate passed. **[~] Physical ETAP 23 system service and ninth self-test check pending.**
 - [x] **D71** — A damaged updater JSON state is archived to `state.json.bad` and releases continue from an empty state. Red/green regression, replacement of an older archive and full gate passed.
-- [ ] **D72** — Spool eviction never deletes files younger than 15 minutes.
+- [x] **D72** — Spool offers never evict material less than 15 minutes old; insufficient capacity returns `spool_full`. Red/green fresh/old eviction tests, server race and full gate passed.
 - [ ] **D50** — Server: the board online window follows `TP_POLL_HOLD`. P-23 decided (option 1: 25 s hold → online at 65 s, offline at 66 s).
 - [x] **D73v** — (Claude) ruler kept inside the viewfinder, one `m:ss` time format on the phone, timer tiles say "Tahtada geri sayım"; checked at 390 px.
 - [ ] **2.5** — Phone Send: "Dosya gönder", "Web adresi gönder", "Fotoğraf çek" (skip its Design line).
@@ -226,6 +226,15 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-11-01 — D72: protect recent material from global spool eviction
+- Red test confirmed an offered upload evicted another board's 10-minute-old file; green tests protect that file and still evict a 20-minute-old file.
+- The `offer` eviction loop now skips items younger than `spoolEvictMinAge = 15 * time.Minute`; a full spool returns `errSpoolFull`. The `sweepLocked` routine and 8-hour retention are unchanged.
+- The pre-existing `TestSpoolLimitsAndSweep` fixture now uses one-hour-old material so its eviction assertions remain valid under the new protection.
+- `go test -race ./internal/server/` passed. The first full gate hit the known unrelated Windows board TempDir cleanup race already recorded in the D63 finding; the second full gate passed and ended `Hepsi geçti.`.
+- Context7 confirmed Go `time.Time.Sub` returns an elapsed `time.Duration` for the exact 15-minute comparison.
+- Self-review cosmetics/Turkish: no UI screens, visual design or product strings changed.
+- Self-review usability/security: fresh lesson files remain downloadable while space exhaustion uses the existing error path; no spool capacity, authentication or cleanup-policy changes beyond the card.
 
 ### 2026-11-01 — D71: recover from damaged application update state
 - The red `TestRoundRecoversFromDamagedState` showed a malformed `state.json` stopped the signed release check before the manifest request.

@@ -168,6 +168,68 @@ func TestUploadDedup(t *testing.T) {
 	}
 }
 
+func spoolEvictionFixture(t *testing.T, age time.Duration) (*materialSpool, string) {
+	t.Helper()
+	now := time.Date(2026, 11, 1, 12, 0, 0, 0, time.UTC)
+	sp, err := newMaterialSpool(t.TempDir(), func() time.Time { return now })
+	if err != nil {
+		t.Fatal(err)
+	}
+	board := strings.Repeat("a", 64)
+	id := strings.Repeat("A", 22)
+	dir := filepath.Join(sp.dir, board[:16])
+	if err := os.MkdirAll(dir, 0700); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(dir, id+".pdf")
+	if err := os.WriteFile(path, []byte("%PDF-1.7\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Truncate(path, spoolFileMaxBytes); err != nil {
+		t.Fatal(err)
+	}
+	sp.items[id] = spoolFile{
+		board: board[:16], materialID: id, ext: "pdf", size: spoolFileMaxBytes,
+		sha256: uploadSum([]byte(id)), created: now.Add(-age),
+	}
+	for i := 0; i < 10; i++ {
+		owner := strings.Repeat(string(rune('c'+i)), 64)
+		if _, err := sp.offer(owner, "device", "pdf", spoolFileMaxBytes, uploadSum([]byte(owner))); err != nil {
+			t.Fatalf("reserve %d: %v", i, err)
+		}
+	}
+	return sp, path
+}
+
+func TestSpoolOfferDoesNotEvictFreshFiles(t *testing.T) {
+	sp, path := spoolEvictionFixture(t, 10*time.Minute)
+	board := strings.Repeat("b", 64)
+	if _, err := sp.offer(board, "device", "pdf", spoolFileMaxBytes, uploadSum([]byte(board))); err != errSpoolFull {
+		t.Fatalf("fresh material should be protected by spool_full: %v", err)
+	}
+	if _, err := os.Stat(path); err != nil {
+		t.Fatalf("fresh material was evicted: %v", err)
+	}
+	if _, ok := sp.items[strings.Repeat("A", 22)]; !ok {
+		t.Fatal("fresh material disappeared from spool inventory")
+	}
+}
+
+func TestSpoolOfferEvictsOldFiles(t *testing.T) {
+	sp, path := spoolEvictionFixture(t, 20*time.Minute)
+	board := strings.Repeat("b", 64)
+	offer, err := sp.offer(board, "device", "pdf", spoolFileMaxBytes, uploadSum([]byte(board)))
+	if err != nil || offer.kind != "ticket" {
+		t.Fatalf("old material should make room for a ticket: offer=%+v err=%v", offer, err)
+	}
+	if _, err := os.Stat(path); !os.IsNotExist(err) {
+		t.Fatalf("old material was not evicted: %v", err)
+	}
+	if _, ok := sp.items[strings.Repeat("A", 22)]; ok {
+		t.Fatal("old material remained in spool inventory")
+	}
+}
+
 func TestSpoolLimitsAndSweep(t *testing.T) {
 	now := time.Date(2026, 10, 30, 12, 0, 0, 0, time.UTC)
 	sp, err := newMaterialSpool(t.TempDir(), func() time.Time { return now })
@@ -200,7 +262,7 @@ func TestSpoolLimitsAndSweep(t *testing.T) {
 	for i := 0; i < 5; i++ {
 		owner := strings.Repeat(string(rune('b'+i)), 64)
 		id := strings.Repeat(string(rune('B'+i)), 22)
-		addSparse(id, "pdf", owner, 250*1024*1024, now.Add(time.Duration(i)*time.Minute))
+		addSparse(id, "pdf", owner, 250*1024*1024, now.Add(-time.Hour+time.Duration(i)*time.Minute))
 	}
 	sp.sweep()
 	var total int64
