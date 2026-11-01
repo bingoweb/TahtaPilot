@@ -1,15 +1,15 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-11-01T09:02:32Z",
-  "scope": "D57: Pardus system upgrades, cancellation-independent timeout, available filesystem bytes and apt-get command semantics",
+  "verifiedAtUtc": "2026-11-01T09:12:33Z",
+  "scope": "P-23: D50 proposal only; Go duration arithmetic and SQL row scanning verified, no application changes delivered",
   "libraries": [
     {
       "libraryId": "/golang/go",
-      "verified": "2026-11-01 D57: Context7 confirmed context.WithoutCancel strips parent cancellation while context.WithTimeout supplies an independent deadline; syscall.Statfs Linux implementation cross-vetted. Source: https://github.com/golang/go/blob/master/src/context/context.go"
+      "verified": "2026-11-01 P-23: Context7 confirmed time.Duration is int64 nanoseconds and time.Second unit; QueryRowContext returns a row for Scan. Source: https://github.com/golang/go/blob/master/src/time/time.go"
     }
   ],
   "vendorSources": [
-    "2026-11-01 D57: Go context.WithoutCancel and WithTimeout https://pkg.go.dev/context#WithoutCancel",
-    "2026-11-01 D57: Debian apt-get update, upgrade, clean and package removal distinction https://manpages.debian.org/bookworm/apt/apt-get.8.en.html"
+    "2026-11-01 P-23: Go time.Duration declaration and Second constant https://github.com/golang/go/blob/master/src/time/time.go",
+    "2026-11-01 P-23: Go QueryRowContext behavior https://pkg.go.dev/database/sql#DB.QueryRowContext"
   ]
 }

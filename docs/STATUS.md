@@ -122,7 +122,7 @@
 - [x] **D49** — Updater: a failed install that touched the package marks the release failed and rolls back. Red/green fake-runner tests, update race, Linux vet and full gate passed.
 - [x] **D58** — Updater: TahtaPilot releases install at once again, even during a lesson (user confirmed ADR 0012). Red/green regression, update race, Linux vet and full gate passed. **[~] Visual check pending (Claude).**
 - [x] **D57** — Updater: silent, fully automatic Pardus system updates whenever the board is not under phone control; never reboots (ADR 0013). Red/green command/order/schedule/disk/error tests, board system self-test and nine-check report validation; Go race, Linux vet, full gate passed. **[~] First real ETAP system round pending Claude.**
-- [ ] **D50** — Server: the board online window follows `TP_POLL_HOLD`.
+- [?] **D50** — Server: the board online window follows `TP_POLL_HOLD`. Claude decision pending: P-23 (literal 65-second threshold conflicts with 60/61-second acceptance at 25-second hold). Partial code and test reverted.
 - [ ] **2.5** — Phone Send: "Dosya gönder", "Web adresi gönder", "Fotoğraf çek" (skip its Design line).
 - [C] **2.4v** — Claude: content scene look (2.4 Design line, DESIGN.md §7.8).
 - [C] **2.5v** — Claude: send flow look (2.5 Design line, DESIGN.md §7.3).
@@ -220,6 +220,14 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-11-01 — P-23: D50 formula conflicts with acceptance boundaries
+- Starting fast gate passed (`Hepsi geçti.`), with a clean repository after origin fast-forward sync.
+- Red first: with a 90-second hold and a 130-second-old timestamp, the existing 60-second rule reported offline.
+- After the literal D50 code change, the 25-second hold at age 61 reported online, while the card requires offline; the formula computes 65 seconds.
+- Controller code and the new test file were reverted using the source editor; the discrepancy is recorded under P-23 for a decision.
+- Self-review cosmetics/usability/Turkish: no delivered application or interface change; existing behavior retained.
+- Self-review correctness/security: no online-status threshold was silently changed; card acceptance remains pending.
 
 ### 2026-11-01 — D57: silent Pardus system updates outside phone control
 - Red/green fake-runner acceptance: active use, 24 h success / 6 h attempt guard, low disk, exact four-command upgrade, failure short-circuit, independent 3 h timeout.
