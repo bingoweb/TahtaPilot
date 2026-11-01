@@ -42,6 +42,8 @@ var (
 	errMaterialUnsupported = errors.New("material extension unsupported")
 )
 
+var sweepVaultFunc = sweepVault
+
 type materialNotice struct {
 	MaterialID string `json:"materialId"`
 	Ext        string `json:"ext"`
@@ -207,14 +209,19 @@ func (m *materialQueue) process(ctx context.Context, n materialNotice) error {
 				return fmt.Errorf("%w: %v", errMaterialConvert, err)
 			}
 			if err := os.Chmod(finalPath, 0o644); err != nil {
+				_ = m.notify(ctx, n.MaterialID, "failed", "convert", "")
 				return err
 			}
 			if err := os.Remove(sourcePath); err != nil {
-				return err
+				if m.log != nil {
+					m.log.Warn("material source cleanup failed")
+				}
 			}
 		}
-		if err := sweepVault(m.vault, time.Now()); err != nil {
-			return err
+		if err := sweepVaultFunc(m.vault, time.Now()); err != nil {
+			if m.log != nil {
+				m.log.Warn("vault sweep failed")
+			}
 		}
 	}
 	return m.notify(ctx, n.MaterialID, "ready", "", media)

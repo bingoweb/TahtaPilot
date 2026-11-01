@@ -2587,12 +2587,13 @@ These rules apply to every card and are not repeated in the cards; if a card's o
 - **Acceptance:** `sniff_test.go`: `TestSniffTxtCutCharacter` — 511 × `a` + `şçğ` cut to 512 bytes → true; 510 × `a` + `€x` cut to 512 → true; 511 × `a` + `0xff` → false; NUL still false. Red before, green after. Server Go race, full gate.
 - **Evidence:** 2026-11-01 D66: red/green four-case `TestSniffTxtCutCharacter` (truncated Turkish UTF-8 accepted; invalid byte and NUL rejected), server Go race and full gate `Hepsi geçti.`; only the `txt` signature changed.
 
-### Audit 2026-10-31-22 — D67: a cleanup error leaves a converted file "being prepared" forever
+### Audit 2026-10-31-22 — D67: a cleanup error leaves a converted file "being prepared" forever [x]
 - **Why:** In `materialQueue.process`, after a successful download and conversion, an error from `os.Remove(sourcePath)` or from `sweepVault` (an unrelated old file it cannot delete) returns before `notify(…, "ready", …)`. The file is ready in the vault, but the stage and the phone stay on "Dosya hazırlanıyor…" with no way out.
 - **Files (only these):** `internal/board/material.go`, `internal/board/material_test.go`.
 - **Technique — apply literally:** add `var sweepVaultFunc = sweepVault` and call it instead of `sweepVault` in `process`. In `process`: an `os.Chmod(finalPath, 0o644)` error → `_ = m.notify(ctx, n.MaterialID, "failed", "convert", "")` and return the error; an `os.Remove(sourcePath)` error → `m.log.Warn("material source cleanup failed")` (only if `m.log != nil`) and continue; a `sweepVaultFunc` error → `m.log.Warn("vault sweep failed")` (same guard) and continue. Then `notify(…, "ready", …)` as today.
 - **Don't:** change download, retries, conversion, the vault limits or the notice format.
 - **Acceptance:** `material_test.go`: with `sweepVaultFunc` replaced (restored by `t.Cleanup`) by one returning an error, a valid PDF material still ends with a `ready` notice. Red before, green after. Board Go race, Linux vet, full gate.
+- **Evidence:** 2026-11-01 D67: red before the sweep injection hook, green after the literal cleanup/notify change; injected sweep failure preserves PDF and `[downloading ready]` notice. Board Go race, Linux vet and full gate `Hepsi geçti.`; visual status check pending (Claude).
 
 ### Audit 2026-10-31-22 — D68: a phone paired with two boards controls the wrong one
 - **Why (verified in code):** one phone has one key for every board. The controller socket picks the device row with the newest `approved_at`, and scanning a board that already knows the phone does not change that row. A teacher paired with class A and later with class B who scans A's code the next day controls B's board.

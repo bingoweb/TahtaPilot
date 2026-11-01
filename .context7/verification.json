@@ -1,15 +1,16 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-11-01T07:46:13Z",
-  "scope": "D66: accept valid UTF-8 text when the 512-byte sniff boundary splits a final rune",
+  "verifiedAtUtc": "2026-11-01T07:56:14Z",
+  "scope": "D67: material cleanup errors do not block ready notification; chmod failure reports convert failure",
   "libraries": [
     {
       "libraryId": "/golang/go",
-      "verified": "2026-11-01 D66: Context7 checked unicode/utf8.RuneStart, FullRune and Valid plus bytes.ContainsRune; sources: https://github.com/golang/go/blob/master/api/go1.txt and https://github.com/golang/go/blob/master/api/go1.7.txt"
+      "verified": "2026-11-01 D67: Context7 checked os.Chmod errors, testing.T.Cleanup restoration and slog.Logger.Warn usage; sources: https://github.com/golang/go/blob/master/src/os/file_posix.go, https://github.com/golang/go/blob/master/src/testing/testing.go and https://github.com/golang/go/blob/master/src/log/slog/handler_test.go"
     }
   ],
   "vendorSources": [
-    "2026-11-01 D66: Go unicode/utf8.RuneStart, FullRune and Valid https://github.com/golang/go/blob/master/api/go1.txt",
-    "2026-11-01 D66: Go bytes.ContainsRune https://github.com/golang/go/blob/master/api/go1.7.txt"
+    "2026-11-01 D67: Go os.Chmod mode and error handling https://github.com/golang/go/blob/master/src/os/file_posix.go",
+    "2026-11-01 D67: Go testing.Cleanup callbacks https://github.com/golang/go/blob/master/src/testing/testing.go",
+    "2026-11-01 D67: Go slog.Logger.Warn invocation https://github.com/golang/go/blob/master/src/log/slog/handler_test.go"
   ]
 }

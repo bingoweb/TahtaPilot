@@ -115,7 +115,7 @@
 - [x] **D60** — Stage: a stale play rejection no longer pauses or breaks the next file. Red/green delayed rejection checks, Sahne tests, typecheck and full gate passed.
 - [x] **D61** — Board: stage self-test distinguishes unprepared files from failed stage connection. Red/green cases, board race, Linux vet and full gate passed.
 - [x] **D66** — Server: Turkish `.txt` files survive a split UTF-8 character at byte 512. Red/green acceptance, server Go race and full gate passed.
-- [ ] **D67** — Board: a cleanup error after conversion no longer leaves the file "being prepared".
+- [x] **D67** — Board: cleanup errors do not strand prepared files. Red/green regression, board Go race, Linux vet and full gate passed. **[~] Visual check pending (Claude).**
 - [ ] **D68** — Server: a phone paired with two boards connects to the board whose code it scanned last.
 - [ ] **D69** — Protocol/server/board/stage: iPhone `.mov` videos are accepted as video.
 - [ ] **D48** — Phone: an intent reported as failed is never sent again.
@@ -214,6 +214,14 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-11-01 — D67: prepared files reach ready after cleanup errors
+- Red/green `TestMaterialSweepFailureStillNotifiesReady`: the new injectable sweep hook was absent before the fix (compile red); injected cleanup failure now keeps the PDF and delivers `[downloading ready]`.
+- Board `go test -race -count=1 ./internal/board/`, Linux `go vet ./internal/board/`, gofmt and full gate passed; full Go race 67.5 s, final `Hepsi geçti.`
+- Self-review cosmetics: no new elements or styling; **[~] visual check pending (Claude)** for the existing prepared/ready states.
+- Self-review usability: best-effort source/vault cleanup no longer blocks readiness once the file is prepared.
+- Self-review Turkish: no product text changed.
+- Self-review correctness/security: file permissions failure reports `failed/convert`; cleanup warnings are nil-logger-safe; downloads, conversion, vault limits and notice format unchanged.
 
 ### 2026-11-01 — D66: accept split UTF-8 characters at the TXT sniff boundary
 - Red/green `TestSniffTxtCutCharacter`: split two-byte and three-byte UTF-8 suffixes were rejected before the exact fix and accepted after.

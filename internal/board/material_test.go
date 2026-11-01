@@ -134,6 +134,37 @@ func TestMaterialDownloadsVerifiesAndReady(t *testing.T) {
 	}
 }
 
+func TestMaterialSweepFailureStillNotifiesReady(t *testing.T) {
+	data := []byte("%PDF-1.7\nmaterial payload")
+	m, s, closeServer := materialFixture(t, data, func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write(data)
+	})
+	defer closeServer()
+	original := sweepVaultFunc
+	called := false
+	sweepVaultFunc = func(dir string, _ time.Time) error {
+		called = true
+		if dir != m.vault {
+			t.Fatalf("wrong vault: %s", dir)
+		}
+		return errors.New("injected vault sweep failure")
+	}
+	t.Cleanup(func() { sweepVaultFunc = original })
+	if err := m.process(context.Background(), materialNoticeFor(data, "pdf")); err != nil {
+		t.Fatalf("successful PDF upload failed on cleanup: %v", err)
+	}
+	if !called {
+		t.Fatal("vault sweep was not called")
+	}
+	if got := s.states(t); fmt.Sprint(got) != "[downloading ready]" {
+		t.Fatalf("states %v", got)
+	}
+	got, err := os.ReadFile(filepath.Join(m.vault, materialTestID+".pdf"))
+	if err != nil || !bytes.Equal(got, data) {
+		t.Fatalf("ready material not retained: %q, %v", got, err)
+	}
+}
+
 func TestMaterialResumesAfterCut(t *testing.T) {
 	data := bytes.Repeat([]byte("a"), 16384)
 	var requests atomic.Int32
