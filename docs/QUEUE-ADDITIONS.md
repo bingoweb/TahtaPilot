@@ -4,6 +4,13 @@
 
 ## Bekleyen
 
+- **2026-11-01 — Cosmetic audit 2026-11-01-04 (user choices: recent strip + torn-off page, simpler Tools, QR line, name suggestions).** Insert these lines into "Ajan kuyruğu" directly after the `D76` line (D76 comes from the P-25 entry above; apply that entry first), in this order:
+  - `- [ ] **D77** — Web-address sheet: a real focused field, one primary action, send buttons hidden while open.`
+  - `- [ ] **D78** — Live tab: the sent file as a notebook sheet and the last three files as one-touch sheets; names without extension.`
+  - `- [ ] **D79** — Tools tab: attention switch with visible state, one timer row, accessible tab bar.`
+  - `- [ ] **D80** — Board QR: a shrinking line replaces the "Yeni kod" countdown.`
+  - `- [ ] **D81** — Pairing name screen: two one-touch name suggestions and an example in the field.`
+  - `- [C] **D82v** — (Claude) Cosmetic audit look pass.`
 - **2026-11-01 — P-25 answered.** Insert this line into "Ajan kuyruğu" directly before the `1.14` line:
   - `- [ ] **D76** — Back-to-back board requests no longer wait for the next second: sign-time serialization keyed by the exact signed content (P-25).`
   And append to the existing `1.14` line, after "End-to-end and load test.": ` Amended 2026-11-01 (P-25): after D76, two runs, healthy p95 < 300 ms, faulty p95 < 2000 ms.`

@@ -202,6 +202,13 @@ The page or image sheet enters with `tp-magnet-in` (sheet white, `tp-sheet`, two
 ### 7.9 Board attention scene (1.12)
 White board; the theme's attention message centred, 800, ≥ 8% of the height, highlighted with `tp-highlight-in`; a red MarkerLine underline below it.
 
+### 7.10 Cosmetic audit decisions (2026-11-01, user choices marked)
+- **Live tab (user):** the sent file is shown as a notebook sheet (`k-sending`) that tears off toward the board preview when it opens; when nothing is being sent, "Son gönderilenler" shows the three newest Bag items as small sheets that reopen with one touch (D78). File names are shown without their extension everywhere; the badge carries the type.
+- **Tools tab (user):** "Dikkat" is a switch whose on state is visible (green track, the theme message in the hint); the timer is one row of four equal minute buttons, with the running timer's `m:ss` and its controls under it (D79).
+- **Board QR (user):** no "Yeni kod" countdown; a 4u blue pen line under the code shrinks to zero until the code refreshes (D80).
+- **Pairing name (user):** example text "Örnek: Ayşe Öğretmen" and two chips "Öğretmen telefonu", "Ders telefonu" (D81).
+- **Claude:** Yoklama name wraps to two lines (64u above 18 characters); attention message 190u; timer digits in `--tp-font` 800 tabular (no slashed zero); QR hint balanced; "Telefonları unut" last and in the danger look; pairing A body shortened; pairing E (expired) without the repeated red banner (D82v).
+
 ## 8. Checklist for every visual card
 - Values from this file or the card; no new colour, font, shadow, radius or motion.
 - Yellow never as text; text on yellow is always `--tp-ink`.
