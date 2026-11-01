@@ -1,14 +1,15 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-11-01T11:19:30Z",
-  "scope": "P-24: proposal only; blocked 2.7 Tauri browser command and existing guard conflict, no product source change delivered",
+  "verifiedAtUtc": "2026-11-01T11:40:45Z",
+  "scope": "D74: Date.now millisecond send timestamps and tr-TR Date.toLocaleTimeString in the Bag",
   "libraries": [
     {
-      "libraryId": "/tauri-apps/tauri-docs",
-      "verified": "2026-11-01 P-24: Context7 confirmed Tauri v2 custom Rust #[tauri::command] functions are registered through tauri::generate_handler! and called by @tauri-apps/api/core invoke. Source: https://github.com/tauri-apps/tauri-docs/blob/v2/src/content/docs/develop/calling-rust.mdx"
+      "libraryId": "/mdn/content",
+      "verified": "2026-11-01 D74: Context7 confirmed Date.now returns epoch milliseconds and toLocaleTimeString(locales, options) formats an hour/minute time for the supplied locale. Source: https://github.com/mdn/content/blob/main/files/en-us/web/javascript/reference/global_objects/date/tolocaletimestring/index.md"
     }
   ],
   "vendorSources": [
-    "2026-11-01 P-24: Official Tauri v2 Rust command and invoke documentation https://github.com/tauri-apps/tauri-docs/blob/v2/src/content/docs/develop/calling-rust.mdx"
+    "2026-11-01 D74: MDN Date.now returns milliseconds https://github.com/mdn/content/blob/main/files/en-us/web/javascript/reference/global_objects/date/now/index.md",
+    "2026-11-01 D74: MDN Date.toLocaleTimeString accepts locale and options https://github.com/mdn/content/blob/main/files/en-us/web/javascript/reference/global_objects/date/tolocaletimestring/index.md"
   ]
 }

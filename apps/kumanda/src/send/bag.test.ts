@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { BoardLink } from '../link/BoardLink.ts'
 import type { BagItem } from './bag.ts'
-import { addToBag, reopenFromBag } from './bag.ts'
+import { addToBag, reopenFromBag, replaceBagMaterialId } from './bag.ts'
 
 const item = (number: number): BagItem => ({
   materialId: String(number).padStart(22, 'A'),
@@ -11,6 +11,7 @@ const item = (number: number): BagItem => ({
   blob: new Blob(['data']),
   size: 4,
   sha256: 'a'.repeat(64),
+  sentAt: 1_792_000_000_000 + number * 60_000,
 })
 
 describe('in-memory lesson bag', () => {
@@ -39,5 +40,19 @@ describe('in-memory lesson bag', () => {
     expect(board.requestUpload).toHaveBeenCalledWith({
       ext: 'pdf', size: 4, sha256: 'a'.repeat(64),
     })
+  })
+
+  it('keeps sentAt when a reopened item gets a new material id', async () => {
+    const first = item(1)
+    const second = item(2)
+    const board = {
+      send: vi.fn(async () => ({ ok: false, code: 'invalid_state' })),
+      requestUpload: vi.fn(async () => ({ kind: 'dedup', materialId: 'B'.repeat(22) })),
+    } as unknown as BoardLink
+    const result = await reopenFromBag(board, first, vi.fn())
+    const bag = replaceBagMaterialId([first, second], first, result.materialId)
+    expect(bag[0]).toEqual({ ...first, materialId: 'B'.repeat(22) })
+    expect(bag[0]?.sentAt).toBe(first.sentAt)
+    expect(bag[1]).toBe(second)
   })
 })

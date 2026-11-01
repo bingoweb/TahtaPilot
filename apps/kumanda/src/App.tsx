@@ -6,7 +6,7 @@ import type { IconName } from '@tahtapilot/assets'
 import { strings, type ThemePack } from '@tahtapilot/theme'
 import type { BoardLink, LinkStatus } from './link/BoardLink.ts'
 import { ackMessage, showOfflineScreen } from './feedback.ts'
-import { addToBag, type BagItem } from './send/bag.ts'
+import { addToBag, replaceBagMaterialId, type BagItem } from './send/bag.ts'
 import { BagPanel, SendPanel } from './send/Send.tsx'
 
 type Tab = 'live' | 'tools' | 'bag'
@@ -116,14 +116,13 @@ export function App({ link, theme }: { link: BoardLink; theme: ThemePack }) {
           <LiveTab state={state} theme={theme} now={now} status={status}
             offlineVisible={offlineVisible} standbyReason={standbyReason} confirmed={confirmed} send={send}
             link={link} activeMaterialId={activeMaterialId} onActive={setActiveMaterialId}
-            onSent={(item) => setBag((current) => addToBag(current, item))} />
+            onSent={(item) => setBag((current) => addToBag(current, { ...item, sentAt: Date.now() }))} />
         )}
         {tab === 'tools' && <ToolsTab confirmed={confirmed} send={send} />}
         {tab === 'bag' && (
           <BagPanel items={bag} link={link} onReopen={(item, materialId) => {
             if (materialId !== item.materialId) {
-              setBag((current) => current.map((entry) =>
-                entry === item ? { ...entry, materialId } : entry))
+              setBag((current) => replaceBagMaterialId(current, item, materialId))
             }
             setActiveMaterialId(materialId)
             setTab('live')
@@ -202,7 +201,7 @@ function LiveTab({ state, theme, now, status, offlineVisible, standbyReason, con
   link: BoardLink
   activeMaterialId: string | null
   onActive: (id: string) => void
-  onSent: (item: BagItem) => void
+  onSent: (item: Omit<BagItem, 'sentAt'>) => void
 }) {
   const timer = state?.overlays.timer
   const offline = status === 'offline' && offlineVisible
@@ -272,7 +271,7 @@ function LiveTab({ state, theme, now, status, offlineVisible, standbyReason, con
             {strings.tools.timerClear}
           </button>
         )}
-        <SendPanel link={link} state={state} send={send} onSent={onSent}
+        <SendPanel link={link} state={state} status={status} send={send} onSent={onSent}
           activeMaterialId={activeMaterialId} onActive={onActive} />
       </div>
     </div>

@@ -132,7 +132,7 @@
 - [x] **2.5v** — (Claude) send tiles, handwritten status, the chosen file as a torn sheet with a type badge, Bag rows fixed (names no longer break letter by letter) and the disabled web-address button hidden; checked at 320/390 px.
 - [x] **D76v** — (Claude) the phone paper has no red margin line any more (user 2026-11-01); content column 20 px on both sides, pairing steps and the scan picture re-laid; checked at 390 px.
 - [x] **D77v** — (Claude) developer credit is a self-writing "Taylan Soylu" signature instead of the "Geliştiren" label and the big GIF (user 2026-11-01), on the phone and the board QR view; checked at 390 px.
-- [ ] **D74** — Phone: send states (preparing, dedup progress, board offline), page/zoom labels, Bag time.
+- [x] **D74** — Phone send preparing, dedup 100%, offline board wait, accessible page/zoom labels and Bag sentAt delivered. Two red/green regressions, 56 phone tests, typecheck and full gate passed. **[~] Visual check pending (Claude).**
 - [ ] **D75** — Gate: allow the approved web-address opener in `link.rs` only (P-24, user-approved protected-file change).
 - [ ] **2.7** — Web address in the board's browser (after D75; P-24 decided; step 0 re-adds the phone button).
 - [ ] **2.6** — Android share target (after 2.7).
@@ -233,6 +233,14 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-11-01 — D74: accurate send states, accessible controls and Bag time
+- Red/green acceptance: `dedup reports full progress` failed at 0% then passed at 100%; `keeps sentAt when a reopened item gets a new material id` failed before the shared Bag replacement method and then passed.
+- The 56 phone tests and TypeScript typecheck passed; the full gate passed all Go race, contract, TypeScript, Vitest and Cargo checks, ending `Hepsi geçti.`.
+- Self-review cosmetics: existing Claude-styled classes and CSS remain unchanged; 320/390 px visual verification awaits Claude.
+- Self-review usability: preparation, dedup and offline waiting have correct feedback; page and zoom controls have clear labels, and Bag shows the original send time.
+- Self-review Turkish: all six new visible strings are copied exactly from the D74 card; Bag time uses `tr-TR` formatting.
+- Self-review correctness/security: upload ticket and size limits remain unchanged, sentAt stays in session memory, and reopening with a new material ID preserves it.
 
 ### 2026-11-01 — Audit 2026-11-01-02 (Claude)
 - Range audit/2026-11-01-01..7db3810 (D73v, D70, D71, D72, D50, 2.5, P-24): one card per commit, trailers right, full gate `Hepsi geçti.`, CI green. D70/D71/D72/D50 match their cards.

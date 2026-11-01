@@ -5,10 +5,15 @@ import { uploadFile } from './upload.ts'
 export type BagItem = PreparedFile & {
   materialId: string
   displayName: string
+  sentAt: number
 }
 
 export function addToBag(items: readonly BagItem[], item: BagItem): BagItem[] {
   return [...items, item].slice(-10)
+}
+
+export function replaceBagMaterialId(items: readonly BagItem[], item: BagItem, materialId: string): BagItem[] {
+  return items.map((entry) => entry === item ? { ...entry, materialId } : entry)
 }
 
 export async function reopenFromBag(

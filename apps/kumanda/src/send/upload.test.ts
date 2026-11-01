@@ -68,6 +68,14 @@ describe('upload material to the board', () => {
     expect(FakeXHR.instances).toHaveLength(0)
   })
 
+  it('dedup reports full progress', async () => {
+    const progress = vi.fn()
+    await expect(uploadFile(link({ kind: 'dedup', materialId: 'B'.repeat(22) }), prepared, progress))
+      .resolves.toEqual({ kind: 'dedup', materialId: 'B'.repeat(22) })
+    expect(progress).toHaveBeenCalledOnce()
+    expect(progress).toHaveBeenCalledWith(100)
+  })
+
   it.each([
     [410, 'failedNetwork'],
     [415, 'failedType'],

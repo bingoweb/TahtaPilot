@@ -51,7 +51,10 @@ export async function uploadFile(
     throw new UploadError(offer.code === 'spool_full' ? 'serverFull' :
       offer.code === 'bad_request' ? 'failedType' : 'failedNetwork')
   }
-  if (offer.kind === 'dedup') return { kind: 'dedup', materialId: offer.materialId }
+  if (offer.kind === 'dedup') {
+    onProgress(100)
+    return { kind: 'dedup', materialId: offer.materialId }
+  }
   if (!/^\/v1\/transfer\/[A-Za-z0-9_-]+$/.test(offer.url)) throw new UploadError('failedNetwork')
   await putBlob(offer.url, file.blob, onProgress)
   return { kind: 'uploaded', materialId: offer.materialId }

@@ -5,7 +5,7 @@ import { Icon, Illustration } from '@tahtapilot/assets/react'
 import type { IconName } from '@tahtapilot/assets'
 import { strings } from '@tahtapilot/theme'
 import { MarkerLine } from '@tahtapilot/scenes'
-import type { BoardLink } from '../link/BoardLink.ts'
+import type { BoardLink, LinkStatus } from '../link/BoardLink.ts'
 import { ackMessage } from '../feedback.ts'
 import type { BagItem } from './bag.ts'
 import { reopenFromBag } from './bag.ts'
@@ -22,18 +22,19 @@ export function sendErrorMessage(error: unknown): string {
   return strings.send.failedNetwork
 }
 
-export function SendPanel({ link, state, send, onSent, activeMaterialId, onActive }: {
+export function SendPanel({ link, state, status, send, onSent, activeMaterialId, onActive }: {
   link: BoardLink
   state: BoardState | null
+  status: LinkStatus
   send: SendControl
-  onSent: (item: BagItem) => void
+  onSent: (item: Omit<BagItem, 'sentAt'>) => void
   activeMaterialId: string | null
   onActive: (id: string) => void
 }) {
   const filePicker = useRef<HTMLInputElement>(null)
   const cameraPicker = useRef<HTMLInputElement>(null)
   const [pending, setPending] = useState<{ prepared: PreparedFile; displayName: string } | null>(null)
-  const [phase, setPhase] = useState<'idle' | 'uploading' | 'waiting' | 'opened'>('idle')
+  const [phase, setPhase] = useState<'idle' | 'preparing' | 'uploading' | 'waiting' | 'opened'>('idle')
   const [progress, setProgress] = useState(0)
   const [error, setError] = useState<string | null>(null)
   const openedTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -78,7 +79,7 @@ export function SendPanel({ link, state, send, onSent, activeMaterialId, onActiv
     if (working.current) return
     working.current = true
     setError(null)
-    setPhase('uploading')
+    setPhase('preparing')
     setProgress(0)
     try {
       const prepared = await prepareFile(file)
@@ -102,9 +103,11 @@ export function SendPanel({ link, state, send, onSent, activeMaterialId, onActiv
 
   const incoming = state?.incoming?.materialId === activeMaterialId ? state.incoming : null
   const statusText = phase === 'opened' ? strings.send.opened
+    : phase === 'preparing' ? strings.send.preparing
     : incoming?.status === 'failed' ? strings.send.boardFailed
     : incoming?.status === 'downloading' ? strings.send.boardDownloading
     : incoming?.status === 'converting' ? strings.send.boardConverting
+    : phase === 'waiting' && !incoming && status !== 'board-online' ? strings.send.waitingBoard
     : phase === 'uploading' || phase === 'waiting' ? strings.send.uploading(progress) : null
   const scene = state?.scene
   const content = scene?.kind === 'content' ? scene : null
@@ -117,13 +120,13 @@ export function SendPanel({ link, state, send, onSent, activeMaterialId, onActiv
           {content.media === 'pdf' && (
             <>
               <button className="tp-btn tp-btn--quiet tp-press" disabled={content.page <= 1}
-                aria-label={strings.content.pageOf(Math.max(1, content.page - 1), content.pageCount)}
+                aria-label={strings.content.prevPage}
                 onClick={() => void send('page-prev', 'content.page', { delta: -1 })}>
                 <Icon name="onceki" size={24} />
               </button>
               <span>{strings.content.pageOf(content.page, content.pageCount)}</span>
               <button className="tp-btn tp-btn--quiet tp-press"
-                aria-label={strings.content.pageOf(Math.min(content.page + 1, content.pageCount), content.pageCount)}
+                aria-label={strings.content.nextPage}
                 disabled={content.pageCount === 0 || content.page >= content.pageCount}
                 onClick={() => void send('page-next', 'content.page', { delta: 1 })}>
                 <Icon name="sonraki" size={24} />
@@ -133,12 +136,12 @@ export function SendPanel({ link, state, send, onSent, activeMaterialId, onActiv
           {(content.media === 'pdf' || content.media === 'image') && (
             <>
               <button className="tp-btn tp-btn--quiet tp-press" disabled={zoomIndex <= 0}
-                aria-label={String(ZOOM_LEVELS[zoomIndex - 1])}
+                aria-label={strings.content.zoomOut}
                 onClick={() => void send('zoom-out', 'content.zoom', { level: ZOOM_LEVELS[zoomIndex - 1] })}>
                 <Icon name="uzaklastir" size={24} />
               </button>
               <button className="tp-btn tp-btn--quiet tp-press" disabled={zoomIndex >= ZOOM_LEVELS.length - 1}
-                aria-label={String(ZOOM_LEVELS[zoomIndex + 1])}
+                aria-label={strings.content.zoomIn}
                 onClick={() => void send('zoom-in', 'content.zoom', { level: ZOOM_LEVELS[zoomIndex + 1] })}>
                 <Icon name="yakinlastir" size={24} />
               </button>
@@ -244,8 +247,11 @@ export function BagPanel({ items, link, onReopen }: {
           <MarkerLine className="k-bag-tick" d="M5 13 L10 18 L20 5" color="#C8302A" width={3.5} viewBox="0 0 24 24" w={22} h={22} />
           <span className="k-bag-file">
             <span className="k-bag-name">{item.displayName}</span>
-            <span className={'k-badge k-badge--' + item.media}>
-              <Icon name={BAG_ICONS[item.media]} size={14} />{item.ext.toUpperCase()}
+            <span className="k-bag-meta">
+              <span className={'k-badge k-badge--' + item.media}>
+                <Icon name={BAG_ICONS[item.media]} size={14} />{item.ext.toUpperCase()}
+              </span>
+              <time className="k-bag-time">{new Date(item.sentAt).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })}</time>
             </span>
           </span>
           <button className="tp-btn tp-btn--quiet tp-press" disabled={busy !== null}
