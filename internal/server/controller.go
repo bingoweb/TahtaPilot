@@ -79,7 +79,7 @@ func (s *Server) controllerBoardOnline(ctx context.Context, board string) (bool,
 	if err := s.db.QueryRowContext(ctx, "SELECT last_seen_at FROM boards WHERE id = ?", board).Scan(&last); err != nil {
 		return false, err
 	}
-	return last.Valid && s.now().Unix()-last.Int64 <= 60, nil
+	return last.Valid && s.now().Unix()-last.Int64 <= int64(max(60*time.Second, s.cfg.PollHold+40*time.Second)/time.Second), nil
 }
 
 func (s *Server) controllerBoardStatus(ctx context.Context, c *controllerConn) (bool, error) {

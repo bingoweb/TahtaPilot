@@ -125,7 +125,7 @@
 - [x] **D70** — Pardus updates run independently, package by package, pausing between packages during phone control (ADR 0013 amended 2026-11-01). Red/green system/CLI tests, update/board Go race, Linux vet, shell syntax and full gate passed. **[~] Physical ETAP 23 system service and ninth self-test check pending.**
 - [x] **D71** — A damaged updater JSON state is archived to `state.json.bad` and releases continue from an empty state. Red/green regression, replacement of an older archive and full gate passed.
 - [x] **D72** — Spool offers never evict material less than 15 minutes old; insufficient capacity returns `spool_full`. Red/green fresh/old eviction tests, server race and full gate passed.
-- [ ] **D50** — Server: the board online window follows `TP_POLL_HOLD`. P-23 decided (option 1: 25 s hold → online at 65 s, offline at 66 s).
+- [x] **D50** — Server online threshold follows `TP_POLL_HOLD + 40 s` (minimum 60 s), as decided in P-23. Four red/green boundary assertions, server Go race and full gate passed.
 - [x] **D73v** — (Claude) ruler kept inside the viewfinder, one `m:ss` time format on the phone, timer tiles say "Tahtada geri sayım"; checked at 390 px.
 - [ ] **2.5** — Phone Send: "Dosya gönder", "Web adresi gönder", "Fotoğraf çek" (skip its Design line).
 - [C] **2.4v** — Claude: content scene look (2.4 Design line, DESIGN.md §7.8).
@@ -226,6 +226,15 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-11-01 — D50: board online threshold follows the poll hold
+- Red `TestControllerBoardOnlinePollHoldBoundaries` failed for online at 65 s with a 25 s hold and at 130 s with a 90 s hold under the old fixed 60 s rule.
+- Applied the prescribed `max(60*time.Second, s.cfg.PollHold+40*time.Second)` expression in `controllerBoardOnline`, exactly as amended by P-23.
+- Green regression verified 25 s hold: online at 65 s, offline at 66 s; 90 s hold: online at 130 s, offline at 131 s.
+- `go test -race ./internal/server/` and the full gate passed, ending `Hepsi geçti.`.
+- Context7 verified Go built-in `max` and the `time.Duration` unit arithmetic against the official Go specification.
+- Self-review cosmetics/usability/Turkish: no screens or interface strings changed; phones no longer see healthy long-polling boards as offline solely because of the fixed timeout.
+- Self-review correctness/security: board authentication, lease handling, the polling transport and the 30 s last-seen write throttle remain unchanged.
 
 ### 2026-11-01 — D72: protect recent material from global spool eviction
 - Red test confirmed an offered upload evicted another board's 10-minute-old file; green tests protect that file and still evict a 20-minute-old file.

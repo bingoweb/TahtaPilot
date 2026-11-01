@@ -2451,11 +2451,12 @@ These rules apply to every card and are not repeated in the cards; if a card's o
 - **Do:** move the ruler below the viewfinder with one row of grid space; show the remaining time once (the board preview) and use the freed space for the controls, or keep the ring as a progress ring of the same `m:ss` value — decided in DESIGN.md §7 before coding; replace the tile subtitle with a useful line from strings ("Tahtada geri sayım") or remove it.
 - **Acceptance:** screenshots at 390 px before/after in the log; full gate.
 
-### Audit 2026-10-31-13 — D50: a longer poll hold would mark a healthy board offline
+### Audit 2026-10-31-13 — D50: a longer poll hold would mark a healthy board offline [x]
 - **Why:** `controllerBoardOnline` calls a board online only if `last_seen_at` is at most 60 s old, `last_seen_at` is written at most every 30 s (D16), and `TP_POLL_HOLD` may be set up to 110 s ("tuned after the field measurement"). With a hold above ~25 s an idle, healthy board looks offline and every phone intent gets `shell_offline`.
 - **Files (only these):** `internal/server/controller.go`, `internal/server/controller_online_test.go` (new).
 - **Technique — apply literally:** in `controllerBoardOnline` replace `<= 60` with `<= int64(max(60*time.Second, s.cfg.PollHold+40*time.Second)/time.Second)` (40 s = the 30 s write throttle + 10 s margin).
 - **Acceptance (amended by P-23, 2026-11-01):** with `PollHold` 25 s: last seen 65 s ago online, 66 s offline; with 90 s: 130 s online, 131 s offline. `go test -race ./internal/server/`, full gate.
+- **Evidence:** 2026-11-01 D50: red regression at 25 s/65 s and 90 s/130 s, green all four online/offline boundaries after the prescribed formula; server Go race passed; full gate ended `Hepsi geçti.`.
 
 ### Audit 2026-10-31-14 — D51: the automatic self-test also reports the clock and the vault [x]
 - **Why:** Monday's first real install (2 Nov) is judged by the automatic self-test report (`selftest.go` → `POST /v1/board/report`). It checks version, server, shell, Office and media, but not the two things most likely to break on a real board: the clock difference to the server (D46) and whether the session user can read the vault after the switch from `DynamicUser` to the static `tahtapilot` user (otherwise every sent file fails on the stage although the daemon downloaded it).
