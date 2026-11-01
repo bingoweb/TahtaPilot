@@ -2516,7 +2516,7 @@ These rules apply to every card and are not repeated in the cards; if a card's o
   8. **Phone looks of D77–D81:** `k-field` (56 px, 2 px ink border, radius 10, 18 px, full width), `k-sheet-actions`; `k-sending` (white sheet with spiral holes, badge, blue progress bar, `is-sent` → `tp-tear-off` toward the preview), `k-recent__item` (small rotated sheets in a row, ±1.5°, badge + name); `k-switch` (track 56 × 32, knob, on = `--tp-green` with the highlighter on the hint), `k-minute` (four equal 64 px buttons, mono numbers replaced by text font as in 3); `k-suggest__chip` (`tp-chip` look, 44 px high); tab bar highlighter only under the label, not under the icon.
 - **Acceptance:** screenshots at 320/390 px (phone) and 1600 × 900, 1920 × 1080 (board), reduced motion checked; full gate `Hepsi geçti.`.
 
-### Audit 2026-11-01-05 — D83: a shared file that cannot be read still lands in the app
+### Audit 2026-11-01-05 — D83: a shared file that cannot be read still lands in the app [x]
 - **Why:** In `apps/kumanda/src/sw.ts` the share-target handler awaits `event.request.formData()` and `saveShared(...)` without a `catch`. If Android hands over a body the browser cannot parse, or IndexedDB refuses the write (storage full, private mode), `respondWith` rejects and the teacher sees the browser's network error page instead of TahtaPilot. The app already shows `share.noFile` "Paylaşılan dosya bulunamadı. Tekrar dene." when the inbox is empty, so every failure should simply land there.
 - **Read:** `apps/kumanda/src/sw.ts`, `apps/kumanda/src/send/shareInbox.ts` and its test, Step 2.6.
 - **Files (only these):** `apps/kumanda/src/sw.ts`, `apps/kumanda/src/sw.test.ts` (new).
@@ -2524,6 +2524,7 @@ These rules apply to every card and are not repeated in the cards; if a card's o
 - **Don't:** add size limits, logging or new strings; change the inbox format (2.9 changes it later).
 - **Release note:** none (`Küçük düzeltmeler ve iyileştirmeler.`).
 - **Acceptance:** `sw.test.ts`: `redirects after saving`, `redirects when formData throws`, `redirects when saving throws`. Phone tests, typecheck, full gate `Hepsi geçti.`.
+- **Kanıt:** Three D83 tests, 67 phone tests, typecheck, production build and full `pnpm check` passed (`Hepsi geçti.`); visual and existing Android field checks pending.
 
 ### Audit 2026-11-01-03 — D76: every signed board request is unique, so nothing waits for the next second (P-25, P-26) [x]
 - **Why:** P-25 measured p50 ≈ 2 s per command: `LongPoll.signTime` (`internal/board/transport.go:96-117`) allows one signed request per method + path per Unix second, because the server's replay key is `(board, unix, signature)` (`internal/server/authcache.go:12`) and Ed25519 signatures are deterministic. P-26 showed that keying the wait by content still lets a clock correction (`adjustClock`) repeat an identical signature. **Decision (user, 2026-11-01): every signed board request carries a random nonce in its query**, so two requests never share a signature, the per-second wait disappears and clock corrections cannot cause a collision. The server, `reqsign`, the replay cache, the 6-minute window and the skew handling stay exactly as they are: the server already signs/verifies `r.URL.RequestURI()` (query included) and ignores unknown query parameters.

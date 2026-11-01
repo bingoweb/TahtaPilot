@@ -137,7 +137,7 @@
 - [x] **2.7** — Confirmed phone web addresses open in the board's system browser through a strictly validated Tauri command. Four red/green URL tests, two Rust tests, 60 phone tests, both Rust configurations and full gate passed. **[~] Visual (Claude) and physical ETAP browser checks pending.**
 - [x] **2.6** — Android share target: an optional installed Chrome app receives files and URLs from the Android Share menu, confirms them, and uses the existing 2.5/2.7 sending flow; a no-cache service worker and fallback POST route are in place. Four red/green inbox tests, two server acceptance tests, phone production build and full gate passed. **[~] 390 px visual review (Claude) and actual Android/ETAP 23 field verification pending.**
 - [x] **D76** — Every signed board request carries a random nonce; the per-second signing wait is removed (P-25, P-26 decided 2026-11-01).
-- [ ] **D83** — Share target: a shared file that cannot be read or saved still redirects into the app.
+- [x] **D83** — Share target: a shared file that cannot be read or saved still redirects into the app. **[~] Visual check pending (Claude); existing 2.6 Android field check remains pending.**
 - [ ] **1.31** — Lab server: admin API, lab commands on the poll, results and shots; lab intents use the normal queue (ADR 0014).
 - [ ] **1.32** — Lab on the board daemon: info, logs, live schedule, shot upload.
 - [ ] **1.33** — Lab in the shell: full-screen capture, press, reload, console forwarding.
@@ -240,6 +240,8 @@
 
 > Ajan kart dışında fark ettiği şeyleri buraya tek satırla yazar (dosya:satır + ne gördü); düzeltmez (AGENTS.md EXECUTION MANDATE kural 2). Claude denetimde işler ve siler.
 
+- 2026-11-01 D83: `apps/kumanda/src/sw.ts:23` leaves an earlier unconsumed inbox entry intact when parsing or saving a later share fails; the app could show that earlier entry instead of the missing-file message.
+
 - 2026-11-01 P-25: the 1.14 queue line still has `[?]` and no longer contains the insertion anchor "End-to-end and load test."; the amendment was appended to its existing line and the `[?]` was preserved for Claude to reopen.
 - 2026-11-01 P-25: `internal/board/transport.go:96-117` enforces one signed request per method/path/Unix second; the real 1.14 proxy-loss test delivered 1,000/1,000 distinct acks in 76.31 s but p50=1,998 ms and p95=3,000 ms, versus p95 <1,000 ms required. Claude decision requested; no product change.
 - 2026-11-01 P-24: `AGENTS.md:306` explicitly exempts approved web links, but `scripts/guards.mjs:62` and `scripts/audit.mjs:84` reject all `xdg-open` uses; the prescribed 2.7 implementation cannot pass the mandatory guards without a Claude decision.
@@ -260,6 +262,12 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-11-01 — D83
+- Share-target requests redirect into the app after successful saves and after form parsing or inbox writes fail.
+- Three new tests passed after failing before implementation; all 67 phone tests, typecheck and production build passed.
+- Full `pnpm check` passed: `Hepsi geçti.`; the generated service worker has no module export.
+- Self-review: existing appearance and Turkish copy unchanged; failed shares return to the app; error paths tested. Visual review and Android field check remain pending.
 
 ### 2026-11-01 — D76
 - Every signed board request uses a random query nonce; the per-second wait was removed while signature and replay verification remain unchanged.

@@ -1,13 +1,15 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-11-01T13:33:28Z",
-  "scope": "D76: random request nonce and signed request URI",
+  "verifiedAtUtc": "2026-11-01T13:38:42Z",
+  "scope": "D83: share target error handling and redirect tests",
   "libraries": [
-    { "libraryId": "/golang/go", "verified": "2026-11-01 D76: Context7 confirmed URL.RequestURI preserves encoded path and raw query. Source: https://pkg.go.dev/net/url#URL.RequestURI" }
+    { "libraryId": "/mdn/content", "verified": "2026-11-01 D83: service workers can respond to share POSTs with a relative 303 redirect (query: \"Fetch API Response.redirect URL parsing relative URL and status 303 in a service worker\")" },
+    { "libraryId": "/vitest-dev/vitest/v4.1.6", "verified": "2026-11-01 D83: mockRejectedValue makes an async mock reject; 5.0 migration checked (query: \"Vitest mockRejectedValue simulates a rejected async promise in a test\")" }
   ],
   "vendorSources": [
-    "2026-11-01 D76: Go crypto/rand Read documentation https://pkg.go.dev/crypto/rand#Read",
-    "2026-11-01 D76: Go base64 encoding documentation https://pkg.go.dev/encoding/base64#Encoding.EncodeToString",
-    "2026-11-01 D76: Go URL RequestURI documentation https://pkg.go.dev/net/url#URL.RequestURI"
+    "2026-11-01 D83: https://developer.mozilla.org/en-US/docs/Web/API/Request/formData",
+    "2026-11-01 D83: https://developer.mozilla.org/en-US/docs/Web/API/Response/redirect_static",
+    "2026-11-01 D83: https://developer.mozilla.org/en-US/docs/Web/API/FetchEvent/respondWith",
+    "2026-11-01 D83: https://vitest.dev/guide/migration"
   ]
 }

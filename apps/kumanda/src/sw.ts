@@ -17,21 +17,25 @@ function saveShared(data: { file?: Blob; name?: string; text?: string; url?: str
   })
 }
 
-self.addEventListener('fetch', (raw: Event) => {
-  const event = raw as ShareFetchEvent
-  if (event.request.method !== 'POST' || new URL(event.request.url).pathname !== '/paylas') return
-  event.respondWith((async () => {
-    const form = await event.request.formData()
+export async function handleShare(request: Request, save: typeof saveShared): Promise<Response> {
+  try {
+    const form = await request.formData()
     const file = form.get('dosya')
     const text = form.get('text')
     const url = form.get('url')
-    await saveShared({
+    await save({
       file: file instanceof Blob ? file : undefined,
       name: file instanceof File ? file.name : undefined,
       text: typeof text === 'string' ? text : undefined,
       url: typeof url === 'string' ? url : undefined,
       at: Date.now(),
     })
-    return Response.redirect('/?paylas=1', 303)
-  })())
+  } catch { /* fall through */ }
+  return Response.redirect('/?paylas=1', 303)
+}
+
+self.addEventListener('fetch', (raw: Event) => {
+  const event = raw as ShareFetchEvent
+  if (event.request.method !== 'POST' || new URL(event.request.url).pathname !== '/paylas') return
+  event.respondWith(handleShare(event.request, saveShared))
 })
