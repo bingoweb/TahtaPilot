@@ -146,7 +146,7 @@
 - [x] **D79** — Tools tab: attention switch with visible state, one timer row, accessible tab bar.
 - [x] **D82v** — (Claude) Phone looks of D77–D79: address field, sending sheet, recent sheets, attention switch, minute row (audit 2026-11-01-10).
 - [x] **D80** — Board QR: a shrinking line replaces the "Yeni kod" countdown. **[~] Visual check pending (Claude).**
-- [x] **D88** — Release notes start with the one file to install on the board; the page links straight to that board package (user, 2026-11-01). Implemented by Claude at the user's request (P-30). **[~] Live check pending (Claude): next product release body and page link.**
+- [x] **D88** — Release notes start with the one file to install on the board; the page links straight to that board package (user, 2026-11-01). Implemented by Claude at the user's request (P-30). Page link checked live (audit 2026-11-01-11).
 - [ ] **D91** — Every release deletes the older ones itself: the release list always holds only the newest five (user rule, 2026-11-01).
 - [?] **D89** — VPS updater takes the server and web files from the new public repository bingoweb/tahtapilot-sunucu; CI publishes them there first (transition). Waiting for User queue "D89 setup" (after the field test).
 - [?] **D90** — The board release carries only the deb and its two signature files. Waiting for User queue "D89 VPS".
@@ -271,6 +271,13 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-11-01 — Audit 2026-11-01-11 (Claude)
+- Range `audit/2026-11-01-10..33d5a1e`: D80 (agent), D88 (Claude at the user's request, P-30), Claude's docs commits. Full gate by Claude `Hepsi geçti.` (before and after D88); CI green for all, run 41347037078 for D88 (no release, D64 holds).
+- D80 follows its card; its `s-qr__life` line stays unstyled until `[C] D82w`, so the board shows no countdown meanwhile (accepted, D82w follows D81).
+- D88 live: the regenerated page shows "Tahta paketini indir" → `releases/download/v0.155/tahtapilot_0.155_amd64.deb` (HTTP 200). The notes header appears from the next product release (v0.154/v0.155 edited by hand).
+- Finding outside TahtaPilot: ChatGPT's `git pull` was refused with SOURCE_EDIT_POLICY_VIOLATION (P-30 evidence) → a Talvora issue, not a card here.
+- Vault: no ready TahtaPilot ideas or inbox notes.
 
 ### 2026-11-01 — D88 (Claude, P-30)
 - Executor: Claude, at the user's request after the connector refused the page.go edit (P-30 decided). Card applied literally: notes header (three printf lines + TP_VERSION env) and the direct `releases/download/v<v>/tahtapilot_<v>_amd64.deb` link "Tahta paketini indir".
