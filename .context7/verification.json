@@ -1,24 +1,15 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-11-01T12:04:08Z",
-  "scope": "2.7: Tauri 2 custom Rust commands, Rust process spawn errors and browser URL validation",
+  "verifiedAtUtc": "2026-11-01T12:21:08Z",
+  "scope": "2.6: Vite 8 multi-entry service worker output and Chrome Web Share Target handling",
   "libraries": [
     {
-      "libraryId": "/tauri-apps/tauri-docs",
-      "verified": "2026-11-01 2.7: Context7 confirmed Tauri 2 #[tauri::command] module registration via tauri::generate_handler! and @tauri-apps/api/core invoke with object arguments. Source: https://github.com/tauri-apps/tauri-docs/blob/v2/src/content/docs/develop/calling-rust.mdx"
-    },
-    {
-      "libraryId": "/rust-lang/rust",
-      "verified": "2026-11-01 2.7: Context7 confirmed std::process::Command::spawn returns an error only for spawn failure; child exit errors are not reported by spawn. Source: https://github.com/rust-lang/rust/blob/main/library/std/src/process.rs"
-    },
-    {
-      "libraryId": "/mdn/content",
-      "verified": "2026-11-01 2.7: Context7 confirmed new URL() parses addresses and throws TypeError for invalid URLs. Source: https://github.com/mdn/content/blob/main/files/en-us/web/api/url/url/index.md"
+      "libraryId": "/vitejs/vite",
+      "verified": "2026-11-01 2.6: Context7 confirmed Vite 8 build.rolldownOptions.input and output.entryFileNames for a root-level service worker next to the HTML entry. Source: https://github.com/vitejs/vite/blob/main/docs/config/build-options.md"
     }
   ],
   "vendorSources": [
-    "2026-11-01 2.7: Tauri 2 official Rust command calling guide https://github.com/tauri-apps/tauri-docs/blob/v2/src/content/docs/develop/calling-rust.mdx",
-    "2026-11-01 2.7: Rust std::process::Command spawn semantics https://github.com/rust-lang/rust/blob/main/library/std/src/process.rs",
-    "2026-11-01 2.7: MDN URL constructor parsing and exceptions https://github.com/mdn/content/blob/main/files/en-us/web/api/url/url/index.md"
+    "2026-11-01 2.6: Chrome Web Share Target multipart POST and service worker forwarding https://developer.chrome.com/docs/capabilities/web-apis/web-share-target",
+    "2026-11-01 2.6: Fetch-event interception without caching https://developer.mozilla.org/en-US/docs/Web/API/ServiceWorkerGlobalScope/fetch_event"
   ]
 }

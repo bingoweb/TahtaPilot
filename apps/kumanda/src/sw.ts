@@ -1,0 +1,37 @@
+type ShareFetchEvent = Event & { request: Request; respondWith(response: Promise<Response>): void }
+
+function saveShared(data: { file?: Blob; name?: string; text?: string; url?: string; at: number }): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.open('tahtapilot-share', 1)
+    request.onupgradeneeded = () => {
+      if (!request.result.objectStoreNames.contains('inbox')) request.result.createObjectStore('inbox')
+    }
+    request.onerror = () => reject(request.error)
+    request.onsuccess = () => {
+      const db = request.result
+      const transaction = db.transaction('inbox', 'readwrite')
+      transaction.objectStore('inbox').put(data, 'last')
+      transaction.oncomplete = () => { db.close(); resolve() }
+      transaction.onerror = () => { db.close(); reject(transaction.error) }
+    }
+  })
+}
+
+self.addEventListener('fetch', (raw: Event) => {
+  const event = raw as ShareFetchEvent
+  if (event.request.method !== 'POST' || new URL(event.request.url).pathname !== '/paylas') return
+  event.respondWith((async () => {
+    const form = await event.request.formData()
+    const file = form.get('dosya')
+    const text = form.get('text')
+    const url = form.get('url')
+    await saveShared({
+      file: file instanceof Blob ? file : undefined,
+      name: file instanceof File ? file.name : undefined,
+      text: typeof text === 'string' ? text : undefined,
+      url: typeof url === 'string' ? url : undefined,
+      at: Date.now(),
+    })
+    return Response.redirect('/?paylas=1', 303)
+  })())
+})

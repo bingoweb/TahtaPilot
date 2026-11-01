@@ -8,12 +8,14 @@ import type { BoardLink, LinkStatus } from './link/BoardLink.ts'
 import { ackMessage, showOfflineScreen } from './feedback.ts'
 import { addToBag, replaceBagMaterialId, type BagItem } from './send/bag.ts'
 import { BagPanel, SendPanel } from './send/Send.tsx'
+import { InstallHint, type InstallPrompt } from './send/InstallHint.tsx'
+import { takeShared, type Shared } from './send/shareInbox.ts'
 
 type Tab = 'live' | 'tools' | 'bag'
 type StandbyReason = 'replaced' | 'ended' | null
 type Send = (action: string, type: IntentType, args?: Record<string, unknown>) => Promise<void>
 
-export function App({ link, theme }: { link: BoardLink; theme: ThemePack }) {
+export function App({ link, theme, shareLaunch = false }: { link: BoardLink; theme: ThemePack; shareLaunch?: boolean }) {
   const [state, setState] = useState<BoardState | null>(null)
   const [status, setStatus] = useState<LinkStatus>('connecting')
   const [boardName, setBoardName] = useState<string>(strings.app.name)
@@ -21,11 +23,16 @@ export function App({ link, theme }: { link: BoardLink; theme: ThemePack }) {
   const [offlineVisible, setOfflineVisible] = useState(false)
   const [tab, setTab] = useState<Tab>('live')
   const [bag, setBag] = useState<BagItem[]>([])
+  const [shared, setShared] = useState<Shared>(null)
+  const [shareMissing, setShareMissing] = useState(false)
+  const [installPrompt, setInstallPrompt] = useState<InstallPrompt | null>(null)
   const [activeMaterialId, setActiveMaterialId] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [confirmed, setConfirmed] = useState<ReadonlySet<string>>(() => new Set())
   const confirmTimers = useRef(new Map<string, ReturnType<typeof setTimeout>>())
   const errorTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const shareTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const shareAttempted = useRef(false)
   const mounted = useRef(true)
   const now = useNow(250, link.clockOffsetMs())
 
@@ -61,7 +68,39 @@ export function App({ link, theme }: { link: BoardLink; theme: ThemePack }) {
       for (const timeout of confirmTimers.current.values()) clearTimeout(timeout)
       confirmTimers.current.clear()
       if (errorTimer.current !== null) clearTimeout(errorTimer.current)
+      if (shareTimer.current !== null) clearTimeout(shareTimer.current)
     }
+  }, [])
+
+  useEffect(() => {
+    if (!shareLaunch || shareAttempted.current) return
+    shareAttempted.current = true
+    history.replaceState(null, '', '/')
+    const missing = () => {
+      if (!mounted.current) return
+      setShareMissing(true)
+      shareTimer.current = setTimeout(() => {
+        shareTimer.current = null
+        setShareMissing(false)
+      }, 4_000)
+    }
+    void takeShared().then((entry) => {
+      if (!mounted.current) return
+      if (!entry) { missing(); return }
+      setTab('live')
+      setShared(entry)
+    }).catch(missing)
+  }, [shareLaunch])
+
+  useEffect(() => {
+    if (window.matchMedia('(display-mode: standalone)').matches ||
+      Number(localStorage.getItem('tp.installHintHiddenUntil') || '0') > Date.now()) return
+    const onPrompt = (event: Event) => {
+      event.preventDefault()
+      setInstallPrompt(event as InstallPrompt)
+    }
+    window.addEventListener('beforeinstallprompt', onPrompt)
+    return () => window.removeEventListener('beforeinstallprompt', onPrompt)
   }, [])
 
   const reportError = (code: string) => {
@@ -116,9 +155,11 @@ export function App({ link, theme }: { link: BoardLink; theme: ThemePack }) {
           <LiveTab state={state} theme={theme} now={now} status={status}
             offlineVisible={offlineVisible} standbyReason={standbyReason} confirmed={confirmed} send={send}
             link={link} activeMaterialId={activeMaterialId} onActive={setActiveMaterialId}
+            shared={shared} onSharedHandled={() => setShared(null)}
             onSent={(item) => setBag((current) => addToBag(current, { ...item, sentAt: Date.now() }))} />
         )}
-        {tab === 'tools' && <ToolsTab confirmed={confirmed} send={send} />}
+        {tab === 'tools' && <ToolsTab confirmed={confirmed} send={send}
+          installPrompt={installPrompt} onInstallUsed={() => setInstallPrompt(null)} />}
         {tab === 'bag' && (
           <BagPanel items={bag} link={link} onReopen={(item, materialId) => {
             if (materialId !== item.materialId) {
@@ -129,6 +170,7 @@ export function App({ link, theme }: { link: BoardLink; theme: ThemePack }) {
           }} />
         )}
         {error && <p className="k-error" role="alert"><Icon name="uyari" size={24} />{error}</p>}
+        {shareMissing && <p className="k-error" role="status">{strings.share.noFile}</p>}
       </section>
 
       <nav className="k-tabs">
@@ -189,7 +231,7 @@ function TimerRing({ timer, now }: { timer: TimerState; now: number }) {
 }
 
 function LiveTab({ state, theme, now, status, offlineVisible, standbyReason, confirmed, send,
-  link, activeMaterialId, onActive, onSent }: {
+  link, activeMaterialId, onActive, onSent, shared, onSharedHandled }: {
   state: BoardState | null
   theme: ThemePack
   now: number
@@ -202,6 +244,8 @@ function LiveTab({ state, theme, now, status, offlineVisible, standbyReason, con
   activeMaterialId: string | null
   onActive: (id: string) => void
   onSent: (item: Omit<BagItem, 'sentAt'>) => void
+  shared: Shared
+  onSharedHandled: () => void
 }) {
   const timer = state?.overlays.timer
   const offline = status === 'offline' && offlineVisible
@@ -272,13 +316,19 @@ function LiveTab({ state, theme, now, status, offlineVisible, standbyReason, con
           </button>
         )}
         <SendPanel link={link} state={state} status={status} send={send} onSent={onSent}
-          activeMaterialId={activeMaterialId} onActive={onActive} />
+          activeMaterialId={activeMaterialId} onActive={onActive}
+          shared={shared} onSharedHandled={onSharedHandled} />
       </div>
     </div>
   )
 }
 
-function ToolsTab({ confirmed, send }: { confirmed: ReadonlySet<string>; send: Send }) {
+function ToolsTab({ confirmed, send, installPrompt, onInstallUsed }: {
+  confirmed: ReadonlySet<string>
+  send: Send
+  installPrompt: InstallPrompt | null
+  onInstallUsed: () => void
+}) {
   return (
     <div className="k-tools">
       <div className="k-grid">
@@ -296,6 +346,7 @@ function ToolsTab({ confirmed, send }: { confirmed: ReadonlySet<string>; send: S
           </button>
         ))}
       </div>
+      <InstallHint promptEvent={installPrompt} onUsed={onInstallUsed} />
       <div className="k-tools-credit"><Credit width={140} /></div>
     </div>
   )

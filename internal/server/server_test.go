@@ -99,6 +99,37 @@ func TestSPACacheHeaders(t *testing.T) {
 	}
 }
 
+func TestSharePostRedirects(t *testing.T) {
+	f := newControllerTestFixture(t)
+	req := httptest.NewRequest(http.MethodPost, "/paylas", strings.NewReader("shared"))
+	rec := httptest.NewRecorder()
+	f.server.Handler().ServeHTTP(rec, req)
+	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/" {
+		t.Fatalf("share redirect = %d %q, want 303 /", rec.Code, rec.Header().Get("Location"))
+	}
+}
+
+func TestServiceWorkerNoCache(t *testing.T) {
+	f := newControllerTestFixture(t)
+	dir := t.TempDir()
+	f.server.cfg.WebDir = dir
+	for name, contents := range map[string]string{
+		"index.html": "index", "sw.js": "worker", "manifest.webmanifest": "{}",
+	} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(contents), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, pathname := range []string{"/sw.js", "/manifest.webmanifest"} {
+		req := httptest.NewRequest(http.MethodGet, pathname, nil)
+		rec := httptest.NewRecorder()
+		f.server.Handler().ServeHTTP(rec, req)
+		if rec.Code != http.StatusOK || rec.Header().Get("Cache-Control") != "no-cache" {
+			t.Fatalf("%s returned %d with cache %q", pathname, rec.Code, rec.Header().Get("Cache-Control"))
+		}
+	}
+}
+
 func TestControllerRequiresUpgrade(t *testing.T) {
 	ts := newTestServer(t)
 	res, err := http.Get(ts.URL + "/v1/controller/ws")

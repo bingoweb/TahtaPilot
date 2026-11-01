@@ -128,6 +128,12 @@ body {
 .k-tool:first-child span { color: var(--tp-ink); }
 .k-tools-credit { margin-top: auto; }
 .k-tools-credit { display: flex; justify-content: flex-end; }
+.k-install-hint {
+  display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: 14px;
+  border: 2px solid var(--tp-ink); border-radius: var(--tp-radius); background: var(--tp-sheet);
+}
+.k-install-hint p { margin: 0; font-size: 14px; line-height: 1.4; }
+.k-install-hint .tp-btn { align-self: flex-start; min-height: var(--tp-touch-phone); }
 
 .k-tabs {
   display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); min-width: 0; height: calc(78px + env(safe-area-inset-bottom));

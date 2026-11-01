@@ -2,11 +2,12 @@ import { useState, type FormEvent } from 'react'
 import { strings } from '@tahtapilot/theme'
 import { normalizeUrl } from './linkInput.ts'
 
-export function LinkSheet({ onClose, onSend }: {
+export function LinkSheet({ onClose, onSend, initialUrl = '' }: {
   onClose: () => void
   onSend: (url: string) => Promise<void>
+  initialUrl?: string
 }) {
-  const [text, setText] = useState('')
+  const [text, setText] = useState(initialUrl)
   const [confirmed, setConfirmed] = useState<URL | null>(null)
   const [invalid, setInvalid] = useState(false)
   const [sending, setSending] = useState(false)

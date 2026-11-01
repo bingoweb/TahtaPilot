@@ -9,9 +9,10 @@ import type { BoardLink, LinkStatus } from '../link/BoardLink.ts'
 import { ackMessage } from '../feedback.ts'
 import type { BagItem } from './bag.ts'
 import { reopenFromBag } from './bag.ts'
-import { dataMegabytes, needsDataConfirmation, prepareFile, PrepareError, type PreparedFile } from './prepare.ts'
+import { dataMegabytes, extensionFor, needsDataConfirmation, prepareFile, PrepareError, type PreparedFile } from './prepare.ts'
 import { uploadFile, UploadError } from './upload.ts'
 import { LinkSheet } from './LinkSheet.tsx'
+import type { Shared } from './shareInbox.ts'
 
 const PICKER_ACCEPT = '.pdf,.docx,.doc,.odt,.rtf,.txt,.pptx,.ppt,.ppsx,.odp,.xlsx,.xls,.ods,.jpg,.jpeg,.png,.webp,.gif,.heic,.heif,.mp4,.webm,.mov,.mp3,.m4a,.wav,.ogg,application/pdf,image/*,video/mp4,video/webm,video/quicktime,audio/*'
 
@@ -23,7 +24,16 @@ export function sendErrorMessage(error: unknown): string {
   return strings.send.failedNetwork
 }
 
-export function SendPanel({ link, state, status, send, onSent, activeMaterialId, onActive }: {
+function sharedFileIcon(name: string): IconName {
+  const ext = extensionFor(name)
+  if (ext && ['jpg', 'png', 'webp', 'gif', 'heic', 'heif'].includes(ext)) return 'gorsel'
+  if (ext && ['mp4', 'webm', 'mov'].includes(ext)) return 'video'
+  if (ext && ['mp3', 'm4a', 'wav', 'ogg'].includes(ext)) return 'ses'
+  return 'pdf'
+}
+
+export function SendPanel({ link, state, status, send, onSent, activeMaterialId, onActive,
+  shared, onSharedHandled }: {
   link: BoardLink
   state: BoardState | null
   status: LinkStatus
@@ -31,6 +41,8 @@ export function SendPanel({ link, state, status, send, onSent, activeMaterialId,
   onSent: (item: Omit<BagItem, 'sentAt'>) => void
   activeMaterialId: string | null
   onActive: (id: string) => void
+  shared: Shared
+  onSharedHandled: () => void
 }) {
   const filePicker = useRef<HTMLInputElement>(null)
   const cameraPicker = useRef<HTMLInputElement>(null)
@@ -42,6 +54,10 @@ export function SendPanel({ link, state, status, send, onSent, activeMaterialId,
   const openedTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const working = useRef(false)
   const openSceneId = state?.scene.kind === 'content' ? state.scene.materialId : null
+
+  useEffect(() => {
+    if (shared?.kind === 'link') setLinkOpen(true)
+  }, [shared])
 
   useEffect(() => {
     if (!activeMaterialId || openSceneId !== activeMaterialId) return
@@ -173,6 +189,22 @@ export function SendPanel({ link, state, status, send, onSent, activeMaterialId,
           {incoming?.status === 'failed' && incoming.reason === 'convert' && <span>{strings.send.convertHint}</span>}
         </div>
       )}
+      {shared?.kind === 'file' && (
+        <div className="k-send-confirm" role="dialog" aria-modal="true">
+          <div className="k-send-sheet">
+            <Icon name={sharedFileIcon(shared.file.name)} size={24} />
+            <strong>{shared.file.name}</strong>
+          </div>
+          <p>{strings.share.confirmTitle}</p>
+          <button className="tp-btn tp-press" onClick={() => {
+            const file = shared.file
+            onSharedHandled()
+            void choose(file, false)
+          }}>{strings.send.confirm}</button>
+          <button className="tp-btn tp-btn--quiet tp-press"
+            onClick={onSharedHandled}>{strings.send.cancel}</button>
+        </div>
+      )}
       {pending && (
         <div className="k-send-confirm" role="dialog" aria-modal="true">
           <div className="k-send-sheet">
@@ -206,7 +238,11 @@ export function SendPanel({ link, state, status, send, onSent, activeMaterialId,
         <button className="tp-btn tp-btn--quiet tp-press" disabled={working.current || pending !== null}
           onClick={() => cameraPicker.current?.click()}><Icon name="kamera" size={24} />{strings.send.photo}</button>
       </div>
-      {linkOpen && <LinkSheet onClose={() => setLinkOpen(false)}
+      {linkOpen && <LinkSheet initialUrl={shared?.kind === 'link' ? shared.url : ''}
+        onClose={() => {
+          setLinkOpen(false)
+          if (shared?.kind === 'link') onSharedHandled()
+        }}
         onSend={(url) => send('web-link', 'content.link', { url })} />}
     </div>
   )

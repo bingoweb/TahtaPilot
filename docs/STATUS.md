@@ -135,11 +135,13 @@
 - [x] **D74** — Phone send preparing, dedup 100%, offline board wait, accessible page/zoom labels and Bag sentAt delivered. Two red/green regressions, 56 phone tests, typecheck and full gate passed. **[~] Visual check pending (Claude).**
 - [x] **D75** — Gate: one exact approved browser opener in `link.rs` is permitted; other files, duplicate openers and system viewers stay blocked. Three required scratch cases, four audit checks, JS syntax checks and full gate passed.
 - [x] **2.7** — Confirmed phone web addresses open in the board's system browser through a strictly validated Tauri command. Four red/green URL tests, two Rust tests, 60 phone tests, both Rust configurations and full gate passed. **[~] Visual (Claude) and physical ETAP browser checks pending.**
-- [ ] **2.6** — Android share target (after 2.7).
+- [x] **2.6** — Android share target: an optional installed Chrome app receives files and URLs from the Android Share menu, confirms them, and uses the existing 2.5/2.7 sending flow; a no-cache service worker and fallback POST route are in place. Four red/green inbox tests, two server acceptance tests, phone production build and full gate passed. **[~] 390 px visual review (Claude) and actual Android/ETAP 23 field verification pending.**
 - [ ] **1.14** — End-to-end and load test.
 - ⛔ **Kapı 1** — first school delivery (connection + content sending); the next phase does not start without the user's approval.
 
 ## Kullanıcı kuyruğu (ajan yapamaz; ajan hazırlar ve hatırlatır)
+
+- [~] **2.6 field** — Claude reviews the shared-file confirmation sheet and optional install card at 390 px. On a physical Android Chrome phone add TahtaPilot to the home screen, open a PDF in WhatsApp or Drive, choose Share → TahtaPilot → Gönder and confirm that the PDF opens on the physical Pardus ETAP 23 board. Neither Android sharing nor actual board opening was field-tested by the agent.
 
 - [~] **2.7 field browser check** — Claude visually checks the phone LinkSheet at 390 px and the board's three-second opening/five-second failure notice. On a physical Pardus ETAP 23 paired with a mobile-data phone, send and confirm an HTTPS web address; verify the board's default browser opens it, or shows its own school-network block page. Not tested on a physical board.
 
@@ -235,6 +237,16 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-11-01 — 2.6: Android share target for files and links
+- Red/green: four IndexedDB inbox tests first failed on the missing module, then passed; the server share redirect first returned 404, then 303; both server acceptance tests passed.
+- Phone production build emitted root-level `sw.js`; full Go race, contracts, TypeScript, Vitest and Cargo checks passed with the full gate ending `Hepsi geçti.`.
+- Supporting wiring outside the listed files: `App.tsx` handles pairing-safe share launch and the Tools install prompt; `LinkSheet.tsx` accepts the prefilled shared URL.
+- Filled gaps (Doldurulan boşluklar): the optional Tools card uses existing theme tokens for padding, border, spacing and the phone touch target; no new visual vocabulary was introduced.
+- Self-review cosmetics: file confirmation reuses the existing paper sheet, icon and button classes; 390 px physical/browser visual review remains with Claude.
+- Self-review usability: files need confirmation before existing upload (including the 20 MiB warning); links prefill the existing sheet, unusable shares show a four-second message, and installation remains optional.
+- Self-review Turkish: all five share UI strings were copied exactly from the 2.6 card; the release note is preserved.
+- Self-review correctness/security: no cache or offline storage of pages; shared file names stay on the phone; inbox entries expire after ten minutes and are deleted on read; real Android/ETAP field acceptance remains [~].
 
 ### 2026-11-01 — 2.7: confirmed phone URLs in the board browser
 - Red/green: four phone URL tests failed without the module, then passed (HTTPS prefix, blocked schemes, length and hostname).

@@ -26,5 +26,15 @@
       "purpose": "maskable"
     }
   ],
-  "_comment": "Faz 2: share_target buraya eklenir (docs/ROADMAP.md Adım 2.6). İkonlar packages/assets/brand/pwa'dan kopyalanır."
+  "share_target": {
+    "action": "/paylas",
+    "method": "POST",
+    "enctype": "multipart/form-data",
+    "params": {
+      "title": "title",
+      "text": "text",
+      "url": "url",
+      "files": [{ "name": "dosya", "accept": ["application/pdf", "image/*", "video/mp4", "video/webm", "video/quicktime", "audio/*", "application/msword", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "application/vnd.ms-powerpoint", "application/vnd.openxmlformats-officedocument.presentationml.presentation", "application/vnd.ms-excel", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "application/vnd.oasis.opendocument.text", "application/vnd.oasis.opendocument.presentation", "application/vnd.oasis.opendocument.spreadsheet", "application/rtf", "text/plain", ".pdf", ".docx", ".doc", ".odt", ".rtf", ".txt", ".pptx", ".ppt", ".ppsx", ".odp", ".xlsx", ".xls", ".ods", ".jpg", ".jpeg", ".png", ".webp", ".gif", ".heic", ".mp4", ".webm", ".mp3", ".m4a", ".wav", ".ogg"] }]
+    }
+  }
 }

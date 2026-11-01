@@ -77,6 +77,13 @@ export const strings = {
     failed: 'Adres açılamadı.',
     opening: 'Tarayıcıda açılıyor…',
   },
+  share: {
+    confirmTitle: 'Tahtaya gönderilsin mi?',
+    noFile: 'Paylaşılan dosya bulunamadı. Tekrar dene.',
+    installTitle: 'Paylaş menüsünde görünsün',
+    installHint: "TahtaPilot'u ana ekrana eklersen, telefondaki uygulamaların Paylaş menüsünde çıkar.",
+    installButton: 'Ana ekrana ekle',
+  },
   bag: {
     title: 'Bu derste gönderilenler',
     reopen: 'Tekrar aç',

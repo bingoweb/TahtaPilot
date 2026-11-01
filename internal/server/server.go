@@ -126,6 +126,9 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /v1/pair/redeem", s.handlePairRedeem)
 	mux.HandleFunc("GET /v1/pair/status/{pairingId}", s.handlePairStatus)
 	mux.HandleFunc("GET /v1/controller/ws", s.handleControllerWS)
+	mux.HandleFunc("POST /paylas", func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, "/", http.StatusSeeOther)
+	})
 
 	if s.cfg.WebDir != "" {
 		files := http.FileServer(http.Dir(s.cfg.WebDir))

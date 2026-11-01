@@ -1,0 +1,77 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { takeShared } from './shareInbox.ts'
+
+type Entry = { file?: Blob; name?: string; text?: string; url?: string; at: number }
+const rows = new Map<string, Entry>()
+
+function fakeIndexedDB() {
+  const database = {
+    objectStoreNames: { contains: () => false },
+    createObjectStore: vi.fn(),
+    close: vi.fn(),
+    transaction: () => {
+      const tx: { oncomplete?: () => void; onerror?: () => void; error?: Error } = {}
+      const store = {
+        get: () => {
+          const req: { result?: Entry; onsuccess?: () => void; onerror?: () => void } = {}
+          queueMicrotask(() => { req.result = rows.get('last'); req.onsuccess?.() })
+          return req
+        },
+        delete: () => {
+          const req: { onsuccess?: () => void } = {}
+          rows.delete('last')
+          queueMicrotask(() => { req.onsuccess?.(); tx.oncomplete?.() })
+          return req
+        },
+      }
+      return Object.assign(tx, { objectStore: () => store })
+    },
+  }
+  vi.stubGlobal('indexedDB', {
+    open: () => {
+      const req: { result?: typeof database; onupgradeneeded?: () => void; onsuccess?: () => void } = {}
+      queueMicrotask(() => {
+        req.result = database
+        req.onupgradeneeded?.()
+        req.onsuccess?.()
+      })
+      return req
+    },
+  })
+}
+
+describe('Android share inbox', () => {
+  beforeEach(() => { rows.clear(); fakeIndexedDB() })
+  afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks() })
+
+  it('takes and deletes the shared file', async () => {
+    rows.set('last', { file: new Blob(['a'], { type: 'application/pdf' }), name: 'Lesson.pdf', at: Date.now() })
+    const shared = await takeShared()
+    expect(shared?.kind).toBe('file')
+    if (shared?.kind === 'file') {
+      expect(shared.file.name).toBe('Lesson.pdf')
+      expect(shared.file.type).toBe('application/pdf')
+    }
+    expect(rows.has('last')).toBe(false)
+    expect(await takeShared()).toBeNull()
+  })
+
+  it('ignores entries older than 10 minutes', async () => {
+    rows.set('last', { url: 'https://example.org', at: Date.now() - 600_001 })
+    expect(await takeShared()).toBeNull()
+    expect(rows.has('last')).toBe(false)
+  })
+
+  it('prefers file over url over text', async () => {
+    rows.set('last', { file: new Blob(['x']), name: 'one.pdf', url: 'https://example.org',
+      text: 'https://other.org', at: Date.now() })
+    expect((await takeShared())?.kind).toBe('file')
+    rows.set('last', { url: 'https://example.org/a', text: 'https://other.org', at: Date.now() })
+    expect(await takeShared()).toEqual({ kind: 'link', url: 'https://example.org/a' })
+  })
+
+  it('extracts the first http url from text', async () => {
+    rows.set('last', { text: 'Please read https://example.org/a then http://other.org/b', at: Date.now() })
+    expect(await takeShared()).toEqual({ kind: 'link', url: 'https://example.org/a' })
+  })
+})
