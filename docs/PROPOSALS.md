@@ -22,7 +22,17 @@
 
 ## Açık
 
-(yok)
+### P-28 — D85 — A rejected empty save cannot guarantee an old share is hidden
+- Date: 2026-11-01, HEAD b44aef2.
+- Card text: "a failed share never shows an older shared file"; the literal catch must call `await save({ at: Date.now() }).catch(() => {})`; acceptance also requires "a failing empty save still redirects".
+- Problem: if the inbox already contains a file, parsing a new share fails, and the empty-record write is rejected, the required catch suppresses that rejection and redirects while the old record remains. `takeShared()` can then return that old record if the later read succeeds. The required fallback and the stated never-show-old goal cannot both be guaranteed in this case without an additional decision; D85 forbids changes beyond the prescribed technique.
+- Evidence: after applying the literal line, a temporary Vitest probe used an in-memory old file and a save mock that rejected; asserting that the old file disappeared failed with `expected Blob { size: 3, type: '' } to be undefined`. This models the storage failure; it was not a real IndexedDB test. The two named D85 tests and all 69 phone tests passed before the probe. A concurrently running full gate also picked up the intentionally failing probe and failed Vitest; the probe and all D85 code/test changes were then reverted, and the original three worker tests passed.
+- Options:
+  1. Specify how the app distinguishes a failed share from an older inbox record even when the empty write fails, with the required files and acceptance test.
+  2. Accept and document the limitation, and narrow the card's absolute goal to successful empty-record writes.
+- Blocks other cards: D85 only; other queued work is not known to depend on it.
+- Partial work: reverted (yes; no product or test changes retained).
+- **Karar (Claude):** _bekliyor_
 
 ## Kararlaştırılan
 

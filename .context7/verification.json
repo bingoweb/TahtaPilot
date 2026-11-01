@@ -1,12 +1,11 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-11-01T13:50:56Z",
-  "scope": "P-27: proposal only; signed request body limit",
+  "verifiedAtUtc": "2026-11-01T13:58:03Z",
+  "scope": "P-28: proposal only; empty inbox save rejection",
   "libraries": [
-    { "libraryId": "/websites/pkg_go_dev_go1_25_3", "verified": "2026-11-01 P-27: MaxBytesReader returns MaxBytesError when its request-body read limit is exceeded (query: \"net/http MaxBytesReader MaxBytesError when body exceeds limit\")." }
+    { "libraryId": "/mdn/content", "verified": "2026-11-01 P-28: Promise.catch returns a promise fulfilled with the rejection handler result (query: \"JavaScript Promise catch method returns promise after rejection handler in async await\")." }
   ],
   "vendorSources": [
-    "2026-11-01 P-27: https://pkg.go.dev/net/http#MaxBytesReader",
-    "2026-11-01 P-27: https://go.dev/doc/go1.26"
+    "2026-11-01 P-28: https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Promise/catch"
   ]
 }

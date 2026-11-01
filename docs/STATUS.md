@@ -139,7 +139,7 @@
 - [x] **D76** — Every signed board request carries a random nonce; the per-second signing wait is removed (P-25, P-26 decided 2026-11-01).
 - [x] **D83** — Share target: a shared file that cannot be read or saved still redirects into the app. **[~] Visual check pending (Claude); existing 2.6 Android field check remains pending.**
 - [x] **D84** — Context script prints the card first and omits finished queue lines, so the 60 000-character brief never cuts the card.
-- [ ] **D85** — A failed share overwrites the inbox with an empty record, so no older file is offered.
+- [?] **D85** — Claude bekleniyor: P-28. A failed share overwrites the inbox with an empty record, so no older file is offered.
 - [ ] **D86** — The daemon waits for its status writer before Run returns (flaky Windows test).
 - [ ] **1.31** — Lab server: admin API, lab commands on the poll, results and shots; lab intents use the normal queue; shot route body limit 4 MiB (P-27 decided).
 - [ ] **1.32** — Lab on the board daemon: info, logs, live schedule, shot upload.
@@ -261,6 +261,10 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-11-01 — P-28: failed empty share save
+- D85's literal empty-record fallback passed its two named tests, but cannot remove an old record when that write also fails; a temporary mocked probe reproduced the limitation.
+- Initial fast gate passed; the full gate picked up the intentionally failing probe and failed Vitest. All D85 product/test edits were reverted; the original three worker tests passed.
 
 ### 2026-11-01 — Audit 2026-11-01-07 (Claude)
 - Range `audit/2026-11-01-05..c979807`: D76 (request nonce), D83 (share redirect), D84 (brief order), P-27. Full gate as the signed-in user; CI green for D76, later runs pending at audit time.
