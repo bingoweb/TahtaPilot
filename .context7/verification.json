@@ -1,12 +1,12 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-11-01T14:14:30Z",
-  "scope": "D85: timestamped share launch and inbox matching",
+  "verifiedAtUtc": "2026-11-01T14:19:27Z",
+  "scope": "D86: cancel and join the status writer",
   "libraries": [
-    { "libraryId": "/mdn/content", "verified": "2026-11-01 D85: URLSearchParams.get returns a string or null, and Date.now returns milliseconds (query: \"URLSearchParams get returns null when parameter absent and string when present, Date.now milliseconds\")." }
+    { "libraryId": "/websites/pkg_go_dev_go1_25_3", "verified": "2026-11-01 D86: CancelFunc is safe to call more than once and does not wait for completion; a closed channel unblocks a receiver (query: \"Go context.WithCancel cancel function called multiple times channel close and receive waits for completion\")." }
   ],
   "vendorSources": [
-    "2026-11-01 D85: https://developer.mozilla.org/en-US/docs/Web/API/URLSearchParams/get",
-    "2026-11-01 D85: https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Date/now"
+    "2026-11-01 D86: https://pkg.go.dev/context#WithCancel",
+    "2026-11-01 D86: https://go.dev/doc/go1.26"
   ]
 }

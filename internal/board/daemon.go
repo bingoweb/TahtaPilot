@@ -142,7 +142,15 @@ func (d *Daemon) Run(parent context.Context) (runErr error) {
 	use := &useTracker{changed: make(chan struct{}, 1)}
 	data, _ := os.ReadFile(filepath.Join(d.Cfg.StateDir, SnapshotFile))
 	use.Set(initialInUse(data))
-	go runStatus(ctx, statusPath(d.Cfg.StateDir, d.Cfg.Dev), d.Log, use)
+	statusDone := make(chan struct{})
+	go func() {
+		defer close(statusDone)
+		runStatus(ctx, statusPath(d.Cfg.StateDir, d.Cfg.Dev), d.Log, use)
+	}()
+	defer func() {
+		cancel()
+		<-statusDone
+	}()
 	l := &link{log: d.Log, wake: make(chan struct{}, 1), sleep: linkSleep, use: use}
 	serverReady := make(chan struct{})
 	shellReady := make(chan struct{})

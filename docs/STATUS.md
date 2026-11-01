@@ -140,7 +140,7 @@
 - [x] **D83** — Share target: a shared file that cannot be read or saved still redirects into the app. **[~] Visual check pending (Claude); existing 2.6 Android field check remains pending.**
 - [x] **D84** — Context script prints the card first and omits finished queue lines, so the 60 000-character brief never cuts the card.
 - [x] **D85** — Each share attempt carries a time stamp; the app accepts only a record with the matching stamp (P-28 decided). **[~] Visual check pending (Claude); existing 2.6 Android field check remains pending.**
-- [ ] **D86** — The daemon waits for its status writer before Run returns (flaky Windows test).
+- [x] **D86** — The daemon waits for its status writer before Run returns (flaky Windows test).
 - [ ] **1.31** — Lab server: admin API, lab commands on the poll, results and shots; lab intents use the normal queue; shot route body limit 4 MiB (P-27 decided).
 - [ ] **1.32** — Lab on the board daemon: info, logs, live schedule, shot upload.
 - [ ] **1.33** — Lab in the shell: full-screen capture, press, reload, console forwarding.
@@ -263,6 +263,12 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-11-01 — D86
+- `Daemon.Run` cancels and joins the status writer before returning; the status format and interval are unchanged.
+- The 50-iteration configuration-error test passed before the fix too, so the intermittent baseline failure was not reproduced; after the fix the board race suite passed three times (150 iterations), Linux vet passed, and full `pnpm check` ended `Hepsi geçti.`
+- Context7 `/websites/pkg_go_dev_go1_25_3`: cancellation and closed-channel behavior; Go 1.26 release notes checked.
+- Self-review: no product appearance, usability or Turkish text changes; shutdown and status-file cleanup tested.
 
 ### 2026-11-01 — D85
 - Share redirects and saved inbox records carry the same attempt timestamp; the app deletes and rejects records with a different timestamp, retaining legacy launch behavior.

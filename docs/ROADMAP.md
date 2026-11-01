@@ -2536,7 +2536,7 @@ These rules apply to every card and are not repeated in the cards; if a card's o
 - **Acceptance:** `sw.test.ts`: `redirects with the attempt stamp after saving` (location `/?paylas=<at>` and the saved record has the same `at`, fake `Date.now`), `redirects with the stamp when formData throws` (no save call). `shareInbox.test.ts`: `returns the record whose at matches`, `rejects and deletes a record with another at`, `without expectedAt behaves as before`. Phone tests, typecheck, phone production build (the built `sw.js` contains no `export`), full gate `Hepsi geçti.`.
 - **Kanıt:** Five named acceptance tests, 70 phone tests, typecheck, production build and full `pnpm check` passed (`Hepsi geçti.`); built worker has no `export`. Visual and Android field checks pending.
 
-### Audit 2026-11-01-07 — D86: the daemon waits for its status writer before it returns
+### Audit 2026-11-01-07 — D86: the daemon waits for its status writer before it returns [x]
 - **Why:** ChatGPT's finding (D63): `Daemon.Run` starts `runStatus` in a goroutine (`internal/board/daemon.go:145`) and can return while it is still writing `status.json`; on Windows `TestDaemonConfigurationErrorsStopWithoutNetwork` then fails intermittently with `TempDir RemoveAll cleanup: … Dizin boş değil.` A process that stops should also not leave a half-finished write behind.
 - **Read:** `internal/board/daemon.go` (`Run`), `internal/board/status.go` (`runStatus`), `internal/board/daemon_retry_test.go`.
 - **Files (only these):** `internal/board/daemon.go`, `internal/board/daemon_status_test.go` (new).
@@ -2556,6 +2556,7 @@ These rules apply to every card and are not repeated in the cards; if a card's o
 - **Don't:** change `runStatus`, the status interval or the file format; add sleeps to tests.
 - **Release note:** none.
 - **Acceptance:** `daemon_status_test.go`: `TestRunReturnsOnlyAfterStatusWriterStopped` (a `Run` that fails on configuration after the status goroutine started leaves no running writer: the test removes the state directory right after `Run` returns and repeats 50 times without error). `go test -race -count=3 ./internal/board/`, Linux vet, full gate `Hepsi geçti.`.
+- **Kanıt:** 50-iteration test, board race suite three times, Linux vet and full `pnpm check` passed (`Hepsi geçti.`); pre-fix run also passed and did not reproduce the intermittent failure.
 
 ### Audit 2026-11-01-06 — D84: the brief starts with the card, so a cut never loses it [x]
 - **Why:** `talvora_agent_brief` caps its output at 60 000 characters and cuts from the **end** (`Talvora-MCP/src/Talvora/Tools/AgentBriefTools.cs`). Today the AGENTS.md sections are ≈ 31 000 characters and `Get-CodexContext.ps1` prints ≈ 54 000, with the current card, the open proposals and the pending queue additions **last** — so they are cut off. Claude measured it on 2026-11-01. The new script prints the card first and leaves out finished `[x]` queue lines (≈ 23 000 characters in total).
