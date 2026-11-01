@@ -147,7 +147,7 @@
 - [x] **D82v** — (Claude) Phone looks of D77–D79: address field, sending sheet, recent sheets, attention switch, minute row (audit 2026-11-01-10).
 - [x] **D80** — Board QR: a shrinking line replaces the "Yeni kod" countdown. **[~] Visual check pending (Claude).**
 - [x] **D88** — Release notes start with the one file to install on the board; the page links straight to that board package (user, 2026-11-01). Implemented by Claude at the user's request (P-30). Page link checked live (audit 2026-11-01-11).
-- [ ] **D91** — Every release deletes the older ones itself: the release list always holds only the newest five (user rule, 2026-11-01).
+- [x] **D91** — Every release deletes the older ones itself: the release list always holds only the newest five (user rule, 2026-11-01). **[~] Live check pending (Claude).**
 - [?] **D89** — VPS updater takes the server and web files from the new public repository bingoweb/tahtapilot-sunucu; CI publishes them there first (transition). Waiting for User queue "D89 setup" (after the field test).
 - [?] **D90** — The board release carries only the deb and its two signature files. Waiting for User queue "D89 VPS".
 - [ ] **D81** — Pairing name screen: two one-touch name suggestions and an example in the field.
@@ -167,6 +167,8 @@
 - ⛔ **Kapı 1** — first school delivery (connection + content sending); the next phase does not start without the user's approval.
 
 ## Kullanıcı kuyruğu (ajan yapamaz; ajan hazırlar ve hatırlatır)
+
+- [~] **D91 live release cleanup** — After the next product release, Claude checks that bingoweb/tahtapilot-releases contains exactly the newest five releases; this CI-only commit does not publish a product release.
 
 - [ ] **D89 setup** — After the 2 Nov field test, with the user's go-ahead for that action: Claude creates the public repository bingoweb/tahtapilot-sunucu (one-line Turkish README), and the user (or Claude in the browser with the go-ahead) gives the TP_RELEASES_TOKEN token write access to it. Then D89 becomes `[ ]`.
 - [ ] **D89 VPS** — After D89's release: with the user's go-ahead, Claude rebuilds tahtapilot-server-update from that commit, reinstalls it on the VPS as in infra/vps/README.md, runs one round and checks /healthz. Then D90 becomes `[ ]`.
@@ -271,6 +273,15 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-11-01 — D91
+- Added the cleanup step after publishing; the red missing-step check failed before the edit and passed afterward; workflow YAML validated.
+- Git Bash sample `old=` output:
+  v0.151
+  v0.150
+  v0.149
+- Full gate passed with `Hepsi geçti.` (Go race, contracts, TypeScript, Vitest and Cargo).
+- Self-review: cosmetics/usability and Turkish text unchanged; version-filtered deletions only warn on failure; official GitHub Actions and CLI docs checked; [~] live release check pending (Claude).
 
 ### 2026-11-01 — Audit 2026-11-01-11 (Claude)
 - Range `audit/2026-11-01-10..33d5a1e`: D80 (agent), D88 (Claude at the user's request, P-30), Claude's docs commits. Full gate by Claude `Hepsi geçti.` (before and after D88); CI green for all, run 41347037078 for D88 (no release, D64 holds).

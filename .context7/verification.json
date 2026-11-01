@@ -1,19 +1,16 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-11-01T21:05:00Z",
-  "scope": "D88: release notes install header and direct board package link on the release page",
+  "verifiedAtUtc": "2026-11-01T20:42:41.489Z",
+  "scope": "D91: GitHub Actions release cleanup step and gh CLI flags",
   "libraries": [
     {
-      "libraryId": "/websites/pkg_go_dev_go1_25_3",
-      "verified": "2026-11-01 D88: fmt.Sprintf formats its operands in order according to the format specifier, so the two added %s take latest twice (query: \"fmt Sprintf %s verb operands in order\")."
-    },
-    {
       "libraryId": "/websites/github_en_actions",
-      "verified": "2026-11-01 D88: a later step reads an earlier step's output as steps.<step_id>.outputs.<name>, also in its env (query: \"steps.<step_id>.outputs context in step env of a later step\")."
+      "verified": "2026-11-01 D91: GitHub Actions supports conditional bash run steps with environment variables and uses the script exit status for the step result (query: \"GitHub Actions workflow YAML steps: sequential run steps after publish, env GH_TOKEN secrets mapping, conditional if steps.credentials.outputs.enabled, shell bash; how failed commands and exit status control job, and expressions syntax\")."
     }
   ],
   "vendorSources": [
-    "2026-11-01 D88: https://pkg.go.dev/fmt",
-    "2026-11-01 D88: https://docs.github.com/en/actions/reference/workflows-and-actions/contexts"
+    "2026-11-01 D91: https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax",
+    "2026-11-01 D91: https://cli.github.com/manual/gh_release_list",
+    "2026-11-01 D91: https://cli.github.com/manual/gh_release_delete"
   ]
 }
