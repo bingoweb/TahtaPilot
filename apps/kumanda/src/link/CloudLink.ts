@@ -2,7 +2,7 @@ import { applyPatch } from '@tahtapilot/core'
 import { LIMITS, MATERIAL_ID_PATTERN, MEDIA, PAIRING_ID_PATTERN, ZOOM_LEVELS, newIntentId, parseEnvelope, type AckEnvelope, type BoardState, type IntentEnvelope, type IntentType } from '@tahtapilot/protocol'
 import { strings } from '@tahtapilot/theme'
 import { deviceKey, publicKeyBase64, signChallenge } from './deviceKey.ts'
-import type { BoardLink, LinkStatus } from './BoardLink.ts'
+import type { BoardLink, LinkStatus, UploadMeta, UploadOffer } from './BoardLink.ts'
 
 type Subscription = {
   state: (state: BoardState) => void
@@ -16,6 +16,12 @@ type PendingIntent = {
   reject: (error: Error) => void
   timeout: ReturnType<typeof setTimeout>
   settled: boolean
+}
+
+type PendingUpload = {
+  meta: UploadMeta
+  resolve: (offer: UploadOffer) => void
+  timeout: ReturnType<typeof setTimeout>
 }
 
 type Obj = Record<string, unknown>
@@ -105,6 +111,7 @@ export class CloudLink implements BoardLink {
   private socket: WebSocket | null = null
   private readonly subscriptions = new Set<Subscription>()
   private readonly pending = new Map<string, PendingIntent>()
+  private pendingUpload: PendingUpload | null = null
   private state: BoardState | null = lastState()
   private status: LinkStatus = 'connecting'
   private online = false
@@ -183,6 +190,19 @@ export class CloudLink implements BoardLink {
     })
   }
 
+  requestUpload(meta: UploadMeta): Promise<UploadOffer> {
+    if (this.pendingUpload) return Promise.resolve({ kind: 'error', code: 'timeout' })
+    return new Promise((resolve) => {
+      const timeout = setTimeout(() => {
+        this.pendingUpload = null
+        resolve({ kind: 'error', code: 'timeout' })
+      }, 15_000)
+      this.pendingUpload = { meta, resolve, timeout }
+      if (this.ready) this.sendFrame({ t: 'upload', ...meta })
+      else this.connect()
+    })
+  }
+
   private changeStatus(status: LinkStatus): void {
     if (this.status === status) return
     this.status = status
@@ -251,6 +271,7 @@ export class CloudLink implements BoardLink {
       this.changeStatus(this.online ? 'board-online' : 'board-waiting')
       this.sendFrame({ t: 'sync' })
       this.resendPending()
+      if (this.pendingUpload) this.sendFrame({ t: 'upload', ...this.pendingUpload.meta })
       if (this.heartbeat !== undefined) clearInterval(this.heartbeat)
       this.heartbeat = setInterval(() => this.sendFrame({ t: 'ping' }), 25000)
       return
@@ -262,6 +283,27 @@ export class CloudLink implements BoardLink {
     }
     if (frame.t === 'replaced' || frame.t === 'ended') {
       this.standby(socket, frame.t)
+      return
+    }
+    if (frame.t === 'upload-ticket' || frame.t === 'upload-dedup' || frame.t === 'upload-error') {
+      const pending = this.pendingUpload
+      if (!pending) return
+      let result: UploadOffer | null = null
+      if (frame.t === 'upload-error' && typeof frame.code === 'string') {
+        result = { kind: 'error', code: frame.code }
+      } else if (typeof frame.materialId === 'string' && MATERIAL_ID_PATTERN.test(frame.materialId)) {
+        if (frame.t === 'upload-dedup') {
+          result = { kind: 'dedup', materialId: frame.materialId }
+        } else if (frame.t === 'upload-ticket' && typeof frame.url === 'string' &&
+          /^\/v1\/transfer\/[A-Za-z0-9_-]+$/.test(frame.url)) {
+          result = { kind: 'ticket', url: frame.url, materialId: frame.materialId }
+        }
+      }
+      if (result) {
+        clearTimeout(pending.timeout)
+        this.pendingUpload = null
+        pending.resolve(result)
+      }
       return
     }
     if (frame.t !== 'out') return

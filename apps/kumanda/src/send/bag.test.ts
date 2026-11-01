@@ -1,0 +1,43 @@
+import { describe, expect, it, vi } from 'vitest'
+import type { BoardLink } from '../link/BoardLink.ts'
+import type { BagItem } from './bag.ts'
+import { addToBag, reopenFromBag } from './bag.ts'
+
+const item = (number: number): BagItem => ({
+  materialId: String(number).padStart(22, 'A'),
+  ext: 'pdf',
+  media: 'pdf',
+  displayName: 'lesson-' + number + '.pdf',
+  blob: new Blob(['data']),
+  size: 4,
+  sha256: 'a'.repeat(64),
+})
+
+describe('in-memory lesson bag', () => {
+  it('keeps last 10', () => {
+    let bag: BagItem[] = []
+    for (let i = 0; i < 12; i++) bag = addToBag(bag, item(i))
+    expect(bag).toHaveLength(10)
+    expect(bag.map((row) => row.displayName))
+      .toEqual(Array.from({ length: 10 }, (_, i) => 'lesson-' + (i + 2) + '.pdf'))
+    bag = addToBag(bag, item(11))
+    expect(bag).toHaveLength(10)
+    expect(bag.slice(-2).map((row) => row.displayName)).toEqual(['lesson-11.pdf', 'lesson-11.pdf'])
+  })
+
+  it('reopen invalid_state reuploads', async () => {
+    const current = item(1)
+    const board = {
+      send: vi.fn(async () => ({ ok: false, code: 'invalid_state' })),
+      requestUpload: vi.fn(async () => ({ kind: 'dedup', materialId: 'B'.repeat(22) })),
+    } as unknown as BoardLink
+    await expect(reopenFromBag(board, current, vi.fn()))
+      .resolves.toEqual({ kind: 'reuploaded', materialId: 'B'.repeat(22) })
+    expect(board.send).toHaveBeenCalledWith('content.open', {
+      materialId: current.materialId, media: 'pdf',
+    })
+    expect(board.requestUpload).toHaveBeenCalledWith({
+      ext: 'pdf', size: 4, sha256: 'a'.repeat(64),
+    })
+  })
+})

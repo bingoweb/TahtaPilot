@@ -4,6 +4,12 @@ import type { AckEnvelope, BoardState, IntentType } from '@tahtapilot/protocol'
 // Phone and board are never on the same network (AGENTS.md D9): there is no "local" status.
 export type LinkStatus = 'connecting' | 'board-online' | 'board-waiting' | 'offline' | 'standby' | 'demo'
 
+export type UploadMeta = { ext: string; size: number; sha256: string }
+export type UploadOffer =
+  | { kind: 'ticket'; url: string; materialId: string }
+  | { kind: 'dedup'; materialId: string }
+  | { kind: 'error'; code: string }
+
 /**
  * The phone's only way to talk to a board. The UI never knows which transport
  * is behind it. Implementations:
@@ -12,6 +18,7 @@ export type LinkStatus = 'connecting' | 'board-online' | 'board-waiting' | 'offl
  */
 export interface BoardLink {
   send(type: IntentType, args?: Record<string, unknown>): Promise<AckEnvelope>
+  requestUpload(meta: UploadMeta): Promise<UploadOffer>
   subscribe(onState: (state: BoardState) => void, onStatus: (status: LinkStatus) => void): () => void
   /** Estimated board clock minus local clock, ms (used by useNow). */
   clockOffsetMs(): number

@@ -1,6 +1,6 @@
 import { SceneEngine } from '@tahtapilot/core'
 import { newIntentId, type AckEnvelope, type BoardState, type IntentType } from '@tahtapilot/protocol'
-import type { BoardLink, LinkStatus } from './BoardLink.ts'
+import type { BoardLink, LinkStatus, UploadMeta, UploadOffer } from './BoardLink.ts'
 
 /**
  * DEV ONLY. Simulates a board in the browser so the phone UI can be built
@@ -24,6 +24,10 @@ export class DemoLink implements BoardLink {
     )
     if (out.state) this.emit()
     return out.ack
+  }
+
+  async requestUpload(_meta: UploadMeta): Promise<UploadOffer> {
+    return { kind: 'dedup', materialId: 'A'.repeat(22) }
   }
 
   subscribe(onState: (s: BoardState) => void, onStatus: (s: LinkStatus) => void): () => void {

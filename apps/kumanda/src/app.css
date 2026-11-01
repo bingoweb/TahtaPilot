@@ -53,6 +53,26 @@ body {
 .k-controls .k-btn { flex: 1 1 calc(50% - 5px); width: auto; min-height: 52px; font-size: 16px; }
 .k-controls .k-btn:only-child, .k-controls .k-btn:first-child:not(.tp-btn--quiet) { flex-basis: 100%; }
 
+.k-send { flex: 1 1 100%; width: 100%; min-width: 0; display: flex; flex-direction: column; gap: 10px; }
+.k-send-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.k-send-actions button:first-child { grid-column: 1 / -1; }
+.k-send-actions button, .k-send-content-controls button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-width: 0; min-height: var(--tp-touch-phone); white-space: normal;
+}
+.k-send-content-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.k-send-content-controls span { font-variant-numeric: tabular-nums; }
+.k-send-status { display: flex; flex-direction: column; gap: 6px; }
+.k-send-status > span { display: inline-flex; gap: 8px; align-items: center; }
+.k-send-progress { width: 100%; height: 6px; background: var(--tp-paper-grid); overflow: hidden; }
+.k-send-progress > div { height: 100%; background: var(--tp-accent); }
+.k-send-confirm { display: flex; flex-wrap: wrap; gap: 10px; }
+.k-send-confirm p { flex-basis: 100%; margin: 0; }
+.k-bag { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.k-bag-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.k-bag-name { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.k-bag-row button { flex: 0 0 auto; min-height: var(--tp-touch-phone); }
+
 .k-tools { display: flex; flex: 1 1 auto; flex-direction: column; gap: 16px; min-width: 0; }
 .k-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; min-width: 0; }
 .k-tool {

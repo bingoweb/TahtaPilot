@@ -6,6 +6,8 @@ import type { IconName } from '@tahtapilot/assets'
 import { strings, type ThemePack } from '@tahtapilot/theme'
 import type { BoardLink, LinkStatus } from './link/BoardLink.ts'
 import { ackMessage, showOfflineScreen } from './feedback.ts'
+import { addToBag, type BagItem } from './send/bag.ts'
+import { BagPanel, SendPanel } from './send/Send.tsx'
 
 type Tab = 'live' | 'tools' | 'bag'
 type StandbyReason = 'replaced' | 'ended' | null
@@ -18,6 +20,8 @@ export function App({ link, theme }: { link: BoardLink; theme: ThemePack }) {
   const [standbyReason, setStandbyReason] = useState<StandbyReason>(null)
   const [offlineVisible, setOfflineVisible] = useState(false)
   const [tab, setTab] = useState<Tab>('live')
+  const [bag, setBag] = useState<BagItem[]>([])
+  const [activeMaterialId, setActiveMaterialId] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [confirmed, setConfirmed] = useState<ReadonlySet<string>>(() => new Set())
   const confirmTimers = useRef(new Map<string, ReturnType<typeof setTimeout>>())
@@ -110,16 +114,27 @@ export function App({ link, theme }: { link: BoardLink; theme: ThemePack }) {
       <section className="k-body">
         {tab === 'live' && (
           <LiveTab state={state} theme={theme} now={now} status={status}
-            offlineVisible={offlineVisible} standbyReason={standbyReason} confirmed={confirmed} send={send} />
+            offlineVisible={offlineVisible} standbyReason={standbyReason} confirmed={confirmed} send={send}
+            link={link} activeMaterialId={activeMaterialId} onActive={setActiveMaterialId}
+            onSent={(item) => setBag((current) => addToBag(current, item))} />
         )}
         {tab === 'tools' && <ToolsTab confirmed={confirmed} send={send} />}
-        {tab === 'bag' && <p className="k-placeholder">{strings.phase.comingSoon}</p>}
+        {tab === 'bag' && (
+          <BagPanel items={bag} link={link} onReopen={(item, materialId) => {
+            if (materialId !== item.materialId) {
+              setBag((current) => current.map((entry) =>
+                entry === item ? { ...entry, materialId } : entry))
+            }
+            setActiveMaterialId(materialId)
+            setTab('live')
+          }} />
+        )}
         {error && <p className="k-error" role="alert"><Icon name="uyari" size={24} />{error}</p>}
       </section>
 
       <nav className="k-tabs">
         {(['live', 'tools', 'bag'] as const).map((t) => (
-          <button key={t} className={t === tab ? 'is-active' : ''} onClick={() => setTab(t)} disabled={t === 'bag'}>
+          <button key={t} className={t === tab ? 'is-active' : ''} onClick={() => setTab(t)}>
             <Icon name={TAB_ICONS[t]} size={24} />
             <span>{strings.tabs[t]}</span>
           </button>
@@ -174,7 +189,8 @@ function TimerRing({ timer, now }: { timer: TimerState; now: number }) {
   )
 }
 
-function LiveTab({ state, theme, now, status, offlineVisible, standbyReason, confirmed, send }: {
+function LiveTab({ state, theme, now, status, offlineVisible, standbyReason, confirmed, send,
+  link, activeMaterialId, onActive, onSent }: {
   state: BoardState | null
   theme: ThemePack
   now: number
@@ -183,6 +199,10 @@ function LiveTab({ state, theme, now, status, offlineVisible, standbyReason, con
   standbyReason: StandbyReason
   confirmed: ReadonlySet<string>
   send: Send
+  link: BoardLink
+  activeMaterialId: string | null
+  onActive: (id: string) => void
+  onSent: (item: BagItem) => void
 }) {
   const timer = state?.overlays.timer
   const offline = status === 'offline' && offlineVisible
@@ -252,6 +272,8 @@ function LiveTab({ state, theme, now, status, offlineVisible, standbyReason, con
             {strings.tools.timerClear}
           </button>
         )}
+        <SendPanel link={link} state={state} send={send} onSent={onSent}
+          activeMaterialId={activeMaterialId} onActive={onActive} />
       </div>
     </div>
   )

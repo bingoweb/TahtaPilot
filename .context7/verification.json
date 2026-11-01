@@ -1,15 +1,21 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-11-01T10:49:10Z",
-  "scope": "D50: Go built-in max for ordered time.Duration values and seconds conversion in board online thresholds",
+  "verifiedAtUtc": "2026-11-01T11:05:43Z",
+  "scope": "2.5: browser image preparation, SHA-256, XMLHttpRequest upload progress and TypeScript DOM APIs",
   "libraries": [
     {
-      "libraryId": "/golang/go",
-      "verified": "2026-11-01 D50: Context7 confirmed Go 1.21+ built-in max accepts ordered numeric arguments, and time.Duration is an int64 with time.Second units. Sources: https://github.com/golang/go/blob/master/doc/go_spec.html and https://github.com/golang/go/blob/master/src/time/time.go"
+      "libraryId": "/mdn/content",
+      "verified": "2026-11-01 2.5: Context7 confirmed createImageBitmap Blob input with from-image EXIF orientation, canvas.toBlob JPEG quality, XHR upload progress and crypto.subtle.digest SHA-256. Sources: https://github.com/mdn/content/blob/main/files/en-us/web/api/window/createimagebitmap/index.md and https://github.com/mdn/content/blob/main/files/en-us/web/api/xmlhttprequest_api/using_xmlhttprequest/index.md"
+    },
+    {
+      "libraryId": "/microsoft/typescript",
+      "verified": "2026-11-01 2.5: Context7 confirmed DOM API typing through TypeScript lib.dom.d.ts. Source: https://github.com/microsoft/typescript/blob/main/tsc/internal/bundled/libs/lib.dom.d.ts"
     }
   ],
   "vendorSources": [
-    "2026-11-01 D50: Official Go language specification for min/max builtins https://github.com/golang/go/blob/master/doc/go_spec.html",
-    "2026-11-01 D50: Official Go time package Duration and Second definitions https://github.com/golang/go/blob/master/src/time/time.go"
+    "2026-11-01 2.5: MDN createImageBitmap imageOrientation documentation https://github.com/mdn/content/blob/main/files/en-us/web/api/window/createimagebitmap/index.md",
+    "2026-11-01 2.5: MDN canvas JPEG toBlob quality documentation https://github.com/mdn/content/blob/main/files/en-us/web/api/htmlcanvaselement/toblob/index.md",
+    "2026-11-01 2.5: MDN XMLHttpRequest upload progress documentation https://github.com/mdn/content/blob/main/files/en-us/web/api/xmlhttprequesteventtarget/progress_event/index.md",
+    "2026-11-01 2.5: MDN SubtleCrypto.digest SHA-256 documentation https://github.com/mdn/content/blob/main/files/en-us/web/api/subtlecrypto/digest/index.md"
   ]
 }

@@ -127,7 +127,7 @@
 - [x] **D72** — Spool offers never evict material less than 15 minutes old; insufficient capacity returns `spool_full`. Red/green fresh/old eviction tests, server race and full gate passed.
 - [x] **D50** — Server online threshold follows `TP_POLL_HOLD + 40 s` (minimum 60 s), as decided in P-23. Four red/green boundary assertions, server Go race and full gate passed.
 - [x] **D73v** — (Claude) ruler kept inside the viewfinder, one `m:ss` time format on the phone, timer tiles say "Tahtada geri sayım"; checked at 390 px.
-- [ ] **2.5** — Phone Send: "Dosya gönder", "Web adresi gönder", "Fotoğraf çek" (skip its Design line).
+- [x] **2.5** — Phone Send: file/photo pickers, signed metadata upload ticket and progress, lesson content controls, and session-only last-10 Bag. The web-address button awaits the separate 2.7 LinkSheet card. Red/green tests, phone build and full gate passed. **[~] Visual check pending (Claude).**
 - [C] **2.4v** — Claude: content scene look (2.4 Design line, DESIGN.md §7.8).
 - [C] **2.5v** — Claude: send flow look (2.5 Design line, DESIGN.md §7.3).
 - [ ] **2.6** — Android "Paylaş" menu (Share Target) with an optional home-screen hint.
@@ -136,6 +136,8 @@
 - ⛔ **Kapı 1** — first school delivery (connection + content sending); the next phase does not start without the user's approval.
 
 ## Kullanıcı kuyruğu (ajan yapamaz; ajan hazırlar ve hatırlatır)
+
+- [~] **2.5 phone Send field and visual checks** — Claude checks the Send, progress, converting, opened, content controls and Bag views at 320/390 px. On physical Android Chrome and iPhone Safari, confirm "Dosya gönder" can select a gallery photo and a PDF from downloads; on the real ETAP 23 verify sent PDF, Office, photo, video/audio and the Bag reopen flow. Browser compilation/tests are not physical field acceptance. The web-address entry form and board browser belong to 2.7.
 
 - [~] **D70 first real ETAP 23 package-by-package system update** — On the first board installation after D70, Claude/user verifies the separate systemd service and timer, the ninth `system` self-test result and `remaining` count, pausing between packages when phone control starts, and independent TahtaPilot release updates. No real board commands were executed by the agent.
 
@@ -226,6 +228,16 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-11-01 — 2.5: phone file, camera and lesson Bag sending
+- Red/green: new prepare, upload and Bag test files were initially missing; 18 acceptance tests now pass, including bitmap resizing, SHA-256, HTTP/progress, CloudLink upload ticket timeout and dedup/invalid-state recovery.
+- Added browser file/camera pickers, exact 2.1 extension acceptance, JPEG downscaling, 20/90 MiB limits, ticketed XHR upload, progress and incoming/opened states; filename stays on the phone.
+- Content controls use existing signed intent ACK handling; the in-memory Bag keeps ten sends, preserves the Blob and retries an invalid-state reopen.
+- The web-address button is present but disabled until the separately authored 2.7 LinkSheet/browser logic; the later 2.6 Android Share Target is not part of this card.
+- Phone tests, TypeScript and production build passed; the full gate passed Go race, contracts, TypeScript, Vitest and Cargo and ended `Hepsi geçti.`. Real phone and ETAP checks remain [~].
+- Self-review cosmetics: plain existing theme classes and tokens only; visual 320/390 px verification pending Claude, including any required 2.5v design.
+- Self-review usability/Turkish: feedback for upload, conversion and opening, content control actions and in-memory reopen; new Turkish copy comes verbatim from the card.
+- Self-review correctness/security: server receives ext/size/SHA-256 but never filenames; file Blobs are not persisted, and upload responses are checked before sending.
 
 ### 2026-11-01 — D50: board online threshold follows the poll hold
 - Red `TestControllerBoardOnlinePollHoldBoundaries` failed for online at 65 s with a 25 s hold and at 130 s with a 90 s hold under the old fixed 60 s rule.

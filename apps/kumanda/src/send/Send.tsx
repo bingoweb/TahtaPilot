@@ -1,0 +1,250 @@
+import { useEffect, useRef, useState } from 'react'
+import type { BoardState, IntentType } from '@tahtapilot/protocol'
+import { ZOOM_LEVELS } from '@tahtapilot/protocol'
+import { Icon, Illustration } from '@tahtapilot/assets/react'
+import type { IconName } from '@tahtapilot/assets'
+import { strings } from '@tahtapilot/theme'
+import type { BoardLink } from '../link/BoardLink.ts'
+import { ackMessage } from '../feedback.ts'
+import type { BagItem } from './bag.ts'
+import { reopenFromBag } from './bag.ts'
+import { dataMegabytes, needsDataConfirmation, prepareFile, PrepareError, type PreparedFile } from './prepare.ts'
+import { uploadFile, UploadError } from './upload.ts'
+
+const PICKER_ACCEPT = '.pdf,.docx,.doc,.odt,.rtf,.txt,.pptx,.ppt,.ppsx,.odp,.xlsx,.xls,.ods,.jpg,.jpeg,.png,.webp,.gif,.heic,.heif,.mp4,.webm,.mov,.mp3,.m4a,.wav,.ogg,application/pdf,image/*,video/mp4,video/webm,video/quicktime,audio/*'
+
+type SendControl = (action: string, type: IntentType, args?: Record<string, unknown>) => Promise<void>
+
+export function sendErrorMessage(error: unknown): string {
+  if (error instanceof PrepareError) return strings.send[error.code]
+  if (error instanceof UploadError) return strings.send[error.code]
+  return strings.send.failedNetwork
+}
+
+export function SendPanel({ link, state, send, onSent, activeMaterialId, onActive }: {
+  link: BoardLink
+  state: BoardState | null
+  send: SendControl
+  onSent: (item: BagItem) => void
+  activeMaterialId: string | null
+  onActive: (id: string) => void
+}) {
+  const filePicker = useRef<HTMLInputElement>(null)
+  const cameraPicker = useRef<HTMLInputElement>(null)
+  const [pending, setPending] = useState<{ prepared: PreparedFile; displayName: string } | null>(null)
+  const [phase, setPhase] = useState<'idle' | 'uploading' | 'waiting' | 'opened'>('idle')
+  const [progress, setProgress] = useState(0)
+  const [error, setError] = useState<string | null>(null)
+  const openedTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const working = useRef(false)
+  const openSceneId = state?.scene.kind === 'content' ? state.scene.materialId : null
+
+  useEffect(() => {
+    if (!activeMaterialId || openSceneId !== activeMaterialId) return
+    setPhase('opened')
+    if (openedTimer.current !== null) clearTimeout(openedTimer.current)
+    openedTimer.current = setTimeout(() => {
+      openedTimer.current = null
+      setPhase('idle')
+    }, 3_000)
+    return () => {
+      if (openedTimer.current !== null) {
+        clearTimeout(openedTimer.current)
+        openedTimer.current = null
+      }
+    }
+  }, [activeMaterialId, openSceneId])
+
+  async function transmit(prepared: PreparedFile, displayName: string) {
+    working.current = true
+    setPhase('uploading')
+    setProgress(0)
+    setError(null)
+    try {
+      const sent = await uploadFile(link, prepared, setProgress)
+      onSent({ ...prepared, materialId: sent.materialId, displayName })
+      onActive(sent.materialId)
+      setPhase('waiting')
+    } catch (failure) {
+      setPhase('idle')
+      setError(sendErrorMessage(failure))
+    } finally {
+      working.current = false
+    }
+  }
+
+  async function choose(file: File, photo: boolean) {
+    if (working.current) return
+    working.current = true
+    setError(null)
+    setPhase('uploading')
+    setProgress(0)
+    try {
+      const prepared = await prepareFile(file)
+      const displayName = photo
+        ? strings.send.photoName(new Date().toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' }))
+        : file.name
+      if (needsDataConfirmation(prepared.size)) {
+        setPending({ prepared, displayName })
+        setPhase('idle')
+      } else {
+        working.current = false
+        await transmit(prepared, displayName)
+      }
+    } catch (failure) {
+      setPhase('idle')
+      setError(sendErrorMessage(failure))
+    } finally {
+      working.current = false
+    }
+  }
+
+  const incoming = state?.incoming?.materialId === activeMaterialId ? state.incoming : null
+  const statusText = phase === 'opened' ? strings.send.opened
+    : incoming?.status === 'failed' ? strings.send.boardFailed
+    : incoming?.status === 'downloading' ? strings.send.boardDownloading
+    : incoming?.status === 'converting' ? strings.send.boardConverting
+    : phase === 'uploading' || phase === 'waiting' ? strings.send.uploading(progress) : null
+  const scene = state?.scene
+  const content = scene?.kind === 'content' ? scene : null
+  const zoomIndex = content ? ZOOM_LEVELS.indexOf(content.zoom) : -1
+
+  return (
+    <div className="k-send">
+      {content && (
+        <div className="k-send-content-controls">
+          {content.media === 'pdf' && (
+            <>
+              <button className="tp-btn tp-btn--quiet tp-press" disabled={content.page <= 1}
+                aria-label={strings.content.pageOf(Math.max(1, content.page - 1), content.pageCount)}
+                onClick={() => void send('page-prev', 'content.page', { delta: -1 })}>
+                <Icon name="onceki" size={24} />
+              </button>
+              <span>{strings.content.pageOf(content.page, content.pageCount)}</span>
+              <button className="tp-btn tp-btn--quiet tp-press"
+                aria-label={strings.content.pageOf(Math.min(content.page + 1, content.pageCount), content.pageCount)}
+                disabled={content.pageCount === 0 || content.page >= content.pageCount}
+                onClick={() => void send('page-next', 'content.page', { delta: 1 })}>
+                <Icon name="sonraki" size={24} />
+              </button>
+            </>
+          )}
+          {(content.media === 'pdf' || content.media === 'image') && (
+            <>
+              <button className="tp-btn tp-btn--quiet tp-press" disabled={zoomIndex <= 0}
+                aria-label={String(ZOOM_LEVELS[zoomIndex - 1])}
+                onClick={() => void send('zoom-out', 'content.zoom', { level: ZOOM_LEVELS[zoomIndex - 1] })}>
+                <Icon name="uzaklastir" size={24} />
+              </button>
+              <button className="tp-btn tp-btn--quiet tp-press" disabled={zoomIndex >= ZOOM_LEVELS.length - 1}
+                aria-label={String(ZOOM_LEVELS[zoomIndex + 1])}
+                onClick={() => void send('zoom-in', 'content.zoom', { level: ZOOM_LEVELS[zoomIndex + 1] })}>
+                <Icon name="yakinlastir" size={24} />
+              </button>
+            </>
+          )}
+          {(content.media === 'video' || content.media === 'audio') && (
+            <button className="tp-btn tp-btn--quiet tp-press" onClick={() => void send('play', content.playing ? 'content.pause' : 'content.play')}>
+              <Icon name={content.playing ? 'duraklat' : 'devam'} size={24} />
+              {content.playing ? strings.tools.timerPause : strings.tools.timerResume}
+            </button>
+          )}
+          <button className="tp-btn tp-btn--quiet tp-press" onClick={() => void send('content-close', 'content.close')}>
+            <Icon name="kapat" size={24} />{strings.edge.close}
+          </button>
+        </div>
+      )}
+      {error && <p className="k-error" role="alert"><Icon name="uyari" size={20} />{error}</p>}
+      {statusText && (
+        <div className="k-send-status" role="status">
+          <span>{phase === 'opened' && <Icon name="onay" size={22} className="tp-check-draw" />}{statusText}</span>
+          {(phase === 'uploading') && (
+            <div className="k-send-progress" role="progressbar" aria-valuenow={progress} aria-valuemin={0} aria-valuemax={100}>
+              <div style={{ width: progress + '%' }} />
+            </div>
+          )}
+          {incoming?.status === 'failed' && incoming.reason === 'convert' && <span>{strings.send.convertHint}</span>}
+        </div>
+      )}
+      {pending && (
+        <div className="k-send-confirm" role="dialog" aria-modal="true">
+          <p>{strings.send.dataConfirm(dataMegabytes(pending.prepared.size))}</p>
+          <button className="tp-btn tp-press" onClick={() => {
+            const next = pending
+            setPending(null)
+            void transmit(next.prepared, next.displayName)
+          }}>{strings.send.confirm}</button>
+          <button className="tp-btn tp-btn--quiet tp-press" onClick={() => setPending(null)}>{strings.send.cancel}</button>
+        </div>
+      )}
+      <input ref={filePicker} type="file" accept={PICKER_ACCEPT} hidden onChange={(event) => {
+        const chosen = event.currentTarget.files?.[0]
+        event.currentTarget.value = ''
+        if (chosen) void choose(chosen, false)
+      }} />
+      <input ref={cameraPicker} type="file" accept="image/*" capture="environment" hidden onChange={(event) => {
+        const chosen = event.currentTarget.files?.[0]
+        event.currentTarget.value = ''
+        if (chosen) void choose(chosen, true)
+      }} />
+      <div className="k-send-actions">
+        <button className="tp-btn tp-press" disabled={working.current || pending !== null}
+          onClick={() => filePicker.current?.click()}><Icon name="gonder" size={24} />{strings.send.file}</button>
+        <button className="tp-btn tp-btn--quiet tp-press" disabled>
+          <Icon name="baglanti" size={24} />{strings.send.link}
+        </button>
+        <button className="tp-btn tp-btn--quiet tp-press" disabled={working.current || pending !== null}
+          onClick={() => cameraPicker.current?.click()}><Icon name="kamera" size={24} />{strings.send.photo}</button>
+      </div>
+    </div>
+  )
+}
+
+const BAG_ICONS: Record<BagItem['media'], IconName> = {
+  pdf: 'pdf', image: 'gorsel', video: 'video', audio: 'ses',
+}
+
+export function BagPanel({ items, link, onReopen }: {
+  items: readonly BagItem[]
+  link: BoardLink
+  onReopen: (item: BagItem, materialId: string) => void
+}) {
+  const [busy, setBusy] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [progress, setProgress] = useState(0)
+  async function reopen(item: BagItem) {
+    if (busy) return
+    setBusy(item.materialId)
+    setError(null)
+    setProgress(0)
+    try {
+      const result = await reopenFromBag(link, item, setProgress)
+      onReopen(item, result.materialId)
+    } catch (failure) {
+      setError(failure instanceof UploadError ? sendErrorMessage(failure) :
+        failure instanceof Error ? ackMessage(failure.message) : strings.send.failedNetwork)
+    } finally {
+      setBusy(null)
+    }
+  }
+  if (items.length === 0) return (
+    <div className="k-state-screen">
+      <Illustration name="bos-canta" />
+      <p>{strings.bag.empty}</p>
+    </div>
+  )
+  return (
+    <div className="k-bag">
+      {items.map((item, index) => (
+        <div className="k-bag-row" key={item.materialId + '-' + index}>
+          <Icon name={BAG_ICONS[item.media]} size={24} />
+          <span className="k-bag-name">{item.displayName}</span>
+          <button className="tp-btn tp-btn--quiet tp-press" disabled={busy !== null}
+            onClick={() => void reopen(item)}>{strings.bag.reopen}</button>
+        </div>
+      ))}
+      {busy && <div role="status">{strings.send.uploading(progress)}</div>}
+      {error && <p className="k-error" role="alert"><Icon name="uyari" size={20} />{error}</p>}
+    </div>
+  )
+}
