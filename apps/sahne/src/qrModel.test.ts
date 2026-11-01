@@ -1,6 +1,6 @@
 import { encode } from 'uqr'
 import { describe, expect, it } from 'vitest'
-import { nextRefreshLabel, qrMatrix, qrVisible, APPROVAL_TIMEOUT_MS, QR_MANUAL_MS } from './qrModel.ts'
+import { inviteLife, qrMatrix, qrVisible, APPROVAL_TIMEOUT_MS, QR_MANUAL_MS } from './qrModel.ts'
 
 const base = { paired: false as boolean | null, sceneKind: 'idle', approval: null, manualUntil: null as number | null, now: 1_000 }
 
@@ -33,13 +33,18 @@ describe('qrModel', () => {
     expect(qrVisible({ ...base, sceneKind: 'attention' })).toBe(false)
   })
 
-  it('nextRefreshLabel counts down from 0:55 and stops at 0:00', () => {
-    expect(nextRefreshLabel(null, 0)).toBe('0:55')
-    expect(nextRefreshLabel(0, 0)).toBe('0:55')
-    expect(nextRefreshLabel(0, 1_000)).toBe('0:54')
-    expect(nextRefreshLabel(0, 45_500)).toBe('0:10')
-    expect(nextRefreshLabel(0, 55_000)).toBe('0:00')
-    expect(nextRefreshLabel(0, 90_000)).toBe('0:00')
+  it('life is 1 at request', () => {
+    expect(inviteLife(1_000, 1_000)).toBe(1)
+  })
+
+  it('life is 0.5 halfway', () => {
+    expect(inviteLife(1_000, 28_500)).toBe(0.5)
+  })
+
+  it('life clamps to 0', () => {
+    expect(inviteLife(1_000, 56_000)).toBe(0)
+    expect(inviteLife(1_000, 91_000)).toBe(0)
+    expect(inviteLife(1_000, 0)).toBe(1)
   })
 
   it('draws one rect per dark module of the uqr matrix', () => {

@@ -145,7 +145,7 @@
 - [x] **D78** — Live tab: the sent file as a notebook sheet and the last three files as one-touch sheets; names without extension.
 - [x] **D79** — Tools tab: attention switch with visible state, one timer row, accessible tab bar.
 - [x] **D82v** — (Claude) Phone looks of D77–D79: address field, sending sheet, recent sheets, attention switch, minute row (audit 2026-11-01-10).
-- [ ] **D80** — Board QR: a shrinking line replaces the "Yeni kod" countdown.
+- [x] **D80** — Board QR: a shrinking line replaces the "Yeni kod" countdown. **[~] Visual check pending (Claude).**
 - [ ] **D81** — Pairing name screen: two one-touch name suggestions and an example in the field.
 - [C] **D82w** — (Claude) Cosmetic audit look pass on the board and pairing screens, after D80 and D81.
 - [x] **1.31** — Lab server: token-protected developer API, lab commands on the signed poll, results, full and live shots (4 MiB route only), lab intent acks, 24 h / 30 day retention. Implemented by Claude at the user's request (P-29). Race, Linux vet and full gate passed. **[~] Live use needs TP_LAB_TOKEN on the VPS (User queue).**
@@ -264,6 +264,14 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-11-01 — D80
+- QR countdown and unused label removed; inviteLife provides a clamped 1-to-0 share for the original 55-second interval, and QrCard exposes --tp-life under the caption.
+- Existing QR refresh, manual mode and error flow remain unchanged; the visual styling belongs to D82w.
+- Red/green: three new life tests failed before implementation, then passed; stage tests 46/46 and Sahne typecheck passed.
+- Full gate: guards, gofmt, Go vet and race, contracts, TypeScript, Vitest and cargo check passed; last line "Hepsi geçti.", EXIT:0.
+- Context7: React dynamic style objects and CSS custom-property typing verified against official docs.
+- [~] Visual check pending (Claude).
 
 ### 2026-11-01 — Audit 2026-11-01-10 (Claude)
 - Range `audit/2026-11-01-09..b187421`: 1.31 (lab server, Claude at the user's request), D77, D78, D79. Full gate run by Claude `Hepsi geçti.`; CI green for all four; audit script's six "secret" hits are test tokens and the empty example value.

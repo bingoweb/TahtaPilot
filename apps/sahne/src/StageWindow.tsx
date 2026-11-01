@@ -12,7 +12,7 @@ import { FIELD_REQUEST, FIELD_RESULT, validRequest, type FieldRequest } from './
 import { EVT_IPC_IN, EVT_IPC_OUT, EVT_IPC_STATUS, PERSIST_INTERVAL_MS, SHELL_VERSION, decisionFrame, helloFrame, inviteRequestFrame, outFrame, parseInbound, persistFrame, releaseFrame, shouldRestartShell } from './ipcLink.ts'
 import { ApprovalCard } from './ApprovalCard.tsx'
 import { QrCard } from './QrCard.tsx'
-import { nextRefreshLabel, qrVisible, APPROVAL_TIMEOUT_MS, QR_ANSWER_TIMEOUT_MS, QR_MANUAL_MS, QR_REFRESH_MS } from './qrModel.ts'
+import { inviteLife, qrVisible, APPROVAL_TIMEOUT_MS, QR_ANSWER_TIMEOUT_MS, QR_MANUAL_MS, QR_REFRESH_MS } from './qrModel.ts'
 import { applyStageWindow } from './windowBehavior.ts'
 import { ContentStage, type VaultEntry } from './content/ContentStage.tsx'
 import { needsInput } from './content/contentModel.ts'
@@ -349,7 +349,7 @@ export function StageWindow({ theme }: { theme: ThemePack }) {
 
   if (showQr) {
     const manual = manualUntil !== null && now < manualUntil
-    return <QrCard theme={theme} url={invite.url} error={invite.error} nextLabel={nextRefreshLabel(invite.requestedAt, now)} onClose={manual ? () => setManualUntil(null) : null} />
+    return <QrCard theme={theme} url={invite.url} error={invite.error} life={inviteLife(invite.requestedAt ?? now, now)} onClose={manual ? () => setManualUntil(null) : null} />
   }
 
   return (

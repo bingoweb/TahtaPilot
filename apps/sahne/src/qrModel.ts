@@ -24,11 +24,9 @@ export function qrVisible({ paired, sceneKind, approval, manualUntil, now }: QrV
   return paired === false && sceneKind === 'idle'
 }
 
-/** Time left until the next invite request, as m:ss (55 s → "0:55"); never negative. */
-export function nextRefreshLabel(lastRequestAt: number | null, now: number): string {
-  const left = lastRequestAt === null ? QR_REFRESH_MS : Math.max(0, lastRequestAt + QR_REFRESH_MS - now)
-  const seconds = Math.ceil(left / 1000)
-  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`
+/** Remaining share of the 55 s invite period, clamped to 0…1. */
+export function inviteLife(requestedAt: number, now: number): number {
+  return Math.max(0, Math.min(1, (requestedAt + QR_REFRESH_MS - now) / QR_REFRESH_MS))
 }
 
 export type QrMatrix = { size: number; cells: [number, number][] }

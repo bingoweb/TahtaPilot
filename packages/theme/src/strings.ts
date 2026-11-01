@@ -154,7 +154,6 @@ export const strings = {
     qrKicker: 'Sınıf tahtası',
     qrTitle: ['Telefonla', 'bağlan'],
     qrHint: 'Telefonunun kamerasını bu koda tut.',
-    qrNext: 'Yeni kod',
     qrCaption: 'Telefonla okut',
     qrError: 'Kod alınamadı. İnternet bağlantısını kontrol et.',
     qrClose: 'Kapat',

@@ -2500,6 +2500,8 @@ These rules apply to every card and are not repeated in the cards; if a card's o
 - **Release note:** none (`Küçük düzeltmeler ve iyileştirmeler.`).
 - **Acceptance:** `qrModel.test.ts`: `life is 1 at request`, `life is 0.5 halfway`, `life clamps to 0`. Stage tests, typecheck, full gate `Hepsi geçti.`. `[~] visual check pending (Claude)`.
 
+- **Kanıt:** 2026-11-01: three life tests red then green, stage tests 46/46, Sahne typecheck, full gate "Hepsi geçti." (EXIT:0). [~] Visual check pending (Claude).
+
 ### Audit 2026-11-01-04 — D81: name suggestions on the pairing name screen (cosmetic audit, user 2026-11-01)
 - **Why:** The first-pairing name screen opens with an empty field; the teacher has to think of a name. The user chose (2026-11-01): one-touch suggestions and an example in the field.
 - **Read:** `apps/kumanda/src/pairing/Pairing.tsx`, `packages/theme/src/strings.ts` (`pairing`).

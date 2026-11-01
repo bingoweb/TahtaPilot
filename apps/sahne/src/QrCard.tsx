@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react'
 import { Icon } from '@tahtapilot/assets/react'
 import { Credit, Doodle, Highlight, Magnet, MarkerLine, SchoolMark, Whiteboard } from '@tahtapilot/scenes'
 import { strings, type ThemePack } from '@tahtapilot/theme'
@@ -7,7 +8,7 @@ export type QrCardProps = {
   theme: ThemePack
   url: string | null
   error: boolean
-  nextLabel: string
+  life: number
   onClose: (() => void) | null
 }
 
@@ -22,7 +23,7 @@ function QrCode({ url }: { url: string }) {
 }
 
 /** 1.7c + DESIGN.md §7.5: the board's "Telefonla bağlan" view. */
-export function QrCard({ theme, url, error, nextLabel, onClose }: QrCardProps) {
+export function QrCard({ theme, url, error, life, onClose }: QrCardProps) {
   const [lead, mark] = strings.pairing.qrTitle
   return (
     <div className="s-qr">
@@ -33,10 +34,6 @@ export function QrCard({ theme, url, error, nextLabel, onClose }: QrCardProps) {
           <p className={error ? 's-qr__hint s-qr__hint--error' : 's-qr__hint'} role={error ? 'alert' : undefined}>
             {error ? strings.pairing.qrError : strings.pairing.qrHint}
           </p>
-          <div className="s-qr__next">
-            <span>{strings.pairing.qrNext}</span>
-            <span className="s-qr__countdown">{nextLabel}</span>
-          </div>
         </div>
         <MarkerLine className="s-qr__arrow" d="M8 110 C 70 128, 150 110, 214 40 M214 40 L 186 48 M214 40 L 208 68" color="#1D3F9E" width={6} viewBox="0 0 230 140" w="100%" h="100%" delayMs={1100} />
         <div className="s-qr__sheet tp-sheet tp-magnet-in">
@@ -44,6 +41,7 @@ export function QrCard({ theme, url, error, nextLabel, onClose }: QrCardProps) {
           <Magnet color="#1D3F9E" delayMs={100} style={{ right: 'calc(24 * var(--tp-u))', top: 'calc(-14 * var(--tp-u))' }} />
           <div className="s-qr__code-box">{url ? <QrCode url={url} /> : null}</div>
           <span className="s-qr__caption">{strings.pairing.qrCaption}</span>
+          <span className="s-qr__life" style={{ '--tp-life': life } as CSSProperties} aria-hidden="true" />
         </div>
         <Doodle kind="star" color="#E0A21B" size="calc(60 * var(--tp-u))" delayMs={1400} style={{ position: 'absolute', left: 'calc(820 * var(--tp-u))', top: 'calc(110 * var(--tp-u))' }} />
         <Doodle kind="sun" color="#E0A21B" size="calc(60 * var(--tp-u))" delayMs={1600} style={{ position: 'absolute', left: 'calc(120 * var(--tp-u))', top: 'calc(640 * var(--tp-u))' }} />

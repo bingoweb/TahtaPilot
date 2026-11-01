@@ -1,15 +1,14 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-11-01T15:44:21Z",
-  "scope": "D79: ARIA attention switch and selected tab accessibility semantics",
+  "verifiedAtUtc": "2026-11-01T19:46:00Z",
+  "scope": "D80: React inline CSS custom property for QR invite life",
   "libraries": [
     {
-      "libraryId": "/mdn/content",
-      "verified": "2026-11-01 D79: role=switch requires boolean aria-checked; role=tab uses aria-selected=true for the current tab and false for others (query: \"ARIA tablist role tab aria-selected true false accessible tab label requirements and ARIA switch role aria-checked Boolean checked state authoritative scene update.\")."
+      "libraryId": "/reactjs/react.dev",
+      "verified": "2026-11-01 D80: React accepts a numeric dynamic style value; a CSS custom property requires a CSSProperties assertion in TypeScript (query: \"Set the style prop of a DOM element with React JSX and CSS custom properties (variables), using object style syntax, and use aria-hidden for decorative elements.\")."
     }
   ],
   "vendorSources": [
-    "2026-11-01 D79: https://github.com/mdn/content/blob/main/files/en-us/web/accessibility/aria/reference/roles/switch_role/index.md",
-    "2026-11-01 D79: https://github.com/mdn/content/blob/main/files/en-us/web/accessibility/aria/reference/attributes/aria-selected/index.md"
+    "2026-11-01 D80: https://react.dev/reference/react-dom/components/common#style"
   ]
 }
