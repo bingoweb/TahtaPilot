@@ -15,8 +15,9 @@ import (
 )
 
 const (
-	selftestBuildPath    = "/usr/share/tahtapilot/build.json"
-	selftestFixturesPath = "/usr/share/tahtapilot/selftest"
+	selftestBuildPath        = "/usr/share/tahtapilot/build.json"
+	selftestFixturesPath     = "/usr/share/tahtapilot/selftest"
+	selftestSystemStatusPath = "/var/lib/tahtapilot-update/system.json"
 )
 
 type selftestCheck struct {
@@ -33,22 +34,23 @@ type selftestReport struct {
 }
 
 type selftestRunner struct {
-	stateDir        string
-	vaultDir        string
-	buildPath       string
-	fixturesDir     string
-	expectedVersion string
-	now             func() time.Time
-	clock           func() (time.Duration, bool)
-	waitServer      func(context.Context, time.Duration) bool
-	waitShell       func(context.Context, string, time.Duration) bool
-	convert         func(context.Context, string, string) (int, error)
-	media           func(context.Context, string) error
-	sendStage       func(Frame) error
-	stageResult     <-chan Frame
-	stageTimeout    time.Duration
-	report          func(context.Context, selftestReport) error
-	sleep           func(context.Context, time.Duration) bool
+	stateDir         string
+	vaultDir         string
+	buildPath        string
+	fixturesDir      string
+	expectedVersion  string
+	now              func() time.Time
+	clock            func() (time.Duration, bool)
+	waitServer       func(context.Context, time.Duration) bool
+	waitShell        func(context.Context, string, time.Duration) bool
+	convert          func(context.Context, string, string) (int, error)
+	media            func(context.Context, string) error
+	sendStage        func(Frame) error
+	stageResult      <-chan Frame
+	stageTimeout     time.Duration
+	systemStatusPath string
+	report           func(context.Context, selftestReport) error
+	sleep            func(context.Context, time.Duration) bool
 }
 
 func waitSelftestSignal(ctx context.Context, signal <-chan struct{}, limit time.Duration) bool {
@@ -269,6 +271,28 @@ func (r *selftestRunner) runWithForce(ctx context.Context, force bool) (bool, er
 		_ = os.Remove(filepath.Join(r.vaultDir, file.name))
 	}
 	add("stage", stageOK, stageDetail)
+
+	systemPath := r.systemStatusPath
+	if systemPath == "" {
+		systemPath = selftestSystemStatusPath
+	}
+	systemDetail := "no system update yet"
+	systemOK := false
+	if raw, err := os.ReadFile(systemPath); err == nil {
+		var status struct {
+			At             string `json:"at"`
+			Result         string `json:"result"`
+			RebootRequired bool   `json:"rebootRequired"`
+		}
+		if json.Unmarshal(raw, &status) == nil && status.Result != "" {
+			systemOK = status.Result == "upgraded"
+			systemDetail = status.Result + " " + status.At
+			if status.RebootRequired {
+				systemDetail += " · restart pending"
+			}
+		}
+	}
+	add("system", systemOK, systemDetail)
 
 	for attempt := 0; ; attempt++ {
 		if ctx.Err() != nil {

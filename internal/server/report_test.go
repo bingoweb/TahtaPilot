@@ -34,9 +34,10 @@ func TestBoardReportAcceptsClockAndVaultButRejectsOther(t *testing.T) {
 	report.Checks = append(report.Checks,
 		boardCheck{Name: "clock", State: "passed", Detail: "+1500 ms"},
 		boardCheck{Name: "vault", State: "passed", Detail: "readable by the session"},
-		boardCheck{Name: "stage", State: "passed", Detail: "pdf 2 pages, video ok, audio ok"})
+		boardCheck{Name: "stage", State: "passed", Detail: "pdf 2 pages, video ok, audio ok"},
+		boardCheck{Name: "system", State: "passed", Detail: "upgraded 2026-11-01T00:00:00Z"})
 	if !validBoardReport(report) {
-		t.Fatal("clock and vault must be supported check names")
+		t.Fatal("all nine self-test checks must be supported")
 	}
 	body, err := json.Marshal(report)
 	if err != nil {
@@ -45,7 +46,12 @@ func TestBoardReportAcceptsClockAndVaultButRejectsOther(t *testing.T) {
 	if w := sendReport(t, s, id, board, *now, body); w.Code != http.StatusNoContent {
 		t.Fatalf("clock and vault report: %d %s", w.Code, w.Body.String())
 	}
-	report.Checks[5].Name = "other"
+	report.Checks = append(report.Checks, boardCheck{Name: "system", State: "passed"})
+	if validBoardReport(report) {
+		t.Fatal("ten checks accepted")
+	}
+	report.Checks = report.Checks[:9]
+	report.Checks[8].Name = "other"
 	if validBoardReport(report) {
 		t.Fatal("unrecognized check name accepted")
 	}

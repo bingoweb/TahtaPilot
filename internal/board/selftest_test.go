@@ -31,16 +31,21 @@ func selftestFixture(t *testing.T) (*selftestRunner, *[]selftestReport) {
 			t.Fatal(err)
 		}
 	}
+	systemStatusPath := filepath.Join(dir, "system.json")
+	if err := os.WriteFile(systemStatusPath, []byte(`{"at":"2026-11-01T00:00:00Z","result":"upgraded","rebootRequired":false}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
 	var reports []selftestReport
 	stageResult := make(chan Frame, 1)
 	pages, ready := 2, true
 	r := &selftestRunner{
 		stateDir: dir, buildPath: buildPath, fixturesDir: dir, expectedVersion: "0.023",
-		vaultDir:   filepath.Join(dir, "vault"),
-		clock:      func() (time.Duration, bool) { return 0, true },
-		now:        func() time.Time { return time.Unix(1793394000, 0) },
-		waitServer: func(context.Context, time.Duration) bool { return true },
-		waitShell:  func(context.Context, string, time.Duration) bool { return true },
+		systemStatusPath: systemStatusPath,
+		vaultDir:         filepath.Join(dir, "vault"),
+		clock:            func() (time.Duration, bool) { return 0, true },
+		now:              func() time.Time { return time.Unix(1793394000, 0) },
+		waitServer:       func(context.Context, time.Duration) bool { return true },
+		waitShell:        func(context.Context, string, time.Duration) bool { return true },
 		convert: func(_ context.Context, _ string, output string) (int, error) {
 			return 1, os.WriteFile(filepath.Join(output, "ornek.pdf"), []byte("%PDF-1.7 fixture"), 0o600)
 		},
@@ -196,10 +201,10 @@ func TestSelftestRunsOncePerVersion(t *testing.T) {
 		t.Fatalf("first run: ran=%t err=%v reports=%d", ran, err, len(*reports))
 	}
 	if got := (*reports)[0]; got.Version != "0.023" || got.Commit != selftestCommit ||
-		got.At != 1793394000 || len(got.Checks) != 8 {
+		got.At != 1793394000 || len(got.Checks) != 9 {
 		t.Fatalf("wrong report: %+v", got)
 	}
-	names := []string{"version", "server", "clock", "shell", "office", "media", "vault", "stage"}
+	names := []string{"version", "server", "clock", "shell", "office", "media", "vault", "stage", "system"}
 	for i, check := range (*reports)[0].Checks {
 		if check.Name != names[i] || check.State != "passed" || len(check.Detail) > 120 {
 			t.Fatalf("unexpected check %d: %+v", i, check)
@@ -218,6 +223,35 @@ func TestSelftestRunsOncePerVersion(t *testing.T) {
 	raw, err := os.ReadFile(filepath.Join(r.stateDir, "selftest.json"))
 	if err != nil || !strings.Contains(string(raw), "\"version\":\"0.024\"") {
 		t.Fatalf("missing version marker: %s, %v", raw, err)
+	}
+}
+
+func TestSelftestSystemDetails(t *testing.T) {
+	for _, tc := range []struct {
+		name, raw, wantState, wantDetail string
+	}{
+		{"missing", "", "failed", "no system update yet"},
+		{"upgraded", `{"at":"2026-11-01T00:00:00Z","result":"upgraded","rebootRequired":false}`, "passed", "upgraded 2026-11-01T00:00:00Z"},
+		{"failed with restart pending", `{"at":"2026-11-01T00:00:00Z","result":"failed","rebootRequired":true}`, "failed", "failed 2026-11-01T00:00:00Z · restart pending"},
+		{"low disk", `{"at":"2026-11-01T00:00:00Z","result":"low-disk","rebootRequired":false}`, "failed", "low-disk 2026-11-01T00:00:00Z"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			r, reports := selftestFixture(t)
+			if tc.raw == "" {
+				if err := os.Remove(r.systemStatusPath); err != nil {
+					t.Fatal(err)
+				}
+			} else if err := os.WriteFile(r.systemStatusPath, []byte(tc.raw), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := r.run(context.Background()); err != nil {
+				t.Fatal(err)
+			}
+			got := (*reports)[0].Checks[8]
+			if got.Name != "system" || got.State != tc.wantState || got.Detail != tc.wantDetail {
+				t.Fatalf("system check = %+v", got)
+			}
+		})
 	}
 }
 

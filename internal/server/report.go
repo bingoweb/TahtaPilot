@@ -29,12 +29,12 @@ var reportCommitPattern = regexp.MustCompile("^[0-9a-f]{40}$")
 
 func validBoardReport(report boardReport) bool {
 	if !reportVersionPattern.MatchString(report.Version) || !reportCommitPattern.MatchString(report.Commit) ||
-		len(report.Checks) < 1 || len(report.Checks) > 8 || report.At <= 0 {
+		len(report.Checks) < 1 || len(report.Checks) > 9 || report.At <= 0 {
 		return false
 	}
 	for _, check := range report.Checks {
 		switch check.Name {
-		case "version", "server", "clock", "shell", "office", "media", "vault", "stage":
+		case "version", "server", "clock", "shell", "office", "media", "vault", "stage", "system":
 		default:
 			return false
 		}

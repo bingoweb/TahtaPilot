@@ -21,16 +21,18 @@ import (
 )
 
 type fakeRunner struct {
-	calls           []string
-	installed       string
-	statusReply     string
-	serviceActive   bool
-	failInstallOnce bool
-	onInstall       func(string)
-	onUpdate        func()
+	calls             []string
+	installed         string
+	statusReply       string
+	serviceActive     bool
+	failInstallOnce   bool
+	failSystemUpgrade bool
+	onSystemUpgrade   func(context.Context)
+	onInstall         func(string)
+	onUpdate          func()
 }
 
-func (r *fakeRunner) Run(_ context.Context, name string, args ...string) (string, error) {
+func (r *fakeRunner) Run(ctx context.Context, name string, args ...string) (string, error) {
 	r.calls = append(r.calls, name+" "+strings.Join(args, " "))
 	switch name {
 	case "dpkg-query":
@@ -49,6 +51,14 @@ func (r *fakeRunner) Run(_ context.Context, name string, args ...string) (string
 		}
 		return "inactive", errors.New("service inactive")
 	case "apt-get":
+		if len(args) >= 2 && args[len(args)-2] == "upgrade" && args[len(args)-1] == "--with-new-pkgs" {
+			if r.onSystemUpgrade != nil {
+				r.onSystemUpgrade(ctx)
+			}
+			if r.failSystemUpgrade {
+				return "", errors.New("system upgrade failed")
+			}
+		}
 		if len(args) > 0 && args[len(args)-1] == "update" && r.onUpdate != nil {
 			r.onUpdate()
 		}
@@ -110,12 +120,19 @@ func newUpdateFixture(t *testing.T) *updateFixture {
 		Client: f.server.Client(), Runner: f.runner,
 		Sources: []Source{{Manifest: f.server.URL + "/manifest.json", Signature: f.server.URL + "/manifest.json.sig", PackageBase: f.server.URL}},
 		KeyPath: keyPath, CacheDir: filepath.Join(f.dir, "cache"),
-		StatePath:    filepath.Join(f.dir, "state", "state.json"),
-		BoardKeyPath: filepath.Join(f.dir, "server_key.json"),
-		StatusPath:   filepath.Join(f.dir, "status.json"),
-		SignalPath:   filepath.Join(f.dir, "update-now"),
-		Now:          func() time.Time { return f.clock },
-		Sleep:        func(ctx context.Context, d time.Duration) error { f.clock = f.clock.Add(d); return ctx.Err() },
+		StatePath:        filepath.Join(f.dir, "state", "state.json"),
+		BoardKeyPath:     filepath.Join(f.dir, "server_key.json"),
+		StatusPath:       filepath.Join(f.dir, "status.json"),
+		SystemStatusPath: filepath.Join(f.dir, "system.json"),
+		SignalPath:       filepath.Join(f.dir, "update-now"),
+		Now:              func() time.Time { return f.clock },
+		FreeBytes: func(path string) (uint64, error) {
+			if path != "/" {
+				t.Fatalf("free space path = %q", path)
+			}
+			return 2 << 30, nil
+		},
+		Sleep: func(ctx context.Context, d time.Duration) error { f.clock = f.clock.Add(d); return ctx.Err() },
 	}
 	return f
 }
@@ -304,7 +321,7 @@ func TestUpdaterInUseOnlyForFreshActiveStatus(t *testing.T) {
 	}
 }
 
-func TestUpdaterSkipsDependencyUpgradeWhileBoardInUse(t *testing.T) {
+func TestUpdaterSkipsSystemUpgradeWhileBoardInUse(t *testing.T) {
 	f := newUpdateFixture(t)
 	writeInUseStatus(t, f, f.clock, true)
 	f.runner.onInstall = func(string) {
@@ -316,17 +333,17 @@ func TestUpdaterSkipsDependencyUpgradeWhileBoardInUse(t *testing.T) {
 	if err := f.round(); err != nil {
 		t.Fatal(err)
 	}
-	if state := f.state(); state.LastResult != "installed" || state.LastDepsUpgrade != "" || !f.installed() {
-		t.Fatalf("release should install without upgrading dependencies: calls=%v state=%+v", f.runner.calls, state)
+	if state := f.state(); state.LastResult != "installed" || state.LastSystemAttempt != "" || !f.installed() {
+		t.Fatalf("release should install without upgrading system: calls=%v state=%+v", f.runner.calls, state)
 	}
 	for _, call := range f.runner.calls {
-		if strings.Contains(call, "--only-upgrade") {
-			t.Fatalf("dependency upgrade ran during phone control: %q", call)
+		if strings.Contains(call, "upgrade --with-new-pkgs") {
+			t.Fatalf("system upgrade ran during phone control: %q", call)
 		}
 	}
 }
 
-func TestUpdaterRunsDependencyUpgradeWhenUpToDate(t *testing.T) {
+func TestUpdaterRunsSystemUpgradeWhenUpToDate(t *testing.T) {
 	f := newUpdateFixture(t)
 	f.runner.installed = f.version
 	writeInUseStatus(t, f, f.clock, false)
@@ -340,11 +357,11 @@ func TestUpdaterRunsDependencyUpgradeWhenUpToDate(t *testing.T) {
 		t.Fatalf("last result = %q", got)
 	}
 	for _, call := range f.runner.calls {
-		if strings.Contains(call, "--only-upgrade") {
+		if strings.Contains(call, "upgrade --with-new-pkgs") {
 			return
 		}
 	}
-	t.Fatalf("up-to-date round did not upgrade dependencies: %v", f.runner.calls)
+	t.Fatalf("up-to-date round did not upgrade system: %v", f.runner.calls)
 }
 
 func TestUpdaterInstallsWithStaleInUseStatus(t *testing.T) {
@@ -358,20 +375,147 @@ func TestUpdaterInstallsWithStaleInUseStatus(t *testing.T) {
 	}
 }
 
-func TestUpdaterSkipsDependenciesWhenUpToDateAndBoardInUse(t *testing.T) {
+func TestUpdaterSkipsSystemWhenUpToDateAndBoardInUse(t *testing.T) {
 	f := newUpdateFixture(t)
 	writeInUseStatus(t, f, f.clock, true)
 	f.runner.installed = f.version
 	if err := f.round(); err != nil {
 		t.Fatal(err)
 	}
-	if state := f.state(); state.LastResult != "up-to-date" || state.LastDepsUpgrade != "" {
+	if state := f.state(); state.LastResult != "up-to-date" || state.LastSystemAttempt != "" {
 		t.Fatalf("up-to-date in-use status: %+v", state)
 	}
 	for _, call := range f.runner.calls {
-		if strings.Contains(call, "--only-upgrade") {
-			t.Fatalf("dependency upgrade ran during phone control: %q", call)
+		if strings.Contains(call, "upgrade --with-new-pkgs") {
+			t.Fatalf("system upgrade ran during phone control: %q", call)
 		}
+	}
+}
+
+func TestUpgradeSystemSkipsEveryCommandWhileInUse(t *testing.T) {
+	f := newUpdateFixture(t)
+	writeInUseStatus(t, f, f.clock, true)
+	state := &State{}
+	if err := f.updater.upgradeSystem(context.Background(), state); err != nil {
+		t.Fatal(err)
+	}
+	if len(f.runner.calls) != 0 || state.LastSystemAttempt != "" {
+		t.Fatalf("system upgrade ran during phone control: %+v %v", state, f.runner.calls)
+	}
+	if _, err := os.Stat(f.updater.SystemStatusPath); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("in-use board should not have a new system status: %v", err)
+	}
+}
+
+func TestUpgradeSystemSchedule(t *testing.T) {
+	f := newUpdateFixture(t)
+	state := &State{LastSystemUpgrade: f.clock.Add(-23 * time.Hour).Format(time.RFC3339)}
+	if err := f.updater.upgradeSystem(context.Background(), state); err != nil {
+		t.Fatal(err)
+	}
+	if len(f.runner.calls) != 0 || state.LastSystemAttempt != "" {
+		t.Fatalf("success within 24 hours should be skipped: %+v %v", state, f.runner.calls)
+	}
+	state.LastSystemUpgrade = f.clock.Add(-48 * time.Hour).Format(time.RFC3339)
+	state.LastSystemAttempt = f.clock.Add(-2 * time.Hour).Format(time.RFC3339)
+	if err := f.updater.upgradeSystem(context.Background(), state); err != nil {
+		t.Fatal(err)
+	}
+	if len(f.runner.calls) != 0 {
+		t.Fatalf("failed attempt within 6 hours should be skipped: %v", f.runner.calls)
+	}
+	state.LastSystemAttempt = f.clock.Add(-7 * time.Hour).Format(time.RFC3339)
+	if err := f.updater.upgradeSystem(context.Background(), state); err != nil {
+		t.Fatal(err)
+	}
+	if len(f.runner.calls) != 4 || state.LastSystemUpgrade != f.clock.UTC().Format(time.RFC3339) {
+		t.Fatalf("seven-hour attempt did not run: %+v %v", state, f.runner.calls)
+	}
+}
+
+func TestUpgradeSystemLowDisk(t *testing.T) {
+	f := newUpdateFixture(t)
+	f.updater.FreeBytes = func(string) (uint64, error) { return (2 << 30) - 1, nil }
+	state := &State{}
+	if err := f.updater.upgradeSystem(context.Background(), state); err != nil {
+		t.Fatal(err)
+	}
+	if len(f.runner.calls) != 0 || state.LastSystemUpgrade != "" || state.LastSystemAttempt == "" {
+		t.Fatalf("low disk ran commands or did not record attempt: %+v %v", state, f.runner.calls)
+	}
+	raw, err := os.ReadFile(f.updater.SystemStatusPath)
+	if err != nil || !strings.Contains(string(raw), "\"result\":\"low-disk\"") {
+		t.Fatalf("low disk status = %s, %v", raw, err)
+	}
+}
+
+func TestUpgradeSystemCommandOrderAndStatus(t *testing.T) {
+	f := newUpdateFixture(t)
+	state := &State{}
+	if err := f.updater.upgradeSystem(context.Background(), state); err != nil {
+		t.Fatal(err)
+	}
+	want := []string{
+		"dpkg --configure -a",
+		"apt-get -o DPkg::Lock::Timeout=600 -o Acquire::Retries=3 update",
+		"apt-get -o DPkg::Lock::Timeout=600 -o Acquire::Retries=3 -o Acquire::http::Dl-Limit=2048 -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold -y upgrade --with-new-pkgs",
+		"apt-get clean",
+	}
+	if len(f.runner.calls) != len(want) {
+		t.Fatalf("system commands = %v, want %v", f.runner.calls, want)
+	}
+	for i, call := range want {
+		if f.runner.calls[i] != call {
+			t.Fatalf("command %d = %q, want %q", i, f.runner.calls[i], call)
+		}
+	}
+	at := f.clock.UTC().Format(time.RFC3339)
+	if state.LastSystemAttempt != at || state.LastSystemUpgrade != at {
+		t.Fatalf("system timestamps = %+v", state)
+	}
+	raw, err := os.ReadFile(f.updater.SystemStatusPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var status struct {
+		At             string `json:"at"`
+		Result         string `json:"result"`
+		RebootRequired *bool  `json:"rebootRequired"`
+	}
+	if err := json.Unmarshal(raw, &status); err != nil || status.At != at || status.Result != "upgraded" || status.RebootRequired == nil {
+		t.Fatalf("system status = %+v, %v", status, err)
+	}
+}
+
+func TestUpgradeSystemFailureDoesNotClean(t *testing.T) {
+	f := newUpdateFixture(t)
+	f.runner.failSystemUpgrade = true
+	state := &State{}
+	if err := f.updater.upgradeSystem(context.Background(), state); err == nil {
+		t.Fatal("failed apt upgrade returned success")
+	}
+	if len(f.runner.calls) != 3 || state.LastSystemUpgrade != "" {
+		t.Fatalf("failed upgrade cleaned or set success: %+v %v", state, f.runner.calls)
+	}
+	raw, err := os.ReadFile(f.updater.SystemStatusPath)
+	if err != nil || !strings.Contains(string(raw), "\"result\":\"failed\"") {
+		t.Fatalf("failed status = %s, %v", raw, err)
+	}
+}
+
+func TestUpgradeSystemIndependentOfParentCancellation(t *testing.T) {
+	f := newUpdateFixture(t)
+	parent, cancel := context.WithCancel(context.Background())
+	cancel()
+	called := false
+	f.runner.onSystemUpgrade = func(ctx context.Context) {
+		called = true
+		if ctx.Err() != nil {
+			t.Fatalf("system upgrade inherited cancelled parent: %v", ctx.Err())
+		}
+	}
+	if err := f.updater.upgradeSystem(parent, &State{}); err != nil || !called {
+		t.Fatalf("cancelled parent interrupted system upgrade: called=%t err=%v", called, err)
 	}
 }
 
@@ -434,6 +578,7 @@ func TestUpdaterInstallFailureWithUntouchedPackageRetriesLater(t *testing.T) {
 	for _, call := range f.runner.calls {
 		if call == "dpkg-query -W -f=${db:Status-Abbrev}|${Version} tahtapilot" {
 			queried = true
+			break
 		}
 		if strings.HasPrefix(call, "dpkg ") {
 			t.Fatalf("untouched package reconfigured: %q", call)
@@ -481,7 +626,9 @@ func TestUpdaterInstallFailureWithHalfInstalledPackageRollsBack(t *testing.T) {
 		case "dpkg-query -W -f=${db:Status-Abbrev}|${Version} tahtapilot":
 			queryAt = i
 		case "dpkg --configure -a":
-			configureAt = i
+			if configureAt == -1 {
+				configureAt = i
+			}
 		case wantRollback:
 			rollbackAt = i
 		}
@@ -764,7 +911,7 @@ func TestUpdaterPrunesStalePartials(t *testing.T) {
 	})
 }
 
-func TestDepsUpgradeOncePerDay(t *testing.T) {
+func TestSystemUpgradeOncePerDay(t *testing.T) {
 	f := newUpdateFixture(t)
 	f.oldFor = 10
 	if err := f.round(); err != nil {
@@ -774,19 +921,18 @@ func TestDepsUpgradeOncePerDay(t *testing.T) {
 	if err := f.round(); err != nil {
 		t.Fatal(err)
 	}
-	deps := 0
-	wantUpgrade := "apt-get -o DPkg::Lock::Timeout=600 -o Acquire::Retries=3 -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold -y install --only-upgrade " +
-		strings.Join(requiredDependencies, " ")
+	upgrades := 0
+	wantUpgrade := "apt-get -o DPkg::Lock::Timeout=600 -o Acquire::Retries=3 -o Acquire::http::Dl-Limit=2048 -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold -y upgrade --with-new-pkgs"
 	for _, call := range f.runner.calls {
-		if strings.Contains(call, "--only-upgrade") {
+		if strings.Contains(call, "upgrade --with-new-pkgs") {
 			if call != wantUpgrade {
-				t.Fatalf("dependency upgrade command = %q, want %q", call, wantUpgrade)
+				t.Fatalf("system upgrade command = %q, want %q", call, wantUpgrade)
 			}
-			deps++
+			upgrades++
 		}
 	}
-	if deps != 1 {
-		t.Fatalf("dependency upgrade calls = %d", deps)
+	if upgrades != 1 {
+		t.Fatalf("system upgrade calls = %d", upgrades)
 	}
 	if f.manifestGets != 2 {
 		t.Fatalf("manifest requests=%d", f.manifestGets)

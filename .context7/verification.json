@@ -1,15 +1,15 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-11-01T08:47:59Z",
-  "scope": "D58: install signed TahtaPilot releases during phone control while keeping dependency upgrades gated by fresh in-use status",
+  "verifiedAtUtc": "2026-11-01T09:02:32Z",
+  "scope": "D57: Pardus system upgrades, cancellation-independent timeout, available filesystem bytes and apt-get command semantics",
   "libraries": [
     {
       "libraryId": "/golang/go",
-      "verified": "2026-11-01 D58: Context7 checked os.ReadFile error handling and encoding/json.Unmarshal of status structs; sources: https://github.com/golang/go/blob/master/src/os/file.go and https://github.com/golang/go/blob/master/src/cmd/go/testdata/script/test_race_install_cgo.txt"
+      "verified": "2026-11-01 D57: Context7 confirmed context.WithoutCancel strips parent cancellation while context.WithTimeout supplies an independent deadline; syscall.Statfs Linux implementation cross-vetted. Source: https://github.com/golang/go/blob/master/src/context/context.go"
     }
   ],
   "vendorSources": [
-    "2026-11-01 D58: Go os.ReadFile source https://github.com/golang/go/blob/master/src/os/file.go",
-    "2026-11-01 D58: Go encoding/json.Unmarshal use https://github.com/golang/go/blob/master/src/cmd/go/testdata/script/test_race_install_cgo.txt"
+    "2026-11-01 D57: Go context.WithoutCancel and WithTimeout https://pkg.go.dev/context#WithoutCancel",
+    "2026-11-01 D57: Debian apt-get update, upgrade, clean and package removal distinction https://manpages.debian.org/bookworm/apt/apt-get.8.en.html"
   ]
 }

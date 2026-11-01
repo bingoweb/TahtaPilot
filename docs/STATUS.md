@@ -121,7 +121,7 @@
 - [x] **D48** — Phone: an intent reported as failed is never sent again. Red/green timeout and reconnect regression, kumanda tests and full gate passed. **[~] Visual check pending (Claude).**
 - [x] **D49** — Updater: a failed install that touched the package marks the release failed and rolls back. Red/green fake-runner tests, update race, Linux vet and full gate passed.
 - [x] **D58** — Updater: TahtaPilot releases install at once again, even during a lesson (user confirmed ADR 0012). Red/green regression, update race, Linux vet and full gate passed. **[~] Visual check pending (Claude).**
-- [ ] **D57** — Updater: silent, fully automatic Pardus system updates whenever the board is not under phone control; never reboots (ADR 0013).
+- [x] **D57** — Updater: silent, fully automatic Pardus system updates whenever the board is not under phone control; never reboots (ADR 0013). Red/green command/order/schedule/disk/error tests, board system self-test and nine-check report validation; Go race, Linux vet, full gate passed. **[~] First real ETAP system round pending Claude.**
 - [ ] **D50** — Server: the board online window follows `TP_POLL_HOLD`.
 - [ ] **2.5** — Phone Send: "Dosya gönder", "Web adresi gönder", "Fotoğraf çek" (skip its Design line).
 - [C] **2.4v** — Claude: content scene look (2.4 Design line, DESIGN.md §7.8).
@@ -132,6 +132,8 @@
 - ⛔ **Kapı 1** — first school delivery (connection + content sending); the next phase does not start without the user's approval.
 
 ## Kullanıcı kuyruğu (ajan yapamaz; ajan hazırlar ve hatırlatır)
+
+- [~] **D57 first physical ETAP 23 system upgrade** — On the first board round after the D57 release, Claude reads the ninth `system` self-test check, confirms idle-only package upgrades, and verifies no automatic reboot. No physical board command was executed by the agent.
 
 - [~] **D58 real ETAP release update** — Claude/user: on a physical ETAP 23, verify a signed TahtaPilot release installs during active phone control while separate dependency upgrades wait; no field installation was performed by the agent.
 
@@ -218,6 +220,16 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-11-01 — D57: silent Pardus system updates outside phone control
+- Red/green fake-runner acceptance: active use, 24 h success / 6 h attempt guard, low disk, exact four-command upgrade, failure short-circuit, independent 3 h timeout.
+- The updater records atomic 0644 system status, permits package upgrades without removal or automatic restart, and keeps app-release behavior separate.
+- Board self-test now reports the ninth `system` check, including missing/upgraded/failed/low-disk and pending-restart details; server accepts nine checks, rejects ten.
+- Focused Go race (update/board/server), Linux vet, gofmt, and full gate passed, ending `Hepsi geçti.`; real ETAP field remains [~].
+- Self-review cosmetics: no screen, loading state or styling changed; no visual regression introduced.
+- Self-review usability: idle board system updates are automatic, status is remotely observable, and active phone lessons are guarded.
+- Self-review Turkish: no UI strings changed; release note copied verbatim into the commit.
+- Self-review correctness/security: verified Go cancellation and Debian apt behavior; package removal/reboot commands absent, fake-runner and race tests green.
 
 ### 2026-11-01 — D58: install app releases during phone control
 - Red/green `TestUpdaterInstallsReleaseWhileBoardIsInUse`: a new signed release no longer ends in `deferred-in-use` during an active lesson.
