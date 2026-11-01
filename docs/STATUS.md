@@ -129,9 +129,13 @@
 - [x] **D73v** — (Claude) ruler kept inside the viewfinder, one `m:ss` time format on the phone, timer tiles say "Tahtada geri sayım"; checked at 390 px.
 - [x] **2.5** — Phone Send: file/photo pickers, signed metadata upload ticket and progress, lesson content controls, and session-only last-10 Bag. The web-address button awaits the separate 2.7 LinkSheet card. Red/green tests, phone build and full gate passed. **[~] Visual check pending (Claude).**
 - [C] **2.4v** — Claude: content scene look (2.4 Design line, DESIGN.md §7.8).
-- [C] **2.5v** — Claude: send flow look (2.5 Design line, DESIGN.md §7.3).
-- [?] **2.6** — Waiting for 2.7: Android Share Target link intake requires its LinkSheet and normalizeUrl, which are not implemented yet.
-- [?] **2.7** — Claude pending P-24: approved HTTP/HTTPS browser opener conflicts with unconditional system-viewer guards; attempted source changes reverted.
+- [x] **2.5v** — (Claude) send tiles, handwritten status, the chosen file as a torn sheet with a type badge, Bag rows fixed (names no longer break letter by letter) and the disabled web-address button hidden; checked at 320/390 px.
+- [x] **D76v** — (Claude) the phone paper has no red margin line any more (user 2026-11-01); content column 20 px on both sides, pairing steps and the scan picture re-laid; checked at 390 px.
+- [x] **D77v** — (Claude) developer credit is a self-writing "Taylan Soylu" signature instead of the "Geliştiren" label and the big GIF (user 2026-11-01), on the phone and the board QR view; checked at 390 px.
+- [ ] **D74** — Phone: send states (preparing, dedup progress, board offline), page/zoom labels, Bag time.
+- [ ] **D75** — Gate: allow the approved web-address opener in `link.rs` only (P-24, user-approved protected-file change).
+- [ ] **2.7** — Web address in the board's browser (after D75; P-24 decided; step 0 re-adds the phone button).
+- [ ] **2.6** — Android share target (after 2.7).
 - [ ] **1.14** — End-to-end and load test.
 - ⛔ **Kapı 1** — first school delivery (connection + content sending); the next phase does not start without the user's approval.
 
@@ -229,6 +233,14 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-11-01 — Audit 2026-11-01-02 (Claude)
+- Range audit/2026-11-01-01..7db3810 (D73v, D70, D71, D72, D50, 2.5, P-24): one card per commit, trailers right, full gate `Hepsi geçti.`, CI green. D70/D71/D72/D50 match their cards.
+- Visual (390/320 px): the Bag broke names letter by letter and pushed "Tekrar aç" off screen (`.tp-btn` width 100%) — fixed in 2.5v; a disabled "Web adresi gönder" was visible — hidden until 2.7 (user).
+- User decisions: P-24 → narrow guard exception (D75, user approves the protected-file change); the phone paper loses its red margin line (D76v, "kafa karıştırıyor").
+- During the audit the user also asked to replace the "Geliştiren" label and the big GIF with a modern animated signature → D77v (Claude).
+- New cards: D74 (send states), D75 (guard). Queue: D74, D75, 2.7, 2.6, 1.14.
+- OLASI (not a card): the system round and a release install can both run `apt-get update`; a release would then fail with `apt-update-failed` and retry on the next 2-minute timer — acceptable, watch on the field.
 
 ### 2026-11-01 — P-24: approved browser opener blocked by guard
 - 2.6 was deferred under the explicit queue dependency rule because `LinkSheet` and `normalizeUrl` belong to later card 2.7.

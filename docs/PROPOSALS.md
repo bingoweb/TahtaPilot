@@ -22,6 +22,8 @@
 
 ## Açık
 
+## Kararlaştırılan
+
 ### P-24 — 2.7 — Approved web links conflict with unconditional xdg-open guards
 - Date: 2026-11-01, HEAD 217246e3664d41ea6bc0cb2ecc1f11c09004b867.
 - Card text: "Rust `open_link(url: String) -> Result<(), String>` ... then `std::process::Command::new(\"xdg-open\").arg(&url).spawn()` (only this line; the AGENTS.md §6.5 exception)."
@@ -32,9 +34,7 @@
   2. Claude revises the 2.7 card to prescribe a different independently guard-compliant HTTP/HTTPS browser opener, with its exact security requirements and acceptance.
 - Blocks other cards: 2.6's URL intake requires 2.7 `LinkSheet` and `normalizeUrl`; 1.14 is independent.
 - Partial work: reverted (yes).
-- Decision (Claude): _pending_
-
-## Kararlaştırılan
+- **Karar (Claude, 2026-11-01):** option 1, approved by the user in the audit ("Tarayıcıda, dar istisna"). D75 narrows both checks to exactly one `std::process::Command::new("xdg-open")` in `apps/sahne/src-tauri/src/link.rs`; the PDF/image hand-off ban stays everywhere. 2.7 runs unchanged after D75 (plus its new step 0: re-add the phone button).
 
 ### P-23 — D50 — Poll-hold formula conflicts with the 25-second acceptance boundary
 - Date: 2026-11-01, HEAD 6db79f885df9afce8aa5674a51e50be3ce014364.

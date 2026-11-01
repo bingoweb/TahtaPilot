@@ -69,18 +69,35 @@
   place-items: center;
   font-weight: 700;
 }
+/* Developer signature (user 2026-11-01): ink handwriting that writes itself, a red swash, a breathing nib. */
 .tp-credit {
   margin: 0;
   display: inline-flex;
   flex-direction: column;
-  align-items: center;
-  gap: 8px;
+  align-items: stretch;
+  gap: 0.05em;
+  line-height: 1;
 }
-.tp-credit__label {
-  color: var(--tp-ink-muted);
-  font-size: 0.8em;
+.tp-credit__sign { display: inline-flex; align-items: flex-end; gap: 0.12em; white-space: nowrap; }
+.tp-credit__name {
+  font-family: var(--tp-font-hand);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--tp-blue);
+  padding: 0.08em 0.04em 0.12em 0;
+  clip-path: inset(0 100% 0 0);
+  animation: tp-credit-write 1000ms cubic-bezier(.55,.1,.35,1) 150ms forwards;
 }
-.tp-credit__gif {
-  border-radius: var(--tp-radius);
-  display: block;
+.tp-credit__nib {
+  width: 0.22em; height: 0.22em; margin-bottom: 0.2em; border-radius: 50%;
+  background: var(--tp-red); opacity: 0;
+  animation: tp-credit-nib-in 200ms ease-out 1150ms forwards, tp-credit-nib 2400ms ease-in-out 1350ms infinite;
+}
+.tp-credit__swash { display: block; margin-top: -0.08em; overflow: visible; }
+@keyframes tp-credit-write { to { clip-path: inset(0 0 0 0); } }
+@keyframes tp-credit-nib-in { to { opacity: 1; } }
+@keyframes tp-credit-nib { 50% { opacity: 0.35; transform: scale(0.8); } }
+@media (prefers-reduced-motion: reduce) {
+  .tp-credit__name { animation: none; clip-path: none; }
+  .tp-credit__nib { animation: none; opacity: 1; }
 }

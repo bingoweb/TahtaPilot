@@ -4,6 +4,7 @@ import { ZOOM_LEVELS } from '@tahtapilot/protocol'
 import { Icon, Illustration } from '@tahtapilot/assets/react'
 import type { IconName } from '@tahtapilot/assets'
 import { strings } from '@tahtapilot/theme'
+import { MarkerLine } from '@tahtapilot/scenes'
 import type { BoardLink } from '../link/BoardLink.ts'
 import { ackMessage } from '../feedback.ts'
 import type { BagItem } from './bag.ts'
@@ -156,7 +157,8 @@ export function SendPanel({ link, state, send, onSent, activeMaterialId, onActiv
       )}
       {error && <p className="k-error" role="alert"><Icon name="uyari" size={20} />{error}</p>}
       {statusText && (
-        <div className="k-send-status" role="status">
+        <div className={'k-send-status' + (phase === 'opened' ? ' k-send-status--opened'
+          : incoming?.status === 'failed' ? ' k-send-status--failed' : '')} role="status">
           <span>{phase === 'opened' && <Icon name="onay" size={22} className="tp-check-draw" />}{statusText}</span>
           {(phase === 'uploading') && (
             <div className="k-send-progress" role="progressbar" aria-valuenow={progress} aria-valuemin={0} aria-valuemax={100}>
@@ -168,6 +170,10 @@ export function SendPanel({ link, state, send, onSent, activeMaterialId, onActiv
       )}
       {pending && (
         <div className="k-send-confirm" role="dialog" aria-modal="true">
+          <div className="k-send-sheet">
+            <span className={'k-badge k-badge--' + pending.prepared.media}>{pending.prepared.ext.toUpperCase()}</span>
+            <strong>{pending.displayName}</strong>
+          </div>
           <p>{strings.send.dataConfirm(dataMegabytes(pending.prepared.size))}</p>
           <button className="tp-btn tp-press" onClick={() => {
             const next = pending
@@ -190,9 +196,6 @@ export function SendPanel({ link, state, send, onSent, activeMaterialId, onActiv
       <div className="k-send-actions">
         <button className="tp-btn tp-press" disabled={working.current || pending !== null}
           onClick={() => filePicker.current?.click()}><Icon name="gonder" size={24} />{strings.send.file}</button>
-        <button className="tp-btn tp-btn--quiet tp-press" disabled>
-          <Icon name="baglanti" size={24} />{strings.send.link}
-        </button>
         <button className="tp-btn tp-btn--quiet tp-press" disabled={working.current || pending !== null}
           onClick={() => cameraPicker.current?.click()}><Icon name="kamera" size={24} />{strings.send.photo}</button>
       </div>
@@ -235,10 +238,16 @@ export function BagPanel({ items, link, onReopen }: {
   )
   return (
     <div className="k-bag">
+      <h2 className="k-bag-title">{strings.bag.title}</h2>
       {items.map((item, index) => (
         <div className="k-bag-row" key={item.materialId + '-' + index}>
-          <Icon name={BAG_ICONS[item.media]} size={24} />
-          <span className="k-bag-name">{item.displayName}</span>
+          <MarkerLine className="k-bag-tick" d="M5 13 L10 18 L20 5" color="#C8302A" width={3.5} viewBox="0 0 24 24" w={22} h={22} />
+          <span className="k-bag-file">
+            <span className="k-bag-name">{item.displayName}</span>
+            <span className={'k-badge k-badge--' + item.media}>
+              <Icon name={BAG_ICONS[item.media]} size={14} />{item.ext.toUpperCase()}
+            </span>
+          </span>
           <button className="tp-btn tp-btn--quiet tp-press" disabled={busy !== null}
             onClick={() => void reopen(item)}>{strings.bag.reopen}</button>
         </div>

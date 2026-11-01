@@ -152,8 +152,7 @@ html, body, #root {
 .s-qr__school .tp-school-mark { height: calc(84 * var(--tp-u)) !important; }
 .s-qr__school-name { font-size: calc(26 * var(--tp-u)); font-weight: 800; color: var(--tp-ink); }
 .s-qr__credit { position: absolute; right: calc(90 * var(--tp-u)); bottom: calc(84 * var(--tp-u)); }
-.s-qr__credit .tp-credit__gif { width: calc(220 * var(--tp-u)); height: auto; }
-.s-qr__credit .tp-credit__label { font-size: calc(18 * var(--tp-u)); color: var(--tp-ink-muted); }
+.s-qr__credit .tp-credit { font-size: calc(34 * var(--tp-u)) !important; }
 .s-qr__close { position: absolute; right: calc(60 * var(--tp-u)); top: calc(44 * var(--tp-u)); width: max(var(--tp-touch), calc(72 * var(--tp-u))); height: max(var(--tp-touch), calc(72 * var(--tp-u))); border-radius: 50%; border: calc(3 * var(--tp-u)) solid var(--tp-ink); background: var(--tp-sheet); color: var(--tp-ink); display: grid; place-items: center; }
 
 /* ---------- approval "Yoklama" (1.8e, docs/DESIGN.md §7.6); lengths in board units ---------- */

@@ -9,6 +9,7 @@ export const strings = {
   credit: {
     label: 'Geliştiren',
     developer: 'Geliştiren: Taylan Soylu',
+    name: 'Taylan Soylu',
   },
   tabs: {
     live: 'Canlı',
@@ -62,6 +63,7 @@ export const strings = {
     photoName: (time: string) => `Fotoğraf ${time}`,
   },
   bag: {
+    title: 'Bu derste gönderilenler',
     reopen: 'Tekrar aç',
     empty: 'Bu derste gönderdiğin dosyalar burada görünür.',
   },

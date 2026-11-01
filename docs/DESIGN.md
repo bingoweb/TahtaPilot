@@ -10,7 +10,7 @@ The school is a primary school (ilkokul) with **white boards**. Every element co
 
 | Product moment | Classroom object |
 |---|---|
-| Phone surface | the teacher's squared notebook (kareli defter): squared paper, spiral holes, red margin line |
+| Phone surface | the teacher's squared notebook (kareli defter): squared paper and spiral holes (no margin line, user 2026-11-01) |
 | Board surface | the class white board: aluminium frame, marker tray with three markers and an eraser |
 | A phone's name | the name label stuck on every exercise book: "ADI … / OKULU …" |
 | A new phone asks to control the board | **Yoklama** (roll call) card held on the board by a magnet |
@@ -29,7 +29,7 @@ Fixed for every school. A school's identity is its **logo and name** (theme pack
 |---|---|---|---|
 | `--tp-paper` | `#FBF8EF` | Defter | phone background |
 | `--tp-paper-grid` | `#DCE6EF` | Kare çizgisi | 1 px grid every 22 px on paper; list row lines |
-| `--tp-margin` | `#E79A93` | Kenar çizgisi | 2 px margin line on paper; first ruled line on cards |
+| `--tp-margin` | `#E79A93` | Kenar çizgisi | first ruled line on cards and the name input; **never** a margin line on the phone paper (user 2026-11-01: "kırmızı çizgi kafa karıştırıyor") |
 | `--tp-board` | `#F7F8F5` | Tahta beyazı | board background |
 | `--tp-frame` | `#D3D7DB` | Alüminyum | board frame, tray, handle |
 | `--tp-frame-edge` | `#A9AFB5` | Alüminyum kenarı | frame inner edge, tray shadow |
@@ -60,7 +60,7 @@ All three are OFL-1.1 and include Turkish (latin-ext). Tokens: `--tp-font: 'Atki
 
 ## 4. Units and sizes
 
-- **Phone:** CSS px, designed at 390 × 844, fluid width (must also work at 320). Content column starts at `left: 70px` (right of the margin line at 52 px) with 20–22 px on the right. Touch targets ≥ 48 px; primary button 58 px.
+- **Phone:** CSS px, designed at 390 × 844, fluid width (must also work at 320). Content column has 20 px on both sides (no margin line since 2026-11-01; it used to start at 70 px). Touch targets ≥ 48 px; primary button 58 px.
 - **Board:** designed at 1600 × 900. Every board length below is written as **Nu**: implement as `calc(N * var(--tp-u))` with `--tp-u: calc(100vh / 900)` on the stage root (so a 1080 p board scales by 1.2). Touch targets ≥ `--tp-touch` (64 px) **and** ≥ 64u.
 - Radii: buttons 10 px (phone) / 12u (board); labels 16 px; sheets 4 px; magnets round.
 
@@ -70,7 +70,6 @@ Each is a small React component with no state. Decorative parts are `aria-hidden
 
 ```css
 .tp-paper { background-color: var(--tp-paper); background-image: linear-gradient(var(--tp-paper-grid) 1px, transparent 1px), linear-gradient(90deg, var(--tp-paper-grid) 1px, transparent 1px); background-size: 22px 22px; color: var(--tp-ink); font-family: var(--tp-font); }
-.tp-paper__margin { position: absolute; top: 0; bottom: 0; left: 52px; width: 2px; background: var(--tp-margin); }
 .tp-paper__spiral { position: absolute; top: 10px; left: 18px; right: 18px; display: flex; justify-content: space-between; } /* 14 holes */
 .tp-paper__spiral span { width: 12px; height: 12px; border-radius: 50%; background: #C9C3B4; box-shadow: inset 0 2px 0 #9C9586; }
 
@@ -112,7 +111,7 @@ Other primitives (inline SVG, `aria-hidden="true"`):
 - **StarSticker**: 60 × 60 viewBox, path `M30 3 L38 21 L57 22 L42 35 L47 55 L30 44 L13 55 L18 35 L3 22 L22 21 Z`, fill `--tp-star`, stroke `#D99A12` 2.5, shine `M22 18 L26 12` stroke `#FFF3C4` 3; shown at 76 px, class `tp-sticker`.
 - **Doodle** `({ kind: 'star' | 'sun' | 'wave', color })`: 60 × 60, stroke 4, `opacity: .75`, class `tp-marker-draw`; only in empty board areas of the QR screen and the content arrival note, never over content.
 - **Bell**: 80 × 90, body `M40 8 C 18 8, 14 30, 14 48 L 8 64 H 72 L 66 48 C 66 30, 62 8, 40 8 Z` fill `--tp-yellow` stroke `--tp-ink` 3, clapper circle r 8, top handle 8 × 10.
-- **SchoolMark** and **Credit** (1.15) are unchanged; Credit's label uses `--tp-ink-muted`.
+- **SchoolMark** (1.15) is unchanged. **Credit is a signature since 2026-11-01** (user: the "Geliştiren" label and the big GIF "güzel görünmüyor"; the GIF is no longer shown anywhere): `strings.credit.name` "Taylan Soylu" in `--tp-font-hand` 700, `--tp-blue`, written in by a left-to-right `clip-path` reveal (1000 ms, 150 ms delay), then a red MarkerLine swash under it (delay 1050 ms) and a red nib dot that breathes (2.4 s); no visible label, `aria-label` = `credit.developer`; reduced motion shows it finished. Size = `width × 0.15` px (phone 140 → 21 px); the board sets 34u. Right-aligned wherever it appears.
 
 ## 6. Motion vocabulary (`packages/assets/animations/index.css`)
 
@@ -165,11 +164,11 @@ Rules:
 ## 7. Screens
 
 ### 7.1 Phone frame (every phone screen)
-`tp-paper` full screen; spiral; margin line; top row at `top: 40px`, `left: 70px`, `right: 20px`: left a `tp-chip` (board name when known, otherwise `strings.app.name`), right `SchoolMark` 42 px. Headings 31 px / 800 / line-height 1.1 at `top: 104px`, the key words wrapped in `tp-highlight tp-highlight-in`. Body 16 px `--tp-ink-muted`. Primary button in the bottom area (`top` ≈ 660–672 px at 844 high; keep it in the bottom 40%). Credit (1.15) bottom row: label left, GIF right, `width={140}`.
+`tp-paper` full screen; spiral; no margin line; top row at `top: 40px`, `left: 20px`, `right: 20px`: left a `tp-chip` (board name when known, otherwise `strings.app.name`), right `SchoolMark` 42 px. Headings 31 px / 800 / line-height 1.1 at `top: 104px`, the key words wrapped in `tp-highlight tp-highlight-in`. Body 16 px `--tp-ink-muted`. Primary button in the bottom area (`top` ≈ 660–672 px at 844 high; keep it in the bottom 40%). Credit (signature) bottom right, `width={140}`.
 
 ### 7.2 Phone pairing (1.8f)
 - **A — scan (ruler, D73v):** the scanning ruler spans only the mini board (`left: 19%; right: 19%` of the 290 px picture) so it never crosses the corner brackets.
-- **A — scan:** heading "Tahtadaki **kodu okut**"; body `pairing.scanHint`; a 290 × 290 illustration: four pencil corner brackets (MarkerLine, stroke `#2F3338` 5 px, delays 0/120/240/360 ms) around a mini white board (190 × 130, 6 px frame `--tp-frame`, white QR-like square), a `tp-ruler` strip 22 px high crossing it with `tp-ruler-scan`; below, three ruled rows (44 px, `--tp-paper-grid` bottom border) with red handwritten numbers in the margin: `pairing.step1` "Tahtada “Telefonla bağlan”a dokun.", `pairing.step2` "Kamerayı tahtadaki koda tut.", `pairing.step3` "Açılan sayfada telefonuna ad ver."; credit.
+- **A — scan:** heading "Tahtadaki **kodu okut**"; body `pairing.scanHint`; a 290 × 290 illustration: four pencil corner brackets (MarkerLine, stroke `#2F3338` 5 px, delays 0/120/240/360 ms) around a mini white board (190 × 130, 6 px frame `--tp-frame`, white QR-like square), a `tp-ruler` strip 22 px high crossing it with `tp-ruler-scan`; below, three ruled rows (44 px, `--tp-paper-grid` bottom border) with red handwritten numbers in a 26 px first column (the picture is centred): `pairing.step1` "Tahtada “Telefonla bağlan”a dokun.", `pairing.step2` "Kamerayı tahtadaki koda tut.", `pairing.step3` "Açılan sayfada telefonuna ad ver."; credit.
 - **B — name:** heading "Telefonuna **ad ver**"; body `pairing.nameHint` "Tahtada bu etiketle görüneceksin."; a `tp-name-label` (rotated −1.2°, tape on top) with rows `ADI` = the typed name (live; empty shows "…") and `OKULU` = `theme.schoolName`; label + input (`pairing.nameLabel`, 56 px high, 2 px ink border, radius 10, font `--tp-font-hand` 19 px blue, a blue guide line at 14 px and a red line at the bottom like a handwriting exercise book), counter `n/40` (mono 13 px); `tp-btn` `pairing.connect` "Tahtaya bağlan".
 - **C — waiting:** heading "Şimdi **tahtaya bak**"; body `pairing.waitBody` "Tahtada yoklama kartın açıldı."; the words `pairing.waitAction` "“Onayla”ya dokun" (30 px 800) circled by a red MarkerLine ellipse with `tp-circle-wait`; the name label (rotated 1°); `pairing.waitHint`.
 - **D — done:** a green tick (MarkerLine 160 × 130, stroke 12, `M10 70 C 30 84, 44 100, 56 118 C 80 70, 112 30, 152 8`) and next to it the `tp-stamp` "ONAYLANDI" with `tp-stamp-in`; heading `pairing.doneTitle` "Hazırsın" (40 px); `pairing.doneHint`, `pairing.homeHint`; the name label with a StarSticker at its top right (`tp-sticker`); `tp-btn` `pairing.start` "Derse başla".
@@ -181,6 +180,7 @@ Rules:
 - Buttons: primary `tp-btn`; secondary `tp-btn tp-btn--quiet`.
 - Status sentence (2.5) in `--tp-font-hand` 20 px: uploading blue + a 6 px blue progress bar; opened `--tp-green` with "✓".
 - **Send:** the chosen file is a white sheet with a spiral-perforated top edge (ruled every 24 px), a type badge (PDF red / image blue / video green / audio amber, white 13 px mono 800); on send `tp-tear-off` and the perforated stub stays; "Bugün gönderilenler" (2.5 Bag list) as ruled rows with a red hand-drawn tick, name and time.
+- **Send as built (2.5v, 2026-11-01):** the secondary actions are tiles (icon over label, 76 px, 15 px) so two of them never wrap mid-word at 320 px; a single secondary action is a full-width 48 px row. Status sentence `--tp-font-hand` 700 20 px, blue; opened `--tp-green`; failed `--tp-red`; the hint under it 15 px `--tp-ink-muted`. The data question shows the chosen file as a white sheet (`.k-send-sheet`: spiral holes on top, rules every 24 px, rotated −0.6°) with the type badge (`.k-badge--pdf|image|video|audio`, extension in Latin upper case — never `tr-TR`, "GIF" not "GİF") and the name in blue handwriting; it enters with `k-sheet-in` (260 ms, off under reduced motion). Bag: heading `bag.title` "Bu derste gönderilenler" (hand 22 px), rows 64 px with a red MarkerLine tick, the name (16 px 700, two lines at most), the badge and a compact "Tekrar aç" (width auto, 15 px); the newest row slides in with `k-sheet-in`. The "Web adresi gönder" button is not shown until 2.7 ships (user 2026-11-01).
 - Feedback (1.11 §5): `ack.ok` → a red tick MarkerLine on the button for 900 ms; error → red line at the bottom for 4 s.
 - **Timer on the phone (D73v, 2026-11-01):** the ring under the board preview is a progress ring; its time uses the same `formatClock` (`m:ss`) as the board, never a zero-padded minute. Timer tiles in Tools: `tools.timerQuick(m)` with the hint `tools.timerHint` "Tahtada geri sayım" (not the repeated word "Sayaç").
 
@@ -188,7 +188,7 @@ Rules:
 `tp-board` full screen, two `tp-board__smudge`s and one faint grey scribble (old writing, 7% opacity), the tray with markers and eraser at the bottom. Handle (48 × 160, 1.12): aluminium `--tp-frame` with a `--tp-frame-edge` border, three dark grooves. Close buttons: 72u round, white, 3u ink border, ink ×.
 
 ### 7.5 Board QR (1.7c)
-Left column at 120u/110u, width 660u: `pairing.qrKicker` "Sınıf tahtası" (30u, 600, muted); title "Telefonla **bağlan**" (92u, 800, highlight on the second word, delay 800 ms); hint `pairing.qrHint` (38u); a countdown row `pairing.qrNext` "Yeni kod" (26u muted) + `m:ss` until the next refresh (60u mono 800). A blue hand-drawn arrow (MarkerLine 6u, delay 1.1 s) from the text to the code. The code: a white sheet (440u × 480u, `tp-sheet`, rotated −2°, `tp-magnet-in`) with a red and a blue magnet on its top edge (`tp-magnet-snap`, second +100 ms), the QR at 340u and under it `pairing.qrCaption` "Telefonla okut" (22u 800). Bottom left `SchoolMark` 84u + school name (26u 800); bottom right Credit `width` 220u. Doodles: star (820u, 110u), sun (120u, 640u), wave (720u, 640u). Close button in manual mode at top right.
+Left column at 120u/110u, width 660u: `pairing.qrKicker` "Sınıf tahtası" (30u, 600, muted); title "Telefonla **bağlan**" (92u, 800, highlight on the second word, delay 800 ms); hint `pairing.qrHint` (38u); a countdown row `pairing.qrNext` "Yeni kod" (26u muted) + `m:ss` until the next refresh (60u mono 800). A blue hand-drawn arrow (MarkerLine 6u, delay 1.1 s) from the text to the code. The code: a white sheet (440u × 480u, `tp-sheet`, rotated −2°, `tp-magnet-in`) with a red and a blue magnet on its top edge (`tp-magnet-snap`, second +100 ms), the QR at 340u and under it `pairing.qrCaption` "Telefonla okut" (22u 800). Bottom left `SchoolMark` 84u + school name (26u 800); bottom right Credit signature 34u. Doodles: star (820u, 110u), sun (120u, 640u), wave (720u, 640u). Close button in manual mode at top right.
 
 ### 7.6 Board Yoklama (1.8e)
 Heading `approval.heading` "Yoklama" (64u 800) at 140u/70u with a red MarkerLine underline. A ruled index card (1120u × 580u at 240u/200u, white, ruled every 56u from 150u, red line at 120u, `tp-sheet`, rotated 0.6°, `tp-magnet-in`) held by a green magnet at the top centre. Inside (padding 44u 64u): `approval.kicker` "YENİ TELEFON" (22u 800, letter-spacing .14em, `#A3241F`); the phone name (80u 800, one line, ellipsis); `approval.hint` "Bu telefon tahtayı yönetmek istiyor. Senin telefonunsa onayla." (32u muted); at the bottom a grid `1.6fr 1fr`, gap 30u: `approval.accept` "Onayla" — 132u high, yellow, 3u ink border, `6u 6u 0` ink shadow, 46u 800, an ink tick icon; `approval.reject` "Reddet" — `tp-btn--danger` look, 132u, 40u 800, red ×. No countdown.
