@@ -2497,11 +2497,12 @@ These rules apply to every card and are not repeated in the cards; if a card's o
 - **Acceptance:** sahne tests, tsc, full gate. `[~] visual check pending (Claude)` is not needed (nothing visible changes); write `Visual: none` in the log.
 - **Evidence:** 2026-11-01 D60: red/green delayed playback checks (stale abort/pause and stale error ignored; active cases retained), 44 Sahne tests, TypeScript and full Go-race gate all passed (`Hepsi geçti.`). Visual: none.
 
-### Audit 2026-10-31-20 — D61: the self-test reports "no answer from the stage" when the files were never prepared
+### Audit 2026-10-31-20 — D61: the self-test reports "no answer from the stage" when the files were never prepared [x]
 - **Why:** In `runWithForce` the `stage` detail stays `no answer from the stage` when the vault or the Office PDF failed and the files were never written, or when `sendStage` itself failed. A remote reader then looks for a stage problem although the cause is the vault or Office (already reported as their own checks).
 - **Files (only these):** `internal/board/selftest.go`, `internal/board/selftest_test.go`.
 - **Technique — apply literally:** after the preparation loop, `if !prepared { stageDetail = "test files not prepared" }`. When `r.sendStage(...)` returns an error, set `stageDetail = "stage not connected"`. The success detail and the timeout detail (`no answer from the stage`) stay as they are; vault cleanup stays unconditional.
 - **Acceptance:** `selftest_test.go`: a failing `convert` (no PDF) → `stage` failed with detail `test files not prepared` and `sendStage` never called; a `sendStage` returning an error → detail `stage not connected`; existing stage tests unchanged. `go test -race ./internal/board/`, Linux vet, full gate.
+- **Evidence:** 2026-11-01 D61: red/green tests for unprepared files and stage send failure; stage success and timeout regressions, board Go race, Linux vet and full gate all passed (`Hepsi geçti.`); vault cleanup remained unconditional.
 
 ### Audit 2026-10-31-22 — D63: a failed self-test marker write waits for the next request (P-21 root cause) [x]
 - **Why (P-21, P-22 finding 1, verified by Claude):** On Windows `os.Rename` onto a file fails with "access denied" while another handle reads that file (scratch check: 663 of 2000 renames failed while a loop read the target). `TestSelftestRequestArrivingDuringRunIsQueued` polls `selftest-request.json` every 5 ms while the coordinator renames its new marker over it; when the rename loses, `selftestCoordinator.run` logs (with `log=nil`: nothing) and `continue`s to wait for a new `wake`, which the test never sends. A longer deadline (B1) cannot help. On the board (Linux) the next poll re-sends the request, but a transient write error should not need one.

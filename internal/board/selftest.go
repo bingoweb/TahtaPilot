@@ -228,6 +228,9 @@ func (r *selftestRunner) runWithForce(ctx context.Context, force bool) (bool, er
 			break
 		}
 	}
+	if !prepared {
+		stageDetail = "test files not prepared"
+	}
 	if prepared && r.sendStage != nil && r.stageResult != nil {
 		// Discard any response to a prior timed-out self-test before sending a new request.
 		select {
@@ -258,6 +261,8 @@ func (r *selftestRunner) runWithForce(ctx context.Context, force bool) (bool, er
 			case <-timer.C:
 			}
 			timer.Stop()
+		} else {
+			stageDetail = "stage not connected"
 		}
 	}
 	for _, file := range stageFiles {

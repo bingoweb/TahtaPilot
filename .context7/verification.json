@@ -1,15 +1,15 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-11-01T07:24:14Z",
-  "scope": "D60: React effect cleanup ignores rejected play promises after media switches or unmount",
+  "verifiedAtUtc": "2026-11-01T07:34:37Z",
+  "scope": "D61: self-test stage reports unprepared files and failed stage send without changing vault cleanup",
   "libraries": [
     {
-      "libraryId": "/reactjs/react.dev",
-      "verified": "2026-11-01 D60: Context7 verified React Effect cleanup on dependency changes or unmount and a closure flag ignoring outdated async responses; sources: https://github.com/reactjs/react.dev/blob/main/src/content/learn/synchronizing-with-effects.md and https://github.com/reactjs/react.dev/blob/main/src/content/reference/react/useEffect.md"
+      "libraryId": "/golang/go",
+      "verified": "2026-11-01 D61: Context7 verified Go os.Remove file cleanup and os.Stat missing-path error behavior; sources: https://github.com/golang/go/blob/master/src/os/file_windows.go and https://github.com/golang/go/blob/master/api/except.txt"
     }
   ],
   "vendorSources": [
-    "2026-11-01 D60: React effect cleanup ignores stale async results https://github.com/reactjs/react.dev/blob/main/src/content/learn/synchronizing-with-effects.md",
-    "2026-11-01 D60: React useEffect cleanup on dependency changes https://github.com/reactjs/react.dev/blob/main/src/content/reference/react/useEffect.md"
+    "2026-11-01 D61: Go os.Remove file removal https://github.com/golang/go/blob/master/src/os/file_windows.go",
+    "2026-11-01 D61: Go os.Stat status for cleanup verification https://github.com/golang/go/blob/master/api/except.txt"
   ]
 }

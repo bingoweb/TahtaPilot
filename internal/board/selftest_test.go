@@ -141,6 +141,54 @@ func TestSelftestStageTimeoutFailsAndCleansVault(t *testing.T) {
 	}
 }
 
+func TestSelftestStageUnpreparedFiles(t *testing.T) {
+	r, reports := selftestFixture(t)
+	r.convert = func(context.Context, string, string) (int, error) {
+		return 0, errors.New("conversion failed")
+	}
+	called := false
+	r.sendStage = func(Frame) error {
+		called = true
+		return nil
+	}
+	if ran, err := r.run(context.Background()); err != nil || !ran {
+		t.Fatalf("self-test run: ran=%t err=%v", ran, err)
+	}
+	check := (*reports)[0].Checks[7]
+	if check.Name != "stage" || check.State != "failed" || check.Detail != "test files not prepared" {
+		t.Fatalf("unprepared stage detail: %+v", check)
+	}
+	if called {
+		t.Fatal("stage request sent despite failed preparation")
+	}
+}
+
+func TestSelftestStageSendError(t *testing.T) {
+	r, reports := selftestFixture(t)
+	called := false
+	r.sendStage = func(frame Frame) error {
+		called = true
+		if frame.T != "selftest-stage" {
+			t.Fatalf("wrong frame: %+v", frame)
+		}
+		return errors.New("stage disconnected")
+	}
+	if ran, err := r.run(context.Background()); err != nil || !ran || !called {
+		t.Fatalf("self-test run: ran=%t err=%v stage called=%t", ran, err, called)
+	}
+	check := (*reports)[0].Checks[7]
+	if check.Name != "stage" || check.State != "failed" || check.Detail != "stage not connected" {
+		t.Fatalf("disconnected stage detail: %+v", check)
+	}
+	for _, name := range []string{
+		"selftestpdf00000000000.pdf", "selftestvideo000000000.mp4", "selftestaudio000000000.mp3",
+	} {
+		if _, err := os.Stat(filepath.Join(r.vaultDir, name)); !os.IsNotExist(err) {
+			t.Fatalf("stage send error kept file %s: %v", name, err)
+		}
+	}
+}
+
 func TestSelftestRunsOncePerVersion(t *testing.T) {
 	r, reports := selftestFixture(t)
 	ran, err := r.run(context.Background())

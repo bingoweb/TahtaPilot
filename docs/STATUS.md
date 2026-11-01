@@ -113,7 +113,7 @@
 - [x] **D64** — Release: only product paths publish, history excludes note-less releases, and LATEST uses TRT. Red/green page test, Go race, eight-path Bash scope check, shell syntax and full gate passed. **[~] Live release/page check pending (Claude).**
 - [x] **D65** — Gate: full checks run Go race tests like CI; fast checks retain plain Go tests. Red/green assertion, fast and full gates passed.
 - [x] **D60** — Stage: a stale play rejection no longer pauses or breaks the next file. Red/green delayed rejection checks, Sahne tests, typecheck and full gate passed.
-- [ ] **D61** — Board: the stage self-test detail names unprepared files and a missing stage.
+- [x] **D61** — Board: stage self-test distinguishes unprepared files from failed stage connection. Red/green cases, board race, Linux vet and full gate passed.
 - [ ] **D66** — Server: Turkish `.txt` files are no longer refused when byte 512 cuts a character.
 - [ ] **D67** — Board: a cleanup error after conversion no longer leaves the file "being prepared".
 - [ ] **D68** — Server: a phone paired with two boards connects to the board whose code it scanned last.
@@ -214,6 +214,15 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-11-01 — D61: distinguish unprepared self-test files and stage disconnects
+- Red/green `TestSelftestStageUnpreparedFiles` and `TestSelftestStageSendError`: both reported `no answer from the stage` before the fix; now report the prescribed distinct details.
+- Preparation failure never sends to stage; send failure removes three temporary vault files; existing success and timeout tests remain green.
+- Board `go test -race -count=1 ./internal/board/` and Linux `go vet ./internal/board/` passed; full gate Go race 73.8 s, final `Hepsi geçti.`
+- Self-review cosmetics: no UI or design modifications; Visual: none.
+- Self-review usability: remote diagnostics identify actual preparation or stage connection failures rather than an incorrect timeout.
+- Self-review Turkish: no product-facing strings were changed.
+- Self-review correctness/security: stage success, timeout, response validation, sending conditions and unconditional vault cleanup preserved.
 
 ### 2026-11-01 — D60: ignore stale media playback rejection
 - Red/green delayed-play checks: stale AbortError no longer dispatches pause; stale decode failure no longer sets error; both active-error behaviors preserved (4 scenarios).
