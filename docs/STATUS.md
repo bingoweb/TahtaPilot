@@ -146,6 +146,9 @@
 - [x] **D79** — Tools tab: attention switch with visible state, one timer row, accessible tab bar.
 - [x] **D82v** — (Claude) Phone looks of D77–D79: address field, sending sheet, recent sheets, attention switch, minute row (audit 2026-11-01-10).
 - [x] **D80** — Board QR: a shrinking line replaces the "Yeni kod" countdown. **[~] Visual check pending (Claude).**
+- [ ] **D88** — Release notes start with the one file to install on the board; the page links straight to that board package (user, 2026-11-01). Needed before the 2 Nov installation.
+- [?] **D89** — VPS updater takes the server and web files from the new public repository bingoweb/tahtapilot-sunucu; CI publishes them there first (transition). Waiting for User queue "D89 setup" (after the field test).
+- [?] **D90** — The board release carries only the deb and its two signature files. Waiting for User queue "D89 VPS".
 - [ ] **D81** — Pairing name screen: two one-touch name suggestions and an example in the field.
 - [C] **D82w** — (Claude) Cosmetic audit look pass on the board and pairing screens, after D80 and D81.
 - [x] **1.31** — Lab server: token-protected developer API, lab commands on the signed poll, results, full and live shots (4 MiB route only), lab intent acks, 24 h / 30 day retention. Implemented by Claude at the user's request (P-29). Race, Linux vet and full gate passed. **[~] Live use needs TP_LAB_TOKEN on the VPS (User queue).**
@@ -163,6 +166,9 @@
 - ⛔ **Kapı 1** — first school delivery (connection + content sending); the next phase does not start without the user's approval.
 
 ## Kullanıcı kuyruğu (ajan yapamaz; ajan hazırlar ve hatırlatır)
+
+- [ ] **D89 setup** — After the 2 Nov field test, with the user's go-ahead for that action: Claude creates the public repository bingoweb/tahtapilot-sunucu (one-line Turkish README), and the user (or Claude in the browser with the go-ahead) gives the TP_RELEASES_TOKEN token write access to it. Then D89 becomes `[ ]`.
+- [ ] **D89 VPS** — After D89's release: with the user's go-ahead, Claude rebuilds tahtapilot-server-update from that commit, reinstalls it on the VPS as in infra/vps/README.md, runs one round and checks /healthz. Then D90 becomes `[ ]`.
 
 - [~] **2.8–2.10 field** — On a physical Android phone and an iPhone: send a PDF while switching to WhatsApp and back (it must finish by itself), select 5 photos at once, copy a photo in WhatsApp (iPhone) and a link (both) and use "Kopyaladığını gönder"; confirm everything opens on the physical ETAP 23 board without any setting or question.
 - [ ] **1.31 lab token** — After the first release containing 1.31: Claude creates the lab token (stored only in %USERPROFILE%\.tahtapilot\lab-token.txt) and, with the user's go-ahead for that action, writes TP_LAB_TOKEN into the VPS server environment and restarts the server. After 1.33 ships, Claude runs tp-lab smoke/handle/content on the classroom board and writes the result here.
@@ -264,6 +270,11 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-11-01 — One board file on the release page (Claude)
+- User: the release shows several files and it is unclear what goes where; wants one all-in-one deb. Finding: the board deb is already all-in-one (shell, daemon, updater, system update, self-test files; Pardus-repo dependencies). The other assets are the VPS server binary, the web bundle and the signed manifest pair; the second deb was the old field app v0.0.2-saha.
+- User decisions: make the page unmistakable today without touching the update pipeline (D88); after the field test move the server files to a new public repository bingoweb/tahtapilot-sunucu (D89 transition, D90 removal); keep the name tahtapilot_<v>_amd64.deb; no board is installed yet, so no migration step.
+- Claude (user-approved) deleted every public release and tag except the newest five, v0.151–v0.155 (69, incl. v0.0.2-saha); version selection and the page read only the remaining ones. One-time clean-up: there is no automatic pruning. Claude rewrote the release-page "Kurulum" section and added the D88 header to the v0.154 and v0.155 notes by hand.
 
 ### 2026-11-01 — D80
 - QR countdown and unused label removed; inviteLife provides a clamped 1-to-0 share for the original 55-second interval, and QrCard exposes --tp-life under the caption.

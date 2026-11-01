@@ -2529,6 +2529,80 @@ These rules apply to every card and are not repeated in the cards; if a card's o
   8. **Looks of D80–D81:** `s-qr__life` (item 4) and `k-suggest__chip` (`tp-chip` look, 44 px high).
 - **Acceptance:** screenshots at 320/390 px (phone) and 1600 × 900, 1920 × 1080 (board), reduced motion checked; full gate `Hepsi geçti.`.
 
+### Release 2026-11-01 — D88: every release page names the one file to install on the board
+- **Why:** The user (2026-11-01, before the first classroom installation on 2 Nov): "release'de birden çok deb gördüm, neyi kuracağım, neyi nereye kuracağım hiç belli değil … hepsi bir arada tek bir deb". The board package is already all-in-one (shell, daemon, updater, system-update units, self-test files; dependencies from the Pardus repositories). What confuses is the release page: it also lists the VPS server binary, the web bundle and the two signature files, and nothing says which one goes on the board. **Decision (user, 2026-11-01):** today only make the page unmistakable and keep the update pipeline untouched; the server files move to their own repository after the field test (D89/D90); the file name stays `tahtapilot_<version>_amd64.deb`; old releases except the newest five were deleted by Claude.
+- **Read:** `.github/workflows/ci.yml` steps "Write release notes" and "Publish signed release", `cmd/tp-release/page.go` (`renderReleasePage`, `pageHistory`), `cmd/tp-release/page_test.go` (`TestPageLatest`, `TestPageHistoryFromReleases`), `docs/release-page/README.md` (`## Kurulum`, already rewritten by Claude).
+- **Files (only these):** `.github/workflows/ci.yml` (the "Write release notes" step only), `cmd/tp-release/page.go`, `cmd/tp-release/page_test.go`.
+- **Technique — apply literally:**
+  1. `ci.yml`, step "Write release notes": add `TP_VERSION: ${{ steps.version.outputs.value }}` to its `env:` (next to `RANGE`). Inside the `{ … } > dist/packages/release-notes.md` group, **before** the `while IFS= read -r revision` loop, print exactly these lines (a blank line where shown):
+     ```bash
+            printf '**Tahtaya kuracağın dosya:** `tahtapilot_%s_amd64.deb`\n\n' "$TP_VERSION"
+            printf '%s\n\n' 'Tahtada yalnızca bu dosyayı indirip çift tıklaman yeterli; uygulama, arka plan hizmeti ve otomatik güncelleme bu tek pakette. Aşağıdaki öteki dosyalar sunucunun ve güncellemenin kendi dosyaları, onları indirmen gerekmiyor.'
+            printf '%s\n\n' '**Bu sürümde:**'
+     ```
+     Nothing else in the step changes: the bullets keep the `- ` prefix (the page history reads only `- ` lines, so the new lines never reach the history table), the empty-note fallback and `Kaynak:` stay.
+  2. `page.go`, `renderReleasePage`: the latest line becomes
+     ```go
+     latestHTML := fmt.Sprintf(
+         `<p align="center"><b>Son sürüm: %s (%s)</b> · %s · <a href="../../releases/download/v%s/tahtapilot_%s_amd64.deb">Tahta paketini indir</a></p>`,
+         latest, version.Codename(latest), turkishDate, latest, latest,
+     )
+     ```
+     (a direct link to the board package of exactly that version; it stays valid after a newer release).
+- **Don't:** rename or drop any release file, touch the manifest, signing, upload list, mirror, updater or version selection; add a release-page marker; change `docs/release-page/README.md` (Claude owns that text); add lines starting with `- ` to the notes header.
+- **Release note:** none (`Küçük düzeltmeler ve iyileştirmeler.`). D64: this commit makes no release; the next product release carries the new header.
+- **Acceptance:** `TestPageLatest` expects `<p align="center"><b>Son sürüm: 0.023 (Melinda)</b> · 2 Kasım 2026 · <a href="../../releases/download/v0.023/tahtapilot_0.023_amd64.deb">Tahta paketini indir</a></p>`; new `TestPageHistoryIgnoresInstallHeader`: a release body that starts with the three header lines of item 1 followed by `- Yeni not.` yields exactly one history bullet `Yeni not.`, and a body with the header plus only `- Küçük düzeltmeler ve iyileştirmeler.` is skipped. Run the notes group locally in Git Bash with `TP_VERSION=0.155` and a one-commit `RANGE`, and quote the first three output lines in the log. `go test ./cmd/tp-release/`, full gate `Hepsi geçti.`. After the next product release Claude checks the release body and the page link (`[~] live check pending (Claude)`).
+
+### Release 2026-11-01 — D89: the VPS server takes its files from its own repository (transition)
+- **Why:** Second half of the user's decision (2026-11-01): the release page of `bingoweb/tahtapilot-releases` must carry only the board package and its signature files. The user chose a separate public repository `bingoweb/tahtapilot-sunucu` for the server binary and the web bundle. This card makes the VPS updater read them there while the board release still carries them too, so the updater installed by hand on the VPS (`infra/vps/README.md`, `/usr/local/bin/tahtapilot-server-update`, it never updates itself) keeps working until Claude reinstalls it. D90 then removes them from the board release.
+- **Starts only when** STATUS → Kullanıcı kuyruğu "D89 setup" is `[x]` (the repository exists and `TP_RELEASES_TOKEN` can write to it); until then the queue line stays `[?]`.
+- **Read:** `cmd/tahtapilot-server-update/main.go`, `internal/update/manifest.go` (`DefaultRepo`, `repoPattern`, `SourceURLs`), `internal/update/server.go` (`downloadAsset`, `Round`), `internal/update/server_test.go`, `.github/workflows/ci.yml` step "Publish signed release", `infra/vps/README.md`.
+- **Files (only these):** `internal/update/manifest.go`, `internal/update/manifest_test.go`, `cmd/tahtapilot-server-update/main.go`, `.github/workflows/ci.yml` (step "Publish signed release" only), `infra/vps/README.md`.
+- **Decisions (literal):**
+  1. `manifest.go`: new constant `DefaultServerAssetRepo = "bingoweb/tahtapilot-sunucu"` next to `DefaultRepo`, and `func ServerAssetBase(repo string) (string, error)`: `repo` must match `repoPattern` (else error `invalid TP_SERVER_ASSET_REPO`); returns `"https://github.com/" + repo + "/releases/download"`.
+  2. `main.go`: read `TP_SERVER_ASSET_REPO` (trimmed; empty → `update.DefaultServerAssetRepo`), call `ServerAssetBase`; on error log `update source configuration` and exit 1 as today; set `sources[0].PackageBase` to the result (`TagDir` stays `true`, so files come from `…/tahtapilot-sunucu/releases/download/v<version>/`). The manifest and its signature are still read from `bingoweb/tahtapilot-releases` latest; the SHA-256 and size checks in `downloadAsset` stay the only trust check.
+  3. `ci.yml`, "Publish signed release": **before** the board release loop, publish the server release, with the same three-attempt pattern:
+     ```bash
+          for attempt in 1 2 3; do
+            if gh release create "v$TP_VERSION" \
+              --repo bingoweb/tahtapilot-sunucu --latest \
+              --title "Sunucu $TP_VERSION" \
+              --notes "TahtaPilot $TP_VERSION sunucu dosyaları." \
+              "dist/packages/tahtapilot-server_${TP_VERSION}_linux_amd64" \
+              "dist/packages/tahtapilot-web_${TP_VERSION}.tar.gz"; then
+              break
+            fi
+            sleep 20
+            if gh release view "v$TP_VERSION" --repo bingoweb/tahtapilot-sunucu; then
+              gh release upload "v$TP_VERSION" \
+                "dist/packages/tahtapilot-server_${TP_VERSION}_linux_amd64" \
+                "dist/packages/tahtapilot-web_${TP_VERSION}.tar.gz" \
+                --repo bingoweb/tahtapilot-sunucu --clobber
+              break
+            fi
+            if [[ "$attempt" -eq 3 ]]; then
+              exit 1
+            fi
+          done
+     ```
+     The server files must exist before the board release is published, because publishing the board release wakes the VPS updater. The board release loop stays unchanged in this card (it still uploads all five files).
+  4. `infra/vps/README.md`: in the updater section add one Turkish sentence: `Güncelleme aracı imzalı listeyi tahtapilot-releases deposundan, sunucu ve web dosyalarını tahtapilot-sunucu deposundan alır; başka bir depo için TP_SERVER_ASSET_REPO ortam değişkeni kullanılır.`
+- **Don't:** change the manifest schema, the signature, the board updater, the server's board mirror, `tp-release`, version selection or the release page; remove files from the board release (D90); store a token anywhere.
+- **Release note:** none (`Küçük düzeltmeler ve iyileştirmeler.`).
+- **Acceptance:** `manifest_test.go`: `TestServerAssetBase` (default repo → `https://github.com/bingoweb/tahtapilot-sunucu/releases/download`; `bad repo` and `a/b/c` rejected). `go test -race ./internal/update/`, Linux vet, full gate `Hepsi geçti.`. CI of the pushed commit green, and `gh release view v<that version> -R bingoweb/tahtapilot-sunucu` lists both server files (quote the asset names in the log). Then `[~] VPS updater reinstall pending (Claude, User queue "D89 VPS")`.
+
+### Release 2026-11-01 — D90: the board release carries only the board package
+- **Why:** Finishes D89 (user decision 2026-11-01): once the VPS updater reads from `bingoweb/tahtapilot-sunucu`, the board release keeps only `tahtapilot_<version>_amd64.deb`, `manifest.json` and `manifest.json.sig`.
+- **Starts only when** User queue "D89 VPS" is `[x]` (Claude reinstalled the updater from D89's commit and saw one successful round).
+- **Read:** `.github/workflows/ci.yml` steps "Write release notes" and "Publish signed release".
+- **Files (only these):** `.github/workflows/ci.yml`.
+- **Decisions (literal):**
+  1. In the board release loop (`--repo bingoweb/tahtapilot-releases`) delete the two lines naming `tahtapilot-server_…` and `tahtapilot-web_…` from both `gh release create` and `gh release upload`. Everything else stays.
+  2. Notes header (D88 item 1): the second line becomes `'Tahtada yalnızca bu dosyayı indirip çift tıklaman yeterli; uygulama, arka plan hizmeti ve otomatik güncelleme bu tek pakette. Yanındaki iki küçük imza dosyası otomatik güncellemenin kendi dosyaları, onları indirmen gerekmiyor.'`
+- **Don't:** touch the server release loop, signing (`tp-release sign` still signs all three files), the manifest or the updaters.
+- **Release note:** none (`Küçük düzeltmeler ve iyileştirmeler.`).
+- **Acceptance:** full gate `Hepsi geçti.`; CI green; after the next product release `gh release view -R bingoweb/tahtapilot-releases --json assets` lists exactly the deb, `manifest.json`, `manifest.json.sig` (quote in the log) and the VPS reaches the same version (`/healthz`). `[~] live check pending (Claude)`.
+
 ### Audit 2026-11-01-10 — D87: the lab state is the whole board state; finished waiters are released
 - **Why:** (1) `GET /v1/lab/boards/{board}/state` returns the newest `state` envelope, but the board sends a `snapshot` only on connect or `sync` and `patch` envelopes for every change (PROTOCOL §2.3). After the first change the route returns a patch without `scene`, so 1.34's `until`/`expect` and 1.35's state panel cannot work. (2) `labWaiterHub.wait(id)` keeps a channel for every polled id that never finishes afterwards (already done, unknown, or a wait that timed out on a finished command); the map grows with every lab command and is never emptied.
 - **Read:** `internal/server/lab.go`, `internal/server/lab_api.go`, `internal/server/lab_test.go`, `internal/server/lab_api_test.go`, `internal/protocol/protocol.go` (`PatchOp`, `Envelope.Rev`, `Snapshot`), `internal/server/controller.go:354` (sync envelope), PROTOCOL §2.3–2.4.
