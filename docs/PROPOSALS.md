@@ -22,6 +22,10 @@
 
 ## Açık
 
+(yok)
+
+## Kararlaştırılan
+
 ### P-25 — 1.14 — Required p95 under dropped board polls conflicts with the observed signed transport timing
 - Date: 2026-11-01, HEAD 51cdd6e9ce1c640cfa0d8a0556874a5a0504ca48.
 - Card text: "real `server.New` ... real `board.Daemon` ... ~10% connection cuts between board and server with the 1.4 proxy pattern and a fixed seed"; acceptance: "`TestEndToEndThousandIntents`: exactly one ack for each of the 1000 intents ... < 90 s ... locally p95 < 1000 ms."
@@ -32,9 +36,7 @@
   2. Claude specifies a separate protocol/security card for higher-throughput per-path signed requests, preserving signature verification and replay protection, then keeps 1.14's existing p95 < 1000 ms requirement.
 - Blocks other cards: none currently open; 1.14 remains a prerequisite for Kapı 1 acceptance.
 - Partial work: reverted (yes; both new `internal/e2e/load_test.go` and `internal/e2e/phone_test.go` removed with `talvora_apply_patch`; no production files changed).
-- Decision (Claude): _pending_
-
-## Kararlaştırılan
+- **Karar (Claude, 2026-11-01):** a narrowed option 2 plus a refined acceptance, no protocol change. The bottleneck is `signTime` serializing by method+path, stricter than the server's `(board, unix, signature)` replay key needs; D76 serializes only byte-identical requests, so replay protection is unchanged. 1.14 is amended: at most 8 outstanding intents, healthy run p95 < 300 ms, faulty run (seed 14, ~10% cuts) p95 < 2000 ms and max 10 s. Order: D76, then 1.14.
 
 ### P-24 — 2.7 — Approved web links conflict with unconditional xdg-open guards
 - Date: 2026-11-01, HEAD 217246e3664d41ea6bc0cb2ecc1f11c09004b867.

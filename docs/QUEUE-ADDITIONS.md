@@ -4,6 +4,9 @@
 
 ## Bekleyen
 
+- **2026-11-01 — P-25 answered.** Insert this line into "Ajan kuyruğu" directly before the `1.14` line:
+  - `- [ ] **D76** — Back-to-back board requests no longer wait for the next second: sign-time serialization keyed by the exact signed content (P-25).`
+  And append to the existing `1.14` line, after "End-to-end and load test.": ` Amended 2026-11-01 (P-25): after D76, two runs, healthy p95 < 300 ms, faulty p95 < 2000 ms.`
 - **2026-11-01 — Effortless phone sending (user decision: no setup asked of the teacher, stay in the browser).** Insert these lines into "Ajan kuyruğu" in this order, directly after the `1.14` line and before the `Kapı 1` line:
   - `- [ ] **2.8** — Sending never asks the teacher to try again: automatic retries, screen kept awake, data question above 50 MiB.`
   - `- [ ] **2.9** — Several files in one go: picker and Android Paylaş take up to 10 files, sent in order, board ends on the first, phone moves between them.`
