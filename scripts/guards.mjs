@@ -59,7 +59,14 @@ for (const f of files.filter((f) => f.endsWith('package.json'))) {
 
 // AGENTS.md §6.5: never hand content to the system viewer.
 for (const f of code.filter((f) => f.startsWith('apps/') || f.startsWith('internal/'))) {
-  if (/xdg-open|shell\.open\(|open::that|UseShellExecute/.test(read(f))) fail('§6.5 xdg-open', `${f}: içerik kabukta açılır, sistem görüntüleyicisine devredilmez`)
+  const text = read(f)
+  if (f === 'apps/sahne/src-tauri/src/link.rs') {
+    const literal = 'std::process::Command::new("xdg-open")'
+    if (text.split(literal).length - 1 > 1) fail('§6.5 xdg-open', 'apps/sahne/src-tauri/src/link.rs: tam bir kez Command::new("xdg-open") olmalı')
+    if (/xdg-open|shell\.open\(|open::that|UseShellExecute/.test(text.replaceAll('std::process::Command::new("xdg-open")', ''))) fail('§6.5 xdg-open', `${f}: içerik kabukta açılır, sistem görüntüleyicisine devredilmez`)
+  } else if (/xdg-open|shell\.open\(|open::that|UseShellExecute/.test(text)) {
+    fail('§6.5 xdg-open', `${f}: içerik kabukta açılır, sistem görüntüleyicisine devredilmez`)
+  }
 }
 
 // AGENTS.md §6.6 / docs/PROTOCOL.md: no string commands like "blue:+1".

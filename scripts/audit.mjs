@@ -107,6 +107,7 @@ for (const { file, text } of added) {
     if (rule.startsWith('Sabit renk') && /^(packages\/theme\/themes|packages\/assets\/brand|apps\/kumanda\/public)/.test(file)) continue
     if (rule.includes('dış URL') && !/^(apps\/sahne|packages\/(scenes|assets|core|protocol))\//.test(file)) continue
     if (rule.includes('any yasak') && !/\.(ts|tsx)$/.test(file)) continue
+    if (rule.startsWith('§6.5') && file === 'apps/sahne/src-tauri/src/link.rs' && /std::process::Command::new\("xdg-open"\)/.test(text) && !/shell\.open\(|open::that|UseShellExecute/.test(text)) continue
     F(sev, rule, `${file}: \`${text.trim().slice(0, 140)}\``)
   }
 }

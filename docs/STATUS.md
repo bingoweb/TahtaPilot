@@ -133,7 +133,7 @@
 - [x] **D76v** — (Claude) the phone paper has no red margin line any more (user 2026-11-01); content column 20 px on both sides, pairing steps and the scan picture re-laid; checked at 390 px.
 - [x] **D77v** — (Claude) developer credit is a self-writing "Taylan Soylu" signature instead of the "Geliştiren" label and the big GIF (user 2026-11-01), on the phone and the board QR view; checked at 390 px.
 - [x] **D74** — Phone send preparing, dedup 100%, offline board wait, accessible page/zoom labels and Bag sentAt delivered. Two red/green regressions, 56 phone tests, typecheck and full gate passed. **[~] Visual check pending (Claude).**
-- [ ] **D75** — Gate: allow the approved web-address opener in `link.rs` only (P-24, user-approved protected-file change).
+- [x] **D75** — Gate: one exact approved browser opener in `link.rs` is permitted; other files, duplicate openers and system viewers stay blocked. Three required scratch cases, four audit checks, JS syntax checks and full gate passed.
 - [ ] **2.7** — Web address in the board's browser (after D75; P-24 decided; step 0 re-adds the phone button).
 - [ ] **2.6** — Android share target (after 2.7).
 - [ ] **1.14** — End-to-end and load test.
@@ -233,6 +233,16 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-11-01 — D75: one-path browser exception in protected guards
+- Scratch guard 1: `xdg-open` in `apps/sahne/src/x.ts` was rejected before and after the fix.
+- Scratch guard 2: one `std::process::Command::new("xdg-open")` in `apps/sahne/src-tauri/src/link.rs` was rejected before and allowed after the fix.
+- Scratch guard 3: two such calls in `link.rs` were rejected; another opener alongside the allowed call was also rejected.
+- Audit scratch: the exact link call was allowed, other files, raw `xdg-open` and mixed methods were rejected. No scratch files were committed. Both JS syntax checks and the full gate passed (`Hepsi geçti.`).
+- Self-review cosmetics: no phone, board or theme visuals changed.
+- Self-review usability: the approved opener can be introduced by card 2.7, not by this guard-only card.
+- Self-review Turkish: no new product copy; existing violation text preserved.
+- Self-review correctness/security: one literal is removed only for the `link.rs` guard scan, while duplicate calls and all other viewer hand-offs remain forbidden.
 
 ### 2026-11-01 — D74: accurate send states, accessible controls and Bag time
 - Red/green acceptance: `dedup reports full progress` failed at 0% then passed at 100%; `keeps sentAt when a reopened item gets a new material id` failed before the shared Bag replacement method and then passed.

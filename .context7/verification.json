@@ -1,15 +1,14 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-11-01T11:40:45Z",
-  "scope": "D74: Date.now millisecond send timestamps and tr-TR Date.toLocaleTimeString in the Bag",
+  "verifiedAtUtc": "2026-11-01T11:49:05Z",
+  "scope": "D75: String.replaceAll permits narrowly removing the one approved browser opener literal before running the unchanged viewer guard",
   "libraries": [
     {
       "libraryId": "/mdn/content",
-      "verified": "2026-11-01 D74: Context7 confirmed Date.now returns epoch milliseconds and toLocaleTimeString(locales, options) formats an hour/minute time for the supplied locale. Source: https://github.com/mdn/content/blob/main/files/en-us/web/javascript/reference/global_objects/date/tolocaletimestring/index.md"
+      "verified": "2026-11-01 D75: Context7 confirmed String.prototype.replaceAll with a string search replaces all literal occurrences and leaves the source string unchanged. Source: https://github.com/mdn/content/blob/main/files/en-us/web/javascript/reference/global_objects/string/replaceall/index.md"
     }
   ],
   "vendorSources": [
-    "2026-11-01 D74: MDN Date.now returns milliseconds https://github.com/mdn/content/blob/main/files/en-us/web/javascript/reference/global_objects/date/now/index.md",
-    "2026-11-01 D74: MDN Date.toLocaleTimeString accepts locale and options https://github.com/mdn/content/blob/main/files/en-us/web/javascript/reference/global_objects/date/tolocaletimestring/index.md"
+    "2026-11-01 D75: MDN String.replaceAll returns a new string replacing every occurrence of the supplied literal https://github.com/mdn/content/blob/main/files/en-us/web/javascript/reference/global_objects/string/replaceall/index.md"
   ]
 }

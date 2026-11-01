@@ -2459,7 +2459,7 @@ These rules apply to every card and are not repeated in the cards; if a card's o
 - **Acceptance:** `upload.test.ts` `dedup reports full progress`; `bag.test.ts` `keeps sentAt when a reopened item gets a new material id`; kumanda tests, typecheck, full gate. `[~] visual check pending (Claude)`.
 - **Evidence:** 2026-11-01 D74: both named regressions failed before implementation and passed afterward; 56 kumanda tests, TypeScript and the full gate passed (`Hepsi geçti.`). Plain existing markup and CSS only; visual verification remains [~] for Claude.
 
-### Audit 2026-11-01-02 — D75: the guard allows the approved web-address opener in one file only (P-24)
+### Audit 2026-11-01-02 — D75: the guard allows the approved web-address opener in one file only (P-24) [x]
 - **Why:** P-24. AGENTS.md §6.5 allows a user-approved http/https address to open in the board's browser (card 2.7), but `scripts/guards.mjs` and `scripts/audit.mjs` forbid the word `xdg-open` everywhere. **The user approved this narrow exception on 2026-11-01** (audit question: "Tarayıcıda, dar istisna"), which is the permission §6.15 requires to change these two protected files.
 - **Files (only these):** `scripts/guards.mjs`, `scripts/audit.mjs`.
 - **Technique — apply literally:**
@@ -2467,6 +2467,7 @@ These rules apply to every card and are not repeated in the cards; if a card's o
   2. `audit.mjs`, inside the rule loop: `if (rule.startsWith('§6.5') && file === 'apps/sahne/src-tauri/src/link.rs' && /std::process::Command::new\("xdg-open"\)/.test(text) && !/shell\.open\(|open::that|UseShellExecute/.test(text)) continue`.
 - **Don't:** loosen the rule for any other path, pattern or file type; touch the PDF/image hand-off ban.
 - **Acceptance:** a scratch check (not committed) shows: `xdg-open` in `apps/sahne/src/x.ts` still fails the guard; one `std::process::Command::new("xdg-open")` in `link.rs` passes; two in `link.rs` fail. Write the three results in the log. Full gate.
+- **Evidence:** 2026-11-01 D75: scratch guard tests (not committed) confirmed other file rejected, one exact link.rs call accepted and two rejected; a mixed opener was also rejected. Audit-loop scratch checks confirmed the same single-file exception. Both JS syntax checks and the full gate passed (`Hepsi geçti.`); all other viewer bans stayed unchanged.
 
 ### Audit 2026-11-01-01 — D73v [C]: three visual fixes on the phone (Claude) [x]
 - **Why:** visual audit of 2026-11-01 on the real phone screens (390 px): (1) on the "Tahtadaki kodu okut" screen the yellow ruler crosses the viewfinder corners; (2) on the Live tab the running timer is shown twice — on the board preview as `2:58` and below it in a ring as `02:58` — two formats for one value, and a large empty gap above the buttons; (3) every timer tile in Tools repeats the subtitle "Sayaç" under "1 dk sayaç", which says nothing new.
