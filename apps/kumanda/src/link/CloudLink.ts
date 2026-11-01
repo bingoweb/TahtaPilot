@@ -173,6 +173,7 @@ export class CloudLink implements BoardLink {
         env, createdAt: Date.now(), resolve, reject, settled: false,
         timeout: setTimeout(() => {
           entry.settled = true
+          this.pending.delete(env.id)
           reject(new Error(strings.connection.noAck))
         }, 10000),
       }

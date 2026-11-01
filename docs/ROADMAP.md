@@ -2388,12 +2388,13 @@ These rules apply to every card and are not repeated in the cards; if a card's o
 - **Acceptance:** `qrModel.test.ts`: `approval timeout matches the server pairing lifetime` (`APPROVAL_TIMEOUT_MS === 5 * 60 * 1000`). sahne tsc + tests, full gate.
 - **Evidence:** 2026-10-31 D47: red/green approval timeout test (300000 ms), Sahne 35 tests, TypeScript and full gate `Hepsi geçti.`; Claude visual and real ETAP 23 timeout validation pending [~].
 
-### Audit 2026-10-31-13 — D48: an intent the phone reported as failed still runs later
+### Audit 2026-10-31-13 — D48: an intent the phone reported as failed still runs later [x]
 - **Why:** `CloudLink.send` rejects after 10 s ("no answer") but keeps the entry in `pending`; `resendPending` sends every entry younger than 30 s again after the next `ready`. So the teacher sees the error, taps again — and after the reconnect both copies arrive: two page turns, a second timer start, an attention screen that the teacher already gave up on.
 - **Files (only these):** `apps/kumanda/src/link/CloudLink.ts`, `apps/kumanda/src/link/cloudLink.test.ts`.
 - **Technique — apply literally:** in the 10 s timeout callback of `send`, after `entry.settled = true`, add `this.pending.delete(env.id)`. Nothing else changes; an intent still waiting for its first `ready` inside the 10 s is sent as today.
 - **Release note (Turkish, copy literally into the commit, AGENTS.md §8):** `Sürüm notu: Bağlantı koptuğunda başarısız sayılan bir komut, bağlantı geri gelince artık kendiliğinden çalışmıyor.`
 - **Acceptance:** new test `an intent rejected after 10 s is not sent again after reconnect` (fake timers: send while connecting, advance 10 s → rejected with `noAck`; then `ready` → no `intent` frame is sent). If an existing test expects that resend, change only its expectation to "not sent" and name it in the Log. kumanda tests, full gate.
+- **Evidence:** 2026-11-01 D48: red/green new 10 s noAck-before-ready regression and corrected existing reconnect expectation; 14 CloudLink tests, 36 kumanda tests and full gate passed (`Hepsi geçti.`); visual check pending (Claude).
 
 ### Audit 2026-10-31-13 — D49: a failed package install leaves the board without rollback
 - **Why:** `checkRelease` rolls back only when the health check fails. When `apt-get install <new.deb>` itself fails (a `postinst` error, a broken dependency), the result is just `install-failed`: the package may stay half-configured, the daemon may be stopped, `FailedVersion` is not set, and the same release is tried again every round — while a later `apt-get` can refuse to run at all until `dpkg --configure -a`. An unattended board stays broken.

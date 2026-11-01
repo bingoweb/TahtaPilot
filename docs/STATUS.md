@@ -118,7 +118,7 @@
 - [x] **D67** — Board: cleanup errors do not strand prepared files. Red/green regression, board Go race, Linux vet and full gate passed. **[~] Visual check pending (Claude).**
 - [x] **D68** — Server: a phone paired with two boards connects to the last scanned board. Red/green end-to-end regression, server race and full gate passed. **[~] Visual check pending (Claude).**
 - [x] **D69** — Protocol/server/board/stage: iPhone `.mov` videos are accepted as video. Red/green Go and Rust regressions, contracts, protocol tests, server/board race, cargo check and full gate passed. **[~] Real ETAP field playback pending after 2.5.**
-- [ ] **D48** — Phone: an intent reported as failed is never sent again.
+- [x] **D48** — Phone: an intent reported as failed is never sent again. Red/green timeout and reconnect regression, kumanda tests and full gate passed. **[~] Visual check pending (Claude).**
 - [ ] **D49** — Updater: a failed install that touched the package marks the release failed and rolls back.
 - [ ] **D58** — Updater: TahtaPilot releases install at once again, even during a lesson (user confirmed ADR 0012).
 - [ ] **D57** — Updater: silent, fully automatic Pardus system updates whenever the board is not under phone control; never reboots (ADR 0013).
@@ -216,6 +216,15 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-11-01 — D48: failed phone intents are not replayed after reconnect
+- Red/green `an intent rejected after 10 s is not sent again after reconnect`: an intent queued before first ready rejects with noAck at 10 s and is no longer sent on ready.
+- Existing `rejects with noAck after 10 s but keeps the intent pending` had its resend expectation changed to not sent; all 14 CloudLink and 36 kumanda tests passed.
+- Full gate passed Go race (77.7 s), contracts, TypeScript, Vitest and Rust; final `Hepsi geçti.`
+- Self-review cosmetics: no UI elements or styles changed; [~] visual check pending (Claude).
+- Self-review usability: failed commands no longer cause delayed board actions; a pending command before its first ready still sends within 10 s.
+- Self-review Turkish: no product copy changed; prescribed release note will be copied verbatim in the commit.
+- Self-review correctness/security: only the timeout removes its pending ID; pre-timeout retry, acknowledgment and connection behavior stay unchanged.
 
 ### 2026-11-01 — D69: accept iPhone MOV as video end to end
 - Red/green: `TestSniffMOVHeaders` accepts `ftyp qt  ` and `moov` but rejects PDF; `TestMaterialMOVMediaMapping` returns video/mov; Rust `vault::tests::maps_media` resolves `.mov` to video.

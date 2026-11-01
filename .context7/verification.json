@@ -1,20 +1,20 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-11-01T08:22:00Z",
-  "scope": "D69: MOV file signatures, supported media extensions and stage vault lookup",
+  "verifiedAtUtc": "2026-11-01T08:29:04Z",
+  "scope": "D48: remove timed-out phone intent from pending map to prevent resend after reconnect",
   "libraries": [
     {
-      "libraryId": "/golang/go",
-      "verified": "2026-11-01 D69: Context7 checked bytes.Equal for matching exact file-header bytes; source: https://github.com/golang/go/blob/master/src/encoding/json/decode_test.go"
+      "libraryId": "/mdn/content",
+      "verified": "2026-11-01 D48: Context7 verified JavaScript Map.prototype.delete removes a pending entry by its ID; source: https://github.com/mdn/content/blob/main/files/en-us/web/javascript/reference/global_objects/map/delete/index.md"
     },
     {
-      "libraryId": "/rust-lang/rust",
-      "verified": "2026-11-01 D69: Context7 checked Rust std::fs metadata/file type behavior and symlink_metadata availability; sources: https://github.com/rust-lang/rust/blob/main/library/std/src/fs.rs and https://github.com/rust-lang/rust/blob/main/RELEASES.md"
+      "libraryId": "/vitest-dev/vitest",
+      "verified": "2026-11-01 D48: Context7 verified vi.advanceTimersByTimeAsync with fake timers and attached promise rejection assertion; sources: https://github.com/vitest-dev/vitest/blob/main/docs/api/vi.md and https://github.com/vitest-dev/vitest/blob/main/test/unit/test/handled-unhandled.test.ts"
     }
   ],
   "vendorSources": [
-    "2026-11-01 D69: Go bytes.Equal byte comparisons https://github.com/golang/go/blob/master/src/encoding/json/decode_test.go",
-    "2026-11-01 D69: Rust std::fs metadata behavior https://github.com/rust-lang/rust/blob/main/library/std/src/fs.rs",
-    "2026-11-01 D69: Rust symlink_metadata availability https://github.com/rust-lang/rust/blob/main/RELEASES.md"
+    "2026-11-01 D48: MDN Map.delete https://github.com/mdn/content/blob/main/files/en-us/web/javascript/reference/global_objects/map/delete/index.md",
+    "2026-11-01 D48: Vitest fake timer advancement https://github.com/vitest-dev/vitest/blob/main/docs/api/vi.md",
+    "2026-11-01 D48: Vitest handled promise rejection pattern https://github.com/vitest-dev/vitest/blob/main/test/unit/test/handled-unhandled.test.ts"
   ]
 }

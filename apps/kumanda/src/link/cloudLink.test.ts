@@ -268,18 +268,28 @@ describe('CloudLink', () => {
     await expect(result).rejects.toThrow(strings.connection.noAck)
   })
 
+  it('an intent rejected after 10 s is not sent again after reconnect', async () => {
+    const link = new CloudLink('wss://example.test/ws')
+    const result = link.send('attention.show')
+    const rejected = expect(result).rejects.toThrow(strings.connection.noAck)
+    await vi.advanceTimersByTimeAsync(10000)
+    await rejected
+    const socket = await makeReady()
+    expect(findFrame(socket, 'intent')).toBeUndefined()
+  })
+
   it('rejects with noAck after 10 s but keeps the intent pending', async () => {
     const link = new CloudLink('wss://example.test/ws')
     const first = await makeReady()
     const result = link.send('attention.show')
-    const firstID = (findFrame(first, 'intent')?.env as { id: string }).id
+    expect(findFrame(first, 'intent')).toBeDefined()
     void result.catch(() => {})
     await vi.advanceTimersByTimeAsync(10000)
     await expect(result).rejects.toThrow(strings.connection.noAck)
     first.close()
     await vi.advanceTimersByTimeAsync(1000)
     const second = await makeReady()
-    expect((findFrame(second, 'intent')?.env as { id: string }).id).toBe(firstID)
+    expect(findFrame(second, 'intent')).toBeUndefined()
   })
 
   it('queues an intent before ready and pings every 25 s afterward', async () => {
