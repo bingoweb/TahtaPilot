@@ -1,20 +1,15 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-11-01T08:29:04Z",
-  "scope": "D48: remove timed-out phone intent from pending map to prevent resend after reconnect",
+  "verifiedAtUtc": "2026-11-01T08:37:00Z",
+  "scope": "D49: distinguish untouched from half-installed Debian packages and restore cached release after a touched install",
   "libraries": [
     {
-      "libraryId": "/mdn/content",
-      "verified": "2026-11-01 D48: Context7 verified JavaScript Map.prototype.delete removes a pending entry by its ID; source: https://github.com/mdn/content/blob/main/files/en-us/web/javascript/reference/global_objects/map/delete/index.md"
-    },
-    {
-      "libraryId": "/vitest-dev/vitest",
-      "verified": "2026-11-01 D48: Context7 verified vi.advanceTimersByTimeAsync with fake timers and attached promise rejection assertion; sources: https://github.com/vitest-dev/vitest/blob/main/docs/api/vi.md and https://github.com/vitest-dev/vitest/blob/main/test/unit/test/handled-unhandled.test.ts"
+      "libraryId": "/golang/go",
+      "verified": "2026-11-01 D49: Context7 verified Go errors.Join preserves multiple errors and ignores nil, and os/exec CombinedOutput captures command output; sources: https://github.com/golang/go/blob/master/src/errors/join.go and https://github.com/golang/go/blob/master/src/os/exec/exec.go"
     }
   ],
   "vendorSources": [
-    "2026-11-01 D48: MDN Map.delete https://github.com/mdn/content/blob/main/files/en-us/web/javascript/reference/global_objects/map/delete/index.md",
-    "2026-11-01 D48: Vitest fake timer advancement https://github.com/vitest-dev/vitest/blob/main/docs/api/vi.md",
-    "2026-11-01 D48: Vitest handled promise rejection pattern https://github.com/vitest-dev/vitest/blob/main/test/unit/test/handled-unhandled.test.ts"
+    "2026-11-01 D49: Go errors.Join semantics https://github.com/golang/go/blob/master/src/errors/join.go",
+    "2026-11-01 D49: Go os/exec CombinedOutput semantics https://github.com/golang/go/blob/master/src/os/exec/exec.go"
   ]
 }

@@ -23,6 +23,7 @@ import (
 type fakeRunner struct {
 	calls           []string
 	installed       string
+	statusReply     string
 	serviceActive   bool
 	failInstallOnce bool
 	onInstall       func(string)
@@ -33,7 +34,15 @@ func (r *fakeRunner) Run(_ context.Context, name string, args ...string) (string
 	r.calls = append(r.calls, name+" "+strings.Join(args, " "))
 	switch name {
 	case "dpkg-query":
+		if len(args) == 3 && args[1] == "-f=${db:Status-Abbrev}|${Version}" {
+			if r.statusReply != "" {
+				return r.statusReply, nil
+			}
+			return "ii |" + r.installed, nil
+		}
 		return r.installed, nil
+	case "dpkg":
+		return "", nil
 	case "systemctl":
 		if r.serviceActive {
 			return "active", nil
@@ -399,7 +408,7 @@ func TestUpdaterInstallsAtOnce(t *testing.T) {
 	}
 }
 
-func TestUpdaterKeepsPackageAfterInstallFailure(t *testing.T) {
+func TestUpdaterInstallFailureWithUntouchedPackageRetriesLater(t *testing.T) {
 	f := newUpdateFixture(t)
 	f.runner.failInstallOnce = true
 	if err := f.round(); err == nil {
@@ -407,6 +416,21 @@ func TestUpdaterKeepsPackageAfterInstallFailure(t *testing.T) {
 	}
 	if f.state().LastResult != "install-failed" {
 		t.Fatalf("first result = %q", f.state().LastResult)
+	}
+	if f.state().FailedVersion != "" {
+		t.Fatalf("untouched package marked failed: %+v", f.state())
+	}
+	queried := false
+	for _, call := range f.runner.calls {
+		if call == "dpkg-query -W -f=${db:Status-Abbrev}|${Version} tahtapilot" {
+			queried = true
+		}
+		if strings.HasPrefix(call, "dpkg ") {
+			t.Fatalf("untouched package reconfigured: %q", call)
+		}
+	}
+	if !queried {
+		t.Fatalf("package status not checked: %v", f.runner.calls)
 	}
 	packagePath := filepath.Join(f.updater.CacheDir, "tahtapilot_0.023_amd64.deb")
 	if _, err := os.Stat(packagePath); err != nil {
@@ -420,6 +444,51 @@ func TestUpdaterKeepsPackageAfterInstallFailure(t *testing.T) {
 	}
 	if f.state().LastResult != "installed" || f.packageGets != 1 {
 		t.Fatalf("second result=%q package downloads=%d, want installed and 1", f.state().LastResult, f.packageGets)
+	}
+}
+
+func TestUpdaterInstallFailureWithHalfInstalledPackageRollsBack(t *testing.T) {
+	f := newUpdateFixture(t)
+	f.runner.failInstallOnce = true
+	f.runner.statusReply = "iF |0.023"
+	if err := os.MkdirAll(f.updater.CacheDir, 0700); err != nil {
+		t.Fatal(err)
+	}
+	previous := filepath.Join(f.updater.CacheDir, "tahtapilot_0.022_amd64.deb")
+	if err := os.WriteFile(previous, []byte("previous package"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.round(); err == nil || !strings.Contains(err.Error(), "package install failed") {
+		t.Fatalf("install error not retained: %v", err)
+	}
+	if state := f.state(); state.LastResult != "install-rollback" || state.FailedVersion != "0.023" {
+		t.Fatalf("half-installed package state: %+v", state)
+	}
+	wantRollback := "apt-get -o DPkg::Lock::Timeout=600 -o Acquire::Retries=3 -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold -y --allow-downgrades install " + previous
+	queryAt, configureAt, rollbackAt := -1, -1, -1
+	for i, call := range f.runner.calls {
+		switch call {
+		case "dpkg-query -W -f=${db:Status-Abbrev}|${Version} tahtapilot":
+			queryAt = i
+		case "dpkg --configure -a":
+			configureAt = i
+		case wantRollback:
+			rollbackAt = i
+		}
+	}
+	if queryAt < 0 || configureAt <= queryAt || rollbackAt <= configureAt {
+		t.Fatalf("package repair/rollback order: %v", f.runner.calls)
+	}
+}
+
+func TestExecRunnerRefusesOtherDPKGArguments(t *testing.T) {
+	for _, args := range [][]string{
+		{"--configure"}, {"--configure", "--all"}, {"--configure", "-a", "tahtapilot"},
+		{"-a", "--configure"}, {"--remove", "tahtapilot"},
+	} {
+		if _, err := (ExecRunner{}).Run(context.Background(), "dpkg", args...); err == nil || err.Error() != "unsupported update command" {
+			t.Fatalf("dpkg %v returned %v, want unsupported update command", args, err)
+		}
 	}
 }
 

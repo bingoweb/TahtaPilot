@@ -49,7 +49,11 @@ type Runner interface {
 type ExecRunner struct{}
 
 func (ExecRunner) Run(ctx context.Context, name string, args ...string) (string, error) {
-	if name != "dpkg-query" && name != "apt-get" && name != "systemctl" {
+	if name == "dpkg" {
+		if len(args) != 2 || args[0] != "--configure" || args[1] != "-a" {
+			return "", errors.New("unsupported update command")
+		}
+	} else if name != "dpkg-query" && name != "apt-get" && name != "systemctl" {
 		return "", errors.New("unsupported update command")
 	}
 	cmd := exec.CommandContext(ctx, name, args...)
@@ -315,21 +319,23 @@ func (u *Updater) checkRelease(ctx context.Context, key ed25519.PublicKey, insta
 		installArgs := append([]string{"-o", "DPkg::Lock::Timeout=600", "-o", "Acquire::Retries=3"}, aptConfOptions...)
 		installArgs = append(installArgs, "-y", "install", pkg)
 		if _, err := u.Runner.Run(ctx, "apt-get", installArgs...); err != nil {
-			state.LastResult = "install-failed"
-			return err
+			status, qerr := u.Runner.Run(ctx, "dpkg-query", "-W", "-f=${db:Status-Abbrev}|${Version}", "tahtapilot")
+			if qerr == nil && status == "ii |"+installed {
+				state.LastResult = "install-failed"
+				return err
+			}
+			state.FailedVersion = m.Version
+			state.LastResult = "install-rollback"
+			_, cfgErr := u.Runner.Run(ctx, "dpkg", "--configure", "-a")
+			rbErr := u.rollback(ctx, installed)
+			return errors.Join(err, cfgErr, rbErr)
 		}
 		if err := u.checkHealth(ctx, m.Version, installStart, u.now()); err != nil {
 			state.FailedVersion = m.Version
 			state.LastResult = "rollback"
 			state.DeferredSince = ""
 			_ = os.Remove(pkg)
-			previous := filepath.Join(u.CacheDir, "tahtapilot_"+installed+"_amd64.deb")
-			if _, statErr := os.Stat(previous); statErr != nil {
-				return fmt.Errorf("health check: %w; previous package unavailable: %v", err, statErr)
-			}
-			rollbackArgs := append([]string{"-o", "DPkg::Lock::Timeout=600", "-o", "Acquire::Retries=3"}, aptConfOptions...)
-			rollbackArgs = append(rollbackArgs, "-y", "--allow-downgrades", "install", previous)
-			_, rollbackErr := u.Runner.Run(ctx, "apt-get", rollbackArgs...)
+			rollbackErr := u.rollback(ctx, installed)
 			return errors.Join(fmt.Errorf("health check: %w", err), rollbackErr)
 		}
 		state.InstalledVersion = m.Version
@@ -338,6 +344,17 @@ func (u *Updater) checkRelease(ctx context.Context, key ed25519.PublicKey, insta
 		u.prunePackages()
 		return nil
 	}
+}
+
+func (u *Updater) rollback(ctx context.Context, installed string) error {
+	previous := filepath.Join(u.CacheDir, "tahtapilot_"+installed+"_amd64.deb")
+	if _, statErr := os.Stat(previous); statErr != nil {
+		return fmt.Errorf("previous package unavailable: %w", statErr)
+	}
+	rollbackArgs := append([]string{"-o", "DPkg::Lock::Timeout=600", "-o", "Acquire::Retries=3"}, aptConfOptions...)
+	rollbackArgs = append(rollbackArgs, "-y", "--allow-downgrades", "install", previous)
+	_, rollbackErr := u.Runner.Run(ctx, "apt-get", rollbackArgs...)
+	return rollbackErr
 }
 
 func (u *Updater) cachePrevious(ctx context.Context, key ed25519.PublicKey, installed string) {

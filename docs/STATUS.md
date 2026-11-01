@@ -119,7 +119,7 @@
 - [x] **D68** — Server: a phone paired with two boards connects to the last scanned board. Red/green end-to-end regression, server race and full gate passed. **[~] Visual check pending (Claude).**
 - [x] **D69** — Protocol/server/board/stage: iPhone `.mov` videos are accepted as video. Red/green Go and Rust regressions, contracts, protocol tests, server/board race, cargo check and full gate passed. **[~] Real ETAP field playback pending after 2.5.**
 - [x] **D48** — Phone: an intent reported as failed is never sent again. Red/green timeout and reconnect regression, kumanda tests and full gate passed. **[~] Visual check pending (Claude).**
-- [ ] **D49** — Updater: a failed install that touched the package marks the release failed and rolls back.
+- [x] **D49** — Updater: a failed install that touched the package marks the release failed and rolls back. Red/green fake-runner tests, update race, Linux vet and full gate passed.
 - [ ] **D58** — Updater: TahtaPilot releases install at once again, even during a lesson (user confirmed ADR 0012).
 - [ ] **D57** — Updater: silent, fully automatic Pardus system updates whenever the board is not under phone control; never reboots (ADR 0013).
 - [ ] **D50** — Server: the board online window follows `TP_POLL_HOLD`.
@@ -216,6 +216,15 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-11-01 — D49: recover from half-installed packages
+- Red/green: renamed `TestUpdaterKeepsPackageAfterInstallFailure` to `TestUpdaterInstallFailureWithUntouchedPackageRetriesLater` and added half-installed rollback plus restricted-dpkg tests; package status/query and rollback initially failed, then passed.
+- Fake runner verifies `ii |` old version retries, while `iF |` new version triggers `dpkg --configure -a` then cached `apt-get --allow-downgrades`; unsuccessful release is recorded.
+- Update package Go race and Linux vet passed; full gate Go race (78.3 s), contracts, TypeScript, Vitest and Rust passed, ending `Hepsi geçti.`
+- Self-review cosmetics: no presentation, loading or error screen changed.
+- Self-review usability: untouched install errors retain retry; half-installed failures invoke recovery without teacher action.
+- Self-review Turkish: no UI strings changed; prescribed release note will be copied verbatim in the commit.
+- Self-review correctness/security: only `dpkg --configure -a` is permitted; cached previous package, existing apt flags and health-check rollback are retained. No physical ETAP install was run.
 
 ### 2026-11-01 — D48: failed phone intents are not replayed after reconnect
 - Red/green `an intent rejected after 10 s is not sent again after reconnect`: an intent queued before first ready rejects with noAck at 10 s and is no longer sent on ready.
