@@ -147,6 +147,7 @@
 - [x] **D82v** — (Claude) Phone looks of D77–D79: address field, sending sheet, recent sheets, attention switch, minute row (audit 2026-11-01-10).
 - [x] **D80** — Board QR: a shrinking line replaces the "Yeni kod" countdown. **[~] Visual check pending (Claude).**
 - [ ] **D88** — Release notes start with the one file to install on the board; the page links straight to that board package (user, 2026-11-01). Needed before the 2 Nov installation.
+- [ ] **D91** — Every release deletes the older ones itself: the release list always holds only the newest five (user rule, 2026-11-01).
 - [?] **D89** — VPS updater takes the server and web files from the new public repository bingoweb/tahtapilot-sunucu; CI publishes them there first (transition). Waiting for User queue "D89 setup" (after the field test).
 - [?] **D90** — The board release carries only the deb and its two signature files. Waiting for User queue "D89 VPS".
 - [ ] **D81** — Pairing name screen: two one-touch name suggestions and an example in the field.
@@ -274,7 +275,7 @@
 ### 2026-11-01 — One board file on the release page (Claude)
 - User: the release shows several files and it is unclear what goes where; wants one all-in-one deb. Finding: the board deb is already all-in-one (shell, daemon, updater, system update, self-test files; Pardus-repo dependencies). The other assets are the VPS server binary, the web bundle and the signed manifest pair; the second deb was the old field app v0.0.2-saha.
 - User decisions: make the page unmistakable today without touching the update pipeline (D88); after the field test move the server files to a new public repository bingoweb/tahtapilot-sunucu (D89 transition, D90 removal); keep the name tahtapilot_<v>_amd64.deb; no board is installed yet, so no migration step.
-- Claude (user-approved) deleted every public release and tag except the newest five, v0.151–v0.155 (69, incl. v0.0.2-saha); version selection and the page read only the remaining ones. One-time clean-up: there is no automatic pruning. Claude rewrote the release-page "Kurulum" section and added the D88 header to the v0.154 and v0.155 notes by hand.
+- Claude (user-approved) deleted every public release and tag except the newest five, v0.151–v0.155 (69, incl. v0.0.2-saha); version selection and the page read only the remaining ones. User rule (same day, permanent): the release list always holds only the newest five → D91 (CI deletes older releases after each publish; D89 extends it to the server repository). Claude rewrote the release-page "Kurulum" section and added the D88 header to the v0.154 and v0.155 notes by hand.
 
 ### 2026-11-01 — D80
 - QR countdown and unused label removed; inviteLife provides a clamped 1-to-0 share for the original 55-second interval, and QrCard exposes --tp-life under the caption.

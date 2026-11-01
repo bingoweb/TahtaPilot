@@ -2557,7 +2557,7 @@ These rules apply to every card and are not repeated in the cards; if a card's o
 - **Why:** Second half of the user's decision (2026-11-01): the release page of `bingoweb/tahtapilot-releases` must carry only the board package and its signature files. The user chose a separate public repository `bingoweb/tahtapilot-sunucu` for the server binary and the web bundle. This card makes the VPS updater read them there while the board release still carries them too, so the updater installed by hand on the VPS (`infra/vps/README.md`, `/usr/local/bin/tahtapilot-server-update`, it never updates itself) keeps working until Claude reinstalls it. D90 then removes them from the board release.
 - **Starts only when** STATUS → Kullanıcı kuyruğu "D89 setup" is `[x]` (the repository exists and `TP_RELEASES_TOKEN` can write to it); until then the queue line stays `[?]`.
 - **Read:** `cmd/tahtapilot-server-update/main.go`, `internal/update/manifest.go` (`DefaultRepo`, `repoPattern`, `SourceURLs`), `internal/update/server.go` (`downloadAsset`, `Round`), `internal/update/server_test.go`, `.github/workflows/ci.yml` step "Publish signed release", `infra/vps/README.md`.
-- **Files (only these):** `internal/update/manifest.go`, `internal/update/manifest_test.go`, `cmd/tahtapilot-server-update/main.go`, `.github/workflows/ci.yml` (step "Publish signed release" only), `infra/vps/README.md`.
+- **Files (only these):** `internal/update/manifest.go`, `internal/update/manifest_test.go`, `cmd/tahtapilot-server-update/main.go`, `.github/workflows/ci.yml` (steps "Publish signed release" and "Keep the newest five releases" only), `infra/vps/README.md`.
 - **Decisions (literal):**
   1. `manifest.go`: new constant `DefaultServerAssetRepo = "bingoweb/tahtapilot-sunucu"` next to `DefaultRepo`, and `func ServerAssetBase(repo string) (string, error)`: `repo` must match `repoPattern` (else error `invalid TP_SERVER_ASSET_REPO`); returns `"https://github.com/" + repo + "/releases/download"`.
   2. `main.go`: read `TP_SERVER_ASSET_REPO` (trimmed; empty → `update.DefaultServerAssetRepo`), call `ServerAssetBase`; on error log `update source configuration` and exit 1 as today; set `sources[0].PackageBase` to the result (`TagDir` stays `true`, so files come from `…/tahtapilot-sunucu/releases/download/v<version>/`). The manifest and its signature are still read from `bingoweb/tahtapilot-releases` latest; the SHA-256 and size checks in `downloadAsset` stay the only trust check.
@@ -2587,6 +2587,7 @@ These rules apply to every card and are not repeated in the cards; if a card's o
      ```
      The server files must exist before the board release is published, because publishing the board release wakes the VPS updater. The board release loop stays unchanged in this card (it still uploads all five files).
   4. `infra/vps/README.md`: in the updater section add one Turkish sentence: `Güncelleme aracı imzalı listeyi tahtapilot-releases deposundan, sunucu ve web dosyalarını tahtapilot-sunucu deposundan alır; başka bir depo için TP_SERVER_ASSET_REPO ortam değişkeni kullanılır.`
+  5. `ci.yml`, step "Keep the newest five releases" (D91): the loop line becomes `for repo in bingoweb/tahtapilot-releases bingoweb/tahtapilot-sunucu; do` (the server repository keeps five releases too; user rule 2026-11-01). Nothing else in that step changes.
 - **Don't:** change the manifest schema, the signature, the board updater, the server's board mirror, `tp-release`, version selection or the release page; remove files from the board release (D90); store a token anywhere.
 - **Release note:** none (`Küçük düzeltmeler ve iyileştirmeler.`).
 - **Acceptance:** `manifest_test.go`: `TestServerAssetBase` (default repo → `https://github.com/bingoweb/tahtapilot-sunucu/releases/download`; `bad repo` and `a/b/c` rejected). `go test -race ./internal/update/`, Linux vet, full gate `Hepsi geçti.`. CI of the pushed commit green, and `gh release view v<that version> -R bingoweb/tahtapilot-sunucu` lists both server files (quote the asset names in the log). Then `[~] VPS updater reinstall pending (Claude, User queue "D89 VPS")`.
@@ -2602,6 +2603,38 @@ These rules apply to every card and are not repeated in the cards; if a card's o
 - **Don't:** touch the server release loop, signing (`tp-release sign` still signs all three files), the manifest or the updaters.
 - **Release note:** none (`Küçük düzeltmeler ve iyileştirmeler.`).
 - **Acceptance:** full gate `Hepsi geçti.`; CI green; after the next product release `gh release view -R bingoweb/tahtapilot-releases --json assets` lists exactly the deb, `manifest.json`, `manifest.json.sig` (quote in the log) and the VPS reaches the same version (`/healthz`). `[~] live check pending (Claude)`.
+
+### Release 2026-11-01 — D91: the release list always holds only the newest five releases
+- **Why:** User rule (2026-11-01, permanent): "release'de her zaman sadece 5 sürüm olmalı, release şişmemeli". Claude pruned the list once by hand (v0.151–v0.155 left); from now on every release removes the older ones itself. Nothing needs an old release: boards and the VPS read only `latest`, the board mirror serves only the latest package, rollback uses the board's own cached package, version selection reads the newest tag, and the page history shows at most what is left.
+- **Read:** `.github/workflows/ci.yml` job `release` (steps "Choose next release version" and "Publish signed release") and job `release-page`.
+- **Files (only these):** `.github/workflows/ci.yml`.
+- **Technique — apply literally:**
+  1. In job `release`, directly **after** step "Publish signed release" and before the job ends, add this step (same `if:` and token as the publish step):
+     ```yaml
+      - name: Keep the newest five releases
+        if: steps.credentials.outputs.enabled == 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.TP_RELEASES_TOKEN }}
+        run: |
+          set -uo pipefail
+          for repo in bingoweb/tahtapilot-releases; do
+            tags=$(gh release list --repo "$repo" --limit 100 --json tagName --jq '.[].tagName') || {
+              echo "::warning::release list failed for $repo"
+              continue
+            }
+            old=$(grep -E '^v[0-9]+\.[0-9]{3}$' <<< "$tags" | sort -rV | tail -n +6 || true)
+            while IFS= read -r tag; do
+              [[ -n "$tag" ]] || continue
+              gh release delete "$tag" --repo "$repo" --yes --cleanup-tag || echo "::warning::could not delete $tag in $repo"
+            done <<< "$old"
+          done
+     ```
+     Indentation must match the neighbouring steps of the job. The step never fails the job (a failed delete is only a warning; the next release tries again). Tags that do not match `v<A>.<BBB>` are never touched.
+  2. Nothing else changes: the newest release stays `--latest`, the `release-page` job still runs after `release` and reads what is left.
+- **Don't:** delete before publishing; make the number configurable; touch the private repository's releases, the board/server updaters, the mirror or `tp-release`; add a scheduled workflow.
+- **Release note:** none (`Küçük düzeltmeler ve iyileştirmeler.`). D64: this commit makes no release.
+- **Acceptance:** run the `old=` pipeline locally in Git Bash on the sample list `v0.149 v0.155 v0.150 v0.154 v0.153 v0.152 v0.151 v1.002 saha-x` (one per line) and quote the result in the log: exactly `v0.151`, `v0.150`, `v0.149` (one per line). Full gate `Hepsi geçti.`; CI green. After the next product release Claude checks that `gh release list -R bingoweb/tahtapilot-releases` shows exactly five releases (`[~] live check pending (Claude)`).
 
 ### Audit 2026-11-01-10 — D87: the lab state is the whole board state; finished waiters are released
 - **Why:** (1) `GET /v1/lab/boards/{board}/state` returns the newest `state` envelope, but the board sends a `snapshot` only on connect or `sync` and `patch` envelopes for every change (PROTOCOL §2.3). After the first change the route returns a patch without `scene`, so 1.34's `until`/`expect` and 1.35's state panel cannot work. (2) `labWaiterHub.wait(id)` keeps a channel for every polled id that never finishes afterwards (already done, unknown, or a wait that timed out on a finished command); the map grows with every lab command and is never emptied.
