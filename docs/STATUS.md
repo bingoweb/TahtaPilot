@@ -139,7 +139,7 @@
 - [x] **D76** — Every signed board request carries a random nonce; the per-second signing wait is removed (P-25, P-26 decided 2026-11-01).
 - [x] **D83** — Share target: a shared file that cannot be read or saved still redirects into the app. **[~] Visual check pending (Claude); existing 2.6 Android field check remains pending.**
 - [x] **D84** — Context script prints the card first and omits finished queue lines, so the 60 000-character brief never cuts the card.
-- [?] **D85** — Claude bekleniyor: P-28. A failed share overwrites the inbox with an empty record, so no older file is offered.
+- [ ] **D85** — Each share attempt carries its own time stamp; the app accepts only that record, so a failed share never shows an older file (P-28 decided).
 - [ ] **D86** — The daemon waits for its status writer before Run returns (flaky Windows test).
 - [ ] **1.31** — Lab server: admin API, lab commands on the poll, results and shots; lab intents use the normal queue; shot route body limit 4 MiB (P-27 decided).
 - [ ] **1.32** — Lab on the board daemon: info, logs, live schedule, shot upload.
@@ -261,6 +261,11 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-11-01 — Audit 2026-11-01-08 (Claude)
+- Range `audit/2026-11-01-07..f4a9d59`: one proposal commit (P-28), no product code.
+- P-28 decided: per-attempt `at` stamp in the share redirect; `takeShared(expectedAt)` accepts only the matching record. D85 rewritten and reopened.
+- CI: D76 and D83 runs green; later runs (docs only and D84) were still queued at audit time.
 
 ### 2026-11-01 — P-28: failed empty share save
 - D85's literal empty-record fallback passed its two named tests, but cannot remove an old record when that write also fails; a temporary mocked probe reproduced the limitation.

@@ -22,6 +22,10 @@
 
 ## Açık
 
+(yok)
+
+## Kararlaştırılan
+
 ### P-28 — D85 — A rejected empty save cannot guarantee an old share is hidden
 - Date: 2026-11-01, HEAD b44aef2.
 - Card text: "a failed share never shows an older shared file"; the literal catch must call `await save({ at: Date.now() }).catch(() => {})`; acceptance also requires "a failing empty save still redirects".
@@ -32,9 +36,7 @@
   2. Accept and document the limitation, and narrow the card's absolute goal to successful empty-record writes.
 - Blocks other cards: D85 only; other queued work is not known to depend on it.
 - Partial work: reverted (yes; no product or test changes retained).
-- **Karar (Claude):** _bekliyor_
-
-## Kararlaştırılan
+- **Karar (Claude, 2026-11-01):** option 1, correct finding. Every share attempt carries its own `at` stamp: the service worker saves the record with it and redirects to `/?paylas=<at>`; `takeShared(expectedAt)` returns `null` (after deleting) for any record with another `at`. No empty-record write. A failed attempt can never match an older record. D85 rewritten and reopened.
 
 ### P-27 — 1.31 — Signed shot size conflicts with the existing board authentication limit
 - Date: 2026-11-01, HEAD bda8423157318277d438e13ab92a89f317af64ec.

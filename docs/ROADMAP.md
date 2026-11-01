@@ -2516,14 +2516,24 @@ These rules apply to every card and are not repeated in the cards; if a card's o
   8. **Phone looks of D77–D81:** `k-field` (56 px, 2 px ink border, radius 10, 18 px, full width), `k-sheet-actions`; `k-sending` (white sheet with spiral holes, badge, blue progress bar, `is-sent` → `tp-tear-off` toward the preview), `k-recent__item` (small rotated sheets in a row, ±1.5°, badge + name); `k-switch` (track 56 × 32, knob, on = `--tp-green` with the highlighter on the hint), `k-minute` (four equal 64 px buttons, mono numbers replaced by text font as in 3); `k-suggest__chip` (`tp-chip` look, 44 px high); tab bar highlighter only under the label, not under the icon.
 - **Acceptance:** screenshots at 320/390 px (phone) and 1600 × 900, 1920 × 1080 (board), reduced motion checked; full gate `Hepsi geçti.`.
 
-### Audit 2026-11-01-07 — D85: a failed share never shows an older shared file
-- **Why:** ChatGPT's finding after D83: if reading or saving a new share fails, the inbox still holds the previous share (up to 10 minutes old), and the app would offer that older file instead of `share.noFile`.
-- **Read:** `apps/kumanda/src/sw.ts`, `apps/kumanda/src/sw.test.ts`, `apps/kumanda/src/send/shareInbox.ts`.
-- **Files (only these):** `apps/kumanda/src/sw.ts`, `apps/kumanda/src/sw.test.ts`.
-- **Technique — apply literally:** in `handleShare`'s `catch`, call `await save({ at: Date.now() }).catch(() => {})` (an empty record: `takeShared()` then returns `null` and the app shows `share.noFile`). Nothing else changes.
-- **Don't:** delete the IndexedDB database; add strings or logs.
-- **Release note:** none.
-- **Acceptance:** `sw.test.ts`: `failed parse overwrites the inbox with an empty record`, `a failing empty save still redirects`. Phone tests, typecheck, full gate `Hepsi geçti.`.
+### Audit 2026-11-01-08 — D85: a failed share never shows an older shared file (P-28)
+- **Why:** After D83, if reading or saving a new share fails, the inbox still holds the previous share (up to 10 minutes old) and the app would offer it. P-28 showed that writing an empty record in the `catch` is not enough, because that write can fail too. **Decision (Claude, 2026-11-01):** every share attempt gets its own time stamp; the service worker opens the app with that stamp and the app accepts only the record carrying exactly that stamp. A failed attempt can therefore never match an older record, whatever the storage does.
+- **Read:** `apps/kumanda/src/sw.ts`, `apps/kumanda/src/sw.test.ts`, `apps/kumanda/src/send/shareInbox.ts`, `apps/kumanda/src/send/shareInbox.test.ts`, `apps/kumanda/src/main.tsx`, `apps/kumanda/src/App.tsx` (the `shareLaunch` effect), P-28.
+- **Files (only these):** `apps/kumanda/src/sw.ts`, `apps/kumanda/src/sw.test.ts`, `apps/kumanda/src/send/shareInbox.ts`, `apps/kumanda/src/send/shareInbox.test.ts`, `apps/kumanda/src/main.tsx`, `apps/kumanda/src/App.tsx`.
+- **Technique — apply literally:**
+  1. `handleShare`: first line `const at = Date.now()`; the saved record uses this `at`; the `catch` stays empty (`catch { /* fall through */ }`, no extra save); the final line becomes `return Response.redirect(`/?paylas=${at}`, 303)`.
+  2. `shareInbox.ts`: `export async function takeShared(expectedAt?: number): Promise<Shared>`. The record is still read **and deleted** exactly as today. After reading: `if (!entry || Date.now() - entry.at > MAX_AGE_MS) return null`, then `if (expectedAt !== undefined && entry.at !== expectedAt) return null`. Everything else unchanged.
+  3. `main.tsx`: replace the `shareLaunch` line with
+     ```ts
+     const shareParam = new URLSearchParams(location.search).get('paylas')
+     const shareLaunch = shareParam !== null
+     const shareAt = shareParam !== null && /^[0-9]{13}$/.test(shareParam) ? Number(shareParam) : undefined
+     ```
+     and pass `shareAt={shareAt}` to `<App>`.
+  4. `App.tsx`: the props gain `shareAt?: number`; the effect calls `takeShared(shareAt)`. A launch without a 13-digit stamp (an old installed service worker still redirecting to `/?paylas=1`) keeps today's behaviour (`expectedAt` undefined).
+- **Don't:** write an empty record; delete the database; add strings, logs or a new storage key; change the server `/paylas` fallback route.
+- **Release note:** none (`Küçük düzeltmeler ve iyileştirmeler.`).
+- **Acceptance:** `sw.test.ts`: `redirects with the attempt stamp after saving` (location `/?paylas=<at>` and the saved record has the same `at`, fake `Date.now`), `redirects with the stamp when formData throws` (no save call). `shareInbox.test.ts`: `returns the record whose at matches`, `rejects and deletes a record with another at`, `without expectedAt behaves as before`. Phone tests, typecheck, phone production build (the built `sw.js` contains no `export`), full gate `Hepsi geçti.`.
 
 ### Audit 2026-11-01-07 — D86: the daemon waits for its status writer before it returns
 - **Why:** ChatGPT's finding (D63): `Daemon.Run` starts `runStatus` in a goroutine (`internal/board/daemon.go:145`) and can return while it is still writing `status.json`; on Windows `TestDaemonConfigurationErrorsStopWithoutNetwork` then fails intermittently with `TempDir RemoveAll cleanup: … Dizin boş değil.` A process that stops should also not leave a half-finished write behind.
