@@ -18,9 +18,11 @@ export const strings = {
   },
   tools: {
     attention: 'Dikkat',
+    attentionOn: (message: string) => `Tahtada “${message}” yazıyor`,
     attentionHint: 'Tahtayı odak ekranına çevir',
     timer: 'Sayaç',
-    timerHint: 'Tahtada geri sayım',
+    minutes: (m: number) => `${m} dk`,
+    timerRunning: (clock: string) => `Sayaç çalışıyor · ${clock}`,
     timerQuick: (minutes: number) => `${minutes} dk sayaç`,
     timerPause: 'Duraklat',
     timerResume: 'Devam',

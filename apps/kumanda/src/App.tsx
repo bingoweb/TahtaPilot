@@ -167,7 +167,7 @@ export function App({ link, theme, shareLaunch = false, shareAt }: { link: Board
             shared={shared} onSharedHandled={() => setShared(null)}
             onSent={(item) => setBag((current) => addToBag(current, { ...item, sentAt: Date.now() }))} />
         )}
-        {tab === 'tools' && <ToolsTab confirmed={confirmed} send={send}
+        {tab === 'tools' && <ToolsTab state={state} theme={theme} now={now} confirmed={confirmed} send={send}
           installPrompt={installPrompt} onInstallUsed={() => setInstallPrompt(null)} />}
         {tab === 'bag' && (
           <BagPanel items={bag} link={link} onReopen={(item, materialId) => {
@@ -179,9 +179,11 @@ export function App({ link, theme, shareLaunch = false, shareAt }: { link: Board
         {shareMissing && <p className="k-error" role="status">{strings.share.noFile}</p>}
       </section>
 
-      <nav className="k-tabs">
+      <nav className="k-tabs" role="tablist">
         {(['live', 'tools', 'bag'] as const).map((t) => (
-          <button key={t} className={t === tab ? 'is-active' : ''} onClick={() => setTab(t)}>
+          <button key={t} className={t === tab ? 'is-active' : ''}
+            role="tab" aria-selected={t === tab} aria-label={strings.tabs[t]}
+            onClick={() => setTab(t)}>
             <Icon name={TAB_ICONS[t]} size={24} />
             <span>{strings.tabs[t]}</span>
           </button>
@@ -337,29 +339,72 @@ function LiveTab({ state, theme, now, status, offlineVisible, standbyReason, con
   )
 }
 
-function ToolsTab({ confirmed, send, installPrompt, onInstallUsed }: {
+export function ToolsTab({ state, theme, now, confirmed, send, installPrompt, onInstallUsed }: {
+  state: BoardState | null
+  theme: ThemePack
+  now: number
   confirmed: ReadonlySet<string>
   send: Send
   installPrompt: InstallPrompt | null
   onInstallUsed: () => void
 }) {
+  const on = state?.scene.kind === 'attention'
+  const timer = state?.overlays.timer
   return (
     <div className="k-tools">
-      <div className="k-grid">
-        <button className="k-tool tp-press" onClick={() => void send('attention', 'attention.show')}>
-          <ActionIcon name="dikkat" done={confirmed.has('attention')} size={28} />
+      <button role="switch" aria-checked={on} className="k-switch tp-press"
+        onClick={() => void (on ? send('lesson', 'attention.hide') : send('attention', 'attention.show'))}>
+        <Icon name="dikkat" size={28} />
+        <span>
           <strong>{strings.tools.attention}</strong>
-          <span>{strings.tools.attentionHint}</span>
-        </button>
+          <span>{on ? strings.tools.attentionOn(theme.attentionMessage) : strings.tools.attentionHint}</span>
+        </span>
+        <span className="k-switch__track" aria-hidden="true">
+          <span className="k-switch__knob" />
+        </span>
+      </button>
+      <h2>{strings.tools.timer}</h2>
+      <div className="k-minute-row">
         {[1, 3, 5, 10].map((m) => (
-          <button key={m} className="k-tool tp-press"
+          <button key={m} className="k-minute tp-press" aria-label={strings.tools.timerQuick(m)}
             onClick={() => void send('timer-' + m, 'timer.start', { durationMs: m * 60_000 })}>
-            <ActionIcon name="sayac" done={confirmed.has('timer-' + m)} size={28} />
-            <strong>{strings.tools.timerQuick(m)}</strong>
-            <span>{strings.tools.timerHint}</span>
+            {strings.tools.minutes(m)}
           </button>
         ))}
       </div>
+      {timer && (
+        <>
+          <p>{strings.tools.timerRunning(formatClock(remainingMs(timer, now)))}</p>
+          <div className="k-controls">
+            {timer.status === 'running' && (
+              <button className="k-btn tp-btn tp-btn--quiet tp-press"
+                onClick={() => void send('pause', 'timer.pause')}>
+                <ActionIcon name="duraklat" done={confirmed.has('pause')} />
+                {strings.tools.timerPause}
+              </button>
+            )}
+            {timer.status === 'paused' && (
+              <button className="k-btn tp-btn tp-btn--quiet tp-press"
+                onClick={() => void send('resume', 'timer.resume')}>
+                <ActionIcon name="devam" done={confirmed.has('resume')} />
+                {strings.tools.timerResume}
+              </button>
+            )}
+            {timer.status !== 'done' && (
+              <button className="k-btn tp-btn tp-btn--quiet tp-press"
+                onClick={() => void send('add-minute', 'timer.adjust', { deltaMs: 60_000 })}>
+                <ActionIcon name="arti-dakika" done={confirmed.has('add-minute')} />
+                {strings.tools.timerAddMinute}
+              </button>
+            )}
+            <button className="k-btn tp-btn tp-btn--quiet tp-press"
+              onClick={() => void send('clear', 'timer.clear')}>
+              <ActionIcon name="kapat" done={confirmed.has('clear')} />
+              {strings.tools.timerClear}
+            </button>
+          </div>
+        </>
+      )}
       <InstallHint promptEvent={installPrompt} onUsed={onInstallUsed} />
       <div className="k-tools-credit"><Credit width={140} /></div>
     </div>

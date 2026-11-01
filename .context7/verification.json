@@ -1,19 +1,15 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-11-01T15:34:33Z",
-  "scope": "D78: React Effect cleanup and Vitest fake timers for the 900 ms sending sheet",
+  "verifiedAtUtc": "2026-11-01T15:44:21Z",
+  "scope": "D79: ARIA attention switch and selected tab accessibility semantics",
   "libraries": [
     {
-      "libraryId": "/reactjs/react.dev",
-      "verified": "2026-11-01 D78: React Effects run cleanup before changed dependencies are set up again or on unmount; clearTimeout cancels the prior delayed action (query: \"useEffect reference: cleanup function returned by effect, setup reruns when dependencies change, clearing timeout during cleanup\")."
-    },
-    {
-      "libraryId": "/vitest-dev/vitest/v4.1.6",
-      "verified": "2026-11-01 D78: vi.useFakeTimers replaces timeouts; vi.advanceTimersByTime(900) fires due callbacks and vi.useRealTimers restores the test environment (query: \"vi.useFakeTimers vi.advanceTimersByTime vi.runOnlyPendingTimers vi.useRealTimers how to test timeout 900ms in component\")."
+      "libraryId": "/mdn/content",
+      "verified": "2026-11-01 D79: role=switch requires boolean aria-checked; role=tab uses aria-selected=true for the current tab and false for others (query: \"ARIA tablist role tab aria-selected true false accessible tab label requirements and ARIA switch role aria-checked Boolean checked state authoritative scene update.\")."
     }
   ],
   "vendorSources": [
-    "2026-11-01 D78: https://github.com/reactjs/react.dev/blob/main/src/content/learn/synchronizing-with-effects.md",
-    "2026-11-01 D78: https://github.com/vitest-dev/vitest/blob/v4.1.6/docs/api/vi.md"
+    "2026-11-01 D79: https://github.com/mdn/content/blob/main/files/en-us/web/accessibility/aria/reference/roles/switch_role/index.md",
+    "2026-11-01 D79: https://github.com/mdn/content/blob/main/files/en-us/web/accessibility/aria/reference/attributes/aria-selected/index.md"
   ]
 }

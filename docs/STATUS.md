@@ -143,7 +143,7 @@
 - [x] **D86** — The daemon waits for its status writer before Run returns (flaky Windows test).
 - [x] **D77** — Web-address sheet: a real focused field, one primary action, send buttons hidden while open. **[~] Visual check pending (Claude).**
 - [x] **D78** — Live tab: the sent file as a notebook sheet and the last three files as one-touch sheets; names without extension. **[~] Visual check pending (Claude).**
-- [ ] **D79** — Tools tab: attention switch with visible state, one timer row, accessible tab bar.
+- [x] **D79** — Tools tab: attention switch with visible state, one timer row, accessible tab bar. **[~] Visual check pending (Claude).**
 - [ ] **D80** — Board QR: a shrinking line replaces the "Yeni kod" countdown.
 - [ ] **D81** — Pairing name screen: two one-touch name suggestions and an example in the field.
 - [C] **D82v** — (Claude) Cosmetic audit look pass.
@@ -263,6 +263,15 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-11-01 — D79
+- Attention switch reflects only BoardState scene and uses the theme attention message; its show/hide actions retain the existing intents and confirmed keys without an optimistic toggle.
+- Timer presets 1/3/5/10 share one row; active timer displays formatClock(remainingMs) and the Live-equivalent pause/resume, add-minute and clear actions.
+- Tabs expose tablist/tab roles, aria-selected and accessible names equal to their visible labels; the unused tools.timerHint key was removed.
+- Red/green: five acceptance tests failed before implementation and all passed after it; phone 84/84, typecheck and production build passed.
+- Full gate: guards, gofmt, Go vet and race, contracts, TypeScript, Vitest and cargo check passed; last line "Hepsi geçti.", EXIT:0.
+- Context7: MDN switch aria-checked and tab aria-selected semantics confirmed.
+- Self-review: no CSS, reducer, timer logic, or Live tab controls changed; [~] visual check pending (Claude).
 
 ### 2026-11-01 — D78
 - displayStem drops the last extension; Bag and new file components show the stem and preserve the type badge.

@@ -2489,6 +2489,8 @@ These rules apply to every card and are not repeated in the cards; if a card's o
 - **Release note:** `Sürüm notu: Araçlar sade: Dikkat'in açık mı kapalı mı olduğu görünüyor, sayaç tek satırdan başlatılıyor.`
 - **Acceptance:** `tools.test.tsx`: `switch reflects attention scene`, `switch sends show then hide`, `minute row starts 1 3 5 10`, `running timer line shows m:ss`, `tabs expose role and selection`. Phone tests, typecheck, full gate `Hepsi geçti.`. `[~] visual check pending (Claude)`.
 
+- **Kanıt:** 2026-11-01: all five D79 acceptance tests and 84 phone tests passed; typecheck, production build and full gate passed ("Hepsi geçti."). [~] Visual check pending (Claude).
+
 ### Audit 2026-11-01-04 — D80: QR refresh shown as a shrinking line, not a countdown (cosmetic audit, user 2026-11-01)
 - **Why:** The board's QR view shows "Yeni kod 0:42" in 60u digits. The teacher does not need it and the class watches the numbers. The user chose (2026-11-01): a thin blue pen line under the code that shrinks until the code refreshes.
 - **Read:** `apps/sahne/src/QrCard.tsx`, `apps/sahne/src/StageWindow.tsx` (`nextRefreshLabel`), `apps/sahne/src/qrModel.ts` and its test.
