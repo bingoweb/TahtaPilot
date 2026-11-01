@@ -4,6 +4,15 @@
 
 ## Bekleyen
 
+- **2026-11-01 — Remote board lab (ADR 0014, user: "hemen başlayalım").** Insert these lines into "Ajan kuyruğu" directly after the `D76` line and before the `D77` line (apply the P-25 and cosmetic-audit entries below first), in this order:
+  - `- [ ] **1.31** — Lab server: admin API, lab commands on the poll, results, shots, origin "lab" (ADR 0014).`
+  - `- [ ] **1.32** — Lab on the board daemon: info, logs, live schedule, shot upload.`
+  - `- [ ] **1.33** — Lab in the shell: full-screen capture, press, reload, console forwarding.`
+  - `- [ ] **1.34** — tp-lab command-line lab and ready scenarios with a Turkish report.`
+  - `- [ ] **1.35** — Lab page at /lab (plain markup).`
+  - `- [C] **1.35v** — (Claude) Look of the lab page.`
+  And this line into "Kullanıcı kuyruğu" at the top:
+  - `- [ ] **1.31 lab token** — After the first release containing 1.31: Claude creates the lab token (stored only in %USERPROFILE%\.tahtapilot\lab-token.txt) and, with the user's go-ahead for that action, writes TP_LAB_TOKEN into the VPS server environment and restarts the server. After 1.33 ships, Claude runs tp-lab smoke/handle/content on the classroom board and writes the result here.`
 - **2026-11-01 — Cosmetic audit 2026-11-01-04 (user choices: recent strip + torn-off page, simpler Tools, QR line, name suggestions).** Insert these lines into "Ajan kuyruğu" directly after the `D76` line (D76 comes from the P-25 entry above; apply that entry first), in this order:
   - `- [ ] **D77** — Web-address sheet: a real focused field, one primary action, send buttons hidden while open.`
   - `- [ ] **D78** — Live tab: the sent file as a notebook sheet and the last three files as one-touch sheets; names without extension.`

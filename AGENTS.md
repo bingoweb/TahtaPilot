@@ -241,6 +241,7 @@ Bu listede olmayan bir dil, çatı veya runtime bağımlılığı ekleme. Gereki
 
 **Rust**
 - Yalnız `apps/sahne/src-tauri` içinde, ince yapıştırıcı olarak. İş mantığı Rust'a yazılmaz; TS veya Go'ya yazılır.
+- İzinli crate'ler: `tauri`, `serde`, `serde_json`; ADR 0014 ile yalnız uzaktan laboratuvar ekran görüntüsü için `x11rb` ve `jpeg-encoder` (kullanıcı kararı, 2026-11-01). Başka crate için ADR.
 
 **Cloudflare**
 - Named Tunnel (`cloudflared`) VPS'te, sunucunun önünde.
@@ -257,6 +258,7 @@ Bu listede olmayan bir dil, çatı veya runtime bağımlılığı ekleme. Gereki
 cmd/tahtapilot-server/   Bulut kontrol sunucusu (main)
 cmd/tahtapilotd/         Tahta hizmeti (main)
 cmd/tp-netprobe/         MEB ağı ölçüm aracı (Faz 0, tahtada elle çalıştırılır)
+cmd/tp-lab/              Geliştiricinin uzaktan tahta laboratuvarı aracı (ADR 0014)
 infra/edge-forwarder/    workers.dev yedek yönlendiricisi (mantıksız)
 infra/vps/               cloudflared ve sunucu systemd birimleri
 internal/protocol/       Go zarf, niyet ve durum tipleri (contracts/ ile birebir)
