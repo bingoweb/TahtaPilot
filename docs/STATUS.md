@@ -139,7 +139,9 @@
 - [x] **D76** — Every signed board request carries a random nonce; the per-second signing wait is removed (P-25, P-26 decided 2026-11-01).
 - [x] **D83** — Share target: a shared file that cannot be read or saved still redirects into the app. **[~] Visual check pending (Claude); existing 2.6 Android field check remains pending.**
 - [x] **D84** — Context script prints the card first and omits finished queue lines, so the 60 000-character brief never cuts the card.
-- [?] **1.31** — Claude bekleniyor: P-27. Lab server: admin API, lab commands on the poll, results and shots; lab intents use the normal queue (ADR 0014).
+- [ ] **D85** — A failed share overwrites the inbox with an empty record, so no older file is offered.
+- [ ] **D86** — The daemon waits for its status writer before Run returns (flaky Windows test).
+- [ ] **1.31** — Lab server: admin API, lab commands on the poll, results and shots; lab intents use the normal queue; shot route body limit 4 MiB (P-27 decided).
 - [ ] **1.32** — Lab on the board daemon: info, logs, live schedule, shot upload.
 - [ ] **1.33** — Lab in the shell: full-screen capture, press, reload, console forwarding.
 - [ ] **1.34** — tp-lab command-line lab and ready scenarios with a Turkish report.
@@ -241,14 +243,8 @@
 
 > Ajan kart dışında fark ettiği şeyleri buraya tek satırla yazar (dosya:satır + ne gördü); düzeltmez (AGENTS.md EXECUTION MANDATE kural 2). Claude denetimde işler ve siler.
 
-- 2026-11-01 D84: `.gitattributes:6` assigns `eol=crlf` to `*.ps1`; a future Windows checkout can change the LF script bytes and invalidate the prescribed reference SHA-256.
 
-- 2026-11-01 D83: `apps/kumanda/src/sw.ts:23` leaves an earlier unconsumed inbox entry intact when parsing or saving a later share fails; the app could show that earlier entry instead of the missing-file message.
 
-- 2026-11-01 P-25: the 1.14 queue line still has `[?]` and no longer contains the insertion anchor "End-to-end and load test."; the amendment was appended to its existing line and the `[?]` was preserved for Claude to reopen.
-- 2026-11-01 P-25: `internal/board/transport.go:96-117` enforces one signed request per method/path/Unix second; the real 1.14 proxy-loss test delivered 1,000/1,000 distinct acks in 76.31 s but p50=1,998 ms and p95=3,000 ms, versus p95 <1,000 ms required. Claude decision requested; no product change.
-- 2026-11-01 P-24: `AGENTS.md:306` explicitly exempts approved web links, but `scripts/guards.mjs:62` and `scripts/audit.mjs:84` reject all `xdg-open` uses; the prescribed 2.7 implementation cannot pass the mandatory guards without a Claude decision.
-- 2026-11-01 D63: `internal/board/daemon.go:145`, `internal/board/status.go:73`, `internal/board/daemon_retry_test.go:242`: `runStatus` writes asynchronously while parallel daemon tests clean `t.TempDir`; `TestDaemonConfigurationErrorsStopWithoutNetwork` intermittently fails on Windows with `TempDir RemoveAll cleanup: ... Dizin boş değil.` (first full gate and targeted 10-repeat test). A second full gate passed. Investigate lifecycle coordination; not part of D63.
 
 
 ## Sabit bilgiler (kullanıcıdan)
@@ -265,6 +261,13 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-11-01 — Audit 2026-11-01-07 (Claude)
+- Range `audit/2026-11-01-05..c979807`: D76 (request nonce), D83 (share redirect), D84 (brief order), P-27. Full gate as the signed-in user; CI green for D76, later runs pending at audit time.
+- D76: every signed request signs and sends the same `uri`; poll, events, material and report checked. D84: script hash equals the reference. D83: built `sw.js` contains no `export`, so the classic service worker still parses.
+- P-27 decided: route-specific body limit for the shot route only; 1.31 amended and reopened.
+- New D85 (stale share after a failed share) and D86 (daemon joins its status writer; flaky Windows test) from the agent's findings; the other findings were already handled and are removed.
+- `.gitattributes` gives `*.ps1` CRLF; the context script works either way, the D84 reference hash only applied at copy time.
 
 ### 2026-11-01 — P-27: signed lab shot body limit
 - The 1.31 shot limits exceed the existing 64 KiB `withBoardAuth` request-body guard; the required security-boundary change needs a decision.

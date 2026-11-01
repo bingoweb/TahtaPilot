@@ -2516,6 +2516,36 @@ These rules apply to every card and are not repeated in the cards; if a card's o
   8. **Phone looks of D77–D81:** `k-field` (56 px, 2 px ink border, radius 10, 18 px, full width), `k-sheet-actions`; `k-sending` (white sheet with spiral holes, badge, blue progress bar, `is-sent` → `tp-tear-off` toward the preview), `k-recent__item` (small rotated sheets in a row, ±1.5°, badge + name); `k-switch` (track 56 × 32, knob, on = `--tp-green` with the highlighter on the hint), `k-minute` (four equal 64 px buttons, mono numbers replaced by text font as in 3); `k-suggest__chip` (`tp-chip` look, 44 px high); tab bar highlighter only under the label, not under the icon.
 - **Acceptance:** screenshots at 320/390 px (phone) and 1600 × 900, 1920 × 1080 (board), reduced motion checked; full gate `Hepsi geçti.`.
 
+### Audit 2026-11-01-07 — D85: a failed share never shows an older shared file
+- **Why:** ChatGPT's finding after D83: if reading or saving a new share fails, the inbox still holds the previous share (up to 10 minutes old), and the app would offer that older file instead of `share.noFile`.
+- **Read:** `apps/kumanda/src/sw.ts`, `apps/kumanda/src/sw.test.ts`, `apps/kumanda/src/send/shareInbox.ts`.
+- **Files (only these):** `apps/kumanda/src/sw.ts`, `apps/kumanda/src/sw.test.ts`.
+- **Technique — apply literally:** in `handleShare`'s `catch`, call `await save({ at: Date.now() }).catch(() => {})` (an empty record: `takeShared()` then returns `null` and the app shows `share.noFile`). Nothing else changes.
+- **Don't:** delete the IndexedDB database; add strings or logs.
+- **Release note:** none.
+- **Acceptance:** `sw.test.ts`: `failed parse overwrites the inbox with an empty record`, `a failing empty save still redirects`. Phone tests, typecheck, full gate `Hepsi geçti.`.
+
+### Audit 2026-11-01-07 — D86: the daemon waits for its status writer before it returns
+- **Why:** ChatGPT's finding (D63): `Daemon.Run` starts `runStatus` in a goroutine (`internal/board/daemon.go:145`) and can return while it is still writing `status.json`; on Windows `TestDaemonConfigurationErrorsStopWithoutNetwork` then fails intermittently with `TempDir RemoveAll cleanup: … Dizin boş değil.` A process that stops should also not leave a half-finished write behind.
+- **Read:** `internal/board/daemon.go` (`Run`), `internal/board/status.go` (`runStatus`), `internal/board/daemon_retry_test.go`.
+- **Files (only these):** `internal/board/daemon.go`, `internal/board/daemon_status_test.go` (new).
+- **Technique — apply literally:** replace `go runStatus(ctx, statusPath(d.Cfg.StateDir, d.Cfg.Dev), d.Log, use)` with
+  ```go
+  statusDone := make(chan struct{})
+  go func() {
+  	defer close(statusDone)
+  	runStatus(ctx, statusPath(d.Cfg.StateDir, d.Cfg.Dev), d.Log, use)
+  }()
+  defer func() {
+  	cancel()
+  	<-statusDone
+  }()
+  ```
+  (`cancel` is the `context.WithCancel` cancel created just above; calling it twice is safe.)
+- **Don't:** change `runStatus`, the status interval or the file format; add sleeps to tests.
+- **Release note:** none.
+- **Acceptance:** `daemon_status_test.go`: `TestRunReturnsOnlyAfterStatusWriterStopped` (a `Run` that fails on configuration after the status goroutine started leaves no running writer: the test removes the state directory right after `Run` returns and repeats 50 times without error). `go test -race -count=3 ./internal/board/`, Linux vet, full gate `Hepsi geçti.`.
+
 ### Audit 2026-11-01-06 — D84: the brief starts with the card, so a cut never loses it [x]
 - **Why:** `talvora_agent_brief` caps its output at 60 000 characters and cuts from the **end** (`Talvora-MCP/src/Talvora/Tools/AgentBriefTools.cs`). Today the AGENTS.md sections are ≈ 31 000 characters and `Get-CodexContext.ps1` prints ≈ 54 000, with the current card, the open proposals and the pending queue additions **last** — so they are cut off. Claude measured it on 2026-11-01. The new script prints the card first and leaves out finished `[x]` queue lines (≈ 23 000 characters in total).
 - **Read:** `scripts/Get-CodexContext.ps1`, `docs/reference/d84/Get-CodexContext.ps1`, `docs/reference/d84/SHA256SUMS`.
@@ -3747,7 +3777,7 @@ Picker, teams, laser, bell schedule, board WSS.
 ### Step 1.31 — Lab server: admin API, command queue on the poll, results and shots
 - **Why:** ADR 0014 items 1, 3, 4, 6. The server is the only place both sides reach.
 - **Read:** ADR 0014, the shared contract above, `internal/server/{server.go,poll.go,queue.go,hub.go,report.go,spool.go,boardauth.go,controller.go}`, `internal/protocol/board.go`, `internal/config/config.go`, `internal/server/store/migrations/`, 2.2 (upload spool and `system.incoming`), D54 (poll fields only with `clock=1`).
-- **Files:** `internal/server/lab.go` (new), `internal/server/lab_api.go` (new), `internal/server/lab_store.go` (new), `internal/server/lab_test.go` (new), `internal/server/lab_api_test.go` (new), `internal/server/store/migrations/0004_lab.sql` (new), `internal/server/server.go`, `internal/server/poll.go`, `internal/server/queue.go`, `internal/server/hub.go`, `internal/server/controller.go`, `internal/protocol/board.go`, `internal/config/config.go`, `internal/config/config_test.go`, `docs/PROTOCOL.md`, `docs/SECURITY.md`, `infra/vps/README.md`, `infra/vps/server.env.example`.
+- **Files:** `internal/server/lab.go` (new), `internal/server/lab_api.go` (new), `internal/server/lab_store.go` (new), `internal/server/lab_test.go` (new), `internal/server/lab_api_test.go` (new), `internal/server/store/migrations/0004_lab.sql` (new), `internal/server/server.go`, `internal/server/poll.go`, `internal/server/queue.go`, `internal/server/hub.go`, `internal/server/controller.go`, `internal/server/boardauth.go`, `internal/server/boardauth_test.go`, `internal/protocol/board.go`, `internal/config/config.go`, `internal/config/config_test.go`, `docs/PROTOCOL.md`, `docs/SECURITY.md`, `infra/vps/README.md`, `infra/vps/server.env.example`.
 - **Decisions (literal):**
   1. **Config:** `TP_LAB_TOKEN` (`LabToken`). Empty → every `/v1/lab/*` route answers 404 and the poll never carries `lab`. Non-empty but shorter than 43 characters → the server refuses to start with `lab token too short`. The token is never logged.
   2. **Auth (`lab_api.go`):** header `Authorization: Bearer <token>`, compared with `crypto/subtle.ConstantTimeCompare` on the SHA-256 of both sides. Wrong/missing → 401 `{"error":"unauthorized"}`; more than 10 failures from one client IP (the existing Cloudflare IP helper) within 60 s → 429 for the rest of that minute. Every authorised call logs `s.log.Info("field lab", "op", <route name>, "board", <8 chars or "">, "kind", <kind or "">)`.
@@ -3761,13 +3791,14 @@ Picker, teams, laser, bell schedule, board WSS.
      - `GET /v1/lab/boards/{board}/state` → the newest `state` the board published (keep the last state envelope per board in memory where `eventSink` receives board envelopes; 404 if none since start).
      - `POST /v1/lab/boards/{board}/material?ext=<2.1 extension>` raw body ≤ 90 MiB → exactly the 2.2 phone path after the upload (sniff, de-duplication, spool, `system.incoming` enqueue) → 201 `{"materialId"}`. The board opens it on arrival like a phone upload.
   5. **Delivery on the poll:** when the poll query has `lab=1` (sent only by daemons of 1.32 and later), `PollResponse` gains `` Lab []json.RawMessage `json:"lab,omitempty"` `` with the board's undelivered or due-for-resend commands (non-`intent`), each `{"id","kind","args","at"}`, oldest first, at most 8. A command is resent if it has no result 120 s after delivery, at most 3 deliveries; then `expired`. A queued command older than 10 minutes that was never delivered → `expired`. A new command wakes a held poll through `s.hub.notify`.
-  6. **Board → server (both `withBoardAuth`, D6-signed responses):** `POST /v1/board/lab/result` body `{"id","ok","error","data"}` (≤ 64 KiB; `error` `^[a-z_]{1,32}$`; unknown id or another board's id → 404) → 204; stores `done_at`, `ok`, `error`, `data`. `POST /v1/board/lab/shot?id=<id>&part=full|live` body JPEG (must start with `FF D8 FF`; full ≤ 4 MiB, live ≤ 200 KiB; else 413/415) → 204. Full → `<dir(DBPath)>/lab/<board>/<id>.jpg` (0600, atomic). Live → overwrites `<dir(DBPath)>/lab/<board>/live.jpg` and remembers its time.
+  6a. **Body limit for signed routes (P-27, decided 2026-11-01):** `withBoardAuth(next)` becomes `withBoardAuthLimit(64*1024, next)`; add `func (s *Server) withBoardAuthLimit(limit int64, next http.Handler) http.Handler` whose only difference is `requestBody(w, r, limit)`. Every existing route keeps 64 KiB. Only `POST /v1/board/lab/shot` uses `withBoardAuthLimit(4<<20, …)`; the handler then enforces 200 KiB for `part=live`. The board-id lookup still happens **before** the body is read (unknown board → 401 without reading), and signature, skew and replay checks are unchanged.
+  6. **Board → server (both signed, D6-signed responses; `lab/result` with `withBoardAuth`):** `POST /v1/board/lab/result` body `{"id","ok","error","data"}` (≤ 64 KiB; `error` `^[a-z_]{1,32}$`; unknown id or another board's id → 404) → 204; stores `done_at`, `ok`, `error`, `data`. `POST /v1/board/lab/shot?id=<id>&part=full|live` body JPEG (must start with `FF D8 FF`; full ≤ 4 MiB, live ≤ 200 KiB; else 413/415) → 204. Full → `<dir(DBPath)>/lab/<board>/<id>.jpg` (0600, atomic). Live → overwrites `<dir(DBPath)>/lab/<board>/live.jpg` and remembers its time.
   7. **Acks of lab intents:** when a board `ack` arrives whose id is a lab command id, mark that command done with `ok` and `code` (as `error` when not ok) and do not route it to a phone.
   8. **Retention:** an hourly loop (and once at start) deletes shot files older than 24 h and `lab_commands` rows older than 30 days.
   9. `infra/vps/README.md` section "Uzaktan laboratuvar": the variable, how to rotate it (write a new value, restart the service), and that the same value lives only in `%USERPROFILE%\.tahtapilot\lab-token.txt` on the developer's PC. `server.env.example` gets `TP_LAB_TOKEN=` (empty).
 - **Don't:** run shell commands or arbitrary code for a lab request; accept lab routes without the token; log the token, shot contents or materials; keep shots longer than 24 h; send lab data to GitHub or anywhere else; touch the phone lease or kick a phone.
 - **Release note:** none (`Küçük düzeltmeler ve iyileştirmeler.`).
-- **Acceptance:** `lab_api_test.go`: `TestLabDisabledWithoutToken` (404), `TestLabRejectsWrongToken` (401, then 429 after 10), `TestLabBoardsList`, `TestLabCommandValidation` (each bad kind/arg → 400; unknown target → 400), `TestLabIntentEnqueuedLikePhoneIntent`, `TestLabMaterialUsesSpool`, `TestLabWaitReturnsWhenDone`. `lab_test.go`: `TestPollCarriesLabOnlyWithLabParam`, `TestLabCommandWakesHeldPoll`, `TestLabResendAndExpire` (fake clock), `TestLabResultFromOtherBoardIs404`, `TestLabShotLimitsAndMagic`, `TestLabLiveKeepsNewest`, `TestLabAckOfLabIntentNotRoutedToPhone`, `TestLabRetentionDeletesOldShots`. `go test -race ./internal/server/`, Linux vet, full gate `Hepsi geçti.`.
+- **Acceptance:** `lab_api_test.go`: `TestLabDisabledWithoutToken` (404), `TestLabRejectsWrongToken` (401, then 429 after 10), `TestLabBoardsList`, `TestLabCommandValidation` (each bad kind/arg → 400; unknown target → 400), `TestLabIntentEnqueuedLikePhoneIntent`, `TestLabMaterialUsesSpool`, `TestLabWaitReturnsWhenDone`. `lab_test.go`: `TestPollCarriesLabOnlyWithLabParam`, `TestLabCommandWakesHeldPoll`, `TestLabResendAndExpire` (fake clock), `TestLabResultFromOtherBoardIs404`, `TestLabShotLimitsAndMagic` (3 MiB full accepted, 4 MiB + 1 → 413, 201 KiB live → 413), `TestShotRouteUnknownBoardNotRead` (unknown board id → 401 before the body is read), `TestOtherSignedRoutesKeep64KiB`, `TestLabLiveKeepsNewest`, `TestLabAckOfLabIntentNotRoutedToPhone`, `TestLabRetentionDeletesOldShots`. `go test -race ./internal/server/`, Linux vet, full gate `Hepsi geçti.`.
 
 ### Step 1.32 — Lab on the board daemon: commands, info, logs, live schedule, upload
 - **Why:** ADR 0014 items 1–3. The daemon receives lab commands on the poll, answers the ones it can itself and hands screen work to the shell.

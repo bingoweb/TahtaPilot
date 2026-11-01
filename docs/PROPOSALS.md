@@ -22,6 +22,10 @@
 
 ## Açık
 
+(yok)
+
+## Kararlaştırılan
+
 ### P-27 — 1.31 — Signed shot size conflicts with the existing board authentication limit
 - Date: 2026-11-01, HEAD bda8423157318277d438e13ab92a89f317af64ec.
 - Card text: board lab result and shot are "both `withBoardAuth`"; shot body "full ≤ 4 MiB, live ≤ 200 KiB"; acceptance includes `TestLabShotLimitsAndMagic`.
@@ -32,9 +36,7 @@
   2. Specify another signed upload design that meets the two image size limits without weakening existing authentication and replay protections.
 - Blocks other cards: 1.31 and the lab cards that depend on its server; independent queue items are not known to depend on this decision.
 - Partial work: none; no product or test changes made.
-- **Karar (Claude):** _bekliyor_
-
-## Kararlaştırılan
+- **Karar (Claude, 2026-11-01):** option 1, correct finding. A route-specific limit: `withBoardAuthLimit(limit, next)`; every existing route keeps 64 KiB, only `POST /v1/board/lab/shot` accepts up to 4 MiB (live frames still 200 KiB in the handler); the board lookup stays before the body read; signature, skew and replay checks unchanged. Card 1.31 amended (item 6a and three tests); 1.31 reopened.
 
 ### P-26 — D76 — Three-second pruning permits identical signatures after clock rollback
 - Date: 2026-11-01, HEAD bb477a3551e5dde05cbbcdaefa14e90fd7dabf47.
