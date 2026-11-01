@@ -15,7 +15,7 @@ type Tab = 'live' | 'tools' | 'bag'
 type StandbyReason = 'replaced' | 'ended' | null
 type Send = (action: string, type: IntentType, args?: Record<string, unknown>) => Promise<void>
 
-export function App({ link, theme, shareLaunch = false }: { link: BoardLink; theme: ThemePack; shareLaunch?: boolean }) {
+export function App({ link, theme, shareLaunch = false, shareAt }: { link: BoardLink; theme: ThemePack; shareLaunch?: boolean; shareAt?: number }) {
   const [state, setState] = useState<BoardState | null>(null)
   const [status, setStatus] = useState<LinkStatus>('connecting')
   const [boardName, setBoardName] = useState<string>(strings.app.name)
@@ -84,7 +84,7 @@ export function App({ link, theme, shareLaunch = false }: { link: BoardLink; the
         setShareMissing(false)
       }, 4_000)
     }
-    void takeShared().then((entry) => {
+    void takeShared(shareAt).then((entry) => {
       if (!mounted.current) return
       if (!entry) { missing(); return }
       setTab('live')

@@ -1,11 +1,12 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-11-01T13:58:03Z",
-  "scope": "P-28: proposal only; empty inbox save rejection",
+  "verifiedAtUtc": "2026-11-01T14:14:30Z",
+  "scope": "D85: timestamped share launch and inbox matching",
   "libraries": [
-    { "libraryId": "/mdn/content", "verified": "2026-11-01 P-28: Promise.catch returns a promise fulfilled with the rejection handler result (query: \"JavaScript Promise catch method returns promise after rejection handler in async await\")." }
+    { "libraryId": "/mdn/content", "verified": "2026-11-01 D85: URLSearchParams.get returns a string or null, and Date.now returns milliseconds (query: \"URLSearchParams get returns null when parameter absent and string when present, Date.now milliseconds\")." }
   ],
   "vendorSources": [
-    "2026-11-01 P-28: https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Promise/catch"
+    "2026-11-01 D85: https://developer.mozilla.org/en-US/docs/Web/API/URLSearchParams/get",
+    "2026-11-01 D85: https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Date/now"
   ]
 }

@@ -74,4 +74,24 @@ describe('Android share inbox', () => {
     rows.set('last', { text: 'Please read https://example.org/a then http://other.org/b', at: Date.now() })
     expect(await takeShared()).toEqual({ kind: 'link', url: 'https://example.org/a' })
   })
+
+  it('returns the record whose at matches', async () => {
+    const at = Date.now()
+    rows.set('last', { url: 'https://example.org/a', at })
+    expect(await takeShared(at)).toEqual({ kind: 'link', url: 'https://example.org/a' })
+    expect(rows.has('last')).toBe(false)
+  })
+
+  it('rejects and deletes a record with another at', async () => {
+    const at = Date.now()
+    rows.set('last', { url: 'https://example.org/old', at })
+    expect(await takeShared(at + 1)).toBeNull()
+    expect(rows.has('last')).toBe(false)
+  })
+
+  it('without expectedAt behaves as before', async () => {
+    rows.set('last', { url: 'https://example.org/a', at: Date.now() })
+    expect(await takeShared()).toEqual({ kind: 'link', url: 'https://example.org/a' })
+    expect(rows.has('last')).toBe(false)
+  })
 })

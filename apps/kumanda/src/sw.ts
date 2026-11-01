@@ -18,6 +18,7 @@ function saveShared(data: { file?: Blob; name?: string; text?: string; url?: str
 }
 
 export async function handleShare(request: Request, save: typeof saveShared): Promise<Response> {
+  const at = Date.now()
   try {
     const form = await request.formData()
     const file = form.get('dosya')
@@ -28,10 +29,10 @@ export async function handleShare(request: Request, save: typeof saveShared): Pr
       name: file instanceof File ? file.name : undefined,
       text: typeof text === 'string' ? text : undefined,
       url: typeof url === 'string' ? url : undefined,
-      at: Date.now(),
+      at,
     })
   } catch { /* fall through */ }
-  return Response.redirect('/?paylas=1', 303)
+  return Response.redirect(`/?paylas=${at}`, 303)
 }
 
 self.addEventListener('fetch', (raw: Event) => {

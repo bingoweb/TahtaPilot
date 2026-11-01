@@ -12,7 +12,9 @@ beforeAll(async () => {
 afterAll(() => { vi.unstubAllGlobals(); vi.restoreAllMocks() })
 
 describe('share target', () => {
-  it('redirects after saving', async () => {
+  it('redirects with the attempt stamp after saving', async () => {
+    const at = 1793540000000
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(at)
     const form = new FormData()
     form.set('dosya', new File(['lesson'], 'lesson.pdf', { type: 'application/pdf' }))
     form.set('text', 'message')
@@ -20,24 +22,28 @@ describe('share target', () => {
     const save = vi.fn().mockResolvedValue(undefined)
     const response = await handleShare(new Request('https://example.org/paylas', { method: 'POST', body: form }), save)
     expect(save).toHaveBeenCalledOnce()
-    expect(save).toHaveBeenCalledWith(expect.objectContaining({ name: 'lesson.pdf', text: 'message', url: 'https://example.org', at: expect.any(Number) }))
+    expect(save).toHaveBeenCalledWith(expect.objectContaining({ name: 'lesson.pdf', text: 'message', url: 'https://example.org', at }))
     expect(response.status).toBe(303)
-    expect(response.headers.get('Location')).toBe('/?paylas=1')
+    expect(response.headers.get('Location')).toBe(`/?paylas=${at}`)
+    clock.mockRestore()
   })
 
-  it('redirects when formData throws', async () => {
+  it('redirects with the stamp when formData throws', async () => {
+    const at = 1793540000001
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(at)
     const request = new Request('https://example.org/paylas', { method: 'POST' })
     vi.spyOn(request, 'formData').mockRejectedValue(new Error('bad form'))
     const save = vi.fn()
     const response = await handleShare(request, save)
     expect(save).not.toHaveBeenCalled()
     expect(response.status).toBe(303)
-    expect(response.headers.get('Location')).toBe('/?paylas=1')
+    expect(response.headers.get('Location')).toBe(`/?paylas=${at}`)
+    clock.mockRestore()
   })
 
   it('redirects when saving throws', async () => {
     const response = await handleShare(new Request('https://example.org/paylas', { method: 'POST', body: new FormData() }), vi.fn().mockRejectedValue(new Error('storage')))
     expect(response.status).toBe(303)
-    expect(response.headers.get('Location')).toBe('/?paylas=1')
+    expect(response.headers.get('Location')).toMatch(/^\/\?paylas=\d{13}$/)
   })
 })

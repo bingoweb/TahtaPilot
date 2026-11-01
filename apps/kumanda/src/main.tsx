@@ -16,7 +16,9 @@ import { Pairing } from './pairing/Pairing.tsx'
 import { entryRoute } from './pairing/entry.ts'
 
 const theme = themeById(import.meta.env.VITE_TP_THEME)
-const shareLaunch = new URLSearchParams(location.search).has('paylas')
+const shareParam = new URLSearchParams(location.search).get('paylas')
+const shareLaunch = shareParam !== null
+const shareAt = shareParam !== null && /^[0-9]{13}$/.test(shareParam) ? Number(shareParam) : undefined
 
 async function createLink(): Promise<BoardLink> {
   if (import.meta.env.DEV && new URLSearchParams(location.search).has('demo')) {
@@ -48,7 +50,7 @@ function Root() {
   }, [link])
 
   return link
-    ? <App link={link} theme={theme} shareLaunch={shareLaunch} />
+    ? <App link={link} theme={theme} shareLaunch={shareLaunch} shareAt={shareAt} />
     : <Pairing theme={theme} forgotten={forgotten} onStart={() => { void createLink().then(setLink) }} />
 }
 

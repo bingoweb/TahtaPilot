@@ -139,7 +139,7 @@
 - [x] **D76** — Every signed board request carries a random nonce; the per-second signing wait is removed (P-25, P-26 decided 2026-11-01).
 - [x] **D83** — Share target: a shared file that cannot be read or saved still redirects into the app. **[~] Visual check pending (Claude); existing 2.6 Android field check remains pending.**
 - [x] **D84** — Context script prints the card first and omits finished queue lines, so the 60 000-character brief never cuts the card.
-- [ ] **D85** — Each share attempt carries its own time stamp; the app accepts only that record, so a failed share never shows an older file (P-28 decided).
+- [x] **D85** — Each share attempt carries a time stamp; the app accepts only a record with the matching stamp (P-28 decided). **[~] Visual check pending (Claude); existing 2.6 Android field check remains pending.**
 - [ ] **D86** — The daemon waits for its status writer before Run returns (flaky Windows test).
 - [ ] **1.31** — Lab server: admin API, lab commands on the poll, results and shots; lab intents use the normal queue; shot route body limit 4 MiB (P-27 decided).
 - [ ] **1.32** — Lab on the board daemon: info, logs, live schedule, shot upload.
@@ -243,6 +243,8 @@
 
 > Ajan kart dışında fark ettiği şeyleri buraya tek satırla yazar (dosya:satır + ne gördü); düzeltmez (AGENTS.md EXECUTION MANDATE kural 2). Claude denetimde işler ve siler.
 
+- 2026-11-01 D85: `apps/kumanda/src/sw.ts:22` uses `Date.now()` as the attempt identifier; identical timestamps (including reduced clock precision or clock rollback) can match an older record, so uniqueness is not guaranteed.
+
 
 
 
@@ -261,6 +263,12 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-11-01 — D85
+- Share redirects and saved inbox records carry the same attempt timestamp; the app deletes and rejects records with a different timestamp, retaining legacy launch behavior.
+- New and updated acceptance tests failed before implementation; 70 phone tests, typecheck, production build and classic worker output passed. Full `pnpm check`: `Hepsi geçti.`
+- Context7 `/mdn/content`: URLSearchParams `get` and Date.now; visual and existing Android field checks pending.
+- Self-review: no new visible copy or design; matching, mismatch deletion, legacy and failure paths checked; timestamp uniqueness limitation recorded for Claude.
 
 ### 2026-11-01 — Audit 2026-11-01-08 (Claude)
 - Range `audit/2026-11-01-07..f4a9d59`: one proposal commit (P-28), no product code.

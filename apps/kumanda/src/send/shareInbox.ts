@@ -34,7 +34,7 @@ function firstHttpUrl(value: string): string | null {
   return null
 }
 
-export async function takeShared(): Promise<Shared> {
+export async function takeShared(expectedAt?: number): Promise<Shared> {
   const database = await openInbox()
   let entry: ShareRecord | undefined
   try {
@@ -55,6 +55,7 @@ export async function takeShared(): Promise<Shared> {
     database.close()
   }
   if (!entry || Date.now() - entry.at > MAX_AGE_MS) return null
+  if (expectedAt !== undefined && entry.at !== expectedAt) return null
   if (entry.file instanceof Blob) {
     const file = new File([entry.file], entry.name || 'shared', { type: entry.file.type })
     return { kind: 'file', file }
