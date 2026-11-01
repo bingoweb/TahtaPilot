@@ -1,6 +1,9 @@
 package server
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestSniffAcceptsEverySignature(t *testing.T) {
 	zip := []byte{0x50, 0x4b, 0x03, 0x04, 0x14, 0x00}
@@ -31,6 +34,26 @@ func TestSniffAcceptsEverySignature(t *testing.T) {
 	}
 	if !sniffOK("gif", []byte("GIF89a")) || !sniffOK("mp3", []byte("ID3\x03")) {
 		t.Fatal("alternate signatures not accepted")
+	}
+}
+
+func TestSniffTxtCutCharacter(t *testing.T) {
+	cases := []struct {
+		name string
+		head []byte
+		want bool
+	}{
+		{"two-byte cut", []byte(strings.Repeat("a", 511) + "şçğ")[:512], true},
+		{"three-byte cut", []byte(strings.Repeat("a", 510) + "€x")[:512], true},
+		{"invalid final byte", append([]byte(strings.Repeat("a", 511)), 0xff), false},
+		{"NUL before cut character", []byte(strings.Repeat("a", 510) + "\x00ş")[:512], false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := sniffOK("txt", tc.head); got != tc.want {
+				t.Fatalf("sniffOK(txt, %q) = %t, want %t", tc.name, got, tc.want)
+			}
+		})
 	}
 }
 

@@ -2563,7 +2563,7 @@ These rules apply to every card and are not repeated in the cards; if a card's o
 - **Acceptance:** `node scripts/check.mjs --fast` shows `go test`; the full gate shows `go test -race` and ends `Hepsi geçti.` (with the long-command technique; note the new duration in the log).
 - **Evidence:** 2026-11-01 D65: red/green gate configuration assertion; fast gate shows `go test` and passes; full gate shows `go test -race` (76.7 s), finishes in 93.8 s and ends `Hepsi geçti.`
 
-### Audit 2026-10-31-22 — D66: Turkish text files are refused at random
+### Audit 2026-10-31-22 — D66: Turkish text files are refused at random [x]
 - **Why (verified in a scratch program):** `sniffOK` checks `.txt` with `utf8.Valid(head)` on exactly the first 512 bytes. When a two- or three-byte character (ş, ç, ğ, €) straddles byte 512, the cut makes the head invalid and the upload gets 415. With ordinary Turkish text about one file in four is refused.
 - **Files (only these):** `internal/server/sniff.go`, `internal/server/sniff_test.go`.
 - **Technique — apply literally:** replace the `txt` case with
@@ -2585,6 +2585,7 @@ These rules apply to every card and are not repeated in the cards; if a card's o
   ```
 - **Don't:** accept other encodings (Windows-1254, UTF-16) or change any other signature.
 - **Acceptance:** `sniff_test.go`: `TestSniffTxtCutCharacter` — 511 × `a` + `şçğ` cut to 512 bytes → true; 510 × `a` + `€x` cut to 512 → true; 511 × `a` + `0xff` → false; NUL still false. Red before, green after. Server Go race, full gate.
+- **Evidence:** 2026-11-01 D66: red/green four-case `TestSniffTxtCutCharacter` (truncated Turkish UTF-8 accepted; invalid byte and NUL rejected), server Go race and full gate `Hepsi geçti.`; only the `txt` signature changed.
 
 ### Audit 2026-10-31-22 — D67: a cleanup error leaves a converted file "being prepared" forever
 - **Why:** In `materialQueue.process`, after a successful download and conversion, an error from `os.Remove(sourcePath)` or from `sweepVault` (an unrelated old file it cannot delete) returns before `notify(…, "ready", …)`. The file is ready in the vault, but the stage and the phone stay on "Dosya hazırlanıyor…" with no way out.

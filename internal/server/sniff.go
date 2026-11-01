@@ -26,7 +26,19 @@ func sniffOK(ext string, head []byte) bool {
 	case "rtf":
 		return prefix([]byte{'{', '\\', 'r', 't', 'f'})
 	case "txt":
-		return utf8.Valid(head) && !bytes.ContainsRune(head, 0)
+		text := head
+		if len(text) == 512 {
+			// The read may have cut the last character in half.
+			for i := 1; i < utf8.UTFMax && i <= len(text); i++ {
+				if utf8.RuneStart(text[len(text)-i]) {
+					if !utf8.FullRune(text[len(text)-i:]) {
+						text = text[:len(text)-i]
+					}
+					break
+				}
+			}
+		}
+		return utf8.Valid(text) && !bytes.ContainsRune(text, 0)
 	case "mp4", "m4a":
 		return len(head) >= 8 && bytes.Equal(head[4:8], []byte("ftyp"))
 	case "webm":

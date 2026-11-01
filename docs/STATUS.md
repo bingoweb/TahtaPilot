@@ -114,7 +114,7 @@
 - [x] **D65** — Gate: full checks run Go race tests like CI; fast checks retain plain Go tests. Red/green assertion, fast and full gates passed.
 - [x] **D60** — Stage: a stale play rejection no longer pauses or breaks the next file. Red/green delayed rejection checks, Sahne tests, typecheck and full gate passed.
 - [x] **D61** — Board: stage self-test distinguishes unprepared files from failed stage connection. Red/green cases, board race, Linux vet and full gate passed.
-- [ ] **D66** — Server: Turkish `.txt` files are no longer refused when byte 512 cuts a character.
+- [x] **D66** — Server: Turkish `.txt` files survive a split UTF-8 character at byte 512. Red/green acceptance, server Go race and full gate passed.
 - [ ] **D67** — Board: a cleanup error after conversion no longer leaves the file "being prepared".
 - [ ] **D68** — Server: a phone paired with two boards connects to the board whose code it scanned last.
 - [ ] **D69** — Protocol/server/board/stage: iPhone `.mov` videos are accepted as video.
@@ -214,6 +214,15 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-11-01 — D66: accept split UTF-8 characters at the TXT sniff boundary
+- Red/green `TestSniffTxtCutCharacter`: split two-byte and three-byte UTF-8 suffixes were rejected before the exact fix and accepted after.
+- Invalid 0xff, NUL and existing file signatures retain their rejection/acceptance behavior; only a truncated last rune in a 512-byte TXT prefix is ignored.
+- Server `go test -race -count=1 ./internal/server/` passed (58.7 s); full gate Go race (85.9 s) and all steps passed, final `Hepsi geçti.` after test gofmt correction.
+- Self-review cosmetics: no markup, layout or visual changes.
+- Self-review usability: valid Turkish UTF-8 text uploads avoid intermittent rejection at the boundary.
+- Self-review Turkish: no product-facing strings changed.
+- Self-review correctness/security: original UTF-8 and NUL checks plus every other file signature remain unchanged.
 
 ### 2026-11-01 — D61: distinguish unprepared self-test files and stage disconnects
 - Red/green `TestSelftestStageUnpreparedFiles` and `TestSelftestStageSendError`: both reported `no answer from the stage` before the fix; now report the prescribed distinct details.
