@@ -104,7 +104,7 @@ body {
 .k-pair__corner { position: absolute; inset: 0; }
 .k-pair__mini-board { position: absolute; left: 50%; top: 50%; width: 66%; height: 45%; transform: translate(-50%, -50%); border-radius: 6px; background: var(--tp-board); border: 6px solid var(--tp-frame); display: grid; place-items: center; }
 .k-pair__mini-code { width: 34%; aspect-ratio: 1; background: repeating-conic-gradient(var(--tp-ink) 0 25%, var(--tp-sheet) 0 50%) 0 0 / 25% 25%; outline: 5px solid var(--tp-sheet); transform: rotate(-2deg); }
-.k-pair__scanbar { position: absolute; left: -14px; right: -14px; top: 50%; height: 22px; background: var(--tp-wood); border-top: 1px solid #C9952A; border-bottom: 1px solid #C9952A; background-image: repeating-linear-gradient(90deg, #7A5A1C 0 1px, transparent 1px 10px); background-size: 100% 7px; background-repeat: repeat-x; box-shadow: 0 2px 0 rgba(0,0,0,.15); }
+.k-pair__scanbar { position: absolute; left: 19%; right: 19%; top: 50%; height: 22px; background: var(--tp-wood); border-top: 1px solid #C9952A; border-bottom: 1px solid #C9952A; background-image: repeating-linear-gradient(90deg, #7A5A1C 0 1px, transparent 1px 10px); background-size: 100% 7px; background-repeat: repeat-x; box-shadow: 0 2px 0 rgba(0,0,0,.15); }
 .k-pair__steps { list-style: none; margin: 4px 0 0 -52px; padding: 0; }
 .k-pair__steps li { display: grid; grid-template-columns: 34px 1fr; gap: 18px; align-items: baseline; min-height: 44px; padding: 8px 0; border-bottom: 1.5px solid var(--tp-paper-grid); font-size: 16px; font-weight: 600; color: var(--tp-ink); }
 .k-pair__num { text-align: right; font-family: var(--tp-font-hand); font-weight: 800; font-size: 22px; color: var(--tp-red); }

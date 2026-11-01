@@ -2442,7 +2442,7 @@ These rules apply to every card and are not repeated in the cards; if a card's o
 - **Technique — apply literally:** in `offer`, the eviction loop skips items whose `created` is less than 15 minutes ago (constant `spoolEvictMinAge = 15 * time.Minute`); if the space still does not fit, return `errSpoolFull` as today. `sweepLocked` keeps its behaviour.
 - **Acceptance:** `TestSpoolOfferDoesNotEvictFreshFiles` (a fresh file of board A survives an offer from board B that would need its space → `errSpoolFull`), `TestSpoolOfferEvictsOldFiles` (a 20-minute-old file is evicted). `go test -race ./internal/server/`, full gate.
 
-### Audit 2026-11-01-01 — D73v [C]: three visual fixes on the phone (Claude)
+### Audit 2026-11-01-01 — D73v [C]: three visual fixes on the phone (Claude) [x]
 - **Why:** visual audit of 2026-11-01 on the real phone screens (390 px): (1) on the "Tahtadaki kodu okut" screen the yellow ruler crosses the viewfinder corners; (2) on the Live tab the running timer is shown twice — on the board preview as `2:58` and below it in a ring as `02:58` — two formats for one value, and a large empty gap above the buttons; (3) every timer tile in Tools repeats the subtitle "Sayaç" under "1 dk sayaç", which says nothing new.
 - **Owner:** Claude (AGENTS.md point 8; theme and presentational components only).
 - **Do:** move the ruler below the viewfinder with one row of grid space; show the remaining time once (the board preview) and use the freed space for the controls, or keep the ring as a progress ring of the same `m:ss` value — decided in DESIGN.md §7 before coding; replace the tile subtitle with a useful line from strings ("Tahtada geri sayım") or remove it.

@@ -126,7 +126,7 @@
 - [ ] **D71** — A damaged update state file must not stop updates for ever.
 - [ ] **D72** — Spool eviction never deletes files younger than 15 minutes.
 - [ ] **D50** — Server: the board online window follows `TP_POLL_HOLD`. P-23 decided (option 1: 25 s hold → online at 65 s, offline at 66 s).
-- [C] **D73v** — (Claude) three visual fixes on the phone: ruler over the viewfinder, timer shown twice, repeated "Sayaç" subtitle.
+- [x] **D73v** — (Claude) ruler kept inside the viewfinder, one `m:ss` time format on the phone, timer tiles say "Tahtada geri sayım"; checked at 390 px.
 - [ ] **2.5** — Phone Send: "Dosya gönder", "Web adresi gönder", "Fotoğraf çek" (skip its Design line).
 - [C] **2.4v** — Claude: content scene look (2.4 Design line, DESIGN.md §7.8).
 - [C] **2.5v** — Claude: send flow look (2.5 Design line, DESIGN.md §7.3).
@@ -224,6 +224,10 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-11-01 — D73v (Claude): three visual fixes on the phone
+- Pairing screen A: the scanning ruler spans only the mini board and no longer crosses the corner brackets. Live: the timer ring uses `formatClock` (`2:59`, as on the board) instead of `02:59`. Tools: timer tiles show `tools.timerHint` "Tahtada geri sayım" instead of repeating "Sayaç".
+- Checked in the browser at 390 × 844 (pairing, Tools, Live with a running timer); fast gate `Hepsi geçti.`
 
 ### 2026-11-01 — Audit 2026-11-01-01 (Claude): deep audit, bug hunt and visual check
 - Range `audit/2026-10-31-22..a7b14d3`, 16 commits (D48, D49, D57–D69, P-23). Every card matches its text; full gate `Hepsi geçti.` with Go race tests; CI green (runs take 12–17 min with the release jobs).

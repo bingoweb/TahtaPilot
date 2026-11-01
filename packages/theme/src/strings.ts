@@ -19,6 +19,7 @@ export const strings = {
     attention: 'Dikkat',
     attentionHint: 'Tahtayı odak ekranına çevir',
     timer: 'Sayaç',
+    timerHint: 'Tahtada geri sayım',
     timerQuick: (minutes: number) => `${minutes} dk sayaç`,
     timerPause: 'Duraklat',
     timerResume: 'Devam',

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import type { BoardState, IntentType, TimerState } from '@tahtapilot/protocol'
 import { Icon, Illustration } from '@tahtapilot/assets/react'
-import { Credit, MarkerLine, Paper, ScenePresenter, SchoolMark, remainingMs, useNow } from '@tahtapilot/scenes'
+import { Credit, MarkerLine, Paper, ScenePresenter, SchoolMark, formatClock, remainingMs, useNow } from '@tahtapilot/scenes'
 import type { IconName } from '@tahtapilot/assets'
 import { strings, type ThemePack } from '@tahtapilot/theme'
 import type { BoardLink, LinkStatus } from './link/BoardLink.ts'
@@ -161,9 +161,7 @@ function ConnectionChip({ status, boardName }: { status: LinkStatus; boardName: 
 function TimerRing({ timer, now }: { timer: TimerState; now: number }) {
   const remaining = remainingMs(timer, now)
   const progress = Math.max(0, Math.min(1, remaining / timer.durationMs))
-  const seconds = Math.ceil(remaining / 1_000)
-  const clock = String(Math.floor(seconds / 60)).padStart(2, '0') + ':' +
-    String(seconds % 60).padStart(2, '0')
+  const clock = formatClock(remaining)
   return (
     <div className="k-timer-ring">
       <svg className="tp-ring" viewBox="0 0 100 100" aria-hidden="true">
@@ -273,7 +271,7 @@ function ToolsTab({ confirmed, send }: { confirmed: ReadonlySet<string>; send: S
             onClick={() => void send('timer-' + m, 'timer.start', { durationMs: m * 60_000 })}>
             <ActionIcon name="sayac" done={confirmed.has('timer-' + m)} size={28} />
             <strong>{strings.tools.timerQuick(m)}</strong>
-            <span>{strings.tools.timer}</span>
+            <span>{strings.tools.timerHint}</span>
           </button>
         ))}
       </div>
