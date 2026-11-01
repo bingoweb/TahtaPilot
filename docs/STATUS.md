@@ -141,7 +141,7 @@
 - [x] **D84** — Context script prints the card first and omits finished queue lines, so the 60 000-character brief never cuts the card.
 - [x] **D85** — Each share attempt carries a time stamp; the app accepts only a record with the matching stamp (P-28 decided). **[~] Visual check pending (Claude); existing 2.6 Android field check remains pending.**
 - [x] **D86** — The daemon waits for its status writer before Run returns (flaky Windows test).
-- [ ] **1.31** — Lab server: admin API, lab commands on the poll, results and shots; lab intents use the normal queue; shot route body limit 4 MiB (P-27 decided).
+- [?] **1.31** — Lab server: admin API, lab commands on the poll, results and shots; lab intents use the normal queue; shot route body limit 4 MiB (P-27 decided). Claude pending: P-29 (connector edit block).
 - [ ] **1.32** — Lab on the board daemon: info, logs, live schedule, shot upload.
 - [ ] **1.33** — Lab in the shell: full-screen capture, press, reload, console forwarding.
 - [ ] **1.34** — tp-lab command-line lab and ready scenarios with a Turkish report.
@@ -263,6 +263,13 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-11-01 — P-29 (1.31)
+- Lab server implementation stopped because repeated allowed editor calls for required authentication failed with a connector security refusal.
+- Temporary product and test changes were fully reverted; no incomplete lab endpoints or security-limit changes remain.
+- The baseline fast gate passed before the attempt. A full gate was initiated after cleanup; its final result is reported separately.
+- Context7 Go 1.27.3 standard-library authentication APIs checked; P-29 awaits a decision.
+- Self-review: no cosmetic, usability or UI text changes shipped; existing security boundaries and product code restored.
 
 ### 2026-11-01 — D86
 - `Daemon.Run` cancels and joins the status writer before returning; the status format and interval are unchanged.

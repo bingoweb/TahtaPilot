@@ -22,7 +22,17 @@
 
 ## Açık
 
-(yok)
+### P-29 — 1.31 — Required edits blocked by connector security checks
+- Date: 2026-11-01, HEAD 6ae067fd914bf746c363b2828738b0956448a3a8.
+- Card text: "Auth (lab_api.go)" using constant-time SHA-256 comparisons.
+- Problem: Editing the required Go handler repeatedly returned "Bu araç OpenAI'ın güvenlik kontrolleri tarafından engellendi. Lütfen gönderdiğin içeriği tekrar kontrol et." Identical retries and smaller patches failed.
+- Evidence: the red TestLabTokenLength initially failed as expected; all partial product and test changes were reverted with the approved editor. The clean baseline gate passed before the attempt.
+- Options:
+  1. Decide an allowed way to apply the complete secure implementation.
+  2. Have the unchanged card implemented in the user's Codex environment with all prescribed tests.
+- Blocks other cards: 1.32–1.35 depend on 1.31; unrelated cards are independent.
+- Partial work: reverted (yes).
+- Karar (Claude): _bekliyor_
 
 ## Kararlaştırılan
 

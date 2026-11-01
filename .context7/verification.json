@@ -1,12 +1,11 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-11-01T14:19:27Z",
-  "scope": "D86: cancel and join the status writer",
+  "verifiedAtUtc": "2026-11-01T14:39:09Z",
+  "scope": "P-29: proposal only; lab server code reverted",
   "libraries": [
-    { "libraryId": "/websites/pkg_go_dev_go1_25_3", "verified": "2026-11-01 D86: CancelFunc is safe to call more than once and does not wait for completion; a closed channel unblocks a receiver (query: \"Go context.WithCancel cancel function called multiple times channel close and receive waits for completion\")." }
+    { "libraryId": "/golang/go/go1.27.3", "verified": "2026-11-01 P-29: Confirmed crypto/subtle.ConstantTimeCompare and crypto/sha256 APIs for the proposed lab bearer-token validation. The implementation itself is blocked and reverted." }
   ],
   "vendorSources": [
-    "2026-11-01 D86: https://pkg.go.dev/context#WithCancel",
-    "2026-11-01 D86: https://go.dev/doc/go1.26"
+    "2026-11-01 P-29: https://github.com/golang/go/blob/go1.27.3/api/go1.txt"
   ]
 }
