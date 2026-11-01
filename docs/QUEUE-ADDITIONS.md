@@ -4,7 +4,8 @@
 
 ## Bekleyen
 
-(yok)
+- **2026-11-01 — D84 (brief order, audit 2026-11-01-06).** Insert this line into "Ajan kuyruğu" directly after the `D83` line and before the `1.31` line:
+  - `- [ ] **D84** — Context script prints the card first and omits finished queue lines, so the 60 000-character brief never cuts the card.`
 
 ## Uygulanan
 

@@ -116,6 +116,18 @@ Violations found in Claude's audits become `D<n>` cards that revert the unreques
   `libraryId` is the canonical Context7 `/org/project` id. If Context7 is not available in the chat, `verified` says `Context7 not available in this ChatGPT session; checked <official URL> instead`. Never write an entry for something you did not look up.
 - The file holds **only the current change**: replace `verifiedAtUtc`, `scope`, `libraries` (at most 12) and `vendorSources` (at most 12) each time, never append; earlier evidence lives in git history. It is refreshed in the card's commit; no secrets, no personal data.
 
+### CONTEXT7 PROTOCOL — use Context7 precisely (user decision 2026-11-01, part of the EXECUTION MANDATE)
+
+Context7 exists to stop guesses about APIs. Use it where a wrong guess would break the card, and use it precisely. This section refines DELIVERY EVIDENCE; the gate file format stays the same.
+
+1. **What to look up.** Before writing code, list the external APIs the card's code will call whose exact name, signature, option, default, error or version behaviour matters: third-party packages, framework and platform APIs (the map lists them), protocols, CLIs, and standard-library calls that are new, version-sensitive or have subtle edge cases. Skip everyday calls you are certain of (`Date.now`, `strings.Contains`, `Array.map`): they are not evidence. Usually 1–4 lookups per card. A card with nothing worth looking up (docs, tests, a proposal) records its main library's one relevant fact instead of inventing lookups.
+2. **Which library id.** Take it from `docs/CONTEXT7.md`: the project's pinned versions with their exact Context7 ids. Do **not** call `resolve-library-id` for a library that is in the map, and use the versioned id when the map gives one. For a library missing from the map: resolve once; choose the exact package (not a fork, mirror, translation or DeepWiki copy), the indexed version closest to the lockfile, trust score ≥ 7; then add one line `Context7 map candidate: <package> <version> → <id>` to the card's log entry (Claude adds it to the map).
+3. **How to ask.** One question per call, written as a precise query that names the symbol, the version and the question, e.g. `Vite 8 build.rolldownOptions.input with several HTML entries and output.entryFileNames`. Never a one-word topic (`api`, `docs`, `usage`). Ask for about 3,000–5,000 tokens. If the result does not contain the symbol, rephrase once with the exact symbol or error text; then open the official page from the map. At most three calls per question.
+4. **Version gaps.** The map marks libraries whose pinned version is newer than what Context7 has indexed. For those, use the newest indexed version only for long-stable APIs and confirm anything that may have changed in the official release notes or changelog linked in the map; record both.
+5. **Precedence.** Card > official vendor documentation > Context7 snippet > memory. If Context7 or the vendor page contradicts the card, do not choose: write a proposal quoting the id, the query and the snippet. If Context7 and the vendor page disagree, the vendor page wins; note it in the log.
+6. **Evidence that means something.** Each `libraries[]` entry: `libraryId` = the id you actually queried (versioned if you used a version); `verified` = `<date> <card>: <the one fact the code relies on> (query: "<query text>")`. `vendorSources[]` = the official URLs you actually opened (the map's Official column). Only what this card used, at most 12 each, replaced every card. An id or URL you did not actually query is a critical audit finding.
+7. **Economy.** Never paste documentation into logs, cards or commits; keep only the fact used. Do not query the same fact twice in one card.
+
 ### QUALITY CRAFT — how the agent builds what Claude designed (user decision 2026-10-30, part of the EXECUTION MANDATE)
 
 The user wants every product to look original, move beautifully and speak flawless Turkish, and every quality check to cover cosmetics and usability, not only security. Claude decides the design; the agent builds it with the same care and checks its own work. Nothing here gives design freedom: rules 6 and 9–10 still apply.
@@ -174,6 +186,7 @@ When the user says **"TahtaPilot'a devam et"**, **"devam et"**, **"sıradaki ad�
 ## TOKEN ECONOMY
 
 1. **The card, not the roadmap.** Never open all of `docs/ROADMAP.md`. `talvora_agent_brief` already prints the current card; otherwise `pwsh -File scripts/Get-CodexContext.ps1 -Card 1.4`.
+   **Truncated brief (D84, 2026-11-01):** if `talvora_agent_brief` reports `truncated: true`, run `Get-CodexContext.ps1 -Card <id>` (the id of the item you are about to take) before writing anything, and work from that full card text; never implement from a cut card.
 2. **STATUS without the Günlük history:** read up to `## Günlük` plus the newest entry only.
 3. **This file once per session.** Do not re-read it between steps of the same card.
 4. **Locate before you read:** `talvora_search_text`, then a ≤ 120-line window. Never open `pnpm-lock.yaml`, `go.sum`, `Cargo.lock`, `node_modules/`, `dist/`, `target/`, binaries.
