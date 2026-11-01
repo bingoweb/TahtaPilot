@@ -276,3 +276,27 @@ func TestEnrollmentRateUsesCloudflareIP(t *testing.T) {
 		t.Fatal("empty server activation code enabled enrollment")
 	}
 }
+
+func TestNonceQueryAcceptedAndReplayStillRejected(t *testing.T) {
+	s, id, board, now := authFixture(t)
+	var body []byte
+	r := httptest.NewRequest("POST", "/v1/board/invite?n=abcdefghijklmnop", bytes.NewReader(body))
+	ts, sig := reqsign.Sign(id.Private, r.Method, r.URL.RequestURI(), *now, body)
+	r.Header.Set(reqsign.HeaderBoard, board)
+	r.Header.Set(reqsign.HeaderTime, ts)
+	r.Header.Set(reqsign.HeaderSig, sig)
+	w := httptest.NewRecorder()
+	s.Handler().ServeHTTP(w, r)
+	if w.Code != http.StatusOK {
+		t.Fatalf("first: %d %s", w.Code, w.Body.String())
+	}
+	r = httptest.NewRequest("POST", "/v1/board/invite?n=abcdefghijklmnop", bytes.NewReader(body))
+	r.Header.Set(reqsign.HeaderBoard, board)
+	r.Header.Set(reqsign.HeaderTime, ts)
+	r.Header.Set(reqsign.HeaderSig, sig)
+	w = httptest.NewRecorder()
+	s.Handler().ServeHTTP(w, r)
+	if w.Code != http.StatusUnauthorized {
+		t.Fatalf("replay: %d", w.Code)
+	}
+}

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"strings"
 
 	"github.com/taylansoylu/tahtapilot/internal/reqsign"
 )
@@ -20,15 +21,13 @@ func (l *LongPoll) EndLease(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	req, err := http.NewRequestWithContext(ctx, "POST", target, nil)
+	uri := withNonce(path)
+	req, err := http.NewRequestWithContext(ctx, "POST", target+strings.TrimPrefix(uri, path), nil)
 	if err != nil {
 		return err
 	}
-	t, err := l.signTime(ctx, "POST", path)
-	if err != nil {
-		return err
-	}
-	when, sig := reqsign.Sign(l.Identity.Private, "POST", path, t, nil)
+	t := l.now()
+	when, sig := reqsign.Sign(l.Identity.Private, "POST", uri, t, nil)
 	req.Header.Set(reqsign.HeaderBoard, l.BoardID)
 	req.Header.Set(reqsign.HeaderTime, when)
 	req.Header.Set(reqsign.HeaderSig, sig)
@@ -44,7 +43,7 @@ func (l *LongPoll) EndLease(ctx context.Context) error {
 	if err != nil || len(body) != 0 {
 		return fmt.Errorf("%w: lease release body", ErrPollStatus)
 	}
-	if err := l.verifySignature(res, "POST", path, when, sig, nil); err != nil {
+	if err := l.verifySignature(res, "POST", uri, when, sig, nil); err != nil {
 		return err
 	}
 	return nil

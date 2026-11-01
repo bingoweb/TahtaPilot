@@ -28,15 +28,13 @@ func (l *LongPoll) Invite(ctx context.Context) (Invite, error) {
 	if err != nil {
 		return Invite{}, err
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, target, nil)
+	uri := withNonce(path)
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, target+strings.TrimPrefix(uri, path), nil)
 	if err != nil {
 		return Invite{}, err
 	}
-	t, err := l.signTime(ctx, http.MethodPost, path)
-	if err != nil {
-		return Invite{}, err
-	}
-	when, sig := reqsign.Sign(l.Identity.Private, http.MethodPost, path, t, nil)
+	t := l.now()
+	when, sig := reqsign.Sign(l.Identity.Private, http.MethodPost, uri, t, nil)
 	req.Header.Set(reqsign.HeaderBoard, l.BoardID)
 	req.Header.Set(reqsign.HeaderTime, when)
 	req.Header.Set(reqsign.HeaderSig, sig)
@@ -52,7 +50,7 @@ func (l *LongPoll) Invite(ctx context.Context) (Invite, error) {
 	if err != nil || len(body) > 1024 {
 		return Invite{}, fmt.Errorf("%w: invite body", ErrPollStatus)
 	}
-	if err := l.verifySignature(res, http.MethodPost, path, when, sig, body); err != nil {
+	if err := l.verifySignature(res, http.MethodPost, uri, when, sig, body); err != nil {
 		return Invite{}, err
 	}
 	var decoded struct {

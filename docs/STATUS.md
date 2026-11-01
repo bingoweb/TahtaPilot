@@ -136,7 +136,7 @@
 - [x] **D75** — Gate: one exact approved browser opener in `link.rs` is permitted; other files, duplicate openers and system viewers stay blocked. Three required scratch cases, four audit checks, JS syntax checks and full gate passed.
 - [x] **2.7** — Confirmed phone web addresses open in the board's system browser through a strictly validated Tauri command. Four red/green URL tests, two Rust tests, 60 phone tests, both Rust configurations and full gate passed. **[~] Visual (Claude) and physical ETAP browser checks pending.**
 - [x] **2.6** — Android share target: an optional installed Chrome app receives files and URLs from the Android Share menu, confirms them, and uses the existing 2.5/2.7 sending flow; a no-cache service worker and fallback POST route are in place. Four red/green inbox tests, two server acceptance tests, phone production build and full gate passed. **[~] 390 px visual review (Claude) and actual Android/ETAP 23 field verification pending.**
-- [ ] **D76** — Every signed board request carries a random nonce; the per-second signing wait is removed (P-25, P-26 decided 2026-11-01).
+- [x] **D76** — Every signed board request carries a random nonce; the per-second signing wait is removed (P-25, P-26 decided 2026-11-01).
 - [ ] **D83** — Share target: a shared file that cannot be read or saved still redirects into the app.
 - [ ] **1.31** — Lab server: admin API, lab commands on the poll, results and shots; lab intents use the normal queue (ADR 0014).
 - [ ] **1.32** — Lab on the board daemon: info, logs, live schedule, shot upload.
@@ -260,6 +260,13 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-11-01 — D76
+- Every signed board request uses a random query nonce; the per-second wait was removed while signature and replay verification remain unchanged.
+- Added six acceptance tests; board/server/e2e race tests (222 top-level tests), Linux vet and full `pnpm check` passed: `Hepsi geçti.`
+- Supporting test updates: `clock_test.go`, `forget_test.go`, `invite_test.go`, `lease_test.go`, `pairing_test.go` accept the new query parameter while retaining path and clock checks.
+- Self-review: cosmetics, usability and Turkish: no visible change; correctness and security: signed URI, rollback, uniqueness and replay rejection verified.
+
 
 ### 2026-11-01 — Audit 2026-11-01-05 (Claude)
 - Range `audit/2026-11-01-02..3ff1a14`: 2.5v (Claude), D74, D75, 2.7, 2.6, proposals P-25 and P-26. Full gate `Hepsi geçti.` as the signed-in user; CI green.

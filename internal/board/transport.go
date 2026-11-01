@@ -15,6 +15,7 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -66,8 +67,6 @@ type LongPoll struct {
 
 	recv       sync.Mutex // serialises Receive; Send never takes it
 	mu         sync.Mutex // guards the fields below; never held during a network request
-	signMu     sync.Mutex
-	lastSigned map[string]int64
 	loaded     bool
 	cursor     int64
 	persisted  int64
@@ -91,35 +90,6 @@ func (l *LongPoll) now() time.Time {
 	offset := l.offset
 	l.mu.Unlock()
 	return local.Add(offset)
-}
-
-func (l *LongPoll) signTime(ctx context.Context, method, path string) (time.Time, error) {
-	if err := ctx.Err(); err != nil {
-		return time.Time{}, err
-	}
-	key := method + " " + path
-	l.signMu.Lock()
-	if l.lastSigned == nil {
-		l.lastSigned = make(map[string]int64)
-	}
-	t := l.now()
-	for t.Unix() <= l.lastSigned[key] {
-		last := l.lastSigned[key]
-		l.signMu.Unlock()
-		wait := min(max(time.Unix(last+1, 0).Sub(t), time.Millisecond), time.Second)
-		timer := time.NewTimer(wait)
-		select {
-		case <-ctx.Done():
-			timer.Stop()
-			return time.Time{}, ctx.Err()
-		case <-timer.C:
-		}
-		l.signMu.Lock()
-		t = l.now()
-	}
-	l.lastSigned[key] = t.Unix()
-	l.signMu.Unlock()
-	return t, nil
 }
 
 func (l *LongPoll) ClockOffset() (time.Duration, bool) {
@@ -278,15 +248,13 @@ func (l *LongPoll) Receive(ctx context.Context) ([]protocol.Envelope, error) {
 	if err != nil {
 		return nil, l.failed(ctx, u, err)
 	}
-	req, err := http.NewRequestWithContext(ctx, "GET", target+"?cursor="+strconv.FormatInt(cursor, 10)+"&clock=1", nil)
+	uri := withNonce(path)
+	req, err := http.NewRequestWithContext(ctx, "GET", target+strings.TrimPrefix(uri, "/v1/board/poll"), nil)
 	if err != nil {
 		return nil, l.failed(ctx, u, err)
 	}
-	t, err := l.signTime(ctx, "GET", path)
-	if err != nil {
-		return nil, err
-	}
-	when, sig := reqsign.Sign(l.Identity.Private, "GET", path, t, nil)
+	t := l.now()
+	when, sig := reqsign.Sign(l.Identity.Private, "GET", uri, t, nil)
 	req.Header.Set(reqsign.HeaderBoard, l.BoardID)
 	req.Header.Set(reqsign.HeaderTime, when)
 	req.Header.Set(reqsign.HeaderSig, sig)
@@ -295,7 +263,7 @@ func (l *LongPoll) Receive(ctx context.Context) ([]protocol.Envelope, error) {
 		return nil, l.failed(ctx, u, err)
 	}
 	defer res.Body.Close()
-	if res.StatusCode == http.StatusUnauthorized && l.receiveClockSkew(res, "GET", path, when, sig) {
+	if res.StatusCode == http.StatusUnauthorized && l.receiveClockSkew(res, "GET", uri, when, sig) {
 		return nil, ErrClockAdjusted
 	}
 	if res.StatusCode != http.StatusOK && res.StatusCode != http.StatusConflict {
@@ -305,7 +273,7 @@ func (l *LongPoll) Receive(ctx context.Context) ([]protocol.Envelope, error) {
 	if err != nil || len(data) > protocol.MaxPollBody {
 		return nil, l.failed(ctx, u, fmt.Errorf("%w: response body", ErrPollStatus))
 	}
-	if err := l.verifySignature(res, "GET", path, when, sig, data); err != nil {
+	if err := l.verifySignature(res, "GET", uri, when, sig, data); err != nil {
 		return nil, l.failed(ctx, u, err)
 	}
 	dec := json.NewDecoder(bytes.NewReader(data))
@@ -393,15 +361,13 @@ func (l *LongPoll) Send(ctx context.Context, envs []protocol.Envelope) error {
 	if err != nil {
 		return l.failed(ctx, u, err)
 	}
-	req, err := http.NewRequestWithContext(ctx, "POST", target, bytes.NewReader(body))
+	uri := withNonce(path)
+	req, err := http.NewRequestWithContext(ctx, "POST", target+strings.TrimPrefix(uri, path), bytes.NewReader(body))
 	if err != nil {
 		return l.failed(ctx, u, err)
 	}
-	t, err := l.signTime(ctx, "POST", path)
-	if err != nil {
-		return err
-	}
-	when, sig := reqsign.Sign(l.Identity.Private, "POST", path, t, body)
+	t := l.now()
+	when, sig := reqsign.Sign(l.Identity.Private, "POST", uri, t, body)
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set(reqsign.HeaderBoard, l.BoardID)
 	req.Header.Set(reqsign.HeaderTime, when)
@@ -411,7 +377,7 @@ func (l *LongPoll) Send(ctx context.Context, envs []protocol.Envelope) error {
 		return l.failed(ctx, u, err)
 	}
 	defer res.Body.Close()
-	if res.StatusCode == http.StatusUnauthorized && l.receiveClockSkew(res, "POST", path, when, sig) {
+	if res.StatusCode == http.StatusUnauthorized && l.receiveClockSkew(res, "POST", uri, when, sig) {
 		return ErrClockAdjusted
 	}
 	if res.StatusCode != http.StatusNoContent {
@@ -421,7 +387,7 @@ func (l *LongPoll) Send(ctx context.Context, envs []protocol.Envelope) error {
 	if err != nil || len(data) != 0 {
 		return l.failed(ctx, u, ErrPollStatus)
 	}
-	if err := l.verifySignature(res, "POST", path, when, sig, nil); err != nil {
+	if err := l.verifySignature(res, "POST", uri, when, sig, nil); err != nil {
 		return l.failed(ctx, u, err)
 	}
 	l.succeeded()

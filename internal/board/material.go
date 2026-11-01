@@ -313,15 +313,13 @@ func (m *materialQueue) receiveMaterial(ctx context.Context, n materialNotice, p
 	if err != nil {
 		return errMaterialDownload
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, target, nil)
+	uri := withNonce(path)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, target+strings.TrimPrefix(uri, path), nil)
 	if err != nil {
 		return err
 	}
-	t, err := l.signTime(ctx, "GET", path)
-	if err != nil {
-		return err
-	}
-	when, sig := reqsign.Sign(l.Identity.Private, "GET", path, t, nil)
+	t := l.now()
+	when, sig := reqsign.Sign(l.Identity.Private, "GET", uri, t, nil)
 	req.Header.Set(reqsign.HeaderBoard, l.BoardID)
 	req.Header.Set(reqsign.HeaderTime, when)
 	req.Header.Set(reqsign.HeaderSig, sig)

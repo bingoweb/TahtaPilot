@@ -65,7 +65,7 @@ func TestDecidePairing(t *testing.T) {
 			var requests atomic.Int32
 			server := fakeLongPollServer(t, serverKey, func(r *http.Request) (int, []byte, bool) {
 				requests.Add(1)
-				if r.Method != http.MethodPost || r.URL.RequestURI() != "/v1/board/pairing/decide" {
+				if r.Method != http.MethodPost || r.URL.Path != "/v1/board/pairing/decide" {
 					t.Errorf("request %s %s", r.Method, r.URL.RequestURI())
 				}
 				if r.Header.Get("Content-Type") != "application/json" ||

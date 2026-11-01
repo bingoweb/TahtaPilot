@@ -112,12 +112,12 @@ func TestLongPollCursorPersistsBeforeNextReceive(t *testing.T) {
 			t.Error("request was not signed")
 		}
 		if requests.Load() == 1 {
-			if r.URL.RawQuery != "cursor=0&clock=1" {
+			if r.URL.Query().Get("cursor") != "0" || r.URL.Query().Get("clock") != "1" || r.URL.Query().Get("n") == "" {
 				t.Errorf("first cursor = %s", r.URL.RawQuery)
 			}
 			return 200, jsonPoll(t, 1, testPollIntent()), true
 		}
-		if r.URL.RawQuery != "cursor=1&clock=1" {
+		if r.URL.Query().Get("cursor") != "1" || r.URL.Query().Get("clock") != "1" || r.URL.Query().Get("n") == "" {
 			t.Errorf("next cursor = %s", r.URL.RawQuery)
 		}
 		return 200, jsonPoll(t, 1), true
@@ -354,5 +354,102 @@ func TestLongPollRejectsResponseForAnotherRequest(t *testing.T) {
 				t.Fatalf("cursor advanced: %d", l.cursor)
 			}
 		})
+	}
+}
+
+func TestSameSecondRequestsDoNotWait(t *testing.T) {
+	key, _ := identity.Generate(time.Now())
+	var signatures []string
+	ts := fakeLongPollServer(t, key, func(r *http.Request) (int, []byte, bool) {
+		signatures = append(signatures, r.Header.Get(reqsign.HeaderSig))
+		if r.Method == "GET" {
+			return 200, jsonPoll(t, 0), true
+		}
+		return 204, nil, true
+	})
+	defer ts.Close()
+	l := newFakePoll(t, key, ts)
+	l.Now = func() time.Time { return time.Unix(1700000000, 0) }
+	ctx, cancel := context.WithTimeout(context.Background(), 500*time.Millisecond)
+	defer cancel()
+	for i := 0; i < 2; i++ {
+		if _, err := l.Receive(ctx); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for i := 0; i < 2; i++ {
+		if err := l.Send(ctx, []protocol.Envelope{testPollIntent()}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if len(signatures) != 4 || signatures[0] == signatures[1] || signatures[2] == signatures[3] {
+		t.Fatalf("signatures: %v", signatures)
+	}
+}
+
+func TestClockRollbackNoDuplicateSignature(t *testing.T) {
+	key, _ := identity.Generate(time.Now())
+	var signatures []string
+	ts := fakeLongPollServer(t, key, func(r *http.Request) (int, []byte, bool) {
+		signatures = append(signatures, r.Header.Get(reqsign.HeaderSig))
+		return 204, nil, true
+	})
+	defer ts.Close()
+	l := newFakePoll(t, key, ts)
+	second := int64(100)
+	l.Now = func() time.Time { return time.Unix(second, 0) }
+	for _, second = range []int64{100, 103, 100} {
+		if err := l.Send(context.Background(), []protocol.Envelope{testPollIntent()}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if len(signatures) != 3 || signatures[0] == signatures[2] {
+		t.Fatalf("signatures: %v", signatures)
+	}
+}
+
+func TestSignedURIEqualsRequestURI(t *testing.T) {
+	key, _ := identity.Generate(time.Now())
+	var l *LongPoll
+	seen := map[string]bool{}
+	ts := fakeLongPollServer(t, key, func(r *http.Request) (int, []byte, bool) {
+		body, err := io.ReadAll(r.Body)
+		if err != nil {
+			t.Error(err)
+		}
+		if err := reqsign.Verify(l.Identity.Public, r.Method, r.URL.RequestURI(), r.Header.Get(reqsign.HeaderTime), r.Header.Get(reqsign.HeaderSig), body, time.Now()); err != nil {
+			t.Errorf("%s: %v", r.URL.RequestURI(), err)
+		}
+		if r.URL.Query().Get("n") == "" {
+			t.Errorf("nonce missing: %s", r.URL.RequestURI())
+		}
+		seen[r.URL.Path] = true
+		switch r.URL.Path {
+		case "/v1/board/poll":
+			return 200, jsonPoll(t, 0), true
+		case "/v1/board/material/abcdefghijklmnopqrstuv":
+			return 200, []byte("x"), false
+		default:
+			return 204, nil, true
+		}
+	})
+	defer ts.Close()
+	l = newFakePoll(t, key, ts)
+	ctx := context.Background()
+	if _, err := l.Receive(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if err := l.Send(ctx, []protocol.Envelope{testPollIntent()}); err != nil {
+		t.Fatal(err)
+	}
+	m := materialQueue{transport: l}
+	if err := m.receiveMaterial(ctx, materialNotice{MaterialID: "abcdefghijklmnopqrstuv", Size: 1}, filepath.Join(t.TempDir(), "part"), 0); err != nil {
+		t.Fatal(err)
+	}
+	if err := l.Report(ctx, selftestReport{}); err != nil {
+		t.Fatal(err)
+	}
+	if len(seen) != 4 {
+		t.Fatalf("paths: %v", seen)
 	}
 }

@@ -31,7 +31,7 @@ func TestClockSkewRetriesWithoutSkippingEndpoint(t *testing.T) {
 			t.Errorf("bad request time: %v", err)
 		}
 		timestamps <- value
-		if r.URL.RawQuery != "cursor=0&clock=1" {
+		if r.URL.Query().Get("cursor") != "0" || r.URL.Query().Get("clock") != "1" || r.URL.Query().Get("n") == "" {
 			t.Errorf("clock opt-in missing: %s", r.URL.RawQuery)
 		}
 		if count.Add(1) <= 3 {

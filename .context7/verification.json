@@ -1,15 +1,13 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-11-01T13:19:51Z",
-  "scope": "P-26: proposal only; Go signature and timestamp APIs checked for the D76 rollback finding",
+  "verifiedAtUtc": "2026-11-01T13:33:28Z",
+  "scope": "D76: random request nonce and signed request URI",
   "libraries": [
-    {
-      "libraryId": "/websites/pkg_go_dev_go1_25_3",
-      "verified": "2026-11-01 P-26: Context7 verified Go Ed25519 signing and Unix-second conversion; duplicate signature behavior was also reproduced locally. Sources: https://pkg.go.dev/crypto/ed25519#Sign and https://pkg.go.dev/time#Time.Unix"
-    }
+    { "libraryId": "/golang/go", "verified": "2026-11-01 D76: Context7 confirmed URL.RequestURI preserves encoded path and raw query. Source: https://pkg.go.dev/net/url#URL.RequestURI" }
   ],
   "vendorSources": [
-    "2026-11-01 P-26: Go Ed25519 signing documentation https://pkg.go.dev/crypto/ed25519#Sign",
-    "2026-11-01 P-26: Go Unix timestamp documentation https://pkg.go.dev/time#Time.Unix"
+    "2026-11-01 D76: Go crypto/rand Read documentation https://pkg.go.dev/crypto/rand#Read",
+    "2026-11-01 D76: Go base64 encoding documentation https://pkg.go.dev/encoding/base64#Encoding.EncodeToString",
+    "2026-11-01 D76: Go URL RequestURI documentation https://pkg.go.dev/net/url#URL.RequestURI"
   ]
 }

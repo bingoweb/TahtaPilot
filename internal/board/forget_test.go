@@ -31,7 +31,7 @@ func TestForgetDevices(t *testing.T) {
 			var requests atomic.Int32
 			server := fakeLongPollServer(t, key, func(r *http.Request) (int, []byte, bool) {
 				requests.Add(1)
-				if r.Method != http.MethodPost || r.URL.RequestURI() != "/v1/board/devices/forget" {
+				if r.Method != http.MethodPost || r.URL.Path != "/v1/board/devices/forget" {
 					t.Errorf("unexpected forget request: %s %s", r.Method, r.URL.RequestURI())
 				}
 				if r.Header.Get(reqsign.HeaderBoard) != "board-id" ||

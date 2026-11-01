@@ -42,7 +42,7 @@ func TestInvite(t *testing.T) {
 			var requests atomic.Int32
 			server := fakeLongPollServer(t, key, func(r *http.Request) (int, []byte, bool) {
 				requests.Add(1)
-				if r.Method != http.MethodPost || r.URL.RequestURI() != "/v1/board/invite" {
+				if r.Method != http.MethodPost || r.URL.Path != "/v1/board/invite" {
 					t.Errorf("unexpected request %s %s", r.Method, r.URL.RequestURI())
 				}
 				b, readErr := io.ReadAll(io.LimitReader(r.Body, 2))

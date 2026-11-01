@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"strings"
 
 	"github.com/taylansoylu/tahtapilot/internal/reqsign"
 )
@@ -30,15 +31,13 @@ func (l *LongPoll) Report(ctx context.Context, result selftestReport) error {
 	if err != nil {
 		return l.failed(ctx, u, err)
 	}
-	req, err := http.NewRequestWithContext(ctx, "POST", target, bytes.NewReader(body))
+	uri := withNonce(path)
+	req, err := http.NewRequestWithContext(ctx, "POST", target+strings.TrimPrefix(uri, path), bytes.NewReader(body))
 	if err != nil {
 		return l.failed(ctx, u, err)
 	}
-	t, err := l.signTime(ctx, "POST", path)
-	if err != nil {
-		return err
-	}
-	when, sig := reqsign.Sign(l.Identity.Private, "POST", path, t, body)
+	t := l.now()
+	when, sig := reqsign.Sign(l.Identity.Private, "POST", uri, t, body)
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set(reqsign.HeaderBoard, l.BoardID)
 	req.Header.Set(reqsign.HeaderTime, when)
@@ -55,7 +54,7 @@ func (l *LongPoll) Report(ctx context.Context, result selftestReport) error {
 	if err != nil || len(raw) != 0 {
 		return l.failed(ctx, u, fmt.Errorf("selftest report invalid response"))
 	}
-	if err := l.verifySignature(res, "POST", path, when, sig, nil); err != nil {
+	if err := l.verifySignature(res, "POST", uri, when, sig, nil); err != nil {
 		return l.failed(ctx, u, err)
 	}
 	l.succeeded()

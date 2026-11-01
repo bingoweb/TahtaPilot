@@ -9,6 +9,7 @@ import (
 	"io"
 	"net/http"
 	"regexp"
+	"strings"
 
 	"github.com/taylansoylu/tahtapilot/internal/reqsign"
 )
@@ -49,15 +50,13 @@ func (l *LongPoll) DecidePairing(ctx context.Context, pairingID string, accept b
 	if err != nil {
 		return "", err
 	}
-	req, err := http.NewRequestWithContext(ctx, "POST", target, bytes.NewReader(body))
+	uri := withNonce(path)
+	req, err := http.NewRequestWithContext(ctx, "POST", target+strings.TrimPrefix(uri, path), bytes.NewReader(body))
 	if err != nil {
 		return "", err
 	}
-	t, err := l.signTime(ctx, "POST", path)
-	if err != nil {
-		return "", err
-	}
-	when, sig := reqsign.Sign(l.Identity.Private, "POST", path, t, body)
+	t := l.now()
+	when, sig := reqsign.Sign(l.Identity.Private, "POST", uri, t, body)
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set(reqsign.HeaderBoard, l.BoardID)
 	req.Header.Set(reqsign.HeaderTime, when)
@@ -77,7 +76,7 @@ func (l *LongPoll) DecidePairing(ctx context.Context, pairingID string, accept b
 	if err != nil || len(data) > 1024 {
 		return "", fmt.Errorf("%w: decision body", ErrPollStatus)
 	}
-	if err := l.verifySignature(res, "POST", path, when, sig, data); err != nil {
+	if err := l.verifySignature(res, "POST", uri, when, sig, data); err != nil {
 		return "", err
 	}
 	var out struct {
