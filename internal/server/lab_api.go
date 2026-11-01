@@ -17,6 +17,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/taylansoylu/tahtapilot/internal/protocol"
 )
 
 // Remote board lab, developer API (ADR 0014, card 1.31). Every route needs the
@@ -242,7 +244,10 @@ func (s *Server) handleLabCommand(w http.ResponseWriter, r *http.Request) (strin
 			Args json.RawMessage `json:"args"`
 		}
 		_ = json.Unmarshal(req.Args, &intent)
-		_, rev, _ := s.labMem.lastState(board)
+		_, rev, ok := s.labMem.lastState(board)
+		if !ok {
+			rev = 0
+		}
 		env, err := json.Marshal(map[string]any{
 			"v": 1, "kind": "intent", "id": id, "baseRev": rev, "type": intent.Type, "args": intent.Args,
 		})
@@ -290,7 +295,8 @@ func (s *Server) handleLabCommandGet(w http.ResponseWriter, r *http.Request) (st
 		writeJSON(w, http.StatusNotFound, map[string]string{"error": "not_found"})
 		return "", ""
 	}
-	waiter := s.labWaiters.wait(id)
+	waiter, release := s.labWaiters.wait(id)
+	defer release()
 	cmd, err := s.labGet(r.Context(), id)
 	if errors.Is(err, errLabNotFound) {
 		writeJSON(w, http.StatusNotFound, map[string]string{"error": "not_found"})
@@ -373,15 +379,21 @@ func (s *Server) handleLabLive(w http.ResponseWriter, r *http.Request) (string, 
 
 func (s *Server) handleLabState(w http.ResponseWriter, r *http.Request) (string, string) {
 	board := r.PathValue("board")
-	raw, _, ok := s.labMem.lastState(board)
+	doc, rev, ok := s.labMem.lastState(board)
 	if !ok {
-		writeJSON(w, http.StatusNotFound, map[string]string{"error": "not_found"})
+		if s.labMem.syncDue(board, s.now()) {
+			syncEnvelope, _ := json.Marshal(protocol.Envelope{V: 1, Kind: protocol.KindSync})
+			_, _ = s.Enqueue(r.Context(), board, syncEnvelope)
+		}
+		writeJSON(w, http.StatusNotFound, map[string]string{"error": "no_state"})
 		return board, "state"
 	}
+	body, _ := json.Marshal(doc)
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("X-TP-Rev", strconv.FormatInt(rev, 10))
 	w.WriteHeader(http.StatusOK)
-	_, _ = w.Write(raw)
+	_, _ = w.Write(body)
 	return board, "state"
 }
 

@@ -153,7 +153,7 @@
 - [x] **D81** — Pairing name screen: two one-touch name suggestions and an example in the field. **[~] Visual check pending (Claude).**
 - [C] **D82w** — (Claude) Cosmetic audit look pass on the board and pairing screens, after D80 and D81.
 - [x] **1.31** — Lab server: token-protected developer API, lab commands on the signed poll, results, full and live shots (4 MiB route only), lab intent acks, 24 h / 30 day retention. Implemented by Claude at the user's request (P-29). Race, Linux vet and full gate passed. **[~] Live use needs TP_LAB_TOKEN on the VPS (User queue).**
-- [ ] **D87** — Lab state route returns the whole board state (patches applied, sync on a gap); finished lab waiters are released.
+- [x] **D87** — Lab state route returns the whole board state (patches applied, sync on a gap); finished lab waiters are released.
 - [ ] **1.32** — Lab on the board daemon: info, logs, live schedule, shot upload.
 - [ ] **1.33** — Lab in the shell: full-screen capture, press, reload, console forwarding.
 - [ ] **1.34** — tp-lab command-line lab and ready scenarios with a Turkish report.
@@ -274,6 +274,14 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-11-01 — D87
+- Reconstructed the full board document from snapshots and sequential patches; invalid or missing revisions return no_state and enqueue sync at most every 10 s.
+- Lab commands use baseRev 0 while unsynchronized; finished, missing and expired command waiters release their entries.
+- Red/green: seven new named acceptance tests failed before implementation and passed afterward; strict unsigned array indices were also tested.
+- Targeted `go test -race ./internal/server/`, Linux `go vet ./...` and full gate all passed; final gate: `Hepsi geçti.`.
+- Context7: Go encoding/json generic decoding and deep-copy behavior; official RFC 6901 JSON Pointer semantics checked.
+- Self-review: cosmetics and visible Turkish unchanged; lab usability now sees complete state; state copy, patch validation and waiter lifecycle covered by race tests.
 
 ### 2026-11-01 — D81
 - The name input has the prescribed example and two one-touch choices; the 40-character cap, redemption, and existing pairing flow are unchanged.

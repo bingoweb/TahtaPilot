@@ -32,59 +32,126 @@ var labErrorPattern = regexp.MustCompile(`^[a-z_]{1,32}$`)
 // labWaiterHub wakes GET /v1/lab/commands/{id}?wait callers when a command finishes.
 type labWaiterHub struct {
 	mu      sync.Mutex
-	waiters map[string]chan struct{}
+	waiters map[string]*labWaiter
 }
 
-func (h *labWaiterHub) wait(id string) <-chan struct{} {
+type labWaiter struct {
+	ch chan struct{}
+	n  int
+}
+
+func (h *labWaiterHub) wait(id string) (<-chan struct{}, func()) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	if h.waiters == nil {
-		h.waiters = make(map[string]chan struct{})
+		h.waiters = make(map[string]*labWaiter)
 	}
-	ch, ok := h.waiters[id]
+	w, ok := h.waiters[id]
 	if !ok {
-		ch = make(chan struct{})
-		h.waiters[id] = ch
+		w = &labWaiter{ch: make(chan struct{})}
+		h.waiters[id] = w
 	}
-	return ch
+	w.n++
+	release := func() {
+		h.mu.Lock()
+		defer h.mu.Unlock()
+		if h.waiters[id] != w {
+			return
+		}
+		w.n--
+		if w.n == 0 {
+			delete(h.waiters, id)
+		}
+	}
+	return w.ch, release
 }
 
 func (h *labWaiterHub) notify(id string) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	if ch, ok := h.waiters[id]; ok {
-		close(ch)
+	if w, ok := h.waiters[id]; ok {
+		close(w.ch)
 		delete(h.waiters, id)
 	}
 }
 
-// labMemory keeps per-board data that is not worth a table: the newest state
-// envelope and the time of the newest live frame.
+// labMemory keeps reconstructed state and the newest live frame per board.
 type labMemory struct {
 	mu     sync.Mutex
-	state  map[string]json.RawMessage
-	rev    map[string]int64
+	state  map[string]*labBoardState
 	liveAt map[string]time.Time
 }
 
-func (m *labMemory) setState(board string, raw json.RawMessage, rev *int64) {
+type labBoardState struct {
+	doc      any
+	rev      int64
+	ok       bool
+	lastSync time.Time
+}
+
+func (m *labMemory) setState(board string, env protocol.Envelope) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if m.state == nil {
-		m.state = make(map[string]json.RawMessage)
-		m.rev = make(map[string]int64)
+		m.state = make(map[string]*labBoardState)
 	}
-	m.state[board] = append(json.RawMessage(nil), raw...)
-	if rev != nil {
-		m.rev[board] = *rev
+	state := m.state[board]
+	if state == nil {
+		state = &labBoardState{}
+		m.state[board] = state
 	}
+	if env.Snapshot != nil {
+		var doc any
+		if err := json.Unmarshal(env.Snapshot, &doc); err != nil {
+			state.ok = false
+			return
+		}
+		state.doc = doc
+		state.rev = 0
+		if env.Rev != nil {
+			state.rev = *env.Rev
+		}
+		state.ok = true
+		return
+	}
+	if !state.ok || env.Rev == nil || *env.Rev != state.rev+1 {
+		state.ok = false
+		return
+	}
+	next, err := applyStatePatch(state.doc, env.Patch)
+	if err != nil {
+		state.ok = false
+		return
+	}
+	state.doc = next
+	state.rev = *env.Rev
 }
 
-func (m *labMemory) lastState(board string) (json.RawMessage, int64, bool) {
+func (m *labMemory) lastState(board string) (any, int64, bool) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	raw, ok := m.state[board]
-	return raw, m.rev[board], ok
+	if state := m.state[board]; state != nil {
+		return state.doc, state.rev, state.ok
+	}
+	return nil, 0, false
+}
+
+func (m *labMemory) syncDue(board string, now time.Time) bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.state == nil {
+		m.state = make(map[string]*labBoardState)
+	}
+	state := m.state[board]
+	if state == nil {
+		state = &labBoardState{}
+		m.state[board] = state
+	}
+	if now.Sub(state.lastSync) < 10*time.Second {
+		return false
+	}
+	state.lastSync = now
+	return true
 }
 
 func (m *labMemory) setLive(board string, at time.Time) {
@@ -118,7 +185,7 @@ func (s *Server) labObserve(board string, env protocol.Envelope, raw json.RawMes
 	}
 	switch env.Kind {
 	case protocol.KindState:
-		s.labMem.setState(board, raw, env.Rev)
+		s.labMem.setState(board, env)
 		return false
 	case protocol.KindAck:
 		if !validPairingID(env.ID) {

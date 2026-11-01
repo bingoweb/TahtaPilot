@@ -263,3 +263,119 @@ func TestLabRetentionDeletesOldShots(t *testing.T) {
 		t.Fatal("fresh row deleted")
 	}
 }
+
+func TestLabStateFollowsPatches(t *testing.T) {
+	s, _, board, _ := labFixture(t)
+	rev := int64(5)
+	s.labObserve(board, protocol.Envelope{
+		V: 1, Kind: protocol.KindState, Rev: &rev,
+		Snapshot: json.RawMessage(`{"rev":5,"scene":{"kind":"idle"},"overlays":{"timer":null}}`),
+	}, nil)
+	rev = 6
+	s.labObserve(board, protocol.Envelope{
+		V: 1, Kind: protocol.KindState, Rev: &rev,
+		Patch: []protocol.PatchOp{
+			{Op: "replace", Path: "/scene/kind", Value: json.RawMessage(`"attention"`)},
+			{Op: "replace", Path: "/rev", Value: json.RawMessage("6")},
+		},
+	}, nil)
+	rev = 7
+	s.labObserve(board, protocol.Envelope{
+		V: 1, Kind: protocol.KindState, Rev: &rev,
+		Patch: []protocol.PatchOp{
+			{Op: "add", Path: "/scene/message", Value: json.RawMessage(`"Listen"`)},
+			{Op: "replace", Path: "/rev", Value: json.RawMessage("7")},
+		},
+	}, nil)
+	w := labCall(t, s, "GET", "/v1/lab/boards/"+board+"/state", testLabToken, nil)
+	var got map[string]any
+	if w.Code != http.StatusOK || json.Unmarshal(w.Body.Bytes(), &got) != nil {
+		t.Fatalf("lab state = %d %s", w.Code, w.Body.String())
+	}
+	if w.Header().Get("X-TP-Rev") != "7" || w.Header().Get("Cache-Control") != "no-store" {
+		t.Fatalf("lab state headers = %#v", w.Header())
+	}
+	scene, ok := got["scene"].(map[string]any)
+	if !ok || scene["kind"] != "attention" || scene["message"] != "Listen" || got["rev"] != float64(7) {
+		t.Fatalf("lab state was not reconstructed: %#v", got)
+	}
+	if _, hasEnvelope := got["kind"]; hasEnvelope {
+		t.Fatalf("lab state is an envelope: %#v", got)
+	}
+}
+
+func TestLabStateGapRequestsSyncOnce(t *testing.T) {
+	s, _, board, clock := labFixture(t)
+	rev := int64(5)
+	s.labObserve(board, protocol.Envelope{
+		V: 1, Kind: protocol.KindState, Rev: &rev,
+		Snapshot: json.RawMessage(`{"scene":{"kind":"idle"}}`),
+	}, nil)
+	rev = 7
+	s.labObserve(board, protocol.Envelope{
+		V: 1, Kind: protocol.KindState, Rev: &rev,
+		Patch: []protocol.PatchOp{
+			{Op: "replace", Path: "/scene/kind", Value: json.RawMessage(`"attention"`)},
+		},
+	}, nil)
+	uri := "/v1/lab/boards/" + board + "/state"
+	for i := 0; i < 2; i++ {
+		w := labCall(t, s, "GET", uri, testLabToken, nil)
+		if w.Code != http.StatusNotFound || !strings.Contains(w.Body.String(), `"no_state"`) {
+			t.Fatalf("gap state %d = %d %s", i, w.Code, w.Body.String())
+		}
+	}
+	checkSyncs := func(want int) {
+		t.Helper()
+		queue, err := s.readQueue(context.Background(), board, 0)
+		if err != nil || len(queue.Envelopes) != want {
+			t.Fatalf("sync count = %d, want %d; err %v", len(queue.Envelopes), want, err)
+		}
+		for _, raw := range queue.Envelopes {
+			env, err := protocol.Decode(raw)
+			if err != nil || env.Kind != protocol.KindSync {
+				t.Fatalf("unexpected lab sync request %s (%v)", raw, err)
+			}
+		}
+	}
+	checkSyncs(1)
+	*clock = clock.Add(10 * time.Second)
+	w := labCall(t, s, "GET", uri, testLabToken, nil)
+	if w.Code != http.StatusNotFound {
+		t.Fatalf("gap after retry interval = %d %s", w.Code, w.Body.String())
+	}
+	checkSyncs(2)
+}
+
+func TestLabWaitersReleased(t *testing.T) {
+	s, _, board, _ := labFixture(t)
+	done := labCommandIDDirect(t, s, board)
+	if err := s.labFinish(context.Background(), done, board, true, "", json.RawMessage(`{}`)); err != nil {
+		t.Fatal(err)
+	}
+	checkWaiters := func() {
+		t.Helper()
+		s.labWaiters.mu.Lock()
+		defer s.labWaiters.mu.Unlock()
+		if len(s.labWaiters.waiters) != 0 {
+			t.Fatalf("retained waiters: %d", len(s.labWaiters.waiters))
+		}
+	}
+	if w := labCall(t, s, "GET", "/v1/lab/commands/"+done+"?wait=1", testLabToken, nil); w.Code != http.StatusOK {
+		t.Fatalf("finished = %d %s", w.Code, w.Body.String())
+	}
+	checkWaiters()
+	unknown, err := newPairToken()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if w := labCall(t, s, "GET", "/v1/lab/commands/"+unknown+"?wait=1", testLabToken, nil); w.Code != http.StatusNotFound {
+		t.Fatalf("unknown = %d %s", w.Code, w.Body.String())
+	}
+	checkWaiters()
+	pending := labCommandIDDirect(t, s, board)
+	if w := labCall(t, s, "GET", "/v1/lab/commands/"+pending+"?wait=1", testLabToken, nil); w.Code != http.StatusOK {
+		t.Fatalf("pending = %d %s", w.Code, w.Body.String())
+	}
+	checkWaiters()
+}
