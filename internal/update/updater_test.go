@@ -405,6 +405,33 @@ func TestUpdaterRollsBackDuringLesson(t *testing.T) {
 	}
 }
 
+func TestRoundRecoversFromDamagedState(t *testing.T) {
+	f := newUpdateFixture(t)
+	if err := os.MkdirAll(filepath.Dir(f.updater.StatePath), 0700); err != nil {
+		t.Fatal(err)
+	}
+	corrupt := []byte("{not JSON")
+	if err := os.WriteFile(f.updater.StatePath, corrupt, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(f.updater.StatePath+".bad", []byte("previous damaged state"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.round(); err != nil {
+		t.Fatalf("damaged state stopped release check: %v", err)
+	}
+	if f.manifestGets != 1 || !f.installed() {
+		t.Fatalf("release check or installation skipped: manifest=%d calls=%v", f.manifestGets, f.runner.calls)
+	}
+	if state := f.state(); state.LastResult != "installed" || state.InstalledVersion != f.version {
+		t.Fatalf("new state not written after recovery: %+v", state)
+	}
+	archived, err := os.ReadFile(f.updater.StatePath + ".bad")
+	if err != nil || string(archived) != string(corrupt) {
+		t.Fatalf("damaged state not preserved over older backup: %q, %v", archived, err)
+	}
+}
+
 func TestUpdaterInstallsAtOnce(t *testing.T) {
 	f := newUpdateFixture(t)
 	if err := f.round(); err != nil {

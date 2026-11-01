@@ -123,7 +123,7 @@
 - [x] **D58** — Updater: TahtaPilot releases install at once again, even during a lesson (user confirmed ADR 0012). Red/green regression, update race, Linux vet and full gate passed. **[~] Visual check pending (Claude).**
 - [x] **D57** — Updater: silent, fully automatic Pardus system updates whenever the board is not under phone control; never reboots (ADR 0013). Red/green command/order/schedule/disk/error tests, board system self-test and nine-check report validation; Go race, Linux vet, full gate passed. **[~] First real ETAP system round pending Claude.**
 - [x] **D70** — Pardus updates run independently, package by package, pausing between packages during phone control (ADR 0013 amended 2026-11-01). Red/green system/CLI tests, update/board Go race, Linux vet, shell syntax and full gate passed. **[~] Physical ETAP 23 system service and ninth self-test check pending.**
-- [ ] **D71** — A damaged update state file must not stop updates for ever.
+- [x] **D71** — A damaged updater JSON state is archived to `state.json.bad` and releases continue from an empty state. Red/green regression, replacement of an older archive and full gate passed.
 - [ ] **D72** — Spool eviction never deletes files younger than 15 minutes.
 - [ ] **D50** — Server: the board online window follows `TP_POLL_HOLD`. P-23 decided (option 1: 25 s hold → online at 65 s, offline at 66 s).
 - [x] **D73v** — (Claude) ruler kept inside the viewfinder, one `m:ss` time format on the phone, timer tiles say "Tahtada geri sayım"; checked at 390 px.
@@ -226,6 +226,15 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-11-01 — D71: recover from damaged application update state
+- The red `TestRoundRecoversFromDamagedState` showed a malformed `state.json` stopped the signed release check before the manifest request.
+- The green test verified a completed release install, a fresh valid `state.json`, and the original corrupt bytes preserved in `state.json.bad` even when an older archive existed.
+- Only JSON parse failures are recovered; other file read errors keep their existing error path. Archiving failures also return an error rather than discard the corrupt original.
+- Context7 confirmed Go `os.Rename` replaces an existing non-directory destination on the supported systems.
+- Full gate passed Go race, contracts, TypeScript, Vitest, Cargo and ended `Hepsi geçti.`.
+- Self-review cosmetics/usability/Turkish: no interface or wording changes; the recovery runs automatically and logs a single English warning.
+- Self-review correctness/security: existing signed-manifest verification, recovery safeguards and update permissions remain unchanged.
 
 ### 2026-11-01 — D70: independent package-by-package Pardus system updates
 - Red/green: the standalone system tests first failed for missing SystemRound/state fields; exact download, simulation, per-package install and cleanup order, pause/resume, invalid package names, low disk, separate state and cooldowns passed after implementation.

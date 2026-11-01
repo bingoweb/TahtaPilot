@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
 	"os"
 	"os/exec"
@@ -123,7 +124,11 @@ func (u *Updater) readState() (State, error) {
 		return state, err
 	}
 	if err := json.Unmarshal(b, &state); err != nil {
-		return state, fmt.Errorf("update state: %w", err)
+		if renameErr := os.Rename(u.StatePath, u.StatePath+".bad"); renameErr != nil {
+			return State{}, renameErr
+		}
+		slog.Warn("update state unreadable, starting fresh")
+		return State{}, nil
 	}
 	return state, nil
 }

@@ -1,16 +1,15 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-11-01T09:47:04Z",
-  "scope": "D70: Go regexp/context, Debian apt simulated/download-only/package installation and systemd timer/service options",
+  "verifiedAtUtc": "2026-11-01T09:57:28Z",
+  "scope": "D71: recovery from malformed application updater JSON state using os.Rename with replacement of an existing .bad file",
   "libraries": [
     {
       "libraryId": "/golang/go",
-      "verified": "2026-11-01 D70: Context7 confirmed context.WithTimeout deadline, time.Parse RFC3339 and regexp submatch behavior. Sources: https://github.com/golang/go/blob/master/api/go1.7.txt and https://github.com/golang/go/blob/master/src/regexp/regexp.go"
+      "verified": "2026-11-01 D71: Context7 confirmed os.Rename replaces an existing non-directory destination; Unix and Windows implementations support replacement, with platform-specific atomicity. Source: https://github.com/golang/go/blob/master/src/os/file_unix.go"
     }
   ],
   "vendorSources": [
-    "2026-11-01 D70: Debian apt-get --download-only and upgrade/install options https://manpages.debian.org/testing/apt/apt-get.8.en.html",
-    "2026-11-01 D70: systemd timer OnBootSec, OnUnitActiveSec, RandomizedDelaySec and Persistent options https://www.freedesktop.org/software/systemd/man/260/systemd.timer.html",
-    "2026-11-01 D70: systemd oneshot TimeoutStartSec option https://freedesktop.org/software/systemd/man/latest/systemd.service.html"
+    "2026-11-01 D71: Go os.Rename replacement semantics https://pkg.go.dev/os#Rename",
+    "2026-11-01 D71: Go Windows MoveFileEx replacement implementation https://github.com/golang/go/blob/master/src/os/file_windows.go"
   ]
 }
