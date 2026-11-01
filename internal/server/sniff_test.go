@@ -37,6 +37,24 @@ func TestSniffAcceptsEverySignature(t *testing.T) {
 	}
 }
 
+func TestSniffMOVHeaders(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		head []byte
+		want bool
+	}{
+		{"quicktime ftyp", []byte("\x00\x00\x00\x14ftypqt  "), true},
+		{"moov atom", []byte("\x00\x00\x00\x10moov\x00\x00\x00\x00"), true},
+		{"pdf masquerading as mov", []byte("%PDF-1.7\n"), false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := sniffOK("mov", tc.head); got != tc.want {
+				t.Fatalf("sniffOK(mov, %q) = %t, want %t", tc.name, got, tc.want)
+			}
+		})
+	}
+}
+
 func TestSniffTxtCutCharacter(t *testing.T) {
 	cases := []struct {
 		name string

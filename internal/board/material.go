@@ -69,7 +69,7 @@ func materialMedia(ext string) (media, finalExt string, ok bool) {
 		return "pdf", "pdf", true
 	case "jpg", "png", "webp", "gif":
 		return "image", ext, true
-	case "mp4", "webm":
+	case "mp4", "webm", "mov":
 		return "video", ext, true
 	case "mp3", "m4a", "wav", "ogg":
 		return "audio", ext, true

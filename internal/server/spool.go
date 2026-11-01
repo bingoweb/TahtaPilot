@@ -35,7 +35,7 @@ var spoolExtensions = map[string]bool{
 	"pdf": true, "docx": true, "doc": true, "odt": true, "rtf": true, "txt": true,
 	"pptx": true, "ppt": true, "ppsx": true, "odp": true, "xlsx": true, "xls": true,
 	"ods": true, "jpg": true, "png": true, "webp": true, "gif": true,
-	"mp4": true, "webm": true, "mp3": true, "m4a": true, "wav": true, "ogg": true,
+	"mp4": true, "webm": true, "mov": true, "mp3": true, "m4a": true, "wav": true, "ogg": true,
 }
 
 type spoolFile struct {

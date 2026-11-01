@@ -117,7 +117,7 @@
 - [x] **D66** — Server: Turkish `.txt` files survive a split UTF-8 character at byte 512. Red/green acceptance, server Go race and full gate passed.
 - [x] **D67** — Board: cleanup errors do not strand prepared files. Red/green regression, board Go race, Linux vet and full gate passed. **[~] Visual check pending (Claude).**
 - [x] **D68** — Server: a phone paired with two boards connects to the last scanned board. Red/green end-to-end regression, server race and full gate passed. **[~] Visual check pending (Claude).**
-- [ ] **D69** — Protocol/server/board/stage: iPhone `.mov` videos are accepted as video.
+- [x] **D69** — Protocol/server/board/stage: iPhone `.mov` videos are accepted as video. Red/green Go and Rust regressions, contracts, protocol tests, server/board race, cargo check and full gate passed. **[~] Real ETAP field playback pending after 2.5.**
 - [ ] **D48** — Phone: an intent reported as failed is never sent again.
 - [ ] **D49** — Updater: a failed install that touched the package marks the release failed and rolls back.
 - [ ] **D58** — Updater: TahtaPilot releases install at once again, even during a lesson (user confirmed ADR 0012).
@@ -132,6 +132,8 @@
 - ⛔ **Kapı 1** — first school delivery (connection + content sending); the next phase does not start without the user's approval.
 
 ## Kullanıcı kuyruğu (ajan yapamaz; ajan hazırlar ve hatırlatır)
+
+- [~] **D69 MOV video field after 2.5** — Claude/user: send a real iPhone `.mov` video and confirm it plays as video on the physical Pardus ETAP 23 board after the 2.5 phone send flow; automated vault and media tests are not field acceptance.
 
 - [x] **D62 live release and public history** — Checked by Claude (audit 2026-10-31-22): release notes come from `Sürüm notu:` lines and the page table fills itself (0.091–0.100). Found: 0.100 was published from a tooling-only commit and note-less rows repeat → D64.
 - [~] **D64 live release** — Claude checks the next release after D64: no release for CI/tooling-only commits, the page table shows only releases with a note, LATEST date in TRT.
@@ -214,6 +216,15 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-11-01 — D69: accept iPhone MOV as video end to end
+- Red/green: `TestSniffMOVHeaders` accepts `ftyp qt  ` and `moov` but rejects PDF; `TestMaterialMOVMediaMapping` returns video/mov; Rust `vault::tests::maps_media` resolves `.mov` to video.
+- Contracts passed; protocol 37 tests passed; targeted server and board Go race passed; Rust vault test and cargo check passed.
+- Full gate: Go race 74.6 s and every step passed, final `Hepsi geçti.`
+- Self-review cosmetics: no styling or UI text changes; [~] real ETAP video visual/field check pending (Claude/user) after 2.5.
+- Self-review usability: video extension is consistent across upload, schema, spool, board media and Sahne vault.
+- Self-review Turkish: no product-facing strings modified.
+- Self-review correctness/security: only prescribed MOV atoms are accepted, other signatures and limits are unchanged, no transcoding or new formats added.
 
 ### 2026-11-01 — D68: connect the controller to the last scanned board
 - Red/green `TestControllerConnectsToLastScannedBoard`: after A and B approvals then A rescan, the old socket reported `Board B`; the updated code reports A's `Board` name with approved redemption.

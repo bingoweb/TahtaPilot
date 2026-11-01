@@ -10,7 +10,7 @@ export const MATERIAL_EXTENSIONS = {
   pdf: ['pdf'],
   office: ['docx', 'doc', 'odt', 'rtf', 'txt', 'pptx', 'ppt', 'ppsx', 'odp', 'xlsx', 'xls', 'ods'],
   image: ['jpg', 'png', 'webp', 'gif'],
-  video: ['mp4', 'webm'],
+  video: ['mp4', 'webm', 'mov'],
   audio: ['mp3', 'm4a', 'wav', 'ogg'],
 } as const
 export type MaterialExtension = (typeof MATERIAL_EXTENSIONS)[keyof typeof MATERIAL_EXTENSIONS][number]

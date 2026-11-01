@@ -5,7 +5,7 @@ const VAULT: &str = "/var/lib/tahtapilot/vault";
 const EXTENSIONS: &[(&str, &str)] = &[
     ("pdf", "pdf"),
     ("jpg", "image"), ("png", "image"), ("webp", "image"), ("gif", "image"),
-    ("mp4", "video"), ("webm", "video"),
+    ("mp4", "video"), ("webm", "video"), ("mov", "video"),
     ("mp3", "audio"), ("m4a", "audio"), ("wav", "audio"), ("ogg", "audio"),
 ];
 
@@ -72,7 +72,7 @@ mod tests {
     fn maps_media() {
         let dir = temporary_vault();
         let id = "AAAAAAAAAAAAAAAAAAAAAA";
-        for (extension, media) in [("jpg", "image"), ("mp4", "video"), ("mp3", "audio")] {
+        for (extension, media) in [("jpg", "image"), ("mp4", "video"), ("mov", "video"), ("mp3", "audio")] {
             let file = dir.join(format!("{id}.{extension}"));
             std::fs::write(&file, b"sample").unwrap();
             assert_eq!(lookup_in(&dir, id).unwrap().media, media);

@@ -1,19 +1,20 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-11-01T08:05:02Z",
-  "scope": "D68: update existing pairing approval order transactionally and resolve controller board by latest scan",
+  "verifiedAtUtc": "2026-11-01T08:22:00Z",
+  "scope": "D69: MOV file signatures, supported media extensions and stage vault lookup",
   "libraries": [
     {
       "libraryId": "/golang/go",
-      "verified": "2026-11-01 D68: Context7 checked database/sql Tx.ExecContext and transaction Commit semantics; sources: https://github.com/golang/go/blob/master/api/go1.8.txt and https://github.com/golang/go/blob/master/src/database/sql/sql.go"
+      "verified": "2026-11-01 D69: Context7 checked bytes.Equal for matching exact file-header bytes; source: https://github.com/golang/go/blob/master/src/encoding/json/decode_test.go"
     },
     {
-      "libraryId": "/websites/sqlite_docs",
-      "verified": "2026-11-01 D68: Context7 checked SQLite ORDER BY multiple expressions with descending rowid tie-break; source: https://www.sqlite.org/lang_select.html"
+      "libraryId": "/rust-lang/rust",
+      "verified": "2026-11-01 D69: Context7 checked Rust std::fs metadata/file type behavior and symlink_metadata availability; sources: https://github.com/rust-lang/rust/blob/main/library/std/src/fs.rs and https://github.com/rust-lang/rust/blob/main/RELEASES.md"
     }
   ],
   "vendorSources": [
-    "2026-11-01 D68: Go database/sql Tx.ExecContext https://github.com/golang/go/blob/master/api/go1.8.txt",
-    "2026-11-01 D68: SQLite ORDER BY expressions and tie-breaking https://www.sqlite.org/lang_select.html"
+    "2026-11-01 D69: Go bytes.Equal byte comparisons https://github.com/golang/go/blob/master/src/encoding/json/decode_test.go",
+    "2026-11-01 D69: Rust std::fs metadata behavior https://github.com/rust-lang/rust/blob/main/library/std/src/fs.rs",
+    "2026-11-01 D69: Rust symlink_metadata availability https://github.com/rust-lang/rust/blob/main/RELEASES.md"
   ]
 }

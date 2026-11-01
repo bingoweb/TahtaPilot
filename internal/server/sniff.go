@@ -43,6 +43,8 @@ func sniffOK(ext string, head []byte) bool {
 		return len(head) >= 8 && bytes.Equal(head[4:8], []byte("ftyp"))
 	case "webm":
 		return prefix([]byte{0x1a, 0x45, 0xdf, 0xa3})
+	case "mov":
+		return len(head) >= 8 && (bytes.Equal(head[4:8], []byte("ftyp")) || bytes.Equal(head[4:8], []byte("moov")) || bytes.Equal(head[4:8], []byte("mdat")) || bytes.Equal(head[4:8], []byte("wide")) || bytes.Equal(head[4:8], []byte("free")) || bytes.Equal(head[4:8], []byte("skip")))
 	case "mp3":
 		return prefix([]byte("ID3")) || (len(head) >= 2 && head[0] == 0xff && head[1]&0xe0 == 0xe0)
 	case "wav":

@@ -104,6 +104,13 @@ func materialFixture(t *testing.T, data []byte, handler func(http.ResponseWriter
 	return m, shell, srv.Close
 }
 
+func TestMaterialMOVMediaMapping(t *testing.T) {
+	media, finalExt, ok := materialMedia("mov")
+	if !ok || media != "video" || finalExt != "mov" {
+		t.Fatalf("MOV media mapping = %q, %q, %t", media, finalExt, ok)
+	}
+}
+
 func TestMaterialDownloadsVerifiesAndReady(t *testing.T) {
 	data := []byte("%PDF-1.7\nmaterial payload")
 	var requests atomic.Int32
