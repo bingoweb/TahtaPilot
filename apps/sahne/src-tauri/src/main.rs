@@ -6,6 +6,7 @@
 #[cfg(feature = "field-tests")]
 mod field_tests;
 mod ipc;
+mod link;
 mod vault;
 
 #[cfg(feature = "field-tests")]
@@ -22,12 +23,13 @@ fn main() {
         Ok(())
     });
     #[cfg(not(feature = "field-tests"))]
-    let builder = builder.invoke_handler(tauri::generate_handler![restart_shell, vault::vault_lookup]);
+    let builder = builder.invoke_handler(tauri::generate_handler![restart_shell, vault::vault_lookup, link::open_link]);
     #[cfg(feature = "field-tests")]
     let builder = builder
         .invoke_handler(tauri::generate_handler![
             restart_shell,
             vault::vault_lookup,
+            link::open_link,
             field_tests::run_field_probe,
             field_tests::save_field_report,
             field_tests::field_window_snapshot,

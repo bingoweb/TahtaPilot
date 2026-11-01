@@ -68,6 +68,15 @@ export const strings = {
     opened: 'Tahtada açıldı',
     photoName: (time: string) => `Fotoğraf ${time}`,
   },
+  link: {
+    label: 'Web adresi',
+    paste: 'Yapıştır',
+    send: 'Tahtada aç',
+    invalid: 'Geçerli bir web adresi yaz.',
+    confirm: 'Bu adres tahtada tarayıcıda açılsın mı?',
+    failed: 'Adres açılamadı.',
+    opening: 'Tarayıcıda açılıyor…',
+  },
   bag: {
     title: 'Bu derste gönderilenler',
     reopen: 'Tekrar aç',

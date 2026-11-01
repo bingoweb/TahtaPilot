@@ -134,12 +134,14 @@
 - [x] **D77v** — (Claude) developer credit is a self-writing "Taylan Soylu" signature instead of the "Geliştiren" label and the big GIF (user 2026-11-01), on the phone and the board QR view; checked at 390 px.
 - [x] **D74** — Phone send preparing, dedup 100%, offline board wait, accessible page/zoom labels and Bag sentAt delivered. Two red/green regressions, 56 phone tests, typecheck and full gate passed. **[~] Visual check pending (Claude).**
 - [x] **D75** — Gate: one exact approved browser opener in `link.rs` is permitted; other files, duplicate openers and system viewers stay blocked. Three required scratch cases, four audit checks, JS syntax checks and full gate passed.
-- [ ] **2.7** — Web address in the board's browser (after D75; P-24 decided; step 0 re-adds the phone button).
+- [x] **2.7** — Confirmed phone web addresses open in the board's system browser through a strictly validated Tauri command. Four red/green URL tests, two Rust tests, 60 phone tests, both Rust configurations and full gate passed. **[~] Visual (Claude) and physical ETAP browser checks pending.**
 - [ ] **2.6** — Android share target (after 2.7).
 - [ ] **1.14** — End-to-end and load test.
 - ⛔ **Kapı 1** — first school delivery (connection + content sending); the next phase does not start without the user's approval.
 
 ## Kullanıcı kuyruğu (ajan yapamaz; ajan hazırlar ve hatırlatır)
+
+- [~] **2.7 field browser check** — Claude visually checks the phone LinkSheet at 390 px and the board's three-second opening/five-second failure notice. On a physical Pardus ETAP 23 paired with a mobile-data phone, send and confirm an HTTPS web address; verify the board's default browser opens it, or shows its own school-network block page. Not tested on a physical board.
 
 - [~] **2.5 phone Send field and visual checks** — Claude checks the Send, progress, converting, opened, content controls and Bag views at 320/390 px. On physical Android Chrome and iPhone Safari, confirm "Dosya gönder" can select a gallery photo and a PDF from downloads; on the real ETAP 23 verify sent PDF, Office, photo, video/audio and the Bag reopen flow. Browser compilation/tests are not physical field acceptance. The web-address entry form and board browser belong to 2.7.
 
@@ -233,6 +235,15 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-11-01 — 2.7: confirmed phone URLs in the board browser
+- Red/green: four phone URL tests failed without the module, then passed (HTTPS prefix, blocked schemes, length and hostname).
+- Two Rust acceptance tests passed; 60 kumanda tests, both TypeScript checks, phone production build, standard and field-test Rust checks passed.
+- The full gate passed Go race, contracts, TypeScript, Vitest and Cargo and ended `Hepsi geçti.`.
+- Self-review cosmetics: phone uses existing 2.5v Send classes without CSS changes, and board notice uses the existing token styles; real 390 px visual check pending Claude.
+- Self-review usability: file/link/photo buttons, clipboard, confirmation hostname, board opening feedback (3 s) and spawn failure (5 s) are wired; actual ETAP field check remains [~].
+- Self-review Turkish: seven new phone/board phrases copied exactly from the card; the 2.7 release line is preserved for the commit.
+- Self-review correctness/security: HTTP/HTTPS only, 2048 limit and no whitespace/control chars in Rust; URL not logged or stored in BoardState; the browser is system-selected.
 
 ### 2026-11-01 — D75: one-path browser exception in protected guards
 - Scratch guard 1: `xdg-open` in `apps/sahne/src/x.ts` was rejected before and after the fix.

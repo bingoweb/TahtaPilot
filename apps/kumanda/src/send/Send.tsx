@@ -11,6 +11,7 @@ import type { BagItem } from './bag.ts'
 import { reopenFromBag } from './bag.ts'
 import { dataMegabytes, needsDataConfirmation, prepareFile, PrepareError, type PreparedFile } from './prepare.ts'
 import { uploadFile, UploadError } from './upload.ts'
+import { LinkSheet } from './LinkSheet.tsx'
 
 const PICKER_ACCEPT = '.pdf,.docx,.doc,.odt,.rtf,.txt,.pptx,.ppt,.ppsx,.odp,.xlsx,.xls,.ods,.jpg,.jpeg,.png,.webp,.gif,.heic,.heif,.mp4,.webm,.mov,.mp3,.m4a,.wav,.ogg,application/pdf,image/*,video/mp4,video/webm,video/quicktime,audio/*'
 
@@ -34,6 +35,7 @@ export function SendPanel({ link, state, status, send, onSent, activeMaterialId,
   const filePicker = useRef<HTMLInputElement>(null)
   const cameraPicker = useRef<HTMLInputElement>(null)
   const [pending, setPending] = useState<{ prepared: PreparedFile; displayName: string } | null>(null)
+  const [linkOpen, setLinkOpen] = useState(false)
   const [phase, setPhase] = useState<'idle' | 'preparing' | 'uploading' | 'waiting' | 'opened'>('idle')
   const [progress, setProgress] = useState(0)
   const [error, setError] = useState<string | null>(null)
@@ -200,8 +202,12 @@ export function SendPanel({ link, state, status, send, onSent, activeMaterialId,
         <button className="tp-btn tp-press" disabled={working.current || pending !== null}
           onClick={() => filePicker.current?.click()}><Icon name="gonder" size={24} />{strings.send.file}</button>
         <button className="tp-btn tp-btn--quiet tp-press" disabled={working.current || pending !== null}
+          onClick={() => setLinkOpen(true)}><Icon name="baglanti" size={24} />{strings.send.link}</button>
+        <button className="tp-btn tp-btn--quiet tp-press" disabled={working.current || pending !== null}
           onClick={() => cameraPicker.current?.click()}><Icon name="kamera" size={24} />{strings.send.photo}</button>
       </div>
+      {linkOpen && <LinkSheet onClose={() => setLinkOpen(false)}
+        onSend={(url) => send('web-link', 'content.link', { url })} />}
     </div>
   )
 }

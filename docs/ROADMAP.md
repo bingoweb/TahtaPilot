@@ -3525,7 +3525,7 @@ Picker, teams, laser, bell schedule, board WSS.
 - **Release note (Turkish, copy literally into the commit, AGENTS.md §8):** `Sürüm notu: Android telefonlarda başka bir uygulamadaki dosyayı «Paylaş» menüsünden doğrudan tahtaya gönderebiliyorsun.`
 - **Acceptance:** `shareInbox.test.ts` (fake IndexedDB): `takes and deletes the shared file`, `ignores entries older than 10 minutes`, `prefers file over url over text`, `extracts the first http url from text`. `server_test.go`: `TestSharePostRedirects` (303 to `/`), `TestServiceWorkerNoCache`. Full gate. Visual: confirmation sheet and install card at 390 px → `[~] visual check pending (Claude)`. Field (User queue, `2.6 field`): on an Android phone with Chrome, add TahtaPilot to the home screen, open a PDF in WhatsApp or Drive, Share → TahtaPilot → Gönder → the PDF opens on the board.
 
-### Step 2.7 — Web address in the board's browser
+### Step 2.7 — Web address in the board's browser [x]
 - **Why:** YouTube, EBA or any page opens on the board; the teacher does not walk to the board (the user approval of AGENTS.md §6.5 is given on the phone).
 - **Read:** 2.1 `content.link`, `StageWindow.tsx` (the `approval.decide`/`lease.end` side-effect pattern), `apps/sahne/src-tauri/src/main.rs`.
 - **Files:** `apps/sahne/src-tauri/src/link.rs` (new), `apps/sahne/src-tauri/src/main.rs`, `apps/sahne/src/StageWindow.tsx`, `apps/sahne/src/linkToast.tsx` (new), `apps/sahne/src/app.css`, `apps/kumanda/src/send/LinkSheet.tsx` (new), `apps/kumanda/src/send/linkInput.ts` (new), `apps/kumanda/src/send/linkInput.test.ts` (new), `apps/kumanda/src/send/Send.tsx`, `packages/theme/src/strings.ts`.
@@ -3539,6 +3539,7 @@ Picker, teams, laser, bell schedule, board WSS.
 - **Don't:** schemes other than `http`/`https`; file paths; log the address or write it into `BoardState`; choose a browser (system default); try to get around a block.
 - **Release note (Turkish, copy literally into the commit, AGENTS.md §8):** `Sürüm notu: Telefondan gönderilen web adresi tahtanın tarayıcısında açılıyor.`
 - **Acceptance:** `linkInput.test.ts`: `adds https when missing`, `rejects javascript and file schemes`, `rejects over 2048`, `hostname for confirm`. Rust `link.rs` tests: `accepts http and https`, `rejects other schemes and control chars`. `cargo check` + full gate. Visual → `[~] visual check pending (Claude)`; field → `[~]`.
+- **Evidence:** 2026-11-01 2.7: four URL acceptance tests were red before implementation then passed, two Rust URL validation tests passed, 60 phone tests, phone production build, both TypeScript checks and both Tauri configurations passed. The full gate ended `Hepsi geçti.`; physical ETAP/browser and phone visual checks remain [~].
 
 ### Kapı 2 (gate; merged into Kapı 1)
 1. [~] Real ETAP + school network + **mobile data** on the phone: a 5 MB PDF, a Word file (`.docx`), a PowerPoint file (`.pptx`), a photo and a 20 MB MP4 are sent from the phone; each opens on the board (PDF/image ≤ 10 s, Office ≤ 30 s, in at least 9 of 10 attempts). A web address opens in the board's browser.

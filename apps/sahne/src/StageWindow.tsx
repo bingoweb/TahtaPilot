@@ -19,6 +19,7 @@ import { needsInput } from './content/contentModel.ts'
 import { createIntentQueue } from './content/intentQueue.ts'
 import { createPdfBackend } from './content/pdfDoc.ts'
 import { runStageSelfTest } from './content/selfTestProbe.ts'
+import { LinkToast, type LinkNotice } from './linkToast.tsx'
 
 const PdfSpike = __ETAP_SPIKE__ ? lazy(() => import('./dev/PdfSpike.tsx')) : null
 const FieldStage = __FIELD_TESTS__ ? lazy(() => import('./dev/FieldStage.tsx')) : null
@@ -50,6 +51,8 @@ export function StageWindow({ theme }: { theme: ThemePack }) {
   const [state, setState] = useState<BoardState>(engine.state)
   const [vault, setVault] = useState<{ id: string; entry: VaultEntry | null } | null>(null)
   const [incomingNotice, setIncomingNotice] = useState<BoardState['incoming']>(null)
+  const [linkNotice, setLinkNotice] = useState<LinkNotice | null>(null)
+  const linkNoticeTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const [pdfSpikeOpen, setPdfSpikeOpen] = useState(false)
   const [fieldRequest, setFieldRequest] = useState<FieldRequest | null>(null)
   const finishField = useCallback((data: unknown) => {
@@ -62,6 +65,24 @@ export function StageWindow({ theme }: { theme: ThemePack }) {
   const [offsetMs, setOffsetMs] = useState(0)
   const boardNow = () => Date.now() + clockOffset.current
   const now = useNow(250, offsetMs)
+
+  useEffect(() => () => {
+    if (linkNoticeTimer.current !== null) clearTimeout(linkNoticeTimer.current)
+  }, [])
+
+  const showLinkNotice = (notice: LinkNotice, durationMs: number) => {
+    if (linkNoticeTimer.current !== null) clearTimeout(linkNoticeTimer.current)
+    setLinkNotice(notice)
+    linkNoticeTimer.current = setTimeout(() => {
+      linkNoticeTimer.current = null
+      setLinkNotice(null)
+    }, durationMs)
+  }
+
+  const openApprovedLink = (url: string) => {
+    showLinkNotice('opening', 3_000)
+    void invoke('open_link', { url }).catch(() => showLinkNotice('failed', 5_000))
+  }
 
   useEffect(() => {
     if (state.scene.kind !== 'content') {
@@ -270,6 +291,9 @@ export function StageWindow({ theme }: { theme: ThemePack }) {
             setState(engine.state)
             sendToDaemon(outFrame(out.state))
           }
+          if (frame.env.type === 'content.link' && out.ack.ok) {
+            openApprovedLink((frame.env.args as { url: string }).url)
+          }
         }
         if (frame.origin === 'controller' && frame.env.type === 'content.open') {
           const args = frame.env.args as { materialId?: unknown; media?: unknown }
@@ -307,8 +331,8 @@ export function StageWindow({ theme }: { theme: ThemePack }) {
     void emitTo('handle', EVT_STATE, state)
     const win = getCurrentWindow()
     const overlay = showQr || showsApproval(state)
-    void applyStageWindow(win, Boolean(fieldRequest || pdfSpikeOpen || overlay || isVisible(state)), fieldRequest?.kind === 'through' || !(fieldRequest || pdfSpikeOpen || overlay || needsInput(state)))
-  }, [state, pdfSpikeOpen, fieldRequest, showQr])
+    void applyStageWindow(win, Boolean(fieldRequest || pdfSpikeOpen || overlay || linkNotice || isVisible(state)), fieldRequest?.kind === 'through' || !(fieldRequest || pdfSpikeOpen || overlay || needsInput(state)))
+  }, [state, pdfSpikeOpen, fieldRequest, showQr, linkNotice])
 
   if (fieldRequest && FieldStage) return <Suspense fallback={<p>{strings.fieldTests.pdfReady}</p>}><FieldStage request={fieldRequest} onComplete={finishField} /></Suspense>
 
@@ -343,6 +367,7 @@ export function StageWindow({ theme }: { theme: ThemePack }) {
             incomingNotice.status === 'converting' ? strings.content.converting : strings.content.downloading}
         </div>
       )}
+      {linkNotice && <LinkToast notice={linkNotice} />}
       {needsInput(state) && (
         <div className="s-stage__controls">
           {state.scene.kind === 'attention' && (

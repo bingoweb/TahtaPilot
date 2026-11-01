@@ -50,6 +50,23 @@ html, body, #root {
 .s-content__button--next { right: 2vw; bottom: 2vh; }
 .s-content__button--play, .s-content__button--pause { left: 50%; bottom: 2vh; transform: translateX(-50%); }
 .s-content-notice { position: absolute; right: 2vw; top: 2vh; z-index: 2; display: flex; align-items: center; gap: 16px; padding: 16px; color: var(--tp-ink); background: var(--tp-surface); border: 1px solid var(--tp-line); border-radius: var(--tp-radius); font-size: 32px; pointer-events: none; }
+.s-link-toast {
+  position: absolute;
+  left: 50%;
+  bottom: 2vh;
+  transform: translateX(-50%);
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 16px;
+  background: var(--tp-surface);
+  color: var(--tp-ink);
+  font-size: 32px;
+  border: 1px solid var(--tp-line);
+  border-radius: var(--tp-radius);
+  pointer-events: none;
+}
 
 /* ---------- handle window (1.12v, docs/DESIGN.md §7.4): aluminium edge, white menu rows ---------- */
 .h-handle {
