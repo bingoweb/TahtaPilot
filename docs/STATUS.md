@@ -112,7 +112,7 @@
 - [x] **D59** — Board: corrected-time signature waits no longer spin the CPU on fast board clocks. Red/green regression, full board Go race, Linux vet and full gate passed (after D63).
 - [x] **D64** — Release: only product paths publish, history excludes note-less releases, and LATEST uses TRT. Red/green page test, Go race, eight-path Bash scope check, shell syntax and full gate passed. **[~] Live release/page check pending (Claude).**
 - [x] **D65** — Gate: full checks run Go race tests like CI; fast checks retain plain Go tests. Red/green assertion, fast and full gates passed.
-- [ ] **D60** — Stage: an overtaken play promise never pauses or breaks the next file.
+- [x] **D60** — Stage: a stale play rejection no longer pauses or breaks the next file. Red/green delayed rejection checks, Sahne tests, typecheck and full gate passed.
 - [ ] **D61** — Board: the stage self-test detail names unprepared files and a missing stage.
 - [ ] **D66** — Server: Turkish `.txt` files are no longer refused when byte 512 cuts a character.
 - [ ] **D67** — Board: a cleanup error after conversion no longer leaves the file "being prepared".
@@ -214,6 +214,15 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-11-01 — D60: ignore stale media playback rejection
+- Red/green delayed-play checks: stale AbortError no longer dispatches pause; stale decode failure no longer sets error; both active-error behaviors preserved (4 scenarios).
+- Sahne Vitest: 44 tests across 11 files passed; Sahne TypeScript passed; full Go race and all other gate steps passed, ending `Hepsi geçti.`
+- Self-review cosmetics: no changes to markup, classes or UI design.
+- Self-review usability: switching files or pausing cancels obsolete playback failure side effects.
+- Self-review Turkish: no product text changed; commit release note copied from the card.
+- Self-review correctness/security: only playback effect liveness and cleanup changed; error classification, dependencies, handlers and controls untouched.
+- Visual: none.
 
 ### 2026-11-01 — D65: full gate runs Go race checks like CI
 - Red/green configuration assertion: `--fast` still uses `go test ./...`; the full gate now runs `go test -race -count=1 ./...`.

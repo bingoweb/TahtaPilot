@@ -1,15 +1,15 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-11-01T07:17:44Z",
-  "scope": "D65: full gate runs Go race tests with -count=1 while fast gate runs plain Go tests",
+  "verifiedAtUtc": "2026-11-01T07:24:14Z",
+  "scope": "D60: React effect cleanup ignores rejected play promises after media switches or unmount",
   "libraries": [
     {
-      "libraryId": "/nodejs/node",
-      "verified": "2026-11-01 D65: Context7 checked process.argv --fast flags and child_process.spawnSync command/argument array behavior; sources: https://github.com/nodejs/node/blob/main/doc/api/process.md and https://github.com/nodejs/node/blob/main/doc/api/child_process.md"
+      "libraryId": "/reactjs/react.dev",
+      "verified": "2026-11-01 D60: Context7 verified React Effect cleanup on dependency changes or unmount and a closure flag ignoring outdated async responses; sources: https://github.com/reactjs/react.dev/blob/main/src/content/learn/synchronizing-with-effects.md and https://github.com/reactjs/react.dev/blob/main/src/content/reference/react/useEffect.md"
     }
   ],
   "vendorSources": [
-    "2026-11-01 D65: Node.js process.argv CLI arguments https://github.com/nodejs/node/blob/main/doc/api/process.md",
-    "2026-11-01 D65: Node.js child_process.spawnSync arguments and completion https://github.com/nodejs/node/blob/main/doc/api/child_process.md"
+    "2026-11-01 D60: React effect cleanup ignores stale async results https://github.com/reactjs/react.dev/blob/main/src/content/learn/synchronizing-with-effects.md",
+    "2026-11-01 D60: React useEffect cleanup on dependency changes https://github.com/reactjs/react.dev/blob/main/src/content/reference/react/useEffect.md"
   ]
 }

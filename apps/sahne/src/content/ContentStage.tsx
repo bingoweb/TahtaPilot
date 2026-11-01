@@ -65,13 +65,16 @@ export function ContentStage({ scene, entry, dispatch }: { scene: Content; entry
   }, [scene.page, scene.media, document])
 
   useEffect(() => {
+    let live = true
     const element = scene.media === 'video' ? video.current : scene.media === 'audio' ? audio.current : null
     if (!element || error) return
     if (scene.playing) void element.play().catch((error: unknown) => {
+      if (!live) return
       if (playFailure(error) === 'pause') dispatch('content.pause')
       else setError(true)
     })
     else element.pause()
+    return () => { live = false }
   }, [scene.media, scene.playing, path, error])
 
   useEffect(() => {

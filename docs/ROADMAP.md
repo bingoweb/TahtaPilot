@@ -2488,13 +2488,14 @@ These rules apply to every card and are not repeated in the cards; if a card's o
 - **Acceptance:** `signtime_test.go`: `TestSignTimeFastBoardClockDoesNotSpin` — a `LongPoll` with `offset = -10 * time.Minute` and `Now` = a wrapper around `time.Now` that counts its calls; two `signTime` calls on the same path → the second returns a later second than the first, and `Now` was called at most 5 times during the second call (a spin calls it thousands of times). Red before, green after. `go test -race ./internal/board/`, Linux vet, full gate.
 - **Evidence:** 2026-11-01 D59: regression red (2,268,356 reads), then green after the exact one-line change. Uncached board Go race, Linux vet and full gate `Hepsi geçti.` Real ETAP 23 verification remains in the D42 field queue.
 
-### Audit 2026-10-31-20 — D60: an old playback promise can pause the next file
+### Audit 2026-10-31-20 — D60: an old playback promise can pause the next file [x]
 - **Why:** D40 sends `content.pause` when `play()` rejects with `NotAllowedError` or `AbortError`. `AbortError` also comes from a play promise that was overtaken: the teacher pauses quickly, or opens another file and the old `ContentStage` (keyed by `materialId`) unmounts. The old effect's `catch` still runs and dispatches `content.pause` (or `setError(true)` on an unmounted component) for a scene that is no longer its own — an extra intent and a stray state change for the new file.
 - **Files (only these):** `apps/sahne/src/content/ContentStage.tsx`.
 - **Technique — apply literally:** in the playback `useEffect` (the one with `element.play()`), start with `let live = true`, wrap the body of the `catch` callback in `if (!live) return` as its first line, and end the effect with `return () => { live = false }`. `element.pause()` for `!scene.playing` stays as it is. `playFailure` and its tests do not change.
 - **Don't:** change `playFailure`, the media `onError`/`onEnded` handlers, the dependency list or any markup.
 - **Release note (Turkish, copy literally into the commit, AGENTS.md §8):** `Sürüm notu: Bir videodan başka bir dosyaya hızlıca geçince yeni dosya artık kendiliğinden duraklamıyor.`
 - **Acceptance:** sahne tests, tsc, full gate. `[~] visual check pending (Claude)` is not needed (nothing visible changes); write `Visual: none` in the log.
+- **Evidence:** 2026-11-01 D60: red/green delayed playback checks (stale abort/pause and stale error ignored; active cases retained), 44 Sahne tests, TypeScript and full Go-race gate all passed (`Hepsi geçti.`). Visual: none.
 
 ### Audit 2026-10-31-20 — D61: the self-test reports "no answer from the stage" when the files were never prepared
 - **Why:** In `runWithForce` the `stage` detail stays `no answer from the stage` when the vault or the Office PDF failed and the files were never written, or when `sendStage` itself failed. A remote reader then looks for a stage problem although the cause is the vault or Office (already reported as their own checks).
