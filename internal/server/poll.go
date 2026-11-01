@@ -22,6 +22,12 @@ func (s *Server) handlePoll(w http.ResponseWriter, r *http.Request) {
 	board := authenticatedBoard(r)
 	raw := r.URL.Query()["cursor"]
 	clock := r.URL.Query()["clock"]
+	labParam := r.URL.Query()["lab"]
+	if len(labParam) > 1 || (len(labParam) == 1 && labParam[0] != "1") {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "bad_cursor"})
+		return
+	}
+	wantLab := len(labParam) == 1 && s.labEnabled()
 	if len(clock) > 1 || (len(clock) == 1 && clock[0] != "1") {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "bad_cursor"})
 		return
@@ -51,7 +57,11 @@ func (s *Server) handlePoll(w http.ResponseWriter, r *http.Request) {
 	}
 	wake := s.hub.wait(board) // before reading: an enqueue after the read still wakes us
 	resp, err := s.readQueue(r.Context(), board, cursor)
-	if err == nil && len(resp.Envelopes) == 0 {
+	var lab []json.RawMessage
+	if err == nil && wantLab {
+		lab, err = s.labDue(r.Context(), board)
+	}
+	if err == nil && len(resp.Envelopes) == 0 && len(lab) == 0 {
 		timer := time.NewTimer(s.cfg.PollHold)
 		defer timer.Stop()
 		select {
@@ -61,12 +71,18 @@ func (s *Server) handlePoll(w http.ResponseWriter, r *http.Request) {
 		case <-wake:
 		}
 		resp, err = s.readQueue(r.Context(), board, cursor)
+		if err == nil && wantLab {
+			lab, err = s.labDue(r.Context(), board)
+		}
 	}
 	if err != nil {
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "internal"})
 		return
 	}
 	resp.Update = s.updateSignal.Load()
+	if len(lab) > 0 {
+		resp.Lab = lab
+	}
 	if len(clock) == 1 {
 		resp.ServerTime = s.now().UnixMilli()
 		if info, err := os.Stat(filepath.Join(filepath.Dir(s.cfg.DBPath), "selftest-request")); err == nil {

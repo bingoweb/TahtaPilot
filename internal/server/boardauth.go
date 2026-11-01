@@ -25,6 +25,12 @@ func authenticatedBoard(r *http.Request) string {
 }
 
 func (s *Server) withBoardAuth(next http.Handler) http.Handler {
+	return s.withBoardAuthLimit(64*1024, next)
+}
+
+// withBoardAuthLimit is withBoardAuth with a route-specific body limit (P-27).
+// The board lookup still happens before the body is read.
+func (s *Server) withBoardAuthLimit(limit int64, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		unauthorized := func() { writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized"}) }
 		board, ts, sig := r.Header.Get(reqsign.HeaderBoard), r.Header.Get(reqsign.HeaderTime), r.Header.Get(reqsign.HeaderSig)
@@ -48,7 +54,7 @@ func (s *Server) withBoardAuth(next http.Handler) http.Handler {
 			writeJSON(w, 500, map[string]string{"error": "internal"})
 			return
 		}
-		body, ok := requestBody(w, r, 64*1024)
+		body, ok := requestBody(w, r, limit)
 		if !ok {
 			return
 		}

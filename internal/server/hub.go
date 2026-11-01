@@ -127,6 +127,9 @@ func (h *controllerHub) Publish(board string, envs []json.RawMessage) {
 		if err != nil {
 			continue
 		}
+		if h.server.labObserve(board, *env, raw) {
+			continue
+		}
 		var target *controllerConn
 		h.mu.Lock()
 		switch env.Kind {

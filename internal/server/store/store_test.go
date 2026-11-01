@@ -16,7 +16,7 @@ func TestOpenMigratesEmptyDatabase(t *testing.T) {
 	for query, want := range map[string]string{
 		"PRAGMA journal_mode": "wal",
 		"PRAGMA foreign_keys": "1",
-		"PRAGMA user_version": "3",
+		"PRAGMA user_version": "4",
 	} {
 		var got string
 		if err := db.QueryRowContext(ctx, query).Scan(&got); err != nil || got != want {
@@ -31,6 +31,7 @@ func TestOpenMigratesEmptyDatabase(t *testing.T) {
 		"leases":        {"id", "board_id", "device_id", "granted_at", "last_heartbeat_at", "ended_at", "end_reason"},
 		"queue":         {"board_id", "seq", "envelope", "created_at"},
 		"board_reports": {"id", "board_id", "received_at", "body"},
+		"lab_commands":  {"id", "board_id", "kind", "args", "created_at", "delivered_at", "attempts", "done_at", "ok", "error", "data"},
 	}
 	rows, err := db.QueryContext(ctx, "SELECT name FROM sqlite_schema WHERE type = 'table'")
 	if err != nil {

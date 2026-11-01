@@ -25,6 +25,7 @@ type PollResponse struct {
 	Update     int64             `json:"update,omitempty"`
 	ServerTime int64             `json:"serverTime,omitempty"`
 	Selftest   int64             `json:"selftest,omitempty"`
+	Lab        []json.RawMessage `json:"lab,omitempty"`
 }
 
 type ClockSkew struct {

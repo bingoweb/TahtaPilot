@@ -2,6 +2,7 @@ package config
 
 import (
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -182,5 +183,19 @@ func TestEnrollmentModeAndMaxBoards(t *testing.T) {
 	}
 	if board.ActivationCode != "open" {
 		t.Fatalf("board default activation code = %q, want open", board.ActivationCode)
+	}
+}
+
+func TestLabTokenLength(t *testing.T) {
+	cfg, err := LoadServer(env(nil))
+	if err != nil || cfg.LabToken != "" {
+		t.Fatalf("empty lab token: %q %v", cfg.LabToken, err)
+	}
+	if _, err := LoadServer(env(map[string]string{"TP_LAB_TOKEN": strings.Repeat("a", 42)})); err == nil || err.Error() != "lab token too short" {
+		t.Fatalf("short lab token accepted: %v", err)
+	}
+	cfg, err = LoadServer(env(map[string]string{"TP_LAB_TOKEN": strings.Repeat("a", 43)}))
+	if err != nil || cfg.LabToken != strings.Repeat("a", 43) {
+		t.Fatalf("valid lab token: %v", err)
 	}
 }

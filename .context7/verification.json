@@ -1,11 +1,19 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-11-01T14:39:09Z",
-  "scope": "P-29: proposal only; lab server code reverted",
+  "verifiedAtUtc": "2026-11-01T15:04:00Z",
+  "scope": "1.31: lab server token comparison and route-specific signed body limit",
   "libraries": [
-    { "libraryId": "/golang/go/go1.27.3", "verified": "2026-11-01 P-29: Confirmed crypto/subtle.ConstantTimeCompare and crypto/sha256 APIs for the proposed lab bearer-token validation. The implementation itself is blocked and reverted." }
+    {
+      "libraryId": "/websites/pkg_go_dev_go1_25_3",
+      "verified": "2026-11-01 1.31: crypto/subtle.ConstantTimeCompare returns 1 only for identical, equal-length slices; both sides are SHA-256 digests (query: \"crypto/subtle ConstantTimeCompare returns 1 equal length slices\")"
+    },
+    {
+      "libraryId": "/websites/pkg_go_dev_go1_25_3",
+      "verified": "2026-11-01 1.31: net/http.MaxBytesReader(w, r, n) stops reading past n and returns *http.MaxBytesError, mapped to 413 (query: \"net/http MaxBytesReader MaxBytesError request body limit\")"
+    }
   ],
   "vendorSources": [
-    "2026-11-01 P-29: https://github.com/golang/go/blob/go1.27.3/api/go1.txt"
+    "2026-11-01 1.31: https://pkg.go.dev/crypto/subtle#ConstantTimeCompare",
+    "2026-11-01 1.31: https://pkg.go.dev/net/http#MaxBytesReader"
   ]
 }

@@ -39,6 +39,7 @@ type Server struct {
 	UpdateRepo        string        // TP_UPDATE_REPO: public release-artifact repository
 	GitHubStatusToken string        // TP_GITHUB_STATUS_TOKEN: server-only commit status authorization
 	GitHubStatusRepo  string        // TP_GITHUB_STATUS_REPO: source repository
+	LabToken          string        // TP_LAB_TOKEN: developer lab bearer token; empty disables the lab (ADR 0014)
 }
 
 // Board is the board daemon configuration.
@@ -86,6 +87,10 @@ func LoadServer(get Getenv) (Server, error) {
 		parts[1] == "." || parts[1] == ".." {
 		return Server{}, errors.New("TP_UPDATE_REPO must be owner/repository")
 	}
+	labToken := get("TP_LAB_TOKEN")
+	if labToken != "" && len(labToken) < 43 {
+		return Server{}, errors.New("lab token too short")
+	}
 	statusRepo := valueOr(get, "TP_GITHUB_STATUS_REPO", "bingoweb/TahtaPilot")
 	statusParts := strings.Split(statusRepo, "/")
 	if !updateRepositoryPattern.MatchString(statusRepo) || statusParts[0] == "." || statusParts[0] == ".." ||
@@ -106,6 +111,7 @@ func LoadServer(get Getenv) (Server, error) {
 		UpdateRepo:        repo,
 		GitHubStatusToken: get("TP_GITHUB_STATUS_TOKEN"),
 		GitHubStatusRepo:  statusRepo,
+		LabToken:          labToken,
 	}
 	host, _, err := net.SplitHostPort(cfg.Listen)
 	if err != nil {

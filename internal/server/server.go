@@ -55,6 +55,9 @@ type Server struct {
 	spool            *materialSpool
 	fieldMu          sync.Mutex
 	boardSeen        map[string]time.Time
+	labWaiters       labWaiterHub
+	labMem           labMemory
+	labAuth          labAuthState
 }
 
 // New constructs a Server. now may be nil (time.Now).
@@ -121,6 +124,17 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("POST /v1/board/devices/forget", s.withBoardAuth(http.HandlerFunc(s.handleForgetDevices)))
 	mux.Handle("GET /v1/board/material/{materialId}", s.withBoardAuth(http.HandlerFunc(s.handleBoardMaterial)))
 	mux.HandleFunc("PUT /v1/transfer/{ticket}", s.handleUploadPut)
+
+	// Remote board lab (ADR 0014): board side, then the developer API.
+	mux.Handle("POST /v1/board/lab/result", s.withBoardAuth(http.HandlerFunc(s.handleLabResult)))
+	mux.Handle("POST /v1/board/lab/shot", s.withBoardAuthLimit(labShotMaxBytes, http.HandlerFunc(s.handleLabShot)))
+	mux.HandleFunc("GET /v1/lab/boards", s.labRoute("boards", s.handleLabBoards))
+	mux.HandleFunc("POST /v1/lab/boards/{board}/commands", s.labRoute("command", s.handleLabCommand))
+	mux.HandleFunc("GET /v1/lab/commands/{id}", s.labRoute("result", s.handleLabCommandGet))
+	mux.HandleFunc("GET /v1/lab/shots/{id}", s.labRoute("shot", s.handleLabShotGet))
+	mux.HandleFunc("GET /v1/lab/boards/{board}/live", s.labRoute("live", s.handleLabLive))
+	mux.HandleFunc("GET /v1/lab/boards/{board}/state", s.labRoute("state", s.handleLabState))
+	mux.HandleFunc("POST /v1/lab/boards/{board}/material", s.labRoute("material", s.handleLabMaterial))
 
 	// Faz 1: phone API.
 	mux.HandleFunc("POST /v1/pair/redeem", s.handlePairRedeem)

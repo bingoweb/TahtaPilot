@@ -44,6 +44,7 @@ func main() {
 
 	go app.RunLeaseSweeper(ctx)
 	go app.RunSpoolSweeper(ctx)
+	go app.RunLabRetention(ctx)
 
 	go func() {
 		log.Info("tahtapilot-server listening", "addr", cfg.Listen, "version", version.Version, "codename", version.Codename(version.Version))

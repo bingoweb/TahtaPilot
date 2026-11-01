@@ -3786,7 +3786,7 @@ Picker, teams, laser, bell schedule, board WSS.
 - **`intent` types allowed from the lab:** exactly the controller intents in `packages/protocol/src/intents.ts` (`INTENT_TYPES` minus the board-only, system-only and daemon-only types the reducer already rejects for origin `controller`); never `approval.decide`, `system.*` or board-only intents.
 - **Sizes:** full shot JPEG quality 85, width capped at 1920 (aspect kept), ≤ 4 MiB; live frame quality 60, width 960, ≤ 200 KiB; result body ≤ 64 KiB; a log message ≤ 500 characters.
 
-### Step 1.31 — Lab server: admin API, command queue on the poll, results and shots
+### Step 1.31 — Lab server: admin API, command queue on the poll, results and shots [x]
 - **Why:** ADR 0014 items 1, 3, 4, 6. The server is the only place both sides reach.
 - **Read:** ADR 0014, the shared contract above, `internal/server/{server.go,poll.go,queue.go,hub.go,report.go,spool.go,boardauth.go,controller.go}`, `internal/protocol/board.go`, `internal/config/config.go`, `internal/server/store/migrations/`, 2.2 (upload spool and `system.incoming`), D54 (poll fields only with `clock=1`).
 - **Files:** `internal/server/lab.go` (new), `internal/server/lab_api.go` (new), `internal/server/lab_store.go` (new), `internal/server/lab_test.go` (new), `internal/server/lab_api_test.go` (new), `internal/server/store/migrations/0004_lab.sql` (new), `internal/server/server.go`, `internal/server/poll.go`, `internal/server/queue.go`, `internal/server/hub.go`, `internal/server/controller.go`, `internal/server/boardauth.go`, `internal/server/boardauth_test.go`, `internal/protocol/board.go`, `internal/config/config.go`, `internal/config/config_test.go`, `docs/PROTOCOL.md`, `docs/SECURITY.md`, `infra/vps/README.md`, `infra/vps/server.env.example`.
@@ -3811,6 +3811,8 @@ Picker, teams, laser, bell schedule, board WSS.
 - **Don't:** run shell commands or arbitrary code for a lab request; accept lab routes without the token; log the token, shot contents or materials; keep shots longer than 24 h; send lab data to GitHub or anywhere else; touch the phone lease or kick a phone.
 - **Release note:** none (`Küçük düzeltmeler ve iyileştirmeler.`).
 - **Acceptance:** `lab_api_test.go`: `TestLabDisabledWithoutToken` (404), `TestLabRejectsWrongToken` (401, then 429 after 10), `TestLabBoardsList`, `TestLabCommandValidation` (each bad kind/arg → 400; unknown target → 400), `TestLabIntentEnqueuedLikePhoneIntent`, `TestLabMaterialUsesSpool`, `TestLabWaitReturnsWhenDone`. `lab_test.go`: `TestPollCarriesLabOnlyWithLabParam`, `TestLabCommandWakesHeldPoll`, `TestLabResendAndExpire` (fake clock), `TestLabResultFromOtherBoardIs404`, `TestLabShotLimitsAndMagic` (3 MiB full accepted, 4 MiB + 1 → 413, 201 KiB live → 413), `TestShotRouteUnknownBoardNotRead` (unknown board id → 401 before the body is read), `TestOtherSignedRoutesKeep64KiB`, `TestLabLiveKeepsNewest`, `TestLabAckOfLabIntentNotRoutedToPhone`, `TestLabRetentionDeletesOldShots`. `go test -race ./internal/server/`, Linux vet, full gate `Hepsi geçti.`.
+
+- **Evidence:** 2026-11-01 1.31 (Claude, P-29): 20 new tests, server/config race, Linux vet, full gate `Hepsi geçti.`.
 
 ### Step 1.32 — Lab on the board daemon: commands, info, logs, live schedule, upload
 - **Why:** ADR 0014 items 1–3. The daemon receives lab commands on the poll, answers the ones it can itself and hands screen work to the shell.

@@ -80,3 +80,10 @@ Tahta bir sonraki imzalı yoklamada isteği alır. Sonuçları sunucu günlüğ�
 ```sh
 journalctl -u tahtapilot-server | grep field
 ```
+
+## 8. Uzaktan laboratuvar (ADR 0014)
+
+- Laboratuvar `TP_LAB_TOKEN` ile açılır (en az 43 karakter, örneğin `openssl rand -base64 33`). Değişken boşsa laboratuvar kapalıdır.
+- Aynı değer yalnız geliştiricinin bilgisayarında `%USERPROFILE%\.tahtapilot\lab-token.txt` dosyasında durur; depoya, tahtaya ve telefona girmez.
+- **Anahtarı değiştirmek:** `/etc/tahtapilot/server.env` içindeki `TP_LAB_TOKEN` satırına yeni değeri yazın, `systemctl restart tahtapilot-server` ile sunucuyu yeniden başlatın ve geliştirici bilgisayarındaki dosyayı da güncelleyin. Eski anahtar o anda geçersiz olur.
+- Kayıtları okumak: `journalctl -u tahtapilot-server | grep "field lab"`.

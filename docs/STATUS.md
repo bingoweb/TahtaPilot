@@ -5,7 +5,7 @@
 ## Şu an
 
 - **Aktif faz:** Faz 1 — Bağlantı ve içerik gönderimi, ilk okul teslimi (Kapı 0 geçti, 2026-10-27, `faz-0-tamam`; eski Faz 2 içerik kartları bu faza alındı, 2026-10-29)
-- **Devam eden:** (yok)
+- **Devam eden:** D77 — Focused web-address sheet and hidden send actions.
 - **Saha teslim standardı:** Tek uygulama, gömülü test dosyaları/hedefler, test düğmeleri, otomatik ortam bilgisi ve tek rapor. Kullanıcıya terminal komutu, ayar alanı veya doldurulacak şablon verilmez; yeni saha testleri de aynı uygulamaya eklenir.
 
 ## Ajan kuyruğu (sırayla, ilk `[ ]` alınır)
@@ -147,11 +147,11 @@
 - [ ] **D80** — Board QR: a shrinking line replaces the "Yeni kod" countdown.
 - [ ] **D81** — Pairing name screen: two one-touch name suggestions and an example in the field.
 - [C] **D82v** — (Claude) Cosmetic audit look pass.
-- [?] **1.31** — **Codex only (P-29 decided):** lab server; ChatGPT skips this line. Lab server: admin API, lab commands on the poll, results and shots; shot route limit 4 MiB.
-- [?] **1.32** — Lab on the board daemon: info, logs, live schedule, shot upload. Waits for 1.31.
-- [?] **1.33** — Lab in the shell: full-screen capture, press, reload, console forwarding. Waits for 1.31.
-- [?] **1.34** — tp-lab command-line lab and ready scenarios with a Turkish report. Waits for 1.31.
-- [?] **1.35** — Lab page at /lab (plain markup). Waits for 1.31.
+- [x] **1.31** — Lab server: token-protected developer API, lab commands on the signed poll, results, full and live shots (4 MiB route only), lab intent acks, 24 h / 30 day retention. Implemented by Claude at the user's request (P-29). Race, Linux vet and full gate passed. **[~] Live use needs TP_LAB_TOKEN on the VPS (User queue).**
+- [ ] **1.32** — Lab on the board daemon: info, logs, live schedule, shot upload.
+- [ ] **1.33** — Lab in the shell: full-screen capture, press, reload, console forwarding.
+- [ ] **1.34** — tp-lab command-line lab and ready scenarios with a Turkish report.
+- [ ] **1.35** — Lab page at /lab (plain markup).
 - [C] **1.35v** — (Claude) Look of the lab page.
 - [ ] **1.14** — End-to-end and load test (P-25 decided). Amended 2026-11-01 (P-25): after D76, two runs, healthy p95 < 300 ms, faulty p95 < 2000 ms.
 - [ ] **2.8** — Sending never asks the teacher to try again: automatic retries, screen kept awake, data question above 50 MiB.
@@ -263,6 +263,13 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-11-01 — 1.31: lab server (implemented by Claude, P-29)
+- New `lab.go`, `lab_api.go`, `lab_store.go`, migration `0004_lab.sql`; `TP_LAB_TOKEN` (empty = lab off, < 43 characters = start refused).
+- Poll `lab=1` carries due lab commands (resend after 120 s, 3 deliveries, 10 min queue limit); lab intents use the phone envelope and their acks never reach a phone.
+- `withBoardAuthLimit`: only the shot route accepts 4 MiB; board lookup before the body read; signature, skew and replay unchanged.
+- 19 named tests plus `TestLabTokenLength`; `go test -race ./internal/server/ ./internal/config/`, Linux vet and full gate `Hepsi geçti.`.
+- Supporting changes: `cmd/tahtapilot-server/main.go` starts `RunLabRetention`; `internal/server/store` tests now expect schema version 4 and the `lab_commands` table (marker migration moved to 0005). Self-review: no UI change; errors map to 400/401/404/413/415/429; token never logged.
 
 ### 2026-11-01 — Audit 2026-11-01-09 (Claude)
 - Range `audit/2026-11-01-08..77ddca6`: D85 (share stamp) and D86 (status writer joined) follow their literal techniques; full gate run by Claude.
