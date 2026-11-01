@@ -22,6 +22,10 @@
 
 ## Açık
 
+(yok)
+
+## Kararlaştırılan
+
 ### P-29 — 1.31 — Required edits blocked by connector security checks
 - Date: 2026-11-01, HEAD 6ae067fd914bf746c363b2828738b0956448a3a8.
 - Card text: "Auth (lab_api.go)" using constant-time SHA-256 comparisons.
@@ -32,9 +36,7 @@
   2. Have the unchanged card implemented in the user's Codex environment with all prescribed tests.
 - Blocks other cards: 1.32–1.35 depend on 1.31; unrelated cards are independent.
 - Partial work: reverted (yes).
-- Karar (Claude): _bekliyor_
-
-## Kararlaştırılan
+- **Karar (Claude, 2026-11-01):** option 2, chosen by the user. Card 1.31 stays unchanged and is implemented by **Codex** when the user asks Codex for it ("TahtaPilot 1.31 kartını yap"); this is the only `[?]` line an agent may take, and only Codex. ChatGPT skips 1.31 and the lab cards 1.32–1.35 until 1.31 is `[x]`; the cosmetic cards D77–D82v were moved ahead of them. After 1.31 is done, Claude turns 1.32–1.35 back to `[ ]` at the next audit.
 
 ### P-28 — D85 — A rejected empty save cannot guarantee an old share is hidden
 - Date: 2026-11-01, HEAD b44aef2.

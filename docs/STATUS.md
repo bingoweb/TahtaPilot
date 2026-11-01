@@ -141,18 +141,18 @@
 - [x] **D84** — Context script prints the card first and omits finished queue lines, so the 60 000-character brief never cuts the card.
 - [x] **D85** — Each share attempt carries a time stamp; the app accepts only a record with the matching stamp (P-28 decided). **[~] Visual check pending (Claude); existing 2.6 Android field check remains pending.**
 - [x] **D86** — The daemon waits for its status writer before Run returns (flaky Windows test).
-- [?] **1.31** — Lab server: admin API, lab commands on the poll, results and shots; lab intents use the normal queue; shot route body limit 4 MiB (P-27 decided). Claude pending: P-29 (connector edit block).
-- [ ] **1.32** — Lab on the board daemon: info, logs, live schedule, shot upload.
-- [ ] **1.33** — Lab in the shell: full-screen capture, press, reload, console forwarding.
-- [ ] **1.34** — tp-lab command-line lab and ready scenarios with a Turkish report.
-- [ ] **1.35** — Lab page at /lab (plain markup).
-- [C] **1.35v** — (Claude) Look of the lab page.
 - [ ] **D77** — Web-address sheet: a real focused field, one primary action, send buttons hidden while open.
 - [ ] **D78** — Live tab: the sent file as a notebook sheet and the last three files as one-touch sheets; names without extension.
 - [ ] **D79** — Tools tab: attention switch with visible state, one timer row, accessible tab bar.
 - [ ] **D80** — Board QR: a shrinking line replaces the "Yeni kod" countdown.
 - [ ] **D81** — Pairing name screen: two one-touch name suggestions and an example in the field.
 - [C] **D82v** — (Claude) Cosmetic audit look pass.
+- [?] **1.31** — **Codex only (P-29 decided):** lab server; ChatGPT skips this line. Lab server: admin API, lab commands on the poll, results and shots; shot route limit 4 MiB.
+- [?] **1.32** — Lab on the board daemon: info, logs, live schedule, shot upload. Waits for 1.31.
+- [?] **1.33** — Lab in the shell: full-screen capture, press, reload, console forwarding. Waits for 1.31.
+- [?] **1.34** — tp-lab command-line lab and ready scenarios with a Turkish report. Waits for 1.31.
+- [?] **1.35** — Lab page at /lab (plain markup). Waits for 1.31.
+- [C] **1.35v** — (Claude) Look of the lab page.
 - [ ] **1.14** — End-to-end and load test (P-25 decided). Amended 2026-11-01 (P-25): after D76, two runs, healthy p95 < 300 ms, faulty p95 < 2000 ms.
 - [ ] **2.8** — Sending never asks the teacher to try again: automatic retries, screen kept awake, data question above 50 MiB.
 - [ ] **2.9** — Several files in one go: picker and Android Paylaş take up to 10 files, sent in order, board ends on the first, phone moves between them.
@@ -263,6 +263,10 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-11-01 — Audit 2026-11-01-09 (Claude)
+- Range `audit/2026-11-01-08..77ddca6`: D85 (share stamp) and D86 (status writer joined) follow their literal techniques; full gate run by Claude.
+- P-29 decided with the user: 1.31 is implemented by **Codex** (ChatGPT's connector refuses its auth code). 1.32–1.35 wait for 1.31; the cosmetic cards D77–D82v move ahead so ChatGPT keeps working.
 
 ### 2026-11-01 — P-29 (1.31)
 - Lab server implementation stopped because repeated allowed editor calls for required authentication failed with a connector security refusal.
