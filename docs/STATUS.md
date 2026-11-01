@@ -108,7 +108,7 @@
 - [x] **B1** — Baseline: self-test request marker polling deadline tolerates disk delays under a loaded full suite; ten race repetitions and full gate passed, runtime unchanged.
 - [x] **D45** — Server: orphan upload parts are removed at start-up. Red/green acceptance, server Go race and full gate passed (P-20 decided).
 - [x] **D62** — Release: test-only commits no longer trigger a release; notes use unique `Sürüm notu:` lines and public history comes from published releases. Red/green page tests, release Go race, shell syntax and full gate passed. **[~] First published release/page verification pending (Claude).**
-- [ ] **D63** — Board: a failed self-test marker write is retried briefly instead of waiting for the next request (P-21 root cause).
+- [x] **D63** — Board: self-test handled markers retry transient write failures without rerunning the self-test. Red/green regression, 20 repeated Windows race checks, board race, Linux vet and full gate passed.
 - [ ] **D59** — Board: a fast board clock no longer spins the CPU while waiting for a new signature second (P-21 decided: unchanged, after D63).
 - [ ] **D64** — Release: only product paths publish; the page table hides releases without a note; LATEST date in TRT.
 - [ ] **D65** — Gate: the full gate runs the Go race test like CI.
@@ -197,6 +197,8 @@
 
 > Ajan kart dışında fark ettiği şeyleri buraya tek satırla yazar (dosya:satır + ne gördü); düzeltmez (AGENTS.md EXECUTION MANDATE kural 2). Claude denetimde işler ve siler.
 
+- 2026-11-01 D63: `internal/board/daemon.go:145`, `internal/board/status.go:73`, `internal/board/daemon_retry_test.go:242`: `runStatus` writes asynchronously while parallel daemon tests clean `t.TempDir`; `TestDaemonConfigurationErrorsStopWithoutNetwork` intermittently fails on Windows with `TempDir RemoveAll cleanup: ... Dizin boş değil.` (first full gate and targeted 10-repeat test). A second full gate passed. Investigate lifecycle coordination; not part of D63.
+
 
 ## Sabit bilgiler (kullanıcıdan)
 
@@ -212,6 +214,14 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-11-01 — D63: retry self-test handled marker writes
+- Red/green `TestSelftestHandledMarkerRetriesWrite` (three injected write failures, fourth succeeds), 20 repeated Windows race runs for both marker tests, full board race and Linux vet passed; final full gate `Hepsi geçti.`
+- Self-review cosmetics: no user interface or design changes.
+- Self-review usability: short retries persist the requested marker without waiting for another request or rerunning the complete self-test.
+- Self-review Turkish: no product strings changed.
+- Self-review correctness/security: ten bounded attempts with cancellable 50 ms waits preserve the existing stored marker and reporting behavior.
+- Out-of-card issue: parallel daemon temporary-directory cleanup failed on one gate run; second gate passed, finding filed for Claude.
 
 ### 2026-10-31 — Audit 2026-10-31-22 (Claude): full code audit; P-21, P-22 decided; D63–D69
 - Range `audit/2026-10-31-20..ef4b62b`: B1, D45, D62 accepted (B1 did not fix the cause, see D63). Local full gate and `go test -race -count=1 ./...` green; CI green on every commit.

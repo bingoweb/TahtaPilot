@@ -30,12 +30,36 @@ import (
 // ReprobeInterval is how often a fallback endpoint re-tries the preferred one (ADR 0006).
 const ReprobeInterval = 10 * time.Minute
 
+var writeMarkerFile = identity.WriteFileAtomic
+
 type selftestCoordinator struct {
 	stateDir string
 	runner   *selftestRunner
 	mu       sync.Mutex
 	latest   int64
 	wake     chan struct{}
+}
+
+// writeHandled retries briefly: on Windows a rename fails while another
+// handle reads the target (P-21).
+func writeHandled(ctx context.Context, path string, n int64) error {
+	data, err := json.Marshal(struct {
+		Handled int64 `json:"handled"`
+	}{Handled: n})
+	if err != nil {
+		return err
+	}
+	for attempt := 0; ; attempt++ {
+		err = writeMarkerFile(path, append(data, '\n'), 0o600)
+		if err == nil || attempt == 9 {
+			return err
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(50 * time.Millisecond):
+		}
+	}
 }
 
 func newSelftestCoordinator(stateDir string, runner *selftestRunner) *selftestCoordinator {
@@ -88,12 +112,7 @@ func (c *selftestCoordinator) run(ctx context.Context, log *slog.Logger) {
 			}
 			continue
 		}
-		data, err := json.Marshal(struct {
-			Handled int64 `json:"handled"`
-		}{Handled: n})
-		if err == nil {
-			err = identity.WriteFileAtomic(path, append(data, '\n'), 0o600)
-		}
+		err := writeHandled(ctx, path, n)
 		if err != nil {
 			if log != nil {
 				log.Warn("selftest request marker write failed", "err", err)

@@ -351,6 +351,63 @@ func TestSelftestRequestArrivingDuringRunIsQueued(t *testing.T) {
 	}
 }
 
+func TestSelftestHandledMarkerRetriesWrite(t *testing.T) {
+	r, _ := selftestFixture(t)
+	var writes atomic.Int32
+	previous := writeMarkerFile
+	writeMarkerFile = func(path string, data []byte, perm os.FileMode) error {
+		if writes.Add(1) <= 3 {
+			return errors.New("injected marker write failure")
+		}
+		return identity.WriteFileAtomic(path, data, perm)
+	}
+	t.Cleanup(func() { writeMarkerFile = previous })
+
+	delivered := make(chan struct{}, 2)
+	r.report = func(context.Context, selftestReport) error {
+		delivered <- struct{}{}
+		return nil
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	c := newSelftestCoordinator(r.stateDir, r)
+	done := make(chan struct{})
+	go func() { defer close(done); c.run(ctx, nil) }()
+	for i := 0; i < 2; i++ {
+		if i == 1 {
+			c.request(1793394001)
+		}
+		select {
+		case <-delivered:
+		case <-time.After(3 * time.Second):
+			t.Fatalf("timed out waiting for report %d", i+1)
+		}
+	}
+	deadline := time.Now().Add(3 * time.Second)
+	for {
+		data, err := os.ReadFile(filepath.Join(r.stateDir, "selftest-request.json"))
+		var marker struct {
+			Handled int64 `json:"handled"`
+		}
+		if err == nil && json.Unmarshal(data, &marker) == nil && marker.Handled == 1793394001 {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("handled marker not retried: %s, %v", data, err)
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	if got := writes.Load(); got != 4 {
+		t.Fatalf("marker write attempts = %d, want 4", got)
+	}
+	cancel()
+	select {
+	case <-done:
+	case <-time.After(2 * time.Second):
+		t.Fatal("worker did not stop")
+	}
+}
+
 func TestSelftestSignedPollNotifiesOnce(t *testing.T) {
 	key, err := identity.Generate(time.Now())
 	if err != nil {
