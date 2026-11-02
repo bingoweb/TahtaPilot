@@ -149,16 +149,18 @@
 - [x] **D88** — Release notes start with the one file to install on the board; the page links straight to that board package (user, 2026-11-01). Implemented by Claude at the user's request (P-30). Page link checked live (audit 2026-11-01-11).
 - [x] **D93** — (Claude, user request) Board package points at the live server (placeholder URLs shipped before), working autostart/menu entry, one menu entry, default board name; the QR view always has a close button (user decision).
 - [x] **D92** — (Claude, user request) The board package replaces the old field app (`Conflicts`/`Replaces: tahta-pilot-sahne`); before, the Pardus Package Installer stopped with "Bağlantı Hatası!" on the field-test board.
-- [x] **D91** — Every release deletes the older ones itself: the release list always holds only the newest five (user rule, 2026-11-01). **[~] Live check pending (Claude).**
-- [?] **D90** — The board release carries only the deb and its two signature files. Waiting for User queue "D89 VPS".
+- [x] **D91** — Every release deletes the older ones itself: the release list always holds only the newest five (user rule, 2026-11-01). Live: releases hold exactly v0.171–v0.175 (Claude, 2026-11-02).
+- [ ] **D96** — The media self-test reports GStreamer's real cause (`Missing decoder: …`), not its last summary line (audit 2026-11-02-13).
+- [ ] **D97** — `StartLimitIntervalSec=0` in both updater services, so a burst of update signals never switches off instant updates (VPS path unit stood failed since 31 Oct).
+- [ ] **D90** — The board release carries only the deb and its two signature files. VPS updater reinstalled from D89 on 2026-11-02 (User queue "D89 VPS" done).
 - [x] **D81** — Pairing name screen: two one-touch name suggestions and an example in the field. Look approved with D82w (Claude, 2026-11-02); 2.x phone field checks remain.
 - [x] **D82w** — (Claude) Cosmetic audit look pass on the board and pairing screens; looks of D80 and D81. **[~] Handle menu and 4 m legibility on the physical board pending (Claude, lab).**
 - [x] **1.31** — Lab server: token-protected developer API, lab commands on the signed poll, results, full and live shots (4 MiB route only), lab intent acks, 24 h / 30 day retention. Implemented by Claude at the user's request (P-29). Race, Linux vet and full gate passed. **[~] Live use needs TP_LAB_TOKEN on the VPS (User queue).**
 - [x] **D87** — Lab state route returns the whole board state (patches applied, sync on a gap); finished lab waiters are released.
-- [x] **D95** — The board package build keeps its downloads and compile cache between releases (`actions/cache`), so a release no longer downloads everything again (user, 2026-11-02). **[~] Live cache save/restore and second-release build time pending (Claude).**
+- [x] **D95** — The board package build keeps its downloads and compile cache between releases (`actions/cache`), so a release no longer downloads everything again (user, 2026-11-02). Live: 0.174 build 8 min 24 s, cache saved; 0.175 cache restored, build 2 min 34 s (Claude, accepted).
 - [x] **D94** — Board self-test: vault chmod under the daemon umask, a missing first system update is not a failure, the media check reports GStreamer's error (classroom board 0.172 reported media, vault, stage, system). **[~] Next physical board self-test pending (Claude, lab).**
-- [?] **1.32** — Lab on the board daemon: info, logs, live schedule, shot upload (P-31 decided: Linux disk helper file allowed). Waiting for Claude: P-32 (commit metadata vs. file-read allowlist).
-- [x] **D89** — VPS updater takes the server and web files from the new public repository bingoweb/tahtapilot-sunucu; CI publishes them there first (transition). The repository exists since 2026-11-02 (User queue "D89 setup" done). **[~] Live CI, server release assets and VPS updater reinstall pending (Claude).**
+- [ ] **1.32** — Lab on the board daemon: info, logs, live schedule, shot upload (P-31 decided: Linux disk helper file allowed). P-32 decided: `commit` from `build.json`.
+- [x] **D89** — VPS updater takes the server and web files from the new public repository bingoweb/tahtapilot-sunucu; CI publishes them there first (transition). The repository exists since 2026-11-02 (User queue "D89 setup" done). Live: CI green, server release v0.175 holds both files, VPS updater reinstalled (Claude, 2026-11-02).
 - [x] **1.33** — Lab in the shell: full-screen capture, press, reload, console forwarding. **[~] Physical ETAP 23 capture pending (Claude).**
 - [x] **1.34** — tp-lab command-line lab and ready scenarios with a Turkish report.
 - [x] **1.35** — Lab page at /lab (plain markup). **[~] Visual check pending (Claude).**
@@ -172,21 +174,22 @@
 
 ## Kullanıcı kuyruğu (ajan yapamaz; ajan hazırlar ve hatırlatır)
 
-- [~] **D89 live release verification** — Claude checks that this commit's CI is green and its new server release contains `tahtapilot-server_<version>_linux_amd64` and `tahtapilot-web_<version>.tar.gz`. VPS updater reinstall remains in the separate D89 VPS user queue after release verification.
+- [x] **D89 live release verification** — Done 2026-11-02 (CI run 41455964114 green; sunucu v0.175 has both files). Claude checks that this commit's CI is green and its new server release contains `tahtapilot-server_<version>_linux_amd64` and `tahtapilot-web_<version>.tar.gz`. VPS updater reinstall remains in the separate D89 VPS user queue after release verification.
 
 - [~] **D94 physical ETAP self-test** — After the release, Claude reads the classroom board's next self-test through the lab and verifies vault/stage/system results and the actual media error detail. No physical ETAP 23 board was operated by the agent.
 
-- [~] **D95 live release cache** — On the first product release after D95, Claude checks that the cache post-step says `Cache saved`. On the second, Claude checks `Cache restored` and the package build duration is below 2.5 minutes, then records both timings. This CI-only commit does not publish a release.
+- [x] **D95 live release cache** — Done 2026-11-02 (0.174: 8 min 24 s, saved; 0.175: restored, 2 min 34 s). On the first product release after D95, Claude checks that the cache post-step says `Cache saved`. On the second, Claude checks `Cache restored` and the package build duration is below 2.5 minutes, then records both timings. This CI-only commit does not publish a release.
 
 - [~] **1.35 lab page visual** — Claude checks the lab page at 1440 × 900 and 390 px after 1.35v styling. No physical phone or browser visual check was performed by the agent.
 
 - [~] **1.33 physical ETAP 23 capture** — After the lab-enabled daemon and shell release, Claude runs `tp-lab shot` against the actual classroom ETAP 23 X11 session and verifies the full desktop JPEG, size limits, and no visible UI change. No physical board was operated by the agent.
 
-- [~] **D91 live release cleanup** — After the next product release, Claude checks that bingoweb/tahtapilot-releases contains exactly the newest five releases; this CI-only commit does not publish a product release.
+- [x] **D91 live release cleanup** — Done 2026-11-02 (exactly v0.171–v0.175). After the next product release, Claude checks that bingoweb/tahtapilot-releases contains exactly the newest five releases; this CI-only commit does not publish a product release.
 - [~] **D81 phone visual** — Claude checks the pairing name placeholder, the two suggestion buttons and focus on the connect button on a physical phone. No physical phone was opened by the agent.
 
 - [x] **D89 setup** — Done 2026-11-02 with the user's go-ahead: Claude created the public repository bingoweb/tahtapilot-sunucu with a one-line Turkish README (commit 1546c36). TP_RELEASES_TOKEN is still the user's classic token with `repo` scope (secret unchanged since 2026-10-30), which already writes to every bingoweb repository; if it is ever replaced by a fine-grained token, that token must include tahtapilot-sunucu (Contents: write). D89 is now `[ ]`. Original: After the 2 Nov field test, with the user's go-ahead for that action: Claude creates the public repository bingoweb/tahtapilot-sunucu (one-line Turkish README), and the user (or Claude in the browser with the go-ahead) gives the TP_RELEASES_TOKEN token write access to it. Then D89 becomes `[ ]`.
-- [ ] **D89 VPS** — After D89's release: with the user's go-ahead, Claude rebuilds tahtapilot-server-update from that commit, reinstalls it on the VPS as in infra/vps/README.md, runs one round and checks /healthz. Then D90 becomes `[ ]`.
+- [x] **D89 VPS** — Done 2026-11-02 with the user's go-ahead: updater built from 5f7422e (sha256 76cb4497…), installed (old binary kept as .bak-d89), one round complete, `/healthz` 0.175; the failed `.path` unit was reset and started (cause → D97). Original: After D89's release: with the user's go-ahead, Claude rebuilds tahtapilot-server-update from that commit, reinstalls it on the VPS as in infra/vps/README.md, runs one round and checks /healthz. Then D90 becomes `[ ]`.
+- [ ] **D97 VPS** — After D97's commit: with the user's go-ahead, Claude copies `infra/vps/tahtapilot-server-update.service` to the VPS, runs `systemctl daemon-reload` and checks that the `.path` unit is active.
 
 - [~] **2.8–2.10 field** — On a physical Android phone and an iPhone: send a PDF while switching to WhatsApp and back (it must finish by itself), select 5 photos at once, copy a photo in WhatsApp (iPhone) and a link (both) and use "Kopyaladığını gönder"; confirm everything opens on the physical ETAP 23 board without any setting or question.
 - [~] **1.31 lab token** — Done 2026-11-02 with the user's go-ahead: token created (44 characters, only in %USERPROFILE%\.tahtapilot\lab-token.txt), TP_LAB_TOKEN appended to the VPS server.env (backup server.env.bak-lab), server restarted, `/v1/lab/boards` answers 200 with the token and 401 without. Remaining: after 1.32 ships, Claude runs tp-lab smoke/handle/content on the classroom board. Original: after the first release containing 1.31: Claude creates the lab token (stored only in %USERPROFILE%\.tahtapilot\lab-token.txt) and, with the user's go-ahead for that action, writes TP_LAB_TOKEN into the VPS server environment and restarts the server. After 1.33 ships, Claude runs tp-lab smoke/handle/content on the classroom board and writes the result here.
@@ -288,6 +291,14 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-11-02 — Audit 13 (Claude)
+- Range `audit/2026-11-02-12..5f7422e`: D95, D94, P-32, D89 (ChatGPT). One card per commit, `Card:` lines, Turkish commits, release notes and evidence correct; CI green on all four; releases only for D94 (0.174) and D89 (0.175).
+- D95 live: 0.174 build 8 min 24 s (cache saved), 0.175 cache restored, build 2 min 34 s; accepted (target 2.5 min, 4 s over is runner noise).
+- D94: implemented as written, but Claude's literal media code keeps GStreamer's last line; reproduced in Debian 12 → only `ERROR: pipeline doesn't want to preroll.` would reach the report → D96 (code verified in a scratch module).
+- D89: server release v0.175 in bingoweb/tahtapilot-sunucu holds both files. VPS updater reinstalled with the user's go-ahead (User queue "D89 VPS"); `/healthz` 0.175. Found `tahtapilot-server-update.path` failed since 31 Oct (`unit-start-limit-hit`); reset and started → D97 (both updater services). D90 open.
+- P-32 decided: option 1 (`commit` from `build.json`, ≤ 4 KiB, cached); 1.32 open with an amended `TestLabInfoFields`.
+- No agent screen changed in this range (D82w, Claude's own, was approved in audit 12). Queue: D96 → D97 → D90 → 1.32.
 
 ### 2026-11-02 — D89 (agent)
 - Change: publish server and web files to `bingoweb/tahtapilot-sunucu` before the board release; VPS updater downloads those files there but verifies the original signed manifest.

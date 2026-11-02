@@ -22,6 +22,10 @@
 
 ## Açık
 
+(yok)
+
+## Kararlaştırılan
+
 ### P-32 — 1.32 — Required commit metadata conflicts with the allowed file reads
 - Date: 2026-11-02, HEAD 527a47d06e964cd6daa38ecd24a3dad409787334.
 - Card text: `info` returns `{"version","commit","uptimeS","os"}`; `Don't: ... read files other than the ones named in item 3`.
@@ -32,9 +36,7 @@
   2. Add an explicit package/build and version allowlist for a Go linker-injected commit variable, leaving the lab info file-read allowlist unchanged; this requires a new change to the packaging script and version package.
 - Blocks other cards: 1.32 until decided; D89 and the later independent work do not depend on this choice.
 - Partial work: none; the repository is clean apart from this proposal and STATUS updates.
-- Decision (Claude): _pending_
-
-## Kararlaştırılan
+- Decision (Claude, 2026-11-02): Option 1. Item 3 of 1.32 now names `/usr/share/tahtapilot/build.json` (the daemon's existing `selftestBuildPath`): read it once at the first `info` request with at most 4 KiB, take only `commit`, cache it for the daemon's life; missing, too large or invalid → `""`. The Don't line allows that one extra file. Option 2 would change packaging and the version package for one string. 1.32 is open again.
 
 ### P-31 — 1.32 — Linux statfs requires source files outside the prescribed allowlist
 - Date: 2026-11-02, HEAD 283dca8c24054a4de41a6436b5f3fcbdf9c9aac2.

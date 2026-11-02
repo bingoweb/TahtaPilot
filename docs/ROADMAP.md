@@ -2592,6 +2592,71 @@ These rules apply to every card and are not repeated in the cards; if a card's o
 - **Acceptance:** `TestSelftestSystemDetails` case `missing` now expects `"passed", "no system update yet"` (other cases unchanged); new `TestSelftestVaultChmodUnderUmask` in `selftest_linux_test.go` (set `old := syscall.Umask(0o007)` and `defer syscall.Umask(old)`, remove the vault dir, run, assert vault `passed` and the dir mode `0755`); `TestSelftestOfficeAndMedia` gains a case where the fake media func returns `errors.New("ornek.mp3: no decoder")` and the detail equals that text; new `TestSelftestDetailCutKeepsRunes` (130 × `ş` → detail is valid UTF-8 and ≤ 120 bytes). `go test -race ./internal/board/`, Linux vet, full gate `Hepsi geçti.`. After the release, Claude reads the board's next self-test through the lab (`[~] field check pending (Claude)`).
 - **Kanıt:** Missing-system, decoder-error and UTF-8 tests failed before the change and passed afterward. Board race tests, Linux vet and full `node scripts/check.mjs` ended `Hepsi geçti.`. Linux-only runtime and physical ETAP 23 self-test remain `[~]` for CI/Claude.
 
+### Audit 2026-11-02-13 — D96: the media self-test reports GStreamer's real cause, not its last line
+- **Why:** D94 (Claude's literal code) keeps the **last** output line of `gst-launch-1.0 -q`. Claude ran the exact command in Debian 12 with `ornek.mp3` and a missing plug-in; the output is
+  ```
+  ERROR: from element /GstPipeline:pipeline0/GstDecodeBin:decodebin0: Your GStreamer installation is missing a plug-in.
+  Additional debug info:
+  ../gst/playback/gstdecodebin2.c(4704): gst_decode_bin_expose (): /GstPipeline:pipeline0/GstDecodeBin:decodebin0:
+  no suitable plugins found:
+  Missing decoder: ID3 tag (application/x-id3)
+
+  ERROR: pipeline doesn't want to preroll.
+  ```
+  so the board report would say only `ornek.mp3: ERROR: pipeline doesn't want to preroll.` — the cause (`Missing decoder: …`) is lost, and the classroom board's media failure still cannot be diagnosed from home.
+- **Read:** `internal/board/selftest.go` (`checkSelftestMedia`), `internal/board/selftest_test.go` (`TestSelftestOfficeAndMedia`).
+- **Files (only these):** `internal/board/selftest.go`, `internal/board/selftest_test.go`.
+- **Technique — apply literally:**
+  1. Add this function directly below `checkSelftestMedia`:
+     ```go
+     // selftestMediaDetail picks the line that names the cause (D96); GStreamer prints it before its summary line.
+     func selftestMediaDetail(file string, out []byte, runErr error) string {
+     	lines := strings.Split(strings.TrimSpace(string(out)), "\n")
+     	detail := ""
+     	for _, line := range lines {
+     		line = strings.TrimSpace(line)
+     		if strings.HasPrefix(line, "Missing decoder:") || strings.HasPrefix(line, "Missing element:") {
+     			detail = line
+     			break
+     		}
+     	}
+     	if detail == "" {
+     		for _, line := range lines {
+     			line = strings.TrimSpace(line)
+     			if rest, ok := strings.CutPrefix(line, "ERROR: from element "); ok {
+     				if i := strings.Index(rest, ": "); i >= 0 {
+     					detail = strings.TrimSpace(rest[i+2:])
+     					break
+     				}
+     			}
+     		}
+     	}
+     	if detail == "" {
+     		detail = strings.TrimSpace(lines[len(lines)-1])
+     	}
+     	if detail == "" && runErr != nil {
+     		detail = runErr.Error()
+     	}
+     	return strings.ReplaceAll(detail, file, filepath.Base(file))
+     }
+     ```
+  2. In `checkSelftestMedia` replace everything after `if err == nil { return nil }` with
+     ```go
+     	return fmt.Errorf("%s: %s", filepath.Base(file), selftestMediaDetail(file, out, err))
+     ```
+- **Don't:** change the gst command, its timeout, the media loop, the 120-byte cut in `add` or any other check; add a check; log the full fixture path.
+- **Release note:** none (`Küçük düzeltmeler ve iyileştirmeler.`).
+- **Acceptance:** new table test `TestSelftestMediaDetail` in `selftest_test.go`, input `out` and expected result: (1) the seven-line output quoted under **Why** (file `/usr/share/tahtapilot/fixtures/ornek.mp3`) → `Missing decoder: ID3 tag (application/x-id3)`; (2) only `ERROR: from element /GstPipeline:pipeline0/GstFileSrc:filesrc0: Could not open resource for reading.` plus `ERROR: pipeline doesn't want to preroll.` → `Could not open resource for reading.`; (3) `ERROR: from element /GstPipeline:pipeline0/GstFileSrc:filesrc0: Resource not found: /usr/share/tahtapilot/fixtures/ornek.mp3` (same file) → `Resource not found: ornek.mp3`; (4) empty output with `runErr = errors.New("exit status 1")` → `exit status 1`. `go test -race ./internal/board/`, Linux vet, full gate `Hepsi geçti.`. Field: Claude reads the board's next self-test through the lab (`[~]`).
+
+### Audit 2026-11-02-13 — D97: an updater signal burst never switches off instant updates
+- **Why:** On the VPS, `tahtapilot-server-update.path` stood `failed (Result: unit-start-limit-hit)` from 31 Oct 12:53 until Claude restarted it on 2 Nov: several update signals within 10 s (GitHub sends more than one release event per release) started the oneshot service more than systemd's default 5 times per 10 s, and a path unit whose service hits the start limit stays failed for good. Updates then waited for the 2-minute timer instead of starting at once (user rule 2026-10-30: install the moment a release is published). The board's `tahtapilot-update.path` triggers `tahtapilot-update.service` the same way and can fail the same way.
+- **Read:** `infra/vps/tahtapilot-server-update.service`, `packaging/debian/tahtapilot-update.service`.
+- **Files (only these):** `infra/vps/tahtapilot-server-update.service`, `packaging/debian/tahtapilot-update.service`; plus a test file only if a test in the repository pins the exact content of either unit (supporting change, name it in the log).
+- **Technique — apply literally:** in both files add the line `StartLimitIntervalSec=0` as the last line of the `[Unit]` section (after `Wants=network-online.target`). Nothing else changes: a oneshot service already absorbs triggers that arrive while it runs, so no other limit is needed.
+- **Don't:** touch the `.path` or `.timer` units, the service type, user, environment or `ExecStart`; add `Restart=`; change the updaters.
+- **Release note:** none (`Küçük düzeltmeler ve iyileştirmeler.`). The board unit ships in the package, so this commit makes a release (D64).
+- **Acceptance:** `grep -c '^StartLimitIntervalSec=0$'` gives 1 for each file, in its `[Unit]` section; the Debian package build test of the gate (if run on the card's machine) and full gate `Hepsi geçti.`. Then `[~]` User queue "D97 VPS": Claude reinstalls the VPS unit with the user's go-ahead.
+
 ### Release 2026-11-01 — D88: every release page names the one file to install on the board
 - **Why:** The user (2026-11-01, before the first classroom installation on 2 Nov): "release'de birden çok deb gördüm, neyi kuracağım, neyi nereye kuracağım hiç belli değil … hepsi bir arada tek bir deb". The board package is already all-in-one (shell, daemon, updater, system-update units, self-test files; dependencies from the Pardus repositories). What confuses is the release page: it also lists the VPS server binary, the web bundle and the two signature files, and nothing says which one goes on the board. **Decision (user, 2026-11-01):** today only make the page unmistakable and keep the update pipeline untouched; the server files move to their own repository after the field test (D89/D90); the file name stays `tahtapilot_<version>_amd64.deb`; old releases except the newest five were deleted by Claude.
 - **Read:** `.github/workflows/ci.yml` steps "Write release notes" and "Publish signed release", `cmd/tp-release/page.go` (`renderReleasePage`, `pageHistory`), `cmd/tp-release/page_test.go` (`TestPageLatest`, `TestPageHistoryFromReleases`), `docs/release-page/README.md` (`## Kurulum`, already rewritten by Claude).
@@ -4043,15 +4108,15 @@ Picker, teams, laser, bell schedule, board WSS.
 - **Decisions (literal):**
   1. **Poll:** the daemon adds `&lab=1` to its poll query. `LongPoll.OnLab func([]json.RawMessage)` is called after a verified 200 with a non-empty `lab`. Unknown kinds are answered `ok:false, error:"unknown_kind"`.
   2. **`logring.go`:** an `slog.Handler` wrapper that tees every daemon record into a ring of the last 1000 entries `{t (unix ms), src:"daemon", level, msg + key=value pairs}` truncated to 500 characters; shell console lines (item 5) go into the same ring with `src:"shell"`. `logs` returns the newest `lines` entries, oldest first.
-  3. **`info`:** `{"version","commit","uptimeS","os"}` (`PRETTY_NAME` from `/etc/os-release`), `"memTotalMB","memAvailableMB"` (`/proc/meminfo`), `"diskFreeMB"` (statfs `/`), `"load1"` (`/proc/loadavg`), `"endpoint"` (`"main"` or `"fallback"`, the endpoint of the last good poll), `"lastPollMs"` (duration of the last good poll round trip), `"shellConnected"`, `"shellVersion"`, `"screen"` (`"<w>x<h>"` from the shell's last `hello` if it reports one, else `""`), `"office"` (first line of `soffice --version` with a 10 s limit, cached for the daemon's life, `""` on error), `"controlled"` (owner flag). Non-Linux builds fill what they can and leave the rest empty (tests run on Windows).
+  3. **`info`:** `{"version","commit","uptimeS","os"}` (`commit` from `selftestBuildPath` = `/usr/share/tahtapilot/build.json`, P-32: read once at the first `info` request with at most 4 KiB, parse only the `commit` field, cache it for the daemon's life; missing, larger than 4 KiB or invalid JSON → `""`, no retry; `PRETTY_NAME` from `/etc/os-release`), `"memTotalMB","memAvailableMB"` (`/proc/meminfo`), `"diskFreeMB"` (statfs `/`), `"load1"` (`/proc/loadavg`), `"endpoint"` (`"main"` or `"fallback"`, the endpoint of the last good poll), `"lastPollMs"` (duration of the last good poll round trip), `"shellConnected"`, `"shellVersion"`, `"screen"` (`"<w>x<h>"` from the shell's last `hello` if it reports one, else `""`), `"office"` (first line of `soffice --version` with a 10 s limit, cached for the daemon's life, `""` on error), `"controlled"` (owner flag). Non-Linux builds fill what they can and leave the rest empty (tests run on Windows).
   4. **`selftest`:** triggers the D54 "run again ignoring the version marker" path; answers `{"started":true}` at once.
   5. **Shell work (`shot`, `press`, `reload`, live frames):** IPC frame to the shell `{"t":"lab","id","kind","args"}` (`kind` ∈ `shot|frame|press|reload`; `frame` is a live frame). The shell answers with chunks `{"t":"lab-shot","id","seq","last","b64"}` (each `b64` ≤ 48 KiB, `seq` from 0) and/or `{"t":"lab-result","id","ok","error","data"}`, and at any time `{"t":"lab-console","level","msg"}` (1.33). The daemon reassembles chunks per id (≤ 4 MiB for `shot`, ≤ 200 KiB for `frame`; anything larger or a gap in `seq` → `ok:false,error:"bad_shot"`), uploads with `POST /v1/board/lab/shot` (`part=full` or `live`) and then posts the result (for `shot`: `{"width","height","bytes"}` from the shell's result). No shell connected → `ok:false, error:"shell_offline"`. No answer within 20 s → `ok:false, error:"shell_timeout"`.
   6. **`live`:** `seconds > 0` sets `until = now + min(seconds, 600)` and answers `{"until"}`; while `now < until` the daemon asks the shell for a `frame` every 3 s (never two outstanding) and uploads each as `part=live`; `seconds = 0` clears `until`. A failed frame is skipped, not retried.
   7. **Results:** `POST /v1/board/lab/result` with the shared signed-request helper; up to 3 attempts with `PollRetryDelay`; results never block the poll loop (own goroutine, one at a time per id). The daemon remembers the last 64 handled ids and answers a resent id again without running it twice.
   8. **IPC limits unchanged:** frames stay ≤ `MaxFrameBytes` (64 KiB); `lab-console` frames over 20 per second are dropped.
-- **Don't:** execute anything outside the fixed kinds; read files other than the ones named in item 3; keep shots on disk; change the self-test, the update path or the transport retry logic.
+- **Don't:** execute anything outside the fixed kinds; read files other than the ones named in item 3 (including `build.json`, P-32); keep shots on disk; change the self-test, the update path or the transport retry logic.
 - **Release note:** none.
-- **Acceptance:** `lab_test.go` (fake shell over the real IPC, fake server): `TestLabInfoFields`, `TestLabLogsReturnsNewest`, `TestLabShotReassemblesAndUploads`, `TestLabShotRejectsGapAndOversize`, `TestLabShellOfflineAndTimeout`, `TestLabLiveSchedulesEveryThreeSeconds` (fake clock), `TestLabLiveStopsAtZeroAndAtUntil`, `TestLabResentIdRunsOnce`, `TestLabUnknownKind`, `TestLabSelftestStarts`. `logring_test.go`: `keeps 1000`, `truncates 500`. `go test -race ./internal/board/`, Linux vet, full gate `Hepsi geçti.`.
+- **Acceptance:** `lab_test.go` (fake shell over the real IPC, fake server): `TestLabInfoFields` (the lab gets the build path as a field set from `selftestBuildPath` in `daemon.go`, tests point it at a temp file: `{"version":"0.176","commit":"abc123"}` → `commit` `"abc123"`; missing file → `""`; a 5 KiB file → `""`), `TestLabLogsReturnsNewest`, `TestLabShotReassemblesAndUploads`, `TestLabShotRejectsGapAndOversize`, `TestLabShellOfflineAndTimeout`, `TestLabLiveSchedulesEveryThreeSeconds` (fake clock), `TestLabLiveStopsAtZeroAndAtUntil`, `TestLabResentIdRunsOnce`, `TestLabUnknownKind`, `TestLabSelftestStarts`. `logring_test.go`: `keeps 1000`, `truncates 500`. `go test -race ./internal/board/`, Linux vet, full gate `Hepsi geçti.`.
 
 ### Step 1.33 — Lab in the shell: full-screen capture, press, reload, console
 - **Why:** ADR 0014 item 2. Only the shell runs in the teacher's X11 session, so only it can see the whole screen (TahtaPilot, the browser a link opened, any other window).
