@@ -1,14 +1,14 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-11-02T13:43:02.041Z",
-  "scope": "D89: GitHub CLI release publishing with server artifacts ahead of the board release",
+  "verifiedAtUtc": "2026-11-02T15:10:28.150Z",
+  "scope": "D96: Go strings APIs for GStreamer cause extraction and replacement of fixture paths",
   "libraries": [
     {
-      "libraryId": "/websites/github_en_actions",
-      "verified": "2026-11-02 D89: GitHub Actions documents gh release create publishing a binary provided as an asset path from a workflow (query: \"GitHub CLI gh release create with --repo --latest --title --notes positional asset paths, and gh release upload with --repo --clobber: which flags and behavior publish two release assets after creation for a new public repository?\")."
+      "libraryId": "/websites/pkg_go_dev_go1_25_3",
+      "verified": "2026-11-02 D96: strings.CutPrefix returns the remainder and a boolean, strings.Index returns the first substring byte offset, and strings.ReplaceAll replaces all matching file paths (query: \"Go 1.25 strings.CutPrefix(s, prefix) returns (after string, found bool), strings.ReplaceAll(s, old, new) replacement of every occurrence, strings.Index(s, substr) first byte offset: confirm exact signatures used to extract GStreamer error cause and strip absolute fixture paths.\")."
     }
   ],
   "vendorSources": [
-    "2026-11-02 D89: GitHub Actions release publishing guide https://docs.github.com/en/actions/tutorials/build-and-test-code/rust"
+    "2026-11-02 D96: Go strings package reference https://pkg.go.dev/strings@go1.25.3"
   ]
 }

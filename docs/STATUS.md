@@ -150,7 +150,7 @@
 - [x] **D93** — (Claude, user request) Board package points at the live server (placeholder URLs shipped before), working autostart/menu entry, one menu entry, default board name; the QR view always has a close button (user decision).
 - [x] **D92** — (Claude, user request) The board package replaces the old field app (`Conflicts`/`Replaces: tahta-pilot-sahne`); before, the Pardus Package Installer stopped with "Bağlantı Hatası!" on the field-test board.
 - [x] **D91** — Every release deletes the older ones itself: the release list always holds only the newest five (user rule, 2026-11-01). Live: releases hold exactly v0.171–v0.175 (Claude, 2026-11-02).
-- [ ] **D96** — The media self-test reports GStreamer's real cause (`Missing decoder: …`), not its last summary line (audit 2026-11-02-13).
+- [x] **D96** — The media self-test reports GStreamer's real cause (`Missing decoder: …`), not its last summary line (audit 2026-11-02-13). **[~] Physical board report pending (Claude, lab).**
 - [ ] **D97** — `StartLimitIntervalSec=0` in both updater services, so a burst of update signals never switches off instant updates (VPS path unit stood failed since 31 Oct).
 - [ ] **D90** — The board release carries only the deb and its two signature files. VPS updater reinstalled from D89 on 2026-11-02 (User queue "D89 VPS" done).
 - [x] **D81** — Pairing name screen: two one-touch name suggestions and an example in the field. Look approved with D82w (Claude, 2026-11-02); 2.x phone field checks remain.
@@ -173,6 +173,8 @@
 - ⛔ **Kapı 1** — first school delivery (connection + content sending); the next phase does not start without the user's approval.
 
 ## Kullanıcı kuyruğu (ajan yapamaz; ajan hazırlar ve hatırlatır)
+
+- [~] **D96 physical ETAP self-test** — After the release, Claude reads the classroom board's next remote media self-test through the lab and confirms the detailed GStreamer cause. The agent did not run the physical ETAP 23 board.
 
 - [x] **D89 live release verification** — Done 2026-11-02 (CI run 41455964114 green; sunucu v0.175 has both files). Claude checks that this commit's CI is green and its new server release contains `tahtapilot-server_<version>_linux_amd64` and `tahtapilot-web_<version>.tar.gz`. VPS updater reinstall remains in the separate D89 VPS user queue after release verification.
 
@@ -291,6 +293,15 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-11-02 — D96 (agent)
+- Change: media diagnostics select `Missing decoder:`/`Missing element:` first, then the element's error, then the final line or the command error; no full fixture path is returned.
+- Red/green: new `TestSelftestMediaDetail` failed with undefined helper before implementation; its four required cases passed afterward.
+- Gate: board `go test -race -count=1 ./internal/board/`, Linux `go vet ./...`, and full `node scripts/check.mjs` all passed; the background full-gate run ended `Hepsi geçti.` (`EXIT:0`) after one 110-second tool timeout.
+- Self-review / cosmetics: no product UI change.
+- Self-review / usability: the existing nine checks, 60-second media timeout, and 120-byte UTF-8 detail cut are unchanged.
+- Self-review / Turkish: no user-facing strings changed.
+- Self-review / correctness and security: GStreamer cause precedence and absolute fixture-path removal tested; physical board result awaits Claude.
 
 ### 2026-11-02 — Audit 13 (Claude)
 - Range `audit/2026-11-02-12..5f7422e`: D95, D94, P-32, D89 (ChatGPT). One card per commit, `Card:` lines, Turkish commits, release notes and evidence correct; CI green on all four; releases only for D94 (0.174) and D89 (0.175).

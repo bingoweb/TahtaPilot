@@ -589,6 +589,52 @@ func TestSelftestOfficeAndMedia(t *testing.T) {
 	})
 }
 
+func TestSelftestMediaDetail(t *testing.T) {
+	const file = "/usr/share/tahtapilot/fixtures/ornek.mp3"
+	for _, tc := range []struct {
+		name   string
+		out    string
+		runErr error
+		want   string
+	}{
+		{
+			name: "missing decoder",
+			out: "ERROR: from element /GstPipeline:pipeline0/GstDecodeBin:decodebin0: Your GStreamer installation is missing a plug-in.\n" +
+				"Additional debug info:\n" +
+				"../gst/playback/gstdecodebin2.c(4704): gst_decode_bin_expose (): /GstPipeline:pipeline0/GstDecodeBin:decodebin0:\n" +
+				"no suitable plugins found:\n" +
+				"Missing decoder: ID3 tag (application/x-id3)\n\n" +
+				"ERROR: pipeline doesn't want to preroll.\n",
+			runErr: errors.New("exit status 1"),
+			want:   "Missing decoder: ID3 tag (application/x-id3)",
+		},
+		{
+			name: "element error before summary",
+			out: "ERROR: from element /GstPipeline:pipeline0/GstFileSrc:filesrc0: Could not open resource for reading.\n" +
+				"ERROR: pipeline doesn't want to preroll.\n",
+			runErr: errors.New("exit status 1"),
+			want:   "Could not open resource for reading.",
+		},
+		{
+			name:   "resource path is removed",
+			out:    "ERROR: from element /GstPipeline:pipeline0/GstFileSrc:filesrc0: Resource not found: " + file,
+			runErr: errors.New("exit status 1"),
+			want:   "Resource not found: ornek.mp3",
+		},
+		{
+			name:   "no command output",
+			runErr: errors.New("exit status 1"),
+			want:   "exit status 1",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := selftestMediaDetail(file, []byte(tc.out), tc.runErr); got != tc.want {
+				t.Fatalf("media detail = %q, want %q", got, tc.want)
+			}
+		})
+	}
+}
+
 func TestSelftestDetailCutKeepsRunes(t *testing.T) {
 	r, reports := selftestFixture(t)
 	r.media = func(_ context.Context, input string) error {

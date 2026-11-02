@@ -76,12 +76,38 @@ func checkSelftestMedia(ctx context.Context, file string) error {
 	if err == nil {
 		return nil
 	}
+	return fmt.Errorf("%s: %s", filepath.Base(file), selftestMediaDetail(file, out, err))
+}
+
+// selftestMediaDetail picks the line that names the cause (D96); GStreamer prints it before its summary line.
+func selftestMediaDetail(file string, out []byte, runErr error) string {
 	lines := strings.Split(strings.TrimSpace(string(out)), "\n")
-	last := strings.TrimSpace(lines[len(lines)-1])
-	if last == "" {
-		last = err.Error()
+	detail := ""
+	for _, line := range lines {
+		line = strings.TrimSpace(line)
+		if strings.HasPrefix(line, "Missing decoder:") || strings.HasPrefix(line, "Missing element:") {
+			detail = line
+			break
+		}
 	}
-	return fmt.Errorf("%s: %s", filepath.Base(file), last)
+	if detail == "" {
+		for _, line := range lines {
+			line = strings.TrimSpace(line)
+			if rest, ok := strings.CutPrefix(line, "ERROR: from element "); ok {
+				if i := strings.Index(rest, ": "); i >= 0 {
+					detail = strings.TrimSpace(rest[i+2:])
+					break
+				}
+			}
+		}
+	}
+	if detail == "" {
+		detail = strings.TrimSpace(lines[len(lines)-1])
+	}
+	if detail == "" && runErr != nil {
+		detail = runErr.Error()
+	}
+	return strings.ReplaceAll(detail, file, filepath.Base(file))
 }
 
 func (r *selftestRunner) run(ctx context.Context) (bool, error) {
