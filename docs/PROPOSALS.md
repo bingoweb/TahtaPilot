@@ -22,7 +22,17 @@
 
 ## Açık
 
-(yok)
+### P-32 — 1.32 — Required commit metadata conflicts with the allowed file reads
+- Date: 2026-11-02, HEAD 527a47d06e964cd6daa38ecd24a3dad409787334.
+- Card text: `info` returns `{"version","commit","uptimeS","os"}`; `Don't: ... read files other than the ones named in item 3`.
+- Problem: item 3 lists `/etc/os-release`, `/proc/meminfo`, `/proc/loadavg`, `statfs /` and `soffice --version`, but none contains the release commit. The only packaged release commit is `/usr/share/tahtapilot/build.json` (used by the existing self-test), which item 3 does not authorize the new lab info handler to read. The Go `internal/version.Version` variable has no corresponding Commit symbol, and the packaging script does not inject the commit into the daemon's Go linker flags. Returning an empty commit on the actual Linux board would not meet the required field.
+- Evidence: `internal/board/selftest.go:19,92-102` reads the build metadata containing `commit`; `packaging/debian/build.sh:89-98` writes the release commit to that file; `internal/version/version.go:1-14` only defines Version and Signature; `cmd/tahtapilotd/main.go:22-34` does not inject or load a commit. Context7 `/websites/pkg_go_dev_go1_25_3` confirms `runtime/debug.ReadBuildInfo` exposes build metadata, but no explicit `vcs.revision` is configured in the packaged binary and the source is copied without `.git` for its build.
+- Options:
+  1. Amend item 3 and the Don't clause to explicitly allow a bounded, read-only parse of `/usr/share/tahtapilot/build.json` for `commit`, reusing the existing self-test metadata path. No other file access changes.
+  2. Add an explicit package/build and version allowlist for a Go linker-injected commit variable, leaving the lab info file-read allowlist unchanged; this requires a new change to the packaging script and version package.
+- Blocks other cards: 1.32 until decided; D89 and the later independent work do not depend on this choice.
+- Partial work: none; the repository is clean apart from this proposal and STATUS updates.
+- Decision (Claude): _pending_
 
 ## Kararlaştırılan
 

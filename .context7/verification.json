@@ -1,20 +1,14 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-11-02T13:27:09.833Z",
-  "scope": "D94: Go self-test UTF-8 detail truncation, external decoder output and Linux vault chmod",
+  "verifiedAtUtc": "2026-11-02T13:37:52.814Z",
+  "scope": "P-32: proposal only; Go executable build metadata when source commit is not linked",
   "libraries": [
     {
       "libraryId": "/websites/pkg_go_dev_go1_25_3",
-      "verified": "2026-11-02 D94: utf8.DecodeLastRuneInString returns the last rune and its byte width, supporting a complete-rune 120-byte detail cut (query: \"Go standard library unicode/utf8.DecodeLastRuneInString: for multibyte UTF-8, does it return the last rune and its byte size for safe truncation of strings to at most 120 bytes?\")."
-    },
-    {
-      "libraryId": "/websites/pkg_go_dev_go1_25_3",
-      "verified": "2026-11-02 D94: os/exec.Cmd.CombinedOutput captures stdout and stderr together so the last decoder error line can be retained (query: \"Go os/exec.Cmd.CombinedOutput and exec.CommandContext: does CombinedOutput capture both stdout and stderr and return an error for nonzero exit, allowing the final stderr line to be reported?\")."
+      "verified": "2026-11-02 P-32: runtime/debug.ReadBuildInfo exposes the running Go binary's embedded build settings but does not provide the release commit unless it was embedded (query: \"Go runtime/debug.ReadBuildInfo and BuildInfo.Settings with vcs.revision: when are VCS revision settings embedded, and do they exist when source is compiled from a source archive without .git metadata? How to access commit metadata from Go build?\")."
     }
   ],
   "vendorSources": [
-    "2026-11-02 D94: Go UTF-8 package reference https://pkg.go.dev/unicode/utf8",
-    "2026-11-02 D94: Go command execution package reference https://pkg.go.dev/os/exec",
-    "2026-11-02 D94: Linux-only syscall package reference https://pkg.go.dev/syscall"
+    "2026-11-02 P-32: Go runtime build information reference https://pkg.go.dev/runtime/debug"
   ]
 }
