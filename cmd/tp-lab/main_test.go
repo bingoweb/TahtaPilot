@@ -1,0 +1,183 @@
+package main
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+)
+
+const testBoardA = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+const testBoardB = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+const testCommandID = "ABCDEFGHIJKLMNOPQRSTUV"
+
+func labServer(t *testing.T, handler func(http.ResponseWriter, *http.Request)) *httptest.Server {
+	t.Helper()
+	return httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Authorization") != "Bearer test-token" {
+			http.Error(w, "unauthorized", http.StatusUnauthorized)
+			return
+		}
+		handler(w, r)
+	}))
+}
+
+func testConfig(t *testing.T, server *httptest.Server) runtimeConfig {
+	t.Helper()
+	return runtimeConfig{URL: server.URL, Token: "test-token", Home: t.TempDir(),
+		Root: t.TempDir(), HTTP: server.Client(), Now: func() time.Time {
+			return time.Date(2026, 11, 2, 12, 0, 0, 0, time.FixedZone("TRT", 3*3600))
+		}}
+}
+
+func labBoardList(w http.ResponseWriter, board string) {
+	_ = json.NewEncoder(w).Encode([]map[string]any{
+		{"board": board, "short": board[:8], "name": "Room", "version": "0.025",
+			"online": true, "lastSeenAt": 123, "controlled": false},
+	})
+}
+
+func labStatus(w http.ResponseWriter, kind, status, errorCode string) {
+	_ = json.NewEncoder(w).Encode(map[string]any{
+		"id": testCommandID, "board": testBoardA, "kind": kind, "status": status,
+		"ok": status == "done", "error": errorCode, "data": map[string]any{"version": "0.025"},
+		"shot": "/v1/lab/shots/" + testCommandID,
+	})
+}
+
+func TestTokenFromFile(t *testing.T) {
+	home := t.TempDir()
+	dir := filepath.Join(home, ".tahtapilot")
+	if err := os.MkdirAll(dir, 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "lab-token.txt"), []byte("\n secret-from-file \r\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	token, err := readToken("", home)
+	if err != nil || token != "secret-from-file" {
+		t.Fatalf("file token lookup failed: %v", err)
+	}
+	token, err = readToken(" env-secret ", home)
+	if err != nil || token != "env-secret" {
+		t.Fatalf("environment token override failed: %v", err)
+	}
+}
+
+func TestTokenMissingExit2(t *testing.T) {
+	var out bytes.Buffer
+	code, err := execute(context.Background(), []string{"boards"}, &out, runtimeConfig{
+		Home: t.TempDir(), URL: "http://127.0.0.1:1",
+	})
+	if code != 2 || err == nil || err.Error() != "lab token not found" {
+		t.Fatalf("code=%d err=%v", code, err)
+	}
+	if out.Len() != 0 {
+		t.Fatalf("missing token wrote output: %q", out.String())
+	}
+}
+
+func TestPicksNewestOnlineBoard(t *testing.T) {
+	var chosen string
+	server := labServer(t, func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case r.URL.Path == "/v1/lab/boards":
+			_ = json.NewEncoder(w).Encode([]map[string]any{
+				{"board": strings.Repeat("c", 64), "online": false, "lastSeenAt": 400},
+				{"board": testBoardA, "online": true, "lastSeenAt": 100},
+				{"board": testBoardB, "online": true, "lastSeenAt": 200},
+			})
+		case r.Method == "POST" && strings.HasSuffix(r.URL.Path, "/commands"):
+			chosen = strings.TrimSuffix(strings.TrimPrefix(r.URL.Path, "/v1/lab/boards/"), "/commands")
+			w.WriteHeader(http.StatusAccepted)
+			_, _ = w.Write([]byte(`{"id":"` + testCommandID + `"}`))
+		case strings.HasPrefix(r.URL.Path, "/v1/lab/commands/"):
+			labStatus(w, "info", "done", "")
+		default:
+			http.NotFound(w, r)
+		}
+	})
+	defer server.Close()
+	var out bytes.Buffer
+	code, err := execute(context.Background(), []string{"info"}, &out, testConfig(t, server))
+	if code != 0 || err != nil || chosen != testBoardB {
+		t.Fatalf("code=%d err=%v board=%q", code, err, chosen)
+	}
+	if !strings.Contains(out.String(), "0.025") {
+		t.Fatalf("info output = %q", out.String())
+	}
+}
+
+func TestShotSavesJpeg(t *testing.T) {
+	jpg := []byte{0xff, 0xd8, 0xff, 0xe0, 1, 2, 3}
+	server := labServer(t, func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case r.URL.Path == "/v1/lab/boards":
+			labBoardList(w, testBoardA)
+		case r.Method == "POST" && strings.HasSuffix(r.URL.Path, "/commands"):
+			w.WriteHeader(http.StatusAccepted)
+			_, _ = w.Write([]byte(`{"id":"` + testCommandID + `"}`))
+		case strings.HasPrefix(r.URL.Path, "/v1/lab/commands/"):
+			labStatus(w, "shot", "done", "")
+		case strings.HasPrefix(r.URL.Path, "/v1/lab/shots/"):
+			w.Header().Set("Content-Type", "image/jpeg")
+			_, _ = w.Write(jpg)
+		default:
+			http.NotFound(w, r)
+		}
+	})
+	defer server.Close()
+	path := filepath.Join(t.TempDir(), "capture.jpg")
+	var out bytes.Buffer
+	code, err := execute(context.Background(), []string{"--board", testBoardA[:8], "shot", "-o", path}, &out, testConfig(t, server))
+	if code != 0 || err != nil {
+		t.Fatalf("code=%d err=%v", code, err)
+	}
+	got, err := os.ReadFile(path)
+	if err != nil || !bytes.Equal(got, jpg) {
+		t.Fatalf("shot = %x err=%v", got, err)
+	}
+	if !strings.Contains(out.String(), path) {
+		t.Fatalf("shot output = %q", out.String())
+	}
+}
+
+func TestExpiredExit1(t *testing.T) {
+	server := labServer(t, func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case r.URL.Path == "/v1/lab/boards":
+			labBoardList(w, testBoardA)
+		case r.Method == "POST" && strings.HasSuffix(r.URL.Path, "/commands"):
+			w.WriteHeader(http.StatusAccepted)
+			_, _ = w.Write([]byte(`{"id":"` + testCommandID + `"}`))
+		case strings.HasPrefix(r.URL.Path, "/v1/lab/commands/"):
+			labStatus(w, "reload", "expired", "timeout")
+		default:
+			http.NotFound(w, r)
+		}
+	})
+	defer server.Close()
+	var out bytes.Buffer
+	code, err := execute(context.Background(), []string{"reload"}, &out, testConfig(t, server))
+	if code != 1 || err == nil || !strings.Contains(err.Error(), "timeout") {
+		t.Fatalf("code=%d err=%v", code, err)
+	}
+}
+
+func TestNoOnlineBoardExit3(t *testing.T) {
+	server := labServer(t, func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(`[{"board":"` + testBoardA + `","online":false,"lastSeenAt":100}]`))
+	})
+	defer server.Close()
+	var out bytes.Buffer
+	code, err := execute(context.Background(), []string{"info"}, &out, testConfig(t, server))
+	if code != 3 || err == nil || err.Error() != "no board online" {
+		t.Fatalf("code=%d err=%v", code, err)
+	}
+}

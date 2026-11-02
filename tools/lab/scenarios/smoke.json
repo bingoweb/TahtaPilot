@@ -1,0 +1,55 @@
+{
+  "name": "smoke",
+  "steps": [
+    {
+      "do": "info"
+    },
+    {
+      "do": "shot",
+      "name": "bos"
+    },
+    {
+      "do": "intent",
+      "type": "attention.show",
+      "args": {}
+    },
+    {
+      "do": "until",
+      "path": "scene.kind",
+      "equals": "attention"
+    },
+    {
+      "do": "shot",
+      "name": "dikkat"
+    },
+    {
+      "do": "intent",
+      "type": "attention.hide",
+      "args": {}
+    },
+    {
+      "do": "intent",
+      "type": "timer.start",
+      "args": {
+        "durationMs": 60000
+      }
+    },
+    {
+      "do": "wait",
+      "ms": 2500
+    },
+    {
+      "do": "shot",
+      "name": "sayac"
+    },
+    {
+      "do": "intent",
+      "type": "timer.clear",
+      "args": {}
+    },
+    {
+      "do": "logs",
+      "lines": 100
+    }
+  ]
+}

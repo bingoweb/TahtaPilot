@@ -1,0 +1,40 @@
+# TahtaPilot uzaktan laboratuvar
+
+Bu araç, açık olan sınıf tahtalarında okulun MEB ağına yerel bağlantı kurmadan geliştirici testleri yapar. Tahta, mevcut imzalı bağlantısı üzerinden komutları alır. Görüntü almak veya komut çalıştırmak için tahtada yeni bir ağ portu açılmaz. Testler ekranda bir laboratuvar işareti göstermez.
+
+## Erişim
+
+Laboratuvar erişim anahtarı yalnızca geliştirici bilgisayarında `%USERPROFILE%\.tahtapilot\lab-token.txt` dosyasında (Linux/macOS: `~/.tahtapilot/lab-token.txt`) veya `TP_LAB_TOKEN` ortam değişkeninde tutulur. Sunucudaki anahtar ile aynı olmalıdır. Anahtarı komut satırında yazmayın, raporlara, ekran görüntülerine veya depoya eklemeyin. Sunucu değiştirilecekse `TP_LAB_URL` kullanılabilir; aksi hâlde `https://tahtapilot.taylansoylu.tech` seçilir.
+
+Komutlar proje kökünden `go run ./cmd/tp-lab` ile kullanılır. `--board` değeri listede görünen tam tahta kimliği veya ilk sekiz karakteridir. Verilmezse en son görülen **çevrimiçi** tahta seçilir. Aşağıdaki `12345678` örnektir; kendi tahta kodunuzla değiştirilir. `--json` sunucu yanıtını JSON olarak gösterir; erişim anahtarını göstermez.
+
+## Komutlar
+
+```powershell
+go run ./cmd/tp-lab boards
+go run ./cmd/tp-lab --board 12345678 info
+go run ./cmd/tp-lab --board 12345678 logs --lines 200
+go run ./cmd/tp-lab --board 12345678 state
+go run ./cmd/tp-lab --board 12345678 selftest
+go run ./cmd/tp-lab --board 12345678 reload
+go run ./cmd/tp-lab --board 12345678 press handle.open
+go run ./cmd/tp-lab --board 12345678 intent attention.show "{}"
+go run ./cmd/tp-lab --board 12345678 send tools/etap-spike/fixtures/content/ornek.docx
+go run ./cmd/tp-lab --board 12345678 shot -o shots/tahta.jpg
+go run ./cmd/tp-lab --board 12345678 live --seconds 60 -o shots/canli
+go run ./cmd/tp-lab --board 12345678 run tools/lab/scenarios/smoke.json
+```
+
+`shot` tam ekran JPEG'ini, `live` en fazla 10 dakika boyunca her 3 saniyede gelen farklı kareleri kaydeder. `live --seconds 0` canlı izlemeyi durdurur. Ekran görüntüleri diske **yalnızca geliştiricinin belirlediği çıktı klasöründe** yazılır. Başarısız bir komut kendiliğinden ikinci kez gönderilmez.
+
+## Hazır senaryolar ve raporlar
+
+- `tools/lab/scenarios/smoke.json`: Tahta bilgisi, dikkat ekranı, sayaç ve günlükler.
+- `tools/lab/scenarios/handle.json`: Kenar menüsü, QR görüntüsü ve kapanış.
+- `tools/lab/scenarios/content.json`: Word ve video örnekleri, sayfa geçişi, kapatma.
+
+`run` komutu her adımı sırayla çalıştırır; ilk başarısız adımda durur ve yine de `report.md` üretir. Çıktılar varsayılan olarak `var/lab/<yyyyMMdd-HHmmss>-<senaryo-adı>/` içine yazılır; `run … -o <klasör>` ile yer seçilebilir. Görüntüler `NN-<ad>.jpg` biçiminde kaydedilir.
+
+`report.md` dosyasında tahta kodu, sürüm, Türkiye saati, her adımın **geçti/kaldı** sonucu ve süresi, görüntü dosyaları ve başarısızlık durumunda son 50 günlük satırı bulunur. `until` adımı tahta durumunu 500 milisaniyede bir denetler; `no_state` yanıtında süresi dolana kadar bekler. `expect` aynı yanıtı başarısız sayar. Süre belirtilmeyen `until` adımları için varsayılan 30 saniyedir.
+
+Eksik anahtar çıkış kodu 2; çevrimiçi tahta bulunamaması çıkış kodu 3; diğer hatalar ve başarısız senaryolar çıkış kodu 1 üretir.

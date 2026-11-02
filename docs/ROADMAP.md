@@ -3997,6 +3997,7 @@ Picker, teams, laser, bell schedule, board WSS.
 - **Don't:** add Go dependencies; print or log the token; write outside the output directory; retry a failed scenario step.
 - **Release note:** none (tool only; makes no release, D64).
 - **Acceptance:** `main_test.go` (fake lab server with `httptest`): `TestTokenFromFile`, `TestTokenMissingExit2`, `TestPicksNewestOnlineBoard`, `TestShotSavesJpeg`, `TestExpiredExit1`. `run_test.go`: `TestScenarioPassWritesReport`, `TestScenarioStopsAtFirstFailure`, `TestUntilTimesOut`, `TestReportTableTurkish`. `go test ./cmd/tp-lab/`, Linux vet, full gate `Hepsi geçti.`.
+- **Evidence:** 2026-11-02 1.34 — The nine named acceptance tests and one extra no-online-board check passed (10/10). The new CLI supports the token file, board selection, all lab commands and Turkish scenario reports; three prescribed scenarios and developer README are included. `go test -race ./cmd/tp-lab/`, Linux `go vet ./cmd/tp-lab/`, and the full gate passed with `Hepsi geçti.`.
 
 ### Step 1.35 — Lab page in the browser (plain)
 - **Why:** ADR 0014 item 5a. A page the developer opens on any computer or phone to see boards, watch the screen and press the same buttons as `tp-lab`.

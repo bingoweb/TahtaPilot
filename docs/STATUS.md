@@ -156,7 +156,7 @@
 - [x] **D87** — Lab state route returns the whole board state (patches applied, sync on a gap); finished lab waiters are released.
 - [?] **1.32** — Lab on the board daemon: info, logs, live schedule, shot upload. **Claude pending: P-31 (Linux statfs platform helper needs files beyond the prescribed list).**
 - [x] **1.33** — Lab in the shell: full-screen capture, press, reload, console forwarding. **[~] Physical ETAP 23 capture pending (Claude).**
-- [ ] **1.34** — tp-lab command-line lab and ready scenarios with a Turkish report.
+- [x] **1.34** — tp-lab command-line lab and ready scenarios with a Turkish report.
 - [ ] **1.35** — Lab page at /lab (plain markup).
 - [C] **1.35v** — (Claude) Look of the lab page.
 - [ ] **1.14** — End-to-end and load test (P-25 decided). Amended 2026-11-01 (P-25): after D76, two runs, healthy p95 < 300 ms, faulty p95 < 2000 ms.
@@ -276,6 +276,15 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-11-02 — 1.34
+- Added the dependency-free `tp-lab` CLI for token-protected boards/info/logs/state/selftest/reload/press/intent/send/shot/live commands and scenario execution.
+- Scenario runner polls the full state every 500 ms, stops at the first failed step, saves JPEGs only in the chosen output directory, and writes a Turkish `report.md` with TRT time and failure logs.
+- Added the prescribed smoke/handle/content JSON scenarios and a Turkish developer README with examples; API errors never expose the lab token.
+- Red/green: nine named acceptance tests plus one offline-board test failed before implementation and passed afterward (10/10). Targeted race test, Linux vet and full Go/TS/Rust gate passed: `Hepsi geçti.`.
+- Context7 Go standard library HTTP/context/time APIs and the official net/http, httptest and time documentation checked; no Go dependencies added.
+- Self-review: cosmetics unchanged; usage covers every specified command; Turkish report labels and TRT verified; credential isolation, JPEG limits and first-failure behavior tested.
+- No physical board contacted; 1.32 remains pending Claude's P-31 decision. This tool-only card has no product release note.
 
 ### 2026-11-02 — 1.33
 - X11 root capture builds JPEG entirely in memory, with BGRX conversion, aspect-preserving box scaling, 48 KiB base64 chunks, one capture at a time and no visible UI changes.

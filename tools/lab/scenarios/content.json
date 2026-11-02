@@ -1,0 +1,57 @@
+{
+  "name": "content",
+  "steps": [
+    {
+      "do": "send",
+      "file": "tools/etap-spike/fixtures/content/ornek.docx"
+    },
+    {
+      "do": "until",
+      "path": "scene.kind",
+      "equals": "content",
+      "timeoutMs": 90000
+    },
+    {
+      "do": "shot",
+      "name": "word"
+    },
+    {
+      "do": "intent",
+      "type": "content.page",
+      "args": {
+        "delta": 1
+      }
+    },
+    {
+      "do": "wait",
+      "ms": 1500
+    },
+    {
+      "do": "shot",
+      "name": "sayfa-2"
+    },
+    {
+      "do": "send",
+      "file": "tools/etap-spike/fixtures/content/ornek-h264.mp4"
+    },
+    {
+      "do": "until",
+      "path": "scene.kind",
+      "equals": "content",
+      "timeoutMs": 60000
+    },
+    {
+      "do": "wait",
+      "ms": 2000
+    },
+    {
+      "do": "shot",
+      "name": "video"
+    },
+    {
+      "do": "intent",
+      "type": "content.close",
+      "args": {}
+    }
+  ]
+}

@@ -1,0 +1,41 @@
+{
+  "name": "handle",
+  "steps": [
+    {
+      "do": "press",
+      "target": "handle.open"
+    },
+    {
+      "do": "wait",
+      "ms": 800
+    },
+    {
+      "do": "shot",
+      "name": "menu"
+    },
+    {
+      "do": "press",
+      "target": "handle.qr"
+    },
+    {
+      "do": "wait",
+      "ms": 1500
+    },
+    {
+      "do": "shot",
+      "name": "qr"
+    },
+    {
+      "do": "press",
+      "target": "qr.close"
+    },
+    {
+      "do": "wait",
+      "ms": 800
+    },
+    {
+      "do": "shot",
+      "name": "kapali"
+    }
+  ]
+}
