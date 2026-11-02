@@ -145,6 +145,15 @@ jobs:
           next=$(go run ./cmd/tp-release next-version -last "$last" -message-file "$RUNNER_TEMP/tp-commit-message.txt")
           echo "value=$next" >> "$GITHUB_OUTPUT"
 
+      - name: Restore the package build cache
+        if: steps.credentials.outputs.enabled == 'true'
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/tp-build-cache
+          key: deb-build-${{ runner.os }}-${{ hashFiles('apps/sahne/src-tauri/Cargo.lock', 'pnpm-lock.yaml', 'go.sum', 'packaging/debian/build.sh') }}
+          restore-keys: |
+            deb-build-${{ runner.os }}-
+
       - name: Build the single Debian package
         if: steps.credentials.outputs.enabled == 'true'
         shell: bash
@@ -153,12 +162,14 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p dist/packages
+          mkdir -p "$RUNNER_TEMP/tp-build-cache"
           docker run --rm \
             -e TP_VERSION="$TP_VERSION" -e TP_COMMIT="$GITHUB_SHA" \
             -v "$GITHUB_WORKSPACE:/src:ro" \
             -v "$GITHUB_WORKSPACE/dist/packages:/out" \
-            -v tahtapilot-sahne-cache:/cache \
+            -v "$RUNNER_TEMP/tp-build-cache:/cache" \
             node:26.11.1-bookworm-slim bash /src/packaging/debian/build.sh
+          sudo chown -R "$(id -u):$(id -g)" "$RUNNER_TEMP/tp-build-cache"
 
       - uses: pnpm/action-setup@v4
         if: steps.credentials.outputs.enabled == 'true'

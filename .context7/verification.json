@@ -1,24 +1,14 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-11-02T05:34:56.748Z",
-  "scope": "1.35: Vite multi-page lab HTML build, React effect polling cleanup, and authorized lab JPEG fetch",
+  "verifiedAtUtc": "2026-11-02T13:14:45.386Z",
+  "scope": "D95: GitHub Actions dependency cache restore and save for the Debian package build",
   "libraries": [
     {
-      "libraryId": "/vitejs/vite/v8.0.0",
-      "verified": "2026-11-02 1.35: Vite 8 build.rolldownOptions.input includes multiple HTML entry points whose output HTML names follow source paths (query: \"Vite 8 build.rolldownOptions.input: configure multiple HTML entry points including a lab.html page and an existing service-worker entry; how are HTML assets generated in dist?\")."
-    },
-    {
-      "libraryId": "/react/react/v19.2.8",
-      "verified": "2026-11-02 1.35: React effect cleanup runs on dependency change and unmount, used for polling timers (query: \"React 19 useEffect: cleanup for setInterval polling and in-flight fetch using AbortController when a board selection or live mode changes; how to avoid polling after unmount?\")."
-    },
-    {
-      "libraryId": "/mdn/content",
-      "verified": "2026-11-02 1.35: Response.blob() reads JPEG data from authenticated fetch before a browser object URL is created (query: \"Fetch API: how to attach Authorization Bearer header to requests and use Response.status 401 with response.blob image/jpeg and URL.createObjectURL for authenticated JPEG image display?\")."
+      "libraryId": "/websites/github_en_actions",
+      "verified": "2026-11-02 D95: actions/cache@v4 restores exact or restore-key prefix matches and saves the specified absolute path after a successful job (query: \"GitHub Actions workflows: actions/cache@v4 with path set to runner.temp directory, key and restore-keys; does cache action save modified restored cache only on success and how are cache paths interpreted for runner temp?\")."
     }
   ],
   "vendorSources": [
-    "2026-11-02 1.35: Vite multi-page build guide https://vite.dev/guide/build",
-    "2026-11-02 1.35: React useEffect cleanup reference https://react.dev/reference/react/useEffect",
-    "2026-11-02 1.35: MDN Response.blob reference https://developer.mozilla.org/en-US/docs/Web/API/Response/blob"
+    "2026-11-02 D95: GitHub dependency caching reference https://docs.github.com/en/actions/reference/workflows-and-actions/dependency-caching"
   ]
 }

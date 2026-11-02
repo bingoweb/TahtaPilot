@@ -155,7 +155,7 @@
 - [x] **D82w** — (Claude) Cosmetic audit look pass on the board and pairing screens; looks of D80 and D81. **[~] Handle menu and 4 m legibility on the physical board pending (Claude, lab).**
 - [x] **1.31** — Lab server: token-protected developer API, lab commands on the signed poll, results, full and live shots (4 MiB route only), lab intent acks, 24 h / 30 day retention. Implemented by Claude at the user's request (P-29). Race, Linux vet and full gate passed. **[~] Live use needs TP_LAB_TOKEN on the VPS (User queue).**
 - [x] **D87** — Lab state route returns the whole board state (patches applied, sync on a gap); finished lab waiters are released.
-- [ ] **D95** — The board package build keeps its downloads and compile cache between releases (`actions/cache`), so a release no longer downloads everything again (user, 2026-11-02).
+- [x] **D95** — The board package build keeps its downloads and compile cache between releases (`actions/cache`), so a release no longer downloads everything again (user, 2026-11-02). **[~] Live cache save/restore and second-release build time pending (Claude).**
 - [ ] **D94** — Board self-test: vault chmod under the daemon umask, a missing first system update is not a failure, the media check reports GStreamer's error (classroom board 0.172 reported media, vault, stage, system).
 - [ ] **1.32** — Lab on the board daemon: info, logs, live schedule, shot upload (P-31 decided: Linux disk helper file allowed).
 - [ ] **D89** — VPS updater takes the server and web files from the new public repository bingoweb/tahtapilot-sunucu; CI publishes them there first (transition). The repository exists since 2026-11-02 (User queue "D89 setup" done).
@@ -171,6 +171,8 @@
 - ⛔ **Kapı 1** — first school delivery (connection + content sending); the next phase does not start without the user's approval.
 
 ## Kullanıcı kuyruğu (ajan yapamaz; ajan hazırlar ve hatırlatır)
+
+- [~] **D95 live release cache** — On the first product release after D95, Claude checks that the cache post-step says `Cache saved`. On the second, Claude checks `Cache restored` and the package build duration is below 2.5 minutes, then records both timings. This CI-only commit does not publish a release.
 
 - [~] **1.35 lab page visual** — Claude checks the lab page at 1440 × 900 and 390 px after 1.35v styling. No physical phone or browser visual check was performed by the agent.
 
@@ -282,6 +284,15 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-11-02 — D95 (agent)
+- Change: release job restores `actions/cache@v4` before Docker build; uses the runner cache mount and fixes its ownership. No product or publishing change.
+- Red/green: targeted workflow assertions first failed (`D95 cache step missing or incorrect`), then passed; YamlDotNet YAML validation passed.
+- Gate: `node scripts/check.mjs` ended `Hepsi geçti.` (guards, gofmt, Go vet/race, contracts, tsc, Vitest, cargo).
+- Self-review / cosmetics: no visible product changes; workflow matches the prescribed card.
+- Self-review / usability: credential-gated restore precedes the build; no new step for teachers.
+- Self-review / Turkish: no UI strings or release wording changed.
+- Self-review / correctness and security: only the build cache is saved, not artifacts or secrets; first/second release cache checks and timing remain with Claude.
 
 ### 2026-11-02 — D89 setup (Claude, user go-ahead)
 - User: "tahtapilot-sunucu işini hallet". Claude created the public repository bingoweb/tahtapilot-sunucu (README only, wiki and issues off); TP_RELEASES_TOKEN is the classic `repo` token, so CI can publish there. D89 queued after 1.32 (D95 → D94 → 1.32 → D89); D90 still waits for User queue "D89 VPS".
