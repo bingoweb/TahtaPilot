@@ -150,7 +150,6 @@
 - [x] **D93** — (Claude, user request) Board package points at the live server (placeholder URLs shipped before), working autostart/menu entry, one menu entry, default board name; the QR view always has a close button (user decision).
 - [x] **D92** — (Claude, user request) The board package replaces the old field app (`Conflicts`/`Replaces: tahta-pilot-sahne`); before, the Pardus Package Installer stopped with "Bağlantı Hatası!" on the field-test board.
 - [x] **D91** — Every release deletes the older ones itself: the release list always holds only the newest five (user rule, 2026-11-01). **[~] Live check pending (Claude).**
-- [?] **D89** — VPS updater takes the server and web files from the new public repository bingoweb/tahtapilot-sunucu; CI publishes them there first (transition). Waiting for User queue "D89 setup" (after the field test).
 - [?] **D90** — The board release carries only the deb and its two signature files. Waiting for User queue "D89 VPS".
 - [x] **D81** — Pairing name screen: two one-touch name suggestions and an example in the field. Look approved with D82w (Claude, 2026-11-02); 2.x phone field checks remain.
 - [x] **D82w** — (Claude) Cosmetic audit look pass on the board and pairing screens; looks of D80 and D81. **[~] Handle menu and 4 m legibility on the physical board pending (Claude, lab).**
@@ -159,6 +158,7 @@
 - [ ] **D95** — The board package build keeps its downloads and compile cache between releases (`actions/cache`), so a release no longer downloads everything again (user, 2026-11-02).
 - [ ] **D94** — Board self-test: vault chmod under the daemon umask, a missing first system update is not a failure, the media check reports GStreamer's error (classroom board 0.172 reported media, vault, stage, system).
 - [ ] **1.32** — Lab on the board daemon: info, logs, live schedule, shot upload (P-31 decided: Linux disk helper file allowed).
+- [ ] **D89** — VPS updater takes the server and web files from the new public repository bingoweb/tahtapilot-sunucu; CI publishes them there first (transition). The repository exists since 2026-11-02 (User queue "D89 setup" done).
 - [x] **1.33** — Lab in the shell: full-screen capture, press, reload, console forwarding. **[~] Physical ETAP 23 capture pending (Claude).**
 - [x] **1.34** — tp-lab command-line lab and ready scenarios with a Turkish report.
 - [x] **1.35** — Lab page at /lab (plain markup). **[~] Visual check pending (Claude).**
@@ -179,7 +179,7 @@
 - [~] **D91 live release cleanup** — After the next product release, Claude checks that bingoweb/tahtapilot-releases contains exactly the newest five releases; this CI-only commit does not publish a product release.
 - [~] **D81 phone visual** — Claude checks the pairing name placeholder, the two suggestion buttons and focus on the connect button on a physical phone. No physical phone was opened by the agent.
 
-- [ ] **D89 setup** — After the 2 Nov field test, with the user's go-ahead for that action: Claude creates the public repository bingoweb/tahtapilot-sunucu (one-line Turkish README), and the user (or Claude in the browser with the go-ahead) gives the TP_RELEASES_TOKEN token write access to it. Then D89 becomes `[ ]`.
+- [x] **D89 setup** — Done 2026-11-02 with the user's go-ahead: Claude created the public repository bingoweb/tahtapilot-sunucu with a one-line Turkish README (commit 1546c36). TP_RELEASES_TOKEN is still the user's classic token with `repo` scope (secret unchanged since 2026-10-30), which already writes to every bingoweb repository; if it is ever replaced by a fine-grained token, that token must include tahtapilot-sunucu (Contents: write). D89 is now `[ ]`. Original: After the 2 Nov field test, with the user's go-ahead for that action: Claude creates the public repository bingoweb/tahtapilot-sunucu (one-line Turkish README), and the user (or Claude in the browser with the go-ahead) gives the TP_RELEASES_TOKEN token write access to it. Then D89 becomes `[ ]`.
 - [ ] **D89 VPS** — After D89's release: with the user's go-ahead, Claude rebuilds tahtapilot-server-update from that commit, reinstalls it on the VPS as in infra/vps/README.md, runs one round and checks /healthz. Then D90 becomes `[ ]`.
 
 - [~] **2.8–2.10 field** — On a physical Android phone and an iPhone: send a PDF while switching to WhatsApp and back (it must finish by itself), select 5 photos at once, copy a photo in WhatsApp (iPhone) and a link (both) and use "Kopyaladığını gönder"; confirm everything opens on the physical ETAP 23 board without any setting or question.
@@ -282,6 +282,9 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-11-02 — D89 setup (Claude, user go-ahead)
+- User: "tahtapilot-sunucu işini hallet". Claude created the public repository bingoweb/tahtapilot-sunucu (README only, wiki and issues off); TP_RELEASES_TOKEN is the classic `repo` token, so CI can publish there. D89 queued after 1.32 (D95 → D94 → 1.32 → D89); D90 still waits for User queue "D89 VPS".
 
 ### 2026-11-02 — D95 queued (Claude)
 - User asked why GitHub downloads so much on every release. The release job's Debian build (≈5 min of ≈6.5) starts from an empty Docker volume on each fresh runner; the private repository spends Actions minutes on it (71 runs on 1–2 Nov). User chose to keep the downloads cached → D95 at the queue head (CI only, no release). D82w shipped as 0.173 (CI green, run for 5cfda19).
