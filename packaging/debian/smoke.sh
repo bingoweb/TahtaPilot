@@ -25,7 +25,23 @@ apt-get update
 
 test "$(dpkg-deb -f "$tp_deb" Package)" = tahtapilot
 test "$(dpkg-deb -f "$tp_deb" Version)" = "$TP_VERSION"
+test "$(dpkg-deb -f "$tp_deb" Conflicts)" = tahta-pilot-sahne
+test "$(dpkg-deb -f "$tp_deb" Replaces)" = tahta-pilot-sahne
+
+# D92: a board that still has the old field app must take the package without errors.
+tp_old=$(mktemp -d /tmp/tahtapilot-old.XXXXXX)
+mkdir -p "$tp_old/DEBIAN" "$tp_old/usr/bin"
+printf '#!/bin/sh\n' > "$tp_old/usr/bin/tahtapilot-sahne"
+chmod 0755 "$tp_old/usr/bin/tahtapilot-sahne"
+printf '%s\n' 'Package: tahta-pilot-sahne' 'Version: 0.0.2' 'Architecture: amd64' \
+  'Maintainer: Taylan, Arya, Melinda' 'Description: old field app' > "$tp_old/DEBIAN/control"
+dpkg-deb --root-owner-group --build "$tp_old" /tmp/tahta-pilot-sahne_0.0.2_amd64.deb
+dpkg -i /tmp/tahta-pilot-sahne_0.0.2_amd64.deb
+rm -rf "$tp_old"
+
 apt-get -o Acquire::Retries=3 install -y "$tp_deb"
+test "$(dpkg-query -W -f='${db:Status-Status}' tahta-pilot-sahne 2>/dev/null || true)" != installed
+test "$(dpkg-query -S /usr/bin/tahtapilot-sahne | cut -d: -f1)" = tahtapilot
 
 test "$(dpkg-query -W -f='${Version}' tahtapilot)" = "$TP_VERSION"
 for tp_dep in libwebkit2gtk-4.1-0 gstreamer1.0-plugins-good gstreamer1.0-libav \

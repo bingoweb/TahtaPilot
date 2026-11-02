@@ -2605,6 +2605,11 @@ These rules apply to every card and are not repeated in the cards; if a card's o
 - **Release note:** none (`Küçük düzeltmeler ve iyileştirmeler.`).
 - **Acceptance:** full gate `Hepsi geçti.`; CI green; after the next product release `gh release view -R bingoweb/tahtapilot-releases --json assets` lists exactly the deb, `manifest.json`, `manifest.json.sig` (quote in the log) and the VPS reaches the same version (`/healthz`). `[~] live check pending (Claude)`.
 
+### Field 2026-11-02 — D92: boards with the old field app refuse the package [x]
+- **Why:** On the field-test board, the Pardus Package Installer stopped with "Bağlantı Hatası!" (user, 2026-11-02). Cause, reproduced in the ETAP 23 container: the old field app (package `tahta-pilot-sahne`, v0.0.2-saha) owns `/usr/bin/tahtapilot-sahne`, so dpkg refuses to overwrite it; the installer labels every failed `apt` run as a connection error.
+- **Done (Claude, at the user's request "bunu sen düzelt ve release'e gönder"):** `packaging/debian/build.sh` adds `Conflicts: tahta-pilot-sahne` and `Replaces: tahta-pilot-sahne` to the control file, so apt removes the old field app and installs `tahtapilot` in one go; `packaging/debian/smoke.sh` checks both fields and installs a stand-in old field package before the real install.
+- **Evidence:** python-apt `DebPackage.check()` (what the installer runs) → `True`; installer's `apt install` line → old package removed, `tahtapilot` installed, no stderr line the installer reads as an error. Smoke on the published 0.170 failed at the new `Conflicts` check; on the fixed package `SMOKE OK`. Full gate `Hepsi geçti.`.
+
 ### Release 2026-11-01 — D91: the release list always holds only the newest five releases
 - **Why:** User rule (2026-11-01, permanent): "release'de her zaman sadece 5 sürüm olmalı, release şişmemeli". Claude pruned the list once by hand (v0.151–v0.155 left); from now on every release removes the older ones itself. Nothing needs an old release: boards and the VPS read only `latest`, the board mirror serves only the latest package, rollback uses the board's own cached package, version selection reads the newest tag, and the page history shows at most what is left.
 - **Read:** `.github/workflows/ci.yml` job `release` (steps "Choose next release version" and "Publish signed release") and job `release-page`.

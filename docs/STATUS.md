@@ -147,6 +147,7 @@
 - [x] **D82v** — (Claude) Phone looks of D77–D79: address field, sending sheet, recent sheets, attention switch, minute row (audit 2026-11-01-10).
 - [x] **D80** — Board QR: a shrinking line replaces the "Yeni kod" countdown. **[~] Visual check pending (Claude).**
 - [x] **D88** — Release notes start with the one file to install on the board; the page links straight to that board package (user, 2026-11-01). Implemented by Claude at the user's request (P-30). Page link checked live (audit 2026-11-01-11).
+- [x] **D92** — (Claude, user request) The board package replaces the old field app (`Conflicts`/`Replaces: tahta-pilot-sahne`); before, the Pardus Package Installer stopped with "Bağlantı Hatası!" on the field-test board.
 - [x] **D91** — Every release deletes the older ones itself: the release list always holds only the newest five (user rule, 2026-11-01). **[~] Live check pending (Claude).**
 - [?] **D89** — VPS updater takes the server and web files from the new public repository bingoweb/tahtapilot-sunucu; CI publishes them there first (transition). Waiting for User queue "D89 setup" (after the field test).
 - [?] **D90** — The board release carries only the deb and its two signature files. Waiting for User queue "D89 VPS".
@@ -278,6 +279,10 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-11-02 — D92 (Claude, user request)
+- User: installing on Pardus ends with "Bağlantı Hatası!". The Pardus Package Installer shows that text for any failed `apt` run. Reproduced in the ETAP 23 container: with the old field app `tahta-pilot-sahne` 0.0.2 installed, dpkg refuses to overwrite `/usr/bin/tahtapilot-sahne`.
+- Fix in `build.sh` (`Conflicts`/`Replaces: tahta-pilot-sahne`) and a regression step in `smoke.sh`; smoke red on 0.170, green on the fixed package; full gate `Hepsi geçti.`. Released as the next product release.
 
 ### 2026-11-02 — 1.35
 - Added a separate lab HTML entry and no-cache /lab routes outside the phone SPA; CI's existing web tarball includes the new output.

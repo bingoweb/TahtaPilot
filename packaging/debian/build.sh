@@ -116,8 +116,12 @@ fi
 tp_repackage=$(mktemp -d /tmp/tahtapilot-repackage.XXXXXX)
 dpkg-deb -R "${tp_packages[0]}" "$tp_repackage"
 chmod 0644 "$tp_repackage"/lib/systemd/system/tahtapilotd.service "$tp_repackage"/lib/systemd/system/tahtapilot-update.service "$tp_repackage"/lib/systemd/system/tahtapilot-update.timer "$tp_repackage"/lib/systemd/system/tahtapilot-update.path
+# D92: the old field app (package tahta-pilot-sahne) owns the same shell files;
+# without these fields dpkg refuses the install on boards that still have it.
 sed -i -e 's/^Package: .*/Package: tahtapilot/' \
-  -e "s/^Version: .*/Version: $TP_VERSION/" "$tp_repackage/DEBIAN/control"
+  -e "s/^Version: .*/Version: $TP_VERSION/" \
+  -e '/^Description: /i Conflicts: tahta-pilot-sahne' \
+  -e '/^Description: /i Replaces: tahta-pilot-sahne' "$tp_repackage/DEBIAN/control"
 rm -f "$tp_output"/tahtapilot_*.deb
 dpkg-deb --root-owner-group --build "$tp_repackage" "$tp_output/tahtapilot_${TP_VERSION}_amd64.deb"
 rm -rf "$tp_repackage"
