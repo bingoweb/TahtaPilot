@@ -65,6 +65,15 @@ test -f /usr/share/applications/tahtapilot-sahne.desktop
 test -s /usr/share/tahtapilot/release-key.pub
 test -f /usr/lib/tahtapilot/board.env
 grep -Eq '^TP_SERVER_PUBKEY=[A-Za-z0-9_-]{43}$' /usr/lib/tahtapilot/board.env
+# D93: the package reaches the live server, and the menu and autostart entry start the shell.
+grep -qx 'TP_SERVER_URLS=https://tahtapilot.taylansoylu.tech,https://tahtapilot-edge.taylansoylu.workers.dev' /usr/lib/tahtapilot/board.env
+test -z "$(grep 'ornek' /usr/lib/tahtapilot/board.env || true)"
+for tp_entry in /etc/xdg/autostart/tahtapilot-sahne.desktop /usr/share/applications/tahtapilot-sahne.desktop; do
+  tp_exec=$(sed -n 's/^Exec=//p' "$tp_entry")
+  test -x "$tp_exec"
+  test -f "/usr/share/icons/hicolor/128x128/apps/$(sed -n 's/^Icon=//p' "$tp_entry").png"
+done
+test "$(dpkg-query -L tahtapilot | grep -c '^/usr/share/applications/.*\.desktop$')" = 1
 for tp_fixture in ornek.docx ornek-h264.mp4 ornek.mp3; do
   test -s "/usr/share/tahtapilot/selftest/$tp_fixture"
 done

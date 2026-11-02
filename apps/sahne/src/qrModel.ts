@@ -14,14 +14,16 @@ export type QrVisibilityInput = {
   sceneKind: string
   approval: unknown
   manualUntil: number | null
+  /** D93: the teacher closed the automatic QR view; it stays closed until the shell restarts. */
+  dismissed: boolean
   now: number
 }
 
 /** The QR view shows on an idle board without an owner, or after the handle menu asked for it. */
-export function qrVisible({ paired, sceneKind, approval, manualUntil, now }: QrVisibilityInput): boolean {
+export function qrVisible({ paired, sceneKind, approval, manualUntil, dismissed, now }: QrVisibilityInput): boolean {
   if (approval) return false
   if (manualUntil !== null && now < manualUntil) return true
-  return paired === false && sceneKind === 'idle'
+  return paired === false && sceneKind === 'idle' && !dismissed
 }
 
 /** Remaining share of the 55 s invite period, clamped to 0…1. */

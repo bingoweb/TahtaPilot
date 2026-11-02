@@ -2,7 +2,7 @@ import { encode } from 'uqr'
 import { describe, expect, it } from 'vitest'
 import { inviteLife, qrMatrix, qrVisible, APPROVAL_TIMEOUT_MS, QR_MANUAL_MS } from './qrModel.ts'
 
-const base = { paired: false as boolean | null, sceneKind: 'idle', approval: null, manualUntil: null as number | null, now: 1_000 }
+const base = { paired: false as boolean | null, sceneKind: 'idle', approval: null, manualUntil: null as number | null, dismissed: false, now: 1_000 }
 
 describe('qrModel', () => {
   it('approval timeout matches the server pairing lifetime', () => {
@@ -27,6 +27,14 @@ describe('qrModel', () => {
     const until = base.now + QR_MANUAL_MS
     expect(qrVisible({ ...base, paired: true, manualUntil: until, now: until - 1 })).toBe(true)
     expect(qrVisible({ ...base, paired: true, manualUntil: until, now: until })).toBe(false)
+  })
+
+  it('D93: closed by the teacher → hidden while unpaired', () => {
+    expect(qrVisible({ ...base, dismissed: true })).toBe(false)
+  })
+
+  it('D93: handle menu reopens a closed QR', () => {
+    expect(qrVisible({ ...base, dismissed: true, manualUntil: base.now + QR_MANUAL_MS })).toBe(true)
   })
 
   it('attention scene → hidden even if unpaired', () => {

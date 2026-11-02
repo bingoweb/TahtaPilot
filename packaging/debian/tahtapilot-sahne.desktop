@@ -2,8 +2,8 @@
 Type=Application
 Name=TahtaPilot
 Comment=Akıllı tahta kumandası
-Exec=/opt/tahtapilot/bin/tahtapilot-sahne
-Icon=tahtapilot
+Exec=/usr/bin/tahtapilot-sahne
+Icon=tahtapilot-sahne
 Terminal=false
 Categories=Education;
 X-GNOME-Autostart-enabled=true

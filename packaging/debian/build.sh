@@ -115,13 +115,16 @@ fi
 
 tp_repackage=$(mktemp -d /tmp/tahtapilot-repackage.XXXXXX)
 dpkg-deb -R "${tp_packages[0]}" "$tp_repackage"
-chmod 0644 "$tp_repackage"/lib/systemd/system/tahtapilotd.service "$tp_repackage"/lib/systemd/system/tahtapilot-update.service "$tp_repackage"/lib/systemd/system/tahtapilot-update.timer "$tp_repackage"/lib/systemd/system/tahtapilot-update.path
+chmod 0644 "$tp_repackage"/lib/systemd/system/tahtapilotd.service "$tp_repackage"/lib/systemd/system/tahtapilot-update.service "$tp_repackage"/lib/systemd/system/tahtapilot-update.timer "$tp_repackage"/lib/systemd/system/tahtapilot-update.path "$tp_repackage"/lib/systemd/system/tahtapilot-system-update.service "$tp_repackage"/lib/systemd/system/tahtapilot-system-update.timer
 # D92: the old field app (package tahta-pilot-sahne) owns the same shell files;
 # without these fields dpkg refuses the install on boards that still have it.
 sed -i -e 's/^Package: .*/Package: tahtapilot/' \
   -e "s/^Version: .*/Version: $TP_VERSION/" \
   -e '/^Description: /i Conflicts: tahta-pilot-sahne' \
   -e '/^Description: /i Replaces: tahta-pilot-sahne' "$tp_repackage/DEBIAN/control"
+# D93: one menu entry; Tauri's own entry duplicates packaging/debian/tahtapilot-sahne.desktop.
+rm -f "$tp_repackage/usr/share/applications/TahtaPilot Sahne.desktop"
+sed -i '/  usr\/share\/applications\/TahtaPilot Sahne\.desktop$/d' "$tp_repackage/DEBIAN/md5sums"
 rm -f "$tp_output"/tahtapilot_*.deb
 dpkg-deb --root-owner-group --build "$tp_repackage" "$tp_output/tahtapilot_${TP_VERSION}_amd64.deb"
 rm -rf "$tp_repackage"

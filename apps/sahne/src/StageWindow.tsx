@@ -107,9 +107,10 @@ export function StageWindow({ theme }: { theme: ThemePack }) {
   // 1.7c: QR view. `paired` comes from the daemon's welcome; manual mode from the handle menu.
   const [paired, setPaired] = useState<boolean | null>(null)
   const [manualUntil, setManualUntil] = useState<number | null>(null)
+  const [qrDismissed, setQrDismissed] = useState(false)
   const [invite, setInvite] = useState<{ url: string | null; error: boolean; requestedAt: number | null }>({ url: null, error: false, requestedAt: null })
   const answered = useRef(true)
-  const showQr = qrVisible({ paired, sceneKind: state.scene.kind, approval: state.approval, manualUntil, now })
+  const showQr = qrVisible({ paired, sceneKind: state.scene.kind, approval: state.approval, manualUntil, dismissed: qrDismissed, now })
 
   useEffect(() => {
     if (!__FIELD_TESTS__) return
@@ -348,8 +349,9 @@ export function StageWindow({ theme }: { theme: ThemePack }) {
   }
 
   if (showQr) {
-    const manual = manualUntil !== null && now < manualUntil
-    return <QrCard theme={theme} url={invite.url} error={invite.error} life={inviteLife(invite.requestedAt ?? now, now)} onClose={manual ? () => setManualUntil(null) : null} />
+    // D93: the QR view always has a close button; the handle menu brings it back.
+    const closeQr = () => { setManualUntil(null); setQrDismissed(true) }
+    return <QrCard theme={theme} url={invite.url} error={invite.error} life={inviteLife(invite.requestedAt ?? now, now)} onClose={closeQr} />
   }
 
   return (
