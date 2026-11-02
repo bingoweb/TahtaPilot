@@ -2530,6 +2530,28 @@ These rules apply to every card and are not repeated in the cards; if a card's o
   8. **Looks of D80–D81:** `s-qr__life` (item 4) and `k-suggest__chip` (`tp-chip` look, 44 px high).
 - **Acceptance:** screenshots at 320/390 px (phone) and 1600 × 900, 1920 × 1080 (board), reduced motion checked; full gate `Hepsi geçti.`.
 
+### Release 2026-11-02 — D95: the board package build keeps its downloads between releases
+- **Why:** User (2026-11-02): "github da bir ton şey indirdi.. her defasında böyle mi olacak". Every product release runs `Build the single Debian package` for about 5 minutes (run 5cfda19: 12:57:20–13:02:31) because the Docker volume `tahtapilot-sahne-cache` lives on a fresh GitHub machine each time: apt packages, Go, the Rust toolchain, pnpm, the npm packages and all crates are downloaded again and Tauri is compiled from nothing. The repository is private, so these minutes count against the free monthly Actions quota (71 runs on 1–2 Nov). **Decision (user, 2026-11-02):** keep the downloads and the compile cache between releases with `actions/cache`; nothing in the product changes.
+- **Read:** `.github/workflows/ci.yml` job `release` (step "Build the single Debian package" and the existing `actions/cache@v4` use in job `gate`), `packaging/debian/build.sh` lines 1–70 (`/cache` layout).
+- **Files (only these):** `.github/workflows/ci.yml`.
+- **Technique — apply literally:**
+  1. In job `release`, directly **before** step "Build the single Debian package", add:
+     ```yaml
+      - name: Restore the package build cache
+        if: steps.credentials.outputs.enabled == 'true'
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/tp-build-cache
+          key: deb-build-${{ runner.os }}-${{ hashFiles('apps/sahne/src-tauri/Cargo.lock', 'pnpm-lock.yaml', 'go.sum', 'packaging/debian/build.sh') }}
+          restore-keys: |
+            deb-build-${{ runner.os }}-
+     ```
+  2. In step "Build the single Debian package": before `docker run`, add `mkdir -p "$RUNNER_TEMP/tp-build-cache"`; replace the line `-v tahtapilot-sahne-cache:/cache \` with `-v "$RUNNER_TEMP/tp-build-cache:/cache" \`; after the `docker run …` command (as the step's last line) add `sudo chown -R "$(id -u):$(id -g)" "$RUNNER_TEMP/tp-build-cache"` (the container writes as root; the cache action saves as the runner user in its post step).
+  3. Nothing else changes: `build.sh` keeps its `/cache` layout and its own "already installed?" checks, which now find the restored tools.
+- **Don't:** cache `dist/packages`, the signing key or anything outside `$RUNNER_TEMP/tp-build-cache`; change `build.sh`, the image, the gate job, signing or publishing; add a scheduled workflow.
+- **Release note:** none (`Küçük düzeltmeler ve iyileştirmeler.`). D64: this commit makes no release.
+- **Acceptance:** workflow YAML valid (the gate's workflow check); full gate `Hepsi geçti.`. Live (Claude, `[~]`): the first product release after D95 saves the cache (post step "Restore the package build cache" shows `Cache saved`); on the second one the step shows `Cache restored` and "Build the single Debian package" takes under 2.5 minutes. Claude quotes both timings in the log.
+
 ### Audit 2026-11-02-12 — D94: the board self-test stops reporting false failures and says why media failed
 - **Why:** The first classroom board (0.172, 2 Nov) reported `failed: media, vault, stage, system` (server journal `field selftest`), although pairing and phone control worked (acks ≈ 250 ms). Traced in code: (1) **vault** — `selftest.go:182` creates `<state>/vault` with `os.MkdirAll(…, 0o755)`, but `tahtapilotd.service` runs with `UMask=0007`, so a fresh board gets `0750` and the check (`perm & 0o005`) fails; `material.go:184-189` already chmods after creating, the self-test does not. (2) **stage** — fails only because `prepared := vaultOK` (`selftest.go:229`), a follow-on of (1). (3) **system** — the self-test runs right after installation, but the first system update starts 15 min after boot (`tahtapilot-system-update.timer`), so a missing `system.json` is reported as `failed` on every new board. (4) **media** — `checkSelftestMedia` throws away GStreamer's error output, so the report only says `none`; the cause cannot be seen from home.
 - **Read:** `internal/board/selftest.go` (`add`, vault, stage, system and media parts), `internal/board/selftest_test.go` (`TestSelftestSystemDetails`, `TestSelftestVaultReadability`, `TestSelftestOfficeAndMedia`), `internal/board/material.go:184-189`, `packaging/debian/tahtapilotd.service`.

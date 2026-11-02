@@ -156,6 +156,7 @@
 - [x] **D82w** — (Claude) Cosmetic audit look pass on the board and pairing screens; looks of D80 and D81. **[~] Handle menu and 4 m legibility on the physical board pending (Claude, lab).**
 - [x] **1.31** — Lab server: token-protected developer API, lab commands on the signed poll, results, full and live shots (4 MiB route only), lab intent acks, 24 h / 30 day retention. Implemented by Claude at the user's request (P-29). Race, Linux vet and full gate passed. **[~] Live use needs TP_LAB_TOKEN on the VPS (User queue).**
 - [x] **D87** — Lab state route returns the whole board state (patches applied, sync on a gap); finished lab waiters are released.
+- [ ] **D95** — The board package build keeps its downloads and compile cache between releases (`actions/cache`), so a release no longer downloads everything again (user, 2026-11-02).
 - [ ] **D94** — Board self-test: vault chmod under the daemon umask, a missing first system update is not a failure, the media check reports GStreamer's error (classroom board 0.172 reported media, vault, stage, system).
 - [ ] **1.32** — Lab on the board daemon: info, logs, live schedule, shot upload (P-31 decided: Linux disk helper file allowed).
 - [x] **1.33** — Lab in the shell: full-screen capture, press, reload, console forwarding. **[~] Physical ETAP 23 capture pending (Claude).**
@@ -281,6 +282,9 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-11-02 — D95 queued (Claude)
+- User asked why GitHub downloads so much on every release. The release job's Debian build (≈5 min of ≈6.5) starts from an empty Docker volume on each fresh runner; the private repository spends Actions minutes on it (71 runs on 1–2 Nov). User chose to keep the downloads cached → D95 at the queue head (CI only, no release). D82w shipped as 0.173 (CI green, run for 5cfda19).
 
 ### 2026-11-02 — D82w [C] (Claude)
 - Board: long phone names wrap to two lines (64u above 18 characters) instead of "telefo…"; "Bana bakın" 190u with an 880u, 10 px red underline; timer digits in Playpen Sans (plain zero) in fixed 0.66em cells; QR hint balanced, D80's life line styled (4u blue, 1 s linear, still under reduced motion); "Telefonları unut" last, 16 px apart, red danger look.
