@@ -1,14 +1,20 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-11-02T13:14:45.386Z",
-  "scope": "D95: GitHub Actions dependency cache restore and save for the Debian package build",
+  "verifiedAtUtc": "2026-11-02T13:27:09.833Z",
+  "scope": "D94: Go self-test UTF-8 detail truncation, external decoder output and Linux vault chmod",
   "libraries": [
     {
-      "libraryId": "/websites/github_en_actions",
-      "verified": "2026-11-02 D95: actions/cache@v4 restores exact or restore-key prefix matches and saves the specified absolute path after a successful job (query: \"GitHub Actions workflows: actions/cache@v4 with path set to runner.temp directory, key and restore-keys; does cache action save modified restored cache only on success and how are cache paths interpreted for runner temp?\")."
+      "libraryId": "/websites/pkg_go_dev_go1_25_3",
+      "verified": "2026-11-02 D94: utf8.DecodeLastRuneInString returns the last rune and its byte width, supporting a complete-rune 120-byte detail cut (query: \"Go standard library unicode/utf8.DecodeLastRuneInString: for multibyte UTF-8, does it return the last rune and its byte size for safe truncation of strings to at most 120 bytes?\")."
+    },
+    {
+      "libraryId": "/websites/pkg_go_dev_go1_25_3",
+      "verified": "2026-11-02 D94: os/exec.Cmd.CombinedOutput captures stdout and stderr together so the last decoder error line can be retained (query: \"Go os/exec.Cmd.CombinedOutput and exec.CommandContext: does CombinedOutput capture both stdout and stderr and return an error for nonzero exit, allowing the final stderr line to be reported?\")."
     }
   ],
   "vendorSources": [
-    "2026-11-02 D95: GitHub dependency caching reference https://docs.github.com/en/actions/reference/workflows-and-actions/dependency-caching"
+    "2026-11-02 D94: Go UTF-8 package reference https://pkg.go.dev/unicode/utf8",
+    "2026-11-02 D94: Go command execution package reference https://pkg.go.dev/os/exec",
+    "2026-11-02 D94: Linux-only syscall package reference https://pkg.go.dev/syscall"
   ]
 }

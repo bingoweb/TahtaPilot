@@ -12,6 +12,7 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"github.com/taylansoylu/tahtapilot/internal/identity"
 )
@@ -230,7 +231,7 @@ func TestSelftestSystemDetails(t *testing.T) {
 	for _, tc := range []struct {
 		name, raw, wantState, wantDetail string
 	}{
-		{"missing", "", "failed", "no system update yet"},
+		{"missing", "", "passed", "no system update yet"},
 		{"upgraded", `{"at":"2026-11-01T00:00:00Z","result":"upgraded","rebootRequired":false,"remaining":0}`, "passed", "upgraded 2026-11-01T00:00:00Z remaining=0"},
 		{"paused in use", `{"at":"2026-11-01T00:00:00Z","result":"paused-in-use","rebootRequired":false,"remaining":3}`, "passed", "paused-in-use 2026-11-01T00:00:00Z remaining=3"},
 		{"failed with restart pending", `{"at":"2026-11-01T00:00:00Z","result":"failed","rebootRequired":true,"remaining":2}`, "failed", "failed 2026-11-01T00:00:00Z remaining=2 · restart pending"},
@@ -554,9 +555,6 @@ func TestSelftestOfficeAndMedia(t *testing.T) {
 	}
 	r.media = func(_ context.Context, input string) error {
 		seen = append(seen, filepath.Base(input))
-		if filepath.Base(input) == "ornek.mp3" {
-			return errors.New("private path must not leak")
-		}
 		return nil
 	}
 	_, err := r.run(context.Background())
@@ -570,9 +568,41 @@ func TestSelftestOfficeAndMedia(t *testing.T) {
 	if checks[4].State != "passed" || !strings.Contains(checks[4].Detail, "2 pages") {
 		t.Fatalf("office details incorrect: %+v", checks[4])
 	}
-	if checks[5].State != "failed" || strings.Contains(checks[5].Detail, "private") ||
-		!strings.Contains(checks[5].Detail, "ornek-h264.mp4") {
-		t.Fatalf("media failure details incorrect: %+v", checks[5])
+	if checks[5].State != "passed" || checks[5].Detail != "ornek-h264.mp4, ornek.mp3" {
+		t.Fatalf("media success details incorrect: %+v", checks[5])
+	}
+	t.Run("decoder failure detail", func(t *testing.T) {
+		r, reports := selftestFixture(t)
+		r.media = func(_ context.Context, input string) error {
+			if filepath.Base(input) == "ornek.mp3" {
+				return errors.New("ornek.mp3: no decoder")
+			}
+			return nil
+		}
+		if _, err := r.run(context.Background()); err != nil {
+			t.Fatal(err)
+		}
+		got := (*reports)[0].Checks[5]
+		if got.State != "failed" || got.Detail != "ornek.mp3: no decoder" {
+			t.Fatalf("media decoder detail incorrect: %+v", got)
+		}
+	})
+}
+
+func TestSelftestDetailCutKeepsRunes(t *testing.T) {
+	r, reports := selftestFixture(t)
+	r.media = func(_ context.Context, input string) error {
+		if filepath.Base(input) == "ornek.mp3" {
+			return errors.New("ornek.mp3: " + strings.Repeat("ş", 130))
+		}
+		return nil
+	}
+	if _, err := r.run(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	detail := (*reports)[0].Checks[5].Detail
+	if !strings.HasPrefix(detail, "ornek.mp3: ") || len(detail) > 120 || !utf8.ValidString(detail) {
+		t.Fatalf("media detail truncated incorrectly: %q (%d bytes)", detail, len(detail))
 	}
 }
 

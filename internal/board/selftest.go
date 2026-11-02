@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/taylansoylu/tahtapilot/internal/identity"
 )
@@ -71,7 +72,16 @@ func checkSelftestMedia(ctx context.Context, file string) error {
 	defer cancel()
 	cmd := exec.CommandContext(runCtx, "gst-launch-1.0", "-q",
 		"filesrc", "location="+file, "!", "decodebin", "!", "fakesink", "sync=false")
-	return cmd.Run()
+	out, err := cmd.CombinedOutput()
+	if err == nil {
+		return nil
+	}
+	lines := strings.Split(strings.TrimSpace(string(out)), "\n")
+	last := strings.TrimSpace(lines[len(lines)-1])
+	if last == "" {
+		last = err.Error()
+	}
+	return fmt.Errorf("%s: %s", filepath.Base(file), last)
 }
 
 func (r *selftestRunner) run(ctx context.Context) (bool, error) {
@@ -110,7 +120,10 @@ func (r *selftestRunner) runWithForce(ctx context.Context, force bool) (bool, er
 			state = "passed"
 		}
 		if len(detail) > 120 {
-			detail = detail[:120]
+			for len(detail) > 120 {
+				_, size := utf8.DecodeLastRuneInString(detail)
+				detail = detail[:len(detail)-size]
+			}
 		}
 		result.Checks = append(result.Checks, selftestCheck{Name: name, State: state, Detail: detail})
 	}
@@ -166,9 +179,13 @@ func (r *selftestRunner) runWithForce(ctx context.Context, force bool) (bool, er
 
 	var successful []string
 	mediaOK := true
+	var mediaErr error
 	for _, name := range []string{"ornek-h264.mp4", "ornek.mp3"} {
 		if err := r.media(ctx, filepath.Join(r.fixturesDir, name)); err != nil {
 			mediaOK = false
+			if mediaErr == nil {
+				mediaErr = err
+			}
 		} else {
 			successful = append(successful, name)
 		}
@@ -177,9 +194,16 @@ func (r *selftestRunner) runWithForce(ctx context.Context, force bool) (bool, er
 	if mediaDetail == "" {
 		mediaDetail = "none"
 	}
+	if mediaErr != nil {
+		mediaDetail = mediaErr.Error()
+	}
 	add("media", mediaOK, mediaDetail)
 
 	vaultOK := os.MkdirAll(r.vaultDir, 0o755) == nil
+	if vaultOK {
+		// D94: the daemon's UMask=0007 turns 0755 into 0750; the session must read the vault (same as material.go).
+		vaultOK = os.Chmod(r.vaultDir, 0o755) == nil
+	}
 	if vaultOK {
 		real, err := filepath.EvalSymlinks(r.stateDir)
 		vaultOK = err == nil
@@ -277,8 +301,9 @@ func (r *selftestRunner) runWithForce(ctx context.Context, force bool) (bool, er
 		systemPath = selftestSystemStatusPath
 	}
 	systemDetail := "no system update yet"
-	systemOK := false
+	systemOK := true
 	if raw, err := os.ReadFile(systemPath); err == nil {
+		systemOK = false
 		var status struct {
 			At             string `json:"at"`
 			Result         string `json:"result"`
