@@ -22,6 +22,16 @@ func main() {
 		log.Error("update source configuration", "err", err)
 		os.Exit(1)
 	}
+	assetRepo := strings.TrimSpace(os.Getenv("TP_SERVER_ASSET_REPO"))
+	if assetRepo == "" {
+		assetRepo = update.DefaultServerAssetRepo
+	}
+	assetBase, err := update.ServerAssetBase(assetRepo)
+	if err != nil {
+		log.Error("update source configuration", "err", err)
+		os.Exit(1)
+	}
+	sources[0].PackageBase = assetBase
 	u := &update.ServerUpdater{
 		Client: &http.Client{}, Runner: update.ExecRunner{},
 		RootDir: update.ServerRootDir, KeyPath: update.ServerReleaseKeyPath,

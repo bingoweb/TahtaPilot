@@ -149,3 +149,15 @@ func TestSourceURLs(t *testing.T) {
 		t.Fatal(got)
 	}
 }
+
+func TestServerAssetBase(t *testing.T) {
+	got, err := ServerAssetBase(DefaultServerAssetRepo)
+	if err != nil || got != "https://github.com/bingoweb/tahtapilot-sunucu/releases/download" {
+		t.Fatalf("default server asset base = %q, %v", got, err)
+	}
+	for _, repo := range []string{"bad repo", "a/b/c"} {
+		if _, err := ServerAssetBase(repo); err == nil || err.Error() != "invalid TP_SERVER_ASSET_REPO" {
+			t.Fatalf("invalid server asset repo %q accepted: %v", repo, err)
+		}
+	}
+}

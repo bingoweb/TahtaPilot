@@ -158,7 +158,7 @@
 - [x] **D95** — The board package build keeps its downloads and compile cache between releases (`actions/cache`), so a release no longer downloads everything again (user, 2026-11-02). **[~] Live cache save/restore and second-release build time pending (Claude).**
 - [x] **D94** — Board self-test: vault chmod under the daemon umask, a missing first system update is not a failure, the media check reports GStreamer's error (classroom board 0.172 reported media, vault, stage, system). **[~] Next physical board self-test pending (Claude, lab).**
 - [?] **1.32** — Lab on the board daemon: info, logs, live schedule, shot upload (P-31 decided: Linux disk helper file allowed). Waiting for Claude: P-32 (commit metadata vs. file-read allowlist).
-- [ ] **D89** — VPS updater takes the server and web files from the new public repository bingoweb/tahtapilot-sunucu; CI publishes them there first (transition). The repository exists since 2026-11-02 (User queue "D89 setup" done).
+- [x] **D89** — VPS updater takes the server and web files from the new public repository bingoweb/tahtapilot-sunucu; CI publishes them there first (transition). The repository exists since 2026-11-02 (User queue "D89 setup" done). **[~] Live CI, server release assets and VPS updater reinstall pending (Claude).**
 - [x] **1.33** — Lab in the shell: full-screen capture, press, reload, console forwarding. **[~] Physical ETAP 23 capture pending (Claude).**
 - [x] **1.34** — tp-lab command-line lab and ready scenarios with a Turkish report.
 - [x] **1.35** — Lab page at /lab (plain markup). **[~] Visual check pending (Claude).**
@@ -171,6 +171,8 @@
 - ⛔ **Kapı 1** — first school delivery (connection + content sending); the next phase does not start without the user's approval.
 
 ## Kullanıcı kuyruğu (ajan yapamaz; ajan hazırlar ve hatırlatır)
+
+- [~] **D89 live release verification** — Claude checks that this commit's CI is green and its new server release contains `tahtapilot-server_<version>_linux_amd64` and `tahtapilot-web_<version>.tar.gz`. VPS updater reinstall remains in the separate D89 VPS user queue after release verification.
 
 - [~] **D94 physical ETAP self-test** — After the release, Claude reads the classroom board's next self-test through the lab and verifies vault/stage/system results and the actual media error detail. No physical ETAP 23 board was operated by the agent.
 
@@ -286,6 +288,15 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-11-02 — D89 (agent)
+- Change: publish server and web files to `bingoweb/tahtapilot-sunucu` before the board release; VPS updater downloads those files there but verifies the original signed manifest.
+- Red/green: `TestServerAssetBase` first failed with undefined symbols, then passed. Targeted CI publication-order assertions passed; workflow YAML validation passed.
+- Gate: `go test -race -count=1 ./internal/update/`, Linux `go vet ./...` and full `node scripts/check.mjs` passed; final line `Hepsi geçti.`.
+- Self-review / cosmetics: no user-facing display changes.
+- Self-review / usability: both repositories keep five releases; no manual action by a teacher.
+- Self-review / Turkish: the VPS instructions match the card's exact Turkish sentence.
+- Self-review / correctness and security: original manifest signatures, asset SHA-256 checks and board release contents retained; live CI and release assets await Claude, as does VPS updater reinstall.
 
 ### 2026-11-02 — D94 (agent)
 - Change: vault permissions are restored under the service umask; first missing system status passes; GStreamer failure reports the first error, capped at complete UTF-8 runes.

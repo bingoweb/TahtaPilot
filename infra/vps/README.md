@@ -38,6 +38,8 @@ Tahtada: `./tp-netprobe -urls "$TP_SERVER_URLS" > rapor.md` → `tools/etap-spik
 
 Bu bölüm bir kez uygulanır. Uygulayıcı ajan VPS'e bağlanmaz; kurulum kullanıcı veya izin verdiği Claude tarafından yapılır. İlk kurulumdan önce `bingoweb/tahtapilot-releases` deposunda sunucu ve web dosyalarını taşıyan imzalı bir sürüm bulunmalıdır.
 
+Güncelleme aracı imzalı listeyi tahtapilot-releases deposundan, sunucu ve web dosyalarını tahtapilot-sunucu deposundan alır; başka bir depo için TP_SERVER_ASSET_REPO ortam değişkeni kullanılır.
+
 Depodaki kaynaklardan Linux güncelleme aracını derle, ardından bu dosyayı, `packaging/debian/release-key.pub` dosyasını ve `infra/vps/tahtapilot-server*.service`, `infra/vps/tahtapilot-server-update.timer`, `infra/vps/tahtapilot-server-update.path` dosyalarını VPS'e aktar:
 
 ```sh

@@ -262,6 +262,27 @@ jobs:
           codename=$(jq -r '.codename' dist/packages/manifest.json)
           for attempt in 1 2 3; do
             if gh release create "v$TP_VERSION" \
+              --repo bingoweb/tahtapilot-sunucu --latest \
+              --title "Sunucu $TP_VERSION" \
+              --notes "TahtaPilot $TP_VERSION sunucu dosyaları." \
+              "dist/packages/tahtapilot-server_${TP_VERSION}_linux_amd64" \
+              "dist/packages/tahtapilot-web_${TP_VERSION}.tar.gz"; then
+              break
+            fi
+            sleep 20
+            if gh release view "v$TP_VERSION" --repo bingoweb/tahtapilot-sunucu; then
+              gh release upload "v$TP_VERSION" \
+                "dist/packages/tahtapilot-server_${TP_VERSION}_linux_amd64" \
+                "dist/packages/tahtapilot-web_${TP_VERSION}.tar.gz" \
+                --repo bingoweb/tahtapilot-sunucu --clobber
+              break
+            fi
+            if [[ "$attempt" -eq 3 ]]; then
+              exit 1
+            fi
+          done
+          for attempt in 1 2 3; do
+            if gh release create "v$TP_VERSION" \
               --repo bingoweb/tahtapilot-releases --latest \
               --title "TahtaPilot $TP_VERSION ($codename)" \
               --notes-file dist/packages/release-notes.md \
@@ -296,7 +317,7 @@ jobs:
           GH_TOKEN: ${{ secrets.TP_RELEASES_TOKEN }}
         run: |
           set -uo pipefail
-          for repo in bingoweb/tahtapilot-releases; do
+          for repo in bingoweb/tahtapilot-releases bingoweb/tahtapilot-sunucu; do
             tags=$(gh release list --repo "$repo" --limit 100 --json tagName --jq '.[].tagName') || {
               echo "::warning::release list failed for $repo"
               continue

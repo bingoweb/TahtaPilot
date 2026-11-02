@@ -20,10 +20,11 @@ import (
 )
 
 const (
-	MaxManifestBytes  = 4096
-	MaxSignatureBytes = 256
-	MaxPackageBytes   = 300 << 20
-	DefaultRepo       = "bingoweb/tahtapilot-releases"
+	MaxManifestBytes       = 4096
+	MaxSignatureBytes      = 256
+	MaxPackageBytes        = 300 << 20
+	DefaultRepo            = "bingoweb/tahtapilot-releases"
+	DefaultServerAssetRepo = "bingoweb/tahtapilot-sunucu"
 )
 
 var (
@@ -177,6 +178,14 @@ func (s Source) ReleaseManifest(tag string) (manifest, signature string, ok bool
 		return s.PackageBase + "/" + tag + "/manifest.json", s.PackageBase + "/" + tag + "/manifest.json.sig", true
 	}
 	return "", "", false
+}
+
+// ServerAssetBase validates the repository for server and web release assets.
+func ServerAssetBase(repo string) (string, error) {
+	if !repoPattern.MatchString(repo) {
+		return "", errors.New("invalid TP_SERVER_ASSET_REPO")
+	}
+	return "https://github.com/" + repo + "/releases/download", nil
 }
 
 // SourceURLs orders GitHub Releases before every configured server mirror.

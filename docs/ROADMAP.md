@@ -2654,6 +2654,7 @@ These rules apply to every card and are not repeated in the cards; if a card's o
 - **Don't:** change the manifest schema, the signature, the board updater, the server's board mirror, `tp-release`, version selection or the release page; remove files from the board release (D90); store a token anywhere.
 - **Release note:** none (`Küçük düzeltmeler ve iyileştirmeler.`).
 - **Acceptance:** `manifest_test.go`: `TestServerAssetBase` (default repo → `https://github.com/bingoweb/tahtapilot-sunucu/releases/download`; `bad repo` and `a/b/c` rejected). `go test -race ./internal/update/`, Linux vet, full gate `Hepsi geçti.`. CI of the pushed commit green, and `gh release view v<that version> -R bingoweb/tahtapilot-sunucu` lists both server files (quote the asset names in the log). Then `[~] VPS updater reinstall pending (Claude, User queue "D89 VPS")`.
+- **Kanıt:** `TestServerAssetBase` failed before the implementation and passed afterward. Workflow order assertions, YAML validation, Go update race tests, Linux vet and full gate passed (`Hepsi geçti.`). The pushed commit's CI and two server assets are pending live verification by Claude; VPS reinstall remains `[~]`.
 
 ### Release 2026-11-01 — D90: the board release carries only the board package
 - **Why:** Finishes D89 (user decision 2026-11-01): once the VPS updater reads from `bingoweb/tahtapilot-sunucu`, the board release keeps only `tahtapilot_<version>_amd64.deb`, `manifest.json` and `manifest.json.sig`.
