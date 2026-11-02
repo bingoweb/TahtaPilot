@@ -3999,7 +3999,7 @@ Picker, teams, laser, bell schedule, board WSS.
 - **Acceptance:** `main_test.go` (fake lab server with `httptest`): `TestTokenFromFile`, `TestTokenMissingExit2`, `TestPicksNewestOnlineBoard`, `TestShotSavesJpeg`, `TestExpiredExit1`. `run_test.go`: `TestScenarioPassWritesReport`, `TestScenarioStopsAtFirstFailure`, `TestUntilTimesOut`, `TestReportTableTurkish`. `go test ./cmd/tp-lab/`, Linux vet, full gate `Hepsi geçti.`.
 - **Evidence:** 2026-11-02 1.34 — The nine named acceptance tests and one extra no-online-board check passed (10/10). The new CLI supports the token file, board selection, all lab commands and Turkish scenario reports; three prescribed scenarios and developer README are included. `go test -race ./cmd/tp-lab/`, Linux `go vet ./cmd/tp-lab/`, and the full gate passed with `Hepsi geçti.`.
 
-### Step 1.35 — Lab page in the browser (plain)
+### Step 1.35 — Lab page in the browser (plain) [x]
 - **Why:** ADR 0014 item 5a. A page the developer opens on any computer or phone to see boards, watch the screen and press the same buttons as `tp-lab`.
 - **Read:** ADR 0014, shared contract, 1.31 routes, `apps/kumanda/vite.config.ts`, `internal/server/server.go` (web assets), the CI web tarball step.
 - **Files:** `apps/kumanda/lab.html` (new), `apps/kumanda/src/lab/main.tsx` (new), `apps/kumanda/src/lab/LabApp.tsx` (new), `apps/kumanda/src/lab/labApi.ts` (new), `apps/kumanda/src/lab/labApi.test.ts` (new), `apps/kumanda/src/lab/lab.css` (new, empty except a comment: Claude styles it in 1.35v), `apps/kumanda/vite.config.ts` (third input `lab`), `internal/server/server.go` (`GET /lab` and `GET /lab/` serve `lab.html` with `Cache-Control: no-cache`; never through the phone SPA fallback), `internal/server/server_test.go`, `packages/theme/src/strings.ts` (`lab` group).
@@ -4011,6 +4011,7 @@ Picker, teams, laser, bell schedule, board WSS.
 - **Don't:** store the token anywhere but that device's localStorage; add libraries; style it (Claude, 1.35v); show it to teachers.
 - **Release note:** none.
 - **Acceptance:** `labApi.test.ts`: `adds bearer header`, `401 clears token`, `waits for command result`, `live polling stops when off`. `server_test.go`: `TestLabPageServedWithoutSpaFallback`. Phone tests, typecheck, production build, full gate `Hepsi geçti.`. `[~] visual check pending (Claude)`.
+- **Evidence:** 2026-11-02 1.35 — Four lab API acceptance cases and the Go route test passed after failing first. Phone 91/91, typecheck, Vite production build, Linux vet and full gate passed with `Hepsi geçti.`. Visual review pending Claude after 1.35v.
 
 ### Step 1.35v — (Claude) Look of the lab page
 - **Why:** AGENTS.md point 8. Claude designs the lab page after 1.35: a developer's tool, its own look (a technician's "servis defteri" on a dark workbench so screenshots stand out), clearly separate from the teacher's notebook; built with the project fonts and tokens plus lab-only tokens in `lab.css`; checked at 1440 × 900 and 390 px.

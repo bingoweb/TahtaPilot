@@ -157,7 +157,7 @@
 - [?] **1.32** — Lab on the board daemon: info, logs, live schedule, shot upload. **Claude pending: P-31 (Linux statfs platform helper needs files beyond the prescribed list).**
 - [x] **1.33** — Lab in the shell: full-screen capture, press, reload, console forwarding. **[~] Physical ETAP 23 capture pending (Claude).**
 - [x] **1.34** — tp-lab command-line lab and ready scenarios with a Turkish report.
-- [ ] **1.35** — Lab page at /lab (plain markup).
+- [x] **1.35** — Lab page at /lab (plain markup). **[~] Visual check pending (Claude).**
 - [C] **1.35v** — (Claude) Look of the lab page.
 - [ ] **1.14** — End-to-end and load test (P-25 decided). Amended 2026-11-01 (P-25): after D76, two runs, healthy p95 < 300 ms, faulty p95 < 2000 ms.
 - [ ] **2.8** — Sending never asks the teacher to try again: automatic retries, screen kept awake, data question above 50 MiB.
@@ -167,6 +167,8 @@
 - ⛔ **Kapı 1** — first school delivery (connection + content sending); the next phase does not start without the user's approval.
 
 ## Kullanıcı kuyruğu (ajan yapamaz; ajan hazırlar ve hatırlatır)
+
+- [~] **1.35 lab page visual** — Claude checks the lab page at 1440 × 900 and 390 px after 1.35v styling. No physical phone or browser visual check was performed by the agent.
 
 - [~] **1.33 physical ETAP 23 capture** — After the lab-enabled daemon and shell release, Claude runs `tp-lab shot` against the actual classroom ETAP 23 X11 session and verifies the full desktop JPEG, size limits, and no visible UI change. No physical board was operated by the agent.
 
@@ -276,6 +278,16 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-11-02 — 1.35
+- Added a separate lab HTML entry and no-cache /lab routes outside the phone SPA; CI's existing web tarball includes the new output.
+- Plain developer panel lists boards, self-tests, screen shots, live frames, current state and fixed command controls; board/state/live polling runs at 10/2/3 s.
+- Bearer lab token stays only in device localStorage; 401 clears it, and JPEGs are fetched with authorization as blobs.
+- Red/green: four Vitest acceptance tests and the Go lab page route test failed before implementation, then passed.
+- Phone suite 91/91, TypeScript typecheck, production Vite build, Linux vet and full Go/TS/Rust gate passed: `Hepsi geçti.`.
+- Context7 Vite, React and MDN documentation and official sources verified for this card; no libraries or styles added.
+- Self-review: cosmetics intentionally plain for Claude; command feedback and board selection work; card Turkish is verbatim; token isolation, polling cleanup and route separation tested.
+- [~] Visual check pending (Claude); no real ETAP board or phone was operated.
 
 ### 2026-11-02 — 1.34
 - Added the dependency-free `tp-lab` CLI for token-protected boards/info/logs/state/selftest/reload/press/intent/send/shot/live commands and scenario execution.

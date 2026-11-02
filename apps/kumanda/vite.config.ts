@@ -13,6 +13,7 @@ export default defineConfig({
       input: {
         main: fileURLToPath(new URL('./index.html', import.meta.url)),
         sw: fileURLToPath(new URL('./src/sw.ts', import.meta.url)),
+        lab: fileURLToPath(new URL('./lab.html', import.meta.url)),
       },
       output: {
         entryFileNames: (chunk) => chunk.name === 'sw' ? 'sw.js' : 'assets/[name]-[hash].js',

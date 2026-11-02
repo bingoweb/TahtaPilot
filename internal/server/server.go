@@ -146,12 +146,26 @@ func (s *Server) Handler() http.Handler {
 
 	if s.cfg.WebDir != "" {
 		files := http.FileServer(http.Dir(s.cfg.WebDir))
+		serveLab := func(w http.ResponseWriter, r *http.Request) {
+			if r.URL.Path != "/lab" && r.URL.Path != "/lab/" {
+				http.NotFound(w, r)
+				return
+			}
+			w.Header().Set("Cache-Control", "no-cache")
+			http.ServeFile(w, r, filepath.Join(s.cfg.WebDir, "lab.html"))
+		}
+		mux.HandleFunc("GET /lab", serveLab)
+		mux.HandleFunc("GET /lab/", serveLab)
 		mux.HandleFunc("GET /", func(w http.ResponseWriter, r *http.Request) {
 			if strings.HasPrefix(r.URL.Path, "/v1/") || r.URL.Path == "/healthz" {
 				http.NotFound(w, r)
 				return
 			}
 			cleaned := path.Clean("/" + r.URL.Path)
+			if cleaned == "/lab.html" || strings.HasPrefix(cleaned, "/lab.html/") {
+				http.NotFound(w, r)
+				return
+			}
 			target := filepath.Join(s.cfg.WebDir, strings.TrimPrefix(cleaned, "/"))
 			if info, err := os.Stat(target); err == nil && !info.IsDir() {
 				switch {

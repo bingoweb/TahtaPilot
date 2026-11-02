@@ -99,6 +99,41 @@ func TestSPACacheHeaders(t *testing.T) {
 	}
 }
 
+func TestLabPageServedWithoutSpaFallback(t *testing.T) {
+	f := newControllerTestFixture(t)
+	dir := t.TempDir()
+	f.server.cfg.WebDir = dir
+	for name, content := range map[string]string{
+		"index.html": "PHONE_SPA", "lab.html": "LAB_ONLY",
+	} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(content), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, page := range []string{"/lab", "/lab/"} {
+		rec := httptest.NewRecorder()
+		f.server.Handler().ServeHTTP(rec, httptest.NewRequest(http.MethodGet, page, nil))
+		if rec.Code != http.StatusOK || rec.Body.String() != "LAB_ONLY" || rec.Header().Get("Cache-Control") != "no-cache" {
+			t.Fatalf("%s returned %d %q cache %q", page, rec.Code, rec.Body.String(), rec.Header().Get("Cache-Control"))
+		}
+	}
+	for _, page := range []string{"/lab/unknown", "/lab.html/unknown"} {
+		rec := httptest.NewRecorder()
+		f.server.Handler().ServeHTTP(rec, httptest.NewRequest(http.MethodGet, page, nil))
+		if rec.Code != http.StatusNotFound || strings.Contains(rec.Body.String(), "PHONE_SPA") {
+			t.Fatalf("%s unexpectedly used the phone SPA: %d %q", page, rec.Code, rec.Body.String())
+		}
+	}
+	if err := os.Remove(filepath.Join(dir, "lab.html")); err != nil {
+		t.Fatal(err)
+	}
+	rec := httptest.NewRecorder()
+	f.server.Handler().ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/lab", nil))
+	if rec.Code != http.StatusNotFound || strings.Contains(rec.Body.String(), "PHONE_SPA") {
+		t.Fatalf("missing lab page fell back to phone: %d %q", rec.Code, rec.Body.String())
+	}
+}
+
 func TestSharePostRedirects(t *testing.T) {
 	f := newControllerTestFixture(t)
 	req := httptest.NewRequest(http.MethodPost, "/paylas", strings.NewReader("shared"))
