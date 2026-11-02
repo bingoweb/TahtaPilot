@@ -203,7 +203,8 @@
 
 /* ------------------------------------------------- "Sınıf Defteri" (DESIGN.md §6) */
 
-.tp-marker-draw { stroke-dasharray: 1; stroke-dashoffset: 1; animation: tp-marker-draw 700ms cubic-bezier(.4,0,.2,1) var(--tp-delay, 0ms) forwards; }
+/* D82w: dash and gap of 3 path lengths, because non-scaling strokes in a stretched viewBox measure the dash on screen; a dash of 1 stopped short on wide lines. */
+.tp-marker-draw { stroke-dasharray: 3; stroke-dashoffset: 3; animation: tp-marker-draw 700ms cubic-bezier(.4,0,.2,1) var(--tp-delay, 0ms) forwards; }
 @keyframes tp-marker-draw { to { stroke-dashoffset: 0; } }
 .tp-highlight-in { animation: tp-highlight-in 700ms cubic-bezier(.3,.7,.2,1) 200ms both; }
 @keyframes tp-highlight-in { from { background-size: 0% 42%; } to { background-size: 100% 42%; } }

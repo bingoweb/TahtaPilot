@@ -27,11 +27,34 @@ function Label({ name, school, tilt, children }: { name: string; school: string;
 
 const CORNERS = ['M6 60 C 5 30, 8 10, 58 6', 'M232 6 C 262 7, 284 12, 284 60', 'M284 230 C 285 262, 280 284, 232 284', 'M58 284 C 26 285, 7 280, 6 230']
 
+// D82w: a QR-like picture (three finder corners and a few fixed modules), so the teacher recognises what to scan.
+const FINDERS: [number, number][] = [[0, 0], [14, 0], [0, 14]]
+const MODULES: [number, number][] = [
+  [9, 1], [11, 2], [8, 3], [10, 4], [12, 5], [9, 6], [1, 9], [4, 8], [6, 10], [3, 11], [9, 9], [11, 9], [13, 8],
+  [16, 9], [19, 8], [18, 10], [8, 11], [10, 12], [14, 11], [17, 12], [20, 11], [9, 14], [12, 14], [15, 15], [18, 14],
+  [10, 16], [13, 17], [16, 17], [19, 16], [8, 18], [11, 19], [14, 20], [17, 19], [20, 20],
+]
+
+function MiniCode() {
+  return (
+    <svg className="k-pair__mini-code" viewBox="-1 -1 23 23">
+      <rect x={-1} y={-1} width={23} height={23} fill="#FFFFFF" />
+      {FINDERS.map(([x, y]) => (
+        <g key={`${x}-${y}`} fill="#2F3338">
+          <path d={`M${x} ${y}h7v7h-7z M${x + 1} ${y + 1}v5h5v-5z`} fillRule="evenodd" />
+          <rect x={x + 2} y={y + 2} width={3} height={3} />
+        </g>
+      ))}
+      {MODULES.map(([x, y]) => <rect key={`${x}-${y}`} x={x} y={y} width={1} height={1} fill="#2F3338" />)}
+    </svg>
+  )
+}
+
 function ScanPicture() {
   return (
     <div className="k-pair__scan" aria-hidden="true">
       {CORNERS.map((d, i) => <MarkerLine key={d} className="k-pair__corner" d={d} color="#2F3338" width={5} viewBox="0 0 290 290" w="100%" h="100%" delayMs={i * 120} />)}
-      <div className="k-pair__mini-board"><span className="k-pair__mini-code" /></div>
+      <div className="k-pair__mini-board"><MiniCode /></div>
       <div className="k-pair__scanbar tp-ruler-scan" />
     </div>
   )
@@ -189,7 +212,8 @@ export function Pairing({ theme, forgotten = false, onStart }: {
 
           {step === 'error' && (
             <>
-              <div className="k-pair__banner" role="alert"><Icon name="uyari" size={22} />{err.banner}</div>
+              {/* D82w: an expired code is already said by the heading, body and margin note; only real errors get the red banner. */}
+              {failure !== 'gone' && failure !== 'expired' && <div className="k-pair__banner" role="alert"><Icon name="uyari" size={22} />{err.banner}</div>}
               <Title text={err.heading} />
               <p className="k-pair__text">{err.body}</p>
               <div className="k-pair__crossed">

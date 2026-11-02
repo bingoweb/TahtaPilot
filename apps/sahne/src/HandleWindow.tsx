@@ -184,7 +184,11 @@ export function HandleWindow(_props: { theme: ThemePack }) {
           closeMenu()
         }}>{__FIELD_TESTS__ ? strings.fieldTests.title : strings.pdfSpike.menu}</button>
       )}
-      <button data-lab="handle.forget" className="h-item tp-arc-item" style={nextStyle()} onClick={() => setConfirmation('forget')}>
+      <button data-lab="handle.close" className="h-close tp-arc-item" style={nextStyle()} onClick={closeMenu}>
+        <Icon name="kapat" size={32} />{strings.edge.close}
+      </button>
+      {/* D82w: the destructive action sits last, apart from the everyday items. */}
+      <button data-lab="handle.forget" className="h-item h-item--danger tp-arc-item" style={nextStyle()} onClick={() => setConfirmation('forget')}>
         <Icon name="telefon" size={32} />{strings.edge.forgetPhones}
       </button>
       {confirmation === 'forget' && (
@@ -197,9 +201,6 @@ export function HandleWindow(_props: { theme: ThemePack }) {
         </div>
       )}
       {forgetError && <p className="h-forget-error" role="alert">{strings.edge.forgetError}</p>}
-      <button data-lab="handle.close" className="h-close tp-arc-item" style={nextStyle()} onClick={closeMenu}>
-        <Icon name="kapat" size={32} />{strings.edge.close}
-      </button>
     </div>
   )
 }

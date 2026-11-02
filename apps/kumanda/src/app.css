@@ -259,7 +259,7 @@ body {
 .k-pair__scan { position: relative; width: min(290px, 100%); aspect-ratio: 1; margin: 6px auto 0; }
 .k-pair__corner { position: absolute; inset: 0; }
 .k-pair__mini-board { position: absolute; left: 50%; top: 50%; width: 66%; height: 45%; transform: translate(-50%, -50%); border-radius: 6px; background: var(--tp-board); border: 6px solid var(--tp-frame); display: grid; place-items: center; }
-.k-pair__mini-code { width: 34%; aspect-ratio: 1; background: repeating-conic-gradient(var(--tp-ink) 0 25%, var(--tp-sheet) 0 50%) 0 0 / 25% 25%; outline: 5px solid var(--tp-sheet); transform: rotate(-2deg); }
+.k-pair__mini-code { display: block; width: 34%; aspect-ratio: 1; outline: 4px solid var(--tp-sheet); transform: rotate(-2deg); shape-rendering: crispEdges; }
 .k-pair__scanbar { position: absolute; left: 19%; right: 19%; top: 50%; height: 22px; background: var(--tp-wood); border-top: 1px solid #C9952A; border-bottom: 1px solid #C9952A; background-image: repeating-linear-gradient(90deg, #7A5A1C 0 1px, transparent 1px 10px); background-size: 100% 7px; background-repeat: repeat-x; box-shadow: 0 2px 0 rgba(0,0,0,.15); }
 .k-pair__steps { list-style: none; margin: 4px 0 0; padding: 0; }
 .k-pair__steps li { display: grid; grid-template-columns: 26px 1fr; gap: 12px; align-items: baseline; min-height: 44px; padding: 8px 0; border-bottom: 1.5px solid var(--tp-paper-grid); font-size: 16px; font-weight: 600; color: var(--tp-ink); }
@@ -276,6 +276,10 @@ body {
   box-shadow: inset 0 -16px 0 -15px var(--tp-margin);
 }
 .k-pair__form input:focus-visible { outline: 3px solid var(--tp-blue); outline-offset: 2px; }
+/* D81 + D82w: one-touch name suggestions in the tp-chip look, phone touch height. */
+.k-suggest { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 4px; }
+.k-suggest__chip { display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border-radius: 10px; border: 2px solid var(--tp-blue); outline: 2px solid var(--tp-sheet); box-shadow: 0 0 0 4px var(--tp-blue); background: var(--tp-sheet); color: var(--tp-blue); font: 700 16px var(--tp-font); }
+.k-suggest__chip:focus-visible { outline: 3px solid var(--tp-ink); outline-offset: 4px; }
 .k-pair__count { align-self: flex-end; font-family: var(--tp-font-mono); font-size: 13px; color: var(--tp-ink-muted); }
 
 .k-pair__action { position: relative; align-self: flex-start; max-width: 100%; padding: 24px 22px; margin-left: 14px; font-size: clamp(19px, 6.6vw, 26px); font-weight: 800; color: var(--tp-ink); white-space: nowrap; }

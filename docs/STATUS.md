@@ -145,15 +145,15 @@
 - [x] **D78** — Live tab: the sent file as a notebook sheet and the last three files as one-touch sheets; names without extension.
 - [x] **D79** — Tools tab: attention switch with visible state, one timer row, accessible tab bar.
 - [x] **D82v** — (Claude) Phone looks of D77–D79: address field, sending sheet, recent sheets, attention switch, minute row (audit 2026-11-01-10).
-- [x] **D80** — Board QR: a shrinking line replaces the "Yeni kod" countdown. **[~] Visual check pending (Claude).**
+- [x] **D80** — Board QR: a shrinking line replaces the "Yeni kod" countdown. Look approved with D82w (Claude, 2026-11-02).
 - [x] **D88** — Release notes start with the one file to install on the board; the page links straight to that board package (user, 2026-11-01). Implemented by Claude at the user's request (P-30). Page link checked live (audit 2026-11-01-11).
 - [x] **D93** — (Claude, user request) Board package points at the live server (placeholder URLs shipped before), working autostart/menu entry, one menu entry, default board name; the QR view always has a close button (user decision).
 - [x] **D92** — (Claude, user request) The board package replaces the old field app (`Conflicts`/`Replaces: tahta-pilot-sahne`); before, the Pardus Package Installer stopped with "Bağlantı Hatası!" on the field-test board.
 - [x] **D91** — Every release deletes the older ones itself: the release list always holds only the newest five (user rule, 2026-11-01). **[~] Live check pending (Claude).**
 - [?] **D89** — VPS updater takes the server and web files from the new public repository bingoweb/tahtapilot-sunucu; CI publishes them there first (transition). Waiting for User queue "D89 setup" (after the field test).
 - [?] **D90** — The board release carries only the deb and its two signature files. Waiting for User queue "D89 VPS".
-- [x] **D81** — Pairing name screen: two one-touch name suggestions and an example in the field. **[~] Visual check pending (Claude).**
-- [C] **D82w** — (Claude) Cosmetic audit look pass on the board and pairing screens, after D80 and D81.
+- [x] **D81** — Pairing name screen: two one-touch name suggestions and an example in the field. Look approved with D82w (Claude, 2026-11-02); 2.x phone field checks remain.
+- [x] **D82w** — (Claude) Cosmetic audit look pass on the board and pairing screens; looks of D80 and D81. **[~] Handle menu and 4 m legibility on the physical board pending (Claude, lab).**
 - [x] **1.31** — Lab server: token-protected developer API, lab commands on the signed poll, results, full and live shots (4 MiB route only), lab intent acks, 24 h / 30 day retention. Implemented by Claude at the user's request (P-29). Race, Linux vet and full gate passed. **[~] Live use needs TP_LAB_TOKEN on the VPS (User queue).**
 - [x] **D87** — Lab state route returns the whole board state (patches applied, sync on a gap); finished lab waiters are released.
 - [ ] **D94** — Board self-test: vault chmod under the daemon umask, a missing first system update is not a failure, the media check reports GStreamer's error (classroom board 0.172 reported media, vault, stage, system).
@@ -281,6 +281,12 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-11-02 — D82w [C] (Claude)
+- Board: long phone names wrap to two lines (64u above 18 characters) instead of "telefo…"; "Bana bakın" 190u with an 880u, 10 px red underline; timer digits in Playpen Sans (plain zero) in fixed 0.66em cells; QR hint balanced, D80's life line styled (4u blue, 1 s linear, still under reduced motion); "Telefonları unut" last, 16 px apart, red danger look.
+- Phone: pairing A hint "Tahtada beliren kodu telefonunun kamerasıyla okut." and a QR-like mini code with three finder corners; pairing E without the red banner for gone/expired; D81 name chips in the tp-chip look, 44 px.
+- Found while checking: `.tp-marker-draw` used a dash of 1 path length, which stops short on stretched non-scaling strokes (the wider attention underline drew only 55%); dash and gap are now 3, every marker line draws fully.
+- Checked in the browser at 1600 × 900, 1920 × 1080 (board) and 390 / 320 px (phone, no horizontal overflow); handle menu only by code (needs the Tauri shell). Phone tests 91/91, both typechecks, full gate `Hepsi geçti.`.
 
 ### 2026-11-02 — Audit 2026-11-02-12 (Claude)
 - Range `audit/2026-11-01-11..81c0493`: D91, D81, D87, P-31, 1.33, 1.34, 1.35 (ChatGPT) and D92, D93 (Claude in another session at the user's request). Full gate by Claude `Hepsi geçti.`; CI green for every commit; releases v0.157–v0.172, list holds five (D91 live), notes start with the install line (D88 live); VPS `/healthz` 0.172.

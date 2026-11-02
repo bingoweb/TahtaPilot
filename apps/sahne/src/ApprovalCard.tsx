@@ -13,7 +13,7 @@ export function ApprovalCard({ approval, onDecide }: { approval: Approval; onDec
         <section className="s-approval__card tp-sheet tp-magnet-in" aria-labelledby="s-approval-name">
           <Magnet color="#1C7C45" style={{ left: '50%', top: 'calc(-16 * var(--tp-u))', marginLeft: 'calc(-17 * var(--tp-u))' }} />
           <div className="s-approval__kicker">{strings.approval.kicker}</div>
-          <div className="s-approval__name" id="s-approval-name">{approval.deviceName}</div>
+          <div className={[...approval.deviceName].length > 18 ? 's-approval__name s-approval__name--long' : 's-approval__name'} id="s-approval-name">{approval.deviceName}</div>
           <p className="s-approval__hint">{strings.approval.hint}</p>
           <div className="s-approval__actions">
             <button data-lab="approval.accept" type="button" className="s-approval__accept tp-press" onClick={() => onDecide(true)}>

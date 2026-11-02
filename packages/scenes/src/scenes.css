@@ -32,9 +32,10 @@
 
 /* Attention (DESIGN.md §7.9): the message written large on the white board. */
 .tp-attention { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: calc(10 * var(--tp-u)); padding: 0 calc(120 * var(--tp-u)); }
-.tp-attention__message { margin: 0; font-size: max(8cqh, calc(120 * var(--tp-u))); line-height: 1.1; font-weight: 800; letter-spacing: -0.01em; text-align: center; color: var(--tp-ink); }
+/* D82w: about 21% of the board height so the back row reads it from 8 m. */
+.tp-attention__message { margin: 0; font-size: calc(190 * var(--tp-u)); line-height: 1.05; font-weight: 800; letter-spacing: -0.015em; text-align: center; text-wrap: balance; color: var(--tp-ink); }
 .tp-attention__message .tp-highlight-in { animation-delay: 300ms; }
-.tp-attention__underline { width: calc(560 * var(--tp-u)); height: calc(24 * var(--tp-u)); }
+.tp-attention__underline { width: calc(880 * var(--tp-u)); max-width: 100%; height: calc(30 * var(--tp-u)); }
 
 /* Idle phone preview: the empty white board with the school mark. */
 .tp-idle { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: calc(24 * var(--tp-u)); }
@@ -47,8 +48,10 @@
 .tp-timer__label { font-size: calc(30 * var(--tp-u)); font-weight: 700; color: var(--tp-ink-muted); }
 .tp-timer--done .tp-timer__label { color: var(--tp-red); }
 .tp-timer .tp-timer__digits { position: absolute; left: 0; right: 0; top: calc(130 * var(--tp-u)); display: flex; justify-content: center; font-size: calc(300 * var(--tp-u)); line-height: calc(330 * var(--tp-u)); }
-.tp-timer__digits { font-family: var(--tp-font-mono); font-weight: 800; color: var(--tp-ink); }
-.tp-timer__digit { display: inline-block; }
+/* D82w: Playpen Sans has a plain zero (Atkinson slashes it, which children read as Ø); each digit sits in a
+   fixed 0.66em cell so the time never jitters, whatever figures the face has. */
+.tp-timer__digits { font-family: var(--tp-font-hand); font-weight: 800; color: var(--tp-ink); font-variant-numeric: tabular-nums; }
+.tp-timer__digit { display: inline-block; width: 0.66em; text-align: center; }
 .tp-timer__colon { display: inline-block; margin: 0 -0.05em; color: var(--tp-ink-muted); }
 .tp-timer--warn .tp-timer__digits, .tp-timer--done .tp-timer__digits { color: var(--tp-red); }
 .tp-timer__ruler { position: absolute; left: calc(140 * var(--tp-u)); right: calc(230 * var(--tp-u)); top: calc(560 * var(--tp-u)); }

@@ -141,7 +141,7 @@ export const strings = {
   pairing: {
     forgotten: 'Bu telefon artık tanınmıyor. Tahtada “Telefonla bağlan”a dokun ve kodu yeniden okut.',
     scanTitle: ['Tahtadaki', 'kodu okut'],
-    scanHint: 'Tahtanın kenarındaki menüden “Telefonla bağlan”a dokun, çıkan kodu telefonun kamerasıyla okut.',
+    scanHint: 'Tahtada beliren kodu telefonunun kamerasıyla okut.',
     step1: 'Tahtada “Telefonla bağlan”a dokun.',
     step2: 'Kamerayı tahtadaki koda tut.',
     step3: 'Açılan sayfada telefonuna ad ver.',

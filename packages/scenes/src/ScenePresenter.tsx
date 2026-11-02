@@ -61,7 +61,7 @@ function AttentionScene({ message }: { message: string }) {
   return (
     <section className="tp-attention" aria-live="assertive">
       <h1 className="tp-attention__message tp-attention-message"><Highlight>{message}</Highlight></h1>
-      <MarkerLine className="tp-attention__underline tp-attention-mark" d="M4 12 C 120 4, 300 18, 496 8" color="#C8302A" width={8} viewBox="0 0 500 20" w="100%" h="100%" delayMs={500} preserveAspectRatio="none" />
+      <MarkerLine className="tp-attention__underline tp-attention-mark" d="M4 12 C 120 4, 300 18, 496 8" color="#C8302A" width={10} viewBox="0 0 500 20" w="100%" h="100%" delayMs={500} preserveAspectRatio="none" />
     </section>
   )
 }
