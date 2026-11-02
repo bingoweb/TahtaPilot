@@ -1,15 +1,15 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-11-01T21:04:23.563Z",
-  "scope": "D87: Go encoding/json for immutable board-state patching and RFC 6901 JSON Pointer escapes",
+  "verifiedAtUtc": "2026-11-02T04:34:18.782Z",
+  "scope": "P-31: proposal only — platform-specific Go filesystem statfs API and source-file requirements",
   "libraries": [
     {
-      "libraryId": "/golang/go/go1_25_2",
-      "verified": "2026-11-01 D87: Go encoding/json Marshal and Unmarshal can make a detached copy of a generic JSON object, decoding nested JSON objects into map[string]any (query: \"Go encoding/json: json.Unmarshal arbitrary JSON into interface{} maps map[string]interface{} arrays []interface{} numbers float64, JSON RawMessage nil when missing, json.Marshal(copy) and json.Unmarshal deep copy example; Marshal map and encode typed JSON.\")."
+      "libraryId": "/websites/pkg_go_dev_go1_25_3",
+      "verified": "2026-11-02 P-31: Go syscall exports platform-dependent APIs; the indexed syscall reference does not offer a cross-platform statfs wrapper. Local `go doc syscall.Statfs` was available with GOOS=linux but absent on Windows (query: \"syscall.Statfs Go standard package documentation platform-specific Linux available on Windows? `func Statfs(path string, buf *Statfs_t) error` and `os.StatFS` availability. Need exact Go 1.25 API and per-OS implementation notes.\")."
     }
   ],
   "vendorSources": [
-    "2026-11-01 D87: https://pkg.go.dev/encoding/json",
-    "2026-11-01 D87: https://www.rfc-editor.org/rfc/rfc6901.html"
+    "2026-11-02 P-31: https://pkg.go.dev/syscall@go1.25.3",
+    "2026-11-02 P-31: https://pkg.go.dev/io/fs@go1.25.3"
   ]
 }

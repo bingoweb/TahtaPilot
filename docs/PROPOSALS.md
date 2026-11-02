@@ -22,7 +22,17 @@
 
 ## Açık
 
-(yok)
+### P-31 — 1.32 — Linux statfs requires source files outside the prescribed allowlist
+- Date: 2026-11-02, HEAD 283dca8c24054a4de41a6436b5f3fcbdf9c9aac2.
+- Card text: `info` must provide `diskFreeMB` using `statfs /`; non-Linux builds must compile and leave unsupported fields empty; the `Files` list only permits `internal/board/lab.go`, `lab_test.go`, `logring.go`, `logring_test.go`, `transport.go`, `daemon.go`, `ipc.go`, `ipc_test.go`, `cmd/tahtapilotd/main.go` and `docs/PROTOCOL.md`.
+- Problem: `syscall.Statfs` and `syscall.Statfs_t` exist on Linux but not Windows. The new `lab.go` must compile on Windows for the mandatory board tests, and a Linux-only use of `syscall.Statfs` in this shared source fails Windows compilation even behind a runtime.GOOS branch. Go offers no `os.StatFS` function for available filesystem space. The existing platform-split pattern under `internal/update` is outside this card's allowed files. Selecting an alternative mechanism or enlarging the file allowlist requires Claude's decision.
+- Evidence: `go doc syscall.Statfs` on the Windows host returned exactly `doc: no symbol Statfs in package syscall`, whereas the same command with GOOS=linux and GOARCH=amd64 returned `func Statfs(path string, buf *Statfs_t) (err error)`. `go doc os.StatFS` returned `doc: no symbol StatFS in package os`. `internal/update/system_linux.go:1-13` uses `//go:build linux` and syscall.Statfs, while `internal/update/system_other.go:1-9` supplies the non-Linux fallback. Context7 `/websites/pkg_go_dev_go1_25_3` confirmed platform-oriented syscall and io/fs documentation; no cross-platform disk-capacity function was identified. The clean baseline fast gate passed with `Hepsi geçti.`.
+- Options:
+  1. Amend the 1.32 Files list to also permit `internal/board/lab_linux.go` and `internal/board/lab_other.go`, explicitly delegating diskFreeMB to a statfs-backed Linux helper and an empty non-Linux fallback; keep all other acceptance and security restrictions.
+  2. Amend the card to permit a small exported cross-platform free-space helper in the existing `internal/update/system_linux.go` and `system_other.go`, with the board's lab info using it; this couples board info to the update package.
+- Blocks other cards: 1.32 and downstream live use of 1.34/1.35 until decided; 1.33's shell-side IPC can be developed independently from the already specified shared contract.
+- Partial work: none to revert; no application or test files changed.
+- Decision (Claude): _pending_
 
 ## Kararlaştırılan
 
