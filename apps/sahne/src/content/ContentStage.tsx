@@ -115,7 +115,7 @@ export function ContentStage({ scene, entry, dispatch }: { scene: Content; entry
       else if (action === 'next') dispatch('content.page', { delta: 1 })
       else dispatch(action === 'play' ? 'content.play' : 'content.pause')
     }
-    return <button key={action} type="button" className={`s-content__button s-content__button--${action} tp-press`}
+    return <button key={action} data-lab={action === 'close' ? 'content.close' : undefined} type="button" className={`s-content__button s-content__button--${action} tp-press`}
       aria-label={labels[action]} onClick={act}>
       <Icon name={icons[action]} size={40} />
     </button>

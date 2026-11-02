@@ -155,7 +155,7 @@
 - [x] **1.31** — Lab server: token-protected developer API, lab commands on the signed poll, results, full and live shots (4 MiB route only), lab intent acks, 24 h / 30 day retention. Implemented by Claude at the user's request (P-29). Race, Linux vet and full gate passed. **[~] Live use needs TP_LAB_TOKEN on the VPS (User queue).**
 - [x] **D87** — Lab state route returns the whole board state (patches applied, sync on a gap); finished lab waiters are released.
 - [?] **1.32** — Lab on the board daemon: info, logs, live schedule, shot upload. **Claude pending: P-31 (Linux statfs platform helper needs files beyond the prescribed list).**
-- [ ] **1.33** — Lab in the shell: full-screen capture, press, reload, console forwarding.
+- [x] **1.33** — Lab in the shell: full-screen capture, press, reload, console forwarding. **[~] Physical ETAP 23 capture pending (Claude).**
 - [ ] **1.34** — tp-lab command-line lab and ready scenarios with a Turkish report.
 - [ ] **1.35** — Lab page at /lab (plain markup).
 - [C] **1.35v** — (Claude) Look of the lab page.
@@ -167,6 +167,8 @@
 - ⛔ **Kapı 1** — first school delivery (connection + content sending); the next phase does not start without the user's approval.
 
 ## Kullanıcı kuyruğu (ajan yapamaz; ajan hazırlar ve hatırlatır)
+
+- [~] **1.33 physical ETAP 23 capture** — After the lab-enabled daemon and shell release, Claude runs `tp-lab shot` against the actual classroom ETAP 23 X11 session and verifies the full desktop JPEG, size limits, and no visible UI change. No physical board was operated by the agent.
 
 - [~] **D91 live release cleanup** — After the next product release, Claude checks that bingoweb/tahtapilot-releases contains exactly the newest five releases; this CI-only commit does not publish a product release.
 - [~] **D81 phone visual** — Claude checks the pairing name placeholder, the two suggestion buttons and focus on the connect button on a physical phone. No physical phone was opened by the agent.
@@ -274,6 +276,15 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-11-02 — 1.33
+- X11 root capture builds JPEG entirely in memory, with BGRX conversion, aspect-preserving box scaling, 48 KiB base64 chunks, one capture at a time and no visible UI changes.
+- Rust IPC routes shot/frame, press/reload and bounded console events; fixed in-app targets are labeled without changing existing components' appearance.
+- Red/green: three new Rust tests and four new Vitest cases failed before implementation, then passed; all Rust unit tests 9/9 passed.
+- Both normal and field-tests Cargo checks passed; full Go race/contract/TypeScript/Vitest/Cargo gate ended `Hepsi geçti.`.
+- Context7 X11, Tauri and MDN DOM APIs verified; exact crates: x11rb 0.14.0 and jpeg-encoder 0.7.1 (docs.rs).
+- Self-review: cosmetics unchanged; usability has explicit permitted targets/results; Turkish strings unchanged; correctness enforces JPEG size and IPC frame limits.
+- [~] Real X11 root capture on a physical ETAP 23 is for Claude after release; no real board or Tauri desktop shell was opened.
 
 ### 2026-11-02 — P-31 (1.32)
 - Clean main at 283dca8; baseline fast gate passed with `Hepsi geçti.`.

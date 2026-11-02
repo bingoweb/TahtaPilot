@@ -16,11 +16,11 @@ export function ApprovalCard({ approval, onDecide }: { approval: Approval; onDec
           <div className="s-approval__name" id="s-approval-name">{approval.deviceName}</div>
           <p className="s-approval__hint">{strings.approval.hint}</p>
           <div className="s-approval__actions">
-            <button type="button" className="s-approval__accept tp-press" onClick={() => onDecide(true)}>
+            <button data-lab="approval.accept" type="button" className="s-approval__accept tp-press" onClick={() => onDecide(true)}>
               <svg aria-hidden="true" viewBox="0 0 54 44" className="s-approval__tick"><path d="M4 24 L18 38 L50 6" fill="none" stroke="currentColor" strokeWidth={7} strokeLinecap="round" strokeLinejoin="round" /></svg>
               {strings.approval.accept}
             </button>
-            <button type="button" className="s-approval__reject tp-press" onClick={() => onDecide(false)}>
+            <button data-lab="approval.reject" type="button" className="s-approval__reject tp-press" onClick={() => onDecide(false)}>
               <Icon name="kapat" size={36} />
               {strings.approval.reject}
             </button>

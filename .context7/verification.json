@@ -1,15 +1,26 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-11-02T04:34:18.782Z",
-  "scope": "P-31: proposal only — platform-specific Go filesystem statfs API and source-file requirements",
+  "verifiedAtUtc": "2026-11-02T04:50:32.289Z",
+  "scope": "1.33: X11 root capture, JPEG encode, Tauri IPC events and invisible DOM targets",
   "libraries": [
     {
-      "libraryId": "/websites/pkg_go_dev_go1_25_3",
-      "verified": "2026-11-02 P-31: Go syscall exports platform-dependent APIs; the indexed syscall reference does not offer a cross-platform statfs wrapper. Local `go doc syscall.Statfs` was available with GOOS=linux but absent on Windows (query: \"syscall.Statfs Go standard package documentation platform-specific Linux available on Windows? `func Statfs(path string, buf *Statfs_t) error` and `os.StatFS` availability. Need exact Go 1.25 API and per-OS implementation notes.\")."
+      "libraryId": "/psychon/x11rb",
+      "verified": "2026-11-02 1.33: connect(None) uses the session DISPLAY; setup roots and get_image reply data provide the capture inputs (query: \"x11rb 0.14.0: exact Rust signatures and types for x11rb::connect(None), x11rb::protocol::xproto::ConnectionExt::get_image(ImageFormat::Z_PIXMAP, root, 0, 0, width, height, !0), setup.roots, reply.data, ImageFormat enum, root_depth and root_visual. Minimal features default-features=false.\")"
+    },
+    {
+      "libraryId": "/tauri-apps/tauri-docs",
+      "verified": "2026-11-02 1.33: Tauri v2 supports AppHandle-managed state, emit_to a named webview and JS invoke/listen for lab results (query: \"Tauri v2 Rust Builder .manage(State), app.emit_to(label,event,payload) inside spawned task, #[tauri::command] state injection, AppHandle; JavaScript @tauri-apps/api/event listen<T>(), @tauri-apps/api/core invoke. Need API syntax.\")"
+    },
+    {
+      "libraryId": "/mdn/content",
+      "verified": "2026-11-02 1.33: offsetParent is null for display:none and fixed-position elements, requiring the explicit fixed-position exception (query: \"Web DOM HTMLElement visibility check offsetParent !== null or getComputedStyle(element).position === 'fixed', document.querySelector escaped data-lab attribute target and click(), console.error/warn wrapper and window.onerror, unhandledrejection event.\")"
     }
   ],
   "vendorSources": [
-    "2026-11-02 P-31: https://pkg.go.dev/syscall@go1.25.3",
-    "2026-11-02 P-31: https://pkg.go.dev/io/fs@go1.25.3"
+    "2026-11-02 1.33: https://docs.rs/crate/x11rb/0.14.0/features",
+    "2026-11-02 1.33: https://docs.rs/x11rb/0.14.0/x11rb/protocol/xproto/struct.GetImageReply.html",
+    "2026-11-02 1.33: https://docs.rs/jpeg-encoder/latest/jpeg_encoder/ (0.7.1)",
+    "2026-11-02 1.33: https://v2.tauri.app/develop/calling-frontend/",
+    "2026-11-02 1.33: https://developer.mozilla.org/en-US/docs/Web/API/HTMLElement/offsetParent"
   ]
 }

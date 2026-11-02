@@ -11,6 +11,7 @@ import { createRoot } from 'react-dom/client'
 import { applyTheme, themeById, strings } from '@tahtapilot/theme'
 import { windowRole } from './bridge.ts'
 import { HandleWindow } from './HandleWindow.tsx'
+import { installLabBindings } from './lab.ts'
 import { StageWindow } from './StageWindow.tsx'
 
 const theme = themeById(import.meta.env.VITE_TP_THEME)
@@ -39,3 +40,4 @@ createRoot(root).render(
     ? <BrowserSpike />
     : role === 'handle' ? <HandleWindow theme={theme} /> : <StageWindow theme={theme} />}</StrictMode>,
 )
+void installLabBindings()

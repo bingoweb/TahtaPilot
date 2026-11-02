@@ -52,7 +52,7 @@ export function QrCard({ theme, url, error, life, onClose }: QrCardProps) {
         </div>
         <div className="s-qr__credit"><Credit width={220} /></div>
         {onClose && (
-          <button type="button" className="s-qr__close tp-press" onClick={onClose} aria-label={strings.pairing.qrClose}>
+          <button data-lab="qr.close" type="button" className="s-qr__close tp-press" onClick={onClose} aria-label={strings.pairing.qrClose}>
             <Icon name="kapat" size={30} />
           </button>
         )}

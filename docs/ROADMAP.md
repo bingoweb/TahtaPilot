@@ -3981,6 +3981,7 @@ Picker, teams, laser, bell schedule, board WSS.
 - **Don't:** show a badge or any visible change; capture from the daemon; save shots to disk; add crates beyond the two; let `press` reach elements outside TahtaPilot's own webviews; change component looks.
 - **Release note:** none.
 - **Acceptance:** Rust unit tests in `lab.rs`: `bgrx_to_rgb`, `box_scale_keeps_aspect`, `chunks_are_48k_and_ordered` (pure functions; X11 itself is not unit-tested). `lab.test.ts`: `press clicks visible target`, `press not_found`, `press bad_target`, `console forwarding rate limit`. `cargo check` both configurations, sahne tests, typecheck, full gate `Hepsi geçti.`. `[~]` real ETAP 23 capture → User queue line (Claude verifies with `tp-lab shot` after release).
+- **Evidence:** 2026-11-02 1.33 — Rust acceptance 3/3, all Rust unit tests 9/9, four lab.ts acceptance tests passed; normal and field-tests Cargo checks, TypeScript, Vitest and the full Go-race quality gate passed with `Hepsi geçti.`. X11 root capture needs field verification on a physical ETAP 23 after release `[~]`.
 
 ### Step 1.34 — `tp-lab`: the developer's command-line lab and ready scenarios
 - **Why:** ADR 0014 item 5b. One command on the developer's PC (also used by Claude while developing) gives a screenshot, info, logs or a full scenario with a report.

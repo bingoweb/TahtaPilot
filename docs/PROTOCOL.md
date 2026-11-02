@@ -224,6 +224,10 @@ Tahta hizmeti çalışan en iyi taşıyıcıyı seçer; WSS koparsa long-poll'a 
 | `persist` | kabuk → hizmet | `{ snapshot }` (en çok 5 sn'de bir) |
 | `decision` | kabuk → hizmet | `{ pairingId, accept }` (yalnız tahtadaki başarılı `approval.decide` sonrası) |
 | `release` | kabuk → hizmet | `{}` (yalnız tahtadaki başarılı `lease.end` sonrası; sunucuya imzalı bitirme çağrısı) |
+| `lab` | daemon → shell | `{ id, kind: "shot"\|"frame"\|"press"\|"reload", args }`; capture uses the X11 root window without displaying an overlay |
+| `lab-shot` | shell → daemon | `{ id, seq, last, b64 }`; consecutive zero-based chunks, each standard Base64 payload at most 48 KiB |
+| `lab-result` | shell → daemon | `{ id, ok, error, data }`; successful capture returns `{ width, height, bytes }`; a failed capture reports only an error code |
+| `lab-console` | shell → daemon | `{ level: "error"\|"warn", msg }`; message at most 500 characters; at most 20 frames per second |
 
 `theme` Adım 1.13'te eklenir. `persist.snapshot` en çok 60 KiB'lik tek JSON nesnesidir; `/var/lib/tahtapilot/state.json`'a (0600, atomik) yazılır, geçersizi yok sayılır. Hizmet bir çerçeveyi 2 sn'de yazamazsa kabuk bağlantısını kapatır.
 

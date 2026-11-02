@@ -124,6 +124,7 @@ export function HandleWindow(_props: { theme: ThemePack }) {
   if (!open) {
     return (
       <button
+        data-lab="handle.open"
         className={`h-handle${state?.controller ? ' h-handle--linked' : ''}${!hintShown.current ? ' tp-handle-hint' : ''}`}
         aria-label={strings.edge.open}
         onClick={() => {
@@ -151,15 +152,15 @@ export function HandleWindow(_props: { theme: ThemePack }) {
         <div className="h-confirm">
           <p>{strings.badge.disconnectConfirm}</p>
           <div className="h-confirm__actions">
-            <button onClick={() => send('lease.end')}>{strings.badge.disconnect}</button>
-            <button onClick={() => setConfirmation(null)}>{strings.badge.keep}</button>
+            <button data-lab="confirm.yes" onClick={() => send('lease.end')}>{strings.badge.disconnect}</button>
+            <button data-lab="confirm.no" onClick={() => setConfirmation(null)}>{strings.badge.keep}</button>
           </div>
         </div>
       )}
-      <button className="h-item tp-arc-item" style={nextStyle()} onClick={() => send('attention.show')}>
+      <button data-lab="handle.attention" className="h-item tp-arc-item" style={nextStyle()} onClick={() => send('attention.show')}>
         <Icon name="dikkat" size={32} />{strings.tools.attention}
       </button>
-      <button className="h-item tp-arc-item" style={nextStyle()} onClick={() => send('timer.start', { durationMs: 5 * 60_000 })}>
+      <button data-lab="handle.timer" className="h-item tp-arc-item" style={nextStyle()} onClick={() => send('timer.start', { durationMs: 5 * 60_000 })}>
         <Icon name="sayac" size={32} />
         {strings.tools.timerQuick(5)}
       </button>
@@ -173,7 +174,7 @@ export function HandleWindow(_props: { theme: ThemePack }) {
           <Icon name="kapat" size={32} />{strings.tools.timerClear}
         </button>
       )}
-      <button className="h-item tp-arc-item" style={nextStyle()} onClick={openQr}>
+      <button data-lab="handle.qr" className="h-item tp-arc-item" style={nextStyle()} onClick={openQr}>
         <Icon name="qr" size={32} />{strings.edge.connectPhone}
       </button>
       {__ETAP_SPIKE__ && (
@@ -183,20 +184,20 @@ export function HandleWindow(_props: { theme: ThemePack }) {
           closeMenu()
         }}>{__FIELD_TESTS__ ? strings.fieldTests.title : strings.pdfSpike.menu}</button>
       )}
-      <button className="h-item tp-arc-item" style={nextStyle()} onClick={() => setConfirmation('forget')}>
+      <button data-lab="handle.forget" className="h-item tp-arc-item" style={nextStyle()} onClick={() => setConfirmation('forget')}>
         <Icon name="telefon" size={32} />{strings.edge.forgetPhones}
       </button>
       {confirmation === 'forget' && (
         <div className="h-confirm">
           <p>{strings.edge.forgetConfirm}</p>
           <div className="h-confirm__actions">
-            <button className="h-confirm__danger" onClick={forgetPhones}>{strings.edge.forgetYes}</button>
-            <button onClick={() => setConfirmation(null)}>{strings.badge.keep}</button>
+            <button data-lab="confirm.yes" className="h-confirm__danger" onClick={forgetPhones}>{strings.edge.forgetYes}</button>
+            <button data-lab="confirm.no" onClick={() => setConfirmation(null)}>{strings.badge.keep}</button>
           </div>
         </div>
       )}
       {forgetError && <p className="h-forget-error" role="alert">{strings.edge.forgetError}</p>}
-      <button className="h-close tp-arc-item" style={nextStyle()} onClick={closeMenu}>
+      <button data-lab="handle.close" className="h-close tp-arc-item" style={nextStyle()} onClick={closeMenu}>
         <Icon name="kapat" size={32} />{strings.edge.close}
       </button>
     </div>
