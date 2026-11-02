@@ -1,14 +1,14 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-11-02T15:10:28.150Z",
-  "scope": "D96: Go strings APIs for GStreamer cause extraction and replacement of fixture paths",
+  "verifiedAtUtc": "2026-11-02T15:44:36.575Z",
+  "scope": "D97: systemd 252 unit start rate limiting for board and VPS updater oneshot services",
   "libraries": [
     {
-      "libraryId": "/websites/pkg_go_dev_go1_25_3",
-      "verified": "2026-11-02 D96: strings.CutPrefix returns the remainder and a boolean, strings.Index returns the first substring byte offset, and strings.ReplaceAll replaces all matching file paths (query: \"Go 1.25 strings.CutPrefix(s, prefix) returns (after string, found bool), strings.ReplaceAll(s, old, new) replacement of every occurrence, strings.Index(s, substr) first byte offset: confirm exact signatures used to extract GStreamer error cause and strip absolute fixture paths.\")."
+      "libraryId": "/systemd/systemd/v252",
+      "verified": "2026-11-02 D97: queried systemd v252 for StartLimitIntervalSec and Unit start rate limits. The Context7 excerpts were about unrelated authentication limiting, not this setting; exact option and section were instead verified against the versioned official systemd.unit manual."
     }
   ],
   "vendorSources": [
-    "2026-11-02 D96: Go strings package reference https://pkg.go.dev/strings@go1.25.3"
+    "2026-11-02 D97: systemd 252 unit manual: https://www.freedesktop.org/software/systemd/man/252/systemd.unit.html (StartLimitIntervalSec=0 disables rate limiting in the Unit section)."
   ]
 }

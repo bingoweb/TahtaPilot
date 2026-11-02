@@ -151,7 +151,7 @@
 - [x] **D92** — (Claude, user request) The board package replaces the old field app (`Conflicts`/`Replaces: tahta-pilot-sahne`); before, the Pardus Package Installer stopped with "Bağlantı Hatası!" on the field-test board.
 - [x] **D91** — Every release deletes the older ones itself: the release list always holds only the newest five (user rule, 2026-11-01). Live: releases hold exactly v0.171–v0.175 (Claude, 2026-11-02).
 - [x] **D96** — The media self-test reports GStreamer's real cause (`Missing decoder: …`), not its last summary line (audit 2026-11-02-13). **[~] Physical board report pending (Claude, lab).**
-- [ ] **D97** — `StartLimitIntervalSec=0` in both updater services, so a burst of update signals never switches off instant updates (VPS path unit stood failed since 31 Oct).
+- [x] **D97** — `StartLimitIntervalSec=0` in both updater services, so a burst of update signals never switches off instant updates (VPS path unit stood failed since 31 Oct). **[~] VPS unit reinstall and physical board release verification pending (Claude).**
 - [ ] **D90** — The board release carries only the deb and its two signature files. VPS updater reinstalled from D89 on 2026-11-02 (User queue "D89 VPS" done).
 - [x] **D81** — Pairing name screen: two one-touch name suggestions and an example in the field. Look approved with D82w (Claude, 2026-11-02); 2.x phone field checks remain.
 - [x] **D82w** — (Claude) Cosmetic audit look pass on the board and pairing screens; looks of D80 and D81. **[~] Handle menu and 4 m legibility on the physical board pending (Claude, lab).**
@@ -191,7 +191,7 @@
 
 - [x] **D89 setup** — Done 2026-11-02 with the user's go-ahead: Claude created the public repository bingoweb/tahtapilot-sunucu with a one-line Turkish README (commit 1546c36). TP_RELEASES_TOKEN is still the user's classic token with `repo` scope (secret unchanged since 2026-10-30), which already writes to every bingoweb repository; if it is ever replaced by a fine-grained token, that token must include tahtapilot-sunucu (Contents: write). D89 is now `[ ]`. Original: After the 2 Nov field test, with the user's go-ahead for that action: Claude creates the public repository bingoweb/tahtapilot-sunucu (one-line Turkish README), and the user (or Claude in the browser with the go-ahead) gives the TP_RELEASES_TOKEN token write access to it. Then D89 becomes `[ ]`.
 - [x] **D89 VPS** — Done 2026-11-02 with the user's go-ahead: updater built from 5f7422e (sha256 76cb4497…), installed (old binary kept as .bak-d89), one round complete, `/healthz` 0.175; the failed `.path` unit was reset and started (cause → D97). Original: After D89's release: with the user's go-ahead, Claude rebuilds tahtapilot-server-update from that commit, reinstalls it on the VPS as in infra/vps/README.md, runs one round and checks /healthz. Then D90 becomes `[ ]`.
-- [ ] **D97 VPS** — After D97's commit: with the user's go-ahead, Claude copies `infra/vps/tahtapilot-server-update.service` to the VPS, runs `systemctl daemon-reload` and checks that the `.path` unit is active.
+- [~] **D97 VPS** — After D97's commit: with the user's go-ahead, Claude copies `infra/vps/tahtapilot-server-update.service` to the VPS, runs `systemctl daemon-reload` and checks that the `.path` unit is active.
 
 - [~] **2.8–2.10 field** — On a physical Android phone and an iPhone: send a PDF while switching to WhatsApp and back (it must finish by itself), select 5 photos at once, copy a photo in WhatsApp (iPhone) and a link (both) and use "Kopyaladığını gönder"; confirm everything opens on the physical ETAP 23 board without any setting or question.
 - [~] **1.31 lab token** — Done 2026-11-02 with the user's go-ahead: token created (44 characters, only in %USERPROFILE%\.tahtapilot\lab-token.txt), TP_LAB_TOKEN appended to the VPS server.env (backup server.env.bak-lab), server restarted, `/v1/lab/boards` answers 200 with the token and 401 without. Remaining: after 1.32 ships, Claude runs tp-lab smoke/handle/content on the classroom board. Original: after the first release containing 1.31: Claude creates the lab token (stored only in %USERPROFILE%\.tahtapilot\lab-token.txt) and, with the user's go-ahead for that action, writes TP_LAB_TOKEN into the VPS server environment and restarts the server. After 1.33 ships, Claude runs tp-lab smoke/handle/content on the classroom board and writes the result here.
@@ -293,6 +293,15 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-11-02 — D97 (agent)
+- Change: added `StartLimitIntervalSec=0` after `Wants=network-online.target` in only the board and VPS update service `[Unit]` sections.
+- Red/green: initial `grep -c` returned 0 for each unit; afterward both had exactly one directive in the required section and position.
+- Gate: the full `node scripts/check.mjs` passed with `Hepsi geçti.` and `EXIT:0`; included Go race, contracts, TypeScript, Vitest and Rust. Debian package build was not available on the Windows host.
+- Self-review / cosmetics: no UI changes.
+- Self-review / usability: existing paths, timers, updater commands and users remain unchanged.
+- Self-review / Turkish: no product strings changed.
+- Self-review / correctness and security: official systemd 252 documentation confirms 0 disables unit start rate limiting; VPS unit reinstall and board field check remain pending (Claude).
 
 ### 2026-11-02 — D96 (agent)
 - Change: media diagnostics select `Missing decoder:`/`Missing element:` first, then the element's error, then the final line or the command error; no full fixture path is returned.
