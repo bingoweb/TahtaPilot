@@ -22,6 +22,10 @@
 
 ## Açık
 
+(yok)
+
+## Kararlaştırılan
+
 ### P-31 — 1.32 — Linux statfs requires source files outside the prescribed allowlist
 - Date: 2026-11-02, HEAD 283dca8c24054a4de41a6436b5f3fcbdf9c9aac2.
 - Card text: `info` must provide `diskFreeMB` using `statfs /`; non-Linux builds must compile and leave unsupported fields empty; the `Files` list only permits `internal/board/lab.go`, `lab_test.go`, `logring.go`, `logring_test.go`, `transport.go`, `daemon.go`, `ipc.go`, `ipc_test.go`, `cmd/tahtapilotd/main.go` and `docs/PROTOCOL.md`.
@@ -32,9 +36,7 @@
   2. Amend the card to permit a small exported cross-platform free-space helper in the existing `internal/update/system_linux.go` and `system_other.go`, with the board's lab info using it; this couples board info to the update package.
 - Blocks other cards: 1.32 and downstream live use of 1.34/1.35 until decided; 1.33's shell-side IPC can be developed independently from the already specified shared contract.
 - Partial work: none to revert; no application or test files changed.
-- Decision (Claude): _pending_
-
-## Kararlaştırılan
+- Decision (Claude, 2026-11-02): Option 1. The 1.32 Files list now also allows `internal/board/lab_linux.go` and `internal/board/lab_other.go`; the card gives the helper literally (`diskFreeMB(path) (int64, bool)`, `Bavail * Bsize / MiB` on Linux, `0, false` elsewhere). Option 2 would tie the board lab to the update package. 1.32 is open again.
 
 ### P-30 — D88 — Required release-page edit blocked by connector security checks
 - Date: 2026-11-01, HEAD 4a1b0479d3fa0181504abfa74283dd3b06dbe81d.

@@ -2530,6 +2530,44 @@ These rules apply to every card and are not repeated in the cards; if a card's o
   8. **Looks of D80–D81:** `s-qr__life` (item 4) and `k-suggest__chip` (`tp-chip` look, 44 px high).
 - **Acceptance:** screenshots at 320/390 px (phone) and 1600 × 900, 1920 × 1080 (board), reduced motion checked; full gate `Hepsi geçti.`.
 
+### Audit 2026-11-02-12 — D94: the board self-test stops reporting false failures and says why media failed
+- **Why:** The first classroom board (0.172, 2 Nov) reported `failed: media, vault, stage, system` (server journal `field selftest`), although pairing and phone control worked (acks ≈ 250 ms). Traced in code: (1) **vault** — `selftest.go:182` creates `<state>/vault` with `os.MkdirAll(…, 0o755)`, but `tahtapilotd.service` runs with `UMask=0007`, so a fresh board gets `0750` and the check (`perm & 0o005`) fails; `material.go:184-189` already chmods after creating, the self-test does not. (2) **stage** — fails only because `prepared := vaultOK` (`selftest.go:229`), a follow-on of (1). (3) **system** — the self-test runs right after installation, but the first system update starts 15 min after boot (`tahtapilot-system-update.timer`), so a missing `system.json` is reported as `failed` on every new board. (4) **media** — `checkSelftestMedia` throws away GStreamer's error output, so the report only says `none`; the cause cannot be seen from home.
+- **Read:** `internal/board/selftest.go` (`add`, vault, stage, system and media parts), `internal/board/selftest_test.go` (`TestSelftestSystemDetails`, `TestSelftestVaultReadability`, `TestSelftestOfficeAndMedia`), `internal/board/material.go:184-189`, `packaging/debian/tahtapilotd.service`.
+- **Files (only these):** `internal/board/selftest.go`, `internal/board/selftest_test.go`, `internal/board/selftest_linux_test.go` (new; `//go:build linux`, because `syscall.Umask` does not exist on Windows).
+- **Technique — apply literally:**
+  1. **Vault:** directly after `vaultOK := os.MkdirAll(r.vaultDir, 0o755) == nil` insert
+     ```go
+     	if vaultOK {
+     		// D94: the daemon's UMask=0007 turns 0755 into 0750; the session must read the vault (same as material.go).
+     		vaultOK = os.Chmod(r.vaultDir, 0o755) == nil
+     	}
+     ```
+     Nothing else in the vault check changes (the `private` and `0o005` checks stay).
+  2. **System:** keep `systemOK := false` for every present status; only the missing-file case changes: initialise `systemDetail := "no system update yet"` as today but set `systemOK := true` before the `if raw, err := os.ReadFile(systemPath); err == nil {` block, and inside that block set `systemOK = false` as its first statement. Result: missing file → `passed` with detail `no system update yet`; `upgraded`/`paused-in-use` → passed; `failed`, `low-disk` and any other result → failed, exactly as today.
+  3. **Media:** `checkSelftestMedia` becomes
+     ```go
+     func checkSelftestMedia(ctx context.Context, file string) error {
+     	runCtx, cancel := context.WithTimeout(ctx, 60*time.Second)
+     	defer cancel()
+     	cmd := exec.CommandContext(runCtx, "gst-launch-1.0", "-q",
+     		"filesrc", "location="+file, "!", "decodebin", "!", "fakesink", "sync=false")
+     	out, err := cmd.CombinedOutput()
+     	if err == nil {
+     		return nil
+     	}
+     	lines := strings.Split(strings.TrimSpace(string(out)), "\n")
+     	last := strings.TrimSpace(lines[len(lines)-1])
+     	if last == "" {
+     		last = err.Error()
+     	}
+     	return fmt.Errorf("%s: %s", filepath.Base(file), last)
+     }
+     ```
+     and in the media loop keep the first error: declare `var mediaErr error` before the loop, and in the error branch add `if mediaErr == nil { mediaErr = err }`. After `mediaDetail` is built: `if mediaErr != nil { mediaDetail = mediaErr.Error() }`. The existing 120-byte cut in `add` stays (it must not split a UTF-8 character: replace `detail = detail[:120]` with a cut at the last rune start ≤ 120, `for len(detail) > 120 { _, size := utf8.DecodeLastRuneInString(detail); detail = detail[:len(detail)-size] }`).
+- **Don't:** change `tahtapilotd.service` (its `UMask` protects the state files), the check order or names, the server's report validation, the once-per-version marker, or add new checks; never log the media path beyond `filepath.Base`.
+- **Release note:** none (`Küçük düzeltmeler ve iyileştirmeler.`).
+- **Acceptance:** `TestSelftestSystemDetails` case `missing` now expects `"passed", "no system update yet"` (other cases unchanged); new `TestSelftestVaultChmodUnderUmask` in `selftest_linux_test.go` (set `old := syscall.Umask(0o007)` and `defer syscall.Umask(old)`, remove the vault dir, run, assert vault `passed` and the dir mode `0755`); `TestSelftestOfficeAndMedia` gains a case where the fake media func returns `errors.New("ornek.mp3: no decoder")` and the detail equals that text; new `TestSelftestDetailCutKeepsRunes` (130 × `ş` → detail is valid UTF-8 and ≤ 120 bytes). `go test -race ./internal/board/`, Linux vet, full gate `Hepsi geçti.`. After the release, Claude reads the board's next self-test through the lab (`[~] field check pending (Claude)`).
+
 ### Release 2026-11-01 — D88: every release page names the one file to install on the board
 - **Why:** The user (2026-11-01, before the first classroom installation on 2 Nov): "release'de birden çok deb gördüm, neyi kuracağım, neyi nereye kuracağım hiç belli değil … hepsi bir arada tek bir deb". The board package is already all-in-one (shell, daemon, updater, system-update units, self-test files; dependencies from the Pardus repositories). What confuses is the release page: it also lists the VPS server binary, the web bundle and the two signature files, and nothing says which one goes on the board. **Decision (user, 2026-11-01):** today only make the page unmistakable and keep the update pipeline untouched; the server files move to their own repository after the field test (D89/D90); the file name stays `tahtapilot_<version>_amd64.deb`; old releases except the newest five were deleted by Claude.
 - **Read:** `.github/workflows/ci.yml` steps "Write release notes" and "Publish signed release", `cmd/tp-release/page.go` (`renderReleasePage`, `pageHistory`), `cmd/tp-release/page_test.go` (`TestPageLatest`, `TestPageHistoryFromReleases`), `docs/release-page/README.md` (`## Kurulum`, already rewritten by Claude).
@@ -2878,7 +2916,7 @@ These rules apply to every card and are not repeated in the cards; if a card's o
 
 ### Audit 2026-10-31-20 — D61: the self-test reports "no answer from the stage" when the files were never prepared [x]
 - **Why:** In `runWithForce` the `stage` detail stays `no answer from the stage` when the vault or the Office PDF failed and the files were never written, or when `sendStage` itself failed. A remote reader then looks for a stage problem although the cause is the vault or Office (already reported as their own checks).
-- **Files (only these):** `internal/board/selftest.go`, `internal/board/selftest_test.go`.
+- **Files (only these):** `internal/board/selftest.go`, `internal/board/selftest_test.go`, `internal/board/selftest_linux_test.go` (new; `//go:build linux`, because `syscall.Umask` does not exist on Windows).
 - **Technique — apply literally:** after the preparation loop, `if !prepared { stageDetail = "test files not prepared" }`. When `r.sendStage(...)` returns an error, set `stageDetail = "stage not connected"`. The success detail and the timeout detail (`no answer from the stage`) stay as they are; vault cleanup stays unconditional.
 - **Acceptance:** `selftest_test.go`: a failing `convert` (no PDF) → `stage` failed with detail `test files not prepared` and `sendStage` never called; a `sendStage` returning an error → detail `stage not connected`; existing stage tests unchanged. `go test -race ./internal/board/`, Linux vet, full gate.
 - **Evidence:** 2026-11-01 D61: red/green tests for unprepared files and stage send failure; stage success and timeout regressions, board Go race, Linux vet and full gate all passed (`Hepsi geçti.`); vault cleanup remained unconditional.
@@ -3964,7 +4002,19 @@ Picker, teams, laser, bell schedule, board WSS.
 ### Step 1.32 — Lab on the board daemon: commands, info, logs, live schedule, upload
 - **Why:** ADR 0014 items 1–3. The daemon receives lab commands on the poll, answers the ones it can itself and hands screen work to the shell.
 - **Read:** ADR 0014, shared contract, 1.31, `internal/board/{transport.go,daemon.go,ipc.go,selftest.go,report.go,status.go}`, D54 (`OnSelftest`).
-- **Files:** `internal/board/lab.go` (new), `internal/board/lab_test.go` (new), `internal/board/logring.go` (new), `internal/board/logring_test.go` (new), `internal/board/transport.go`, `internal/board/daemon.go`, `internal/board/ipc.go`, `internal/board/ipc_test.go`, `cmd/tahtapilotd/main.go`, `docs/PROTOCOL.md` (IPC frames).
+- **Files:** `internal/board/lab.go` (new), `internal/board/lab_test.go` (new), `internal/board/logring.go` (new), `internal/board/logring_test.go` (new), `internal/board/transport.go`, `internal/board/daemon.go`, `internal/board/ipc.go`, `internal/board/ipc_test.go`, `cmd/tahtapilotd/main.go`, `docs/PROTOCOL.md` (IPC frames), `internal/board/lab_linux.go` (new), `internal/board/lab_other.go` (new) (P-31).
+- **Disk space (P-31, literal):** `lab_linux.go` starts with `//go:build linux`, then `package board` and `import "syscall"`, and holds only
+  ```go
+  // diskFreeMB reports the space an unprivileged user can still write under path, in MiB.
+  func diskFreeMB(path string) (int64, bool) {
+  	var st syscall.Statfs_t
+  	if err := syscall.Statfs(path, &st); err != nil {
+  		return 0, false
+  	}
+  	return int64(st.Bavail) * int64(st.Bsize) / (1 << 20), true
+  }
+  ```
+  `lab_other.go` starts with `//go:build !linux`, then `package board`, and holds `func diskFreeMB(string) (int64, bool) { return 0, false }`. `lab.go` calls `diskFreeMB("/")` and sets `diskFreeMB` only when the second value is true (otherwise the field is left empty like every other unsupported field). No other platform-specific file is added.
 - **Decisions (literal):**
   1. **Poll:** the daemon adds `&lab=1` to its poll query. `LongPoll.OnLab func([]json.RawMessage)` is called after a verified 200 with a non-empty `lab`. Unknown kinds are answered `ok:false, error:"unknown_kind"`.
   2. **`logring.go`:** an `slog.Handler` wrapper that tees every daemon record into a ring of the last 1000 entries `{t (unix ms), src:"daemon", level, msg + key=value pairs}` truncated to 500 characters; shell console lines (item 5) go into the same ring with `src:"shell"`. `logs` returns the newest `lines` entries, oldest first.

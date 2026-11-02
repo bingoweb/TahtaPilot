@@ -156,7 +156,8 @@
 - [C] **D82w** — (Claude) Cosmetic audit look pass on the board and pairing screens, after D80 and D81.
 - [x] **1.31** — Lab server: token-protected developer API, lab commands on the signed poll, results, full and live shots (4 MiB route only), lab intent acks, 24 h / 30 day retention. Implemented by Claude at the user's request (P-29). Race, Linux vet and full gate passed. **[~] Live use needs TP_LAB_TOKEN on the VPS (User queue).**
 - [x] **D87** — Lab state route returns the whole board state (patches applied, sync on a gap); finished lab waiters are released.
-- [?] **1.32** — Lab on the board daemon: info, logs, live schedule, shot upload. **Claude pending: P-31 (Linux statfs platform helper needs files beyond the prescribed list).**
+- [ ] **D94** — Board self-test: vault chmod under the daemon umask, a missing first system update is not a failure, the media check reports GStreamer's error (classroom board 0.172 reported media, vault, stage, system).
+- [ ] **1.32** — Lab on the board daemon: info, logs, live schedule, shot upload (P-31 decided: Linux disk helper file allowed).
 - [x] **1.33** — Lab in the shell: full-screen capture, press, reload, console forwarding. **[~] Physical ETAP 23 capture pending (Claude).**
 - [x] **1.34** — tp-lab command-line lab and ready scenarios with a Turkish report.
 - [x] **1.35** — Lab page at /lab (plain markup). **[~] Visual check pending (Claude).**
@@ -181,7 +182,7 @@
 - [ ] **D89 VPS** — After D89's release: with the user's go-ahead, Claude rebuilds tahtapilot-server-update from that commit, reinstalls it on the VPS as in infra/vps/README.md, runs one round and checks /healthz. Then D90 becomes `[ ]`.
 
 - [~] **2.8–2.10 field** — On a physical Android phone and an iPhone: send a PDF while switching to WhatsApp and back (it must finish by itself), select 5 photos at once, copy a photo in WhatsApp (iPhone) and a link (both) and use "Kopyaladığını gönder"; confirm everything opens on the physical ETAP 23 board without any setting or question.
-- [ ] **1.31 lab token** — After the first release containing 1.31: Claude creates the lab token (stored only in %USERPROFILE%\.tahtapilot\lab-token.txt) and, with the user's go-ahead for that action, writes TP_LAB_TOKEN into the VPS server environment and restarts the server. After 1.33 ships, Claude runs tp-lab smoke/handle/content on the classroom board and writes the result here.
+- [~] **1.31 lab token** — Done 2026-11-02 with the user's go-ahead: token created (44 characters, only in %USERPROFILE%\.tahtapilot\lab-token.txt), TP_LAB_TOKEN appended to the VPS server.env (backup server.env.bak-lab), server restarted, `/v1/lab/boards` answers 200 with the token and 401 without. Remaining: after 1.32 ships, Claude runs tp-lab smoke/handle/content on the classroom board. Original: after the first release containing 1.31: Claude creates the lab token (stored only in %USERPROFILE%\.tahtapilot\lab-token.txt) and, with the user's go-ahead for that action, writes TP_LAB_TOKEN into the VPS server environment and restarts the server. After 1.33 ships, Claude runs tp-lab smoke/handle/content on the classroom board and writes the result here.
 
 - [~] **2.6 field** — Claude reviews the shared-file confirmation sheet and optional install card at 390 px. On a physical Android Chrome phone add TahtaPilot to the home screen, open a PDF in WhatsApp or Drive, choose Share → TahtaPilot → Gönder and confirm that the PDF opens on the physical Pardus ETAP 23 board. Neither Android sharing nor actual board opening was field-tested by the agent.
 
@@ -280,6 +281,14 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-11-02 — Audit 2026-11-02-12 (Claude)
+- Range `audit/2026-11-01-11..81c0493`: D91, D81, D87, P-31, 1.33, 1.34, 1.35 (ChatGPT) and D92, D93 (Claude in another session at the user's request). Full gate by Claude `Hepsi geçti.`; CI green for every commit; releases v0.157–v0.172, list holds five (D91 live), notes start with the install line (D88 live); VPS `/healthz` 0.172.
+- Cards follow their texts; no rule breaks found. Commit trailers in D92/D93 sit in one paragraph with `Sürüm notu:` (WorkContract reads the last line, fine).
+- P-31 decided: option 1, Linux disk helper files added to 1.32 with literal code; 1.32 reopened.
+- Field (journal): classroom board 063a03a2 on 0.172 paired, phone ready 97–173 ms, content acks 187–268 ms; offline now (school internet down). Its self-test failed media, vault, stage, system → traced to umask (vault → stage), a self-test that runs before the first system update, and a media check that hides the error → D94 at the queue head.
+- Lab token set on the VPS with the user's go-ahead (User queue 1.31). Reading the board report rows from the server DB was refused by the session's permission check; not needed for D94.
+- `[C] D82w` (looks of D80/D81, board and pairing) and `[C] 1.35v` are Claude's next work.
 
 ### 2026-11-02 — D93 (Claude, user request)
 - User: 0.171 installed, but "Kod alınamadı" and a full-screen QR view that cannot be closed. Server healthy (0.171), no board rows: the package shipped the placeholder `TP_SERVER_URLS` from `board.env.example`. Autostart Exec and icon pointed at missing files; duplicate menu entry; fixed board name "3/A".
