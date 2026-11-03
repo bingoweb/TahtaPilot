@@ -61,6 +61,8 @@ body {
 /* Secondary actions are small tiles (icon over label) so two of them never wrap mid-word at 320 px. */
 .k-send-actions .tp-btn--quiet { flex-direction: column; gap: 4px; min-height: 76px; padding: 8px 6px; font-size: 15px; line-height: 1.15; text-align: center; }
 .k-send-actions .tp-btn--quiet:nth-child(2):last-child { grid-column: 1 / -1; flex-direction: row; gap: 10px; min-height: var(--tp-touch-phone); font-size: 17px; }
+/* 2.9v: an odd secondary action left over after the tile pairs ("Kopyaladığını gönder") is a full-width row, never a lone tile. */
+.k-send-actions .tp-btn--quiet:nth-child(2n):last-child { grid-column: 1 / -1; flex-direction: row; gap: 10px; min-height: var(--tp-touch-phone); font-size: 17px; }
 .k-send-content-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 .k-send-content-controls .tp-btn { width: auto; flex: 1 1 auto; min-width: var(--tp-touch-phone); min-height: var(--tp-touch-phone); padding: 0 12px; font-size: 16px; }
 .k-send-content-controls > span { padding: 0 4px; font: 700 15px var(--tp-font-mono); font-variant-numeric: tabular-nums; color: var(--tp-ink); }
@@ -128,6 +130,32 @@ body {
 .k-sheet-actions > .tp-btn { width: 100%; min-height: 56px; }
 .k-sheet-actions__row { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 10px; }
 .k-sheet-actions__row .tp-btn { min-width: 0; min-height: var(--tp-touch-phone); font-size: 16px; }
+
+/* 2.9v: batch, retry and paste (docs/DESIGN.md §7.3). */
+/* Paste sheet: the torn-out sheet holds a ruled writing area; the hint sits on its first line until something is pasted. */
+.k-paste-sheet { gap: 8px; font: 800 15px var(--tp-font); color: var(--tp-ink); }
+.k-paste-field {
+  height: auto; min-height: 120px; padding: 10px 14px; line-height: 24px; cursor: text; caret-color: var(--tp-blue);
+  border-style: dashed; border-color: var(--tp-blue);
+  background: var(--tp-sheet) repeating-linear-gradient(180deg, transparent 0 23px, var(--tp-paper-grid) 23px 24px) 0 10px / 100% 100% no-repeat;
+  -webkit-user-select: text; user-select: text;
+}
+.k-paste-field:empty::before { content: attr(data-hint); font: 700 18px/24px var(--tp-font-hand); color: var(--tp-blue); opacity: .7; pointer-events: none; }
+.k-paste-field:focus-visible { outline-offset: 3px; }
+/* Several shared files: the first sheet lies on a small stack, the count is a handwritten note under it. */
+.k-send-sheet--stack {
+  box-shadow: 0 0 0 1.5px var(--tp-paper-grid), 0 4px 0 rgba(0,0,0,.06),
+    5px 6px 0 -1px var(--tp-sheet), 5px 6px 0 .5px var(--tp-paper-grid),
+    10px 12px 0 -1px var(--tp-sheet), 10px 12px 0 .5px var(--tp-paper-grid);
+  margin-bottom: 10px;
+}
+.k-send-confirm p.k-send-more { margin-top: -2px; font: 700 18px/1.2 var(--tp-font-hand); color: var(--tp-blue); }
+/* Moving through a batch: two square page-turn buttons with the handwritten position between them. */
+.k-send-batch-nav { flex-wrap: nowrap; justify-content: space-between; }
+.k-send-batch-nav .tp-btn { flex: 0 0 var(--tp-touch-phone); padding: 0; }
+.k-send-batch-nav > span { flex: 1 1 auto; text-align: center; font: 700 22px var(--tp-font-hand); color: var(--tp-blue); }
+/* "Tekrar dene" sits right under the red error line as a full-width row. */
+.k-send > .k-error + .tp-btn--quiet { margin-top: -4px; font-size: 17px; }
 
 /* The file on its way (D78 look, D82v): a sheet torn from the notebook that flies to the board preview once it opens. */
 .k-sending {

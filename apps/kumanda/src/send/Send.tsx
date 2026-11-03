@@ -377,7 +377,7 @@ export function SendPanel({ link, state, status, send, onSent, activeMaterialId,
   return (
     <div className="k-send">
       {content && latestBatch.length >= 2 && batchIndex >= 0 && (
-        <div className="k-send-content-controls">
+        <div className="k-send-content-controls k-send-batch-nav">
           <button className="tp-btn tp-btn--quiet tp-press"
             disabled={batchIndex === 0 || navigating} aria-label={strings.content.prevFile}
             onClick={() => void moveBatch(-1)}><Icon name="onceki" size={24} /></button>
@@ -454,11 +454,11 @@ export function SendPanel({ link, state, status, send, onSent, activeMaterialId,
       )}
       {shared?.kind === 'files' && shared.files[0] && (
         <div className="k-send-confirm" role="dialog" aria-modal="true">
-          <div className="k-send-sheet">
+          <div className={'k-send-sheet' + (shared.files.length > 1 ? ' k-send-sheet--stack' : '')}>
             <Icon name={sharedFileIcon(shared.files[0].name)} size={24} />
             <strong>{shared.files[0].name}</strong>
           </div>
-          {shared.files.length > 1 && <p>{strings.share.moreFiles(shared.files.length - 1)}</p>}
+          {shared.files.length > 1 && <p className="k-send-more">{strings.share.moreFiles(shared.files.length - 1)}</p>}
           <p>{strings.share.confirmTitle}</p>
           <button className="tp-btn tp-press" onClick={() => {
             const files = shared.files

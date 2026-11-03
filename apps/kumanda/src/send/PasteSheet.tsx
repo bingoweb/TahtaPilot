@@ -19,11 +19,13 @@ export function PasteSheet({ onCopied, onClose }: {
 
   return (
     <div className="k-send-confirm" role="dialog" aria-modal="true" aria-label={strings.send.pasteTitle}>
-      <p>{strings.send.pasteTitle}</p>
-      <div ref={field} className="k-field" contentEditable role="textbox" aria-multiline="true"
-        aria-label={strings.send.pasteTitle} style={{ minHeight: 120 }} suppressContentEditableWarning
-        onPaste={paste} onBeforeInput={(event) => event.preventDefault()}
-        onInput={(event) => { event.currentTarget.textContent = '' }} />
+      <div className="k-send-sheet k-paste-sheet">
+        <span>{strings.send.pasteTitle}</span>
+        <div ref={field} className="k-field k-paste-field" contentEditable role="textbox" aria-multiline="true"
+          aria-label={strings.send.pasteTitle} data-hint={strings.send.pasteHint} suppressContentEditableWarning
+          onPaste={paste} onBeforeInput={(event) => event.preventDefault()}
+          onInput={(event) => { event.currentTarget.textContent = '' }} />
+      </div>
       <div className="k-sheet-actions">
         <button className="tp-btn tp-btn--quiet tp-press" type="button"
           onClick={onClose}>{strings.send.cancel}</button>

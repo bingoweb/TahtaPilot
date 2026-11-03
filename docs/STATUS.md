@@ -171,14 +171,14 @@
 - [x] **2.10** — "Kopyaladığını gönder": a copied photo or link is sent with one touch (iPhone path). **[~] Visual and physical field review pending (Claude).**
 - [ ] **D98** — The load test's latency limits run without `-race` in their own CI step; the duplicate race step goes (CI run 41588331271 was red by chance: healthy p95 401 ms on the shared runner).
 - [ ] **D99** — More than ten files start sending at once; the limit line shows for 4 s on top (today the phone waits 4 s first).
-- [C] **2.9v** — (Claude) Look of batch, retry and paste.
+- [x] **2.9v** — (Claude) Look of batch, retry and paste (2026-11-03, DESIGN §7.3 "as built"). **[~] Retry and real batch states on a physical phone pending (Claude).**
 - ⛔ **Kapı 1** — first school delivery (connection + content sending); the next phase does not start without the user's approval.
 
 ## Kullanıcı kuyruğu (ajan yapamaz; ajan hazırlar ve hatırlatır)
 
-- [~] **2.10 copied content visual and field** — Claude checks the new quiet button, empty status and focused PasteSheet at 320 and 390 px; on real iPhone and Android devices, copy photos and links from another app and confirm delivery to a physical ETAP 23 board. No physical phone or board was tested by the agent.
+- [~] **2.10 copied content visual and field** — Look approved with 2.9v at 320/390 px (Claude, 2026-11-03); physical devices remain. Original: Claude checks the new quiet button, empty status and focused PasteSheet at 320 and 390 px; on real iPhone and Android devices, copy photos and links from another app and confirm delivery to a physical ETAP 23 board. No physical phone or board was tested by the agent.
 
-- [~] **2.9 batch visual and field** — Claude checks the picker, ordered progress, one aggregate data confirmation, partial failure list and previous/next file controls at 320 and 390 px; verify Android multi-file Share and physical ETAP 23 separately.
+- [~] **2.9 batch visual and field** — Look built in 2.9v (stack sheet, navigator checked at 320 px); real batch on a phone remains. Original: Claude checks the picker, ordered progress, one aggregate data confirmation, partial failure list and previous/next file controls at 320 and 390 px; verify Android multi-file Share and physical ETAP 23 separately.
 
 - [~] **2.8 retry visual** — Claude checks the "Bağlantı koptu, yeniden deneniyor…" status and the "Tekrar dene" button at phone widths 320 and 390 px. Physical Android/iPhone/ETAP 23 verification remains in the existing 2.8–2.10 field item.
 
@@ -305,6 +305,9 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-11-03 — 2.9v [C] (Claude)
+- Phone: "Kopyaladığını gönder" is a full-width row instead of a lone tile; PasteSheet is the torn-out sheet with a ruled, dashed writing area and the hint `send.pasteHint`; several shared files lie on a sheet stack with a handwritten "ve k dosya daha"; the batch navigator centres the handwritten position. Checked at 390 and 320 px (no overflow), no new motion. Retry and live batch states need a real phone (field line).
 
 ### 2026-11-03 — Audit 14 (Claude)
 - Range `audit/2026-11-02-13..6b556ff`: D96, D97, D90, 1.32, 1.14, 2.8, 2.9, 2.10 (ChatGPT). One card per commit, `Card:` lines, Turkish commits, release notes copied, Context7 evidence real. `audit.mjs` clean; Claude's full gate `Hepsi geçti.`.

@@ -83,6 +83,7 @@ export const strings = {
     paste: 'Kopyaladığını gönder',
     pasteEmpty: 'Kopyalanmış bir resim ya da bağlantı bulunamadı.',
     pasteTitle: 'Kopyaladığını buraya yapıştır',
+    pasteHint: 'Parmağını buraya basılı tut, “Yapıştır”a dokun.',
     preparing: 'Hazırlanıyor…',
     waitingBoard: 'Dosya hazır. Tahta bağlanınca açılacak.',
     unsupported: 'Bu dosya türü gönderilemiyor. PDF, Word, PowerPoint, Excel, resim, video ya da ses gönder.',
