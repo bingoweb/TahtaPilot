@@ -1,19 +1,15 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-11-03T17:39:31Z",
-  "scope": "D101: 4000 ms batch-limit notice timer, stale-timer cancellation, and Vitest fake-timer regression tests",
+  "verifiedAtUtc": "2026-11-03T19:26:59Z",
+  "scope": "D102: Node.js 26 ESM module path and byte-level C2PA image metadata removal",
   "libraries": [
     {
-      "libraryId": "/mdn/content",
-      "verified": "2026-11-03 D101: setTimeout returns a timer ID and clearTimeout cancels the previously scheduled callback (query: \"Window setTimeout(callback, 4000) returns timeout ID and clearTimeout(timeoutID) cancels a timer; schedule asynchronous callback after delay and cancel previous timer before starting new batch\")."
-    },
-    {
-      "libraryId": "/vitest-dev/vitest/v4.1.6",
-      "verified": "2026-11-03 D101: vi.useFakeTimers and vi.advanceTimersByTime(4000) advance a timer without waiting in real time, vi.useRealTimers restores it (query: \"Vitest 4.1.6 vi.useFakeTimers advanceTimersByTime(4000) with async promises and vi.advanceTimersByTimeAsync behavior, vi.useRealTimers cleanup in beforeEach afterEach when testing setTimeout\")."
+      "libraryId": "/nodejs/node/v26.0.0",
+      "verified": "2026-11-03 D102: import.meta.dirname is the local ES module directory and is present on file: modules (query: \"In Node.js 26.0.0 ESM, is import.meta.dirname a stable path to the module directory, and does it work when running node scripts/strip-c2pa.mjs as a local file? Show exact property and constraints.\")."
     }
   ],
   "vendorSources": [
-    "2026-11-03 D101: MDN Window.clearTimeout() https://developer.mozilla.org/en-US/docs/Web/API/Window/clearTimeout",
-    "2026-11-03 D101: Official Vitest vi timer API https://vitest.dev/api/vi.html"
+    "2026-11-03 D102: Official Node.js ES module import.meta.dirname reference https://nodejs.org/api/esm.html#importmetadirname",
+    "2026-11-03 D102: Official Node.js Buffer.readUInt32BE and subarray API https://nodejs.org/api/buffer.html#bufreaduint32beoffset"
   ]
 }

@@ -129,7 +129,7 @@
 - [x] **D73v** — (Claude) ruler kept inside the viewfinder, one `m:ss` time format on the phone, timer tiles say "Tahtada geri sayım"; checked at 390 px.
 - [x] **2.5** — Phone Send: file/photo pickers, signed metadata upload ticket and progress, lesson content controls, and session-only last-10 Bag. The web-address button awaits the separate 2.7 LinkSheet card. Red/green tests, phone build and full gate passed. **[~] Visual check pending (Claude).**
 - [x] **D101** — The ten-file notice stays its full 4 s even when the batch finishes sooner; a new batch never shows the old notice (audit 2026-11-03-15). Visual checked by Claude in the phone demo at 320/390 px (notice 4 s, then gone).
-- [ ] **D102** — Remove the embedded C2PA manifests from all 66 image assets with `scripts/strip-c2pa.mjs` and add the ADR 0015 guard (audit 2026-11-03-16; user allowed the protected files for this card).
+- [x] **D102** — Remove the embedded C2PA manifests from all 66 image assets with `scripts/strip-c2pa.mjs` and add the ADR 0015 guard (audit 2026-11-03-16; user allowed the protected files for this card). **[~] Visual review pending (Claude).**
 - [x] **D103v** — (Claude) the ten-file notice keeps the default blue status ink and no check icon, even after a fast batch; checked at 320/390 px.
 - [C] **2.4v** — Claude: content scene look (2.4 Design line, DESIGN.md §7.8).
 - [x] **2.5v** — (Claude) send tiles, handwritten status, the chosen file as a torn sheet with a type badge, Bag rows fixed (names no longer break letter by letter) and the disabled web-address button hidden; checked at 320/390 px.
@@ -179,6 +179,8 @@
 - ⛔ **Kapı 1** — first school delivery (connection + content sending); the next phase does not start without the user's approval.
 
 ## Kullanıcı kuyruğu (ajan yapamaz; ajan hazırlar ve hatırlatır)
+
+- [~] **D102 visual review** — Claude checks at 390 px that every icon, illustration and app icon still looks unchanged on the phone and release page. The agent completed automated metadata and asset checks, not a visual inspection.
 
 - [~] **D100 physical ETAP** — After the release, Claude reads the classroom board's next self-test (expected media=passed, stage=passed [pdf 2 pages, video ok, audio ok]) and checks that a video sent from the phone plays. Board reports 0.180/0.190 already show vault and system passing (D94).
 
@@ -311,6 +313,15 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-11-03 — D102 (agent)
+- Change: exact reference script SHA-256 b48bae9ad889ca4f0dc00de8b34d041086369aba765fc91462070c1fe8eafa52; 66 assets stripped, second run 0; guard added.
+- Checks: guard clean (594 files), SVG grep empty, phone main JS 91,438 bytes; phone 123/123, assets 65/65, production build and typecheck passed.
+- Full gate: Go race, contracts, TypeScript, Vitest and Cargo passed; `Hepsi geçti.` and `EXIT:0`. Context7 map candidate: Node.js 26 → /nodejs/node/v26.0.0.
+- Self-review — cosmetics: no layout or styling changed; 390 px and release-page visuals await Claude.
+- Self-review — usability: existing icon paths and entry points remain; second strip run was idempotent.
+- Self-review — Turkish: no UI strings changed.
+- Self-review — correctness/security: script hash matches its reference, all 66 images cleaned and C2PA guard passes; physical visual check remains.
 
 ### 2026-11-03 — Audit 16 (Claude)
 - Range audit/2026-11-03-15..f9ee278: D101. Card applied literally; Turkish commit, one `Card:`; CI green (run 41686914237); release 0.214 published, five releases kept. Full gate re-run by Claude: `Hepsi geçti.`; audit script: no findings.

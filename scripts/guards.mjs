@@ -95,6 +95,13 @@ for (const name of used) {
   }
 }
 
+// ADR 0015: image assets carry no embedded C2PA provenance manifest.
+for (const f of files.filter((f) => /\.(svg|png|gif)$/i.test(f))) {
+  if (readFileSync(join(root, f)).toString('latin1').toLowerCase().includes('c2pa')) {
+    fail('ADR 0015 varlık etiketi', `${f}: gömülü C2PA etiketi var; node scripts/strip-c2pa.mjs ${f}`)
+  }
+}
+
 if (problems.length) {
   console.error(problems.join('\n'))
   process.exit(1)
