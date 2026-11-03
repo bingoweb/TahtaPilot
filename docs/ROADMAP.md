@@ -2745,6 +2745,85 @@ These rules apply to every card and are not repeated in the cards; if a card's o
 - **Release note (Turkish, copy literally into the commit, AGENTS.md §8):** `Sürüm notu: 10'dan fazla dosya seçtiğinde gönderim beklemeden başlıyor.`
 - **Acceptance:** `SendingSheet.test.tsx`, with the file's existing hook harness, fake timers and stubbed `prepareFile`/`uploadFile`: `more than ten files start preparing at once` (choose 11 files through the "Dosya gönder" input; before any timer advance the first file is being prepared and the status text is `send.batchLimit`; after `advanceTimersByTime(4000)` the status text is no longer `send.batchLimit`). Phone tests, typecheck, phone production build, full gate `Hepsi geçti.`. `[~] visual check pending (Claude)` joins the existing 2.9 line.
 
+### Field 2026-11-03 — D100: video and audio play on the board (blob URL), and the media self-test has its tool
+- **Why:** The classroom board's self-tests (server `board_reports`, 0.180 and 0.190) say `media=failed [ornek-h264.mp4: exec: "gst-launch-1.0": executable file not found in $PATH]` and `stage=failed [pdf 2 pages, video failed, audio failed]` (vault and system pass since D94). Two separate causes:
+  1. `gst-launch-1.0` comes from `gstreamer1.0-tools`, which the package does not depend on. The ETAP Docker image installs it by hand, so tests never saw the gap.
+  2. **Video and audio never play in the shell.** WebKitGTK passes a `<video>`/`<audio>` URL to GStreamer, which has no source for the `asset:` scheme. `convertFileSrc` gives exactly such a URL. `fetch()` reads `asset:` fine, which is why the PDF part passes. Claude reproduced this in `tahtapilot/etap23:dev` (WebKitGTK 2.50.6 + `gstreamer1.0-libav`) with an `asset` URI scheme handler that answers Range requests: `asset://localhost/ornek-h264.mp4` and `…/ornek.mp3` → `MEDIA_ERR_SRC_NOT_SUPPORTED` (code 4); the same files from `file://` → `canplay`; a blob URL from `fetch(asset://…)` → `canplay` for both. Registering the scheme as secure/CORS-enabled changes nothing. So every video or audio a teacher sends today shows "açılamadı" on the board.
+  **Decision (user, 2026-11-03):** the stage loads the file into memory and plays it from a blob URL; no local server.
+- **Read:** `apps/sahne/src/content/ContentStage.tsx`, `apps/sahne/src/content/selfTestProbe.ts`, `apps/sahne/src/content/selfTestProbe.test.ts`, `apps/sahne/src/StageWindow.tsx` (the `selftest-stage` branch), `apps/sahne/src-tauri/tauri.conf.json` (`security.csp`, `bundle.linux.deb.depends`), `packaging/debian/smoke.sh` (the `tp_dep` loop).
+- **Files (only these):** `apps/sahne/src/content/mediaUrl.ts` (new), `apps/sahne/src/content/mediaUrl.test.ts` (new), `apps/sahne/src/content/ContentStage.tsx`, `apps/sahne/src/content/selfTestProbe.ts`, `apps/sahne/src/content/selfTestProbe.test.ts`, `apps/sahne/src/StageWindow.tsx`, `apps/sahne/src-tauri/tauri.conf.json`, `packaging/debian/smoke.sh`.
+- **Technique — apply literally:**
+  1. New file `apps/sahne/src/content/mediaUrl.ts`:
+     ```ts
+     // D100: WebKitGTK hands <video>/<audio> URLs straight to GStreamer, which has no source for the
+     // asset: scheme (MEDIA_ERR_SRC_NOT_SUPPORTED on ETAP 23). fetch() reads asset: fine, so media
+     // plays from a blob URL of the fetched file.
+     export type MediaUrl = { url: string; release: () => void }
+
+     export async function loadMediaUrl(path: string, signal?: AbortSignal): Promise<MediaUrl> {
+       const response = await fetch(path, { signal })
+       if (!response.ok) throw new Error('media fetch failed')
+       const url = URL.createObjectURL(await response.blob())
+       return { url, release: () => URL.revokeObjectURL(url) }
+     }
+     ```
+  2. `ContentStage.tsx`:
+     - Add `import { loadMediaUrl } from './mediaUrl.ts'` after the `./pdfDoc.ts` import.
+     - Directly below `const path = entry ? convertFileSrc(entry.path) : null` add
+       ```ts
+         const [media, setMedia] = useState<{ path: string; url: string } | null>(null)
+         // D100: only the blob URL of the current file reaches the media element.
+         const mediaUrl = media && media.path === path ? media.url : null
+       ```
+     - Directly after the PDF loading effect (the one that ends with `}, [path, scene.materialId, scene.media])` and calls `backend.destroy()`), add this effect:
+       ```ts
+         useEffect(() => {
+           if ((scene.media !== 'video' && scene.media !== 'audio') || !path || entry?.media !== scene.media) return
+           const controller = new AbortController()
+           let loaded: { release: () => void } | null = null
+           let cancelled = false
+           void (async () => {
+             try {
+               const source = await loadMediaUrl(path, controller.signal)
+               if (cancelled) {
+                 source.release()
+                 return
+               }
+               loaded = source
+               setMedia({ path, url: source.url })
+             } catch {
+               if (!cancelled) setError(true)
+             }
+           })()
+           return () => {
+             cancelled = true
+             controller.abort()
+             loaded?.release()
+           }
+         }, [path, scene.materialId, scene.media])
+       ```
+     - In the play/pause effect, change the dependency list `[scene.media, scene.playing, path, error]` to `[scene.media, scene.playing, path, mediaUrl, error]`.
+     - In the JSX, the video line becomes `{scene.media === 'video' && mediaUrl && <video ref={video} src={mediaUrl} playsInline` (rest of the element unchanged). In the audio block keep `{scene.media === 'audio' && path && <div className="s-content__audio">` and the `Icon`; the `<audio …/>` element becomes `{mediaUrl && <audio ref={audio} src={mediaUrl} onEnded={() => dispatch('content.pause')} onError={() => setError(true)} />}`. Images and PDFs keep using `path`.
+  3. `selfTestProbe.ts`:
+     - Add `type MediaLoader = (path: string) => Promise<{ url: string; release: () => void }>` below `type PdfOpener`.
+     - `runStageSelfTest` gets a fourth parameter `loadMedia: MediaLoader` (after `openPdf`).
+     - In `media`, directly after `if (!entry || entry.media !== kind) return false`, add
+       ```ts
+           let source: { url: string; release: () => void }
+           try {
+             source = await loadMedia(entry.path)
+           } catch {
+             return false
+           }
+       ```
+       In the existing `makeMedia` `catch`, call `source.release()` before `return false`. In `finish`, add `source.release()` directly after `element.load()`. `element.src = entry.path` becomes `element.src = source.url`.
+  4. `StageWindow.tsx`: import `loadMediaUrl` from `./content/mediaUrl.ts` and pass `(path) => loadMediaUrl(path)` as the fourth argument of `runStageSelfTest`, after the PDF opener. Nothing else in the branch changes.
+  5. `tauri.conf.json`: in `security.csp`, `media-src asset: http://asset.localhost` becomes `media-src asset: http://asset.localhost blob:` (without it the CSP blocks the blob URL). In `bundle.linux.deb.depends`, add `"gstreamer1.0-tools"` directly after `"gstreamer1.0-libav"`.
+  6. `smoke.sh`: add `gstreamer1.0-tools` to the `tp_dep` list after `gstreamer1.0-libav`, and directly after that loop add `command -v gst-launch-1.0 >/dev/null`.
+- **Don't:** add a local HTTP server or a new Tauri plugin, widen the asset scope, change the PDF or image path, change `checkSelftestMedia`, or add a loading element or string (the stage stays empty for the moment the file loads; the audio icon stays visible).
+- **Release note (Turkish, copy literally into the commit, AGENTS.md §8):** `Sürüm notu: Tahtaya gönderilen video ve ses dosyaları artık oynatılıyor.`
+- **Acceptance:** `mediaUrl.test.ts` (stub `fetch`, `URL.createObjectURL`, `URL.revokeObjectURL` with `vi.stubGlobal`/`vi.spyOn`): `fetches the file and returns a blob URL` (fetch called with the path and the signal; the URL is the stub's; `release()` revokes exactly that URL once) and `rejects a failed response without creating a URL` (`ok: false` → rejects, `createObjectURL` not called). `selfTestProbe.test.ts`: every existing call passes a fake loader `async (path) => ({ url: \`blob:${path}\`, release })`; new `plays media from the loader URL and releases it` (each media element's `src` is `blob:<entry path>`, `release` called once per media) and `a failing loader fails that media without creating an element` (loader rejects → `video: false, audio: false`, the media factory is not called). Shell tests, typecheck, full gate `Hepsi geçti.`; CI's package smoke passes. `[~] Physical board pending (Claude, lab):` the classroom board's next self-test shows `media=passed` and `stage=passed [pdf 2 pages, video ok, audio ok]`, and a video sent from the phone plays.
+
 ### Release 2026-11-01 — D88: every release page names the one file to install on the board
 - **Why:** The user (2026-11-01, before the first classroom installation on 2 Nov): "release'de birden çok deb gördüm, neyi kuracağım, neyi nereye kuracağım hiç belli değil … hepsi bir arada tek bir deb". The board package is already all-in-one (shell, daemon, updater, system-update units, self-test files; dependencies from the Pardus repositories). What confuses is the release page: it also lists the VPS server binary, the web bundle and the two signature files, and nothing says which one goes on the board. **Decision (user, 2026-11-01):** today only make the page unmistakable and keep the update pipeline untouched; the server files move to their own repository after the field test (D89/D90); the file name stays `tahtapilot_<version>_amd64.deb`; old releases except the newest five were deleted by Claude.
 - **Read:** `.github/workflows/ci.yml` steps "Write release notes" and "Publish signed release", `cmd/tp-release/page.go` (`renderReleasePage`, `pageHistory`), `cmd/tp-release/page_test.go` (`TestPageLatest`, `TestPageHistoryFromReleases`), `docs/release-page/README.md` (`## Kurulum`, already rewritten by Claude).
