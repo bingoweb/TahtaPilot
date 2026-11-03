@@ -64,15 +64,18 @@ type LongPoll struct {
 	OnPollSuccess func()
 	OnClock       func(offset time.Duration)
 	OnSelftest    func(int64)
+	OnLab         func([]json.RawMessage)
 
-	recv       sync.Mutex // serialises Receive; Send never takes it
-	mu         sync.Mutex // guards the fields below; never held during a network request
-	loaded     bool
-	cursor     int64
-	persisted  int64
-	failures   int
-	offset     time.Duration
-	clockKnown bool
+	recv         sync.Mutex // serialises Receive; Send never takes it
+	mu           sync.Mutex // guards the fields below; never held during a network request
+	loaded       bool
+	cursor       int64
+	persisted    int64
+	failures     int
+	offset       time.Duration
+	clockKnown   bool
+	lastEndpoint string
+	lastPollMs   int64
 }
 
 func (l *LongPoll) Name() string { return "long-poll" }
@@ -96,6 +99,13 @@ func (l *LongPoll) ClockOffset() (time.Duration, bool) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	return l.offset, l.clockKnown
+}
+
+// labPollStatus reports the last verified successful poll.
+func (l *LongPoll) labPollStatus() (string, int64) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.lastEndpoint, l.lastPollMs
 }
 
 func (l *LongPoll) adjustClock(serverMs int64, local time.Time) {
@@ -243,7 +253,7 @@ func (l *LongPoll) Receive(ctx context.Context) ([]protocol.Envelope, error) {
 	if err != nil {
 		return nil, err
 	}
-	path := "/v1/board/poll?cursor=" + strconv.FormatInt(cursor, 10) + "&clock=1"
+	path := "/v1/board/poll?cursor=" + strconv.FormatInt(cursor, 10) + "&clock=1&lab=1"
 	target, err := endpointRequestURL(u, "/v1/board/poll")
 	if err != nil {
 		return nil, l.failed(ctx, u, err)
@@ -258,6 +268,7 @@ func (l *LongPoll) Receive(ctx context.Context) ([]protocol.Envelope, error) {
 	req.Header.Set(reqsign.HeaderBoard, l.BoardID)
 	req.Header.Set(reqsign.HeaderTime, when)
 	req.Header.Set(reqsign.HeaderSig, sig)
+	pollStarted := time.Now()
 	res, err := l.httpClient().Do(req)
 	if err != nil {
 		return nil, l.failed(ctx, u, err)
@@ -310,6 +321,16 @@ func (l *LongPoll) Receive(ctx context.Context) ([]protocol.Envelope, error) {
 	}
 	if response.Selftest > 0 && l.OnSelftest != nil {
 		l.OnSelftest(response.Selftest)
+	}
+	l.mu.Lock()
+	l.lastEndpoint = "fallback"
+	if len(l.Endpoints.urls) > 0 && u.String() == l.Endpoints.urls[0].String() {
+		l.lastEndpoint = "main"
+	}
+	l.lastPollMs = time.Since(pollStarted).Milliseconds()
+	l.mu.Unlock()
+	if len(response.Lab) > 0 && l.OnLab != nil {
+		l.OnLab(response.Lab)
 	}
 	if l.OnPollSuccess != nil {
 		l.OnPollSuccess()

@@ -51,6 +51,18 @@ type Frame struct {
 	PdfPages     *int            `json:"pdfPages,omitempty"`
 	Video        *bool           `json:"video,omitempty"`
 	Audio        *bool           `json:"audio,omitempty"`
+	ID           string          `json:"id,omitempty"`
+	Kind         string          `json:"kind,omitempty"`
+	Args         json.RawMessage `json:"args,omitempty"`
+	Seq          int             `json:"seq,omitempty"`
+	Last         bool            `json:"last,omitempty"`
+	B64          string          `json:"b64,omitempty"`
+	OK           bool            `json:"ok,omitempty"`
+	Error        string          `json:"error,omitempty"`
+	Data         json.RawMessage `json:"data,omitempty"`
+	Level        string          `json:"level,omitempty"`
+	Msg          string          `json:"msg,omitempty"`
+	Screen       string          `json:"screen,omitempty"`
 }
 
 // PeerPolicy decides whether the process on the other end of the socket may
@@ -83,6 +95,8 @@ type IPCServer struct {
 	Log              *slog.Logger
 	OnHello          func(string) // records a validated local shell's version for selftest
 	OnSelftestResult func(Frame)
+	OnLabHello       func(Frame)
+	OnLabFrame       func(Frame)
 
 	mu            sync.Mutex
 	conn          net.Conn
@@ -169,6 +183,13 @@ func (s *IPCServer) Connected() bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.conn != nil
+}
+
+// ReadyForLab requires a validated shell that has already sent hello.
+func (s *IPCServer) ReadyForLab() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.conn != nil && s.greeted
 }
 
 func (s *IPCServer) SetClockOffset(ms int64) {
@@ -344,6 +365,9 @@ func (s *IPCServer) handle(ctx context.Context, c net.Conn) {
 			if err := s.sendWelcome(); err != nil {
 				return
 			}
+			if s.OnLabHello != nil {
+				s.OnLabHello(f)
+			}
 			if s.OnHello != nil {
 				s.OnHello(f.ShellVersion)
 			}
@@ -354,6 +378,11 @@ func (s *IPCServer) handle(ctx context.Context, c net.Conn) {
 		case "selftest-stage-result":
 			if s.OnSelftestResult != nil {
 				s.OnSelftestResult(f)
+			}
+			continue
+		case "lab-shot", "lab-result", "lab-console":
+			if s.OnLabFrame != nil {
+				s.OnLabFrame(f)
 			}
 			continue
 		}

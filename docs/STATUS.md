@@ -159,7 +159,7 @@
 - [x] **D87** — Lab state route returns the whole board state (patches applied, sync on a gap); finished lab waiters are released.
 - [x] **D95** — The board package build keeps its downloads and compile cache between releases (`actions/cache`), so a release no longer downloads everything again (user, 2026-11-02). Live: 0.174 build 8 min 24 s, cache saved; 0.175 cache restored, build 2 min 34 s (Claude, accepted).
 - [x] **D94** — Board self-test: vault chmod under the daemon umask, a missing first system update is not a failure, the media check reports GStreamer's error (classroom board 0.172 reported media, vault, stage, system). **[~] Next physical board self-test pending (Claude, lab).**
-- [ ] **1.32** — Lab on the board daemon: info, logs, live schedule, shot upload (P-31 decided: Linux disk helper file allowed). P-32 decided: `commit` from `build.json`.
+- [x] **1.32** — Lab on the board daemon: info, logs, live schedule, shot upload (P-31 decided: Linux disk helper file allowed). P-32 decided: `commit` from `build.json`. **[~] Live ETAP 23 lab commands and capture pending (Claude).**
 - [x] **D89** — VPS updater takes the server and web files from the new public repository bingoweb/tahtapilot-sunucu; CI publishes them there first (transition). The repository exists since 2026-11-02 (User queue "D89 setup" done). Live: CI green, server release v0.175 holds both files, VPS updater reinstalled (Claude, 2026-11-02).
 - [x] **1.33** — Lab in the shell: full-screen capture, press, reload, console forwarding. **[~] Physical ETAP 23 capture pending (Claude).**
 - [x] **1.34** — tp-lab command-line lab and ready scenarios with a Turkish report.
@@ -173,6 +173,8 @@
 - ⛔ **Kapı 1** — first school delivery (connection + content sending); the next phase does not start without the user's approval.
 
 ## Kullanıcı kuyruğu (ajan yapamaz; ajan hazırlar ve hatırlatır)
+
+- [~] **1.32 physical ETAP lab** — After the board installs the lab-capable release, Claude runs `tp-lab info`, `logs`, `selftest`, `shot`, `live`, `press`, and `reload` against the classroom ETAP 23 board through the signed poll, checks that uploaded full/live JPEGs and results arrive, and records failures. Only a fake shell and server were used by the agent.
 
 - [~] **D90 live release verification** — After this product release, Claude checks that its CI is green; `gh release view -R bingoweb/tahtapilot-releases --json assets` lists only the one Debian package, `manifest.json` and `manifest.json.sig`; the VPS `/healthz` reaches the same version. Not checked live by the agent.
 
@@ -295,6 +297,15 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-11-03 — 1.32 (agent)
+- Change: board lab uses signed `lab=1` poll, signed results and JPEG uploads, IPC shell commands, 3 s live frames, bounded in-memory log ring, and cached build/Office metadata.
+- Red/green: log-ring and lab command tests first failed on missing implementations, then passed; real IPC fake-shell tests cover chunk order/size, signed uploads, timeout, offline shell, live limits, deduplication and unsigned poll rejection.
+- Gate: `go test -race -count=1 ./internal/board/`, Linux `go vet ./...` and full `node scripts/check.mjs` passed (`Hepsi geçti.`, `EXIT:0`) after correcting the first gate's gofmt failure.
+- Self-review / cosmetics: no product display changed; IPC protocol documents optional screen dimensions.
+- Self-review / usability: info, logs, self-test and screen capture return structured lab results without board-side UI or manual steps.
+- Self-review / Turkish: no product text or translated UI changed.
+- Self-review / correctness and security: fixed lab command kinds only, signed requests/responses, 4 MiB/200 KiB capture bounds, 64 KiB IPC frame limit and 64-ID deduplication; real ETAP field check remains Claude-owned.
 
 ### 2026-11-03 — D90 (agent)
 - Change: board release create and upload list only the Debian package, `manifest.json`, and `manifest.json.sig`; the second release-note header line now matches the prescribed Turkish text.

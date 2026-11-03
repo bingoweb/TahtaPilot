@@ -88,3 +88,20 @@ func TestIPCDenyAllClosesConnection(t *testing.T) {
 		t.Fatal("rejected peer must not receive a welcome")
 	}
 }
+
+func TestIPCLabConsoleRateLimit(t *testing.T) {
+	current := time.Unix(1800000000, 0)
+	ring := newLogRing()
+	s := &labService{ring: ring, now: func() time.Time { return current }}
+	for n := 0; n < 30; n++ {
+		s.onShell(Frame{T: "lab-console", Level: "warn", Msg: "message"})
+	}
+	if count := len(ring.latest(100)); count != 20 {
+		t.Fatalf("expected 20 shell messages per second, got %d", count)
+	}
+	current = current.Add(time.Second)
+	s.onShell(Frame{T: "lab-console", Level: "error", Msg: "later"})
+	if count := len(ring.latest(100)); count != 21 {
+		t.Fatalf("new second was not accepted: %d", count)
+	}
+}

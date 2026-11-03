@@ -125,8 +125,9 @@ func (c *selftestCoordinator) run(ctx context.Context, log *slog.Logger) {
 
 // Daemon ties the board components together.
 type Daemon struct {
-	Cfg config.Board
-	Log *slog.Logger
+	Cfg  config.Board
+	Log  *slog.Logger
+	Ring *LogRing
 }
 
 // Run blocks until ctx is cancelled.
@@ -158,6 +159,14 @@ func (d *Daemon) Run(parent context.Context) (runErr error) {
 	var reportCarrier *LongPoll
 	var serverOnce, shellOnce sync.Once
 	stageResponses := make(chan Frame, 1)
+	ring := d.Ring
+	if ring == nil {
+		ring = NewLogRing()
+	}
+	lab := &labService{
+		ctx: ctx, ring: ring, use: use, start: time.Now(),
+		buildPath: selftestBuildPath,
+	}
 
 	policy := PeerPolicy(ActiveSessionPolicy{}.Check)
 	if d.Cfg.Dev {
@@ -183,7 +192,10 @@ func (d *Daemon) Run(parent context.Context) (runErr error) {
 				shellOnce.Do(func() { close(shellReady) })
 			}
 		},
+		OnLabHello: lab.onHello,
+		OnLabFrame: lab.onShell,
 	}
+	lab.ipc = ipc
 	l.shell = ipc
 	ipcDone := make(chan error, 1)
 	go func() {
@@ -233,6 +245,8 @@ func (d *Daemon) Run(parent context.Context) (runErr error) {
 		sleep: linkSleep,
 	}
 	selftests := newSelftestCoordinator(d.Cfg.StateDir, tester)
+	lab.runSelftest = func() { selftests.request(time.Now().UnixMilli()) }
+	go lab.runLive(ctx)
 	go selftests.run(ctx, d.Log)
 	// Listening is independent of network availability, including a blocked
 	// activation code. Sahne receives an unregistered welcome until enrollment.
@@ -262,7 +276,9 @@ func (d *Daemon) Run(parent context.Context) (runErr error) {
 		Signal:        newUpdateSignalWriter(updateSignalPath(d.Cfg.StateDir, d.Cfg.Dev), d.Log),
 		OnClock:       func(o time.Duration) { ipc.SetClockOffset(o.Milliseconds()) },
 		OnSelftest:    selftests.request,
+		OnLab:         lab.accept,
 		OnPollSuccess: func() { serverOnce.Do(func() { close(serverReady) }) }}
+	lab.carrier = carrier
 	l.materials = &materialQueue{
 		vault:     filepath.Join(d.Cfg.StateDir, "vault"),
 		transport: carrier, shell: ipc, log: d.Log, sleep: linkSleep,

@@ -19,7 +19,8 @@ func main() {
 		fmt.Printf("%s (%s)\n", version.Version, version.Codename(version.Version))
 		return
 	}
-	log := slog.New(slog.NewJSONHandler(os.Stdout, nil))
+	ring := board.NewLogRing()
+	log := slog.New(board.NewLogRingHandler(slog.NewJSONHandler(os.Stdout, nil), ring))
 	cfg, err := config.LoadBoard(nil)
 	if err != nil {
 		log.Error("config", "err", err)
@@ -30,7 +31,7 @@ func main() {
 	defer stop()
 
 	log.Info("tahtapilotd starting", "version", version.Version, "codename", version.Codename(version.Version), "endpoints", len(cfg.ServerURLs))
-	d := &board.Daemon{Cfg: cfg, Log: log}
+	d := &board.Daemon{Cfg: cfg, Log: log, Ring: ring}
 	if err := d.Run(ctx); err != nil {
 		log.Error("daemon stopped", "err", err)
 		os.Exit(1)
