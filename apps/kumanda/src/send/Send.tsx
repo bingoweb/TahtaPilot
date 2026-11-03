@@ -247,8 +247,12 @@ export function SendPanel({ link, state, status, send, onSent, activeMaterialId,
     setProgress(0)
     const queue = new BatchQueue(files)
     try {
+      if (limitTimer.current !== null) {
+        clearTimeout(limitTimer.current)
+        limitTimer.current = null
+      }
+      setBatchLimit(false)
       if (files.length > BATCH_MAX_FILES) {
-        if (limitTimer.current !== null) clearTimeout(limitTimer.current)
         setBatchLimit(true)
         limitTimer.current = setTimeout(() => {
           limitTimer.current = null
@@ -324,11 +328,6 @@ export function SendPanel({ link, state, status, send, onSent, activeMaterialId,
     } finally {
       batchProcessing.current = false
       working.current = false
-      if (limitTimer.current !== null) {
-        clearTimeout(limitTimer.current)
-        limitTimer.current = null
-      }
-      setBatchLimit(false)
       releaseAwake()
     }
   }

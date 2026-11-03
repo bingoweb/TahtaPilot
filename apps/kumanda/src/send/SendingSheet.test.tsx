@@ -108,6 +108,68 @@ describe('sending notebook sheet', () => {
     expect(status()).toContain(strings.send.preparing)
   })
 
+  function stubFastBatch() {
+    fileActions.prepareFile.mockImplementation(async () => ({
+      ext: 'png', media: 'image', blob: new Blob(['x']), size: 1, sha256: 'a'.repeat(64),
+    }))
+    fileActions.uploadFile.mockImplementation(async () => ({ materialId: 'M'.repeat(22) }))
+  }
+
+  function selectFiles(count: number, next = props) {
+    const input = elements(panel(next)).find((element) => element.type === 'input' && element.props.multiple)
+    const choose = input?.props.onChange as ((event: {
+      currentTarget: { files: File[]; value: string }
+    }) => void) | undefined
+    expect(choose).toBeTypeOf('function')
+    choose?.({ currentTarget: {
+      files: Array.from({ length: count }, (_, index) =>
+        new File(['x'], `photo-${index}.png`, { type: 'image/png' })),
+      value: 'selected',
+    } })
+  }
+
+  function statusText(next = props) {
+    return JSON.stringify(elements(panel(next)).find((element) =>
+      element.type === 'div' && element.props.role === 'status')?.props.children ?? '')
+  }
+
+  it('the ten-file notice outlives a fast batch', async () => {
+    vi.useFakeTimers()
+    stubFastBatch()
+    let resolveFinished: () => void = () => {}
+    const finished = new Promise<void>((resolve) => { resolveFinished = resolve })
+    const fast = { ...props, onLatestBatch: vi.fn((items: unknown[]) => {
+      if (items.length === 10) resolveFinished()
+    }) }
+
+    selectFiles(11, fast)
+    await finished
+    expect(fileActions.prepareFile).toHaveBeenCalledTimes(10)
+    expect(fileActions.uploadFile).toHaveBeenCalledTimes(10)
+    expect(statusText(fast)).toContain(strings.send.batchLimit)
+    vi.advanceTimersByTime(4000)
+    expect(statusText(fast)).not.toContain(strings.send.batchLimit)
+  })
+
+  it('a new batch does not show the previous notice', async () => {
+    vi.useFakeTimers()
+    stubFastBatch()
+    let resolveFinished: (count: number) => void = () => {}
+    let finished = new Promise<number>((resolve) => { resolveFinished = resolve })
+    const fast = { ...props, onLatestBatch: vi.fn((items: unknown[]) => {
+      if (items.length > 0) resolveFinished(items.length)
+    }) }
+
+    selectFiles(11, fast)
+    expect(await finished).toBe(10)
+    expect(statusText(fast)).toContain(strings.send.batchLimit)
+    finished = new Promise<number>((resolve) => { resolveFinished = resolve })
+    selectFiles(2, fast)
+    expect(statusText(fast)).not.toContain(strings.send.batchLimit)
+    expect(await finished).toBe(2)
+    expect(statusText(fast)).not.toContain(strings.send.batchLimit)
+  })
+
   it('shown while sending', () => {
     panel()
     hooks.values[4] = 'uploading'

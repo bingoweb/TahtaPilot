@@ -1,31 +1,19 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-11-03T16:51:46Z",
-  "scope": "D100: blob URL media playback, React effect cleanup, Tauri CSP/Debian dependencies, and Vitest mocks",
+  "verifiedAtUtc": "2026-11-03T17:39:31Z",
+  "scope": "D101: 4000 ms batch-limit notice timer, stale-timer cancellation, and Vitest fake-timer regression tests",
   "libraries": [
     {
       "libraryId": "/mdn/content",
-      "verified": "2026-11-03 D100: Response.blob() returns a Blob, URL.createObjectURL creates a blob URL, and URL.revokeObjectURL releases it (query: \"URL.createObjectURL(blob) returns blob URL, URL.revokeObjectURL(blob URL) releases object URL; fetch response.blob and AbortController signal\")."
-    },
-    {
-      "libraryId": "/reactjs/react.dev",
-      "verified": "2026-11-03 D100: useEffect cleanup can cancel a fetch and ignore outdated responses after dependency changes (query: \"useEffect cleanup AbortController async media loading setState release Blob URL React 19\")."
-    },
-    {
-      "libraryId": "/tauri-apps/tauri-docs",
-      "verified": "2026-11-03 D100: CSP directives grant blob: sources explicitly and bundle.linux.deb config lists Debian system dependencies (query: \"Tauri v2 tauri.conf.json bundle.linux.deb.depends Debian dependencies and app.security.csp media-src directive\")."
+      "verified": "2026-11-03 D101: setTimeout returns a timer ID and clearTimeout cancels the previously scheduled callback (query: \"Window setTimeout(callback, 4000) returns timeout ID and clearTimeout(timeoutID) cancels a timer; schedule asynchronous callback after delay and cancel previous timer before starting new batch\")."
     },
     {
       "libraryId": "/vitest-dev/vitest/v4.1.6",
-      "verified": "2026-11-03 D100: vi.stubGlobal mocks fetch and vi.unstubAllGlobals restores globals; vi.restoreAllMocks restores spies (query: \"Vitest 4.1 vi.stubGlobal('fetch') and vi.spyOn(URL,'createObjectURL') mocking globals and restoring with vi.unstubAllGlobals vi.restoreAllMocks\")."
+      "verified": "2026-11-03 D101: vi.useFakeTimers and vi.advanceTimersByTime(4000) advance a timer without waiting in real time, vi.useRealTimers restores it (query: \"Vitest 4.1.6 vi.useFakeTimers advanceTimersByTime(4000) with async promises and vi.advanceTimersByTimeAsync behavior, vi.useRealTimers cleanup in beforeEach afterEach when testing setTimeout\")."
     }
   ],
   "vendorSources": [
-    "2026-11-03 D100: MDN blob URL creation https://developer.mozilla.org/en-US/docs/Web/API/URL/createObjectURL_static",
-    "2026-11-03 D100: MDN blob URL cleanup https://developer.mozilla.org/en-US/docs/Web/API/URL/revokeObjectURL_static",
-    "2026-11-03 D100: React 19.3 useEffect cleanup https://react.dev/reference/react/useEffect",
-    "2026-11-03 D100: Tauri v2 content security policy https://v2.tauri.app/security/csp/",
-    "2026-11-03 D100: Tauri v2 Debian dependencies https://v2.tauri.app/distribute/debian/",
-    "2026-11-03 D100: Vitest vi mocking API https://vitest.dev/api/vi.html"
+    "2026-11-03 D101: MDN Window.clearTimeout() https://developer.mozilla.org/en-US/docs/Web/API/Window/clearTimeout",
+    "2026-11-03 D101: Official Vitest vi timer API https://vitest.dev/api/vi.html"
   ]
 }
