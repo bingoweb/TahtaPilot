@@ -2827,6 +2827,41 @@ These rules apply to every card and are not repeated in the cards; if a card's o
 - **Acceptance:** `mediaUrl.test.ts` (stub `fetch`, `URL.createObjectURL`, `URL.revokeObjectURL` with `vi.stubGlobal`/`vi.spyOn`): `fetches the file and returns a blob URL` (fetch called with the path and the signal; the URL is the stub's; `release()` revokes exactly that URL once) and `rejects a failed response without creating a URL` (`ok: false` → rejects, `createObjectURL` not called). `selfTestProbe.test.ts`: every existing call passes a fake loader `async (path) => ({ url: \`blob:${path}\`, release })`; new `plays media from the loader URL and releases it` (each media element's `src` is `blob:<entry path>`, `release` called once per media) and `a failing loader fails that media without creating an element` (loader rejects → `video: false, audio: false`, the media factory is not called). Shell tests, typecheck, full gate `Hepsi geçti.`; CI's package smoke passes. `[~] Physical board pending (Claude, lab):` the classroom board's next self-test shows `media=passed` and `stage=passed [pdf 2 pages, video ok, audio ok]`, and a video sent from the phone plays.
 - **Evidence:** Media URL and self-test regression tests failed before implementation, then passed (8/8); shell tests 56/56 and typecheck passed. Full gate succeeded with `Hepsi geçti.` and `EXIT:0`. CI package smoke and physical ETAP playback/self-tests remain pending for Claude.
 
+### Audit 2026-11-03-15 — D101: the ten-file notice stays four seconds even when the batch is faster
+- **Why:** 2.9 decision 1 (and D99) say the line `send.batchLimit` stays on the status line for 4 s. D99 also clears it in the `finally` of `chooseMany`, so when the batch ends sooner (small photos on good mobile data) the notice vanishes at once and the teacher never learns that only the first 10 of 11 files went. Claude reproduced it in the phone demo at 320 px: 11 photos, the batch finished in under 0.5 s and the notice was never visible. **Decision (user, 2026-11-03):** the notice always stays its full 4 s; no new text.
+- **Read:** `apps/kumanda/src/send/Send.tsx` (`chooseMany`, its `finally`, the unmount effect that already clears `limitTimer`), `apps/kumanda/src/send/SendingSheet.test.tsx` (the D99 test `more than ten files start preparing at once`).
+- **Files (only these):** `apps/kumanda/src/send/Send.tsx`, `apps/kumanda/src/send/SendingSheet.test.tsx`.
+- **Technique — apply literally:**
+  1. In `chooseMany`, replace
+     ```ts
+           if (files.length > BATCH_MAX_FILES) {
+             if (limitTimer.current !== null) clearTimeout(limitTimer.current)
+             setBatchLimit(true)
+     ```
+     with
+     ```ts
+           if (limitTimer.current !== null) {
+             clearTimeout(limitTimer.current)
+             limitTimer.current = null
+           }
+           setBatchLimit(false)
+           if (files.length > BATCH_MAX_FILES) {
+             setBatchLimit(true)
+     ```
+     (a new batch never shows the previous batch's notice).
+  2. In the `finally` of `chooseMany`, delete exactly these lines and nothing else:
+     ```ts
+           if (limitTimer.current !== null) {
+             clearTimeout(limitTimer.current)
+             limitTimer.current = null
+           }
+           setBatchLimit(false)
+     ```
+     The timer clears itself after 4 s; the existing unmount effect (`if (limitTimer.current !== null) clearTimeout(limitTimer.current)`) still clears it when the panel goes away.
+- **Don't:** change the 4000 ms, the strings, the status priority, `batch.ts` or the unmount effect.
+- **Release note (Turkish, copy literally into the commit, AGENTS.md §8):** `Sürüm notu: 10'dan fazla dosya seçtiğinde «ilk 10 dosya gönderiliyor» uyarısı artık hep görünüyor.`
+- **Acceptance:** `SendingSheet.test.tsx`, same harness and fake timers as the D99 test: `the ten-file notice outlives a fast batch` (11 files whose stubbed `prepareFile`/`uploadFile` resolve at once; after the batch promise settles and before any timer advance the status text is still `send.batchLimit`; after `advanceTimersByTime(4000)` it is not) and `a new batch does not show the previous notice` (11 files, let the batch settle, then 2 files before advancing timers: the status text is not `send.batchLimit`). Both red before the change. Phone tests, typecheck, phone production build, full gate `Hepsi geçti.`. `[~] visual check pending (Claude)` joins the existing 2.9 line.
+
 ### Release 2026-11-01 — D88: every release page names the one file to install on the board
 - **Why:** The user (2026-11-01, before the first classroom installation on 2 Nov): "release'de birden çok deb gördüm, neyi kuracağım, neyi nereye kuracağım hiç belli değil … hepsi bir arada tek bir deb". The board package is already all-in-one (shell, daemon, updater, system-update units, self-test files; dependencies from the Pardus repositories). What confuses is the release page: it also lists the VPS server binary, the web bundle and the two signature files, and nothing says which one goes on the board. **Decision (user, 2026-11-01):** today only make the page unmistakable and keep the update pipeline untouched; the server files move to their own repository after the field test (D89/D90); the file name stays `tahtapilot_<version>_amd64.deb`; old releases except the newest five were deleted by Claude.
 - **Read:** `.github/workflows/ci.yml` steps "Write release notes" and "Publish signed release", `cmd/tp-release/page.go` (`renderReleasePage`, `pageHistory`), `cmd/tp-release/page_test.go` (`TestPageLatest`, `TestPageHistoryFromReleases`), `docs/release-page/README.md` (`## Kurulum`, already rewritten by Claude).

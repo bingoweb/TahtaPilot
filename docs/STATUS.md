@@ -128,6 +128,7 @@
 - [x] **D50** — Server online threshold follows `TP_POLL_HOLD + 40 s` (minimum 60 s), as decided in P-23. Four red/green boundary assertions, server Go race and full gate passed.
 - [x] **D73v** — (Claude) ruler kept inside the viewfinder, one `m:ss` time format on the phone, timer tiles say "Tahtada geri sayım"; checked at 390 px.
 - [x] **2.5** — Phone Send: file/photo pickers, signed metadata upload ticket and progress, lesson content controls, and session-only last-10 Bag. The web-address button awaits the separate 2.7 LinkSheet card. Red/green tests, phone build and full gate passed. **[~] Visual check pending (Claude).**
+- [ ] **D101** — The ten-file notice stays its full 4 s even when the batch finishes sooner; a new batch never shows the old notice (audit 2026-11-03-15).
 - [C] **2.4v** — Claude: content scene look (2.4 Design line, DESIGN.md §7.8).
 - [x] **2.5v** — (Claude) send tiles, handwritten status, the chosen file as a torn sheet with a type badge, Bag rows fixed (names no longer break letter by letter) and the disabled web-address button hidden; checked at 320/390 px.
 - [x] **D76v** — (Claude) the phone paper has no red margin line any more (user 2026-11-01); content column 20 px on both sides, pairing steps and the scan picture re-laid; checked at 390 px.
@@ -308,6 +309,12 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-11-03 — Audit 15 (Claude)
+- Range audit/2026-11-03-14..f000e3c: 2.9v, D98, D99, D100. Cards applied literally; commits Turkish, one `Card:` each; CI green on all four; release 0.213 published. Full gate re-run by Claude: `Hepsi geçti.`.
+- D98: the "Load test latency" step passed in CI run 41679224767; the gate still runs the race suite once.
+- D100: blob memory is bounded by the 90 MiB spool limit; the audit script's CSP note is a false positive (`asset.localhost`/`blob:` are local). Field part waits: the classroom board is offline on 0.190.
+- D99 defect (phone demo, 320 px, 11 photos): the `finally` clears the ten-file notice when the batch ends before 4 s, so it never showed. User chose "always 4 s" → D101.
 
 ### 2026-11-03 — D100 (agent)
 - Change: video/audio stage and remote stage self-test now use fetched blob URLs and release them on cleanup; CSP explicitly permits blob media.
