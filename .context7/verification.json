@@ -1,14 +1,19 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-11-03T05:42:57.730Z",
-  "scope": "1.32: Go slog.Handler concurrent log tee, signed HTTP requests and one-time cached board metadata",
+  "verifiedAtUtc": "2026-11-03T06:07:57.910Z",
+  "scope": "1.14: Go end-to-end tests with coder/websocket phone authentication, httptest proxy, pairing and acknowledgements",
   "libraries": [
     {
       "libraryId": "/websites/pkg_go_dev_go1_25_3",
-      "verified": "2026-11-03 1.32: Context7 Go log/slog Handler docs confirm Enabled, Handle, WithAttrs, WithGroup and that Handle may run concurrently; net/http Response docs confirm request Body must be read and closed (query: Go log/slog Handler Enabled Handle WithAttrs WithGroup interface contracts and slog.Record.Attrs; sync.Once Do caches init including failed attempts, net/http response body handling. Need verify Go standard library APIs for bounded thread safe in-memory logging and single cached metadata read)."
+      "verified": "2026-11-03 1.14: Context7 confirms net/http/httptest.NewServer and crypto/ecdsa and elliptic APIs for isolated HTTP tests and P-256 signature construction; current Go 1.26 API is newer than the indexed 1.25 docs."
+    },
+    {
+      "libraryId": "/coder/websocket/v1.8.12",
+      "verified": "2026-11-03 1.14: Context7 confirms websocket.Dial, wsjson.Read/Write and Conn.CloseNow usage, context lifetime and safe concurrent writes. The repository uses v1.8.15, newer than the indexed v1.8.12."
     }
   ],
   "vendorSources": [
-    "2026-11-03 1.32: official Go slog Handler and HTTP package APIs https://pkg.go.dev/log/slog@go1.25.3 and https://pkg.go.dev/net/http@go1.25.3"
+    "2026-11-03 1.14: official coder/websocket v1.8.15 API https://pkg.go.dev/github.com/coder/websocket@v1.8.15",
+    "2026-11-03 1.14: official Go ECDSA signing reference https://pkg.go.dev/crypto/ecdsa"
   ]
 }

@@ -165,7 +165,7 @@
 - [x] **1.34** — tp-lab command-line lab and ready scenarios with a Turkish report.
 - [x] **1.35** — Lab page at /lab (plain markup). **[~] Visual check pending (Claude).**
 - [C] **1.35v** — (Claude) Look of the lab page.
-- [ ] **1.14** — End-to-end and load test (P-25 decided). Amended 2026-11-01 (P-25): after D76, two runs, healthy p95 < 300 ms, faulty p95 < 2000 ms.
+- [x] **1.14** — End-to-end and load test (P-25 decided). Amended 2026-11-01 (P-25): after D76, two runs, healthy p95 < 300 ms, faulty p95 < 2000 ms.
 - [ ] **2.8** — Sending never asks the teacher to try again: automatic retries, screen kept awake, data question above 50 MiB.
 - [ ] **2.9** — Several files in one go: picker and Android Paylaş take up to 10 files, sent in order, board ends on the first, phone moves between them.
 - [ ] **2.10** — "Kopyaladığını gönder": a copied photo or link is sent with one touch (iPhone path).
@@ -297,6 +297,16 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-11-03 — 1.14 (agent)
+- Change: two 1000-intent end-to-end load runs through the real server, board daemon, signed pairing and WebSocket controller, with a socket-based fake shell, a bounded eight-intent phone window, a 256-entry shell ack ledger and seeded 10% board poll disconnections.
+- Red/green: a missing load runner failed compilation first; the complete test passed after implementation. A race-mode startup 401 was resolved by waiting for the first accepted signed board poll before requesting an invite, without relaxing replay protection.
+- Measurements: the full gate's race run recorded healthy p50 76.28 ms / p95 112.52 ms and faulty p50 67.73 ms / p95 1188.40 ms, each with 1000 unique acknowledgements. The faulty reconnect run remained below the ten-second per-ack limit and the 90-second scenario deadline.
+- Gate: go test -race -count=1 ./internal/e2e/ passed; full node scripts/check.mjs ended with Hepsi geçti. and EXIT:0, including Go race, contract, TypeScript, Vitest and Rust checks.
+- Self-review / cosmetics: no product UI or assets changed; only test helpers and evidence were added.
+- Self-review / usability: automated pairing and reconnect require no teacher setup; all 2000 commands complete without a retry prompt.
+- Self-review / Turkish: no product strings changed.
+- Self-review / correctness and security: P-256 phone challenge and signed board requests stay intact; retries reuse intent IDs; deterministic disruptions exercise long-poll recovery. Physical ETAP 23 execution is not claimed.
 
 ### 2026-11-03 — 1.32 (agent)
 - Change: board lab uses signed `lab=1` poll, signed results and JPEG uploads, IPC shell commands, 3 s live frames, bounded in-memory log ring, and cached build/Office metadata.
