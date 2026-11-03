@@ -2659,6 +2659,92 @@ These rules apply to every card and are not repeated in the cards; if a card's o
 - **Acceptance:** `grep -c '^StartLimitIntervalSec=0$'` gives 1 for each file, in its `[Unit]` section; the Debian package build test of the gate (if run on the card's machine) and full gate `Hepsi geçti.`. Then `[~]` User queue "D97 VPS": Claude reinstalls the VPS unit with the user's go-ahead.
 - **Kanıt:** Red `grep -c` returned 0 in both services; green checks returned 1 each and verified the exact `[Unit]` position. The full gate passed (`Hepsi geçti.`, `EXIT:0`). Windows host: Debian package build not run. VPS unit reinstall and physical board check remain with Claude.
 
+### Audit 2026-11-03-14 — D98: the load test's latency limits never make CI red by chance; CI runs the race suite once
+- **Why:** 1.14's latency limits are asserted inside the gate's `go test -race -count=1 ./...`, where the race detector slows everything and every package runs in parallel on a two-core shared runner. CI run 41588331271 (commit 92e47b3) failed with `healthy p95 401.14 ms` (limit 300) although all 1000 + 1000 acknowledgements arrived; the next three runs passed with the same code. A random red run blocks a release. The same job also runs the whole race suite twice (the gate, then the step "Go race tests"), which costs several minutes of the private repository's Actions minutes on every push (user rule 2026-11-02).
+- **Read:** `internal/e2e/load_test.go` (end of `TestEndToEndThousandIntents`), `.github/workflows/ci.yml` (job `gate`, step "Go race tests").
+- **Files (only these):** `internal/e2e/load_test.go`, `internal/e2e/race_on_test.go` (new), `internal/e2e/race_off_test.go` (new), `.github/workflows/ci.yml` (that one step only).
+- **Technique — apply literally:**
+  1. `internal/e2e/race_on_test.go`:
+     ```go
+     //go:build race
+
+     package e2e
+
+     // raceEnabled is true when the test binary is built with -race.
+     const raceEnabled = true
+     ```
+  2. `internal/e2e/race_off_test.go`: the same file with `//go:build !race` and `const raceEnabled = false`.
+  3. `load_test.go`: replace the block
+     ```go
+     	if healthy.P95Ms >= 300 || faulty.P95Ms >= 2000 || faultyMax >= 10*time.Second {
+     		t.Fatalf("latency limits: healthy p95 %.2f ms, faulty p95 %.2f ms, faulty max %s", healthy.P95Ms, faulty.P95Ms, faultyMax)
+     	}
+     ```
+     with
+     ```go
+     	if raceEnabled {
+     		t.Logf("latency limits are checked without -race (CI step \"Load test latency\")")
+     	} else if healthy.P95Ms >= 300 || faulty.P95Ms >= 2000 || faultyMax >= 10*time.Second {
+     		t.Fatalf("latency limits: healthy p95 %.2f ms, faulty p95 %.2f ms, faulty max %s", healthy.P95Ms, faulty.P95Ms, faultyMax)
+     	}
+     ```
+     Every other assertion of the test (ack counts, `assertSeen`, pending intents, unique acks, HTTPS invite) stays as it is, with and without `-race`.
+  4. `ci.yml`, job `gate`: replace the step
+     ```yaml
+           - name: Go race tests
+             run: go test -race -count=1 ./...
+     ```
+     with
+     ```yaml
+           - name: Load test latency
+             run: go test -count=1 -run '^TestEndToEndThousandIntents$' ./internal/e2e/
+     ```
+     The gate step before it already runs `go test -race -count=1 ./...`.
+- **Don't:** change the limits (300 ms, 2000 ms, 10 s), the counts, the 10 % disruption or the seeds; add `t.Skip`; touch `scripts/check.mjs` (protected, AGENTS.md §6.15) or any other CI step.
+- **Release note:** none. Test and CI only, so no release (D64).
+- **Acceptance:** `go test -race -count=1 ./internal/e2e/` passes and prints the new log line; `go test -count=1 -run '^TestEndToEndThousandIntents$' ./internal/e2e/` passes and enforces the limits (quote its healthy/faulty lines in the log); Linux vet; full gate `Hepsi geçti.`. CI of the pushed commit green; quote the healthy/faulty lines of its "Load test latency" step in the log.
+
+### Audit 2026-11-03-14 — D99: more than ten files start sending at once
+- **Why:** 2.9 decision 1 says the limit line "En fazla 10 dosya birlikte gönderilebilir; ilk 10 dosya gönderiliyor." stays on the status line for 4 s before the batch line takes over. `chooseMany` in `Send.tsx` instead **awaits** a 4 s timer before it prepares anything, so a teacher who picks 11 photos waits 4 s with nothing happening. The status line already gives `batchLimit` priority over every other text, so the batch can run underneath it.
+- **Read:** `apps/kumanda/src/send/Send.tsx` (`chooseMany`, `limitTimer`, `statusText`), `apps/kumanda/src/send/SendingSheet.test.tsx` (its hook harness and fake timers).
+- **Files (only these):** `apps/kumanda/src/send/Send.tsx`, `apps/kumanda/src/send/SendingSheet.test.tsx`.
+- **Technique — apply literally:**
+  1. In `chooseMany`, replace
+     ```ts
+           if (files.length > BATCH_MAX_FILES) {
+             setBatchLimit(true)
+             await new Promise<void>((resolve) => {
+               limitTimer.current = setTimeout(() => {
+                 limitTimer.current = null
+                 resolve()
+               }, 4000)
+             })
+             setBatchLimit(false)
+           }
+     ```
+     with
+     ```ts
+           if (files.length > BATCH_MAX_FILES) {
+             if (limitTimer.current !== null) clearTimeout(limitTimer.current)
+             setBatchLimit(true)
+             limitTimer.current = setTimeout(() => {
+               limitTimer.current = null
+               setBatchLimit(false)
+             }, 4000)
+           }
+     ```
+  2. In the `finally` of `chooseMany`, directly before the existing `setBatchLimit(false)`, add
+     ```ts
+           if (limitTimer.current !== null) {
+             clearTimeout(limitTimer.current)
+             limitTimer.current = null
+           }
+     ```
+  Nothing else changes (strings, order, data question, statuses).
+- **Don't:** change `batch.ts`, the strings, the 10-file limit or the status priority.
+- **Release note (Turkish, copy literally into the commit, AGENTS.md §8):** `Sürüm notu: 10'dan fazla dosya seçtiğinde gönderim beklemeden başlıyor.`
+- **Acceptance:** `SendingSheet.test.tsx`, with the file's existing hook harness, fake timers and stubbed `prepareFile`/`uploadFile`: `more than ten files start preparing at once` (choose 11 files through the "Dosya gönder" input; before any timer advance the first file is being prepared and the status text is `send.batchLimit`; after `advanceTimersByTime(4000)` the status text is no longer `send.batchLimit`). Phone tests, typecheck, phone production build, full gate `Hepsi geçti.`. `[~] visual check pending (Claude)` joins the existing 2.9 line.
+
 ### Release 2026-11-01 — D88: every release page names the one file to install on the board
 - **Why:** The user (2026-11-01, before the first classroom installation on 2 Nov): "release'de birden çok deb gördüm, neyi kuracağım, neyi nereye kuracağım hiç belli değil … hepsi bir arada tek bir deb". The board package is already all-in-one (shell, daemon, updater, system-update units, self-test files; dependencies from the Pardus repositories). What confuses is the release page: it also lists the VPS server binary, the web bundle and the two signature files, and nothing says which one goes on the board. **Decision (user, 2026-11-01):** today only make the page unmistakable and keep the update pipeline untouched; the server files move to their own repository after the field test (D89/D90); the file name stays `tahtapilot_<version>_amd64.deb`; old releases except the newest five were deleted by Claude.
 - **Read:** `.github/workflows/ci.yml` steps "Write release notes" and "Publish signed release", `cmd/tp-release/page.go` (`renderReleasePage`, `pageHistory`), `cmd/tp-release/page_test.go` (`TestPageLatest`, `TestPageHistoryFromReleases`), `docs/release-page/README.md` (`## Kurulum`, already rewritten by Claude).

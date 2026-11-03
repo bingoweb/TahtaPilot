@@ -169,6 +169,8 @@
 - [x] **2.8** — Sending never asks the teacher to try again: automatic retries, screen kept awake, data question above 50 MiB. **[~] Visual review pending (Claude).**
 - [x] **2.9** — Several files in one go: picker and Android Paylaş take up to 10 files, sent in order, board ends on the first, phone moves between them. **[~] Visual and physical field review pending (Claude).**
 - [x] **2.10** — "Kopyaladığını gönder": a copied photo or link is sent with one touch (iPhone path). **[~] Visual and physical field review pending (Claude).**
+- [ ] **D98** — The load test's latency limits run without `-race` in their own CI step; the duplicate race step goes (CI run 41588331271 was red by chance: healthy p95 401 ms on the shared runner).
+- [ ] **D99** — More than ten files start sending at once; the limit line shows for 4 s on top (today the phone waits 4 s first).
 - [C] **2.9v** — (Claude) Look of batch, retry and paste.
 - ⛔ **Kapı 1** — first school delivery (connection + content sending); the next phase does not start without the user's approval.
 
@@ -182,7 +184,7 @@
 
 - [~] **1.32 physical ETAP lab** — After the board installs the lab-capable release, Claude runs `tp-lab info`, `logs`, `selftest`, `shot`, `live`, `press`, and `reload` against the classroom ETAP 23 board through the signed poll, checks that uploaded full/live JPEGs and results arrive, and records failures. Only a fake shell and server were used by the agent.
 
-- [~] **D90 live release verification** — After this product release, Claude checks that its CI is green; `gh release view -R bingoweb/tahtapilot-releases --json assets` lists only the one Debian package, `manifest.json` and `manifest.json.sig`; the VPS `/healthz` reaches the same version. Not checked live by the agent.
+- [x] **D90 live release verification** — Done 2026-11-03: CI green; v0.210 holds only `tahtapilot_0.210_amd64.deb`, `manifest.json`, `manifest.json.sig`; bingoweb/tahtapilot-sunucu has the server files of the newest five versions; VPS `/healthz` 0.210. Original: After this product release, Claude checks that its CI is green; `gh release view -R bingoweb/tahtapilot-releases --json assets` lists only the one Debian package, `manifest.json` and `manifest.json.sig`; the VPS `/healthz` reaches the same version. Not checked live by the agent.
 
 - [~] **D96 physical ETAP self-test** — After the release, Claude reads the classroom board's next remote media self-test through the lab and confirms the detailed GStreamer cause. The agent did not run the physical ETAP 23 board.
 
@@ -201,7 +203,7 @@
 
 - [x] **D89 setup** — Done 2026-11-02 with the user's go-ahead: Claude created the public repository bingoweb/tahtapilot-sunucu with a one-line Turkish README (commit 1546c36). TP_RELEASES_TOKEN is still the user's classic token with `repo` scope (secret unchanged since 2026-10-30), which already writes to every bingoweb repository; if it is ever replaced by a fine-grained token, that token must include tahtapilot-sunucu (Contents: write). D89 is now `[ ]`. Original: After the 2 Nov field test, with the user's go-ahead for that action: Claude creates the public repository bingoweb/tahtapilot-sunucu (one-line Turkish README), and the user (or Claude in the browser with the go-ahead) gives the TP_RELEASES_TOKEN token write access to it. Then D89 becomes `[ ]`.
 - [x] **D89 VPS** — Done 2026-11-02 with the user's go-ahead: updater built from 5f7422e (sha256 76cb4497…), installed (old binary kept as .bak-d89), one round complete, `/healthz` 0.175; the failed `.path` unit was reset and started (cause → D97). Original: After D89's release: with the user's go-ahead, Claude rebuilds tahtapilot-server-update from that commit, reinstalls it on the VPS as in infra/vps/README.md, runs one round and checks /healthz. Then D90 becomes `[ ]`.
-- [~] **D97 VPS** — After D97's commit: with the user's go-ahead, Claude copies `infra/vps/tahtapilot-server-update.service` to the VPS, runs `systemctl daemon-reload` and checks that the `.path` unit is active.
+- [x] **D97 VPS** — Done 2026-11-03 with the user's go-ahead: unit copied (backup `.bak-d97`), `daemon-reload`, `StartLimitIntervalUSec=0`, `.path` and server active. Original: After D97's commit: with the user's go-ahead, Claude copies `infra/vps/tahtapilot-server-update.service` to the VPS, runs `systemctl daemon-reload` and checks that the `.path` unit is active.
 
 - [~] **2.8–2.10 field** — On a physical Android phone and an iPhone: send a PDF while switching to WhatsApp and back (it must finish by itself), select 5 photos at once, copy a photo in WhatsApp (iPhone) and a link (both) and use "Kopyaladığını gönder"; confirm everything opens on the physical ETAP 23 board without any setting or question.
 - [~] **1.31 lab token** — Done 2026-11-02 with the user's go-ahead: token created (44 characters, only in %USERPROFILE%\.tahtapilot\lab-token.txt), TP_LAB_TOKEN appended to the VPS server.env (backup server.env.bak-lab), server restarted, `/v1/lab/boards` answers 200 with the token and 401 without. Remaining: after 1.32 ships, Claude runs tp-lab smoke/handle/content on the classroom board. Original: after the first release containing 1.31: Claude creates the lab token (stored only in %USERPROFILE%\.tahtapilot\lab-token.txt) and, with the user's go-ahead for that action, writes TP_LAB_TOKEN into the VPS server environment and restarts the server. After 1.33 ships, Claude runs tp-lab smoke/handle/content on the classroom board and writes the result here.
@@ -303,6 +305,14 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-11-03 — Audit 14 (Claude)
+- Range `audit/2026-11-02-13..6b556ff`: D96, D97, D90, 1.32, 1.14, 2.8, 2.9, 2.10 (ChatGPT). One card per commit, `Card:` lines, Turkish commits, release notes copied, Context7 evidence real. `audit.mjs` clean; Claude's full gate `Hepsi geçti.`.
+- CI: 1.14's run 41588331271 red by chance (healthy p95 401 ms > 300 ms under `-race` on the shared runner; 1000/1000 acks); the agent went on without a follow-up. Later runs green → D98 (limits checked without race, duplicate race step removed, saves Actions minutes).
+- Code read: lab service (fixed kinds, signed POSTs, size limits, dedup), retry/wake lock, batch, clipboard: correct to the cards. One defect: more than ten files wait 4 s before sending → D99.
+- Live: releases v0.177–v0.210 in both repositories (five each), board release 3 files, VPS 0.210 (D90 done). D97 VPS unit installed with the user's go-ahead. Classroom board 063a03a2 offline at 0.190 → lab field checks (1.32, 1.33, D94, D96) wait for it.
+- Phone at 390/320 px (demo): no horizontal overflow; "Kopyaladığını gönder" sits alone in the second row with the same icon as "Dosya gönder", and PasteSheet has no sheet surface → Claude's `[C] 2.9v`. Retry and batch lines are not reachable in demo; checked in 2.9v.
+- Queue: D98 → D99; Claude: `[C] 2.9v`, `[C] 1.35v`, `[C] 2.4v`.
 
 ### 2026-11-03 — 2.10 (agent)
 - Change: added user-tap clipboard reading for up to ten images or the first HTTP link; missing or blocked clipboard access opens a focused PasteSheet for native paste, while empty content shows a four-second status.
