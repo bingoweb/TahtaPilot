@@ -377,7 +377,9 @@ func TestEndToEndThousandIntents(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "latency.json"), append(raw, '\n'), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if healthy.P95Ms >= 300 || faulty.P95Ms >= 2000 || faultyMax >= 10*time.Second {
+	if raceEnabled {
+		t.Logf("latency limits are checked without -race (CI step \"Load test latency\")")
+	} else if healthy.P95Ms >= 300 || faulty.P95Ms >= 2000 || faultyMax >= 10*time.Second {
 		t.Fatalf("latency limits: healthy p95 %.2f ms, faulty p95 %.2f ms, faulty max %s", healthy.P95Ms, faulty.P95Ms, faultyMax)
 	}
 	if len(phone.pending) != 0 {

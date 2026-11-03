@@ -1,20 +1,15 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-11-03T12:30:00Z",
-  "scope": "2.10: Clipboard.read, ClipboardItem.getType and ClipboardEvent paste data for phone copying",
+  "verifiedAtUtc": "2026-11-03T12:35:00Z",
+  "scope": "D98: Go race build constraints and the race-tagged test binary",
   "libraries": [
     {
-      "libraryId": "/mdn/content",
-      "verified": "2026-11-03 2.10: Clipboard.read returns ClipboardItem values with types and getType returning image or text Blobs; denied reads reject with NotAllowedError (query: Clipboard API: navigator.clipboard.read(), ClipboardItem.types and getType('image/png' or 'text/plain'), readText() fallback; security exceptions NotAllowedError in browsers.)."
-    },
-    {
-      "libraryId": "/mdn/content",
-      "verified": "2026-11-03 2.10: A paste event exposes clipboardData for files and getData('text/plain') on a contenteditable field (query: ClipboardEvent clipboardData.files and clipboardData.getData('text/plain') in paste event for contenteditable elements.)."
+      "libraryId": "/golang/go",
+      "verified": "2026-11-03 D98: Context7 Go sources document //go:build conditions and show a race-tagged test included by go test -race. Checked Go buildconstraint help and Go test_race_tag script."
     }
   ],
   "vendorSources": [
-    "2026-11-03 2.10: MDN Clipboard.read reference https://developer.mozilla.org/en-US/docs/Web/API/Clipboard/read",
-    "2026-11-03 2.10: MDN ClipboardItem.getType reference https://developer.mozilla.org/en-US/docs/Web/API/ClipboardItem/getType",
-    "2026-11-03 2.10: MDN Element paste event reference https://developer.mozilla.org/en-US/docs/Web/API/Element/paste_event"
+    "2026-11-03 D98: Official Go build constraint help https://github.com/golang/go/blob/master/src/cmd/go/internal/help/helpdoc.go",
+    "2026-11-03 D98: Official Go race-tag test https://github.com/golang/go/blob/master/src/cmd/go/testdata/script/test_race_tag.txt"
   ]
 }

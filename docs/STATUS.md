@@ -169,7 +169,7 @@
 - [x] **2.8** — Sending never asks the teacher to try again: automatic retries, screen kept awake, data question above 50 MiB. **[~] Visual review pending (Claude).**
 - [x] **2.9** — Several files in one go: picker and Android Paylaş take up to 10 files, sent in order, board ends on the first, phone moves between them. **[~] Visual and physical field review pending (Claude).**
 - [x] **2.10** — "Kopyaladığını gönder": a copied photo or link is sent with one touch (iPhone path). **[~] Visual and physical field review pending (Claude).**
-- [ ] **D98** — The load test's latency limits run without `-race` in their own CI step; the duplicate race step goes (CI run 41588331271 was red by chance: healthy p95 401 ms on the shared runner).
+- [x] **D98** — The load test's latency limits run without `-race` in their own CI step; the duplicate race step goes (CI run 41588331271 was red by chance: healthy p95 401 ms on the shared runner).
 - [ ] **D99** — More than ten files start sending at once; the limit line shows for 4 s on top (today the phone waits 4 s first).
 - [x] **2.9v** — (Claude) Look of batch, retry and paste (2026-11-03, DESIGN §7.3 "as built"). **[~] Retry and real batch states on a physical phone pending (Claude).**
 - ⛔ **Kapı 1** — first school delivery (connection + content sending); the next phase does not start without the user's approval.
@@ -305,6 +305,15 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-11-03 — D98 (agent)
+- Change: Go race and non-race build tags select the latency assertion; race runs retain all other 2,000-ack checks. The duplicate CI race step is replaced by the standalone latency step.
+- Red/green: baseline race test passed but did not print the required conditional log; after the change the complete race e2e suite passed and printed the new log.
+- Local latency: normal run healthy p95=31.61 ms, faulty p95=1161.96 ms, faulty max=3.6578414s; both count=1000. All thresholds are unchanged.
+- Verification: race e2e (3 tests), standalone non-race load, Linux vet, and full gate passed; full gate ended with `Hepsi geçti.` and `EXIT:0`.
+- Scope review: only the four D98 code/CI files changed; no skip, timeout, seed, count, disruption or limit was changed.
+- Git: fetch succeeded and origin status was aligned (ahead=0, behind=0); the explicit pull was blocked twice by OpenAI security checks despite no divergence.
+- Remote CI: verify the pushed commit's Load test latency step and record its healthy/faulty lines in the next Claude audit.
 
 ### 2026-11-03 — 2.9v [C] (Claude)
 - Phone: "Kopyaladığını gönder" is a full-width row instead of a lone tile; PasteSheet is the torn-out sheet with a ruled, dashed writing area and the hint `send.pasteHint`; several shared files lie on a sheet stack with a handwritten "ve k dosya daha"; the batch navigator centres the handwritten position. Checked at 390 and 320 px (no overflow), no new motion. Retry and live batch states need a real phone (field line).

@@ -2703,6 +2703,7 @@ These rules apply to every card and are not repeated in the cards; if a card's o
 - **Don't:** change the limits (300 ms, 2000 ms, 10 s), the counts, the 10 % disruption or the seeds; add `t.Skip`; touch `scripts/check.mjs` (protected, AGENTS.md §6.15) or any other CI step.
 - **Release note:** none. Test and CI only, so no release (D64).
 - **Acceptance:** `go test -race -count=1 ./internal/e2e/` passes and prints the new log line; `go test -count=1 -run '^TestEndToEndThousandIntents$' ./internal/e2e/` passes and enforces the limits (quote its healthy/faulty lines in the log); Linux vet; full gate `Hepsi geçti.`. CI of the pushed commit green; quote the healthy/faulty lines of its "Load test latency" step in the log.
+- **Evidence:** The race e2e suite printed the non-race latency log and passed; the standalone normal load reported healthy p95=31.61 ms, faulty p95=1161.96 ms, faulty max=3.6578414s, both 1000 acks. Linux vet and full gate passed (`Hepsi geçti.`, `EXIT:0`). Pushed CI evidence remains for the next audit.
 
 ### Audit 2026-11-03-14 — D99: more than ten files start sending at once
 - **Why:** 2.9 decision 1 says the limit line "En fazla 10 dosya birlikte gönderilebilir; ilk 10 dosya gönderiliyor." stays on the status line for 4 s before the batch line takes over. `chooseMany` in `Send.tsx` instead **awaits** a 4 s timer before it prepares anything, so a teacher who picks 11 photos waits 4 s with nothing happening. The status line already gives `batchLimit` priority over every other text, so the batch can run underneath it.
