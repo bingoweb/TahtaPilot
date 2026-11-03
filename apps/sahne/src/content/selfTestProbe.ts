@@ -2,11 +2,13 @@ type StageEntry = { path: string; media: string }
 type StageLookup = (materialId: string) => Promise<StageEntry | null>
 type MediaFactory = (kind: 'video' | 'audio') => HTMLMediaElement
 type PdfOpener = (path: string) => Promise<number>
+type MediaLoader = (path: string) => Promise<{ url: string; release: () => void }>
 
 export async function runStageSelfTest(
   lookup: StageLookup,
   makeMedia: MediaFactory,
   openPdf: PdfOpener,
+  loadMedia: MediaLoader,
 ): Promise<{ pdfPages: number; video: boolean; audio: boolean }> {
   const pdf = async (): Promise<number> => {
     try {
@@ -26,10 +28,17 @@ export async function runStageSelfTest(
       return false
     }
     if (!entry || entry.media !== kind) return false
+    let source: { url: string; release: () => void }
+    try {
+      source = await loadMedia(entry.path)
+    } catch {
+      return false
+    }
     let element: HTMLMediaElement
     try {
       element = makeMedia(kind)
     } catch {
+      source.release()
       return false
     }
     return new Promise<boolean>((resolve) => {
@@ -45,6 +54,7 @@ export async function runStageSelfTest(
         element.removeEventListener('error', error)
         element.removeAttribute('src')
         element.load()
+        source.release()
         resolve(ok)
       }
       element.addEventListener('canplay', ready)
@@ -52,7 +62,7 @@ export async function runStageSelfTest(
       try {
         element.muted = true
         element.preload = 'auto'
-        element.src = entry.path
+        element.src = source.url
         element.load()
       } catch {
         finish(false)

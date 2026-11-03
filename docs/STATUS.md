@@ -169,12 +169,15 @@
 - [x] **2.8** — Sending never asks the teacher to try again: automatic retries, screen kept awake, data question above 50 MiB. **[~] Visual review pending (Claude).**
 - [x] **2.9** — Several files in one go: picker and Android Paylaş take up to 10 files, sent in order, board ends on the first, phone moves between them. **[~] Visual and physical field review pending (Claude).**
 - [x] **2.10** — "Kopyaladığını gönder": a copied photo or link is sent with one touch (iPhone path). **[~] Visual and physical field review pending (Claude).**
+- [x] **D100** — Video and audio play on the board from a blob URL (WebKitGTK cannot play the asset: scheme; reproduced in the ETAP image); the package depends on gstreamer1.0-tools for the media self-test (classroom board 0.190: media and stage failed). **[~] CI package smoke, visual review and physical ETAP acceptance pending (Claude).**
 - [x] **D98** — The load test's latency limits run without `-race` in their own CI step; the duplicate race step goes (CI run 41588331271 was red by chance: healthy p95 401 ms on the shared runner).
 - [x] **D99** — More than ten files start sending at once; the limit line shows for 4 s on top (today the phone waits 4 s first). **[~] Visual check pending (Claude).**
 - [x] **2.9v** — (Claude) Look of batch, retry and paste (2026-11-03, DESIGN §7.3 "as built"). **[~] Retry and real batch states on a physical phone pending (Claude).**
 - ⛔ **Kapı 1** — first school delivery (connection + content sending); the next phase does not start without the user's approval.
 
 ## Kullanıcı kuyruğu (ajan yapamaz; ajan hazırlar ve hatırlatır)
+
+- [~] **D100 physical ETAP** — After the release, Claude reads the classroom board's next self-test (expected media=passed, stage=passed [pdf 2 pages, video ok, audio ok]) and checks that a video sent from the phone plays. Board reports 0.180/0.190 already show vault and system passing (D94).
 
 - [~] **2.10 copied content visual and field** — Look approved with 2.9v at 320/390 px (Claude, 2026-11-03); physical devices remain. Original: Claude checks the new quiet button, empty status and focused PasteSheet at 320 and 390 px; on real iPhone and Android devices, copy photos and links from another app and confirm delivery to a physical ETAP 23 board. No physical phone or board was tested by the agent.
 
@@ -305,6 +308,16 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-11-03 — D100 (agent)
+- Change: video/audio stage and remote stage self-test now use fetched blob URLs and release them on cleanup; CSP explicitly permits blob media.
+- Packaging: the Debian dependency and smoke check now include gstreamer1.0-tools and gst-launch-1.0.
+- Red/green: missing module and two self-test regression failures before implementation; targeted media tests green (8/8).
+- Shell: 56/56 tests and typecheck passed; the full gate finished with `Hepsi geçti.` and `EXIT:0`.
+- Self-review — cosmetics: no new loading element or text; the audio icon and image/PDF paths remain as specified.
+- Self-review — usability: media appears after blob loading; play, pause and end controls are unchanged.
+- Self-review — Turkish: no copy or theme strings changed.
+- Self-review — correctness/security: abort and revoke cleanup, unchanged asset scope; CI package smoke, visual review and physical ETAP media/stage checks await Claude.
 
 ### 2026-11-03 — D99 (agent)
 - Change: the batch-limit timer no longer delays processBatch; it hides the four-second notice asynchronously and is cleared in chooseMany's finally block.

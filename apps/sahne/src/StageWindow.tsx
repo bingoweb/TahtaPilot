@@ -18,6 +18,7 @@ import { ContentStage, type VaultEntry } from './content/ContentStage.tsx'
 import { needsInput } from './content/contentModel.ts'
 import { createIntentQueue } from './content/intentQueue.ts'
 import { createPdfBackend } from './content/pdfDoc.ts'
+import { loadMediaUrl } from './content/mediaUrl.ts'
 import { runStageSelfTest } from './content/selfTestProbe.ts'
 import { LinkToast, type LinkNotice } from './linkToast.tsx'
 
@@ -233,6 +234,7 @@ export function StageWindow({ theme }: { theme: ThemePack }) {
               backend.destroy()
             }
           },
+          (path) => loadMediaUrl(path),
         ).then((result) => {
           sendToDaemon(JSON.stringify({ t: 'selftest-stage-result', ...result }))
         }).catch(() => {

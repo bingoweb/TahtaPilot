@@ -44,10 +44,11 @@ test "$(dpkg-query -W -f='${db:Status-Status}' tahta-pilot-sahne 2>/dev/null || 
 test "$(dpkg-query -S /usr/bin/tahtapilot-sahne | cut -d: -f1)" = tahtapilot
 
 test "$(dpkg-query -W -f='${Version}' tahtapilot)" = "$TP_VERSION"
-for tp_dep in libwebkit2gtk-4.1-0 gstreamer1.0-plugins-good gstreamer1.0-libav \
+for tp_dep in libwebkit2gtk-4.1-0 gstreamer1.0-plugins-good gstreamer1.0-libav gstreamer1.0-tools \
   libreoffice-writer libreoffice-impress libreoffice-calc adduser; do
   test "$(dpkg-query -W -f='${Status}' "$tp_dep")" = 'install ok installed'
 done
+command -v gst-launch-1.0 >/dev/null
 
 for tp_exe in tahtapilotd tahtapilot-update tp-netprobe; do
   test -f "/opt/tahtapilot/bin/$tp_exe"

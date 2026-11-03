@@ -5,6 +5,7 @@ import type { BoardState, IntentType } from '@tahtapilot/protocol'
 import { strings } from '@tahtapilot/theme'
 import { clampPan, contentButtons, fitToStage, playFailure } from './contentModel.ts'
 import { createPdfBackend } from './pdfDoc.ts'
+import { loadMediaUrl } from './mediaUrl.ts'
 
 export type VaultEntry = { path: string; media: string }
 type Content = Extract<BoardState['scene'], { kind: 'content' }>
@@ -22,6 +23,9 @@ export function ContentStage({ scene, entry, dispatch }: { scene: Content; entry
   const [bounds, setBounds] = useState({ width: 0, height: 0 })
   const [pan, setPan] = useState({ x: 0, y: 0 })
   const path = entry ? convertFileSrc(entry.path) : null
+  const [media, setMedia] = useState<{ path: string; url: string } | null>(null)
+  // D100: only the blob URL of the current file reaches the media element.
+  const mediaUrl = media && media.path === path ? media.url : null
 
   useEffect(() => {
     setError(!entry || entry.media !== scene.media)
@@ -54,6 +58,31 @@ export function ContentStage({ scene, entry, dispatch }: { scene: Content; entry
   }, [path, scene.materialId, scene.media])
 
   useEffect(() => {
+    if ((scene.media !== 'video' && scene.media !== 'audio') || !path || entry?.media !== scene.media) return
+    const controller = new AbortController()
+    let loaded: { release: () => void } | null = null
+    let cancelled = false
+    void (async () => {
+      try {
+        const source = await loadMediaUrl(path, controller.signal)
+        if (cancelled) {
+          source.release()
+          return
+        }
+        loaded = source
+        setMedia({ path, url: source.url })
+      } catch {
+        if (!cancelled) setError(true)
+      }
+    })()
+    return () => {
+      cancelled = true
+      controller.abort()
+      loaded?.release()
+    }
+  }, [path, scene.materialId, scene.media])
+
+  useEffect(() => {
     if (scene.media !== 'pdf' || !document || !canvas.current || !root.current) return
     let cancelled = false
     const size = root.current.getBoundingClientRect()
@@ -75,7 +104,7 @@ export function ContentStage({ scene, entry, dispatch }: { scene: Content; entry
     })
     else element.pause()
     return () => { live = false }
-  }, [scene.media, scene.playing, path, error])
+  }, [scene.media, scene.playing, path, mediaUrl, error])
 
   useEffect(() => {
     if (!root.current) return
@@ -134,11 +163,11 @@ export function ContentStage({ scene, entry, dispatch }: { scene: Content; entry
             style={{ transform: `translate(${pan.x}px, ${pan.y}px) scale(${scene.zoom})` }}>
             <img src={path} alt="" onLoad={(event) => onImageLoad(event.currentTarget)} onError={() => setError(true)} />
           </div>}
-          {scene.media === 'video' && path && <video ref={video} src={path} playsInline
+          {scene.media === 'video' && mediaUrl && <video ref={video} src={mediaUrl} playsInline
             className="s-content__video" onEnded={() => dispatch('content.pause')} onError={() => setError(true)} />}
           {scene.media === 'audio' && path && <div className="s-content__audio">
             <Icon name="ses" size={160} />
-            <audio ref={audio} src={path} onEnded={() => dispatch('content.pause')} onError={() => setError(true)} />
+            {mediaUrl && <audio ref={audio} src={mediaUrl} onEnded={() => dispatch('content.pause')} onError={() => setError(true)} />}
           </div>}
         </>
       )}

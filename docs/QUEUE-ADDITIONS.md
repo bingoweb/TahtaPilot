@@ -4,12 +4,13 @@
 
 ## Bekleyen
 
+
+## Uygulanan
+
 - **2026-11-03 — D100 (field self-test, user: blob URL, ChatGPT implements).** Insert this line into "Ajan kuyruğu" directly before the `D98` line:
   - `- [ ] **D100** — Video and audio play on the board from a blob URL (WebKitGTK cannot play the asset: scheme; reproduced in the ETAP image); the package depends on gstreamer1.0-tools for the media self-test (classroom board 0.190: media and stage failed).`
   And this line into "Kullanıcı kuyruğu" at the top:
   - `- [~] **D100 physical ETAP** — After the release, Claude reads the classroom board's next self-test (expected media=passed, stage=passed [pdf 2 pages, video ok, audio ok]) and checks that a video sent from the phone plays. Board reports 0.180/0.190 already show vault and system passing (D94).`
-
-## Uygulanan
 
 - **2026-11-01 — D84 (brief order, audit 2026-11-01-06).** Insert this line into "Ajan kuyruğu" directly after the `D83` line and before the `1.31` line:
   - `- [ ] **D84** — Context script prints the card first and omits finished queue lines, so the 60 000-character brief never cuts the card.`
