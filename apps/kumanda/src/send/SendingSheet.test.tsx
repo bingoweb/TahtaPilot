@@ -1,9 +1,21 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { isValidElement, type ReactElement, type ReactNode } from 'react'
 import type { BoardState } from '@tahtapilot/protocol'
+import { strings } from '@tahtapilot/theme'
 import type { BoardLink } from '../link/BoardLink.ts'
 import { SendPanel } from './Send.tsx'
 import { SendingSheet } from './SendingSheet.tsx'
+
+const fileActions = vi.hoisted(() => ({ prepareFile: vi.fn(), uploadFile: vi.fn() }))
+vi.mock('./prepare.ts', async (importOriginal) => ({
+  ...await importOriginal<typeof import('./prepare.ts')>(),
+  prepareFile: fileActions.prepareFile,
+}))
+vi.mock('./upload.ts', async (importOriginal) => ({
+  ...await importOriginal<typeof import('./upload.ts')>(),
+  uploadFile: fileActions.uploadFile,
+}))
+vi.mock('./wakeLock.ts', () => ({ keepAwake: vi.fn(async () => () => {}) }))
 
 const hooks = vi.hoisted(() => ({ values: [] as unknown[], index: 0 }))
 vi.mock('react', async (importOriginal) => {
@@ -62,8 +74,39 @@ function sheet(tree: ReactNode) {
 }
 
 describe('sending notebook sheet', () => {
-  beforeEach(() => { hooks.values = []; hooks.index = 0 })
+  beforeEach(() => {
+    hooks.values = []
+    hooks.index = 0
+    fileActions.prepareFile.mockReset()
+    fileActions.uploadFile.mockReset()
+  })
   afterEach(() => vi.useRealTimers())
+
+  it('more than ten files start preparing at once', () => {
+    vi.useFakeTimers()
+    fileActions.prepareFile.mockImplementation(() => new Promise(() => {}))
+    const input = elements(panel()).find((element) => element.type === 'input' && element.props.multiple)
+    const choose = input?.props.onChange as ((event: {
+      currentTarget: { files: File[]; value: string }
+    }) => void) | undefined
+    expect(choose).toBeTypeOf('function')
+    const target = {
+      files: Array.from({ length: 11 }, (_, index) =>
+        new File(['x'], `photo-${index}.png`, { type: 'image/png' })),
+      value: 'selected',
+    }
+    choose?.({ currentTarget: target })
+    const status = () => JSON.stringify(elements(panel()).find((element) =>
+      element.type === 'div' && element.props.role === 'status')?.props.children ?? '')
+
+    expect(fileActions.prepareFile).toHaveBeenCalledTimes(1)
+    expect(fileActions.prepareFile).toHaveBeenCalledWith(target.files[0])
+    expect(fileActions.uploadFile).not.toHaveBeenCalled()
+    expect(status()).toContain(strings.send.batchLimit)
+    vi.advanceTimersByTime(4000)
+    expect(status()).not.toContain(strings.send.batchLimit)
+    expect(status()).toContain(strings.send.preparing)
+  })
 
   it('shown while sending', () => {
     panel()

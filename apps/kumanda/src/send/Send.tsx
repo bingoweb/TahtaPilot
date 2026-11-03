@@ -248,14 +248,12 @@ export function SendPanel({ link, state, status, send, onSent, activeMaterialId,
     const queue = new BatchQueue(files)
     try {
       if (files.length > BATCH_MAX_FILES) {
+        if (limitTimer.current !== null) clearTimeout(limitTimer.current)
         setBatchLimit(true)
-        await new Promise<void>((resolve) => {
-          limitTimer.current = setTimeout(() => {
-            limitTimer.current = null
-            resolve()
-          }, 4000)
-        })
-        setBatchLimit(false)
+        limitTimer.current = setTimeout(() => {
+          limitTimer.current = null
+          setBatchLimit(false)
+        }, 4000)
       }
       const result = await processBatch(queue, {
         prepare: (file) => prepareFile(file),
@@ -326,6 +324,10 @@ export function SendPanel({ link, state, status, send, onSent, activeMaterialId,
     } finally {
       batchProcessing.current = false
       working.current = false
+      if (limitTimer.current !== null) {
+        clearTimeout(limitTimer.current)
+        limitTimer.current = null
+      }
       setBatchLimit(false)
       releaseAwake()
     }

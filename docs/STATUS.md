@@ -170,7 +170,7 @@
 - [x] **2.9** — Several files in one go: picker and Android Paylaş take up to 10 files, sent in order, board ends on the first, phone moves between them. **[~] Visual and physical field review pending (Claude).**
 - [x] **2.10** — "Kopyaladığını gönder": a copied photo or link is sent with one touch (iPhone path). **[~] Visual and physical field review pending (Claude).**
 - [x] **D98** — The load test's latency limits run without `-race` in their own CI step; the duplicate race step goes (CI run 41588331271 was red by chance: healthy p95 401 ms on the shared runner).
-- [ ] **D99** — More than ten files start sending at once; the limit line shows for 4 s on top (today the phone waits 4 s first).
+- [x] **D99** — More than ten files start sending at once; the limit line shows for 4 s on top (today the phone waits 4 s first). **[~] Visual check pending (Claude).**
 - [x] **2.9v** — (Claude) Look of batch, retry and paste (2026-11-03, DESIGN §7.3 "as built"). **[~] Retry and real batch states on a physical phone pending (Claude).**
 - ⛔ **Kapı 1** — first school delivery (connection + content sending); the next phase does not start without the user's approval.
 
@@ -178,7 +178,7 @@
 
 - [~] **2.10 copied content visual and field** — Look approved with 2.9v at 320/390 px (Claude, 2026-11-03); physical devices remain. Original: Claude checks the new quiet button, empty status and focused PasteSheet at 320 and 390 px; on real iPhone and Android devices, copy photos and links from another app and confirm delivery to a physical ETAP 23 board. No physical phone or board was tested by the agent.
 
-- [~] **2.9 batch visual and field** — Look built in 2.9v (stack sheet, navigator checked at 320 px); real batch on a phone remains. Original: Claude checks the picker, ordered progress, one aggregate data confirmation, partial failure list and previous/next file controls at 320 and 390 px; verify Android multi-file Share and physical ETAP 23 separately.
+- [~] **2.9 batch visual and field** — Look built in 2.9v (stack sheet, navigator checked at 320 px); real batch on a phone remains. D99: Claude verifies the four-second file-limit notice stays visible over active preparation at 320/390 px and on a physical phone. Original: Claude checks the picker, ordered progress, one aggregate data confirmation, partial failure list and previous/next file controls at 320 and 390 px; verify Android multi-file Share and physical ETAP 23 separately.
 
 - [~] **2.8 retry visual** — Claude checks the "Bağlantı koptu, yeniden deneniyor…" status and the "Tekrar dene" button at phone widths 320 and 390 px. Physical Android/iPhone/ETAP 23 verification remains in the existing 2.8–2.10 field item.
 
@@ -305,6 +305,15 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-11-03 — D99 (agent)
+- Change: the batch-limit timer no longer delays processBatch; it hides the four-second notice asynchronously and is cleared in chooseMany's finally block.
+- Red/green: the new 11-file picker regression test failed with zero prepare calls before timers and passed after the exact card change (3/3 targeted tests).
+- Acceptance: the first of 11 files starts preparing before any timer advancement, batchLimit stays visible initially and disappears after 4000 ms; prepareFile/uploadFile are stubbed.
+- Phone: 121/121 tests passed; TypeScript check and production Vite build succeeded.
+- Full gate: guards, Go vet/race, contracts, TypeScript, Vitest and Cargo completed with `Hepsi geçti.` and `EXIT:0`.
+- Scope review: no changes to batch.ts, Turkish strings, the 10-file maximum, send order, data confirmation or status priority.
+- [~] Claude visual check of the limit notice during an active batch at 320/390 px and on a real phone remains in the existing 2.9 field item.
 
 ### 2026-11-03 — D98 (agent)
 - Change: Go race and non-race build tags select the latency assertion; race runs retain all other 2,000-ack checks. The duplicate CI race step is replaced by the standalone latency step.

@@ -1,15 +1,15 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-11-03T12:35:00Z",
-  "scope": "D98: Go race build constraints and the race-tagged test binary",
+  "verifiedAtUtc": "2026-11-03T14:15:00Z",
+  "scope": "D99: Vitest fake timers and partial mocks for the 11-file send regression test",
   "libraries": [
     {
-      "libraryId": "/golang/go",
-      "verified": "2026-11-03 D98: Context7 Go sources document //go:build conditions and show a race-tagged test included by go test -race. Checked Go buildconstraint help and Go test_race_tag script."
+      "libraryId": "/vitest-dev/vitest",
+      "verified": "2026-11-03 D99: Context7 Vitest docs confirmed vi.useFakeTimers, vi.advanceTimersByTime(4000), vi.useRealTimers and vi.hoisted/vi.mock partial mocks with importOriginal."
     }
   ],
   "vendorSources": [
-    "2026-11-03 D98: Official Go build constraint help https://github.com/golang/go/blob/master/src/cmd/go/internal/help/helpdoc.go",
-    "2026-11-03 D98: Official Go race-tag test https://github.com/golang/go/blob/master/src/cmd/go/testdata/script/test_race_tag.txt"
+    "2026-11-03 D99: Official Vitest timer and mock API https://github.com/vitest-dev/vitest/blob/main/docs/api/vi.md",
+    "2026-11-03 D99: Official Vitest partial mocking guide https://github.com/vitest-dev/vitest/blob/main/docs/guide/mocking.md"
   ]
 }
