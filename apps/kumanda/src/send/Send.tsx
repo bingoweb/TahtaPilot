@@ -439,9 +439,9 @@ export function SendPanel({ link, state, status, send, onSent, activeMaterialId,
           onClick={() => void transmit(retryFile.prepared, retryFile.displayName)}>{strings.send.retry}</button>
       )}
       {statusText && (
-        <div className={'k-send-status' + (phase === 'opened' ? ' k-send-status--opened'
+        <div className={'k-send-status' + (phase === 'opened' && !batchLimit ? ' k-send-status--opened'
           : incoming?.status === 'failed' ? ' k-send-status--failed' : '')} role="status">
-          <span>{phase === 'opened' && <Icon name="onay" size={22} className="tp-check-draw" />}{statusText}</span>
+          <span>{phase === 'opened' && !batchLimit && <Icon name="onay" size={22} className="tp-check-draw" />}{statusText}</span>
           {(phase === 'uploading') && (
             <div className="k-send-progress" role="progressbar" aria-valuenow={progress} aria-valuemin={0} aria-valuemax={100}>
               <div style={{ width: progress + '%' }} />

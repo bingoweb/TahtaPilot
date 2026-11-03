@@ -130,7 +130,7 @@
 - [x] **2.5** — Phone Send: file/photo pickers, signed metadata upload ticket and progress, lesson content controls, and session-only last-10 Bag. The web-address button awaits the separate 2.7 LinkSheet card. Red/green tests, phone build and full gate passed. **[~] Visual check pending (Claude).**
 - [x] **D101** — The ten-file notice stays its full 4 s even when the batch finishes sooner; a new batch never shows the old notice (audit 2026-11-03-15). Visual checked by Claude in the phone demo at 320/390 px (notice 4 s, then gone).
 - [ ] **D102** — Remove the embedded C2PA manifests from all 66 image assets with `scripts/strip-c2pa.mjs` and add the ADR 0015 guard (audit 2026-11-03-16; user allowed the protected files for this card).
-- [C] **D103v** — Claude: the ten-file notice keeps the default blue status ink and no check icon (audit 2026-11-03-16).
+- [x] **D103v** — (Claude) the ten-file notice keeps the default blue status ink and no check icon, even after a fast batch; checked at 320/390 px.
 - [C] **2.4v** — Claude: content scene look (2.4 Design line, DESIGN.md §7.8).
 - [x] **2.5v** — (Claude) send tiles, handwritten status, the chosen file as a torn sheet with a type badge, Bag rows fixed (names no longer break letter by letter) and the disabled web-address button hidden; checked at 320/390 px.
 - [x] **D76v** — (Claude) the phone paper has no red margin line any more (user 2026-11-01); content column 20 px on both sides, pairing steps and the scan picture re-laid; checked at 390 px.
