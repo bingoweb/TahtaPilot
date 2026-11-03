@@ -8,12 +8,13 @@ const MAX_AGE_MS = 10 * 60 * 1000
 export type ShareRecord = {
   file?: Blob
   name?: string
+  files?: { blob: Blob; name: string }[]
   text?: string
   url?: string
   at: number
 }
 
-export type Shared = { kind: 'file'; file: File } | { kind: 'link'; url: string } | null
+export type Shared = { kind: 'files'; files: File[] } | { kind: 'link'; url: string } | null
 
 function openInbox(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
@@ -56,9 +57,15 @@ export async function takeShared(expectedAt?: number): Promise<Shared> {
   }
   if (!entry || Date.now() - entry.at > MAX_AGE_MS) return null
   if (expectedAt !== undefined && entry.at !== expectedAt) return null
+  if (entry.files?.length) {
+    return {
+      kind: 'files',
+      files: entry.files.slice(0, 10).map(({ blob, name }) => new File([blob], name || 'shared', { type: blob.type })),
+    }
+  }
   if (entry.file instanceof Blob) {
     const file = new File([entry.file], entry.name || 'shared', { type: entry.file.type })
-    return { kind: 'file', file }
+    return { kind: 'files', files: [file] }
   }
   const url = firstHttpUrl(entry.url || '') || firstHttpUrl(entry.text || '')
   return url ? { kind: 'link', url } : null

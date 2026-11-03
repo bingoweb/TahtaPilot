@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { takeShared } from './shareInbox.ts'
 
-type Entry = { file?: Blob; name?: string; text?: string; url?: string; at: number }
+type Entry = { file?: Blob; name?: string; files?: { blob: Blob; name: string }[];
+  text?: string; url?: string; at: number }
 const rows = new Map<string, Entry>()
 
 function fakeIndexedDB() {
@@ -47,10 +48,10 @@ describe('Android share inbox', () => {
   it('takes and deletes the shared file', async () => {
     rows.set('last', { file: new Blob(['a'], { type: 'application/pdf' }), name: 'Lesson.pdf', at: Date.now() })
     const shared = await takeShared()
-    expect(shared?.kind).toBe('file')
-    if (shared?.kind === 'file') {
-      expect(shared.file.name).toBe('Lesson.pdf')
-      expect(shared.file.type).toBe('application/pdf')
+    expect(shared?.kind).toBe('files')
+    if (shared?.kind === 'files') {
+      expect(shared.files[0]?.name).toBe('Lesson.pdf')
+      expect(shared.files[0]?.type).toBe('application/pdf')
     }
     expect(rows.has('last')).toBe(false)
     expect(await takeShared()).toBeNull()
@@ -65,7 +66,7 @@ describe('Android share inbox', () => {
   it('prefers file over url over text', async () => {
     rows.set('last', { file: new Blob(['x']), name: 'one.pdf', url: 'https://example.org',
       text: 'https://other.org', at: Date.now() })
-    expect((await takeShared())?.kind).toBe('file')
+    expect((await takeShared())?.kind).toBe('files')
     rows.set('last', { url: 'https://example.org/a', text: 'https://other.org', at: Date.now() })
     expect(await takeShared()).toEqual({ kind: 'link', url: 'https://example.org/a' })
   })
@@ -93,5 +94,27 @@ describe('Android share inbox', () => {
     rows.set('last', { url: 'https://example.org/a', at: Date.now() })
     expect(await takeShared()).toEqual({ kind: 'link', url: 'https://example.org/a' })
     expect(rows.has('last')).toBe(false)
+  })
+
+  it('returns several shared files', async () => {
+    const files = [
+      { blob: new Blob(['1'], { type: 'image/png' }), name: 'one.png' },
+      { blob: new Blob(['2'], { type: 'application/pdf' }), name: 'two.pdf' },
+    ]
+    rows.set('last', { files, url: 'https://example.org', at: Date.now() })
+    const result = await takeShared()
+    expect(result?.kind).toBe('files')
+    if (result?.kind === 'files') {
+      expect(result.files.map((file) => file.name)).toEqual(['one.png', 'two.pdf'])
+      expect(result.files.map((file) => file.type)).toEqual(['image/png', 'application/pdf'])
+    }
+    expect(rows.has('last')).toBe(false)
+  })
+
+  it('reads a legacy single-file record', async () => {
+    rows.set('last', { file: new Blob(['old']), name: 'legacy.pdf', at: Date.now() })
+    const result = await takeShared()
+    expect(result?.kind).toBe('files')
+    if (result?.kind === 'files') expect(result.files.map((file) => file.name)).toEqual(['legacy.pdf'])
   })
 })

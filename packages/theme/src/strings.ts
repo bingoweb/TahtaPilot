@@ -62,6 +62,9 @@ export const strings = {
   },
   content: {
     openFailed: 'Bu dosya açılamadı. Telefondan yeniden gönder.',
+    prevFile: 'Önceki dosya',
+    nextFile: 'Sonraki dosya',
+    fileOf: (i: number, n: number) => `${i}/${n}`,
     downloading: 'Dosya geliyor…',
     converting: 'Dosya hazırlanıyor…',
     failedOnBoard: 'Dosya açılamadı.',
@@ -88,6 +91,10 @@ export const strings = {
     failedNetwork: 'Gönderilemedi. İnterneti kontrol edip tekrar dene.',
     retrying: 'Bağlantı koptu, yeniden deneniyor…',
     retry: 'Tekrar dene',
+    batchLimit: 'En fazla 10 dosya birlikte gönderilebilir; ilk 10 dosya gönderiliyor.',
+    batchUploading: (i: number, n: number, pct: number) => `${i}/${n} gönderiliyor… %${pct}`,
+    batchDone: (sent: number, n: number) => `${sent}/${n} dosya tahtaya gönderildi`,
+    batchFailed: (names: string) => `Gönderilemeyenler: ${names}`,
     serverFull: 'Sunucu şu an dolu. Biraz sonra tekrar dene.',
     uploading: (pct: number) => `Gönderiliyor… %${pct}`,
     boardDownloading: 'Tahtaya iniyor…',
@@ -108,6 +115,7 @@ export const strings = {
     opening: 'Tarayıcıda açılıyor…',
   },
   share: {
+    moreFiles: (k: number) => `ve ${k} dosya daha`,
     confirmTitle: 'Tahtaya gönderilsin mi?',
     noFile: 'Paylaşılan dosya bulunamadı. Tekrar dene.',
     installTitle: 'Paylaş menüsünde görünsün',

@@ -167,12 +167,14 @@
 - [C] **1.35v** — (Claude) Look of the lab page.
 - [x] **1.14** — End-to-end and load test (P-25 decided). Amended 2026-11-01 (P-25): after D76, two runs, healthy p95 < 300 ms, faulty p95 < 2000 ms.
 - [x] **2.8** — Sending never asks the teacher to try again: automatic retries, screen kept awake, data question above 50 MiB. **[~] Visual review pending (Claude).**
-- [ ] **2.9** — Several files in one go: picker and Android Paylaş take up to 10 files, sent in order, board ends on the first, phone moves between them.
+- [x] **2.9** — Several files in one go: picker and Android Paylaş take up to 10 files, sent in order, board ends on the first, phone moves between them. **[~] Visual and physical field review pending (Claude).**
 - [ ] **2.10** — "Kopyaladığını gönder": a copied photo or link is sent with one touch (iPhone path).
 - [C] **2.9v** — (Claude) Look of batch, retry and paste.
 - ⛔ **Kapı 1** — first school delivery (connection + content sending); the next phase does not start without the user's approval.
 
 ## Kullanıcı kuyruğu (ajan yapamaz; ajan hazırlar ve hatırlatır)
+
+- [~] **2.9 batch visual and field** — Claude checks the picker, ordered progress, one aggregate data confirmation, partial failure list and previous/next file controls at 320 and 390 px; verify Android multi-file Share and physical ETAP 23 separately.
 
 - [~] **2.8 retry visual** — Claude checks the "Bağlantı koptu, yeniden deneniyor…" status and the "Tekrar dene" button at phone widths 320 and 390 px. Physical Android/iPhone/ETAP 23 verification remains in the existing 2.8–2.10 field item.
 
@@ -299,6 +301,17 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-11-03 — 2.9 (agent)
+- Change: the file picker takes up to ten files; the pure queue prepares and sends them sequentially with one aggregate mobile-data question and the existing network retries. The board ends on the first sent file; phone previous/next controls use Bag reopening with re-upload on invalid state.
+- Android Share Target: reads the first ten non-empty files into one inbox entry; legacy single-file records remain readable. The confirmation shows the first file and the count of remaining files.
+- Red/green: the new batch module, batch Bag helper and several-file inbox cases first failed; 20 targeted acceptance tests passed after implementation.
+- Gate: 110 phone tests, phone typecheck and production build passed; full gate passed Go race, contracts, TypeScript, Vitest and Cargo, ending with `Hepsi geçti.` and `EXIT:0`.
+- Supporting wiring: `App.tsx` keeps the latest batch across Live/Bag/Tools tab changes; the existing service-worker and SendPanel test fixtures follow the new record and props.
+- Self-review / cosmetics: reused existing buttons, status line, sheets and icons, with exact theme strings; no new CSS, motion, colours or board visuals.
+- Self-review / usability: files keep browser order, unsupported or failed items are skipped without stopping later uploads, one cancel stops the whole batch, and all successful files enter the ten-item in-memory Bag.
+- Self-review / correctness and security: uploads and board intents contain only prepared metadata and material IDs, never local filenames; per-file size limit and existing retry semantics remain unchanged.
+- Pending: [~] 320/390 px look review and real Android Share/iPhone/ETAP 23 field checks (Claude); not claimed as completed.
 
 ### 2026-11-03 — 2.8 (agent)
 - Change: added bounded upload retries (2/5/10/20 seconds), offline and visibility recovery, best-effort screen wake lock, manual retry with the original in-memory blob, and the 50 MiB data confirmation threshold.

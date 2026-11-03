@@ -22,7 +22,10 @@ describe('share target', () => {
     const save = vi.fn().mockResolvedValue(undefined)
     const response = await handleShare(new Request('https://example.org/paylas', { method: 'POST', body: form }), save)
     expect(save).toHaveBeenCalledOnce()
-    expect(save).toHaveBeenCalledWith(expect.objectContaining({ name: 'lesson.pdf', text: 'message', url: 'https://example.org', at }))
+    expect(save).toHaveBeenCalledWith(expect.objectContaining({
+      files: [expect.objectContaining({ name: 'lesson.pdf', blob: expect.any(File) })],
+      text: 'message', url: 'https://example.org', at,
+    }))
     expect(response.status).toBe(303)
     expect(response.headers.get('Location')).toBe(`/?paylas=${at}`)
     clock.mockRestore()

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { BoardLink } from '../link/BoardLink.ts'
 import type { BagItem } from './bag.ts'
-import { addToBag, displayStem, reopenFromBag, replaceBagMaterialId } from './bag.ts'
+import { addBatchToBag, addToBag, displayStem, reopenFromBag, replaceBagMaterialId } from './bag.ts'
 
 const item = (number: number): BagItem => ({
   materialId: String(number).padStart(22, 'A'),
@@ -62,5 +62,14 @@ describe('in-memory lesson bag', () => {
     expect(bag[0]).toEqual({ ...first, materialId: 'B'.repeat(22) })
     expect(bag[0]?.sentAt).toBe(first.sentAt)
     expect(bag[1]).toBe(second)
+  })
+
+  it('adds every batch item', () => {
+    const before = Array.from({ length: 8 }, (_, index) => item(index))
+    const next = Array.from({ length: 5 }, (_, index) => item(index + 8))
+    const bag = addBatchToBag(before, next)
+    expect(bag).toHaveLength(10)
+    expect(bag.map((row) => row.displayName))
+      .toEqual(Array.from({ length: 10 }, (_, index) => 'lesson-' + (index + 3) + '.pdf'))
   })
 })

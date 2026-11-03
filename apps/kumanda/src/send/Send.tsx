@@ -9,6 +9,7 @@ import type { BoardLink, LinkStatus } from '../link/BoardLink.ts'
 import { ackMessage } from '../feedback.ts'
 import type { BagItem } from './bag.ts'
 import { displayStem, reopenFromBag } from './bag.ts'
+import { BATCH_MAX_FILES, BatchQueue, processBatch } from './batch.ts'
 import { dataMegabytes, extensionFor, needsDataConfirmation, prepareFile, PrepareError, type PreparedFile } from './prepare.ts'
 import { uploadFile, UploadError } from './upload.ts'
 import { browserRetryEnv, withRetry } from './retry.ts'
@@ -36,7 +37,7 @@ function sharedFileIcon(name: string): IconName {
 }
 
 export function SendPanel({ link, state, status, send, onSent, activeMaterialId, onActive,
-  shared, onSharedHandled, onSheetVisible }: {
+  latestBatch, onLatestBatch, shared, onSharedHandled, onSheetVisible }: {
   link: BoardLink
   state: BoardState | null
   status: LinkStatus
@@ -44,6 +45,8 @@ export function SendPanel({ link, state, status, send, onSent, activeMaterialId,
   onSent: (item: Omit<BagItem, 'sentAt'>) => void
   activeMaterialId: string | null
   onActive: (id: string) => void
+  latestBatch: readonly BagItem[]
+  onLatestBatch: (items: BagItem[]) => void
   shared: Shared
   onSharedHandled: () => void
   onSheetVisible?: (visible: boolean) => void
@@ -57,7 +60,14 @@ export function SendPanel({ link, state, status, send, onSent, activeMaterialId,
   const [error, setError] = useState<string | null>(null)
   const [sheetFile, setSheetFile] = useState<SheetFile | null>(null)
   const [retryFile, setRetryFile] = useState<{ prepared: PreparedFile; displayName: string } | null>(null)
+  const [batchConfirmation, setBatchConfirmation] = useState<{ mb: number; resolve: (ok: boolean) => void } | null>(null)
+  const [batchLimit, setBatchLimit] = useState(false)
+  const [batchPosition, setBatchPosition] = useState<{ index: number; total: number } | null>(null)
+  const [batchSummary, setBatchSummary] = useState<{ sent: number; total: number; failedNames: string[] } | null>(null)
+  const [navigating, setNavigating] = useState(false)
   const openedTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const limitTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const batchProcessing = useRef(false)
   const working = useRef(false)
   const awake = useRef<Promise<() => void> | null>(null)
   const openSceneId = state?.scene.kind === 'content' ? state.scene.materialId : null
@@ -72,13 +82,19 @@ export function SendPanel({ link, state, status, send, onSent, activeMaterialId,
     if (lock) void lock.then((release) => release())
   }
 
-  useEffect(() => () => releaseAwake(), [])
+  useEffect(() => () => {
+    releaseAwake()
+    if (openedTimer.current !== null) clearTimeout(openedTimer.current)
+    if (limitTimer.current !== null) clearTimeout(limitTimer.current)
+  }, [])
 
   useEffect(() => {
     if (shared?.kind === 'link') setLinkOpen(true)
   }, [shared])
 
   useEffect(() => {
+    if (batchProcessing.current || batchSummary !== null ||
+      (latestBatch.length >= 2 && activeMaterialId === latestBatch[0]?.materialId)) return
     if (!activeMaterialId || openSceneId !== activeMaterialId) return
     setPhase('opened')
     releaseAwake()
@@ -94,7 +110,7 @@ export function SendPanel({ link, state, status, send, onSent, activeMaterialId,
         openedTimer.current = null
       }
     }
-  }, [activeMaterialId, openSceneId])
+  }, [activeMaterialId, openSceneId, batchSummary, latestBatch])
 
   useEffect(() => {
     onSheetVisible?.(sheetFile !== null && phase !== 'idle')
@@ -137,6 +153,9 @@ export function SendPanel({ link, state, status, send, onSent, activeMaterialId,
     if (working.current) return
     working.current = true
     startAwake()
+    setBatchSummary(null)
+    setBatchPosition(null)
+    onLatestBatch([])
     setRetryFile(null)
     const icon = sharedFileIcon(file.name)
     setSheetFile({
@@ -170,10 +189,139 @@ export function SendPanel({ link, state, status, send, onSent, activeMaterialId,
     }
   }
 
+  async function chooseMany(files: File[]) {
+    if (working.current || files.length === 0) return
+    if (files.length === 1) {
+      await choose(files[0]!, false)
+      return
+    }
+    working.current = true
+    batchProcessing.current = true
+    startAwake()
+    setRetryFile(null)
+    setError(null)
+    setBatchSummary(null)
+    onLatestBatch([])
+    setBatchPosition(null)
+    setProgress(0)
+    const queue = new BatchQueue(files)
+    try {
+      if (files.length > BATCH_MAX_FILES) {
+        setBatchLimit(true)
+        await new Promise<void>((resolve) => {
+          limitTimer.current = setTimeout(() => {
+            limitTimer.current = null
+            resolve()
+          }, 4000)
+        })
+        setBatchLimit(false)
+      }
+      const result = await processBatch(queue, {
+        prepare: (file) => prepareFile(file),
+        errorMessage: sendErrorMessage,
+        onPreparing: (_index, item) => {
+          const icon = sharedFileIcon(item.displayName)
+          setSheetFile({ name: item.displayName, ext: extensionFor(item.displayName) || '',
+            media: icon === 'gorsel' ? 'image' : icon === 'video' ? 'video' : icon === 'ses' ? 'audio' : 'pdf' })
+          setPhase('preparing')
+        },
+        confirmData: (mb) => new Promise<boolean>((resolve) => {
+          setPhase('idle')
+          setBatchConfirmation({ mb, resolve })
+        }),
+        onUploading: (index, item, ready) => {
+          setBatchPosition({ index: index + 1, total: queue.items.length })
+          setSheetFile({ name: item.displayName, ext: ready.ext, media: ready.media })
+          setProgress(0)
+          setPhase('uploading')
+        },
+        upload: async (prepared) => {
+          const uploaded = await withRetry(
+            () => {
+              setPhase('uploading')
+              setProgress(0)
+              return uploadFile(link, prepared, setProgress)
+            },
+            browserRetryEnv(),
+            (waiting) => setPhase(waiting ? 'retrying' : 'uploading'),
+          )
+          return uploaded.materialId
+        },
+        onSent: (sent) => onSent({ ...sent.prepared, materialId: sent.materialId,
+          displayName: sent.displayName }),
+        openFirst: async (first) => {
+          await send('batch-first', 'content.open',
+            { materialId: first.materialId, media: first.prepared.media })
+        },
+      })
+      if (result.cancelled) {
+        setPhase('idle')
+        setSheetFile(null)
+        return
+      }
+      const sentItems = result.sent.map((item): BagItem => ({
+        ...item.prepared, materialId: item.materialId, displayName: item.displayName, sentAt: Date.now(),
+      }))
+      onLatestBatch(sentItems)
+      if (result.sent[0]) onActive(result.sent[0].materialId)
+      setBatchSummary({ sent: result.sent.length, total: queue.items.length, failedNames: result.failedNames })
+      if (result.sent.length === queue.items.length) {
+        setPhase('opened')
+        if (openedTimer.current !== null) clearTimeout(openedTimer.current)
+        openedTimer.current = setTimeout(() => {
+          openedTimer.current = null
+          setPhase('idle')
+          setSheetFile(null)
+          setBatchSummary(null)
+        }, 3000)
+      } else {
+        setPhase('idle')
+        setSheetFile(null)
+      }
+    } catch (failure) {
+      setPhase('idle')
+      setSheetFile(null)
+      setError(sendErrorMessage(failure))
+    } finally {
+      batchProcessing.current = false
+      working.current = false
+      setBatchLimit(false)
+      releaseAwake()
+    }
+  }
+
+  async function moveBatch(delta: number) {
+    if (navigating || working.current || state?.scene.kind !== 'content') return
+    const currentId = state.scene.materialId
+    const index = latestBatch.findIndex((item) => item.materialId === currentId)
+    const next = latestBatch[index + delta]
+    if (index < 0 || !next) return
+    setNavigating(true)
+    setError(null)
+    try {
+      const result = await reopenFromBag(link, next, setProgress)
+      if (result.materialId !== next.materialId) {
+        onLatestBatch(latestBatch.map((entry) =>
+          entry === next ? { ...entry, materialId: result.materialId } : entry))
+        onSent({ ...next, materialId: result.materialId })
+      }
+      onActive(result.materialId)
+    } catch (failure) {
+      setError(failure instanceof UploadError ? sendErrorMessage(failure) :
+        failure instanceof Error ? ackMessage(failure.message) : strings.send.failedNetwork)
+    } finally {
+      setNavigating(false)
+    }
+  }
+
   const incoming = state?.incoming?.materialId === activeMaterialId ? state.incoming : null
-  const statusText = phase === 'opened' ? strings.send.opened
+  const statusText = batchLimit ? strings.send.batchLimit
+    : batchSummary?.failedNames.length ? strings.send.batchDone(batchSummary.sent, batchSummary.total)
+    : phase === 'opened' ? strings.send.opened
     : phase === 'preparing' ? strings.send.preparing
     : phase === 'retrying' ? strings.send.retrying
+    : phase === 'uploading' && batchPosition
+      ? strings.send.batchUploading(batchPosition.index, batchPosition.total, progress)
     : incoming?.status === 'failed' ? strings.send.boardFailed
     : incoming?.status === 'downloading' ? strings.send.boardDownloading
     : incoming?.status === 'converting' ? strings.send.boardConverting
@@ -181,10 +329,23 @@ export function SendPanel({ link, state, status, send, onSent, activeMaterialId,
     : phase === 'uploading' || phase === 'waiting' ? strings.send.uploading(progress) : null
   const scene = state?.scene
   const content = scene?.kind === 'content' ? scene : null
+  const batchIndex = content ? latestBatch.findIndex((item) => item.materialId === content.materialId) : -1
   const zoomIndex = content ? ZOOM_LEVELS.indexOf(content.zoom) : -1
 
   return (
     <div className="k-send">
+      {content && latestBatch.length >= 2 && batchIndex >= 0 && (
+        <div className="k-send-content-controls">
+          <button className="tp-btn tp-btn--quiet tp-press"
+            disabled={batchIndex === 0 || navigating} aria-label={strings.content.prevFile}
+            onClick={() => void moveBatch(-1)}><Icon name="onceki" size={24} /></button>
+          <span>{strings.content.fileOf(batchIndex + 1, latestBatch.length)}</span>
+          <button className="tp-btn tp-btn--quiet tp-press"
+            disabled={batchIndex === latestBatch.length - 1 || navigating}
+            aria-label={strings.content.nextFile}
+            onClick={() => void moveBatch(1)}><Icon name="sonraki" size={24} /></button>
+        </div>
+      )}
       {content && (
         <div className="k-send-content-controls">
           {content.media === 'pdf' && (
@@ -246,17 +407,21 @@ export function SendPanel({ link, state, status, send, onSent, activeMaterialId,
           {incoming?.status === 'failed' && incoming.reason === 'convert' && <span>{strings.send.convertHint}</span>}
         </div>
       )}
-      {shared?.kind === 'file' && (
+      {batchSummary && batchSummary.failedNames.length > 0 && (
+        <p className="k-error" role="status">{strings.send.batchFailed(batchSummary.failedNames.join(', '))}</p>
+      )}
+      {shared?.kind === 'files' && shared.files[0] && (
         <div className="k-send-confirm" role="dialog" aria-modal="true">
           <div className="k-send-sheet">
-            <Icon name={sharedFileIcon(shared.file.name)} size={24} />
-            <strong>{shared.file.name}</strong>
+            <Icon name={sharedFileIcon(shared.files[0].name)} size={24} />
+            <strong>{shared.files[0].name}</strong>
           </div>
+          {shared.files.length > 1 && <p>{strings.share.moreFiles(shared.files.length - 1)}</p>}
           <p>{strings.share.confirmTitle}</p>
           <button className="tp-btn tp-press" onClick={() => {
-            const file = shared.file
+            const files = shared.files
             onSharedHandled()
-            void choose(file, false)
+            void chooseMany(files)
           }}>{strings.send.confirm}</button>
           <button className="tp-btn tp-btn--quiet tp-press"
             onClick={onSharedHandled}>{strings.send.cancel}</button>
@@ -281,10 +446,25 @@ export function SendPanel({ link, state, status, send, onSent, activeMaterialId,
           }}>{strings.send.cancel}</button>
         </div>
       )}
-      <input ref={filePicker} type="file" accept={PICKER_ACCEPT} hidden onChange={(event) => {
-        const chosen = event.currentTarget.files?.[0]
+      {batchConfirmation && (
+        <div className="k-send-confirm" role="dialog" aria-modal="true">
+          <p>{strings.send.dataConfirm(batchConfirmation.mb)}</p>
+          <button className="tp-btn tp-press" onClick={() => {
+            const next = batchConfirmation
+            setBatchConfirmation(null)
+            next.resolve(true)
+          }}>{strings.send.confirm}</button>
+          <button className="tp-btn tp-btn--quiet tp-press" onClick={() => {
+            const next = batchConfirmation
+            setBatchConfirmation(null)
+            next.resolve(false)
+          }}>{strings.send.cancel}</button>
+        </div>
+      )}
+      <input ref={filePicker} type="file" accept={PICKER_ACCEPT} multiple hidden onChange={(event) => {
+        const chosen = Array.from(event.currentTarget.files ?? [])
         event.currentTarget.value = ''
-        if (chosen) void choose(chosen, false)
+        if (chosen.length) void chooseMany(chosen)
       }} />
       <input ref={cameraPicker} type="file" accept="image/*" capture="environment" hidden onChange={(event) => {
         const chosen = event.currentTarget.files?.[0]

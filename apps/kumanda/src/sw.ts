@@ -1,6 +1,6 @@
 type ShareFetchEvent = Event & { request: Request; respondWith(response: Promise<Response>): void }
 
-function saveShared(data: { file?: Blob; name?: string; text?: string; url?: string; at: number }): Promise<void> {
+function saveShared(data: { files?: { blob: Blob; name: string }[]; text?: string; url?: string; at: number }): Promise<void> {
   return new Promise((resolve, reject) => {
     const request = indexedDB.open('tahtapilot-share', 1)
     request.onupgradeneeded = () => {
@@ -21,12 +21,12 @@ export async function handleShare(request: Request, save: typeof saveShared): Pr
   const at = Date.now()
   try {
     const form = await request.formData()
-    const file = form.get('dosya')
+    const files = form.getAll('dosya').filter((value): value is File =>
+      value instanceof File && value.size > 0).slice(0, 10)
     const text = form.get('text')
     const url = form.get('url')
     await save({
-      file: file instanceof Blob ? file : undefined,
-      name: file instanceof File ? file.name : undefined,
+      files: files.length ? files.map((file) => ({ blob: file, name: file.name })) : undefined,
       text: typeof text === 'string' ? text : undefined,
       url: typeof url === 'string' ? url : undefined,
       at,

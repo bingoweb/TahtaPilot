@@ -24,6 +24,7 @@ export function App({ link, theme, shareLaunch = false, shareAt }: { link: Board
   const [offlineVisible, setOfflineVisible] = useState(false)
   const [tab, setTab] = useState<Tab>('live')
   const [bag, setBag] = useState<BagItem[]>([])
+  const [latestBatch, setLatestBatch] = useState<BagItem[]>([])
   const [shared, setShared] = useState<Shared>(null)
   const [shareMissing, setShareMissing] = useState(false)
   const [installPrompt, setInstallPrompt] = useState<InstallPrompt | null>(null)
@@ -163,7 +164,7 @@ export function App({ link, theme, shareLaunch = false, shareAt }: { link: Board
           <LiveTab state={state} theme={theme} now={now} status={status}
             offlineVisible={offlineVisible} standbyReason={standbyReason} confirmed={confirmed} send={send}
             link={link} activeMaterialId={activeMaterialId} onActive={setActiveMaterialId}
-            bag={bag} onReopen={onReopen}
+            bag={bag} onReopen={onReopen} latestBatch={latestBatch} onLatestBatch={setLatestBatch}
             shared={shared} onSharedHandled={() => setShared(null)}
             onSent={(item) => setBag((current) => addToBag(current, { ...item, sentAt: Date.now() }))} />
         )}
@@ -239,7 +240,8 @@ function TimerRing({ timer, now }: { timer: TimerState; now: number }) {
 }
 
 function LiveTab({ state, theme, now, status, offlineVisible, standbyReason, confirmed, send,
-  link, activeMaterialId, onActive, onSent, shared, onSharedHandled, bag, onReopen }: {
+  link, activeMaterialId, onActive, onSent, shared, onSharedHandled, bag, onReopen,
+  latestBatch, onLatestBatch }: {
   state: BoardState | null
   theme: ThemePack
   now: number
@@ -252,6 +254,8 @@ function LiveTab({ state, theme, now, status, offlineVisible, standbyReason, con
   activeMaterialId: string | null
   onActive: (id: string) => void
   onSent: (item: Omit<BagItem, 'sentAt'>) => void
+  latestBatch: readonly BagItem[]
+  onLatestBatch: (items: BagItem[]) => void
   shared: Shared
   onSharedHandled: () => void
   bag: readonly BagItem[]
@@ -333,6 +337,7 @@ function LiveTab({ state, theme, now, status, offlineVisible, standbyReason, con
         )}
         <SendPanel link={link} state={state} status={status} send={send} onSent={onSent}
           activeMaterialId={activeMaterialId} onActive={onActive}
+          latestBatch={latestBatch} onLatestBatch={onLatestBatch}
           shared={shared} onSharedHandled={onSharedHandled} onSheetVisible={setSheetVisible} />
       </div>
     </div>

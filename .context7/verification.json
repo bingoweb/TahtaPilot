@@ -1,20 +1,19 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-11-03T08:05:16.645Z",
-  "scope": "2.8: Screen Wake Lock, visibility events, React effect cleanup for phone upload retries",
+  "verifiedAtUtc": "2026-11-03T12:15:50.000Z",
+  "scope": "2.9: FormData.getAll for repeated Android share files; React state and effect cleanup for sequential phone uploads",
   "libraries": [
     {
       "libraryId": "/mdn/content",
-      "verified": "2026-11-03 2.8: navigator.wakeLock.request(\"screen\") yields a WakeLockSentinel that requires release and reacquisition on visibility (query: \"Wake Lock API Screen Wake Lock: navigator.wakeLock.request('screen'), WakeLockSentinel.release(), visibilitychange reacquire after document visible; errors and browser support for current Chrome Safari\")."
+      "verified": "2026-11-03 2.9: FormData.getAll(name) returns all values under the repeated key, including file entries in service workers (query: Web API FormData.getAll(name) in service workers: behavior for repeated file input entries and how to identify non-empty File instances)."
     },
     {
       "libraryId": "/react/react/v19.2.8",
-      "verified": "2026-11-03 2.8: useEffect cleanup runs on component removal; React 19.3 official docs confirm the stable API indexed at 19.2.8 (query: \"React 19.2 useEffect cleanup pattern for an async side effect and addEventListener/removeEventListener, useRef for async upload component unmount\")."
+      "verified": "2026-11-03 2.9: React ref mutation and useEffect cleanup support UI state and unmount handling for a sequential async queue; React 19.3 official useEffect semantics are consistent with the indexed 19.2.8 reference (query: React 19 useEffect cleanup behavior and useRef mutable current for sequential async queue sends and unmount cleanup)."
     }
   ],
   "vendorSources": [
-    "2026-11-03 2.8: MDN screen wake lock guidance https://developer.mozilla.org/en-US/docs/Web/API/Screen_Wake_Lock_API",
-    "2026-11-03 2.8: MDN visibilitychange event guidance https://developer.mozilla.org/en-US/docs/Web/API/Document/visibilitychange_event",
-    "2026-11-03 2.8: React 19.3 useEffect cleanup reference https://react.dev/reference/react/useEffect"
+    "2026-11-03 2.9: MDN FormData.getAll reference https://developer.mozilla.org/en-US/docs/Web/API/FormData/getAll",
+    "2026-11-03 2.9: React useEffect cleanup reference https://react.dev/reference/react/useEffect"
   ]
 }

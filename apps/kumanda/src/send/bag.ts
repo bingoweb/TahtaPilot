@@ -15,7 +15,11 @@ export function displayStem(name: string): string {
 }
 
 export function addToBag(items: readonly BagItem[], item: BagItem): BagItem[] {
-  return [...items, item].slice(-10)
+  return addBatchToBag(items, [item])
+}
+
+export function addBatchToBag(items: readonly BagItem[], sent: readonly BagItem[]): BagItem[] {
+  return [...items, ...sent].slice(-10)
 }
 
 export function replaceBagMaterialId(items: readonly BagItem[], item: BagItem, materialId: string): BagItem[] {

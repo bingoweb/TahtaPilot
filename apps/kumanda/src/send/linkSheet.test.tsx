@@ -75,7 +75,8 @@ describe('web address sheet', () => {
     const props: Parameters<typeof SendPanel>[0] = {
       link: {} as BoardLink, state: null, status: 'board-online',
       send: vi.fn(async () => {}), onSent: vi.fn(), activeMaterialId: null,
-      onActive: vi.fn(), shared: null, onSharedHandled: vi.fn(),
+      onActive: vi.fn(), latestBatch: [], onLatestBatch: vi.fn(),
+      shared: null, onSharedHandled: vi.fn(),
     }
     const renderPanel = () => {
       hooks.index = 0
