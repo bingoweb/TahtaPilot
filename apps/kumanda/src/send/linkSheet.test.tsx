@@ -71,7 +71,7 @@ describe('web address sheet', () => {
     expect(buttons.map((button) => button.props.type)).toEqual(['submit', 'button', 'button'])
   })
 
-  it('hides the three send buttons while open', () => {
+  it('hides the four send buttons while open', () => {
     const props: Parameters<typeof SendPanel>[0] = {
       link: {} as BoardLink, state: null, status: 'board-online',
       send: vi.fn(async () => {}), onSent: vi.fn(), activeMaterialId: null,
@@ -86,7 +86,7 @@ describe('web address sheet', () => {
       element.type === 'div' && element.props.className === 'k-send-actions')
     let tree = renderPanel()
     let buttons = allElements(actions(tree)).filter((element) => element.type === 'button')
-    expect(buttons).toHaveLength(3)
+    expect(buttons).toHaveLength(4)
     const linkButton = buttons.find((button) =>
       allElements(button).some((element) => element.props.name === 'baglanti'))
     expect(linkButton).toBeDefined()
@@ -98,7 +98,7 @@ describe('web address sheet', () => {
     ;(sheet?.props.onClose as () => void)()
     tree = renderPanel()
     buttons = allElements(actions(tree)).filter((element) => element.type === 'button')
-    expect(buttons).toHaveLength(3)
+    expect(buttons).toHaveLength(4)
   })
 
   it('enter submits', async () => {

@@ -1,19 +1,20 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-11-03T12:15:50.000Z",
-  "scope": "2.9: FormData.getAll for repeated Android share files; React state and effect cleanup for sequential phone uploads",
+  "verifiedAtUtc": "2026-11-03T12:30:00Z",
+  "scope": "2.10: Clipboard.read, ClipboardItem.getType and ClipboardEvent paste data for phone copying",
   "libraries": [
     {
       "libraryId": "/mdn/content",
-      "verified": "2026-11-03 2.9: FormData.getAll(name) returns all values under the repeated key, including file entries in service workers (query: Web API FormData.getAll(name) in service workers: behavior for repeated file input entries and how to identify non-empty File instances)."
+      "verified": "2026-11-03 2.10: Clipboard.read returns ClipboardItem values with types and getType returning image or text Blobs; denied reads reject with NotAllowedError (query: Clipboard API: navigator.clipboard.read(), ClipboardItem.types and getType('image/png' or 'text/plain'), readText() fallback; security exceptions NotAllowedError in browsers.)."
     },
     {
-      "libraryId": "/react/react/v19.2.8",
-      "verified": "2026-11-03 2.9: React ref mutation and useEffect cleanup support UI state and unmount handling for a sequential async queue; React 19.3 official useEffect semantics are consistent with the indexed 19.2.8 reference (query: React 19 useEffect cleanup behavior and useRef mutable current for sequential async queue sends and unmount cleanup)."
+      "libraryId": "/mdn/content",
+      "verified": "2026-11-03 2.10: A paste event exposes clipboardData for files and getData('text/plain') on a contenteditable field (query: ClipboardEvent clipboardData.files and clipboardData.getData('text/plain') in paste event for contenteditable elements.)."
     }
   ],
   "vendorSources": [
-    "2026-11-03 2.9: MDN FormData.getAll reference https://developer.mozilla.org/en-US/docs/Web/API/FormData/getAll",
-    "2026-11-03 2.9: React useEffect cleanup reference https://react.dev/reference/react/useEffect"
+    "2026-11-03 2.10: MDN Clipboard.read reference https://developer.mozilla.org/en-US/docs/Web/API/Clipboard/read",
+    "2026-11-03 2.10: MDN ClipboardItem.getType reference https://developer.mozilla.org/en-US/docs/Web/API/ClipboardItem/getType",
+    "2026-11-03 2.10: MDN Element paste event reference https://developer.mozilla.org/en-US/docs/Web/API/Element/paste_event"
   ]
 }

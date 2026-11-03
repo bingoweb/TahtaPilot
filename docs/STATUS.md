@@ -168,11 +168,13 @@
 - [x] **1.14** — End-to-end and load test (P-25 decided). Amended 2026-11-01 (P-25): after D76, two runs, healthy p95 < 300 ms, faulty p95 < 2000 ms.
 - [x] **2.8** — Sending never asks the teacher to try again: automatic retries, screen kept awake, data question above 50 MiB. **[~] Visual review pending (Claude).**
 - [x] **2.9** — Several files in one go: picker and Android Paylaş take up to 10 files, sent in order, board ends on the first, phone moves between them. **[~] Visual and physical field review pending (Claude).**
-- [ ] **2.10** — "Kopyaladığını gönder": a copied photo or link is sent with one touch (iPhone path).
+- [x] **2.10** — "Kopyaladığını gönder": a copied photo or link is sent with one touch (iPhone path). **[~] Visual and physical field review pending (Claude).**
 - [C] **2.9v** — (Claude) Look of batch, retry and paste.
 - ⛔ **Kapı 1** — first school delivery (connection + content sending); the next phase does not start without the user's approval.
 
 ## Kullanıcı kuyruğu (ajan yapamaz; ajan hazırlar ve hatırlatır)
+
+- [~] **2.10 copied content visual and field** — Claude checks the new quiet button, empty status and focused PasteSheet at 320 and 390 px; on real iPhone and Android devices, copy photos and links from another app and confirm delivery to a physical ETAP 23 board. No physical phone or board was tested by the agent.
 
 - [~] **2.9 batch visual and field** — Claude checks the picker, ordered progress, one aggregate data confirmation, partial failure list and previous/next file controls at 320 and 390 px; verify Android multi-file Share and physical ETAP 23 separately.
 
@@ -301,6 +303,16 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-11-03 — 2.10 (agent)
+- Change: added user-tap clipboard reading for up to ten images or the first HTTP link; missing or blocked clipboard access opens a focused PasteSheet for native paste, while empty content shows a four-second status.
+- Red/green: the clipboard module and shared URL extractor failed first; 23 focused tests and all 120 phone tests passed after implementation.
+- Gate: phone typecheck and production build passed; Go race, contracts, TypeScript, Vitest and Cargo full gate ended with `Hepsi geçti.` and `EXIT:0`.
+- Supporting: moved `firstHttpUrl` from `shareInbox.ts` to `linkInput.ts` as specified; adjusted the existing link sheet test to expect four buttons instead of three.
+- Self-review / cosmetics: existing quiet buttons and sheet classes, the required 120 px paste field and no new CSS, colours or motion.
+- Self-review / usability: a copied image uses existing single/batch sending, a copied link opens the existing confirmation, and failed access offers direct paste without settings advice.
+- Self-review / Turkish: every visible string is copied exactly from the card into the theme strings file.
+- Self-review / correctness and security: no clipboard reads without a tap or paste, no persistence or permissions API, no new server/board intent; [~] physical and 320/390 px visual checks remain pending.
 
 ### 2026-11-03 — 2.9 (agent)
 - Change: the file picker takes up to ten files; the pure queue prepares and sends them sequentially with one aggregate mobile-data question and the existing network retries. The board ends on the first sent file; phone previous/next controls use Bag reopening with re-upload on invalid state.

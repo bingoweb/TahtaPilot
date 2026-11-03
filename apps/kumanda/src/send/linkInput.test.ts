@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { normalizeUrl } from './linkInput.ts'
+import { firstHttpUrl, normalizeUrl } from './linkInput.ts'
 
 describe('phone web address input', () => {
   it('adds https when missing', () => {
@@ -20,5 +20,11 @@ describe('phone web address input', () => {
 
   it('hostname for confirm', () => {
     expect(normalizeUrl(' https://www.youtube.com/watch?v=abc ')?.hostname).toBe('www.youtube.com')
+  })
+
+  it('firstHttpUrl finds the first valid address', () => {
+    expect(firstHttpUrl('Open ftp://other.example then https://example.org/a then http://second.org'))
+      .toBe('https://example.org/a')
+    expect(firstHttpUrl('no link here')).toBeNull()
   })
 })

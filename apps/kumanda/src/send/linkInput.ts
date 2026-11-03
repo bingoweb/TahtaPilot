@@ -13,3 +13,11 @@ export function normalizeUrl(text: string): URL | null {
     return null
   }
 }
+
+export function firstHttpUrl(value: string): string | null {
+  for (const match of value.matchAll(/https?:\/\/[^\s<>"']+/gi)) {
+    const parsed = normalizeUrl(match[0])
+    if (parsed) return parsed.href
+  }
+  return null
+}

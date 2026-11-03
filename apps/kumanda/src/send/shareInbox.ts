@@ -1,4 +1,4 @@
-import { normalizeUrl } from './linkInput.ts'
+import { firstHttpUrl } from './linkInput.ts'
 
 const DATABASE = 'tahtapilot-share'
 const STORE = 'inbox'
@@ -25,14 +25,6 @@ function openInbox(): Promise<IDBDatabase> {
     request.onsuccess = () => resolve(request.result)
     request.onerror = () => reject(request.error)
   })
-}
-
-function firstHttpUrl(value: string): string | null {
-  for (const match of value.matchAll(/https?:\/\/[^\s<>"']+/gi)) {
-    const parsed = normalizeUrl(match[0])
-    if (parsed) return parsed.href
-  }
-  return null
 }
 
 export async function takeShared(expectedAt?: number): Promise<Shared> {

@@ -15,6 +15,8 @@ import { uploadFile, UploadError } from './upload.ts'
 import { browserRetryEnv, withRetry } from './retry.ts'
 import { keepAwake } from './wakeLock.ts'
 import { LinkSheet } from './LinkSheet.tsx'
+import { PasteSheet } from './PasteSheet.tsx'
+import { readCopied, type Copied } from './clipboard.ts'
 import { SendingSheet, type SheetFile } from './SendingSheet.tsx'
 import type { Shared } from './shareInbox.ts'
 
@@ -67,9 +69,13 @@ export function SendPanel({ link, state, status, send, onSent, activeMaterialId,
   const [navigating, setNavigating] = useState(false)
   const openedTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const limitTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const pasteTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const batchProcessing = useRef(false)
   const working = useRef(false)
   const awake = useRef<Promise<() => void> | null>(null)
+  const [pasteOpen, setPasteOpen] = useState(false)
+  const [copiedUrl, setCopiedUrl] = useState<string | null>(null)
+  const [pasteEmpty, setPasteEmpty] = useState(false)
   const openSceneId = state?.scene.kind === 'content' ? state.scene.materialId : null
 
   function startAwake() {
@@ -86,6 +92,7 @@ export function SendPanel({ link, state, status, send, onSent, activeMaterialId,
     releaseAwake()
     if (openedTimer.current !== null) clearTimeout(openedTimer.current)
     if (limitTimer.current !== null) clearTimeout(limitTimer.current)
+    if (pasteTimer.current !== null) clearTimeout(pasteTimer.current)
   }, [])
 
   useEffect(() => {
@@ -115,6 +122,38 @@ export function SendPanel({ link, state, status, send, onSent, activeMaterialId,
   useEffect(() => {
     onSheetVisible?.(sheetFile !== null && phase !== 'idle')
   }, [onSheetVisible, sheetFile, phase])
+
+  function clearPasteStatus() {
+    if (pasteTimer.current !== null) {
+      clearTimeout(pasteTimer.current)
+      pasteTimer.current = null
+    }
+    setPasteEmpty(false)
+  }
+
+  function receiveCopied(copied: Copied) {
+    setPasteOpen(false)
+    setError(null)
+    clearPasteStatus()
+    if (copied.kind === 'blocked') {
+      setPasteOpen(true)
+    } else if (copied.kind === 'empty') {
+      setPasteEmpty(true)
+      pasteTimer.current = setTimeout(() => {
+        pasteTimer.current = null
+        setPasteEmpty(false)
+      }, 4000)
+    } else if (copied.kind === 'files') {
+      void chooseMany(copied.files)
+    } else {
+      setCopiedUrl(copied.url)
+      setLinkOpen(true)
+    }
+  }
+
+  async function pasteCopied() {
+    receiveCopied(await readCopied())
+  }
 
   async function transmit(prepared: PreparedFile, displayName: string) {
     working.current = true
@@ -151,6 +190,7 @@ export function SendPanel({ link, state, status, send, onSent, activeMaterialId,
 
   async function choose(file: File, photo: boolean) {
     if (working.current) return
+    clearPasteStatus()
     working.current = true
     startAwake()
     setBatchSummary(null)
@@ -195,6 +235,7 @@ export function SendPanel({ link, state, status, send, onSent, activeMaterialId,
       await choose(files[0]!, false)
       return
     }
+    clearPasteStatus()
     working.current = true
     batchProcessing.current = true
     startAwake()
@@ -315,7 +356,8 @@ export function SendPanel({ link, state, status, send, onSent, activeMaterialId,
   }
 
   const incoming = state?.incoming?.materialId === activeMaterialId ? state.incoming : null
-  const statusText = batchLimit ? strings.send.batchLimit
+  const statusText = pasteEmpty ? strings.send.pasteEmpty
+    : batchLimit ? strings.send.batchLimit
     : batchSummary?.failedNames.length ? strings.send.batchDone(batchSummary.sent, batchSummary.total)
     : phase === 'opened' ? strings.send.opened
     : phase === 'preparing' ? strings.send.preparing
@@ -474,17 +516,25 @@ export function SendPanel({ link, state, status, send, onSent, activeMaterialId,
       {sheetFile && phase !== 'idle' && (
         <SendingSheet file={sheetFile} phase={phase === 'retrying' ? 'uploading' : phase} progress={progress} />
       )}
-      {!linkOpen && <div className="k-send-actions">
+      {!linkOpen && !pasteOpen && <div className="k-send-actions">
         <button className="tp-btn tp-press" disabled={working.current || pending !== null}
           onClick={() => filePicker.current?.click()}><Icon name="gonder" size={24} />{strings.send.file}</button>
         <button className="tp-btn tp-btn--quiet tp-press" disabled={working.current || pending !== null}
-          onClick={() => setLinkOpen(true)}><Icon name="baglanti" size={24} />{strings.send.link}</button>
+          onClick={() => {
+            clearPasteStatus()
+            setCopiedUrl(null)
+            setLinkOpen(true)
+          }}><Icon name="baglanti" size={24} />{strings.send.link}</button>
         <button className="tp-btn tp-btn--quiet tp-press" disabled={working.current || pending !== null}
           onClick={() => cameraPicker.current?.click()}><Icon name="kamera" size={24} />{strings.send.photo}</button>
+        <button className="tp-btn tp-btn--quiet tp-press" disabled={working.current || pending !== null}
+          onClick={() => void pasteCopied()}><Icon name="gonder" size={24} />{strings.send.paste}</button>
       </div>}
-      {linkOpen && <LinkSheet initialUrl={shared?.kind === 'link' ? shared.url : ''}
+      {pasteOpen && <PasteSheet onCopied={receiveCopied} onClose={() => setPasteOpen(false)} />}
+      {linkOpen && <LinkSheet initialUrl={copiedUrl ?? (shared?.kind === 'link' ? shared.url : '')}
         onClose={() => {
           setLinkOpen(false)
+          setCopiedUrl(null)
           if (shared?.kind === 'link') onSharedHandled()
         }}
         onSend={(url) => send('web-link', 'content.link', { url })} />}
