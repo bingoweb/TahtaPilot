@@ -3995,7 +3995,7 @@ Picker, teams, laser, bell schedule, board WSS.
 
 ---
 
-### Step 2.8 — Sending never asks the teacher to try again
+### Step 2.8 — Sending never asks the teacher to try again [x]
 - **Why:** User decision 2026-11-01: sending from the phone must be as effortless as posting on a social app, with nothing to set up ("öğretmenden şu ayarı yap, şurayı aç gibi bir şey istemek yasak"). The user chose to stay in the browser (no WhatsApp line, no native app). Today one dropped mobile connection, a screen that locks during upload, or a tab the teacher leaves for WhatsApp ends in `send.failedNetwork`, and the teacher has to pick the file again. Social apps keep trying by themselves; so do we. The 20 MiB mobile-data question also interrupts ordinary videos; it moves to 50 MiB.
 - **Read:** Step 2.5 (decisions 3–5), `apps/kumanda/src/send/{Send.tsx,upload.ts,upload.test.ts,prepare.ts,prepare.test.ts}`, `packages/theme/src/strings.ts` (`send`).
 - **Files:** `apps/kumanda/src/send/upload.ts`, `apps/kumanda/src/send/upload.test.ts`, `apps/kumanda/src/send/retry.ts` (new), `apps/kumanda/src/send/retry.test.ts` (new), `apps/kumanda/src/send/wakeLock.ts` (new), `apps/kumanda/src/send/prepare.ts`, `apps/kumanda/src/send/prepare.test.ts`, `apps/kumanda/src/send/Send.tsx`, `packages/theme/src/strings.ts`.
@@ -4009,6 +4009,7 @@ Picker, teams, laser, bell schedule, board WSS.
 - **Don't:** retry `failedType`/`serverFull`; store the blob in IndexedDB or `localStorage`; ask anything before a retry; show attempt counts; add a toast, dialog or new colours; change the server, the ticket protocol or the 90 MiB limit; use `navigator.permissions`.
 - **Release note (Turkish, copy literally into the commit, AGENTS.md §8):** `Sürüm notu: İnternet bir an kopsa da telefon dosyayı kendiliğinden yeniden gönderiyor; gönderim sürerken ekran kapanmıyor.`
 - **Acceptance:** `retry.test.ts` (fake env, no real timers): `retries network failure with 2s 5s 10s 20s waits`, `stops after five attempts and throws last error`, `does not retry failedType or serverFull`, `visible page cuts the wait short`, `waits for online before retrying`, `gives up when offline for two minutes`, `reports waiting on and off`. `upload.test.ts`: `maps status 0 and 503 to failedNetwork`, `maps 507 to serverFull`. `prepare.test.ts`: `asks confirmation over 50 MiB only` (49 MiB false, 51 MiB true). Phone tests, typecheck, phone production build and full gate `Hepsi geçti.`. `[~] visual check pending (Claude)` for the retrying line and the "Tekrar dene" button at 320/390 px.
+- **Evidence:** 2026-11-03: retry tests failed first with missing module, the 50 MiB boundary test failed on the old limit, then 27 targeted and 101 phone tests passed. Phone typecheck and production build passed. Full gate finished with `Hepsi geçti.` and `EXIT:0`. Only `failedNetwork` retries; prepared blob stays in memory. [~] 320/390 px visual review and physical phone/ETAP 23 field verification pending.
 
 ### Step 2.9 — Several files in one go
 - **Why:** User decision 2026-11-01 (same as 2.8): on social apps a teacher selects five photos at once. Today "Dosya gönder" and the Android Paylaş menu take one file only.

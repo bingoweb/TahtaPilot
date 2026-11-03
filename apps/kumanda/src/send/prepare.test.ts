@@ -25,9 +25,10 @@ describe('prepare file for the board', () => {
     await expect(prepareFile(file)).rejects.toMatchObject({ code: 'tooLarge' })
   })
 
-  it('asks confirmation over 20 MiB', () => {
-    expect(needsDataConfirmation(20 * 1024 * 1024)).toBe(false)
-    expect(needsDataConfirmation(20 * 1024 * 1024 + 1)).toBe(true)
+  it('asks confirmation over 50 MiB only', () => {
+    expect(needsDataConfirmation(49 * 1024 * 1024)).toBe(false)
+    expect(needsDataConfirmation(50 * 1024 * 1024)).toBe(false)
+    expect(needsDataConfirmation(51 * 1024 * 1024)).toBe(true)
   })
 
   it('downscales large images to 2560 jpeg', async () => {

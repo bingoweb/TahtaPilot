@@ -86,6 +86,8 @@ export const strings = {
     cancel: 'Vazgeç',
     failedType: 'Bu dosya türü tahtada açılamaz.',
     failedNetwork: 'Gönderilemedi. İnterneti kontrol edip tekrar dene.',
+    retrying: 'Bağlantı koptu, yeniden deneniyor…',
+    retry: 'Tekrar dene',
     serverFull: 'Sunucu şu an dolu. Biraz sonra tekrar dene.',
     uploading: (pct: number) => `Gönderiliyor… %${pct}`,
     boardDownloading: 'Tahtaya iniyor…',

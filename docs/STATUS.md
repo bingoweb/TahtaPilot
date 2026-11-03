@@ -166,13 +166,15 @@
 - [x] **1.35** — Lab page at /lab (plain markup). **[~] Visual check pending (Claude).**
 - [C] **1.35v** — (Claude) Look of the lab page.
 - [x] **1.14** — End-to-end and load test (P-25 decided). Amended 2026-11-01 (P-25): after D76, two runs, healthy p95 < 300 ms, faulty p95 < 2000 ms.
-- [ ] **2.8** — Sending never asks the teacher to try again: automatic retries, screen kept awake, data question above 50 MiB.
+- [x] **2.8** — Sending never asks the teacher to try again: automatic retries, screen kept awake, data question above 50 MiB. **[~] Visual review pending (Claude).**
 - [ ] **2.9** — Several files in one go: picker and Android Paylaş take up to 10 files, sent in order, board ends on the first, phone moves between them.
 - [ ] **2.10** — "Kopyaladığını gönder": a copied photo or link is sent with one touch (iPhone path).
 - [C] **2.9v** — (Claude) Look of batch, retry and paste.
 - ⛔ **Kapı 1** — first school delivery (connection + content sending); the next phase does not start without the user's approval.
 
 ## Kullanıcı kuyruğu (ajan yapamaz; ajan hazırlar ve hatırlatır)
+
+- [~] **2.8 retry visual** — Claude checks the "Bağlantı koptu, yeniden deneniyor…" status and the "Tekrar dene" button at phone widths 320 and 390 px. Physical Android/iPhone/ETAP 23 verification remains in the existing 2.8–2.10 field item.
 
 - [~] **1.32 physical ETAP lab** — After the board installs the lab-capable release, Claude runs `tp-lab info`, `logs`, `selftest`, `shot`, `live`, `press`, and `reload` against the classroom ETAP 23 board through the signed poll, checks that uploaded full/live JPEGs and results arrive, and records failures. Only a fake shell and server were used by the agent.
 
@@ -297,6 +299,15 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-11-03 — 2.8 (agent)
+- Change: added bounded upload retries (2/5/10/20 seconds), offline and visibility recovery, best-effort screen wake lock, manual retry with the original in-memory blob, and the 50 MiB data confirmation threshold.
+- Red/green: missing retry module and the old 20 MiB limit failed first; 27 targeted acceptance tests passed after implementation.
+- Gate: 101 phone tests, phone typecheck and production build passed; the full gate ended with `Hepsi geçti.` and `EXIT:0` (Go race, contracts, TypeScript, Vitest and Cargo).
+- Self-review / cosmetics: used only the existing quiet button and touch-height token; status strings match the card exactly; no CSS, assets or extra states.
+- Self-review / usability: network failures retry without questions or reselecting the file; the retry button appears only on a final network failure, and wake lock release covers completion, errors, cancellation and unmount.
+- Self-review / correctness and security: 410/415/422 and 507 are never retried; every attempt requests a fresh ticket; uploaded blobs stay in memory; server protocol and the 90 MiB file cap are unchanged.
+- Pending: [~] visual review at 320/390 px (Claude); physical Android/iPhone and ETAP 23 field checks were not performed.
 
 ### 2026-11-03 — 1.14 (agent)
 - Change: two 1000-intent end-to-end load runs through the real server, board daemon, signed pairing and WebSocket controller, with a socket-based fake shell, a bounded eight-intent phone window, a 256-entry shell ack ledger and seeded 10% board poll disconnections.

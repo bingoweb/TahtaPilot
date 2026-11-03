@@ -9,7 +9,7 @@ export class UploadError extends Error {
 }
 
 function failureForHTTP(status: number): UploadFailure {
-  if (status === 415 || status === 422) return 'failedType'
+  if (status === 410 || status === 415 || status === 422) return 'failedType'
   if (status === 507) return 'serverFull'
   return 'failedNetwork'
 }
@@ -32,6 +32,8 @@ function putBlob(url: string, blob: Blob, onProgress: (percent: number) => void)
       }
     }
     request.onerror = () => reject(new UploadError('failedNetwork'))
+    request.ontimeout = () => reject(new UploadError('failedNetwork'))
+    request.onabort = () => reject(new UploadError('failedNetwork'))
     request.send(blob)
   })
 }

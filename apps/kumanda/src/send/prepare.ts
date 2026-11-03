@@ -3,7 +3,7 @@ import { MATERIAL_EXTENSIONS, type MaterialExtension, type Media } from '@tahtap
 const IMAGE_MAX_EDGE = 2560
 const IMAGE_MAX_BYTES = 1.5 * 1024 * 1024
 const FILE_MAX_BYTES = 90 * 1024 * 1024
-const DATA_CONFIRM_BYTES = 20 * 1024 * 1024
+const DATA_CONFIRM_BYTES = 50 * 1024 * 1024
 const supported = new Set<string>(Object.values(MATERIAL_EXTENSIONS).flat())
 const editableImages = new Set(['jpg', 'png', 'webp', 'heic', 'heif'])
 

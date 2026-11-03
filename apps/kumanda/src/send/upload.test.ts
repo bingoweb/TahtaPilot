@@ -77,7 +77,9 @@ describe('upload material to the board', () => {
   })
 
   it.each([
-    [410, 'failedNetwork'],
+    [0, 'failedNetwork'],
+    [503, 'failedNetwork'],
+    [410, 'failedType'],
     [415, 'failedType'],
     [422, 'failedType'],
     [507, 'serverFull'],

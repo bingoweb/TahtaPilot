@@ -11,6 +11,8 @@ import type { BagItem } from './bag.ts'
 import { displayStem, reopenFromBag } from './bag.ts'
 import { dataMegabytes, extensionFor, needsDataConfirmation, prepareFile, PrepareError, type PreparedFile } from './prepare.ts'
 import { uploadFile, UploadError } from './upload.ts'
+import { browserRetryEnv, withRetry } from './retry.ts'
+import { keepAwake } from './wakeLock.ts'
 import { LinkSheet } from './LinkSheet.tsx'
 import { SendingSheet, type SheetFile } from './SendingSheet.tsx'
 import type { Shared } from './shareInbox.ts'
@@ -50,13 +52,27 @@ export function SendPanel({ link, state, status, send, onSent, activeMaterialId,
   const cameraPicker = useRef<HTMLInputElement>(null)
   const [pending, setPending] = useState<{ prepared: PreparedFile; displayName: string } | null>(null)
   const [linkOpen, setLinkOpen] = useState(false)
-  const [phase, setPhase] = useState<'idle' | 'preparing' | 'uploading' | 'waiting' | 'opened'>('idle')
+  const [phase, setPhase] = useState<'idle' | 'preparing' | 'uploading' | 'retrying' | 'waiting' | 'opened'>('idle')
   const [progress, setProgress] = useState(0)
   const [error, setError] = useState<string | null>(null)
   const [sheetFile, setSheetFile] = useState<SheetFile | null>(null)
+  const [retryFile, setRetryFile] = useState<{ prepared: PreparedFile; displayName: string } | null>(null)
   const openedTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const working = useRef(false)
+  const awake = useRef<Promise<() => void> | null>(null)
   const openSceneId = state?.scene.kind === 'content' ? state.scene.materialId : null
+
+  function startAwake() {
+    if (awake.current === null) awake.current = keepAwake()
+  }
+
+  function releaseAwake() {
+    const lock = awake.current
+    awake.current = null
+    if (lock) void lock.then((release) => release())
+  }
+
+  useEffect(() => () => releaseAwake(), [])
 
   useEffect(() => {
     if (shared?.kind === 'link') setLinkOpen(true)
@@ -65,6 +81,7 @@ export function SendPanel({ link, state, status, send, onSent, activeMaterialId,
   useEffect(() => {
     if (!activeMaterialId || openSceneId !== activeMaterialId) return
     setPhase('opened')
+    releaseAwake()
     if (openedTimer.current !== null) clearTimeout(openedTimer.current)
     openedTimer.current = setTimeout(() => {
       openedTimer.current = null
@@ -85,12 +102,22 @@ export function SendPanel({ link, state, status, send, onSent, activeMaterialId,
 
   async function transmit(prepared: PreparedFile, displayName: string) {
     working.current = true
+    startAwake()
+    setRetryFile(null)
     setSheetFile({ name: displayName, ext: prepared.ext, media: prepared.media })
     setPhase('uploading')
     setProgress(0)
     setError(null)
     try {
-      const sent = await uploadFile(link, prepared, setProgress)
+      const sent = await withRetry(
+        () => {
+          setPhase('uploading')
+          setProgress(0)
+          return uploadFile(link, prepared, setProgress)
+        },
+        browserRetryEnv(),
+        (waiting) => setPhase(waiting ? 'retrying' : 'uploading'),
+      )
       onSent({ ...prepared, materialId: sent.materialId, displayName })
       onActive(sent.materialId)
       setPhase('waiting')
@@ -98,6 +125,9 @@ export function SendPanel({ link, state, status, send, onSent, activeMaterialId,
       setPhase('idle')
       setSheetFile(null)
       setError(sendErrorMessage(failure))
+      setRetryFile(failure instanceof UploadError && failure.code === 'failedNetwork'
+        ? { prepared, displayName } : null)
+      releaseAwake()
     } finally {
       working.current = false
     }
@@ -106,6 +136,8 @@ export function SendPanel({ link, state, status, send, onSent, activeMaterialId,
   async function choose(file: File, photo: boolean) {
     if (working.current) return
     working.current = true
+    startAwake()
+    setRetryFile(null)
     const icon = sharedFileIcon(file.name)
     setSheetFile({
       name: file.name,
@@ -132,6 +164,7 @@ export function SendPanel({ link, state, status, send, onSent, activeMaterialId,
       setPhase('idle')
       setSheetFile(null)
       setError(sendErrorMessage(failure))
+      releaseAwake()
     } finally {
       working.current = false
     }
@@ -140,6 +173,7 @@ export function SendPanel({ link, state, status, send, onSent, activeMaterialId,
   const incoming = state?.incoming?.materialId === activeMaterialId ? state.incoming : null
   const statusText = phase === 'opened' ? strings.send.opened
     : phase === 'preparing' ? strings.send.preparing
+    : phase === 'retrying' ? strings.send.retrying
     : incoming?.status === 'failed' ? strings.send.boardFailed
     : incoming?.status === 'downloading' ? strings.send.boardDownloading
     : incoming?.status === 'converting' ? strings.send.boardConverting
@@ -195,6 +229,11 @@ export function SendPanel({ link, state, status, send, onSent, activeMaterialId,
         </div>
       )}
       {error && <p className="k-error" role="alert"><Icon name="uyari" size={20} />{error}</p>}
+      {retryFile && error === strings.send.failedNetwork && (
+        <button className="tp-btn tp-btn--quiet"
+          style={{ height: 'var(--tp-touch-phone)' }}
+          onClick={() => void transmit(retryFile.prepared, retryFile.displayName)}>{strings.send.retry}</button>
+      )}
       {statusText && (
         <div className={'k-send-status' + (phase === 'opened' ? ' k-send-status--opened'
           : incoming?.status === 'failed' ? ' k-send-status--failed' : '')} role="status">
@@ -238,6 +277,7 @@ export function SendPanel({ link, state, status, send, onSent, activeMaterialId,
           <button className="tp-btn tp-btn--quiet tp-press" onClick={() => {
             setPending(null)
             setSheetFile(null)
+            releaseAwake()
           }}>{strings.send.cancel}</button>
         </div>
       )}
@@ -252,7 +292,7 @@ export function SendPanel({ link, state, status, send, onSent, activeMaterialId,
         if (chosen) void choose(chosen, true)
       }} />
       {sheetFile && phase !== 'idle' && (
-        <SendingSheet file={sheetFile} phase={phase} progress={progress} />
+        <SendingSheet file={sheetFile} phase={phase === 'retrying' ? 'uploading' : phase} progress={progress} />
       )}
       {!linkOpen && <div className="k-send-actions">
         <button className="tp-btn tp-press" disabled={working.current || pending !== null}

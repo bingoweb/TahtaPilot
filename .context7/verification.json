@@ -1,19 +1,20 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-11-03T06:07:57.910Z",
-  "scope": "1.14: Go end-to-end tests with coder/websocket phone authentication, httptest proxy, pairing and acknowledgements",
+  "verifiedAtUtc": "2026-11-03T08:05:16.645Z",
+  "scope": "2.8: Screen Wake Lock, visibility events, React effect cleanup for phone upload retries",
   "libraries": [
     {
-      "libraryId": "/websites/pkg_go_dev_go1_25_3",
-      "verified": "2026-11-03 1.14: Context7 confirms net/http/httptest.NewServer and crypto/ecdsa and elliptic APIs for isolated HTTP tests and P-256 signature construction; current Go 1.26 API is newer than the indexed 1.25 docs."
+      "libraryId": "/mdn/content",
+      "verified": "2026-11-03 2.8: navigator.wakeLock.request(\"screen\") yields a WakeLockSentinel that requires release and reacquisition on visibility (query: \"Wake Lock API Screen Wake Lock: navigator.wakeLock.request('screen'), WakeLockSentinel.release(), visibilitychange reacquire after document visible; errors and browser support for current Chrome Safari\")."
     },
     {
-      "libraryId": "/coder/websocket/v1.8.12",
-      "verified": "2026-11-03 1.14: Context7 confirms websocket.Dial, wsjson.Read/Write and Conn.CloseNow usage, context lifetime and safe concurrent writes. The repository uses v1.8.15, newer than the indexed v1.8.12."
+      "libraryId": "/react/react/v19.2.8",
+      "verified": "2026-11-03 2.8: useEffect cleanup runs on component removal; React 19.3 official docs confirm the stable API indexed at 19.2.8 (query: \"React 19.2 useEffect cleanup pattern for an async side effect and addEventListener/removeEventListener, useRef for async upload component unmount\")."
     }
   ],
   "vendorSources": [
-    "2026-11-03 1.14: official coder/websocket v1.8.15 API https://pkg.go.dev/github.com/coder/websocket@v1.8.15",
-    "2026-11-03 1.14: official Go ECDSA signing reference https://pkg.go.dev/crypto/ecdsa"
+    "2026-11-03 2.8: MDN screen wake lock guidance https://developer.mozilla.org/en-US/docs/Web/API/Screen_Wake_Lock_API",
+    "2026-11-03 2.8: MDN visibilitychange event guidance https://developer.mozilla.org/en-US/docs/Web/API/Document/visibilitychange_event",
+    "2026-11-03 2.8: React 19.3 useEffect cleanup reference https://react.dev/reference/react/useEffect"
   ]
 }
