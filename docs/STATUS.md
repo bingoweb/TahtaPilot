@@ -128,7 +128,9 @@
 - [x] **D50** — Server online threshold follows `TP_POLL_HOLD + 40 s` (minimum 60 s), as decided in P-23. Four red/green boundary assertions, server Go race and full gate passed.
 - [x] **D73v** — (Claude) ruler kept inside the viewfinder, one `m:ss` time format on the phone, timer tiles say "Tahtada geri sayım"; checked at 390 px.
 - [x] **2.5** — Phone Send: file/photo pickers, signed metadata upload ticket and progress, lesson content controls, and session-only last-10 Bag. The web-address button awaits the separate 2.7 LinkSheet card. Red/green tests, phone build and full gate passed. **[~] Visual check pending (Claude).**
-- [x] **D101** — The ten-file notice stays its full 4 s even when the batch finishes sooner; a new batch never shows the old notice (audit 2026-11-03-15). **[~] Visual check pending (Claude, existing 2.9 field item).**
+- [x] **D101** — The ten-file notice stays its full 4 s even when the batch finishes sooner; a new batch never shows the old notice (audit 2026-11-03-15). Visual checked by Claude in the phone demo at 320/390 px (notice 4 s, then gone).
+- [ ] **D102** — Remove the embedded C2PA manifests from all 66 image assets with `scripts/strip-c2pa.mjs` and add the ADR 0015 guard (audit 2026-11-03-16; user allowed the protected files for this card).
+- [C] **D103v** — Claude: the ten-file notice keeps the default blue status ink and no check icon (audit 2026-11-03-16).
 - [C] **2.4v** — Claude: content scene look (2.4 Design line, DESIGN.md §7.8).
 - [x] **2.5v** — (Claude) send tiles, handwritten status, the chosen file as a torn sheet with a type badge, Bag rows fixed (names no longer break letter by letter) and the disabled web-address button hidden; checked at 320/390 px.
 - [x] **D76v** — (Claude) the phone paper has no red margin line any more (user 2026-11-01); content column 20 px on both sides, pairing steps and the scan picture re-laid; checked at 390 px.
@@ -182,7 +184,7 @@
 
 - [~] **2.10 copied content visual and field** — Look approved with 2.9v at 320/390 px (Claude, 2026-11-03); physical devices remain. Original: Claude checks the new quiet button, empty status and focused PasteSheet at 320 and 390 px; on real iPhone and Android devices, copy photos and links from another app and confirm delivery to a physical ETAP 23 board. No physical phone or board was tested by the agent.
 
-- [~] **2.9 batch visual and field** — Look built in 2.9v (stack sheet, navigator checked at 320 px); real batch on a phone remains. D99: Claude verifies the four-second file-limit notice stays visible over active preparation at 320/390 px and on a physical phone. D101: Claude verifies the notice remains visible for its full four seconds after a fast batch, and is cleared as soon as a new batch begins. Original: Claude checks the picker, ordered progress, one aggregate data confirmation, partial failure list and previous/next file controls at 320 and 390 px; verify Android multi-file Share and physical ETAP 23 separately.
+- [~] **2.9 batch visual and field** — Look built in 2.9v (stack sheet, navigator checked at 320 px); real batch on a phone remains. D99: Claude verifies the four-second file-limit notice stays visible over active preparation at 320/390 px and on a physical phone. D101: verified by Claude in the phone demo at 320/390 px (2026-11-03); physical phone remains. Original: Claude checks the picker, ordered progress, one aggregate data confirmation, partial failure list and previous/next file controls at 320 and 390 px; verify Android multi-file Share and physical ETAP 23 separately.
 
 - [~] **2.8 retry visual** — Claude checks the "Bağlantı koptu, yeniden deneniyor…" status and the "Tekrar dene" button at phone widths 320 and 390 px. Physical Android/iPhone/ETAP 23 verification remains in the existing 2.8–2.10 field item.
 
@@ -309,6 +311,12 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-11-03 — Audit 16 (Claude)
+- Range audit/2026-11-03-15..f9ee278: D101. Card applied literally; Turkish commit, one `Card:`; CI green (run 41686914237); release 0.214 published, five releases kept. Full gate re-run by Claude: `Hepsi geçti.`; audit script: no findings.
+- D101 visual (phone demo, 11 photos, 320/390 px): the notice shows for 4.0 s after a batch that ends in < 0.5 s, then clears. It was drawn in success green with the check because the batch is already `opened` → Claude's [C] D103v.
+- Finding: 66 image assets carry a C2PA manifest naming an AI tool; 364 of the 457 KB phone JS are these manifests. User chose "Temizle ve engelle" → ADR 0015, D102 (method and guard verified by Claude in a scratch clone; reference `docs/reference/d102/`).
+- Classroom board 063a03a2 still offline on 0.190 (last seen 2026-11-03 14:32); D94/D96/D100/1.32 field checks wait for it.
 
 ### 2026-11-03 — D101 (agent)
 - Change: chooseMany clears the prior notice at batch start and lets the 4000 ms timer expire after a fast batch; unmount cleanup remains.
