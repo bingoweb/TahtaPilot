@@ -152,7 +152,7 @@
 - [x] **D91** — Every release deletes the older ones itself: the release list always holds only the newest five (user rule, 2026-11-01). Live: releases hold exactly v0.171–v0.175 (Claude, 2026-11-02).
 - [x] **D96** — The media self-test reports GStreamer's real cause (`Missing decoder: …`), not its last summary line (audit 2026-11-02-13). **[~] Physical board report pending (Claude, lab).**
 - [x] **D97** — `StartLimitIntervalSec=0` in both updater services, so a burst of update signals never switches off instant updates (VPS path unit stood failed since 31 Oct). **[~] VPS unit reinstall and physical board release verification pending (Claude).**
-- [ ] **D90** — The board release carries only the deb and its two signature files. VPS updater reinstalled from D89 on 2026-11-02 (User queue "D89 VPS" done).
+- [x] **D90** — The board release carries only the deb and its two signature files. VPS updater reinstalled from D89 on 2026-11-02 (User queue "D89 VPS" done). **[~] CI, three live board release assets and VPS /healthz pending (Claude).**
 - [x] **D81** — Pairing name screen: two one-touch name suggestions and an example in the field. Look approved with D82w (Claude, 2026-11-02); 2.x phone field checks remain.
 - [x] **D82w** — (Claude) Cosmetic audit look pass on the board and pairing screens; looks of D80 and D81. **[~] Handle menu and 4 m legibility on the physical board pending (Claude, lab).**
 - [x] **1.31** — Lab server: token-protected developer API, lab commands on the signed poll, results, full and live shots (4 MiB route only), lab intent acks, 24 h / 30 day retention. Implemented by Claude at the user's request (P-29). Race, Linux vet and full gate passed. **[~] Live use needs TP_LAB_TOKEN on the VPS (User queue).**
@@ -173,6 +173,8 @@
 - ⛔ **Kapı 1** — first school delivery (connection + content sending); the next phase does not start without the user's approval.
 
 ## Kullanıcı kuyruğu (ajan yapamaz; ajan hazırlar ve hatırlatır)
+
+- [~] **D90 live release verification** — After this product release, Claude checks that its CI is green; `gh release view -R bingoweb/tahtapilot-releases --json assets` lists only the one Debian package, `manifest.json` and `manifest.json.sig`; the VPS `/healthz` reaches the same version. Not checked live by the agent.
 
 - [~] **D96 physical ETAP self-test** — After the release, Claude reads the classroom board's next remote media self-test through the lab and confirms the detailed GStreamer cause. The agent did not run the physical ETAP 23 board.
 
@@ -293,6 +295,15 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-11-03 — D90 (agent)
+- Change: board release create and upload list only the Debian package, `manifest.json`, and `manifest.json.sig`; the second release-note header line now matches the prescribed Turkish text.
+- Red/green: targeted publishing checks failed before the workflow change, then six assertions passed; workflow YAML validated.
+- Gate: full `node scripts/check.mjs` completed with `Hepsi geçti.` and `EXIT:0`, including Go race, TypeScript, Vitest and Rust.
+- Self-review / cosmetics: no in-product UI change; release notes now identify the two signature files as not needed by teachers.
+- Self-review / usability: the release page has one installer for the teacher.
+- Self-review / Turkish: the card's wording was copied character for character.
+- Self-review / correctness and security: server repository publication, three-file signing, manifest and updater remain untouched; live CI, assets and VPS version await Claude.
 
 ### 2026-11-02 — D97 (agent)
 - Change: added `StartLimitIntervalSec=0` after `Wants=network-online.target` in only the board and VPS update service `[Unit]` sections.

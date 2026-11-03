@@ -1,14 +1,14 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-11-02T15:44:36.575Z",
-  "scope": "D97: systemd 252 unit start rate limiting for board and VPS updater oneshot services",
+  "verifiedAtUtc": "2026-11-03T05:23:22.213Z",
+  "scope": "D90: GitHub Actions release publishing asset files and board-only release notes",
   "libraries": [
     {
-      "libraryId": "/systemd/systemd/v252",
-      "verified": "2026-11-02 D97: queried systemd v252 for StartLimitIntervalSec and Unit start rate limits. The Context7 excerpts were about unrelated authentication limiting, not this setting; exact option and section were instead verified against the versioned official systemd.unit manual."
+      "libraryId": "/websites/github_en_actions",
+      "verified": "2026-11-03 D90: GitHub Actions official tutorial demonstrates passing a built artifact as an argument to gh release create. Queried Context7 for gh release create, gh release upload, --repo, asset positional arguments and --notes-file; the returned excerpt demonstrates the create asset pattern."
     }
   ],
   "vendorSources": [
-    "2026-11-02 D97: systemd 252 unit manual: https://www.freedesktop.org/software/systemd/man/252/systemd.unit.html (StartLimitIntervalSec=0 disables rate limiting in the Unit section)."
+    "2026-11-03 D90: GitHub Actions tutorial publishing binaries with gh release create: https://docs.github.com/en/actions/tutorials/build-and-test-code/rust"
   ]
 }

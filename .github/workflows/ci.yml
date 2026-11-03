@@ -225,7 +225,7 @@ jobs:
           declare -A seen=()
           {
             printf '**Tahtaya kuracağın dosya:** `tahtapilot_%s_amd64.deb`\n\n' "$TP_VERSION"
-            printf '%s\n\n' 'Tahtada yalnızca bu dosyayı indirip çift tıklaman yeterli; uygulama, arka plan hizmeti ve otomatik güncelleme bu tek pakette. Aşağıdaki öteki dosyalar sunucunun ve güncellemenin kendi dosyaları, onları indirmen gerekmiyor.'
+            printf '%s\n\n' 'Tahtada yalnızca bu dosyayı indirip çift tıklaman yeterli; uygulama, arka plan hizmeti ve otomatik güncelleme bu tek pakette. Yanındaki iki küçük imza dosyası otomatik güncellemenin kendi dosyaları, onları indirmen gerekmiyor.'
             printf '%s\n\n' '**Bu sürümde:**'
             while IFS= read -r revision; do
               trailer=$(git show -s --format=%B "$revision" | sed '/^[[:space:]]*$/d' | tail -n 1)
@@ -287,8 +287,6 @@ jobs:
               --title "TahtaPilot $TP_VERSION ($codename)" \
               --notes-file dist/packages/release-notes.md \
               "dist/packages/tahtapilot_${TP_VERSION}_amd64.deb" \
-              "dist/packages/tahtapilot-server_${TP_VERSION}_linux_amd64" \
-              "dist/packages/tahtapilot-web_${TP_VERSION}.tar.gz" \
               dist/packages/manifest.json \
               dist/packages/manifest.json.sig; then
               break
@@ -297,8 +295,6 @@ jobs:
             if gh release view "v$TP_VERSION" --repo bingoweb/tahtapilot-releases; then
               gh release upload "v$TP_VERSION" \
                 "dist/packages/tahtapilot_${TP_VERSION}_amd64.deb" \
-                "dist/packages/tahtapilot-server_${TP_VERSION}_linux_amd64" \
-                "dist/packages/tahtapilot-web_${TP_VERSION}.tar.gz" \
                 dist/packages/manifest.json \
                 dist/packages/manifest.json.sig \
                 --repo bingoweb/tahtapilot-releases --clobber
