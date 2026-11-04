@@ -21,6 +21,7 @@ The boards run **Pardus ETAP 23 = Debian 12 (bookworm)**: systemd 252, apt 2.6, 
 | TypeScript | 7.0 | `/microsoft/typescript/v6.0.2` — **gap** | https://www.typescriptlang.org/docs/ |
 | PDF rendering | `pdfjs-dist` 6.4.299 | `/mozilla/pdf.js/v6.4.299` | https://mozilla.github.io/pdf.js/ |
 | QR codes | `uqr` 0.1.2 | `/unjs/uqr` | https://github.com/unjs/uqr |
+| Node.js (repository scripts: gate, guards, strip-c2pa) | node 26 | `/nodejs/node/v26.0.0` (added 2026-11-04 from D102) | https://nodejs.org/api/ |
 | Web platform (DOM, Fetch, Service Worker, Clipboard, Wake Lock, IndexedDB) | browsers | `/mdn/content` | https://developer.mozilla.org/en-US/docs/Web/API |
 | Board webview engine | WebKitGTK 2.4x (Debian 12) | `/websites/webkitgtk_reference_webkitgtk_stable` | https://webkitgtk.org/reference/webkit2gtk/stable/ |
 | Service units | systemd 252 (Debian 12) | `/systemd/systemd/v252` | https://www.freedesktop.org/software/systemd/man/252/ |
