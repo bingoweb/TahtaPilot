@@ -153,15 +153,15 @@
 - [x] **D93** — (Claude, user request) Board package points at the live server (placeholder URLs shipped before), working autostart/menu entry, one menu entry, default board name; the QR view always has a close button (user decision).
 - [x] **D92** — (Claude, user request) The board package replaces the old field app (`Conflicts`/`Replaces: tahta-pilot-sahne`); before, the Pardus Package Installer stopped with "Bağlantı Hatası!" on the field-test board.
 - [x] **D91** — Every release deletes the older ones itself: the release list always holds only the newest five (user rule, 2026-11-01). Live: releases hold exactly v0.171–v0.175 (Claude, 2026-11-02).
-- [x] **D96** — The media self-test reports GStreamer's real cause (`Missing decoder: …`), not its last summary line (audit 2026-11-02-13). **[~] Physical board report pending (Claude, lab).**
-- [x] **D97** — `StartLimitIntervalSec=0` in both updater services, so a burst of update signals never switches off instant updates (VPS path unit stood failed since 31 Oct). **[~] VPS unit reinstall and physical board release verification pending (Claude).**
+- [x] **D96** — The media self-test reports GStreamer's real cause (`Missing decoder: …`), not its last summary line (audit 2026-11-02-13). Classroom board 0.216 self-test passed media (2026-11-04), so no error detail to show; accepted.
+- [x] **D97** — `StartLimitIntervalSec=0` in both updater services, so a burst of update signals never switches off instant updates (VPS path unit stood failed since 31 Oct). **[~] VPS unit reinstall and physical board release verification pending (Claude).** The classroom board updated itself from 0.190 to 0.216 (seen 2026-11-04); accepted.
 - [x] **D90** — The board release carries only the deb and its two signature files. VPS updater reinstalled from D89 on 2026-11-02 (User queue "D89 VPS" done). **[~] CI, three live board release assets and VPS /healthz pending (Claude).**
 - [x] **D81** — Pairing name screen: two one-touch name suggestions and an example in the field. Look approved with D82w (Claude, 2026-11-02); 2.x phone field checks remain.
 - [x] **D82w** — (Claude) Cosmetic audit look pass on the board and pairing screens; looks of D80 and D81. **[~] Handle menu and 4 m legibility on the physical board pending (Claude, lab).**
 - [x] **1.31** — Lab server: token-protected developer API, lab commands on the signed poll, results, full and live shots (4 MiB route only), lab intent acks, 24 h / 30 day retention. Implemented by Claude at the user's request (P-29). Race, Linux vet and full gate passed. **[~] Live use needs TP_LAB_TOKEN on the VPS (User queue).**
 - [x] **D87** — Lab state route returns the whole board state (patches applied, sync on a gap); finished lab waiters are released.
 - [x] **D95** — The board package build keeps its downloads and compile cache between releases (`actions/cache`), so a release no longer downloads everything again (user, 2026-11-02). Live: 0.174 build 8 min 24 s, cache saved; 0.175 cache restored, build 2 min 34 s (Claude, accepted).
-- [x] **D94** — Board self-test: vault chmod under the daemon umask, a missing first system update is not a failure, the media check reports GStreamer's error (classroom board 0.172 reported media, vault, stage, system). **[~] Next physical board self-test pending (Claude, lab).**
+- [x] **D94** — Board self-test: vault chmod under the daemon umask, a missing first system update is not a failure, the media check reports GStreamer's error (classroom board 0.172 reported media, vault, stage, system). Classroom board 0.216 self-test (2026-11-04 06:32 UTC): every check passed; accepted.
 - [x] **1.32** — Lab on the board daemon: info, logs, live schedule, shot upload (P-31 decided: Linux disk helper file allowed). P-32 decided: `commit` from `build.json`. **[~] Live ETAP 23 lab commands and capture pending (Claude).**
 - [x] **D89** — VPS updater takes the server and web files from the new public repository bingoweb/tahtapilot-sunucu; CI publishes them there first (transition). The repository exists since 2026-11-02 (User queue "D89 setup" done). Live: CI green, server release v0.175 holds both files, VPS updater reinstalled (Claude, 2026-11-02).
 - [x] **1.33** — Lab in the shell: full-screen capture, press, reload, console forwarding. **[~] Physical ETAP 23 capture pending (Claude).**
@@ -172,7 +172,7 @@
 - [x] **2.8** — Sending never asks the teacher to try again: automatic retries, screen kept awake, data question above 50 MiB. **[~] Visual review pending (Claude).**
 - [x] **2.9** — Several files in one go: picker and Android Paylaş take up to 10 files, sent in order, board ends on the first, phone moves between them. **[~] Visual and physical field review pending (Claude).**
 - [x] **2.10** — "Kopyaladığını gönder": a copied photo or link is sent with one touch (iPhone path). **[~] Visual and physical field review pending (Claude).**
-- [x] **D100** — Video and audio play on the board from a blob URL (WebKitGTK cannot play the asset: scheme; reproduced in the ETAP image); the package depends on gstreamer1.0-tools for the media self-test (classroom board 0.190: media and stage failed). **[~] CI package smoke, visual review and physical ETAP acceptance pending (Claude).**
+- [x] **D100** — Video and audio play on the board from a blob URL (WebKitGTK cannot play the asset: scheme; reproduced in the ETAP image); the package depends on gstreamer1.0-tools for the media self-test (classroom board 0.190: media and stage failed). Board 0.216 self-test passed media and stage (2026-11-04). **[~] A video sent from a phone playing on the physical board remains (2.8–2.10 field).**
 - [x] **D98** — The load test's latency limits run without `-race` in their own CI step; the duplicate race step goes (CI run 41588331271 was red by chance: healthy p95 401 ms on the shared runner).
 - [x] **D99** — More than ten files start sending at once; the limit line shows for 4 s on top (today the phone waits 4 s first). **[~] Visual check pending (Claude).**
 - [x] **2.9v** — (Claude) Look of batch, retry and paste (2026-11-03, DESIGN §7.3 "as built"). **[~] Retry and real batch states on a physical phone pending (Claude).**
@@ -180,7 +180,7 @@
 
 ## Kullanıcı kuyruğu (ajan yapamaz; ajan hazırlar ve hatırlatır)
 
-- [~] **D100 physical ETAP** — After the release, Claude reads the classroom board's next self-test (expected media=passed, stage=passed [pdf 2 pages, video ok, audio ok]) and checks that a video sent from the phone plays. Board reports 0.180/0.190 already show vault and system passing (D94).
+- [x] **D100 physical ETAP** — Self-test done 2026-11-04: classroom board 0.216 reported every check passed (media and stage included); the phone-video playback moves to the 2.8–2.10 field item. Original: After the release, Claude reads the classroom board's next self-test (expected media=passed, stage=passed [pdf 2 pages, video ok, audio ok]) and checks that a video sent from the phone plays. Board reports 0.180/0.190 already show vault and system passing (D94).
 
 - [~] **2.10 copied content visual and field** — Look approved with 2.9v at 320/390 px (Claude, 2026-11-03); physical devices remain. Original: Claude checks the new quiet button, empty status and focused PasteSheet at 320 and 390 px; on real iPhone and Android devices, copy photos and links from another app and confirm delivery to a physical ETAP 23 board. No physical phone or board was tested by the agent.
 
@@ -192,11 +192,11 @@
 
 - [x] **D90 live release verification** — Done 2026-11-03: CI green; v0.210 holds only `tahtapilot_0.210_amd64.deb`, `manifest.json`, `manifest.json.sig`; bingoweb/tahtapilot-sunucu has the server files of the newest five versions; VPS `/healthz` 0.210. Original: After this product release, Claude checks that its CI is green; `gh release view -R bingoweb/tahtapilot-releases --json assets` lists only the one Debian package, `manifest.json` and `manifest.json.sig`; the VPS `/healthz` reaches the same version. Not checked live by the agent.
 
-- [~] **D96 physical ETAP self-test** — After the release, Claude reads the classroom board's next remote media self-test through the lab and confirms the detailed GStreamer cause. The agent did not run the physical ETAP 23 board.
+- [x] **D96 physical ETAP self-test** — Done 2026-11-04: media passed on 0.216, so there is no error cause to read; accepted. Original: After the release, Claude reads the classroom board's next remote media self-test through the lab and confirms the detailed GStreamer cause. The agent did not run the physical ETAP 23 board.
 
 - [x] **D89 live release verification** — Done 2026-11-02 (CI run 41455964114 green; sunucu v0.175 has both files). Claude checks that this commit's CI is green and its new server release contains `tahtapilot-server_<version>_linux_amd64` and `tahtapilot-web_<version>.tar.gz`. VPS updater reinstall remains in the separate D89 VPS user queue after release verification.
 
-- [~] **D94 physical ETAP self-test** — After the release, Claude reads the classroom board's next self-test through the lab and verifies vault/stage/system results and the actual media error detail. No physical ETAP 23 board was operated by the agent.
+- [x] **D94 physical ETAP self-test** — Done 2026-11-04: board 0.216 self-test, vault/stage/system/media all passed. Original: After the release, Claude reads the classroom board's next self-test through the lab and verifies vault/stage/system results and the actual media error detail. No physical ETAP 23 board was operated by the agent.
 
 - [x] **D95 live release cache** — Done 2026-11-02 (0.174: 8 min 24 s, saved; 0.175: restored, 2 min 34 s). On the first product release after D95, Claude checks that the cache post-step says `Cache saved`. On the second, Claude checks `Cache restored` and the package build duration is below 2.5 minutes, then records both timings. This CI-only commit does not publish a release.
 
@@ -211,7 +211,7 @@
 - [x] **D89 VPS** — Done 2026-11-02 with the user's go-ahead: updater built from 5f7422e (sha256 76cb4497…), installed (old binary kept as .bak-d89), one round complete, `/healthz` 0.175; the failed `.path` unit was reset and started (cause → D97). Original: After D89's release: with the user's go-ahead, Claude rebuilds tahtapilot-server-update from that commit, reinstalls it on the VPS as in infra/vps/README.md, runs one round and checks /healthz. Then D90 becomes `[ ]`.
 - [x] **D97 VPS** — Done 2026-11-03 with the user's go-ahead: unit copied (backup `.bak-d97`), `daemon-reload`, `StartLimitIntervalUSec=0`, `.path` and server active. Original: After D97's commit: with the user's go-ahead, Claude copies `infra/vps/tahtapilot-server-update.service` to the VPS, runs `systemctl daemon-reload` and checks that the `.path` unit is active.
 
-- [~] **2.8–2.10 field** — On a physical Android phone and an iPhone: send a PDF while switching to WhatsApp and back (it must finish by itself), select 5 photos at once, copy a photo in WhatsApp (iPhone) and a link (both) and use "Kopyaladığını gönder"; confirm everything opens on the physical ETAP 23 board without any setting or question.
+- [~] **2.8–2.10 field** — On a physical Android phone and an iPhone: send a PDF while switching to WhatsApp and back (it must finish by itself), select 5 photos at once, copy a photo in WhatsApp (iPhone) and a link (both) and use "Kopyaladığını gönder"; confirm everything opens on the physical ETAP 23 board without any setting or question. D100: one of the sent files is a video, and it plays with sound.
 - [~] **1.31 lab token** — Done 2026-11-02 with the user's go-ahead: token created (44 characters, only in %USERPROFILE%\.tahtapilot\lab-token.txt), TP_LAB_TOKEN appended to the VPS server.env (backup server.env.bak-lab), server restarted, `/v1/lab/boards` answers 200 with the token and 401 without. Remaining: after 1.32 ships, Claude runs tp-lab smoke/handle/content on the classroom board. Original: after the first release containing 1.31: Claude creates the lab token (stored only in %USERPROFILE%\.tahtapilot\lab-token.txt) and, with the user's go-ahead for that action, writes TP_LAB_TOKEN into the VPS server environment and restarts the server. After 1.33 ships, Claude runs tp-lab smoke/handle/content on the classroom board and writes the result here.
 
 - [~] **2.6 field** — Claude reviews the shared-file confirmation sheet and optional install card at 390 px. On a physical Android Chrome phone add TahtaPilot to the home screen, open a PDF in WhatsApp or Drive, choose Share → TahtaPilot → Gönder and confirm that the PDF opens on the physical Pardus ETAP 23 board. Neither Android sharing nor actual board opening was field-tested by the agent.
@@ -311,6 +311,11 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-11-04 — Audit 18 (Claude)
+- No commits since audit/2026-11-04-01; CI of a11c8ec green. Queue empty, no open proposals or queue additions.
+- Lab: classroom board 063a03a2 updated itself 0.190 → 0.216; its self-test at 2026-11-04 06:32 UTC has no failed check (media, stage, vault, system). D94, D96, D97 and the D100 self-test accepted; phone-video playback moved to the 2.8–2.10 field item.
+- Board offline since 11:30 UTC, so 1.32 lab commands (info, logs, shot, live, press, reload) still wait for it to be online.
 
 ### 2026-11-04 — Audit 17 (Claude)
 - Range audit/2026-11-03-16..5738186: D102 (plus Claude's D103v and audit docs). Card applied literally: script hash equals the reference, all 66 images byte-identical to Claude's verified scratch output, guard block exact. Turkish commit, one `Card:`; CI green; releases 0.215/0.216 published, five kept. Full gate re-run by Claude: `Hepsi geçti.`; phone main JS 457 KB → 91 KB (gzip 50 → 24 KB).
