@@ -154,7 +154,7 @@
 - [x] **D92** — (Claude, user request) The board package replaces the old field app (`Conflicts`/`Replaces: tahta-pilot-sahne`); before, the Pardus Package Installer stopped with "Bağlantı Hatası!" on the field-test board.
 - [x] **D91** — Every release deletes the older ones itself: the release list always holds only the newest five (user rule, 2026-11-01). Live: releases hold exactly v0.171–v0.175 (Claude, 2026-11-02).
 - [x] **D96** — The media self-test reports GStreamer's real cause (`Missing decoder: …`), not its last summary line (audit 2026-11-02-13). Classroom board 0.216 self-test passed media (2026-11-04), so no error detail to show; accepted.
-- [x] **D97** — `StartLimitIntervalSec=0` in both updater services, so a burst of update signals never switches off instant updates (VPS path unit stood failed since 31 Oct). **[~] VPS unit reinstall and physical board release verification pending (Claude).** The classroom board updated itself from 0.190 to 0.216 (seen 2026-11-04); accepted.
+- [x] **D97** — `StartLimitIntervalSec=0` in both updater services, so a burst of update signals never switches off instant updates (VPS path unit stood failed since 31 Oct). VPS unit reinstalled 2026-11-02; the classroom board updated itself from 0.190 to 0.216 (seen 2026-11-04); accepted.
 - [x] **D90** — The board release carries only the deb and its two signature files. VPS updater reinstalled from D89 on 2026-11-02 (User queue "D89 VPS" done). **[~] CI, three live board release assets and VPS /healthz pending (Claude).**
 - [x] **D81** — Pairing name screen: two one-touch name suggestions and an example in the field. Look approved with D82w (Claude, 2026-11-02); 2.x phone field checks remain.
 - [x] **D82w** — (Claude) Cosmetic audit look pass on the board and pairing screens; looks of D80 and D81. **[~] Handle menu and 4 m legibility on the physical board pending (Claude, lab).**
@@ -311,6 +311,10 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-11-04 — Audit 19 (Claude)
+- No commits since 04eac8d; queue empty, no open proposals. Board 063a03a2 still offline (last seen 11:30 UTC), so 1.32 lab commands still wait.
+- D97 queue line cleaned: its old pending note contradicted the acceptance.
 
 ### 2026-11-04 — Audit 18 (Claude)
 - No commits since audit/2026-11-04-01; CI of a11c8ec green. Queue empty, no open proposals or queue additions.
