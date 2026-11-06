@@ -1,4 +1,12 @@
 import type { BoardState, Media } from '@tahtapilot/protocol'
+import { formatClock } from '@tahtapilot/scenes'
+
+/** D105: elapsed/total for the board's progress line; null while the length is unknown. */
+export function mediaProgress(currentS: number, durationS: number): { fraction: number; text: string } | null {
+  if (!Number.isFinite(durationS) || durationS <= 0) return null
+  const current = Math.min(Math.max(Number.isFinite(currentS) ? currentS : 0, 0), durationS)
+  return { fraction: current / durationS, text: `${formatClock(Math.floor(current) * 1000)} / ${formatClock(Math.floor(durationS) * 1000)}` }
+}
 
 export function playFailure(error: unknown): 'pause' | 'broken' {
   return error instanceof DOMException && (error.name === 'NotAllowedError' || error.name === 'AbortError') ? 'pause' : 'broken'

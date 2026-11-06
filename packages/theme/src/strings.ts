@@ -73,6 +73,7 @@ export const strings = {
   },
   content: {
     openFailed: 'Bu dosya açılamadı. Telefondan yeniden gönder.',
+    progressLabel: 'Oynatma süresi',
     prevFile: 'Önceki dosya',
     nextFile: 'Sonraki dosya',
     fileOf: (i: number, n: number) => `${i}/${n}`,

@@ -177,12 +177,14 @@
 - [x] **D99** — More than ten files start sending at once; the limit line shows for 4 s on top (today the phone waits 4 s first). **[~] Visual check pending (Claude).**
 - [x] **2.9v** — (Claude) Look of batch, retry and paste (2026-11-03, DESIGN §7.3 "as built"). **[~] Retry and real batch states on a physical phone pending (Claude).**
 - [x] **D104** — Lab: switching boards clears the previous result; self-test names in Turkish; the C2PA guard also covers WebP and JPEG. **[~] Visual review pending (Claude).**
-- [ ] **D105** — Audio and video show elapsed and total time and a progress line on the board (user, 2026-11-06); plain markup, looks in 2.4w.
+- [x] **D105** — Audio and video show elapsed and total time and a progress line on the board (user, 2026-11-06); plain markup, looks in 2.4w. **[~] Visual review pending (Claude).**
 - [C] **2.4w** — (Claude) Polish of the content scene until the Kalem audit passes (open: originality / signature motion, painted page mat, the look of the D105 progress line).
 - [C] **1.35w** — (Claude) Polish of the lab page until the Kalem audit passes.
 - ⛔ **Kapı 1** — first school delivery (connection + content sending); the next phase does not start without the user's approval.
 
 ## Kullanıcı kuyruğu (ajan yapamaz; ajan hazırlar ve hatırlatır)
+
+- [~] **D105 media progress visual** — Claude styles and visually checks the audio/video progress line and elapsed/total text in 2.4w, then verifies on the physical ETAP board; only automated stage tests and typecheck ran here.
 
 - [~] **D104 lab visual** — Claude verifies in the lab preview that changing the selected board clears the previous receipt and feedback, and failed self-test check names appear in Turkish. Automated tests passed; no DOM or physical board visual check was performed by the agent.
 
@@ -317,6 +319,15 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-11-06 — D105 (agent)
+- Change: added prescribed mediaProgress helper, audio/video metadata/time events, accessible progress line and exact Turkish label; no styles added.
+- Tests: new media progress test failed first, then content model 7/7 and stage 57/57 passed; typecheck passed.
+- Full gate: guards, Go race, contracts, TypeScript, Vitest and Cargo passed; `Hepsi geçti.` and `EXIT:0`. Context7: `/reactjs/react.dev`.
+- Self-review — cosmetics: only plain progress markup was added; final styling and visual review await Claude's 2.4w.
+- Self-review — usability: unknown duration hides progress; elapsed and total times use the existing scene clock formatter.
+- Self-review — Turkish: `Oynatma süresi` copied exactly from the card.
+- Self-review — correctness/security: playback, server, phone, timers and CSS unchanged; no physical ETAP validation claimed.
 
 ### 2026-11-06 — D104 (agent)
 - Change: switching boards clears previous output and feedback; nine self-test names are translated with unknown-name fallback; C2PA guard covers WebP and JPEG.

@@ -1,8 +1,16 @@
 import { describe, expect, it } from 'vitest'
 import { initialState } from '@tahtapilot/core'
-import { contentButtons, clampPan, fitToStage, needsInput, playFailure } from './contentModel.ts'
+import { contentButtons, clampPan, fitToStage, mediaProgress, needsInput, playFailure } from './contentModel.ts'
 
 describe('content stage behavior', () => {
+  it('media progress', () => {
+    expect(mediaProgress(0, 0)).toBeNull()
+    expect(mediaProgress(5, NaN)).toBeNull()
+    expect(mediaProgress(65.4, 200)).toEqual({ fraction: 0.327, text: '1:05 / 3:20' })
+    expect(mediaProgress(250, 200)).toEqual({ fraction: 1, text: '3:20 / 3:20' })
+    expect(mediaProgress(-3, 60)).toEqual({ fraction: 0, text: '0:00 / 1:00' })
+  })
+
   it('fit scales page into the stage', () => {
     expect(fitToStage(1200, 1600, 1920, 1080)).toEqual({ width: 810, height: 1080 })
     expect(fitToStage(2000, 1000, 1000, 800)).toEqual({ width: 1000, height: 500 })

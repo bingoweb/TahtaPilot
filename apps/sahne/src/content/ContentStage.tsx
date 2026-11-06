@@ -4,7 +4,7 @@ import { Icon } from '@tahtapilot/assets/react'
 import { Highlight, MarkerLine } from '@tahtapilot/scenes'
 import type { BoardState, IntentType } from '@tahtapilot/protocol'
 import { strings } from '@tahtapilot/theme'
-import { clampPan, contentButtons, fitToStage, playFailure } from './contentModel.ts'
+import { clampPan, contentButtons, fitToStage, mediaProgress, playFailure } from './contentModel.ts'
 import { createPdfBackend } from './pdfDoc.ts'
 import { loadMediaUrl } from './mediaUrl.ts'
 
@@ -25,6 +25,8 @@ export function ContentStage({ scene, entry, dispatch, from = null }: { scene: C
   if (turn.current.page !== scene.page) turn.current = { page: scene.page, dir: scene.page > turn.current.page ? 'next' : 'prev' }
   const [document, setDocument] = useState<PdfDocument | null>(null)
   const [error, setError] = useState(false)
+  const [progress, setProgress] = useState<{ current: number; duration: number }>({ current: 0, duration: 0 })
+  const shown = mediaProgress(progress.current, progress.duration)
   const [bounds, setBounds] = useState({ width: 0, height: 0 })
   const [pan, setPan] = useState({ x: 0, y: 0 })
   const path = entry ? convertFileSrc(entry.path) : null
@@ -193,16 +195,29 @@ export function ContentStage({ scene, entry, dispatch, from = null }: { scene: C
                   {scene.playing && <MarkerLine d="M4 10 C 60 4, 140 14, 196 6" color="#C8302A" width={6} viewBox="0 0 200 16" w="100%" h="calc(16 * var(--tp-u))" preserveAspectRatio="none" className="s-content__audio-line" />}
                 </span>
                 {pins}</span>
-              {mediaUrl && <audio ref={audio} src={mediaUrl} onEnded={() => dispatch('content.pause')} onError={() => setError(true)} />}
+              {mediaUrl && <audio ref={audio} src={mediaUrl} onEnded={() => dispatch('content.pause')} onError={() => setError(true)}
+                onTimeUpdate={(event) => setProgress({ current: event.currentTarget.currentTime, duration: event.currentTarget.duration })}
+                onLoadedMetadata={(event) => setProgress({ current: event.currentTarget.currentTime, duration: event.currentTarget.duration })}
+                onDurationChange={(event) => setProgress({ current: event.currentTarget.currentTime, duration: event.currentTarget.duration })} />}
             </div>}
             {scene.media === 'video' && mediaUrl && <div className="s-content__media">
               <span className="s-content__sheet s-content__sheet--video tp-sheet">
                 <video ref={video} src={mediaUrl} playsInline
-                  className="s-content__video" onEnded={() => dispatch('content.pause')} onError={() => setError(true)} />
+                  className="s-content__video" onEnded={() => dispatch('content.pause')} onError={() => setError(true)}
+                  onTimeUpdate={(event) => setProgress({ current: event.currentTarget.currentTime, duration: event.currentTarget.duration })}
+                  onLoadedMetadata={(event) => setProgress({ current: event.currentTarget.currentTime, duration: event.currentTarget.duration })}
+                  onDurationChange={(event) => setProgress({ current: event.currentTarget.currentTime, duration: event.currentTarget.duration })} />
                 {pins}
               </span>
             </div>}
           </div>
+          {(scene.media === 'audio' || scene.media === 'video') && shown && !error && (
+            <div className="s-content__progress" role="progressbar" aria-label={strings.content.progressLabel}
+              aria-valuemin={0} aria-valuemax={Math.floor(progress.duration)} aria-valuenow={Math.floor(progress.current)}>
+              <span className="s-content__progress-line"><span className="s-content__progress-fill" style={{ width: `${shown.fraction * 100}%` }} /></span>
+              <span className="s-content__progress-time">{shown.text}</span>
+            </div>
+          )}
           {scene.media === 'pdf' && scene.pageCount > 0 && <span className="s-content__page" key={scene.page}>{strings.content.pageOf(scene.page, scene.pageCount)}</span>}
           <div className="s-content__arrived" role="status">
             <span className="s-star s-star--big tp-sticker" aria-hidden="true" />

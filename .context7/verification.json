@@ -1,14 +1,14 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-11-06T19:22:53Z",
-  "scope": "D104: Vitest string equality assertion for translated self-test names",
+  "verifiedAtUtc": "2026-11-06T19:33:37Z",
+  "scope": "D105: React audio/video media events and currentTarget for progress updates",
   "libraries": [
     {
-      "libraryId": "/vitest-dev/vitest",
-      "verified": "2026-11-06 D104: Vitest expect(actual).toBe(expected) asserts primitive string equality and describe/it/expect are public API exports. Source: https://github.com/vitest-dev/vitest/blob/main/docs/api/expect.md"
+      "libraryId": "/reactjs/react.dev",
+      "verified": "2026-11-06 D105: React DOM media event props onTimeUpdate, onLoadedMetadata and onDurationChange are supported on audio/video, and currentTarget is the DOM node attached to the handler. Source: https://github.com/reactjs/react.dev/blob/main/src/content/reference/react-dom/components/common.md"
     }
   ],
   "vendorSources": [
-    "2026-11-06 D104: Official Vitest expect matcher documentation https://github.com/vitest-dev/vitest/blob/main/docs/api/expect.md"
+    "2026-11-06 D105: Official React DOM common media events and SyntheticEvent currentTarget reference https://github.com/reactjs/react.dev/blob/main/src/content/reference/react-dom/components/common.md"
   ]
 }
