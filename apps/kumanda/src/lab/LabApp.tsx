@@ -197,8 +197,8 @@ export function LabApp() {
 
   if (!token) {
     return (
-      <main className="lab">
-        <form onSubmit={(event) => {
+      <main className="lab lab--locked">
+        <form className="lab-key" onSubmit={(event) => {
           event.preventDefault()
           const value = tokenEntry.trim()
           if (!value) return
@@ -207,6 +207,7 @@ export function LabApp() {
           setTokenWrong(false)
           setTokenEntry('')
         }}>
+          <p className="lab-key__title">{strings.lab.title}</p>
           <label htmlFor="lab-token">{strings.lab.tokenLabel}</label>
           <input id="lab-token" type="password" autoComplete="off" value={tokenEntry}
             onChange={(event) => setTokenEntry(event.currentTarget.value)} />
@@ -220,16 +221,19 @@ export function LabApp() {
   return (
     <main className="lab">
       <aside className="lab-boards">
-        <button type="button" onClick={signOut}>{strings.lab.signOut}</button>
+        <header className="lab-head">
+          <p className="lab-head__title">{strings.lab.title}</p>
+          <button type="button" className="lab-head__out" onClick={signOut}>{strings.lab.signOut}</button>
+        </header>
         {boards.map((board) => (
-          <button type="button" className="lab-board" key={board.board}
+          <button type="button" className="lab-board" key={board.board} data-online={board.online}
             aria-pressed={selected === board.board} onClick={() => chooseBoard(board.board)}>
-            <span>{board.name}</span>
-            <span>{board.short}</span>
-            <span>{board.version}</span>
-            <span>{board.online ? strings.lab.online : strings.lab.offline}</span>
-            {board.controlled && <span>{strings.lab.controlled}</span>}
-            {board.selftest && <span>{board.selftest.failed.length
+            <span className="lab-board__name">{board.name}</span>
+            <span className="lab-board__id">{board.short}</span>
+            <span className="lab-board__version">{board.version}</span>
+            <span className="lab-board__lamp">{board.online ? strings.lab.online : strings.lab.offline}</span>
+            {board.controlled && <span className="lab-board__phone">{strings.lab.controlled}</span>}
+            {board.selftest && <span className="lab-board__selftest" data-failed={board.selftest.failed.length > 0}>{board.selftest.failed.length
               ? strings.lab.selftestFailed(board.selftest.version, board.selftest.failed.join(', '))
               : strings.lab.selftestOk(board.selftest.version)}</span>}
           </button>
@@ -237,50 +241,61 @@ export function LabApp() {
       </aside>
       {selected && (
         <section className="lab-detail">
-          <div className="lab-screen">
+          <div className="lab-screen" data-live={live}>
+            {live && <span className="lab-live">{strings.lab.liveBadge}</span>}
+            {!screen && <p className="lab-screen__empty">{strings.lab.noShot}</p>}
             {screen && (
               <>
-                <img src={screen.url} alt={strings.lab.shot} />
+                <img key={screen.url} src={screen.url} alt={strings.lab.shot} />
                 <time>{strings.lab.shotAt(new Date(screen.at).toLocaleTimeString('tr-TR'))}</time>
               </>
             )}
           </div>
+          {boards.find((board) => board.board === selected)?.online === false && <p className="lab-offline">{strings.lab.offlineNote}</p>}
           <div className="lab-actions">
-            <button type="button" disabled={busy} onClick={() => { void runCommand('shot', {}) }}>{strings.lab.shot}</button>
-            <button type="button" disabled={busy} onClick={() => { void toggleLive() }}>
-              {live ? strings.lab.liveStop : strings.lab.liveStart}
-            </button>
-            <button type="button" disabled={busy} onClick={() => { void runCommand('info', {}) }}>{strings.lab.info}</button>
-            <button type="button" disabled={busy} onClick={() => { void runCommand('logs', { lines: 200 }) }}>{strings.lab.logs}</button>
-            <button type="button" disabled={busy} onClick={() => { void runCommand('selftest', {}) }}>{strings.lab.selftest}</button>
-            <button type="button" disabled={busy} onClick={() => { void runCommand('reload', {}) }}>{strings.lab.reload}</button>
-            <label>
-              {strings.lab.press}
-              <select value={target} onChange={(event) => setTarget(event.currentTarget.value)}>
-                {targets.map((value) => <option key={value} value={value}>{value}</option>)}
-              </select>
-            </label>
-            <button type="button" disabled={busy} onClick={() => { void runCommand('press', { target }) }}>{strings.lab.press}</button>
-            <label>
-              {strings.lab.intent}
-              <select value={intent} onChange={(event) => setIntent(event.currentTarget.value)}>
-                {controllerIntents.map((value) => <option key={value} value={value}>{value}</option>)}
-              </select>
-            </label>
-            <label>
-              {strings.lab.intent}
-              <input value={argsText} onChange={(event) => setArgsText(event.currentTarget.value)} />
-            </label>
-            <button type="button" disabled={busy} onClick={sendIntent}>{strings.lab.intent}</button>
-            <label>
-              {strings.lab.send}
-              <input type="file" onChange={(event) => setFile(event.currentTarget.files?.[0] ?? null)} />
-            </label>
-            <button type="button" disabled={busy || !file} onClick={() => { void sendFile() }}>{strings.lab.send}</button>
+            <div className="lab-keys">
+              <button type="button" disabled={busy} onClick={() => { void runCommand('shot', {}) }}>{strings.lab.shot}</button>
+              <button type="button" className="lab-keys__live" aria-pressed={live} disabled={busy} onClick={() => { void toggleLive() }}>
+                {live ? strings.lab.liveStop : strings.lab.liveStart}
+              </button>
+              <button type="button" disabled={busy} onClick={() => { void runCommand('info', {}) }}>{strings.lab.info}</button>
+              <button type="button" disabled={busy} onClick={() => { void runCommand('logs', { lines: 200 }) }}>{strings.lab.logs}</button>
+              <button type="button" disabled={busy} onClick={() => { void runCommand('selftest', {}) }}>{strings.lab.selftest}</button>
+              <button type="button" disabled={busy} onClick={() => { void runCommand('reload', {}) }}>{strings.lab.reload}</button>
+            </div>
+            <div className="lab-row">
+              <label>
+                {strings.lab.target}
+                <select value={target} onChange={(event) => setTarget(event.currentTarget.value)}>
+                  {targets.map((value) => <option key={value} value={value}>{value}</option>)}
+                </select>
+              </label>
+              <button type="button" disabled={busy} onClick={() => { void runCommand('press', { target }) }}>{strings.lab.press}</button>
+            </div>
+            <div className="lab-row">
+              <label>
+                {strings.lab.intentType}
+                <select value={intent} onChange={(event) => setIntent(event.currentTarget.value)}>
+                  {controllerIntents.map((value) => <option key={value} value={value}>{value}</option>)}
+                </select>
+              </label>
+              <label className="lab-row__wide">
+                {strings.lab.intentArgs}
+                <input value={argsText} spellCheck={false} onChange={(event) => setArgsText(event.currentTarget.value)} />
+              </label>
+              <button type="button" disabled={busy} onClick={sendIntent}>{strings.lab.intent}</button>
+            </div>
+            <div className="lab-row">
+              <label className="lab-row__wide lab-file">
+                <span className="lab-file__name">{file ? file.name : strings.lab.pickFile}</span>
+                <input type="file" onChange={(event) => setFile(event.currentTarget.files?.[0] ?? null)} />
+              </label>
+              <button type="button" disabled={busy || !file} onClick={() => { void sendFile() }}>{strings.lab.send}</button>
+            </div>
           </div>
-          <p role="status">{feedback}</p>
-          <pre className="lab-output">{output}</pre>
-          <pre className="lab-state">{stateDoc === null ? '' : JSON.stringify(stateDoc, null, 2)}</pre>
+          <p role="status" className="lab-feedback">{feedback}</p>
+          <section className="lab-output"><h2 className="lab-label">{strings.lab.outputTitle}</h2><pre key={output}>{output}</pre></section>
+          <section className="lab-state"><h2 className="lab-label">{strings.lab.stateTitle}</h2><pre>{stateDoc === null ? '' : JSON.stringify(stateDoc, null, 2)}</pre></section>
         </section>
       )}
     </main>
