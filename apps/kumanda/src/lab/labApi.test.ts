@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { LabApi } from './labApi.ts'
+import { LabApi, selftestNames } from './labApi.ts'
 
 const board = 'a'.repeat(64)
 const commandId = 'A'.repeat(22)
@@ -25,6 +25,10 @@ afterEach(() => {
 })
 
 describe('lab API', () => {
+  it('self-test names are Turkish', () => {
+    expect(selftestNames(['media', 'vault', 'unknown'])).toBe('medya, kasa, unknown')
+  })
+
   it('adds bearer header', async () => {
     const fetcher = vi.fn(async () => json([]))
     vi.stubGlobal('fetch', fetcher)

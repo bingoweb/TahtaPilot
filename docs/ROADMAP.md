@@ -2889,6 +2889,7 @@ These rules apply to every card and are not repeated in the cards; if a card's o
 - **Don't:** change the lab API, polling, the token handling, any CSS or class name, other guards.
 - **Release note:** none (`Küçük düzeltmeler ve iyileştirmeler.`).
 - **Acceptance:** `labApi.test.ts` gains `self-test names are Turkish`: `selftestNames(['media', 'vault', 'unknown'])` equals `medya, kasa, unknown`. Item 1 has no DOM test in this repository (phone tests render without a DOM); Claude checks it in the lab preview (`[~] visual check pending (Claude)`). `node scripts/guards.mjs` passes on the repository (all shipped `.webp` files are clean). Phone tests, typecheck, full gate `Hepsi geçti.`.
+- **Kanıt:** 2026-11-06: new translation test failed first, then lab 5/5 and phone 124/124 passed; C2PA guard clean (618 files), typecheck passed, full gate `Hepsi geçti.` (`EXIT:0`). Lab preview visual review pending (Claude).
 
 ### Audit 2026-11-03-16 — [C] D103v: the ten-file notice is not drawn as a success
 - **Why:** In the phone demo at 320 px (11 photos) the notice `send.batchLimit` appears in success green with the small drawn check, because a fast batch is already in phase `opened` while the notice has priority in the status text. A limit warning must not look like "sent". Look-only: while the notice shows, the status keeps its default blue ink and no check icon (DESIGN §7.3 status line); no new token, string or timing.

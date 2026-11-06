@@ -176,13 +176,15 @@
 - [x] **D98** — The load test's latency limits run without `-race` in their own CI step; the duplicate race step goes (CI run 41588331271 was red by chance: healthy p95 401 ms on the shared runner).
 - [x] **D99** — More than ten files start sending at once; the limit line shows for 4 s on top (today the phone waits 4 s first). **[~] Visual check pending (Claude).**
 - [x] **2.9v** — (Claude) Look of batch, retry and paste (2026-11-03, DESIGN §7.3 "as built"). **[~] Retry and real batch states on a physical phone pending (Claude).**
-- [ ] **D104** — Lab: switching boards clears the previous result; self-test names in Turkish; the C2PA guard also covers WebP and JPEG.
+- [x] **D104** — Lab: switching boards clears the previous result; self-test names in Turkish; the C2PA guard also covers WebP and JPEG. **[~] Visual review pending (Claude).**
 - [ ] **D105** — Audio and video show elapsed and total time and a progress line on the board (user, 2026-11-06); plain markup, looks in 2.4w.
 - [C] **2.4w** — (Claude) Polish of the content scene until the Kalem audit passes (open: originality / signature motion, painted page mat, the look of the D105 progress line).
 - [C] **1.35w** — (Claude) Polish of the lab page until the Kalem audit passes.
 - ⛔ **Kapı 1** — first school delivery (connection + content sending); the next phase does not start without the user's approval.
 
 ## Kullanıcı kuyruğu (ajan yapamaz; ajan hazırlar ve hatırlatır)
+
+- [~] **D104 lab visual** — Claude verifies in the lab preview that changing the selected board clears the previous receipt and feedback, and failed self-test check names appear in Turkish. Automated tests passed; no DOM or physical board visual check was performed by the agent.
 
 - [x] **D100 physical ETAP** — Self-test done 2026-11-04: classroom board 0.216 reported every check passed (media and stage included); the phone-video playback moves to the 2.8–2.10 field item. Original: After the release, Claude reads the classroom board's next self-test (expected media=passed, stage=passed [pdf 2 pages, video ok, audio ok]) and checks that a video sent from the phone plays. Board reports 0.180/0.190 already show vault and system passing (D94).
 
@@ -315,6 +317,15 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-11-06 — D104 (agent)
+- Change: switching boards clears previous output and feedback; nine self-test names are translated with unknown-name fallback; C2PA guard covers WebP and JPEG.
+- Tests: new translation test failed first, then lab 5/5 and phone 124/124 passed; image guard clean (618 files), typecheck passed.
+- Full gate: Go race, contracts, TypeScript, Vitest and Cargo passed; `Hepsi geçti.` and `EXIT:0`. Context7: `/vitest-dev/vitest`.
+- Self-review — cosmetics: no CSS or class names changed; lab preview visual check remains.
+- Self-review — usability: previous board receipt and feedback clear on selection; no DOM check exists for this state.
+- Self-review — Turkish: nine prescribed display names copied exactly.
+- Self-review — correctness/security: WebP/JPEG added to ADR 0015 scan; no API, polling or token behavior changed.
 
 ### 2026-11-06 — [C] 2.4v and 1.35v (Claude, Kalem method)
 - User: "tasarımda kalem skilini kullan" (inside D10), then "boyalı sanat ekle", 11-axis audit for TahtaPilot, and after 7 rounds "bu hali yayımla, cilayı sürdür".

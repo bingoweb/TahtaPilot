@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { INTENT_TYPES } from '@tahtapilot/protocol'
 import { strings } from '@tahtapilot/theme'
-import { LabApi, LabApiError, storedLabToken } from './labApi.ts'
+import { LabApi, LabApiError, selftestNames, storedLabToken } from './labApi.ts'
 import type { LabBoard, LabImage, LabResult } from './labApi.ts'
 
 const targets = [
@@ -144,6 +144,8 @@ export function LabApp() {
     screenUrl.current = null
     setScreen(null)
     setStateDoc(null)
+    setOutput('')
+    setFeedback('')
     setSelected(board)
   }
 
@@ -234,7 +236,7 @@ export function LabApp() {
             <span className="lab-board__lamp">{board.online ? strings.lab.online : strings.lab.offline}</span>
             {board.controlled && <span className="lab-board__phone">{strings.lab.controlled}</span>}
             {board.selftest && <span className="lab-board__selftest" data-failed={board.selftest.failed.length > 0}>{board.selftest.failed.length
-              ? strings.lab.selftestFailed(board.selftest.version, board.selftest.failed.join(', '))
+              ? strings.lab.selftestFailed(board.selftest.version, selftestNames(board.selftest.failed))
               : strings.lab.selftestOk(board.selftest.version)}</span>}
           </button>
         ))}

@@ -1,4 +1,10 @@
+import { strings } from '@tahtapilot/theme'
+
 const tokenKey = 'tp.labToken'
+
+export function selftestNames(failed: string[]): string {
+  return failed.map((name) => strings.lab.checkNames[name] ?? name).join(', ')
+}
 
 export type LabBoard = {
   board: string

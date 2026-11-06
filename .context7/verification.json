@@ -1,15 +1,14 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-11-03T19:26:59Z",
-  "scope": "D102: Node.js 26 ESM module path and byte-level C2PA image metadata removal",
+  "verifiedAtUtc": "2026-11-06T19:22:53Z",
+  "scope": "D104: Vitest string equality assertion for translated self-test names",
   "libraries": [
     {
-      "libraryId": "/nodejs/node/v26.0.0",
-      "verified": "2026-11-03 D102: import.meta.dirname is the local ES module directory and is present on file: modules (query: \"In Node.js 26.0.0 ESM, is import.meta.dirname a stable path to the module directory, and does it work when running node scripts/strip-c2pa.mjs as a local file? Show exact property and constraints.\")."
+      "libraryId": "/vitest-dev/vitest",
+      "verified": "2026-11-06 D104: Vitest expect(actual).toBe(expected) asserts primitive string equality and describe/it/expect are public API exports. Source: https://github.com/vitest-dev/vitest/blob/main/docs/api/expect.md"
     }
   ],
   "vendorSources": [
-    "2026-11-03 D102: Official Node.js ES module import.meta.dirname reference https://nodejs.org/api/esm.html#importmetadirname",
-    "2026-11-03 D102: Official Node.js Buffer.readUInt32BE and subarray API https://nodejs.org/api/buffer.html#bufreaduint32beoffset"
+    "2026-11-06 D104: Official Vitest expect matcher documentation https://github.com/vitest-dev/vitest/blob/main/docs/api/expect.md"
   ]
 }

@@ -8,6 +8,7 @@ export const strings = {
   },
   lab: {
     title: 'Tahta laboratuvarı',
+    checkNames: { version: 'sürüm', server: 'sunucu', clock: 'saat', shell: 'kabuk', office: 'ofis', media: 'medya', vault: 'kasa', stage: 'sahne', system: 'sistem' } as Record<string, string>,
     liveBadge: 'CANLI',
     noShot: 'Henüz ekran görüntüsü yok. “Ekran görüntüsü” düğmesine bas.',
     target: 'Hedef',
