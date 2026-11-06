@@ -54,7 +54,7 @@ Magnet colours (decoration only): `#C8302A`, `#1D3F9E`, `#1C7C45`, `#E0A21B`. Do
 |---|---|---|---|
 | Text | Atkinson Hyperlegible Next — `@fontsource-variable/atkinson-hyperlegible-next` **5.3.0** | 400, 600, 800 | every text, every button |
 | Numbers | Atkinson Hyperlegible Mono — `@fontsource-variable/atkinson-hyperlegible-mono` **5.3.0** | 700, 800 | timer digits, countdowns, times, sizes |
-| Handwriting | Playpen Sans — `@fontsource-variable/playpen-sans` **5.3.0** | 600, 800 | only: values in name labels, margin notes, the phone status sentence, list numbers. **Never** on a button, a heading or text smaller than 18 px (phone) / 32u (board). |
+| Handwriting | Playpen Sans — `@fontsource-variable/playpen-sans` **5.3.0** | 600, 800 | only: values in name labels, margin notes, the phone status sentence, list numbers, the board audio card's play state (2.4v). **Never** on a button, a heading or text smaller than 18 px (phone) / 32u (board). |
 
 All three are OFL-1.1 and include Turkish (latin-ext). Tokens: `--tp-font: 'Atkinson Hyperlegible Next Variable', 'Noto Sans', 'DejaVu Sans', sans-serif`; `--tp-font-mono: 'Atkinson Hyperlegible Mono Variable', 'DejaVu Sans Mono', monospace`; `--tp-font-hand: 'Playpen Sans Variable', var(--tp-font)`. They replace `@fontsource-variable/inter` in both apps.
 
@@ -157,7 +157,7 @@ CSS only; animate `transform`, `opacity`, `clip-path`, `stroke-dashoffset`, `bac
 ```
 
 Rules:
-1. Nothing blinks (no brightness change more than 3 times per second); nothing loops except `tp-spin` (phone, connecting), `tp-laser`, `tp-ruler-scan` and `tp-circle-wait` (waiting screens only).
+1. Nothing blinks (no brightness change more than 3 times per second); nothing loops except `tp-spin` (phone, connecting), `tp-laser`, `tp-ruler-scan` and `tp-circle-wait` (waiting screens only; the board's incoming-file card counts as one, 2.4v).
 2. `prefers-reduced-motion: reduce`: every class above shows its **end state at once** (lines drawn, highlight full, stamp and sticker in place, sheet in place); loops stop (`tp-ruler-scan` rests at 50%, `tp-circle-wait` shows the full circle). Add these to the existing reduced-motion block.
 3. Animation never carries state and nothing listens to `animationend`.
 
@@ -200,6 +200,8 @@ Title "Sayaç" (54u 800) at 120u/60u. Digits `mm:ss` centred at 130u: four digit
 ### 7.8 Board content arrival (2.4)
 The page or image sheet enters with `tp-magnet-in` (sheet white, `tp-sheet`, two magnets at the top corners with `tp-magnet-snap`). A note at the top right for 4 s: `content.arrived` "Tahtaya geldi" (40u 800, highlighted) and below it `content.arrivedFrom(name)` → `` `${name} gönderdi` `` (24u; only when the controller name is known) — the file name is never shown (2.4 Don't). Two small doodle stars beside it.
 
+**As built ([C] 2.4v, 2026-11-06, Kalem method, painted art by user decision; shipped after 7 Kalem audit rounds at 3,18/5 — not yet passing, polish continues in [C] 2.4w):** painted pictures in `apps/sahne/src/sanat/` (WebP, metadata and C2PA stripped): `tahta.webp` (white board with aluminium frame, 9-slice `border-image` slice 30, width 20u), `tepsi.webp` (marker tray 440u × 52u, bottom right), `miknatis-{kirmizi,mavi,yesil,sari}.webp` (matte magnets 40u; 32u on a photo or video), `kagit.webp` (torn paper: only the arrival note), `yapiskan.webp` (sticky note: the timer, no magnet), `serit.webp` (torn strip: page label and incoming card), `hata-fisi.webp` (red-bordered correction slip: every failure), `kart.webp` (ruled index card: audio), `yildiz-{buyuk,kucuk}.webp` (matte gold stickers), `ikon-{ses,uyari,kagit}.webp` (marker-drawn icons). Each object has its own paper. Layout (u): content box PDF `top 46, bottom 96` with a 6u white mat; photo/video `top 166, bottom 96` with the arrival note as a one-line strip in the free band above and a white print border (24u photo, 22u video) carrying the magnets; close button always at the same spot (50u from the top); play/pause bottom right for audio and video; page label `content.pageOf` on the strip bottom left, fades in 420 ms after the page. Motion: sheet `tp-magnet-in`, magnets land at 220/290 ms with a 3u settle of the sheet (`s-settle`), arrival note in at 380 ms (highlighter 600 ms), lifts off at 3.7–4 s; page turn 460 ms `cubic-bezier(.45,.05,.25,1)` from the side it was turned to; incoming card drops in (360 ms) with its magnet 200 ms later and a looping blue pen circle (waiting state); failure slip tilted −3°. Type scale 26/34/44/88u. Strings `content.play` "Oynat", `content.pause` "Duraklat", `content.failedOnBoard` "Dosya açılamadı. Telefondan yeniden gönder.". Audio state (`content.playing`/`content.paused`) in blue handwriting 44u is an allowed handwriting use (§3 amended 2026-11-06).
+
 ### 7.9 Board attention scene (1.12)
 White board; the theme's attention message centred, 800, ≥ 8% of the height, highlighted with `tp-highlight-in`; a red MarkerLine underline below it.
 
@@ -210,7 +212,11 @@ White board; the theme's attention message centred, 800, ≥ 8% of the height, h
 - **Pairing name (user):** example text "Örnek: Ayşe Öğretmen" and two chips "Öğretmen telefonu", "Ders telefonu" (D81).
 - **Claude:** Yoklama name wraps to two lines (64u above 18 characters); attention message 190u; timer digits in `--tp-font` 800 tabular (no slashed zero); QR hint balanced; "Telefonları unut" last and in the danger look; pairing A body shortened; pairing E (expired) without the repeated red banner (D82v).
 
+### 7.11 Lab page (developer only, [C] 1.35v, 2026-11-06)
+Not the teacher's notebook: a technician's service bench (shipped after 7 Kalem rounds at 2,4–2,7/5; polish continues). Painted pictures in `apps/kumanda/src/lab/sanat/`: `tezgah.webp` (dark slate cutting mat, mirrored 1024 px tile), `etiket.webp` (cream service tag with eyelet, 9-slice: board list and the key screen), `atas.webp` (blue paper clip on the eyelet strip of the selected board), `polaroid.webp` (instant-photo frame, 9-slice, round the screenshot; time on the wide bottom border), `bant-1/2.webp` (masking tape), `fis.webp` (thermal receipt, one stretched sheet: command result and board state, titled `lab.outputTitle`, `lab.stateTitle`), `kagit.webp` (offline note, result stamp). Layout: tags | photo + result | keys + state. Keys 48 px, lighter face #4A535B, dashed when disabled; type 14/16/20/24 px (16 px minimum at 390 px); self-test as a rotated stamp; live view = red outline on the photo and a steady "CANLI" lamp; motion: photo drops and develops (700 ms), tape presses on (+60 ms), result prints (520 ms), stamp lands after printing; never yellow text. Checked at 1440 × 900 and 390 px.
+
 ## 8. Checklist for every visual card
+- **Kalem method (user 2026-11-06):** plan each motion moment and its drawing engine (CSS, inline SVG or plain canvas; D10 unchanged), capture 12-frame strips of every moment and pass Kalem's 14-axis audit by a fresh auditor before a look card counts as done. Painted pictures are generated in ChatGPT, keyed from magenta, stripped of metadata and C2PA.
 - Values from this file or the card; no new colour, font, shadow, radius or motion.
 - Yellow never as text; text on yellow is always `--tp-ink`.
 - Handwriting only where §3 allows.

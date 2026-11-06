@@ -131,7 +131,7 @@
 - [x] **D101** — The ten-file notice stays its full 4 s even when the batch finishes sooner; a new batch never shows the old notice (audit 2026-11-03-15). Visual checked by Claude in the phone demo at 320/390 px (notice 4 s, then gone).
 - [x] **D102** — Remove the embedded C2PA manifests from all 66 image assets with `scripts/strip-c2pa.mjs` and add the ADR 0015 guard (audit 2026-11-03-16; user allowed the protected files for this card). Visual approved by Claude (phone 390 px, release page), 2026-11-04.
 - [x] **D103v** — (Claude) the ten-file notice keeps the default blue status ink and no check icon, even after a fast batch; checked at 320/390 px.
-- [C] **2.4v** — Claude: content scene look (2.4 Design line, DESIGN.md §7.8).
+- [x] **2.4v** — (Claude) Content scene look with painted art, Kalem method (DESIGN §7.8 as built, 2026-11-06). Shipped on the user's decision after 7 Kalem audit rounds (2,30 → 3,18 of 5; pass line 4,3 not reached). **[~] Physical board check and further polish in [C] 2.4w.**
 - [x] **2.5v** — (Claude) send tiles, handwritten status, the chosen file as a torn sheet with a type badge, Bag rows fixed (names no longer break letter by letter) and the disabled web-address button hidden; checked at 320/390 px.
 - [x] **D76v** — (Claude) the phone paper has no red margin line any more (user 2026-11-01); content column 20 px on both sides, pairing steps and the scan picture re-laid; checked at 390 px.
 - [x] **D77v** — (Claude) developer credit is a self-writing "Taylan Soylu" signature instead of the "Geliştiren" label and the big GIF (user 2026-11-01), on the phone and the board QR view; checked at 390 px.
@@ -167,7 +167,7 @@
 - [x] **1.33** — Lab in the shell: full-screen capture, press, reload, console forwarding. **[~] Physical ETAP 23 capture pending (Claude).**
 - [x] **1.34** — tp-lab command-line lab and ready scenarios with a Turkish report.
 - [x] **1.35** — Lab page at /lab (plain markup). **[~] Visual check pending (Claude).**
-- [C] **1.35v** — (Claude) Look of the lab page.
+- [x] **1.35v** — (Claude) Lab page look: painted service bench (DESIGN §7.11, 2026-11-06). Shipped with 2.4v after 7 Kalem rounds (2,25 → 2,4–2,7 of 5). **[~] Polish continues in [C] 1.35w.**
 - [x] **1.14** — End-to-end and load test (P-25 decided). Amended 2026-11-01 (P-25): after D76, two runs, healthy p95 < 300 ms, faulty p95 < 2000 ms.
 - [x] **2.8** — Sending never asks the teacher to try again: automatic retries, screen kept awake, data question above 50 MiB. **[~] Visual review pending (Claude).**
 - [x] **2.9** — Several files in one go: picker and Android Paylaş take up to 10 files, sent in order, board ends on the first, phone moves between them. **[~] Visual and physical field review pending (Claude).**
@@ -176,6 +176,9 @@
 - [x] **D98** — The load test's latency limits run without `-race` in their own CI step; the duplicate race step goes (CI run 41588331271 was red by chance: healthy p95 401 ms on the shared runner).
 - [x] **D99** — More than ten files start sending at once; the limit line shows for 4 s on top (today the phone waits 4 s first). **[~] Visual check pending (Claude).**
 - [x] **2.9v** — (Claude) Look of batch, retry and paste (2026-11-03, DESIGN §7.3 "as built"). **[~] Retry and real batch states on a physical phone pending (Claude).**
+- [ ] **D104** — Lab: switching boards clears the previous result; self-test names in Turkish; the C2PA guard also covers WebP and JPEG.
+- [C] **2.4w** — (Claude) Polish of the content scene until the Kalem audit passes (open: originality / signature motion, painted page mat, audio/video progress look after a logic card).
+- [C] **1.35w** — (Claude) Polish of the lab page until the Kalem audit passes.
 - ⛔ **Kapı 1** — first school delivery (connection + content sending); the next phase does not start without the user's approval.
 
 ## Kullanıcı kuyruğu (ajan yapamaz; ajan hazırlar ve hatırlatır)
@@ -311,6 +314,13 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-11-06 — [C] 2.4v and 1.35v (Claude, Kalem method)
+- User: "tasarımda kalem skilini kullan" (inside D10), then "boyalı sanat ekle", 11-axis audit for TahtaPilot, and after 7 rounds "bu hali yayımla, cilayı sürdür".
+- 2.4v: painted board, tray, matte magnets, paper/strip/sticky note/correction slip/index card, gold stickers, marker icons (ChatGPT, magenta keyed, metadata stripped, WebP ~0.3 MB). Kalem rounds A: 2,30 / 2,15 / 2,53 / 2,76 / 2,88 / 3,18 / 3,18.
+- 1.35v: painted bench, service tags, paper clip, instant photo, tape, receipts. Rounds B: 2,25 / 2,00 / 2,35 / 2,65 / 2,71 / 2,59 / 2,41 (last round fixed after scoring: overlapping empty-state lines, clip over the name, clipped select, 14 px receipts at 390).
+- Logic found by the audits → D104 (lab stale result, Turkish self-test names, WebP/JPEG C2PA guard). Still open for a decision: audio/video progress and the old page lingering during a page turn (both need state).
+- Evidence and audit reports: C:Users	aylaKalemprojeler	ahtapilot-24v and tahtapilot-135v.
 
 ### 2026-11-06 — Audit 20 (Claude)
 - No commits since cb88f8a; CI green; agent queue empty, no open proposals or queue additions. Server `/healthz` 0.216; releases v0.212–v0.216 (five).
