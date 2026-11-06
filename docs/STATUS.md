@@ -324,6 +324,10 @@
 
 ## Günlük
 
+### 2026-11-06 — Audit 22 (Claude)
+- No commits since c5cc6f6; CI green; agent queue empty; no proposals; no agent findings. Server /healthz 0.220.
+- Board 063a03a2 offline since 2026-11-05 11:33 UTC on 0.216 (last self-test clean); it will take 0.217–0.220 when switched on. Open Dependabot alerts: only #1 glib (P-9, recheck before Kapı 1).
+
 ### 2026-11-06 — Audit 21 (Claude)
 - Range 88f8b81..6cbbba8: D104, D105, P-33, P-34 (ChatGPT). Both cards applied literally (selftestNames, checkNames, guard regex, mediaProgress, media events, markup); Turkish commits, one `Card:`.
 - D105 shipped plain markup on the board → Claude built [C] D105v at once (checked while playing audio and video).
