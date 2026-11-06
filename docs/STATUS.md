@@ -177,7 +177,8 @@
 - [x] **D99** — More than ten files start sending at once; the limit line shows for 4 s on top (today the phone waits 4 s first). **[~] Visual check pending (Claude).**
 - [x] **2.9v** — (Claude) Look of batch, retry and paste (2026-11-03, DESIGN §7.3 "as built"). **[~] Retry and real batch states on a physical phone pending (Claude).**
 - [ ] **D104** — Lab: switching boards clears the previous result; self-test names in Turkish; the C2PA guard also covers WebP and JPEG.
-- [C] **2.4w** — (Claude) Polish of the content scene until the Kalem audit passes (open: originality / signature motion, painted page mat, audio/video progress look after a logic card).
+- [ ] **D105** — Audio and video show elapsed and total time and a progress line on the board (user, 2026-11-06); plain markup, looks in 2.4w.
+- [C] **2.4w** — (Claude) Polish of the content scene until the Kalem audit passes (open: originality / signature motion, painted page mat, the look of the D105 progress line).
 - [C] **1.35w** — (Claude) Polish of the lab page until the Kalem audit passes.
 - ⛔ **Kapı 1** — first school delivery (connection + content sending); the next phase does not start without the user's approval.
 

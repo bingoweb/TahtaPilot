@@ -2849,6 +2849,35 @@ These rules apply to every card and are not repeated in the cards; if a card's o
 - **Acceptance:** the red proof of the guard is Claude's (scratch clone, 66 `[ADR 0015 varlık etiketi]` lines); keep the step order 1, 2, 3. After all steps: `node scripts/guards.mjs` prints `guards: … kural ihlali yok`; `git grep -c -i c2pa -- '*.svg'` prints nothing; phone production build passes and `apps/kumanda/dist/assets/main-*.js` is below 120 000 bytes (write the size in the log); phone tests, assets tests, typecheck, full gate `Hepsi geçti.`. `[~] visual check pending (Claude)`: every icon, illustration and the app icon look unchanged on the phone at 390 px and on the release page.
 - **Kanıt:** Reference SHA-256 matched; strip script changed 66 images then 0 on repeat; guard clean on 594 files and no SVG C2PA matches; phone main JS 91,438 bytes, production build passed, phone 123/123 tests, assets 65/65 tests and typecheck passed; full gate `Hepsi geçti.` (EXIT:0). [~] Visual review pending (Claude).
 
+### 2026-11-06 — D105: audio and video show how far they have played
+- **Why:** User decision 2026-11-06 ("Evet, kart yaz"), after the Kalem audit of `[C] 2.4v`: while a sound or a video plays on the board, the teacher cannot see where it is or how long is left. The board shows the elapsed and total time and a progress line; Claude styles it afterwards in `[C] 2.4w` (plain markup now, AGENTS.md point 8).
+- **Read:** `apps/sahne/src/content/ContentStage.tsx` (the `<audio>` and `<video>` elements, the playing effect), `apps/sahne/src/content/contentModel.ts`, `apps/sahne/src/content/contentModel.test.ts`, `packages/scenes/src/time.ts` (`formatClock`).
+- **Files (only these):** `apps/sahne/src/content/ContentStage.tsx`, `apps/sahne/src/content/contentModel.ts`, `apps/sahne/src/content/contentModel.test.ts`, `packages/theme/src/strings.ts`.
+- **Technique — apply literally:**
+  1. `contentModel.ts`: add
+     ```ts
+     /** D105: elapsed/total for the board's progress line; null while the length is unknown. */
+     export function mediaProgress(currentS: number, durationS: number): { fraction: number; text: string } | null {
+       if (!Number.isFinite(durationS) || durationS <= 0) return null
+       const current = Math.min(Math.max(Number.isFinite(currentS) ? currentS : 0, 0), durationS)
+       return { fraction: current / durationS, text: `${formatClock(Math.floor(current) * 1000)} / ${formatClock(Math.floor(durationS) * 1000)}` }
+     }
+     ```
+     (import `formatClock` from `@tahtapilot/scenes`).
+  2. `ContentStage.tsx`: `const [progress, setProgress] = useState<{ current: number; duration: number }>({ current: 0, duration: 0 })`. On both the `<audio>` and the `<video>` element add `onTimeUpdate`, `onLoadedMetadata` and `onDurationChange`, each `(event) => setProgress({ current: event.currentTarget.currentTime, duration: event.currentTarget.duration })`. Compute `const shown = mediaProgress(progress.current, progress.duration)`.
+  3. Render, only when `(scene.media === 'audio' || scene.media === 'video') && shown && !error`, directly after the `.s-content__enter` block:
+     ```tsx
+     <div className="s-content__progress" role="progressbar" aria-label={strings.content.progressLabel}
+       aria-valuemin={0} aria-valuemax={Math.floor(progress.duration)} aria-valuenow={Math.floor(progress.current)}>
+       <span className="s-content__progress-line"><span className="s-content__progress-fill" style={{ width: `${shown.fraction * 100}%` }} /></span>
+       <span className="s-content__progress-time">{shown.text}</span>
+     </div>
+     ```
+  4. `strings.ts` → `content`: add `progressLabel: 'Oynatma süresi',` (copy exactly).
+- **Don't:** add seeking, dragging or any touch on the line; send the time to the phone or the server; add an interval timer (the media events are enough); add CSS beyond what already exists (Claude styles `.s-content__progress*` in 2.4w); change the play/pause logic.
+- **Release note:** `Sürüm notu: Ses ve video oynarken tahtada ne kadarının geçtiği ve toplam süresi görünüyor.`
+- **Acceptance:** `contentModel.test.ts` gains `media progress`: `mediaProgress(0, 0)` → `null`; `mediaProgress(5, NaN)` → `null`; `mediaProgress(65.4, 200)` → `{ fraction: 0.327, text: '1:05 / 3:20' }`; `mediaProgress(250, 200)` → fraction 1, text `'3:20 / 3:20'`; `mediaProgress(-3, 60)` → fraction 0, `'0:00 / 1:00'`. Stage tests, typecheck, full gate `Hepsi geçti.`. `[~] visual check pending (Claude)` (looks come in `[C] 2.4w`).
+
 ### Audit 2026-11-06-20 — D104: the lab never shows another board's result, self-test names in Turkish, and the C2PA guard covers WebP and JPEG
 - **Why:** Kalem audit of `[C] 1.35v` (2026-11-06, three rounds): (1) after choosing another board in the lab page, the receipt "Son komutun sonucu" and the status line still show the previous board's result — a developer can diagnose the wrong board; `chooseBoard` clears the screenshot and the state but not `output` and `feedback`. (2) The self-test stamp shows English check ids ("başarısız: media, vault") in a Turkish page. (3) Claude's painted art for 2.4v/1.35v ships as `.webp`; the ADR 0015 guard in `scripts/guards.mjs` checks only `svg|png|gif`, so a WebP or JPEG with an embedded C2PA manifest would pass.
 - **Read:** `apps/kumanda/src/lab/LabApp.tsx` (`chooseBoard`, the board list), `packages/theme/src/strings.ts` (`lab`), `scripts/guards.mjs` (the ADR 0015 block), `apps/kumanda/src/lab/labApi.test.ts`.
