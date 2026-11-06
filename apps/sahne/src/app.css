@@ -480,3 +480,23 @@ html, body, #root {
 .s-content-timer .tp-timer-note::before { display: none; }
 /* painted icon stickers cast a small shadow on their card */
 .s-doodle { filter: drop-shadow(0 calc(2 * var(--tp-u)) calc(2 * var(--tp-u)) rgba(0,0,0,.25)); transform: rotate(-2deg); }
+
+/* ---------- [C] D105v: the play-progress line (Kalem: one moment, CSS) ----------
+ * A torn paper strip at the bottom centre: a blue marker line that grows with the media's own time events
+ * (smoothed by a 250 ms linear transition, no timer) and the time written beside it, 34u mono digits. */
+.s-content__progress {
+  position: absolute; z-index: 2; left: 50%; bottom: calc(30 * var(--tp-u)); translate: -50% 0;
+  display: flex; align-items: center; gap: calc(22 * var(--tp-u));
+  width: calc(640 * var(--tp-u));
+  border-style: solid; border-width: calc(12 * var(--tp-u)) calc(34 * var(--tp-u));
+  border-image: url('./sanat/serit.webp') 20 80 fill / calc(12 * var(--tp-u)) calc(34 * var(--tp-u)) stretch;
+  filter: drop-shadow(0 calc(6 * var(--tp-u)) calc(8 * var(--tp-u)) rgba(0,0,0,.18));
+  pointer-events: none;
+  animation: tp-fade-in 220ms 420ms both;
+}
+.s-content__progress-line { position: relative; flex: 1; height: calc(10 * var(--tp-u)); border-radius: calc(5 * var(--tp-u)); background: var(--tp-paper-grid); overflow: hidden; }
+.s-content__progress-fill { position: absolute; inset: 0 auto 0 0; border-radius: calc(5 * var(--tp-u)); background: var(--tp-blue); transition: width 250ms linear; }
+.s-content__progress-time { flex: none; font: 800 calc(34 * var(--tp-u)) var(--tp-font); font-variant-numeric: tabular-nums; color: var(--tp-ink); white-space: nowrap; }
+/* a video sits higher, so its line goes into the free band under the picture */
+.s-content[data-media='video'] .s-content__progress { bottom: calc(-41 * var(--tp-u)); }
+@media (prefers-reduced-motion: reduce) { .s-content__progress-fill { transition: none; } }
