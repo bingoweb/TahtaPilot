@@ -500,3 +500,7 @@ html, body, #root {
 /* a video sits higher, so its line goes into the free band under the picture */
 .s-content[data-media='video'] .s-content__progress { bottom: calc(-41 * var(--tp-u)); }
 @media (prefers-reduced-motion: reduce) { .s-content__progress-fill { transition: none; } }
+/* [C] 2.4w.1: the progress line ends in a marker nib, as if the pen were still drawing it */
+.s-content__progress-fill::after { content: ""; position: absolute; right: calc(-6 * var(--tp-u)); top: 50%; width: calc(14 * var(--tp-u)); height: calc(14 * var(--tp-u)); margin-top: calc(-7 * var(--tp-u)); border-radius: 50%; background: var(--tp-blue); box-shadow: 0 0 0 calc(3 * var(--tp-u)) var(--tp-sheet); }
+.s-content__progress-line { overflow: visible; }
+.s-content__progress-fill { min-width: calc(6 * var(--tp-u)); }
