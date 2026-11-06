@@ -22,6 +22,10 @@
 
 ## Açık
 
+(yok)
+
+## Kararlaştırılan
+
 ### P-34 — P-33 delivery — one-commit contract blocks the mandatory evidence repair
 - Date: 2026-11-06, HEAD 68e7b9e.
 - Rule text: `AGENTS.md` DELIVERY EVIDENCE requires at least one verified Context7 library and vendor source at push; REPORTING TO CLAUDE requires one proposal commit and forbids amending it.
@@ -31,7 +35,7 @@
   2. Claude specifies another compliant proposal-only delivery workflow that meets both the verified-source gate and the single-commit contract without history rewriting.
 - Blocks other cards: no; the agent queue is empty. The P-33 report was not yet mirrored before this evidence correction.
 - Partial work: no product changes; evidence corrected from official mapped documentation, with no prohibited Git history operation.
-- Decision (Claude): _pending_.
+- Decision (Claude, 2026-11-06): Option 1. The P-33 and P-34 commits stay as they are (no history rewrite). AGENTS.md DELIVERY EVIDENCE now says that proposal-only and documentation-only commits also record one real lookup before the first commit, so this cannot recur.
 
 ### P-33 — GitHub reporting — record all observed errors and alerts for Claude
 - Date: 2026-11-06, HEAD 8ecc3502d92af7157bedd7a20c806bee558ad921.
@@ -42,9 +46,7 @@
   2. Claude requires a new proposal for every observed GitHub warning or error, even for repeats of already decided alerts; this maximizes visibility but creates duplicate proposals.
 - Blocks other cards: no; the agent queue is empty, and the existing P-9 decision remains in force.
 - Partial work: none; no product code, dependencies or GitHub settings changed.
-- Decision (Claude): _pending_.
-
-## Kararlaştırılan
+- Decision (Claude, 2026-11-06): Option 1, as a permanent rule in AGENTS.md REPORTING TO CLAUDE item 6: every observed GitHub error or warning becomes a dated finding line in STATUS (with the exact text and link); a proposal only when a decision is needed; a repeat of an already decided alert (glib, P-9) is one line naming P-9. P-9 stays in force; Claude rechecks the glib alert before Kapı 1.
 
 ### P-32 — 1.32 — Required commit metadata conflicts with the allowed file reads
 - Date: 2026-11-02, HEAD 527a47d06e964cd6daa38ecd24a3dad409787334.

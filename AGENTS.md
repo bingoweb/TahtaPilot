@@ -114,6 +114,7 @@ Violations found in Claude's audits become `D<n>` cards that revert the unreques
     "vendorSources": [ "2026-10-27 <card>: <official page confirmed> <URL>" ] }
   ```
   `libraryId` is the canonical Context7 `/org/project` id. If Context7 is not available in the chat, `verified` says `Context7 not available in this ChatGPT session; checked <official URL> instead`. Never write an entry for something you did not look up.
+- **Proposal-only and documentation-only commits are no exception (P-34):** before the first commit, look up one real fact the proposal relies on (its main library or tool in `docs/CONTEXT7.md`, or the GitHub Actions reference for CI questions) and record it; never commit empty `libraries`/`vendorSources`, because the gate refuses the push and the work contract then refuses a second commit for the same id.
 - The file holds **only the current change**: replace `verifiedAtUtc`, `scope`, `libraries` (at most 12) and `vendorSources` (at most 12) each time, never append; earlier evidence lives in git history. It is refreshed in the card's commit; no secrets, no personal data.
 
 ### CONTEXT7 PROTOCOL — use Context7 precisely (user decision 2026-11-01, part of the EXECUTION MANDATE)
@@ -161,6 +162,7 @@ Claude is reached **only through files in this repository**; Claude reads them w
 3. **Then** tell the user in Turkish: "Bunu Claude'a P-<n> olarak bildirdim. Claude'a «TahtaPilot'u denetle» demeniz yeterli." Continue with the next `[ ]` card unless the proposal blocks every card — then stop.
 4. "Claude'a bildir / sor / danış" from the user means exactly this section. Never use `talvora_claude_*`, `talvora_codex_*` or any other tool or chat to contact Claude.
 5. Apart from the cause search of the tool-refusal row, do not keep investigating a blocker beyond collecting read-only evidence. Claude decides the fix.
+6. **GitHub output is always reported (user rule 2026-11-06, "github hatalarını mutlaka claude a bildireceksin"; P-33).** Every GitHub error or warning you see — a push error, a failed or cancelled Actions run, a new security or Dependabot alert, a push warning — goes into STATUS "Claude için bulgular" in the next commit as one line: date, where you saw it, the exact text, the run or alert link. If it needs a decision, also write a proposal. A repeat of an alert Claude already decided (for example the `glib` Dependabot alert #1, decided in P-9) is one line that names that proposal; no new proposal.
 
 ## QUEUE ADDITIONS
 

@@ -176,9 +176,10 @@
 - [x] **D98** — The load test's latency limits run without `-race` in their own CI step; the duplicate race step goes (CI run 41588331271 was red by chance: healthy p95 401 ms on the shared runner).
 - [x] **D99** — More than ten files start sending at once; the limit line shows for 4 s on top (today the phone waits 4 s first). **[~] Visual check pending (Claude).**
 - [x] **2.9v** — (Claude) Look of batch, retry and paste (2026-11-03, DESIGN §7.3 "as built"). **[~] Retry and real batch states on a physical phone pending (Claude).**
-- [x] **D104** — Lab: switching boards clears the previous result; self-test names in Turkish; the C2PA guard also covers WebP and JPEG. **[~] Visual review pending (Claude).**
-- [x] **D105** — Audio and video show elapsed and total time and a progress line on the board (user, 2026-11-06); plain markup, looks in 2.4w. **[~] Visual review pending (Claude).**
-- [C] **2.4w** — (Claude) Polish of the content scene until the Kalem audit passes (open: originality / signature motion, painted page mat, the look of the D105 progress line).
+- [x] **D104** — Lab: switching boards clears the previous result; self-test names in Turkish; the C2PA guard also covers WebP and JPEG. Code matches the card; switching boards clears result and stamp (Claude, audit 21).
+- [x] **D105** — Audio and video show elapsed and total time and a progress line on the board (user, 2026-11-06); plain markup. Look built in [C] D105v (audit 21).
+- [x] **D105v** — (Claude) Progress line look: torn paper strip at the bottom centre, blue marker line (250 ms linear), 34u time; for video in the band under the picture, clear of the tray. Checked while playing (12 frames each).
+- [C] **2.4w** — (Claude) Polish of the content scene until the Kalem audit passes (open: originality / signature motion, painted page mat).
 - [C] **1.35w** — (Claude) Polish of the lab page until the Kalem audit passes.
 - ⛔ **Kapı 1** — first school delivery (connection + content sending); the next phase does not start without the user's approval.
 
@@ -300,8 +301,6 @@
 
 > Ajan kart dışında fark ettiği şeyleri buraya tek satırla yazar (dosya:satır + ne gördü); düzeltmez (AGENTS.md EXECUTION MANDATE kural 2). Claude denetimde işler ve siler.
 
-- 2026-11-06 — `docs/PROPOSALS.md` P-33: GitHub pushes for D104 and D105 repeated the one moderate Dependabot alert already decided under P-9; user requires reporting every observed GitHub error to Claude. Decide the durable reporting procedure; no new advisory was verified.
-- 2026-11-06 — `docs/PROPOSALS.md` P-34: origin rejected P-33 push due to empty Context7 libraries; P-33 second commit rejected by work contract even after real GitHub Actions documentation was verified. Recovery recorded without amending history.
 
 
 
@@ -323,6 +322,11 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-11-06 — Audit 21 (Claude)
+- Range 88f8b81..6cbbba8: D104, D105, P-33, P-34 (ChatGPT). Both cards applied literally (selftestNames, checkNames, guard regex, mediaProgress, media events, markup); Turkish commits, one `Card:`.
+- D105 shipped plain markup on the board → Claude built [C] D105v at once (checked while playing audio and video).
+- P-33 decided: GitHub errors/warnings are always reported as dated findings (AGENTS.md REPORTING item 6, user rule); repeats of P-9 name P-9. P-34 decided: proposal-only commits record one real lookup (AGENTS.md DELIVERY EVIDENCE). Findings lines processed.
 
 ### 2026-11-06 — P-33 (agent)
 - Reported the user's requirement to notify Claude about every observed GitHub error; current one-medium-vulnerability warning repeated on D104 and D105 pushes.
