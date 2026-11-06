@@ -1,7 +1,14 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-11-06T19:42:49Z",
-  "scope": "P-33: proposal only; no new code API or library documentation consulted",
-  "libraries": [],
-  "vendorSources": []
+  "verifiedAtUtc": "2026-11-06T19:48:47Z",
+  "scope": "P-33: GitHub Actions run results and logs used to report observed failures",
+  "libraries": [
+    {
+      "libraryId": "/websites/github_en_actions",
+      "verified": "2026-11-06 P-33: GitHub Actions workflow run pages distinguish success, failure, cancellation and neutral results, and failed job logs expand failing steps (query: \"GitHub Actions workflow run statuses and conclusions: what do the `failure`, `cancelled`, and `success` conclusions mean, and how to inspect failed workflow runs before reporting them?\")."
+    }
+  ],
+  "vendorSources": [
+    "2026-11-06 P-33: Official GitHub Actions workflow log inspection https://docs.github.com/en/actions/how-tos/monitor-workflows/use-workflow-run-logs"
+  ]
 }

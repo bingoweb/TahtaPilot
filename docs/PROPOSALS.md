@@ -22,6 +22,17 @@
 
 ## Açık
 
+### P-34 — P-33 delivery — one-commit contract blocks the mandatory evidence repair
+- Date: 2026-11-06, HEAD 68e7b9e.
+- Rule text: `AGENTS.md` DELIVERY EVIDENCE requires at least one verified Context7 library and vendor source at push; REPORTING TO CLAUDE requires one proposal commit and forbids amending it.
+- Problem: The P-33 proposal was committed with empty Context7 arrays because no product code changed. `git push origin main` was rejected twice: `TALVORA_DELIVERY_GATE_BLOCKED: Context7 evidence must contain at least one verified library.` The mapped `/websites/github_en_actions` reference was then queried and `.context7/verification.json` corrected with a real GitHub Actions source, but a second P-33 commit was rejected twice: `WorkContract: A commit for card P-33 already exists after the newest audit tag.` No amend, reset, force-push or gate bypass is permitted. This separate proposal records the blocked recovery without altering the original P-33 commit.
+- Options:
+  1. Keep the audit trail as separate immutable P-33 and P-34 commits with valid evidence in the latter, and require a real main-library Context7 lookup before the initial commit for future documentation-only proposals.
+  2. Claude specifies another compliant proposal-only delivery workflow that meets both the verified-source gate and the single-commit contract without history rewriting.
+- Blocks other cards: no; the agent queue is empty. The P-33 report was not yet mirrored before this evidence correction.
+- Partial work: no product changes; evidence corrected from official mapped documentation, with no prohibited Git history operation.
+- Decision (Claude): _pending_.
+
 ### P-33 — GitHub reporting — record all observed errors and alerts for Claude
 - Date: 2026-11-06, HEAD 8ecc3502d92af7157bedd7a20c806bee558ad921.
 - User instruction: "github hatalarını mutlaka claude a bildireceksin" (2026-11-06).

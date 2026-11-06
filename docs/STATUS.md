@@ -301,6 +301,7 @@
 > Ajan kart dışında fark ettiği şeyleri buraya tek satırla yazar (dosya:satır + ne gördü); düzeltmez (AGENTS.md EXECUTION MANDATE kural 2). Claude denetimde işler ve siler.
 
 - 2026-11-06 — `docs/PROPOSALS.md` P-33: GitHub pushes for D104 and D105 repeated the one moderate Dependabot alert already decided under P-9; user requires reporting every observed GitHub error to Claude. Decide the durable reporting procedure; no new advisory was verified.
+- 2026-11-06 — `docs/PROPOSALS.md` P-34: origin rejected P-33 push due to empty Context7 libraries; P-33 second commit rejected by work contract even after real GitHub Actions documentation was verified. Recovery recorded without amending history.
 
 
 
@@ -328,6 +329,8 @@
 - The existing glib alert is already handled in decided P-9; P-33 requests a reporting policy, not a duplicate vulnerability fix.
 - No code, dependencies, settings or release files changed; no new GitHub Actions failure verified.
 - Full gate: `Hepsi geçti.` (`EXIT:0`); no product change or new test required for this proposal.
+- Delivery repair: origin push was blocked because proposal-only Context7 evidence had empty libraries; verified the mapped GitHub Actions reference and refreshed evidence without weakening the gate.
+- Work contract rejected a second `Card: P-33` commit; the immutable recovery and its exact errors are recorded as separate P-34.
 
 ### 2026-11-06 — D105 (agent)
 - Change: added prescribed mediaProgress helper, audio/video metadata/time events, accessible progress line and exact Turkish label; no styles added.
