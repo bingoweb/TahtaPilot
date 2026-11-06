@@ -312,6 +312,11 @@
 
 ## Günlük
 
+### 2026-11-06 — Audit 20 (Claude)
+- No commits since cb88f8a; CI green; agent queue empty, no open proposals or queue additions. Server `/healthz` 0.216; releases v0.212–v0.216 (five).
+- Lab: board 063a03a2 on 0.216, offline since 2026-11-05 11:33 UTC (after school); last self-test (0.216) has no failed check. 1.32/1.33 lab commands and capture still wait for it to be online.
+- Open for Claude: `[C] 2.4v`, `[C] 1.35v`, the `[~]` visual and field checks; then Kapı 1 (user approval).
+
 ### 2026-11-04 — Audit 19 (Claude)
 - No commits since 04eac8d; queue empty, no open proposals. Board 063a03a2 still offline (last seen 11:30 UTC), so 1.32 lab commands still wait.
 - D97 queue line cleaned: its old pending note contradicted the acceptance.
