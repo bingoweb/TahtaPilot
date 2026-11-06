@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react'
 import { convertFileSrc } from '@tauri-apps/api/core'
 import { Icon } from '@tahtapilot/assets/react'
+import { Highlight, MarkerLine } from '@tahtapilot/scenes'
 import type { BoardState, IntentType } from '@tahtapilot/protocol'
 import { strings } from '@tahtapilot/theme'
 import { clampPan, contentButtons, fitToStage, playFailure } from './contentModel.ts'
@@ -12,12 +13,16 @@ type Content = Extract<BoardState['scene'], { kind: 'content' }>
 type PdfDocument = Awaited<ReturnType<ReturnType<typeof createPdfBackend>['open']>>
 type Dispatch = (type: IntentType, args?: Record<string, unknown>) => void
 
-export function ContentStage({ scene, entry, dispatch }: { scene: Content; entry: VaultEntry | null; dispatch: Dispatch }) {
+const PEN_CIRCLE = 'M54 8 C 82 8, 95 30, 92 54 C 89 80, 66 95, 42 92 C 18 89, 5 68, 8 44 C 11 22, 30 8, 58 10'
+export function ContentStage({ scene, entry, dispatch, from = null }: { scene: Content; entry: VaultEntry | null; dispatch: Dispatch; from?: string | null }) {
   const root = useRef<HTMLDivElement>(null)
   const canvas = useRef<HTMLCanvasElement>(null)
   const video = useRef<HTMLVideoElement>(null)
   const audio = useRef<HTMLAudioElement>(null)
   const drag = useRef<{ id: number; x: number; y: number; startX: number; startY: number } | null>(null)
+  // 2.4v: the new page slides in from the side it was turned to (look only; set once per page).
+  const turn = useRef<{ page: number; dir?: 'next' | 'prev' }>({ page: scene.page })
+  if (turn.current.page !== scene.page) turn.current = { page: scene.page, dir: scene.page > turn.current.page ? 'next' : 'prev' }
   const [document, setDocument] = useState<PdfDocument | null>(null)
   const [error, setError] = useState(false)
   const [bounds, setBounds] = useState({ width: 0, height: 0 })
@@ -137,7 +142,7 @@ export function ContentStage({ scene, entry, dispatch }: { scene: Content; entry
   const button = (action: 'close' | 'previous' | 'next' | 'play' | 'pause') => {
     const icons = { close: 'kapat', previous: 'onceki', next: 'sonraki', play: 'devam', pause: 'duraklat' } as const
     const labels = { close: strings.edge.close, previous: strings.pdfSpike.previous, next: strings.pdfSpike.next,
-      play: strings.tools.timerResume, pause: strings.tools.timerPause }
+      play: strings.content.play, pause: strings.content.pause }
     const act = () => {
       if (action === 'close') dispatch('content.close')
       else if (action === 'previous') dispatch('content.page', { delta: -1 })
@@ -150,25 +155,63 @@ export function ContentStage({ scene, entry, dispatch }: { scene: Content; entry
     </button>
   }
 
+  // 2.4v (DESIGN.md §7.8): the sheet is pinned to the board by two painted magnets at its top corners.
+  const pins = <>
+    <span className="s-pin s-pin--kirmizi s-pin--left tp-magnet-snap" aria-hidden="true" />
+    <span className="s-pin s-pin--mavi s-pin--right tp-magnet-snap" aria-hidden="true" />
+  </>
+  const imageSize = bounds.width > 0 ? { width: bounds.width, height: bounds.height } : { visibility: 'hidden' as const }
+
   return (
-    <div ref={root} className="s-content" data-media={scene.media} onPointerDown={onPointerDown}
+    <div ref={root} className="s-content" data-media={scene.media}
+      data-first={scene.media === 'pdf' && scene.page <= 1 ? '' : undefined} data-last={scene.media === 'pdf' && scene.pageCount > 0 && scene.page >= scene.pageCount ? '' : undefined} onPointerDown={onPointerDown}
       onPointerMove={onPointerMove} onPointerUp={onPointerEnd} onPointerCancel={onPointerEnd}>
-      {error ? <div className="s-content__error"><Icon name="uyari" size={96} />{strings.content.openFailed}</div> : (
+      {error ? <div className="s-content__error tp-magnet-in"><span className="s-content__error-sheet s-slip">
+        <span className="s-pin s-pin--kirmizi s-pin--top tp-magnet-snap" aria-hidden="true" />
+        <span className="s-content__error-icon"><span className="s-doodle s-doodle--uyari" aria-hidden="true" />
+          <MarkerLine d={PEN_CIRCLE} color="#C8302A" width={5} viewBox="0 0 100 100" w="100%" h="100%" delayMs={250} className="s-content__error-circle" />
+        </span>
+        {strings.content.openFailed}</span></div> : (
         <>
-          {scene.media === 'pdf' && <div className="s-content__media tp-page-turn" key={scene.page}
-            style={{ transform: `translate(${pan.x}px, ${pan.y}px) scale(${scene.zoom})` }}>
-            <canvas ref={canvas} />
-          </div>}
-          {scene.media === 'image' && path && <div className="s-content__media"
-            style={{ transform: `translate(${pan.x}px, ${pan.y}px) scale(${scene.zoom})` }}>
-            <img src={path} alt="" onLoad={(event) => onImageLoad(event.currentTarget)} onError={() => setError(true)} />
-          </div>}
-          {scene.media === 'video' && mediaUrl && <video ref={video} src={mediaUrl} playsInline
-            className="s-content__video" onEnded={() => dispatch('content.pause')} onError={() => setError(true)} />}
-          {scene.media === 'audio' && path && <div className="s-content__audio">
-            <Icon name="ses" size={160} />
-            {mediaUrl && <audio ref={audio} src={mediaUrl} onEnded={() => dispatch('content.pause')} onError={() => setError(true)} />}
-          </div>}
+          <div className="s-content__enter tp-magnet-in">
+            {scene.media === 'pdf' && <div className="s-content__media" data-dir={turn.current.dir} key={scene.page}
+              style={{ transform: `translate(${pan.x}px, ${pan.y}px) scale(${scene.zoom})` }}>
+              <span className="s-content__sheet tp-sheet"><canvas ref={canvas} />{document && pins}</span>
+            </div>}
+            {scene.media === 'image' && path && <div className="s-content__media"
+              style={{ transform: `translate(${pan.x}px, ${pan.y}px) scale(${scene.zoom})` }}>
+              <span className="s-content__sheet tp-sheet">
+                <img src={path} alt="" style={imageSize} onLoad={(event) => onImageLoad(event.currentTarget)} onError={() => setError(true)} />
+                {bounds.width > 0 && pins}
+              </span>
+            </div>}
+            {scene.media === 'audio' && path && <div className="s-content__audio">
+              <span className="s-content__audio-card s-card"><span className="s-doodle s-doodle--ses" aria-hidden="true" />
+                {/* The play state is written on the card so it reads from the back row; a pen underline while playing. */}
+                <span className="s-content__audio-state" key={scene.playing ? 'on' : 'off'}>
+                  {scene.playing ? strings.content.playing : strings.content.paused}
+                  {scene.playing && <MarkerLine d="M4 10 C 60 4, 140 14, 196 6" color="#C8302A" width={6} viewBox="0 0 200 16" w="100%" h="calc(16 * var(--tp-u))" preserveAspectRatio="none" className="s-content__audio-line" />}
+                </span>
+                {pins}</span>
+              {mediaUrl && <audio ref={audio} src={mediaUrl} onEnded={() => dispatch('content.pause')} onError={() => setError(true)} />}
+            </div>}
+            {scene.media === 'video' && mediaUrl && <div className="s-content__media">
+              <span className="s-content__sheet s-content__sheet--video tp-sheet">
+                <video ref={video} src={mediaUrl} playsInline
+                  className="s-content__video" onEnded={() => dispatch('content.pause')} onError={() => setError(true)} />
+                {pins}
+              </span>
+            </div>}
+          </div>
+          {scene.media === 'pdf' && scene.pageCount > 0 && <span className="s-content__page" key={scene.page}>{strings.content.pageOf(scene.page, scene.pageCount)}</span>}
+          <div className="s-content__arrived" role="status">
+            <span className="s-star s-star--big tp-sticker" aria-hidden="true" />
+            <div className="s-content__arrived-text">
+              <strong><Highlight>{strings.content.arrived}</Highlight></strong>
+              {from && <span>{strings.content.arrivedFrom(from)}</span>}
+            </div>
+            <span className="s-star s-star--small tp-sticker" aria-hidden="true" />
+          </div>
         </>
       )}
       <div className="s-content__buttons">{contentButtons(scene.media, scene.playing).map(button)}</div>

@@ -5,7 +5,7 @@ import { convertFileSrc, invoke } from '@tauri-apps/api/core'
 import { SceneEngine } from '@tahtapilot/core'
 import { Icon } from '@tahtapilot/assets/react'
 import { newIntentId, type BoardState, type IntentType } from '@tahtapilot/protocol'
-import { ScenePresenter, useNow } from '@tahtapilot/scenes'
+import { MarkerLine, ScenePresenter, useNow } from '@tahtapilot/scenes'
 import { strings, type ThemePack } from '@tahtapilot/theme'
 import { EVT_BOARD_INTENT, EVT_FORGET_ERROR, EVT_PAIRING_QR, EVT_STATE, EVT_STATE_REQUEST, EVT_PDF_SPIKE, type BoardIntentPayload } from './bridge.ts'
 import { FIELD_REQUEST, FIELD_RESULT, validRequest, type FieldRequest } from './dev/fieldBridge.ts'
@@ -358,15 +358,26 @@ export function StageWindow({ theme }: { theme: ThemePack }) {
 
   return (
     <div className="s-stage">
+      {/* 2.4v: the painted white board (aluminium frame and marker tray) behind content. */}
+      {state.scene.kind === 'content' && <div className="s-board" aria-hidden="true"><span className="s-board__tray" /></div>}
       {state.scene.kind === 'content' ? (
         vault?.id === state.scene.materialId && (
-          <ContentStage key={state.scene.materialId} scene={state.scene} entry={vault.entry} dispatch={dispatch} />
+          <ContentStage key={state.scene.materialId} scene={state.scene} entry={vault.entry} dispatch={dispatch}
+            from={state.controller?.name ?? null} />
         )
       ) : <ScenePresenter state={state} theme={theme} now={now} mode="board" />}
+      {/* 2.4v: the corner timer note stays visible over content. */}
+      {state.scene.kind === 'content' && state.overlays.timer && (
+        <div className="s-content-timer"><ScenePresenter state={state} theme={theme} now={now} mode="board" /></div>
+      )}
       {incomingNotice && (
-        <div className="s-content-notice tp-fade-in">
-          <Icon name={incomingNotice.status === 'failed' ? 'uyari' : 'yukleniyor'} size={40}
-            className={incomingNotice.status === 'failed' ? '' : 'tp-spin'} />
+        <div className={`s-content-notice tp-magnet-in${incomingNotice.status === 'failed' ? ' s-content-notice--failed' : ''}`}>
+          <span className={`s-pin s-pin--top tp-magnet-snap ${incomingNotice.status === 'failed' ? 's-pin--kirmizi' : 's-pin--mavi'}`} />
+          <span className="s-content-notice__icon">
+            {incomingNotice.status === 'failed' ? <Icon name="uyari" size={40} /> : <span className="s-doodle s-doodle--kagit" />}
+            {incomingNotice.status !== 'failed' && <MarkerLine loop d="M50 6 C 80 6, 94 26, 92 50 C 90 76, 70 94, 46 92 C 20 90, 6 72, 8 48 C 10 24, 26 8, 54 8"
+              color="#1D3F9E" width={5} viewBox="0 0 100 100" w="100%" h="100%" className="s-content-notice__circle" />}
+          </span>
           {incomingNotice.status === 'failed' ? strings.content.failedOnBoard :
             incomingNotice.status === 'converting' ? strings.content.converting : strings.content.downloading}
         </div>
