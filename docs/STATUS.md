@@ -300,6 +300,8 @@
 
 > Ajan kart dışında fark ettiği şeyleri buraya tek satırla yazar (dosya:satır + ne gördü); düzeltmez (AGENTS.md EXECUTION MANDATE kural 2). Claude denetimde işler ve siler.
 
+- 2026-11-06 — `docs/PROPOSALS.md` P-33: GitHub pushes for D104 and D105 repeated the one moderate Dependabot alert already decided under P-9; user requires reporting every observed GitHub error to Claude. Decide the durable reporting procedure; no new advisory was verified.
+
 
 
 
@@ -314,11 +316,18 @@
 - Kullanıcının bir VPS'i var; erişim Cloudflare Named Tunnel ile.
 - Ticari değil; yalnız bu okulda kullanılacak.
 - **Ürün hedefi (kullanıcı, 2026-10-29):** öğretmen telefonundan tahtaya en kolay yoldan içerik gönderimi; giriş/şifre yok, uygulama kurulumu yok, öğretmenin mobil verisi, MEB ağına bağlanmak yok; çok gelişmiş değil, kusursuz. Okulun logosu ve "Geliştiren: Taylan Soylu" görünür. Ayrıntı: ROADMAP "Ürün hedefi ve yön".
+- **GitHub reporting request (user, 2026-11-06):** Every observed GitHub error must be reported to Claude. Proposal P-33 asks how to make reporting durable; the existing accepted glib alert stays tracked in P-9.
 - Geliştirme ajanı: ChatGPT (Talvora bağlayıcısı); zaman zaman Codex.
 - Tunnel adayı (Talvora, 2026-10-17): `https://tahta.taylansoylu.tech`; canlı yanıt `service=sahin-sevin-tahta`, yeni Go servisinin `product=tahtapilot` kimliği değil. Yalnız aday teşhisi; ürün backend'i olarak atanmadı.
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-11-06 — P-33 (agent)
+- Reported the user's requirement to notify Claude about every observed GitHub error; current one-medium-vulnerability warning repeated on D104 and D105 pushes.
+- The existing glib alert is already handled in decided P-9; P-33 requests a reporting policy, not a duplicate vulnerability fix.
+- No code, dependencies, settings or release files changed; no new GitHub Actions failure verified.
+- Full gate: `Hepsi geçti.` (`EXIT:0`); no product change or new test required for this proposal.
 
 ### 2026-11-06 — D105 (agent)
 - Change: added prescribed mediaProgress helper, audio/video metadata/time events, accessible progress line and exact Turkish label; no styles added.

@@ -22,7 +22,16 @@
 
 ## Açık
 
-(yok)
+### P-33 — GitHub reporting — record all observed errors and alerts for Claude
+- Date: 2026-11-06, HEAD 8ecc3502d92af7157bedd7a20c806bee558ad921.
+- User instruction: "github hatalarını mutlaka claude a bildireceksin" (2026-11-06).
+- Problem: The D104 and D105 `git push github main` outputs both reported `GitHub found 1 vulnerability on bingoweb/TahtaPilot's default branch (1 moderate)`. This is the already acknowledged Dependabot alert #1 (`glib`, GHSA-wrw7-89jp-8q8g), not evidence of a new vulnerability. P-9 records Claude's 2026-10-29 decision to accept the temporary risk, keep the alert open and recheck before Kapı 1. The user now explicitly requires every observed GitHub error to be reported to Claude; the durable handling of repeated accepted alerts versus new CI, push and security failures needs clarification. Evidence: the D104 and D105 push outputs, `docs/PROPOSALS.md` P-9, and https://github.com/bingoweb/TahtaPilot/security/dependabot/1. No new CI failure or advisory was independently verified in this report.
+- Options:
+  1. Claude records a permanent reporting rule: every observed GitHub push error, Actions failure or new security alert is added to repository findings and, when a decision is required, a proposal; repeated accepted alerts explicitly reference the original proposal (P-9) without creating duplicate security issues.
+  2. Claude requires a new proposal for every observed GitHub warning or error, even for repeats of already decided alerts; this maximizes visibility but creates duplicate proposals.
+- Blocks other cards: no; the agent queue is empty, and the existing P-9 decision remains in force.
+- Partial work: none; no product code, dependencies or GitHub settings changed.
+- Decision (Claude): _pending_.
 
 ## Kararlaştırılan
 

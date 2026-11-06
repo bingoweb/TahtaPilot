@@ -1,14 +1,7 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-11-06T19:33:37Z",
-  "scope": "D105: React audio/video media events and currentTarget for progress updates",
-  "libraries": [
-    {
-      "libraryId": "/reactjs/react.dev",
-      "verified": "2026-11-06 D105: React DOM media event props onTimeUpdate, onLoadedMetadata and onDurationChange are supported on audio/video, and currentTarget is the DOM node attached to the handler. Source: https://github.com/reactjs/react.dev/blob/main/src/content/reference/react-dom/components/common.md"
-    }
-  ],
-  "vendorSources": [
-    "2026-11-06 D105: Official React DOM common media events and SyntheticEvent currentTarget reference https://github.com/reactjs/react.dev/blob/main/src/content/reference/react-dom/components/common.md"
-  ]
+  "verifiedAtUtc": "2026-11-06T19:42:49Z",
+  "scope": "P-33: proposal only; no new code API or library documentation consulted",
+  "libraries": [],
+  "vendorSources": []
 }
