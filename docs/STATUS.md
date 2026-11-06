@@ -177,7 +177,7 @@
 - [x] **D99** — More than ten files start sending at once; the limit line shows for 4 s on top (today the phone waits 4 s first). **[~] Visual check pending (Claude).**
 - [x] **2.9v** — (Claude) Look of batch, retry and paste (2026-11-03, DESIGN §7.3 "as built"). **[~] Retry and real batch states on a physical phone pending (Claude).**
 - [x] **D104** — Lab: switching boards clears the previous result; self-test names in Turkish; the C2PA guard also covers WebP and JPEG. Code matches the card; switching boards clears result and stamp (Claude, audit 21).
-- [x] **D105** — Audio and video show elapsed and total time and a progress line on the board (user, 2026-11-06); plain markup. Look built in [C] D105v (audit 21).
+- [x] **D105** — Audio and video show elapsed and total time and a progress line on the board (user, 2026-11-06); plain markup. Look built in [C] D105v (audit 21). **D105v is in main but not in a release yet:** the push ended with a `Card: P-33` commit, so CI skipped publishing; 0.219 shows the plain line until the next product release carries it.
 - [x] **D105v** — (Claude) Progress line look: torn paper strip at the bottom centre, blue marker line (250 ms linear), 34u time; for video in the band under the picture, clear of the tray. Checked while playing (12 frames each).
 - [C] **2.4w** — (Claude) Polish of the content scene until the Kalem audit passes (open: originality / signature motion, painted page mat).
 - [C] **1.35w** — (Claude) Polish of the lab page until the Kalem audit passes.
