@@ -326,6 +326,7 @@
 
 ### 2026-11-09 — glib recheck (Claude)
 - Dependabot #1 (`glib` 0.18.5, GHSA-wrw7-89jp-8q8g) rechecked at the user's request: P-9 stands (see its 2026-11-09 update). Nothing in TahtaPilot or its 19-crate Tauri/GTK chain calls `VariantStrIter`; the newest Tauri 2.12.5 / wry 0.57.1 / tao 0.37.2 still pin `gtk` 0.18 and `webkit2gtk` 2.0.2, so no update fixes it yet. Recheck trigger: wry/tao on `gtk` ^0.19 (that line already uses the patched `glib` 0.22).
+- User decision ("Kapat"): the alert is dismissed on GitHub as `not_used` (2026-11-09). The recheck now lives only in P-9, since GitHub will not remind us any more.
 
 ### 2026-11-06 — Audit 22 (Claude)
 - No commits since c5cc6f6; CI green; agent queue empty; no proposals; no agent findings. Server /healthz 0.220.
