@@ -182,9 +182,12 @@
 - [x] **2.4w.1** — (Claude) First 2.4w polish: the progress line ends in a marker nib; carried D105v into release 0.220.
 - [C] **2.4w** — (Claude) Polish of the content scene until the Kalem audit passes (open: originality / signature motion, painted page mat).
 - [C] **1.35w** — (Claude) Polish of the lab page until the Kalem audit passes.
+- [x] **H1** — (Claude, user request 2026-11-12) Slim board handle (28 × 120, 60 % opacity at rest), hidden while another app is full screen (Rust X11 read-only watcher, ADR 0016) and for 15 min via "Tutamacı 15 dakika gizle". **[~] Physical ETAP check pending.**
 - ⛔ **Kapı 1** — first school delivery (connection + content sending); the next phase does not start without the user's approval.
 
 ## Kullanıcı kuyruğu (ajan yapamaz; ajan hazırlar ve hatırlatır)
+
+- [~] **H1 handle on the board** — After the update reaches the board: the handle is a thin tab; open a video or the browser full screen (F11) and the handle disappears, leaving full screen brings it back; "Tutamacı 15 dakika gizle" hides it. Tell Claude if any of the three does not happen.
 
 - [~] **D105 media progress visual** — Claude styles and visually checks the audio/video progress line and elapsed/total text in 2.4w, then verifies on the physical ETAP board; only automated stage tests and typecheck ran here.
 
@@ -323,6 +326,12 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-11-12 — [C] H1 slim handle, full-screen hide (Claude)
+- User: the right-edge handle was too big, could not be closed or shrunk, and stayed over full-screen apps; asked Claude to fix it directly.
+- `fullscreen.rs`: 700 ms read-only X11 probe (_NET_ACTIVE_WINDOW → _NET_WM_STATE_FULLSCREEN or covers the root; desktop/dock never; own PID keeps the last answer) → `tp://fullscreen` to "handle"; `tp://fullscreen-request` on mount. ADR 0016 widens the x11rb scope.
+- HandleWindow: `handleVisible()` (windowBehavior.ts) hides the closed handle in full screen, closes an open menu, and hides it 15 min from the new menu item; collapsed size 28 × 120, CSS slim tab.
+- Verified: 6 Rust unit tests; live probe on Xvfb with a fake WM (covering window → true, 800×600 → false, FULLSCREEN state → true, DESKTOP type → false); vitest (3 new) and full gate. Pushed to GitHub only (local Gitea not reachable from this session).
 
 ### 2026-11-09 — glib recheck (Claude)
 - Dependabot #1 (`glib` 0.18.5, GHSA-wrw7-89jp-8q8g) rechecked at the user's request: P-9 stands (see its 2026-11-09 update). Nothing in TahtaPilot or its 19-crate Tauri/GTK chain calls `VariantStrIter`; the newest Tauri 2.12.5 / wry 0.57.1 / tao 0.37.2 still pin `gtk` 0.18 and `webkit2gtk` 2.0.2, so no update fixes it yet. Recheck trigger: wry/tao on `gtk` ^0.19 (that line already uses the patched `glib` 0.22).

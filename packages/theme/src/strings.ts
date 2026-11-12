@@ -233,6 +233,7 @@ export const strings = {
     open: 'Araçları aç',
     connectPhone: 'Telefonla bağlan',
     close: 'Kapat',
+    hide: 'Tutamacı 15 dakika gizle',
     forgetPhones: 'Telefonları unut',
     forgetConfirm: 'Bu tahtaya bağlı bütün telefonlar unutulsun mu? Telefonları yeniden eşleştirmen gerekir.',
     forgetYes: 'Unut',

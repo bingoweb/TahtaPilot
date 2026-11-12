@@ -12,7 +12,7 @@
 | Öğe | Kural |
 |---|---|
 | Kök pencere | Şeffaf, her zaman üstte, boşta click-through. Yalnız görünür öğeler dokunma alır. |
-| Kenar tutamacı | Sağ kenar, ekranın **alt yarısında**, 48 px genişlik, 160 px yükseklik. 75" tahtada çocuk boyuna erişilebilir. |
+| Kenar tutamacı | Sağ kenar, ekranın **alt yarısında**, ince sekme: 28 px genişlik, 120 px yükseklik, boşta %60 opak (kullanıcı isteği, 2026-11-12). 75" tahtada çocuk boyuna erişilebilir. Başka bir uygulama tam ekranken gizlenir; menüden 15 dakika gizlenebilir (ADR 0016). |
 | Yay menüsü | Tutamaçtan açılır, en çok 7 araç, 5 sn dokunulmazsa kapanır. |
 | Kontrol rozeti | Tutamaç menüsünün üstünde, "<cihaz adı> bağlı". Dokununca menü içinde onay satırı açılır; "Bağlantıyı kes" `lease.end` gönderir, "Vazgeç" işlemi iptal eder. |
 | `idle` sahnesi | Yalnız tahta boşta ve kullanıcı açtıysa: saat, tema logosu. QR **yalnız** tahtanın henüz sahibi yoksa veya "yeni cihaz ekle" seçildiyse görünür (60 sn'de yenilenir). |
