@@ -4486,6 +4486,48 @@ The user's rule (2026-11-22): modern means the newest stable release of each lan
 - **Context7:** gerekmiyor (verified by Claude: Rust 1.100.0 release, https://blog.rust-lang.org/2026/11/12/Rust-1.100.0/; edition 2024 stable since 1.85).
 - **Acceptance:** the clippy command of decision 2 exits 0 with no warnings (log); `cargo build --manifest-path apps/sahne/src-tauri/Cargo.toml` green (log); full gate `node scripts/check.mjs` → `Hepsi geçti.` (background technique); push made (decision 3 says where the CI result goes; the release job's Debian build uses the new toolchain on the next tag: note that in the Log).
 
+### Step M3 — The gate stops on old constructs in changed lines
+- **Why:** the user's rule (2026-11-22): every project's gate runs `modern-tara` on changed lines and stops only on high-confidence `modern` findings (`needs-newer` and low-confidence ones are warnings). The tool comes from its own repository: on this PC from `%LOCALAPPDATA%\Programs\modern-tara` on the user `Path` (Makine-Bakimi card G10), in CI from its GitHub Action.
+- **Needs:** `modern-tara --version` (as the user) prints `modern-tara 0.2.0` or newer; otherwise mark `[?] M3 bekleniyor (Makine-Bakimi G10)` and stop.
+- **Read:** `scripts/check.mjs`, `.github/workflows/ci.yml:19-64`, AGENTS.md line 62-63 (two-step background technique).
+- **Files:** `scripts/check.mjs`, `.github/workflows/ci.yml`, `docs/STATUS.md`.
+- **Decisions (literal):**
+  1. `scripts/check.mjs`: before `steps`, resolve the tool once: `process.env.MODERN_TARA` when it names an existing file; else the first `join(dir, name)` that exists for each `dir` of `process.env.PATH.split(delimiter)` (`delimiter` from `node:path`; `name` is `modern-tara.exe` on Windows, `modern-tara` elsewhere); else, on Windows, `join(process.env.LOCALAPPDATA, 'Programs', 'modern-tara', 'modern-tara.exe')` when it exists (a connector started before Makine-Bakimi G10 still has the old `PATH`); else `null`. Add the step right after `guards` (line 12): `{ name: 'modern-tara (değişen satırlar)', cmd: <resolved> ?? '', args: ['scan', '--repo', '.', '--gate'], skip: <resolved> === null, skipNote: 'bulunamadı, atlandı (CI eylemi denetler)', showStderr: true, noShell: true }`, run with and without `--fast`; extend the JSDoc type with `skipNote?: string, showStderr?: boolean, noShell?: boolean`. The loop prints a skipped step as `- ${step.name}: ${step.skipNote ?? 'atlandı (--fast)'}` (so `cargo` keeps its line), spawns with `shell: step.noShell ? false : process.platform === 'win32'` (a resolved path may contain spaces; an `.exe` needs no shell), and for `showStderr` prints `r.stderr` (the tool's summary; stdout is the JSON report) indented under the `✓` line. The scan compares the working tree with `HEAD` (the card's uncommitted work); exit 0 passes, any other exit fails.
+  2. `.github/workflows/ci.yml`, job `gate`, right before `node scripts/check.mjs` (line 61), exactly: `- name: Modern constructs on changed lines` / `uses: bingoweb/modern-tara@a90801f64329e41e3d76f7dbd86704313dcd13b8 # v0.2.0`. The action computes the push or pull-request range itself and writes its summary into the job page; in that job the step of decision 1 then prints its skip line.
+- **Don't:** fail when the tool is missing; pass `--all-lines`; treat warnings as failures.
+- **Release note:** none.
+- **Context7:** gerekmiyor (the tool's CLI and exit codes are documented in its repository's `docs/USAGE.md`: 0 pass, 1 a high-confidence `modern` finding, 2 a tool error).
+- **Acceptance:** full gate `node scripts/check.mjs` (background technique) → `Hepsi geçti.` with the `modern-tara (değişen satırlar)` step shown with `✓` and the tool's summary under it (not skipped); push made; the CI result goes to STATUS "Claude için bulgular" (Claude checks the new step's summary on the job page).
+
+### Step M4 — Modern constructs in `apps/kumanda/src`
+- **Why:** older code is modernised folder by folder (user, 2026-11-22). `modern-tara` finds 347 high-confidence old constructs in the phone app, most of them physical CSS properties where logical ones fit (`margin-left` → `margin-inline-start`, `@eslint/css` `prefer-logical-properties`), legacy colour notation (`rgba(…)` → `rgb(… / …)`), string concatenation where a template literal fits, and `window` where `globalThis` fits. In a left-to-right page logical properties render exactly like the physical ones.
+- **Needs:** M1 and M3 done; otherwise mark `[?] M4 bekleniyor (M1, M3)` and stop.
+- **Files:** `apps/kumanda/src/**/*.{ts,tsx,css}`, `docs/STATUS.md`.
+- **Decisions (literal):**
+  1. Measure: `modern-tara scan --repo . --files "apps/kumanda/src/**/*" --all-lines --gate --json var/M4-before.json` (`var/` is git-ignored).
+  2. Fix every finding with `kind` `modern` and `confidence` `high` in that folder by hand (26 files: 275 in CSS, 72 in TS/TSX), with the construct the finding names. The page is left-to-right, so each physical property maps to its logical twin and the computed value stays identical: `left`/`right` → `inset-inline-start`/`inset-inline-end`, `top`/`bottom` → `inset-block-start`/`inset-block-end`, `margin-left`/`-right`/`-top`/`-bottom` → `margin-inline-start`/`-inline-end`/`-block-start`/`-block-end` (the same for `padding-*` and `border-*`), `width`/`height` → `inline-size`/`block-size` (with `min-`/`max-`), `text-align: left|right` → `start|end`, `float: left|right` → `inline-start|inline-end`, `border-top-left-radius` → `border-start-start-radius` (and its three siblings). `rgba(r, g, b, a)` → `rgb(r g b / a)` with the same numbers. Shorthands keep their value order.
+  3. `window.setInterval`/`clearInterval` in `Pairing.tsx` (lines 128 and 143) become `globalThis.setInterval`/`globalThis.clearInterval`: `apps/kumanda/tsconfig.json` loads only `vite/client` types, so the DOM overload (returning `number`) is the one TypeScript picks.
+- **Don't:** change design tokens, colours, sizes or layout; touch files outside the folder; fix `low` or `needs-newer` findings.
+- **Release note:** none (no visible change).
+- **Context7:** gerekmiyor (CSS logical properties and the colour syntax are Baseline widely available; the fixes are the rules' own suggestions).
+- **Acceptance:** step 1's command exits 0 (`modern-tara: gate passed`); `pnpm --filter @tahtapilot/kumanda test`, `pnpm --filter @tahtapilot/kumanda typecheck` and `pnpm --filter @tahtapilot/kumanda build` green; full gate `Hepsi geçti.` (background technique); `[~] visual check pending (Claude)` (Claude compares the main phone screens at 390 px before and after).
+
+### Step M5 — Modern constructs in `apps/sahne/src`
+- **Why:** as M4, for the board shell's web part (310 high-confidence findings, mostly logical CSS properties and colour notation).
+- **Needs:** M4 done; otherwise mark `[?] M5 bekleniyor (M4)` and stop.
+- **Read:** Step M4 in this file (its decisions, Don't and Context7 apply here with `apps/sahne/src` and `var/M5-before.json`).
+- **Files:** `apps/sahne/src/**/*.{ts,tsx,css}`, `docs/STATUS.md`.
+- **Release note:** none.
+- **Acceptance:** as M4 for this folder with `@tahtapilot/sahne` (8 files: 294 findings in CSS, 16 in TS/TSX); `[~] visual check pending (Claude)` (Claude compares the board's content, lab and handle screens at 1920 × 1080).
+
+### Step M6 — Modern constructs in `packages/`, `scripts/` and `packaging/`
+- **Why:** as M4, for the shared packages (about 100 findings in `packages/scenes`, `packages/assets/animations`, `packages/theme`, `packages/core`, `packages/protocol`) and the build scripts (`scripts/*.mjs`, `packaging/debian/*.mjs`). `tools/etap-spike` and `docs/reference` are finished experiments and references: left out.
+- **Needs:** M5 done; otherwise mark `[?] M6 bekleniyor (M5)` and stop.
+- **Read:** Step M4 in this file (its decisions, Don't and Context7 apply here with these folders and `var/M6-before.json`).
+- **Files:** `packages/**/src/**/*.{ts,tsx,css}`, `packages/assets/animations/**`, `packages/assets/scripts/*.mjs`, `scripts/*.mjs`, `packaging/debian/*.mjs`, `docs/STATUS.md`.
+- **Release note:** none.
+- **Acceptance:** as M4 for these folders (`--files "packages/**/*" "scripts/*.mjs" "packaging/debian/*.mjs"`); `pnpm -r --if-present test` and `typecheck` green; `[~] visual check pending (Claude)` for the scenes.
+
 ## Faz 3 — Sınıf araçları
 
 **Ertelendi (kullanıcı, 2026-10-29):** araç çok gelişmiş olmayacak, yalnız içerik gönderimini kusursuz yapacak. Bu faz kullanıcı açıkça istemedikçe açılmaz; Faz 2'den sonra doğrudan Faz 4 (pilot ve güncelleme kanalı) gelir. Aşağıdaki maddeler yalnız kayıttır.

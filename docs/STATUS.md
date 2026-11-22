@@ -182,6 +182,10 @@
 - [x] **2.4w.1** — (Claude) First 2.4w polish: the progress line ends in a marker nib; carried D105v into release 0.220.
 - [ ] **M1** — Newest stable Go 1.27.4, Node 26.13.1, pnpm 12.21.0 and an ES2024 TypeScript target (user decision 2026-11-22; needs Makine-Bakimi G9).
 - [ ] **M2** — Rust 1.100.0, edition 2024 and clippy pedantic in the board shell (needs Makine-Bakimi G9).
+- [ ] **M3** — The gate stops on old constructs in changed lines (`modern-tara`; needs Makine-Bakimi G10).
+- [ ] **M4** — Modern constructs in `apps/kumanda/src` (needs M1, M3).
+- [ ] **M5** — Modern constructs in `apps/sahne/src`.
+- [ ] **M6** — Modern constructs in `packages/`, `scripts/` and `packaging/`.
 - [C] **2.4w** — (Claude) Polish of the content scene until the Kalem audit passes (open: originality / signature motion, painted page mat).
 - [C] **1.35w** — (Claude) Polish of the lab page until the Kalem audit passes.
 - [x] **H1** — (Claude, user request 2026-11-12) Slim board handle (28 × 120, 60 % opacity at rest), hidden while another app is full screen (Rust X11 read-only watcher, ADR 0016) and for 15 min via "Tutamacı 15 dakika gizle". **[~] Physical ETAP check pending.**
@@ -328,6 +332,9 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-11-22 — modern gate and cleanup cards (Claude)
+- M3: `scripts/check.mjs` runs `modern-tara` (published at `bingoweb/modern-tara`, v0.2.0) on changed lines and stops only on high-confidence `modern` findings; CI uses the pinned action. M4–M6: folder-by-folder cleanup of 783 findings (kumanda 347, sahne 310, packages and scripts about 100), mostly logical CSS properties and modern colour notation, by hand, with no visible change (Claude checks screenshots). Go cleanup follows once the tool scans Go. All rehearsed until FINE; they wait for Makine-Bakimi G10 (the tool on this PC) and M1.
 
 ### 2026-11-22 — modern toolchain cards (Claude)
 - New section "Modern toolchain and code" in ROADMAP with M1 (Go 1.27.4, Node 26.13.1, pnpm 12.21.0, ES2024 target, `engines` and `packageManager`) and M2 (Rust 1.100.0, edition 2024, clippy pedantic, clippy in the gate). Both need Go back on the PC (Makine-Bakimi G9: Go was removed on 2026-11-22 on Claude's wrong premise) and stop with `[?] … bekleniyor` until then. Go stays the host stack (user, 2026-11-22). Next: the modern gate card (M3) after `modern-tara` is published, then folder cleanup cards. Rehearsed; queued before the open `[C]` lines so they do not wait behind them. The same day Claude merged `754bf1d` (the H1 handle fix below), which had reached GitHub only, so both remotes carry one history again (`a3ed681`); M2 lists its `fullscreen.rs`.
