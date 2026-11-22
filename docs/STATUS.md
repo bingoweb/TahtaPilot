@@ -330,7 +330,8 @@
 ## Günlük
 
 ### 2026-11-22 — modern toolchain cards (Claude)
-- New section "Modern toolchain and code" in ROADMAP with M1 (Go 1.27.4, Node 26.13.1, pnpm 12.21.0, ES2024 target, `engines` and `packageManager`) and M2 (Rust 1.100.0, edition 2024, clippy pedantic, clippy in the gate). Both need Go back on the PC (Makine-Bakimi G9: Go was removed on 2026-11-22 on Claude's wrong premise) and stop with `[?] … bekleniyor` until then. Go stays the host stack (user, 2026-11-22). Next: the modern gate card (M3) after `modern-tara` is published, then folder cleanup cards. Rehearsed; queued before the open `[C]` lines so they do not wait behind them.
+- New section "Modern toolchain and code" in ROADMAP with M1 (Go 1.27.4, Node 26.13.1, pnpm 12.21.0, ES2024 target, `engines` and `packageManager`) and M2 (Rust 1.100.0, edition 2024, clippy pedantic, clippy in the gate). Both need Go back on the PC (Makine-Bakimi G9: Go was removed on 2026-11-22 on Claude's wrong premise) and stop with `[?] … bekleniyor` until then. Go stays the host stack (user, 2026-11-22). Next: the modern gate card (M3) after `modern-tara` is published, then folder cleanup cards. Rehearsed; queued before the open `[C]` lines so they do not wait behind them. The same day Claude merged `754bf1d` (the H1 handle fix below), which had reached GitHub only, so both remotes carry one history again (`a3ed681`); M2 lists its `fullscreen.rs`.
+
 ### 2026-11-12 — [C] H1 slim handle, full-screen hide (Claude)
 - User: the right-edge handle was too big, could not be closed or shrunk, and stayed over full-screen apps; asked Claude to fix it directly.
 - `fullscreen.rs`: 700 ms read-only X11 probe (_NET_ACTIVE_WINDOW → _NET_WM_STATE_FULLSCREEN or covers the root; desktop/dock never; own PID keeps the last answer) → `tp://fullscreen` to "handle"; `tp://fullscreen-request` on mount. ADR 0016 widens the x11rb scope.
