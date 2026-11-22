@@ -186,6 +186,9 @@
 - [ ] **M4** — Modern constructs in `apps/kumanda/src` (needs M1, M3).
 - [ ] **M5** — Modern constructs in `apps/sahne/src`.
 - [ ] **M6** — Modern constructs in `packages/`, `scripts/` and `packaging/`.
+- [ ] **M7** — Modern Go constructs in `internal/board` with `go fix` (needs M1, M3, `modern-tara` 0.3.0).
+- [ ] **M8** — Modern Go constructs in `internal/server`.
+- [ ] **M9** — Modern Go constructs in `cmd/` and the other `internal/` packages.
 - [C] **2.4w** — (Claude) Polish of the content scene until the Kalem audit passes (open: originality / signature motion, painted page mat).
 - [C] **1.35w** — (Claude) Polish of the lab page until the Kalem audit passes.
 - [x] **H1** — (Claude, user request 2026-11-12) Slim board handle (28 × 120, 60 % opacity at rest), hidden while another app is full screen (Rust X11 read-only watcher, ADR 0016) and for 15 min via "Tutamacı 15 dakika gizle". **[~] Physical ETAP check pending.**
@@ -332,6 +335,9 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-11-22 — Go cleanup cards (Claude)
+- `modern-tara` 0.3.0 scans Go with Go's own `go fix` modernizers (gated by the `go` line, Linux-only files through a `GOOS=linux` pass). On this repository it finds 69 Go findings in 41 files (67 high, 2 low), none that needs a newer Go. M7–M9 apply them with `go fix` itself, folder by folder (`internal/board` 35, `internal/server` 18, the rest 14). M3's CI action moves to the v0.3.0 tag. Rehearsed until FINE.
 
 ### 2026-11-22 — modern gate and cleanup cards (Claude)
 - M3: `scripts/check.mjs` runs `modern-tara` (published at `bingoweb/modern-tara`, v0.2.0) on changed lines and stops only on high-confidence `modern` findings; CI uses the pinned action. M4–M6: folder-by-folder cleanup of 783 findings (kumanda 347, sahne 310, packages and scripts about 100), mostly logical CSS properties and modern colour notation, by hand, with no visible change (Claude checks screenshots). Go cleanup follows once the tool scans Go. All rehearsed until FINE; they wait for Makine-Bakimi G10 (the tool on this PC) and M1.
