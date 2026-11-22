@@ -5,6 +5,7 @@
 
 #[cfg(feature = "field-tests")]
 mod field_tests;
+mod fullscreen;
 mod ipc;
 mod lab;
 mod link;
@@ -21,6 +22,7 @@ fn restart_shell(app: tauri::AppHandle) {
 fn main() {
     let builder = tauri::Builder::default().setup(|app| {
         ipc::start(app.handle());
+        fullscreen::start(app.handle());
         Ok(())
     });
     #[cfg(not(feature = "field-tests"))]

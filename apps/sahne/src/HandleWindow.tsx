@@ -5,13 +5,15 @@ import { currentMonitor, getCurrentWindow } from '@tauri-apps/api/window'
 import { Icon } from '@tahtapilot/assets/react'
 import type { BoardState, IntentType } from '@tahtapilot/protocol'
 import { strings, type ThemePack } from '@tahtapilot/theme'
-import { EVT_BOARD_INTENT, EVT_FORGET_ERROR, EVT_PAIRING_QR, EVT_STATE, EVT_STATE_REQUEST, EVT_PDF_SPIKE, type BoardIntentPayload } from './bridge.ts'
+import { EVT_BOARD_INTENT, EVT_FORGET_ERROR, EVT_FULLSCREEN, EVT_FULLSCREEN_REQUEST, EVT_PAIRING_QR, EVT_STATE, EVT_STATE_REQUEST, EVT_PDF_SPIKE, type BoardIntentPayload } from './bridge.ts'
 import { EVT_IPC_OUT, forgetDevicesFrame } from './ipcLink.ts'
 import { FIELD_HANDLE, FIELD_HANDLE_RESULT, FIELD_OPEN } from './dev/fieldBridge.ts'
 import { record } from './dev/fieldModel.ts'
+import { HANDLE_HIDE_MS, handleVisible } from './windowBehavior.ts'
 
-// docs/UX.md §2: right edge, lower half, 48x160 collapsed; menu closes after 5 s idle.
-const COLLAPSED = { w: 48, h: 160 }
+// docs/UX.md §2: right edge, lower half; menu closes after 5 s idle.
+// Slim 28x120 tab since 2026-11-12 (user: the 48x160 handle took too much room).
+const COLLAPSED = { w: 28, h: 120 }
 const EXPANDED = { w: 320, h: 500 }
 const AUTO_CLOSE_MS = 5_000
 const VERTICAL_ANCHOR = 0.55 // fraction of screen height for the window's top edge
@@ -35,6 +37,9 @@ export function HandleWindow(_props: { theme: ThemePack }) {
   const [state, setState] = useState<BoardState | null>(null)
   const [confirmation, setConfirmation] = useState<Confirmation>(null)
   const [forgetError, setForgetError] = useState(false)
+  const [fullscreen, setFullscreen] = useState(false)
+  const [hiddenUntil, setHiddenUntil] = useState(0)
+  const hideTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const closeTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const errorTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const hintShown = useRef(false)
@@ -47,8 +52,29 @@ export function HandleWindow(_props: { theme: ThemePack }) {
     return () => {
       clearTimeout(closeTimer.current)
       clearTimeout(errorTimer.current)
+      clearTimeout(hideTimer.current)
     }
   }, [])
+
+  useEffect(() => {
+    const un = listen<boolean>(EVT_FULLSCREEN, (e) => {
+      const full = e.payload === true
+      setFullscreen(full)
+      if (full) {
+        clearTimeout(closeTimer.current)
+        setConfirmation(null)
+        setOpen(false)
+      }
+    })
+    void un.then(() => emit(EVT_FULLSCREEN_REQUEST))
+    return () => { void un.then((f) => f()) }
+  }, [])
+
+  const visible = handleVisible({ fullscreen, open, hiddenUntil, now: Date.now() })
+  useEffect(() => {
+    const win = getCurrentWindow()
+    void (visible ? win.show() : win.hide())
+  }, [visible])
 
   useEffect(() => {
     const un = listen(EVT_FORGET_ERROR, () => {
@@ -112,6 +138,14 @@ export function HandleWindow(_props: { theme: ThemePack }) {
 
   const openQr = () => {
     void emitTo('stage', EVT_PAIRING_QR)
+    closeMenu()
+  }
+
+  const hideHandle = () => {
+    const until = Date.now() + HANDLE_HIDE_MS
+    clearTimeout(hideTimer.current)
+    hideTimer.current = setTimeout(() => setHiddenUntil(0), HANDLE_HIDE_MS)
+    setHiddenUntil(until)
     closeMenu()
   }
 
@@ -186,6 +220,9 @@ export function HandleWindow(_props: { theme: ThemePack }) {
       )}
       <button data-lab="handle.close" className="h-close tp-arc-item" style={nextStyle()} onClick={closeMenu}>
         <Icon name="kapat" size={32} />{strings.edge.close}
+      </button>
+      <button data-lab="handle.hide" className="h-close tp-arc-item" style={nextStyle()} onClick={hideHandle}>
+        <Icon name="tutamac" size={32} />{strings.edge.hide}
       </button>
       {/* D82w: the destructive action sits last, apart from the everyday items. */}
       <button data-lab="handle.forget" className="h-item h-item--danger tp-arc-item" style={nextStyle()} onClick={() => setConfirmation('forget')}>

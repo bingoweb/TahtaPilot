@@ -19,6 +19,9 @@ export const EVT_STATE_REQUEST = 'tp://state-request'
 export const EVT_PAIRING_QR = 'tp://pairing-qr'
 // The stage forwards a daemon forget error to the handle that owns the menu.
 export const EVT_FORGET_ERROR = 'tp://forget-error'
+// Rust watcher (src-tauri/src/fullscreen.rs, ADR 0016): another app covers the screen.
+export const EVT_FULLSCREEN = 'tp://fullscreen'
+export const EVT_FULLSCREEN_REQUEST = 'tp://fullscreen-request'
 // Development-only shell event, outside the product intent/state protocol.
 export const EVT_PDF_SPIKE = 'tp://pdf-spike'
 

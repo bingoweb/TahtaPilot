@@ -207,21 +207,25 @@ html, body, #root {
 .h-handle {
   position: fixed;
   inset: 0;
+  padding: 0;
   border: 2px solid var(--tp-frame-edge);
   border-right: 0;
-  border-radius: 14px 0 0 14px;
+  border-radius: 10px 0 0 10px;
   background: var(--tp-frame);
-  box-shadow: inset 3px 0 0 #E7EAEC, -2px 0 6px rgba(0,0,0,.12);
+  box-shadow: inset 2px 0 0 #E7EAEC, -1px 0 4px rgba(0,0,0,.12);
   display: grid;
   place-items: center;
+  opacity: .6; /* slim, quiet tab (2026-11-12): full strength only under the finger */
+  transition: opacity 150ms var(--tp-ease-in-out);
 }
-.h-handle__grooves { display: flex; flex-direction: column; gap: 14px; }
-.h-handle__grooves span { display: block; width: 22px; height: 5px; border-radius: 3px; background: #5A6068; }
+.h-handle:active, .h-handle--linked { opacity: 1; }
+.h-handle__grooves { display: flex; flex-direction: column; gap: 10px; }
+.h-handle__grooves span { display: block; width: 12px; height: 4px; border-radius: 2px; background: #5A6068; }
 .h-handle__dot {
   position: absolute;
-  bottom: 14px;
-  width: 12px;
-  height: 12px;
+  bottom: 10px;
+  width: 10px;
+  height: 10px;
   border-radius: 50%;
   background: var(--tp-green);
 }

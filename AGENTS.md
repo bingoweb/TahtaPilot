@@ -272,7 +272,7 @@ Bu listede olmayan bir dil, çatı veya runtime bağımlılığı ekleme. Gereki
 
 **Rust**
 - Yalnız `apps/sahne/src-tauri` içinde, ince yapıştırıcı olarak. İş mantığı Rust'a yazılmaz; TS veya Go'ya yazılır.
-- İzinli crate'ler: `tauri`, `serde`, `serde_json`; ADR 0014 ile yalnız uzaktan laboratuvar ekran görüntüsü için `x11rb` ve `jpeg-encoder` (kullanıcı kararı, 2026-11-01). Başka crate için ADR.
+- İzinli crate'ler: `tauri`, `serde`, `serde_json`; ADR 0014 ile yalnız uzaktan laboratuvar ekran görüntüsü için `x11rb` ve `jpeg-encoder` (kullanıcı kararı, 2026-11-01); ADR 0016 ile `x11rb` ayrıca tam ekran algısı için salt okunur X11 sorgularında (kullanıcı isteği, 2026-11-12). Başka crate için ADR.
 
 **Cloudflare**
 - Named Tunnel (`cloudflared`) VPS'te, sunucunun önünde.
