@@ -180,6 +180,8 @@
 - [x] **D105** — Audio and video show elapsed and total time and a progress line on the board (user, 2026-11-06); plain markup. Look built in [C] D105v (audit 21). Released in 0.220 together with [C] 2.4w.1 (marker nib on the line), 2026-11-06.
 - [x] **D105v** — (Claude) Progress line look: torn paper strip at the bottom centre, blue marker line (250 ms linear), 34u time; for video in the band under the picture, clear of the tray. Checked while playing (12 frames each).
 - [x] **2.4w.1** — (Claude) First 2.4w polish: the progress line ends in a marker nib; carried D105v into release 0.220.
+- [ ] **M1** — Newest stable Go 1.27.4, Node 26.13.1, pnpm 12.21.0 and an ES2024 TypeScript target (user decision 2026-11-22; needs Makine-Bakimi G9).
+- [ ] **M2** — Rust 1.100.0, edition 2024 and clippy pedantic in the board shell (needs Makine-Bakimi G9).
 - [C] **2.4w** — (Claude) Polish of the content scene until the Kalem audit passes (open: originality / signature motion, painted page mat).
 - [C] **1.35w** — (Claude) Polish of the lab page until the Kalem audit passes.
 - ⛔ **Kapı 1** — first school delivery (connection + content sending); the next phase does not start without the user's approval.
@@ -323,6 +325,9 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-11-22 — modern toolchain cards (Claude)
+- New section "Modern toolchain and code" in ROADMAP with M1 (Go 1.27.4, Node 26.13.1, pnpm 12.21.0, ES2024 target, `engines` and `packageManager`) and M2 (Rust 1.100.0, edition 2024, clippy pedantic, clippy in the gate). Both need Go back on the PC (Makine-Bakimi G9: Go was removed on 2026-11-22 on Claude's wrong premise) and stop with `[?] … bekleniyor` until then. Go stays the host stack (user, 2026-11-22). Next: the modern gate card (M3) after `modern-tara` is published, then folder cleanup cards. Rehearsed; queued before the open `[C]` lines so they do not wait behind them.
 
 ### 2026-11-09 — glib recheck (Claude)
 - Dependabot #1 (`glib` 0.18.5, GHSA-wrw7-89jp-8q8g) rechecked at the user's request: P-9 stands (see its 2026-11-09 update). Nothing in TahtaPilot or its 19-crate Tauri/GTK chain calls `VariantStrIter`; the newest Tauri 2.12.5 / wry 0.57.1 / tao 0.37.2 still pin `gtk` 0.18 and `webkit2gtk` 2.0.2, so no update fixes it yet. Recheck trigger: wry/tao on `gtk` ^0.19 (that line already uses the patched `glib` 0.22).
