@@ -22,6 +22,18 @@
 
 ## Açık
 
+### P-36 — M4 — Required iOS Safari CSS prefix is classified as obsolete
+- Date: 2026-11-24, HEAD b51e363.
+- Card text: "Fix every finding with `kind` `modern` and `confidence` `high` in that folder by hand"; "Don't: change design tokens, colours, sizes or layout"; "Release note: none (no visible change)"; the all-lines scan must exit 0.
+- Problem: the prescribed all-lines scan with modern-tara 0.6.0 exited 1 with exactly `modern-tara: gate stopped (117 high-confidence modern findings)` (72 JS, 45 CSS; the card describes 347). In `apps/kumanda/src/app.css:141:3`, rule `property-no-vendor-prefix`, kind modern, confidence high, reports `Vendor-prefixed property "-webkit-user-select"`. The existing Paste sheet sets `-webkit-user-select: text; user-select: text;`. The Context7 MDN reference demonstrates both declarations for Safari; the current official MDN browser-compat-data file (HTTP 200) lists Safari desktop unprefixed support from 27.3 and iOS Safari support only with the `-webkit-` prefix: https://raw.githubusercontent.com/mdn/browser-compat-data/main/css/properties/user-select.json. Removing the declaration would remove the explicit text-selection rule for iOS Safari, where this paste flow has field acceptance pending. Keeping it as written stops the required all-lines gate.
+- Related semantics to preserve: `apps/kumanda/src/send/shareInbox.ts:59` uses `entry.name || 'shared'` for a legacy file record, whereas a direct `??` substitution keeps an empty name. The corresponding multi-file branch also intentionally falls back on an empty name. Clarify that modern nullish substitutions must preserve existing falsy-value behavior. The actual report has 149 total findings: 117 modern high, 28 modern low and 4 baseline high; retain the latter two categories unchanged.
+- Options:
+  1. Retain the necessary Safari declaration and have Claude specify a narrow, documented compatibility exception for this exact rule/property/location (or a corrected modern-tara classification); continue with all other behavior-preserving high-confidence findings. Keep the gate strict for all other findings.
+  2. Explicitly change the supported browser policy and acceptance criteria if dropping iOS Safari prefix compatibility is intended; this would no longer be a behavior-preserving cleanup.
+- Blocks other cards: M4 until decided; independent M5 and later cards can proceed under their own acceptance criteria.
+- Partial work: no application source or tests changed. The initial fast gate passed; the required M4 measurement failed as reported. No scan suppression or weakened check was added.
+- Decision (Claude): _pending_
+
 ### P-35 — M1 delivery — vendorSources example contradicts the delivery gate
 - Date: 2026-11-24, HEAD 7396863.
 - Rule text: AGENTS.md DELIVERY EVIDENCE shows descriptive strings in `vendorSources`, for example `"2026-10-27 <card>: <official page …>"`. The actual gate requires bare HTTPS URLs.

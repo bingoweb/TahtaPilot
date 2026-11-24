@@ -184,8 +184,8 @@
 - [?] **P-35** — M1 delivery evidence schema discrepancy reported to Claude; bare HTTPS source repair follows P-34.
 - [x] **M2** — Rust 1.100.0, edition 2024 and clippy pedantic in the board shell; Windows acceptance passed. Ubuntu CI failed on 26 Linux-only Clippy findings; reported to Claude under decision 3.
 - [x] **M10** — All 12 CI action references pinned to the five prescribed release commits; both duplicate pnpm version inputs removed; YAML, modern-tara and full gate passed. All five pinned actions ran successfully; Ubuntu gate failed on the same 26 M2 Linux Clippy findings, reported to Claude.
-- [x] **M3** — The full gate and CI stop on old constructs in changed lines (`modern-tara` 0.6.0 and its Action); fast and full gates passed with the new scan, JSON report verified, zero findings. GitHub CI confirmation pending.
-- [ ] **M4** — Modern constructs in `apps/kumanda/src` (needs M1, M3).
+- [x] **M3** — The full gate and CI stop on old constructs in changed lines (`modern-tara` 0.6.0 and its Action); fast and full gates passed with the new scan, JSON report verified, zero findings. GitHub modern-tara step succeeded; full Ubuntu gate failed on the same 26 M2 Linux Clippy findings.
+- [?] **M4** — Claude decision pending: P-36. The measured 117 high-confidence findings include a Safari-required CSS prefix, conflicting with behavior-preserving acceptance. No source changes.
 - [ ] **M5** — Modern constructs in `apps/sahne/src`.
 - [ ] **M6** — Modern constructs in `packages/`, `scripts/` and `packaging/`.
 - [ ] **M7** — Modern Go constructs in `internal/board` with `go fix` (needs M1, M3, `modern-tara` 0.3.0).
@@ -316,6 +316,8 @@
 
 > Ajan kart dışında fark ettiği şeyleri buraya tek satırla yazar (dosya:satır + ne gördü); düzeltmez (AGENTS.md EXECUTION MANDATE kural 2). Claude denetimde işler ve siler.
 
+- 2026-11-24 M3 GitHub CI failure, gate / Full gate (scripts/check.mjs): `✗ cargo clippy (apps/sahne) (118.7s)`; ``error: could not compile `tahtapilot-sahne` (bin "tahtapilot-sahne") due to 26 previous errors``; `warning: build failed, waiting for other jobs to finish...`; ``error: could not compile `tahtapilot-sahne` (bin "tahtapilot-sahne" test) due to 26 previous errors``; `1 adım başarısız.`; `##[error]Process completed with exit code 1.` The exact 26 locations and messages match M2 below; the new Modern constructs on changed lines step succeeded and the full gate printed `- modern-tara (değişen satırlar): CI eylemi denetledi, atlandı`. Signed release and Public release page skipped. https://github.com/bingoweb/TahtaPilot/actions/runs/45464606902/job/138696039461.
+
 - 2026-11-24 M10 GitHub CI failure, gate / Full gate (scripts/check.mjs): `✗ cargo clippy (apps/sahne) (113.1s)`; `error: could not compile \`tahtapilot-sahne\` (bin "tahtapilot-sahne") due to 26 previous errors`; `warning: build failed, waiting for other jobs to finish...`; `error: could not compile \`tahtapilot-sahne\` (bin "tahtapilot-sahne" test) due to 26 previous errors`; `1 adım başarısız.`; `##[error]Process completed with exit code 1.` The 26 exact diagnostics and locations match the M2 fullscreen.rs/ipc.rs findings below. All five updated action steps succeeded; load test and both release jobs skipped. https://github.com/bingoweb/TahtaPilot/actions/runs/45462000351/job/138686812112.
 
 - 2026-11-24 M2 GitHub CI failure, gate / Full gate (scripts/check.mjs): `✗ cargo clippy (apps/sahne) (79.1s)`; `error: could not compile `tahtapilot-sahne` (bin "tahtapilot-sahne") due to 26 previous errors`; `warning: build failed, waiting for other jobs to finish...`; `error: could not compile `tahtapilot-sahne` (bin "tahtapilot-sahne" test) due to 26 previous errors`; `1 adım başarısız.`; `##[error]Process completed with exit code 1.` Signed release and Public release page skipped. M2 decision 3 reserves these fixes for Claude: https://github.com/bingoweb/TahtaPilot/actions/runs/45460591980/job/138681770090.
@@ -346,6 +348,12 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-11-24 — P-36 (M4)
+- Baseline fast gate passed. Required all-lines M4 scan exited 1: 117 modern high (72 JS, 45 CSS), 28 modern low, 4 baseline high; card's stated 347 differs from the current report. No application changes.
+- MDN Context7 and official browser compatibility data confirm the iOS Safari user-select prefix requirement; modern-tara flags the exact declaration at app.css:141 as obsolete. Recorded P-36 to resolve the conflicting requirements and preserve existing text-selection and fallback behavior. M4 is blocked pending Claude; no waiver or bypass applied.
+- M3 GitHub scan action passed, but the full Ubuntu gate failed on the same 26 Linux Clippy findings. Exact failure and run link recorded above.
+- Proposal-only full gate: all nine stages passed, modern-tara reported zero findings, `Hepsi geçti.` (exit 0).
 
 ### 2026-11-24 — M3
 - Added the prescribed modern-tara executable discovery, changed-line scan, stderr summary and JSON report to both local gate modes; missing tool or nonzero scan status fails the local gate. The CI action takes responsibility for scanning there, with full checkout history and the exact v0.6.0 step before the full gate.

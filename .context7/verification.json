@@ -1,16 +1,14 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-11-24T18:54:03Z",
-  "scope": "M3: synchronous modern-tara invocation, exit status and stderr summary in the quality gate",
+  "verifiedAtUtc": "2026-11-24T19:03:29Z",
+  "scope": "P-36: proposal only; iOS Safari compatibility of the prefixed user-select property",
   "libraries": [
     {
-      "libraryId": "/nodejs/node/v26.0.0",
-      "verified": "2026-11-24 M3: spawnSync returns status, stdout, stderr and error; shell false executes directly and encoding utf8 yields text output. (query: \"Node.js 26 child_process.spawnSync command execution with shell false on Windows: how are status, error ENOENT, and stderr returned when encoding utf8 is set?\")"
+      "libraryId": "/mdn/content",
+      "verified": "2026-11-24 P-36: MDN documents Safari support with -webkit-user-select alongside user-select; compatibility data lists iOS Safari only with the prefix. (query: \"CSS user-select: text property compatibility on Safari and iOS Safari; is the -webkit-user-select prefix still required and does removing it risk changing text selection behavior?\")"
     }
   ],
   "vendorSources": [
-    "https://nodejs.org/api/child_process.html",
-    "https://raw.githubusercontent.com/bingoweb/modern-tara/v0.6.0/docs/USAGE.md",
-    "https://raw.githubusercontent.com/bingoweb/modern-tara/v0.6.0/action.yml"
+    "https://raw.githubusercontent.com/mdn/browser-compat-data/main/css/properties/user-select.json"
   ]
 }
