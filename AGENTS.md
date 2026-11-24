@@ -369,7 +369,7 @@ docs/                    Mimari, protokol, güvenlik, UX, yol haritası, durum, 
 
 Bir iş ancak şunların hepsi doğruysa bitmiştir:
 
-- [ ] `pnpm check` (`scripts/check.mjs`, Windows ve Linux'ta aynı) **sıfır hata** ile geçer: gofmt, go vet, go test, tsc, vitest, cargo check. Hızlı döngü için `pnpm check --fast` (cargo check'i atlar); "bitti" demeden önce tam hali çalıştır.
+- [ ] `pnpm check` (`scripts/check.mjs`, Windows ve Linux'ta aynı) **sıfır hata** ile geçer: gofmt, go vet, go test, tsc, vitest, cargo clippy. Hızlı döngü için `pnpm check --fast` (cargo clippy'i atlar); "bitti" demeden önce tam hali çalıştır.
 - [ ] Değişen satırlardaki modern tarama (`modern-tara`, MODERN CODE 2) 0 ile çıkar.
 - [ ] Yeni davranışın testi var. Protokolde değişiklik varsa `contracts/fixtures/` güncellendi ve iki dildeki fixture testi geçiyor.
 - [ ] İlgili belge (`docs/*.md`) koddaki gerçeği anlatıyor.

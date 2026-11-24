@@ -1,5 +1,5 @@
 // `pnpm check` — the Definition of Done gate (AGENTS.md §7).
-// Same behaviour on Windows and Linux. `--fast` skips cargo check.
+// Same behaviour on Windows and Linux. `--fast` skips cargo clippy.
 import { spawnSync } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
@@ -17,9 +17,9 @@ const steps = [
   { name: 'tsc (all packages)', cmd: 'pnpm', args: ['-r', '--if-present', 'typecheck'] },
   { name: 'vitest (all packages)', cmd: 'pnpm', args: ['-r', '--if-present', 'test'] },
   {
-    name: 'cargo check (apps/sahne)',
+    name: 'cargo clippy (apps/sahne)',
     cmd: 'cargo',
-    args: ['check', '--quiet', '--manifest-path', 'apps/sahne/src-tauri/Cargo.toml'],
+    args: ['clippy', '--all-targets', '--all-features', '--manifest-path', 'apps/sahne/src-tauri/Cargo.toml', '--', '-D', 'warnings'],
     skip: fast,
   },
 ]

@@ -1,6 +1,8 @@
 // X11 full-screen capture and in-memory JPEG framing for the laboratory.
 // This runs only when a daemon lab request arrives and never writes image files.
+#[cfg(unix)]
 use x11rb::connection::Connection;
+#[cfg(unix)]
 use x11rb::protocol::xproto::{ConnectionExt, ImageFormat, VisualClass};
 
 const BASE64: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
@@ -13,6 +15,7 @@ pub struct ShotChunk {
     pub b64: String,
 }
 
+#[cfg(unix)]
 pub struct Captured {
     pub bytes: Vec<u8>,
     pub width: u16,
@@ -25,7 +28,7 @@ pub fn bgrx_to_rgb(raw: &[u8], width: u16, height: u16) -> Result<Vec<u8>, &'sta
         return Err("capture_failed");
     }
     let mut rgb = Vec::with_capacity(pixels * 3);
-    for pixel in raw.chunks_exact(4) {
+    for pixel in raw.as_chunks::<4>().0 {
         rgb.extend_from_slice(&[pixel[2], pixel[1], pixel[0]]);
     }
     Ok(rgb)
@@ -45,8 +48,8 @@ pub fn box_scale_rgb(
     let out_h = if out_w == width {
         height
     } else {
-        ((u32::from(height) * u32::from(out_w) + u32::from(width) / 2)
-            / u32::from(width)).max(1) as u16
+        u16::try_from(((u32::from(height) * u32::from(out_w) + u32::from(width) / 2)
+            / u32::from(width)).max(1)).map_err(|_| "capture_failed")?
     };
     if (out_w, out_h) == (width, height) {
         return Ok((rgb.to_vec(), width, height));
@@ -76,7 +79,7 @@ pub fn box_scale_rgb(
             }
             let count = ((y1 - y0) * (x1 - x0)) as u64;
             for sum in totals {
-                scaled.push((sum / count) as u8);
+                scaled.push(u8::try_from(sum / count).map_err(|_| "capture_failed")?);
             }
         }
     }
@@ -110,6 +113,7 @@ pub fn shot_chunks(id: &str, bytes: &[u8]) -> Vec<ShotChunk> {
     }).collect()
 }
 
+#[cfg(unix)]
 pub fn capture_jpeg(frame: bool) -> Result<Captured, &'static str> {
     let (conn, _) = x11rb::connect(None).map_err(|_| "capture_failed")?;
     let setup = conn.setup();
@@ -166,7 +170,7 @@ mod tests {
 
     #[test]
     fn chunks_are_48k_and_ordered() {
-        let bytes: Vec<u8> = (0..100_000).map(|i| (i % 251) as u8).collect();
+        let bytes: Vec<u8> = (0..251).cycle().take(100_000).collect();
         let chunks = shot_chunks("test-id", &bytes);
         assert_eq!(chunks.len(), 3);
         for (seq, chunk) in chunks.iter().enumerate() {

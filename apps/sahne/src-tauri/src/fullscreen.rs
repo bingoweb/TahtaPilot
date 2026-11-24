@@ -3,11 +3,14 @@
 // no window changes. Without X11 (or on any error) the handle simply stays.
 
 /// Emitted to the "handle" window with `true`/`false` whenever the answer changes.
+#[cfg(unix)]
 pub const EVT_FULLSCREEN: &str = "tp://fullscreen";
 /// The handle asks for the current answer once it is listening.
+#[cfg(unix)]
 pub const EVT_FULLSCREEN_REQUEST: &str = "tp://fullscreen-request";
 
 /// What the watcher learned about the active window.
+#[cfg(any(unix, test))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ActiveWindow {
     pub own: bool,
@@ -20,6 +23,7 @@ pub struct ActiveWindow {
 }
 
 /// `None` means "keep the previous answer" (our own window took focus).
+#[cfg(any(unix, test))]
 pub fn covers_screen(active: Option<ActiveWindow>, screen_w: u32, screen_h: u32) -> Option<bool> {
     let Some(w) = active else { return Some(false) };
     if w.own {
@@ -31,7 +35,7 @@ pub fn covers_screen(active: Option<ActiveWindow>, screen_w: u32, screen_h: u32)
     if w.fullscreen_state {
         return Some(true);
     }
-    Some(w.x <= 0 && w.y <= 0 && w.x + w.width as i32 >= screen_w as i32 && w.y + w.height as i32 >= screen_h as i32)
+    Some(w.x <= 0 && w.y <= 0 && w.x + w.width.cast_signed() >= screen_w.cast_signed() && w.y + w.height.cast_signed() >= screen_h.cast_signed())
 }
 
 #[cfg(unix)]

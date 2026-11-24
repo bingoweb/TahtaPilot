@@ -30,6 +30,7 @@ fn lookup_in(vault: &Path, material_id: &str) -> Option<VaultEntry> {
     None
 }
 
+#[expect(clippy::needless_pass_by_value, reason = "Tauri command arguments are extracted by value")]
 #[tauri::command]
 pub fn vault_lookup(material_id: String) -> Option<VaultEntry> {
     lookup_in(Path::new(VAULT), &material_id)
@@ -63,7 +64,7 @@ mod tests {
         std::fs::write(dir.join(format!("{id}.png")), b"image").unwrap();
         std::fs::write(dir.join(format!("{id}.pdf")), b"pdf").unwrap();
         let result = lookup_in(&dir, id).unwrap();
-        assert!(result.path.ends_with(".pdf"));
+        assert_eq!(Path::new(&result.path).extension(), Some(std::ffi::OsStr::new("pdf")));
         assert_eq!(result.media, "pdf");
         std::fs::remove_dir_all(dir).unwrap();
     }

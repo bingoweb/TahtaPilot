@@ -2,6 +2,7 @@
 use std::{fs, io::Write, process::Command};
 use tauri::{Emitter, Manager};
 
+#[expect(clippy::needless_pass_by_value, reason = "Tauri command arguments are extracted by value")]
 #[tauri::command]
 pub fn field_ready(window: tauri::WebviewWindow, app: tauri::AppHandle) -> Result<(), String> {
     require_center(&window)?;
@@ -60,6 +61,7 @@ pub async fn run_field_probe(
     .map_err(|_| "field_task_failed")?
 }
 
+#[expect(clippy::needless_pass_by_value, reason = "Tauri command arguments are extracted by value")]
 #[tauri::command]
 pub fn save_field_report(
     window: tauri::WebviewWindow,
@@ -89,7 +91,7 @@ pub fn save_field_report(
     let temporary = path.with_extension("tmp");
     let mut file = fs::File::create(&temporary).map_err(|_| "report_write_failed")?;
     file.write_all(contents.as_bytes())
-        .and_then(|_| file.sync_all())
+        .and_then(|()| file.sync_all())
         .map_err(|_| "report_write_failed")?;
     drop(file);
     if cfg!(windows) && path.exists() {
@@ -101,6 +103,7 @@ pub fn save_field_report(
     Ok(path.to_string_lossy().into_owned())
 }
 
+#[expect(clippy::needless_pass_by_value, reason = "Tauri command arguments are extracted by value")]
 #[tauri::command]
 pub fn field_window_snapshot(
     window: tauri::WebviewWindow,
@@ -123,6 +126,7 @@ pub fn field_window_snapshot(
     Ok(serde_json::json!({ "windows": windows }))
 }
 
+#[expect(clippy::needless_pass_by_value, reason = "Tauri command arguments are extracted by value")]
 #[tauri::command]
 pub fn quit_field_tests(window: tauri::WebviewWindow, app: tauri::AppHandle) -> Result<(), String> {
     require_center(&window)?;

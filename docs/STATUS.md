@@ -180,9 +180,9 @@
 - [x] **D105** — Audio and video show elapsed and total time and a progress line on the board (user, 2026-11-06); plain markup. Look built in [C] D105v (audit 21). Released in 0.220 together with [C] 2.4w.1 (marker nib on the line), 2026-11-06.
 - [x] **D105v** — (Claude) Progress line look: torn paper strip at the bottom centre, blue marker line (250 ms linear), 34u time; for video in the band under the picture, clear of the tray. Checked while playing (12 frames each).
 - [x] **2.4w.1** — (Claude) First 2.4w polish: the progress line ends in a marker nib; carried D105v into release 0.220.
-- [x] **M1** — Go 1.27.4, Node 26.13.1, pnpm 12.21.0 and ES2024 pins applied; Linux vet, typecheck, modern-tara and full gate passed. GitHub CI confirmation pending.
-- [?] **P-35** — M1 delivery evidence schema discrepancy reported to Claude; bare HTTPS source repair follows P-34. M1 CI confirmation pending.
-- [ ] **M2** — Rust 1.100.0, edition 2024 and clippy pedantic in the board shell (needs Makine-Bakimi G9).
+- [x] **M1** — Go 1.27.4, Node 26.13.1, pnpm 12.21.0 and ES2024 pins applied; Linux vet, typecheck, modern-tara and full gate passed. GitHub CI succeeded (run 45456602621).
+- [?] **P-35** — M1 delivery evidence schema discrepancy reported to Claude; bare HTTPS source repair follows P-34.
+- [x] **M2** — Rust 1.100.0, edition 2024 and clippy pedantic in the board shell; Windows clippy, build, 15 Rust unit tests, modern-tara and full gate passed. Linux-only clippy CI confirmation pending.
 - [ ] **M10** — Newest GitHub Actions in CI, pinned by commit (checkout 7.0.1, setup-go 7.1.0, setup-node 7.1.0, pnpm 6.1.1, cache 6.1.0; needs M1).
 - [ ] **M3** — The full gate and CI stop on old constructs in changed lines (`modern-tara` 0.6.0 and its Action; needs M1, M2, M10).
 - [ ] **M4** — Modern constructs in `apps/kumanda/src` (needs M1, M3).
@@ -316,6 +316,8 @@
 
 > Ajan kart dışında fark ettiği şeyleri buraya tek satırla yazar (dosya:satır + ne gördü); düzeltmez (AGENTS.md EXECUTION MANDATE kural 2). Claude denetimde işler ve siler.
 
+- 2026-11-24 M2: Linux-only Clippy verification pending in the GitHub Ubuntu gate, as prescribed by decision 3; Windows acceptance passed. M1/P-35 CI succeeded: https://github.com/bingoweb/TahtaPilot/actions/runs/45456602621.
+
 - 2026-11-24: initial fast gate before M1, internal/board/status_test.go:131: `TestStatusWritesImmediatelyOnUseChange` failed with `status did not change to inUse=true` (observed inUse=false); the invocation also timed out at 110 s. Unchanged baseline rerun and M1 full race gate both passed; investigate intermittent timing failure.
 
 
@@ -339,6 +341,12 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-11-24 — M2
+- Cargo 1.100.0 verified; `cargo fix --edition --allow-dirty --all-features` exited 0. Set edition 2024, rust-version 1.100, pedantic warnings; updated CI, Debian packaging and full gate to the prescribed toolchain and Clippy command.
+- Modernised the Windows lint findings: bounded integer conversions, slice arrays, explicit unit patterns and test iterator; preserved Tauri command signatures with item-level lint expectations. Scoped Unix-only code and dependencies to Unix (pure helpers remain covered by Windows tests), eliminating the two unused-dependency warnings without changing their versions. No Cargo.lock changes.
+- Windows all-target/all-feature Clippy exited 0 without warnings; cargo build exited 0; 15/15 Rust unit tests passed; modern-tara 0.6.0 found zero issues; all eight full gate stages passed, `Hepsi geçti.` Linux-only CI findings, if any, are reserved for Claude per M2. Debian release build will use Rust 1.100.0 on the next tag.
+- Self-review: no UI or Turkish string changes; IPC lock handling unchanged; same command signatures, bounds, tests and security checks. GitHub Ubuntu acceptance pending.
 
 ### 2026-11-24 — P-35
 - M1 commit 7396863 passed the full local gate; origin push refused twice: `TALVORA_DELIVERY_GATE_BLOCKED: Context7 evidence vendorSources must be 0–12 HTTPS URLs.`

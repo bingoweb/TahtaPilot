@@ -2,7 +2,7 @@
 // lines between the Unix socket and the "stage" webview and never parses,
 // builds or changes a frame. The stage owns hello/welcome handling.
 
-#![cfg_attr(not(unix), allow(dead_code))]
+#![cfg_attr(not(unix), expect(dead_code, reason = "the IPC transport is Unix-only; Windows builds compile the stubs"))]
 
 /// Socket lines from the daemon, emitted to the stage as a JSON string.
 pub const EVT_IPC_IN: &str = "tp://ipc-in";

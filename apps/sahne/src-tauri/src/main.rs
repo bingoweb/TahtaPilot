@@ -7,6 +7,7 @@
 mod field_tests;
 mod fullscreen;
 mod ipc;
+#[cfg(any(unix, test))]
 mod lab;
 mod link;
 mod vault;
@@ -14,6 +15,7 @@ mod vault;
 #[cfg(feature = "field-tests")]
 use tauri::Manager;
 
+#[expect(clippy::needless_pass_by_value, reason = "Tauri command arguments are extracted by value")]
 #[tauri::command]
 fn restart_shell(app: tauri::AppHandle) {
     app.restart();

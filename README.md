@@ -34,7 +34,7 @@ Pardus ETAP akıllı tahtayı bir **sahne**, öğretmenin telefonunu o sahnenin 
 ```sh
 pnpm install
 pnpm check            # her şeyi doğrular (bitti tanımı)
-pnpm check --fast     # cargo check hariç
+pnpm check --fast     # cargo clippy hariç
 
 pnpm dev:server       # go run ./cmd/tahtapilot-server
 pnpm dev:board        # go run ./cmd/tahtapilotd

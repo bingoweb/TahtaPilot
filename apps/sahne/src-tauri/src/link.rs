@@ -4,6 +4,7 @@ fn valid_url(url: &str) -> bool {
         && !url.chars().any(|ch| ch.is_whitespace() || ch.is_control())
 }
 
+#[expect(clippy::needless_pass_by_value, reason = "Tauri command arguments are extracted by value")]
 #[tauri::command]
 pub fn open_link(url: String) -> Result<(), String> {
     if !valid_url(&url) {

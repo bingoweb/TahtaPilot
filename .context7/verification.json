@@ -1,14 +1,14 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-11-24T18:08:39Z",
-  "scope": "P-35: proposal only; repair M1 delivery evidence URL format",
+  "verifiedAtUtc": "2026-11-24T18:31:21Z",
+  "scope": "M2: Rust 2024 migration and checked integer conversions in the board shell",
   "libraries": [
     {
-      "libraryId": "/golang/go/go1_25_2",
-      "verified": "2026-11-24 P-35: M1's go mod tidy maintains the declared Go version when -go is omitted and synchronizes module requirements and checksums; closest indexed release Go 1.25.4. (query: \"For the go.mod go directive and go mod tidy, how does the Go toolchain use the declared minimum Go version and maintain dependency requirements and go.sum?\")"
+      "libraryId": "/websites/doc_rust-lang_stable_std",
+      "verified": "2026-11-24 M2: integer TryFrom returns an error for out-of-range values rather than truncating; From is infallible. (query: \"Rust 1.100 standard library TryFrom and From conversions for u16, u8, i32 and i64: which conversions are lossless and how do TryFrom implementations report out-of-range integers?\")"
     }
   ],
   "vendorSources": [
-    "https://go.dev/ref/mod#go-mod-tidy"
+    "https://doc.rust-lang.org/edition-guide/rust-2024/temporary-if-let-scope.html"
   ]
 }
