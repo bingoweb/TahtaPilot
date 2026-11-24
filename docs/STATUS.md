@@ -182,7 +182,8 @@
 - [x] **2.4w.1** — (Claude) First 2.4w polish: the progress line ends in a marker nib; carried D105v into release 0.220.
 - [ ] **M1** — Newest stable Go 1.27.4, Node 26.13.1, pnpm 12.21.0 and an ES2024 TypeScript target (user decision 2026-11-22; needs Makine-Bakimi G9).
 - [ ] **M2** — Rust 1.100.0, edition 2024 and clippy pedantic in the board shell (needs Makine-Bakimi G9).
-- [ ] **M3** — The gate stops on old constructs in changed lines (`modern-tara`; needs Makine-Bakimi G10).
+- [ ] **M10** — Newest GitHub Actions in CI, pinned by commit (checkout 7.0.1, setup-go 7.1.0, setup-node 7.1.0, pnpm 6.1.1, cache 6.1.0; needs M1).
+- [ ] **M3** — The full gate and CI stop on old constructs in changed lines (`modern-tara` 0.6.0 and its Action; needs M1, M2, M10).
 - [ ] **M4** — Modern constructs in `apps/kumanda/src` (needs M1, M3).
 - [ ] **M5** — Modern constructs in `apps/sahne/src`.
 - [ ] **M6** — Modern constructs in `packages/`, `scripts/` and `packaging/`.
@@ -335,6 +336,9 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-11-24 — modern gate cards for modern-tara 0.6.0 (Claude)
+- M3 rewritten for `modern-tara` 0.6.0: the full gate's scan step fails when the tool is missing (no false green since 0.5.0), its JSON report goes to `var/modern-tara.json`, it is skipped only inside GitHub Actions, where the job's new step runs the Action `bingoweb/modern-tara@v0.6.0` after a full-history checkout. New version card M10 moves the five CI actions to their newest releases pinned by commit (checkout 7.0.1, setup-go 7.1.0, setup-node 7.1.0, pnpm/action-setup 6.1.1, cache 6.1.0) and takes the pnpm version from `packageManager`; it sits after M2 and before M3 (user, 2026-11-23: "Mevcut sıra kalsın"). AGENTS.md gains MODERN CODE (scan before each commit), the scan in CONTINUE PROTOCOL step 6, §6 1b, a §7 line and the Fast gate fallback; CODEX-PROMPT names the scan; M1 and M2 name their AGENTS.md lines by anchor. Rehearsed until FINE.
 
 ### 2026-11-22 — Go cleanup cards (Claude)
 - `modern-tara` 0.3.0 scans Go with Go's own `go fix` modernizers (gated by the `go` line, Linux-only files through a `GOOS=linux` pass). On this repository it finds 69 Go findings in 41 files (67 high, 2 low), none that needs a newer Go. M7–M9 apply them with `go fix` itself, folder by folder (`internal/board` 35, `internal/server` 18, the rest 14). M3's CI action moves to the v0.3.0 tag. Rehearsed until FINE.
