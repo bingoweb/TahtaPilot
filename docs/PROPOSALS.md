@@ -22,7 +22,16 @@
 
 ## Açık
 
-(yok)
+### P-35 — M1 delivery — vendorSources example contradicts the delivery gate
+- Date: 2026-11-24, HEAD 7396863.
+- Rule text: AGENTS.md DELIVERY EVIDENCE shows descriptive strings in `vendorSources`, for example `"2026-10-27 <card>: <official page …>"`. The actual gate requires bare HTTPS URLs.
+- Problem: M1 passed all local acceptance checks, then `git push origin main` was rejected twice: `TALVORA_DELIVERY_GATE_BLOCKED: Context7 evidence vendorSources must be 0–12 HTTPS URLs.` The Go reference was actually retrieved with HTTP 200; the descriptive prefix in the committed evidence caused the rejection. P-34 establishes separate immutable proposal commits for evidence repairs rather than rewriting history.
+- Options:
+  1. Claude updates the evidence example and instructions to use bare HTTPS URLs, matching the observed delivery gate.
+  2. Claude specifies an alternative schema if the delivery gate is intentionally meant to accept descriptive source entries.
+- Blocks other cards: no if delivery succeeds after this proposal; otherwise the unpublished commits block further delivery.
+- Partial work: M1 is already committed, so no amend or reversion was attempted; this proposal changes only the evidence formatting and reporting. The original recorded Context7 query and verified official Go reference are retained.
+- Decision (Claude): _pending_
 
 ## Kararlaştırılan
 

@@ -1,14 +1,14 @@
 {
   "schemaVersion": 1,
   "verifiedAtUtc": "2026-11-24T18:08:39Z",
-  "scope": "M1: Go module version and tidy verification for the pinned toolchain",
+  "scope": "P-35: proposal only; repair M1 delivery evidence URL format",
   "libraries": [
     {
       "libraryId": "/golang/go/go1_25_2",
-      "verified": "2026-11-24 M1: go mod tidy maintains the declared Go version when -go is omitted and synchronizes module requirements and checksums; closest indexed release Go 1.25.4. (query: \"For the go.mod go directive and go mod tidy, how does the Go toolchain use the declared minimum Go version and maintain dependency requirements and go.sum?\")"
+      "verified": "2026-11-24 P-35: M1's go mod tidy maintains the declared Go version when -go is omitted and synchronizes module requirements and checksums; closest indexed release Go 1.25.4. (query: \"For the go.mod go directive and go mod tidy, how does the Go toolchain use the declared minimum Go version and maintain dependency requirements and go.sum?\")"
     }
   ],
   "vendorSources": [
-    "2026-11-24 M1: Go module reference for go mod tidy, https://go.dev/ref/mod#go-mod-tidy"
+    "https://go.dev/ref/mod#go-mod-tidy"
   ]
 }
