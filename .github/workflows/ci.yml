@@ -29,7 +29,7 @@ jobs:
 
       - uses: pnpm/action-setup@v4
         with:
-          version: 12.10.1
+          version: 12.21.0
 
       - uses: actions/setup-node@v4
         with:
@@ -168,13 +168,13 @@ jobs:
             -v "$GITHUB_WORKSPACE:/src:ro" \
             -v "$GITHUB_WORKSPACE/dist/packages:/out" \
             -v "$RUNNER_TEMP/tp-build-cache:/cache" \
-            node:26.11.1-bookworm-slim bash /src/packaging/debian/build.sh
+            node:26.13.1-bookworm-slim bash /src/packaging/debian/build.sh
           sudo chown -R "$(id -u):$(id -g)" "$RUNNER_TEMP/tp-build-cache"
 
       - uses: pnpm/action-setup@v4
         if: steps.credentials.outputs.enabled == 'true'
         with:
-          version: 12.10.1
+          version: 12.21.0
 
       - uses: actions/setup-node@v4
         if: steps.credentials.outputs.enabled == 'true'

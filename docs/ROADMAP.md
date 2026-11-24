@@ -4469,6 +4469,7 @@ The user's rule (2026-11-22): modern means the newest stable release of each lan
 - **Release note:** none (no change a teacher sees); write no `Sürüm notu` line.
 - **Context7:** gerekmiyor (verified by Claude: go.dev/dl lists go1.27.4 as the newest stable; Docker Hub has `node:26.13.1-bookworm-slim` since 2026-11-11; npm `pnpm` 12.21.0; Debian bookworm `libwebkit2gtk-4.1-0` 2.50.6; MDN browser-compat-data for the ES2024 features named above).
 - **Acceptance:** `go version` (the agent's Go) prints `go1.27.4`; `go vet ./...` with `GOOS=linux`, `GOARCH=amd64`, `CGO_ENABLED=0` (AGENTS.md "Linux build check" row) exits 0; `pnpm -r --if-present typecheck` green; full gate `node scripts/check.mjs` → `Hepsi geçti.`; CI green.
+- **Kanıt:** 2026-11-24: Go 1.27.4, tidy, Linux vet, all workspace typechecks, modern-tara (0 findings) and full gate (all eight stages, `Hepsi geçti.`, exit 0) verified locally; GitHub CI pending.
 
 ### Step M2 — Rust 1.100.0, edition 2024 and clippy pedantic in the board shell
 - **Why:** the shell (`apps/sahne/src-tauri`, 765 lines of glue) is on edition 2021 with Rust 1.99.0 in CI and in the Debian build, and has no lint table. The newest stable is Rust 1.100.0 (2026-11-12) with edition 2024; the user's rule asks for clippy pedantic in every crate.

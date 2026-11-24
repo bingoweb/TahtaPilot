@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build one Pardus board package inside node:26.11.1-bookworm-slim.
+# Build one Pardus board package inside node:26.13.1-bookworm-slim.
 set -euo pipefail
 
 source /etc/os-release
@@ -57,9 +57,9 @@ if ! command -v rustup >/dev/null; then
 fi
 rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal
 
-if ! command -v pnpm >/dev/null || [[ "$(pnpm --version)" != 12.10.1 ]]; then
+if ! command -v pnpm >/dev/null || [[ "$(pnpm --version)" != 12.21.0 ]]; then
   curl --proto '=https' --tlsv1.2 -fsSL https://get.pnpm.io/install.sh -o /tmp/tahtapilot-pnpm.sh
-  PNPM_VERSION=12.10.1 SHELL=/bin/bash sh /tmp/tahtapilot-pnpm.sh
+  PNPM_VERSION=12.21.0 SHELL=/bin/bash sh /tmp/tahtapilot-pnpm.sh
 fi
 
 tp_work=$(mktemp -d /tmp/tahtapilot-package.XXXXXX)

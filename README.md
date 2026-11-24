@@ -24,7 +24,7 @@ Pardus ETAP akıllı tahtayı bir **sahne**, öğretmenin telefonunu o sahnenin 
 
 ## Gereksinimler
 
-- Go 1.26+ (SQLite sürücüsü gereksinimi)
+- Go 1.27+ (SQLite sürücüsü gereksinimi)
 - Node.js 22+ ve pnpm 10+
 - Rust stable (yalnız `apps/sahne` için)
 - Linux'ta Tauri için: `libwebkit2gtk-4.1-dev`, `libayatana-appindicator3-dev`, `librsvg2-dev`

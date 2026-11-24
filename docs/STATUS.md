@@ -180,7 +180,7 @@
 - [x] **D105** — Audio and video show elapsed and total time and a progress line on the board (user, 2026-11-06); plain markup. Look built in [C] D105v (audit 21). Released in 0.220 together with [C] 2.4w.1 (marker nib on the line), 2026-11-06.
 - [x] **D105v** — (Claude) Progress line look: torn paper strip at the bottom centre, blue marker line (250 ms linear), 34u time; for video in the band under the picture, clear of the tray. Checked while playing (12 frames each).
 - [x] **2.4w.1** — (Claude) First 2.4w polish: the progress line ends in a marker nib; carried D105v into release 0.220.
-- [ ] **M1** — Newest stable Go 1.27.4, Node 26.13.1, pnpm 12.21.0 and an ES2024 TypeScript target (user decision 2026-11-22; needs Makine-Bakimi G9).
+- [x] **M1** — Go 1.27.4, Node 26.13.1, pnpm 12.21.0 and ES2024 pins applied; Linux vet, typecheck, modern-tara and full gate passed. GitHub CI confirmation pending.
 - [ ] **M2** — Rust 1.100.0, edition 2024 and clippy pedantic in the board shell (needs Makine-Bakimi G9).
 - [ ] **M10** — Newest GitHub Actions in CI, pinned by commit (checkout 7.0.1, setup-go 7.1.0, setup-node 7.1.0, pnpm 6.1.1, cache 6.1.0; needs M1).
 - [ ] **M3** — The full gate and CI stop on old constructs in changed lines (`modern-tara` 0.6.0 and its Action; needs M1, M2, M10).
@@ -315,6 +315,8 @@
 
 > Ajan kart dışında fark ettiği şeyleri buraya tek satırla yazar (dosya:satır + ne gördü); düzeltmez (AGENTS.md EXECUTION MANDATE kural 2). Claude denetimde işler ve siler.
 
+- 2026-11-24: initial fast gate before M1, internal/board/status_test.go:131: `TestStatusWritesImmediatelyOnUseChange` failed with `status did not change to inUse=true` (observed inUse=false); the invocation also timed out at 110 s. Unchanged baseline rerun and M1 full race gate both passed; investigate intermittent timing failure.
+
 
 
 
@@ -336,6 +338,12 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-11-24 — M1
+- Applied the literal Go, Node, pnpm and ES2024 pins to the named configuration and documentation files. Go 1.27.4 verified; `go mod tidy` exited 0 with no go.sum changes.
+- Supporting change: pnpm 12.21.0 generated its package manager dependency lock document in `pnpm-lock.yaml` when running typecheck; retained it for the new packageManager pin and frozen installs.
+- Linux amd64 `go vet ./...` and workspace typecheck exited 0; modern-tara 0.6.0 exited 0, zero findings. Full gate passed all eight stages, including Go race tests, Vitest and cargo check: `Hepsi geçti.` GitHub CI confirmation pending.
+- Self-review: configuration only; no visible, usability or Turkish UI changes. Correctness: versions and typechecks verified; no security mechanisms changed.
 
 ### 2026-11-24 — modern gate cards for modern-tara 0.6.0 (Claude)
 - M3 rewritten for `modern-tara` 0.6.0: the full gate's scan step fails when the tool is missing (no false green since 0.5.0), its JSON report goes to `var/modern-tara.json`, it is skipped only inside GitHub Actions, where the job's new step runs the Action `bingoweb/modern-tara@v0.6.0` after a full-history checkout. New version card M10 moves the five CI actions to their newest releases pinned by commit (checkout 7.0.1, setup-go 7.1.0, setup-node 7.1.0, pnpm/action-setup 6.1.1, cache 6.1.0) and takes the pnpm version from `packageManager`; it sits after M2 and before M3 (user, 2026-11-23: "Mevcut sıra kalsın"). AGENTS.md gains MODERN CODE (scan before each commit), the scan in CONTINUE PROTOCOL step 6, §6 1b, a §7 line and the Fast gate fallback; CODEX-PROMPT names the scan; M1 and M2 name their AGENTS.md lines by anchor. Rehearsed until FINE.

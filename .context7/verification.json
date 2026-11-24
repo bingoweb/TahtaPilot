@@ -1,14 +1,14 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-11-06T19:48:47Z",
-  "scope": "P-33: GitHub Actions run results and logs used to report observed failures",
+  "verifiedAtUtc": "2026-11-24T18:08:39Z",
+  "scope": "M1: Go module version and tidy verification for the pinned toolchain",
   "libraries": [
     {
-      "libraryId": "/websites/github_en_actions",
-      "verified": "2026-11-06 P-33: GitHub Actions workflow run pages distinguish success, failure, cancellation and neutral results, and failed job logs expand failing steps (query: \"GitHub Actions workflow run statuses and conclusions: what do the `failure`, `cancelled`, and `success` conclusions mean, and how to inspect failed workflow runs before reporting them?\")."
+      "libraryId": "/golang/go/go1_25_2",
+      "verified": "2026-11-24 M1: go mod tidy maintains the declared Go version when -go is omitted and synchronizes module requirements and checksums; closest indexed release Go 1.25.4. (query: \"For the go.mod go directive and go mod tidy, how does the Go toolchain use the declared minimum Go version and maintain dependency requirements and go.sum?\")"
     }
   ],
   "vendorSources": [
-    "2026-11-06 P-33: Official GitHub Actions workflow log inspection https://docs.github.com/en/actions/how-tos/monitor-workflows/use-workflow-run-logs"
+    "2026-11-24 M1: Go module reference for go mod tidy, https://go.dev/ref/mod#go-mod-tidy"
   ]
 }
