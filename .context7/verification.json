@@ -1,14 +1,14 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-11-24T19:03:29Z",
-  "scope": "P-36: proposal only; iOS Safari compatibility of the prefixed user-select property",
+  "verifiedAtUtc": "2026-11-24T19:11:37Z",
+  "scope": "M5: dependency wait record only; logical CSS sizing mapping",
   "libraries": [
     {
       "libraryId": "/mdn/content",
-      "verified": "2026-11-24 P-36: MDN documents Safari support with -webkit-user-select alongside user-select; compatibility data lists iOS Safari only with the prefix. (query: \"CSS user-select: text property compatibility on Safari and iOS Safari; is the -webkit-user-select prefix still required and does removing it risk changing text selection behavior?\")"
+      "verified": "2026-11-24 M5: inline-size and block-size map to width and height in horizontal-tb writing mode; vertical writing mode changes the mapping. (query: \"For CSS logical properties, when do inline-size and block-size map to width and height in a horizontal-tb writing mode, and how does direction affect inline-start and inline-end?\")"
     }
   ],
   "vendorSources": [
-    "https://raw.githubusercontent.com/mdn/browser-compat-data/main/css/properties/user-select.json"
+    "https://developer.mozilla.org/en-US/docs/Web/CSS/Guides/Logical_properties_and_values/Sizing"
   ]
 }

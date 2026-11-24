@@ -186,7 +186,7 @@
 - [x] **M10** — All 12 CI action references pinned to the five prescribed release commits; both duplicate pnpm version inputs removed; YAML, modern-tara and full gate passed. All five pinned actions ran successfully; Ubuntu gate failed on the same 26 M2 Linux Clippy findings, reported to Claude.
 - [x] **M3** — The full gate and CI stop on old constructs in changed lines (`modern-tara` 0.6.0 and its Action); fast and full gates passed with the new scan, JSON report verified, zero findings. GitHub modern-tara step succeeded; full Ubuntu gate failed on the same 26 M2 Linux Clippy findings.
 - [?] **M4** — Claude decision pending: P-36. The measured 117 high-confidence findings include a Safari-required CSS prefix, conflicting with behavior-preserving acceptance. No source changes.
-- [ ] **M5** — Modern constructs in `apps/sahne/src`.
+- [?] **M5** bekleniyor (M4) — Modern constructs in `apps/sahne/src`.
 - [ ] **M6** — Modern constructs in `packages/`, `scripts/` and `packaging/`.
 - [ ] **M7** — Modern Go constructs in `internal/board` with `go fix` (needs M1, M3, `modern-tara` 0.3.0).
 - [ ] **M8** — Modern Go constructs in `internal/server`.
@@ -316,6 +316,10 @@
 
 > Ajan kart dışında fark ettiği şeyleri buraya tek satırla yazar (dosya:satır + ne gördü); düzeltmez (AGENTS.md EXECUTION MANDATE kural 2). Claude denetimde işler ve siler.
 
+- 2026-11-24 P-36 GitHub CI failure: gate / Full gate (scripts/check.mjs) conclusion failure; Modern constructs on changed lines succeeded; Signed release and Public release page skipped. Detailed diagnostics could not be verified: `gh run view --log-failed` returned `net/http: TLS handshake timeout`, then timed out after 45000 ms; check-runs annotations API returned `unexpected EOF`, then `net/http: TLS handshake timeout`. No assertion that the previous Clippy diagnostics recurred without the log. https://github.com/bingoweb/TahtaPilot/actions/runs/45466807309/job/138703769332.
+
+- 2026-11-24 P-36 dependency clarification: docs/PROPOSALS.md:33 incorrectly describes M5 as independent; M5's explicit Needs clause requires M4 done and directs marking M5 waiting otherwise. M5 is waiting on M4/P-36; no application source changed.
+
 - 2026-11-24 M3 GitHub CI failure, gate / Full gate (scripts/check.mjs): `✗ cargo clippy (apps/sahne) (118.7s)`; ``error: could not compile `tahtapilot-sahne` (bin "tahtapilot-sahne") due to 26 previous errors``; `warning: build failed, waiting for other jobs to finish...`; ``error: could not compile `tahtapilot-sahne` (bin "tahtapilot-sahne" test) due to 26 previous errors``; `1 adım başarısız.`; `##[error]Process completed with exit code 1.` The exact 26 locations and messages match M2 below; the new Modern constructs on changed lines step succeeded and the full gate printed `- modern-tara (değişen satırlar): CI eylemi denetledi, atlandı`. Signed release and Public release page skipped. https://github.com/bingoweb/TahtaPilot/actions/runs/45464606902/job/138696039461.
 
 - 2026-11-24 M10 GitHub CI failure, gate / Full gate (scripts/check.mjs): `✗ cargo clippy (apps/sahne) (113.1s)`; `error: could not compile \`tahtapilot-sahne\` (bin "tahtapilot-sahne") due to 26 previous errors`; `warning: build failed, waiting for other jobs to finish...`; `error: could not compile \`tahtapilot-sahne\` (bin "tahtapilot-sahne" test) due to 26 previous errors`; `1 adım başarısız.`; `##[error]Process completed with exit code 1.` The 26 exact diagnostics and locations match the M2 fullscreen.rs/ipc.rs findings below. All five updated action steps succeeded; load test and both release jobs skipped. https://github.com/bingoweb/TahtaPilot/actions/runs/45462000351/job/138686812112.
@@ -348,6 +352,10 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-11-24 — M5 (waiting)
+- M5 explicitly requires M4 done. M4 is waiting for Claude's P-36 decision; marked M5 waiting (M4) as prescribed and stopped. No application source or test changes.
+- Baseline fast gate and all nine full gate stages passed, `Hepsi geçti.` (exit 0); modern-tara reported zero findings. P-36 GitHub modern-tara succeeded but the full CI failed; log retrieval network errors recorded above.
 
 ### 2026-11-24 — P-36 (M4)
 - Baseline fast gate passed. Required all-lines M4 scan exited 1: 117 modern high (72 JS, 45 CSS), 28 modern low, 4 baseline high; card's stated 347 differs from the current report. No application changes.
