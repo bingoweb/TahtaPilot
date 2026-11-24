@@ -1,14 +1,14 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-11-24T18:31:21Z",
-  "scope": "M2: Rust 2024 migration and checked integer conversions in the board shell",
+  "verifiedAtUtc": "2026-11-24T18:38:05Z",
+  "scope": "M10: immutable full SHA references for GitHub Actions",
   "libraries": [
     {
-      "libraryId": "/websites/doc_rust-lang_stable_std",
-      "verified": "2026-11-24 M2: integer TryFrom returns an error for out-of-range values rather than truncating; From is infallible. (query: \"Rust 1.100 standard library TryFrom and From conversions for u16, u8, i32 and i64: which conversions are lossless and how do TryFrom implementations report out-of-range integers?\")"
+      "libraryId": "/websites/github_en_actions",
+      "verified": "2026-11-24 M10: use the full commit SHA rather than an abbreviated SHA, tag or branch for immutable action references. (query: \"GitHub Actions workflow syntax uses: owner/repo@full-length commit SHA for third-party actions; why does pinning an action to a full commit SHA provide an immutable reference?\")"
     }
   ],
   "vendorSources": [
-    "https://doc.rust-lang.org/edition-guide/rust-2024/temporary-if-let-scope.html"
+    "https://docs.github.com/en/actions/security-for-github-actions/security-guides/security-hardening-for-github-actions"
   ]
 }

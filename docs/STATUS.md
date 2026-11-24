@@ -182,8 +182,8 @@
 - [x] **2.4w.1** — (Claude) First 2.4w polish: the progress line ends in a marker nib; carried D105v into release 0.220.
 - [x] **M1** — Go 1.27.4, Node 26.13.1, pnpm 12.21.0 and ES2024 pins applied; Linux vet, typecheck, modern-tara and full gate passed. GitHub CI succeeded (run 45456602621).
 - [?] **P-35** — M1 delivery evidence schema discrepancy reported to Claude; bare HTTPS source repair follows P-34.
-- [x] **M2** — Rust 1.100.0, edition 2024 and clippy pedantic in the board shell; Windows clippy, build, 15 Rust unit tests, modern-tara and full gate passed. Linux-only clippy CI confirmation pending.
-- [ ] **M10** — Newest GitHub Actions in CI, pinned by commit (checkout 7.0.1, setup-go 7.1.0, setup-node 7.1.0, pnpm 6.1.1, cache 6.1.0; needs M1).
+- [x] **M2** — Rust 1.100.0, edition 2024 and clippy pedantic in the board shell; Windows acceptance passed. Ubuntu CI failed on 26 Linux-only Clippy findings; reported to Claude under decision 3.
+- [x] **M10** — All 12 CI action references pinned to the five prescribed release commits; both duplicate pnpm version inputs removed; YAML, modern-tara and full gate passed. GitHub CI confirmation pending.
 - [ ] **M3** — The full gate and CI stop on old constructs in changed lines (`modern-tara` 0.6.0 and its Action; needs M1, M2, M10).
 - [ ] **M4** — Modern constructs in `apps/kumanda/src` (needs M1, M3).
 - [ ] **M5** — Modern constructs in `apps/sahne/src`.
@@ -316,7 +316,10 @@
 
 > Ajan kart dışında fark ettiği şeyleri buraya tek satırla yazar (dosya:satır + ne gördü); düzeltmez (AGENTS.md EXECUTION MANDATE kural 2). Claude denetimde işler ve siler.
 
-- 2026-11-24 M2: Linux-only Clippy verification pending in the GitHub Ubuntu gate, as prescribed by decision 3; Windows acceptance passed. M1/P-35 CI succeeded: https://github.com/bingoweb/TahtaPilot/actions/runs/45456602621.
+- 2026-11-24 M2 GitHub CI failure, gate / Full gate (scripts/check.mjs): `✗ cargo clippy (apps/sahne) (79.1s)`; `error: could not compile `tahtapilot-sahne` (bin "tahtapilot-sahne") due to 26 previous errors`; `warning: build failed, waiting for other jobs to finish...`; `error: could not compile `tahtapilot-sahne` (bin "tahtapilot-sahne" test) due to 26 previous errors`; `1 adım başarısız.`; `##[error]Process completed with exit code 1.` Signed release and Public release page skipped. M2 decision 3 reserves these fixes for Claude: https://github.com/bingoweb/TahtaPilot/actions/runs/45460591980/job/138681770090.
+- 2026-11-24 M2 Linux Clippy, `src/fullscreen.rs`: 71:13 `error: this `if` statement can be collapsed`; 126:16 `error: called `map(_).unwrap_or_default()` on an `Option` value`; 126:36 `error: redundant closure`. Run 45460591980: https://github.com/bingoweb/TahtaPilot/actions/runs/45460591980.
+- 2026-11-24 M2 Linux Clippy, `src/ipc.rs`: `error: redundant closure` at 45:51, 65:51, 86:72, 89:75, 120:60, 199:49, 202:53, 207:49, 210:53, 225:45, 246:65; `error: this `if` statement can be collapsed` at 50:9, 77:33, 121:9, 122:13; `error: this argument is passed by value, but not consumed in the function body` at 114:27, 130:61, 222:24, 222:46, 222:71, 239:25, 239:50, 239:63. Run 45460591980: https://github.com/bingoweb/TahtaPilot/actions/runs/45460591980.
+- 2026-11-24 M10: ci.yml public release page runs authenticated git against a separate GH-authenticated clone of the releases repository; decision 3's rationale says no job runs authenticated git. The card's literal instruction to leave persist-credentials and run steps unchanged was followed; flag the rationale for audit.
 
 - 2026-11-24: initial fast gate before M1, internal/board/status_test.go:131: `TestStatusWritesImmediatelyOnUseChange` failed with `status did not change to inUse=true` (observed inUse=false); the invocation also timed out at 110 s. Unchanged baseline rerun and M1 full race gate both passed; investigate intermittent timing failure.
 
@@ -341,6 +344,12 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-11-24 — M10
+- Verified all five tag-to-commit mappings against the GitHub API; updated exactly 12 uses references in gate, release and release-page to their prescribed full SHA and version comment. Both pnpm steps now read packageManager; retained all other inputs, cache paths, keys and run steps.
+- Claude's verified facts: Node 24 actions require runner 2.327.1 or newer; ubuntu-24.04 supports it. Checkout v7 fork restrictions do not apply to the workflow triggers; credentials are stored under RUNNER_TEMP. Explicit pnpm cache remains; setup-go's go.mod-based cache key means a cold first run is expected.
+- YAML validator passed, search verified 12 exact pins and zero duplicate pnpm version inputs; modern-tara 0.6.0 exited 0 (no applicable code stack); full gate passed all eight stages, `Hepsi geçti.` No application changes or new release from this CI-only card.
+- M2 Ubuntu CI failed on 26 Linux-only Clippy findings; recorded exact messages and locations above for Claude per decision 3. M10 CI awaits confirmation.
 
 ### 2026-11-24 — M2
 - Cargo 1.100.0 verified; `cargo fix --edition --allow-dirty --all-features` exited 0. Set edition 2024, rust-version 1.100, pedantic warnings; updated CI, Debian packaging and full gate to the prescribed toolchain and Clippy command.
