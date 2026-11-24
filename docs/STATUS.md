@@ -188,7 +188,7 @@
 - [?] **M4** — Claude decision pending: P-36. The measured 117 high-confidence findings include a Safari-required CSS prefix, conflicting with behavior-preserving acceptance. No source changes.
 - [?] **M5** bekleniyor (M4) — Modern constructs in `apps/sahne/src`.
 - [?] **M6** bekleniyor (M5) — Modern constructs in `packages/`, `scripts/` and `packaging/`.
-- [ ] **M7** — Modern Go constructs in `internal/board` with `go fix` (needs M1, M3, `modern-tara` 0.3.0).
+- [?] **M7** — Claude decision pending: P-37. Initial scan confirmed 35 findings; Windows go fix exited 1 reporting 34 of 35 applied and 19 files updated, but Git showed no Go changes. Card requires stopping on any nonzero go fix exit.
 - [ ] **M8** — Modern Go constructs in `internal/server`.
 - [ ] **M9** — Modern Go constructs in `cmd/` and the other `internal/` packages.
 - [C] **2.4w** — (Claude) Polish of the content scene until the Kalem audit passes (open: originality / signature motion, painted page mat).
@@ -354,6 +354,10 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-11-24 — P-37 (M7 waiting)
+- Proposal-only changed-line modern-tara gate passed with zero findings; full gate passed all nine stages including go test -race and Clippy, ending `Hepsi geçti.` (exit 0). This is baseline verification, not M7 acceptance.
+- M7 prerequisites M1/M3 and modern-tara 0.6.0 confirmed. Initial scan: 35 high-confidence modern findings across 57 Go files (expected exit 1). The literal Windows go fix command exited 1: `fix.exe: applied 34 of 35 fixes; 19 files updated. (Re-run the command to apply more.)`. Git diff and status confirmed no persisted Go changes; no second go fix invocation, Linux pass or card acceptance attempted under the explicit stop rule. P-37 records the exact blocker and evidence.
 
 ### 2026-11-24 — M6 (waiting)
 - M6 requires M5 done; M5 is waiting on M4/P-36. Marked M6 waiting (M5) exactly as directed; no source or test changes. M7 is the next open card.

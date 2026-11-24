@@ -1,14 +1,14 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-11-24T19:45:43Z",
-  "scope": "M6: dependency wait record only; CSS color notation equivalence",
+  "verifiedAtUtc": "2026-11-24T19:50:00Z",
+  "scope": "P-37: M7 go fix partial application and nonzero exit; Go 1.26 modernizer documentation",
   "libraries": [
     {
-      "libraryId": "/mdn/content",
-      "verified": "2026-11-24 M6: rgba() is an alias of rgb(); modern space-separated channels and slash alpha retain the same color. (query: \"CSS Color 4 rgb() modern space separated RGB channels and slash alpha notation, how does it map to legacy rgba() comma-separated values without changing color?\")"
+      "libraryId": "/golang/go/go1_25_2",
+      "verified": "2026-11-24 P-37: Context7 served Go 1.25.4 and confirmed the built-in cmd/fix tool exists; modernizer behavior was verified in the official Go 1.26 release notes, not the older indexed source. (query: \"Go toolchain cmd/go/internal/fix Command go fix usage and package arguments, go fix command updates Go source files\")"
     }
   ],
   "vendorSources": [
-    "https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Values/color_value/rgb"
+    "https://go.dev/doc/go1.26"
   ]
 }

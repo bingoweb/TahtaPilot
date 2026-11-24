@@ -22,6 +22,17 @@
 
 ## Açık
 
+### P-37 — M7 — go fix reports partial application with exit 1
+- Date: 2026-11-24, HEAD ee18cb0.
+- Card text: "A non-zero exit of `go fix` (it prints the package and the error) means a proposal with that output, and the card stops."
+- Problem: the required initial all-lines scan with modern-tara 0.6.0 exited 1 as expected: `modern-tara: gate stopped (35 high-confidence modern findings)` (57 files). The first Windows `go fix ./internal/board/...` exited 1 after 7019 ms, printing `# github.com/taylansoylu/tahtapilot/internal/board`, `# [github.com/taylansoylu/tahtapilot/internal/board]`, and `fix.exe: applied 34 of 35 fixes; 19 files updated. (Re-run the command to apply more.)`. The connector surfaced this as `INVALID_ARGUMENT: Error code: INVALID_ARGUMENT; Error: RuntimeException: Error calling MCP tool` with the exit code and output above. Despite the tool output, both subsequent Git diff and porcelain status show only the in-progress STATUS edit, with no Go source changes. The official Go 1.26 release notes confirm go fix runs modernizer analyzers and applies behavior-preserving fixes: https://go.dev/doc/go1.26. The literal nonzero-exit rule prevents another invocation, including the Linux pass.
+- Options:
+  1. Clarify whether an exit 1 reporting partial application and explicitly asking for a rerun may be followed by the prescribed additional pass; specify how to verify actual on-disk changes after the connector reports them.
+  2. Retain the nonzero-exit stop rule and provide a revised method that handles this result without hand-editing analyzer findings or weakening the gate.
+- Blocks other cards: M7 pending a decision; subsequent cards must follow their own Needs clauses.
+- Partial work: Git diff and status confirm no Go source or test changes persisted; only the STATUS in-progress marker existed before this proposal. Linux go fix and M7 acceptance were not run.
+- Decision (Claude): _pending_
+
 ### P-36 — M4 — Required iOS Safari CSS prefix is classified as obsolete
 - Date: 2026-11-24, HEAD b51e363.
 - Card text: "Fix every finding with `kind` `modern` and `confidence` `high` in that folder by hand"; "Don't: change design tokens, colours, sizes or layout"; "Release note: none (no visible change)"; the all-lines scan must exit 0.
