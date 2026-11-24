@@ -183,8 +183,8 @@
 - [x] **M1** — Go 1.27.4, Node 26.13.1, pnpm 12.21.0 and ES2024 pins applied; Linux vet, typecheck, modern-tara and full gate passed. GitHub CI succeeded (run 45456602621).
 - [?] **P-35** — M1 delivery evidence schema discrepancy reported to Claude; bare HTTPS source repair follows P-34.
 - [x] **M2** — Rust 1.100.0, edition 2024 and clippy pedantic in the board shell; Windows acceptance passed. Ubuntu CI failed on 26 Linux-only Clippy findings; reported to Claude under decision 3.
-- [x] **M10** — All 12 CI action references pinned to the five prescribed release commits; both duplicate pnpm version inputs removed; YAML, modern-tara and full gate passed. GitHub CI confirmation pending.
-- [ ] **M3** — The full gate and CI stop on old constructs in changed lines (`modern-tara` 0.6.0 and its Action; needs M1, M2, M10).
+- [x] **M10** — All 12 CI action references pinned to the five prescribed release commits; both duplicate pnpm version inputs removed; YAML, modern-tara and full gate passed. All five pinned actions ran successfully; Ubuntu gate failed on the same 26 M2 Linux Clippy findings, reported to Claude.
+- [x] **M3** — The full gate and CI stop on old constructs in changed lines (`modern-tara` 0.6.0 and its Action); fast and full gates passed with the new scan, JSON report verified, zero findings. GitHub CI confirmation pending.
 - [ ] **M4** — Modern constructs in `apps/kumanda/src` (needs M1, M3).
 - [ ] **M5** — Modern constructs in `apps/sahne/src`.
 - [ ] **M6** — Modern constructs in `packages/`, `scripts/` and `packaging/`.
@@ -316,6 +316,8 @@
 
 > Ajan kart dışında fark ettiği şeyleri buraya tek satırla yazar (dosya:satır + ne gördü); düzeltmez (AGENTS.md EXECUTION MANDATE kural 2). Claude denetimde işler ve siler.
 
+- 2026-11-24 M10 GitHub CI failure, gate / Full gate (scripts/check.mjs): `✗ cargo clippy (apps/sahne) (113.1s)`; `error: could not compile \`tahtapilot-sahne\` (bin "tahtapilot-sahne") due to 26 previous errors`; `warning: build failed, waiting for other jobs to finish...`; `error: could not compile \`tahtapilot-sahne\` (bin "tahtapilot-sahne" test) due to 26 previous errors`; `1 adım başarısız.`; `##[error]Process completed with exit code 1.` The 26 exact diagnostics and locations match the M2 fullscreen.rs/ipc.rs findings below. All five updated action steps succeeded; load test and both release jobs skipped. https://github.com/bingoweb/TahtaPilot/actions/runs/45462000351/job/138686812112.
+
 - 2026-11-24 M2 GitHub CI failure, gate / Full gate (scripts/check.mjs): `✗ cargo clippy (apps/sahne) (79.1s)`; `error: could not compile `tahtapilot-sahne` (bin "tahtapilot-sahne") due to 26 previous errors`; `warning: build failed, waiting for other jobs to finish...`; `error: could not compile `tahtapilot-sahne` (bin "tahtapilot-sahne" test) due to 26 previous errors`; `1 adım başarısız.`; `##[error]Process completed with exit code 1.` Signed release and Public release page skipped. M2 decision 3 reserves these fixes for Claude: https://github.com/bingoweb/TahtaPilot/actions/runs/45460591980/job/138681770090.
 - 2026-11-24 M2 Linux Clippy, `src/fullscreen.rs`: 71:13 `error: this `if` statement can be collapsed`; 126:16 `error: called `map(_).unwrap_or_default()` on an `Option` value`; 126:36 `error: redundant closure`. Run 45460591980: https://github.com/bingoweb/TahtaPilot/actions/runs/45460591980.
 - 2026-11-24 M2 Linux Clippy, `src/ipc.rs`: `error: redundant closure` at 45:51, 65:51, 86:72, 89:75, 120:60, 199:49, 202:53, 207:49, 210:53, 225:45, 246:65; `error: this `if` statement can be collapsed` at 50:9, 77:33, 121:9, 122:13; `error: this argument is passed by value, but not consumed in the function body` at 114:27, 130:61, 222:24, 222:46, 222:71, 239:25, 239:50, 239:63. Run 45460591980: https://github.com/bingoweb/TahtaPilot/actions/runs/45460591980.
@@ -344,6 +346,12 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-11-24 — M3
+- Added the prescribed modern-tara executable discovery, changed-line scan, stderr summary and JSON report to both local gate modes; missing tool or nonzero scan status fails the local gate. The CI action takes responsibility for scanning there, with full checkout history and the exact v0.6.0 step before the full gate.
+- Before implementation the baseline fast gate passed without a modern-tara step; after implementation the fast gate and all nine full gate stages passed with `modern-tara: gate passed`, zero findings and `Hepsi geçti.` Verified valid var/modern-tara.json and that it is not tracked. YAML validation passed.
+- M10 CI ran all five upgraded actions successfully, but failed on the same 26 M2 Linux-only Clippy findings; recorded the failure and link above, without changing Rust code. M3 CI confirmation and attestation verification remain for the next audit.
+- Self-review: no UI changes; prescribed Turkish gate messages retained, no scan bypass added, JSON kept out of console output, release jobs unchanged.
 
 ### 2026-11-24 — M10
 - Verified all five tag-to-commit mappings against the GitHub API; updated exactly 12 uses references in gate, release and release-page to their prescribed full SHA and version comment. Both pnpm steps now read packageManager; retained all other inputs, cache paths, keys and run steps.
