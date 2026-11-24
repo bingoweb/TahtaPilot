@@ -187,7 +187,7 @@
 - [x] **M3** — The full gate and CI stop on old constructs in changed lines (`modern-tara` 0.6.0 and its Action); fast and full gates passed with the new scan, JSON report verified, zero findings. GitHub modern-tara step succeeded; full Ubuntu gate failed on the same 26 M2 Linux Clippy findings.
 - [?] **M4** — Claude decision pending: P-36. The measured 117 high-confidence findings include a Safari-required CSS prefix, conflicting with behavior-preserving acceptance. No source changes.
 - [?] **M5** bekleniyor (M4) — Modern constructs in `apps/sahne/src`.
-- [ ] **M6** — Modern constructs in `packages/`, `scripts/` and `packaging/`.
+- [?] **M6** bekleniyor (M5) — Modern constructs in `packages/`, `scripts/` and `packaging/`.
 - [ ] **M7** — Modern Go constructs in `internal/board` with `go fix` (needs M1, M3, `modern-tara` 0.3.0).
 - [ ] **M8** — Modern Go constructs in `internal/server`.
 - [ ] **M9** — Modern Go constructs in `cmd/` and the other `internal/` packages.
@@ -316,6 +316,8 @@
 
 > Ajan kart dışında fark ettiği şeyleri buraya tek satırla yazar (dosya:satır + ne gördü); düzeltmez (AGENTS.md EXECUTION MANDATE kural 2). Claude denetimde işler ve siler.
 
+- 2026-11-24 M5 GitHub CI failure, gate / Full gate (scripts/check.mjs): `✗ cargo clippy (apps/sahne) (99.1s)`; ``error: could not compile `tahtapilot-sahne` (bin "tahtapilot-sahne") due to 26 previous errors``; `warning: build failed, waiting for other jobs to finish...`; ``error: could not compile `tahtapilot-sahne` (bin "tahtapilot-sahne" test) due to 26 previous errors``; `1 adım başarısız.`; `##[error]Process completed with exit code 1.` The 26 exact locations and messages match M2 below; Modern constructs on changed lines succeeded, both release jobs skipped. Initial GitHub API and run-log retrieval returned `net/http: TLS handshake timeout`; identical retries succeeded. https://github.com/bingoweb/TahtaPilot/actions/runs/45469261671/job/138712428119.
+
 - 2026-11-24 P-36 GitHub CI failure: gate / Full gate (scripts/check.mjs) conclusion failure; Modern constructs on changed lines succeeded; Signed release and Public release page skipped. Detailed diagnostics could not be verified: `gh run view --log-failed` returned `net/http: TLS handshake timeout`, then timed out after 45000 ms; check-runs annotations API returned `unexpected EOF`, then `net/http: TLS handshake timeout`. No assertion that the previous Clippy diagnostics recurred without the log. https://github.com/bingoweb/TahtaPilot/actions/runs/45466807309/job/138703769332.
 
 - 2026-11-24 P-36 dependency clarification: docs/PROPOSALS.md:33 incorrectly describes M5 as independent; M5's explicit Needs clause requires M4 done and directs marking M5 waiting otherwise. M5 is waiting on M4/P-36; no application source changed.
@@ -352,6 +354,10 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-11-24 — M6 (waiting)
+- M6 requires M5 done; M5 is waiting on M4/P-36. Marked M6 waiting (M5) exactly as directed; no source or test changes. M7 is the next open card.
+- Baseline fast gate and all nine full gate stages passed, `Hepsi geçti.` (exit 0); modern-tara reported zero findings. M5 GitHub scan action passed; full Ubuntu gate failed on the same 26 Linux Clippy findings, verified and recorded above.
 
 ### 2026-11-24 — M5 (waiting)
 - M5 explicitly requires M4 done. M4 is waiting for Claude's P-36 decision; marked M5 waiting (M4) as prescribed and stopped. No application source or test changes.

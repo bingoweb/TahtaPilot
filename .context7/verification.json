@@ -1,14 +1,14 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-11-24T19:11:37Z",
-  "scope": "M5: dependency wait record only; logical CSS sizing mapping",
+  "verifiedAtUtc": "2026-11-24T19:45:43Z",
+  "scope": "M6: dependency wait record only; CSS color notation equivalence",
   "libraries": [
     {
       "libraryId": "/mdn/content",
-      "verified": "2026-11-24 M5: inline-size and block-size map to width and height in horizontal-tb writing mode; vertical writing mode changes the mapping. (query: \"For CSS logical properties, when do inline-size and block-size map to width and height in a horizontal-tb writing mode, and how does direction affect inline-start and inline-end?\")"
+      "verified": "2026-11-24 M6: rgba() is an alias of rgb(); modern space-separated channels and slash alpha retain the same color. (query: \"CSS Color 4 rgb() modern space separated RGB channels and slash alpha notation, how does it map to legacy rgba() comma-separated values without changing color?\")"
     }
   ],
   "vendorSources": [
-    "https://developer.mozilla.org/en-US/docs/Web/CSS/Guides/Logical_properties_and_values/Sizing"
+    "https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Values/color_value/rgb"
   ]
 }
