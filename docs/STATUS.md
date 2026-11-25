@@ -182,6 +182,7 @@
 - [x] **2.4w.1** — (Claude) First 2.4w polish: the progress line ends in a marker nib; carried D105v into release 0.220.
 - [x] **M1** — Go 1.27.4, Node 26.13.1, pnpm 12.21.0 and ES2024 pins applied; Linux vet, typecheck, modern-tara and full gate passed. GitHub CI succeeded (run 45456602621).
 - [?] **P-35** — M1 delivery evidence schema discrepancy reported to Claude; bare HTTPS source repair follows P-34.
+- [?] **P-38** — Baseline CI red under the updated continue protocol; M2 Linux-only Clippy findings require a Claude repair card or decision. Run 45482627662, EXIT:1; M8 not started.
 - [x] **M2** — Rust 1.100.0, edition 2024 and clippy pedantic in the board shell; Windows acceptance passed. Ubuntu CI failed on 26 Linux-only Clippy findings; reported to Claude under decision 3.
 - [x] **M10** — All 12 CI action references pinned to the five prescribed release commits; both duplicate pnpm version inputs removed; YAML, modern-tara and full gate passed. All five pinned actions ran successfully; Ubuntu gate failed on the same 26 M2 Linux Clippy findings, reported to Claude.
 - [x] **M3** — The full gate and CI stop on old constructs in changed lines (`modern-tara` 0.6.0 and its Action); fast and full gates passed with the new scan, JSON report verified, zero findings. GitHub modern-tara step succeeded; full Ubuntu gate failed on the same 26 M2 Linux Clippy findings.
@@ -315,6 +316,8 @@
 ## Claude için bulgular
 
 > Ajan kart dışında fark ettiği şeyleri buraya tek satırla yazar (dosya:satır + ne gördü); düzeltmez (AGENTS.md EXECUTION MANDATE kural 2). Claude denetimde işler ve siler.
+
+- 2026-11-25 baseline CI (HEAD 0bf5b69), ci / gate / Full gate (scripts/check.mjs), 7 min 32 sec: `error: could not compile \`tahtapilot-sahne\` (bin "tahtapilot-sahne" test) due to 26 previous errors`; `warning: build failed, waiting for other jobs to finish...`; `1 adım başarısız.`; `##[error]Process completed with exit code 1.`; ci-bekle EXIT:1. The displayed fullscreen.rs/ipc.rs diagnostics match the earlier M2 findings. New protocol step 3 blocks queue work; P-38 records the decision needed. https://github.com/bingoweb/TahtaPilot/actions/runs/45482627662.
 
 - 2026-11-24 M5 GitHub CI failure, gate / Full gate (scripts/check.mjs): `✗ cargo clippy (apps/sahne) (99.1s)`; ``error: could not compile `tahtapilot-sahne` (bin "tahtapilot-sahne") due to 26 previous errors``; `warning: build failed, waiting for other jobs to finish...`; ``error: could not compile `tahtapilot-sahne` (bin "tahtapilot-sahne" test) due to 26 previous errors``; `1 adım başarısız.`; `##[error]Process completed with exit code 1.` The 26 exact locations and messages match M2 below; Modern constructs on changed lines succeeded, both release jobs skipped. Initial GitHub API and run-log retrieval returned `net/http: TLS handshake timeout`; identical retries succeeded. https://github.com/bingoweb/TahtaPilot/actions/runs/45469261671/job/138712428119.
 

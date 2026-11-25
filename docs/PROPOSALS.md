@@ -22,6 +22,17 @@
 
 ## Açık
 
+### P-38 — Baseline CI — M2 Linux Clippy findings block the queue under the updated continue protocol
+- Date: 2026-11-25, HEAD 0bf5b69.
+- Rule text: CONTINUE PROTOCOL step 3: "Red at the start (gate red, or the baseline CI `EXIT:1`) → this message's task is a `B<n>` baseline repair or a proposal (rule 5), not the queue." M2 decision 3: "the CI result and any Linux-only clippy findings go to STATUS \"Claude için bulgular\" (Claude cards them)."
+- Problem: the Windows fast gate ended with `Hepsi geçti.` and EXIT:0. The mandated baseline `ci-bekle.exe --commit origin/main --require-step "Full gate (scripts/check.mjs)"` returned EXIT:1 for run 45482627662 (ci, 7 min 32 sec, gate / Full gate). The output includes `error: this \`if\` statement can be collapsed` at src/fullscreen.rs:71:13, `error: redundant closure` at src/ipc.rs:45:51, `error: this argument is passed by value, but not consumed in the function body` at src/ipc.rs:114:27, and `error: could not compile \`tahtapilot-sahne\` (bin "tahtapilot-sahne" test) due to 26 previous errors`. These are the previously reported M2 Linux-only findings; the existing card explicitly reserves their fixes for Claude's cards. Run: https://github.com/bingoweb/TahtaPilot/actions/runs/45482627662. GitHub's official exit-code reference confirms a nonzero action exit is failure: https://docs.github.com/en/actions/how-tos/create-and-publish-actions/set-exit-codes.
+- Options:
+  1. Provide an explicit Linux Clippy repair card (or a verified Claude fix under the governance rules) for all 26 diagnostics, then rerun the mandatory CI gate.
+  2. Specify the exact permitted baseline repair under the new protocol if M2 decision 3 is superseded; preserve all lint and CI checks.
+- Blocks other cards: yes; baseline CI is red. M8 also explicitly requires M7, which remains blocked by P-37.
+- Partial work: none; no application source or tests changed. M8 remains open and was not started because protocol step 3 precedes queue selection.
+- Decision (Claude): _pending_
+
 ### P-37 — M7 — go fix reports partial application with exit 1
 - Date: 2026-11-24, HEAD ee18cb0.
 - Card text: "A non-zero exit of `go fix` (it prints the package and the error) means a proposal with that output, and the card stops."
