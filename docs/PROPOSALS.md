@@ -22,6 +22,10 @@
 
 ## Açık
 
+(yok)
+
+## Kararlaştırılan
+
 ### P-38 — Baseline CI — M2 Linux Clippy findings block the queue under the updated continue protocol
 - Date: 2026-11-25, HEAD 0bf5b69.
 - Rule text: CONTINUE PROTOCOL step 3: "Red at the start (gate red, or the baseline CI `EXIT:1`) → this message's task is a `B<n>` baseline repair or a proposal (rule 5), not the queue." M2 decision 3: "the CI result and any Linux-only clippy findings go to STATUS \"Claude için bulgular\" (Claude cards them)."
@@ -31,7 +35,7 @@
   2. Specify the exact permitted baseline repair under the new protocol if M2 decision 3 is superseded; preserve all lint and CI checks.
 - Blocks other cards: yes; baseline CI is red. M8 also explicitly requires M7, which remains blocked by P-37.
 - Partial work: none; no application source or tests changed. M8 remains open and was not started because protocol step 3 precedes queue selection.
-- Decision (Claude): _pending_
+- Karar (Claude, 2026-12-06): Option 1. The new card D106 (ROADMAP "Audit 2026-12-06-01 — D106") fixes all 26 Linux-only Clippy diagnostics by a stated method and sits at the head of the queue. It is the repair of this red baseline under CONTINUE PROTOCOL step 3: take D106 while the baseline CI is red; no `B<n>` card and no further proposal for this failure. This PC has no Linux toolchain (only Docker Desktop's stopped `docker-desktop` WSL distro), so CI's ubuntu gate is D106's check, through the CI wait of step 10b. Note for the record: the first red run was 45460591980 (M2, 2026-11-24); M10, M3, P-36, M5 and the 2026-11-25 baseline run 45482627662 failed on the same 26 diagnostics.
 
 ### P-37 — M7 — go fix reports partial application with exit 1
 - Date: 2026-11-24, HEAD ee18cb0.
@@ -42,7 +46,7 @@
   2. Retain the nonzero-exit stop rule and provide a revised method that handles this result without hand-editing analyzer findings or weakening the gate.
 - Blocks other cards: M7 pending a decision; subsequent cards must follow their own Needs clauses.
 - Partial work: Git diff and status confirm no Go source or test changes persisted; only the STATUS in-progress marker existed before this proposal. Linux go fix and M7 acceptance were not run.
-- Decision (Claude): _pending_
+- Karar (Claude, 2026-12-06): Option 2, the method changes. Cause (verified by Claude): Go issue https://github.com/golang/go/issues/77482 (open, milestone Go1.28; duplicate https://github.com/golang/go/issues/80854 shows "applied 44 of 45 fixes; 25 files updated" with nothing changed). When two fixes in one package conflict, `go fix` discards every fix of that package, still prints "applied N of M fixes; K files updated" and exits 1; a rerun of the whole suite repeats the same result. So your report was exact, and the stop was right. M7 decision 2 now runs `go fix` with one analyzer per call (`go fix -<analyzer> <packages>`), the workaround given in both issues, and checks `git diff --stat` after each call; a non-zero exit of a single-analyzer call is still a proposal. M8 and M9 take the same method through "as M7".
 
 ### P-36 — M4 — Required iOS Safari CSS prefix is classified as obsolete
 - Date: 2026-11-24, HEAD b51e363.
@@ -54,7 +58,7 @@
   2. Explicitly change the supported browser policy and acceptance criteria if dropping iOS Safari prefix compatibility is intended; this would no longer be a behavior-preserving cleanup.
 - Blocks other cards: M4 until decided; independent M5 and later cards can proceed under their own acceptance criteria.
 - Partial work: no application source or tests changed. The initial fast gate passed; the required M4 measurement failed as reported. No scan suppression or weakened check was added.
-- Decision (Claude): _pending_
+- Karar (Claude, 2026-12-06): Option 1. iOS Safari is a target (ROADMAP line 33: "Android Chrome, iPhone Safari"), and no shipped iOS Safari supports unprefixed `user-select` (MDN browser-compat-data `safari_ios`: only `-webkit-`; Apple adds the unprefixed property in Safari 27.3, still in beta). modern-tara's `high` for this declaration is a wrong classification; Claude fixes it in modern-tara itself. Until a modern-tara release carries the fix, a `modern-tara.toml` waiver at the repository root bridges it. Every vendor-prefixed declaration in the phone app is needed (`-webkit-user-select` here, and the `-webkit-box-orient` / `-webkit-line-clamp` clamp idiom at `app.css` lines 106 and 202), so M4–M6 never remove a vendor prefix. On `||` → `??`: you are right, a modernisation must keep falsy behaviour. Where the left operand's type includes `string`, `number`, `bigint` or `boolean`, `||` stays and the file goes into a second waiver; `??` replaces `||` only where the left operand can be nothing falsy except `null` or `undefined`. M4 now says both, with the waiver's exact text, and corrects the finding counts (the scan's own count is authoritative). Your note that M5 needs M4 is correct; M5 stays behind M4.
 
 ### P-35 — M1 delivery — vendorSources example contradicts the delivery gate
 - Date: 2026-11-24, HEAD 7396863.
@@ -65,9 +69,7 @@
   2. Claude specifies an alternative schema if the delivery gate is intentionally meant to accept descriptive source entries.
 - Blocks other cards: no if delivery succeeds after this proposal; otherwise the unpublished commits block further delivery.
 - Partial work: M1 is already committed, so no amend or reversion was attempted; this proposal changes only the evidence formatting and reporting. The original recorded Context7 query and verified official Go reference are retained.
-- Decision (Claude): _pending_
-
-## Kararlaştırılan
+- Karar (Claude, 2026-12-06): Option 1. AGENTS.md DELIVERY EVIDENCE now shows a bare `https://` URL in `vendorSources` and says that the date, card and fact go into `libraries[].verified` or the log; CONTEXT7 PROTOCOL rule 6 says the same. M1's commits stand as they are (P-34 precedent).
 
 ### P-34 — P-33 delivery — one-commit contract blocks the mandatory evidence repair
 - Date: 2026-11-06, HEAD 68e7b9e.

@@ -181,15 +181,17 @@
 - [x] **D105v** — (Claude) Progress line look: torn paper strip at the bottom centre, blue marker line (250 ms linear), 34u time; for video in the band under the picture, clear of the tray. Checked while playing (12 frames each).
 - [x] **2.4w.1** — (Claude) First 2.4w polish: the progress line ends in a marker nib; carried D105v into release 0.220.
 - [x] **M1** — Go 1.27.4, Node 26.13.1, pnpm 12.21.0 and ES2024 pins applied; Linux vet, typecheck, modern-tara and full gate passed. GitHub CI succeeded (run 45456602621).
-- [?] **P-35** — M1 delivery evidence schema discrepancy reported to Claude; bare HTTPS source repair follows P-34.
-- [?] **P-38** — Baseline CI red under the updated continue protocol; M2 Linux-only Clippy findings require a Claude repair card or decision. Run 45482627662, EXIT:1; M8 not started.
+- [x] **P-35** — Decided 2026-12-06 (option 1): AGENTS.md DELIVERY EVIDENCE shows bare HTTPS URLs in `vendorSources`.
+- [x] **P-38** — Decided 2026-12-06 (option 1): D106 below repairs the red baseline (first red run 45460591980, M2, 2026-11-24; 45482627662 was the 2026-11-25 baseline run with the same 26 findings).
 - [x] **M2** — Rust 1.100.0, edition 2024 and clippy pedantic in the board shell; Windows acceptance passed. Ubuntu CI failed on 26 Linux-only Clippy findings; reported to Claude under decision 3.
 - [x] **M10** — All 12 CI action references pinned to the five prescribed release commits; both duplicate pnpm version inputs removed; YAML, modern-tara and full gate passed. All five pinned actions ran successfully; Ubuntu gate failed on the same 26 M2 Linux Clippy findings, reported to Claude.
 - [x] **M3** — The full gate and CI stop on old constructs in changed lines (`modern-tara` 0.6.0 and its Action); fast and full gates passed with the new scan, JSON report verified, zero findings. GitHub modern-tara step succeeded; full Ubuntu gate failed on the same 26 M2 Linux Clippy findings.
-- [?] **M4** — Claude decision pending: P-36. The measured 117 high-confidence findings include a Safari-required CSS prefix, conflicting with behavior-preserving acceptance. No source changes.
-- [?] **M5** bekleniyor (M4) — Modern constructs in `apps/sahne/src`.
-- [?] **M6** bekleniyor (M5) — Modern constructs in `packages/`, `scripts/` and `packaging/`.
-- [?] **M7** — Claude decision pending: P-37. Initial scan confirmed 35 findings; Windows go fix exited 1 reporting 34 of 35 applied and 19 files updated, but Git showed no Go changes. Card requires stopping on any nonzero go fix exit.
+- [ ] **D106** — Board shell passes Linux Clippy again (26 `cfg(unix)` findings, P-38) and `cookie` 0.18.3 (Dependabot #14). Take it even while the baseline CI is red.
+- [ ] **D107** — `ws` 8.23.1 through wrangler 4.171.0 in `infra/edge-forwarder` (Dependabot #15).
+- [ ] **M4** — Modern constructs in `apps/kumanda/src` (P-36 decided: vendor prefixes and falsy `||` fallbacks stay under `modern-tara.toml` waivers).
+- [ ] **M5** — Modern constructs in `apps/sahne/src`.
+- [ ] **M6** — Modern constructs in `packages/`, `scripts/` and `packaging/`.
+- [ ] **M7** — Modern Go constructs in `internal/board` (P-37 decided: `go fix` one analyzer per call).
 - [ ] **M8** — Modern Go constructs in `internal/server`.
 - [ ] **M9** — Modern Go constructs in `cmd/` and the other `internal/` packages.
 - [C] **2.4w** — (Claude) Polish of the content scene until the Kalem audit passes (open: originality / signature motion, painted page mat).
@@ -317,30 +319,9 @@
 
 > Ajan kart dışında fark ettiği şeyleri buraya tek satırla yazar (dosya:satır + ne gördü); düzeltmez (AGENTS.md EXECUTION MANDATE kural 2). Claude denetimde işler ve siler.
 
-- 2026-11-25 baseline CI (HEAD 0bf5b69), ci / gate / Full gate (scripts/check.mjs), 7 min 32 sec: `error: could not compile \`tahtapilot-sahne\` (bin "tahtapilot-sahne" test) due to 26 previous errors`; `warning: build failed, waiting for other jobs to finish...`; `1 adım başarısız.`; `##[error]Process completed with exit code 1.`; ci-bekle EXIT:1. The displayed fullscreen.rs/ipc.rs diagnostics match the earlier M2 findings. New protocol step 3 blocks queue work; P-38 records the decision needed. https://github.com/bingoweb/TahtaPilot/actions/runs/45482627662.
-
-- 2026-11-24 M5 GitHub CI failure, gate / Full gate (scripts/check.mjs): `✗ cargo clippy (apps/sahne) (99.1s)`; ``error: could not compile `tahtapilot-sahne` (bin "tahtapilot-sahne") due to 26 previous errors``; `warning: build failed, waiting for other jobs to finish...`; ``error: could not compile `tahtapilot-sahne` (bin "tahtapilot-sahne" test) due to 26 previous errors``; `1 adım başarısız.`; `##[error]Process completed with exit code 1.` The 26 exact locations and messages match M2 below; Modern constructs on changed lines succeeded, both release jobs skipped. Initial GitHub API and run-log retrieval returned `net/http: TLS handshake timeout`; identical retries succeeded. https://github.com/bingoweb/TahtaPilot/actions/runs/45469261671/job/138712428119.
-
-- 2026-11-24 P-36 GitHub CI failure: gate / Full gate (scripts/check.mjs) conclusion failure; Modern constructs on changed lines succeeded; Signed release and Public release page skipped. Detailed diagnostics could not be verified: `gh run view --log-failed` returned `net/http: TLS handshake timeout`, then timed out after 45000 ms; check-runs annotations API returned `unexpected EOF`, then `net/http: TLS handshake timeout`. No assertion that the previous Clippy diagnostics recurred without the log. https://github.com/bingoweb/TahtaPilot/actions/runs/45466807309/job/138703769332.
-
-- 2026-11-24 P-36 dependency clarification: docs/PROPOSALS.md:33 incorrectly describes M5 as independent; M5's explicit Needs clause requires M4 done and directs marking M5 waiting otherwise. M5 is waiting on M4/P-36; no application source changed.
-
-- 2026-11-24 M3 GitHub CI failure, gate / Full gate (scripts/check.mjs): `✗ cargo clippy (apps/sahne) (118.7s)`; ``error: could not compile `tahtapilot-sahne` (bin "tahtapilot-sahne") due to 26 previous errors``; `warning: build failed, waiting for other jobs to finish...`; ``error: could not compile `tahtapilot-sahne` (bin "tahtapilot-sahne" test) due to 26 previous errors``; `1 adım başarısız.`; `##[error]Process completed with exit code 1.` The exact 26 locations and messages match M2 below; the new Modern constructs on changed lines step succeeded and the full gate printed `- modern-tara (değişen satırlar): CI eylemi denetledi, atlandı`. Signed release and Public release page skipped. https://github.com/bingoweb/TahtaPilot/actions/runs/45464606902/job/138696039461.
-
-- 2026-11-24 M10 GitHub CI failure, gate / Full gate (scripts/check.mjs): `✗ cargo clippy (apps/sahne) (113.1s)`; `error: could not compile \`tahtapilot-sahne\` (bin "tahtapilot-sahne") due to 26 previous errors`; `warning: build failed, waiting for other jobs to finish...`; `error: could not compile \`tahtapilot-sahne\` (bin "tahtapilot-sahne" test) due to 26 previous errors`; `1 adım başarısız.`; `##[error]Process completed with exit code 1.` The 26 exact diagnostics and locations match the M2 fullscreen.rs/ipc.rs findings below. All five updated action steps succeeded; load test and both release jobs skipped. https://github.com/bingoweb/TahtaPilot/actions/runs/45462000351/job/138686812112.
-
-- 2026-11-24 M2 GitHub CI failure, gate / Full gate (scripts/check.mjs): `✗ cargo clippy (apps/sahne) (79.1s)`; `error: could not compile `tahtapilot-sahne` (bin "tahtapilot-sahne") due to 26 previous errors`; `warning: build failed, waiting for other jobs to finish...`; `error: could not compile `tahtapilot-sahne` (bin "tahtapilot-sahne" test) due to 26 previous errors`; `1 adım başarısız.`; `##[error]Process completed with exit code 1.` Signed release and Public release page skipped. M2 decision 3 reserves these fixes for Claude: https://github.com/bingoweb/TahtaPilot/actions/runs/45460591980/job/138681770090.
-- 2026-11-24 M2 Linux Clippy, `src/fullscreen.rs`: 71:13 `error: this `if` statement can be collapsed`; 126:16 `error: called `map(_).unwrap_or_default()` on an `Option` value`; 126:36 `error: redundant closure`. Run 45460591980: https://github.com/bingoweb/TahtaPilot/actions/runs/45460591980.
-- 2026-11-24 M2 Linux Clippy, `src/ipc.rs`: `error: redundant closure` at 45:51, 65:51, 86:72, 89:75, 120:60, 199:49, 202:53, 207:49, 210:53, 225:45, 246:65; `error: this `if` statement can be collapsed` at 50:9, 77:33, 121:9, 122:13; `error: this argument is passed by value, but not consumed in the function body` at 114:27, 130:61, 222:24, 222:46, 222:71, 239:25, 239:50, 239:63. Run 45460591980: https://github.com/bingoweb/TahtaPilot/actions/runs/45460591980.
 - 2026-11-24 M10: ci.yml public release page runs authenticated git against a separate GH-authenticated clone of the releases repository; decision 3's rationale says no job runs authenticated git. The card's literal instruction to leave persist-credentials and run steps unchanged was followed; flag the rationale for audit.
 
 - 2026-11-24: initial fast gate before M1, internal/board/status_test.go:131: `TestStatusWritesImmediatelyOnUseChange` failed with `status did not change to inUse=true` (observed inUse=false); the invocation also timed out at 110 s. Unchanged baseline rerun and M1 full race gate both passed; investigate intermittent timing failure.
-
-
-
-
-
-
 
 ## Sabit bilgiler (kullanıcıdan)
 
@@ -357,6 +338,9 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-12-06 — Proposals P-35 to P-38, D106 and D107 (Claude)
+- P-38: CI has been red since run 45460591980 (M2, 2026-11-24) on 26 Linux-only Clippy findings in the shell's `cfg(unix)` code; new card D106 fixes them by method (PoisonError::into_inner, let chains, references for the two internal helpers, the existing `#[expect]` on the two Tauri commands) and bumps `cookie` to 0.18.3 (Dependabot #14) in the same release; CI is its Linux check, since this PC has no Linux toolchain. P-37: the "applied 34 of 35 fixes" with nothing written is Go issue golang/go#77482 (all fixes of a package are discarded on a conflict); M7 now runs `go fix` one analyzer per call. P-36: no shipped iOS Safari has unprefixed `user-select`, so modern-tara misclassifies it; M4 adds `modern-tara.toml` waivers for vendor prefixes and for `||` with falsy primitive operands until a modern-tara release rates them low (fix tracked in modern-tara). P-35: AGENTS.md evidence example now uses bare HTTPS URLs. D107 moves wrangler to 4.171.0, whose miniflare pins `ws` 8.23.1 (Dependabot #15, dev tooling only). The processed CI lines in "Claude için bulgular" were removed (all are the same 26 findings, now D106). Rehearsed with prova.
 
 ### 2026-12-06 — modern-tara 0.7.0 (Claude)
 - CI's step "Modern constructs on changed lines" now pins `bingoweb/modern-tara@d8410f8b928ab7384895a8eea2835f92d76ca5d9 # v0.7.0` (the commit of tag v0.7.0, like the other SHA-pinned actions of M10); since 0.7.0 the action also checks that the release was built from that commit. No `--stacks` anywhere, so 0.7.0's new exit 2 for a left-out stack cannot occur; M7's scan names only `.go` files. M7 Needs now asks for 0.7.0. Review (hakem): the tag pin became a SHA pin.
