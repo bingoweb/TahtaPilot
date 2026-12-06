@@ -358,6 +358,9 @@
 
 ## Günlük
 
+### 2026-12-06 — modern-tara 0.7.0 (Claude)
+- CI's step "Modern constructs on changed lines" now pins `bingoweb/modern-tara@d8410f8b928ab7384895a8eea2835f92d76ca5d9 # v0.7.0` (the commit of tag v0.7.0, like the other SHA-pinned actions of M10); since 0.7.0 the action also checks that the release was built from that commit. No `--stacks` anywhere, so 0.7.0's new exit 2 for a left-out stack cannot occur; M7's scan names only `.go` files. M7 Needs now asks for 0.7.0. Review (hakem): the tag pin became a SHA pin.
+
 ### 2026-11-24 — P-37 (M7 waiting)
 - Proposal-only changed-line modern-tara gate passed with zero findings; full gate passed all nine stages including go test -race and Clippy, ending `Hepsi geçti.` (exit 0). This is baseline verification, not M7 acceptance.
 - M7 prerequisites M1/M3 and modern-tara 0.6.0 confirmed. Initial scan: 35 high-confidence modern findings across 57 Go files (expected exit 1). The literal Windows go fix command exited 1: `fix.exe: applied 34 of 35 fixes; 19 files updated. (Re-run the command to apply more.)`. Git diff and status confirmed no persisted Go changes; no second go fix invocation, Linux pass or card acceptance attempted under the explicit stop rule. P-37 records the exact blocker and evidence.
