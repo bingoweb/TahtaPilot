@@ -2910,15 +2910,15 @@ These rules apply to every card and are not repeated in the cards; if a card's o
 - **Context7:** gerekmiyor (verified by Claude in the npm registry on 2026-12-06: `wrangler` 4.171.0 depends on `miniflare` 5.20261201.0-beta, engines `node >=22.12.0`; that `miniflare` depends on `ws` 8.23.1; advisory GHSA-37g9-w4hg-h9qr, first patched 8.23.0).
 - **Acceptance:** decision 3's search; `pnpm --filter @tahtapilot/edge-forwarder typecheck` green; full gate `node scripts/check.mjs` → `Hepsi geçti.`; push to both remotes; the CI of this push ends `EXIT:0` (row "GitHub CI of a push"). Claude, next audit: Dependabot alerts #14 and #15 show as fixed.
 
-### Audit 2026-12-06-02 — D108: CI scans with modern-tara 0.7.1
-- **Why:** modern-tara 0.7.1 (released 2026-12-06) rates `@typescript-eslint/prefer-nullish-coalescing` `high` only where `??` keeps the behaviour (P-36); M4–M6 now rely on that instead of waivers. CI's changed-line step must run the same release as the local binary those cards scan with.
+### Audit 2026-12-06-02 — D108: CI scans with modern-tara 0.8.0
+- **Why:** modern-tara 0.7.1 (released 2026-12-06) rates `@typescript-eslint/prefer-nullish-coalescing` `high` only where `??` keeps the behaviour (P-36); M4–M6 now rely on that instead of waivers. 0.8.0 (released the same day, after this card was written) keeps that and the `scan` behaviour unchanged and only adds the `hook` command; it is the binary installed on this PC now. CI's changed-line step must run the same release as the local binary those cards scan with.
 - **Read:** `.github/workflows/ci.yml`, step "Modern constructs on changed lines"; AGENTS.md rows "Long commands" and "GitHub CI of a push".
 - **Files (only these):** `.github/workflows/ci.yml`, `docs/STATUS.md`, `docs/ROADMAP.md` (tick only).
 - **Decisions (literal):**
-  1. That step's `uses:` line becomes exactly `        uses: bingoweb/modern-tara@9abf1699403371bacf37f693def5afc1e68c78fd # v0.7.1` (eight spaces, as today; the commit of tag v0.7.1). No `with:` block and no `version:` input: a `version:` input switches off the action's check that the release was built from this commit.
+  1. That step's `uses:` line becomes exactly `        uses: bingoweb/modern-tara@45514408d5e37dfd3d4b45d726852fee2b983cc6 # v0.8.0` (eight spaces, as today; the commit of tag v0.8.0). No `with:` block and no `version:` input: a `version:` input switches off the action's check that the release was built from this commit.
 - **Don't:** change any other step, any other action pin or the step's name.
 - **Release note:** none (CI only).
-- **Context7:** gerekmiyor (verified by Claude on 2026-12-06: GitHub release v0.7.1 of `bingoweb/modern-tara` holds `modern-tara-x86_64-pc-windows-msvc.zip`, `modern-tara-x86_64-unknown-linux-gnu.zip` and `SHA256SUMS`, built by its release workflow from tag commit `9abf1699403371bacf37f693def5afc1e68c78fd`).
+- **Context7:** gerekmiyor (verified by Claude on 2026-12-06: GitHub release v0.8.0 of `bingoweb/modern-tara` holds `modern-tara-x86_64-pc-windows-msvc.zip`, `modern-tara-x86_64-unknown-linux-gnu.zip` and `SHA256SUMS`, built by its release workflow (run 47685824115, success) from tag commit `45514408d5e37dfd3d4b45d726852fee2b983cc6`).
 - **Acceptance:** full gate `node scripts/check.mjs` → `Hepsi geçti.` (row "Long commands"); push to both remotes; the CI of this push (row "GitHub CI of a push", with `--require-step "Modern constructs on changed lines"` added next to the row's own `--require-step`) ends `EXIT:0`.
 
 ### Audit 2026-11-06-20 — D104: the lab never shows another board's result, self-test names in Turkish, and the C2PA guard covers WebP and JPEG

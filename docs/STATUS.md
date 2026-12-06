@@ -188,7 +188,7 @@
 - [x] **M3** — The full gate and CI stop on old constructs in changed lines (`modern-tara` 0.6.0 and its Action); fast and full gates passed with the new scan, JSON report verified, zero findings. GitHub modern-tara step succeeded; full Ubuntu gate failed on the same 26 M2 Linux Clippy findings.
 - [ ] **D106** — Board shell passes Linux Clippy again (26 `cfg(unix)` findings, P-38) and `cookie` 0.18.3 (Dependabot #14). Take it even while the baseline CI is red.
 - [ ] **D107** — `ws` 8.23.1 through wrangler 4.171.0 in `infra/edge-forwarder` (Dependabot #15).
-- [ ] **D108** — CI's changed-line scan pins modern-tara v0.7.1 (`9abf169…`).
+- [ ] **D108** — CI's changed-line scan pins modern-tara v0.8.0 (`4551440…`).
 - [ ] **M4** — Modern constructs in `apps/kumanda/src` (P-36: vendor prefixes and falsy `||` fallbacks stay; modern-tara 0.7.1 rates them `low`, no waivers).
 - [ ] **M5** — Modern constructs in `apps/sahne/src`.
 - [ ] **M6** — Modern constructs in `packages/`, `scripts/` and `packaging/`.
