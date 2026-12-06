@@ -188,7 +188,8 @@
 - [x] **M3** — The full gate and CI stop on old constructs in changed lines (`modern-tara` 0.6.0 and its Action); fast and full gates passed with the new scan, JSON report verified, zero findings. GitHub modern-tara step succeeded; full Ubuntu gate failed on the same 26 M2 Linux Clippy findings.
 - [ ] **D106** — Board shell passes Linux Clippy again (26 `cfg(unix)` findings, P-38) and `cookie` 0.18.3 (Dependabot #14). Take it even while the baseline CI is red.
 - [ ] **D107** — `ws` 8.23.1 through wrangler 4.171.0 in `infra/edge-forwarder` (Dependabot #15).
-- [ ] **M4** — Modern constructs in `apps/kumanda/src` (P-36 decided: vendor prefixes and falsy `||` fallbacks stay under `modern-tara.toml` waivers).
+- [ ] **D108** — CI's changed-line scan pins modern-tara v0.7.1 (`9abf169…`).
+- [ ] **M4** — Modern constructs in `apps/kumanda/src` (P-36: vendor prefixes and falsy `||` fallbacks stay; modern-tara 0.7.1 rates them `low`, no waivers).
 - [ ] **M5** — Modern constructs in `apps/sahne/src`.
 - [ ] **M6** — Modern constructs in `packages/`, `scripts/` and `packaging/`.
 - [ ] **M7** — Modern Go constructs in `internal/board` (P-37 decided: `go fix` one analyzer per call).
@@ -338,6 +339,9 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-12-06 — modern-tara 0.7.1 replaces the P-36 waivers, D108 (Claude)
+- modern-tara 0.7.1 (tag commit 9abf169) rates `prefer-nullish-coalescing` `high` only where `??` keeps the behaviour; vendor prefixes were already `low` since 0.7.0 (0.6.0, which the agent ran, had no vendor check). Claude measured 0.7.1 on `apps/kumanda/src`, `apps/sahne/src` and M6's folders: no `high` finding needs a waiver. M4 decision 4 now keeps prefixes and falsy `||` without `modern-tara.toml`, M4 Needs asks for D108 and the local binary 0.7.1 (installed on this PC), M5 and M6 drop their waiver paths. New card D108 moves CI's SHA pin to v0.7.1. Rehearsed with prova.
 
 ### 2026-12-06 — Proposals P-35 to P-38, D106 and D107 (Claude)
 - P-38: CI has been red since run 45460591980 (M2, 2026-11-24) on 26 Linux-only Clippy findings in the shell's `cfg(unix)` code; new card D106 fixes them by method (PoisonError::into_inner, let chains, references for the two internal helpers, the existing `#[expect]` on the two Tauri commands) and bumps `cookie` to 0.18.3 (Dependabot #14) in the same release; CI is its Linux check, since this PC has no Linux toolchain. P-37: the "applied 34 of 35 fixes" with nothing written is Go issue golang/go#77482 (all fixes of a package are discarded on a conflict); M7 now runs `go fix` one analyzer per call. P-36: no shipped iOS Safari has unprefixed `user-select`, so modern-tara misclassifies it; M4 adds `modern-tara.toml` waivers for vendor prefixes and for `||` with falsy primitive operands until a modern-tara release rates them low (fix tracked in modern-tara). P-35: AGENTS.md evidence example now uses bare HTTPS URLs. D107 moves wrangler to 4.171.0, whose miniflare pins `ws` 8.23.1 (Dependabot #15, dev tooling only). The processed CI lines in "Claude için bulgular" were removed (all are the same 26 findings, now D106). Rehearsed with prova.
