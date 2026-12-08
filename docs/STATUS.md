@@ -188,7 +188,7 @@
 - [x] **M3** — The full gate and CI stop on old constructs in changed lines (`modern-tara` 0.6.0 and its Action); fast and full gates passed with the new scan, JSON report verified, zero findings. GitHub modern-tara step succeeded; full Ubuntu gate failed on the same 26 M2 Linux Clippy findings.
 - [ ] **D106** — Board shell passes Linux Clippy again (26 `cfg(unix)` findings, P-38) and `cookie` 0.18.3 (Dependabot #14). Take it even while the baseline CI is red.
 - [ ] **D107** — `ws` 8.23.1 through wrangler 4.171.0 in `infra/edge-forwarder` (Dependabot #15).
-- [ ] **D108** — CI's changed-line scan pins modern-tara v0.8.0 (`4551440…`).
+- [x] **D108** — (Claude) CI's changed-line scan pins modern-tara v0.9.1 (`e61d111…`); shipped by Claude on 2026-12-09 instead of the agent, so the card is closed.
 - [ ] **M4** — Modern constructs in `apps/kumanda/src` (P-36: vendor prefixes and falsy `||` fallbacks stay; modern-tara 0.7.1 rates them `low`, no waivers).
 - [ ] **M5** — Modern constructs in `apps/sahne/src`.
 - [ ] **M6** — Modern constructs in `packages/`, `scripts/` and `packaging/`.
@@ -339,6 +339,9 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-12-09 — modern-tara 0.9.1, D108 shipped by Claude
+- CI's step "Modern constructs on changed lines" now pins `bingoweb/modern-tara@e61d11184f2fa0f916b7f56e1d8f087cad6a1f16 # v0.9.1` (the commit of tag v0.9.1). Only the newest five modern-tara releases stay published, so v0.7.0 would disappear with the next release and stop this step; D108 (0.8.0) is closed instead of taken by the agent. Before the change, a 0.9.1 scan of `HEAD~10..HEAD` passed and M4's step-1 scan still shows one `high` `||` finding (`send/Send.tsx:82`) and the vendor prefix `low`, so M4 stands as written. Full gate `node scripts/check.mjs`: `Hepsi geçti.` (exit 0, `var/D108-gate.log`). Review (hakem, Opus, xhigh): this entry was asked for. CI stays red on D106's clippy findings until that card is done; the scan step runs before the full gate.
 
 ### 2026-12-08 — Red CI and audit tags checked (Claude)
 - The four CI runs of 2026-12-06 (47655784100, 47659105230, 47664842552, 47687482899) fail only in `cargo clippy (apps/sahne)`, on the same 26 `cfg(unix)` findings D106 lists; `apps/` is unchanged since a149816, so D106's line numbers still hold. No new card. Open Dependabot alerts: #14 `cookie` (D106) and #15 `ws` (D107).
