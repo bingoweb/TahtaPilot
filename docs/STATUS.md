@@ -340,6 +340,10 @@
 
 ## Günlük
 
+### 2026-12-08 — Red CI and audit tags checked (Claude)
+- The four CI runs of 2026-12-06 (47655784100, 47659105230, 47664842552, 47687482899) fail only in `cargo clippy (apps/sahne)`, on the same 26 `cfg(unix)` findings D106 lists; `apps/` is unchanged since a149816, so D106's line numbers still hold. No new card. Open Dependabot alerts: #14 `cookie` (D106) and #15 `ws` (D107).
+- Tags: the newest, `audit/2026-11-06-01`, is on both remotes. The `Card: AUDIT` commits since then are card and decision commits, not audits, so no past tag is added: one would drop M1, M2, M10 and M3 from the next audit's range. Audit 22 closed without a tag; AUDIT.md §0 and §5 now say when and how the tag is made and checked, and §1 step 4 reads the gate logs and CI instead of rerunning the gate.
+
 ### 2026-12-06 — modern-tara 0.7.1 replaces the P-36 waivers, D108 (Claude)
 - modern-tara 0.7.1 (tag commit 9abf169) rates `prefer-nullish-coalescing` `high` only where `??` keeps the behaviour; vendor prefixes were already `low` since 0.7.0 (0.6.0, which the agent ran, had no vendor check). Claude measured 0.7.1 on `apps/kumanda/src`, `apps/sahne/src` and M6's folders: no `high` finding needs a waiver. M4 decision 4 now keeps prefixes and falsy `||` without `modern-tara.toml`, M4 Needs asks for D108 and the local binary 0.7.1 (installed on this PC), M5 and M6 drop their waiver paths. New card D108 moves CI's SHA pin to v0.7.1. Rehearsed with prova.
 

@@ -15,6 +15,7 @@ Kullanıcı belli aralıklarla projeyi **dış denetçiye** (Claude) kontrol ett
 
 - Her başarılı denetimden sonra `audit/YYYY-MM-DD-NN` (aynı gün sıra numarası) **açıklamalı** etiketi denetim commit'ine konur ve iki remote'a gönderilir.
 - Sonraki denetim yalnız `son audit/* etiketi..HEAD` aralığını inceler. Gerekirse tüm repo.
+- **Etiket yalnız denetimde konur.** Kullanıcının istemediği oturumlarda Claude'un yazdığı kart, öneri kararı ve kural commit'leri de `Card: AUDIT` taşır, ama bunlar denetim değildir ve etiket almaz: etiket konursa aradaki incelenmemiş ajan commit'leri sonraki denetimin aralığından düşer. Böyle bir oturumda yazılan D kartının başlığında sıra numarası olmaz (`### Audit <YYYY-MM-DD> — D<n>: …`); `-NN` yalnız gerçekten konmuş bir etiketin adıdır.
 - İlk etiket: `audit/2026-10-17` (temel atıldığı an).
 - **Uygulayıcı ajan `audit/*` etiketlerini oluşturamaz, taşıyamaz, silemez** (AGENTS.md §6.16). Talvora iş sözleşmesi aynı kartın ikinci commit'ini en yeni `audit/*` etiketinden sonra reddeder; etiket bu yüzden de önemlidir.
 
@@ -23,7 +24,7 @@ Kullanıcı belli aralıklarla projeyi **dış denetçiye** (Claude) kontrol ett
 1. `git fetch origin && git fetch github`; `origin/main` ile `github/main` aynı mı? Değilse bulgu.
 2. Çalışma ağacı temiz mi? Değilse yarım iş bulgusu (dokunma).
 3. `node scripts/audit.mjs` → otomatik ön rapor (`var/audit/`).
-4. Tam `pnpm check` → sonucu kaydet. Denetçi de komutları **kullanıcı oturumunda** çalıştırır (AGENTS.md §6.17); SYSTEM ile çalıştırılan `pnpm`/`git` sonuçları yanıltıcıdır.
+4. Kapı yeniden çalıştırılmaz (kullanıcı kuralı 2026-11-27: aynı iş iki kez yapılmaz): ajanın her kart için Günlük'e yazdığı kapı sonucu ve her commit'in GitHub CI'ı okunur (`gh run list --repo bingoweb/TahtaPilot --limit 10`, kırmızıda `gh run view <id> --log-failed`). Kapı yalnız bir sürümün kanıtı olarak yeniden çalışır. Denetçi komutları **kullanıcı oturumunda** çalıştırır (AGENTS.md §6.17); SYSTEM ile çalıştırılan `pnpm`/`git` sonuçları yanıltıcıdır.
 
 ## 2. Kural denetimi kontrol listesi
 
@@ -82,7 +83,8 @@ Sonuç: TEMİZ | DÜZELTME GEREKLİ | DURDUR (kritik)
 
 ## 5. Kapanış
 
-- Sonuç TEMİZ veya bulgular kullanıcı tarafından kabul edildiyse: `git tag audit/<tarih> <head>` ve iki remote'a push.
+- Sonuç TEMİZ veya bulgular kullanıcı tarafından kabul edildiyse denetlenen head'e açıklamalı etiket konur ve iki remote'a gönderilir: `git tag -a audit/<YYYY-MM-DD-NN> -m "Denetim <n>: <tek satır sonuç>" <head>`, ardından `git push origin audit/<YYYY-MM-DD-NN>` ve `git push github audit/<YYYY-MM-DD-NN>`. Yeni ajan commit'i olmayan temiz denetim de, son etiketten sonra Claude'un kendi commit'leri varsa etiketlenir; son etiketten sonra hiç commit yoksa yeni etiket gerekmez.
+- Denetim, `git ls-remote --tags origin audit/<YYYY-MM-DD-NN>` ve aynı komut `github` için etiketi gösterince kapanmış sayılır; Günlük'teki denetim satırı etiketin adını yazar. Bulgular kullanıcıyla konuşulacaksa satır "etiket bekliyor" der ve etiket kullanıcının onayıyla konur.
 - Rapor özeti `docs/STATUS.md` → Günlük'e tek satır olarak eklenir (denetçi tarafından, ayrı commit: `docs: denetim <tarih>`).
 
 ## Sürüm sayfası (her denetimde, 2026-10-29)
