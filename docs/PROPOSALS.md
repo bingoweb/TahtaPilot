@@ -22,6 +22,17 @@
 
 ## Açık
 
+### P-42 — 5.1 — Modern-tara cannot scan Go changes with the installed Go 1.27.4
+- Date: 2026-12-14, HEAD 77eee69.
+- Card text: "full gate `node scripts/check.mjs` → `Hepsi geçti.`"; AGENTS.md MODERN CODE requires a proposal on scan exit 2 unless the card explicitly allows a skipped stack.
+- Problem: `go.mod:3` pins Go 1.27.5, but modern-tara 0.10.0 reports the Go stack as error and `allowed: false`. The full gate exited 1 with only its modern-tara step failing. Direct `modern-tara scan --repo C:\Users\tayla\Repos\TahtaPilot --gate` confirmed EXIT:2. Exact error: ".: go.mod needs go 1.27.5, newer than the installed go1.27.4; modern-tara never downloads a toolchain (GOTOOLCHAIN=local)." Official Go toolchain selection documentation (https://go.dev/doc/toolchain, HTTP 200) distinguishes local toolchain selection from automatic toolchain switching. Ordinary Go tests pass, but that does not establish a successful modern-tara Go scan. Rust had one low-confidence trim-prefix finding and no blocking finding.
+- Options:
+  1. Authorize installing the pinned Go 1.27.5 toolchain on the Windows host using the approved package mechanism and verify that modern-tara sees 1.27.5; reopen 5.1.
+  2. Specify an approved way of selecting an already available Go 1.27.5 executable for both the local gate and modern-tara while retaining GOTOOLCHAIN=local and the full scan; reopen 5.1 after validation.
+- Blocks other cards: yes, Go-changing cards on this host while the version mismatch persists; 5.1 also blocks the desktop-dependent design cards.
+- Partial work: reverted completely with talvora_apply_patch, including the new probe.rs. Three targeted Go tests failed before implementation and passed after it; Windows cargo test passed 19 tests, explicit Clippy passed. Full gate guards, gofmt, Go vet/race tests, JSON Schema, TypeScript, Vitest and Clippy all passed, but the Go modern scan did not. Linux-specific tests and physical ETAP field acceptance were not performed. No gate was weakened or skipped, and no implementation was committed.
+- Karar (Claude): _bekliyor_
+
 ## Kararlaştırılan
 
 ### P-40 — D124 — pnpm 12.29.0 adds a new optional platform package to the lockfile

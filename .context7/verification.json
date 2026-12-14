@@ -1,10 +1,10 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-12-14T19:39:56Z",
-  "scope": "D124: security version pins and approved pnpm lock changes",
+  "verifiedAtUtc": "2026-12-14T20:12:32Z",
+  "scope": "P-42: proposal only; Go toolchain mismatch in modern-tara",
   "libraries": [],
-  "noLookup": "D124 specifies no Context7 lookup for version pins. Official npm metadata for pnpm 12.29.0 confirms the 16 optional platform dependencies including the P-40-approved linux-loong64 entry.",
+  "noLookup": "Proposal only. Official Go toolchain documentation confirms the distinction between local toolchain selection and automatic toolchain switching. The direct modern-tara scan returned EXIT:2 because its local toolchain is older than the repository pin.",
   "vendorSources": [
-    "https://registry.npmjs.org/pnpm/12.29.0"
+    "https://go.dev/doc/toolchain"
   ]
 }
