@@ -6,7 +6,7 @@ import type { WindowLabel } from './bridge.ts'
 export const LAB_TARGETS = [
   'handle.open', 'handle.attention', 'handle.timer', 'handle.qr', 'handle.forget',
   'handle.close', 'approval.accept', 'approval.reject', 'qr.close',
-  'content.close', 'confirm.yes', 'confirm.no',
+  'content.close', 'confirm.yes', 'confirm.no', 'handle.screen-show',
 ] as const
 
 type LabLevel = 'error' | 'warn'

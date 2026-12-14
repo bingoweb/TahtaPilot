@@ -32,6 +32,11 @@ describe('ipcLink', () => {
 
   it('builds hello, out and persist frames', () => {
     expect(helloFrame()).toBe('{"t":"hello","shellVersion":"0.0.0-dev"}')
+    expect(helloFrame({ width: 1920, height: 1080, devicePixelRatio: 1 }))
+      .toBe('{"t":"hello","shellVersion":"0.0.0-dev","screen":"1920x1080@1"}')
+    expect(helloFrame({ width: 1280, height: 720, devicePixelRatio: 1.5 }))
+      .toBe('{"t":"hello","shellVersion":"0.0.0-dev","screen":"1920x1080@1.5"}')
+    expect(helloFrame({ width: 0, height: 720, devicePixelRatio: 1 })).toBe('{"t":"hello","shellVersion":"0.0.0-dev"}')
     expect(outFrame({ v: 1, kind: 'ack', id: 'abcdefghijklmnop', ok: true, rev: 1 }))
       .toBe('{"t":"out","env":{"v":1,"kind":"ack","id":"abcdefghijklmnop","ok":true,"rev":1}}')
     expect(JSON.parse(persistFrame(saved))).toEqual({ t: 'persist', snapshot: saved })

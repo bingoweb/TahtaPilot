@@ -123,6 +123,10 @@ func (m *labMemory) setState(board string, env protocol.Envelope) {
 		state.ok = false
 		return
 	}
+	// The engine raises rev after diffing, so patches never carry /rev.
+	if obj, ok := next.(map[string]any); ok {
+		obj["rev"] = *env.Rev
+	}
 	state.doc = next
 	state.rev = *env.Rev
 }

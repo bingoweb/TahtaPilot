@@ -41,6 +41,10 @@ function sendToDaemon(line: string): void {
 }
 
 /** 1.8e: the approval card comes before the QR view and every scene. */
+function screenSize() {
+  return { width: window.screen.width, height: window.screen.height, devicePixelRatio: window.devicePixelRatio }
+}
+
 function showsApproval(s: BoardState): boolean {
   return s.approval !== null
 }
@@ -317,9 +321,9 @@ export function StageWindow({ theme }: { theme: ThemePack }) {
       })
     })
     const unStatus = listen<boolean>(EVT_IPC_STATUS, (e) => {
-      if (e.payload) sendToDaemon(helloFrame())
+      if (e.payload) sendToDaemon(helloFrame(screenSize()))
     })
-    void Promise.all([unIn, unStatus]).then(() => sendToDaemon(helloFrame()))
+    void Promise.all([unIn, unStatus]).then(() => sendToDaemon(helloFrame(screenSize())))
     let persistedRev = -1
     const id = setInterval(() => {
       if (engine.state.rev === persistedRev) return

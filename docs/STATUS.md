@@ -199,7 +199,7 @@
 - [x] **D115** — Screen blank/freeze/show, optional overlay schema and strict snapshot parsing, frozen scene and live phone preview, automatic clearing on control end, handle and lab targets. Targeted tests, full gate and GitHub CI 49316950588 passed. **[~] Classroom and visual verification (Claude).**
 - [x] **D116** — Recent file metadata persists locally for up to seven days and ten entries, scoped by board name; restored files reopen without uploading, expired entries are removed with feedback. All 134 controller tests and full gate passed. **[~] Phone demo reload and reopen (Claude).**
 - [ ] **D124** — Security pins: Go 1.27.5, Node 26.15.0, pnpm 12.29.0, Rust 1.100.1 in go.mod, package.json, CI and the package build (user: head of the queue).
-- [C] **D136** — (Claude) Lab fixes: `handle.screen-show` in the shell's `LAB_TARGETS`, the lab state document's `rev` follows its patches, the shell `hello` frame reports the screen size.
+- [x] **D136** — (Claude) Lab fixes: `handle.screen-show` in the shell's `LAB_TARGETS` with a test that keeps the three target lists equal, the lab state document's `rev` follows its envelopes, the shell `hello` frame reports the screen as `WxH@dpr`. Red/green tests and full gate passed. **[~] `press handle.screen-show` and `info` → `screen` on the classroom board after the release (Claude, lab).**
 - [C] **D115v** — (Claude) Phone look of D115 and D116: Karart/Dondur as a notebook row, the screen state as a note on the preview, "Son gönderilenler" with day labels, paper-coloured manifest.
 - [ ] **D126** — Blank screen covers the taskbar and opens on a tap; frozen board shows only "Ekranı aç" (user decision 2026-12-14).
 - [ ] **D125** — Field events are buffered and written once a second, never under a request lock.
@@ -389,6 +389,11 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-12-14 — [C] D136 (Claude)
+- RED: the server test without a `/rev` patch read doc rev 90 against header 91 (the board engine raises rev after diffing, so its patches never carry `/rev`); the new sahne test found 12 shell targets against 13 on the server; `helloFrame` had no screen. GREEN: the server writes the envelope's rev into the document after each patch; `LAB_TARGETS` gained `handle.screen-show`; `helloFrame(screen)` sends device pixels and scale (`1920x1080@1`), nothing when the values are unusable; the daemon already stored `screen`.
+- The new `lab.test.ts` case reads `labTargets` in `lab_api.go` and `targets` in `LabApp.tsx` and requires all three lists to be equal, so rule J can no longer miss a list. Full gate `Hepsi geçti.` (EXIT:0).
+- Self-review (four lenses): no behaviour change for phones; the lab document is the only reader of the rev; the screen string is built from numbers only.
 
 ### 2026-12-14 — Audit 2026-12-14-02 (deep audit, Claude)
 - Scope: every subsystem read line by line (server, board daemon, protocol, core, scenes, theme, Sahne, Kumanda and the lab page, tp-lab, packaging, CI); libraries measured against their registries; phone demo at 320/390 px; the classroom board through the lab. Health check 11 OK, 13 WARN, 0 FAIL; CI green.

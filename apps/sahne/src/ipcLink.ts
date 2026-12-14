@@ -57,7 +57,16 @@ const isInt = (v: unknown, min: number, max = Number.MAX_SAFE_INTEGER): v is num
   Number.isSafeInteger(v) && (v as number) >= min && (v as number) <= max
 const onlyKeys = (o: Obj, keys: string[]) => Object.keys(o).every((k) => keys.includes(k))
 
-export function helloFrame(): string {
+type ScreenSize = Pick<Screen, 'width' | 'height'> & { devicePixelRatio: number }
+
+/** The lab's `info` shows the board's screen in device pixels and its scale, e.g. "1920x1080@1". */
+export function helloFrame(screen?: ScreenSize): string {
+  const dpr = screen?.devicePixelRatio ?? 0
+  const width = Math.round((screen?.width ?? 0) * dpr)
+  const height = Math.round((screen?.height ?? 0) * dpr)
+  if (width > 0 && height > 0 && dpr > 0 && dpr <= 8) {
+    return JSON.stringify({ t: 'hello', shellVersion: SHELL_VERSION, screen: `${width}x${height}@${Math.round(dpr * 100) / 100}` })
+  }
   return JSON.stringify({ t: 'hello', shellVersion: SHELL_VERSION })
 }
 

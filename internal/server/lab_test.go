@@ -304,6 +304,31 @@ func TestLabStateFollowsPatches(t *testing.T) {
 	}
 }
 
+// The board engine raises rev after diffing, so its patches never carry /rev;
+// the lab document must still report the envelope's revision (classroom board,
+// audit 2026-12-14-02: the document stayed at rev 90 while X-TP-Rev moved on).
+func TestLabStateRevFollowsEnvelopeWithoutRevPatch(t *testing.T) {
+	s, _, board, _ := labFixture(t)
+	rev := int64(90)
+	s.labObserve(board, protocol.Envelope{
+		V: 1, Kind: protocol.KindState, Rev: &rev,
+		Snapshot: json.RawMessage(`{"rev":90,"scene":{"kind":"idle"}}`),
+	}, nil)
+	rev = 91
+	s.labObserve(board, protocol.Envelope{
+		V: 1, Kind: protocol.KindState, Rev: &rev,
+		Patch: []protocol.PatchOp{{Op: "replace", Path: "/scene/kind", Value: json.RawMessage(`"attention"`)}},
+	}, nil)
+	w := labCall(t, s, "GET", "/v1/lab/boards/"+board+"/state", testLabToken, nil)
+	var got map[string]any
+	if w.Code != http.StatusOK || json.Unmarshal(w.Body.Bytes(), &got) != nil {
+		t.Fatalf("lab state = %d %s", w.Code, w.Body.String())
+	}
+	if w.Header().Get("X-TP-Rev") != "91" || got["rev"] != float64(91) {
+		t.Fatalf("lab state rev = header %q doc %#v", w.Header().Get("X-TP-Rev"), got["rev"])
+	}
+}
+
 func TestLabStateGapRequestsSyncOnce(t *testing.T) {
 	s, _, board, clock := labFixture(t)
 	rev := int64(5)
