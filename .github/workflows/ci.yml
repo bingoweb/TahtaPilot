@@ -139,7 +139,10 @@ jobs:
           key: cargo-target-ubuntu-24.04-rust-${{ env.RUST_TOOLCHAIN }}-${{ hashFiles('apps/sahne/src-tauri/Cargo.lock') }}
           restore-keys: cargo-target-ubuntu-24.04-rust-${{ env.RUST_TOOLCHAIN }}-
 
+      # A manual run has no pushed range, so the scan would cover the whole
+      # repository and stop on old findings; it checks pushed lines only.
       - name: Modern constructs on changed lines
+        if: github.event_name == 'push'
         uses: bingoweb/modern-tara@ce38f35a584da790d23ce709e82c3de96d8814f2 # v0.10.0
 
       - name: Full gate (scripts/check.mjs)
