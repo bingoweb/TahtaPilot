@@ -46,8 +46,11 @@ func main() {
 	go app.RunLeaseSweeper(ctx)
 	go app.RunSpoolSweeper(ctx)
 	go app.RunLabRetention(ctx)
+	// The field writer outlives the signal: it stops only after Shutdown has
+	// drained the handlers, so their last events reach the database.
+	writerCtx, stopWriter := context.WithCancel(context.Background())
 	var wg sync.WaitGroup
-	wg.Go(func() { app.RunFieldWriter(ctx) })
+	wg.Go(func() { app.RunFieldWriter(writerCtx) })
 
 	go func() {
 		log.Info("tahtapilot-server listening", "addr", cfg.Listen, "version", version.Version, "codename", version.Codename(version.Version))
@@ -61,5 +64,6 @@ func main() {
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	_ = srv.Shutdown(shutdownCtx)
+	stopWriter()
 	wg.Wait()
 }

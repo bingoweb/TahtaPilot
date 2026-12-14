@@ -54,7 +54,11 @@ func (s *Server) insertFieldEvents(ctx context.Context, events []fieldEvent) err
 	return tx.Commit()
 }
 
+// flushField writes the buffered events. The caller's cancellation never applies:
+// the buffer is already taken, so an abandoned lab request must not drop it.
 func (s *Server) flushField(ctx context.Context) {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+	defer cancel()
 	s.fieldFlushMu.Lock()
 	defer s.fieldFlushMu.Unlock()
 
@@ -77,7 +81,7 @@ func (s *Server) flushField(ctx context.Context) {
 	}
 	if err != nil && (s.fieldWarnedAt.IsZero() || now.Sub(s.fieldWarnedAt) >= time.Minute) {
 		s.fieldWarnedAt = now
-		s.log.Warn("field record failed")
+		s.log.Warn("field record failed", "n", len(events), "err", err)
 	}
 }
 
@@ -85,18 +89,13 @@ func (s *Server) flushField(ctx context.Context) {
 func (s *Server) RunFieldWriter(ctx context.Context) {
 	ticker := time.NewTicker(time.Second)
 	defer ticker.Stop()
-	flush := func() {
-		flushCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-		defer cancel()
-		s.flushField(flushCtx)
-	}
 	for {
 		select {
 		case <-ctx.Done():
-			flush()
+			s.flushField(ctx)
 			return
 		case <-ticker.C:
-			flush()
+			s.flushField(ctx)
 		}
 	}
 }

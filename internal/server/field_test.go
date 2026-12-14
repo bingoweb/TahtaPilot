@@ -216,6 +216,18 @@ func TestFieldLabFlushesPendingEvents(t *testing.T) {
 	}
 }
 
+func TestFieldFlushSurvivesCancelledCaller(t *testing.T) {
+	s, _, board, _ := labFixture(t)
+	s.recordField(board, "ack", 25, "timer.start")
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	s.flushField(ctx)
+	var count int
+	if err := s.db.QueryRowContext(t.Context(), "SELECT count(*) FROM field_events WHERE board_id = ?", board).Scan(&count); err != nil || count != 1 {
+		t.Fatalf("events after a cancelled caller's flush = %d, err = %v", count, err)
+	}
+}
+
 func TestFieldWriterFlushesOnTickAndCancellation(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		s, _, board, _ := labFixture(t)
@@ -229,8 +241,12 @@ func TestFieldWriterFlushesOnTickAndCancellation(t *testing.T) {
 		}()
 		synctest.Wait()
 		s.recordField(board, "ack", 25, "timer.start")
-		synctest.Sleep(time.Second)
 		var count, value int
+		synctest.Sleep(999 * time.Millisecond)
+		if err := s.db.QueryRowContext(t.Context(), "SELECT count(*) FROM field_events WHERE board_id = ?", board).Scan(&count); err != nil || count != 0 {
+			t.Fatalf("events before the first tick = %d, err = %v", count, err)
+		}
+		synctest.Sleep(time.Millisecond)
 		if err := s.db.QueryRowContext(t.Context(), "SELECT count(*), max(value) FROM field_events WHERE board_id = ?", board).Scan(&count, &value); err != nil || count != 1 || value != 25 {
 			t.Fatalf("events after tick = %d, max = %d, err = %v", count, value, err)
 		}

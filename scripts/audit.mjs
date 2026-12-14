@@ -108,6 +108,8 @@ for (const { file, text } of added) {
     if (rule.includes('dış URL') && !/^(apps\/sahne|packages\/(scenes|assets|core|protocol))\//.test(file)) continue
     if (rule.includes('any yasak') && !/\.(ts|tsx)$/.test(file)) continue
     if (rule.startsWith('§6.5') && file === 'apps/sahne/src-tauri/src/link.rs' && /std::process::Command::new\("xdg-open"\)/.test(text) && !/shell\.open\(|open::that|UseShellExecute/.test(text)) continue
+    // P-41: the read-only probe may name xdg-open in its tool list; any call form still reports.
+    if (rule.startsWith('§6.5') && file === 'apps/sahne/src-tauri/src/probe.rs' && !/Command::new\(\s*"xdg-open"|run\(\s*"xdg-open"|shell\.open\(|open::that|UseShellExecute/.test(text)) continue
     F(sev, rule, `${file}: \`${text.trim().slice(0, 140)}\``)
   }
 }

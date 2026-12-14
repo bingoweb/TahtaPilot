@@ -78,6 +78,7 @@
 - [x] **D114** — Linux-only info health reports daemon and shell RSS, oldest shell uptime, vault size/count and open FDs; missing values omitted. Windows info test, Linux vet, full gate and GitHub CI 49309950450 passed (including Linux fixture test). **[~] Classroom health readings (Claude).**
 - [x] **D115** — Screen blank/freeze/show, optional overlay schema and strict snapshot parsing, frozen scene and live phone preview, automatic clearing on control end, handle and lab targets. Targeted tests, full gate and GitHub CI 49316950588 passed. **[~] Classroom and visual verification (Claude).**
 - [x] **D116** — Recent file metadata persists locally for up to seven days and ten entries, scoped by board name; restored files reopen without uploading, expired entries are removed with feedback. All 134 controller tests and full gate passed. **[~] Phone demo reload and reopen (Claude).**
+- [x] **D137** — DONE by Claude (audit 2026-12-14-03): field events recorded while the server drains on shutdown, or flushed by an abandoned lab request, are no longer lost.
 - [ ] **D124** — (P-40 decided 2026-12-14: the loong64 package is allowed.) Security pins: Go 1.27.5, Node 26.15.0, pnpm 12.29.0, Rust 1.100.1 in go.mod, package.json, CI and the package build (user: head of the queue).
 - [ ] **5.1** — (P-41 decided 2026-12-14: guard narrowed by Claude; implement unchanged.) Measure the classroom board's desktop through the lab (`tp-lab probe`): default programs, notifications, D-Bus, power rights, audio, window manager, XTEST (ADR 0019, Faz 5; the user approved starting Faz 5 on 2026-12-14, so this card is not stopped by a phase gate).
 - [x] **D136** — (Claude) Lab fixes: `handle.screen-show` in the shell's `LAB_TARGETS` with a test that keeps the three target lists equal, the lab state document's `rev` follows its envelopes, the shell `hello` frame reports the screen as `WxH@dpr`. Red/green tests and full gate passed. **[~] `press handle.screen-show` and `info` → `screen` on the classroom board after the release (Claude, lab).**
@@ -271,10 +272,11 @@
 ## Günlük
 
 ### 2026-12-14 — Audit 2026-12-14-03 (Claude)
-- Range audit/2026-12-14-02..9525eb7: D125 accepted (lock order, connection-holding test, synctest, wg.Go and the shutdown wait match the card); CI green on every push; modern-tara 0 findings.
+- Range audit/2026-12-14-02..9525eb7: D125 accepted (lock order, connection-holding test, synctest and wg.Go match the card); hakem found that the writer took the signal context, so its last flush ran before `Shutdown` drained the handlers (a gap in the card's own design): fixed by Claude in D137; CI green on every push; modern-tara 0 findings.
 - P-40 decided: the new optional `@pnpm/exe.linux-loong64` package is allowed (npm registry: 12.21.0 has 15 platforms, 12.29.0 has 16). D124 is open again.
 - P-41 decided: Claude narrowed `scripts/guards.mjs` so `probe.rs` may name `xdg-open` but never run it; AGENTS.md §6.5 records the exception and its Faz 5 end (full gate `Hepsi geçti.`). 5.1 is open again.
-- Documents compacted (audit-detail §3b): 122 finished queue lines, 288 old Log entries, 98 finished ROADMAP cards and 11 decided proposals removed; `git show audit/2026-12-14-03^:docs/STATUS.md` shows the earlier text.
+- Documents compacted (audit-detail §3b): 122 finished queue lines, 288 old Log entries, 98 finished ROADMAP cards and 11 decided proposals removed; `git show 9525eb7:docs/STATUS.md` (and the same for ROADMAP and PROPOSALS) shows the earlier text.
+- D137 (Claude): the field writer stops only after `Shutdown`; `flushField` ignores the caller's cancellation (5 s timeout of its own), so an abandoned lab request no longer drops the taken buffer; the failure warning carries `n` and `err`; `scripts/audit.mjs` mirrors the P-41 exception. Red first: `TestFieldFlushSurvivesCancelledCaller`; the writer test now also checks that nothing is written before the first tick.
 
 ### 2026-12-14 — D125
 - Baseline fast gate passed; P-41 CI run 49356757751 passed in 5 min 21 sec.
