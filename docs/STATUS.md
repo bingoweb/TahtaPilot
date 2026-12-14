@@ -82,7 +82,7 @@
 - [x] **D138** — DONE by Claude (audit 2026-12-14-04): a phone that ends control while the board is offline now queues `system.controller {name:null}`, so the returning board drops the old badge, its in-use flag and a dark or frozen screen. Red/green `TestControllerIntentWhileBoardOffline`, server race passed.
 - [x] **D139** — DONE by Claude (audit 2026-12-14-04): lab token failures are read and counted in one critical section (parallel wrong tokens can no longer slip past the 10-per-minute limit), expired windows are dropped and at most 4096 failing clients are kept (fail closed). Red/green `TestLabFailuresCountedAndPruned`, server race passed.
 - [x] **D124** — Go 1.27.5, Node 26.15.0, pnpm 12.29.0, Rust 1.100.1 security pins; Go archive SHA-256 check and pinned release image; only P-40-approved pnpm lock changes. Frozen install, unchanged Go dependency resolution, version checks, modern scan and full gate passed.
-- [?] **5.1** — Claude bekleniyor: P-42. (P-41 decided 2026-12-14: guard narrowed by Claude; implement unchanged.) Measure the classroom board's desktop through the lab (`tp-lab probe`): default programs, notifications, D-Bus, power rights, audio, window manager, XTEST (ADR 0019, Faz 5; the user approved starting Faz 5 on 2026-12-14, so this card is not stopped by a phase gate).
+- [ ] **5.1** — (P-42 decided 2026-12-14: run the gate and the modern scan with the cached Go 1.27.5 first in `PATH`, see the decision.) (P-41 decided 2026-12-14: guard narrowed by Claude; implement unchanged.) Measure the classroom board's desktop through the lab (`tp-lab probe`): default programs, notifications, D-Bus, power rights, audio, window manager, XTEST (ADR 0019, Faz 5; the user approved starting Faz 5 on 2026-12-14, so this card is not stopped by a phase gate).
 - [x] **D136** — (Claude) Lab fixes: `handle.screen-show` in the shell's `LAB_TARGETS` with a test that keeps the three target lists equal, the lab state document's `rev` follows its envelopes, the shell `hello` frame reports the screen as `WxH@dpr`. Red/green tests and full gate passed. **[~] `press handle.screen-show` and `info` → `screen` on the classroom board after the release (Claude, lab).**
 - [x] **D115v** — (Claude) Phone look of D115 and D116: Karart/Dondur as a notebook row (the active one inked, reading "Ekranı aç"), the screen state as a yellow note on the preview (blank also darkens it), "Son gönderilenler" with "Bugün / Dün / 8 Ara" before the time, paper-coloured manifest and `theme-color`. Red/green tests, phone demo at 320/390 px and full gate passed. **[~] Real phone (Claude).**
 - [–] **D126** — Blank screen covers the taskbar and opens on a tap; frozen board shows only "Ekranı aç" (user decision 2026-12-14). **Dropped by the user's decision of 2026-12-14 (ADR 0019: files open in Pardus programs, TahtaPilot draws no board screen, classroom tools leave the product); do not implement.**
@@ -272,6 +272,13 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-12-14 — Audit 2026-12-14-04 (Claude, "radikal denetim")
+- Range audit/2026-12-14-03..1fe867d: D124 accepted (Go 1.27.5 linux-amd64 SHA-256 and the `node:26.15.0-bookworm-slim` digest match go.dev and Docker Hub; lock diff only the P-40 package; no old version left). P-42 was a correct stop. CI 49375460339 and 49382585261 green; release 0.235 note fine (§6.20).
+- Whole-code pass: Go race tests all green; `pnpm audit --prod` and OSV (Go stdlib 1.27.5, coder/websocket 1.8.15, modernc sqlite 1.60.1) report no known vulnerability; Dependabot has no open alert.
+- D138 (Claude): offline `lease.end` left the board with the old badge, in-use flag and a dark/frozen screen (contradicted D115 "never left dark without a phone"); now queues `system.controller {name:null}`. PROTOCOL.md §7 updated.
+- D139 (Claude): lab token limiter lost counts under parallel failures and never dropped old client windows; fixed with one critical section, pruning and a 4096-client cap.
+- P-42 decided (option 2, cached Go 1.27.5 first in PATH; checked on the host). 5.1 open again.
 
 ### 2026-12-14 — D124 (P-40 decided)
 - Baseline fast gate passed; D125 CI 49361811511 passed in 9 min 57 sec, audit commit d99e282 CI 49371140772 passed in 10 min 33 sec.

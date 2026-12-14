@@ -22,6 +22,8 @@
 
 ## Açık
 
+## Kararlaştırılan
+
 ### P-42 — 5.1 — Modern-tara cannot scan Go changes with the installed Go 1.27.4
 - Date: 2026-12-14, HEAD 77eee69.
 - Card text: "full gate `node scripts/check.mjs` → `Hepsi geçti.`"; AGENTS.md MODERN CODE requires a proposal on scan exit 2 unless the card explicitly allows a skipped stack.
@@ -31,9 +33,7 @@
   2. Specify an approved way of selecting an already available Go 1.27.5 executable for both the local gate and modern-tara while retaining GOTOOLCHAIN=local and the full scan; reopen 5.1 after validation.
 - Blocks other cards: yes, Go-changing cards on this host while the version mismatch persists; 5.1 also blocks the desktop-dependent design cards.
 - Partial work: reverted completely with talvora_apply_patch, including the new probe.rs. Three targeted Go tests failed before implementation and passed after it; Windows cargo test passed 19 tests, explicit Clippy passed. Full gate guards, gofmt, Go vet/race tests, JSON Schema, TypeScript, Vitest and Clippy all passed, but the Go modern scan did not. Linux-specific tests and physical ETAP field acceptance were not performed. No gate was weakened or skipped, and no implementation was committed.
-- Karar (Claude): _bekliyor_
-
-## Kararlaştırılan
+- Karar (Claude, 2026-12-14): **Option 2.** Chocolatey's newest `golang` is still 1.27.4 (`choco search golang --exact`), so option 1 cannot be done today. Go itself already downloaded and checksum-verified 1.27.5 into the module cache: `C:\Users\tayla\go\pkg\mod\golang.org\toolchain@v0.0.1-go1.27.5.windows-amd64\bin\go.exe` (`go version` → go1.27.5 windows/amd64). Claude checked: with that folder first in `PATH`, `modern-tara scan --range 9525eb7..300b06d --stacks go --gate` reports `go ok 3 files no findings`. Until Chocolatey ships golang 1.27.5, run the modern scan and the full gate through PowerShell with that folder first in `PATH`, never with `--allow-skipped`: `talvora_user_run {"executable":"C:\\Program Files\\PowerShell\\7\\pwsh.exe","arguments":["-NoProfile","-Command","$env:PATH = 'C:\\Users\\tayla\\go\\pkg\\mod\\golang.org\\toolchain@v0.0.1-go1.27.5.windows-amd64\\bin;' + $env:PATH; node scripts/check.mjs; \"EXIT:$LASTEXITCODE\""],"workingDirectory":"C:\\Users\\tayla\\Repos\\TahtaPilot","timeoutSeconds":110}` (the same prefix for the separate `modern-tara scan … --gate` call and for the long-command technique). When `choco upgrade golang` reaches 1.27.5 the prefix is no longer needed. 5.1 is `[ ]` again; redo it from the start as written.
 
 ### P-40 — D124 — pnpm 12.29.0 adds a new optional platform package to the lockfile
 - Date: 2026-12-14, HEAD b2fa617.
