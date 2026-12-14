@@ -15,6 +15,7 @@ go run ./cmd/tp-lab boards
 go run ./cmd/tp-lab --board 12345678 info
 go run ./cmd/tp-lab --board 12345678 logs --lines 200
 go run ./cmd/tp-lab --board 12345678 journal --lines 200
+go run ./cmd/tp-lab --board 12345678 field --hours 24
 go run ./cmd/tp-lab --board 12345678 state
 go run ./cmd/tp-lab --board 12345678 selftest
 go run ./cmd/tp-lab --board 12345678 reload
@@ -27,6 +28,8 @@ go run ./cmd/tp-lab --board 12345678 run tools/lab/scenarios/smoke.json
 ```
 
 `journal`, tahta servisinin ve güncelleyicilerin bu açılıştaki sistem günlüğünü getirir; servis yeniden başlasa da önceki çalışmanın satırları buradadır.
+
+`field`, sunucunun son saatlerde ölçtüğü onay sürelerini, kopmaları ve öz sınamaları özetler; Kapı 1 ölçümleri buradan okunur.
 
 `shot` tam ekran JPEG'ini, `live` en fazla 10 dakika boyunca her 3 saniyede gelen farklı kareleri kaydeder. `live --seconds 0` canlı izlemeyi durdurur. Ekran görüntüleri diske **yalnızca geliştiricinin belirlediği çıktı klasöründe** yazılır. Başarısız bir komut kendiliğinden ikinci kez gönderilmez.
 

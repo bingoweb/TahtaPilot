@@ -138,6 +138,7 @@ func (h *controllerHub) Publish(board string, envs []json.RawMessage) {
 				target = item.conn
 				h.server.log.Info("field ack", "board", board[:8], "type", item.kind,
 					"ms", h.server.now().Sub(item.sentAt).Milliseconds(), "ok", *env.OK)
+				h.server.recordField(board, "ack", h.server.now().Sub(item.sentAt).Milliseconds(), item.kind)
 				delete(h.pending[board], env.ID)
 			}
 		case protocol.KindState:

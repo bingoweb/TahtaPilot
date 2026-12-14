@@ -28,12 +28,17 @@ func TestMigrationsOrderedAndIdempotent(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	field, err := fs.ReadFile(migrations, "migrations/0005_field.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
 	source := fstest.MapFS{
 		"migrations/0001_init.sql":      {Data: initial},
 		"migrations/0002_queue_seq.sql": {Data: queueSeq},
 		"migrations/0003_reports.sql":   {Data: reports},
 		"migrations/0004_lab.sql":       {Data: lab},
-		"migrations/0005_marker.sql":    {Data: []byte("CREATE TABLE marker (name TEXT); INSERT INTO marker SELECT name FROM boards;")},
+		"migrations/0005_field.sql":     {Data: field},
+		"migrations/0006_marker.sql":    {Data: []byte("CREATE TABLE marker (name TEXT); INSERT INTO marker SELECT name FROM boards;")},
 	}
 	for range 2 {
 		if err := migrate(context.Background(), db, source); err != nil {
@@ -50,12 +55,12 @@ func TestMigrationsOrderedAndIdempotent(t *testing.T) {
 	if err := db.QueryRow("PRAGMA user_version").Scan(&version); err != nil {
 		t.Fatal(err)
 	}
-	if version != 5 {
-		t.Fatalf("version=%d; want 5", version)
+	if version != 6 {
+		t.Fatalf("version=%d; want 6", version)
 	}
 
-	source["migrations/0006_broken.sql"] = &fstest.MapFile{Data: []byte("UPDATE boards SET name = 'Changed'; CREATE TABLE partial (id TEXT); INVALID SQL;")}
-	if err := migrate(context.Background(), db, source); err == nil || !strings.Contains(err.Error(), "0006_broken.sql") {
+	source["migrations/0007_broken.sql"] = &fstest.MapFile{Data: []byte("UPDATE boards SET name = 'Changed'; CREATE TABLE partial (id TEXT); INVALID SQL;")}
+	if err := migrate(context.Background(), db, source); err == nil || !strings.Contains(err.Error(), "0007_broken.sql") {
 		t.Fatalf("broken migration error=%v", err)
 	}
 	var name string
@@ -74,7 +79,7 @@ func TestMigrationsOrderedAndIdempotent(t *testing.T) {
 	if err := db.QueryRow("PRAGMA user_version").Scan(&version); err != nil {
 		t.Fatal(err)
 	}
-	if version != 5 {
+	if version != 6 {
 		t.Fatalf("failed migration advanced version to %d", version)
 	}
 }

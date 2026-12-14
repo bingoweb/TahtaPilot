@@ -198,3 +198,32 @@ func TestNoOnlineBoardExit3(t *testing.T) {
 		t.Fatalf("code=%d err=%v", code, err)
 	}
 }
+
+func TestFieldPrintsSummary(t *testing.T) {
+	body := `{"board":"` + testBoardA + `","from":0,"to":1760000000000,"acks":{"count":20,"p50":100,"p95":190,"max":200,"byType":{}},"boardGaps":{"count":1,"longestS":42,"last":[{"at":1760000000000,"s":42}]},"phoneReady":{"count":20,"p50":200,"p95":380,"max":400},"phoneGaps":{"count":0,"p95":0,"max":0},"selftests":[{"at":1760000000000,"ok":false,"failed":["office","media"]}]}`
+	server := labServer(t, func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/v1/lab/boards":
+			labBoardList(w, testBoardA)
+		case "/v1/lab/boards/" + testBoardA + "/field":
+			if r.URL.Query().Get("hours") != "48" {
+				t.Errorf("hours = %q", r.URL.Query().Get("hours"))
+			}
+			_, _ = w.Write([]byte(body))
+		default:
+			http.NotFound(w, r)
+		}
+	})
+	defer server.Close()
+	var out bytes.Buffer
+	code, err := execute(t.Context(), []string{"field", "--hours", "48"}, &out, testConfig(t, server))
+	want := "Onay: 20 adet, p50 100 ms, p95 190 ms, en çok 200 ms\nKopma: 1 kez, en uzun 42 sn\nTelefon hazır: p95 380 ms\nÖz sınama: 1 kez, son: kaldı (office,media)\n" + localTime(time.UnixMilli(1760000000000)).Format("2006-01-02 15:04") + " TRT  42 sn\n"
+	if code != 0 || err != nil || out.String() != want {
+		t.Fatalf("field output = %q, code=%d err=%v", out.String(), code, err)
+	}
+	out.Reset()
+	code, err = execute(t.Context(), []string{"field", "--hours", "48", "--json"}, &out, testConfig(t, server))
+	if code != 0 || err != nil || strings.TrimSpace(out.String()) != body {
+		t.Fatalf("field JSON = %q, code=%d err=%v", out.String(), code, err)
+	}
+}

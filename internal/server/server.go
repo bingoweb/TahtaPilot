@@ -54,6 +54,9 @@ type Server struct {
 	controllers      *controllerHub
 	spool            *materialSpool
 	fieldMu          sync.Mutex
+	fieldRecordMu    sync.Mutex
+	fieldPrunedAt    time.Time
+	fieldWarnedAt    time.Time
 	boardSeen        map[string]time.Time
 	polls            map[string]int
 	labWaiters       labWaiterHub
@@ -135,6 +138,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /v1/lab/shots/{id}", s.labRoute("shot", s.handleLabShotGet))
 	mux.HandleFunc("GET /v1/lab/boards/{board}/live", s.labRoute("live", s.handleLabLive))
 	mux.HandleFunc("GET /v1/lab/boards/{board}/state", s.labRoute("state", s.handleLabState))
+	mux.HandleFunc("GET /v1/lab/boards/{board}/field", s.labRoute("field", s.handleLabField))
 	mux.HandleFunc("POST /v1/lab/boards/{board}/material", s.labRoute("material", s.handleLabMaterial))
 
 	// Faz 1: phone API.

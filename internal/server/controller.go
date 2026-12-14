@@ -345,9 +345,11 @@ func (s *Server) handleControllerWS(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.log.Info("field phone ready", "board", board[:8], "ms", s.now().Sub(acceptedAt).Milliseconds())
+	s.recordField(board, "phone_ready", s.now().Sub(acceptedAt).Milliseconds(), "")
 	s.controllers.mu.Lock()
 	if previous, ok := s.controllers.gone[deviceID]; ok && s.now().Sub(previous) < time.Hour {
 		s.log.Info("field phone gap", "board", board[:8], "ms", s.now().Sub(previous).Milliseconds())
+		s.recordField(board, "phone_gap", s.now().Sub(previous).Milliseconds(), "")
 		delete(s.controllers.gone, deviceID)
 	}
 	s.controllers.mu.Unlock()

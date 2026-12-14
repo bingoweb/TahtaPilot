@@ -192,8 +192,8 @@
 - [x] **T1** — (Claude) Timer colon no longer runs into the zero: digit cell 0.72em (widest figure "0" is 0.682em of ink at weight 800), colon without negative margin (field 2026-12-14); CI pins modern-tara v0.10.0 in the same commit. **[~] Board check after the next release (Claude, lab).**
 - [x] **D109** — Safe failure reasons, bounded fixed Linux journal command, per-board open poll counts and CLI deadline message; all targeted tests, Linux vet, modern scan, full gate and GitHub CI 49286697851 passed. **[~] Classroom board diagnostics (Claude).**
 - [x] **D110** — Lab press and reload listeners ignore events for the other window; content scenario waits for video media and starts playback before its shot. Seven new tests passed, TypeScript, full gate and GitHub CI 49289637826 passed. **[~] Classroom board scenarios (Claude).**
-- [x] **D111** — Daemon status write failures retry after 100 ms with one warning per failure run. Red-to-green retry test, 20 Windows race-test repetitions, Linux vet and full gate passed.
-- [ ] **D112** — The lab reads the server's field measurements (`tp-lab field`): acks, breaks, phone ready times, self-tests for 7 days, no SSH.
+- [x] **D111** — Daemon status write failures retry after 100 ms with one warning per failure run. Red-to-green retry test, 20 Windows race-test repetitions, Linux vet, full gate and GitHub CI 49292918955 passed.
+- [x] **D112** — Seven-day SQLite field measurements and token-protected 1–168-hour summaries; nearest-rank statistics, CLI Turkish block and raw JSON. Targeted tests, migrations, Linux vet and full gate passed. **[~] Classroom field summary (Claude).**
 - [ ] **D113** — Lab scenarios repeat, time and judge (`repeat`, `maxMs`, unique and padded files); `kapi2.json` measures Kapı 2 item 1 from home.
 - [ ] **D114** — The always-on board reports its health in `info` (memory of daemon and shell, shell uptime, vault size, open files).
 - [ ] **D115** — Blank or freeze the board from the phone (`screen.*`); sets the shared overlay rules A–J that D116–D122 follow.
@@ -222,6 +222,8 @@
 - ⛔ **Kapı 1** — first school delivery (connection + content sending); the next phase does not start without the user's approval.
 
 ## Kullanıcı kuyruğu (ajan yapamaz; ajan hazırlar ve hatırlatır)
+
+- [~] **D112 classroom field summary** — Claude verifies `tp-lab field` against the classroom board after the server update; no production server or physical board was accessed by the agent. The new table collects events from deployment onward.
 
 - [~] **D110 classroom scenarios** — Claude runs `handle.json` and the corrected `content.json` on the classroom ETAP 23 board after release; actual window dispatch and the playing video shot with its progress line remain field checks.
 
@@ -371,6 +373,15 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-12-14 — D112
+- D111 GitHub CI 49292918955 concluded green (9 min 32 s), including signed release and public release page. D112 baseline fast gate and CI passed.
+- RED: server tests could not compile without recordField; CLI test failed with "unknown command: field". GREEN: server field tests, store migration tests and CLI summary/raw JSON tests passed.
+- New schema 0005 records the five specified kinds, without altering existing log lines or persisting intent args, device names or IPs. Lab token is required; invalid hours produce bad_hours. Twenty known samples verify nearest-rank p50/p95, type breakdowns, board/window isolation, newest 50 gaps and 20 self-tests. Eight-day-old data is pruned; failed inserts are warned at most once per minute.
+- Necessary supporting changes under EXECUTION MANDATE 1: store/store_test.go now expects schema 5 and field_events columns; store/migrate_test.go includes the real 0005 migration and moves synthetic marker/broken migrations to 0006/0007. All original assertions retained.
+- Empty self-test history prints only "Öz sınama: 0 kez", without inventing a latest result; failed names are split from the specified comma-separated storage into a JSON array.
+- Official SQLite and Go database/sql references checked; no dependency change. Linux/amd64 CGO-disabled vet passed. Modern-tara 0.10.0 scanned 11 Go files with zero findings; all eight full-gate checks passed, including Go race, `Hepsi geçti.` (EXIT:0).
+- Self-review: no product UI, infrastructure or existing log-line changes; live field verification remains Claude's.
 
 ### 2026-12-14 — D111
 - D110 GitHub CI 49289637826 concluded green (10 min 3 s), including signed release and public release page. D111 baseline fast gate and CI passed.

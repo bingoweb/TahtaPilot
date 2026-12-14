@@ -86,6 +86,11 @@ func (s *Server) handleBoardReport(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	s.log.Info("field selftest", "board", board[:8], "version", result.Version, "failed", strings.Join(failed, ","))
+	var passed int64
+	if len(failed) == 0 {
+		passed = 1
+	}
+	s.recordField(board, "selftest", passed, strings.Join(failed, ","))
 	s.writeSigned(w, r, http.StatusNoContent, nil)
 	if s.cfg.GitHubStatusToken != "" {
 		var boardName string

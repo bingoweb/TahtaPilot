@@ -85,6 +85,7 @@ func (s *Server) withBoardAuthLimit(limit int64, next http.Handler) http.Handler
 		s.fieldMu.Lock()
 		if previous, ok := s.boardSeen[board]; ok && now.Sub(previous) > s.cfg.PollHold+15*time.Second {
 			s.log.Info("field board gap", "board", board[:8], "s", int64(now.Sub(previous)/time.Second))
+			s.recordField(board, "board_gap", int64(now.Sub(previous)/time.Second), "")
 		}
 		s.boardSeen[board] = now
 		s.fieldMu.Unlock()

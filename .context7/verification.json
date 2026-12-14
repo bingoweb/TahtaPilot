@@ -1,10 +1,12 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-12-14T13:02:05Z",
-  "scope": "D111: daemon status write retry timer and warning suppression",
+  "verifiedAtUtc": "2026-12-14T13:50:14Z",
+  "scope": "D112: SQLite field measurements, seven-day retention and laboratory summary",
   "libraries": [],
-  "noLookup": "D111: the card specifies no Context7 lookup; existing Go standard library time.Timer Reset and Stop are used. The official time package reference confirms modern synchronous timer channel semantics.",
+  "noLookup": "D112: the card specifies no Context7 lookup; no new dependency is used. Official SQLite CREATE TABLE and SELECT references confirm rowid and ordering; the Go database/sql reference confirms QueryContext and Rows handling.",
   "vendorSources": [
-    "https://pkg.go.dev/time#Timer.Reset"
+    "https://sqlite.org/lang_createtable.html",
+    "https://sqlite.org/lang_select.html",
+    "https://pkg.go.dev/database/sql#DB.QueryContext"
   ]
 }

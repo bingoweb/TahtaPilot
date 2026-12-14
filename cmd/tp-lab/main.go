@@ -458,6 +458,38 @@ func parseOptions(args []string, defaults map[string]string) ([]string, map[stri
 func printLine(out io.Writer, text string) { fmt.Fprintln(out, text) }
 func printJSON(out io.Writer, raw []byte)  { printLine(out, strings.TrimSpace(string(raw))) }
 
+type fieldResult struct {
+	Acks      struct{ Count, P50, P95, Max int64 }
+	BoardGaps struct {
+		Count, LongestS int64
+		Last            []struct{ At, S int64 }
+	}
+	PhoneReady struct{ P95 int64 }
+	Selftests  []struct {
+		OK     bool
+		Failed []string
+	}
+}
+
+func printField(out io.Writer, result fieldResult) {
+	printLine(out, fmt.Sprintf("Onay: %d adet, p50 %d ms, p95 %d ms, en çok %d ms", result.Acks.Count, result.Acks.P50, result.Acks.P95, result.Acks.Max))
+	printLine(out, fmt.Sprintf("Kopma: %d kez, en uzun %d sn", result.BoardGaps.Count, result.BoardGaps.LongestS))
+	printLine(out, fmt.Sprintf("Telefon hazır: p95 %d ms", result.PhoneReady.P95))
+	selftest := fmt.Sprintf("Öz sınama: %d kez", len(result.Selftests))
+	if len(result.Selftests) > 0 {
+		latest := result.Selftests[0]
+		if latest.OK {
+			selftest += ", son: geçti"
+		} else {
+			selftest += ", son: kaldı (" + strings.Join(latest.Failed, ",") + ")"
+		}
+	}
+	printLine(out, selftest)
+	for _, gap := range result.BoardGaps.Last[:min(len(result.BoardGaps.Last), 10)] {
+		printLine(out, fmt.Sprintf("%s TRT  %d sn", localTime(time.UnixMilli(gap.At)).Format("2006-01-02 15:04"), gap.S))
+	}
+}
+
 func printCommand(out io.Writer, result commandResult, raw []byte, asJSON bool) {
 	if asJSON {
 		printJSON(out, raw)
@@ -538,6 +570,26 @@ func execute(ctx context.Context, args []string, out io.Writer, cfg runtimeConfi
 		return failCode(err), err
 	}
 	switch verb {
+	case "field":
+		positionals, opts, err := parseOptions(rest, map[string]string{"--hours": "24"})
+		if err != nil {
+			return 1, err
+		}
+		hours, err := strconv.Atoi(opts["--hours"])
+		if err != nil || hours < 1 || hours > 168 || len(positionals) != 0 {
+			return 1, errors.New("invalid hours")
+		}
+		var result fieldResult
+		raw, err := client.jsonRequest(ctx, http.MethodGet, "/v1/lab/boards/"+board.Board+"/field?hours="+strconv.Itoa(hours), nil, &result)
+		if err != nil {
+			return 1, err
+		}
+		if asJSON {
+			printJSON(out, raw)
+		} else {
+			printField(out, result)
+		}
+		return 0, nil
 	case "state":
 		if len(rest) != 0 {
 			return 1, errors.New("state takes no arguments")
