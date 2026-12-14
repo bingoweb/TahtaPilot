@@ -54,7 +54,7 @@ describe('recent sent files', () => {
 
   it('shows the three newest', () => {
     const tree = strip({ items: [1, 2, 3, 4, 5].map(item), link: board(),
-      currentMaterialId: null, onReopen: vi.fn() })
+      currentMaterialId: null, onReopen: vi.fn(), onExpired: vi.fn() })
     expect(buttons(tree).map((button) => button.props['aria-label'])).toEqual([
       'lesson-5 dosyasını tahtada aç',
       'lesson-4 dosyasını tahtada aç',
@@ -70,7 +70,7 @@ describe('recent sent files', () => {
     })
     const onReopen = vi.fn()
     const current = item(1)
-    const tree = strip({ items: [current], link, currentMaterialId: null, onReopen })
+    const tree = strip({ items: [current], link, currentMaterialId: null, onReopen, onExpired: vi.fn() })
     ;(buttons(tree)[0]?.props.onClick as () => void)()
     await vi.waitFor(() => expect(onReopen).toHaveBeenCalledWith(current, 'X'.repeat(22)))
     expect(link.send).toHaveBeenCalledWith('content.open', {
@@ -81,10 +81,37 @@ describe('recent sent files', () => {
     })
   })
 
+  it('reopens restored metadata without uploading', async () => {
+    const link = board()
+    const current = { ...item(1), blob: null }
+    const onReopen = vi.fn()
+    const tree = strip({ items: [current], link, currentMaterialId: null, onReopen, onExpired: vi.fn() })
+    ;(buttons(tree)[0]?.props.onClick as () => void)()
+    await vi.waitFor(() => expect(onReopen).toHaveBeenCalledWith(current, current.materialId))
+    expect(link.send).toHaveBeenCalledWith('content.open', { materialId: current.materialId, media: current.media })
+    expect(link.requestUpload).not.toHaveBeenCalled()
+  })
+
+  it('removes an expired item and retains the message after the last item disappears', async () => {
+    const link = board()
+    vi.mocked(link.send).mockResolvedValueOnce({ v: 1, kind: 'ack', id: 'A'.repeat(22), ok: false, code: 'invalid_state' })
+    const current = { ...item(1), blob: null }
+    let items = [current]
+    const onExpired = vi.fn((expired: BagItem) => { items = items.filter((entry) => entry.materialId !== expired.materialId) })
+    const props = { link, currentMaterialId: null, onReopen: vi.fn(), onExpired }
+    ;(buttons(strip({ ...props, items }))[0]?.props.onClick as () => void)()
+    await vi.waitFor(() => expect(onExpired).toHaveBeenCalledWith(current))
+    const tree = strip({ ...props, items })
+    expect(buttons(tree)).toHaveLength(0)
+    expect(elements(tree).some((element) => element.props.role === 'alert' &&
+      element.props.children === 'Bu dosya tahtada artık yok. Telefondan yeniden seçip gönderin.')).toBe(true)
+    expect(link.requestUpload).not.toHaveBeenCalled()
+  })
+
   it('marks the open item current', () => {
     const items = [item(1), item(2)]
     const tree = strip({ items, link: board(), currentMaterialId: items[1]!.materialId,
-      onReopen: vi.fn() })
+      onReopen: vi.fn(), onExpired: vi.fn() })
     const actions = buttons(tree)
     expect(actions[0]?.props['aria-current']).toBe('true')
     expect(actions[0]?.props.disabled).toBe(true)

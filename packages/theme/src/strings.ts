@@ -115,6 +115,7 @@ export const strings = {
     confirm: 'Gönder',
     cancel: 'Vazgeç',
     failedType: 'Bu dosya türü tahtada açılamaz.',
+    expired: 'Bu dosya tahtada artık yok. Telefondan yeniden seçip gönderin.',
     failedNetwork: 'Gönderilemedi. İnterneti kontrol edip tekrar dene.',
     retrying: 'Bağlantı koptu, yeniden deneniyor…',
     retry: 'Tekrar dene',

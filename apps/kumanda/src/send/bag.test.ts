@@ -50,6 +50,16 @@ describe('in-memory lesson bag', () => {
     })
   })
 
+  it('reports expired without uploading when the restored item is missing', async () => {
+    const current = { ...item(1), blob: null }
+    const board = {
+      send: vi.fn(async () => ({ ok: false, code: 'invalid_state' })),
+      requestUpload: vi.fn(),
+    } as unknown as BoardLink
+    await expect(reopenFromBag(board, current, vi.fn())).rejects.toMatchObject({ code: 'expired' })
+    expect(board.requestUpload).not.toHaveBeenCalled()
+  })
+
   it('keeps sentAt when a reopened item gets a new material id', async () => {
     const first = item(1)
     const second = item(2)

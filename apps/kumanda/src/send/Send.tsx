@@ -547,10 +547,11 @@ const BAG_ICONS: Record<BagItem['media'], IconName> = {
   pdf: 'pdf', image: 'gorsel', video: 'video', audio: 'ses',
 }
 
-export function BagPanel({ items, link, onReopen }: {
+export function BagPanel({ items, link, onReopen, onExpired }: {
   items: readonly BagItem[]
   link: BoardLink
   onReopen: (item: BagItem, materialId: string) => void
+  onExpired: (item: BagItem) => void
 }) {
   const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -566,6 +567,7 @@ export function BagPanel({ items, link, onReopen }: {
     } catch (failure) {
       setError(failure instanceof UploadError ? sendErrorMessage(failure) :
         failure instanceof Error ? ackMessage(failure.message) : strings.send.failedNetwork)
+      if (failure instanceof UploadError && failure.code === 'expired') onExpired(item)
     } finally {
       setBusy(null)
     }
@@ -574,6 +576,7 @@ export function BagPanel({ items, link, onReopen }: {
     <div className="k-state-screen">
       <Illustration name="bos-canta" />
       <p>{strings.bag.empty}</p>
+      {error && <p className="k-error" role="alert">{error}</p>}
     </div>
   )
   return (

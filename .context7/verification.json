@@ -1,11 +1,11 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-12-14T14:55:19Z",
-  "scope": "D115: screen overlay state, snapshot validation and board/phone rendering",
+  "verifiedAtUtc": "2026-12-14T15:55:19Z",
+  "scope": "D116: local recent file metadata and reopen after reload",
   "libraries": [],
-  "noLookup": "D115: the card specifies no Context7 lookup; no new library. Official React renderToStaticMarkup and JSON Schema reference documentation checked.",
+  "noLookup": "D116: the card specifies no Context7 lookup; no new library. MDN localStorage and official React useEffect documentation checked.",
   "vendorSources": [
-    "https://react.dev/reference/react-dom/server/renderToStaticMarkup",
-    "https://json-schema.org/understanding-json-schema/structuring"
+    "https://developer.mozilla.org/en-US/docs/Web/API/Window/localStorage",
+    "https://react.dev/reference/react/useEffect"
   ]
 }

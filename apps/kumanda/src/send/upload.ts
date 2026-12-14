@@ -2,7 +2,7 @@ import type { BoardLink } from '../link/BoardLink.ts'
 import type { PreparedFile } from './prepare.ts'
 
 export type UploadResult = { kind: 'uploaded' | 'dedup'; materialId: string }
-export type UploadFailure = 'failedType' | 'failedNetwork' | 'serverFull'
+export type UploadFailure = 'failedType' | 'failedNetwork' | 'serverFull' | 'expired'
 
 export class UploadError extends Error {
   constructor(readonly code: UploadFailure) { super(code) }

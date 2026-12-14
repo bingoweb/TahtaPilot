@@ -7,6 +7,7 @@ import { strings, type ThemePack } from '@tahtapilot/theme'
 import type { BoardLink, LinkStatus } from './link/BoardLink.ts'
 import { ackMessage, showOfflineScreen } from './feedback.ts'
 import { addToBag, replaceBagMaterialId, type BagItem } from './send/bag.ts'
+import { loadRecent, removeRecent, saveRecent } from './send/recentStore.ts'
 import { BagPanel, SendPanel } from './send/Send.tsx'
 import { RecentStrip } from './send/RecentStrip.tsx'
 import { InstallHint, type InstallPrompt } from './send/InstallHint.tsx'
@@ -24,6 +25,8 @@ export function App({ link, theme, shareLaunch = false, shareAt }: { link: Board
   const [offlineVisible, setOfflineVisible] = useState(false)
   const [tab, setTab] = useState<Tab>('live')
   const [bag, setBag] = useState<BagItem[]>([])
+  const [recentBoard, setRecentBoard] = useState<string | null>(null)
+  const loadedBoard = useRef<string | null>(null)
   const [latestBatch, setLatestBatch] = useState<BagItem[]>([])
   const [shared, setShared] = useState<Shared>(null)
   const [shareMissing, setShareMissing] = useState(false)
@@ -43,8 +46,19 @@ export function App({ link, theme, shareLaunch = false, shareAt }: { link: Board
     setBoardName(next === 'board-online' || next === 'board-waiting'
       ? link.boardName?.() || strings.app.name
       : strings.app.name)
+    const name = next === 'demo' ? strings.phase.demoMode :
+      next === 'board-online' || next === 'board-waiting' ? link.boardName?.() ?? null : null
+    if (name && loadedBoard.current !== name) {
+      loadedBoard.current = name
+      setRecentBoard(name)
+      setBag(loadRecent(name, Date.now()).toReversed())
+    }
     if (next !== 'standby') setStandbyReason(null)
   }), [link])
+
+  useEffect(() => {
+    if (recentBoard !== null) saveRecent(bag, recentBoard, Date.now())
+  }, [bag, recentBoard])
 
   useEffect(() => {
     link.onReplaced?.(() => setStandbyReason('replaced'))
@@ -146,9 +160,15 @@ export function App({ link, theme, shareLaunch = false, shareAt }: { link: Board
 
   const onReopen = (item: BagItem, materialId: string) => {
     if (materialId !== item.materialId) {
+      if (recentBoard !== null) removeRecent(item.materialId, recentBoard, Date.now())
       setBag((current) => replaceBagMaterialId(current, item, materialId))
     }
     setActiveMaterialId(materialId)
+  }
+
+  const onExpired = (item: BagItem) => {
+    if (recentBoard !== null) removeRecent(item.materialId, recentBoard, Date.now())
+    setBag((current) => current.filter((entry) => entry.materialId !== item.materialId))
   }
 
   return (
@@ -164,14 +184,14 @@ export function App({ link, theme, shareLaunch = false, shareAt }: { link: Board
           <LiveTab state={state} theme={theme} now={now} status={status}
             offlineVisible={offlineVisible} standbyReason={standbyReason} confirmed={confirmed} send={send}
             link={link} activeMaterialId={activeMaterialId} onActive={setActiveMaterialId}
-            bag={bag} onReopen={onReopen} latestBatch={latestBatch} onLatestBatch={setLatestBatch}
+            bag={bag} onReopen={onReopen} onExpired={onExpired} latestBatch={latestBatch} onLatestBatch={setLatestBatch}
             shared={shared} onSharedHandled={() => setShared(null)}
             onSent={(item) => setBag((current) => addToBag(current, { ...item, sentAt: Date.now() }))} />
         )}
         {tab === 'tools' && <ToolsTab state={state} theme={theme} now={now} confirmed={confirmed} send={send}
           installPrompt={installPrompt} onInstallUsed={() => setInstallPrompt(null)} />}
         {tab === 'bag' && (
-          <BagPanel items={bag} link={link} onReopen={(item, materialId) => {
+          <BagPanel items={bag} link={link} onExpired={onExpired} onReopen={(item, materialId) => {
             onReopen(item, materialId)
             setTab('live')
           }} />
@@ -240,7 +260,7 @@ function TimerRing({ timer, now }: { timer: TimerState; now: number }) {
 }
 
 function LiveTab({ state, theme, now, status, offlineVisible, standbyReason, confirmed, send,
-  link, activeMaterialId, onActive, onSent, shared, onSharedHandled, bag, onReopen,
+  link, activeMaterialId, onActive, onSent, shared, onSharedHandled, bag, onReopen, onExpired,
   latestBatch, onLatestBatch }: {
   state: BoardState | null
   theme: ThemePack
@@ -260,6 +280,7 @@ function LiveTab({ state, theme, now, status, offlineVisible, standbyReason, con
   onSharedHandled: () => void
   bag: readonly BagItem[]
   onReopen: (item: BagItem, materialId: string) => void
+  onExpired: (item: BagItem) => void
 }) {
   const [sheetVisible, setSheetVisible] = useState(false)
   const timer = state?.overlays.timer
@@ -301,10 +322,10 @@ function LiveTab({ state, theme, now, status, offlineVisible, standbyReason, con
           )}
         </>
       )}
-      {!sheetVisible && bag.length > 0 && (
+      {!sheetVisible && (
         <RecentStrip items={bag} link={link}
           currentMaterialId={state?.scene.kind === 'content' ? state.scene.materialId : null}
-          onReopen={onReopen} />
+          onReopen={onReopen} onExpired={onExpired} />
       )}
       <div className="k-controls">
         {state?.scene.kind === 'attention' && (

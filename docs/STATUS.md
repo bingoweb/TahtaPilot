@@ -196,8 +196,8 @@
 - [x] **D112** — Seven-day SQLite field measurements and token-protected 1–168-hour summaries; nearest-rank statistics, CLI Turkish block and raw JSON. Targeted tests, migrations, Linux vet, full gate and GitHub CI 49302371070 passed. **[~] Classroom field summary (Claude).**
 - [x] **D113** — Repeat blocks judge minPass, until checks maxMs and the last material ID; unique generated or padded fixtures and Turkish p50/p95 summary. All lab tests, full gate and GitHub CI 49306820407 passed. **[~] Classroom Kapı 2 item 1 measurement (Claude).**
 - [x] **D114** — Linux-only info health reports daemon and shell RSS, oldest shell uptime, vault size/count and open FDs; missing values omitted. Windows info test, Linux vet, full gate and GitHub CI 49309950450 passed (including Linux fixture test). **[~] Classroom health readings (Claude).**
-- [x] **D115** — Screen blank/freeze/show, optional overlay schema and strict snapshot parsing, frozen scene and live phone preview, automatic clearing on control end, handle and lab targets. Targeted tests and full gate passed. **[~] Classroom and visual verification (Claude).**
-- [ ] **D116** — Recently sent files survive a page reload on the phone and reopen with one tap.
+- [x] **D115** — Screen blank/freeze/show, optional overlay schema and strict snapshot parsing, frozen scene and live phone preview, automatic clearing on control end, handle and lab targets. Targeted tests, full gate and GitHub CI 49316950588 passed. **[~] Classroom and visual verification (Claude).**
+- [x] **D116** — Recent file metadata persists locally for up to seven days and ten entries, scoped by board name; restored files reopen without uploading, expired entries are removed with feedback. All 134 controller tests and full gate passed. **[~] Phone demo reload and reopen (Claude).**
 - [ ] **D117** — Class list kept only on the board and a fair picker from the phone.
 - [ ] **D118** — Teams with scores from the phone; members split on the board.
 - [ ] **D119** — Break screen at the break bell (off until the school's bell times are in the theme).
@@ -222,6 +222,8 @@
 - ⛔ **Kapı 1** — first school delivery (connection + content sending); the next phase does not start without the user's approval.
 
 ## Kullanıcı kuyruğu (ajan yapamaz; ajan hazırlar ve hatırlatır)
+
+- [~] **D116 phone demo reload and reopen** — Claude verifies at 320/390 px that a sent file remains after a reload, reopens with one tap, and an expired entry disappears with feedback. No real phone or visual browser verification was performed by the agent.
 
 - [~] **D115 classroom and visual verification** — Claude verifies blank, freeze and show on the physical classroom board through the lab, including restored control, frozen content and live phone preview; plain markup awaits F3v. No real phone or Tauri shell opened by the agent.
 
@@ -379,6 +381,14 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-12-14 — D116
+- D115 GitHub CI 49316950588 concluded green (29 min 2 s); the Linux dependency preparation was slow but no job failed. D116 baseline fast gate and CI passed.
+- RED: the new storage module was absent; expired restored file tests failed because the original reopen flow attempted an upload and did not remove the entry. GREEN: all 16 focused tests passed, including metadata round trip, cap, age pruning, board isolation, malformed/blocked storage, restored open and expiry feedback.
+- Only the specified metadata is serialized to tp.recent.v1; newest ten entries are retained and seven-day pruning runs on read/write. The existing chronological bag order is preserved after loading. Real board names come from the link; the DEV-only demo uses the existing demo label because DemoLink has no boardName method.
+- Both RecentStrip and BagPanel remove expired entries via App from the bag and storage, retaining the feedback even when the final item disappears. Reopen still tries content.open first; upload fallback requires a non-null blob. SendingSheet only uses the media type and needed no change.
+- MDN localStorage and React useEffect documentation verified; no new dependencies. Controller typecheck and all 134 tests in 21 files passed. Modern-tara 0.10.0 scanned ten TS/TSX files with zero findings; all eight full-gate checks passed, `Hepsi geçti.` (EXIT:0).
+- Self-review: no physical phone or live browser visual check; Claude's 320/390 px reload/reopen verification remains queued.
 
 ### 2026-12-14 — D115
 - D114 GitHub CI 49309950450 concluded green (10 min 2 s), including Linux gate and signed release. D115 baseline fast gate and CI passed.

@@ -1,8 +1,9 @@
 import type { BoardLink } from '../link/BoardLink.ts'
 import type { PreparedFile } from './prepare.ts'
-import { uploadFile } from './upload.ts'
+import { uploadFile, UploadError } from './upload.ts'
 
-export type BagItem = PreparedFile & {
+export type BagItem = Omit<PreparedFile, 'blob'> & {
+  blob: Blob | null
   materialId: string
   displayName: string
   sentAt: number
@@ -34,6 +35,7 @@ export async function reopenFromBag(
   const ack = await link.send('content.open', { materialId: item.materialId, media: item.media })
   if (ack.ok) return { kind: 'opened', materialId: item.materialId }
   if (ack.code !== 'invalid_state') throw new Error(ack.code)
-  const offer = await uploadFile(link, item, onProgress)
+  if (item.blob === null) throw new UploadError('expired')
+  const offer = await uploadFile(link, { ...item, blob: item.blob }, onProgress)
   return { kind: 'reuploaded', materialId: offer.materialId }
 }

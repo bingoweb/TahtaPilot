@@ -12,11 +12,12 @@ const icons: Record<BagItem['media'], IconName> = {
   pdf: 'pdf', image: 'gorsel', video: 'video', audio: 'ses',
 }
 
-export function RecentStrip({ items, link, currentMaterialId, onReopen }: {
+export function RecentStrip({ items, link, currentMaterialId, onReopen, onExpired }: {
   items: readonly BagItem[]
   link: BoardLink
   currentMaterialId: string | null
   onReopen: (item: BagItem, materialId: string) => void
+  onExpired: (item: BagItem) => void
 }) {
   const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -33,16 +34,17 @@ export function RecentStrip({ items, link, currentMaterialId, onReopen }: {
     } catch (failure) {
       setError(failure instanceof UploadError ? strings.send[failure.code] :
         failure instanceof Error ? ackMessage(failure.message) : strings.send.failedNetwork)
+      if (failure instanceof UploadError && failure.code === 'expired') onExpired(item)
     } finally {
       setBusy(null)
     }
   }
 
-  if (items.length === 0) return null
+  if (items.length === 0 && !error) return null
   return (
     <div className="k-recent">
-      <h2>{strings.recent.title}</h2>
-      {items.slice(-3).reverse().map((item, index) => {
+      {items.length > 0 && <h2>{strings.recent.title}</h2>}
+      {items.slice(-3).toReversed().map((item, index) => {
         const stem = displayStem(item.displayName)
         const current = currentMaterialId === item.materialId
         return (
