@@ -349,7 +349,7 @@ docs/                    Mimari, protokol, güvenlik, UX, yol haritası, durum, 
 2. `127.0.0.1` üzerinde kimliksiz HTTP API açma. Hizmet ↔ kabuk iletişimi **Unix soket + SO_PEERCRED**'dir.
 3. Öğrenci verisini (ad listesi, puan) tahta dışına gönderme. Soyad, numara, fotoğraf, not hiç saklanmaz.
 4. Okul adı, öğretmen adı, renk veya logo koda gömme. Hepsi `packages/theme` tema paketinden gelir.
-5. PDF'i veya görseli sistem görüntüleyicisine devretme (`xdg-open`). İçerik Sahne kabuğunda (pdf.js) açılır. Tek istisna: http/https link, kullanıcı onayıyla tarayıcıda.
+5. PDF'i veya görseli sistem görüntüleyicisine devretme (`xdg-open`). İçerik Sahne kabuğunda (pdf.js) açılır. Tek istisna: http/https link, kullanıcı onayıyla tarayıcıda. **ADR 0019 (2026-12-14) bu kuralı Faz 5'te tersine çevirir** (dosyalar Pardus'un varsayılan programında açılacak); yeni kural, Faz 5'in masaüstü ajanı kartıyla birlikte yazılır. O zamana kadar kural geçerlidir; yalnız 5.1'in salt okunur yoklaması (`apps/sahne/src-tauri/src/probe.rs`) `xdg-open` adını araç listesinde anabilir, çalıştıramaz (P-41; `scripts/guards.mjs` bunu denetler).
 6. Bir niyeti iki kez uygulama. Her niyetin `id`'si vardır; tahta son 256 kimliği hatırlar.
 7. Testi silerek veya atlayarak (`.skip`, `t.Skip`) kırmızıyı yeşile çevirme.
 8. Başarısız komutu "başarılı" gösterme. Telefon UI'ı yalnız `ack.ok=true` ve gelen `state` ile güncellenir (iyimser güncelleme yalnız `docs/PROTOCOL.md` §6'daki niyetlerde).

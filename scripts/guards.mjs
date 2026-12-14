@@ -64,6 +64,9 @@ for (const f of code.filter((f) => f.startsWith('apps/') || f.startsWith('intern
     const literal = 'std::process::Command::new("xdg-open")'
     if (text.split(literal).length - 1 > 1) fail('§6.5 xdg-open', 'apps/sahne/src-tauri/src/link.rs: tam bir kez Command::new("xdg-open") olmalı')
     if (/xdg-open|shell\.open\(|open::that|UseShellExecute/.test(text.replaceAll('std::process::Command::new("xdg-open")', ''))) fail('§6.5 xdg-open', `${f}: içerik kabukta açılır, sistem görüntüleyicisine devredilmez`)
+  } else if (f === 'apps/sahne/src-tauri/src/probe.rs') {
+    // P-41 (ADR 0019 step 5.1): the read-only probe may name xdg-open in its tool list, never run it.
+    if (/Command::new\(\s*"xdg-open"|run\(\s*"xdg-open"|shell\.open\(|open::that|UseShellExecute/.test(text)) fail('§6.5 xdg-open', `${f}: yoklama xdg-open'ı yalnız adıyla listeler, çalıştıramaz`)
   } else if (/xdg-open|shell\.open\(|open::that|UseShellExecute/.test(text)) {
     fail('§6.5 xdg-open', `${f}: içerik kabukta açılır, sistem görüntüleyicisine devredilmez`)
   }
