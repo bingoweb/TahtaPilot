@@ -172,8 +172,12 @@ func (s *Server) controllerIntent(ctx context.Context, c *controllerConn, raw js
 	lease := c.currentLease()
 	online, err := s.controllerBoardOnline(ctx, c.board)
 	if err != nil || !online {
-		if env.Type == "lease.end" {
-			s.EndLease(ctx, lease, "phone")
+		// The phone's envelope is not queued, so the board would keep the old
+		// badge and a dark or frozen screen: queue the system notice instead.
+		if env.Type == "lease.end" && s.EndLease(ctx, lease, "phone") {
+			if err := s.enqueueController(ctx, c.board, map[string]any{"name": nil}); err != nil {
+				s.log.Warn("controller notice enqueue failed")
+			}
 		}
 		s.controllerAck(ctx, c, env.ID, protocol.CodeShellOffline)
 		return

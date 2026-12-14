@@ -370,9 +370,21 @@ func TestControllerIntentWhileBoardOffline(t *testing.T) {
 			if out.Kind != protocol.KindAck || out.ID != id || out.OK == nil || *out.OK || out.Code != protocol.CodeShellOffline {
 				t.Fatalf("offline ack = %+v", out)
 			}
-			var after int
-			if err := f.server.db.QueryRow("SELECT COUNT(*) FROM queue WHERE board_id = ?", f.board).Scan(&after); err != nil || after != before {
-				t.Fatalf("offline intent queued: before=%d after=%d err=%v", before, after, err)
+			added := leaseTestEnvelopes(t, f.server, f.board)[before:]
+			for _, env := range added {
+				if env.ID == id {
+					t.Fatalf("offline phone intent queued: %+v", env)
+				}
+			}
+			// D138: the phone's envelope is never queued, but a lease the phone
+			// ended while the board was away must still clear the board's badge
+			// and screen overlay when it comes back.
+			if typ == "lease.end" {
+				if len(added) != 1 || added[0].Type != "system.controller" || string(added[0].Args) != `{"name":null}` {
+					t.Fatalf("offline lease.end queued %+v, want one system.controller {name:null}", added)
+				}
+			} else if len(added) != 0 {
+				t.Fatalf("offline intent queued: %+v", added)
 			}
 			var active int
 			if err := f.server.db.QueryRow("SELECT COUNT(*) FROM leases WHERE board_id = ? AND ended_at IS NULL", f.board).Scan(&active); err != nil {
