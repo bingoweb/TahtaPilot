@@ -199,7 +199,7 @@
 - [x] **D114** — Linux-only info health reports daemon and shell RSS, oldest shell uptime, vault size/count and open FDs; missing values omitted. Windows info test, Linux vet, full gate and GitHub CI 49309950450 passed (including Linux fixture test). **[~] Classroom health readings (Claude).**
 - [x] **D115** — Screen blank/freeze/show, optional overlay schema and strict snapshot parsing, frozen scene and live phone preview, automatic clearing on control end, handle and lab targets. Targeted tests, full gate and GitHub CI 49316950588 passed. **[~] Classroom and visual verification (Claude).**
 - [x] **D116** — Recent file metadata persists locally for up to seven days and ten entries, scoped by board name; restored files reopen without uploading, expired entries are removed with feedback. All 134 controller tests and full gate passed. **[~] Phone demo reload and reopen (Claude).**
-- [ ] **D124** — Security pins: Go 1.27.5, Node 26.15.0, pnpm 12.29.0, Rust 1.100.1 in go.mod, package.json, CI and the package build (user: head of the queue).
+- [?] **D124** — Claude bekleniyor: P-40. Security pins: Go 1.27.5, Node 26.15.0, pnpm 12.29.0, Rust 1.100.1 in go.mod, package.json, CI and the package build (user: head of the queue).
 - [ ] **5.1** — Measure the classroom board's desktop through the lab (`tp-lab probe`): default programs, notifications, D-Bus, power rights, audio, window manager, XTEST (ADR 0019, Faz 5; the user approved starting Faz 5 on 2026-12-14, so this card is not stopped by a phase gate).
 - [x] **D136** — (Claude) Lab fixes: `handle.screen-show` in the shell's `LAB_TARGETS` with a test that keeps the three target lists equal, the lab state document's `rev` follows its envelopes, the shell `hello` frame reports the screen as `WxH@dpr`. Red/green tests and full gate passed. **[~] `press handle.screen-show` and `info` → `screen` on the classroom board after the release (Claude, lab).**
 - [x] **D115v** — (Claude) Phone look of D115 and D116: Karart/Dondur as a notebook row (the active one inked, reading "Ekranı aç"), the screen state as a yellow note on the preview (blank also darkens it), "Son gönderilenler" with "Bugün / Dün / 8 Ara" before the time, paper-coloured manifest and `theme-color`. Red/green tests, phone demo at 320/390 px and full gate passed. **[~] Real phone (Claude).**
@@ -392,6 +392,11 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-12-14 — P-40 (D124)
+- RED: Go 1.27.4 and pnpm 12.21.0; Node 26.15.0 and Rust 1.100.1 already installed. The baseline fast gate passed; baseline CI run 49343183045 initially timed out at 10 minutes with Public release page still running, then passed in 25 min 38 sec.
+- The prescribed pnpm install succeeded, but added the new optional Linux LoongArch package and snapshot (75 insertions, 65 deletions); the published pnpm 12.29.0 metadata confirms it. D124 decision 6 requires a proposal for lock changes beyond those specified.
+- All tracked D124 changes reverted; restored frozen install passed on 12.21.0. The multi-document lockfile editor validation issue and exact rollback verification are recorded in P-40. No product or release change is delivered.
 
 ### 2026-12-14 — Direction change: Pardus integration, Rust board (Claude)
 - User decisions (recorded in ADR 0019 and the decisions file): files open in Pardus's default programs and the phone manages them, the desktop and the system ("Tam uzaktan yönetim", "Pardus'un varsayılanı"); every TahtaPilot board screen is removed; pairing moves to a Pardus notification with a 4-digit code; the classroom tools are dropped; the board side becomes entirely Rust; the phone shows the board's real screen.

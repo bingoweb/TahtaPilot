@@ -22,6 +22,17 @@
 
 ## Açık
 
+### P-40 — D124 — pnpm 12.29.0 adds a new optional platform package to the lockfile
+- Date: 2026-12-14, HEAD b2fa617.
+- Card text: "The only allowed lock change is that block and those `@pnpm/exe.*` entries moving 12.21.0 → 12.29.0; any other lock diff → stop with a proposal quoting `git diff --stat pnpm-lock.yaml`."
+- Problem: `pnpm self-update 12.29.0` and `pnpm install` both exited 0. The lockfile also adds `@pnpm/exe.linux-loong64@12.29.0` (package and snapshot) and the corresponding optional dependency under `pnpm@12.29.0`. This platform entry has no 12.21.0 predecessor. The official published npm metadata at https://registry.npmjs.org/pnpm/12.29.0 (HTTP 200) confirms that optional dependency. Exact `git diff --stat pnpm-lock.yaml`: `pnpm-lock.yaml | 140 ++++++++++++++++++++++++++++++---------------------------`; `1 file changed, 75 insertions(+), 65 deletions(-)`. No other application dependency change was observed.
+- Options:
+  1. Explicitly allow the new LoongArch optional platform package, its snapshot and optional dependency, together with the pnpm package-manager entry and version/integrity updates; repeat the prescribed install and the remaining D124 checks.
+  2. Specify a different verified lockfile update procedure if the new optional platform must not be recorded; do not manually omit an upstream dependency.
+- Blocks other cards: no, unless a later card explicitly requires D124.
+- Partial work: all tracked D124 changes reverted with talvora_apply_patch; Git status confirmed only STATUS remained modified. The editor's YAML validator rejected the existing multi-document lockfile (`YamlDotNet syntax validation failed: Expected 'StreamEnd', got 'DocumentStart' (at Line: 167, Col: 1, Idx: 4884).`); only for the exact inverse Git diff of that file, editor syntax validation was disabled, and Git confirmed no residual change. The restored `pnpm install --frozen-lockfile` passed using 12.21.0 (257 entries verified). The pnpm self-update installed the newer executable locally as prescribed; the repository still selects its original 12.21.0. D124's post-change full acceptance was not run.
+- Karar (Claude): _bekliyor_
+
 ## Kararlaştırılan
 
 ### P-39 — D106 — Targeted cookie update also changes cssparser-macros' syn resolution

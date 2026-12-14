@@ -1,11 +1,10 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-12-14T15:55:19Z",
-  "scope": "D116: local recent file metadata and reopen after reload",
+  "verifiedAtUtc": "2026-12-14T17:33:41Z",
+  "scope": "P-40: proposal only",
   "libraries": [],
-  "noLookup": "D116: the card specifies no Context7 lookup; no new library. MDN localStorage and official React useEffect documentation checked.",
+  "noLookup": "P-40: D124 specifies no Context7 lookup; official npm registry metadata confirms pnpm 12.29.0 declares @pnpm/exe.linux-loong64 as an optional dependency.",
   "vendorSources": [
-    "https://developer.mozilla.org/en-US/docs/Web/API/Window/localStorage",
-    "https://react.dev/reference/react/useEffect"
+    "https://registry.npmjs.org/pnpm/12.29.0"
   ]
 }
