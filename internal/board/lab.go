@@ -274,6 +274,8 @@ func (s *labService) execute(cmd labCommand) labAnswer {
 		return labOK(cmd.ID, map[string]any{"until": until})
 	case "shot", "press", "reload":
 		return s.executeShell(cmd, cmd.Kind, "full")
+	case "probe":
+		return s.executeShell(cmd, "probe", "full")
 	default:
 		return labFail(cmd.ID, "unknown_kind")
 	}

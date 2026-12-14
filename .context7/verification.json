@@ -1,10 +1,8 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-12-14T20:12:32Z",
-  "scope": "P-42: proposal only; Go toolchain mismatch in modern-tara",
+  "verifiedAtUtc": "2026-12-14T20:50:24Z",
+  "scope": "5.1: read-only classroom desktop probe",
   "libraries": [],
-  "noLookup": "Proposal only. Official Go toolchain documentation confirms the distinction between local toolchain selection and automatic toolchain switching. The direct modern-tara scan returned EXIT:2 because its local toolchain is older than the repository pin.",
-  "vendorSources": [
-    "https://go.dev/doc/toolchain"
-  ]
+  "noLookup": "5.1: the card explicitly requires no Context7 lookup; uses standard process APIs, existing x11rb requests, and the card's fixed documented command arguments.",
+  "vendorSources": []
 }

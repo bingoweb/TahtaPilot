@@ -114,6 +114,51 @@ func TestPicksNewestOnlineBoard(t *testing.T) {
 	}
 }
 
+func TestProbePrintsData(t *testing.T) {
+	server := labServer(t, func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case r.URL.Path == "/v1/lab/boards":
+			labBoardList(w, testBoardA)
+		case r.Method == http.MethodPost && r.URL.Path == "/v1/lab/boards/"+testBoardA+"/commands":
+			var body struct {
+				Kind string
+				Args map[string]any
+			}
+			if err := json.NewDecoder(r.Body).Decode(&body); err != nil || body.Kind != "probe" || body.Args == nil || len(body.Args) != 0 {
+				t.Errorf("unexpected probe command: %+v, %v", body, err)
+			}
+			w.WriteHeader(http.StatusAccepted)
+			_, _ = w.Write([]byte(`{"id":"` + testCommandID + `"}`))
+		case r.URL.Path == "/v1/lab/commands/"+testCommandID:
+			labStatus(w, "probe", "done", "")
+		default:
+			http.NotFound(w, r)
+		}
+	})
+	defer server.Close()
+	for _, asJSON := range []bool{false, true} {
+		args := []string{"probe", "--board", testBoardA}
+		if asJSON {
+			args = append(args, "--json")
+		}
+		var out bytes.Buffer
+		code, err := execute(context.Background(), args, &out, testConfig(t, server))
+		if code != 0 || err != nil {
+			t.Fatalf("code=%d err=%v", code, err)
+		}
+		var data map[string]any
+		if json.Unmarshal(out.Bytes(), &data) != nil {
+			t.Fatalf("invalid JSON output: %s", out.String())
+		}
+		if asJSON {
+			data, _ = data["data"].(map[string]any)
+		}
+		if data["version"] != "0.025" || (!asJSON && !strings.Contains(out.String(), "\n  ")) {
+			t.Fatalf("unexpected probe output: %s", out.String())
+		}
+	}
+}
+
 func TestShotSavesJpeg(t *testing.T) {
 	jpg := []byte{0xff, 0xd8, 0xff, 0xe0, 1, 2, 3}
 	server := labServer(t, func(w http.ResponseWriter, r *http.Request) {

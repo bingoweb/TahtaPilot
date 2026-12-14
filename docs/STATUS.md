@@ -82,7 +82,7 @@
 - [x] **D138** — DONE by Claude (audit 2026-12-14-04): a phone that ends control while the board is offline now queues `system.controller {name:null}`, so the returning board drops the old badge, its in-use flag and a dark or frozen screen. Red/green `TestControllerIntentWhileBoardOffline`, server race passed.
 - [x] **D139** — DONE by Claude (audit 2026-12-14-04): lab token failures are read and counted in one critical section (parallel wrong tokens can no longer slip past the 10-per-minute limit), expired windows are dropped and at most 4096 failing clients are kept (fail closed). Red/green `TestLabFailuresCountedAndPruned`, server race passed.
 - [x] **D124** — Go 1.27.5, Node 26.15.0, pnpm 12.29.0, Rust 1.100.1 security pins; Go archive SHA-256 check and pinned release image; only P-40-approved pnpm lock changes. Frozen install, unchanged Go dependency resolution, version checks, modern scan and full gate passed.
-- [ ] **5.1** — (P-42 decided 2026-12-14: run the gate and the modern scan with the cached Go 1.27.5 first in `PATH`, see the decision.) (P-41 decided 2026-12-14: guard narrowed by Claude; implement unchanged.) Measure the classroom board's desktop through the lab (`tp-lab probe`): default programs, notifications, D-Bus, power rights, audio, window manager, XTEST (ADR 0019, Faz 5; the user approved starting Faz 5 on 2026-12-14, so this card is not stopped by a phase gate).
+- [x] **5.1** — Read-only desktop probe via lab and tp-lab; server validation, daemon IPC, CLI output and Rust helpers tested red-to-green. P-41/P-42 decisions followed; full gate passed. **[~] Real classroom board measurement pending Claude.**
 - [x] **D136** — (Claude) Lab fixes: `handle.screen-show` in the shell's `LAB_TARGETS` with a test that keeps the three target lists equal, the lab state document's `rev` follows its envelopes, the shell `hello` frame reports the screen as `WxH@dpr`. Red/green tests and full gate passed. **[~] `press handle.screen-show` and `info` → `screen` on the classroom board after the release (Claude, lab).**
 - [x] **D115v** — (Claude) Phone look of D115 and D116: Karart/Dondur as a notebook row (the active one inked, reading "Ekranı aç"), the screen state as a yellow note on the preview (blank also darkens it), "Son gönderilenler" with "Bugün / Dün / 8 Ara" before the time, paper-coloured manifest and `theme-color`. Red/green tests, phone demo at 320/390 px and full gate passed. **[~] Real phone (Claude).**
 - [–] **D126** — Blank screen covers the taskbar and opens on a tap; frozen board shows only "Ekranı aç" (user decision 2026-12-14). **Dropped by the user's decision of 2026-12-14 (ADR 0019: files open in Pardus programs, TahtaPilot draws no board screen, classroom tools leave the product); do not implement.**
@@ -121,6 +121,8 @@
 - ⛔ **Kapı 1** — first school delivery (connection + content sending); the next phase does not start without the user's approval.
 
 ## Kullanıcı kuyruğu (ajan yapamaz; ajan hazırlar ve hatırlatır)
+
+- [~] **5.1 classroom desktop measurements** — After the release reaches ETAP 23, Claude runs `tp-lab probe`, verifies every key and a response within 20 s, and writes the measured facts into cards 5.2–5.5. No physical board measurement performed by the agent.
 
 - [x] **D116 phone demo reload and reopen** — Done 2026-12-14: in the phone demo at 320/390 px a sent file survives a reload and reopens with "Tekrar aç"; no horizontal overflow (Claude). Look in [C] D115v. Original: Claude verifies at 320/390 px that a sent file remains after a reload, reopens with one tap, and an expired entry disappears with feedback. No real phone or visual browser verification was performed by the agent.
 
@@ -272,6 +274,13 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-12-14 — 5.1 (P-41, P-42 decided)
+- Baseline fast gate and CI 49386641192 (10 min 45 sec) passed. Cached Go 1.27.5 first in PATH per P-42.
+- RED: server rejected probe, daemon sent no IPC frame, CLI rejected probe; Rust helper tests failed to compile before implementation. GREEN: all three focused Go tests and Windows cargo test (19/19) passed; explicit Clippy passed.
+- Full gate: Go scan OK, Rust scan OK, gofmt, vet, race, contracts, TypeScript, Vitest and Clippy passed; `Hepsi geçti.` (EXIT:0). Modern-tara warning only: probe.rs:208, low-confidence rust-strip-unwrap-or-trim; unchanged per MODERN CODE.
+- Self-review: no visual or Turkish UI changes; probe uses fixed read-only arguments, bounded output and deadlines, no client titles or document contents; token-protected lab path unchanged.
+- [~] Unix-only Rust runtime tests and live classroom measurement not executed locally. Classroom acceptance is assigned to Claude; no Context7 lookup per card.
 
 ### 2026-12-14 — Audit 2026-12-14-04 (Claude, "radikal denetim")
 - Range audit/2026-12-14-03..1fe867d: D124 accepted (Go 1.27.5 linux-amd64 SHA-256 and the `node:26.15.0-bookworm-slim` digest match go.dev and Docker Hub; lock diff only the P-40 package; no old version left). P-42 was a correct stop. CI 49375460339 and 49382585261 green; release 0.235 note fine (§6.20).

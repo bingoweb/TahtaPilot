@@ -495,6 +495,13 @@ func printCommand(out io.Writer, result commandResult, raw []byte, asJSON bool) 
 		printJSON(out, raw)
 		return
 	}
+	if result.Kind == "probe" {
+		var formatted bytes.Buffer
+		if json.Indent(&formatted, result.Data, "", "  ") == nil {
+			printJSON(out, formatted.Bytes())
+			return
+		}
+	}
 	if result.Kind == "journal" {
 		var body struct {
 			Lines []string `json:"lines"`
@@ -600,11 +607,11 @@ func execute(ctx context.Context, args []string, out io.Writer, cfg runtimeConfi
 		}
 		printJSON(out, raw)
 		return 0, nil
-	case "info", "selftest", "reload", "logs", "journal", "press", "intent":
+	case "info", "selftest", "reload", "probe", "logs", "journal", "press", "intent":
 		kind := verb
 		var payload any = map[string]any{}
 		switch verb {
-		case "info", "selftest", "reload":
+		case "info", "selftest", "reload", "probe":
 			if len(rest) != 0 {
 				return 1, errors.New("unexpected arguments")
 			}

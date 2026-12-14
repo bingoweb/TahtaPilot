@@ -211,6 +211,28 @@ func TestLabShellOfflineAndTimeout(t *testing.T) {
 	}
 }
 
+func TestLabProbeForwardsToShell(t *testing.T) {
+	s := &labService{ctx: context.Background(), timeout: 2 * time.Second}
+	shell, reader := labTestShell(t, s)
+	finished := make(chan labAnswer, 1)
+	go func() { finished <- s.execute(labCommand{ID: labTestID, Kind: "probe"}) }()
+	frame := labReadRequest(t, shell, reader, "probe")
+	if string(frame.Args) != "{}" {
+		t.Fatalf("probe args = %s", frame.Args)
+	}
+	if err := writeFrame(shell, Frame{T: "lab-result", ID: labTestID, OK: true, Data: json.RawMessage(`{"elapsedMs":1}`)}); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case result := <-finished:
+		if !result.OK {
+			t.Fatalf("probe failed: %+v", result)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("probe did not complete")
+	}
+}
+
 // labTestShell attaches a real local shell to the production IPCServer.
 func labTestShell(t *testing.T, service *labService) (net.Conn, *bufio.Reader) {
 	t.Helper()

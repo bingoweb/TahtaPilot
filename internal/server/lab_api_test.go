@@ -96,6 +96,7 @@ func TestLabCommandValidation(t *testing.T) {
 	bad := []string{
 		`{"kind":"rm","args":{}}`,
 		`{"kind":"shot","args":{"x":1}}`,
+		`{"kind":"probe","args":{"x":1}}`,
 		`{"kind":"live","args":{"seconds":601}}`,
 		`{"kind":"live","args":{"seconds":-1}}`,
 		`{"kind":"logs","args":{"lines":0}}`,
@@ -115,6 +116,7 @@ func TestLabCommandValidation(t *testing.T) {
 		}
 	}
 	for _, body := range []string{`{"kind":"shot","args":{}}`, `{"kind":"live","args":{"seconds":600}}`,
+		`{"kind":"probe","args":{}}`,
 		`{"kind":"logs","args":{"lines":500}}`, `{"kind":"journal","args":{"lines":500}}`, `{"kind":"press","args":{"target":"qr.close"}}`} {
 		labCommandID(t, s, board, body)
 	}

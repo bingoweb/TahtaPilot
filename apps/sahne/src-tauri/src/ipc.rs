@@ -35,6 +35,7 @@ pub fn start(app: &tauri::AppHandle) {
         writer: Arc::clone(&writer),
         pending: Mutex::new(std::collections::HashSet::new()),
         capturing: std::sync::atomic::AtomicBool::new(false),
+        probing: std::sync::atomic::AtomicBool::new(false),
         console_rate: Mutex::new((std::time::Instant::now(), 0)),
     });
 
@@ -106,6 +107,7 @@ struct LabState {
     writer: std::sync::Arc<std::sync::Mutex<Option<std::os::unix::net::UnixStream>>>,
     pending: std::sync::Mutex<std::collections::HashSet<String>>,
     capturing: std::sync::atomic::AtomicBool,
+    probing: std::sync::atomic::AtomicBool,
     console_rate: std::sync::Mutex<(std::time::Instant, u32)>,
 }
 
@@ -186,6 +188,21 @@ fn handle_lab(app: &tauri::AppHandle, line: &str) -> bool {
                     Err(error) => state.result(&req.id, false, error, &serde_json::Value::Null),
                 }
                 state.capturing.store(false, Ordering::SeqCst);
+            });
+        }
+        "probe" => {
+            if state.probing.swap(true, Ordering::SeqCst) {
+                state.result(&req.id, false, "busy", &serde_json::Value::Null);
+                return true;
+            }
+            let app = app.clone();
+            std::thread::spawn(move || {
+                let state = app.state::<LabState>();
+                match crate::probe::collect() {
+                    Ok(data) => state.result(&req.id, true, "", &data),
+                    Err(_) => state.result(&req.id, false, "probe_failed", &serde_json::Value::Null),
+                }
+                state.probing.store(false, Ordering::SeqCst);
             });
         }
         "press" => {

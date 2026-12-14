@@ -9,6 +9,8 @@ mod fullscreen;
 mod ipc;
 #[cfg(any(unix, test))]
 mod lab;
+#[cfg(any(unix, test))]
+mod probe;
 mod link;
 mod vault;
 

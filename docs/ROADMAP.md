@@ -1887,6 +1887,7 @@ The user's rule (2026-11-22): modern means the newest stable release of each lan
 - **Release note:** none (lab only).
 - **Context7:** gerekmiyor (`std::process`, the existing `x11rb` requests, documented command lines).
 - **Acceptance:** Go tests for the server validation and the daemon case (`TestLabCommandValidation` gains `probe` valid and `probe` with an argument invalid; a daemon test sends `probe` and sees the `lab` frame to the shell with kind `probe`), tp-lab test for `probe`; `cargo test` and `cargo clippy` in `apps/sahne/src-tauri`; full gate `node scripts/check.mjs` → `Hepsi geçti.`; push to both remotes; the CI of this push ends `EXIT:0`. `[~]` Claude: after the release reaches the classroom board, `tp-lab probe` answers within 20 s with every key present, and Claude writes the measured facts into Step 5.2–5.5's cards.
+- **Kanıt:** 2026-12-14 — Three focused Go tests and Rust helpers red-to-green; Windows cargo test 19/19 and Clippy passed. Cached Go 1.27.5 per P-42, full gate `Hepsi geçti.` (EXIT:0), modern scan passed with one low-confidence Rust warning. [~] Classroom measurement and Unix runtime tests pending; no physical board accessed.
 
 ## Faz 3 — Sınıf araçları
 

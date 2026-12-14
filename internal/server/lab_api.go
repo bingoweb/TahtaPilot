@@ -219,7 +219,7 @@ func validLabArgs(kind string, args json.RawMessage) bool {
 		return err == nil && v >= lo && v <= hi
 	}
 	switch kind {
-	case "shot", "info", "selftest", "reload":
+	case "shot", "info", "selftest", "reload", "probe":
 		return len(obj) == 0
 	case "live":
 		return intArg("seconds", 0, 600)
