@@ -200,7 +200,7 @@
 - [x] **D116** — Recent file metadata persists locally for up to seven days and ten entries, scoped by board name; restored files reopen without uploading, expired entries are removed with feedback. All 134 controller tests and full gate passed. **[~] Phone demo reload and reopen (Claude).**
 - [ ] **D124** — Security pins: Go 1.27.5, Node 26.15.0, pnpm 12.29.0, Rust 1.100.1 in go.mod, package.json, CI and the package build (user: head of the queue).
 - [x] **D136** — (Claude) Lab fixes: `handle.screen-show` in the shell's `LAB_TARGETS` with a test that keeps the three target lists equal, the lab state document's `rev` follows its envelopes, the shell `hello` frame reports the screen as `WxH@dpr`. Red/green tests and full gate passed. **[~] `press handle.screen-show` and `info` → `screen` on the classroom board after the release (Claude, lab).**
-- [C] **D115v** — (Claude) Phone look of D115 and D116: Karart/Dondur as a notebook row, the screen state as a note on the preview, "Son gönderilenler" with day labels, paper-coloured manifest.
+- [x] **D115v** — (Claude) Phone look of D115 and D116: Karart/Dondur as a notebook row (the active one inked, reading "Ekranı aç"), the screen state as a yellow note on the preview (blank also darkens it), "Son gönderilenler" with "Bugün / Dün / 8 Ara" before the time, paper-coloured manifest and `theme-color`. Red/green tests, phone demo at 320/390 px and full gate passed. **[~] Real phone (Claude).**
 - [ ] **D126** — Blank screen covers the taskbar and opens on a tap; frozen board shows only "Ekranı aç" (user decision 2026-12-14).
 - [ ] **D125** — Field events are buffered and written once a second, never under a request lock.
 - [ ] **D117** — Class list kept only on the board and a fair picker from the phone.
@@ -389,6 +389,12 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-12-14 — [C] D115v (Claude)
+- RED: `bagWhen` did not exist; the tools test found no `k-screen-btn` row and no `aria-pressed`. GREEN: `bagWhen(sentAt, now)` in `send/bag.ts` gives "Bugün 08:30", "Dün 23:59" or "8 Ara 14:00" by the phone's calendar day; Karart/Dondur are one two-column row of sheet buttons with the `karart`/`dondur` icons, the pressed one inked; the live preview carries a yellow note with the state and a dark veil while blank; bag title and empty text follow D116's seven days; manifest and `theme-color` are paper `#FBF8EF`.
+- Phone demo checked at 390 and 320 px: no horizontal overflow; at 320 px "Ekranı aç" first broke onto two lines and the long date onto three, fixed with one-line button labels (`clamp(16px, 4.6vw, 18px)`), the short month and a wrapping meta line. Tokens only, no new colour.
+- First gate run stopped on modern-tara `prefer-template` in the new preview class name (my line); rewritten as a template literal, second run `Hepsi geçti.` (EXIT:0).
+- Self-review (four lenses): strings flawless Turkish; buttons keep 64 px targets; reduced motion stops the note's entrance; no logic change beyond the day label.
 
 ### 2026-12-14 — [C] D136 (Claude)
 - RED: the server test without a `/rev` patch read doc rev 90 against header 91 (the board engine raises rev after diffing, so its patches never carry `/rev`); the new sahne test found 12 shell targets against 13 on the server; `helloFrame` had no screen. GREEN: the server writes the envelope's rev into the document after each patch; `LAB_TARGETS` gained `handle.screen-show`; `helloFrame(screen)` sends device pixels and scale (`1920x1080@1`), nothing when the values are unusable; the daemon already stored `screen`.

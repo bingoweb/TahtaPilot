@@ -40,7 +40,8 @@ describe('Tools tab', () => {
   it('sends blank and freeze, with the active button changing to show', () => {
     send.mockClear()
     const click = (state: BoardState, label: string) => {
-      const button = elements(tools(state)).find((el) => el.type === 'button' && el.props.children === label)
+      const button = elements(tools(state)).find((el) => el.type === 'button' && el.props.className === 'k-screen-btn tp-press'
+        && elements(el.props.children).some((child) => child.type === 'span' && child.props.children === label))
       expect(button).toBeDefined()
       ;(button?.props.onClick as () => void)()
     }
@@ -49,6 +50,8 @@ describe('Tools tab', () => {
     click(idle, 'Dondur')
     expect(send).toHaveBeenLastCalledWith('screen-freeze', 'screen.freeze')
     for (const screen of [{ mode: 'blank' }, { mode: 'freeze', scene: { kind: 'idle' } }] as const) {
+      const tree = tools({ ...idle, overlays: { ...idle.overlays, screen } })
+      expect(buttons(tree, 'k-screen-btn tp-press').map((b) => b.props['aria-pressed'])).toEqual([screen.mode === 'blank', screen.mode === 'freeze'])
       click({ ...idle, overlays: { ...idle.overlays, screen } }, 'Ekranı aç')
       expect(send).toHaveBeenLastCalledWith('screen-show', 'screen.show')
     }

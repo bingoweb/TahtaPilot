@@ -301,11 +301,15 @@ function LiveTab({ state, theme, now, status, offlineVisible, standbyReason, con
         </div>
       ) : (
         <>
-          {state?.overlays.screen?.mode === 'blank' && <p>{strings.screen.blankOn}</p>}
-          {state?.overlays.screen?.mode === 'freeze' && <p>{strings.screen.freezeOn}</p>}
           <div className="k-preview-row">
-            <div className="k-preview">
+            <div className={state?.overlays.screen ? `k-preview k-preview--${state.overlays.screen.mode}` : 'k-preview'}>
               {state && <ScenePresenter state={state} theme={theme} now={now} mode="preview" />}
+              {state?.overlays.screen && (
+                <p className="k-screen-note" role="status">
+                  <Icon name={state.overlays.screen.mode === 'blank' ? 'karart' : 'dondur'} size={18} />
+                  {state.overlays.screen.mode === 'blank' ? strings.screen.blankOn : strings.screen.freezeOn}
+                </p>
+              )}
             </div>
             {timer?.status === 'done' && (
               <div className="k-timer-finished">
@@ -392,12 +396,18 @@ export function ToolsTab({ state, theme, now, confirmed, send, installPrompt, on
           <span className="k-switch__knob" />
         </span>
       </button>
-      <button onClick={() => void (screen?.mode === 'blank' ? send('screen-show', 'screen.show') : send('screen-blank', 'screen.blank'))}>
-        {screen?.mode === 'blank' ? strings.screen.show : strings.screen.blank}
-      </button>
-      <button onClick={() => void (screen?.mode === 'freeze' ? send('screen-show', 'screen.show') : send('screen-freeze', 'screen.freeze'))}>
-        {screen?.mode === 'freeze' ? strings.screen.show : strings.screen.freeze}
-      </button>
+      <div className="k-screen-row">
+        <button className="k-screen-btn tp-press" aria-pressed={screen?.mode === 'blank'}
+          onClick={() => void (screen?.mode === 'blank' ? send('screen-show', 'screen.show') : send('screen-blank', 'screen.blank'))}>
+          <Icon name="karart" size={26} />
+          <span>{screen?.mode === 'blank' ? strings.screen.show : strings.screen.blank}</span>
+        </button>
+        <button className="k-screen-btn tp-press" aria-pressed={screen?.mode === 'freeze'}
+          onClick={() => void (screen?.mode === 'freeze' ? send('screen-show', 'screen.show') : send('screen-freeze', 'screen.freeze'))}>
+          <Icon name="dondur" size={26} />
+          <span>{screen?.mode === 'freeze' ? strings.screen.show : strings.screen.freeze}</span>
+        </button>
+      </div>
       <h2>{strings.tools.timer}</h2>
       <div className="k-minute-row">
         {[1, 3, 5, 10].map((m) => (

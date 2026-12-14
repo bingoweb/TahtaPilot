@@ -151,9 +151,11 @@ export const strings = {
     installButton: 'Ana ekrana ekle',
   },
   bag: {
-    title: 'Bu derste gönderilenler',
+    title: 'Son gönderilenler',
     reopen: 'Tekrar aç',
-    empty: 'Bu derste gönderdiğin dosyalar burada görünür.',
+    empty: 'Son yedi günde gönderdiğin dosyalar burada görünür.',
+    today: 'Bugün',
+    yesterday: 'Dün',
   },
   recent: {
     title: 'Son gönderilenler',

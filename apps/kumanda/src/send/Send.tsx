@@ -8,7 +8,7 @@ import { MarkerLine } from '@tahtapilot/scenes'
 import type { BoardLink, LinkStatus } from '../link/BoardLink.ts'
 import { ackMessage } from '../feedback.ts'
 import type { BagItem } from './bag.ts'
-import { displayStem, reopenFromBag } from './bag.ts'
+import { bagWhen, displayStem, reopenFromBag } from './bag.ts'
 import { BATCH_MAX_FILES, BatchQueue, processBatch } from './batch.ts'
 import { dataMegabytes, extensionFor, needsDataConfirmation, prepareFile, PrepareError, type PreparedFile } from './prepare.ts'
 import { uploadFile, UploadError } from './upload.ts'
@@ -591,7 +591,7 @@ export function BagPanel({ items, link, onReopen, onExpired }: {
               <span className={'k-badge k-badge--' + item.media}>
                 <Icon name={BAG_ICONS[item.media]} size={14} />{item.ext.toUpperCase()}
               </span>
-              <time className="k-bag-time">{new Date(item.sentAt).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })}</time>
+              <time className="k-bag-time" dateTime={new Date(item.sentAt).toISOString()}>{bagWhen(item.sentAt)}</time>
             </span>
           </span>
           <button className="tp-btn tp-btn--quiet tp-press" disabled={busy !== null}

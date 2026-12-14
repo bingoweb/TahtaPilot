@@ -1,7 +1,16 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { BoardLink } from '../link/BoardLink.ts'
 import type { BagItem } from './bag.ts'
-import { addBatchToBag, addToBag, displayStem, reopenFromBag, replaceBagMaterialId } from './bag.ts'
+import { addBatchToBag, addToBag, bagWhen, displayStem, reopenFromBag, replaceBagMaterialId } from './bag.ts'
+
+describe('bag day label', () => {
+  const now = new Date(2026, 11, 14, 9, 5).getTime()
+  it('says Bugün, Dün or the date before the time', () => {
+    expect(bagWhen(new Date(2026, 11, 14, 8, 30).getTime(), now)).toBe('Bugün 08:30')
+    expect(bagWhen(new Date(2026, 11, 13, 23, 59).getTime(), now)).toBe('Dün 23:59')
+    expect(bagWhen(new Date(2026, 11, 8, 14, 0).getTime(), now)).toBe('8 Ara 14:00')
+  })
+})
 
 const item = (number: number): BagItem => ({
   materialId: String(number).padStart(22, 'A'),

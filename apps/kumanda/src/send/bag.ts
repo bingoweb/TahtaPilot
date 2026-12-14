@@ -1,12 +1,23 @@
 import type { BoardLink } from '../link/BoardLink.ts'
 import type { PreparedFile } from './prepare.ts'
 import { uploadFile, UploadError } from './upload.ts'
+import { strings } from '@tahtapilot/theme'
 
 export type BagItem = Omit<PreparedFile, 'blob'> & {
   blob: Blob | null
   materialId: string
   displayName: string
   sentAt: number
+}
+
+/** "Bugün 10:42", "Dün 10:42" or "12 Ara 10:42", by the phone's local calendar day. */
+export function bagWhen(sentAt: number, now: number = Date.now()): string {
+  const day = (at: number) => { const d = new Date(at); return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime() }
+  const time = new Date(sentAt).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })
+  const days = Math.round((day(now) - day(sentAt)) / 86_400_000)
+  const label = days === 0 ? strings.bag.today : days === 1 ? strings.bag.yesterday
+    : new Date(sentAt).toLocaleDateString('tr-TR', { day: 'numeric', month: 'short' })
+  return `${label} ${time}`
 }
 
 export function displayStem(name: string): string {
