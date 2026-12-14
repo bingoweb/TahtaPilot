@@ -198,16 +198,31 @@
 - [x] **D114** — Linux-only info health reports daemon and shell RSS, oldest shell uptime, vault size/count and open FDs; missing values omitted. Windows info test, Linux vet, full gate and GitHub CI 49309950450 passed (including Linux fixture test). **[~] Classroom health readings (Claude).**
 - [x] **D115** — Screen blank/freeze/show, optional overlay schema and strict snapshot parsing, frozen scene and live phone preview, automatic clearing on control end, handle and lab targets. Targeted tests, full gate and GitHub CI 49316950588 passed. **[~] Classroom and visual verification (Claude).**
 - [x] **D116** — Recent file metadata persists locally for up to seven days and ten entries, scoped by board name; restored files reopen without uploading, expired entries are removed with feedback. All 134 controller tests and full gate passed. **[~] Phone demo reload and reopen (Claude).**
+- [ ] **D124** — Security pins: Go 1.27.5, Node 26.15.0, pnpm 12.29.0, Rust 1.100.1 in go.mod, package.json, CI and the package build (user: head of the queue).
+- [C] **D136** — (Claude) Lab fixes: `handle.screen-show` in the shell's `LAB_TARGETS`, the lab state document's `rev` follows its patches, the shell `hello` frame reports the screen size.
+- [C] **D115v** — (Claude) Phone look of D115 and D116: Karart/Dondur as a notebook row, the screen state as a note on the preview, "Son gönderilenler" with day labels, paper-coloured manifest.
+- [ ] **D126** — Blank screen covers the taskbar and opens on a tap; frozen board shows only "Ekranı aç" (user decision 2026-12-14).
+- [ ] **D125** — Field events are buffered and written once a second, never under a request lock.
 - [ ] **D117** — Class list kept only on the board and a fair picker from the phone.
 - [ ] **D118** — Teams with scores from the phone; members split on the board.
 - [ ] **D119** — Break screen at the break bell (off until the school's bell times are in the theme).
 - [ ] **D120** — Classroom sounds from the phone (logic and placeholder; sounds in [C] F3v).
-- [C] **F3v** — (Claude) Look, motion and sounds of D115, D117–D120 (Kalem): blank/freeze, picker, class list editor, teams, break screen, the four classroom sounds.
+- [C] **F3v** — (Claude) Look, motion and sounds of D115/D126, D117–D120 (Kalem): blank/freeze (the tap-to-open black layer and the frozen board's single "Ekranı aç"), picker, class list editor, teams, break screen, the four classroom sounds.
 - [ ] **D121** — Document camera: live frames from the phone's camera to the board (ADR 0017).
 - [ ] **D122** — Drawing over the open page from the phone (ADR 0018).
 - [C] **D121v** — (Claude) Look of the camera view and the drawing pad on the phone and of both on the board.
 - [ ] **D123** — The lab page lists each board's phones and removes a single phone (Faz 4.3).
-- [C] **4.4** — (Claude) One-page teacher guide with screenshots (`docs/OGRETMEN-REHBERI.md`), after D123.
+- [ ] **D127** — Security headers on every server response; a strict Content-Security-Policy on the HTML pages.
+- [ ] **D128** — JavaScript tool updates: Vite 8.4, Vitest 5.1, plugin-react 6.3, type packages, fontsource and uqr.
+- [ ] **D129** — Go modules (websocket, sqlite, x/sys) and Tauri 2.13 updates.
+- [ ] **D130** — `govulncheck` joins the gate after `go vet`.
+- [ ] **D131** — pdf.js 6.5 (board check of the new renderer worker in the user queue).
+- [ ] **D132** — Lighter phone page: a Turkish subset of Playpen Sans and a WebP logo.
+- [ ] **D133** — Page jump from the phone (user request 2026-12-14).
+- [ ] **D134** — Pan the open page from the phone (user request 2026-12-14).
+- [ ] **D135** — The board's own recently opened list (user request 2026-12-14).
+- [C] **N1v** — (Claude) Look of the page sheet, the pan pad and the board's recent view.
+- [C] **4.4** — (Claude) One-page teacher guide with screenshots (`docs/OGRETMEN-REHBERI.md`), after D123 and N1v.
 - [ ] **M4** — Modern constructs in `apps/kumanda/src` (P-36: vendor prefixes and falsy `||` fallbacks stay; modern-tara 0.7.1 rates them `low`, no waivers).
 - [ ] **M5** — Modern constructs in `apps/sahne/src`.
 - [ ] **M6** — Modern constructs in `packages/`, `scripts/` and `packaging/`.
@@ -223,19 +238,19 @@
 
 ## Kullanıcı kuyruğu (ajan yapamaz; ajan hazırlar ve hatırlatır)
 
-- [~] **D116 phone demo reload and reopen** — Claude verifies at 320/390 px that a sent file remains after a reload, reopens with one tap, and an expired entry disappears with feedback. No real phone or visual browser verification was performed by the agent.
+- [x] **D116 phone demo reload and reopen** — Done 2026-12-14: in the phone demo at 320/390 px a sent file survives a reload and reopens with "Tekrar aç"; no horizontal overflow (Claude). Look in [C] D115v. Original: Claude verifies at 320/390 px that a sent file remains after a reload, reopens with one tap, and an expired entry disappears with feedback. No real phone or visual browser verification was performed by the agent.
 
-- [~] **D115 classroom and visual verification** — Claude verifies blank, freeze and show on the physical classroom board through the lab, including restored control, frozen content and live phone preview; plain markup awaits F3v. No real phone or Tauri shell opened by the agent.
+- [~] **D115 classroom and visual verification** — 2026-12-14 (board 0.230, lab): freeze shows the frozen scene while the live one changes, and `intent screen.show` restores the screen; but the blanked board leaves the taskbar visible, the handle hides so nothing reopens it, and `press handle.screen-show` answers `bad_target` → D126 and [C] D136. After D126: Claude blanks the board from the lab, checks the black covers the taskbar, taps it (`press stage.blank`) and sees the screen return; freezes it and sees only "Ekranı aç".
 
-- [~] **D114 classroom health readings** — Claude verifies `tp-lab info` on the classroom board after the release and starts recording `health` in the morning check. No physical board or morning-check execution performed by the agent.
+- [x] **D114 classroom health readings** — Done 2026-12-14: `tp-lab info` on 0.230 reports daemonRss 12, shellRss 612, openFds 10, vaultFiles 5 (Claude). Original: Claude verifies `tp-lab info` on the classroom board after the release and starts recording `health` in the morning check. No physical board or morning-check execution performed by the agent.
 
 - [~] **D113 classroom Kapı 2 item 1** — Claude runs `tools/lab/scenarios/kapi2.json` against the classroom board and records the results in Kapı 2 item 1. The agent tested the runner and fixture formats locally, not the actual board; the phone's mobile-data leg remains a separate field observation.
 
-- [~] **D112 classroom field summary** — Claude verifies `tp-lab field` against the classroom board after the server update; no production server or physical board was accessed by the agent. The new table collects events from deployment onward.
+- [x] **D112 classroom field summary** — Done 2026-12-14: `tp-lab field --hours 168` answers with the Turkish block (0 acks so far, 4 self-tests, the last passed) (Claude). Original: Claude verifies `tp-lab field` against the classroom board after the server update; no production server or physical board was accessed by the agent. The new table collects events from deployment onward.
 
-- [~] **D110 classroom scenarios** — Claude runs `handle.json` and the corrected `content.json` on the classroom ETAP 23 board after release; actual window dispatch and the playing video shot with its progress line remain field checks.
+- [x] **D110 classroom scenarios** — Done 2026-12-14: `handle.json` (9 steps) and `content.json` (13 steps) passed on board 0.230 (Claude, lab). Original: Claude runs `handle.json` and the corrected `content.json` on the classroom ETAP 23 board after release; actual window dispatch and the playing video shot with its progress line remain field checks.
 
-- [~] **D109 classroom diagnostics** — After the release reaches the physical ETAP 23 board, Claude verifies `tp-lab journal`, safe `reason` values and the `polls` field; no physical board verification was performed by the agent.
+- [x] **D109 classroom diagnostics** — Done 2026-12-14: `boards` shows polls=1, `journal` reads the board journal, the only `reason` is `http_502` around server restarts at release time (benign) (Claude). Original: After the release reaches the physical ETAP 23 board, Claude verifies `tp-lab journal`, safe `reason` values and the `polls` field; no physical board verification was performed by the agent.
 
 - [ ] **Zil saatleri** — Kullanıcı okulun ders başlangıç ve bitiş saatlerini Claude'a yazar; Claude bunları tema dosyasına işler ve D119'un teneffüs ekranı açılır (kullanıcı, 2026-12-14: "Sonra yazacağım").
 
@@ -357,13 +372,6 @@
 
 > Ajan kart dışında fark ettiği şeyleri buraya tek satırla yazar (dosya:satır + ne gördü); düzeltmez (AGENTS.md EXECUTION MANDATE kural 2). Claude denetimde işler ve siler.
 
-- 2026-12-14 — D107 GitHub push: "GitHub found 1 vulnerability on bingoweb/TahtaPilot's default branch (1 high)." Alert #15 still appeared at push time despite the corrected lock; confirm closure. https://github.com/bingoweb/TahtaPilot/security/dependabot/15
-- 2026-12-14 — GitHub manual CI 49280043524 (15 min 45 s), gate / Modern constructs on changed lines: "Prefer `globalThis` over `window`." (13), "Unexpected string concatenation." (53), "Expected modern color-function notation" (54), other pre-existing findings, "Process completed with exit code 1." Claude's 49e85fb corrected the event scope; push 49283074266 and manual 49283088575 both passed. https://github.com/bingoweb/TahtaPilot/actions/runs/49280043524
-- 2026-12-14 — D107 expected no release (D64), but push CI 49279102798 ran and succeeded at "Build the single Debian package" and "Publish signed release"; .github/workflows/ci.yml's release scope includes pnpm-lock.yaml. No workflow change made by the agent. https://github.com/bingoweb/TahtaPilot/actions/runs/49279102798
-- 2026-12-14 — D106 GitHub push: "GitHub found 2 vulnerabilities on bingoweb/TahtaPilot's default branch (1 high, 1 moderate)." The known alerts are #14 (D106) and #15 (D107); confirm their closure in the next audit. https://github.com/bingoweb/TahtaPilot/security/dependabot
-- 2026-12-14 — GitHub CI run 49273413261 for e04d416 was listed with conclusion "failure" before D106's successful run; https://github.com/bingoweb/TahtaPilot/actions/runs/49273413261
-- 2026-12-14 — D107 install reported "[WARN] 1 deprecated subdependencies found: node-domexception@1.0.0" and pnpm 12.29.0 available; no toolchain or independent dependency update was made.
-- 2026-12-14 — GitHub baseline CI 49271860839 (6 min 29 s): gate / Full gate failed: `error: could not compile \`tahtapilot-sahne\` (bin "tahtapilot-sahne" test) due to 26 previous errors`; `##[error]Process completed with exit code 1.` D106 addresses those findings. https://github.com/bingoweb/TahtaPilot/actions/runs/49271860839
 
 ## Sabit bilgiler (kullanıcıdan)
 
@@ -381,6 +389,12 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-12-14 — Audit 2026-12-14-02 (deep audit, Claude)
+- Scope: every subsystem read line by line (server, board daemon, protocol, core, scenes, theme, Sahne, Kumanda and the lab page, tp-lab, packaging, CI); libraries measured against their registries; phone demo at 320/390 px; the classroom board through the lab. Health check 11 OK, 13 WARN, 0 FAIL; CI green.
+- Findings answered: Dependabot #14 and #15 are closed (no open alerts). Manual CI 49280043524 was fixed by 49e85fb. D107's release on a lockfile change is accepted: a lock change can change the shipped bundles, so `pnpm-lock.yaml` stays in the release scope. The node-domexception warning comes from wrangler's dev chain and is accepted. pnpm 12.29.0 is D124. Baseline CI 49271860839 and 49273413261 were fixed by D106.
+- Board 0.230: D109, D110, D112 and D114 verified; D115 partly (freeze works; blank keeps the taskbar, nothing reopens the screen, `handle.screen-show` answers `bad_target` because rule J missed the shell's `LAB_TARGETS`, and the lab document's `rev` stays stale) → D126, [C] D136, rule J amended.
+- New cards: D124 security pins (Go 1.27.5 and Node 26.15.0 are security releases), D125 field writes off the lock, D126 blank/freeze, D127 security headers, D128–D131 library updates and govulncheck, D132 lighter phone page, D133–D135 page jump, pan and the board's recent list (user request), [C] D136, [C] D115v, [C] N1v. M8 gains three Go fixes (unused `notImplemented`, precompiled pairing regex, `ecdsa.ParseUncompressedPublicKey`). D117 also adds `handle.classlist` to the shell's lab list.
 
 ### 2026-12-14 — D116
 - D115 GitHub CI 49316950588 concluded green (29 min 2 s); the Linux dependency preparation was slow but no job failed. D116 baseline fast gate and CI passed.
