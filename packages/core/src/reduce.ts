@@ -36,7 +36,7 @@ export type ReduceResult =
   | { ok: false; code: ErrorCode; message: string }
 
 export function initialState(): BoardState {
-  return { rev: 0, scene: { kind: 'idle' }, overlays: { timer: null }, controller: null, approval: null, incoming: null }
+  return { rev: 0, scene: { kind: 'idle' }, overlays: { timer: null, screen: null }, controller: null, approval: null, incoming: null }
 }
 
 const reject = (code: ErrorCode, message: string): ReduceResult => ({ ok: false, code, message })
@@ -78,6 +78,17 @@ function apply(state: BoardState, type: IntentType, args: Record<string, unknown
     case 'scene.idle': {
       if (!onlyKeys(args, [])) return reject('bad_args', 'scene.idle takes no args')
       return { ok: true, state: { ...state, scene: { kind: 'idle' } } }
+    }
+
+    case 'screen.blank':
+    case 'screen.freeze':
+    case 'screen.show': {
+      if (!onlyKeys(args, [])) return reject('bad_args', `${type} takes no args`)
+      if (type === 'screen.blank') return { ok: true, state: { ...state, overlays: { ...state.overlays, screen: { mode: 'blank' } } } }
+      if (type === 'screen.show') return { ok: true, state: { ...state, overlays: { ...state.overlays, screen: null } } }
+      if (state.overlays.screen?.mode === 'freeze') return { ok: true, state }
+      const scene: Scene = state.scene.kind === 'content' ? { ...state.scene, playing: false } : { ...state.scene }
+      return { ok: true, state: { ...state, overlays: { ...state.overlays, screen: { mode: 'freeze', scene } } } }
     }
 
     case 'content.open': {
@@ -245,7 +256,7 @@ function apply(state: BoardState, type: IntentType, args: Record<string, unknown
       if (!onlyKeys(args, [])) return reject('bad_args', 'lease.end takes no args')
       // The daemon performs the actual lease revocation; the reducer only
       // clears the badge so board and phone agree immediately.
-      return { ok: true, state: { ...state, controller: null } }
+      return { ok: true, state: { ...state, controller: null, overlays: { ...state.overlays, screen: null } } }
     }
 
     case 'approval.decide': {
@@ -259,7 +270,7 @@ function apply(state: BoardState, type: IntentType, args: Record<string, unknown
     case 'system.controller': {
       if (args.name === null) {
         if (!onlyKeys(args, ['name'])) return reject('bad_args', 'unexpected args')
-        return { ok: true, state: { ...state, controller: null } }
+        return { ok: true, state: { ...state, controller: null, overlays: { ...state.overlays, screen: null } } }
       }
       if (!onlyKeys(args, ['name', 'since'])) return reject('bad_args', 'unexpected args')
       const { name, since } = args

@@ -41,7 +41,7 @@ export class SceneEngine {
    */
   restore(saved: BoardState): boolean {
     if (saved.rev <= this.current.rev) return false
-    this.current = clone(saved)
+    this.current = clone({ ...saved, overlays: { ...initialState().overlays, ...saved.overlays } })
     return true
   }
 

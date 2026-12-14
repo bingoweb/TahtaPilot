@@ -14,6 +14,8 @@ export type TimerState =
 
 export type Controller = { name: string; since: string }
 
+export type ScreenOverlay = { mode: 'blank' } | { mode: 'freeze'; scene: Scene }
+
 export type Approval = { pairingId: string; deviceName: string }
 
 export type Incoming =
@@ -23,7 +25,7 @@ export type Incoming =
 export type BoardState = {
   rev: number
   scene: Scene
-  overlays: { timer: TimerState | null }
+  overlays: { timer: TimerState | null; screen?: ScreenOverlay | null }
   controller: Controller | null
   approval: Approval | null
   incoming: Incoming | null

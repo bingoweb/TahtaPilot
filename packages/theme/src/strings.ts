@@ -71,6 +71,13 @@ export const strings = {
     paused: 'Duraklatıldı',
     elapsed: (minutes: number) => `Geçen süre, toplam ${minutes} dakika`,
   },
+  screen: {
+    blank: 'Karart',
+    freeze: 'Dondur',
+    show: 'Ekranı aç',
+    blankOn: 'Tahta karartıldı.',
+    freezeOn: 'Tahtadaki görüntü donduruldu. Hazırladıklarınız öğrencilere görünmüyor.',
+  },
   content: {
     openFailed: 'Bu dosya açılamadı. Telefondan yeniden gönder.',
     progressLabel: 'Oynatma süresi',

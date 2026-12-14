@@ -34,12 +34,14 @@ var labTargets = map[string]bool{
 	"handle.open": true, "handle.attention": true, "handle.timer": true, "handle.qr": true,
 	"handle.forget": true, "handle.close": true, "approval.accept": true, "approval.reject": true,
 	"qr.close": true, "content.close": true, "confirm.yes": true, "confirm.no": true,
+	"handle.screen-show": true,
 }
 
 // labIntentTypes are the controller intents the lab may send; never
 // approval.decide, lease.end, system.* or board-only intents.
 var labIntentTypes = map[string]bool{
 	"scene.idle": true, "attention.show": true, "attention.hide": true,
+	"screen.blank": true, "screen.freeze": true, "screen.show": true,
 	"timer.start": true, "timer.pause": true, "timer.resume": true, "timer.clear": true, "timer.adjust": true,
 	"content.open": true, "content.page": true, "content.zoom": true, "content.play": true,
 	"content.pause": true, "content.close": true, "content.link": true,

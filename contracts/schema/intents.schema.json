@@ -6,6 +6,9 @@
   "type": "object",
   "properties": {
     "scene.idle": { "type": "object", "additionalProperties": false },
+    "screen.blank": { "type": "object", "additionalProperties": false },
+    "screen.freeze": { "type": "object", "additionalProperties": false },
+    "screen.show": { "type": "object", "additionalProperties": false },
     "attention.show": {
       "type": "object",
       "additionalProperties": false,

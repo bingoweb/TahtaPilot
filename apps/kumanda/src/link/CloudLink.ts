@@ -35,22 +35,18 @@ const onlyKeys = (value: Obj, keys: string[]) => Object.keys(value).every((key) 
 function parseBoardState(raw: unknown): BoardState | null {
   if (!isObj(raw) || !onlyKeys(raw, ['rev', 'scene', 'overlays', 'controller', 'approval', 'incoming']) ||
     !('incoming' in raw) || !isInt(raw.rev, 0)) return null
-  const scene = raw.scene
-  if (!isObj(scene)) return null
-  if (scene.kind === 'idle') {
-    if (!onlyKeys(scene, ['kind'])) return null
-  } else if (scene.kind === 'attention') {
-    if (!onlyKeys(scene, ['kind', 'message']) || typeof scene.message !== 'string' ||
-      scene.message.length < 1 || scene.message.length > LIMITS.attentionMessageMax) return null
-  } else if (scene.kind === 'content') {
-    if (!onlyKeys(scene, ['kind', 'materialId', 'media', 'page', 'pageCount', 'zoom', 'playing']) ||
-      typeof scene.materialId !== 'string' || !MATERIAL_ID_PATTERN.test(scene.materialId) ||
-      !MEDIA.some((media) => media === scene.media) || !isInt(scene.page, 1) ||
-      !isInt(scene.pageCount, 0, LIMITS.pageCountMax) || !ZOOM_LEVELS.some((level) => level === scene.zoom) ||
-      typeof scene.playing !== 'boolean') return null
-  } else return null
+  if (!validScene(raw.scene)) return null
   const overlays = raw.overlays
-  if (!isObj(overlays) || !onlyKeys(overlays, ['timer'])) return null
+  if (!isObj(overlays) || !onlyKeys(overlays, ['timer', 'screen'])) return null
+  const screen = overlays.screen
+  if (screen !== undefined && screen !== null) {
+    if (!isObj(screen)) return null
+    if (screen.mode === 'blank') {
+      if (!onlyKeys(screen, ['mode'])) return null
+    } else if (screen.mode === 'freeze') {
+      if (!onlyKeys(screen, ['mode', 'scene']) || !validScene(screen.scene)) return null
+    } else return null
+  }
   const timer = overlays.timer
   if (timer !== null) {
     if (!isObj(timer) || !isInt(timer.durationMs, LIMITS.timerMinMs, LIMITS.timerMaxMs)) return null
@@ -88,6 +84,23 @@ function parseBoardState(raw: unknown): BoardState | null {
     } else return null
   }
   return raw as BoardState
+}
+
+function validScene(scene: unknown): boolean {
+  if (!isObj(scene)) return false
+  if (scene.kind === 'idle') {
+    if (!onlyKeys(scene, ['kind'])) return false
+  } else if (scene.kind === 'attention') {
+    if (!onlyKeys(scene, ['kind', 'message']) || typeof scene.message !== 'string' ||
+      scene.message.length < 1 || scene.message.length > LIMITS.attentionMessageMax) return false
+  } else if (scene.kind === 'content') {
+    if (!onlyKeys(scene, ['kind', 'materialId', 'media', 'page', 'pageCount', 'zoom', 'playing']) ||
+      typeof scene.materialId !== 'string' || !MATERIAL_ID_PATTERN.test(scene.materialId) ||
+      !MEDIA.some((media) => media === scene.media) || !isInt(scene.page, 1) ||
+      !isInt(scene.pageCount, 0, LIMITS.pageCountMax) || !ZOOM_LEVELS.some((level) => level === scene.zoom) ||
+      typeof scene.playing !== 'boolean') return false
+  } else return false
+  return true
 }
 
 function lastState(): BoardState | null {

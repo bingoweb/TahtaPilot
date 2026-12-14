@@ -16,7 +16,8 @@ describe('SceneEngine.restore', () => {
   it('adopts only a newer revision and keeps counting from it', () => {
     const e = new SceneEngine({ defaultAttentionMessage: 'Bana bakın' })
     expect(e.restore(saved)).toBe(true)
-    expect(e.state).toEqual(saved)
+    expect(e.state).toEqual({ ...saved, overlays: { ...saved.overlays, screen: null } })
+    expect(e.state.overlays.screen).toBeNull()
     expect(e.state).not.toBe(saved)
     expect(e.restore({ ...saved, scene: { kind: 'idle' } })).toBe(false)
     const out = e.handle({ v: 1, kind: 'intent', id: 'restore-test-0001', baseRev: 5, type: 'scene.idle', args: {} }, 'controller', NOW)

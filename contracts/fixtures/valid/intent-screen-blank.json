@@ -1,0 +1,8 @@
+{
+  "v": 1,
+  "kind": "intent",
+  "id": "screen-blank-0001",
+  "baseRev": 43,
+  "type": "screen.blank",
+  "args": {}
+}

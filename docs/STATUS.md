@@ -195,8 +195,8 @@
 - [x] **D111** — Daemon status write failures retry after 100 ms with one warning per failure run. Red-to-green retry test, 20 Windows race-test repetitions, Linux vet, full gate and GitHub CI 49292918955 passed.
 - [x] **D112** — Seven-day SQLite field measurements and token-protected 1–168-hour summaries; nearest-rank statistics, CLI Turkish block and raw JSON. Targeted tests, migrations, Linux vet, full gate and GitHub CI 49302371070 passed. **[~] Classroom field summary (Claude).**
 - [x] **D113** — Repeat blocks judge minPass, until checks maxMs and the last material ID; unique generated or padded fixtures and Turkish p50/p95 summary. All lab tests, full gate and GitHub CI 49306820407 passed. **[~] Classroom Kapı 2 item 1 measurement (Claude).**
-- [x] **D114** — Linux-only info health reports daemon and shell RSS, oldest shell uptime, vault size/count and open FDs; missing values omitted. Windows info test, Linux vet and full gate passed; Linux fixture test runs in CI. **[~] Classroom health readings (Claude).**
-- [ ] **D115** — Blank or freeze the board from the phone (`screen.*`); sets the shared overlay rules A–J that D116–D122 follow.
+- [x] **D114** — Linux-only info health reports daemon and shell RSS, oldest shell uptime, vault size/count and open FDs; missing values omitted. Windows info test, Linux vet, full gate and GitHub CI 49309950450 passed (including Linux fixture test). **[~] Classroom health readings (Claude).**
+- [x] **D115** — Screen blank/freeze/show, optional overlay schema and strict snapshot parsing, frozen scene and live phone preview, automatic clearing on control end, handle and lab targets. Targeted tests and full gate passed. **[~] Classroom and visual verification (Claude).**
 - [ ] **D116** — Recently sent files survive a page reload on the phone and reopen with one tap.
 - [ ] **D117** — Class list kept only on the board and a fair picker from the phone.
 - [ ] **D118** — Teams with scores from the phone; members split on the board.
@@ -222,6 +222,8 @@
 - ⛔ **Kapı 1** — first school delivery (connection + content sending); the next phase does not start without the user's approval.
 
 ## Kullanıcı kuyruğu (ajan yapamaz; ajan hazırlar ve hatırlatır)
+
+- [~] **D115 classroom and visual verification** — Claude verifies blank, freeze and show on the physical classroom board through the lab, including restored control, frozen content and live phone preview; plain markup awaits F3v. No real phone or Tauri shell opened by the agent.
 
 - [~] **D114 classroom health readings** — Claude verifies `tp-lab info` on the classroom board after the release and starts recording `health` in the morning check. No physical board or morning-check execution performed by the agent.
 
@@ -377,6 +379,14 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-12-14 — D115
+- D114 GitHub CI 49309950450 concluded green (10 min 2 s), including Linux gate and signed release. D115 baseline fast gate and CI passed.
+- RED: new screen, restore, parser, content model, overlay, handle and phone tests failed before implementation. The initial direct root Vitest command also discovered copies in the ignored var/d20-audit-fixture tree; the focused green run excludes only var/** and passed all 53 tests in eight intended files. The full gate uses the unmodified repository-wide package commands.
+- Screen overlay is optional for backwards compatibility; initialState and restore fill null. The reducer copies the first frozen scene, sets content playing false, validates empty args and clears the overlay on lease.end or system.controller with name:null. Snapshot validators reuse their respective strict scene checks for both live and frozen scenes.
+- Stage uses displayedScene for rendering and vault lookup, no-op frozen content dispatch, live timer and a plain fixed black layer; phone preview uses live state. Existing QR and approval view precedence is unchanged. Handle show item and both lab lists added; phone strings copied exactly. No new dependency.
+- Necessary supporting change under EXECUTION MANDATE 1: packages/core/src/engine.test.ts timer-only diff fixture now spreads prev.overlays so it does not accidentally delete screen. First full gate failed on the unintended /overlays/screen patch; the original assertion remains unchanged. After correction, contracts, TypeScript, Go race, all package Vitest and Clippy passed; modern-tara 0.10.0 scanned 23 TS/TSX and one Go file with zero findings. Full gate `Hepsi geçti.` (EXIT:0).
+- Self-review: no physical board, phone or Tauri visual check; F3v styles the plain markup and Claude verifies the real classroom behavior.
 
 ### 2026-12-14 — D114
 - D113 GitHub CI 49306820407 concluded green (4 min 56 s); D114 baseline fast gate and CI passed.

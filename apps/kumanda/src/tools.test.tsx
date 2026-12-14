@@ -37,6 +37,23 @@ function attentionSwitch(tree: ReactNode) {
 }
 
 describe('Tools tab', () => {
+  it('sends blank and freeze, with the active button changing to show', () => {
+    send.mockClear()
+    const click = (state: BoardState, label: string) => {
+      const button = elements(tools(state)).find((el) => el.type === 'button' && el.props.children === label)
+      expect(button).toBeDefined()
+      ;(button?.props.onClick as () => void)()
+    }
+    click(idle, 'Karart')
+    expect(send).toHaveBeenLastCalledWith('screen-blank', 'screen.blank')
+    click(idle, 'Dondur')
+    expect(send).toHaveBeenLastCalledWith('screen-freeze', 'screen.freeze')
+    for (const screen of [{ mode: 'blank' }, { mode: 'freeze', scene: { kind: 'idle' } }] as const) {
+      click({ ...idle, overlays: { ...idle.overlays, screen } }, 'Ekranı aç')
+      expect(send).toHaveBeenLastCalledWith('screen-show', 'screen.show')
+    }
+  })
+
   it('switch reflects attention scene', () => {
     const off = tools(idle)
     expect(attentionSwitch(off)?.props).toMatchObject({

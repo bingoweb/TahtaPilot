@@ -7,7 +7,7 @@ import type { LabBoard, LabImage, LabResult } from './labApi.ts'
 const targets = [
   'handle.open', 'handle.attention', 'handle.timer', 'handle.qr', 'handle.forget',
   'handle.close', 'approval.accept', 'approval.reject', 'qr.close', 'content.close',
-  'confirm.yes', 'confirm.no',
+  'confirm.yes', 'confirm.no', 'handle.screen-show',
 ] as const
 
 const controllerIntents = INTENT_TYPES.filter((type) =>

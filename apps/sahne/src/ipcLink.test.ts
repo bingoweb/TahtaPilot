@@ -13,6 +13,18 @@ const saved: BoardState = {
 const intent = { v: 1, kind: 'intent', id: 'abcdefghijklmnop', baseRev: 0, type: 'scene.idle', args: {} }
 
 describe('ipcLink', () => {
+  it('accepts optional screen overlays without admitting unknown keys or malformed scenes', () => {
+    for (const screen of [null, { mode: 'blank' }, { mode: 'freeze', scene: saved.scene }]) {
+      const snapshot = { ...saved, overlays: { ...saved.overlays, screen } }
+      expect(parseBoardState(snapshot)).toEqual(snapshot)
+    }
+    for (const overlays of [
+      { ...saved.overlays, unknown: null },
+      { ...saved.overlays, screen: { mode: 'blank', scene: saved.scene } },
+      { ...saved.overlays, screen: { mode: 'freeze', scene: { kind: 'idle', extra: true } } },
+    ]) expect(parseBoardState({ ...saved, overlays })).toBeNull()
+  })
+
   it('accepts only the exact stage self-test notification', () => {
     expect(parseInbound('{"t":"selftest-stage"}')).toEqual({ t: 'selftest-stage' })
     expect(parseInbound('{"t":"selftest-stage","extra":true}')).toBeNull()

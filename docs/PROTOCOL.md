@@ -70,7 +70,7 @@ type BoardState = {
   scene: { kind: 'idle' } | { kind: 'attention'; message: string }
     | { kind: 'content'; materialId: string; media: 'pdf'|'image'|'video'|'audio';
         page: number; pageCount: number; zoom: 1|1.5|2|3; playing: boolean }
-  overlays: { timer: TimerState | null }
+  overlays: { timer: TimerState | null; screen?: ScreenOverlay | null }
   controller: { name: string; since: string } | null                 // lease sahibi (rozet)
   approval: { pairingId: string; deviceName: string } | null        // tahtada bekleyen eşleştirme onayı
   incoming: { materialId: string; status: 'downloading'|'converting' } |
@@ -80,6 +80,7 @@ type TimerState =
   | { status: 'running'; durationMs: number; endsAt: number }        // epoch ms, tahta saati
   | { status: 'paused'; durationMs: number; remainingMs: number }
   | { status: 'done'; durationMs: number }
+type ScreenOverlay = { mode: 'blank' } | { mode: 'freeze'; scene: BoardState['scene'] }
 ```
 
 Kalan süreyi alıcı kendi hesaplar (`endsAt - now`). Tahta her saniye durum yayınlamaz.
@@ -91,6 +92,7 @@ Kalan süreyi alıcı kendi hesaplar (`endsAt - now`). Tahta her saniye durum ya
 | Tip | args | Kimden | Faz |
 |---|---|---|---|
 | `scene.idle` | `{}` | herkes | 1 |
+| `screen.blank` / `screen.freeze` / `screen.show` | `{}` | telefon/tahta | 3 |
 | `attention.show` | `{ message?: string ≤ 120 }` (varsayılan tema metni) | herkes | 1 |
 | `attention.hide` | `{}` | herkes | 1 |
 | `timer.start` | `{ durationMs: 1000…7200000 }` | herkes | 1 |
@@ -115,6 +117,8 @@ Kalan süreyi alıcı kendi hesaplar (`endsAt - now`). Tahta her saniye durum ya
 Yeni tip eklemek: önce `contracts/schema/intents.schema.json`, sonra fixture, sonra `packages/protocol`, sonra reducer + test, sonra `internal/protocol` sabit listesi.
 
 Telefon kendi onayını veremez; `approval.decide` yalnız tahtadaki dokunuştur. `content.pages` yalnız tahtadan gelir; `system.material` yalnız daemon'un sistem kaynağından gelir. `system.incoming` yalnız daemon'a bildirimdir; kabuğa niyet olarak gönderilmez. `system.material` `ready` olduğunda içerik sahnesi kendiliğinden açılır ve `incoming` sıfırlanır. `content.link` dış tarayıcı açma yan etkisini 2.7 adımında kazanır.
+
+`screen.blank` ekranı karartır, `screen.freeze` sahnenin bir kopyasını (içerikte oynatma kapalı) saklar; ikinci dondurma ilk kopyayı korur. Telefon canlı sahneyi izlemeye devam eder. `screen.show`, `lease.end` ve `system.controller {name:null}` ekran katmanını temizler. Eski durum kayıtlarında `screen` bulunmayabilir; geri yüklemede varsayılanı null olur.
 
 ## 5. Hata kodları
 

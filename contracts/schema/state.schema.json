@@ -45,6 +45,26 @@
       "required": ["timer"],
       "additionalProperties": false,
       "properties": {
+        "screen": {
+          "oneOf": [
+            { "type": "null" },
+            {
+              "type": "object",
+              "required": ["mode"],
+              "additionalProperties": false,
+              "properties": { "mode": { "const": "blank" } }
+            },
+            {
+              "type": "object",
+              "required": ["mode", "scene"],
+              "additionalProperties": false,
+              "properties": {
+                "mode": { "const": "freeze" },
+                "scene": { "$ref": "#/properties/scene" }
+              }
+            }
+          ]
+        },
         "timer": {
           "oneOf": [
             { "type": "null" },

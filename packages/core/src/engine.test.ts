@@ -75,7 +75,7 @@ describe('SceneEngine', () => {
       { next: { ...prev, approval: pending }, path: '/approval', value: pending },
       { next: { ...prev, controller }, path: '/controller', value: controller },
       { next: { ...prev, scene }, path: '/scene', value: scene },
-      { next: { ...prev, overlays: { timer } }, path: '/overlays/timer', value: timer },
+      { next: { ...prev, overlays: { ...prev.overlays, timer } }, path: '/overlays/timer', value: timer },
     ]
     for (const { next, path, value } of scenarios) {
       expect(diffState(prev, next)).toEqual([{ op: 'replace', path, value }])

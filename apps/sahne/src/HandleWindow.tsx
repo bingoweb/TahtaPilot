@@ -10,6 +10,7 @@ import { EVT_IPC_OUT, forgetDevicesFrame } from './ipcLink.ts'
 import { FIELD_HANDLE, FIELD_HANDLE_RESULT, FIELD_OPEN } from './dev/fieldBridge.ts'
 import { record } from './dev/fieldModel.ts'
 import { HANDLE_HIDE_MS, handleVisible } from './windowBehavior.ts'
+import { extraHandleItems } from './handleMenu.ts'
 
 // docs/UX.md §2: right edge, lower half; menu closes after 5 s idle.
 // Slim 28x120 tab since 2026-11-12 (user: the 48x160 handle took too much room).
@@ -191,6 +192,11 @@ export function HandleWindow(_props: { theme: ThemePack }) {
           </div>
         </div>
       )}
+      {extraHandleItems(state).map((item) => (
+        <button key={item.lab} data-lab={item.lab} className="h-item tp-arc-item" style={nextStyle()} onClick={() => send(item.type, item.args)}>
+          {item.label}
+        </button>
+      ))}
       <button data-lab="handle.attention" className="h-item tp-arc-item" style={nextStyle()} onClick={() => send('attention.show')}>
         <Icon name="dikkat" size={32} />{strings.tools.attention}
       </button>

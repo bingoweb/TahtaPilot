@@ -280,6 +280,8 @@ function LiveTab({ state, theme, now, status, offlineVisible, standbyReason, con
         </div>
       ) : (
         <>
+          {state?.overlays.screen?.mode === 'blank' && <p>{strings.screen.blankOn}</p>}
+          {state?.overlays.screen?.mode === 'freeze' && <p>{strings.screen.freezeOn}</p>}
           <div className="k-preview-row">
             <div className="k-preview">
               {state && <ScenePresenter state={state} theme={theme} now={now} mode="preview" />}
@@ -355,6 +357,7 @@ export function ToolsTab({ state, theme, now, confirmed, send, installPrompt, on
 }) {
   const on = state?.scene.kind === 'attention'
   const timer = state?.overlays.timer
+  const screen = state?.overlays.screen ?? null
   return (
     <div className="k-tools">
       <button role="switch" aria-checked={on} className="k-switch tp-press"
@@ -367,6 +370,12 @@ export function ToolsTab({ state, theme, now, confirmed, send, installPrompt, on
         <span className="k-switch__track" aria-hidden="true">
           <span className="k-switch__knob" />
         </span>
+      </button>
+      <button onClick={() => void (screen?.mode === 'blank' ? send('screen-show', 'screen.show') : send('screen-blank', 'screen.blank'))}>
+        {screen?.mode === 'blank' ? strings.screen.show : strings.screen.blank}
+      </button>
+      <button onClick={() => void (screen?.mode === 'freeze' ? send('screen-show', 'screen.show') : send('screen-freeze', 'screen.freeze'))}>
+        {screen?.mode === 'freeze' ? strings.screen.show : strings.screen.freeze}
       </button>
       <h2>{strings.tools.timer}</h2>
       <div className="k-minute-row">

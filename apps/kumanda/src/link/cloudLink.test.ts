@@ -161,6 +161,29 @@ describe('CloudLink', () => {
     expect(observed.at(-1)).toEqual(content)
   })
 
+  it('accepts optional screen overlays and rejects unknown or malformed overlays', async () => {
+    const link = new CloudLink('wss://example.test/ws')
+    const observed: BoardState[] = []
+    link.subscribe((value) => observed.push(value), () => {})
+    const socket = await makeReady()
+    let rev = 4
+    for (const screen of [null, { mode: 'blank' }, { mode: 'freeze', scene: { kind: 'attention', message: 'First' } }]) {
+      const snapshot = { ...state, rev: rev++, overlays: { ...state.overlays, screen } }
+      socket.receive({ t: 'out', env: { v: 1, kind: 'state', rev: snapshot.rev, snapshot } })
+      expect(observed.at(-1)).toEqual(snapshot)
+    }
+    const last = observed.at(-1)
+    for (const overlays of [
+      { ...state.overlays, unknown: null },
+      { ...state.overlays, screen: { mode: 'blank', extra: true } },
+      { ...state.overlays, screen: { mode: 'freeze', scene: { kind: 'idle', extra: true } } },
+    ]) {
+      const snapshot = { ...state, rev: rev++, overlays }
+      socket.receive({ t: 'out', env: { v: 1, kind: 'state', rev: snapshot.rev, snapshot } })
+      expect(observed.at(-1)).toEqual(last)
+    }
+  })
+
   it('maps board online/offline to link status', async () => {
     const link = new CloudLink('wss://example.test/ws')
     const seen: string[] = []

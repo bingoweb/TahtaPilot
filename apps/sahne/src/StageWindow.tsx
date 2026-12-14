@@ -15,7 +15,8 @@ import { QrCard } from './QrCard.tsx'
 import { inviteLife, qrVisible, APPROVAL_TIMEOUT_MS, QR_ANSWER_TIMEOUT_MS, QR_MANUAL_MS, QR_REFRESH_MS } from './qrModel.ts'
 import { applyStageWindow } from './windowBehavior.ts'
 import { ContentStage, type VaultEntry } from './content/ContentStage.tsx'
-import { needsInput } from './content/contentModel.ts'
+import { displayedScene, hasBoardOverlay, needsInput } from './content/contentModel.ts'
+import { BoardOverlays } from './BoardOverlays.tsx'
 import { createIntentQueue } from './content/intentQueue.ts'
 import { createPdfBackend } from './content/pdfDoc.ts'
 import { loadMediaUrl } from './content/mediaUrl.ts'
@@ -26,7 +27,7 @@ const PdfSpike = __ETAP_SPIKE__ ? lazy(() => import('./dev/PdfSpike.tsx')) : nul
 const FieldStage = __FIELD_TESTS__ ? lazy(() => import('./dev/FieldStage.tsx')) : null
 
 function isVisible(s: BoardState): boolean {
-  return s.scene.kind !== 'idle' || s.overlays.timer !== null
+  return s.scene.kind !== 'idle' || s.overlays.timer !== null || hasBoardOverlay(s)
 }
 
 /**
@@ -50,6 +51,9 @@ export function StageWindow({ theme }: { theme: ThemePack }) {
   const engine = engineRef.current
 
   const [state, setState] = useState<BoardState>(engine.state)
+  const scene = displayedScene(state)
+  const frozen = state.overlays.screen?.mode === 'freeze'
+  const displayedState = { ...state, scene }
   const [vault, setVault] = useState<{ id: string; entry: VaultEntry | null } | null>(null)
   const [incomingNotice, setIncomingNotice] = useState<BoardState['incoming']>(null)
   const [linkNotice, setLinkNotice] = useState<LinkNotice | null>(null)
@@ -86,17 +90,17 @@ export function StageWindow({ theme }: { theme: ThemePack }) {
   }
 
   useEffect(() => {
-    if (state.scene.kind !== 'content') {
+    if (scene.kind !== 'content') {
       setVault(null)
       return
     }
-    const materialId = state.scene.materialId
+    const materialId = scene.materialId
     let active = true
     void invoke<VaultEntry | null>('vault_lookup', { materialId })
       .then((entry) => { if (active) setVault({ id: materialId, entry }) })
       .catch(() => { if (active) setVault({ id: materialId, entry: null }) })
     return () => { active = false }
-  }, [state.scene.kind === 'content' ? state.scene.materialId : null])
+  }, [scene.kind === 'content' ? scene.materialId : null])
 
   useEffect(() => {
     setIncomingNotice(state.incoming)
@@ -359,16 +363,16 @@ export function StageWindow({ theme }: { theme: ThemePack }) {
   return (
     <div className="s-stage">
       {/* 2.4v: the painted white board (aluminium frame and marker tray) behind content. */}
-      {state.scene.kind === 'content' && <div className="s-board" aria-hidden="true"><span className="s-board__tray" /></div>}
-      {state.scene.kind === 'content' ? (
-        vault?.id === state.scene.materialId && (
-          <ContentStage key={state.scene.materialId} scene={state.scene} entry={vault.entry} dispatch={dispatch}
+      {scene.kind === 'content' && <div className="s-board" aria-hidden="true"><span className="s-board__tray" /></div>}
+      {scene.kind === 'content' ? (
+        vault?.id === scene.materialId && (
+          <ContentStage key={scene.materialId} scene={scene} entry={vault.entry} dispatch={frozen ? () => {} : dispatch}
             from={state.controller?.name ?? null} />
         )
-      ) : <ScenePresenter state={state} theme={theme} now={now} mode="board" />}
+      ) : <ScenePresenter state={displayedState} theme={theme} now={now} mode="board" />}
       {/* 2.4v: the corner timer note stays visible over content. */}
-      {state.scene.kind === 'content' && state.overlays.timer && (
-        <div className="s-content-timer"><ScenePresenter state={state} theme={theme} now={now} mode="board" /></div>
+      {scene.kind === 'content' && state.overlays.timer && (
+        <div className="s-content-timer"><ScenePresenter state={displayedState} theme={theme} now={now} mode="board" /></div>
       )}
       {incomingNotice && (
         <div className={`s-content-notice tp-magnet-in${incomingNotice.status === 'failed' ? ' s-content-notice--failed' : ''}`}>
@@ -385,7 +389,7 @@ export function StageWindow({ theme }: { theme: ThemePack }) {
       {linkNotice && <LinkToast notice={linkNotice} />}
       {needsInput(state) && (
         <div className="s-stage__controls">
-          {state.scene.kind === 'attention' && (
+          {scene.kind === 'attention' && (
             <button className="s-btn s-btn--primary" onClick={() => dispatch('attention.hide')}>
               {strings.tools.backToLesson}
             </button>
@@ -397,6 +401,7 @@ export function StageWindow({ theme }: { theme: ThemePack }) {
           )}
         </div>
       )}
+      <BoardOverlays state={state} theme={theme} now={now} dispatch={dispatch} />
     </div>
   )
 }

@@ -1,8 +1,20 @@
 import { describe, expect, it } from 'vitest'
 import { initialState } from '@tahtapilot/core'
-import { contentButtons, clampPan, fitToStage, mediaProgress, needsInput, playFailure } from './contentModel.ts'
+import { contentButtons, clampPan, displayedScene, fitToStage, hasBoardOverlay, mediaProgress, needsInput, playFailure } from './contentModel.ts'
 
 describe('content stage behavior', () => {
+  it('shows and takes input for a blank idle board and renders the frozen scene', () => {
+    const idle = initialState()
+    expect(hasBoardOverlay(idle)).toBe(false)
+    const blank = { ...idle, overlays: { ...idle.overlays, screen: { mode: 'blank' } as const } }
+    expect(hasBoardOverlay(blank)).toBe(true)
+    expect(needsInput(blank)).toBe(true)
+    const scene = { kind: 'attention', message: 'First' } as const
+    const frozen = { ...idle, overlays: { ...idle.overlays, screen: { mode: 'freeze', scene } as const } }
+    expect(displayedScene(frozen)).toEqual(scene)
+    expect(displayedScene(blank)).toEqual(idle.scene)
+  })
+
   it('media progress', () => {
     expect(mediaProgress(0, 0)).toBeNull()
     expect(mediaProgress(5, NaN)).toBeNull()

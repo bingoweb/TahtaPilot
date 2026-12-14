@@ -1,0 +1,29 @@
+{
+  "v": 1,
+  "kind": "state",
+  "rev": 44,
+  "snapshot": {
+    "rev": 44,
+    "scene": {
+      "kind": "idle"
+    },
+    "overlays": {
+      "timer": null,
+      "screen": {
+        "mode": "freeze",
+        "scene": {
+          "kind": "content",
+          "materialId": "AAAAAAAAAAAAAAAAAAAAAA",
+          "media": "video",
+          "page": 1,
+          "pageCount": 0,
+          "zoom": 1,
+          "playing": false
+        }
+      }
+    },
+    "controller": null,
+    "approval": null,
+    "incoming": null
+  }
+}

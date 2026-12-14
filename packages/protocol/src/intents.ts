@@ -17,6 +17,9 @@ export type MaterialExtension = (typeof MATERIAL_EXTENSIONS)[keyof typeof MATERI
 
 export type IntentArgs = {
   'scene.idle': Record<string, never>
+  'screen.blank': Record<string, never>
+  'screen.freeze': Record<string, never>
+  'screen.show': Record<string, never>
   'attention.show': { message?: string }
   'attention.hide': Record<string, never>
   'timer.start': { durationMs: number }
@@ -47,6 +50,9 @@ export type IntentType = keyof IntentArgs
 
 export const INTENT_TYPES = [
   'scene.idle',
+  'screen.blank',
+  'screen.freeze',
+  'screen.show',
   'attention.show',
   'attention.hide',
   'timer.start',

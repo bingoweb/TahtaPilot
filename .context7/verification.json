@@ -1,15 +1,11 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-12-14T14:28:10Z",
-  "scope": "D114: Linux proc and vault health diagnostics",
+  "verifiedAtUtc": "2026-12-14T14:55:19Z",
+  "scope": "D115: screen overlay state, snapshot validation and board/phone rendering",
   "libraries": [],
-  "noLookup": "D114: the card specifies no Context7 lookup. Linux proc status, comm, stat, uptime and auxv manuals and AT_CLKTCK documentation checked; no new dependencies.",
+  "noLookup": "D115: the card specifies no Context7 lookup; no new library. Official React renderToStaticMarkup and JSON Schema reference documentation checked.",
   "vendorSources": [
-    "https://man7.org/linux/man-pages/man5/proc_pid_status.5.html",
-    "https://man7.org/linux/man-pages/man5/proc_pid_comm.5.html",
-    "https://man7.org/linux/man-pages/man5/proc_pid_stat.5.html",
-    "https://man7.org/linux/man-pages/man5/proc_uptime.5.html",
-    "https://man7.org/linux/man-pages/man5/proc_pid_auxv.5.html",
-    "https://man7.org/linux/man-pages/man3/getauxval.3.html"
+    "https://react.dev/reference/react-dom/server/renderToStaticMarkup",
+    "https://json-schema.org/understanding-json-schema/structuring"
   ]
 }

@@ -1,4 +1,4 @@
-import type { BoardState, Media } from '@tahtapilot/protocol'
+import type { BoardState, Media, Scene } from '@tahtapilot/protocol'
 import { formatClock } from '@tahtapilot/scenes'
 
 /** D105: elapsed/total for the board's progress line; null while the length is unknown. */
@@ -29,6 +29,15 @@ export function contentButtons(media: Media, playing: boolean) {
   return ['close', playing ? 'pause' : 'play'] as const
 }
 
+export function hasBoardOverlay(state: BoardState): boolean {
+  return Object.entries(state.overlays).some(([key, value]) => key !== 'timer' && key !== 'ink' && value != null)
+}
+
+export function displayedScene(state: BoardState): Scene {
+  const screen = state.overlays.screen ?? null
+  return screen?.mode === 'freeze' ? screen.scene : state.scene
+}
+
 export function needsInput(state: BoardState): boolean {
-  return state.scene.kind !== 'idle' || state.overlays.timer !== null
+  return state.scene.kind !== 'idle' || state.overlays.timer !== null || hasBoardOverlay(state)
 }
