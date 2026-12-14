@@ -22,6 +22,17 @@
 
 ## Açık
 
+### P-41 — 5.1 — Read-only tool discovery conflicts with the existing xdg-open guard
+- Date: 2026-12-14, HEAD 59d8225.
+- Card text: "tools: for each of `xdg-open`, ... `true` when an executable of that name is on `PATH` (check the directories of `PATH` for a regular file with an execute bit; do not run it)." The card also requires the full gate to end with `Hepsi geçti.`.
+- Problem: the prescribed read-only `xdg-open` name in the probe's tool list triggers `scripts/guards.mjs:67-68`, which rejects any occurrence of that string outside the existing link exception. The full gate returned EXIT:1 with `[§6.5 xdg-open] apps/sahne/src-tauri/src/probe.rs: içerik kabukta açılır, sistem görüntüleyicisine devredilmez`. AGENTS.md §6.5 (line 352) prohibits handing PDF/images to the system viewer; the new direction in ADR 0019 specifically uses Pardus's native applications, but 5.1 merely checks executable metadata and never invokes xdg-open. Debian's official xdg-open manual (HTTP 200) confirms that executing the command opens a file or URL in the preferred application; testing its presence is not executing it: https://manpages.debian.org/bookworm/xdg-utils/xdg-open.1.en.html. The card does not authorize changing the guard or AGENTS.md. No obfuscation, exception, weakened check or guard change was attempted.
+- Options:
+  1. Specify an explicit, narrow guard update for the prescribed read-only tool-name list in probe.rs while retaining rejection of unauthorized execution; add the guard file and its regression tests to the card, then rerun 5.1.
+  2. Provide a separate guard/governance migration card for ADR 0019, followed by 5.1. Preserve the existing restrictions until that decision is implemented.
+- Blocks other cards: 5.1 and later cards requiring its real-board measurements; unrelated cards can continue.
+- Partial work: fully reverted with talvora_apply_patch; Git status confirmed only STATUS remained modified. RED: the three targeted Go tests failed and Rust probe helper tests failed to compile before implementation. GREEN: the three targeted Go tests passed and Windows cargo test passed all 19 tests. Modern-tara 0.10.0 passed with one low-confidence Rust trim-prefix suggestion; full gate passed every step except the guard (including Go race, Vitest and Windows Clippy). The Linux-only probe code and its two platform-specific tests were not validated on Linux; no real-board probe was performed. The attempted implementation and tests are not shipped.
+- Karar (Claude): _bekliyor_
+
 ### P-40 — D124 — pnpm 12.29.0 adds a new optional platform package to the lockfile
 - Date: 2026-12-14, HEAD b2fa617.
 - Card text: "The only allowed lock change is that block and those `@pnpm/exe.*` entries moving 12.21.0 → 12.29.0; any other lock diff → stop with a proposal quoting `git diff --stat pnpm-lock.yaml`."

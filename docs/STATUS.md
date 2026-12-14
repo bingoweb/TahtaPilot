@@ -200,7 +200,7 @@
 - [x] **D115** — Screen blank/freeze/show, optional overlay schema and strict snapshot parsing, frozen scene and live phone preview, automatic clearing on control end, handle and lab targets. Targeted tests, full gate and GitHub CI 49316950588 passed. **[~] Classroom and visual verification (Claude).**
 - [x] **D116** — Recent file metadata persists locally for up to seven days and ten entries, scoped by board name; restored files reopen without uploading, expired entries are removed with feedback. All 134 controller tests and full gate passed. **[~] Phone demo reload and reopen (Claude).**
 - [?] **D124** — Claude bekleniyor: P-40. Security pins: Go 1.27.5, Node 26.15.0, pnpm 12.29.0, Rust 1.100.1 in go.mod, package.json, CI and the package build (user: head of the queue).
-- [ ] **5.1** — Measure the classroom board's desktop through the lab (`tp-lab probe`): default programs, notifications, D-Bus, power rights, audio, window manager, XTEST (ADR 0019, Faz 5; the user approved starting Faz 5 on 2026-12-14, so this card is not stopped by a phase gate).
+- [?] **5.1** — Claude bekleniyor: P-41. Measure the classroom board's desktop through the lab (`tp-lab probe`): default programs, notifications, D-Bus, power rights, audio, window manager, XTEST (ADR 0019, Faz 5; the user approved starting Faz 5 on 2026-12-14, so this card is not stopped by a phase gate).
 - [x] **D136** — (Claude) Lab fixes: `handle.screen-show` in the shell's `LAB_TARGETS` with a test that keeps the three target lists equal, the lab state document's `rev` follows its envelopes, the shell `hello` frame reports the screen as `WxH@dpr`. Red/green tests and full gate passed. **[~] `press handle.screen-show` and `info` → `screen` on the classroom board after the release (Claude, lab).**
 - [x] **D115v** — (Claude) Phone look of D115 and D116: Karart/Dondur as a notebook row (the active one inked, reading "Ekranı aç"), the screen state as a yellow note on the preview (blank also darkens it), "Son gönderilenler" with "Bugün / Dün / 8 Ara" before the time, paper-coloured manifest and `theme-color`. Red/green tests, phone demo at 320/390 px and full gate passed. **[~] Real phone (Claude).**
 - [–] **D126** — Blank screen covers the taskbar and opens on a tap; frozen board shows only "Ekranı aç" (user decision 2026-12-14). **Dropped by the user's decision of 2026-12-14 (ADR 0019: files open in Pardus programs, TahtaPilot draws no board screen, classroom tools leave the product); do not implement.**
@@ -392,6 +392,12 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-12-14 — P-41 (5.1)
+- Baseline fast gate passed; P-40 CI run 49350372046 passed in 5 min 3 sec.
+- RED: server validation, board routing, CLI probe tests failed; Rust helper functions were absent. GREEN: the three Go tests and 19 Windows Rust tests passed; modern-tara passed with one low-confidence finding (`rust-strip-unwrap-or-trim`).
+- Full gate EXIT:1: the required read-only xdg-open tool-name list violates scripts/guards.mjs:67-68 (§6.5); all other gate steps passed. See P-41 for the exact error and options.
+- All source/test changes reverted; no guard bypass, Linux probe verification or classroom-board measurement. Only a proposal is delivered.
 
 ### 2026-12-14 — P-40 (D124)
 - RED: Go 1.27.4 and pnpm 12.21.0; Node 26.15.0 and Rust 1.100.1 already installed. The baseline fast gate passed; baseline CI run 49343183045 initially timed out at 10 minutes with Public release page still running, then passed in 25 min 38 sec.

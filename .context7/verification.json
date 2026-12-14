@@ -1,10 +1,10 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-12-14T17:33:41Z",
-  "scope": "P-40: proposal only",
+  "verifiedAtUtc": "2026-12-14T18:06:02Z",
+  "scope": "P-41: proposal only",
   "libraries": [],
-  "noLookup": "P-40: D124 specifies no Context7 lookup; official npm registry metadata confirms pnpm 12.29.0 declares @pnpm/exe.linux-loong64 as an optional dependency.",
+  "noLookup": "P-41: card 5.1 specifies no Context7 lookup; the Debian 12 xdg-open manual confirms invocation opens a file or URL in the preferred application, unlike a read-only executable-presence check.",
   "vendorSources": [
-    "https://registry.npmjs.org/pnpm/12.29.0"
+    "https://manpages.debian.org/bookworm/xdg-utils/xdg-open.1.en.html"
   ]
 }
