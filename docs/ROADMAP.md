@@ -4737,6 +4737,7 @@ Picker, teams, laser, bell schedule, board WSS.
 
 ### Kapı 2 (gate; merged into Kapı 1)
 1. [~] Real ETAP + school network + **mobile data** on the phone: a 5 MB PDF, a Word file (`.docx`), a PowerPoint file (`.pptx`), a photo and a 20 MB MP4 are sent from the phone; each opens on the board (PDF/image ≤ 10 s, Office ≤ 30 s, in at least 9 of 10 attempts). A web address opens in the board's browser.
+   - Board leg measured 2026-12-14 (D113 `kapi2.json` through the lab, board 063a03a2 on 0.230, school network; files sent by the lab, not by a phone): PDF 10/10 p50 2.4 s p95 3.1 s; photo 10/10 0.6 s / 1.2 s; Word 10/10 1.2 s / 1.2 s; PowerPoint 10/10 1.2 s / 1.3 s; video 10/10 8.6 s / 8.7 s. Every limit met. Open: the phone's mobile-data leg and the web address (field observation).
 2. [~] Without installation: photos and PDFs are sent from a normal tab in Android Chrome and iPhone Safari; no step asks for a login, password or installation.
 3. A 90 MiB PDF continues after a cut; on a SHA mismatch it is not opened (test).
 3b. [~] Android: a PDF opened in WhatsApp or Drive is sent with Paylaş → TahtaPilot → Gönder (after the optional home-screen shortcut).

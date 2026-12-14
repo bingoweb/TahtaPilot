@@ -244,7 +244,7 @@
 
 - [x] **D114 classroom health readings** — Done 2026-12-14: `tp-lab info` on 0.230 reports daemonRss 12, shellRss 612, openFds 10, vaultFiles 5 (Claude). Original: Claude verifies `tp-lab info` on the classroom board after the release and starts recording `health` in the morning check. No physical board or morning-check execution performed by the agent.
 
-- [~] **D113 classroom Kapı 2 item 1** — Claude runs `tools/lab/scenarios/kapi2.json` against the classroom board and records the results in Kapı 2 item 1. The agent tested the runner and fixture formats locally, not the actual board; the phone's mobile-data leg remains a separate field observation.
+- [x] **D113 classroom Kapı 2 item 1** — Done 2026-12-14: `kapi2.json` on board 0.230 passed all five (PDF 10/10 p50 2.4 s p95 3.1 s, photo 0.6/1.2 s, Word 1.2/1.2 s, PowerPoint 1.2/1.3 s, video 8.6/8.7 s); recorded in ROADMAP Kapı 2 item 1, whose phone mobile-data leg stays open (Claude, lab). Original: Claude runs `tools/lab/scenarios/kapi2.json` against the classroom board and records the results in Kapı 2 item 1. The agent tested the runner and fixture formats locally, not the actual board; the phone's mobile-data leg remains a separate field observation.
 
 - [x] **D112 classroom field summary** — Done 2026-12-14: `tp-lab field --hours 168` answers with the Turkish block (0 acks so far, 4 self-tests, the last passed) (Claude). Original: Claude verifies `tp-lab field` against the classroom board after the server update; no production server or physical board was accessed by the agent. The new table collects events from deployment onward.
 
