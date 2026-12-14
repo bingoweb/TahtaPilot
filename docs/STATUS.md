@@ -193,6 +193,21 @@
 - [ ] **D109** — Field failures name their reason, `journal` lab kind, open polls per board, `tp-lab` names a board that did not answer (audit 2026-12-14).
 - [ ] **D110** — Lab presses reach only the window that owns the target; the content scenario waits for the video and plays it (audit 2026-12-14).
 - [ ] **D111** — Daemon status file retries a failed write after 100 ms (the Windows flake of `TestStatusWritesImmediatelyOnUseChange`).
+- [ ] **D112** — The lab reads the server's field measurements (`tp-lab field`): acks, breaks, phone ready times, self-tests for 7 days, no SSH.
+- [ ] **D113** — Lab scenarios repeat, time and judge (`repeat`, `maxMs`, unique and padded files); `kapi2.json` measures Kapı 2 item 1 from home.
+- [ ] **D114** — The always-on board reports its health in `info` (memory of daemon and shell, shell uptime, vault size, open files).
+- [ ] **D115** — Blank or freeze the board from the phone (`screen.*`); sets the shared overlay rules A–J that D116–D122 follow.
+- [ ] **D116** — Recently sent files survive a page reload on the phone and reopen with one tap.
+- [ ] **D117** — Class list kept only on the board and a fair picker from the phone.
+- [ ] **D118** — Teams with scores from the phone; members split on the board.
+- [ ] **D119** — Break screen at the break bell (off until the school's bell times are in the theme).
+- [ ] **D120** — Classroom sounds from the phone (logic and placeholder; sounds in [C] F3v).
+- [C] **F3v** — (Claude) Look, motion and sounds of D115, D117–D120 (Kalem): blank/freeze, picker, class list editor, teams, break screen, the four classroom sounds.
+- [ ] **D121** — Document camera: live frames from the phone's camera to the board (ADR 0017).
+- [ ] **D122** — Drawing over the open page from the phone (ADR 0018).
+- [C] **D121v** — (Claude) Look of the camera view and the drawing pad on the phone and of both on the board.
+- [ ] **D123** — The lab page lists each board's phones and removes a single phone (Faz 4.3).
+- [C] **4.4** — (Claude) One-page teacher guide with screenshots (`docs/OGRETMEN-REHBERI.md`), after D123.
 - [ ] **M4** — Modern constructs in `apps/kumanda/src` (P-36: vendor prefixes and falsy `||` fallbacks stay; modern-tara 0.7.1 rates them `low`, no waivers).
 - [ ] **M5** — Modern constructs in `apps/sahne/src`.
 - [ ] **M6** — Modern constructs in `packages/`, `scripts/` and `packaging/`.
@@ -207,6 +222,8 @@
 - ⛔ **Kapı 1** — first school delivery (connection + content sending); the next phase does not start without the user's approval.
 
 ## Kullanıcı kuyruğu (ajan yapamaz; ajan hazırlar ve hatırlatır)
+
+- [ ] **Zil saatleri** — Kullanıcı okulun ders başlangıç ve bitiş saatlerini Claude'a yazar; Claude bunları tema dosyasına işler ve D119'un teneffüs ekranı açılır (kullanıcı, 2026-12-14: "Sonra yazacağım").
 
 - [~] **H1 handle on the board** — After the update reaches the board: the handle is a thin tab; open a video or the browser full screen (F11) and the handle disappears, leaving full screen brings it back; "Tutamacı 15 dakika gizle" hides it. Tell Claude if any of the three does not happen.
 
@@ -343,6 +360,10 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-12-14 — Planning: measurement, Faz 3 classroom tools, new features, Faz 4 (Claude)
+- The user keeps the classroom board on all the time and asked for new cards ("Ve çok daha fazla özellik"): measurement and health (D112–D114), Faz 3 reopened with blank/freeze, the fair picker, teams and the break bell (D115, D117–D119), new features (recent files D116, classroom sounds D120, document camera D121 with ADR 0017, drawing over the page D122 with ADR 0018) and Faz 4.3 device management (D123). Look items `[C] F3v`, `[C] D121v` and the teacher guide `[C] 4.4` sit behind their cards. The bell times wait for the user (user queue); until then D119's feature stays off.
+- A `prova` read of D115–D123 found that both `parseBoardState` copies accept only the `timer` overlay, that content scenes render through `ContentStage` rather than `ScenePresenter`, that the window hides when only an overlay is on, that invalid fixtures cannot fail on `args`, and that `ToolsTab` and the handle menu have no seam for new state. D115 now sets shared rules A–J (optional overlay types, both parsers, `hasBoardOverlay`, `displayedScene`, `BoardOverlays`, valid fixtures only, `ToolsTab` props, `extraHandleItems`, lab targets) and D116–D123 were corrected to follow them; D112–D114 were checked by Claude against `migrate.go`, the five field log sites, `run.go`, `lab.go` and the lab test helpers.
 
 ### 2026-12-14 — Audit 2026-12-14-01 and field tests on the classroom board (Claude)
 - Range `audit/2026-11-06-01..8b77fa4` (35 commits): M1, M2, M10, M3 and P-35…P-38 were already decided on 2026-12-06/08; nothing new from the agent since. `check_project`: 0 FAIL (WARNs: document sizes, `[C]` lines without ROADMAP headings, the modern-tara pin, now moved). CI stays red on D106 (26 Linux Clippy findings), so no product release since 0.221 (2026-11-12); D106 is still first in the queue. Open Dependabot: #14 (D106), #15 (D107).
