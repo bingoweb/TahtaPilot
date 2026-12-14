@@ -4,7 +4,7 @@ Step 1.13 produces a single `tahtapilot_A.BBB_amd64.deb` (or `tahtapilot_0.0.0-d
 
 ## Build
 
-Run `packaging/debian/build.sh` inside `node:26.13.1-bookworm-slim`, mounting the repository read-only at `/src`, `dist/packages` at `/out` and the persistent `tahtapilot-sahne-cache` Docker volume at `/cache` (the same cache as the Phase 0 build). The script validates the packaged server public key first, installs the `go.mod` Go version, builds `tahtapilotd`, `tahtapilot-update` and `tp-netprobe` for linux/amd64, writes `build.json`, builds Sahne using the tracked `apps/sahne/.env.production`, then bundles with Tauri. When `TP_THEME` is set, it is passed to Vite as `VITE_TP_THEME`.
+Run `packaging/debian/build.sh` inside `node:26.15.0-bookworm-slim`, mounting the repository read-only at `/src`, `dist/packages` at `/out` and the persistent `tahtapilot-sahne-cache` Docker volume at `/cache` (the same cache as the Phase 0 build). The script validates the packaged server public key first, installs the `go.mod` Go version, builds `tahtapilotd`, `tahtapilot-update` and `tp-netprobe` for linux/amd64, writes `build.json`, builds Sahne using the tracked `apps/sahne/.env.production`, then bundles with Tauri. When `TP_THEME` is set, it is passed to Vite as `VITE_TP_THEME`.
 
 `TP_VERSION` defaults to `0.0.0-dev`; release versions must be `A.BBB` (for example `0.023`). `TP_COMMIT` defaults to 40 zeroes. The Go build flags, `build.json`, Sahne and the installed Debian package use `TP_VERSION` unchanged. Tauri receives only a temporary SemVer equivalent, `0.023` → `0.23.0`; the final `dpkg-deb` operation replaces exactly the `Package` and `Version` control fields, leaving the package content unchanged. Exactly one `.deb` remains in `dist/packages`.
 

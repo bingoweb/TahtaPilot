@@ -195,7 +195,7 @@ When the user says **"TahtaPilot'a devam et"**, **"devam et"**, **"sıradaki ad�
 | `github` (mirror) | `https://github.com/bingoweb/TahtaPilot.git` (private) |
 | Branch | `main` only. `legacy/v0.1` and the `v0.1-legacy` tag are the old version — **never touch**. No new branches. |
 | Commit identity | Repo-local `Taylan Soylu <6751394+bingoweb@users.noreply.github.com>`. Do not change it (GitHub e-mail privacy). |
-| Package manager | **pnpm only** (§3). Go 1.27.4 (`go.mod`), Rust 1.100.0, Node 26.13.1+, pnpm 12.21.0. |
+| Package manager | **pnpm only** (§3). Go 1.27.5 (`go.mod`), Rust 1.100.1, Node 26.15.0+, pnpm 12.29.0. |
 | Live server | `https://tahtapilot.taylansoylu.tech` (Tunnel) and `https://tahtapilot-edge.taylansoylu.workers.dev` (Worker). Read-only for the agent (§6.18). |
 
 **Sequence**

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build one Pardus board package inside node:26.13.1-bookworm-slim.
+# Build one Pardus board package inside node:26.15.0-bookworm-slim.
 set -euo pipefail
 
 source /etc/os-release
@@ -29,7 +29,7 @@ export DEBIAN_FRONTEND=noninteractive
 export RUSTUP_HOME=/cache/rustup
 export CARGO_HOME=/cache/cargo
 export CARGO_TARGET_DIR=/cache/target
-export RUSTUP_TOOLCHAIN=1.100.0
+export RUSTUP_TOOLCHAIN=1.100.1
 export PNPM_HOME=/cache/pnpm
 export CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-4}"
 export GOCACHE=/cache/go-build
@@ -43,10 +43,12 @@ apt-get install --yes --no-install-recommends \
   libwebkit2gtk-4.1-dev libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev
 
 tp_go_version=$(awk '$1 == "go" { print $2; exit }' "$tp_source/go.mod")
+tp_go_sha256=174b28eaedab04ef98bf14ee72d24122d14f66fcde618c76028b61d9f88fff91 # SHA-256 of the go.dev/dl linux-amd64 archive; update together with go.mod
 tp_go_root="/cache/go/toolchains/$tp_go_version"
 if [[ ! -x "$tp_go_root/go/bin/go" ]]; then
   mkdir -p "$tp_go_root"
   curl --proto '=https' --tlsv1.2 -fsSL "https://go.dev/dl/go${tp_go_version}.linux-amd64.tar.gz" -o /tmp/tahtapilot-go.tar.gz
+  echo "$tp_go_sha256  /tmp/tahtapilot-go.tar.gz" | sha256sum -c -
   tar -xzf /tmp/tahtapilot-go.tar.gz -C "$tp_go_root"
 fi
 export PATH="$tp_go_root/go/bin:$PATH"
@@ -57,9 +59,9 @@ if ! command -v rustup >/dev/null; then
 fi
 rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal
 
-if ! command -v pnpm >/dev/null || [[ "$(pnpm --version)" != 12.21.0 ]]; then
+if ! command -v pnpm >/dev/null || [[ "$(pnpm --version)" != 12.29.0 ]]; then
   curl --proto '=https' --tlsv1.2 -fsSL https://get.pnpm.io/install.sh -o /tmp/tahtapilot-pnpm.sh
-  PNPM_VERSION=12.21.0 SHELL=/bin/bash sh /tmp/tahtapilot-pnpm.sh
+  PNPM_VERSION=12.29.0 SHELL=/bin/bash sh /tmp/tahtapilot-pnpm.sh
 fi
 
 tp_work=$(mktemp -d /tmp/tahtapilot-package.XXXXXX)

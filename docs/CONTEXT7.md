@@ -6,7 +6,7 @@ The boards run **Pardus ETAP 23 = Debian 12 (bookworm)**: systemd 252, apt 2.6, 
 
 | Area | Pinned | Context7 id | Official (vendorSources) |
 |---|---|---|---|
-| Go standard library | go 1.27.4 (`go.mod`) | `/golang/go/go1_25_2` — **gap** (newest indexed 1.25); package reference: `/websites/pkg_go_dev_go1_25_3` | https://pkg.go.dev/std · changes in 1.26: https://go.dev/doc/go1.26 |
+| Go standard library | go 1.27.5 (`go.mod`) | `/golang/go/go1_25_2` — **gap** (newest indexed 1.25); package reference: `/websites/pkg_go_dev_go1_25_3` | https://pkg.go.dev/std · changes in 1.26: https://go.dev/doc/go1.26 |
 | WebSocket (Go) | `github.com/coder/websocket` v1.8.15 | `/coder/websocket/v1.8.12` — **gap** (patch releases only) | https://pkg.go.dev/github.com/coder/websocket |
 | SQLite driver (Go) | `modernc.org/sqlite` v1.60.1 | `/websites/pkg_go_dev_modernc_org_sqlite` | https://pkg.go.dev/modernc.org/sqlite |
 | SQL itself | SQLite 3 | `/websites/sqlite_docs` | https://sqlite.org/lang.html |

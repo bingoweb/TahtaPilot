@@ -20,7 +20,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     env:
-      RUST_TOOLCHAIN: 1.100.0
+      RUST_TOOLCHAIN: 1.100.1
     # Caches: the setup actions and actions/cache save only when the whole job
     # succeeds (post-if: success()), so a red streak used to lose every cache
     # and each run downloaded everything again. Downloads (Go modules, pnpm
@@ -279,7 +279,7 @@ jobs:
             -v "$GITHUB_WORKSPACE:/src:ro" \
             -v "$GITHUB_WORKSPACE/dist/packages:/out" \
             -v "$RUNNER_TEMP/tp-build-cache:/cache" \
-            node:26.13.1-bookworm-slim bash /src/packaging/debian/build.sh
+            node:26.15.0-bookworm-slim@sha256:4a5807762790d6e489c993634938788d597859e636be4c5219f4f3690119ba2f bash /src/packaging/debian/build.sh
           sudo chown -R "$(id -u):$(id -g)" "$RUNNER_TEMP/tp-build-cache"
 
       # Saved as soon as the package is built, so a later publishing failure

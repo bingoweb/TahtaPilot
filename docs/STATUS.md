@@ -79,7 +79,7 @@
 - [x] **D115** — Screen blank/freeze/show, optional overlay schema and strict snapshot parsing, frozen scene and live phone preview, automatic clearing on control end, handle and lab targets. Targeted tests, full gate and GitHub CI 49316950588 passed. **[~] Classroom and visual verification (Claude).**
 - [x] **D116** — Recent file metadata persists locally for up to seven days and ten entries, scoped by board name; restored files reopen without uploading, expired entries are removed with feedback. All 134 controller tests and full gate passed. **[~] Phone demo reload and reopen (Claude).**
 - [x] **D137** — DONE by Claude (audit 2026-12-14-03): field events recorded while the server drains on shutdown, or flushed by an abandoned lab request, are no longer lost.
-- [ ] **D124** — (P-40 decided 2026-12-14: the loong64 package is allowed.) Security pins: Go 1.27.5, Node 26.15.0, pnpm 12.29.0, Rust 1.100.1 in go.mod, package.json, CI and the package build (user: head of the queue).
+- [x] **D124** — Go 1.27.5, Node 26.15.0, pnpm 12.29.0, Rust 1.100.1 security pins; Go archive SHA-256 check and pinned release image; only P-40-approved pnpm lock changes. Frozen install, unchanged Go dependency resolution, version checks, modern scan and full gate passed.
 - [ ] **5.1** — (P-41 decided 2026-12-14: guard narrowed by Claude; implement unchanged.) Measure the classroom board's desktop through the lab (`tp-lab probe`): default programs, notifications, D-Bus, power rights, audio, window manager, XTEST (ADR 0019, Faz 5; the user approved starting Faz 5 on 2026-12-14, so this card is not stopped by a phase gate).
 - [x] **D136** — (Claude) Lab fixes: `handle.screen-show` in the shell's `LAB_TARGETS` with a test that keeps the three target lists equal, the lab state document's `rev` follows its envelopes, the shell `hello` frame reports the screen as `WxH@dpr`. Red/green tests and full gate passed. **[~] `press handle.screen-show` and `info` → `screen` on the classroom board after the release (Claude, lab).**
 - [x] **D115v** — (Claude) Phone look of D115 and D116: Karart/Dondur as a notebook row (the active one inked, reading "Ekranı aç"), the screen state as a yellow note on the preview (blank also darkens it), "Son gönderilenler" with "Bugün / Dün / 8 Ara" before the time, paper-coloured manifest and `theme-color`. Red/green tests, phone demo at 320/390 px and full gate passed. **[~] Real phone (Claude).**
@@ -270,6 +270,13 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-12-14 — D124 (P-40 decided)
+- Baseline fast gate passed; D125 CI 49361811511 passed in 9 min 57 sec, audit commit d99e282 CI 49371140772 passed in 10 min 33 sec.
+- RED: repository Go 1.27.4 and pnpm 12.21.0; Node 26.15.0 and Rust 1.100.1 already installed. GREEN: all four prescribed versions confirmed in the repository.
+- Exact security pins, Docker image digest and Go archive SHA-256 check applied. pnpm self-update, install and frozen install passed; diff contains only package manager version/integrity updates and the P-40-approved loong64 package, snapshot and optional dependency. Official npm metadata confirms 16 platforms.
+- Initial go mod tidy timed out while downloading Go; the long-command retry exited 0. No go.sum or additional go.mod change. No old version references in repository source (ignored node_modules metadata excluded).
+- Modern-tara 0.10.0: zero findings; full gate (Go race, contracts, TypeScript, Vitest, Clippy) ended `Hepsi geçti.` (EXIT:0).
 
 ### 2026-12-14 — Audit 2026-12-14-03 (Claude)
 - Range audit/2026-12-14-02..9525eb7: D125 accepted (lock order, connection-holding test, synctest and wg.Go match the card); hakem found that the writer took the signal context, so its last flush ran before `Shutdown` drained the handlers (a gap in the card's own design): fixed by Claude in D137; CI green on every push; modern-tara 0 findings.
