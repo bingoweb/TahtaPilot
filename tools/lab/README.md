@@ -38,9 +38,12 @@ go run ./cmd/tp-lab --board 12345678 run tools/lab/scenarios/smoke.json
 - `tools/lab/scenarios/smoke.json`: Tahta bilgisi, dikkat ekranı, sayaç ve günlükler.
 - `tools/lab/scenarios/handle.json`: Kenar menüsü, QR görüntüsü ve kapanış.
 - `tools/lab/scenarios/content.json`: Word ve video örnekleri, sayfa geçişi, kapatma.
+- `tools/lab/scenarios/kapi2.json`: PDF, fotoğraf, Word, PowerPoint ve video için onar gönderim; her türde en az dokuz başarılı deneme.
 
-`run` komutu her adımı sırayla çalıştırır; ilk başarısız adımda durur ve yine de `report.md` üretir. Çıktılar varsayılan olarak `var/lab/<yyyyMMdd-HHmmss>-<senaryo-adı>/` içine yazılır; `run … -o <klasör>` ile yer seçilebilir. Görüntüler `NN-<ad>.jpg` biçiminde kaydedilir.
+`run` komutu her adımı sırayla çalıştırır; normal bir adım başarısız olduğunda durur ve yine de `report.md` üretir. `repeat` adımı, belirtilen deneme sayısını tamamlar; başarı eşiğine ulaşamazsa senaryo başarısız sayılır ancak sonraki bloklar çalışır. Çıktılar varsayılan olarak `var/lab/<yyyyMMdd-HHmmss>-<senaryo-adı>/` içine yazılır; `run … -o <klasör>` ile yer seçilebilir. Görüntüler `NN-<ad>.jpg` biçiminde kaydedilir.
 
 `report.md` dosyasında tahta kodu, sürüm, Türkiye saati, her adımın **geçti/kaldı** sonucu ve süresi, görüntü dosyaları ve başarısızlık durumunda son 50 günlük satırı bulunur. `until` adımı tahta durumunu 500 milisaniyede bir denetler; `no_state` yanıtında süresi dolana kadar bekler. `expect` aynı yanıtı başarısız sayar. Süre belirtilmeyen `until` adımları için varsayılan 30 saniyedir.
 
 Eksik anahtar çıkış kodu 2; çevrimiçi tahta bulunamaması çıkış kodu 3; diğer hatalar ve başarısız senaryolar çıkış kodu 1 üretir.
+
+`kapi2.json` senaryosunda PDF 5 MiB, video 20 MiB boyutuna tamamlanır. Gönderilen dosyalar her denemede benzersizdir; geçici kopyalar gönderimden sonra silinir. `$sent` yalnızca son gönderilen içerik kimliğiyle eşleşir; `maxMs` bekleme süresinin kabul sınırıdır. Rapor, her tekrar bloğu için başarı sayısı ve p50/p95 sürelerini gösterir. Bu ölçüm sunucudan tahtaya olan yolu kapsar; telefonun mobil veri bağlantısı ayrıca sınanır.

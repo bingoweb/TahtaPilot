@@ -193,8 +193,8 @@
 - [x] **D109** — Safe failure reasons, bounded fixed Linux journal command, per-board open poll counts and CLI deadline message; all targeted tests, Linux vet, modern scan, full gate and GitHub CI 49286697851 passed. **[~] Classroom board diagnostics (Claude).**
 - [x] **D110** — Lab press and reload listeners ignore events for the other window; content scenario waits for video media and starts playback before its shot. Seven new tests passed, TypeScript, full gate and GitHub CI 49289637826 passed. **[~] Classroom board scenarios (Claude).**
 - [x] **D111** — Daemon status write failures retry after 100 ms with one warning per failure run. Red-to-green retry test, 20 Windows race-test repetitions, Linux vet, full gate and GitHub CI 49292918955 passed.
-- [x] **D112** — Seven-day SQLite field measurements and token-protected 1–168-hour summaries; nearest-rank statistics, CLI Turkish block and raw JSON. Targeted tests, migrations, Linux vet and full gate passed. **[~] Classroom field summary (Claude).**
-- [ ] **D113** — Lab scenarios repeat, time and judge (`repeat`, `maxMs`, unique and padded files); `kapi2.json` measures Kapı 2 item 1 from home.
+- [x] **D112** — Seven-day SQLite field measurements and token-protected 1–168-hour summaries; nearest-rank statistics, CLI Turkish block and raw JSON. Targeted tests, migrations, Linux vet, full gate and GitHub CI 49302371070 passed. **[~] Classroom field summary (Claude).**
+- [x] **D113** — Repeat blocks judge minPass, until checks maxMs and the last material ID; unique generated or padded fixtures and Turkish p50/p95 summary. All lab tests and full gate passed. **[~] Classroom Kapı 2 item 1 measurement (Claude).**
 - [ ] **D114** — The always-on board reports its health in `info` (memory of daemon and shell, shell uptime, vault size, open files).
 - [ ] **D115** — Blank or freeze the board from the phone (`screen.*`); sets the shared overlay rules A–J that D116–D122 follow.
 - [ ] **D116** — Recently sent files survive a page reload on the phone and reopen with one tap.
@@ -222,6 +222,8 @@
 - ⛔ **Kapı 1** — first school delivery (connection + content sending); the next phase does not start without the user's approval.
 
 ## Kullanıcı kuyruğu (ajan yapamaz; ajan hazırlar ve hatırlatır)
+
+- [~] **D113 classroom Kapı 2 item 1** — Claude runs `tools/lab/scenarios/kapi2.json` against the classroom board and records the results in Kapı 2 item 1. The agent tested the runner and fixture formats locally, not the actual board; the phone's mobile-data leg remains a separate field observation.
 
 - [~] **D112 classroom field summary** — Claude verifies `tp-lab field` against the classroom board after the server update; no production server or physical board was accessed by the agent. The new table collects events from deployment onward.
 
@@ -373,6 +375,14 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-12-14 — D113
+- D112 GitHub CI 49302371070 concluded green (10 min 2 s), including signed release and public release page. D113 baseline fast gate and CI passed.
+- RED: the new tests did not compile without the repeat, timing, run-state and fixture functions. GREEN: all tp-lab tests passed, including two unique parseable copies for PDF/JPEG/DOCX/PPTX/MP4, minimum sizes, generated single-page PDF, repeat pass/fail thresholds, continuation, slow until rejection, sent material matching and report rows.
+- Scenario contains five 10-attempt blocks with minPass 9, the prescribed size and timeout values, content.close and 2000 ms wait; generated and modified files use the OS temporary directory and are removed after upload. No large fixture committed.
+- Repeat summary uses nearest-rank p50/p95 over executed until durations; a failed repeat records the scenario failure but does not stop subsequent blocks. Plain steps retain stop-on-failure behavior. Existing upload already returns the material ID, so main.go needed no edit.
+- Official Go archive/zip, crypto/rand, image/jpeg and encoding/binary references checked; no dependency changes. Modern-tara 0.10.0 scanned four Go files with zero findings. All eight full-gate checks passed including Go race, `Hepsi geçti.` (EXIT:0).
+- Self-review: only local fixture and scenario tests; no real ETAP board or mobile data connection exercised. Classroom measurements pending Claude.
 
 ### 2026-12-14 — D112
 - D111 GitHub CI 49292918955 concluded green (9 min 32 s), including signed release and public release page. D112 baseline fast gate and CI passed.

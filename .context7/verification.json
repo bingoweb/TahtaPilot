@@ -1,12 +1,13 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-12-14T13:50:14Z",
-  "scope": "D112: SQLite field measurements, seven-day retention and laboratory summary",
+  "verifiedAtUtc": "2026-12-14T14:13:04Z",
+  "scope": "D113: unique test fixtures, scenario repetitions and timing",
   "libraries": [],
-  "noLookup": "D112: the card specifies no Context7 lookup; no new dependency is used. Official SQLite CREATE TABLE and SELECT references confirm rowid and ordering; the Go database/sql reference confirms QueryContext and Rows handling.",
+  "noLookup": "D113: the card specifies no Context7 lookup. Go standard library archive/zip, crypto/rand, image/jpeg and encoding/binary references checked; no new dependencies.",
   "vendorSources": [
-    "https://sqlite.org/lang_createtable.html",
-    "https://sqlite.org/lang_select.html",
-    "https://pkg.go.dev/database/sql#DB.QueryContext"
+    "https://pkg.go.dev/archive/zip",
+    "https://pkg.go.dev/crypto/rand",
+    "https://pkg.go.dev/image/jpeg",
+    "https://pkg.go.dev/encoding/binary"
   ]
 }

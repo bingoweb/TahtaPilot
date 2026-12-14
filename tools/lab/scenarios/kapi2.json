@@ -1,0 +1,145 @@
+{
+  "name": "kapi2",
+  "steps": [
+    {
+      "do": "repeat",
+      "name": "PDF",
+      "times": 10,
+      "minPass": 9,
+      "steps": [
+        {
+          "do": "send",
+          "generate": "pdf",
+          "padToBytes": 5242880,
+          "unique": true
+        },
+        {
+          "do": "until",
+          "path": "scene.materialId",
+          "equals": "$sent",
+          "timeoutMs": 60000,
+          "maxMs": 10000
+        },
+        {
+          "do": "intent",
+          "type": "content.close"
+        },
+        {
+          "do": "wait",
+          "ms": 2000
+        }
+      ]
+    },
+    {
+      "do": "repeat",
+      "name": "Fotoğraf",
+      "times": 10,
+      "minPass": 9,
+      "steps": [
+        {
+          "do": "send",
+          "generate": "jpg",
+          "unique": true
+        },
+        {
+          "do": "until",
+          "path": "scene.materialId",
+          "equals": "$sent",
+          "maxMs": 10000
+        },
+        {
+          "do": "intent",
+          "type": "content.close"
+        },
+        {
+          "do": "wait",
+          "ms": 2000
+        }
+      ]
+    },
+    {
+      "do": "repeat",
+      "name": "Word",
+      "times": 10,
+      "minPass": 9,
+      "steps": [
+        {
+          "do": "send",
+          "file": "tools/etap-spike/fixtures/content/ornek.docx",
+          "unique": true
+        },
+        {
+          "do": "until",
+          "path": "scene.materialId",
+          "equals": "$sent",
+          "timeoutMs": 90000,
+          "maxMs": 30000
+        },
+        {
+          "do": "intent",
+          "type": "content.close"
+        },
+        {
+          "do": "wait",
+          "ms": 2000
+        }
+      ]
+    },
+    {
+      "do": "repeat",
+      "name": "PowerPoint",
+      "times": 10,
+      "minPass": 9,
+      "steps": [
+        {
+          "do": "send",
+          "file": "tools/etap-spike/fixtures/content/ornek.pptx",
+          "unique": true
+        },
+        {
+          "do": "until",
+          "path": "scene.materialId",
+          "equals": "$sent",
+          "timeoutMs": 90000,
+          "maxMs": 30000
+        },
+        {
+          "do": "intent",
+          "type": "content.close"
+        },
+        {
+          "do": "wait",
+          "ms": 2000
+        }
+      ]
+    },
+    {
+      "do": "repeat",
+      "name": "Video",
+      "times": 10,
+      "minPass": 9,
+      "steps": [
+        {
+          "do": "send",
+          "file": "tools/etap-spike/fixtures/content/ornek-h264.mp4",
+          "padToBytes": 20971520,
+          "unique": true
+        },
+        {
+          "do": "until",
+          "path": "scene.materialId",
+          "equals": "$sent",
+          "timeoutMs": 180000
+        },
+        {
+          "do": "intent",
+          "type": "content.close"
+        },
+        {
+          "do": "wait",
+          "ms": 2000
+        }
+      ]
+    }
+  ]
+}

@@ -4,10 +4,12 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -150,5 +152,96 @@ func TestReportTableTurkish(t *testing.T) {
 		if !strings.Contains(got, s) {
 			t.Fatalf("report missing %q: %s", s, got)
 		}
+	}
+}
+
+func TestRepeatJudgesAttemptsAndContinues(t *testing.T) {
+	for _, failures := range []int{1, 2} {
+		t.Run(fmt.Sprint(failures), func(t *testing.T) {
+			var polls atomic.Int32
+			server := labServer(t, func(w http.ResponseWriter, r *http.Request) {
+				switch {
+				case r.URL.Path == "/v1/lab/boards":
+					labBoardList(w, testBoardA)
+				case strings.HasSuffix(r.URL.Path, "/commands") && r.Method == "POST":
+					w.WriteHeader(http.StatusAccepted)
+					_, _ = fmt.Fprintf(w, "{\"id\":%q}", testCommandID)
+				case strings.Contains(r.URL.Path, "/commands/"):
+					labStatus(w, "info", "done", "")
+				case strings.HasSuffix(r.URL.Path, "/state"):
+					if int(polls.Add(1)) <= failures {
+						w.WriteHeader(http.StatusInternalServerError)
+						_, _ = w.Write([]byte("{\"error\":\"test_failure\"}"))
+					} else {
+						_, _ = w.Write([]byte("{\"scene\":{\"kind\":\"idle\"}}"))
+					}
+				default:
+					http.NotFound(w, r)
+				}
+			})
+			defer server.Close()
+			cfg := testConfig(t, server)
+			path := filepath.Join(cfg.Root, "scenario.json")
+			scenario := `{"name":"repeat-test","steps":[{"do":"repeat","name":"trial","times":3,"minPass":2,"steps":[{"do":"until","path":"scene.kind","equals":"idle","maxMs":5000}]},{"do":"repeat","name":"later","times":1,"minPass":1,"steps":[{"do":"until","path":"scene.kind","equals":"idle","maxMs":5000}]}]}`
+			if err := os.WriteFile(path, []byte(scenario), 0600); err != nil {
+				t.Fatal(err)
+			}
+			dir := filepath.Join(cfg.Root, "output")
+			var out bytes.Buffer
+			code, err := execute(t.Context(), []string{"run", path, "-o", dir}, &out, cfg)
+			if (code == 0 && err == nil) != (failures == 1) || polls.Load() != 4 {
+				t.Fatalf("code=%d err=%v attempts=%d", code, err, polls.Load())
+			}
+			raw, err := os.ReadFile(filepath.Join(dir, "report.md"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			want := fmt.Sprintf("| trial | %d/3 | 2 |", 3-failures)
+			if !strings.Contains(string(raw), want) || !strings.Contains(string(raw), "| later | 1/1 | 1 |") ||
+				!strings.Contains(string(raw), "p50") || !strings.Contains(string(raw), "p95") {
+				t.Fatalf("missing summary rows: %s", raw)
+			}
+		})
+	}
+}
+
+func TestUntilMaxMsRejectsSlowMatch(t *testing.T) {
+	server := labServer(t, func(w http.ResponseWriter, r *http.Request) {
+		time.Sleep(50 * time.Millisecond)
+		_, _ = w.Write([]byte("{\"scene\":{\"kind\":\"idle\"}}"))
+	})
+	defer server.Close()
+	c, err := newLabClient(testConfig(t, server))
+	if err != nil {
+		t.Fatal(err)
+	}
+	step := scenarioStep{Do: "until", Path: "scene.kind", Equals: json.RawMessage("\"idle\""), TimeoutMs: 1000, MaxMs: 10}
+	_, _, err = c.scenarioStep(t.Context(), boardItem{Board: testBoardA}, step, 1, t.TempDir(), &runState{})
+	if err == nil {
+		t.Fatal("slow until passed maxMs")
+	}
+}
+
+func TestUntilMatchesSentMaterial(t *testing.T) {
+	server := labServer(t, func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasSuffix(r.URL.Path, "/material") {
+			w.WriteHeader(http.StatusCreated)
+			_, _ = fmt.Fprintf(w, "{\"materialId\":%q}", testCommandID)
+			return
+		}
+		_, _ = fmt.Fprintf(w, "{\"scene\":{\"materialId\":%q}}", testCommandID)
+	})
+	defer server.Close()
+	c, err := newLabClient(testConfig(t, server))
+	if err != nil {
+		t.Fatal(err)
+	}
+	board, state := boardItem{Board: testBoardA}, &runState{}
+	if _, _, err := c.scenarioStep(t.Context(), board, scenarioStep{Do: "send", Generate: "pdf", Unique: true}, 1, t.TempDir(), state); err != nil {
+		t.Fatal(err)
+	}
+	step := scenarioStep{Do: "until", Path: "scene.materialId", Equals: json.RawMessage("\"$sent\""), TimeoutMs: 1000}
+	if _, _, err := c.scenarioStep(t.Context(), board, step, 2, t.TempDir(), state); err != nil || state.sent != testCommandID {
+		t.Fatalf("sent material = %q, err=%v", state.sent, err)
 	}
 }

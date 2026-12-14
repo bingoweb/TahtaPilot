@@ -12,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"time"
 	"unicode"
@@ -23,17 +24,32 @@ type scenarioFile struct {
 }
 
 type scenarioStep struct {
-	Do        string          `json:"do"`
-	Name      string          `json:"name"`
-	Target    string          `json:"target"`
-	Type      string          `json:"type"`
-	File      string          `json:"file"`
-	Path      string          `json:"path"`
-	Args      json.RawMessage `json:"args"`
-	Equals    json.RawMessage `json:"equals"`
-	Ms        int             `json:"ms"`
-	TimeoutMs int             `json:"timeoutMs"`
-	Lines     int             `json:"lines"`
+	Do         string          `json:"do"`
+	Name       string          `json:"name"`
+	Target     string          `json:"target"`
+	Type       string          `json:"type"`
+	File       string          `json:"file"`
+	Path       string          `json:"path"`
+	Args       json.RawMessage `json:"args"`
+	Equals     json.RawMessage `json:"equals"`
+	Ms         int             `json:"ms"`
+	TimeoutMs  int             `json:"timeoutMs"`
+	Lines      int             `json:"lines"`
+	Times      int             `json:"times"`
+	MinPass    int             `json:"minPass"`
+	Steps      []scenarioStep  `json:"steps"`
+	MaxMs      int             `json:"maxMs"`
+	Unique     bool            `json:"unique"`
+	PadToBytes int             `json:"padToBytes"`
+	Generate   string          `json:"generate"`
+}
+
+type runState struct{ sent string }
+
+type repeatResult struct {
+	Name                      string
+	Passed, Attempts, MinPass int
+	P50, P95                  time.Duration
 }
 
 type stepResult struct {
@@ -52,6 +68,7 @@ type reportData struct {
 	Steps   []stepResult
 	Shots   []string
 	Logs    []string
+	Repeats []repeatResult
 }
 
 func safeFilename(name string) bool {
@@ -79,6 +96,17 @@ func renderReport(r reportData) string {
 	}
 	fmt.Fprintf(&b, "- Tahta: %s\n- Sürüm: %s\n- Başlangıç (TRT): %s\n\n",
 		short, markdownCell(r.Version), localTime(r.Started).Format("02.01.2006 15:04:05"))
+	if len(r.Repeats) > 0 {
+		b.WriteString("| Deneme | Başarı | minPass | p50 | p95 | Sonuç |\n|---|---|---|---|---|---|\n")
+		for _, repeat := range r.Repeats {
+			result := "geçti"
+			if repeat.Passed < repeat.MinPass {
+				result = "kaldı"
+			}
+			fmt.Fprintf(&b, "| %s | %d/%d | %d | %s | %s | %s |\n", markdownCell(repeat.Name), repeat.Passed, repeat.Attempts, repeat.MinPass, repeat.P50.Round(time.Millisecond), repeat.P95.Round(time.Millisecond), result)
+		}
+		b.WriteByte('\n')
+	}
 	b.WriteString("| # | Adım | Sonuç | Süre |\n|---|---|---|---|\n")
 	for _, step := range r.Steps {
 		result := "geçti"
@@ -200,7 +228,7 @@ func (c *labClient) logs(ctx context.Context, board string, lines int) ([]string
 	return output, nil
 }
 
-func (c *labClient) scenarioStep(ctx context.Context, board boardItem, step scenarioStep, index int, directory string) (string, string, error) {
+func (c *labClient) scenarioStep(ctx context.Context, board boardItem, step scenarioStep, index int, directory string, state *runState) (string, string, error) {
 	switch step.Do {
 	case "info", "selftest":
 		result, _, err := c.command(ctx, board.Board, step.Do, map[string]any{})
@@ -239,10 +267,13 @@ func (c *labClient) scenarioStep(ctx context.Context, board boardItem, step scen
 		_, _, err := c.command(ctx, board.Board, "intent", map[string]any{"type": step.Type, "args": args})
 		return "", "", err
 	case "send":
-		if !filepath.IsLocal(step.File) || step.File == "" {
-			return "", "", errors.New("invalid file path")
+		state.sent = ""
+		path, cleanup, err := prepareSend(c.root, step)
+		if err != nil {
+			return "", "", err
 		}
-		_, _, err := c.upload(ctx, board.Board, filepath.Join(c.root, step.File))
+		defer cleanup()
+		state.sent, _, err = c.upload(ctx, board.Board, path)
 		return "", "", err
 	case "wait":
 		if step.Ms < 0 || step.Ms > 60000 {
@@ -257,11 +288,25 @@ func (c *labClient) scenarioStep(ctx context.Context, board boardItem, step scen
 		if step.Do == "expect" {
 			return "", "", c.checkState(ctx, board.Board, step.Path, equals)
 		}
+		if value, ok := equals.(string); ok && value == "$sent" {
+			if state.sent == "" {
+				return "", "", errors.New("no sent material")
+			}
+			equals = state.sent
+		}
+		if step.MaxMs < 0 {
+			return "", "", errors.New("invalid maxMs")
+		}
 		timeout := step.TimeoutMs
 		if timeout == 0 {
 			timeout = 30000
 		}
-		return "", "", c.awaitState(ctx, board.Board, step.Path, equals, time.Duration(timeout)*time.Millisecond)
+		begin := time.Now()
+		err := c.awaitState(ctx, board.Board, step.Path, equals, time.Duration(timeout)*time.Millisecond)
+		if err == nil && step.MaxMs > 0 && time.Since(begin) > time.Duration(step.MaxMs)*time.Millisecond {
+			err = errors.New("maxMs exceeded")
+		}
+		return "", "", err
 	case "logs":
 		lines := step.Lines
 		if lines == 0 {
@@ -275,6 +320,53 @@ func (c *labClient) scenarioStep(ctx context.Context, board boardItem, step scen
 	default:
 		return "", "", errors.New("unknown scenario step")
 	}
+}
+
+func (c *labClient) runRepeat(ctx context.Context, board boardItem, step scenarioStep, index int, directory string, state *runState, report *reportData) error {
+	if step.Name == "" || step.MinPass < 1 || step.Times < step.MinPass || step.Times > 50 || len(step.Steps) == 0 {
+		return errors.New("invalid repeat")
+	}
+	for _, inner := range step.Steps {
+		if inner.Do == "repeat" {
+			return errors.New("nested repeat")
+		}
+	}
+	summary := repeatResult{Name: step.Name, Attempts: step.Times, MinPass: step.MinPass}
+	var durations []time.Duration
+	for attempt := 1; attempt <= step.Times; attempt++ {
+		passed := true
+		prefix := fmt.Sprintf("%02d-%02d", index, attempt)
+		for i, inner := range step.Steps {
+			begin := time.Now()
+			image, version, err := c.scenarioStep(ctx, board, inner, i+1, filepath.Join(directory, prefix), state)
+			if inner.Do == "until" {
+				durations = append(durations, time.Since(begin))
+			}
+			if version != "" {
+				report.Version = version
+			}
+			if err != nil {
+				passed = false
+				break
+			}
+			if image != "" {
+				report.Shots = append(report.Shots, filepath.ToSlash(filepath.Join(prefix, image)))
+			}
+		}
+		if passed {
+			summary.Passed++
+		}
+	}
+	if len(durations) > 0 {
+		slices.Sort(durations)
+		n := len(durations)
+		summary.P50, summary.P95 = durations[(50*n+99)/100-1], durations[(95*n+99)/100-1]
+	}
+	report.Repeats = append(report.Repeats, summary)
+	if summary.Passed < summary.MinPass {
+		return errors.New("repeat minPass not reached")
+	}
+	return nil
 }
 
 func (c *labClient) runScenario(ctx context.Context, board boardItem, file, directory string, out io.Writer) error {
@@ -324,9 +416,16 @@ func (c *labClient) runScenario(ctx context.Context, board boardItem, file, dire
 		}
 	}
 	var failed error
+	var state runState
 	for i, step := range scenario.Steps {
 		begin := time.Now()
-		image, version, stepErr := c.scenarioStep(ctx, board, step, i+1, directory)
+		var image, version string
+		var stepErr error
+		if step.Do == "repeat" {
+			stepErr = c.runRepeat(ctx, board, step, i+1, directory, &state, &report)
+		} else {
+			image, version, stepErr = c.scenarioStep(ctx, board, step, i+1, directory, &state)
+		}
 		if version != "" {
 			report.Version = version
 		}
@@ -353,6 +452,9 @@ func (c *labClient) runScenario(ctx context.Context, board boardItem, file, dire
 			report.Logs = logLines
 		}
 		cancel()
+		if step.Do == "repeat" {
+			continue
+		}
 		break
 	}
 	if err := os.WriteFile(filepath.Join(directory, "report.md"), []byte(renderReport(report)), 0600); err != nil {
