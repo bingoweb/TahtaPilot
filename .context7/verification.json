@@ -1,10 +1,10 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-12-14T12:44:00Z",
-  "scope": "D110: laboratory event owner checks and video scenario",
+  "verifiedAtUtc": "2026-12-14T13:02:05Z",
+  "scope": "D111: daemon status write retry timer and warning suppression",
   "libraries": [],
-  "noLookup": "D110: the card specifies no Context7 lookup; no new API is used. The Tauri event reference confirms the existing listen and unlisten API.",
+  "noLookup": "D111: the card specifies no Context7 lookup; existing Go standard library time.Timer Reset and Stop are used. The official time package reference confirms modern synchronous timer channel semantics.",
   "vendorSources": [
-    "https://v2.tauri.app/reference/javascript/api/namespaceevent/"
+    "https://pkg.go.dev/time#Timer.Reset"
   ]
 }

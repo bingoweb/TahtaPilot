@@ -15,6 +15,7 @@ import (
 
 const DaemonStatusPath = "/run/tahtapilot/status.json"
 const DaemonStatusInterval = 30 * time.Second
+const statusRetryDelay = 100 * time.Millisecond
 
 func initialInUse(snapshot []byte) bool {
 	var state map[string]json.RawMessage
@@ -70,11 +71,24 @@ func statusPath(stateDir string, dev bool) string {
 	return DaemonStatusPath
 }
 
+var writeStatusFile = WriteStatus
+
 func runStatus(ctx context.Context, path string, log *slog.Logger, use *useTracker) {
+	retry := time.NewTimer(statusRetryDelay)
+	retry.Stop()
+	defer retry.Stop()
+	failed := false
 	write := func() {
-		if err := WriteStatus(path, time.Now(), use.Get()); err != nil {
-			log.Warn("daemon status write failed", "err", err)
+		if err := writeStatusFile(path, time.Now(), use.Get()); err != nil {
+			if !failed {
+				log.Warn("daemon status write failed", "err", err)
+			}
+			failed = true
+			retry.Reset(statusRetryDelay)
+			return
 		}
+		failed = false
+		retry.Stop()
 	}
 	write()
 	ticker := time.NewTicker(DaemonStatusInterval)
@@ -86,6 +100,8 @@ func runStatus(ctx context.Context, path string, log *slog.Logger, use *useTrack
 		case <-ticker.C:
 			write()
 		case <-use.changed:
+			write()
+		case <-retry.C:
 			write()
 		}
 	}

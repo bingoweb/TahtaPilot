@@ -191,8 +191,8 @@
 - [x] **D108** — (Claude) CI's changed-line scan pins modern-tara v0.9.1 (`e61d111…`); shipped by Claude on 2026-12-09 instead of the agent, so the card is closed.
 - [x] **T1** — (Claude) Timer colon no longer runs into the zero: digit cell 0.72em (widest figure "0" is 0.682em of ink at weight 800), colon without negative margin (field 2026-12-14); CI pins modern-tara v0.10.0 in the same commit. **[~] Board check after the next release (Claude, lab).**
 - [x] **D109** — Safe failure reasons, bounded fixed Linux journal command, per-board open poll counts and CLI deadline message; all targeted tests, Linux vet, modern scan, full gate and GitHub CI 49286697851 passed. **[~] Classroom board diagnostics (Claude).**
-- [x] **D110** — Lab press and reload listeners ignore events for the other window; content scenario waits for video media and starts playback before its shot. Seven new tests passed, TypeScript and full gate passed. **[~] Classroom board scenarios (Claude).**
-- [ ] **D111** — Daemon status file retries a failed write after 100 ms (the Windows flake of `TestStatusWritesImmediatelyOnUseChange`).
+- [x] **D110** — Lab press and reload listeners ignore events for the other window; content scenario waits for video media and starts playback before its shot. Seven new tests passed, TypeScript, full gate and GitHub CI 49289637826 passed. **[~] Classroom board scenarios (Claude).**
+- [x] **D111** — Daemon status write failures retry after 100 ms with one warning per failure run. Red-to-green retry test, 20 Windows race-test repetitions, Linux vet and full gate passed.
 - [ ] **D112** — The lab reads the server's field measurements (`tp-lab field`): acks, breaks, phone ready times, self-tests for 7 days, no SSH.
 - [ ] **D113** — Lab scenarios repeat, time and judge (`repeat`, `maxMs`, unique and padded files); `kapi2.json` measures Kapı 2 item 1 from home.
 - [ ] **D114** — The always-on board reports its health in `info` (memory of daemon and shell, shell uptime, vault size, open files).
@@ -371,6 +371,13 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-12-14 — D111
+- D110 GitHub CI 49289637826 concluded green (10 min 3 s), including signed release and public release page. D111 baseline fast gate and CI passed.
+- RED: two injected write failures left inUse=false beyond the 1 s test deadline. GREEN: the stopped retry timer is armed for 100 ms on failure, stops on success and logs only the first failure of a run.
+- Windows `go test -race -count=20 -run TestStatus ./internal/board` passed (8.237 s package time). Existing status test retains its 2 s deadline and joins its worker before cleanup so the test seam is race-safe.
+- Linux/amd64 CGO-disabled board vet and gofmt passed. Modern-tara 0.10.0 scanned two Go files, zero findings; full gate including Go race passed, `Hepsi geçti.` (EXIT:0).
+- Self-review: status format, atomic writer, 30 s normal interval and other callers unchanged; no Windows-only branch or UI changes. Timer Reset/Stop semantics checked against the official Go reference.
 
 ### 2026-12-14 — D110
 - D109 GitHub CI 49286697851 concluded green (9 min 31 s), including signed release and public release page; D110 baseline fast gate and CI passed.

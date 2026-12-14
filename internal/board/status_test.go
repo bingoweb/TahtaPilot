@@ -1,13 +1,17 @@
 package board
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"log/slog"
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -104,9 +108,16 @@ func TestInitialInUseRestoresControllerObject(t *testing.T) {
 func TestStatusWritesImmediatelyOnUseChange(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "status.json")
 	u := &useTracker{changed: make(chan struct{}, 1)}
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-	go runStatus(ctx, path, slog.New(slog.NewTextHandler(io.Discard, nil)), u)
+	ctx, cancel := context.WithCancel(t.Context())
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		runStatus(ctx, path, slog.New(slog.NewTextHandler(io.Discard, nil)), u)
+	}()
+	defer func() {
+		cancel()
+		<-done
+	}()
 	check := func(want bool) {
 		t.Helper()
 		deadline := time.Now().Add(2 * time.Second)
@@ -131,4 +142,88 @@ func TestStatusWritesImmediatelyOnUseChange(t *testing.T) {
 	check(true)
 	u.Set(false)
 	check(false)
+}
+
+type statusLogBuffer struct {
+	mu  sync.Mutex
+	buf bytes.Buffer
+}
+
+func (b *statusLogBuffer) Write(p []byte) (int, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.buf.Write(p)
+}
+
+func (b *statusLogBuffer) String() string {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.buf.String()
+}
+
+func TestStatusRetriesFailedWrites(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "status.json")
+	u := &useTracker{changed: make(chan struct{}, 1)}
+	var logs statusLogBuffer
+	original := writeStatusFile
+	t.Cleanup(func() { writeStatusFile = original })
+	initial := make(chan error, 1)
+	attempts := 0
+	writeStatusFile = func(path string, at time.Time, inUse bool) error {
+		if inUse {
+			attempts++
+			if attempts <= 2 {
+				return errors.New("temporary write failure")
+			}
+		}
+		err := WriteStatus(path, at, inUse)
+		if !inUse {
+			initial <- err
+		}
+		return err
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		runStatus(ctx, path, slog.New(slog.NewTextHandler(&logs, nil)), u)
+	}()
+	defer func() {
+		cancel()
+		<-done
+	}()
+	select {
+	case err := <-initial:
+		if err != nil {
+			t.Fatal(err)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("initial status was not written")
+	}
+
+	u.Set(true)
+	deadline := time.Now().Add(time.Second)
+	for {
+		raw, err := os.ReadFile(path)
+		if err == nil {
+			var status struct {
+				InUse bool `json:"inUse"`
+			}
+			if json.Unmarshal(raw, &status) == nil && status.InUse {
+				break
+			}
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("status did not recover to inUse=true: %s, err=%v", raw, err)
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	cancel()
+	<-done
+	if attempts < 3 {
+		t.Fatalf("write attempts = %d, want at least 3", attempts)
+	}
+	if got := strings.Count(logs.String(), "daemon status write failed"); got != 1 {
+		t.Fatalf("write failure warnings = %d, want 1: %s", got, logs.String())
+	}
 }
