@@ -4,6 +4,7 @@
 
 ## Şu an
 
+- **Yön değişikliği (kullanıcı, 2026-12-14, ADR 0019):** dosyalar Pardus'un kendi programlarında açılır, telefon programları, masaüstünü ve sistemi yönetir; TahtaPilot tahtada ekran çizmez; tahta tarafı tamamen Rust'a geçer (ROADMAP Faz 5). Kuyrukta `[–]` olan kartlar düştü ya da bekletildi, yapılmaz.
 - **Aktif faz:** Faz 1 — Bağlantı ve içerik gönderimi, ilk okul teslimi (Kapı 0 geçti, 2026-10-27, `faz-0-tamam`; eski Faz 2 içerik kartları bu faza alındı, 2026-10-29)
 - **Devam eden:** (yok)
 - **Saha teslim standardı:** Tek uygulama, gömülü test dosyaları/hedefler, test düğmeleri, otomatik ortam bilgisi ve tek rapor. Kullanıcıya terminal komutu, ayar alanı veya doldurulacak şablon verilmez; yeni saha testleri de aynı uygulamaya eklenir.
@@ -199,40 +200,42 @@
 - [x] **D115** — Screen blank/freeze/show, optional overlay schema and strict snapshot parsing, frozen scene and live phone preview, automatic clearing on control end, handle and lab targets. Targeted tests, full gate and GitHub CI 49316950588 passed. **[~] Classroom and visual verification (Claude).**
 - [x] **D116** — Recent file metadata persists locally for up to seven days and ten entries, scoped by board name; restored files reopen without uploading, expired entries are removed with feedback. All 134 controller tests and full gate passed. **[~] Phone demo reload and reopen (Claude).**
 - [ ] **D124** — Security pins: Go 1.27.5, Node 26.15.0, pnpm 12.29.0, Rust 1.100.1 in go.mod, package.json, CI and the package build (user: head of the queue).
+- [ ] **5.1** — Measure the classroom board's desktop through the lab (`tp-lab probe`): default programs, notifications, D-Bus, power rights, audio, window manager, XTEST (ADR 0019, Faz 5; the user approved starting Faz 5 on 2026-12-14, so this card is not stopped by a phase gate).
 - [x] **D136** — (Claude) Lab fixes: `handle.screen-show` in the shell's `LAB_TARGETS` with a test that keeps the three target lists equal, the lab state document's `rev` follows its envelopes, the shell `hello` frame reports the screen as `WxH@dpr`. Red/green tests and full gate passed. **[~] `press handle.screen-show` and `info` → `screen` on the classroom board after the release (Claude, lab).**
 - [x] **D115v** — (Claude) Phone look of D115 and D116: Karart/Dondur as a notebook row (the active one inked, reading "Ekranı aç"), the screen state as a yellow note on the preview (blank also darkens it), "Son gönderilenler" with "Bugün / Dün / 8 Ara" before the time, paper-coloured manifest and `theme-color`. Red/green tests, phone demo at 320/390 px and full gate passed. **[~] Real phone (Claude).**
-- [ ] **D126** — Blank screen covers the taskbar and opens on a tap; frozen board shows only "Ekranı aç" (user decision 2026-12-14).
+- [–] **D126** — Blank screen covers the taskbar and opens on a tap; frozen board shows only "Ekranı aç" (user decision 2026-12-14). **Dropped by the user's decision of 2026-12-14 (ADR 0019: files open in Pardus programs, TahtaPilot draws no board screen, classroom tools leave the product); do not implement.**
 - [ ] **D125** — Field events are buffered and written once a second, never under a request lock.
-- [ ] **D117** — Class list kept only on the board and a fair picker from the phone.
-- [ ] **D118** — Teams with scores from the phone; members split on the board.
-- [ ] **D119** — Break screen at the break bell (off until the school's bell times are in the theme).
-- [ ] **D120** — Classroom sounds from the phone (logic and placeholder; sounds in [C] F3v).
-- [C] **F3v** — (Claude) Look, motion and sounds of D115/D126, D117–D120 (Kalem): blank/freeze (the tap-to-open black layer and the frozen board's single "Ekranı aç"), picker, class list editor, teams, break screen, the four classroom sounds.
-- [ ] **D121** — Document camera: live frames from the phone's camera to the board (ADR 0017).
-- [ ] **D122** — Drawing over the open page from the phone (ADR 0018).
-- [C] **D121v** — (Claude) Look of the camera view and the drawing pad on the phone and of both on the board.
+- [–] **D117** — Class list kept only on the board and a fair picker from the phone. **Dropped by the user's decision of 2026-12-14 (ADR 0019: files open in Pardus programs, TahtaPilot draws no board screen, classroom tools leave the product); do not implement.**
+- [–] **D118** — Teams with scores from the phone; members split on the board. **Dropped by the user's decision of 2026-12-14 (ADR 0019: files open in Pardus programs, TahtaPilot draws no board screen, classroom tools leave the product); do not implement.**
+- [–] **D119** — Break screen at the break bell (off until the school's bell times are in the theme). **Dropped by the user's decision of 2026-12-14 (ADR 0019: files open in Pardus programs, TahtaPilot draws no board screen, classroom tools leave the product); do not implement.**
+- [–] **D120** — Classroom sounds from the phone (logic and placeholder; sounds in [C] F3v). **Dropped by the user's decision of 2026-12-14 (ADR 0019: files open in Pardus programs, TahtaPilot draws no board screen, classroom tools leave the product); do not implement.**
+- [–] **F3v** — (Claude) Look, motion and sounds of D115/D126, D117–D120 (Kalem): blank/freeze (the tap-to-open black layer and the frozen board's single "Ekranı aç"), picker, class list editor, teams, break screen, the four classroom sounds. **Dropped by the user's decision of 2026-12-14 (ADR 0019: files open in Pardus programs, TahtaPilot draws no board screen, classroom tools leave the product); do not implement.**
+- [–] **D121** — Document camera: live frames from the phone's camera to the board (ADR 0017). **Dropped by the user's decision of 2026-12-14 (ADR 0019: files open in Pardus programs, TahtaPilot draws no board screen, classroom tools leave the product); do not implement.**
+- [–] **D122** — Drawing over the open page from the phone (ADR 0018). **Dropped by the user's decision of 2026-12-14 (ADR 0019: files open in Pardus programs, TahtaPilot draws no board screen, classroom tools leave the product); do not implement.**
+- [–] **D121v** — (Claude) Look of the camera view and the drawing pad on the phone and of both on the board. **Dropped by the user's decision of 2026-12-14 (ADR 0019: files open in Pardus programs, TahtaPilot draws no board screen, classroom tools leave the product); do not implement.**
 - [ ] **D123** — The lab page lists each board's phones and removes a single phone (Faz 4.3).
 - [ ] **D127** — Security headers on every server response; a strict Content-Security-Policy on the HTML pages.
 - [ ] **D128** — JavaScript tool updates: Vite 8.4, Vitest 5.1, plugin-react 6.3, type packages, fontsource and uqr.
-- [ ] **D129** — Go modules (websocket, sqlite, x/sys) and Tauri 2.13 updates.
+- [–] **D129** — Go modules (websocket, sqlite, x/sys) and Tauri 2.13 updates. **Held by ADR 0019 (2026-12-14): rewritten for Faz 5 before anyone works on it; do not implement.**
 - [ ] **D130** — `govulncheck` joins the gate after `go vet`.
-- [ ] **D131** — pdf.js 6.5 (board check of the new renderer worker in the user queue).
+- [–] **D131** — pdf.js 6.5 (board check of the new renderer worker in the user queue). **Dropped by the user's decision of 2026-12-14 (ADR 0019: files open in Pardus programs, TahtaPilot draws no board screen, classroom tools leave the product); do not implement.**
 - [ ] **D132** — Lighter phone page: a Turkish subset of Playpen Sans and a WebP logo.
-- [ ] **D133** — Page jump from the phone (user request 2026-12-14).
-- [ ] **D134** — Pan the open page from the phone (user request 2026-12-14).
-- [ ] **D135** — The board's own recently opened list (user request 2026-12-14).
-- [C] **N1v** — (Claude) Look of the page sheet, the pan pad and the board's recent view.
-- [C] **4.4** — (Claude) One-page teacher guide with screenshots (`docs/OGRETMEN-REHBERI.md`), after D123 and N1v.
-- [ ] **M4** — Modern constructs in `apps/kumanda/src` (P-36: vendor prefixes and falsy `||` fallbacks stay; modern-tara 0.7.1 rates them `low`, no waivers).
-- [ ] **M5** — Modern constructs in `apps/sahne/src`.
+- [–] **D133** — Page jump from the phone (user request 2026-12-14). **Dropped by the user's decision of 2026-12-14 (ADR 0019: files open in Pardus programs, TahtaPilot draws no board screen, classroom tools leave the product); do not implement.**
+- [–] **D134** — Pan the open page from the phone (user request 2026-12-14). **Dropped by the user's decision of 2026-12-14 (ADR 0019: files open in Pardus programs, TahtaPilot draws no board screen, classroom tools leave the product); do not implement.**
+- [–] **D135** — The board's own recently opened list (user request 2026-12-14). **Dropped by the user's decision of 2026-12-14 (ADR 0019: files open in Pardus programs, TahtaPilot draws no board screen, classroom tools leave the product); do not implement.**
+- [–] **N1v** — (Claude) Look of the page sheet, the pan pad and the board's recent view. **Dropped by the user's decision of 2026-12-14 (ADR 0019: files open in Pardus programs, TahtaPilot draws no board screen, classroom tools leave the product); do not implement.**
+- [–] **4.4** — (Claude) One-page teacher guide with screenshots (`docs/OGRETMEN-REHBERI.md`), after D123 and N1v. **Held by ADR 0019 (2026-12-14): rewritten for Faz 5 before anyone works on it; do not implement.**
+- [–] **M4** — Modern constructs in `apps/kumanda/src` (P-36: vendor prefixes and falsy `||` fallbacks stay; modern-tara 0.7.1 rates them `low`, no waivers). **Held by ADR 0019 (2026-12-14): rewritten for Faz 5 before anyone works on it; do not implement.**
+- [–] **M5** — Modern constructs in `apps/sahne/src`. **Dropped by the user's decision of 2026-12-14 (ADR 0019: files open in Pardus programs, TahtaPilot draws no board screen, classroom tools leave the product); do not implement.**
 - [ ] **M6** — Modern constructs in `packages/`, `scripts/` and `packaging/`.
-- [ ] **M7** — Modern Go constructs in `internal/board` (P-37 decided: `go fix` one analyzer per call).
+- [–] **M7** — Modern Go constructs in `internal/board` (P-37 decided: `go fix` one analyzer per call). **Dropped by the user's decision of 2026-12-14 (ADR 0019: files open in Pardus programs, TahtaPilot draws no board screen, classroom tools leave the product); do not implement.**
 - [ ] **M8** — Modern Go constructs in `internal/server`.
 - [ ] **M9** — Modern Go constructs in `cmd/` and the other `internal/` packages.
-- [C] **2.4w** — (Claude) Polish of the content scene until the Kalem audit passes (open: originality / signature motion, painted page mat).
+- [C] **5.2** — (Claude) Rust board workspace: Cargo workspace for the board binaries, shared protocol and signing crates proven against the Go test vectors and `contracts/fixtures`, gate and CI steps (ADR 0019, Faz 5). Faz 5 cards 5.3+ follow from 5.1's measurements.
+- [–] **2.4w** — (Claude) Polish of the content scene until the Kalem audit passes (open: originality / signature motion, painted page mat). **Dropped by the user's decision of 2026-12-14 (ADR 0019: files open in Pardus programs, TahtaPilot draws no board screen, classroom tools leave the product); do not implement.**
 - [C] **1.35w** — (Claude) Polish of the lab page until the Kalem audit passes.
-- [C] **H1.1** — (Claude) On the physical board the collapsed handle is a pale square of about 200 × 195 px at the right edge (y ≈ 594), not 28 × 120, and takes the clicks under it (field 2026-12-14); reproduce the window's minimum size in the ETAP 23 image and fix it.
-- [C] **1.12w** — (Claude) Attention and timer scenes get the painted frame and tray of 2.4v (today a flat tray and grey smudges); also: the "Tahtaya geldi" sticker covers landscape slides for a few seconds, "Sayfa n / m" sits on the slide's corner, and the timer ruler shows 1–4 for a 60-second timer (field 2026-12-14).
+- [–] **H1.1** — (Claude) On the physical board the collapsed handle is a pale square of about 200 × 195 px at the right edge (y ≈ 594), not 28 × 120, and takes the clicks under it (field 2026-12-14); reproduce the window's minimum size in the ETAP 23 image and fix it. **Dropped by the user's decision of 2026-12-14 (ADR 0019: files open in Pardus programs, TahtaPilot draws no board screen, classroom tools leave the product); do not implement.**
+- [–] **1.12w** — (Claude) Attention and timer scenes get the painted frame and tray of 2.4v (today a flat tray and grey smudges); also: the "Tahtaya geldi" sticker covers landscape slides for a few seconds, "Sayfa n / m" sits on the slide's corner, and the timer ruler shows 1–4 for a 60-second timer (field 2026-12-14). **Dropped by the user's decision of 2026-12-14 (ADR 0019: files open in Pardus programs, TahtaPilot draws no board screen, classroom tools leave the product); do not implement.**
 - [x] **H1** — (Claude, user request 2026-11-12) Slim board handle (28 × 120, 60 % opacity at rest), hidden while another app is full screen (Rust X11 read-only watcher, ADR 0016) and for 15 min via "Tutamacı 15 dakika gizle". **[~] Field 2026-12-14 (lab shots): the collapsed handle is about 200 × 195 px on the board → [C] H1.1; full-screen hiding not yet checked.**
 - ⛔ **Kapı 1** — first school delivery (connection + content sending); the next phase does not start without the user's approval.
 
@@ -240,7 +243,7 @@
 
 - [x] **D116 phone demo reload and reopen** — Done 2026-12-14: in the phone demo at 320/390 px a sent file survives a reload and reopens with "Tekrar aç"; no horizontal overflow (Claude). Look in [C] D115v. Original: Claude verifies at 320/390 px that a sent file remains after a reload, reopens with one tap, and an expired entry disappears with feedback. No real phone or visual browser verification was performed by the agent.
 
-- [~] **D115 classroom and visual verification** — 2026-12-14 (board 0.230, lab): freeze shows the frozen scene while the live one changes, and `intent screen.show` restores the screen; but the blanked board leaves the taskbar visible, the handle hides so nothing reopens it, and `press handle.screen-show` answers `bad_target` → D126 and [C] D136. After D126: Claude blanks the board from the lab, checks the black covers the taskbar, taps it (`press stage.blank`) and sees the screen return; freezes it and sees only "Ekranı aç".
+- [–] **D115 classroom and visual verification** — 2026-12-14 (board 0.230, lab): freeze shows the frozen scene while the live one changes, and `intent screen.show` restores the screen; but the blanked board leaves the taskbar visible, the handle hides so nothing reopens it, and `press handle.screen-show` answers `bad_target` → D126 and [C] D136. After D126: Claude blanks the board from the lab, checks the black covers the taskbar, taps it (`press stage.blank`) and sees the screen return; freezes it and sees only "Ekranı aç". **Dropped: ADR 0019 removes blank/freeze.**
 
 - [x] **D114 classroom health readings** — Done 2026-12-14: `tp-lab info` on 0.230 reports daemonRss 12, shellRss 612, openFds 10, vaultFiles 5 (Claude). Original: Claude verifies `tp-lab info` on the classroom board after the release and starts recording `health` in the morning check. No physical board or morning-check execution performed by the agent.
 
@@ -252,9 +255,9 @@
 
 - [x] **D109 classroom diagnostics** — Done 2026-12-14: `boards` shows polls=1, `journal` reads the board journal, the only `reason` is `http_502` around server restarts at release time (benign) (Claude). Original: After the release reaches the physical ETAP 23 board, Claude verifies `tp-lab journal`, safe `reason` values and the `polls` field; no physical board verification was performed by the agent.
 
-- [ ] **Zil saatleri** — Kullanıcı okulun ders başlangıç ve bitiş saatlerini Claude'a yazar; Claude bunları tema dosyasına işler ve D119'un teneffüs ekranı açılır (kullanıcı, 2026-12-14: "Sonra yazacağım").
+- [–] **Zil saatleri** — Kullanıcı okulun ders başlangıç ve bitiş saatlerini Claude'a yazar; Claude bunları tema dosyasına işler ve D119'un teneffüs ekranı açılır (kullanıcı, 2026-12-14: "Sonra yazacağım"). **Dropped: the break screen left the product (ADR 0019).**
 
-- [~] **H1 handle on the board** — After the update reaches the board: the handle is a thin tab; open a video or the browser full screen (F11) and the handle disappears, leaving full screen brings it back; "Tutamacı 15 dakika gizle" hides it. Tell Claude if any of the three does not happen.
+- [–] **H1 handle on the board** — After the update reaches the board: the handle is a thin tab; open a video or the browser full screen (F11) and the handle disappears, leaving full screen brings it back; "Tutamacı 15 dakika gizle" hides it. Tell Claude if any of the three does not happen. **Dropped: ADR 0019 removes the handle.**
 
 - [x] **D105 media progress visual** — Done 2026-12-14: on board 0.221 the H.264 and VP9 videos played to 0:03 / 0:03 with the progress line, the MP3 showed "Oynatılıyor" (Claude, lab shots). Original: Claude styles and visually checks the audio/video progress line and elapsed/total text in 2.4w, then verifies on the physical ETAP board; only automated stage tests and typecheck ran here.
 
@@ -389,6 +392,10 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-12-14 — Direction change: Pardus integration, Rust board (Claude)
+- User decisions (recorded in ADR 0019 and the decisions file): files open in Pardus's default programs and the phone manages them, the desktop and the system ("Tam uzaktan yönetim", "Pardus'un varsayılanı"); every TahtaPilot board screen is removed; pairing moves to a Pardus notification with a 4-digit code; the classroom tools are dropped; the board side becomes entirely Rust; the phone shows the board's real screen.
+- Queue: D126, D117–D122, F3v, D121v, D131, D133–D135, N1v, M5, M7, 2.4w, H1.1 and 1.12w dropped (`[–]`); D129, M4 and 4.4 held for rewriting. D124 stays first; new card 5.1 (desktop probe) follows it; `[C] 5.2` (Rust workspace) closes the cards that stay. Faz 5 plan in ROADMAP.
 
 ### 2026-12-14 — [C] D115v (Claude)
 - RED: `bagWhen` did not exist; the tools test found no `k-screen-btn` row and no `aria-pressed`. GREEN: `bagWhen(sentAt, now)` in `send/bag.ts` gives "Bugün 08:30", "Dün 23:59" or "8 Ara 14:00" by the phone's calendar day; Karart/Dondur are one two-column row of sheet buttons with the `karart`/`dondur` icons, the pressed one inked; the live preview carries a yellow note with the state and a dark veil while blank; bag title and empty text follow D116's seven days; manifest and `theme-color` are paper `#FBF8EF`.
