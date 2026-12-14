@@ -54,7 +54,10 @@ type Server struct {
 	controllers      *controllerHub
 	spool            *materialSpool
 	fieldMu          sync.Mutex
-	fieldRecordMu    sync.Mutex
+	fieldBufMu       sync.Mutex
+	fieldBuf         []fieldEvent
+	fieldDropped     int
+	fieldFlushMu     sync.Mutex
 	fieldPrunedAt    time.Time
 	fieldWarnedAt    time.Time
 	boardSeen        map[string]time.Time

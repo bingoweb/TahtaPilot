@@ -204,7 +204,7 @@
 - [x] **D136** — (Claude) Lab fixes: `handle.screen-show` in the shell's `LAB_TARGETS` with a test that keeps the three target lists equal, the lab state document's `rev` follows its envelopes, the shell `hello` frame reports the screen as `WxH@dpr`. Red/green tests and full gate passed. **[~] `press handle.screen-show` and `info` → `screen` on the classroom board after the release (Claude, lab).**
 - [x] **D115v** — (Claude) Phone look of D115 and D116: Karart/Dondur as a notebook row (the active one inked, reading "Ekranı aç"), the screen state as a yellow note on the preview (blank also darkens it), "Son gönderilenler" with "Bugün / Dün / 8 Ara" before the time, paper-coloured manifest and `theme-color`. Red/green tests, phone demo at 320/390 px and full gate passed. **[~] Real phone (Claude).**
 - [–] **D126** — Blank screen covers the taskbar and opens on a tap; frozen board shows only "Ekranı aç" (user decision 2026-12-14). **Dropped by the user's decision of 2026-12-14 (ADR 0019: files open in Pardus programs, TahtaPilot draws no board screen, classroom tools leave the product); do not implement.**
-- [ ] **D125** — Field events are buffered and written once a second, never under a request lock.
+- [x] **D125** — Field events are buffered (newest 4096) without database I/O, flushed transactionally every second, on lab reads and at writer shutdown; drop and failure warnings retained. Targeted field tests, server race tests and full gate passed.
 - [–] **D117** — Class list kept only on the board and a fair picker from the phone. **Dropped by the user's decision of 2026-12-14 (ADR 0019: files open in Pardus programs, TahtaPilot draws no board screen, classroom tools leave the product); do not implement.**
 - [–] **D118** — Teams with scores from the phone; members split on the board. **Dropped by the user's decision of 2026-12-14 (ADR 0019: files open in Pardus programs, TahtaPilot draws no board screen, classroom tools leave the product); do not implement.**
 - [–] **D119** — Break screen at the break bell (off until the school's bell times are in the theme). **Dropped by the user's decision of 2026-12-14 (ADR 0019: files open in Pardus programs, TahtaPilot draws no board screen, classroom tools leave the product); do not implement.**
@@ -392,6 +392,12 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-12-14 — D125
+- Baseline fast gate passed; P-41 CI run 49356757751 passed in 5 min 21 sec.
+- RED: field tests failed to compile because flushField and RunFieldWriter were absent. GREEN: all targeted field tests passed, including closed database, 4100 records retaining the newest 4096, 1000 records within 100 ms with the only database connection held, lab read flush, and synctest tick and cancellation.
+- Buffered writes use a single transaction and prepared statement outside the buffer lock; hourly pruning and rate-limited failures remain. The server waits for the writer before closing the database. No table, summary, measurement kind or caller changed.
+- `go test -race ./internal/server/...` passed (server and store); modern-tara 0.10.0 found zero findings; full gate ended `Hepsi geçti.` (EXIT:0).
 
 ### 2026-12-14 — P-41 (5.1)
 - Baseline fast gate passed; P-40 CI run 49350372046 passed in 5 min 3 sec.

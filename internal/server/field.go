@@ -9,16 +9,68 @@ import (
 	"time"
 )
 
+const fieldBufferLimit = 4096
+
+type fieldEvent struct {
+	board  string
+	at     int64
+	kind   string
+	value  int64
+	detail string
+}
+
 func (s *Server) recordField(board, kind string, value int64, detail string) {
+	event := fieldEvent{board: board, at: s.now().UnixMilli(), kind: kind, value: value, detail: detail}
+	s.fieldBufMu.Lock()
+	defer s.fieldBufMu.Unlock()
+	if len(s.fieldBuf) == fieldBufferLimit {
+		copy(s.fieldBuf, s.fieldBuf[1:])
+		s.fieldBuf = s.fieldBuf[:fieldBufferLimit-1]
+		s.fieldDropped++
+	}
+	s.fieldBuf = append(s.fieldBuf, event)
+}
+
+func (s *Server) insertFieldEvents(ctx context.Context, events []fieldEvent) error {
+	if len(events) == 0 {
+		return nil
+	}
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	stmt, err := tx.PrepareContext(ctx,
+		"INSERT INTO field_events (board_id, at, kind, value, detail) VALUES (?, ?, ?, ?, ?)")
+	if err != nil {
+		return err
+	}
+	defer stmt.Close()
+	for _, event := range events {
+		if _, err := stmt.ExecContext(ctx, event.board, event.at, event.kind, event.value, event.detail); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
+}
+
+func (s *Server) flushField(ctx context.Context) {
+	s.fieldFlushMu.Lock()
+	defer s.fieldFlushMu.Unlock()
+
+	s.fieldBufMu.Lock()
+	events, dropped := s.fieldBuf, s.fieldDropped
+	s.fieldBuf, s.fieldDropped = nil, 0
+	s.fieldBufMu.Unlock()
+
+	if dropped > 0 {
+		s.log.Warn("field events dropped", "n", dropped)
+	}
 	now := s.now()
-	_, err := s.db.ExecContext(context.Background(),
-		"INSERT INTO field_events (board_id, at, kind, value, detail) VALUES (?, ?, ?, ?, ?)",
-		board, now.UnixMilli(), kind, value, detail)
-	s.fieldRecordMu.Lock()
-	defer s.fieldRecordMu.Unlock()
+	err := s.insertFieldEvents(ctx, events)
 	if s.fieldPrunedAt.IsZero() || now.Sub(s.fieldPrunedAt) >= time.Hour {
 		s.fieldPrunedAt = now
-		_, pruneErr := s.db.ExecContext(context.Background(), "DELETE FROM field_events WHERE at < ?", now.Add(-7*24*time.Hour).UnixMilli())
+		_, pruneErr := s.db.ExecContext(ctx, "DELETE FROM field_events WHERE at < ?", now.Add(-7*24*time.Hour).UnixMilli())
 		if err == nil {
 			err = pruneErr
 		}
@@ -26,6 +78,26 @@ func (s *Server) recordField(board, kind string, value int64, detail string) {
 	if err != nil && (s.fieldWarnedAt.IsZero() || now.Sub(s.fieldWarnedAt) >= time.Minute) {
 		s.fieldWarnedAt = now
 		s.log.Warn("field record failed")
+	}
+}
+
+// RunFieldWriter flushes buffered measurements every second and on shutdown.
+func (s *Server) RunFieldWriter(ctx context.Context) {
+	ticker := time.NewTicker(time.Second)
+	defer ticker.Stop()
+	flush := func() {
+		flushCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		s.flushField(flushCtx)
+	}
+	for {
+		select {
+		case <-ctx.Done():
+			flush()
+			return
+		case <-ticker.C:
+			flush()
+		}
 	}
 }
 
@@ -157,6 +229,7 @@ func (s *Server) handleLabField(w http.ResponseWriter, r *http.Request) (string,
 		writeJSON(w, http.StatusNotFound, map[string]string{"error": "not_found"})
 		return board, "field"
 	}
+	s.flushField(r.Context())
 	now := s.now()
 	out, err := s.fieldSummary(r.Context(), board, now.Add(-time.Duration(hours)*time.Hour).UnixMilli(), now.UnixMilli())
 	if err != nil {

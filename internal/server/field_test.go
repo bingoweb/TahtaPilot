@@ -1,11 +1,14 @@
 package server
 
 import (
+	"context"
 	"encoding/json"
 	"log/slog"
 	"net/http"
 	"strings"
+	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
 )
 
@@ -36,6 +39,7 @@ func TestFieldSummary(t *testing.T) {
 	if _, err := s.db.Exec("INSERT INTO field_events (board_id, at, kind, value) VALUES (?, ?, 'ack', 9999)", board, clock.Add(-25*time.Hour).UnixMilli()); err != nil {
 		t.Fatal(err)
 	}
+	s.flushField(t.Context())
 	w := labCall(t, s, "GET", "/v1/lab/boards/"+board+"/field", testLabToken, nil)
 	var got struct {
 		Board    string
@@ -106,6 +110,7 @@ func TestFieldPrunesOldEvents(t *testing.T) {
 	s.recordField(board, "ack", 25, "timer.start")
 	*clock = clock.Add(8 * 24 * time.Hour)
 	s.recordField(board, "ack", 50, "timer.start")
+	s.flushField(t.Context())
 	var count, value int
 	if err := s.db.QueryRow("SELECT count(*), max(value) FROM field_events WHERE board_id = ?", board).Scan(&count, &value); err != nil || count != 1 || value != 50 {
 		t.Fatalf("retained events = %d, max = %d, err = %v", count, value, err)
@@ -120,15 +125,120 @@ func TestFieldWriteFailuresAreRateLimited(t *testing.T) {
 		t.Fatal(err)
 	}
 	s.recordField(board, "ack", 25, "timer.start")
+	s.flushField(t.Context())
 	s.recordField(board, "ack", 50, "timer.start")
+	s.flushField(t.Context())
 	*clock = clock.Add(59 * time.Second)
 	s.recordField(board, "ack", 75, "timer.start")
+	s.flushField(t.Context())
 	if got := len(fieldLogs(t, &logs, "field record failed")); got != 1 {
 		t.Fatalf("warnings within one minute = %d, want 1", got)
 	}
 	*clock = clock.Add(time.Second)
 	s.recordField(board, "ack", 100, "timer.start")
+	s.flushField(t.Context())
 	if got := len(fieldLogs(t, &logs, "field record failed")); got != 2 {
 		t.Fatalf("warnings after one minute = %d, want 2", got)
 	}
+}
+
+func TestFieldRecordAfterDatabaseClose(t *testing.T) {
+	s, _, board, _ := labFixture(t)
+	var logs fieldLogBuffer
+	s.log = slog.New(slog.NewJSONHandler(&logs, nil))
+	if err := s.db.Close(); err != nil {
+		t.Fatal(err)
+	}
+	s.recordField(board, "ack", 25, "timer.start")
+	if got := len(fieldLogs(t, &logs, "field record failed")); got != 0 {
+		t.Fatalf("record touched the closed database: %d warnings", got)
+	}
+	s.flushField(t.Context())
+	if got := len(fieldLogs(t, &logs, "field record failed")); got != 1 {
+		t.Fatalf("flush warnings = %d, want 1", got)
+	}
+}
+
+func TestFieldBufferKeepsNewestEvents(t *testing.T) {
+	s, _, board, _ := labFixture(t)
+	var logs fieldLogBuffer
+	s.log = slog.New(slog.NewJSONHandler(&logs, nil))
+	for i := range 4100 {
+		s.recordField(board, "ack", int64(i), "timer.start")
+	}
+	var count, first, last int
+	if err := s.db.QueryRowContext(t.Context(), "SELECT count(*) FROM field_events WHERE board_id = ?", board).Scan(&count); err != nil || count != 0 {
+		t.Fatalf("events before flush = %d, err = %v", count, err)
+	}
+	s.flushField(t.Context())
+	if err := s.db.QueryRowContext(t.Context(), "SELECT count(*), min(value), max(value) FROM field_events WHERE board_id = ?", board).Scan(&count, &first, &last); err != nil || count != 4096 || first != 4 || last != 4099 {
+		t.Fatalf("retained events = %d, range = %d..%d, err = %v", count, first, last, err)
+	}
+	warnings := fieldLogs(t, &logs, "field events dropped")
+	if len(warnings) != 1 || warnings[0]["n"] != float64(4) {
+		t.Fatalf("drop warnings = %+v", warnings)
+	}
+}
+
+func TestFieldRecordingDoesNotWaitForDatabase(t *testing.T) {
+	s, _, board, _ := labFixture(t)
+	s.db.SetMaxOpenConns(1)
+	conn, err := s.db.Conn(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	var wg sync.WaitGroup
+	defer func() {
+		_ = conn.Close()
+		wg.Wait()
+	}()
+	done := make(chan struct{})
+	wg.Go(func() {
+		for i := range 1000 {
+			s.recordField(board, "ack", int64(i), "timer.start")
+		}
+		close(done)
+	})
+	select {
+	case <-done:
+	case <-time.After(100 * time.Millisecond):
+		t.Fatal("recordField waited for the held database connection")
+	}
+}
+
+func TestFieldLabFlushesPendingEvents(t *testing.T) {
+	s, _, board, _ := labFixture(t)
+	s.recordField(board, "ack", 42, "timer.start")
+	w := labCall(t, s, "GET", "/v1/lab/boards/"+board+"/field", testLabToken, nil)
+	var got fieldSummary
+	if w.Code != http.StatusOK || json.Unmarshal(w.Body.Bytes(), &got) != nil || got.Acks.Count != 1 || got.Acks.Max != 42 {
+		t.Fatalf("field response = %d %s", w.Code, w.Body.String())
+	}
+}
+
+func TestFieldWriterFlushesOnTickAndCancellation(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		s, _, board, _ := labFixture(t)
+		s.now = time.Now
+		ctx, cancel := context.WithCancel(t.Context())
+		var wg sync.WaitGroup
+		wg.Go(func() { s.RunFieldWriter(ctx) })
+		defer func() {
+			cancel()
+			wg.Wait()
+		}()
+		synctest.Wait()
+		s.recordField(board, "ack", 25, "timer.start")
+		synctest.Sleep(time.Second)
+		var count, value int
+		if err := s.db.QueryRowContext(t.Context(), "SELECT count(*), max(value) FROM field_events WHERE board_id = ?", board).Scan(&count, &value); err != nil || count != 1 || value != 25 {
+			t.Fatalf("events after tick = %d, max = %d, err = %v", count, value, err)
+		}
+		s.recordField(board, "ack", 50, "timer.start")
+		cancel()
+		wg.Wait()
+		if err := s.db.QueryRowContext(t.Context(), "SELECT count(*), max(value) FROM field_events WHERE board_id = ?", board).Scan(&count, &value); err != nil || count != 2 || value != 50 {
+			t.Fatalf("events after cancellation = %d, max = %d, err = %v", count, value, err)
+		}
+	})
 }

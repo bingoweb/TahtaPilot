@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"sync"
 	"syscall"
 	"time"
 
@@ -45,6 +46,8 @@ func main() {
 	go app.RunLeaseSweeper(ctx)
 	go app.RunSpoolSweeper(ctx)
 	go app.RunLabRetention(ctx)
+	var wg sync.WaitGroup
+	wg.Go(func() { app.RunFieldWriter(ctx) })
 
 	go func() {
 		log.Info("tahtapilot-server listening", "addr", cfg.Listen, "version", version.Version, "codename", version.Codename(version.Version))
@@ -58,4 +61,5 @@ func main() {
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	_ = srv.Shutdown(shutdownCtx)
+	wg.Wait()
 }

@@ -1,10 +1,10 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-12-14T18:06:02Z",
-  "scope": "P-41: proposal only",
+  "verifiedAtUtc": "2026-12-14T18:33:30Z",
+  "scope": "D125: buffered field measurement writer and tests",
   "libraries": [],
-  "noLookup": "P-41: card 5.1 specifies no Context7 lookup; the Debian 12 xdg-open manual confirms invocation opens a file or URL in the preferred application, unlike a read-only executable-presence check.",
+  "noLookup": "D125 specifies no Context7 lookup; database/sql transactions and prepared statements use the standard library. The official testing/synctest documentation confirms Test, Wait and Go 1.27 Sleep semantics.",
   "vendorSources": [
-    "https://manpages.debian.org/bookworm/xdg-utils/xdg-open.1.en.html"
+    "https://pkg.go.dev/testing/synctest"
   ]
 }
