@@ -278,7 +278,7 @@ func (l *link) receive(ctx context.Context) {
 			return
 		}
 		if err != nil {
-			l.log.Warn("long-poll failed")
+			l.log.Warn("long-poll failed", "reason", failureReason(err))
 			if !l.sleep(ctx, PollRetryDelay(attempt, rand.Float64())) {
 				return
 			}
@@ -309,7 +309,7 @@ func (l *link) send(ctx context.Context) {
 			if ctx.Err() != nil {
 				return
 			}
-			l.log.Warn("shell output send failed")
+			l.log.Warn("shell output send failed", "reason", failureReason(err))
 			if !l.sleep(ctx, PollRetryDelay(attempt, rand.Float64())) {
 				return
 			}

@@ -44,6 +44,7 @@ type boardItem struct {
 	Short      string `json:"short"`
 	Name       string `json:"name"`
 	Version    string `json:"version"`
+	Polls      int    `json:"polls"`
 	LastSeenAt int64  `json:"lastSeenAt"`
 	Online     bool   `json:"online"`
 	Controlled bool   `json:"controlled"`
@@ -275,6 +276,9 @@ func (c *labClient) awaitCommand(ctx context.Context, id string) (commandResult,
 		raw, err := c.jsonRequest(ctx, http.MethodGet,
 			"/v1/lab/commands/"+id+"?wait=30", nil, &result)
 		if err != nil {
+			if errors.Is(ctx.Err(), context.DeadlineExceeded) {
+				return result, nil, errors.New("board did not answer within 90 s")
+			}
 			return result, nil, err
 		}
 		switch result.Status {
@@ -459,6 +463,17 @@ func printCommand(out io.Writer, result commandResult, raw []byte, asJSON bool) 
 		printJSON(out, raw)
 		return
 	}
+	if result.Kind == "journal" {
+		var body struct {
+			Lines []string `json:"lines"`
+		}
+		if json.Unmarshal(result.Data, &body) == nil && body.Lines != nil {
+			for _, line := range body.Lines {
+				printLine(out, line)
+			}
+			return
+		}
+	}
 	if result.Kind == "logs" {
 		var body struct {
 			Lines []json.RawMessage `json:"lines"`
@@ -514,7 +529,7 @@ func execute(ctx context.Context, args []string, out io.Writer, cfg runtimeConfi
 			return 0, nil
 		}
 		for _, b := range boards {
-			printLine(out, fmt.Sprintf("%s %s online=%t version=%s", b.Short, b.Name, b.Online, b.Version))
+			printLine(out, fmt.Sprintf("%s %s online=%t version=%s polls=%d", b.Short, b.Name, b.Online, b.Version, b.Polls))
 		}
 		return 0, nil
 	}
@@ -533,7 +548,7 @@ func execute(ctx context.Context, args []string, out io.Writer, cfg runtimeConfi
 		}
 		printJSON(out, raw)
 		return 0, nil
-	case "info", "selftest", "reload", "logs", "press", "intent":
+	case "info", "selftest", "reload", "logs", "journal", "press", "intent":
 		kind := verb
 		var payload any = map[string]any{}
 		switch verb {
@@ -541,7 +556,7 @@ func execute(ctx context.Context, args []string, out io.Writer, cfg runtimeConfi
 			if len(rest) != 0 {
 				return 1, errors.New("unexpected arguments")
 			}
-		case "logs":
+		case "logs", "journal":
 			positionals, options, err := parseOptions(rest, map[string]string{"--lines": "200"})
 			if err != nil {
 				return 1, err

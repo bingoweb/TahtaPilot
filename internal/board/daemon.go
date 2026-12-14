@@ -164,8 +164,8 @@ func (d *Daemon) Run(parent context.Context) (runErr error) {
 		ring = NewLogRing()
 	}
 	lab := &labService{
-		ctx: ctx, ring: ring, use: use, start: time.Now(),
-		buildPath: selftestBuildPath,
+		ctx: ctx, ring: ring, log: d.Log, use: use, start: time.Now(),
+		buildPath: selftestBuildPath, journal: runJournal,
 	}
 
 	policy := PeerPolicy(ActiveSessionPolicy{}.Check)

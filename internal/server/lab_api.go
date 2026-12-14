@@ -126,6 +126,7 @@ func (s *Server) handleLabBoards(w http.ResponseWriter, r *http.Request) (string
 		Short      string    `json:"short"`
 		Name       string    `json:"name"`
 		Version    string    `json:"version"`
+		Polls      int       `json:"polls"`
 		LastSeenAt int64     `json:"lastSeenAt"`
 		Online     bool      `json:"online"`
 		Controlled bool      `json:"controlled"`
@@ -152,6 +153,9 @@ func (s *Server) handleLabBoards(w http.ResponseWriter, r *http.Request) (string
 	out := make([]item, 0, len(items))
 	for _, it := range items {
 		it.Online, _ = s.controllerBoardOnline(r.Context(), it.Board)
+		s.fieldMu.Lock()
+		it.Polls = s.polls[it.Board]
+		s.fieldMu.Unlock()
 		var open int
 		_ = s.db.QueryRowContext(r.Context(), "SELECT COUNT(*) FROM leases WHERE board_id = ? AND ended_at IS NULL", it.Board).Scan(&open)
 		it.Controlled = open > 0
@@ -199,7 +203,7 @@ func validLabArgs(kind string, args json.RawMessage) bool {
 		return len(obj) == 0
 	case "live":
 		return intArg("seconds", 0, 600)
-	case "logs":
+	case "logs", "journal":
 		return intArg("lines", 1, 500)
 	case "press":
 		var target string

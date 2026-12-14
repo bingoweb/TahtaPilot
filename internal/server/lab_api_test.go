@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -98,6 +99,9 @@ func TestLabCommandValidation(t *testing.T) {
 		`{"kind":"live","args":{"seconds":-1}}`,
 		`{"kind":"logs","args":{"lines":0}}`,
 		`{"kind":"logs","args":{"lines":501}}`,
+		`{"kind":"journal","args":{"lines":0}}`,
+		`{"kind":"journal","args":{"lines":501}}`,
+		`{"kind":"journal","args":{"lines":500,"extra":1}}`,
 		`{"kind":"press","args":{"target":"body"}}`,
 		`{"kind":"intent","args":{"type":"approval.decide","args":{}}}`,
 		`{"kind":"intent","args":{"type":"lease.end","args":{}}}`,
@@ -110,11 +114,54 @@ func TestLabCommandValidation(t *testing.T) {
 		}
 	}
 	for _, body := range []string{`{"kind":"shot","args":{}}`, `{"kind":"live","args":{"seconds":600}}`,
-		`{"kind":"logs","args":{"lines":500}}`, `{"kind":"press","args":{"target":"qr.close"}}`} {
+		`{"kind":"logs","args":{"lines":500}}`, `{"kind":"journal","args":{"lines":500}}`, `{"kind":"press","args":{"target":"qr.close"}}`} {
 		labCommandID(t, s, board, body)
 	}
 	if w := labCall(t, s, "POST", "/v1/lab/boards/"+strings.Repeat("0", 64)+"/commands", testLabToken, []byte(`{"kind":"shot","args":{}}`)); w.Code != http.StatusNotFound {
 		t.Fatalf("unknown board = %d", w.Code)
+	}
+}
+
+func TestLabBoardsCountsHeldPolls(t *testing.T) {
+	s, id, board, clock := labFixture(t)
+	s.cfg.PollHold = 500 * time.Millisecond
+	readPolls := func() int {
+		t.Helper()
+		w := labCall(t, s, "GET", "/v1/lab/boards", testLabToken, nil)
+		var items []struct {
+			Board string
+			Polls *int
+		}
+		if w.Code != http.StatusOK || json.Unmarshal(w.Body.Bytes(), &items) != nil ||
+			len(items) != 1 || items[0].Board != board || items[0].Polls == nil {
+			t.Fatalf("boards response missing polls: %d %s", w.Code, w.Body.String())
+		}
+		return *items[0].Polls
+	}
+	var wg sync.WaitGroup
+	defer wg.Wait()
+	for _, uri := range []string{"/v1/board/poll?cursor=0&extra=1", "/v1/board/poll?cursor=0&extra=2"} {
+		wg.Go(func() {
+			w := pollSigned(t, s, id, board, *clock, "GET", uri, nil)
+			if w.Code != http.StatusOK {
+				t.Errorf("held poll = %d", w.Code)
+			}
+		})
+	}
+	got := 0
+	for deadline := time.Now().Add(450 * time.Millisecond); time.Now().Before(deadline); {
+		got = readPolls()
+		if got == 2 {
+			break
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	if got != 2 {
+		t.Fatalf("held polls = %d, want 2", got)
+	}
+	wg.Wait()
+	if got := readPolls(); got != 0 {
+		t.Fatalf("completed polls = %d, want 0", got)
 	}
 }
 

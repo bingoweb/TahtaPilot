@@ -12,6 +12,7 @@ Restart=on-failure
 RestartSec=2
 User=tahtapilot
 Group=tahtapilot
+SupplementaryGroups=systemd-journal
 StateDirectory=tahtapilot
 StateDirectoryMode=0755
 RuntimeDirectory=tahtapilot

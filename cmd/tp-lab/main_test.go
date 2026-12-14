@@ -170,6 +170,23 @@ func TestExpiredExit1(t *testing.T) {
 	}
 }
 
+func TestAwaitCommandNamesUnansweredBoard(t *testing.T) {
+	server := labServer(t, func(_ http.ResponseWriter, r *http.Request) {
+		<-r.Context().Done()
+	})
+	defer server.Close()
+	client, err := newLabClient(testConfig(t, server))
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 50*time.Millisecond)
+	defer cancel()
+	_, _, err = client.awaitCommand(ctx, testCommandID)
+	if err == nil || err.Error() != "board did not answer within 90 s" {
+		t.Fatalf("unanswered board: %v", err)
+	}
+}
+
 func TestNoOnlineBoardExit3(t *testing.T) {
 	server := labServer(t, func(w http.ResponseWriter, r *http.Request) {
 		_, _ = w.Write([]byte(`[{"board":"` + testBoardA + `","online":false,"lastSeenAt":100}]`))

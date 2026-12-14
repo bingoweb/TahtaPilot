@@ -20,6 +20,21 @@ const StaleIntentAge = 60 * time.Second
 
 func (s *Server) handlePoll(w http.ResponseWriter, r *http.Request) {
 	board := authenticatedBoard(r)
+	s.fieldMu.Lock()
+	s.polls[board]++
+	n := s.polls[board]
+	s.fieldMu.Unlock()
+	defer func() {
+		s.fieldMu.Lock()
+		s.polls[board]--
+		if s.polls[board] == 0 {
+			delete(s.polls, board)
+		}
+		s.fieldMu.Unlock()
+	}()
+	if n > 1 {
+		s.log.Warn("field board parallel polls", "board", board[:8], "n", n)
+	}
 	raw := r.URL.Query()["cursor"]
 	clock := r.URL.Query()["clock"]
 	labParam := r.URL.Query()["lab"]

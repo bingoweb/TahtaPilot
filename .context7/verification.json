@@ -1,13 +1,12 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-12-14T11:41:35Z",
-  "scope": "D107: Wrangler dependency update resolves ws 8.23.1",
+  "verifiedAtUtc": "2026-12-14T12:27:18Z",
+  "scope": "D109: safe failure codes, fixed Linux journal command and open poll diagnostics",
   "libraries": [],
-  "noLookup": "D107: the card specifies no Context7 lookup; official npm registry metadata confirms both the specified Wrangler 4.171.0 and resolved Wrangler 4.173.1 depend through Miniflare on ws 8.23.1.",
+  "noLookup": "D109: the card specifies no Context7 lookup; systemd 252 official manuals confirm the fixed journalctl options and SupplementaryGroups, and Go 1.26 release notes confirm errors.AsType is the generic equivalent of errors.As.",
   "vendorSources": [
-    "https://registry.npmjs.org/wrangler/4.171.0",
-    "https://registry.npmjs.org/miniflare/5.20261201.0-beta",
-    "https://registry.npmjs.org/wrangler/4.173.1",
-    "https://registry.npmjs.org/miniflare/5.20261208.1"
+    "https://www.freedesktop.org/software/systemd/man/252/journalctl.html",
+    "https://www.freedesktop.org/software/systemd/man/252/systemd.exec.html",
+    "https://go.dev/doc/go1.26"
   ]
 }

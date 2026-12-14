@@ -187,10 +187,10 @@
 - [x] **M10** — All 12 CI action references pinned to the five prescribed release commits; both duplicate pnpm version inputs removed; YAML, modern-tara and full gate passed. All five pinned actions ran successfully; Ubuntu gate failed on the same 26 M2 Linux Clippy findings, reported to Claude.
 - [x] **M3** — The full gate and CI stop on old constructs in changed lines (`modern-tara` 0.6.0 and its Action); fast and full gates passed with the new scan, JSON report verified, zero findings. GitHub modern-tara step succeeded; full Ubuntu gate failed on the same 26 M2 Linux Clippy findings.
 - [x] **D106** — All 26 Linux Clippy findings addressed; `cookie` 0.18.3 and the exact P-39 three-line lockfile change applied. Windows Clippy, full gate, Ubuntu CI and signed release passed (49274359836, EXIT:0).
-- [x] **D107** — Wrangler range `^4.171.0` resolves to 4.173.1 and Miniflare 5.20261208.1 with `ws` 8.23.1; no vulnerable 8.21.0 remains. Typecheck and full gate passed; GitHub CI verifies the push.
+- [x] **D107** — Wrangler range `^4.171.0` resolves to 4.173.1 and Miniflare 5.20261208.1 with `ws` 8.23.1; no vulnerable 8.21.0 remains. Typecheck, full gate and GitHub push CI 49279102798 passed. The unrelated manual run failure was addressed separately by Claude (49e85fb; both replacement runs green).
 - [x] **D108** — (Claude) CI's changed-line scan pins modern-tara v0.9.1 (`e61d111…`); shipped by Claude on 2026-12-09 instead of the agent, so the card is closed.
 - [x] **T1** — (Claude) Timer colon no longer runs into the zero: digit cell 0.72em (widest figure "0" is 0.682em of ink at weight 800), colon without negative margin (field 2026-12-14); CI pins modern-tara v0.10.0 in the same commit. **[~] Board check after the next release (Claude, lab).**
-- [ ] **D109** — Field failures name their reason, `journal` lab kind, open polls per board, `tp-lab` names a board that did not answer (audit 2026-12-14).
+- [x] **D109** — Safe failure reasons, bounded fixed Linux journal command, per-board open poll counts and CLI deadline message; all targeted tests, Linux vet, modern scan and full gate passed. **[~] Classroom board diagnostics (Claude).**
 - [ ] **D110** — Lab presses reach only the window that owns the target; the content scenario waits for the video and plays it (audit 2026-12-14).
 - [ ] **D111** — Daemon status file retries a failed write after 100 ms (the Windows flake of `TestStatusWritesImmediatelyOnUseChange`).
 - [ ] **D112** — The lab reads the server's field measurements (`tp-lab field`): acks, breaks, phone ready times, self-tests for 7 days, no SSH.
@@ -222,6 +222,8 @@
 - ⛔ **Kapı 1** — first school delivery (connection + content sending); the next phase does not start without the user's approval.
 
 ## Kullanıcı kuyruğu (ajan yapamaz; ajan hazırlar ve hatırlatır)
+
+- [~] **D109 classroom diagnostics** — After the release reaches the physical ETAP 23 board, Claude verifies `tp-lab journal`, safe `reason` values and the `polls` field; no physical board verification was performed by the agent.
 
 - [ ] **Zil saatleri** — Kullanıcı okulun ders başlangıç ve bitiş saatlerini Claude'a yazar; Claude bunları tema dosyasına işler ve D119'un teneffüs ekranı açılır (kullanıcı, 2026-12-14: "Sonra yazacağım").
 
@@ -343,6 +345,9 @@
 
 > Ajan kart dışında fark ettiği şeyleri buraya tek satırla yazar (dosya:satır + ne gördü); düzeltmez (AGENTS.md EXECUTION MANDATE kural 2). Claude denetimde işler ve siler.
 
+- 2026-12-14 — D107 GitHub push: "GitHub found 1 vulnerability on bingoweb/TahtaPilot's default branch (1 high)." Alert #15 still appeared at push time despite the corrected lock; confirm closure. https://github.com/bingoweb/TahtaPilot/security/dependabot/15
+- 2026-12-14 — GitHub manual CI 49280043524 (15 min 45 s), gate / Modern constructs on changed lines: "Prefer `globalThis` over `window`." (13), "Unexpected string concatenation." (53), "Expected modern color-function notation" (54), other pre-existing findings, "Process completed with exit code 1." Claude's 49e85fb corrected the event scope; push 49283074266 and manual 49283088575 both passed. https://github.com/bingoweb/TahtaPilot/actions/runs/49280043524
+- 2026-12-14 — D107 expected no release (D64), but push CI 49279102798 ran and succeeded at "Build the single Debian package" and "Publish signed release"; .github/workflows/ci.yml's release scope includes pnpm-lock.yaml. No workflow change made by the agent. https://github.com/bingoweb/TahtaPilot/actions/runs/49279102798
 - 2026-12-14 — D106 GitHub push: "GitHub found 2 vulnerabilities on bingoweb/TahtaPilot's default branch (1 high, 1 moderate)." The known alerts are #14 (D106) and #15 (D107); confirm their closure in the next audit. https://github.com/bingoweb/TahtaPilot/security/dependabot
 - 2026-12-14 — GitHub CI run 49273413261 for e04d416 was listed with conclusion "failure" before D106's successful run; https://github.com/bingoweb/TahtaPilot/actions/runs/49273413261
 - 2026-12-14 — D107 install reported "[WARN] 1 deprecated subdependencies found: node-domexception@1.0.0" and pnpm 12.29.0 available; no toolchain or independent dependency update was made.
@@ -364,6 +369,14 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-12-14 — D109
+- D107 push CI 49279102798 green (15 min 40 s); manual run 49280043524 failed, reported above. Baseline fast gate green; 49e85fb baseline CI initially EXIT:2 at 10 min, repeated after local verification: both 49283074266 (4 min 46 s) and 49283088575 (18 min 28 s) green, EXIT:0.
+- RED: board test build failed for missing classifier/journal/logger; server rejected valid journal (400) and omitted polls; CLI returned "lab request failed". GREEN: all three targeted packages passed; 13 reason rows test wrapped/unwrapped errors, journal truncation retained newest lines within 48 KiB, failed result logged once, poll count 2 then 0, deadline named the board.
+- Failure categories preserve transport error strings and ErrPollStatus wrapping; journalctl fixed to the three units, 500 lines and 10 s; existing retry and poll response behaviour unchanged.
+- Modernised: errors.AsType is the Go 1.26 generic equivalent of errors.As, verified on official Go release notes; systemd 252 command and SupplementaryGroups verified on official manuals. Modern-tara 0.10.0 scanned 16 Go files including Linux, zero findings.
+- Linux/amd64 CGO-disabled vet of board, server and tp-lab passed; full gate including Go race, TypeScript, Vitest and Clippy passed, `Hepsi geçti.` (EXIT:0).
+- Self-review: no product UI or Turkish UI changes; README sentence copied exactly, signed lab transport and allowed argument limits retained. Physical ETAP journal/reason/polls verification pending Claude.
 
 ### 2026-12-14 — D107
 - D106 CI 49274359836 concluded EXIT:0 (16 min 59 s), including Ubuntu gate and signed release.

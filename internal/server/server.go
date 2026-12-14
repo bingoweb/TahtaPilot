@@ -55,6 +55,7 @@ type Server struct {
 	spool            *materialSpool
 	fieldMu          sync.Mutex
 	boardSeen        map[string]time.Time
+	polls            map[string]int
 	labWaiters       labWaiterHub
 	labMem           labMemory
 	labAuth          labAuthState
@@ -89,7 +90,7 @@ func New(cfg config.Server, log *slog.Logger, now func() time.Time) (*Server, er
 	s := &Server{cfg: cfg, log: log, now: now, db: db, key: key, auth: boardAuthState{
 		started: started,
 		seen:    make(map[replayKey]time.Time), attempts: make(map[[32]byte]enrollWindow),
-	}, boardSeen: make(map[string]time.Time)}
+	}, boardSeen: make(map[string]time.Time), polls: make(map[string]int)}
 	s.spool = spool
 	s.mirrorLimiter.limit = 600
 	s.controllers = newControllerHub(s)

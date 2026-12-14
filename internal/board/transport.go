@@ -278,7 +278,7 @@ func (l *LongPoll) Receive(ctx context.Context) ([]protocol.Envelope, error) {
 		return nil, ErrClockAdjusted
 	}
 	if res.StatusCode != http.StatusOK && res.StatusCode != http.StatusConflict {
-		return nil, l.failed(ctx, u, fmt.Errorf("%w (HTTP %d)", ErrPollStatus, res.StatusCode))
+		return nil, l.failed(ctx, u, &statusError{what: ErrPollStatus, code: res.StatusCode, text: fmt.Sprintf("%v (HTTP %d)", ErrPollStatus, res.StatusCode)})
 	}
 	data, err := io.ReadAll(io.LimitReader(res.Body, protocol.MaxPollBody+1))
 	if err != nil || len(data) > protocol.MaxPollBody {
@@ -402,7 +402,7 @@ func (l *LongPoll) Send(ctx context.Context, envs []protocol.Envelope) error {
 		return ErrClockAdjusted
 	}
 	if res.StatusCode != http.StatusNoContent {
-		return l.failed(ctx, u, fmt.Errorf("%w (HTTP %d)", ErrPollStatus, res.StatusCode))
+		return l.failed(ctx, u, &statusError{what: ErrPollStatus, code: res.StatusCode, text: fmt.Sprintf("%v (HTTP %d)", ErrPollStatus, res.StatusCode)})
 	}
 	data, err := io.ReadAll(io.LimitReader(res.Body, protocol.MaxEventsBody+1))
 	if err != nil || len(data) != 0 {

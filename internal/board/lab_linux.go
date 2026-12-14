@@ -2,7 +2,26 @@
 
 package board
 
-import "syscall"
+import (
+	"context"
+	"errors"
+	"os/exec"
+	"strconv"
+	"syscall"
+	"time"
+)
+
+func runJournal(ctx context.Context, lines int) ([]byte, error) {
+	tctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	out, err := exec.CommandContext(tctx, "journalctl",
+		"--unit=tahtapilotd.service", "--unit=tahtapilot-update.service", "--unit=tahtapilot-system-update.service",
+		"--boot", "--no-pager", "--output=short-iso", "--lines="+strconv.Itoa(lines)).Output()
+	if errors.Is(tctx.Err(), context.DeadlineExceeded) {
+		return nil, context.DeadlineExceeded
+	}
+	return out, err
+}
 
 // diskFreeMB reports the space an unprivileged user can still write under path, in MiB.
 func diskFreeMB(path string) (int64, bool) {

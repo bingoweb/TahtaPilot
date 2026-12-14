@@ -48,11 +48,11 @@ func (l *LongPoll) Report(ctx context.Context, result selftestReport) error {
 	}
 	defer res.Body.Close()
 	if res.StatusCode != http.StatusNoContent {
-		return l.failed(ctx, u, fmt.Errorf("selftest report HTTP %d", res.StatusCode))
+		return l.failed(ctx, u, &statusError{code: res.StatusCode, text: fmt.Sprintf("selftest report HTTP %d", res.StatusCode)})
 	}
 	raw, err := io.ReadAll(io.LimitReader(res.Body, 1))
 	if err != nil || len(raw) != 0 {
-		return l.failed(ctx, u, fmt.Errorf("selftest report invalid response"))
+		return l.failed(ctx, u, fmt.Errorf("selftest report %w", errResponseBody))
 	}
 	if err := l.verifySignature(res, "POST", uri, when, sig, nil); err != nil {
 		return l.failed(ctx, u, err)

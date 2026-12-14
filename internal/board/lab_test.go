@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"fmt"
 	"io"
 	"log/slog"
 	"net"
@@ -79,6 +80,84 @@ func TestLabUnknownKind(t *testing.T) {
 	result := (&labService{}).execute(labCommand{ID: labTestID, Kind: "command"})
 	if result.OK || result.Error != "unknown_kind" {
 		t.Fatalf("unknown command accepted: %+v", result)
+	}
+}
+
+func TestLabJournalUnsupported(t *testing.T) {
+	result := (&labService{}).execute(labCommand{ID: labTestID, Kind: "journal", Args: json.RawMessage("{\"lines\":200}")})
+	if result.OK || result.Error != "unsupported" {
+		t.Fatalf("journal without runner: %+v", result)
+	}
+}
+
+func TestLabJournalTimeout(t *testing.T) {
+	s := &labService{ctx: t.Context(), journal: func(context.Context, int) ([]byte, error) {
+		return nil, context.DeadlineExceeded
+	}}
+	result := s.execute(labCommand{ID: labTestID, Kind: "journal", Args: json.RawMessage("{\"lines\":200}")})
+	if result.OK || result.Error != "journal_timeout" {
+		t.Fatalf("journal timeout: %+v", result)
+	}
+}
+
+func TestLabJournalTruncatesOldestLines(t *testing.T) {
+	lines := make([]string, 2000)
+	for i := range lines {
+		lines[i] = fmt.Sprintf("%04d %s", i, strings.Repeat("x", 100))
+	}
+	s := &labService{ctx: t.Context(), journal: func(_ context.Context, n int) ([]byte, error) {
+		if n != 500 {
+			t.Errorf("journal lines = %d, want 500", n)
+		}
+		return []byte(strings.Join(lines, "\n") + "\n"), nil
+	}}
+	result := s.execute(labCommand{ID: labTestID, Kind: "journal", Args: json.RawMessage("{\"lines\":500}")})
+	if !result.OK {
+		t.Fatalf("journal failed: %+v", result)
+	}
+	raw, err := json.Marshal(result)
+	if err != nil || len(raw) > 48<<10 {
+		t.Fatalf("journal result size = %d, err = %v", len(raw), err)
+	}
+	var decoded struct {
+		Data struct {
+			Lines     []string
+			Truncated bool
+		}
+	}
+	if err := json.Unmarshal(raw, &decoded); err != nil {
+		t.Fatal(err)
+	}
+	got := decoded.Data.Lines
+	if !decoded.Data.Truncated || len(got) == 0 || len(got) >= len(lines) {
+		t.Fatalf("journal truncation = %t, lines = %d", decoded.Data.Truncated, len(got))
+	}
+	for i, line := range got {
+		if line != lines[len(lines)-len(got)+i] {
+			t.Fatalf("journal did not keep the newest lines")
+		}
+	}
+}
+
+func TestLabFailedResultLogsKindOnce(t *testing.T) {
+	ring := newLogRing()
+	var posts atomic.Int32
+	carrier := labTestCarrier(t, func(r *http.Request) (int, []byte, bool) {
+		if r.URL.Path == "/v1/board/lab/result" {
+			posts.Add(1)
+		}
+		return http.StatusServiceUnavailable, nil, true
+	})
+	s := &labService{ctx: t.Context(), carrier: carrier, log: slog.New(newLogRingHandler(slog.NewTextHandler(io.Discard, nil), ring))}
+	s.submit(labCommand{ID: labTestID, Kind: "selftest"})
+	deadline := time.Now().Add(8 * time.Second)
+	for time.Now().Before(deadline) && len(ring.latest(10)) == 0 {
+		time.Sleep(10 * time.Millisecond)
+	}
+	logs := ring.latest(10)
+	if posts.Load() != 3 || len(logs) != 1 || logs[0].Level != "warn" ||
+		logs[0].Msg != "lab result post failed kind=selftest reason=http_503" {
+		t.Fatalf("failed result posts = %d, logs = %+v", posts.Load(), logs)
 	}
 }
 

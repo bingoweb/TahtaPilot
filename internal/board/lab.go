@@ -5,8 +5,10 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"math/rand/v2"
 	"net/http"
 	"os"
@@ -47,6 +49,7 @@ type labAnswer struct {
 type labHandled struct {
 	ready  chan struct{}
 	answer labAnswer
+	kind   string
 	postMu sync.Mutex
 }
 
@@ -67,6 +70,8 @@ type labService struct {
 	carrier     *LongPoll
 	ipc         *IPCServer
 	ring        *LogRing
+	log         *slog.Logger
+	journal     func(context.Context, int) ([]byte, error)
 	use         *useTracker
 	start       time.Time
 	now         func() time.Time
@@ -137,7 +142,7 @@ func (s *labService) submit(cmd labCommand) {
 		}()
 		return
 	}
-	task := &labHandled{ready: make(chan struct{})}
+	task := &labHandled{ready: make(chan struct{}), kind: cmd.Kind}
 	s.handled[cmd.ID] = task
 	s.mu.Unlock()
 	go func() {
@@ -160,10 +165,10 @@ func (s *labService) submit(cmd labCommand) {
 func (s *labService) sendHandled(task *labHandled) {
 	task.postMu.Lock()
 	defer task.postMu.Unlock()
-	s.sendResult(task.answer)
+	s.sendResult(task.answer, task.kind)
 }
 
-func (s *labService) sendResult(answer labAnswer) {
+func (s *labService) sendResult(answer labAnswer, kind string) {
 	if s.carrier == nil {
 		return
 	}
@@ -179,9 +184,12 @@ func (s *labService) sendResult(answer labAnswer) {
 		if attempt > 0 && !linkSleep(ctx, PollRetryDelay(attempt-1, rand.Float64())) {
 			return
 		}
-		if s.carrier.postLab(ctx, "/v1/board/lab/result", body, "application/json") == nil {
+		if err = s.carrier.postLab(ctx, "/v1/board/lab/result", body, "application/json"); err == nil {
 			return
 		}
+	}
+	if s.log != nil && err != nil {
+		s.log.Warn("lab result post failed", "kind", kind, "reason", failureReason(err))
 	}
 }
 
@@ -198,6 +206,44 @@ func (s *labService) execute(cmd labCommand) labAnswer {
 			args.Lines = 1
 		}
 		return labOK(cmd.ID, map[string]any{"lines": s.ring.latest(min(args.Lines, 500))})
+	case "journal":
+		if s.journal == nil {
+			return labFail(cmd.ID, "unsupported")
+		}
+		var args struct {
+			Lines int `json:"lines"`
+		}
+		_ = json.Unmarshal(cmd.Args, &args)
+		ctx := s.ctx
+		if ctx == nil {
+			ctx = context.Background()
+		}
+		raw, err := s.journal(ctx, min(max(args.Lines, 1), 500))
+		if errors.Is(err, context.DeadlineExceeded) {
+			return labFail(cmd.ID, "journal_timeout")
+		}
+		if err != nil {
+			return labFail(cmd.ID, "journal_failed")
+		}
+		lines := strings.Split(string(raw), "\n")
+		if lines[len(lines)-1] == "" {
+			lines = lines[:len(lines)-1]
+		}
+		data := map[string]any{"lines": lines}
+		answer := labOK(cmd.ID, data)
+		encoded, _ := json.Marshal(answer)
+		if len(encoded) > 48<<10 {
+			data["truncated"] = true
+			for len(lines) > 0 {
+				lines = lines[1:]
+				data["lines"] = lines
+				encoded, _ = json.Marshal(answer)
+				if len(encoded) <= 48<<10 {
+					break
+				}
+			}
+		}
+		return answer
 	case "selftest":
 		if s.runSelftest != nil {
 			s.runSelftest()
@@ -406,7 +452,10 @@ func (s *labService) executeShell(cmd labCommand, kind, part string) labAnswer {
 			return labFail(cmd.ID, "upload_failed")
 		}
 		path := "/v1/board/lab/shot?id=" + cmd.ID + "&part=" + part
-		if s.carrier.postLab(ctx, path, job.bytes, "image/jpeg") != nil {
+		if err := s.carrier.postLab(ctx, path, job.bytes, "image/jpeg"); err != nil {
+			if s.log != nil {
+				s.log.Warn("lab shot upload failed", "part", part, "reason", failureReason(err))
+			}
 			return labFail(cmd.ID, "upload_failed")
 		}
 	}
@@ -545,10 +594,10 @@ func (l *LongPoll) postLab(ctx context.Context, path string, body []byte, mime s
 		return ErrClockAdjusted
 	}
 	if res.StatusCode != http.StatusNoContent {
-		return l.failed(ctx, u, fmt.Errorf("lab post HTTP %d", res.StatusCode))
+		return l.failed(ctx, u, &statusError{code: res.StatusCode, text: fmt.Sprintf("lab post HTTP %d", res.StatusCode)})
 	}
 	if raw, err := io.ReadAll(io.LimitReader(res.Body, 1)); err != nil || len(raw) != 0 {
-		return l.failed(ctx, u, fmt.Errorf("lab post invalid response body"))
+		return l.failed(ctx, u, fmt.Errorf("lab post %w", errResponseBody))
 	}
 	if err := l.verifySignature(res, "POST", uri, when, sig, nil); err != nil {
 		return l.failed(ctx, u, err)
