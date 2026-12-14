@@ -40,4 +40,4 @@ createRoot(root).render(
     ? <BrowserSpike />
     : role === 'handle' ? <HandleWindow theme={theme} /> : <StageWindow theme={theme} />}</StrictMode>,
 )
-void installLabBindings()
+void installLabBindings(role)

@@ -1,7 +1,56 @@
 import { describe, expect, it, vi } from 'vitest'
-import { createConsoleForwarder, pressLabTarget } from './lab.ts'
+import { invoke } from '@tauri-apps/api/core'
+import { listen } from '@tauri-apps/api/event'
+import { createConsoleForwarder, installLabBindings, labTargetOwner, pressLabTarget } from './lab.ts'
+
+vi.mock('@tauri-apps/api/core', () => ({
+  invoke: vi.fn().mockResolvedValue(undefined),
+}))
+vi.mock('@tauri-apps/api/event', () => ({
+  listen: vi.fn().mockResolvedValue(() => {}),
+}))
 
 describe('laboratory input and console', () => {
+  it.each([
+    ['handle.open', 'handle'],
+    ['confirm.yes', 'handle'],
+    ['qr.close', 'stage'],
+    ['content.close', 'stage'],
+    ['approval.accept', 'stage'],
+  ])('routes %s to %s', (target, role) => {
+    expect(labTargetOwner(target)).toBe(role)
+  })
+
+  it('ignores a handle press in the stage window', async () => {
+    vi.clearAllMocks()
+    vi.stubGlobal('window', { addEventListener: vi.fn(), removeEventListener: vi.fn() })
+    const cleanup = await installLabBindings('stage')
+    try {
+      const callback = vi.mocked(listen).mock.calls.find(([name]) => name === 'lab-press')?.[1]
+      expect(callback).toBeDefined()
+      callback?.({ event: 'lab-press', id: 1, payload: { id: 'command', target: 'handle.open' } })
+      expect(invoke).not.toHaveBeenCalled()
+    } finally {
+      cleanup()
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it('ignores a reload in the handle window', async () => {
+    vi.clearAllMocks()
+    vi.stubGlobal('window', { addEventListener: vi.fn(), removeEventListener: vi.fn() })
+    const cleanup = await installLabBindings('handle')
+    try {
+      const callback = vi.mocked(listen).mock.calls.find(([name]) => name === 'lab-reload')?.[1]
+      expect(callback).toBeDefined()
+      callback?.({ event: 'lab-reload', id: 2, payload: { id: 'command' } })
+      expect(invoke).not.toHaveBeenCalled()
+    } finally {
+      cleanup()
+      vi.unstubAllGlobals()
+    }
+  })
+
   it('press clicks visible target', () => {
     const click = vi.fn()
     const hidden = { isConnected: true, offsetParent: null, click: vi.fn() } as unknown as HTMLElement

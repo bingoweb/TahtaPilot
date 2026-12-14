@@ -190,8 +190,8 @@
 - [x] **D107** — Wrangler range `^4.171.0` resolves to 4.173.1 and Miniflare 5.20261208.1 with `ws` 8.23.1; no vulnerable 8.21.0 remains. Typecheck, full gate and GitHub push CI 49279102798 passed. The unrelated manual run failure was addressed separately by Claude (49e85fb; both replacement runs green).
 - [x] **D108** — (Claude) CI's changed-line scan pins modern-tara v0.9.1 (`e61d111…`); shipped by Claude on 2026-12-09 instead of the agent, so the card is closed.
 - [x] **T1** — (Claude) Timer colon no longer runs into the zero: digit cell 0.72em (widest figure "0" is 0.682em of ink at weight 800), colon without negative margin (field 2026-12-14); CI pins modern-tara v0.10.0 in the same commit. **[~] Board check after the next release (Claude, lab).**
-- [x] **D109** — Safe failure reasons, bounded fixed Linux journal command, per-board open poll counts and CLI deadline message; all targeted tests, Linux vet, modern scan and full gate passed. **[~] Classroom board diagnostics (Claude).**
-- [ ] **D110** — Lab presses reach only the window that owns the target; the content scenario waits for the video and plays it (audit 2026-12-14).
+- [x] **D109** — Safe failure reasons, bounded fixed Linux journal command, per-board open poll counts and CLI deadline message; all targeted tests, Linux vet, modern scan, full gate and GitHub CI 49286697851 passed. **[~] Classroom board diagnostics (Claude).**
+- [x] **D110** — Lab press and reload listeners ignore events for the other window; content scenario waits for video media and starts playback before its shot. Seven new tests passed, TypeScript and full gate passed. **[~] Classroom board scenarios (Claude).**
 - [ ] **D111** — Daemon status file retries a failed write after 100 ms (the Windows flake of `TestStatusWritesImmediatelyOnUseChange`).
 - [ ] **D112** — The lab reads the server's field measurements (`tp-lab field`): acks, breaks, phone ready times, self-tests for 7 days, no SSH.
 - [ ] **D113** — Lab scenarios repeat, time and judge (`repeat`, `maxMs`, unique and padded files); `kapi2.json` measures Kapı 2 item 1 from home.
@@ -222,6 +222,8 @@
 - ⛔ **Kapı 1** — first school delivery (connection + content sending); the next phase does not start without the user's approval.
 
 ## Kullanıcı kuyruğu (ajan yapamaz; ajan hazırlar ve hatırlatır)
+
+- [~] **D110 classroom scenarios** — Claude runs `handle.json` and the corrected `content.json` on the classroom ETAP 23 board after release; actual window dispatch and the playing video shot with its progress line remain field checks.
 
 - [~] **D109 classroom diagnostics** — After the release reaches the physical ETAP 23 board, Claude verifies `tp-lab journal`, safe `reason` values and the `polls` field; no physical board verification was performed by the agent.
 
@@ -369,6 +371,14 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-12-14 — D110
+- D109 GitHub CI 49286697851 concluded green (9 min 31 s), including signed release and public release page; D110 baseline fast gate and CI passed.
+- RED: seven added lab tests failed (missing owner function, stage handling handle press, handle invoking reload result); four existing tests passed. GREEN: all 11 lab tests passed, sahne TypeScript EXIT:0.
+- Ownership follows the existing Rust destination rule; press target list, pressLabTarget, Rust IPC, event names and console forwarding unchanged.
+- Video scenario waits for scene.media=video (60 s), retains the 2000 ms wait, sends content.play and waits 1500 ms before video shot; all other steps unchanged.
+- Modern-tara 0.10.0 scanned three TypeScript files, zero findings; all eight full gate checks passed, including Go race, Vitest, TypeScript and Clippy, `Hepsi geçti.` (EXIT:0).
+- Self-review: no product UI or Turkish string changes; no actual Tauri shell or physical board test performed. Classroom handle and video scenarios pending Claude.
 
 ### 2026-12-14 — D109
 - D107 push CI 49279102798 green (15 min 40 s); manual run 49280043524 failed, reported above. Baseline fast gate green; 49e85fb baseline CI initially EXIT:2 at 10 min, repeated after local verification: both 49283074266 (4 min 46 s) and 49283088575 (18 min 28 s) green, EXIT:0.

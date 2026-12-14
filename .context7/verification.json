@@ -1,12 +1,10 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-12-14T12:27:18Z",
-  "scope": "D109: safe failure codes, fixed Linux journal command and open poll diagnostics",
+  "verifiedAtUtc": "2026-12-14T12:44:00Z",
+  "scope": "D110: laboratory event owner checks and video scenario",
   "libraries": [],
-  "noLookup": "D109: the card specifies no Context7 lookup; systemd 252 official manuals confirm the fixed journalctl options and SupplementaryGroups, and Go 1.26 release notes confirm errors.AsType is the generic equivalent of errors.As.",
+  "noLookup": "D110: the card specifies no Context7 lookup; no new API is used. The Tauri event reference confirms the existing listen and unlisten API.",
   "vendorSources": [
-    "https://www.freedesktop.org/software/systemd/man/252/journalctl.html",
-    "https://www.freedesktop.org/software/systemd/man/252/systemd.exec.html",
-    "https://go.dev/doc/go1.26"
+    "https://v2.tauri.app/reference/javascript/api/namespaceevent/"
   ]
 }

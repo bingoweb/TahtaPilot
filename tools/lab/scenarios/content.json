@@ -36,13 +36,22 @@
     },
     {
       "do": "until",
-      "path": "scene.kind",
-      "equals": "content",
+      "path": "scene.media",
+      "equals": "video",
       "timeoutMs": 60000
     },
     {
       "do": "wait",
       "ms": 2000
+    },
+    {
+      "do": "intent",
+      "type": "content.play",
+      "args": {}
+    },
+    {
+      "do": "wait",
+      "ms": 1500
     },
     {
       "do": "shot",

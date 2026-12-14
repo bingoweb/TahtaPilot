@@ -1,6 +1,7 @@
 // Invisible developer laboratory hooks for the stage and handle webviews.
 import { invoke } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
+import type { WindowLabel } from './bridge.ts'
 
 export const LAB_TARGETS = [
   'handle.open', 'handle.attention', 'handle.timer', 'handle.qr', 'handle.forget',
@@ -11,6 +12,10 @@ export const LAB_TARGETS = [
 type LabLevel = 'error' | 'warn'
 type ConsoleFrame = { level: LabLevel; msg: string }
 type LabOutcome = { ok: true } | { ok: false; error: 'bad_target' | 'not_found' }
+
+export function labTargetOwner(target: string): WindowLabel {
+  return target.startsWith('handle.') || target.startsWith('confirm.') ? 'handle' : 'stage'
+}
 
 export function pressLabTarget(target: string, doc: Document = document): LabOutcome {
   if (!(LAB_TARGETS as readonly string[]).includes(target)) return { ok: false, error: 'bad_target' }
@@ -58,7 +63,7 @@ function argsText(args: unknown[]): string {
 type PressEvent = { id: string; target: string }
 type ReloadEvent = { id: string }
 
-export async function installLabBindings(): Promise<() => void> {
+export async function installLabBindings(role: WindowLabel): Promise<() => void> {
   const forward = createConsoleForwarder((frame) => {
     void invoke('lab_console', frame).catch(() => {})
   })
@@ -93,10 +98,12 @@ export async function installLabBindings(): Promise<() => void> {
     unpress = await listen<PressEvent>('lab-press', (event) => {
       const { id, target } = event.payload
       if (typeof id !== 'string' || typeof target !== 'string') return
+      if (labTargetOwner(target) !== role) return
       const outcome = pressLabTarget(target)
       void invoke('lab_result', { id, ok: outcome.ok, error: outcome.ok ? null : outcome.error }).catch(() => {})
     })
     unreload = await listen<ReloadEvent>('lab-reload', (event) => {
+      if (role !== 'stage') return
       const { id } = event.payload
       if (typeof id !== 'string') return
       void invoke('lab_result', { id, ok: true, error: null }).then(() => location.reload()).catch(() => {})
