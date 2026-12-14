@@ -58,7 +58,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
 
       - name: Modern constructs on changed lines
-        uses: bingoweb/modern-tara@e61d11184f2fa0f916b7f56e1d8f087cad6a1f16 # v0.9.1
+        uses: bingoweb/modern-tara@c763db3f0bf1688be54724f172a318120909a672 # v0.10.0
 
       - name: Full gate (scripts/check.mjs)
         run: node scripts/check.mjs

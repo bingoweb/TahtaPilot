@@ -49,10 +49,12 @@
 .tp-timer--done .tp-timer__label { color: var(--tp-red); }
 .tp-timer .tp-timer__digits { position: absolute; left: 0; right: 0; top: calc(130 * var(--tp-u)); display: flex; justify-content: center; font-size: calc(300 * var(--tp-u)); line-height: calc(330 * var(--tp-u)); }
 /* D82w: Playpen Sans has a plain zero (Atkinson slashes it, which children read as Ø); each digit sits in a
-   fixed 0.66em cell so the time never jitters, whatever figures the face has. */
+   fixed cell so the time never jitters, whatever figures the face has. T1 (field 2026-12-14): at weight 800
+   the widest figure, "0", is 0.682em of ink, so the cell is 0.72em and the colon keeps its own side bearings;
+   the old 0.66em cell and -0.05em colon margin let the colon run into the zero on the board. */
 .tp-timer__digits { font-family: var(--tp-font-hand); font-weight: 800; color: var(--tp-ink); font-variant-numeric: tabular-nums; }
-.tp-timer__digit { display: inline-block; width: 0.66em; text-align: center; }
-.tp-timer__colon { display: inline-block; margin: 0 -0.05em; color: var(--tp-ink-muted); }
+.tp-timer__digit { display: inline-block; width: 0.72em; text-align: center; }
+.tp-timer__colon { display: inline-block; margin: 0; color: var(--tp-ink-muted); }
 .tp-timer--warn .tp-timer__digits, .tp-timer--done .tp-timer__digits { color: var(--tp-red); }
 .tp-timer__ruler { position: absolute; left: calc(140 * var(--tp-u)); right: calc(230 * var(--tp-u)); top: calc(560 * var(--tp-u)); }
 
