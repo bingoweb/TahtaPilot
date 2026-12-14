@@ -2910,6 +2910,7 @@ These rules apply to every card and are not repeated in the cards; if a card's o
 - **Release note:** none (`infra/edge-forwarder` is tooling; no product path, no release, D64).
 - **Context7:** gerekmiyor (verified by Claude in the npm registry on 2026-12-06: `wrangler` 4.171.0 depends on `miniflare` 5.20261201.0-beta, engines `node >=22.12.0`; that `miniflare` depends on `ws` 8.23.1; advisory GHSA-37g9-w4hg-h9qr, first patched 8.23.0).
 - **Acceptance:** decision 3's search; `pnpm --filter @tahtapilot/edge-forwarder typecheck` green; full gate `node scripts/check.mjs` → `Hepsi geçti.`; push to both remotes; the CI of this push ends `EXIT:0` (row "GitHub CI of a push"). Claude, next audit: Dependabot alerts #14 and #15 show as fixed.
+- **Kanıt:** 2026-12-14 — pnpm install EXIT:0; Wrangler range resolves to 4.173.1, Miniflare 5.20261208.1, ws 8.23.1. No 8.21.0 remains. Edge-forwarder typecheck EXIT:0, modern-tara zero findings, full gate `Hepsi geçti.` (EXIT:0); pushed CI verifies delivery.
 
 ### Audit 2026-12-06-02 — D108: CI scans with modern-tara 0.8.0
 - **Done by Claude (2026-12-09):** shipped as a Claude item at v0.9.1 instead (`uses: bingoweb/modern-tara@e61d11184f2fa0f916b7f56e1d8f087cad6a1f16 # v0.9.1`, the commit of tag v0.9.1; only five modern-tara releases stay published, so v0.7.0 would disappear with the next one). M4's measurements were rechecked with 0.9.1: still one `high` `||` finding (`send/Send.tsx:82`) and the vendor prefix `low`. The agent does not take this card.

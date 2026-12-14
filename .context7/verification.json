@@ -1,10 +1,13 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-12-14T11:11:21Z",
-  "scope": "D106: Linux Clippy repair and cookie 0.18.3 with the P-39 approved lockfile changes",
+  "verifiedAtUtc": "2026-12-14T11:41:35Z",
+  "scope": "D107: Wrangler dependency update resolves ws 8.23.1",
   "libraries": [],
-  "noLookup": "D106: the card specifies no Context7 lookup; the precise Cargo update command and conservative resolution behavior were checked on the official Cargo reference during P-39.",
+  "noLookup": "D107: the card specifies no Context7 lookup; official npm registry metadata confirms both the specified Wrangler 4.171.0 and resolved Wrangler 4.173.1 depend through Miniflare on ws 8.23.1.",
   "vendorSources": [
-    "https://doc.rust-lang.org/cargo/commands/cargo-update.html"
+    "https://registry.npmjs.org/wrangler/4.171.0",
+    "https://registry.npmjs.org/miniflare/5.20261201.0-beta",
+    "https://registry.npmjs.org/wrangler/4.173.1",
+    "https://registry.npmjs.org/miniflare/5.20261208.1"
   ]
 }

@@ -186,8 +186,8 @@
 - [x] **M2** — Rust 1.100.0, edition 2024 and clippy pedantic in the board shell; Windows acceptance passed. Ubuntu CI failed on 26 Linux-only Clippy findings; reported to Claude under decision 3.
 - [x] **M10** — All 12 CI action references pinned to the five prescribed release commits; both duplicate pnpm version inputs removed; YAML, modern-tara and full gate passed. All five pinned actions ran successfully; Ubuntu gate failed on the same 26 M2 Linux Clippy findings, reported to Claude.
 - [x] **M3** — The full gate and CI stop on old constructs in changed lines (`modern-tara` 0.6.0 and its Action); fast and full gates passed with the new scan, JSON report verified, zero findings. GitHub modern-tara step succeeded; full Ubuntu gate failed on the same 26 M2 Linux Clippy findings.
-- [x] **D106** — All 26 Linux Clippy findings addressed; `cookie` 0.18.3 and the exact P-39 three-line lockfile change applied. Windows Clippy and full gate passed; Ubuntu CI is the final Linux verification.
-- [ ] **D107** — `ws` 8.23.1 through wrangler 4.171.0 in `infra/edge-forwarder` (Dependabot #15).
+- [x] **D106** — All 26 Linux Clippy findings addressed; `cookie` 0.18.3 and the exact P-39 three-line lockfile change applied. Windows Clippy, full gate, Ubuntu CI and signed release passed (49274359836, EXIT:0).
+- [x] **D107** — Wrangler range `^4.171.0` resolves to 4.173.1 and Miniflare 5.20261208.1 with `ws` 8.23.1; no vulnerable 8.21.0 remains. Typecheck and full gate passed; GitHub CI verifies the push.
 - [x] **D108** — (Claude) CI's changed-line scan pins modern-tara v0.9.1 (`e61d111…`); shipped by Claude on 2026-12-09 instead of the agent, so the card is closed.
 - [x] **T1** — (Claude) Timer colon no longer runs into the zero: digit cell 0.72em (widest figure "0" is 0.682em of ink at weight 800), colon without negative margin (field 2026-12-14); CI pins modern-tara v0.10.0 in the same commit. **[~] Board check after the next release (Claude, lab).**
 - [ ] **D109** — Field failures name their reason, `journal` lab kind, open polls per board, `tp-lab` names a board that did not answer (audit 2026-12-14).
@@ -343,6 +343,9 @@
 
 > Ajan kart dışında fark ettiği şeyleri buraya tek satırla yazar (dosya:satır + ne gördü); düzeltmez (AGENTS.md EXECUTION MANDATE kural 2). Claude denetimde işler ve siler.
 
+- 2026-12-14 — D106 GitHub push: "GitHub found 2 vulnerabilities on bingoweb/TahtaPilot's default branch (1 high, 1 moderate)." The known alerts are #14 (D106) and #15 (D107); confirm their closure in the next audit. https://github.com/bingoweb/TahtaPilot/security/dependabot
+- 2026-12-14 — GitHub CI run 49273413261 for e04d416 was listed with conclusion "failure" before D106's successful run; https://github.com/bingoweb/TahtaPilot/actions/runs/49273413261
+- 2026-12-14 — D107 install reported "[WARN] 1 deprecated subdependencies found: node-domexception@1.0.0" and pnpm 12.29.0 available; no toolchain or independent dependency update was made.
 - 2026-12-14 — GitHub baseline CI 49271860839 (6 min 29 s): gate / Full gate failed: `error: could not compile \`tahtapilot-sahne\` (bin "tahtapilot-sahne" test) due to 26 previous errors`; `##[error]Process completed with exit code 1.` D106 addresses those findings. https://github.com/bingoweb/TahtaPilot/actions/runs/49271860839
 
 ## Sabit bilgiler (kullanıcıdan)
@@ -361,6 +364,13 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-12-14 — D107
+- D106 CI 49274359836 concluded EXIT:0 (16 min 59 s), including Ubuntu gate and signed release.
+- Set the exact Wrangler range `^4.171.0`; pnpm install resolved 4.173.1 → Miniflare 5.20261208.1 → ws 8.23.1. Both actual ws lock entries are 8.23.1; 8.21.0 has zero hits. The two extra substring hits belong to the distinct @types/ws package.
+- Install EXIT:0, only the already permitted workerd postinstall ran. No override, workspace config, or deployment change. Edge-forwarder typecheck EXIT:0.
+- First full gate failed on Vitest cache unlink EPERM; the cache entry was absent and no matching test processes remained. Unchanged rerun passed all eight checks, `Hepsi geçti.` (EXIT:0); modern-tara zero findings.
+- Concurrent CI cache edit was committed separately as ea65aaf (AUDIT) and excluded from D107. No product, UX or Turkish text changes.
 
 ### 2026-12-14 — D106
 - The 26 Linux-only Clippy diagnostics were addressed by the specified let chains, poison recovery paths, borrowed JSON parameters, and the two Tauri command expectations; no old poison-recovery closures remain.
