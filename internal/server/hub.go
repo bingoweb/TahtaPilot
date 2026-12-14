@@ -89,6 +89,27 @@ func (h *controllerHub) forget(board string) {
 	}
 }
 
+func (h *controllerHub) forgetDevice(board, device string) {
+	h.mu.Lock()
+	old := h.active[board]
+	if old != nil && old.deviceID == device {
+		delete(h.active, board)
+	} else {
+		old = nil
+	}
+	for id, pending := range h.pending[board] {
+		if pending.conn.deviceID == device {
+			delete(h.pending[board], id)
+		}
+	}
+	h.mu.Unlock()
+	if old != nil {
+		go func() {
+			_ = old.socket.Close(websocket.StatusCode(4401), "unauthorized")
+		}()
+	}
+}
+
 func (h *controllerHub) detach(c *controllerConn) {
 	h.mu.Lock()
 	if h.active[c.board] == c {

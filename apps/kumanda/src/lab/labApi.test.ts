@@ -46,6 +46,26 @@ describe('lab API', () => {
     expect(unauthorized).toHaveBeenCalledOnce()
   })
 
+  it('lists and revokes devices through the authorized board endpoints', async () => {
+    const devices = [{ id: 'phone', name: 'Phone', approvedAt: 100, revokedAt: null, holdsLease: false }]
+    const fetcher = vi.fn()
+      .mockResolvedValueOnce(json({ devices }))
+      .mockResolvedValueOnce(new Response(null, { status: 204 }))
+      .mockResolvedValueOnce(json({ error: 'not_found' }, 404))
+    vi.stubGlobal('fetch', fetcher)
+    const api = new LabApi()
+    expect(await api.getDevices(board)).toEqual(devices)
+    await api.revokeDevice(board, 'phone')
+    const path = `/v1/lab/boards/${board}/devices`
+    expect(fetcher).toHaveBeenNthCalledWith(1, path, expect.objectContaining({
+      headers: expect.objectContaining({ Authorization: 'Bearer secret-test' }),
+    }))
+    expect(fetcher).toHaveBeenNthCalledWith(2, `${path}/phone`, expect.objectContaining({
+      method: 'DELETE', headers: expect.objectContaining({ Authorization: 'Bearer secret-test' }),
+    }))
+    await expect(api.revokeDevice(board, 'phone')).rejects.toMatchObject({ code: 'not_found', status: 404 })
+  })
+
   it('waits for command result', async () => {
     const fetcher = vi.fn()
       .mockResolvedValueOnce(json({ id: commandId }, 202))

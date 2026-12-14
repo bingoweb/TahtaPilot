@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { INTENT_TYPES } from '@tahtapilot/protocol'
 import { strings } from '@tahtapilot/theme'
 import { LabApi, LabApiError, selftestNames, storedLabToken } from './labApi.ts'
-import type { LabBoard, LabImage, LabResult } from './labApi.ts'
+import type { LabBoard, LabDevice, LabImage, LabResult } from './labApi.ts'
+import { DevicesPanel } from './DevicesPanel.tsx'
 
 const targets = [
   'handle.open', 'handle.attention', 'handle.timer', 'handle.qr', 'handle.forget',
@@ -31,6 +32,9 @@ export function LabApp() {
   const [tokenWrong, setTokenWrong] = useState(false)
   const [boards, setBoards] = useState<LabBoard[]>([])
   const [selected, setSelected] = useState('')
+  const [deviceList, setDeviceList] = useState<{ board: string; token: string; devices: LabDevice[] } | null>(null)
+  const [confirming, setConfirming] = useState<{ board: string; id: string } | null>(null)
+  const [deviceRefresh, setDeviceRefresh] = useState(0)
   const [stateDoc, setStateDoc] = useState<unknown>(null)
   const [screen, setScreen] = useState<{ url: string; at: number } | null>(null)
   const [live, setLive] = useState(false)
@@ -84,6 +88,31 @@ export function LabApp() {
   }, [api, token])
 
   useEffect(() => {
+    setConfirming(null)
+  }, [selected, token])
+
+  useEffect(() => {
+    if (!token || !selected) {
+      setDeviceList(null)
+      return
+    }
+    let active = true
+    const refresh = async () => {
+      try {
+        const devices = await api.getDevices(selected)
+        if (active) setDeviceList({ board: selected, token, devices })
+      } catch (error) {
+        if (active && !(error instanceof LabApiError && error.status === 401)) {
+          setFeedback(strings.lab.failed(errorCode(error)))
+        }
+      }
+    }
+    void refresh()
+    const timer = setInterval(() => { void refresh() }, 10000)
+    return () => { active = false; clearInterval(timer) }
+  }, [api, token, selected, deviceRefresh])
+
+  useEffect(() => {
     setStateDoc(null)
     if (!token || !selected) return
     let active = true
@@ -134,6 +163,24 @@ export function LabApp() {
     }
   }
 
+  const revokeDevice = async (id: string) => {
+    if (!selected || busy || confirming?.board !== selected || confirming.id !== id) return
+    setBusy(true)
+    setFeedback(strings.lab.waiting)
+    try {
+      await api.revokeDevice(selected, id)
+      setConfirming(null)
+      setDeviceRefresh((current) => current + 1)
+      setFeedback(strings.lab.done)
+    } catch (error) {
+      if (!(error instanceof LabApiError && error.status === 401)) {
+        setFeedback(strings.lab.failed(errorCode(error)))
+      }
+    } finally {
+      setBusy(false)
+    }
+  }
+
   const chooseBoard = (board: string) => {
     if (board === selected) return
     if (live && selected) {
@@ -146,6 +193,7 @@ export function LabApp() {
     setStateDoc(null)
     setOutput('')
     setFeedback('')
+    setConfirming(null)
     setSelected(board)
   }
 
@@ -228,7 +276,8 @@ export function LabApp() {
           <button type="button" className="lab-head__out" onClick={signOut}>{strings.lab.signOut}</button>
         </header>
         {boards.map((board) => (
-          <button type="button" className="lab-board" key={board.board} data-online={board.online}
+          <Fragment key={board.board}>
+          <button type="button" className="lab-board" data-online={board.online}
             aria-pressed={selected === board.board} onClick={() => chooseBoard(board.board)}>
             <span className="lab-board__name">{board.name}</span>
             <span className="lab-board__id">{board.short}</span>
@@ -239,6 +288,13 @@ export function LabApp() {
               ? strings.lab.selftestFailed(board.selftest.version, selftestNames(board.selftest.failed))
               : strings.lab.selftestOk(board.selftest.version)}</span>}
           </button>
+          {selected === board.board && deviceList?.board === selected && deviceList.token === token && (
+            <DevicesPanel devices={deviceList.devices} busy={busy}
+              confirming={confirming?.board === selected ? confirming.id : null}
+              onRequest={(id) => setConfirming({ board: selected, id })}
+              onConfirm={(id) => { void revokeDevice(id) }} onCancel={() => setConfirming(null)} />
+          )}
+          </Fragment>
         ))}
       </aside>
       {selected && (

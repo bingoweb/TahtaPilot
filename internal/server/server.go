@@ -136,6 +136,8 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("POST /v1/board/lab/result", s.withBoardAuth(http.HandlerFunc(s.handleLabResult)))
 	mux.Handle("POST /v1/board/lab/shot", s.withBoardAuthLimit(labShotMaxBytes, http.HandlerFunc(s.handleLabShot)))
 	mux.HandleFunc("GET /v1/lab/boards", s.labRoute("boards", s.handleLabBoards))
+	mux.HandleFunc("GET /v1/lab/boards/{board}/devices", s.labRoute("devices", s.handleLabDevices))
+	mux.HandleFunc("DELETE /v1/lab/boards/{board}/devices/{device}", s.labRoute("revoke", s.handleLabRevokeDevice))
 	mux.HandleFunc("POST /v1/lab/boards/{board}/commands", s.labRoute("command", s.handleLabCommand))
 	mux.HandleFunc("GET /v1/lab/commands/{id}", s.labRoute("result", s.handleLabCommandGet))
 	mux.HandleFunc("GET /v1/lab/shots/{id}", s.labRoute("shot", s.handleLabShotGet))

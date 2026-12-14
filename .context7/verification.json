@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-12-14T20:50:24Z",
-  "scope": "5.1: read-only classroom desktop probe",
+  "verifiedAtUtc": "2026-12-14T21:17:23Z",
+  "scope": "D123: lab phone list and individual revocation",
   "libraries": [],
-  "noLookup": "5.1: the card explicitly requires no Context7 lookup; uses standard process APIs, existing x11rb requests, and the card's fixed documented command arguments.",
+  "noLookup": "D123: the card explicitly requires no Context7 lookup; uses existing lab authentication, database transaction and controller hub patterns, and the existing React and fetch APIs.",
   "vendorSources": []
 }

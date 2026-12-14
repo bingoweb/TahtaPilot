@@ -17,6 +17,15 @@ export type LabBoard = {
   selftest: { version: string; at: number; failed: string[] } | null
 }
 
+export type LabDevice = {
+  id: string
+  name: string
+  approvedAt: number
+  revokedAt: number | null
+  holdsLease: boolean
+  lastSeenAt?: number
+}
+
 export type LabResult = {
   id: string
   board: string
@@ -80,6 +89,15 @@ export class LabApi {
 
   getBoards(): Promise<LabBoard[]> {
     return this.json('/v1/lab/boards')
+  }
+
+  async getDevices(board: string): Promise<LabDevice[]> {
+    const { devices } = await this.json<{ devices: LabDevice[] }>(`/v1/lab/boards/${board}/devices`)
+    return devices
+  }
+
+  async revokeDevice(board: string, device: string): Promise<void> {
+    await this.request(`/v1/lab/boards/${board}/devices/${encodeURIComponent(device)}`, { method: 'DELETE' })
   }
 
   getState(board: string): Promise<unknown> {

@@ -94,7 +94,7 @@
 - [–] **D121** — Document camera: live frames from the phone's camera to the board (ADR 0017). **Dropped by the user's decision of 2026-12-14 (ADR 0019: files open in Pardus programs, TahtaPilot draws no board screen, classroom tools leave the product); do not implement.**
 - [–] **D122** — Drawing over the open page from the phone (ADR 0018). **Dropped by the user's decision of 2026-12-14 (ADR 0019: files open in Pardus programs, TahtaPilot draws no board screen, classroom tools leave the product); do not implement.**
 - [–] **D121v** — (Claude) Look of the camera view and the drawing pad on the phone and of both on the board. **Dropped by the user's decision of 2026-12-14 (ADR 0019: files open in Pardus programs, TahtaPilot draws no board screen, classroom tools leave the product); do not implement.**
-- [ ] **D123** — The lab page lists each board's phones and removes a single phone (Faz 4.3).
+- [x] **D123** — Lab phone list and individual revocation implemented; server and UI tests, race, Linux vet, modern scan and full gate passed. **[~] Live lab browser verification pending Claude.**
 - [ ] **D127** — Security headers on every server response; a strict Content-Security-Policy on the HTML pages.
 - [ ] **D128** — JavaScript tool updates: Vite 8.4, Vitest 5.1, plugin-react 6.3, type packages, fontsource and uqr.
 - [–] **D129** — Go modules (websocket, sqlite, x/sys) and Tauri 2.13 updates. **Held by ADR 0019 (2026-12-14): rewritten for Faz 5 before anyone works on it; do not implement.**
@@ -121,6 +121,8 @@
 - ⛔ **Kapı 1** — first school delivery (connection + content sending); the next phase does not start without the user's approval.
 
 ## Kullanıcı kuyruğu (ajan yapamaz; ajan hazırlar ve hatırlatır)
+
+- [~] **D123 live lab device management** — Claude verifies the selected board's paired phones and the removal confirmation in the live lab browser; verifies revocation and reconnection behavior on the live server. No live server or real browser verification performed by the agent.
 
 - [~] **5.1 classroom desktop measurements** — After the release reaches ETAP 23, Claude runs `tp-lab probe`, verifies every key and a response within 20 s, and writes the measured facts into cards 5.2–5.5. No physical board measurement performed by the agent.
 
@@ -274,6 +276,14 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-12-15 — D123
+- Baseline fast gate and CI 49390556962 (11 min 37 sec) passed; cached Go 1.27.5 first in PATH per P-42.
+- RED: three server tests failed on missing endpoints; API test and panel suite failed before implementation. GREEN: three device tests and three existing forget tests passed; two Vitest files, 8/8 tests passed.
+- Single-device revocation keeps the other phone's lease and badge, pending pairings and invites; active revoked phone socket closes with 4401 and authentication is rejected on reconnect.
+- Server race and Linux vet passed. Four high-confidence prefer-template findings corrected; final modern scan zero findings, full gate `Hepsi geçti.` (EXIT:0).
+- Self-review: specified Turkish strings exact, paired date uses tr-TR, revoked rows use existing lab muted color; existing lab row styling reused. Token authorization, no public keys, explicit confirmation and scoped revocation checked.
+- [~] Live browser and server verification remains with Claude; no Context7 lookup per card.
 
 ### 2026-12-14 — 5.1 (P-41, P-42 decided)
 - Baseline fast gate and CI 49386641192 (10 min 45 sec) passed. Cached Go 1.27.5 first in PATH per P-42.
