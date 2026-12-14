@@ -186,7 +186,7 @@
 - [x] **M2** — Rust 1.100.0, edition 2024 and clippy pedantic in the board shell; Windows acceptance passed. Ubuntu CI failed on 26 Linux-only Clippy findings; reported to Claude under decision 3.
 - [x] **M10** — All 12 CI action references pinned to the five prescribed release commits; both duplicate pnpm version inputs removed; YAML, modern-tara and full gate passed. All five pinned actions ran successfully; Ubuntu gate failed on the same 26 M2 Linux Clippy findings, reported to Claude.
 - [x] **M3** — The full gate and CI stop on old constructs in changed lines (`modern-tara` 0.6.0 and its Action); fast and full gates passed with the new scan, JSON report verified, zero findings. GitHub modern-tara step succeeded; full Ubuntu gate failed on the same 26 M2 Linux Clippy findings.
-- [ ] **D106** — Linux Clippy findings of the shell fixed and `cookie` 0.18.3; P-39 decided: the `cssparser-macros` `syn` line is an expected third lock change (card decision 5).
+- [x] **D106** — All 26 Linux Clippy findings addressed; `cookie` 0.18.3 and the exact P-39 three-line lockfile change applied. Windows Clippy and full gate passed; Ubuntu CI is the final Linux verification.
 - [ ] **D107** — `ws` 8.23.1 through wrangler 4.171.0 in `infra/edge-forwarder` (Dependabot #15).
 - [x] **D108** — (Claude) CI's changed-line scan pins modern-tara v0.9.1 (`e61d111…`); shipped by Claude on 2026-12-09 instead of the agent, so the card is closed.
 - [x] **T1** — (Claude) Timer colon no longer runs into the zero: digit cell 0.72em (widest figure "0" is 0.682em of ink at weight 800), colon without negative margin (field 2026-12-14); CI pins modern-tara v0.10.0 in the same commit. **[~] Board check after the next release (Claude, lab).**
@@ -343,6 +343,7 @@
 
 > Ajan kart dışında fark ettiği şeyleri buraya tek satırla yazar (dosya:satır + ne gördü); düzeltmez (AGENTS.md EXECUTION MANDATE kural 2). Claude denetimde işler ve siler.
 
+- 2026-12-14 — GitHub baseline CI 49271860839 (6 min 29 s): gate / Full gate failed: `error: could not compile \`tahtapilot-sahne\` (bin "tahtapilot-sahne" test) due to 26 previous errors`; `##[error]Process completed with exit code 1.` D106 addresses those findings. https://github.com/bingoweb/TahtaPilot/actions/runs/49271860839
 
 ## Sabit bilgiler (kullanıcıdan)
 
@@ -360,6 +361,12 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-12-14 — D106
+- The 26 Linux-only Clippy diagnostics were addressed by the specified let chains, poison recovery paths, borrowed JSON parameters, and the two Tauri command expectations; no old poison-recovery closures remain.
+- Cargo update produced exactly the three P-39-approved lockfile changes (cookie version/checksum and cssparser-macros' syn reference).
+- Windows Clippy exited 0 (36.18 s); modern-tara 0.10.0 scanned two Rust files, zero findings; all eight full-gate checks passed, `Hepsi geçti.` (EXIT:0). Baseline CI 49271860839 was red on the known findings; pushed CI is the Linux acceptance.
+- Self-review: no visual, usability or Turkish string changes; conditions, lock order, limits, messages and Windows stubs unchanged. No extra product decisions.
 
 ### 2026-12-14 — P-39 decided, CI scan pin fixed (Claude)
 - P-39: Claude ran D106's `cargo update` in a clean copy of a3b14f7 and measured the same three changed lock lines; the `cssparser-macros` `syn 2.0.119` line is now an expected change in D106 decision 5, and D106 is open again.

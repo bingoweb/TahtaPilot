@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
   "verifiedAtUtc": "2026-12-14T11:11:21Z",
-  "scope": "P-39: proposal only; targeted cargo update changes another lockfile dependency resolution",
+  "scope": "D106: Linux Clippy repair and cookie 0.18.3 with the P-39 approved lockfile changes",
   "libraries": [],
-  "noLookup": "P-39: Cargo CLI has no entry in the project's Context7 map; the official Cargo update reference was checked with talvora_http_request. A package-specific update is conservative and updates transitive dependencies only if necessary.",
+  "noLookup": "D106: the card specifies no Context7 lookup; the precise Cargo update command and conservative resolution behavior were checked on the official Cargo reference during P-39.",
   "vendorSources": [
     "https://doc.rust-lang.org/cargo/commands/cargo-update.html"
   ]

@@ -4,6 +4,8 @@
 
 #![cfg_attr(not(unix), expect(dead_code, reason = "the IPC transport is Unix-only; Windows builds compile the stubs"))]
 
+#[cfg(unix)] use std::sync::PoisonError;
+
 /// Socket lines from the daemon, emitted to the stage as a JSON string.
 pub const EVT_IPC_IN: &str = "tp://ipc-in";
 /// Lines from the stage (a JSON string payload) written to the socket.
@@ -42,15 +44,13 @@ pub fn start(app: &tauri::AppHandle) {
         if line.len() >= MAX_FRAME_BYTES || line.contains('\n') {
             return;
         }
-        let mut guard = out.lock().unwrap_or_else(|e| e.into_inner());
+        let mut guard = out.lock().unwrap_or_else(PoisonError::into_inner);
         let failed = match guard.as_mut() {
             Some(stream) => stream.write_all(format!("{line}\n").as_bytes()).is_err(),
             None => false, // not connected: the stage resends state after the next welcome
         };
-        if failed {
-            if let Some(stream) = guard.take() {
-                let _ = stream.shutdown(std::net::Shutdown::Both);
-            }
+        if failed && let Some(stream) = guard.take() {
+            let _ = stream.shutdown(std::net::Shutdown::Both);
         }
     });
 
@@ -62,7 +62,7 @@ pub fn start(app: &tauri::AppHandle) {
                 let reader = stream.try_clone();
                 let _ = stream.set_write_timeout(Some(Duration::from_secs(2)));
                 if let Ok(reader) = reader {
-                    *writer.lock().unwrap_or_else(|e| e.into_inner()) = Some(stream);
+                    *writer.lock().unwrap_or_else(PoisonError::into_inner) = Some(stream);
                     let _ = app.emit_to("stage", EVT_IPC_STATUS, true);
                     let mut lines = BufReader::new(reader);
                     let mut buf = Vec::new();
@@ -74,19 +74,19 @@ pub fn start(app: &tauri::AppHandle) {
                                 // A line means the daemon accepted us; a rejected peer is
                                 // closed before any line and keeps backing off.
                                 attempt = 0;
-                                if let Ok(line) = std::str::from_utf8(&buf) {
-                                    if !handle_lab(&app, line) {
-                                        let _ = app.emit_to("stage", EVT_IPC_IN, line);
-                                    }
+                                if let Ok(line) = std::str::from_utf8(&buf)
+                                    && !handle_lab(&app, line)
+                                {
+                                    let _ = app.emit_to("stage", EVT_IPC_IN, line);
                                 }
                             }
                             _ => break, // EOF, error or an over-long line
                         }
                     }
-                    if let Some(stream) = writer.lock().unwrap_or_else(|e| e.into_inner()).take() {
+                    if let Some(stream) = writer.lock().unwrap_or_else(PoisonError::into_inner).take() {
                         let _ = stream.shutdown(std::net::Shutdown::Both);
                     }
-                    app.state::<LabState>().pending.lock().unwrap_or_else(|e| e.into_inner()).clear();
+                    app.state::<LabState>().pending.lock().unwrap_or_else(PoisonError::into_inner).clear();
                     let _ = app.emit_to("stage", EVT_IPC_STATUS, false);
                 }
             }
@@ -111,24 +111,23 @@ struct LabState {
 
 #[cfg(unix)]
 impl LabState {
-    fn send(&self, value: serde_json::Value) {
+    fn send(&self, value: &serde_json::Value) {
         use std::io::Write;
-        let Ok(line) = serde_json::to_string(&value) else { return };
+        let Ok(line) = serde_json::to_string(value) else { return };
         if line.len() + 1 >= MAX_FRAME_BYTES {
             return;
         }
-        let mut writer = self.writer.lock().unwrap_or_else(|e| e.into_inner());
-        if let Some(stream) = writer.as_mut() {
-            if stream.write_all(format!("{line}\n").as_bytes()).is_err() {
-                if let Some(stream) = writer.take() {
-                    let _ = stream.shutdown(std::net::Shutdown::Both);
-                }
-            }
+        let mut writer = self.writer.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some(stream) = writer.as_mut()
+            && stream.write_all(format!("{line}\n").as_bytes()).is_err()
+            && let Some(stream) = writer.take()
+        {
+            let _ = stream.shutdown(std::net::Shutdown::Both);
         }
     }
 
-    fn result(&self, id: &str, ok: bool, error: &str, data: serde_json::Value) {
-        self.send(serde_json::json!({
+    fn result(&self, id: &str, ok: bool, error: &str, data: &serde_json::Value) {
+        self.send(&serde_json::json!({
             "t": "lab-result", "id": id, "ok": ok, "error": error, "data": data,
         }));
     }
@@ -159,7 +158,7 @@ fn handle_lab(app: &tauri::AppHandle, line: &str) -> bool {
     match req.kind.as_str() {
         "shot" | "frame" => {
             if state.capturing.swap(true, Ordering::SeqCst) {
-                state.result(&req.id, false, "busy", serde_json::Value::Null);
+                state.result(&req.id, false, "busy", &serde_json::Value::Null);
                 return true;
             }
             let app = app.clone();
@@ -170,21 +169,21 @@ fn handle_lab(app: &tauri::AppHandle, line: &str) -> bool {
                     Ok(captured) => {
                         let max = if frame { 200 * 1024 } else { 4 * 1024 * 1024 };
                         if captured.bytes.len() > max {
-                            state.result(&req.id, false, "capture_failed", serde_json::Value::Null);
+                            state.result(&req.id, false, "capture_failed", &serde_json::Value::Null);
                         } else {
                             for chunk in crate::lab::shot_chunks(&req.id, &captured.bytes) {
-                                state.send(serde_json::json!({
+                                state.send(&serde_json::json!({
                                     "t": "lab-shot", "id": chunk.id, "seq": chunk.seq,
                                     "last": chunk.last, "b64": chunk.b64,
                                 }));
                             }
-                            state.result(&req.id, true, "", serde_json::json!({
+                            state.result(&req.id, true, "", &serde_json::json!({
                                 "width": captured.width, "height": captured.height,
                                 "bytes": captured.bytes.len(),
                             }));
                         }
                     }
-                    Err(error) => state.result(&req.id, false, error, serde_json::Value::Null),
+                    Err(error) => state.result(&req.id, false, error, &serde_json::Value::Null),
                 }
                 state.capturing.store(false, Ordering::SeqCst);
             });
@@ -196,37 +195,38 @@ fn handle_lab(app: &tauri::AppHandle, line: &str) -> bool {
             } else {
                 "stage"
             };
-            state.pending.lock().unwrap_or_else(|e| e.into_inner()).insert(req.id.clone());
+            state.pending.lock().unwrap_or_else(PoisonError::into_inner).insert(req.id.clone());
             if app.emit_to(destination, "lab-press",
                 serde_json::json!({ "id": req.id, "target": target })).is_err() {
-                state.pending.lock().unwrap_or_else(|e| e.into_inner()).remove(&req.id);
-                state.result(&req.id, false, "not_found", serde_json::Value::Null);
+                state.pending.lock().unwrap_or_else(PoisonError::into_inner).remove(&req.id);
+                state.result(&req.id, false, "not_found", &serde_json::Value::Null);
             }
         }
         "reload" => {
-            state.pending.lock().unwrap_or_else(|e| e.into_inner()).insert(req.id.clone());
+            state.pending.lock().unwrap_or_else(PoisonError::into_inner).insert(req.id.clone());
             if app.emit_to("stage", "lab-reload",
                 serde_json::json!({ "id": req.id })).is_err() {
-                state.pending.lock().unwrap_or_else(|e| e.into_inner()).remove(&req.id);
-                state.result(&req.id, false, "not_found", serde_json::Value::Null);
+                state.pending.lock().unwrap_or_else(PoisonError::into_inner).remove(&req.id);
+                state.result(&req.id, false, "not_found", &serde_json::Value::Null);
             }
         }
-        _ => state.result(&req.id, false, "unknown_kind", serde_json::Value::Null),
+        _ => state.result(&req.id, false, "unknown_kind", &serde_json::Value::Null),
     }
     true
 }
 
 // The frontend replies only to IDs dispatched by the authenticated daemon IPC.
 #[cfg(unix)]
+#[expect(clippy::needless_pass_by_value, reason = "Tauri command arguments are extracted by value")]
 #[tauri::command]
 pub fn lab_result(app: tauri::AppHandle, id: String, ok: bool, error: Option<String>) {
     use tauri::Manager;
     let state = app.state::<LabState>();
-    if !state.pending.lock().unwrap_or_else(|e| e.into_inner()).remove(&id) {
+    if !state.pending.lock().unwrap_or_else(PoisonError::into_inner).remove(&id) {
         return;
     }
     state.result(&id, ok, if ok { "" } else { error.as_deref().unwrap_or("not_found") },
-        serde_json::Value::Null);
+        &serde_json::Value::Null);
 }
 
 #[cfg(not(unix))]
@@ -235,6 +235,7 @@ pub fn lab_result(_id: String, _ok: bool, _error: Option<String>) {}
 
 // Shell console events never contain screenshots and are rate limited on both sides.
 #[cfg(unix)]
+#[expect(clippy::needless_pass_by_value, reason = "Tauri command arguments are extracted by value")]
 #[tauri::command]
 pub fn lab_console(app: tauri::AppHandle, level: String, msg: String) {
     use tauri::Manager;
@@ -243,7 +244,7 @@ pub fn lab_console(app: tauri::AppHandle, level: String, msg: String) {
     }
     let state = app.state::<LabState>();
     {
-        let mut rate = state.console_rate.lock().unwrap_or_else(|e| e.into_inner());
+        let mut rate = state.console_rate.lock().unwrap_or_else(PoisonError::into_inner);
         let now = std::time::Instant::now();
         if now.duration_since(rate.0) >= std::time::Duration::from_secs(1) {
             *rate = (now, 0);
@@ -253,7 +254,7 @@ pub fn lab_console(app: tauri::AppHandle, level: String, msg: String) {
         }
         rate.1 += 1;
     }
-    state.send(serde_json::json!({
+    state.send(&serde_json::json!({
         "t": "lab-console", "level": level, "msg": msg.chars().take(500).collect::<String>(),
     }));
 }

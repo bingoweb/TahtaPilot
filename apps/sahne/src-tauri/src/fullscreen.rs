@@ -68,10 +68,10 @@ pub fn start(app: &tauri::AppHandle) {
                 }
                 continue;
             };
-            if let Some(full) = covers_screen(active, w, h) {
-                if current.swap(full, Ordering::Relaxed) != full {
-                    let _ = app.emit_to("handle", EVT_FULLSCREEN, full);
-                }
+            if let Some(full) = covers_screen(active, w, h)
+                && current.swap(full, Ordering::Relaxed) != full
+            {
+                let _ = app.emit_to("handle", EVT_FULLSCREEN, full);
             }
         }
     });
@@ -123,7 +123,7 @@ mod x11 {
 
         fn atoms(&self, window: Window, property: Atom, kind: AtomEnum) -> Result<Vec<u32>, Fail> {
             let reply = self.conn.get_property(false, window, property, kind, 0, 64)?.reply()?;
-            Ok(reply.value32().map(|v| v.collect()).unwrap_or_default())
+            Ok(reply.value32().map_or_default(Iterator::collect))
         }
 
         /// The active window and the root size.
