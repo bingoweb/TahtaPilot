@@ -11,7 +11,7 @@ Aktif faz ve sıradaki adım `docs/STATUS.md`'dedir.
 
 ## Ürün hedefi ve yön (kullanıcı, 2026-10-29) — bütün kartların üstündedir
 
-**Hedef:** Öğretmen cep telefonundan Pardus ETAP akıllı tahtaya **her türlü ders materyalini en kolay yoldan gönderir** ve gösterimi yerinden yönetir: PDF, Word, PowerPoint, Excel, fotoğraf/görsel, video, ses ve web adresi. Fotoğraf çekmek bu türlerden yalnız biridir; ana iş telefondaki herhangi bir ders dosyasını tahtada açmaktır. Araç çok gelişmiş değildir; yalnız bu işi kusursuz ve sorunsuz yapar.
+**Hedef:** Öğretmen cep telefonundan Pardus ETAP akıllı tahtaya **her türlü ders materyalini en kolay yoldan gönderir** ve gösterimi yerinden yönetir: PDF, Word, PowerPoint, Excel, fotoğraf/görsel, video, ses ve web adresi. Fotoğraf çekmek bu türlerden yalnız biridir; ana iş telefondaki herhangi bir ders dosyasını tahtada açmaktır. Bu iş kusursuz ve sorunsuz yapılır; 2026-12-14'ten beri sınıf araçları ve başka özellikler de eklenir (aşağıda "Kapsam").
 
 **İçerik türleri ve tahtada açılış yolu** (ETAP 23'ün kendi kurduğu yazılımla; Docker ETAP 23 ölçümü `tools/etap-docker/RESULTS.md`):
 
@@ -48,7 +48,7 @@ Dönüştürme **tahtada** yapılır: ETAP 23 her tahtaya LibreOffice kurar (`et
 - **Docker ETAP 23 ölçümü (2026-10-29):** tahtanın LibreOffice'i Word'ü 1,2 sn'de, PowerPoint'i 0,9 sn'de doğru PDF'e çevirdi (Türkçe karakterler tam). WebM ve MP3 çözüldü; H.264 MP4 yalnız WebKit'in tavsiye ettiği `gstreamer1.0-libav` ile çözüldü (`tools/etap-docker/RESULTS.md`).
 - **Ölçülmemiş risk:** İçeriğin (PDF/Office/JPEG/MP4, 1–50 MiB) MEB ara katmanından **inip inmediği henüz ölçülmedi**. Adım 1.16 bunu, tahtadaki LibreOffice dönüştürmesini ve video/ses çözümünü **gerçek tahtada** ölçer. Aynı denetimlerin Docker ETAP 23 sonuçları `tools/etap-docker/RESULTS.md`'dedir (ağ ve dokunmatik dışında her şey).
 
-**Kapsam koruması:** Faz 3 (seçici, takımlar, lazer, zil) **ertelendi**; kullanıcı istemedikçe açılmaz. Yeni bir özellik ancak bu hedefe hizmet ettiği gösterilirse eklenir.
+**Kapsam (kullanıcı, 2026-12-14, "Ve çok daha fazla özellik"):** Faz 3 (sınıf araçları) yeniden açıldı, Faz 4 (pilot hazırlığı) başladı, ölçüm ve sağlık kartları eklendi; Claude yeni özellikler de önerir. 2026-10-29'daki "çok gelişmiş değil" sınırı kalktı; içerik gönderimi yine önce gelir ve kusursuz kalır, her özellik ürün kurallarına uyar (giriş, şifre, kurulum, öğretmene ayar yaptırmak yok; öğrenci verisi tahtadan çıkmaz). Sınıf tahtası artık sürekli açıktır; kartların saha denetimleri laboratuvardan her an yapılabilir.
 
 ---
 
@@ -4675,7 +4675,7 @@ The user's rule (2026-11-22): modern means the newest stable release of each lan
 
 ## Faz 3 — Sınıf araçları
 
-**Ertelendi (kullanıcı, 2026-10-29):** araç çok gelişmiş olmayacak, yalnız içerik gönderimini kusursuz yapacak. Bu faz kullanıcı açıkça istemedikçe açılmaz; Faz 2'den sonra doğrudan Faz 4 (pilot ve güncelleme kanalı) gelir. Aşağıdaki maddeler yalnız kayıttır.
+**Yeniden açıldı (kullanıcı, 2026-12-14).** 2026-10-29'da ertelenmişti. Aşağıdaki maddeler eski taslaktır; Claude her birini güncel kart biçiminde (Why / Read / Files / Decisions / Acceptance) yeniden yazar, kuyruğa ancak öyle girer.
 
 ### Adım 3.1 — Zil takvimi ve teneffüs
 - **Yap:** Tema paketine `bellSchedule`; zilde içerik kapanır, `idle`; lease düşmez (ADR 0005).

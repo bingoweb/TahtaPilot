@@ -338,6 +338,7 @@
 - **Ürün hedefi (kullanıcı, 2026-10-29):** öğretmen telefonundan tahtaya en kolay yoldan içerik gönderimi; giriş/şifre yok, uygulama kurulumu yok, öğretmenin mobil verisi, MEB ağına bağlanmak yok; çok gelişmiş değil, kusursuz. Okulun logosu ve "Geliştiren: Taylan Soylu" görünür. Ayrıntı: ROADMAP "Ürün hedefi ve yön".
 - **GitHub reporting request (user, 2026-11-06):** Every observed GitHub error must be reported to Claude. Proposal P-33 asks how to make reporting durable; the existing accepted glib alert stays tracked in P-9.
 - Geliştirme ajanı: ChatGPT (Talvora bağlayıcısı); zaman zaman Codex.
+- **Sürekli açık tahta (kullanıcı, 2026-12-14):** sınıf tahtası artık hep açıktır; Claude saha denetimlerini laboratuvardan her an yapar ve hafta içi her sabah dersten önce otomatik bir laboratuvar denetimi çalışır. Aynı gün kapsam genişledi: Faz 3 yeniden açıldı, Faz 4 başladı, ölçüm/sağlık ve yeni özellik kartları gelecek (ROADMAP "Kapsam").
 - Tunnel adayı (Talvora, 2026-10-17): `https://tahta.taylansoylu.tech`; canlı yanıt `service=sahin-sevin-tahta`, yeni Go servisinin `product=tahtapilot` kimliği değil. Yalnız aday teşhisi; ürün backend'i olarak atanmadı.
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
