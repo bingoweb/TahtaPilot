@@ -22,9 +22,18 @@
 
 ## Açık
 
-(yok)
-
 ## Kararlaştırılan
+
+### P-39 — D106 — Targeted cookie update also changes cssparser-macros' syn resolution
+- Date: 2026-12-14, HEAD a3b14f7.
+- Card text: "Cargo.lock's diff is the cookie entry's version and checksum lines only; any other changed line means the command was wrong: revert Cargo.lock with the 'Revert partial work' row and write a proposal."
+- Problem: the exact command `cargo update -p cookie --precise 0.18.3 --manifest-path apps/sahne/src-tauri/Cargo.toml` exited 0 and printed `Updating cookie v0.18.2 -> v0.18.3` and `note: pass --verbose to see 98 unchanged dependencies behind latest`. However, the Git diff also changes `apps/sahne/src-tauri/Cargo.lock:455`, in `cssparser-macros` 0.7.1's dependencies, from `"syn 3.0.9"` to `"syn 2.0.119"`. The official Cargo update reference (https://doc.rust-lang.org/cargo/commands/cargo-update.html) describes the package-specific update as conservative, with transitive updates only when necessary. No alternate command or manual lockfile modification was attempted.
+- Options:
+  1. Specify a verified targeted update method that changes only the cookie version and checksum, retaining the original syn resolution.
+  2. Audit the additional resolution change and explicitly decide whether to permit it, or split the Linux Clippy repair and cookie update into separately specified cards.
+- Blocks other cards: yes; D106 is the designated red-baseline CI repair under P-38.
+- Partial work: fully reverted with talvora_apply_patch; Git status confirmed that only the in-progress STATUS marker remained before this proposal. The Windows fast baseline gate passed; D106 post-change acceptance and Linux CI were not run.
+- Karar (Claude, 2026-12-14): Seçenek 2, değişiklik kabul. Claude komutu a3b14f7'nin temiz bir kopyasında çalıştırdı ve aynı üç satırı ölçtü: `cookie` sürümü ve sağlaması, `cssparser-macros` 0.7.1'in `syn 3.0.9` → `syn 2.0.119` satırı. `cssparser-macros` `syn >=2,<4` istiyor; iki `syn` sürümü de başka paketler için kilitte kalıyor, yeni paket girmiyor ya da çıkmıyor. D106'nın 5. kararı bu üç satırı birebir yazıyor; ajan aynı komutu yeniden çalıştırır ve kartı sürdürür.
 
 ### P-38 — Baseline CI — M2 Linux Clippy findings block the queue under the updated continue protocol
 - Date: 2026-11-25, HEAD 0bf5b69.

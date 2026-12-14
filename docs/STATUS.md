@@ -186,7 +186,7 @@
 - [x] **M2** — Rust 1.100.0, edition 2024 and clippy pedantic in the board shell; Windows acceptance passed. Ubuntu CI failed on 26 Linux-only Clippy findings; reported to Claude under decision 3.
 - [x] **M10** — All 12 CI action references pinned to the five prescribed release commits; both duplicate pnpm version inputs removed; YAML, modern-tara and full gate passed. All five pinned actions ran successfully; Ubuntu gate failed on the same 26 M2 Linux Clippy findings, reported to Claude.
 - [x] **M3** — The full gate and CI stop on old constructs in changed lines (`modern-tara` 0.6.0 and its Action); fast and full gates passed with the new scan, JSON report verified, zero findings. GitHub modern-tara step succeeded; full Ubuntu gate failed on the same 26 M2 Linux Clippy findings.
-- [ ] **D106** — Board shell passes Linux Clippy again (26 `cfg(unix)` findings, P-38) and `cookie` 0.18.3 (Dependabot #14). Take it even while the baseline CI is red.
+- [ ] **D106** — Linux Clippy findings of the shell fixed and `cookie` 0.18.3; P-39 decided: the `cssparser-macros` `syn` line is an expected third lock change (card decision 5).
 - [ ] **D107** — `ws` 8.23.1 through wrangler 4.171.0 in `infra/edge-forwarder` (Dependabot #15).
 - [x] **D108** — (Claude) CI's changed-line scan pins modern-tara v0.9.1 (`e61d111…`); shipped by Claude on 2026-12-09 instead of the agent, so the card is closed.
 - [x] **T1** — (Claude) Timer colon no longer runs into the zero: digit cell 0.72em (widest figure "0" is 0.682em of ink at weight 800), colon without negative margin (field 2026-12-14); CI pins modern-tara v0.10.0 in the same commit. **[~] Board check after the next release (Claude, lab).**
@@ -360,6 +360,15 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-12-14 — P-39 decided, CI scan pin fixed (Claude)
+- P-39: Claude ran D106's `cargo update` in a clean copy of a3b14f7 and measured the same three changed lock lines; the `cssparser-macros` `syn 2.0.119` line is now an expected change in D106 decision 5, and D106 is open again.
+- CI was red on every push today at "Modern constructs on changed lines": T1 had pinned `modern-tara` to the annotated tag object `c763db3` instead of its commit; a3b14f7 pins the commit `ce38f35` (v0.10.0) and run 49271860839 passed that step. The run still fails at `cargo clippy (apps/sahne)` with the 26 Linux findings that D106 fixes (23 in `ipc.rs`, 3 in `fullscreen.rs`).
+
+### 2026-12-14 — P-39 / D106 blocked
+- Baseline fast gate: `Hepsi geçti.` (EXIT:0). The previously documented 26 Linux Clippy findings are the red test for D106 (P-38).
+- The prescribed Rust changes were applied, checked against the card and then fully reverted because the exact Cargo command also changed cssparser-macros' syn resolution from 3.0.9 to 2.0.119. Git status confirmed no source or lockfile changes remained. See P-39; post-change acceptance not run.
+- Cargo update reference verified directly: package-specific updates are conservative. Context7 map candidate: Cargo CLI.
 
 ### 2026-12-14 — Planning: measurement, Faz 3 classroom tools, new features, Faz 4 (Claude)
 - The user keeps the classroom board on all the time and asked for new cards ("Ve çok daha fazla özellik"): measurement and health (D112–D114), Faz 3 reopened with blank/freeze, the fair picker, teams and the break bell (D115, D117–D119), new features (recent files D116, classroom sounds D120, document camera D121 with ADR 0017, drawing over the page D122 with ADR 0018) and Faz 4.3 device management (D123). Look items `[C] F3v`, `[C] D121v` and the teacher guide `[C] 4.4` sit behind their cards. The bell times wait for the user (user queue); until then D119's feature stays off.

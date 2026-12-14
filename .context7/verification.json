@@ -1,14 +1,10 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-11-25T15:31:00Z",
-  "scope": "P-38: proposal only; baseline GitHub Actions failure",
-  "libraries": [
-    {
-      "libraryId": "/websites/github_en_actions",
-      "verified": "2026-11-25 P-38: Nonzero exit codes produce an action check failure; confirmed in the official GitHub Actions exit-code reference. (query: \"GitHub Actions workflow job failure when a run step exits with nonzero exit code and the workflow run conclusion is failure\")"
-    }
-  ],
+  "verifiedAtUtc": "2026-12-14T11:11:21Z",
+  "scope": "P-39: proposal only; targeted cargo update changes another lockfile dependency resolution",
+  "libraries": [],
+  "noLookup": "P-39: Cargo CLI has no entry in the project's Context7 map; the official Cargo update reference was checked with talvora_http_request. A package-specific update is conservative and updates transitive dependencies only if necessary.",
   "vendorSources": [
-    "https://docs.github.com/en/actions/how-tos/create-and-publish-actions/set-exit-codes"
+    "https://doc.rust-lang.org/cargo/commands/cargo-update.html"
   ]
 }
