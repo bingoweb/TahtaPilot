@@ -553,6 +553,9 @@ func (s *labService) info() map[string]any {
 	if value, ok := diskFreeMB("/"); ok {
 		data["diskFreeMB"] = value
 	}
+	if health := s.health(); health != nil {
+		data["health"] = health
+	}
 	if raw, err := os.ReadFile("/proc/loadavg"); err == nil {
 		if fields := strings.Fields(string(raw)); len(fields) > 0 {
 			if number, err := strconv.ParseFloat(fields[0], 64); err == nil {

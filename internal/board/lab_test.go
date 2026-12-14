@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -48,6 +49,10 @@ func TestLabInfoFields(t *testing.T) {
 			data, ok := result.Data.(map[string]any)
 			if !ok || data["commit"] != tc.want || data["version"] == nil || data["uptimeS"] == nil {
 				t.Fatalf("info fields: %+v", result)
+			}
+			_, hasHealth := data["health"]
+			if hasHealth != (runtime.GOOS == "linux") {
+				t.Fatalf("unexpected health presence on %s: %+v", runtime.GOOS, data)
 			}
 			// P-32 requires one read per daemon, including failed attempts.
 			if err := os.WriteFile(path, []byte(`{"commit":"later"}`), 0o600); err != nil {

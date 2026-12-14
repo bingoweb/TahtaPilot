@@ -194,8 +194,8 @@
 - [x] **D110** — Lab press and reload listeners ignore events for the other window; content scenario waits for video media and starts playback before its shot. Seven new tests passed, TypeScript, full gate and GitHub CI 49289637826 passed. **[~] Classroom board scenarios (Claude).**
 - [x] **D111** — Daemon status write failures retry after 100 ms with one warning per failure run. Red-to-green retry test, 20 Windows race-test repetitions, Linux vet, full gate and GitHub CI 49292918955 passed.
 - [x] **D112** — Seven-day SQLite field measurements and token-protected 1–168-hour summaries; nearest-rank statistics, CLI Turkish block and raw JSON. Targeted tests, migrations, Linux vet, full gate and GitHub CI 49302371070 passed. **[~] Classroom field summary (Claude).**
-- [x] **D113** — Repeat blocks judge minPass, until checks maxMs and the last material ID; unique generated or padded fixtures and Turkish p50/p95 summary. All lab tests and full gate passed. **[~] Classroom Kapı 2 item 1 measurement (Claude).**
-- [ ] **D114** — The always-on board reports its health in `info` (memory of daemon and shell, shell uptime, vault size, open files).
+- [x] **D113** — Repeat blocks judge minPass, until checks maxMs and the last material ID; unique generated or padded fixtures and Turkish p50/p95 summary. All lab tests, full gate and GitHub CI 49306820407 passed. **[~] Classroom Kapı 2 item 1 measurement (Claude).**
+- [x] **D114** — Linux-only info health reports daemon and shell RSS, oldest shell uptime, vault size/count and open FDs; missing values omitted. Windows info test, Linux vet and full gate passed; Linux fixture test runs in CI. **[~] Classroom health readings (Claude).**
 - [ ] **D115** — Blank or freeze the board from the phone (`screen.*`); sets the shared overlay rules A–J that D116–D122 follow.
 - [ ] **D116** — Recently sent files survive a page reload on the phone and reopen with one tap.
 - [ ] **D117** — Class list kept only on the board and a fair picker from the phone.
@@ -222,6 +222,8 @@
 - ⛔ **Kapı 1** — first school delivery (connection + content sending); the next phase does not start without the user's approval.
 
 ## Kullanıcı kuyruğu (ajan yapamaz; ajan hazırlar ve hatırlatır)
+
+- [~] **D114 classroom health readings** — Claude verifies `tp-lab info` on the classroom board after the release and starts recording `health` in the morning check. No physical board or morning-check execution performed by the agent.
 
 - [~] **D113 classroom Kapı 2 item 1** — Claude runs `tools/lab/scenarios/kapi2.json` against the classroom board and records the results in Kapı 2 item 1. The agent tested the runner and fixture formats locally, not the actual board; the phone's mobile-data leg remains a separate field observation.
 
@@ -375,6 +377,14 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-12-14 — D114
+- D113 GitHub CI 49306820407 concluded green (4 min 56 s); D114 baseline fast gate and CI passed.
+- RED: Linux-target vet reported undefined boardHealth in the new fake proc test. GREEN: Linux-target vet and Windows TestLabInfoFields with race detection passed. The Linux-only fixture test checks all six values, same-user shell and WebKit aggregation, oldest shell start, vault exclusions and omission of missing RSS values; its runtime verification is the Ubuntu CI gate.
+- The existing authenticated, greeted IPC peer UID selects shell processes, because the packaged daemon runs as the separate tahtapilot service user while the desktop shell runs as the active X11 session user. No peer admission policy change; unavailable peer UID leaves shell metrics absent. Vault path uses the existing IPC state directory. Linux AT_CLKTCK is read from /proc/self/auxv to convert start ticks without assuming a fixed clock frequency.
+- Only the new health object is added on Linux, with integer measurements and no error on unavailable values; other platforms omit it. CLI already prints info data, so no CLI change. No new dependencies or reads outside proc and the vault for the metrics.
+- Modern-tara 0.10.0 scanned five Go files with zero findings; all eight full gate checks passed, including Go race, `Hepsi geçti.` (EXIT:0).
+- Self-review: local host is Windows; Linux runtime test is not claimed locally. Classroom board and morning-check recording remain Claude's field verification.
 
 ### 2026-12-14 — D113
 - D112 GitHub CI 49302371070 concluded green (10 min 2 s), including signed release and public release page. D113 baseline fast gate and CI passed.

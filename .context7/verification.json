@@ -1,13 +1,15 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-12-14T14:13:04Z",
-  "scope": "D113: unique test fixtures, scenario repetitions and timing",
+  "verifiedAtUtc": "2026-12-14T14:28:10Z",
+  "scope": "D114: Linux proc and vault health diagnostics",
   "libraries": [],
-  "noLookup": "D113: the card specifies no Context7 lookup. Go standard library archive/zip, crypto/rand, image/jpeg and encoding/binary references checked; no new dependencies.",
+  "noLookup": "D114: the card specifies no Context7 lookup. Linux proc status, comm, stat, uptime and auxv manuals and AT_CLKTCK documentation checked; no new dependencies.",
   "vendorSources": [
-    "https://pkg.go.dev/archive/zip",
-    "https://pkg.go.dev/crypto/rand",
-    "https://pkg.go.dev/image/jpeg",
-    "https://pkg.go.dev/encoding/binary"
+    "https://man7.org/linux/man-pages/man5/proc_pid_status.5.html",
+    "https://man7.org/linux/man-pages/man5/proc_pid_comm.5.html",
+    "https://man7.org/linux/man-pages/man5/proc_pid_stat.5.html",
+    "https://man7.org/linux/man-pages/man5/proc_uptime.5.html",
+    "https://man7.org/linux/man-pages/man5/proc_pid_auxv.5.html",
+    "https://man7.org/linux/man-pages/man3/getauxval.3.html"
   ]
 }
