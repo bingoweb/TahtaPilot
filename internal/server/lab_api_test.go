@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -224,5 +225,41 @@ func TestLabWaitReturnsWhenDone(t *testing.T) {
 	}
 	if time.Since(start) > 5*time.Second {
 		t.Fatal("wait did not return when the command finished")
+	}
+}
+
+// D139: parallel failures are all counted, and failure windows of clients
+// that went quiet are dropped instead of piling up.
+func TestLabFailuresCountedAndPruned(t *testing.T) {
+	s, _, _, clock := labFixture(t)
+	var wg sync.WaitGroup
+	for range 40 {
+		wg.Go(func() { labCall(t, s, "GET", "/v1/lab/boards", "wrong-token", nil) })
+	}
+	wg.Wait()
+	s.labAuth.mu.Lock()
+	count := s.labAuth.fails["198.51.100.7"].count
+	s.labAuth.mu.Unlock()
+	if count < labFailLimit {
+		t.Fatalf("parallel failures counted = %d, want at least %d", count, labFailLimit)
+	}
+	if w := labCall(t, s, "GET", "/v1/lab/boards", testLabToken, nil); w.Code != http.StatusTooManyRequests {
+		t.Fatalf("after 40 parallel failures = %d", w.Code)
+	}
+	for i := range 50 {
+		r := httptest.NewRequest("GET", "/v1/lab/boards", nil)
+		r.Header.Set("CF-Connecting-IP", "203.0.113."+strconv.Itoa(i+1))
+		r.Header.Set("Authorization", "Bearer wrong-token")
+		s.Handler().ServeHTTP(httptest.NewRecorder(), r)
+	}
+	*clock = clock.Add(time.Minute)
+	if w := labCall(t, s, "GET", "/v1/lab/boards", testLabToken, nil); w.Code != http.StatusOK {
+		t.Fatalf("after the window = %d", w.Code)
+	}
+	s.labAuth.mu.Lock()
+	left := len(s.labAuth.fails)
+	s.labAuth.mu.Unlock()
+	if left != 0 {
+		t.Fatalf("expired failure windows kept: %d", left)
 	}
 }

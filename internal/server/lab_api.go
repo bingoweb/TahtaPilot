@@ -27,6 +27,7 @@ import (
 const (
 	labCommandBodyMax = 8 << 10
 	labFailLimit      = 10
+	labFailClients    = 4096
 	labWaitMax        = 30
 )
 
@@ -64,6 +65,25 @@ func labClient(r *http.Request) string {
 	return "unknown"
 }
 
+// labWindowLocked returns client's current failure window and drops every
+// expired one, so the map holds only clients seen in the last minute (D139).
+// The caller holds labAuth.mu.
+func (s *Server) labWindowLocked(client string, now time.Time) (labFailWindow, bool) {
+	if s.labAuth.fails == nil {
+		s.labAuth.fails = make(map[string]labFailWindow)
+	}
+	for key, window := range s.labAuth.fails {
+		if !now.Before(window.start.Add(time.Minute)) {
+			delete(s.labAuth.fails, key)
+		}
+	}
+	window, exists := s.labAuth.fails[client]
+	if !exists {
+		window = labFailWindow{start: now}
+	}
+	return window, exists
+}
+
 // labAuthorize checks the bearer token; on failure it has written the response.
 func (s *Server) labAuthorize(w http.ResponseWriter, r *http.Request) bool {
 	if !s.labEnabled() {
@@ -72,14 +92,9 @@ func (s *Server) labAuthorize(w http.ResponseWriter, r *http.Request) bool {
 	}
 	now, client := s.now(), labClient(r)
 	s.labAuth.mu.Lock()
-	if s.labAuth.fails == nil {
-		s.labAuth.fails = make(map[string]labFailWindow)
-	}
-	window := s.labAuth.fails[client]
-	if !now.Before(window.start.Add(time.Minute)) {
-		window = labFailWindow{start: now}
-	}
-	limited := window.count >= labFailLimit
+	window, exists := s.labWindowLocked(client, now)
+	// Fail closed when too many clients failed within the minute.
+	limited := window.count >= labFailLimit || (!exists && len(s.labAuth.fails) >= labFailClients)
 	s.labAuth.mu.Unlock()
 	if limited {
 		writeJSON(w, http.StatusTooManyRequests, map[string]string{"error": "rate_limited"})
@@ -89,7 +104,10 @@ func (s *Server) labAuthorize(w http.ResponseWriter, r *http.Request) bool {
 	want := sha256.Sum256([]byte(s.cfg.LabToken))
 	got := sha256.Sum256([]byte(given))
 	if !strings.HasPrefix(r.Header.Get("Authorization"), "Bearer ") || subtle.ConstantTimeCompare(want[:], got[:]) != 1 {
+		// Read and count in one critical section: parallel failures must not
+		// overwrite each other's count.
 		s.labAuth.mu.Lock()
+		window, _ := s.labWindowLocked(client, now)
 		window.count++
 		s.labAuth.fails[client] = window
 		s.labAuth.mu.Unlock()
