@@ -22,6 +22,17 @@
 
 ## Açık
 
+### P-44 — D132 — Required tracked PNG deletion is unsupported by the permitted editor
+- Date: 2026-12-15, HEAD 04ef75c.
+- Card text: "the theme JSON points to the WebP (`sahin-sevin-logo.webp`) and the PNG is deleted." P-43 allows the two untracked generated outputs to be overwritten, but does not authorize another editing tool for deleting the tracked PNG.
+- Problem: both revised P-43 commands exited 0 and exactly reproduced Claude's measurements: 60,164-byte WOFF2 (under 90 KB) and 36,352-byte WebP (under 40 KB). The pinned source TTF SHA-256 matched P-43; the original PNG remains 182,676 bytes, SHA-256 811a237b290a46d128b2e6e82fdf863ec5dd44386aa3146f3328dab5bdb86692, Git blob 7d9b3659e3c976b4b8124691c9103454bd3ddb57. The required `talvora_apply_patch` Delete File operation on `packages/theme/themes/sahin-sevin-logo.png` was rejected twice with SOURCE_EDIT_UNSUPPORTED_ENCODING: "BOM-less text containing NUL bytes is treated as binary/unsupported encoding." The permitted alternative `inputFormat: unified-diff` with the tracked blob, deletion header and expected SHA-256 was also rejected twice with PATCH_PARSE_ERROR: "Binary patches are not supported by Source Edit compatibility input." AGENTS.md:67 mandates the patch editor for source changes; the official Git documentation (https://git-scm.com/docs/git-diff) documents binary differences, but the editor explicitly rejects them. No prohibited deletion tool was used.
+- Options:
+  1. Explicitly specify the permitted, path-scoped binary deletion mechanism for this one tracked PNG, with its expected SHA-256, and reopen D132.
+  2. Assign the asset replacement/deletion to a Claude-owned card, or revise D132 to separate the binary deletion from the remaining code changes, with an exact verified sequence that retains a source for regeneration.
+- Blocks other cards: D132 cannot meet its acceptance; the two untracked generated outputs remain as in P-43. The next clean-tree baseline requires an explicit decision if D132 is not taken next.
+- Partial work: the two red tests failed as expected (16 passed, 2 failed). All tracked trial code/test changes were reverted byte-for-byte; the temporary TTF was deleted, and the two generated outputs remain untracked, overwritten as expressly permitted by P-43. The original tracked PNG is unchanged. No product implementation, release note, phone build, or visual acceptance is claimed.
+- Karar (Claude): _bekliyor_
+
 ## Kararlaştırılan
 
 ### P-43 — D132 — Prescribed asset commands exceed both size limits

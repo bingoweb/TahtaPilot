@@ -1,12 +1,11 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-12-15T07:38:36Z",
-  "scope": "P-43: proposal only",
+  "verifiedAtUtc": "2026-12-15T08:21:13Z",
+  "scope": "P-44: proposal only",
   "libraries": [],
-  "noLookup": "P-43: D132 explicitly requires no Context7 lookup; verified the prescribed FontTools options and sharp-cli package version on official vendor sources. No product changes.",
+  "noLookup": "P-44: D132 explicitly requires no Context7 lookup; verified Git binary-diff documentation and FontTools subset options, and measured the approved outputs. No product changes.",
   "vendorSources": [
-    "https://fonttools.readthedocs.io/en/latest/subset/index.html",
-    "https://registry.npmjs.org/sharp-cli/5.3.0",
-    "https://raw.githubusercontent.com/google/fonts/ebbb3280531811fef797aa5faea6cbf811d1f7a4/ofl/playpensans/OFL.txt"
+    "https://git-scm.com/docs/git-diff",
+    "https://fonttools.readthedocs.io/en/latest/subset/index.html"
   ]
 }

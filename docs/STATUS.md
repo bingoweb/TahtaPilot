@@ -100,7 +100,7 @@
 - [–] **D129** — Go modules (websocket, sqlite, x/sys) and Tauri 2.13 updates. **Held by ADR 0019 (2026-12-14): rewritten for Faz 5 before anyone works on it; do not implement.**
 - [x] **D130** — Pinned `govulncheck` v1.11.0 joins the full gate after `go vet`; scan and full gate passed.
 - [–] **D131** — pdf.js 6.5 (board check of the new renderer worker in the user queue). **Dropped by the user's decision of 2026-12-14 (ADR 0019: files open in Pardus programs, TahtaPilot draws no board screen, classroom tools leave the product); do not implement.**
-- [ ] **D132** — Lighter phone page: a Turkish subset of Playpen Sans and a WebP logo. **Revised by P-43 (2026-12-15): subset without `calt`, WebP quality 85; take it now.**
+- [?] **D132** — Claude bekleniyor: P-44 (P-43 asset sizes reproduced; tracked PNG deletion unsupported by the permitted editor).
 - [–] **D133** — Page jump from the phone (user request 2026-12-14). **Dropped by the user's decision of 2026-12-14 (ADR 0019: files open in Pardus programs, TahtaPilot draws no board screen, classroom tools leave the product); do not implement.**
 - [–] **D134** — Pan the open page from the phone (user request 2026-12-14). **Dropped by the user's decision of 2026-12-14 (ADR 0019: files open in Pardus programs, TahtaPilot draws no board screen, classroom tools leave the product); do not implement.**
 - [–] **D135** — The board's own recently opened list (user request 2026-12-14). **Dropped by the user's decision of 2026-12-14 (ADR 0019: files open in Pardus programs, TahtaPilot draws no board screen, classroom tools leave the product); do not implement.**
@@ -283,6 +283,14 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-12-15 — P-44 / D132
+- Baseline fast gate and CI 49494676697 (5 min 14 sec) passed; P-43 explicitly permitted the two untracked outputs.
+- Red: WebP parsing and theme lookup tests failed (2 failed, 16 passed).
+- Revised commands exactly reproduced 60,164-byte WOFF2 and 36,352-byte WebP; both meet the prescribed limits.
+- Required tracked PNG deletion rejected in both patch formats (SOURCE_EDIT_UNSUPPORTED_ENCODING and PATCH_PARSE_ERROR). P-44 records the exact errors and asks for a permitted binary removal mechanism.
+- All tracked trial changes reverted, original PNG unchanged, temporary TTF deleted; two untracked generated outputs retained per P-43. No D132 implementation or release note committed.
+- Proposal-only verification: modern-tara zero findings, all nine full-gate steps passed; `Hepsi geçti.` (EXIT:0).
 
 ### 2026-12-15 — Audit 2026-12-15-01 (Claude)
 - Range audit/2026-12-14-04..8fb5b27: 5.1, D123, D127, D128, D130 and P-43 within their cards; one commit each, `Card:` trailers right. GitHub and Gitea both at 8fb5b27. CI green for every push (49477358350 D130, 49490337904 P-43); no open Dependabot alert; modern scan clean in CI.
