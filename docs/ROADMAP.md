@@ -775,7 +775,7 @@ These rules apply to every card and are not repeated in the cards; if a card's o
 - **Release note:** `Telefon sayfası mobil veride daha hızlı açılır.`
 - **Context7:** gerekmiyor (fontTools `pyftsubset` and `sharp-cli` options above are fixed by Claude; `font-display` and `format('woff2')` are already used in the built CSS).
 - **Acceptance:** `pnpm --filter @tahtapilot/kumanda build`; the built `dist/assets` holds no fontsource file (`playpen-sans-latin-*` or `playpen-sans-latin-ext-*`) and one `playpen-sans-tr-*.woff2` under 90 KB; the WebP logo asset is under 40 KB and the phone page requests no PNG logo (the unused PNG file in `dist` is allowed until D132c); `theme.test.ts` covers `.webp`; full gate `node scripts/check.mjs` → `Hepsi geçti.`; push to both remotes; the CI of this push ends `EXIT:0`. `[~]` Claude: phone demo at 320/390 px, every Turkish letter (ç ğ ı İ ö ş ü, ₺) drawn in Playpen Sans.
-- **Kanıt:** [x] Phone build: 60,164-byte subset and 36,352-byte WebP, no old Playpen font assets; local headless browser requested WebP only; 18/18 theme tests and full gate passed, modern scan clean. [~] Claude's visual check and D132c cleanup remain.
+- **Kanıt:** [x] Phone build: 60,164-byte subset and 36,352-byte WebP, no old Playpen font assets; local headless browser requested WebP only; 18/18 theme tests and full gate passed, modern scan clean. [x] Claude's visual check at 320/390 px and Turkish glyphs passed; [x] D132c removed the PNG after its SHA-256 check (audit 2026-12-15-02).
 
 ### Audit 2026-12-14-02 — D133: jump to any page of a PDF from the phone
 - **Why (user chose "Sayfa atlama", 2026-12-14):** on a 40-page PDF the phone offers only the previous and next page. The reducer already accepts `content.page { to: n }` (`reduce.ts` line 101); only the phone lacks a way to send it.
@@ -1848,7 +1848,7 @@ The user's rule (2026-11-22): modern means the newest stable release of each lan
 - **Read:** Step M7 in this file (its decisions, Don't, Context7 and acceptance apply here with the packages `./cmd/... ./internal/e2e/... ./internal/config/... ./internal/update/...` as the `go fix` arguments, `--files "cmd/**/*.go" "internal/e2e/**/*.go" "internal/config/**/*.go" "internal/update/**/*.go"`, `var/M9-before.json` and `var/M9-after.json`).
 - **Files:** `cmd/**/*.go`, `internal/e2e/**/*.go`, `internal/config/**/*.go`, `internal/update/**/*.go`, `docs/STATUS.md`.
 - **Release note:** none (`cmd/tp-netprobe` and `internal/update` ship; `cmd/tp-lab` and `cmd/tp-release` are tools; no visible change).
-- **Acceptance:** as M7 for these folders; afterwards M7 step 1's call with `--files` `**/*.go` and `--json` `var/M9-all.json` exits 0 for the whole repository (the 2 low findings are warnings), unless an M7–M9 step left findings for Claude.
+- **Acceptance:** as M7 for these folders; afterwards M7 step 1's call with `--files` `**/*.go` and `--json` `var/M9-all.json` runs once for the whole repository. **P-46 (2026-12-15):** its exit code is 1 because of `internal/board/` (dropped M7, deleted in Faz 5.9); that is expected. Read `var/M9-all.json`: every high-confidence finding has a path starting with `internal/board/`, their count is exactly 34 (the number P-46 measured), and the 2 low findings in `internal/e2e` remain. Write these three counts in the Log entry. Never touch `internal/board/` and never add a waiver for it.
 
 ## Faz 5 — Pardus ile tam bütünleşme; tahta tarafı Rust (ADR 0019, user decisions 2026-12-14)
 

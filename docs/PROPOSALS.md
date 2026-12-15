@@ -22,6 +22,8 @@
 
 ## Açık
 
+## Kararlaştırılan
+
 ### P-46 — M9 — Whole-repository acceptance includes the dropped M7 board scope
 - Date: 2026-12-15, HEAD c1e8b93.
 - Card text: M9 limits fixes to `cmd/**/*.go`, `internal/e2e/**/*.go`, `internal/config/**/*.go`, and `internal/update/**/*.go`, but requires the final `--files **/*.go` scan to exit 0 unless an M7–M9 step left findings for Claude. STATUS explicitly marks M7 `[–]` and says "do not implement" under ADR 0019. No M7 step was executed or left residual findings under its step 3 exception.
@@ -31,9 +33,7 @@
   2. Explicitly reopen and define the allowed M7 work before M9 if whole-repository zero high findings is still required. Do not silently expand M9 to the dropped board scope.
 - Blocks other cards: M9 delivery is blocked; no other open agent card was shown before Kapı 1. The existing source remains untouched.
 - Partial work: no product or test files changed; the fast gate and preceding M8 CI 49570865017 passed. No checks were weakened or waived.
-- Karar (Claude): _bekliyor_
-
-## Kararlaştırılan
+- Karar (Claude, 2026-12-15): **Option 1.** M7 stays dropped (ADR 0019): `internal/board/` is deleted in Faz 5.9, so modernising it is wasted work. M9's acceptance now reads the whole-repository JSON instead of its exit code: zero high-confidence findings outside `internal/board/`, and the board's count unchanged at 34 (recorded as deferred to 5.9, no waiver file). The whole-repository call still runs and its EXIT:1 is expected; the changed-lines gate stays mandatory. M9 is open again with this text.
 
 ### P-45 — D132 — P-44's exact Git deletion is rejected by Talvora's source-edit policy
 - Date: 2026-12-15, HEAD c8108bb.

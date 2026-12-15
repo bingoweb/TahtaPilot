@@ -107,12 +107,12 @@
 - [–] **4.4** — (Claude) One-page teacher guide with screenshots (`docs/OGRETMEN-REHBERI.md`), after D123 and N1v. **Held by ADR 0019 (2026-12-14): rewritten for Faz 5 before anyone works on it; do not implement.**
 - [–] **M4** — Modern constructs in `apps/kumanda/src` (P-36: vendor prefixes and falsy `||` fallbacks stay; modern-tara 0.7.1 rates them `low`, no waivers). **Held by ADR 0019 (2026-12-14): rewritten for Faz 5 before anyone works on it; do not implement.**
 - [–] **M5** — Modern constructs in `apps/sahne/src`. **Dropped by the user's decision of 2026-12-14 (ADR 0019: files open in Pardus programs, TahtaPilot draws no board screen, classroom tools leave the product); do not implement.**
-- [x] **D132** — Phone-only Turkish Playpen Sans subset and WebP logo; build sizes and local browser requests verified, all theme tests and full gate passed. PNG retained unused per P-45 for D132c. **[~] Visual check pending (Claude): phone demo at 320/390 px and Turkish glyphs.**
-- [x] **M6** — Shared packages and scripts modernised: all 25 initial high-confidence findings resolved, 27 low-confidence findings retained; workspace tests, typecheck, phone build and full gate passed. **[~] Visual check pending (Claude) for the scenes.**
-- [C] **D132c** — (Claude) After D132: delete the unused `packages/theme/themes/sahin-sevin-logo.png`; the agent skips it.
+- [x] **D132** — Phone-only Turkish Playpen Sans subset and WebP logo; build sizes and local browser requests verified, all theme tests and full gate passed. PNG retained unused per P-45 for D132c. Visual check passed (Claude, 2026-12-15): phone demo at 320/390 px without horizontal overflow, only the WebP logo and `playpen-sans-tr.woff2` requested, ç ğ ı İ ö ş ü Ç Ğ Ö Ş Ü ₺ drawn in Playpen Sans at 400 and 700.
+- [x] **M6** — Shared packages and scripts modernised: all 25 initial high-confidence findings resolved, 27 low-confidence findings retained; workspace tests, typecheck, phone build and full gate passed. Scenes approved by Claude (2026-12-15): the only scene changes are `rgba(r,g,b,a)` → `rgb(r g b / a)` and a template string for the credit font size, the same computed values.
+- [x] **D132c** — (Claude) Unused `packages/theme/themes/sahin-sevin-logo.png` deleted after its SHA-256 matched P-44/P-45 (811a237b…6692); recoverable from git history.
 - [–] **M7** — Modern Go constructs in `internal/board` (P-37 decided: `go fix` one analyzer per call). **Dropped by the user's decision of 2026-12-14 (ADR 0019: files open in Pardus programs, TahtaPilot draws no board screen, classroom tools leave the product); do not implement.**
 - [x] **M8** — Server modernisation: 18 high-confidence Go findings resolved, three audit changes applied; all-lines scan, server tests, Linux vet and full gate passed.
-- [?] **M9** — Modern Go constructs in `cmd/` and the other `internal/` packages. Claude bekleniyor: P-46.
+- [ ] **M9** — Modern Go constructs in `cmd/` and the other `internal/` packages. P-46 decided (option 1): the whole-repository acceptance reads `var/M9-all.json` (zero high outside `internal/board/`, board count exactly 34); never touch `internal/board/`.
 - [C] **5.2** — (Claude) Rust board workspace: Cargo workspace for the board binaries, shared protocol and signing crates proven against the Go test vectors and `contracts/fixtures`, gate and CI steps (ADR 0019, Faz 5). Faz 5 cards 5.3+ follow from 5.1's measurements.
 - [–] **2.4w** — (Claude) Polish of the content scene until the Kalem audit passes (open: originality / signature motion, painted page mat). **Dropped by the user's decision of 2026-12-14 (ADR 0019: files open in Pardus programs, TahtaPilot draws no board screen, classroom tools leave the product); do not implement.**
 - [C] **1.35w** — (Claude) Polish of the lab page until the Kalem audit passes.
@@ -284,6 +284,12 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-12-15 — Audit 2026-12-15-02 (Claude)
+- Range `audit/2026-12-15-01..bc51302`: D132, M6, M8 and P-46; CI green on every push (D132 49536028999, M6 49541227153, M8 49570865017, P-46 49620552508). Reviewed: D132 matches the card; M6 and M8 are behaviour-preserving rewrites (`errors.AsType`, `ecdsa.ParseUncompressedPublicKey` still rejects off-curve and compressed keys, `wg.Go`, `SplitSeq`, `min`, `rgb()` syntax). No findings.
+- D132 visual check done (320/390 px, Turkish glyphs); M6 scenes approved by reading.
+- `[C] D132c`: PNG SHA-256 811a237b…6692 matched P-44/P-45, `git rm`; full gate `artifacts/D132c-gate.log`.
+- P-46 decided (option 1): M9 open again with an acceptance that reads `var/M9-all.json`.
 
 ### 2026-12-15 — P-46 / M9
 - Baseline fast gate and M8 CI 49570865017 (10 min 51 sec) passed.
