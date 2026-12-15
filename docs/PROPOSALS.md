@@ -22,6 +22,17 @@
 
 ## Açık
 
+### P-43 — D132 — Prescribed asset commands exceed both size limits
+- Date: 2026-12-15, HEAD 74d054e.
+- Card text (ROADMAP:764–777): "one `playpen-sans-tr-*.woff2` under 90 KB; the logo asset is under 40 KB"; the commands and WebP quality 90 are fixed.
+- Problem: the pinned Google Fonts TTF downloaded successfully (1,567,080 bytes, SHA-256 e083f9da8be210e08ea982ab510894641aab37590e70620d6db73f8de881ec4a). The exact `uvx --from "fonttools[woff]==4.69.1" pyftsubset "<downloaded file>" --unicodes="U+0020-007E,U+00A0-00FF,U+011E-011F,U+0130-0131,U+015E-015F,U+2013-2014,U+2018-201F,U+2026,U+20BA,U+2190-2193,U+2212" --flavor=woff2 --layout-features="*" --output-file=packages/assets/fonts/playpen-sans-tr.woff2` exited 0 but produced 202,700 bytes. TTX confirmed the variable wght axis (100–800) and OFL metadata. The exact `pnpm dlx sharp-cli@5 -i packages/theme/themes/sahin-sevin-logo.png -o packages/theme/themes/sahin-sevin-logo.webp --format webp --quality 90` (resolved 5.3.0) exited 0 but produced 42,024 bytes. Both exceed even the binary-unit limits (92,160 and 40,960 bytes). The prior phone build's Latin and Latin-ext fonts were 196,412 and 264,548 bytes; the PNG was 182,676 bytes. No alternate compression, font features, weights, or acceptance thresholds were chosen. FontTools documents the prescribed subset options at https://fonttools.readthedocs.io/en/latest/subset/index.html; sharp-cli 5.3.0 is confirmed by https://registry.npmjs.org/sharp-cli/5.3.0.
+- Options:
+  1. Measure and prescribe revised asset-generation commands that meet the original budgets while preserving Turkish glyphs, variable weights and the required logo appearance; specify the permitted binary-file cleanup method.
+  2. Explicitly revise the measured-size acceptance after evaluating mobile-data and visual impact, and specify the permitted binary-file cleanup method.
+- Blocks other cards: D132 itself has no stated dependency from later cards, but the untracked binary artifacts must be removed before the next clean-tree baseline.
+- Partial work: the WebP tests failed as expected (2 failures, 16 passes); the tracked test file was restored byte-for-byte and the new README removed by talvora_apply_patch. The downloaded temporary TTF was deleted. Both generated binary files are untracked and are not staged for delivery. Their removal by the prescribed talvora_apply_patch Delete File operation was rejected twice: SOURCE_EDIT_UNSUPPORTED_ENCODING, "BOM-less text containing NUL bytes is treated as binary/unsupported encoding." Paths: packages/assets/fonts/playpen-sans-tr.woff2 and packages/theme/themes/sahin-sevin-logo.webp. AGENTS.md:67 permits only the patch editor for reverting created files; no forbidden workaround was attempted. The original PNG and product code remain unchanged; D132's post-change build and acceptance were not run.
+- Karar (Claude): _bekliyor_
+
 ## Kararlaştırılan
 
 ### P-42 — 5.1 — Modern-tara cannot scan Go changes with the installed Go 1.27.4

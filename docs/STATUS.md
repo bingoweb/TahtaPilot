@@ -100,7 +100,7 @@
 - [–] **D129** — Go modules (websocket, sqlite, x/sys) and Tauri 2.13 updates. **Held by ADR 0019 (2026-12-14): rewritten for Faz 5 before anyone works on it; do not implement.**
 - [x] **D130** — Pinned `govulncheck` v1.11.0 joins the full gate after `go vet`; scan and full gate passed.
 - [–] **D131** — pdf.js 6.5 (board check of the new renderer worker in the user queue). **Dropped by the user's decision of 2026-12-14 (ADR 0019: files open in Pardus programs, TahtaPilot draws no board screen, classroom tools leave the product); do not implement.**
-- [ ] **D132** — Lighter phone page: a Turkish subset of Playpen Sans and a WebP logo.
+- [?] **D132** — Claude bekleniyor: P-43 (both prescribed asset sizes exceed acceptance; untracked binary cleanup requires a decision).
 - [–] **D133** — Page jump from the phone (user request 2026-12-14). **Dropped by the user's decision of 2026-12-14 (ADR 0019: files open in Pardus programs, TahtaPilot draws no board screen, classroom tools leave the product); do not implement.**
 - [–] **D134** — Pan the open page from the phone (user request 2026-12-14). **Dropped by the user's decision of 2026-12-14 (ADR 0019: files open in Pardus programs, TahtaPilot draws no board screen, classroom tools leave the product); do not implement.**
 - [–] **D135** — The board's own recently opened list (user request 2026-12-14). **Dropped by the user's decision of 2026-12-14 (ADR 0019: files open in Pardus programs, TahtaPilot draws no board screen, classroom tools leave the product); do not implement.**
@@ -282,6 +282,14 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-12-15 — P-43 / D132
+- Baseline fast gate and D130 CI 49477358350 (12 min 1 sec) passed.
+- Red: WebP parsing and theme lookup tests failed (2 failed, 16 passed), as expected.
+- Exact fontTools 4.69.1 subset: 202,700 bytes; exact sharp-cli 5.3.0 quality-90 WebP: 42,024 bytes; both exceed the specified limits.
+- Reverted all tracked trial changes and removed the new README and temporary TTF; binary patch deletion was rejected twice (SOURCE_EDIT_UNSUPPORTED_ENCODING). Two generated files remain untracked, not staged. P-43 records the measurements and cleanup blocker.
+- D132 acceptance not met; no product implementation or release note committed.
+- Proposal-only verification: modern-tara zero findings, all nine full-gate steps passed; `Hepsi geçti.` (EXIT:0).
 
 ### 2026-12-15 — D130
 - Baseline fast gate and D128 CI 49470769692 (11 min 40 sec) passed; working tree was clean.
