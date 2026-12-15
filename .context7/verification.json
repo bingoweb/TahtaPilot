@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-12-15T04:55:51Z",
-  "scope": "D128: specified web dependency updates",
+  "verifiedAtUtc": "2026-12-15T06:05:00Z",
+  "scope": "D130: pinned govulncheck tool and gate step",
   "libraries": [],
-  "noLookup": "D128: the card explicitly requires no Context7 lookup; only the specified patch and minor dependency releases are installed, with no API changes.",
+  "noLookup": "D130: the card explicitly requires no Context7 lookup and specifies the exact tool version and command line.",
   "vendorSources": []
 }

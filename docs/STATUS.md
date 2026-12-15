@@ -98,7 +98,7 @@
 - [x] **D127** — Common HTTP security headers and fixed HTML-only CSP implemented; eight route cases and panic recovery test, modern scan and full gate passed. **[~] Live browser CSP verification pending Claude.**
 - [x] **D128** — Specified web dependencies updated; frozen install, lockfile version checks, phone build and full gate passed. **[~] Phone demo and board shot pending Claude.**
 - [–] **D129** — Go modules (websocket, sqlite, x/sys) and Tauri 2.13 updates. **Held by ADR 0019 (2026-12-14): rewritten for Faz 5 before anyone works on it; do not implement.**
-- [ ] **D130** — `govulncheck` joins the gate after `go vet`.
+- [x] **D130** — Pinned `govulncheck` v1.11.0 joins the full gate after `go vet`; scan and full gate passed.
 - [–] **D131** — pdf.js 6.5 (board check of the new renderer worker in the user queue). **Dropped by the user's decision of 2026-12-14 (ADR 0019: files open in Pardus programs, TahtaPilot draws no board screen, classroom tools leave the product); do not implement.**
 - [ ] **D132** — Lighter phone page: a Turkish subset of Playpen Sans and a WebP logo.
 - [–] **D133** — Page jump from the phone (user request 2026-12-14). **Dropped by the user's decision of 2026-12-14 (ADR 0019: files open in Pardus programs, TahtaPilot draws no board screen, classroom tools leave the product); do not implement.**
@@ -282,6 +282,14 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-12-15 — D130
+- Baseline fast gate and D128 CI 49470769692 (11 min 40 sec) passed; working tree was clean.
+- Red: `go tool govulncheck ./...` returned `go: no such tool "govulncheck"` (exit 2).
+- Pinned the exact tool with `go get -tool`, ran `go mod tidy`, and verified the module graph: x/sys 0.51.0 and other changes are the tool's requirements; direct application dependencies unchanged.
+- Added the literal full-gate step immediately after `go vet`; existing CI invokes the same gate. No exclusions or CI workflow changes.
+- Modern scan: zero findings; Go 1.27.5 full gate: `✓ govulncheck` (27.1 s), Go race, TypeScript, Vitest, Clippy, all nine steps passed; `Hepsi geçti.` (EXIT:0).
+- Self-review: no product UI, usability or Turkish strings changed; security gate passes without waivers. No Context7 lookup per card.
 
 ### 2026-12-15 — D128
 - Baseline fast gate and D127 CI 49464808513 (11 min 27 sec) passed; cached Go 1.27.5 first in PATH per P-42.

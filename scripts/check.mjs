@@ -32,6 +32,7 @@ const steps = [
   { name: 'modern-tara (değişen satırlar)', cmd: modernTara ?? 'modern-tara', args: ['scan', '--repo', root, '--gate', '--json', modernReport], skip: inCi, skipNote: 'CI eylemi denetledi, atlandı', noShell: true, summaryOnly: true },
   { name: 'gofmt', cmd: 'gofmt', args: ['-l', 'cmd', 'internal'], emptyStdout: true },
   { name: 'go vet', cmd: 'go', args: ['vet', './...'] },
+  { name: 'govulncheck', cmd: 'go', args: ['tool', 'govulncheck', './...'], skip: fast },
   { name: fast ? 'go test' : 'go test -race', cmd: 'go', args: fast ? ['test', './...'] : ['test', '-race', '-count=1', './...'] },
   { name: 'contracts (JSON Schema)', cmd: 'node', args: ['scripts/validate-contracts.mjs'] },
   { name: 'tsc (all packages)', cmd: 'pnpm', args: ['-r', '--if-present', 'typecheck'] },

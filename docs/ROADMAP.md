@@ -739,7 +739,7 @@ These rules apply to every card and are not repeated in the cards; if a card's o
 - **Context7:** gerekmiyor (patch and minor releases; no API change; if the Tauri build reports a changed API, stop with a proposal quoting the error).
 - **Acceptance:** `go list -m github.com/coder/websocket modernc.org/sqlite` prints the new versions; `cargo tree -i tauri --manifest-path apps/sahne/src-tauri/Cargo.toml` shows 2.13.x; Go race tests including `internal/server/store` migrations, cargo clippy (full gate), full gate `node scripts/check.mjs` → `Hepsi geçti.`; push to both remotes; the CI of this push ends `EXIT:0`. `[~]` Claude: lab `info`, `shot` and the content scenario on the classroom board after the release.
 
-### Audit 2026-12-14-02 — D130: known vulnerabilities in reachable Go code stop the gate
+### Audit 2026-12-14-02 — D130: known vulnerabilities in reachable Go code stop the gate [x]
 - **Why (deep audit):** nothing in the gate or CI checks Go code against the Go vulnerability database; Dependabot alerts on modules but not on the standard library of the Go version in use, which is how Go 1.27.5's `net/http` fixes reached us only through this audit. `govulncheck` reports only vulnerabilities whose code is actually called.
 - **Read:** `scripts/check.mjs` (steps list), `.github/workflows/ci.yml` (`gate` job, the `Full gate` step), AGENTS.md row "Long commands".
 - **Files (only these):** `go.mod`, `go.sum`, `scripts/check.mjs`, `docs/STATUS.md`, `docs/ROADMAP.md` (tick only).
