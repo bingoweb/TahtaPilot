@@ -22,9 +22,10 @@ use crate::service::Input;
 use crate::status::VERSION;
 use crate::transport::{LongPoll, retry_delay};
 
-const FULL_MAX: usize = 4 << 20;
-const FRAME_MAX: usize = 200 << 10;
-pub const CHUNK_MAX_CHARS: usize = 48 << 10;
+use tp_protocol::agent::{
+    LabKind, MAX_CHUNK_CHARS as CHUNK_MAX_CHARS, MAX_FRAME_BYTES as FRAME_MAX,
+    MAX_SHOT_BYTES as FULL_MAX,
+};
 const RESULT_MAX: usize = 64 << 10;
 /// `logs` and `journal` answers are cut from the oldest line to this size.
 const LINES_MAX: usize = 48 << 10;
@@ -91,7 +92,7 @@ impl Answer {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Ask {
     pub id: String,
-    pub kind: &'static str,
+    pub kind: LabKind,
 }
 
 /// The agent's answer to an [`Ask`]: screenshot chunks, then a result.
@@ -129,7 +130,7 @@ pub struct Wiring {
 struct Job {
     /// The lab command this job answers.
     command: String,
-    kind: &'static str,
+    kind: LabKind,
     seq: u32,
     last: bool,
     bytes: Vec<u8>,
@@ -298,8 +299,8 @@ impl Lab {
                 Err(mpsc::error::TrySendError::Closed(())) => Answer::fail(id, "unsupported"),
             },
             "live" => self.live(id, &cmd.args),
-            "shot" => self.agent_job(id, "shot", "full").await,
-            "probe" => self.agent_job(id, "probe", "full").await,
+            "shot" => self.agent_job(id, LabKind::Shot, "full").await,
+            "probe" => self.agent_job(id, LabKind::Probe, "full").await,
             "press" | "reload" => Answer::fail(id, "unsupported"),
             _ => Answer::fail(id, "unknown_kind"),
         }
@@ -344,14 +345,14 @@ impl Lab {
         };
         let lab = self.clone();
         tokio::spawn(async move {
-            let _ = lab.agent_job(&id, "frame", "live").await;
+            let _ = lab.agent_job(&id, LabKind::Frame, "live").await;
             lab.shared().live.busy = false;
         });
     }
 
     /// Asks the agent and waits up to 20 s; screenshots are then uploaded.
     /// Losing the agent fails the job at once with `shell_offline`.
-    async fn agent_job(&self, id: &str, kind: &'static str, part: &str) -> Answer {
+    async fn agent_job(&self, id: &str, kind: LabKind, part: &str) -> Answer {
         let mut agent = self.w.agent.clone();
         if agent.borrow_and_update().is_none() {
             return Answer::fail(id, "shell_offline");
@@ -359,7 +360,7 @@ impl Lab {
         let (done, wait) = oneshot::channel();
         let key = {
             let mut shared = self.shared();
-            let key = if kind == "frame" {
+            let key = if kind == LabKind::Frame {
                 shared.frames += 1;
                 format!("{id}.{}", shared.frames)
             } else {
@@ -390,7 +391,7 @@ impl Lab {
             }
         };
         let job = self.shared().jobs.remove(&key);
-        if !answer.ok || kind == "probe" {
+        if !answer.ok || kind == LabKind::Probe {
             return answer;
         }
         let bytes = job.map_or_else(Vec::new, |j| j.bytes);
@@ -429,7 +430,7 @@ impl Lab {
                 let Some(job) = open_job(&mut shared.jobs, &id) else {
                     return;
                 };
-                let limit = if job.kind == "frame" {
+                let limit = if job.kind == LabKind::Frame {
                     FRAME_MAX
                 } else {
                     FULL_MAX
@@ -460,7 +461,7 @@ impl Lab {
                 let answer = if !ok {
                     let code = error.filter(|c| valid_code(c));
                     Answer::fail(command, code.as_deref().unwrap_or("capture_failed"))
-                } else if job.kind != "probe" && (!job.last || job.bytes.is_empty()) {
+                } else if job.kind != LabKind::Probe && (!job.last || job.bytes.is_empty()) {
                     Answer::fail(command, "bad_shot")
                 } else {
                     Answer::ok(command, data.unwrap_or_else(|| Value::Object(Map::new())))

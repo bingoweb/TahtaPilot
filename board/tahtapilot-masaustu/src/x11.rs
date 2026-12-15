@@ -1,0 +1,310 @@
+//! The teacher's X11 desktop (Step 5.1: X11, Cinnamon/Muffin, EWMH, XTEST;
+//! no `xdotool`, no `wmctrl`): windows through EWMH client messages, keys
+//! through XTEST, the screen through `GetImage`. Window titles are never
+//! read.
+
+use std::collections::HashMap;
+use std::sync::Mutex;
+
+use x11rb::connection::Connection;
+use x11rb::protocol::Event;
+use x11rb::protocol::xproto::{
+    Atom, AtomEnum, ChangeWindowAttributesAux, ClientMessageEvent, ConnectionExt as _, EventMask,
+    ImageFormat, KEY_PRESS_EVENT, KEY_RELEASE_EVENT, Keycode, VisualClass, Window,
+};
+use x11rb::protocol::xtest::ConnectionExt as _;
+use x11rb::rust_connection::RustConnection;
+
+use crate::capture::{self, Jpeg, Purpose};
+use crate::desk::{Client, Desk, Screen};
+
+x11rb::atom_manager! {
+    pub Atoms: AtomsCookie {
+        _NET_ACTIVE_WINDOW,
+        _NET_CLIENT_LIST,
+        _NET_CLOSE_WINDOW,
+        _NET_SHOWING_DESKTOP,
+        _NET_WM_STATE,
+        _NET_WM_STATE_FULLSCREEN,
+        _NET_WM_STATE_HIDDEN,
+        _NET_WM_STATE_SKIP_TASKBAR,
+        _NET_WM_WINDOW_TYPE,
+        _NET_WM_WINDOW_TYPE_NORMAL,
+        _NET_WM_WINDOW_TYPE_DIALOG,
+        WM_CHANGE_STATE,
+    }
+}
+
+/// `_NET_WM_STATE` toggles a hint.
+const STATE_TOGGLE: u32 = 2;
+/// Requests from a pager (the user), per EWMH.
+const SOURCE_PAGER: u32 = 2;
+/// ICCCM `IconicState`.
+const ICONIC: u32 = 3;
+
+fn err(e: impl std::fmt::Display) -> String {
+    e.to_string()
+}
+
+pub struct X11 {
+    conn: RustConnection,
+    root: Window,
+    atoms: Atoms,
+    keys: Mutex<HashMap<u32, Keycode>>,
+}
+
+impl X11 {
+    /// Connects to `$DISPLAY`.
+    ///
+    /// # Errors
+    /// No X server, or it refused the connection.
+    pub fn connect() -> Result<Self, String> {
+        let (conn, screen) = x11rb::connect(None).map_err(err)?;
+        let root = conn.setup().roots[screen].root;
+        let atoms = Atoms::new(&conn).map_err(err)?.reply().map_err(err)?;
+        Ok(Self {
+            conn,
+            root,
+            atoms,
+            keys: Mutex::default(),
+        })
+    }
+
+    fn atoms_of(&self, window: Window, property: Atom) -> Vec<u32> {
+        self.conn
+            .get_property(false, window, property, AtomEnum::ANY, 0, 64)
+            .ok()
+            .and_then(|c| c.reply().ok())
+            .and_then(|r| r.value32().map(Iterator::collect))
+            .unwrap_or_default()
+    }
+
+    fn client(&self, id: Window) -> Client {
+        let a = &self.atoms;
+        let class = self
+            .conn
+            .get_property(false, id, AtomEnum::WM_CLASS, AtomEnum::STRING, 0, 64)
+            .ok()
+            .and_then(|c| c.reply().ok())
+            .map_or_else(Vec::new, |r| r.value);
+        let mut parts = class
+            .split(|b| *b == 0)
+            .map(|p| String::from_utf8_lossy(p).into_owned());
+        let instance = parts.next().unwrap_or_default();
+        let class = parts.next().unwrap_or_default();
+        let types = self.atoms_of(id, a._NET_WM_WINDOW_TYPE);
+        let state = self.atoms_of(id, a._NET_WM_STATE);
+        let normal = types.is_empty()
+            || types.contains(&a._NET_WM_WINDOW_TYPE_NORMAL)
+            || types.contains(&a._NET_WM_WINDOW_TYPE_DIALOG);
+        Client {
+            id,
+            instance,
+            class,
+            listed: normal && !state.contains(&a._NET_WM_STATE_SKIP_TASKBAR),
+            minimized: state.contains(&a._NET_WM_STATE_HIDDEN),
+            fullscreen: state.contains(&a._NET_WM_STATE_FULLSCREEN),
+        }
+    }
+
+    fn message(&self, window: Window, kind: Atom, data: [u32; 5]) -> Result<(), String> {
+        let event = ClientMessageEvent::new(32, window, kind, data);
+        self.conn
+            .send_event(
+                false,
+                self.root,
+                EventMask::SUBSTRUCTURE_REDIRECT | EventMask::SUBSTRUCTURE_NOTIFY,
+                event,
+            )
+            .map_err(err)?;
+        self.conn.flush().map_err(err)
+    }
+
+    fn keycode(&self, keysym: u32) -> Result<Keycode, String> {
+        let mut keys = self.keys.lock().expect("key map lock");
+        if keys.is_empty() || !keys.contains_key(&keysym) {
+            *keys = self.keyboard().map_err(err)?;
+        }
+        keys.get(&keysym)
+            .copied()
+            .ok_or_else(|| format!("no key for keysym {keysym:#x}"))
+    }
+
+    /// Every keysym reachable without a modifier, by its keycode.
+    fn keyboard(&self) -> Result<HashMap<u32, Keycode>, x11rb::errors::ReplyError> {
+        let setup = self.conn.setup();
+        let (min, max) = (setup.min_keycode, setup.max_keycode);
+        let reply = self
+            .conn
+            .get_keyboard_mapping(min, max - min + 1)?
+            .reply()?;
+        let per = usize::from(reply.keysyms_per_keycode).max(1);
+        let mut map = HashMap::new();
+        for (i, syms) in reply.keysyms.chunks(per).enumerate() {
+            let Ok(offset) = u8::try_from(i) else { break };
+            if let Some(sym) = syms.first().filter(|s| **s != 0) {
+                map.entry(*sym).or_insert(min + offset);
+            }
+        }
+        Ok(map)
+    }
+
+    /// Calls `changed` whenever the active window, the client list or a
+    /// client's state changes; returns when the X server goes away.
+    ///
+    /// # Errors
+    /// The connection failed.
+    pub fn watch(&self, changed: &dyn Fn()) -> Result<(), String> {
+        let a = &self.atoms;
+        let mask = ChangeWindowAttributesAux::new().event_mask(EventMask::PROPERTY_CHANGE);
+        self.conn
+            .change_window_attributes(self.root, &mask)
+            .map_err(err)?;
+        let mut watched = Vec::new();
+        let follow = |watched: &mut Vec<Window>| {
+            for id in self.atoms_of(self.root, a._NET_CLIENT_LIST) {
+                if !watched.contains(&id) {
+                    let _ = self.conn.change_window_attributes(id, &mask);
+                    watched.push(id);
+                }
+            }
+            let _ = self.conn.flush();
+        };
+        follow(&mut watched);
+        loop {
+            let event = self.conn.wait_for_event().map_err(err)?;
+            if let Event::PropertyNotify(e) = event {
+                if e.atom == a._NET_CLIENT_LIST {
+                    watched.clear();
+                    follow(&mut watched);
+                }
+                if [a._NET_ACTIVE_WINDOW, a._NET_CLIENT_LIST, a._NET_WM_STATE].contains(&e.atom) {
+                    changed();
+                }
+            }
+        }
+    }
+}
+
+impl Screen for X11 {
+    fn desk(&self) -> Result<Desk, String> {
+        let a = &self.atoms;
+        let reply = self
+            .conn
+            .get_property(
+                false,
+                self.root,
+                a._NET_CLIENT_LIST,
+                AtomEnum::WINDOW,
+                0,
+                1024,
+            )
+            .map_err(err)?
+            .reply()
+            .map_err(err)?;
+        let ids: Vec<u32> = reply.value32().map_or_else(Vec::new, Iterator::collect);
+        let active = self
+            .atoms_of(self.root, a._NET_ACTIVE_WINDOW)
+            .first()
+            .copied()
+            .filter(|id| *id != 0);
+        Ok(Desk {
+            clients: ids.into_iter().map(|id| self.client(id)).collect(),
+            active,
+        })
+    }
+
+    fn activate(&self, id: u32) -> Result<(), String> {
+        self.message(
+            id,
+            self.atoms._NET_ACTIVE_WINDOW,
+            [SOURCE_PAGER, 0, 0, 0, 0],
+        )
+    }
+
+    fn minimize(&self, id: u32) -> Result<(), String> {
+        self.message(id, self.atoms.WM_CHANGE_STATE, [ICONIC, 0, 0, 0, 0])
+    }
+
+    fn close(&self, id: u32) -> Result<(), String> {
+        self.message(id, self.atoms._NET_CLOSE_WINDOW, [0, SOURCE_PAGER, 0, 0, 0])
+    }
+
+    fn show_desktop(&self) -> Result<(), String> {
+        self.message(self.root, self.atoms._NET_SHOWING_DESKTOP, [1, 0, 0, 0, 0])
+    }
+
+    fn toggle_fullscreen(&self, id: u32) -> Result<(), String> {
+        let a = &self.atoms;
+        self.message(
+            id,
+            a._NET_WM_STATE,
+            [STATE_TOGGLE, a._NET_WM_STATE_FULLSCREEN, 0, SOURCE_PAGER, 0],
+        )
+    }
+
+    fn keys(&self, keysyms: &[u32]) -> Result<(), String> {
+        let codes = keysyms
+            .iter()
+            .map(|s| self.keycode(*s))
+            .collect::<Result<Vec<_>, _>>()?;
+        let fake = |kind: u8, code: Keycode| {
+            self.conn
+                .xtest_fake_input(kind, code, 0, x11rb::NONE, 0, 0, 0)
+                .map(drop)
+                .map_err(err)
+        };
+        for code in &codes {
+            fake(KEY_PRESS_EVENT, *code)?;
+        }
+        for code in codes.iter().rev() {
+            fake(KEY_RELEASE_EVENT, *code)?;
+        }
+        // A round trip: every key has reached the server before we answer.
+        self.conn
+            .get_input_focus()
+            .map_err(err)?
+            .reply()
+            .map(drop)
+            .map_err(err)
+    }
+
+    fn capture(&self, purpose: Purpose) -> Result<Jpeg, String> {
+        let setup = self.conn.setup();
+        let screen = setup
+            .roots
+            .iter()
+            .find(|s| s.root == self.root)
+            .ok_or("capture_failed")?;
+        let (width, height, depth) = (
+            screen.width_in_pixels,
+            screen.height_in_pixels,
+            screen.root_depth,
+        );
+        let true_color = screen.allowed_depths.iter().any(|d| {
+            d.depth == depth
+                && d.visuals.iter().any(|v| {
+                    v.visual_id == screen.root_visual && v.class == VisualClass::TRUE_COLOR
+                })
+        });
+        let packed = setup
+            .pixmap_formats
+            .iter()
+            .any(|f| f.depth == depth && f.bits_per_pixel == 32);
+        if !matches!(depth, 24 | 32) || !true_color || !packed {
+            return Err("unsupported_visual".into());
+        }
+        let reply = self
+            .conn
+            .get_image(ImageFormat::Z_PIXMAP, self.root, 0, 0, width, height, !0)
+            .map_err(|_| "capture_failed")?
+            .reply()
+            .map_err(|_| "capture_failed")?;
+        if reply.depth != depth || reply.visual != screen.root_visual {
+            return Err("unsupported_visual".into());
+        }
+        let rgb = capture::bgrx_to_rgb(&reply.data, width, height)?;
+        drop(reply);
+        Ok(capture::encode(&rgb, width, height, purpose)?)
+    }
+}

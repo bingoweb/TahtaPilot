@@ -166,9 +166,11 @@ impl Owner {
         self.set(|s| s.screen = screen)
     }
 
-    /// Forgets what only the agent knows, when it disconnects.
+    /// Forgets what only the agent knows, when it disconnects; `open` too,
+    /// since a new agent cannot tell when that program closes.
     pub fn agent_gone(&mut self) {
         let mut next = self.state.clone();
+        next.open = None;
         next.focus = None;
         next.windows.clear();
         next.media = None;
@@ -319,12 +321,19 @@ mod tests {
             .unwrap();
         owner.apply_facts(r#"{"open":null}"#).unwrap();
         assert_eq!(owner.state().open, None);
+        owner
+            .set_open(Some(OpenFile {
+                material_id: "M".repeat(22),
+                kind: ProgramKind::Pdf,
+            }))
+            .unwrap();
         owner.agent_gone();
         let s = owner.state();
         assert_eq!(
             (s.audio.as_ref(), s.screen.as_ref().map(|x| x.live)),
             (None, Some(false))
         );
+        assert_eq!(s.open, None, "a new agent cannot clear it");
         assert!(s.incoming.is_some(), "the service's parts stay");
     }
 }

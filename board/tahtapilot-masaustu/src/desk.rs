@@ -1,0 +1,207 @@
+//! What the agent sees of the desktop and what it may do to it. The X11
+//! side ([`crate::x11`]) fills these in; the state facts come from here,
+//! so tests drive them without an X server.
+
+use tp_protocol::v2::{Focus, MAX_WINDOWS, ProgramKind, Window, window_id};
+
+use crate::capture::{Jpeg, Purpose};
+use crate::kind;
+
+/// One client window as X11 reports it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Client {
+    pub id: u32,
+    pub instance: String,
+    pub class: String,
+    /// `_NET_WM_WINDOW_TYPE` is normal (or unset) and the window is not
+    /// marked `_NET_WM_STATE_SKIP_TASKBAR`.
+    pub listed: bool,
+    pub minimized: bool,
+    pub fullscreen: bool,
+}
+
+impl Client {
+    #[must_use]
+    pub fn kind(&self) -> ProgramKind {
+        kind::of_class(&self.instance, &self.class)
+    }
+}
+
+/// The desktop at one moment: clients in stacking order, the active one.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Desk {
+    pub clients: Vec<Client>,
+    pub active: Option<u32>,
+}
+
+impl Desk {
+    /// The windows of the state: listed clients only, newest last, at most
+    /// [`MAX_WINDOWS`]. Never titles.
+    #[must_use]
+    pub fn windows(&self) -> Vec<Window> {
+        let listed: Vec<&Client> = self.clients.iter().filter(|c| c.listed).collect();
+        let skip = listed.len().saturating_sub(MAX_WINDOWS);
+        listed
+            .into_iter()
+            .skip(skip)
+            .map(|c| Window {
+                id: window_id(c.id),
+                kind: c.kind(),
+                app: kind::app_name(&c.class),
+                minimized: c.minimized,
+            })
+            .collect()
+    }
+
+    /// The active window when it is a listed client.
+    #[must_use]
+    pub fn focused(&self) -> Option<&Client> {
+        let id = self.active?;
+        self.clients.iter().find(|c| c.id == id && c.listed)
+    }
+
+    #[must_use]
+    pub fn focus(&self) -> Option<Focus> {
+        self.focused().map(|c| Focus {
+            window: window_id(c.id),
+            kind: c.kind(),
+            fullscreen: c.fullscreen,
+        })
+    }
+
+    /// The window a program action goes to: the active one, unless it is no
+    /// known program (an overlay such as Pardus Kalem, measured above the
+    /// others in Step 5.1); then the newest visible known program.
+    #[must_use]
+    pub fn target(&self) -> Option<&Client> {
+        // No active window: the desktop is showing.
+        match self.focused()? {
+            c if c.kind() != ProgramKind::Other => Some(c),
+            focused => self
+                .clients
+                .iter()
+                .rev()
+                .find(|c| c.listed && !c.minimized && c.kind() != ProgramKind::Other)
+                .or(Some(focused)),
+        }
+    }
+
+    /// A listed client by id: the phone may only touch these.
+    #[must_use]
+    pub fn listed(&self, id: u32) -> Option<&Client> {
+        self.clients.iter().find(|c| c.id == id && c.listed)
+    }
+
+    #[must_use]
+    pub fn has_kind(&self, kind: ProgramKind) -> bool {
+        self.clients.iter().any(|c| c.listed && c.kind() == kind)
+    }
+}
+
+/// The desktop's controls. Every call blocks (X11 round trips), so the
+/// agent runs them off the async runtime.
+pub trait Screen: Send + Sync + 'static {
+    /// # Errors
+    /// The X server failed or went away.
+    fn desk(&self) -> Result<Desk, String>;
+    /// # Errors
+    /// As [`Screen::desk`].
+    fn activate(&self, id: u32) -> Result<(), String>;
+    /// # Errors
+    /// As [`Screen::desk`].
+    fn minimize(&self, id: u32) -> Result<(), String>;
+    /// # Errors
+    /// As [`Screen::desk`].
+    fn close(&self, id: u32) -> Result<(), String>;
+    /// # Errors
+    /// As [`Screen::desk`].
+    fn show_desktop(&self) -> Result<(), String>;
+    /// # Errors
+    /// As [`Screen::desk`].
+    fn toggle_fullscreen(&self, id: u32) -> Result<(), String>;
+    /// Presses the keysyms in order and releases them in reverse (XTEST).
+    ///
+    /// # Errors
+    /// A keysym with no key on this keyboard, or the X server failed.
+    fn keys(&self, keysyms: &[u32]) -> Result<(), String>;
+    /// The whole screen as a JPEG for `purpose`.
+    ///
+    /// # Errors
+    /// A short error code (`capture_failed`, `unsupported_visual`).
+    fn capture(&self, purpose: Purpose) -> Result<Jpeg, String>;
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn client(id: u32, class: &str, listed: bool) -> Client {
+        Client {
+            id,
+            instance: class.to_lowercase(),
+            class: class.into(),
+            listed,
+            minimized: false,
+            fullscreen: false,
+        }
+    }
+
+    #[test]
+    fn only_listed_windows_reach_the_state() {
+        let mut desk = Desk {
+            clients: vec![
+                client(1, "Nemo-desktop", false),
+                client(2, "Evince", true),
+                client(3, "Google-chrome", true),
+            ],
+            active: Some(1),
+        };
+        let windows = desk.windows();
+        assert_eq!(windows.len(), 2);
+        assert_eq!(windows[0].id, "2");
+        assert_eq!(windows[0].kind, ProgramKind::Pdf);
+        assert_eq!(desk.focus(), None, "the desktop is not a window");
+        desk.active = Some(3);
+        assert_eq!(desk.focus().unwrap().kind, ProgramKind::Browser);
+        assert!(desk.listed(1).is_none());
+        assert!(desk.has_kind(ProgramKind::Pdf));
+    }
+
+    #[test]
+    fn actions_pass_an_overlay_to_the_program_behind() {
+        let mut desk = Desk {
+            clients: vec![
+                client(1, "Evince", true),
+                client(2, "Google-chrome", true),
+                client(3, "Pardus-pen", true),
+            ],
+            active: Some(3),
+        };
+        assert_eq!(desk.target().unwrap().id, 2, "the newest known program");
+        desk.clients[1].minimized = true;
+        assert_eq!(desk.target().unwrap().id, 1);
+        desk.active = Some(1);
+        assert_eq!(desk.target().unwrap().id, 1);
+        desk.clients.clear();
+        desk.clients.push(client(3, "Pardus-pen", true));
+        desk.active = Some(3);
+        assert_eq!(
+            desk.target().unwrap().id,
+            3,
+            "nothing else: the overlay itself"
+        );
+        desk.active = None;
+        assert_eq!(desk.target(), None, "the desktop is showing");
+    }
+
+    #[test]
+    fn at_most_thirty_newest_windows() {
+        let desk = Desk {
+            clients: (1..=40).map(|i| client(i, "Evince", true)).collect(),
+            active: None,
+        };
+        let windows = desk.windows();
+        assert_eq!(windows.len(), MAX_WINDOWS);
+        assert_eq!(windows[0].id, window_id(11));
+    }
+}

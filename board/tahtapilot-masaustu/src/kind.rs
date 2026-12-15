@@ -1,0 +1,312 @@
+//! Which kind of program a window or a file belongs to, and how each kind is
+//! driven (ADR 0020 §4; programs measured on the classroom board in Step
+//! 5.1: Evince, `ONLYOFFICE`, `LibreOffice` Writer and Calc, Ristretto,
+//! Celluloid, Chrome).
+
+use tp_protocol::v2::{Action, ProgramKind};
+
+/// X11 keysyms used by the key maps.
+pub mod sym {
+    pub const PAGE_UP: u32 = 0xff55;
+    pub const PAGE_DOWN: u32 = 0xff56;
+    pub const HOME: u32 = 0xff50;
+    pub const END: u32 = 0xff57;
+    pub const LEFT: u32 = 0xff51;
+    pub const RIGHT: u32 = 0xff53;
+    pub const F5: u32 = 0xffc2;
+    pub const F11: u32 = 0xffc8;
+    pub const CONTROL: u32 = 0xffe3;
+    pub const SHIFT: u32 = 0xffe1;
+    /// Keypad plus and minus: the same on every layout (Turkish Q moves `+`).
+    pub const KP_ADD: u32 = 0xffab;
+    pub const KP_SUBTRACT: u32 = 0xffad;
+    pub const SPACE: u32 = 0x20;
+    pub const ZERO: u32 = 0x30;
+    pub const F: u32 = 0x66;
+    pub const J: u32 = 0x6a;
+}
+
+/// How an action reaches the program.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Plan {
+    /// Press these keysyms in order, release them in reverse.
+    Keys(Vec<u32>),
+    /// `_NET_CLOSE_WINDOW` on the active window.
+    CloseWindow,
+    /// Toggle `_NET_WM_STATE_FULLSCREEN` on the active window.
+    ToggleFullscreen,
+    /// Through the media player's MPRIS interface.
+    Mpris(Action),
+}
+
+/// The program kind of a window from its `WM_CLASS` (instance and class).
+#[must_use]
+pub fn of_class(instance: &str, class: &str) -> ProgramKind {
+    let names = [instance.to_ascii_lowercase(), class.to_ascii_lowercase()];
+    let any = |f: &dyn Fn(&str) -> bool| names.iter().any(|n| f(n));
+    if any(&|n| n == "evince" || n == "org.gnome.evince") {
+        ProgramKind::Pdf
+    } else if any(&|n| {
+        n == "desktopeditors" || n.starts_with("onlyoffice") || n == "libreoffice-impress"
+    }) {
+        ProgramKind::Slides
+    } else if any(&|n| n == "libreoffice-writer") {
+        ProgramKind::Document
+    } else if any(&|n| n == "libreoffice-calc") {
+        ProgramKind::Sheet
+    } else if any(&|n| n == "ristretto" || n == "eog" || n == "org.gnome.eog") {
+        ProgramKind::Image
+    } else if any(&|n| n.contains("celluloid") || n == "vlc" || n == "mpv") {
+        ProgramKind::Media
+    } else if any(&|n| {
+        n.starts_with("google-chrome") || n.starts_with("firefox") || n == "chromium"
+    }) {
+        ProgramKind::Browser
+    } else {
+        ProgramKind::Other
+    }
+}
+
+/// Every material extension (`MATERIAL_EXTENSIONS`): its MIME type, which
+/// `xdg-mime` is asked about, and its program kind.
+const MATERIALS: [(&str, &str, ProgramKind); 24] = {
+    use ProgramKind::{Document, Image, Media, Pdf, Sheet, Slides};
+    [
+        ("pdf", "application/pdf", Pdf),
+        (
+            "pptx",
+            "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+            Slides,
+        ),
+        (
+            "ppsx",
+            "application/vnd.openxmlformats-officedocument.presentationml.slideshow",
+            Slides,
+        ),
+        ("ppt", "application/vnd.ms-powerpoint", Slides),
+        (
+            "odp",
+            "application/vnd.oasis.opendocument.presentation",
+            Slides,
+        ),
+        (
+            "docx",
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            Document,
+        ),
+        ("doc", "application/msword", Document),
+        ("odt", "application/vnd.oasis.opendocument.text", Document),
+        ("rtf", "application/rtf", Document),
+        ("txt", "text/plain", Document),
+        (
+            "xlsx",
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            Sheet,
+        ),
+        ("xls", "application/vnd.ms-excel", Sheet),
+        (
+            "ods",
+            "application/vnd.oasis.opendocument.spreadsheet",
+            Sheet,
+        ),
+        ("jpg", "image/jpeg", Image),
+        ("png", "image/png", Image),
+        ("webp", "image/webp", Image),
+        ("gif", "image/gif", Image),
+        ("mp4", "video/mp4", Media),
+        ("webm", "video/webm", Media),
+        ("mov", "video/quicktime", Media),
+        ("mp3", "audio/mpeg", Media),
+        ("m4a", "audio/mp4", Media),
+        ("wav", "audio/x-wav", Media),
+        ("ogg", "audio/ogg", Media),
+    ]
+};
+
+fn material(ext: &str) -> Option<&'static (&'static str, &'static str, ProgramKind)> {
+    MATERIALS
+        .iter()
+        .find(|(e, _, _)| e.eq_ignore_ascii_case(ext))
+}
+
+/// The kind of a material file from its extension.
+#[must_use]
+pub fn of_extension(ext: &str) -> ProgramKind {
+    material(ext).map_or(ProgramKind::Other, |m| m.2)
+}
+
+/// The MIME type of a material extension.
+#[must_use]
+pub fn mime_of(ext: &str) -> Option<&'static str> {
+    material(ext).map(|m| m.1)
+}
+
+/// The kind of the program a `.desktop` id starts (`xdg-mime query default`).
+#[must_use]
+pub fn of_desktop_id(id: &str) -> Option<ProgramKind> {
+    let id = id.trim().trim_end_matches(".desktop").to_ascii_lowercase();
+    let kind = match id.as_str() {
+        "org.gnome.evince" | "evince" => ProgramKind::Pdf,
+        "onlyoffice-desktopeditors" | "libreoffice-impress" => ProgramKind::Slides,
+        "libreoffice-writer" => ProgramKind::Document,
+        "libreoffice-calc" => ProgramKind::Sheet,
+        "org.xfce.ristretto" | "ristretto" | "org.gnome.eog" | "eog" => ProgramKind::Image,
+        "io.github.celluloid_player.celluloid" | "celluloid" | "vlc" | "mpv" => ProgramKind::Media,
+        "google-chrome" | "firefox-esr" | "firefox" | "chromium" => ProgramKind::Browser,
+        _ => return None,
+    };
+    Some(kind)
+}
+
+/// How `action` is done in a program of `kind`; `None` when that program
+/// cannot do it. Every kind has next, previous, fullscreen and close.
+/// `LibreOffice` Writer and Calc get no zoom keys: there Ctrl with the keypad
+/// signs inserts a soft hyphen or inserts and deletes cells.
+#[must_use]
+pub fn plan(kind: ProgramKind, action: Action) -> Option<Plan> {
+    use Action::{
+        Close, First, Fullscreen, Last, Next, Pause, Play, Prev, SeekBack, SeekForward, Toggle,
+        ZoomFit, ZoomIn, ZoomOut,
+    };
+    use ProgramKind::{Browser, Document, Image, Media, Other, Pdf, Sheet, Slides};
+    use sym::{
+        CONTROL, END, F, F5, F11, HOME, J, KP_ADD, KP_SUBTRACT, LEFT, PAGE_DOWN, PAGE_UP, RIGHT,
+        SHIFT, ZERO,
+    };
+    let keys = |k: &[u32]| Some(Plan::Keys(k.to_vec()));
+    match (kind, action) {
+        (_, Close) => Some(Plan::CloseWindow),
+        (Media, Play | Pause | Toggle | Next | Prev) => Some(Plan::Mpris(action)),
+        (Media, SeekBack) => keys(&[LEFT]),
+        (Media, SeekForward) => keys(&[RIGHT]),
+        (Media, Fullscreen) | (Pdf, ZoomFit) => keys(&[F]),
+        (Sheet, Next) => keys(&[CONTROL, PAGE_DOWN]),
+        (Sheet, Prev) => keys(&[CONTROL, PAGE_UP]),
+        (_, Next) => keys(&[PAGE_DOWN]),
+        (_, Prev) => keys(&[PAGE_UP]),
+        (Document | Sheet, ZoomIn | ZoomOut) => None,
+        (_, ZoomIn) => keys(&[CONTROL, KP_ADD]),
+        (_, ZoomOut) => keys(&[CONTROL, KP_SUBTRACT]),
+        (Pdf | Document | Sheet, First) => keys(&[CONTROL, HOME]),
+        (Pdf | Document | Sheet, Last) => keys(&[CONTROL, END]),
+        (Slides | Image | Browser, First) => keys(&[HOME]),
+        (Slides | Image | Browser, Last) => keys(&[END]),
+        (Browser, ZoomFit) => keys(&[CONTROL, ZERO]),
+        (Slides, Fullscreen) => keys(&[F5]),
+        (Pdf | Image | Browser, Fullscreen) => keys(&[F11]),
+        (Document | Sheet, Fullscreen) => keys(&[CONTROL, SHIFT, J]),
+        (Other, Fullscreen) => Some(Plan::ToggleFullscreen),
+        (_, Play | Pause | Toggle | SeekBack | SeekForward | First | Last | ZoomFit) => None,
+    }
+}
+
+/// A `WM_CLASS` name as the state's `app` (`[A-Za-z0-9._-]{1,64}`).
+#[must_use]
+pub fn app_name(class: &str) -> String {
+    let name: String = class
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-'))
+        .take(64)
+        .collect();
+    if name.is_empty() {
+        "unknown".into()
+    } else {
+        name
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn measured_programs_have_their_kinds() {
+        assert_eq!(of_class("evince", "Evince"), ProgramKind::Pdf);
+        assert_eq!(
+            of_class("DesktopEditors", "DesktopEditors"),
+            ProgramKind::Slides
+        );
+        assert_eq!(
+            of_class("libreoffice", "libreoffice-writer"),
+            ProgramKind::Document
+        );
+        assert_eq!(
+            of_class("libreoffice", "libreoffice-calc"),
+            ProgramKind::Sheet
+        );
+        assert_eq!(of_class("ristretto", "Ristretto"), ProgramKind::Image);
+        assert_eq!(
+            of_class("io.github.celluloid_player.Celluloid", "Celluloid"),
+            ProgramKind::Media
+        );
+        assert_eq!(
+            of_class("google-chrome", "Google-chrome"),
+            ProgramKind::Browser
+        );
+        assert_eq!(of_class("nemo-desktop", "Nemo-desktop"), ProgramKind::Other);
+        assert_eq!(
+            of_desktop_id("org.gnome.Evince.desktop\n"),
+            Some(ProgramKind::Pdf)
+        );
+        assert_eq!(
+            of_desktop_id("onlyoffice-desktopeditors.desktop"),
+            Some(ProgramKind::Slides)
+        );
+        assert_eq!(of_desktop_id("gimp.desktop"), None);
+        assert_eq!(of_extension("PPTX"), ProgramKind::Slides);
+        for ext in tp_protocol::v2::MATERIAL_EXTENSIONS {
+            assert!(mime_of(ext).is_some(), "{ext}");
+            assert_ne!(of_extension(ext), ProgramKind::Other, "{ext}");
+        }
+    }
+
+    #[test]
+    fn every_kind_has_the_common_actions() {
+        use ProgramKind::{Browser, Document, Image, Media, Other, Pdf, Sheet, Slides};
+        for kind in [Pdf, Slides, Document, Sheet, Image, Media, Browser, Other] {
+            assert_eq!(plan(kind, Action::Close), Some(Plan::CloseWindow));
+            assert!(plan(kind, Action::Next).is_some(), "{kind:?}");
+            assert!(plan(kind, Action::Prev).is_some(), "{kind:?}");
+            assert!(plan(kind, Action::Fullscreen).is_some(), "{kind:?}");
+        }
+        assert_eq!(
+            plan(Sheet, Action::Next),
+            Some(Plan::Keys(vec![sym::CONTROL, sym::PAGE_DOWN]))
+        );
+        assert_eq!(
+            plan(Slides, Action::Fullscreen),
+            Some(Plan::Keys(vec![sym::F5]))
+        );
+        assert_eq!(
+            plan(Media, Action::Toggle),
+            Some(Plan::Mpris(Action::Toggle))
+        );
+        assert_eq!(plan(Other, Action::Play), None);
+        assert_eq!(
+            plan(Document, Action::ZoomOut),
+            None,
+            "Ctrl+- would edit the text"
+        );
+        assert_eq!(
+            plan(Sheet, Action::ZoomIn),
+            None,
+            "Ctrl++ would insert cells"
+        );
+        assert_eq!(
+            plan(Pdf, Action::ZoomIn),
+            Some(Plan::Keys(vec![sym::CONTROL, sym::KP_ADD]))
+        );
+    }
+
+    #[test]
+    fn app_names_fit_the_state() {
+        assert_eq!(app_name("Google-chrome"), "Google-chrome");
+        assert_eq!(
+            app_name("io.github.celluloid_player.Celluloid"),
+            "io.github.celluloid_player.Celluloid"
+        );
+        assert_eq!(app_name("Ödev üç"), "dev");
+        assert_eq!(app_name(""), "unknown");
+        assert_eq!(app_name(&"a".repeat(80)).len(), 64);
+    }
+}

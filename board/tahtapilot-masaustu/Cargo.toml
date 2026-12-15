@@ -6,5 +6,19 @@ rust-version.workspace = true
 publish.workspace = true
 license.workspace = true
 
+[dependencies]
+tp-protocol.workspace = true
+base64.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+jpeg-encoder = { version = "0.7.1", default-features = false, features = ["std"] }
+tokio = { version = "1.54.2", features = ["rt", "macros", "time", "net", "fs", "io-util", "process", "sync"] }
+tracing = "0.1.45"
+tracing-subscriber = { version = "0.3.24", default-features = false, features = ["fmt", "std"] }
+x11rb = { version = "0.14.0", default-features = false, features = ["xtest"] }
+
+[dev-dependencies]
+tempfile = "3.27.0"
+
 [lints]
 workspace = true

@@ -4,6 +4,7 @@ use std::sync::Mutex;
 use ed25519_dalek::SigningKey;
 
 use super::*;
+use tp_protocol::agent::LabKind;
 use tp_protocol::v2::Controller;
 
 use crate::config::parse_server_urls;
@@ -619,10 +620,16 @@ async fn lab_work_and_board_requests_reach_their_owners() {
     r.service
         .handle(Input::Lab(Ask {
             id: "L".repeat(22),
-            kind: "shot",
+            kind: LabKind::Shot,
         }))
         .await;
-    assert_matches!(agent.recv().await, Some(ToAgent::Lab { kind: "shot", .. }));
+    assert_matches!(
+        agent.recv().await,
+        Some(ToAgent::Lab {
+            kind: LabKind::Shot,
+            ..
+        })
+    );
     r.service
         .agent_message(FromAgent::LabResult {
             id: "L".repeat(22),

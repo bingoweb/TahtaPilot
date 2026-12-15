@@ -4,6 +4,7 @@
 //! `internal/protocol` and is held to the same conformance suite
 //! (`contracts/fixtures`). Never loosen a check to make a fixture pass.
 
+pub mod agent;
 mod board;
 mod enrollment;
 mod envelope;

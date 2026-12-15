@@ -33,12 +33,7 @@ impl Rig {
         }
     }
 
-    fn job(
-        &self,
-        id: &str,
-        kind: &'static str,
-        part: &'static str,
-    ) -> tokio::task::JoinHandle<Answer> {
+    fn job(&self, id: &str, kind: LabKind, part: &'static str) -> tokio::task::JoinHandle<Answer> {
         let (lab, id) = (self.lab.clone(), id.to_owned());
         tokio::spawn(async move { lab.agent_job(&id, kind, part).await })
     }
@@ -222,14 +217,14 @@ async fn a_screenshot_is_assembled_and_uploaded() {
     let shot = id("shot");
     let task = tokio::spawn({
         let shot = shot.clone();
-        async move { lab.agent_job(&shot, "shot", "full").await }
+        async move { lab.agent_job(&shot, LabKind::Shot, "full").await }
     });
     let ask = r.ask().await;
     assert_eq!(
         ask,
         Ask {
             id: shot.clone(),
-            kind: "shot"
+            kind: LabKind::Shot
         }
     );
     let jpeg = [0xFF, 0xD8, 0xFF, 0xE0, 1, 2, 3, 4];
@@ -265,7 +260,7 @@ async fn broken_or_missing_replies_fail_the_job() {
     r.agent.send_replace(Some("0.300".into()));
     // Out of order chunk.
     let lab = r.lab.clone();
-    let task = tokio::spawn(async move { lab.agent_job(&id("a"), "shot", "full").await });
+    let task = tokio::spawn(async move { lab.agent_job(&id("a"), LabKind::Shot, "full").await });
     r.ask().await;
     r.lab.reply(Reply::Chunk {
         id: id("a"),
@@ -276,7 +271,7 @@ async fn broken_or_missing_replies_fail_the_job() {
     assert_eq!(task.await.unwrap().error, "bad_shot");
     // Success without bytes.
     let lab = r.lab.clone();
-    let task = tokio::spawn(async move { lab.agent_job(&id("b"), "shot", "full").await });
+    let task = tokio::spawn(async move { lab.agent_job(&id("b"), LabKind::Shot, "full").await });
     r.ask().await;
     r.lab.reply(Reply::Done {
         id: id("b"),
@@ -287,7 +282,7 @@ async fn broken_or_missing_replies_fail_the_job() {
     assert_eq!(task.await.unwrap().error, "bad_shot");
     // An odd error code becomes capture_failed.
     let lab = r.lab.clone();
-    let task = tokio::spawn(async move { lab.agent_job(&id("c"), "probe", "full").await });
+    let task = tokio::spawn(async move { lab.agent_job(&id("c"), LabKind::Probe, "full").await });
     r.ask().await;
     r.lab.reply(Reply::Done {
         id: id("c"),
@@ -298,7 +293,7 @@ async fn broken_or_missing_replies_fail_the_job() {
     assert_eq!(task.await.unwrap().error, "capture_failed");
     // No answer at all.
     let lab = r.lab.clone();
-    let task = tokio::spawn(async move { lab.agent_job(&id("d"), "probe", "full").await });
+    let task = tokio::spawn(async move { lab.agent_job(&id("d"), LabKind::Probe, "full").await });
     r.ask().await;
     assert_eq!(task.await.unwrap().error, "shell_timeout");
     assert!(r.lab.shared().jobs.is_empty(), "jobs are cleaned up");
@@ -364,7 +359,7 @@ async fn live_frames_go_up_under_their_command() {
     r.lab.tick();
     r.lab.tick();
     let first = r.ask().await;
-    assert_eq!(first.kind, "frame");
+    assert_eq!(first.kind, LabKind::Frame);
     assert_eq!(first.id, format!("{live}.1"), "a frame has its own key");
     assert!(r.asks.try_recv().is_err(), "never two frames at once");
     r.picture(&first.id, b"frame-one");
@@ -384,7 +379,7 @@ async fn live_frames_go_up_under_their_command() {
         assert_eq!(up.body, b"frame-one");
     }
     // A late answer to an old frame never fills the next one.
-    let task = r.job(&live, "frame", "live");
+    let task = r.job(&live, LabKind::Frame, "live");
     let second = r.ask().await;
     assert_eq!(second.id, format!("{live}.2"));
     r.picture(&first.id, b"late");
@@ -405,7 +400,7 @@ async fn live_frames_go_up_under_their_command() {
 async fn losing_the_agent_fails_the_job_at_once() {
     let mut r = rig("http://127.0.0.1:9");
     r.agent.send_replace(Some("0.300".into()));
-    let task = r.job(&id("gone"), "shot", "full");
+    let task = r.job(&id("gone"), LabKind::Shot, "full");
     r.ask().await;
     r.agent.send_replace(None);
     let answer = tokio::time::timeout(Duration::from_secs(2), task)

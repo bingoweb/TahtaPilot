@@ -9,123 +9,15 @@
 
 use std::time::Duration;
 
-use serde::{Deserialize, Serialize};
-use serde_json::Value;
 use tokio::io::{
     AsyncBufRead, AsyncBufReadExt as _, AsyncRead, AsyncReadExt as _, AsyncWrite,
     AsyncWriteExt as _, BufReader,
 };
 use tokio::sync::mpsc;
-use tp_protocol::v2::ProgramKind;
+pub use tp_protocol::agent::{FromAgent, MAX_AGENT_LINE, MAX_SERVICE_LINE, ToAgent};
 
-/// One agent line: a base64 JPEG of at most 200 KiB is ≈ 274 KiB.
-pub const MAX_AGENT_LINE: usize = 320 * 1024;
-/// One service line.
-pub const MAX_SERVICE_LINE: usize = 64 * 1024;
 /// A write the agent does not take in this time closes the connection.
 pub const WRITE_TIMEOUT: Duration = Duration::from_secs(2);
-
-/// Agent → service.
-#[derive(Debug, Deserialize)]
-#[serde(tag = "t", deny_unknown_fields)]
-pub enum FromAgent {
-    #[serde(rename = "hello")]
-    Hello { version: String },
-    /// Parts of the state the agent sees; see `state::Facts`.
-    #[serde(rename = "facts")]
-    /// (A `Value`: serde cannot buffer a `RawValue` in a tagged enum.)
-    Facts { facts: Value },
-    /// The result of a `do`; `kind` names the program a `file.open` used.
-    #[serde(rename = "done")]
-    Done {
-        id: String,
-        ok: bool,
-        #[serde(default)]
-        error: Option<String>,
-        #[serde(default)]
-        kind: Option<ProgramKind>,
-    },
-    /// One screen frame, standard base64 JPEG.
-    #[serde(rename = "frame")]
-    Frame { jpeg: String },
-    /// The pairing notification's "Reddet" button.
-    #[serde(rename = "pair-reject")]
-    PairReject {
-        #[serde(rename = "pairingId")]
-        pairing_id: String,
-    },
-    /// "Telefonla bağlan": the agent wants an invite to show as a QR.
-    #[serde(rename = "invite-request")]
-    InviteRequest {},
-    /// "Telefonları unut": revoke every paired phone.
-    #[serde(rename = "forget-request")]
-    ForgetRequest {},
-    /// "Denetimi bitir": end the phone's lease.
-    #[serde(rename = "release-request")]
-    ReleaseRequest {},
-    /// One screenshot chunk for a lab `lab` job: consecutive `seq` from 0,
-    /// standard base64 of at most 48 KiB characters.
-    #[serde(rename = "lab-shot")]
-    LabShot {
-        id: String,
-        seq: u32,
-        last: bool,
-        b64: String,
-    },
-    /// The end of a lab job; `error` matches `^[a-z_]{1,32}$`.
-    #[serde(rename = "lab-result")]
-    LabResult {
-        id: String,
-        ok: bool,
-        #[serde(default)]
-        error: Option<String>,
-        #[serde(default)]
-        data: Option<Value>,
-    },
-}
-
-/// Service → agent.
-#[derive(Debug, Clone, PartialEq, Serialize)]
-#[serde(tag = "t")]
-pub enum ToAgent {
-    #[serde(rename = "welcome")]
-    Welcome {
-        version: String,
-        #[serde(rename = "boardName")]
-        board_name: String,
-        enrolled: bool,
-    },
-    /// Carry out an intent; `path` is the vault file for `file.open`.
-    #[serde(rename = "do")]
-    Do {
-        id: String,
-        #[serde(rename = "type")]
-        intent_type: String,
-        args: Value,
-        #[serde(skip_serializing_if = "Option::is_none")]
-        path: Option<String>,
-    },
-    #[serde(rename = "invite")]
-    Invite {
-        url: String,
-        #[serde(rename = "expiresAt")]
-        expires_at: i64,
-    },
-    #[serde(rename = "invite-error")]
-    InviteError {},
-    /// No phone watches (409) or the frame budget is spent (429): stop live
-    /// frames; one frame after an action is still welcome.
-    #[serde(rename = "live-stop")]
-    LiveStop {},
-    #[serde(rename = "forget-done")]
-    ForgetDone {},
-    #[serde(rename = "forget-error")]
-    ForgetError {},
-    /// A lab job: `shot` (full screen), `frame` (≤ 200 KiB live frame) or
-    /// `probe` (desktop facts).
-    #[serde(rename = "lab")]
-    Lab { id: String, kind: &'static str },
-}
 
 /// What a connection reports to the service loop.
 #[derive(Debug)]
@@ -332,6 +224,8 @@ mod tests {
     use tokio::io::duplex;
 
     use super::*;
+    use tp_protocol::agent::LabKind;
+    use tp_protocol::v2::ProgramKind;
 
     fn connect() -> (tokio::io::DuplexStream, mpsc::Receiver<Event>) {
         let (agent, service) = duplex(1 << 20);
@@ -454,7 +348,7 @@ mod tests {
         assert_eq!(
             serde_json::to_string(&ToAgent::Lab {
                 id: "i".into(),
-                kind: "shot"
+                kind: LabKind::Shot
             })
             .unwrap(),
             r#"{"t":"lab","id":"i","kind":"shot"}"#

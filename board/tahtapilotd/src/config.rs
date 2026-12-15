@@ -56,7 +56,7 @@ impl Config {
             ),
         );
         let default_socket = if cfg!(target_os = "linux") {
-            "/run/tahtapilot/sahne.sock".to_owned()
+            tp_protocol::agent::SOCKET_PATH.to_owned()
         } else {
             PathBuf::from("var")
                 .join("sahne.sock")

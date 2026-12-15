@@ -1,0 +1,314 @@
+//! The session's own programs (Step 5.1: `gio`, `xdg-mime`, `pactl`,
+//! `cinnamon-screensaver-command` present): opening files and links in
+//! their default programs, launching installed programs, the volume, the
+//! screen lock. Every program runs from a fixed argument list, never a
+//! shell.
+
+use std::path::{Path, PathBuf};
+use std::process::Stdio;
+use std::time::Duration;
+
+use tokio::process::Command;
+use tp_protocol::v2::Audio;
+
+/// A helper that does not answer in this time is killed.
+const TIMEOUT: Duration = Duration::from_secs(10);
+const MAX_OUTPUT: usize = 8 * 1024;
+
+/// What the agent asks of the session; tests replace it.
+pub trait Programs: Send + Sync + 'static {
+    /// Opens a file or an http(s) URL in its default program.
+    fn open(&self, target: &str) -> impl Future<Output = Result<(), String>> + Send;
+    /// The `.desktop` id that opens `mime`.
+    fn default_for(&self, mime: &str) -> impl Future<Output = Option<String>> + Send;
+    /// Starts an installed program by its `.desktop` file.
+    fn launch(&self, desktop: &Path) -> impl Future<Output = Result<(), String>> + Send;
+    /// Where `<id>.desktop` is installed, if it is.
+    fn find_app(&self, id: &str) -> impl Future<Output = Option<PathBuf>> + Send;
+    fn audio(&self) -> impl Future<Output = Option<Audio>> + Send;
+    fn set_volume(&self, percent: u8) -> impl Future<Output = Result<(), String>> + Send;
+    fn set_muted(&self, muted: bool) -> impl Future<Output = Result<(), String>> + Send;
+    fn lock(&self) -> impl Future<Output = Result<(), String>> + Send;
+}
+
+/// The real session.
+pub struct Session {
+    /// Where `.desktop` files are looked for, in order.
+    pub app_dirs: Vec<PathBuf>,
+}
+
+impl Session {
+    /// `$XDG_DATA_HOME` (or `~/.local/share`) first, then `$XDG_DATA_DIRS`
+    /// (or `/usr/local/share:/usr/share`), each with `applications`.
+    #[must_use]
+    pub fn from_env(get: impl Fn(&str) -> Option<String>) -> Self {
+        let mut dirs = Vec::new();
+        let home = get("XDG_DATA_HOME")
+            .filter(|d| d.starts_with('/'))
+            .or_else(|| get("HOME").map(|h| format!("{h}/.local/share")));
+        dirs.extend(home);
+        let data = get("XDG_DATA_DIRS")
+            .filter(|d| !d.is_empty())
+            .unwrap_or_else(|| "/usr/local/share:/usr/share".into());
+        dirs.extend(
+            data.split(':')
+                .filter(|d| d.starts_with('/'))
+                .map(str::to_owned),
+        );
+        Self {
+            app_dirs: dirs
+                .into_iter()
+                .map(|d| Path::new(&d).join("applications"))
+                .collect(),
+        }
+    }
+}
+
+/// Runs a program that starts another one (`gio open`, `gio launch`) and
+/// waits for its exit only: the started program would inherit a stdout pipe
+/// and keep it open, so nothing is read from it.
+async fn start(program: &str, args: &[&str]) -> Result<(), String> {
+    let mut child = Command::new(program)
+        .args(args)
+        .env("LC_ALL", "C")
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .kill_on_drop(true)
+        .spawn()
+        .map_err(|e| format!("{program}: {e}"))?;
+    let status = tokio::time::timeout(TIMEOUT, child.wait())
+        .await
+        .map_err(|_| format!("{program}: timed out"))?
+        .map_err(|e| format!("{program}: {e}"))?;
+    if status.success() {
+        Ok(())
+    } else {
+        Err(format!("{program}: {status}"))
+    }
+}
+
+/// Runs a program and returns its output when it succeeds in time.
+async fn run(program: &str, args: &[&str]) -> Result<String, String> {
+    let child = Command::new(program)
+        .args(args)
+        .env("LC_ALL", "C")
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .kill_on_drop(true)
+        .spawn()
+        .map_err(|e| format!("{program}: {e}"))?;
+    let out = tokio::time::timeout(TIMEOUT, child.wait_with_output())
+        .await
+        .map_err(|_| format!("{program}: timed out"))?
+        .map_err(|e| format!("{program}: {e}"))?;
+    if !out.status.success() {
+        return Err(format!("{program}: {}", out.status));
+    }
+    let mut text = String::from_utf8_lossy(&out.stdout).into_owned();
+    text.truncate(text.floor_char_boundary(MAX_OUTPUT));
+    Ok(text)
+}
+
+impl Programs for Session {
+    async fn open(&self, target: &str) -> Result<(), String> {
+        start("gio", &["open", target]).await
+    }
+
+    async fn default_for(&self, mime: &str) -> Option<String> {
+        let id = run("xdg-mime", &["query", "default", mime]).await.ok()?;
+        let id = id.trim();
+        (!id.is_empty()).then(|| id.to_owned())
+    }
+
+    async fn launch(&self, desktop: &Path) -> Result<(), String> {
+        let path = desktop.to_str().ok_or("path not UTF-8")?;
+        start("gio", &["launch", path]).await
+    }
+
+    async fn find_app(&self, id: &str) -> Option<PathBuf> {
+        let name = format!("{id}.desktop");
+        for dir in &self.app_dirs {
+            let path = dir.join(&name);
+            if tokio::fs::metadata(&path).await.is_ok_and(|m| m.is_file()) {
+                return Some(path);
+            }
+        }
+        None
+    }
+
+    async fn audio(&self) -> Option<Audio> {
+        let volume = run("pactl", &["get-sink-volume", "@DEFAULT_SINK@"])
+            .await
+            .ok()?;
+        let muted = run("pactl", &["get-sink-mute", "@DEFAULT_SINK@"])
+            .await
+            .ok()?;
+        Some(Audio {
+            volume: parse_volume(&volume)?,
+            muted: parse_muted(&muted)?,
+        })
+    }
+
+    async fn set_volume(&self, percent: u8) -> Result<(), String> {
+        let value = format!("{percent}%");
+        run("pactl", &["set-sink-volume", "@DEFAULT_SINK@", &value])
+            .await
+            .map(drop)
+    }
+
+    async fn set_muted(&self, muted: bool) -> Result<(), String> {
+        let value = if muted { "1" } else { "0" };
+        run("pactl", &["set-sink-mute", "@DEFAULT_SINK@", value])
+            .await
+            .map(drop)
+    }
+
+    async fn lock(&self) -> Result<(), String> {
+        start("cinnamon-screensaver-command", &["--lock"])
+            .await
+            .map(drop)
+    }
+}
+
+/// The first channel's percentage of `pactl get-sink-volume`:
+/// `Volume: front-left: 65536 / 100% / 0,00 dB, …`; at most 150.
+#[must_use]
+pub fn parse_volume(text: &str) -> Option<u8> {
+    let line = text
+        .lines()
+        .find(|l| l.trim_start().starts_with("Volume:"))?;
+    let percent = line.split('/').nth(1)?.trim().strip_suffix('%')?;
+    percent
+        .trim()
+        .parse::<u16>()
+        .ok()
+        .map(|v| u8::try_from(v.min(150)).unwrap_or(150))
+}
+
+/// `Mute: yes` or `Mute: no`.
+#[must_use]
+pub fn parse_muted(text: &str) -> Option<bool> {
+    match text.trim().strip_prefix("Mute:")?.trim() {
+        "yes" => Some(true),
+        "no" => Some(false),
+        _ => None,
+    }
+}
+
+/// Watches `pactl subscribe` and calls `changed` on every sink or server
+/// event; returns when `pactl` ends.
+pub async fn watch_audio(changed: impl Fn()) {
+    use tokio::io::AsyncBufReadExt as _;
+    let child = Command::new("pactl")
+        .arg("subscribe")
+        .env("LC_ALL", "C")
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .kill_on_drop(true)
+        .spawn();
+    let Ok(mut child) = child else {
+        tracing::warn!("pactl subscribe could not start");
+        return;
+    };
+    let Some(out) = child.stdout.take() else {
+        return;
+    };
+    let mut lines = tokio::io::BufReader::new(out).lines();
+    while let Ok(Some(line)) = lines.next_line().await {
+        if line.contains(" on sink ") || line.contains(" on server") {
+            changed();
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn pactl_answers_parse() {
+        let v = "Volume: front-left: 65536 / 100% / 0,00 dB,   front-right: 65536 / 100% / 0,00 dB\n        balance 0,00\n";
+        assert_eq!(parse_volume(v), Some(100));
+        assert_eq!(
+            parse_volume("Volume: mono: 98304 / 150% / 10,57 dB"),
+            Some(150)
+        );
+        assert_eq!(
+            parse_volume("Volume: mono: 99000 / 151% / 10,57 dB"),
+            Some(150)
+        );
+        assert_eq!(parse_volume("nothing"), None);
+        assert_eq!(parse_muted("Mute: yes\n"), Some(true));
+        assert_eq!(parse_muted("Mute: no"), Some(false));
+        assert_eq!(parse_muted("Mute: maybe"), None);
+    }
+
+    #[test]
+    fn app_dirs_follow_xdg() {
+        let session = Session::from_env(|k| match k {
+            "HOME" => Some("/home/ogretmen".into()),
+            "XDG_DATA_DIRS" => Some("/usr/share:relative:/opt/share".into()),
+            _ => None,
+        });
+        let dirs: Vec<String> = session
+            .app_dirs
+            .iter()
+            .map(|d| d.to_string_lossy().replace(std::path::MAIN_SEPARATOR, "/"))
+            .collect();
+        assert_eq!(
+            dirs,
+            [
+                "/home/ogretmen/.local/share/applications",
+                "/usr/share/applications",
+                "/opt/share/applications"
+            ]
+        );
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn a_started_program_does_not_hold_the_caller() {
+        let begun = std::time::Instant::now();
+        start("sh", &["-c", "sleep 30 &"]).await.unwrap();
+        assert!(begun.elapsed() < Duration::from_secs(5));
+        assert!(start("sh", &["-c", "exit 3"]).await.is_err());
+        assert_eq!(run("sh", &["-c", "echo hi"]).await.unwrap(), "hi\n");
+        assert!(start("no-such-program-tp", &[]).await.is_err());
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn apps_are_found_in_order() {
+        let home = tempfile::tempdir().unwrap();
+        let share = tempfile::tempdir().unwrap();
+        let home_apps = home.path().join(".local/share/applications");
+        let share_apps = share.path().join("applications");
+        std::fs::create_dir_all(&home_apps).unwrap();
+        std::fs::create_dir_all(&share_apps).unwrap();
+        std::fs::write(share_apps.join("vlc.desktop"), "x").unwrap();
+        std::fs::write(share_apps.join("nemo.desktop"), "x").unwrap();
+        std::fs::write(home_apps.join("nemo.desktop"), "x").unwrap();
+        let (h, s) = (
+            home.path().to_string_lossy().into_owned(),
+            share.path().to_string_lossy().into_owned(),
+        );
+        let session = Session::from_env(|k| match k {
+            "HOME" => Some(h.clone()),
+            "XDG_DATA_DIRS" => Some(s.clone()),
+            _ => None,
+        });
+        assert_eq!(
+            session.find_app("nemo").await,
+            Some(home_apps.join("nemo.desktop"))
+        );
+        assert_eq!(
+            session.find_app("vlc").await,
+            Some(share_apps.join("vlc.desktop"))
+        );
+        assert_eq!(session.find_app("gimp").await, None);
+        assert_eq!(session.app_dirs.len(), 2);
+    }
+}
