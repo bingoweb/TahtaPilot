@@ -26,6 +26,17 @@ Kullanıcı belli aralıklarla projeyi **dış denetçiye** (Claude) kontrol ett
 3. `node scripts/audit.mjs` → otomatik ön rapor (`var/audit/`).
 4. Kapı yeniden çalıştırılmaz (kullanıcı kuralı 2026-11-27: aynı iş iki kez yapılmaz): ajanın her kart için Günlük'e yazdığı kapı sonucu ve her commit'in GitHub CI'ı okunur (`gh run list --repo bingoweb/TahtaPilot --limit 10`, kırmızıda `gh run view <id> --log-failed`). Kapı yalnız bir sürümün kanıtı olarak yeniden çalışır. Denetçi komutları **kullanıcı oturumunda** çalıştırır (AGENTS.md §6.17); SYSTEM ile çalıştırılan `pnpm`/`git` sonuçları yanıltıcıdır.
 
+## 1b. Kart yazmadan önce yetki kontrolü (Claude, 2026-12-15, P-44/P-45 dersi)
+
+Claude yeni bir kartı veya bir öneri kararını yazmadan önce kartın her adımını uygulayıcı ajanın gerçekten kullanabileceği araçlarla eşler. Eşlenemeyen adım ajan kartına girmez; Claude'un `[C]` kartına ya da kullanıcı kuyruğuna gider.
+
+- [ ] Her adım AGENTS.md "ChatGPT via Talvora — mandatory mechanics" tablosundaki bir satıra karşılık geliyor mu (araç adı ve argüman biçimi aynen)? Tabloda olmayan araç veya argüman yazılmaz.
+- [ ] `explicitAdmin` yalnız senkron `pull` içindir: ajan kartında başka hiçbir git komutu (`rm`, `mv`, `checkout`, `restore`, `reset`, `clean`, `stash`) istenmez. Talvora'nın kaynak düzenleme ilkesi çalışma ağacını değiştiren git komutlarını `explicitAdmin` olmadan reddeder (`SOURCE_EDIT_POLICY_VIOLATION`).
+- [ ] İkili dosya (font, resim, arşiv, `.woff2`, `.webp`, `.png`): ajan yalnız onu **yazan bir komutla** üretebilir (`talvora_user_run` ile çalışan araç, çıktı yolu kartta); `talvora_apply_patch` ikili dosya oluşturamaz, değiştiremez, silemez. İkili dosya **silme** ajan kartına yazılmaz: Claude `[C]` kartıyla yapar.
+- [ ] YAML/kilit dosyaları (`pnpm-lock.yaml`) elle yamalanmaz; yalnız `pnpm install --lockfile-only` gibi aracın kendisiyle değişir (P-45: çok belgeli YAML yaması reddedildi).
+- [ ] Kartın ölçülebilir kabul değerleri (boyut, süre, sayı) Claude tarafından aynı komutlarla ölçüldü mü (P-43)? Ölçülmemiş sınır yazılmaz.
+- [ ] Kartın her dosyası koruma altındaki bir dosyaysa (§6.15) kart bunu açıkça izinliyor mu?
+
 ## 2. Kural denetimi kontrol listesi
 
 Her commit için:

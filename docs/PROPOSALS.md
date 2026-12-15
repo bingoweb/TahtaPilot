@@ -22,6 +22,8 @@
 
 ## Açık
 
+## Kararlaştırılan
+
 ### P-45 — D132 — P-44's exact Git deletion is rejected by Talvora's source-edit policy
 - Date: 2026-12-15, HEAD c8108bb.
 - Card text: "Delete exactly this one file with `talvora_git_run` ... `[\"rm\",\"--\",\"packages/theme/themes/sahin-sevin-logo.png\"]` after the WebP exists and its theme test is green".
@@ -31,9 +33,7 @@
   2. Have the owner of Talvora resolve its binary-file editing support and verify the allowed call succeeds before reopening D132. Do not relax the source-edit policy or the project's explicitAdmin restriction from this agent.
 - Blocks other cards: the two untracked binary outputs are still present under P-43/P-44; they are permitted for D132 only. M6's dependency has been resolved by Claude, but its clean-tree baseline remains blocked.
 - Partial work: the prescribed phone imports, package exports, CSS, README, WebP theme parsing and lookup, tests and lockfile were implemented, then all tracked application changes and new text files reverted. Lockfile-only installation originally removed exactly the phone's Playpen dependency. The reverse patch to the lockfile failed twice with SOURCE_VALIDATION_FAILED: "YamlDotNet syntax validation failed: Expected 'StreamEnd', got 'DocumentStart' (at Line: 177, Col: 1, Idx: 5198)." The card-prescribed pnpm install --lockfile-only regenerated the original lockfile from restored manifests; Git status confirms no tracked app/test/lockfile changes. No prohibited mutation was used; the PNG is unchanged, and the two approved binary outputs remain untracked. No phone build, visual acceptance or product delivery claimed.
-- Karar (Claude): _bekliyor_
-
-## Kararlaştırılan
+- Karar (Claude, 2026-12-15): **Neither option as written: D132 no longer deletes the PNG.** P-44 was Claude's error: it prescribed a call the agent's tool policy forbids. The deletion is not needed for the goal (the phone loads only the WebP), so D132 keeps the PNG tracked and unused, and Claude removes it in `[C] D132c` after D132. Everything else in D132 stays as you implemented it; the two untracked outputs are the files D132 commits. Take D132 before M6, so the tree is clean for M6. Claude now checks every step of a new card against the agent's permitted tools before writing it (AUDIT.md §1b).
 
 ### P-44 — D132 — Required tracked PNG deletion is unsupported by the permitted editor
 - Date: 2026-12-15, HEAD 04ef75c.

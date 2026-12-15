@@ -100,7 +100,6 @@
 - [–] **D129** — Go modules (websocket, sqlite, x/sys) and Tauri 2.13 updates. **Held by ADR 0019 (2026-12-14): rewritten for Faz 5 before anyone works on it; do not implement.**
 - [x] **D130** — Pinned `govulncheck` v1.11.0 joins the full gate after `go vet`; scan and full gate passed.
 - [–] **D131** — pdf.js 6.5 (board check of the new renderer worker in the user queue). **Dropped by the user's decision of 2026-12-14 (ADR 0019: files open in Pardus programs, TahtaPilot draws no board screen, classroom tools leave the product); do not implement.**
-- [?] **D132** — Claude bekleniyor: P-45 (exact P-44 Git deletion refused by Talvora's source-edit policy; assign asset replacement outside the agent or fix the permitted binary editor).
 - [–] **D133** — Page jump from the phone (user request 2026-12-14). **Dropped by the user's decision of 2026-12-14 (ADR 0019: files open in Pardus programs, TahtaPilot draws no board screen, classroom tools leave the product); do not implement.**
 - [–] **D134** — Pan the open page from the phone (user request 2026-12-14). **Dropped by the user's decision of 2026-12-14 (ADR 0019: files open in Pardus programs, TahtaPilot draws no board screen, classroom tools leave the product); do not implement.**
 - [–] **D135** — The board's own recently opened list (user request 2026-12-14). **Dropped by the user's decision of 2026-12-14 (ADR 0019: files open in Pardus programs, TahtaPilot draws no board screen, classroom tools leave the product); do not implement.**
@@ -108,7 +107,9 @@
 - [–] **4.4** — (Claude) One-page teacher guide with screenshots (`docs/OGRETMEN-REHBERI.md`), after D123 and N1v. **Held by ADR 0019 (2026-12-14): rewritten for Faz 5 before anyone works on it; do not implement.**
 - [–] **M4** — Modern constructs in `apps/kumanda/src` (P-36: vendor prefixes and falsy `||` fallbacks stay; modern-tara 0.7.1 rates them `low`, no waivers). **Held by ADR 0019 (2026-12-14): rewritten for Faz 5 before anyone works on it; do not implement.**
 - [–] **M5** — Modern constructs in `apps/sahne/src`. **Dropped by the user's decision of 2026-12-14 (ADR 0019: files open in Pardus programs, TahtaPilot draws no board screen, classroom tools leave the product); do not implement.**
+- [ ] **D132** — Lighter phone page: a Turkish subset of Playpen Sans and a WebP logo. **P-45 decided (2026-12-15): the PNG is not deleted (Claude removes it in D132c); take this card before M6.**
 - [ ] **M6** — Modern constructs in `packages/`, `scripts/` and `packaging/`. **No longer waits for M5 (dropped); M4's rules apply from its text (revised 2026-12-15).**
+- [C] **D132c** — (Claude) After D132: delete the unused `packages/theme/themes/sahin-sevin-logo.png`; the agent skips it.
 - [–] **M7** — Modern Go constructs in `internal/board` (P-37 decided: `go fix` one analyzer per call). **Dropped by the user's decision of 2026-12-14 (ADR 0019: files open in Pardus programs, TahtaPilot draws no board screen, classroom tools leave the product); do not implement.**
 - [ ] **M8** — Modern Go constructs in `internal/server`. **No longer waits for M7 (dropped); M7's rules apply from its text (revised 2026-12-15).**
 - [ ] **M9** — Modern Go constructs in `cmd/` and the other `internal/` packages.
@@ -283,6 +284,11 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-12-15 — P-45 decided (Claude)
+- P-44 prescribed `talvora_git_run rm` without `explicitAdmin`; Talvora's source-edit policy refuses it and AGENTS.md reserves `explicitAdmin` for the sync pull. Claude's card error, not the agent's.
+- D132 no longer deletes the PNG; Claude removes it in `[C] D132c`. D132 moved before M6 so the untracked outputs are committed before M6 needs a clean tree.
+- New Claude pre-check before any card (AUDIT.md §1b): every step mapped to a permitted tool row, no binary deletion or `explicitAdmin` in agent cards.
 
 ### 2026-12-15 — P-45 / D132
 - Baseline fast gate and CI 49500064618 (4 min 53 sec) passed; preceding P-44 CI 49497333746 (5 min 31 sec) passed.
