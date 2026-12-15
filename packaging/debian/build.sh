@@ -37,10 +37,16 @@ export GOPATH=/cache/gopath
 export PATH="$CARGO_HOME/bin:$PNPM_HOME/bin:$PNPM_HOME:$PATH"
 mkdir -p "$tp_output" /cache
 
+# The downloaded .deb files stay in the build cache, so a release does not
+# fetch the same ~300 MB of libraries from Debian every time.
+rm -f /etc/apt/apt.conf.d/docker-clean
+mkdir -p /cache/apt/archives/partial
+tp_apt_cache=(-o Dir::Cache::Archives=/cache/apt/archives -o APT::Keep-Downloaded-Packages=true)
 apt-get update
-apt-get install --yes --no-install-recommends \
+apt-get "${tp_apt_cache[@]}" install --yes --no-install-recommends \
   ca-certificates curl xz-utils openssl git file build-essential pkg-config \
   libwebkit2gtk-4.1-dev libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev
+apt-get "${tp_apt_cache[@]}" autoclean
 
 tp_go_version=$(awk '$1 == "go" { print $2; exit }' "$tp_source/go.mod")
 tp_go_sha256=174b28eaedab04ef98bf14ee72d24122d14f66fcde618c76028b61d9f88fff91 # SHA-256 of the go.dev/dl linux-amd64 archive; update together with go.mod
@@ -71,7 +77,8 @@ tar -C "$tp_source" --exclude=.git --exclude=node_modules --exclude=target \
 install -m 644 "$tp_source/apps/sahne/.env.production" "$tp_work/apps/sahne/.env.production"
 chmod 755 "$tp_work/packaging/debian/postinst"
 cd "$tp_work"
-pnpm install --frozen-lockfile
+pnpm install --frozen-lockfile --store-dir /cache/pnpm-store
+pnpm store prune --store-dir /cache/pnpm-store
 
 tp_stage=apps/sahne/src-tauri/field-resources/package
 mkdir -p "$tp_stage/selftest"
