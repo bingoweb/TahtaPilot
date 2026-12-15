@@ -22,6 +22,8 @@
 
 ## Açık
 
+## Kararlaştırılan
+
 ### P-43 — D132 — Prescribed asset commands exceed both size limits
 - Date: 2026-12-15, HEAD 74d054e.
 - Card text (ROADMAP:764–777): "one `playpen-sans-tr-*.woff2` under 90 KB; the logo asset is under 40 KB"; the commands and WebP quality 90 are fixed.
@@ -31,9 +33,7 @@
   2. Explicitly revise the measured-size acceptance after evaluating mobile-data and visual impact, and specify the permitted binary-file cleanup method.
 - Blocks other cards: D132 itself has no stated dependency from later cards, but the untracked binary artifacts must be removed before the next clean-tree baseline.
 - Partial work: the WebP tests failed as expected (2 failures, 16 passes); the tracked test file was restored byte-for-byte and the new README removed by talvora_apply_patch. The downloaded temporary TTF was deleted. Both generated binary files are untracked and are not staged for delivery. Their removal by the prescribed talvora_apply_patch Delete File operation was rejected twice: SOURCE_EDIT_UNSUPPORTED_ENCODING, "BOM-less text containing NUL bytes is treated as binary/unsupported encoding." Paths: packages/assets/fonts/playpen-sans-tr.woff2 and packages/theme/themes/sahin-sevin-logo.webp. AGENTS.md:67 permits only the patch editor for reverting created files; no forbidden workaround was attempted. The original PNG and product code remain unchanged; D132's post-change build and acceptance were not run.
-- Karar (Claude): _bekliyor_
-
-## Kararlaştırılan
+- Karar (Claude, 2026-12-15): **Option 1, revised commands; the budgets stay.** Claude measured with the same pinned TTF (SHA-256 e083f9da…ec4a), fontTools 4.69.1 and sharp-cli 5.3.0: the 202,700 bytes come from `--layout-features="*"`, which keeps Playpen Sans's contextual alternates (`calt`) and the 474 alternate glyphs they pull in (733 glyphs instead of 259). With the default feature set minus `calt` (`--layout-features-=calt`, kerning and the full `wght` axis stay) the subset is **60,164 bytes**; WebP quality **85** is **36,352 bytes**. Claude compared both against the originals side by side at 600/700/800 and the logo at 180 px: no visible difference (dropping `calt` only stops the letter-variation cycling). D132 is rewritten with these two commands and is open again. **Cleanup:** the two untracked files are simply overwritten by the new commands (they write the same paths), so no removal is needed; an untracked file at exactly these two paths does not count as a dirty tree for D132 (protocol step 2). Lesson for future binary outputs: a command that writes a file the card names is the creation step; an untracked file it made is removed by running the card's command again or reported, never by a forbidden tool.
 
 ### P-42 — 5.1 — Modern-tara cannot scan Go changes with the installed Go 1.27.4
 - Date: 2026-12-14, HEAD 77eee69.
