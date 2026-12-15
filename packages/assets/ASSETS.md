@@ -99,4 +99,4 @@ Görmek için: `packages/assets/gallery.html`. Kurallar: `docs/VISUAL.md`.
 | `brand/pwa/icon-192.png`, `icon-512.png`, `icon-maskable-512.png` | Kumanda PWA manifest |
 | `brand/developer-mark.gif` | Geliştirici imzası: kullanıcının kendi hareketli GIF'i (">_Taylan Soylu", 640 × 360, 30 kare, 3 sn, sonsuz döngü), **olduğu gibi**, kırpılmadan ve değiştirilmeden kullanılır (kullanıcı kararı, 2026-10-29). Yalnız Adım 1.15 `Credit` bileşeninde. |
 
-Okul logosu buraya değil, tema paketine aittir: `packages/theme/themes/sahin-sevin-logo.png` (401 × 367, kullanıcının verdiği okul logosu; dış beyaz zemin yumuşak kenarla saydamlaştırıldı, iç beyaz daire korunur, 2026-10-29; AGENTS.md §6.4).
+Okul logosu buraya değil, tema paketine aittir: `packages/theme/themes/sahin-sevin-logo.webp` (401 × 367, kullanıcının verdiği okul logosu; dış beyaz zemin yumuşak kenarla saydamlaştırıldı, iç beyaz daire korunur, 2026-10-29; AGENTS.md §6.4).

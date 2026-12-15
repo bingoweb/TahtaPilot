@@ -107,7 +107,7 @@
 - [–] **4.4** — (Claude) One-page teacher guide with screenshots (`docs/OGRETMEN-REHBERI.md`), after D123 and N1v. **Held by ADR 0019 (2026-12-14): rewritten for Faz 5 before anyone works on it; do not implement.**
 - [–] **M4** — Modern constructs in `apps/kumanda/src` (P-36: vendor prefixes and falsy `||` fallbacks stay; modern-tara 0.7.1 rates them `low`, no waivers). **Held by ADR 0019 (2026-12-14): rewritten for Faz 5 before anyone works on it; do not implement.**
 - [–] **M5** — Modern constructs in `apps/sahne/src`. **Dropped by the user's decision of 2026-12-14 (ADR 0019: files open in Pardus programs, TahtaPilot draws no board screen, classroom tools leave the product); do not implement.**
-- [ ] **D132** — Lighter phone page: a Turkish subset of Playpen Sans and a WebP logo. **P-45 decided (2026-12-15): the PNG is not deleted (Claude removes it in D132c); take this card before M6.**
+- [x] **D132** — Phone-only Turkish Playpen Sans subset and WebP logo; build sizes and local browser requests verified, all theme tests and full gate passed. PNG retained unused per P-45 for D132c. **[~] Visual check pending (Claude): phone demo at 320/390 px and Turkish glyphs.**
 - [ ] **M6** — Modern constructs in `packages/`, `scripts/` and `packaging/`. **No longer waits for M5 (dropped); M4's rules apply from its text (revised 2026-12-15).**
 - [C] **D132c** — (Claude) After D132: delete the unused `packages/theme/themes/sahin-sevin-logo.png`; the agent skips it.
 - [–] **M7** — Modern Go constructs in `internal/board` (P-37 decided: `go fix` one analyzer per call). **Dropped by the user's decision of 2026-12-14 (ADR 0019: files open in Pardus programs, TahtaPilot draws no board screen, classroom tools leave the product); do not implement.**
@@ -284,6 +284,14 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-12-15 — D132
+- Baseline fast gate and CI 49515057760 (5 min 34 sec) passed; preceding P-45 CI 49502420798 (5 min 12 sec) passed.
+- Red: 2 WebP tests failed, 16 passed; green: 18/18 passed, including the resolved WebP URL and rejection of paths. Reused the approved P-43 binaries; pinned-source and generation command documented.
+- Phone build: one 60,164-byte Playpen Sans subset, no Latin/Latin-ext Playpen files, 36,352-byte WebP. Only the phone Playpen dependency removed from the lockfile; board fonts and Atkinson unchanged.
+- Local production build, isolated headless Chrome at 390 px: WebP school-mark DOM and one WebP logo request, zero PNG logo requests. Original PNG SHA-256 unchanged; unused built PNG permitted until D132c.
+- First full gate hit a transient Vitest ENOTEMPTY startup error removing node_modules/.vitest-cache; identical retry passed. Modern-tara zero findings, full gate 9/9, `Hepsi geçti.` (EXIT:0).
+- Self-review: card's font family, CSS weight range and visual assets preserved; only selected logo URL changes, no UI copy added; build, test and local browser evidence green. Physical phone and 320/390 px glyph/visual review remain Claude's check.
 
 ### 2026-12-15 — P-45 decided (Claude)
 - P-44 prescribed `talvora_git_run rm` without `explicitAdmin`; Talvora's source-edit policy refuses it and AGENTS.md reserves `explicitAdmin` for the sync pull. Claude's card error, not the agent's.

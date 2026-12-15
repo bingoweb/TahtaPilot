@@ -1,6 +1,6 @@
 import '@fontsource-variable/atkinson-hyperlegible-next'
 import '@fontsource-variable/atkinson-hyperlegible-mono'
-import '@fontsource-variable/playpen-sans'
+import '@tahtapilot/theme/fonts.css'
 import '@tahtapilot/theme/tokens.css'
 import '@tahtapilot/assets/animations.css'
 import '@tahtapilot/scenes/scenes.css'

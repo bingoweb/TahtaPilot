@@ -11,7 +11,7 @@ if (!parsed.ok) throw new Error(`default theme invalid: ${parsed.error}`)
 export const defaultTheme: ThemePack = parsed.theme
 
 const packs = import.meta.glob('../themes/*.json', { eager: true, import: 'default' }) as Record<string, unknown>
-const logos = import.meta.glob('../themes/*.png', { eager: true, query: '?url', import: 'default' }) as Record<string, string>
+const logos = import.meta.glob('../themes/*.{png,webp}', { eager: true, query: '?url', import: 'default' }) as Record<string, string>
 
 export function themeById(id: string | undefined): ThemePack {
   if (!id) return defaultTheme

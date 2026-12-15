@@ -216,9 +216,6 @@ importers:
       '@fontsource-variable/atkinson-hyperlegible-next':
         specifier: 5.3.1
         version: 5.3.1
-      '@fontsource-variable/playpen-sans':
-        specifier: 5.3.1
-        version: 5.3.1
       '@tahtapilot/assets':
         specifier: workspace:*
         version: link:../../packages/assets

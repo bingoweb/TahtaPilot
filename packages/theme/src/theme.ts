@@ -35,7 +35,7 @@ export function parseTheme(raw: unknown): ThemeResult {
     if (typeof c?.[k] !== 'string' || !HEX.test(c[k] as string)) return { ok: false, error: `colors.${k} invalid` }
   }
   const colors = c as ThemePack['colors']
-  if (t.logo !== undefined && (typeof t.logo !== 'string' || !/^[a-z0-9-]+\.png$/.test(t.logo))) {
+  if (t.logo !== undefined && (typeof t.logo !== 'string' || !/^[a-z0-9-]+\.(?:png|webp)$/.test(t.logo))) {
     return { ok: false, error: 'logo invalid' }
   }
   return {

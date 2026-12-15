@@ -28,6 +28,13 @@ describe('theme packs', () => {
     expect(parseTheme(sahinSevin)).toMatchObject({ ok: true })
   })
 
+  it('parseTheme accepts optional webp logo', () => {
+    expect(parseTheme({ ...sahinSevin, logo: 'sahin-sevin-logo.webp' })).toMatchObject({
+      ok: true, theme: { logo: 'sahin-sevin-logo.webp' },
+    })
+    expect(parseTheme({ ...sahinSevin, logo: '../sahin-sevin-logo.webp' })).toEqual({ ok: false, error: 'logo invalid' })
+  })
+
   it('parseTheme rejects logo with a path or another extension', () => {
     for (const logo of ['../sahin-sevin-logo.png', 'sahin-sevin-logo.gif']) {
       expect(parseTheme({ ...sahinSevin, logo })).toEqual({ ok: false, error: 'logo invalid' })
@@ -43,8 +50,8 @@ describe('theme packs', () => {
 
   it('themeById returns sahin-sevin with a logo url', () => {
     const theme = themeById('sahin-sevin')
-    expect(theme.logo).toBe('sahin-sevin-logo.png')
-    expect(theme.logoUrl).toBeTruthy()
+    expect(theme.logo).toBe('sahin-sevin-logo.webp')
+    expect(theme.logoUrl).toMatch(/\.webp$/)
   })
 
   it('themeById falls back to default for unknown id', () => {

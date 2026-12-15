@@ -775,6 +775,7 @@ These rules apply to every card and are not repeated in the cards; if a card's o
 - **Release note:** `Telefon sayfası mobil veride daha hızlı açılır.`
 - **Context7:** gerekmiyor (fontTools `pyftsubset` and `sharp-cli` options above are fixed by Claude; `font-display` and `format('woff2')` are already used in the built CSS).
 - **Acceptance:** `pnpm --filter @tahtapilot/kumanda build`; the built `dist/assets` holds no fontsource file (`playpen-sans-latin-*` or `playpen-sans-latin-ext-*`) and one `playpen-sans-tr-*.woff2` under 90 KB; the WebP logo asset is under 40 KB and the phone page requests no PNG logo (the unused PNG file in `dist` is allowed until D132c); `theme.test.ts` covers `.webp`; full gate `node scripts/check.mjs` → `Hepsi geçti.`; push to both remotes; the CI of this push ends `EXIT:0`. `[~]` Claude: phone demo at 320/390 px, every Turkish letter (ç ğ ı İ ö ş ü, ₺) drawn in Playpen Sans.
+- **Kanıt:** [x] Phone build: 60,164-byte subset and 36,352-byte WebP, no old Playpen font assets; local headless browser requested WebP only; 18/18 theme tests and full gate passed, modern scan clean. [~] Claude's visual check and D132c cleanup remain.
 
 ### Audit 2026-12-14-02 — D133: jump to any page of a PDF from the phone
 - **Why (user chose "Sayfa atlama", 2026-12-14):** on a 40-page PDF the phone offers only the previous and next page. The reducer already accepts `content.page { to: n }` (`reduce.ts` line 101); only the phone lacks a way to send it.
