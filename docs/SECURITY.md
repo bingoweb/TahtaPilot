@@ -134,3 +134,8 @@ Loglar: kişi adı, dosya adı, IP'nin tamamı loglanmaz. Cihaz ve tahta kimlikl
 - **Tahtada serbest komut yok:** Sunucu yalnız sabit tür listesini kabul eder; `press` yalnız `LAB_TARGETS` öğelerine, `intent` yalnız denetleyici niyetlerine izin verir (`approval.decide`, `lease.end`, `system.*` ve tahtaya özel niyetler yasaktır). Laboratuvar telefonun kirasına dokunmaz.
 - **Görüntü yükleme sınırı (P-27):** Yalnız `POST /v1/board/lab/shot` 4 MiB gövde kabul eder; tahta kimliği gövde okunmadan önce doğrulanır, imza, saat farkı ve tekrar koruması değişmez.
 - **Saklama:** Ekran görüntüleri 24 saat, laboratuvar komut kayıtları 30 gün tutulur; saatlik temizlik ve sunucu açılışında silinir. Görüntüler başka hiçbir yere gönderilmez.
+
+## 12. HTTP güvenlik başlıkları (D127)
+
+- Tüm HTTP yanıtları `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, `Cross-Origin-Opener-Policy: same-origin` ve `Permissions-Policy: camera=(self), microphone=(), geolocation=(), payment=(), usb=()` başlıklarını taşır.
+- Yalnız HTML yanıtları `Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self'; connect-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'` başlığını taşır.

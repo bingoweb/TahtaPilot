@@ -162,6 +162,7 @@ func (s *Server) Handler() http.Handler {
 				return
 			}
 			w.Header().Set("Cache-Control", "no-cache")
+			setHTMLSecurityHeaders(w)
 			http.ServeFile(w, r, filepath.Join(s.cfg.WebDir, "lab.html"))
 		}
 		mux.HandleFunc("GET /lab", serveLab)
@@ -186,15 +187,19 @@ func (s *Server) Handler() http.Handler {
 				default:
 					w.Header().Set("Cache-Control", "public, max-age=3600")
 				}
+				if strings.HasSuffix(cleaned, ".html") {
+					setHTMLSecurityHeaders(w)
+				}
 				files.ServeHTTP(w, r)
 				return
 			}
 			w.Header().Set("Cache-Control", "no-cache")
+			setHTMLSecurityHeaders(w)
 			http.ServeFile(w, r, filepath.Join(s.cfg.WebDir, "index.html"))
 		})
 	}
 
-	return s.withRecover(mux)
+	return s.withRecover(withSecurityHeaders(mux))
 }
 
 func (s *Server) handleHealth(w http.ResponseWriter, _ *http.Request) {

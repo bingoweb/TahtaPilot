@@ -95,7 +95,7 @@
 - [–] **D122** — Drawing over the open page from the phone (ADR 0018). **Dropped by the user's decision of 2026-12-14 (ADR 0019: files open in Pardus programs, TahtaPilot draws no board screen, classroom tools leave the product); do not implement.**
 - [–] **D121v** — (Claude) Look of the camera view and the drawing pad on the phone and of both on the board. **Dropped by the user's decision of 2026-12-14 (ADR 0019: files open in Pardus programs, TahtaPilot draws no board screen, classroom tools leave the product); do not implement.**
 - [x] **D123** — Lab phone list and individual revocation implemented; server and UI tests, race, Linux vet, modern scan and full gate passed. **[~] Live lab browser verification pending Claude.**
-- [ ] **D127** — Security headers on every server response; a strict Content-Security-Policy on the HTML pages.
+- [x] **D127** — Common HTTP security headers and fixed HTML-only CSP implemented; eight route cases and panic recovery test, modern scan and full gate passed. **[~] Live browser CSP verification pending Claude.**
 - [ ] **D128** — JavaScript tool updates: Vite 8.4, Vitest 5.1, plugin-react 6.3, type packages, fontsource and uqr.
 - [–] **D129** — Go modules (websocket, sqlite, x/sys) and Tauri 2.13 updates. **Held by ADR 0019 (2026-12-14): rewritten for Faz 5 before anyone works on it; do not implement.**
 - [ ] **D130** — `govulncheck` joins the gate after `go vet`.
@@ -121,6 +121,8 @@
 - ⛔ **Kapı 1** — first school delivery (connection + content sending); the next phase does not start without the user's approval.
 
 ## Kullanıcı kuyruğu (ajan yapamaz; ajan hazırlar ve hatırlatır)
+
+- [~] **D127 live browser CSP verification** — Claude checks the console on the live phone and lab pages during pairing, sending, live preview and a lab shot; no live browser or server verification performed by the agent.
 
 - [~] **D123 live lab device management** — Claude verifies the selected board's paired phones and the removal confirmation in the live lab browser; verifies revocation and reconnection behavior on the live server. No live server or real browser verification performed by the agent.
 
@@ -276,6 +278,13 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-12-15 — D127
+- Baseline fast gate and D123 CI 49396531677 (11 min 33 sec) passed; cached Go 1.27.5 first in PATH per P-42.
+- RED: eight route cases failed for missing headers, and the panic test failed to compile before the middleware existed. GREEN: all eight route cases and the panic recovery test passed.
+- Exact fixed CSP and Permissions-Policy values; existing cache headers preserved; no HSTS or request-derived policy. Middleware preserves the original ResponseWriter.
+- Modern-tara zero findings; full gate including Go race, contracts, TypeScript, Vitest and Clippy passed: `Hepsi geçti.` (EXIT:0).
+- [~] Live phone/lab console verification remains with Claude; no Context7 lookup per card.
 
 ### 2026-12-15 — D123
 - Baseline fast gate and CI 49390556962 (11 min 37 sec) passed; cached Go 1.27.5 first in PATH per P-42.
