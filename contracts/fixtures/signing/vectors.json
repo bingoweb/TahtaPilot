@@ -1,0 +1,87 @@
+{
+  "boardPublicKey": "A6EHv_POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg",
+  "boardSeed": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+  "comment": "Cross-language signing vectors (Go generates, Go and Rust verify). Seeds are fixture-only: bytes 0x00..0x1f (board) and 0x40..0x5f (server).",
+  "requests": [
+    {
+      "name": "events post",
+      "method": "POST",
+      "path": "/v1/board/events",
+      "unix": 1797325200,
+      "body": "{\"envelopes\":[]}",
+      "canonical": "POST\n/v1/board/events\n1797325200\n00e117c0b667aec6c72af889a903c201cc31fb23c947b7c9509aee634eff89c9",
+      "time": "1797325200",
+      "sig": "BBUx_iiaAoUPOWg5du6uzJT26W7ZAZQ2vtx4e6TPV_KJl4fb9mxjPia53I4cTFf6Dy60BtXjWlYzgfpbKY65Bg"
+    },
+    {
+      "name": "lowercase method",
+      "method": "post",
+      "path": "/v1/board/events",
+      "unix": 1797325201,
+      "body": "{\"envelopes\":[{\"v\":1,\"kind\":\"sync\"}]}",
+      "canonical": "POST\n/v1/board/events\n1797325201\n8128e19a73980e6197f955d1578e54823ecddac131b8e971da0f0ce9ae5dd55a",
+      "time": "1797325201",
+      "sig": "5AR-yYm78cbCk4FU41qO4nSjVjp0okjHYtur6GANibIuX__gGlxhJzJ5P4qFBZMrGAAHAsVq4fXDJpo2ChW_CQ"
+    },
+    {
+      "name": "poll with query, empty body",
+      "method": "GET",
+      "path": "/v1/board/poll?cursor=42\u0026wait=25",
+      "unix": 1797325202,
+      "body": "",
+      "canonical": "GET\n/v1/board/poll?cursor=42\u0026wait=25\n1797325202\ne3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "time": "1797325202",
+      "sig": "XhAcYia-c2CYlVRW9O6GEKiBOkZGVOjVQOYImCTrhMCgSSO81uON1HXDrDAPUmUZdF9gtRwjeEhvKS4kKzRHCA"
+    },
+    {
+      "name": "turkish body",
+      "method": "POST",
+      "path": "/v1/board/status",
+      "unix": 1797325203,
+      "body": "{\"name\":\"Akıllı Tahta Ğ Ş İ ç ö ü\"}",
+      "canonical": "POST\n/v1/board/status\n1797325203\n2d89f2eed93e8cb92cd3cd55b363bb348e3d909178a6b9ef41e8d6a74d49a1e0",
+      "time": "1797325203",
+      "sig": "_bgLO17BuOEBS32b-zcnbKfVr_m7ssYOup1ZOwtqYX0IyWtPfiXa7ahUZAY0FTcsQK14yenwPej75BudnAN1BA"
+    }
+  ],
+  "responses": [
+    {
+      "name": "poll answer",
+      "method": "GET",
+      "requestUri": "/v1/board/poll?cursor=42\u0026wait=25",
+      "board": "56475aa75463474c0285df5dbf2bcab73da651358839e9b77481b2eab107708c",
+      "requestTime": "1797325200",
+      "requestSig": "BBUx_iiaAoUPOWg5du6uzJT26W7ZAZQ2vtx4e6TPV_KJl4fb9mxjPia53I4cTFf6Dy60BtXjWlYzgfpbKY65Bg",
+      "status": 200,
+      "body": "{\"cursor\":43,\"envelopes\":[]}",
+      "canonical": "tahtapilot-response-v1\nGET\n/v1/board/poll?cursor=42\u0026wait=25\n56475aa75463474c0285df5dbf2bcab73da651358839e9b77481b2eab107708c\n1797325200\nBBUx_iiaAoUPOWg5du6uzJT26W7ZAZQ2vtx4e6TPV_KJl4fb9mxjPia53I4cTFf6Dy60BtXjWlYzgfpbKY65Bg\n200\nee772b5ab22b6e2e7cf5a35c01c82676298fd21b5fc8977702fbd4f569eb69a8",
+      "sig": "xxIWEcHVTmGZfDpURLzFmthBb9WL6pW2PZdzZXu2qhERaCE7zLdNitwb5zsbwU-XHuhuGYJu3aHSIJlNQF_9Dw"
+    },
+    {
+      "name": "clock skew",
+      "method": "POST",
+      "requestUri": "/v1/board/events",
+      "board": "56475aa75463474c0285df5dbf2bcab73da651358839e9b77481b2eab107708c",
+      "requestTime": "1797325201",
+      "requestSig": "5AR-yYm78cbCk4FU41qO4nSjVjp0okjHYtur6GANibIuX__gGlxhJzJ5P4qFBZMrGAAHAsVq4fXDJpo2ChW_CQ",
+      "status": 409,
+      "body": "{\"error\":\"clock_skew\",\"serverTime\":1797325300}",
+      "canonical": "tahtapilot-response-v1\nPOST\n/v1/board/events\n56475aa75463474c0285df5dbf2bcab73da651358839e9b77481b2eab107708c\n1797325201\n5AR-yYm78cbCk4FU41qO4nSjVjp0okjHYtur6GANibIuX__gGlxhJzJ5P4qFBZMrGAAHAsVq4fXDJpo2ChW_CQ\n409\n194f4992c910f334962c0204cc2817ab1f0c60324cb8c87cdeb9cb622f1b2be0",
+      "sig": "auhZKl4hm1HJLqIYcMVXSVZxacWJRSuTpx2T7ppSWWXUGaDYGjhgn7NSOkwf9cU91oN_cCTYxXLeZrpbn4gADQ"
+    },
+    {
+      "name": "empty body",
+      "method": "post",
+      "requestUri": "/v1/board/status",
+      "board": "56475aa75463474c0285df5dbf2bcab73da651358839e9b77481b2eab107708c",
+      "requestTime": "1797325202",
+      "requestSig": "XhAcYia-c2CYlVRW9O6GEKiBOkZGVOjVQOYImCTrhMCgSSO81uON1HXDrDAPUmUZdF9gtRwjeEhvKS4kKzRHCA",
+      "status": 204,
+      "body": "",
+      "canonical": "tahtapilot-response-v1\nPOST\n/v1/board/status\n56475aa75463474c0285df5dbf2bcab73da651358839e9b77481b2eab107708c\n1797325202\nXhAcYia-c2CYlVRW9O6GEKiBOkZGVOjVQOYImCTrhMCgSSO81uON1HXDrDAPUmUZdF9gtRwjeEhvKS4kKzRHCA\n204\ne3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "sig": "jjFcvrcu6cmYbYVB_yJpWpzdsHcRb2Ky4P9cOvja-BkNgKTzBgoCJgYSwWpFAMamuYab-GB32UpFhlh5v06IAA"
+    }
+  ],
+  "serverPublicKey": "JUO5L_EJVRFHatyDadtt3JM2ZaEZeN2hQE7hBmypVZ0",
+  "serverSeed": "404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f"
+}

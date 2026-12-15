@@ -43,6 +43,15 @@ const steps = [
     args: ['clippy', '--all-targets', '--all-features', '--manifest-path', 'apps/sahne/src-tauri/Cargo.toml', '--', '-D', 'warnings'],
     skip: fast,
   },
+  // Rust board workspace (ADR 0019, Faz 5): shared protocol and signing crates.
+  { name: 'cargo fmt (board)', cmd: 'cargo', args: ['fmt', '--all', '--check', '--manifest-path', 'board/Cargo.toml'] },
+  {
+    name: 'cargo clippy (board)',
+    cmd: 'cargo',
+    args: ['clippy', '--workspace', '--all-targets', '--locked', '--manifest-path', 'board/Cargo.toml', '--', '-D', 'warnings'],
+    skip: fast,
+  },
+  { name: 'cargo test (board)', cmd: 'cargo', args: ['test', '--workspace', '--locked', '--manifest-path', 'board/Cargo.toml'] },
 ]
 
 mkdirSync(join(root, 'var'), { recursive: true })

@@ -114,7 +114,7 @@
 - [–] **M7** — Modern Go constructs in `internal/board` (P-37 decided: `go fix` one analyzer per call). **Dropped by the user's decision of 2026-12-14 (ADR 0019: files open in Pardus programs, TahtaPilot draws no board screen, classroom tools leave the product); do not implement.**
 - [x] **M8** — Server modernisation: 18 high-confidence Go findings resolved, three audit changes applied; all-lines scan, server tests, Linux vet and full gate passed.
 - [x] **M9** — Go's own `go fix` modernised 14 high-confidence findings in `cmd/` and the other `internal/` packages (9 files); all-lines scan 14 high → 0, whole-repository JSON: 34 high all in `internal/board/`, 2 low in `internal/e2e`; Linux vet and full gate passed.
-- [C] **5.2** — (Claude) Rust board workspace: Cargo workspace for the board binaries, shared protocol and signing crates proven against the Go test vectors and `contracts/fixtures`, gate and CI steps (ADR 0019, Faz 5). Faz 5 cards 5.3+ follow from 5.1's measurements.
+- [x] **5.2** — (Claude) Rust board workspace `board/`: `tp-protocol` (envelopes, enrolment, response canonical) and `tp-signing` (request signing, response check, identity file) proven against `contracts/fixtures` and the new Go-generated `contracts/fixtures/signing` vectors; stub binaries `tahtapilotd`, `tahtapilot-masaustu`; cargo fmt/clippy/test in the gate and CI. Next: 5.3 (protocol, ADR 0020).
 - [–] **2.4w** — (Claude) Polish of the content scene until the Kalem audit passes (open: originality / signature motion, painted page mat). **Dropped by the user's decision of 2026-12-14 (ADR 0019: files open in Pardus programs, TahtaPilot draws no board screen, classroom tools leave the product); do not implement.**
 - [C] **1.35w** — (Claude) Polish of the lab page until the Kalem audit passes.
 - [–] **H1.1** — (Claude) On the physical board the collapsed handle is a pale square of about 200 × 195 px at the right edge (y ≈ 594), not 28 × 120, and takes the clicks under it (field 2026-12-14); reproduce the window's minimum size in the ETAP 23 image and fix it. **Dropped by the user's decision of 2026-12-14 (ADR 0019: files open in Pardus programs, TahtaPilot draws no board screen, classroom tools leave the product); do not implement.**
@@ -285,6 +285,13 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-12-15 — [C] 5.2 (Claude)
+- M9 CI 49637040400 green (gate, signed release, public page).
+- New Cargo workspace `board/` (edition 2024, Rust 1.100, clippy pedantic, unsafe forbidden): `tp-protocol` mirrors `internal/protocol` (Decode, enrolment, ResponseCanonical; args/snapshot/patch values kept raw like `json.RawMessage`); `tp-signing` mirrors `internal/reqsign`, `LongPoll.verifySignature` and `internal/identity` (same file bytes, umask-proof modes, zeroized seeds, `verify_strict`).
+- Cross-language proof: Go generated `contracts/fixtures/signing/vectors.json` (4 requests, 3 responses, fixture-only seeds) and `identity.json` with its own `Sign`/`Save`; Go tests (`internal/reqsign/vectors_test.go`, `TestIdentityFixture`) and Rust tests read the same files; a flipped signature fails both. Go's Decode edge cases (types, null, patch null/[null], raw numbers) were checked case by case against Go before being pinned in Rust.
+- Gate: cargo fmt/clippy/test (board); CI: rustfmt, board fetch and caches; `contracts/fixtures/*` no longer triggers a release (fixtures never ship).
+- Opus hakem: first round FIX (umask-dependent modes, free-text createdAt breaking a Go rollback, parsed instead of raw JSON values, four unpinned behaviours, five minors); all fixed. Second round FIX on one item: the temp identity file was created with the umask default before its chmod (Go creates 0600); now opened 0600 on Unix, and a clock out of range reports `IdentityError::Clock`. cargo fmt, clippy (Windows and Linux target) and test rerun green. Full gate `Hepsi geçti.` (var/5.2-gate.log).
 
 ### 2026-12-15 — M9 (Claude)
 - Baseline: CI 49630168910 green; modern-tara 0.10.0 with P-42's Go 1.27.5 PATH prefix.

@@ -15,6 +15,7 @@ var/
 
 # Tauri / Rust
 apps/sahne/src-tauri/target/
+board/target/
 apps/sahne/src-tauri/gen/schemas/
 apps/sahne/src-tauri/field-resources/
 

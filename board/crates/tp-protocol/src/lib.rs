@@ -1,0 +1,59 @@
+//! `TahtaPilot`'s wire types for the Rust board side.
+//!
+//! `contracts/` is the source of truth; this crate mirrors the Go package
+//! `internal/protocol` and is held to the same conformance suite
+//! (`contracts/fixtures`). Never loosen a check to make a fixture pass.
+
+mod board;
+mod enrollment;
+mod envelope;
+
+pub use board::{
+    HEADER_SERVER_SIG, MAX_CURSOR, MAX_EVENT_ENVELOPES, MAX_EVENTS_BODY, MAX_POLL_BODY,
+    MAX_POLL_ENVELOPES, response_canonical,
+};
+pub use enrollment::{
+    EnrollmentRequest, EnrollmentResponse, MAX_ENROLLMENT_BYTES, decode_enrollment_request,
+    decode_enrollment_response,
+};
+pub use envelope::{
+    Envelope, ErrorCode, Invalid, Kind, MAX_ENVELOPE_BYTES, PatchOp, VERSION, decode,
+};
+
+/// Lowercase hex of `bytes`, as Go's `hex.EncodeToString`.
+#[must_use]
+pub fn hex_lower(bytes: &[u8]) -> String {
+    const DIGITS: &[u8; 16] = b"0123456789abcdef";
+    let mut out = String::with_capacity(bytes.len() * 2);
+    for b in bytes {
+        out.push(char::from(DIGITS[usize::from(b >> 4)]));
+        out.push(char::from(DIGITS[usize::from(b & 0x0f)]));
+    }
+    out
+}
+
+/// Lowercase hex of SHA-256(`data`).
+#[must_use]
+pub fn sha256_hex(data: &[u8]) -> String {
+    use sha2::{Digest, Sha256};
+    hex_lower(&Sha256::digest(data))
+}
+
+#[cfg(test)]
+pub(crate) fn contracts_dir() -> std::path::PathBuf {
+    std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../contracts")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn hex_and_sha256_match_go() {
+        assert_eq!(hex_lower(&[0x00, 0x0f, 0xa0, 0xff]), "000fa0ff");
+        assert_eq!(
+            sha256_hex(b""),
+            "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        );
+    }
+}

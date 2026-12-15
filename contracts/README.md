@@ -9,14 +9,17 @@
 | `fixtures/enrollment.json` | Kayıt sözleşmesinin Go ve TS ortak kabul/ret örnekleri |
 | `fixtures/valid/*.json` | Geçerli olması **zorunlu** örnekler |
 | `fixtures/invalid/*.json` | Reddedilmesi **zorunlu** örnekler |
+| `fixtures/signing/vectors.json` | İstek imzası ve sunucu yanıt imzası için sabit tohumlu ortak vektörler (Go üretti; Go ve Rust doğrular) |
+| `fixtures/signing/identity.json` | Tahta kimlik dosyası örneği; vektörlerdeki tahta anahtarını verir |
 
 ## Doğrulama
 
 - Go: `internal/protocol/fixtures_test.go` her iki dizini okur.
 - TS: `packages/protocol/src/fixtures.test.ts` her iki dizini okur.
+- Rust (tahta, Faz 5): `board/crates/tp-protocol` zarf ve kayıt örneklerini, `board/crates/tp-signing` imza vektörlerini ve kimlik dosyasını okur; Go karşılıkları `internal/reqsign/vectors_test.go` ve `internal/identity/identity_test.go`.
 - Şema: `pnpm contracts:validate` (`scripts/validate-contracts.mjs`) fixture'ları şemaya karşı doğrular.
 
-Üçü de `pnpm check` içindedir. Bir fixture'ı geçirmek için validator'ı gevşetmek yasaktır; ya fixture yanlıştır ya şema, karar `docs/PROTOCOL.md`'ye göre verilir.
+Dördü de `pnpm check` içindedir. Bir fixture'ı geçirmek için validator'ı gevşetmek yasaktır; ya fixture yanlıştır ya şema, karar `docs/PROTOCOL.md`'ye göre verilir.
 
 Kayıt örnekleri ayrı `internal/protocol/enrollment_test.go` ve `packages/protocol/src/enrollment.test.ts` testlerinde iki dilde doğrulanır; mevcut zarf validator'ının girişlerine eklenmez. HTTP sözleşmesinin alanları `enrollment.schema.json` içindedir.
 

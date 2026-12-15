@@ -61,3 +61,18 @@ func TestIdentityFileMode(t *testing.T) {
 		t.Fatalf("identity mode = %v, want 0600", info.Mode().Perm())
 	}
 }
+
+// contracts/fixtures/signing/identity.json is read by the Rust board crates
+// too: both must derive the same key as signing/vectors.json's board key.
+func TestIdentityFixture(t *testing.T) {
+	id, err := Load(filepath.Join("..", "..", "contracts", "fixtures", "signing", "identity.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := id.PublicKeyBase64(); got != "A6EHv_POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg" {
+		t.Fatalf("public key %s", got)
+	}
+	if got := id.Fingerprint(); got != "56475aa7" {
+		t.Fatalf("fingerprint %q", got)
+	}
+}

@@ -104,7 +104,7 @@ jobs:
 
       - name: Rust toolchain
         run: |
-          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal --component clippy
+          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal --component clippy --component rustfmt
           rustup default "$RUST_TOOLCHAIN"
 
       - name: Restore the Cargo registry
@@ -115,11 +115,13 @@ jobs:
             ~/.cargo/registry/index
             ~/.cargo/registry/cache
             ~/.cargo/git/db
-          key: cargo-registry-${{ runner.os }}-${{ hashFiles('apps/sahne/src-tauri/Cargo.lock') }}
+          key: cargo-registry-${{ runner.os }}-${{ hashFiles('apps/sahne/src-tauri/Cargo.lock', 'board/Cargo.lock') }}
           restore-keys: cargo-registry-${{ runner.os }}-
 
       - name: Download crates
-        run: cargo fetch --locked --target "$(rustc --print host-tuple)" --manifest-path apps/sahne/src-tauri/Cargo.toml
+        run: |
+          cargo fetch --locked --target "$(rustc --print host-tuple)" --manifest-path apps/sahne/src-tauri/Cargo.toml
+          cargo fetch --locked --target "$(rustc --print host-tuple)" --manifest-path board/Cargo.toml
 
       - name: Save the Cargo registry
         if: steps.cargo-registry-cache.outputs.cache-hit != 'true'
@@ -135,8 +137,10 @@ jobs:
         id: cargo-target-cache
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: apps/sahne/src-tauri/target
-          key: cargo-target-ubuntu-24.04-rust-${{ env.RUST_TOOLCHAIN }}-${{ hashFiles('apps/sahne/src-tauri/Cargo.lock') }}
+          path: |
+            apps/sahne/src-tauri/target
+            board/target
+          key: cargo-target-ubuntu-24.04-rust-${{ env.RUST_TOOLCHAIN }}-${{ hashFiles('apps/sahne/src-tauri/Cargo.lock', 'board/Cargo.lock') }}
           restore-keys: cargo-target-ubuntu-24.04-rust-${{ env.RUST_TOOLCHAIN }}-
 
       # A manual run has no pushed range, so the scan would cover the whole
@@ -155,7 +159,9 @@ jobs:
         if: steps.cargo-target-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: apps/sahne/src-tauri/target
+          path: |
+            apps/sahne/src-tauri/target
+            board/target
           key: ${{ steps.cargo-target-cache.outputs.cache-primary-key }}
 
       - name: Save the Go build cache
@@ -209,7 +215,7 @@ jobs:
           while IFS= read -r path; do
             [[ -z "$path" ]] && continue
             case "$path" in
-              *_test.go|*.test.ts|*.test.tsx|*.md|docs/*|*/testdata/*) ;;
+              *_test.go|*.test.ts|*.test.tsx|*.md|docs/*|*/testdata/*|contracts/fixtures/*) ;;
               apps/*|packages/*|internal/*|contracts/*|packaging/*|cmd/tahtapilotd/*|cmd/tahtapilot-update/*|cmd/tahtapilot-server/*|cmd/tahtapilot-server-update/*|cmd/tp-netprobe/*|tools/etap-spike/fixtures/content/*|go.mod|go.sum|package.json|pnpm-lock.yaml|pnpm-workspace.yaml|tsconfig.base.json)
                 publish=true; break ;;
             esac

@@ -1,0 +1,36 @@
+# Board side of TahtaPilot in Rust (ADR 0019, ROADMAP Faz 5).
+# The Go board service and the Tauri shell stay until Step 5.9 removes them.
+[workspace]
+resolver = "3"
+members = ["crates/tp-protocol", "crates/tp-signing", "tahtapilotd", "tahtapilot-masaustu"]
+
+[workspace.package]
+version = "0.0.0"
+edition = "2024"
+rust-version = "1.100"
+publish = false
+license = "UNLICENSED"
+
+[workspace.dependencies]
+tp-protocol = { path = "crates/tp-protocol" }
+base64 = "0.23.1"
+ed25519-dalek = { version = "3.0.0", default-features = false, features = ["fast", "signature", "zeroize"] }
+getrandom = "0.4.4"
+jiff = { version = "1.1.1", default-features = false, features = ["serde", "std"] }
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = { version = "1.0.157", features = ["float_roundtrip", "raw_value"] }
+sha2 = "0.11.3"
+zeroize = { version = "1.9.2", features = ["serde"] }
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[workspace.lints.clippy]
+pedantic = { level = "warn", priority = -1 }
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = "s"
+strip = true
+panic = "abort"

@@ -1859,12 +1859,12 @@ The user's rule (2026-11-22): modern means the newest stable release of each lan
 
 **Plan (each step becomes method-level cards when its facts are measured; only Step 5.1 is a card today):**
 - 5.1 Measure the classroom board's desktop (card below): default programs, notification server, D-Bus names, logind rights, audio server, window manager, XTEST, tools, backlight, LibreOffice version.
-- 5.2 `[C]` Rust board workspace (Claude): a Cargo workspace for the board binaries, shared crates for protocol types and request signing proven against today's Go test vectors and `contracts/fixtures`, gate and CI steps.
+- 5.2 `[C]` Rust board workspace (Claude): a Cargo workspace for the board binaries, shared crates for protocol types and request signing proven against today's Go test vectors and `contracts/fixtures`, gate and CI steps. **Done 2026-12-15:** `board/` with `tp-protocol`, `tp-signing`, stub binaries; vectors in `contracts/fixtures/signing`.
 - 5.3 Protocol for Pardus management (ADR + contracts + server routing + phone types): open with the default program, program control verbs, windows, audio, lock, launch, power with confirmation, screenshot frames to the phone, notification pairing with a code.
 - 5.4 Rust `tahtapilotd`, parity with the Go service: enrolment, identity, transport and endpoints, session vault, material download, status, logs, failure reasons, lab commands, self-test (new checks replace the WebKit stage and media checks).
 - 5.5 Rust `tahtapilot-masaustu`: the capabilities above, each behind the measured facts of 5.1.
 - 5.6 Phone app for remote management (logic cards, then `[C]` look): remote pad by program kind, windows list, system panel with confirmations, the board's real screen.
-- 5.7 Packaging switch: the deb ships the Rust binaries and drops Tauri/WebKit/pdf.js; vault and owner files migrate in place; the Go updater stays installed.
+- 5.7 Packaging switch: the deb ships the Rust binaries and drops Tauri/WebKit/pdf.js; vault and owner files migrate in place; the Go updater stays installed. CI's release path list (`ci.yml`, step "Check changed files") gains `board/*` in the same card.
 - 5.8 Rust updater (last); the Go updater remains a fallback until the Rust one has updated the classroom board by itself at least three times.
 - 5.9 Removal: `apps/sahne`, `internal/board`, `cmd/tahtapilotd`, the Go board updater and the board-only parts of `packages/core`/`packages/scenes`; docs.
 
