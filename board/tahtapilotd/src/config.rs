@@ -14,8 +14,11 @@ pub struct Config {
     pub server_urls: Vec<Url>,
     /// `TP_STATE_DIR`, else systemd's `STATE_DIRECTORY`.
     pub state_dir: PathBuf,
-    #[expect(dead_code, reason = "the agent socket arrives in Step 5.4b")]
     /// `TP_IPC_SOCKET`: the desktop agent connects here.
+    #[cfg_attr(
+        not(unix),
+        allow(dead_code, reason = "the agent socket exists on Unix only")
+    )]
     pub ipc_socket: PathBuf,
     /// `TP_ACTIVATION_CODE`.
     pub activation_code: String,
@@ -25,11 +28,8 @@ pub struct Config {
     pub server_key_text: String,
     /// `TP_BOARD_NAME`.
     pub board_name: String,
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "the agent peer check arrives in Step 5.4b")
-    )]
-    /// `TP_DEV=1`: relaxed IPC peer policy, local development only.
+    /// `TP_DEV=1`: relaxed IPC peer policy and status files in the state
+    /// directory, local development only.
     pub dev: bool,
 }
 

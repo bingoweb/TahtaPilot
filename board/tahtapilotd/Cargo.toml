@@ -15,10 +15,13 @@ getrandom.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 sha2.workspace = true
-tokio = { version = "1.54.2", features = ["rt", "macros", "time", "net", "fs", "signal", "sync", "io-util"] }
+tokio = { version = "1.54.2", features = ["rt", "macros", "time", "net", "fs", "signal", "sync", "io-util", "process"] }
 tracing = "0.1.45"
-tracing-subscriber = { version = "0.3.24", default-features = false, features = ["fmt", "std"] }
+tracing-subscriber = { version = "0.3.24", default-features = false, features = ["fmt", "registry", "std"] }
 url = "2.5.9"
+
+[target.'cfg(unix)'.dependencies]
+rustix = { version = "1.1.6", features = ["fs"] }
 
 # Pardus (production): aws-lc-rs with post-quantum key exchange. Elsewhere
 # (development on Windows, where a global MinGW `CC` breaks aws-lc's MSVC

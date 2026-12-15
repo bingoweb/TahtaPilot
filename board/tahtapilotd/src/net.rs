@@ -174,6 +174,43 @@ pub mod testserver {
         (origin, seen)
     }
 
+    /// A server for the test identities (board key `[4; 32]`, server key
+    /// `[9; 32]`): `/healthz` is healthy, every other request gets the
+    /// handler's status and body, signed when it says so.
+    pub async fn signing(
+        handler: impl Fn(&Request) -> (u16, String, bool) + Send + Sync + 'static,
+    ) -> (String, Arc<Mutex<Vec<Request>>>) {
+        use base64::Engine as _;
+        use ed25519_dalek::{Signer as _, SigningKey};
+        let board = SigningKey::from_bytes(&[4; 32]).verifying_key();
+        let board_id = tp_protocol::sha256_hex(board.as_bytes());
+        start(Arc::new(move |r: &Request| {
+            if r.uri == "/healthz" {
+                return Reply::json(200, r#"{"ok":true,"product":"tahtapilot"}"#);
+            }
+            let (status, body, sign) = handler(r);
+            let mut reply = Reply::json(status, &body);
+            if sign {
+                let canon = tp_protocol::response_canonical(
+                    &r.method,
+                    &r.uri,
+                    &board_id,
+                    r.header(tp_signing::HEADER_TIME).unwrap_or(""),
+                    r.header(tp_signing::HEADER_SIG).unwrap_or(""),
+                    status,
+                    body.as_bytes(),
+                );
+                let sig = SigningKey::from_bytes(&[9; 32]).sign(&canon).to_bytes();
+                reply.headers.push((
+                    tp_protocol::HEADER_SERVER_SIG.into(),
+                    base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(sig),
+                ));
+            }
+            reply
+        }))
+        .await
+    }
+
     async fn read_request(socket: &mut tokio::net::TcpStream) -> Option<Request> {
         let mut buf = Vec::new();
         let mut chunk = [0u8; 4096];

@@ -1,0 +1,772 @@
+use std::assert_matches;
+use std::sync::Mutex;
+
+use ed25519_dalek::SigningKey;
+
+use super::*;
+use tp_protocol::v2::Controller;
+
+use crate::config::parse_server_urls;
+use crate::endpoints::Endpoints;
+use crate::net::testserver::{Reply as HttpReply, Request, signing, start};
+
+const MATERIAL: &str = "TWF0ZXJpYWxNYXRlcmlhbA";
+/// Envelope ids are 16 to 64 characters; tests name them by a short prefix.
+const SUFFIX: &str = "_000000000000000";
+
+fn i(short: &str) -> String {
+    format!("{short}{SUFFIX}")
+}
+
+fn carrier(origin: &str, dir: &std::path::Path) -> Arc<LongPoll> {
+    let key = SigningKey::from_bytes(&[4; 32]);
+    let id = tp_protocol::sha256_hex(key.verifying_key().as_bytes());
+    Arc::new(LongPoll::new(
+        Arc::new(Endpoints::new(parse_server_urls(origin).unwrap())),
+        key,
+        id,
+        SigningKey::from_bytes(&[9; 32]).verifying_key(),
+        dir.to_owned(),
+    ))
+}
+
+struct Rig {
+    service: Service,
+    events: mpsc::Receiver<Value>,
+    inputs: mpsc::Receiver<Input>,
+    lab: mpsc::Receiver<LabReply>,
+    _dir: tempfile::TempDir,
+}
+
+fn rig() -> Rig {
+    rig_with(None)
+}
+
+fn rig_with(saved: Option<Controller>) -> Rig {
+    let dir = tempfile::tempdir().unwrap();
+    let (events_tx, events) = mpsc::channel(64);
+    let (inputs_tx, inputs) = mpsc::channel(64);
+    let (lab, lab_rx) = mpsc::channel(16);
+    let service = Service::new(
+        carrier("http://127.0.0.1:9", dir.path()),
+        Vault::new(dir.path()),
+        "Sınıf 3-A".into(),
+        events_tx,
+        inputs_tx,
+        Watchers {
+            agent: watch::channel(None).0,
+            controller: watch::channel(saved).0,
+            lab,
+        },
+    );
+    Rig {
+        service,
+        events,
+        inputs,
+        lab: lab_rx,
+        _dir: dir,
+    }
+}
+
+fn facts(v: &Value) -> Value {
+    v.clone()
+}
+
+fn intent(id: &str, kind: &str, args: &str) -> Envelope {
+    let id = i(id);
+    let raw = format!(
+        r#"{{"v":1,"kind":"intent","id":"{id}","baseRev":0,"type":"{kind}","args":{args}}}"#
+    );
+    tp_protocol::decode(raw.as_bytes()).unwrap()
+}
+
+fn drain(rx: &mut mpsc::Receiver<Value>) -> Vec<Value> {
+    let mut out = Vec::new();
+    while let Ok(v) = rx.try_recv() {
+        out.push(v);
+    }
+    out
+}
+
+fn acks(events: &[Value]) -> Vec<(String, bool, String)> {
+    events
+        .iter()
+        .filter(|v| v["kind"] == "ack")
+        .map(|v| {
+            (
+                v["id"]
+                    .as_str()
+                    .unwrap()
+                    .trim_end_matches(SUFFIX)
+                    .to_owned(),
+                v["ok"].as_bool().unwrap(),
+                v["code"].as_str().unwrap_or("").to_owned(),
+            )
+        })
+        .collect()
+}
+
+async fn connect(r: &mut Rig) -> mpsc::Receiver<ToAgent> {
+    let (out, rx) = mpsc::channel(16);
+    r.service
+        .agent_event(AgentEvent::Connected {
+            conn: 1,
+            version: "t".into(),
+            out,
+        })
+        .await;
+    rx
+}
+
+#[tokio::test]
+async fn intents_go_to_the_agent_and_are_acked_after_the_state() {
+    let mut r = rig();
+    r.service.publish().await;
+    let first = drain(&mut r.events);
+    assert_eq!(first.len(), 1);
+    assert_eq!(first[0]["kind"], "state");
+
+    r.service.envelope(intent("a", "desktop.show", "{}")).await;
+    assert_eq!(
+        acks(&drain(&mut r.events)),
+        [("a".into(), false, "shell_offline".into())]
+    );
+
+    let mut agent = connect(&mut r).await;
+    let Some(ToAgent::Welcome {
+        board_name,
+        enrolled,
+        ..
+    }) = agent.recv().await
+    else {
+        panic!("welcome first");
+    };
+    assert_eq!((board_name.as_str(), enrolled), ("Sınıf 3-A", true));
+
+    r.service.envelope(intent("b", "desktop.show", "{}")).await;
+    let Some(ToAgent::Do {
+        id,
+        intent_type,
+        path,
+        ..
+    }) = agent.recv().await
+    else {
+        panic!("no do");
+    };
+    assert_eq!(
+        (id.trim_end_matches(SUFFIX), intent_type.as_str(), path),
+        ("b", "desktop.show", None)
+    );
+    let facts = serde_json::json!({"focus": null, "audio": {"volume": 40, "muted": false}});
+    r.service
+        .agent_message(FromAgent::Facts {
+            facts: self::facts(&facts),
+        })
+        .await;
+    r.service.done(&i("b"), true, None, None).await;
+    let out = drain(&mut r.events);
+    assert_eq!(out[0]["kind"], "state", "the state goes before its ack");
+    assert_eq!(out[0]["snapshot"]["audio"]["volume"], 40);
+    assert_eq!(out[1]["rev"], out[0]["rev"]);
+    assert_eq!(acks(&out), [("b".into(), true, String::new())]);
+
+    r.service.envelope(intent("b", "desktop.show", "{}")).await;
+    assert_eq!(
+        acks(&drain(&mut r.events)),
+        [("b".into(), true, String::new())],
+        "a repeat gets the same ack"
+    );
+    assert!(agent.try_recv().is_err(), "and is not applied twice");
+}
+
+#[tokio::test]
+async fn refusals_and_system_intents() {
+    let mut r = rig();
+    let mut agent = connect(&mut r).await;
+    agent.recv().await;
+    r.service.envelope(intent("x", "audio.set", "{}")).await;
+    r.service
+        .envelope(intent("y", "content.page", r#"{"page":1}"#))
+        .await;
+    r.service
+        .envelope(intent(
+            "z",
+            "file.open",
+            &format!(r#"{{"materialId":"{MATERIAL}"}}"#),
+        ))
+        .await;
+    assert_eq!(
+        acks(&drain(&mut r.events)),
+        [
+            ("x".into(), false, "bad_args".into()),
+            ("y".into(), false, "unknown_type".into()),
+            ("z".into(), false, "invalid_state".into()),
+        ]
+    );
+    r.service
+        .envelope(intent(
+            "s",
+            "system.controller",
+            r#"{"name":"Ayşe","since":"2026-12-16T09:00:00Z"}"#,
+        ))
+        .await;
+    r.service
+        .envelope(intent("t", "system.incoming", r#"{"materialId":"bad"}"#))
+        .await;
+    r.service.publish().await;
+    let out = drain(&mut r.events);
+    assert!(acks(&out).is_empty(), "system intents get no ack");
+    assert_eq!(
+        out.last().unwrap()["snapshot"]["controller"]["name"],
+        "Ayşe"
+    );
+    let Some(ToAgent::Do { intent_type, .. }) = agent.recv().await else {
+        panic!("the controller notice reaches the agent");
+    };
+    assert_eq!(intent_type, "system.controller");
+
+    let sync = tp_protocol::decode(br#"{"v":1,"kind":"sync"}"#).unwrap();
+    r.service.envelope(sync).await;
+    let snap = drain(&mut r.events);
+    assert_eq!((snap.len(), snap[0]["kind"].as_str()), (1, Some("state")));
+}
+
+#[tokio::test]
+async fn late_or_lost_agents_fail_their_work() {
+    let mut r = rig();
+    let mut agent = connect(&mut r).await;
+    agent.recv().await;
+    r.service
+        .agent_message(FromAgent::Facts {
+            facts: facts(&serde_json::json!({"audio": {"volume": 10, "muted": true}})),
+        })
+        .await;
+    r.service
+        .envelope(intent("slow", "screen.lock", "{}"))
+        .await;
+    r.service
+        .envelope(intent("gone", "desktop.show", "{}"))
+        .await;
+    r.service.pending.get_mut(&i("slow")).unwrap().deadline = Instant::now();
+    r.service.expire().await;
+    r.service.agent_event(AgentEvent::Closed { conn: 2 }).await;
+    assert!(
+        r.service.agent.is_some(),
+        "another connection's close is ignored"
+    );
+    r.service.agent_event(AgentEvent::Closed { conn: 1 }).await;
+    assert_eq!(
+        acks(&drain(&mut r.events)),
+        [
+            ("slow".into(), false, "internal".into()),
+            ("gone".into(), false, "shell_offline".into()),
+        ]
+    );
+    assert_eq!(
+        r.service.owner.state().audio,
+        None,
+        "the agent's facts leave with it"
+    );
+    r.service.done(&i("gone"), true, None, None).await;
+    assert!(
+        drain(&mut r.events).is_empty(),
+        "a late done changes nothing"
+    );
+}
+
+#[tokio::test]
+async fn a_stored_material_opens_and_fills_open() {
+    let mut r = rig();
+    let path = r.service.vault.path(MATERIAL, "pdf");
+    r.service.vault.prepare().unwrap();
+    std::fs::write(&path, b"%PDF").unwrap();
+    let mut agent = connect(&mut r).await;
+    agent.recv().await;
+    r.service
+        .envelope(intent(
+            "o",
+            "file.open",
+            &format!(r#"{{"materialId":"{MATERIAL}"}}"#),
+        ))
+        .await;
+    let Some(ToAgent::Do { path: sent, .. }) = agent.recv().await else {
+        panic!("no do");
+    };
+    assert_eq!(sent.as_deref(), Some(path.to_string_lossy().as_ref()));
+    r.service
+        .done(&i("o"), true, None, Some(ProgramKind::Pdf))
+        .await;
+    let out = drain(&mut r.events);
+    assert_eq!(out[0]["snapshot"]["open"]["kind"], "pdf");
+    assert_eq!(acks(&out), [("o".into(), true, String::new())]);
+}
+
+#[test]
+fn batches_keep_acks_and_only_the_newest_state() {
+    let state = |rev: u64| serde_json::json!({"v":1,"kind":"state","rev":rev,"snapshot":{}});
+    let ack = |id: &str| serde_json::json!({"v":1,"kind":"ack","id":id,"ok":true,"rev":1});
+    let mut q: VecDeque<Value> = [state(1), ack("a"), state(2), ack("b"), state(3)].into();
+    compact(&mut q);
+    let kinds: Vec<_> = q
+        .iter()
+        .map(|v| v["id"].as_str().map_or(v["rev"].to_string(), str::to_owned))
+        .collect();
+    assert_eq!(
+        kinds,
+        ["3", "a", "b"],
+        "the newest state takes the first one's place"
+    );
+    let mut many: VecDeque<Value> = (0..40).map(|i| ack(&i.to_string())).collect();
+    assert_eq!(take_batch(&mut many).len(), MAX_EVENT_ENVELOPES);
+    assert_eq!(many.len(), 8);
+    let big = serde_json::json!({"v":1,"kind":"ack","id":"x".repeat(MAX_EVENTS_BODY)});
+    let mut q: VecDeque<Value> = [big, ack("ok")].into();
+    let batch = take_batch(&mut q);
+    assert_eq!(batch.len(), 1, "an oversized envelope is dropped");
+    assert_eq!(batch[0]["id"], "ok");
+}
+
+#[test]
+fn invites_are_held_to_gos_checks() {
+    let id = "A".repeat(22);
+    let good = format!(r#"{{"invite":"{id}","url":"https://t.example/e/{id}","expiresAt":5}}"#);
+    assert_eq!(
+        parse_invite(good.as_bytes()),
+        Some((format!("https://t.example/e/{id}"), 5))
+    );
+    for bad in [
+        good.replace("https", "http"),
+        good.replace("\"expiresAt\":5", "\"expiresAt\":0"),
+        good.replace("/e/", "/x/"),
+        good.replace('}', ",\"x\":1}"),
+    ] {
+        assert_eq!(parse_invite(bad.as_bytes()), None, "{bad}");
+    }
+}
+
+/// A material server: whole file, or the rest after a `Range`.
+async fn material_server(data: Vec<u8>, fail_first: bool) -> (String, Arc<Mutex<Vec<Request>>>) {
+    let calls = Arc::new(Mutex::new(0u32));
+    start(Arc::new(move |r: &Request| {
+        if r.uri == "/healthz" {
+            return HttpReply::json(200, r#"{"ok":true,"product":"tahtapilot"}"#);
+        }
+        let mut n = calls.lock().unwrap();
+        *n += 1;
+        if fail_first && *n == 1 {
+            return HttpReply::json(503, "{}");
+        }
+        match r.header("Range").and_then(|v| v.strip_prefix("bytes=")) {
+            Some(range) => {
+                let from: usize = range.trim_end_matches('-').parse().unwrap();
+                HttpReply {
+                    status: 206,
+                    headers: vec![(
+                        "Content-Range".into(),
+                        format!("bytes {from}-{}/{}", data.len() - 1, data.len()),
+                    )],
+                    body: data[from..].to_vec(),
+                }
+            }
+            None => HttpReply {
+                status: 200,
+                headers: vec![],
+                body: data.clone(),
+            },
+        }
+    }))
+    .await
+}
+
+fn incoming_for(data: &[u8], ext: &str) -> Incoming {
+    Incoming {
+        material_id: MATERIAL.into(),
+        ext: ext.into(),
+        size: data.len() as u64,
+        sha256: tp_protocol::hex_lower(&Sha256::digest(data)),
+    }
+}
+
+#[tokio::test]
+async fn downloads_resume_check_and_land_in_the_vault() {
+    let dir = tempfile::tempdir().unwrap();
+    let data: Vec<u8> = (0..50_000u32).map(|i| (i % 251) as u8).collect();
+    let (origin, seen) = material_server(data.clone(), true).await;
+    let carrier = carrier(&origin, dir.path());
+    let vault = Arc::new(Vault::new(dir.path()));
+    vault.prepare().unwrap();
+    std::fs::write(vault.part(MATERIAL), &data[..1000]).unwrap();
+    let path = download(&carrier, &vault, &incoming_for(&data, "pdf"))
+        .await
+        .unwrap();
+    assert_eq!(path, vault.path(MATERIAL, "pdf"));
+    assert_eq!(std::fs::read(&path).unwrap(), data);
+    assert!(!vault.part(MATERIAL).exists());
+    let ranges: Vec<_> = seen
+        .lock()
+        .unwrap()
+        .iter()
+        .filter(|r| r.uri.starts_with("/v1/board/material/"))
+        .map(|r| r.header("Range").map(str::to_owned))
+        .collect();
+    assert_eq!(
+        ranges,
+        [Some("bytes=1000-".into()), Some("bytes=1000-".into())],
+        "a 503, then the resume"
+    );
+    assert_eq!(
+        download(&carrier, &vault, &incoming_for(&data, "pdf"))
+            .await
+            .unwrap(),
+        path,
+        "a stored file is not fetched again"
+    );
+}
+
+#[tokio::test]
+async fn a_wrong_file_fails_its_check() {
+    let dir = tempfile::tempdir().unwrap();
+    let data = b"not the promised bytes".to_vec();
+    let (origin, _) = material_server(data.clone(), false).await;
+    let carrier = carrier(&origin, dir.path());
+    let vault = Arc::new(Vault::new(dir.path()));
+    let mut wrong = incoming_for(&data, "docx");
+    wrong.sha256 = "0".repeat(64);
+    assert_eq!(
+        download(&carrier, &vault, &wrong).await,
+        Err(FailReason::Checksum)
+    );
+    assert!(!vault.part(MATERIAL).exists() && vault.find(MATERIAL).is_none());
+    let mut longer = incoming_for(&data, "docx");
+    longer.size += 1;
+    assert_eq!(
+        download(&carrier, &vault, &longer).await,
+        Err(FailReason::Checksum),
+        "a size mismatch"
+    );
+}
+
+#[tokio::test]
+async fn frames_follow_the_server_answer() {
+    let mut r = rig();
+    let mut agent = connect(&mut r).await;
+    agent.recv().await;
+    r.service
+        .envelope(intent("v", "screen.view", r#"{"live":true}"#))
+        .await;
+    agent.recv().await;
+    r.service.done(&i("v"), true, None, None).await;
+    let start = r.service.frame_seq;
+    r.service.frame_busy = true;
+    r.service.frame_sent(start + 1, Some(204));
+    assert_eq!(
+        r.service.owner.state().screen,
+        Some(Screen {
+            seq: start + 1,
+            at: r.service.owner.state().screen.as_ref().unwrap().at,
+            live: true
+        })
+    );
+    r.service.frame_busy = true;
+    r.service.frame_sent(start + 2, Some(409));
+    assert!(
+        !r.service.owner.state().screen.as_ref().unwrap().live,
+        "no viewer: live stops"
+    );
+    assert_matches!(agent.recv().await, Some(ToAgent::LiveStop {}));
+    assert!(!r.service.frame_busy);
+    r.service.frame("not base64 at all");
+    r.service.frame(&STANDARD.encode(b"PNG instead"));
+    assert!(!r.service.frame_busy, "only JPEG frames are sent");
+}
+
+#[tokio::test]
+async fn a_finished_download_opens_on_the_agent() {
+    let mut r = rig();
+    let mut agent = connect(&mut r).await;
+    agent.recv().await;
+    let incoming = incoming_for(b"data", "pdf");
+    let id = incoming.material_id.clone();
+    let path = r.service.vault.path(&id, "pdf");
+    let idle = tokio::spawn(async {}).abort_handle();
+    r.service.download = Some((id.clone(), idle));
+    r.service.set_incoming(Some(IncomingState::Downloading {
+        material_id: id.clone(),
+    }));
+    r.service.downloaded(id.clone(), Ok(path.clone())).await;
+    let Some(ToAgent::Do {
+        id: job,
+        intent_type,
+        path: Some(sent),
+        ..
+    }) = agent.recv().await
+    else {
+        panic!("no open");
+    };
+    assert_eq!(
+        (intent_type.as_str(), sent),
+        ("file.open", path.display().to_string())
+    );
+    r.service
+        .done(&job, true, None, Some(ProgramKind::Pdf))
+        .await;
+    let state = r.service.owner.state();
+    assert_eq!(state.incoming, None, "the download card leaves");
+    assert_eq!(
+        state.open.as_ref().map(|o| o.material_id.as_str()),
+        Some(id.as_str())
+    );
+
+    // Without an agent nothing can show it: the card leaves too.
+    r.service.agent_event(AgentEvent::Closed { conn: 1 }).await;
+    r.service.download = Some((id.clone(), tokio::spawn(async {}).abort_handle()));
+    r.service.set_incoming(Some(IncomingState::Downloading {
+        material_id: id.clone(),
+    }));
+    r.service.downloaded(id.clone(), Ok(path)).await;
+    assert_eq!(r.service.owner.state().incoming, None);
+    // A result for a replaced download changes nothing.
+    r.service.set_incoming(Some(IncomingState::Downloading {
+        material_id: id.clone(),
+    }));
+    r.service
+        .downloaded("other".into(), Err(FailReason::Download))
+        .await;
+    assert_matches!(
+        r.service.owner.state().incoming,
+        Some(IncomingState::Downloading { .. })
+    );
+}
+
+#[tokio::test]
+async fn the_same_material_is_fetched_once() {
+    let mut r = rig();
+    let incoming = incoming_for(b"data", "pdf");
+    r.service.start_download(incoming.clone());
+    let first = r.service.download.as_ref().unwrap().1.id();
+    r.service.start_download(incoming);
+    assert_eq!(
+        r.service.download.as_ref().unwrap().1.id(),
+        first,
+        "not restarted"
+    );
+    let mut other = incoming_for(b"other data", "png");
+    other.material_id = "T3RoZXJNYXRlcmlhbE1hdA".into();
+    r.service.start_download(other.clone());
+    assert_eq!(r.service.download.as_ref().unwrap().0, other.material_id);
+}
+
+#[tokio::test]
+async fn a_new_agent_replaces_the_old_one() {
+    let mut r = rig();
+    let mut old = connect(&mut r).await;
+    old.recv().await;
+    r.service.envelope(intent("w", "desktop.show", "{}")).await;
+    assert_matches!(old.recv().await, Some(ToAgent::Do { .. }));
+    drain(&mut r.events);
+    let (out, mut new) = mpsc::channel(16);
+    r.service
+        .agent_event(AgentEvent::Connected {
+            conn: 2,
+            version: "t2".into(),
+            out,
+        })
+        .await;
+    assert_eq!(
+        acks(&drain(&mut r.events)),
+        [("w".into(), false, "shell_offline".into())],
+        "the old agent's work fails"
+    );
+    assert!(old.recv().await.is_none(), "the old connection is let go");
+    assert_matches!(new.recv().await, Some(ToAgent::Welcome { .. }));
+    assert_eq!(*r.service.watchers.agent.borrow(), Some("t2".to_owned()));
+    // The old connection's late messages are ignored.
+    r.service
+        .agent_event(AgentEvent::Message {
+            conn: 1,
+            message: FromAgent::InviteRequest {},
+        })
+        .await;
+    assert!(r.inputs.try_recv().is_err());
+}
+
+#[tokio::test]
+async fn only_the_newest_frame_waits() {
+    let mut r = rig();
+    let mut agent = connect(&mut r).await;
+    agent.recv().await;
+    let jpeg = |n: u8| STANDARD.encode([0xFF, 0xD8, 0xFF, n]);
+    r.service.frame_busy = true;
+    r.service.frame(&jpeg(1));
+    r.service.frame(&jpeg(2));
+    assert_eq!(
+        r.service.frame_next.as_deref(),
+        Some(&[0xFF, 0xD8, 0xFF, 2][..])
+    );
+    r.service.frame_sent(r.service.frame_seq, Some(429));
+    assert_eq!(
+        r.service.frame_next, None,
+        "the budget is spent: nothing waits"
+    );
+    assert_matches!(agent.recv().await, Some(ToAgent::LiveStop {}));
+}
+
+#[tokio::test]
+async fn lab_work_and_board_requests_reach_their_owners() {
+    let mut r = rig();
+    let mut agent = connect(&mut r).await;
+    agent.recv().await;
+    r.service
+        .handle(Input::Lab(Ask {
+            id: "L".repeat(22),
+            kind: "shot",
+        }))
+        .await;
+    assert_matches!(agent.recv().await, Some(ToAgent::Lab { kind: "shot", .. }));
+    r.service
+        .agent_message(FromAgent::LabResult {
+            id: "L".repeat(22),
+            ok: false,
+            error: Some("capture_failed".into()),
+            data: None,
+        })
+        .await;
+    assert_matches!(r.lab.try_recv(), Ok(LabReply::Done { ok: false, .. }));
+    r.service
+        .handle(Input::Forgotten { conn: 1, ok: true })
+        .await;
+    assert_matches!(agent.recv().await, Some(ToAgent::ForgetDone {}));
+    r.service
+        .handle(Input::Forgotten { conn: 9, ok: false })
+        .await;
+    assert!(
+        agent.try_recv().is_err(),
+        "an answer for another connection is dropped"
+    );
+}
+
+#[tokio::test]
+async fn in_use_follows_the_controller() {
+    let mut r = rig();
+    let watch = r.service.watchers.controller.subscribe();
+    let controller = Controller {
+        name: "Ayşe".into(),
+        since: "2026-12-16T09:00:00Z".into(),
+    };
+    r.service
+        .owner
+        .set_controller(Some(controller.clone()))
+        .unwrap();
+    r.service.publish().await;
+    assert_eq!(*watch.borrow(), Some(controller.clone()));
+    r.service.owner.set_controller(None).unwrap();
+    r.service.publish().await;
+    assert_eq!(*watch.borrow(), None);
+}
+
+#[tokio::test]
+async fn a_restart_starts_from_the_saved_controller() {
+    let controller = Controller {
+        name: "Ayşe".into(),
+        since: "2026-12-16T09:00:00Z".into(),
+    };
+    let r = rig_with(Some(controller.clone()));
+    assert_eq!(r.service.owner.state().controller, Some(controller));
+}
+
+#[tokio::test]
+async fn one_board_call_of_a_kind_runs_at_a_time() {
+    let r = rig();
+    let (gate, open) = tokio::sync::oneshot::channel::<()>();
+    r.service.spawn_one(Call::Forget, async move {
+        let _ = open.await;
+    });
+    let ran = Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let flag = ran.clone();
+    r.service.spawn_one(Call::Forget, async move {
+        flag.store(true, std::sync::atomic::Ordering::SeqCst);
+    });
+    let other = ran.clone();
+    r.service.spawn_one(Call::Release, async move {
+        other.store(true, std::sync::atomic::Ordering::SeqCst);
+    });
+    tokio::time::sleep(Duration::from_millis(50)).await;
+    assert!(
+        ran.load(std::sync::atomic::Ordering::SeqCst),
+        "another kind runs"
+    );
+    ran.store(false, std::sync::atomic::Ordering::SeqCst);
+    let flag = ran.clone();
+    r.service.spawn_one(Call::Forget, async move {
+        flag.store(true, std::sync::atomic::Ordering::SeqCst);
+    });
+    tokio::time::sleep(Duration::from_millis(50)).await;
+    assert!(
+        !ran.load(std::sync::atomic::Ordering::SeqCst),
+        "a second forget waits its turn"
+    );
+    gate.send(()).unwrap();
+    tokio::time::sleep(Duration::from_millis(50)).await;
+    let flag = ran.clone();
+    r.service.spawn_one(Call::Forget, async move {
+        flag.store(true, std::sync::atomic::Ordering::SeqCst);
+    });
+    tokio::time::sleep(Duration::from_millis(50)).await;
+    assert!(
+        ran.load(std::sync::atomic::Ordering::SeqCst),
+        "the next forget runs"
+    );
+}
+
+#[tokio::test]
+async fn events_wait_out_a_failure_and_keep_their_order() {
+    let calls = Arc::new(Mutex::new(0u32));
+    let count = calls.clone();
+    let (origin, seen) = signing(move |r| {
+        assert_eq!(r.uri.split('?').next(), Some("/v1/board/events"));
+        let mut n = count.lock().unwrap();
+        *n += 1;
+        if *n == 1 {
+            (503, "{}".into(), false)
+        } else {
+            (204, String::new(), true)
+        }
+    })
+    .await;
+    let dir = tempfile::tempdir().unwrap();
+    let (tx, rx) = mpsc::channel(8);
+    let task = tokio::spawn(send_events(carrier(&origin, dir.path()), rx));
+    let state = |rev: u64| serde_json::json!({"v":1,"kind":"state","rev":rev,"snapshot":{}});
+    let ack = |id: &str| serde_json::json!({"v":1,"kind":"ack","id":id,"ok":true,"rev":1});
+    tx.send(state(1)).await.unwrap();
+    tokio::time::sleep(Duration::from_millis(200)).await;
+    // While the first batch waits for its retry, more arrive; the channel
+    // holds 8, these 40 still get in.
+    for n in 0..40 {
+        tx.send(ack(&n.to_string())).await.unwrap();
+    }
+    tx.send(state(2)).await.unwrap();
+    drop(tx);
+    tokio::time::timeout(Duration::from_secs(20), task)
+        .await
+        .unwrap()
+        .unwrap();
+    let seen = seen.lock().unwrap();
+    let bodies: Vec<Value> = seen
+        .iter()
+        .filter(|q| q.uri.starts_with("/v1/board/events"))
+        .map(|q| serde_json::from_slice(&q.body).unwrap())
+        .collect();
+    assert_eq!(bodies[0], bodies[1], "the failed batch is sent again");
+    let rest: Vec<&Value> = bodies[2..]
+        .iter()
+        .flat_map(|b| b["envelopes"].as_array().unwrap())
+        .collect();
+    assert_eq!(rest.len(), 41, "nothing was lost while the server was away");
+    assert_eq!(rest[0]["id"], "0");
+    assert_eq!(rest[39]["id"], "39");
+    assert_eq!(
+        rest[40]["rev"], 2,
+        "the state follows the acks it came after"
+    );
+}

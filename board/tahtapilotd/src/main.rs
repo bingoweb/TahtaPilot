@@ -3,12 +3,21 @@
 //! Built up to parity with the Go `cmd/tahtapilotd` in ROADMAP Step 5.4; it
 //! is not packaged before Step 5.7.
 
+mod agent;
 mod config;
 mod daemon;
 mod endpoints;
 mod enroll;
+mod lab;
+mod logring;
 mod net;
+mod selftest;
+mod service;
+mod session;
+mod state;
+mod status;
 mod transport;
+mod vault;
 
 use std::process::ExitCode;
 
@@ -17,11 +26,22 @@ fn main() -> ExitCode {
         println!("tahtapilotd {}", env!("CARGO_PKG_VERSION"));
         return ExitCode::SUCCESS;
     }
-    tracing_subscriber::fmt()
-        .with_ansi(false)
-        .with_target(false)
-        .with_writer(std::io::stderr)
-        .init();
+    let ring = std::sync::Arc::new(logring::Ring::default());
+    {
+        use tracing_subscriber::layer::SubscriberExt as _;
+        use tracing_subscriber::util::SubscriberInitExt as _;
+        tracing_subscriber::registry()
+            .with(
+                tracing_subscriber::fmt::layer()
+                    .with_ansi(false)
+                    .with_target(false)
+                    .with_writer(std::io::stderr),
+            )
+            .with(logring::RingLayer(ring.clone()))
+            // As Go and the old default: INFO and above, no library chatter.
+            .with(tracing_subscriber::filter::LevelFilter::INFO)
+            .init();
+    }
     let cfg = match config::Config::load(|k| std::env::var(k).ok()) {
         Ok(cfg) => cfg,
         Err(e) => {
@@ -39,7 +59,7 @@ fn main() -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
-    match runtime.block_on(daemon::run(cfg)) {
+    match runtime.block_on(daemon::run(cfg, ring)) {
         Ok(()) => ExitCode::SUCCESS,
         Err(e) => {
             tracing::error!("{e}");

@@ -28,7 +28,6 @@ pub const POLL_REQUEST_TIMEOUT: Duration = Duration::from_secs(130);
 pub const CURSOR_FILE: &str = "poll_cursor.json";
 /// The state model this service speaks (ADR 0020).
 pub const STATE_MODEL: &str = "2";
-#[expect(dead_code, reason = "signed calls arrive in Step 5.4b")]
 /// The largest answer to a signed call other than a poll.
 pub const MAX_CALL_BODY: usize = 4096;
 /// A signed `401 clock_skew` body is shorter than this.
@@ -45,7 +44,6 @@ pub enum TransportError {
     /// The server said our clock was off; it is corrected, retry. Carries the
     /// new offset in ms when it moved by a second or more.
     ClockAdjusted(Option<i64>),
-    #[cfg_attr(not(test), expect(dead_code, reason = "events arrive in Step 5.4b"))]
     TooManyEvents,
     Disk(std::io::Error),
 }
@@ -71,35 +69,23 @@ impl std::error::Error for TransportError {}
 #[derive(Debug, Default)]
 pub struct Polled {
     pub envelopes: Vec<Envelope>,
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "the update signal arrives in Step 5.4c")
-    )]
     /// Update signal (release number), 0 when none.
     pub update: i64,
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "self-test arrives in Step 5.4c")
-    )]
     /// A requested self-test (its request time), 0 when none.
     pub selftest: i64,
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "lab commands arrive in Step 5.4c")
-    )]
     /// Lab commands, raw.
     pub lab: Vec<Box<RawValue>>,
     /// The new clock offset in milliseconds when it moved by a second or more.
     pub clock_moved: Option<i64>,
 }
 
-/// A verified answer to a signed call.
+/// An answer to a signed call. `signed` is false only for a 4xx the server
+/// sends unsigned (a refused request, `not_found`); act on nothing else.
 #[derive(Debug)]
 pub struct Answer {
     pub status: StatusCode,
+    pub signed: bool,
     pub body: Vec<u8>,
-    #[expect(dead_code, reason = "frames arrive in Step 5.4b")]
-    pub retry_after: Option<Duration>,
 }
 
 #[derive(Default)]
@@ -121,7 +107,6 @@ pub struct LongPoll {
     server_key: VerifyingKey,
     state_dir: PathBuf,
     client: Client,
-    #[expect(dead_code, reason = "materials arrive in Step 5.4b")]
     downloads: Client,
     receive: tokio::sync::Mutex<()>,
     state: Mutex<PollState>,
@@ -141,6 +126,8 @@ struct Call<'a> {
     path: &'a str,
     body: Option<(Vec<u8>, &'static str)>,
     limit: usize,
+    /// Every answer must be signed (polls and events).
+    signed_only: bool,
 }
 
 impl LongPoll {
@@ -182,14 +169,12 @@ impl LongPoll {
         }
     }
 
-    #[expect(dead_code, reason = "state publishing arrives in Step 5.4b")]
     /// The server-corrected time in Unix milliseconds.
     #[must_use]
     pub fn now_ms(&self) -> u64 {
         u64::try_from(unix_ms(self.now())).unwrap_or(0)
     }
 
-    #[cfg_attr(not(test), expect(dead_code, reason = "status arrives in Step 5.4c"))]
     /// The clock offset in milliseconds, once the server has told it.
     #[must_use]
     pub fn clock_offset(&self) -> Option<i64> {
@@ -197,7 +182,6 @@ impl LongPoll {
         s.clock_known.then_some(s.offset_ms)
     }
 
-    #[cfg_attr(not(test), expect(dead_code, reason = "status arrives in Step 5.4c"))]
     /// The last verified poll: `"main"` or `"fallback"`, and its duration.
     #[must_use]
     pub fn last_poll(&self) -> Option<(&'static str, u64)> {
@@ -371,24 +355,24 @@ impl LongPoll {
             }
             return Err(self.failed(&url, TransportError::Status(401)).await);
         }
+        let status = response.status();
         if let Err(e) = verified {
+            if status.is_client_error() && !call.signed_only {
+                let answer = Answer {
+                    status,
+                    signed: false,
+                    body,
+                };
+                return Ok((url, answer));
+            }
             return Err(self.failed(&url, e).await);
         }
-        let retry_after = response
-            .headers()
-            .get("Retry-After")
-            .and_then(|v| v.to_str().ok())
-            .and_then(|v| v.parse().ok())
-            .map(Duration::from_secs);
-        let status = response.status();
-        Ok((
-            url,
-            Answer {
-                status,
-                body,
-                retry_after,
-            },
-        ))
+        let answer = Answer {
+            status,
+            signed: true,
+            body,
+        };
+        Ok((url, answer))
     }
 
     /// One long poll: blocks until the server has envelopes or the hold ends.
@@ -412,6 +396,7 @@ impl LongPoll {
             path: &path,
             body: None,
             limit: MAX_POLL_BODY,
+            signed_only: true,
         };
         let (url, answer) = self.exchange(call).await?;
         match answer.status {
@@ -459,7 +444,6 @@ impl LongPoll {
         })
     }
 
-    #[cfg_attr(not(test), expect(dead_code, reason = "events arrive in Step 5.4b"))]
     /// Delivers acks and state envelopes (1 to 32, body ≤ 64 KiB).
     ///
     /// # Errors
@@ -479,6 +463,7 @@ impl LongPoll {
             path: "/v1/board/events",
             body: Some((body, "application/json")),
             limit: 0,
+            signed_only: true,
         };
         let (url, answer) = self.exchange(call).await?;
         if answer.status != StatusCode::NO_CONTENT {
@@ -489,9 +474,9 @@ impl LongPoll {
         Ok(())
     }
 
-    #[expect(dead_code, reason = "signed calls arrive in Step 5.4b")]
-    /// A signed call; any verified status comes back (frames, invites,
-    /// pairing decisions). The body is at most [`MAX_CALL_BODY`] bytes.
+    /// A signed call; any verified status comes back, and an unsigned 4xx
+    /// with `signed: false` (frames, invites, pairing decisions). The body is
+    /// at most [`MAX_CALL_BODY`] bytes.
     ///
     /// # Errors
     /// Network, signature, size and clock failures.
@@ -506,13 +491,16 @@ impl LongPoll {
             path,
             body,
             limit: MAX_CALL_BODY,
+            signed_only: false,
         };
         let (_, answer) = self.exchange(call).await?;
-        self.succeeded();
+        // Only a verified answer proves the endpoint is the server.
+        if answer.signed {
+            self.succeeded();
+        }
         Ok(answer)
     }
 
-    #[expect(dead_code, reason = "materials arrive in Step 5.4b")]
     /// Starts a signed material download from `offset`. The bytes are not
     /// signed: their size and SHA-256 came in the signed poll and the caller
     /// checks them.
@@ -560,7 +548,6 @@ impl LongPoll {
         Ok(response)
     }
 
-    #[expect(dead_code, reason = "materials arrive in Step 5.4b")]
     /// Counts a download that broke mid-body.
     pub async fn download_failed(&self, err: TransportError) -> TransportError {
         match self.endpoints.current() {

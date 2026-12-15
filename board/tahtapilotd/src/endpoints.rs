@@ -110,12 +110,6 @@ impl Endpoints {
         &self.client
     }
 
-    #[expect(dead_code, reason = "status arrives in Step 5.4c")]
-    #[must_use]
-    pub fn urls(&self) -> &[Url] {
-        &self.urls
-    }
-
     async fn healthy(&self, url: &Url) -> Result<(), String> {
         #[derive(Deserialize)]
         struct Health {
