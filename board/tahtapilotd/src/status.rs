@@ -176,24 +176,24 @@ mod tests {
         let saved = dir.path().join("controller.json");
         let (tx, rx) = watch::channel(None);
         let task = tokio::spawn(run_status(path.clone(), saved.clone(), rx));
-        tokio::time::sleep(Duration::from_millis(100)).await;
-        assert!(
-            std::fs::read_to_string(&path)
-                .unwrap()
-                .contains("\"inUse\":false")
-        );
+        // Polled, not slept: a busy CI machine is slow to schedule the task.
+        let written = async |needle: &str| {
+            for _ in 0..100 {
+                if std::fs::read_to_string(&path).is_ok_and(|s| s.contains(needle)) {
+                    return true;
+                }
+                tokio::time::sleep(Duration::from_millis(50)).await;
+            }
+            false
+        };
+        assert!(written("\"inUse\":false").await);
         assert_eq!(load_controller(&saved), None);
         let ayse = Controller {
             name: "Ayşe".into(),
             since: "2026-12-16T09:00:00Z".into(),
         };
         tx.send(Some(ayse.clone())).unwrap();
-        tokio::time::sleep(Duration::from_millis(100)).await;
-        assert!(
-            std::fs::read_to_string(&path)
-                .unwrap()
-                .contains("\"inUse\":true")
-        );
+        assert!(written("\"inUse\":true").await);
         assert_eq!(load_controller(&saved), Some(ayse), "a restart still knows");
         drop(tx);
         tokio::time::timeout(Duration::from_secs(1), task)
