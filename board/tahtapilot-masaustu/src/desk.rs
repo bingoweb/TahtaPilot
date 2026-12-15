@@ -18,6 +18,8 @@ pub struct Client {
     pub listed: bool,
     pub minimized: bool,
     pub fullscreen: bool,
+    /// `_NET_WM_PID`: matches the window to its MPRIS player.
+    pub pid: Option<u32>,
 }
 
 impl Client {
@@ -86,6 +88,17 @@ impl Desk {
         }
     }
 
+    /// The process of the media window a media action or fact is about:
+    /// the target when it is one, else the newest visible media window.
+    #[must_use]
+    pub fn media_pid(&self) -> Option<u32> {
+        let media = |c: &&Client| c.listed && c.kind() == ProgramKind::Media;
+        self.target()
+            .filter(media)
+            .or_else(|| self.clients.iter().rev().find(|c| media(c) && !c.minimized))
+            .and_then(|c| c.pid)
+    }
+
     /// A listed client by id: the phone may only touch these.
     #[must_use]
     pub fn listed(&self, id: u32) -> Option<&Client> {
@@ -143,6 +156,7 @@ mod tests {
             listed,
             minimized: false,
             fullscreen: false,
+            pid: None,
         }
     }
 

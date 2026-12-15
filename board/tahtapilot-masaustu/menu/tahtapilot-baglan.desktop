@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Telefonla bağlan
+Comment=Telefonla okutulacak TahtaPilot kodunu gösterir
+Exec=/usr/bin/tahtapilot-masaustu baglan
+Icon=phone
+Terminal=false
+Categories=Education;
+Keywords=TahtaPilot;telefon;QR;

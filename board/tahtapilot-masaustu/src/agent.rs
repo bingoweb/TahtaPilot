@@ -2,21 +2,26 @@
 //! facts it sees, sends screen frames and answers lab jobs
 //! (docs/PROTOCOL.md §13, ADR 0020).
 
+use std::collections::HashMap;
 use std::path::Path;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::time::Duration;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use serde_json::{Map, Value, json};
 use tokio::sync::{mpsc, watch};
 use tokio::time::Instant;
 use tp_protocol::agent::{FromAgent, LabKind, ToAgent};
-use tp_protocol::v2::{Action, Intent, ProgramKind, parse_intent};
+use tp_protocol::v2::{
+    Action, Approval, Intent, Outcome, PendingPower, Power, PowerAction, ProgramKind, parse_intent,
+};
 
+use crate::bus::{Bus, BusEvent, Menu, NO_PLAYER, Note, clean};
 use crate::capture::{self, Purpose};
 use crate::desk::{Desk, Screen};
 use crate::kind::{self, Plan, sym};
 use crate::programs::Programs;
+use crate::qr;
 
 /// A frame this long after an action shows its result (ADR 0020 §7).
 pub const AFTER_ACTION: Duration = Duration::from_millis(600);
@@ -29,6 +34,16 @@ pub const OPEN_GRACE: Duration = Duration::from_secs(15);
 pub const FOCUS_SETTLE: Duration = Duration::from_millis(150);
 /// Facts are read again this often even without a change event.
 pub const REFRESH: Duration = Duration::from_secs(10);
+/// A pairing notification closes by itself after the pairing's lifetime.
+pub const APPROVAL_FOR: Duration = Duration::from_mins(5);
+/// The countdown before a shutdown or reboot (ADR 0020 §5).
+pub const COUNTDOWN: Duration = Duration::from_secs(30);
+/// "Telefonla bağlan" keeps a fresh QR this long; invites last 60 s.
+pub const QR_FOR: Duration = Duration::from_mins(3);
+pub const QR_REFRESH: Duration = Duration::from_secs(50);
+/// The countdown notification shows the seconds left this often; it also
+/// comes back if it was dismissed or lost.
+pub const COUNTDOWN_STEP: Duration = Duration::from_secs(5);
 
 /// Why a `do` failed; the service passes `bad_args` and `invalid_state` to
 /// the phone and counts anything else as `internal`.
@@ -61,18 +76,79 @@ struct Sent {
     focus: Option<Value>,
     windows: Option<Value>,
     audio: Option<Value>,
+    media: Option<Value>,
+    power: Option<Value>,
+}
+
+/// What a notification on the screen is for.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum Role {
+    /// A phone wants to pair; "Reddet" drops it.
+    Approval {
+        pairing: String,
+        device: String,
+        until: Instant,
+    },
+    /// Who controls the board; "Denetimi bitir" ends the lease.
+    Controller,
+    /// "Telefonlar unutulsun mu?" with "Unut" and "Vazgeç".
+    Forget,
+    /// The shutdown countdown with "İptal".
+    Power,
+    /// The greeting with "QR'ı göster".
+    Greeting,
+}
+
+/// A shutdown or reboot counting down.
+struct Pending {
+    action: PowerAction,
+    deadline: Instant,
+    /// When it runs, epoch ms, for the phone.
+    at: u64,
+    note: Option<u32>,
+    /// When the notification shows the seconds left again.
+    next_note: Instant,
+}
+
+/// The pairing QR shown in the image viewer.
+struct QrShow {
+    until: Instant,
+    next: Instant,
+    opened: bool,
+    /// The image windows before the viewer opened: the new one is the QR's.
+    before: Option<Vec<u32>>,
+    window: Option<u32>,
+}
+
+/// Why the QR goes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum QrEnd {
+    Expired,
+    Paired,
+    Failed,
 }
 
 /// Change counters the watchers bump.
 pub struct Signals {
     pub desk: watch::Receiver<u64>,
     pub audio: watch::Receiver<u64>,
+    pub media: watch::Receiver<u64>,
+    /// Notification buttons and menu shortcuts; outlives each connection.
+    pub events: mpsc::Receiver<BusEvent>,
 }
 
-pub struct Agent<S: Screen, P: Programs> {
+pub struct Agent<S: Screen, P: Programs, B: Bus> {
     screen: Arc<S>,
     programs: Arc<P>,
+    bus: Arc<B>,
     out: mpsc::Sender<FromAgent>,
+    notes: HashMap<u32, Role>,
+    pending: Option<Pending>,
+    qr: Option<QrShow>,
+    /// Greet once a session, on the first enrolled welcome; shared by the
+    /// session's connections.
+    greet: Option<Arc<AtomicBool>>,
+    probing: Arc<AtomicBool>,
     sent: Sent,
     /// The kind of the file opened last and when.
     open: Option<(ProgramKind, Instant)>,
@@ -81,12 +157,23 @@ pub struct Agent<S: Screen, P: Programs> {
     framing: Arc<AtomicBool>,
 }
 
-impl<S: Screen, P: Programs> Agent<S, P> {
-    pub fn new(screen: Arc<S>, programs: Arc<P>, out: mpsc::Sender<FromAgent>) -> Self {
+impl<S: Screen, P: Programs, B: Bus> Agent<S, P, B> {
+    pub fn new(
+        screen: Arc<S>,
+        programs: Arc<P>,
+        bus: Arc<B>,
+        out: mpsc::Sender<FromAgent>,
+    ) -> Self {
         Self {
             screen,
             programs,
+            bus,
             out,
+            notes: HashMap::new(),
+            pending: None,
+            qr: None,
+            greet: None,
+            probing: Arc::new(AtomicBool::new(false)),
             sent: Sent::default(),
             open: None,
             live_until: None,
@@ -95,10 +182,20 @@ impl<S: Screen, P: Programs> Agent<S, P> {
         }
     }
 
+    /// Shows the greeting with "QR'ı göster" when the service welcomes an
+    /// enrolled board (the first connection of a session).
+    #[must_use]
+    pub fn greeting(mut self, pending: Arc<AtomicBool>) -> Self {
+        self.greet = Some(pending);
+        self
+    }
+
     /// Works until the service's lines end (the connection closed).
-    pub async fn run(mut self, mut inbox: mpsc::Receiver<ToAgent>, mut signals: Signals) {
+    pub async fn run(mut self, mut inbox: mpsc::Receiver<ToAgent>, signals: &mut Signals) {
         self.report_desk().await;
         self.report_audio().await;
+        self.report_media().await;
+        self.report_power().await;
         let mut tick = tokio::time::interval(Duration::from_millis(250));
         tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
         let mut refresh = tokio::time::interval_at(Instant::now() + REFRESH, REFRESH);
@@ -107,16 +204,21 @@ impl<S: Screen, P: Programs> Agent<S, P> {
             tokio::select! {
                 message = inbox.recv() => match message {
                     Some(m) => self.handle(m).await,
-                    None => return,
+                    None => break,
                 },
+                Some(event) = signals.events.recv() => self.on_event(event).await,
                 Ok(()) = signals.desk.changed() => self.report_desk().await,
                 Ok(()) = signals.audio.changed() => self.report_audio().await,
+                Ok(()) = signals.media.changed() => self.report_media().await,
                 _ = refresh.tick() => {
                     self.report_desk().await;
                     self.report_audio().await;
+                    self.report_media().await;
+                    self.report_power().await;
                 }
                 _ = tick.tick() => {
                     let now = Instant::now();
+                    self.timers(now).await;
                     if self.frame_at.is_some_and(|at| now >= at) {
                         self.frame_at = None;
                         self.frame();
@@ -132,6 +234,409 @@ impl<S: Screen, P: Programs> Agent<S, P> {
                 }
             }
         }
+        // Without the service no countdown runs and no button works.
+        for note in std::mem::take(&mut self.notes).into_keys() {
+            self.bus.close(note).await;
+        }
+    }
+
+    /// The deadlines of the countdown, the pairing notifications and the QR.
+    async fn timers(&mut self, now: Instant) {
+        if self.pending.as_ref().is_some_and(|p| now >= p.deadline) {
+            self.run_power().await;
+        } else if self.pending.as_ref().is_some_and(|p| now >= p.next_note) {
+            self.countdown_note(now).await;
+        }
+        let expired: Vec<u32> = self
+            .notes
+            .iter()
+            .filter(|(_, r)| matches!(r, Role::Approval { until, .. } if now >= *until))
+            .map(|(id, _)| *id)
+            .collect();
+        for note in expired {
+            self.close_note(note).await;
+        }
+        match &mut self.qr {
+            Some(qr) if now >= qr.until => self.end_qr(QrEnd::Expired).await,
+            Some(qr) if now >= qr.next => {
+                qr.next = now + QR_REFRESH;
+                self.send(FromAgent::InviteRequest {}).await;
+            }
+            _ => {}
+        }
+    }
+
+    async fn close_note(&mut self, note: u32) {
+        self.notes.remove(&note);
+        self.bus.close(note).await;
+    }
+
+    /// Shows a notification for `role`; a failure only reaches the log.
+    async fn show(&mut self, note: Note, role: Option<Role>) -> Option<u32> {
+        match self.bus.notify(note).await {
+            Ok(id) => {
+                if let Some(role) = role {
+                    self.notes.insert(id, role);
+                }
+                Some(id)
+            }
+            Err(e) => {
+                tracing::warn!(err = e, "notification not shown");
+                None
+            }
+        }
+    }
+
+    fn note_of(&self, role: &Role) -> Option<u32> {
+        self.notes
+            .iter()
+            .find(|(_, r)| std::mem::discriminant(*r) == std::mem::discriminant(role))
+            .map(|(id, _)| *id)
+    }
+
+    async fn on_event(&mut self, event: BusEvent) {
+        match event {
+            BusEvent::Action { note, key } => {
+                let Some(role) = self.notes.get(&note).cloned() else {
+                    return;
+                };
+                match (role, key.as_str()) {
+                    (Role::Approval { pairing, .. }, "reject") => {
+                        self.close_note(note).await;
+                        self.send(FromAgent::PairReject {
+                            pairing_id: pairing,
+                        })
+                        .await;
+                    }
+                    (Role::Controller, "release") => {
+                        self.close_note(note).await;
+                        self.send(FromAgent::ReleaseRequest {}).await;
+                    }
+                    (Role::Forget, "forget") => {
+                        self.close_note(note).await;
+                        self.send(FromAgent::ForgetRequest {}).await;
+                    }
+                    (Role::Forget, "keep") => self.close_note(note).await,
+                    (Role::Power, "cancel") => self.cancel_power().await,
+                    (Role::Greeting, "qr") => {
+                        self.close_note(note).await;
+                        self.show_qr().await;
+                    }
+                    _ => {}
+                }
+            }
+            BusEvent::Closed { note } => {
+                // Dismissing the countdown is not "İptal": it runs on.
+                if let Some(p) = &mut self.pending
+                    && p.note == Some(note)
+                {
+                    p.note = None;
+                }
+                self.notes.remove(&note);
+            }
+            BusEvent::Menu(Menu::Connect) => self.show_qr().await,
+            BusEvent::Menu(Menu::Forget) => {
+                if let Some(old) = self.note_of(&Role::Forget) {
+                    self.close_note(old).await;
+                }
+                let note = Note {
+                    replaces: 0,
+                    summary: "Telefonlar unutulsun mu?".into(),
+                    body: "Bu tahtaya bağlı bütün telefonlar unutulur; onları yeniden \
+                           eşleştirmen gerekir."
+                        .into(),
+                    actions: vec![("forget", "Unut"), ("keep", "Vazgeç")],
+                    urgent: false,
+                    timeout: Some(Duration::from_secs(30)),
+                };
+                self.show(note, Some(Role::Forget)).await;
+            }
+            BusEvent::Menu(Menu::Release) => self.send(FromAgent::ReleaseRequest {}).await,
+        }
+    }
+
+    /// Asks for an invite now and every [`QR_REFRESH`] for [`QR_FOR`].
+    /// A second press while the QR shows brings its window to the front
+    /// and keeps it longer instead of opening another.
+    async fn show_qr(&mut self) {
+        let now = Instant::now();
+        match &mut self.qr {
+            Some(qr) => {
+                qr.until = now + QR_FOR;
+                qr.next = now + QR_REFRESH;
+                if let Some(id) = qr.window {
+                    let _ = self.on_screen(move |s| s.activate(id)).await;
+                }
+            }
+            None => {
+                self.qr = Some(QrShow {
+                    until: now + QR_FOR,
+                    next: now + QR_REFRESH,
+                    opened: false,
+                    before: None,
+                    window: None,
+                });
+            }
+        }
+        self.send(FromAgent::InviteRequest {}).await;
+    }
+
+    /// Stops refreshing and closes the viewer window it opened, so no
+    /// expired code stays on the board.
+    async fn end_qr(&mut self, why: QrEnd) {
+        let Some(qr) = self.qr.take() else {
+            return;
+        };
+        if let Some(id) = qr.window
+            && self.desk().await.is_ok_and(|d| d.listed(id).is_some())
+        {
+            let _ = self.on_screen(move |s| s.close(id)).await;
+        }
+        if why == QrEnd::Expired {
+            let note = Note::info(
+                "Bağlantı kodunun süresi doldu",
+                "Yeni kod için menüden “Telefonla bağlan”a dokun.",
+            );
+            self.show(note, None).await;
+        }
+    }
+
+    /// The viewer window that appeared after the QR opened.
+    fn find_qr_window(&mut self, desk: &Desk) {
+        let Some(qr) = &mut self.qr else {
+            return;
+        };
+        if qr.window.is_some() {
+            return;
+        }
+        if let Some(before) = &qr.before {
+            qr.window = desk
+                .clients
+                .iter()
+                .rev()
+                .find(|c| c.listed && c.kind() == ProgramKind::Image && !before.contains(&c.id))
+                .map(|c| c.id);
+        }
+    }
+
+    async fn invite(&mut self, url: &str) {
+        let Some(qr) = &self.qr else {
+            return;
+        };
+        let opened = qr.opened;
+        let url = url.to_owned();
+        let png = tokio::task::spawn_blocking(move || qr::png(&url))
+            .await
+            .map_err(|e| e.to_string())
+            .and_then(|r| r);
+        let before = if opened {
+            None
+        } else {
+            self.desk().await.ok().map(|d| {
+                d.clients
+                    .iter()
+                    .filter(|c| c.kind() == ProgramKind::Image)
+                    .map(|c| c.id)
+                    .collect::<Vec<_>>()
+            })
+        };
+        let shown = match png {
+            Ok(png) => match self.programs.save_qr(png).await {
+                Ok(path) if opened => Ok(path),
+                Ok(path) => self.programs.open(&path).await.map(|()| path),
+                Err(e) => Err(e),
+            },
+            Err(e) => Err(e),
+        };
+        match shown {
+            Ok(_) => {
+                if let Some(qr) = &mut self.qr
+                    && !qr.opened
+                {
+                    qr.opened = true;
+                    qr.before = before;
+                }
+            }
+            Err(e) => {
+                tracing::warn!(err = e, "QR not shown");
+                self.end_qr(QrEnd::Failed).await;
+                self.show(
+                    Note::info(
+                        "Bağlantı kodu gösterilemedi",
+                        "Menüden “Telefonla bağlan”ı yeniden dene.",
+                    ),
+                    None,
+                )
+                .await;
+            }
+        }
+    }
+
+    /// `system.*`: notifications only; the service waits for no answer.
+    async fn system(&mut self, intent: Intent) {
+        match intent {
+            Intent::SystemController(Some(c)) => {
+                let note = Note {
+                    replaces: self.note_of(&Role::Controller).unwrap_or(0),
+                    summary: "Tahta telefondan yönetiliyor".into(),
+                    body: format!("‘{}’ bu tahtayı yönetiyor.", clean(&c.name)),
+                    actions: vec![("release", "Denetimi bitir")],
+                    urgent: false,
+                    timeout: Some(Duration::from_secs(10)),
+                };
+                if let Some(old) = self.note_of(&Role::Controller) {
+                    self.notes.remove(&old);
+                }
+                self.show(note, Some(Role::Controller)).await;
+            }
+            Intent::SystemController(None) => {
+                if let Some(note) = self.note_of(&Role::Controller) {
+                    self.close_note(note).await;
+                }
+            }
+            Intent::SystemApproval(Approval::Open {
+                pairing_id,
+                device_name,
+                code,
+            }) => {
+                let device_name = clean(&device_name);
+                let old = self.approval_note(&pairing_id);
+                let note = Note {
+                    replaces: old.unwrap_or(0),
+                    summary: "Telefon bağlanmak istiyor".into(),
+                    body: format!(
+                        "‘{device_name}’ bağlanmak istiyor. Telefona şu kodu yaz: {code}"
+                    ),
+                    actions: vec![("reject", "Reddet")],
+                    urgent: true,
+                    timeout: Some(APPROVAL_FOR),
+                };
+                if let Some(old) = old {
+                    self.notes.remove(&old);
+                }
+                let role = Role::Approval {
+                    pairing: pairing_id,
+                    device: device_name,
+                    until: Instant::now() + APPROVAL_FOR,
+                };
+                self.show(note, Some(role)).await;
+            }
+            Intent::SystemApproval(Approval::Close {
+                pairing_id,
+                outcome,
+            }) => {
+                let Some(note) = self.approval_note(&pairing_id) else {
+                    return;
+                };
+                let device = match self.notes.get(&note) {
+                    Some(Role::Approval { device, .. }) => device.clone(),
+                    _ => String::new(),
+                };
+                self.close_note(note).await;
+                if outcome == Outcome::Approved {
+                    self.end_qr(QrEnd::Paired).await;
+                    self.show(
+                        Note::info(
+                            "Telefon bağlandı",
+                            &format!("‘{device}’ artık bu tahtayı yönetebilir."),
+                        ),
+                        None,
+                    )
+                    .await;
+                }
+            }
+            // The service shows the download in the state.
+            _ => {}
+        }
+    }
+
+    fn approval_note(&self, pairing_id: &str) -> Option<u32> {
+        self.notes
+            .iter()
+            .find(|(_, r)| matches!(r, Role::Approval { pairing, .. } if pairing == pairing_id))
+            .map(|(id, _)| *id)
+    }
+
+    /// Starts the countdown; the board shows it with "İptal".
+    async fn power(&mut self, action: PowerAction) -> Result<(), Fail> {
+        if self.pending.is_some() || !self.bus.rights().await.allows(action) {
+            return Err(Fail::InvalidState);
+        }
+        let now = Instant::now();
+        // Nobody at the board would see it coming: no notification, no
+        // shutdown.
+        let note = self
+            .bus
+            .notify(countdown(action, COUNTDOWN, 0))
+            .await
+            .map_err(|_| Fail::Other("notify_failed".into()))?;
+        self.notes.insert(note, Role::Power);
+        self.pending = Some(Pending {
+            action,
+            deadline: now + COUNTDOWN,
+            at: epoch_ms() + u64::try_from(COUNTDOWN.as_millis()).unwrap_or(u64::MAX),
+            note: Some(note),
+            next_note: now + COUNTDOWN_STEP,
+        });
+        self.report_power().await;
+        Ok(())
+    }
+
+    /// Shows the seconds left, replacing the last notification (or anew if
+    /// it was dismissed).
+    async fn countdown_note(&mut self, now: Instant) {
+        let Some(p) = &mut self.pending else {
+            return;
+        };
+        p.next_note = now + COUNTDOWN_STEP;
+        let (action, old, left) = (p.action, p.note, p.deadline.saturating_duration_since(now));
+        let note = countdown(action, left, old.unwrap_or(0));
+        let id = self.bus.notify(note).await.ok();
+        if let Some(old) = old {
+            self.notes.remove(&old);
+        }
+        if let Some(id) = id {
+            self.notes.insert(id, Role::Power);
+        }
+        if let Some(p) = &mut self.pending {
+            p.note = id;
+        }
+    }
+
+    async fn cancel_power(&mut self) {
+        if let Some(p) = self.pending.take() {
+            if let Some(note) = p.note {
+                self.close_note(note).await;
+            }
+            self.report_power().await;
+        }
+    }
+
+    async fn run_power(&mut self) {
+        let Some(p) = self.pending.take() else {
+            return;
+        };
+        if let Some(note) = p.note {
+            self.close_note(note).await;
+        }
+        self.report_power().await;
+        if let Err(e) = self.bus.power(p.action).await {
+            tracing::warn!(err = e, "power action failed");
+            self.show(
+                match p.action {
+                    PowerAction::Off => Note::info(
+                        "Tahta kapatılamadı",
+                        "Tahtayı kendi düğmesiyle kapatabilirsin.",
+                    ),
+                    PowerAction::Reboot => Note::info(
+                        "Tahta yeniden başlatılamadı",
+                        "Tahtayı kendi düğmesiyle kapatıp açabilirsin.",
+                    ),
+                },
+                None,
+            )
+            .await;
+        }
     }
 
     async fn send(&self, message: FromAgent) {
@@ -142,7 +647,24 @@ impl<S: Screen, P: Programs> Agent<S, P> {
         match message {
             ToAgent::Welcome {
                 version, enrolled, ..
-            } => tracing::info!(version, enrolled, "service connected"),
+            } => {
+                tracing::info!(version, enrolled, "service connected");
+                if enrolled
+                    && self
+                        .greet
+                        .as_ref()
+                        .is_some_and(|g| g.swap(false, Ordering::AcqRel))
+                {
+                    let note = Note {
+                        actions: vec![("qr", "QR’ı göster")],
+                        ..Note::info(
+                            "TahtaPilot hazır",
+                            "Tahtayı telefonla yönetmek için “QR’ı göster”e dokun ve kodu okut.",
+                        )
+                    };
+                    self.show(note, Some(Role::Greeting)).await;
+                }
+            }
             ToAgent::Do {
                 id,
                 intent_type,
@@ -154,10 +676,29 @@ impl<S: Screen, P: Programs> Agent<S, P> {
             }
             ToAgent::LiveStop {} => self.live_until = None,
             ToAgent::Lab { id, kind } => self.lab(id, kind),
-            ToAgent::Invite { .. }
-            | ToAgent::InviteError {}
-            | ToAgent::ForgetDone {}
-            | ToAgent::ForgetError {} => tracing::info!("board request answered"),
+            ToAgent::Invite { url, .. } => self.invite(&url).await,
+            ToAgent::InviteError {} => {
+                self.end_qr(QrEnd::Failed).await;
+                let note = Note::info(
+                    "Bağlantı kodu alınamadı",
+                    "İnternet bağlantısını denetleyip yeniden dene.",
+                );
+                self.show(note, None).await;
+            }
+            ToAgent::ForgetDone {} => {
+                let note = Note::info(
+                    "Telefonlar unutuldu",
+                    "Bu tahtaya bağlı telefonlar artık tanınmıyor.",
+                );
+                self.show(note, None).await;
+            }
+            ToAgent::ForgetError {} => {
+                let note = Note::info(
+                    "Telefonlar unutulamadı",
+                    "İnternet bağlantısını denetleyip yeniden dene.",
+                );
+                self.show(note, None).await;
+            }
         }
     }
 
@@ -165,9 +706,8 @@ impl<S: Screen, P: Programs> Agent<S, P> {
         let parsed = serde_json::value::to_raw_value(args)
             .ok()
             .and_then(|raw| parse_intent(intent_type, &raw).ok());
-        if parsed.as_ref().is_some_and(Intent::is_system) {
-            // Notifications only (Step 5.5b); the service waits for no answer.
-            tracing::info!(intent_type, "system notice");
+        if let Some(intent) = parsed.clone().filter(Intent::is_system) {
+            self.system(intent).await;
             return;
         }
         let result = match parsed {
@@ -270,12 +810,10 @@ impl<S: Screen, P: Programs> Agent<S, P> {
                 // The frame goes at once, not after the action delay.
                 self.frame_at = Some(Instant::now());
             }
-            // Power needs logind and a countdown notification (Step 5.5b);
-            // until then the state says it cannot be done.
-            Intent::PowerOff
-            | Intent::PowerReboot
-            | Intent::PowerCancel
-            | Intent::LeaseEnd
+            Intent::PowerOff => self.power(PowerAction::Off).await?,
+            Intent::PowerReboot => self.power(PowerAction::Reboot).await?,
+            Intent::PowerCancel => self.cancel_power().await,
+            Intent::LeaseEnd
             | Intent::SystemController(_)
             | Intent::SystemIncoming(_)
             | Intent::SystemApproval(_) => return Err(Fail::InvalidState),
@@ -316,9 +854,15 @@ impl<S: Screen, P: Programs> Agent<S, P> {
             Plan::Keys(keys) => self.on_screen(move |s| s.keys(&keys)).await,
             Plan::CloseWindow => self.on_screen(move |s| s.close(id)).await,
             Plan::ToggleFullscreen => self.on_screen(move |s| s.toggle_fullscreen(id)).await,
-            // Until MPRIS (Step 5.5b) only play/pause works, by its key.
-            Plan::Mpris(Action::Toggle) => self.on_screen(|s| s.keys(&[sym::SPACE])).await,
-            Plan::Mpris(_) => Err(Fail::InvalidState),
+            Plan::Mpris(action) => match self.bus.media_act(action, client.pid).await {
+                Ok(()) => Ok(()),
+                // A player without MPRIS still pauses with its key.
+                Err(e) if e == NO_PLAYER && action == Action::Toggle => {
+                    self.on_screen(|s| s.keys(&[sym::SPACE])).await
+                }
+                Err(e) if e == NO_PLAYER => Err(Fail::InvalidState),
+                Err(e) => Err(Fail::Other(e)),
+            },
         }
     }
 
@@ -331,6 +875,7 @@ impl<S: Screen, P: Programs> Agent<S, P> {
                 return;
             }
         };
+        self.find_qr_window(&desk);
         let mut facts = Map::new();
         let focus = serde_json::to_value(desk.focus()).unwrap_or(Value::Null);
         if self.sent.focus.as_ref() != Some(&focus) {
@@ -368,6 +913,41 @@ impl<S: Screen, P: Programs> Agent<S, P> {
         }
     }
 
+    async fn report_media(&mut self) {
+        let Ok(desk) = self.desk().await else {
+            return;
+        };
+        let media = self.bus.media(desk.media_pid()).await;
+        let media = serde_json::to_value(media).unwrap_or(Value::Null);
+        if self.sent.media.as_ref() != Some(&media) {
+            self.sent.media = Some(media.clone());
+            self.send(FromAgent::Facts {
+                facts: json!({ "media": media }),
+            })
+            .await;
+        }
+    }
+
+    async fn report_power(&mut self) {
+        let rights = self.bus.rights().await;
+        let power = Power {
+            can_power_off: rights.power_off,
+            can_reboot: rights.reboot,
+            pending: self.pending.as_ref().map(|p| PendingPower {
+                action: p.action,
+                at: p.at,
+            }),
+        };
+        let power = serde_json::to_value(power).unwrap_or(Value::Null);
+        if self.sent.power.as_ref() != Some(&power) {
+            self.sent.power = Some(power.clone());
+            self.send(FromAgent::Facts {
+                facts: json!({ "power": power }),
+            })
+            .await;
+        }
+    }
+
     /// One phone frame, never two at once.
     fn frame(&self) {
         if self.framing.swap(true, Ordering::AcqRel) {
@@ -393,7 +973,7 @@ impl<S: Screen, P: Programs> Agent<S, P> {
 
     /// A lab job, on its own task: chunks, then the result.
     fn lab(&self, id: String, kind: LabKind) {
-        let (screen, out) = (self.screen.clone(), self.out.clone());
+        let (screen, out, probing) = (self.screen.clone(), self.out.clone(), self.probing.clone());
         tokio::spawn(async move {
             let result =
                 |ok: bool, error: Option<&str>, data: Option<Value>| FromAgent::LabResult {
@@ -406,7 +986,18 @@ impl<S: Screen, P: Programs> Agent<S, P> {
                 LabKind::Shot => Purpose::Shot,
                 LabKind::Frame => Purpose::Frame,
                 LabKind::Probe => {
-                    let _ = out.send(result(false, Some("unsupported"), None)).await;
+                    // One probe at a time: it can take 15 s of commands.
+                    let message = if probing.swap(true, Ordering::AcqRel) {
+                        result(false, Some("busy"), None)
+                    } else {
+                        let r = probe().await;
+                        probing.store(false, Ordering::Release);
+                        match r {
+                            Ok(data) => result(true, None, Some(data)),
+                            Err(code) => result(false, Some(code), None),
+                        }
+                    };
+                    let _ = out.send(message).await;
                     return;
                 }
             };
@@ -448,6 +1039,54 @@ impl<S: Screen, P: Programs> Agent<S, P> {
             let _ = out.send(result(true, None, Some(data))).await;
         });
     }
+}
+
+/// The countdown notification with the whole seconds left.
+fn countdown(action: PowerAction, left: Duration, replaces: u32) -> Note {
+    let secs = left.as_millis().div_ceil(1000);
+    let (summary, body) = match action {
+        PowerAction::Off => (
+            "Tahta kapanıyor",
+            format!(
+                "Telefondan istendi. Tahta {secs} saniye sonra kapanacak; durdurmak için “İptal”e dokun."
+            ),
+        ),
+        PowerAction::Reboot => (
+            "Tahta yeniden başlıyor",
+            format!(
+                "Telefondan istendi. Tahta {secs} saniye sonra yeniden başlayacak; durdurmak için \
+                 “İptal”e dokun."
+            ),
+        ),
+    };
+    Note {
+        replaces,
+        summary: summary.into(),
+        body,
+        actions: vec![("cancel", "İptal")],
+        urgent: true,
+        timeout: None,
+    }
+}
+
+/// The desktop facts of Step 5.1, off the runtime.
+#[cfg(unix)]
+async fn probe() -> Result<Value, &'static str> {
+    tokio::task::spawn_blocking(crate::probe::collect)
+        .await
+        .unwrap_or(Err("probe_failed"))
+}
+
+#[cfg(not(unix))]
+#[expect(clippy::unused_async, reason = "the same call as on unix")]
+async fn probe() -> Result<Value, &'static str> {
+    Err("unsupported")
+}
+
+fn epoch_ms() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |d| u64::try_from(d.as_millis()).unwrap_or(u64::MAX))
 }
 
 /// A lab error code: `^[a-z_]{1,32}$`.

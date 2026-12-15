@@ -24,6 +24,7 @@ x11rb::atom_manager! {
         _NET_CLIENT_LIST,
         _NET_CLOSE_WINDOW,
         _NET_SHOWING_DESKTOP,
+        _NET_WM_PID,
         _NET_WM_STATE,
         _NET_WM_STATE_FULLSCREEN,
         _NET_WM_STATE_HIDDEN,
@@ -104,6 +105,7 @@ impl X11 {
             listed: normal && !state.contains(&a._NET_WM_STATE_SKIP_TASKBAR),
             minimized: state.contains(&a._NET_WM_STATE_HIDDEN),
             fullscreen: state.contains(&a._NET_WM_STATE_FULLSCREEN),
+            pid: self.atoms_of(id, a._NET_WM_PID).first().copied(),
         }
     }
 

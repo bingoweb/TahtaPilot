@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Telefonları unut
+Comment=Bu tahtaya bağlı bütün telefonların eşleşmesini kaldırır
+Exec=/usr/bin/tahtapilot-masaustu unut
+Icon=edit-delete
+Terminal=false
+Categories=Education;
+Keywords=TahtaPilot;telefon;

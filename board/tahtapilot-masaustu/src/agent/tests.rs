@@ -1,16 +1,17 @@
 #![expect(
     clippy::unused_async_trait_impl,
     clippy::unnecessary_wraps,
-    reason = "the fakes answer at once and never fail"
+    reason = "the fakes answer at once"
 )]
 
 use std::assert_matches;
 use std::path::PathBuf;
 use std::sync::Mutex;
 
-use tp_protocol::v2::Audio;
+use tp_protocol::v2::{Audio, Media, MediaStatus};
 
 use super::*;
+use crate::bus::Rights;
 use crate::capture::Jpeg;
 use crate::desk::Client;
 
@@ -107,6 +108,64 @@ impl Programs for FakePrograms {
         self.call("lock".into());
         Ok(())
     }
+    async fn save_qr(&self, png: Vec<u8>) -> Result<String, String> {
+        assert!(png.starts_with(b"\x89PNG"), "a PNG");
+        self.call("save qr".into());
+        Ok("/run/user/1000/tahtapilot/baglan.png".into())
+    }
+}
+
+#[derive(Default)]
+struct FakeBus {
+    calls: Mutex<Vec<String>>,
+    notes: Mutex<Vec<Note>>,
+    next: Mutex<u32>,
+    media: Mutex<Option<Media>>,
+    player: Mutex<bool>,
+    rights: Mutex<Rights>,
+    mute: Mutex<bool>,
+}
+
+impl FakeBus {
+    fn call(&self, c: String) {
+        self.calls.lock().unwrap().push(c);
+    }
+    fn last_note(&self) -> Note {
+        self.notes.lock().unwrap().last().cloned().unwrap()
+    }
+}
+
+impl Bus for FakeBus {
+    async fn notify(&self, note: Note) -> Result<u32, String> {
+        if *self.mute.lock().unwrap() {
+            return Err("no server".into());
+        }
+        let mut next = self.next.lock().unwrap();
+        *next += 1;
+        self.call(format!("notify {} {}", *next, note.summary));
+        self.notes.lock().unwrap().push(note);
+        Ok(*next)
+    }
+    async fn close(&self, note: u32) {
+        self.call(format!("close {note}"));
+    }
+    async fn media(&self, pid: Option<u32>) -> Option<Media> {
+        pid.and(self.media.lock().unwrap().clone())
+    }
+    async fn media_act(&self, action: Action, pid: Option<u32>) -> Result<(), String> {
+        if !*self.player.lock().unwrap() {
+            return Err(NO_PLAYER.into());
+        }
+        self.call(format!("media {action:?} {pid:?}"));
+        Ok(())
+    }
+    async fn rights(&self) -> Rights {
+        *self.rights.lock().unwrap()
+    }
+    async fn power(&self, action: PowerAction) -> Result<(), String> {
+        self.call(format!("power {action:?}"));
+        Ok(())
+    }
 }
 
 fn client(id: u32, class: &str) -> Client {
@@ -117,13 +176,15 @@ fn client(id: u32, class: &str) -> Client {
         listed: true,
         minimized: false,
         fullscreen: false,
+        pid: Some(id + 1000),
     }
 }
 
 struct Rig {
     screen: Arc<FakeScreen>,
     programs: Arc<FakePrograms>,
-    agent: Agent<FakeScreen, FakePrograms>,
+    bus: Arc<FakeBus>,
+    agent: Agent<FakeScreen, FakePrograms, FakeBus>,
     out: mpsc::Receiver<FromAgent>,
 }
 
@@ -134,11 +195,13 @@ fn rig() -> Rig {
         active: Some(0x10),
     };
     let programs = Arc::new(FakePrograms::default());
+    let bus = Arc::new(FakeBus::default());
     let (tx, out) = mpsc::channel(256);
-    let agent = Agent::new(screen.clone(), programs.clone(), tx);
+    let agent = Agent::new(screen.clone(), programs.clone(), bus.clone(), tx);
     Rig {
         screen,
         programs,
+        bus,
         agent,
         out,
     }
@@ -293,20 +356,6 @@ async fn audio_launch_and_lock() {
 }
 
 #[tokio::test]
-async fn system_notices_get_no_answer() {
-    let mut r = rig();
-    r.agent
-        .do_intent(
-            "s".into(),
-            "system.controller",
-            &json!({"name": "Ayşe", "since": "2026-12-16T09:00:00Z"}),
-            None,
-        )
-        .await;
-    assert!(r.out.try_recv().is_err());
-}
-
-#[tokio::test]
 async fn facts_are_sent_only_when_they_change() {
     let mut r = rig();
     r.agent.report_desk().await;
@@ -373,10 +422,14 @@ async fn frames_and_lab_shots() {
     }
     assert_eq!(seqs, [0, 1, 2]);
     r.agent.lab("P".repeat(22), LabKind::Probe);
-    assert_matches!(
-        r.out.recv().await,
-        Some(FromAgent::LabResult { ok: false, error: Some(e), .. }) if e == "unsupported"
-    );
+    let probe = r.out.recv().await;
+    if cfg!(unix) {
+        assert_matches!(probe, Some(FromAgent::LabResult { ok: true, data: Some(d), .. })
+            if d["session"].is_object());
+    } else {
+        assert_matches!(probe, Some(FromAgent::LabResult { ok: false, error: Some(e), .. })
+            if e == "unsupported");
+    }
 }
 
 #[tokio::test]
@@ -420,8 +473,13 @@ async fn media_toggles_by_key_and_an_overlay_gives_way() {
             format!("keys {:x?}", [sym::SPACE]),
         ]
     );
-    let m = done(&mut r, "c", "power.off", json!({}), None).await;
-    assert_eq!(failed(&m), Some("invalid_state"), "no power before 5.5b");
+    *r.bus.player.lock().unwrap() = true;
+    done(&mut r, "c", "program.act", json!({"action": "next"}), None).await;
+    assert_eq!(
+        r.bus.calls.lock().unwrap().as_slice(),
+        ["media Next Some(1048)"],
+        "the player of the media window"
+    );
 }
 
 #[tokio::test]
@@ -448,16 +506,26 @@ async fn the_loop_sends_frames_after_actions_and_while_live() {
     let (inbox, inbox_rx) = mpsc::channel(8);
     let (_desk, desk) = watch::channel(0);
     let (_audio, audio) = watch::channel(0);
-    let task = tokio::spawn(r.agent.run(inbox_rx, Signals { desk, audio }));
+    let (_media, media) = watch::channel(0);
+    let (_events, events) = mpsc::channel(8);
+    let mut signals = Signals {
+        desk,
+        audio,
+        media,
+        events,
+    };
+    let agent = r.agent;
+    let task = tokio::spawn(async move { agent.run(inbox_rx, &mut signals).await });
     let do_line = |id: &str, t: &str, args: Value| ToAgent::Do {
         id: id.into(),
         intent_type: t.into(),
         args,
         path: None,
     };
-    // The first facts.
-    assert_matches!(out.recv().await, Some(FromAgent::Facts { .. }));
-    assert_matches!(out.recv().await, Some(FromAgent::Facts { .. }));
+    // The first facts: windows, audio, media, power.
+    for _ in 0..4 {
+        assert_matches!(out.recv().await, Some(FromAgent::Facts { .. }));
+    }
     inbox
         .send(do_line("a", "program.act", json!({"action": "next"})))
         .await
@@ -487,4 +555,456 @@ async fn the_loop_sends_frames_after_actions_and_while_live() {
         .await
         .unwrap()
         .unwrap();
+}
+
+async fn system(r: &mut Rig, t: &str, args: Value) {
+    r.agent.do_intent("s".into(), t, &args, None).await;
+}
+
+#[tokio::test]
+async fn pairing_shows_the_code_and_reddet_rejects() {
+    let mut r = rig();
+    let pairing = "P".repeat(22);
+    system(
+        &mut r,
+        "system.approval",
+        json!({"pairingId": pairing, "deviceName": "Ayşe <b>", "code": "4821"}),
+    )
+    .await;
+    assert!(r.out.try_recv().is_err(), "system notices get no answer");
+    let note = r.bus.last_note();
+    assert_eq!(
+        note.body,
+        "‘Ayşe <b>’ bağlanmak istiyor. Telefona şu kodu yaz: 4821"
+    );
+    assert_eq!((note.actions[0], note.urgent), (("reject", "Reddet"), true));
+    r.agent
+        .on_event(BusEvent::Action {
+            note: 1,
+            key: "reject".into(),
+        })
+        .await;
+    assert_matches!(r.out.recv().await, Some(FromAgent::PairReject { pairing_id }) if pairing_id == pairing);
+    assert!(r.agent.notes.is_empty());
+    // An approval closes that pairing's notification and says so.
+    system(
+        &mut r,
+        "system.approval",
+        json!({"pairingId": pairing, "deviceName": "Ali", "code": "1111"}),
+    )
+    .await;
+    system(
+        &mut r,
+        "system.approval",
+        json!({"pairingId": pairing, "outcome": "approved"}),
+    )
+    .await;
+    assert_eq!(
+        r.bus.calls.lock().unwrap().as_slice(),
+        [
+            "notify 1 Telefon bağlanmak istiyor",
+            "close 1",
+            "notify 2 Telefon bağlanmak istiyor",
+            "close 2",
+            "notify 3 Telefon bağlandı",
+        ]
+    );
+    assert_eq!(
+        r.bus.last_note().body,
+        "‘Ali’ artık bu tahtayı yönetebilir."
+    );
+}
+
+#[tokio::test]
+async fn a_pairing_notification_closes_after_five_minutes() {
+    let mut r = rig();
+    system(
+        &mut r,
+        "system.approval",
+        json!({"pairingId": "P".repeat(22), "deviceName": "Ali", "code": "1111"}),
+    )
+    .await;
+    r.agent.timers(Instant::now() + APPROVAL_FOR).await;
+    assert_eq!(r.bus.calls.lock().unwrap().last().unwrap(), "close 1");
+    assert!(r.agent.notes.is_empty());
+}
+
+#[tokio::test]
+async fn the_controller_badge_ends_the_lease() {
+    let mut r = rig();
+    system(
+        &mut r,
+        "system.controller",
+        json!({"name": "Ayşe", "since": "2026-12-16T09:00:00Z"}),
+    )
+    .await;
+    system(
+        &mut r,
+        "system.controller",
+        json!({"name": "Can", "since": "2026-12-16T09:05:00Z"}),
+    )
+    .await;
+    let note = r.bus.last_note();
+    assert_eq!(
+        (note.replaces, note.body.as_str()),
+        (1, "‘Can’ bu tahtayı yönetiyor.")
+    );
+    r.agent
+        .on_event(BusEvent::Action {
+            note: 2,
+            key: "release".into(),
+        })
+        .await;
+    assert_matches!(r.out.recv().await, Some(FromAgent::ReleaseRequest {}));
+    system(&mut r, "system.controller", json!({"name": null})).await;
+    r.agent.on_event(BusEvent::Menu(Menu::Release)).await;
+    assert_matches!(r.out.recv().await, Some(FromAgent::ReleaseRequest {}));
+}
+
+#[tokio::test]
+async fn forgetting_asks_first() {
+    let mut r = rig();
+    r.agent.on_event(BusEvent::Menu(Menu::Forget)).await;
+    assert!(r.out.try_recv().is_err(), "nothing before the answer");
+    r.agent
+        .on_event(BusEvent::Action {
+            note: 1,
+            key: "keep".into(),
+        })
+        .await;
+    assert!(r.out.try_recv().is_err(), "Vazgeç");
+    r.agent.on_event(BusEvent::Menu(Menu::Forget)).await;
+    r.agent
+        .on_event(BusEvent::Action {
+            note: 2,
+            key: "forget".into(),
+        })
+        .await;
+    assert_matches!(r.out.recv().await, Some(FromAgent::ForgetRequest {}));
+    r.agent.handle(ToAgent::ForgetDone {}).await;
+    assert_eq!(r.bus.last_note().summary, "Telefonlar unutuldu");
+    // A press on a notification of an earlier connection does nothing.
+    r.agent
+        .on_event(BusEvent::Action {
+            note: 77,
+            key: "forget".into(),
+        })
+        .await;
+    assert!(r.out.try_recv().is_err());
+}
+
+#[tokio::test]
+async fn the_qr_opens_once_and_is_refreshed() {
+    let mut r = rig();
+    r.agent.on_event(BusEvent::Menu(Menu::Connect)).await;
+    assert_matches!(r.out.recv().await, Some(FromAgent::InviteRequest {}));
+    let invite = |n: u8| ToAgent::Invite {
+        url: format!("https://tahtapilot.example/i/{n}"),
+        expires_at: 1,
+    };
+    r.agent.handle(invite(1)).await;
+    r.agent.timers(Instant::now() + QR_REFRESH).await;
+    assert_matches!(r.out.recv().await, Some(FromAgent::InviteRequest {}));
+    r.agent.handle(invite(2)).await;
+    assert_eq!(
+        r.programs.calls.lock().unwrap().as_slice(),
+        [
+            "save qr",
+            "open /run/user/1000/tahtapilot/baglan.png",
+            "save qr"
+        ],
+        "the viewer opens once; the file is replaced"
+    );
+    r.agent.timers(Instant::now() + QR_FOR).await;
+    assert!(r.agent.qr.is_none());
+    r.agent.handle(invite(3)).await;
+    assert_eq!(
+        r.programs.calls.lock().unwrap().len(),
+        3,
+        "an unasked invite is dropped"
+    );
+    r.agent.on_event(BusEvent::Menu(Menu::Connect)).await;
+    r.out.recv().await;
+    r.agent.handle(ToAgent::InviteError {}).await;
+    assert!(r.agent.qr.is_none());
+    assert_eq!(r.bus.last_note().summary, "Bağlantı kodu alınamadı");
+}
+
+#[tokio::test]
+async fn the_greeting_offers_the_qr_once() {
+    let mut r = rig();
+    r.agent = std::mem::replace(
+        &mut r.agent,
+        Agent::new(
+            r.screen.clone(),
+            r.programs.clone(),
+            r.bus.clone(),
+            mpsc::channel(1).0,
+        ),
+    )
+    .greeting(Arc::new(AtomicBool::new(true)));
+    let welcome = |enrolled| ToAgent::Welcome {
+        version: "1".into(),
+        board_name: "5-A".into(),
+        enrolled,
+    };
+    r.agent.handle(welcome(false)).await;
+    assert!(r.bus.notes.lock().unwrap().is_empty(), "not enrolled yet");
+    r.agent.handle(welcome(true)).await;
+    r.agent.handle(welcome(true)).await;
+    assert_eq!(r.bus.notes.lock().unwrap().len(), 1);
+    assert_eq!(r.bus.last_note().actions, [("qr", "QR’ı göster")]);
+    r.agent
+        .on_event(BusEvent::Action {
+            note: 1,
+            key: "qr".into(),
+        })
+        .await;
+    assert_matches!(r.out.recv().await, Some(FromAgent::InviteRequest {}));
+}
+
+#[tokio::test]
+async fn power_counts_down_and_can_be_cancelled() {
+    let mut r = rig();
+    let m = done(&mut r, "a", "power.off", json!({}), None).await;
+    assert_eq!(
+        failed(&m),
+        Some("invalid_state"),
+        "logind does not allow it"
+    );
+    *r.bus.rights.lock().unwrap() = Rights {
+        power_off: true,
+        reboot: true,
+    };
+    r.agent.report_power().await;
+    assert_matches!(r.out.recv().await, Some(FromAgent::Facts { facts })
+        if facts["power"] == json!({"canPowerOff": true, "canReboot": true, "pending": null}));
+    r.agent
+        .do_intent("b".into(), "power.reboot", &json!({}), None)
+        .await;
+    let Some(FromAgent::Facts { facts }) = r.out.recv().await else {
+        panic!("pending")
+    };
+    assert_eq!(facts["power"]["pending"]["action"], "reboot");
+    let at = facts["power"]["pending"]["at"].as_u64().unwrap();
+    assert!(at > epoch_ms() + 25_000 && at <= epoch_ms() + 30_000);
+    assert_matches!(r.out.recv().await, Some(FromAgent::Done { ok: true, .. }));
+    let note = r.bus.last_note();
+    assert_eq!((note.actions[0], note.timeout), (("cancel", "İptal"), None));
+    let m = done(&mut r, "c", "power.off", json!({}), None).await;
+    assert_eq!(failed(&m), Some("invalid_state"), "one countdown at a time");
+    // "İptal" on the board stops it.
+    r.agent
+        .on_event(BusEvent::Action {
+            note: 1,
+            key: "cancel".into(),
+        })
+        .await;
+    assert_matches!(r.out.recv().await, Some(FromAgent::Facts { facts })
+        if facts["power"]["pending"].is_null());
+    // The phone's power.cancel too; then the countdown runs out.
+    done(&mut r, "d", "power.off", json!({}), None).await;
+    r.out.recv().await;
+    done(&mut r, "e", "power.cancel", json!({}), None).await;
+    done(&mut r, "f", "power.off", json!({}), None).await;
+    // Dismissing the notification is not "İptal".
+    r.agent.on_event(BusEvent::Closed { note: 3 }).await;
+    r.agent.timers(Instant::now() + COUNTDOWN).await;
+    assert_eq!(
+        r.bus.calls.lock().unwrap().as_slice(),
+        [
+            "notify 1 Tahta yeniden başlıyor",
+            "close 1",
+            "notify 2 Tahta kapanıyor",
+            "close 2",
+            "notify 3 Tahta kapanıyor",
+            "power Off",
+        ]
+    );
+}
+
+#[tokio::test]
+async fn media_facts_follow_the_player() {
+    let mut r = rig();
+    r.agent.report_media().await;
+    assert_matches!(r.out.recv().await, Some(FromAgent::Facts { facts }) if facts == json!({"media": null}));
+    r.screen
+        .desk
+        .lock()
+        .unwrap()
+        .clients
+        .push(client(0x30, "Celluloid"));
+    *r.bus.media.lock().unwrap() = Some(Media {
+        status: MediaStatus::Playing,
+        position_ms: Some(1000),
+        length_ms: Some(60_000),
+    });
+    r.agent.report_media().await;
+    assert_matches!(r.out.recv().await, Some(FromAgent::Facts { facts })
+        if facts == json!({"media": {"status": "playing", "positionMs": 1000, "lengthMs": 60000}}));
+    r.agent.report_media().await;
+    assert!(r.out.try_recv().is_err());
+}
+
+#[tokio::test]
+async fn leaving_closes_every_notification() {
+    let r = rig();
+    let mut agent = r.agent;
+    agent
+        .do_intent(
+            "s".into(),
+            "system.controller",
+            &json!({"name": "Ayşe", "since": "2026-12-16T09:00:00Z"}),
+            None,
+        )
+        .await;
+    let (inbox, inbox_rx) = mpsc::channel(1);
+    drop(inbox);
+    let (_d, desk) = watch::channel(0);
+    let (_a, audio) = watch::channel(0);
+    let (_m, media) = watch::channel(0);
+    let (_e, events) = mpsc::channel(1);
+    let mut signals = Signals {
+        desk,
+        audio,
+        media,
+        events,
+    };
+    agent.run(inbox_rx, &mut signals).await;
+    assert_eq!(r.bus.calls.lock().unwrap().last().unwrap(), "close 1");
+}
+
+#[tokio::test]
+async fn another_pairing_keeps_its_notification() {
+    let mut r = rig();
+    let (a, b) = ("A".repeat(22), "B".repeat(22));
+    for (id, name) in [(&a, "Ali\n\u{202E}"), (&b, "Can")] {
+        system(
+            &mut r,
+            "system.approval",
+            json!({"pairingId": id, "deviceName": name, "code": "1234"}),
+        )
+        .await;
+    }
+    assert_eq!(
+        r.bus.notes.lock().unwrap()[0].body,
+        "‘Ali’ bağlanmak istiyor. Telefona şu kodu yaz: 1234",
+        "no control or direction characters"
+    );
+    system(
+        &mut r,
+        "system.approval",
+        json!({"pairingId": a, "outcome": "rejected"}),
+    )
+    .await;
+    assert_matches!(r.agent.notes.get(&2), Some(Role::Approval { pairing, .. }) if *pairing == b);
+    assert_eq!(r.agent.notes.len(), 1);
+}
+
+#[tokio::test]
+async fn no_countdown_without_a_notification() {
+    let mut r = rig();
+    *r.bus.rights.lock().unwrap() = Rights {
+        power_off: true,
+        reboot: true,
+    };
+    *r.bus.mute.lock().unwrap() = true;
+    let m = done(&mut r, "a", "power.off", json!({}), None).await;
+    assert_eq!(failed(&m), Some("notify_failed"));
+    assert!(r.agent.pending.is_none());
+}
+
+#[tokio::test]
+async fn the_countdown_shows_the_seconds_and_returns_when_dismissed() {
+    let mut r = rig();
+    *r.bus.rights.lock().unwrap() = Rights {
+        power_off: true,
+        reboot: true,
+    };
+    done(&mut r, "a", "power.off", json!({}), None).await;
+    assert!(r.bus.last_note().body.contains("30 saniye"));
+    let start = Instant::now();
+    r.agent.timers(start + COUNTDOWN_STEP).await;
+    let note = r.bus.last_note();
+    assert_eq!(note.replaces, 1);
+    assert!(note.body.contains("25 saniye"), "{}", note.body);
+    r.agent.on_event(BusEvent::Closed { note: 2 }).await;
+    r.agent.timers(start + 2 * COUNTDOWN_STEP).await;
+    assert_eq!(
+        r.bus.last_note().replaces,
+        0,
+        "a dismissed countdown comes back"
+    );
+    assert!(r.bus.last_note().body.contains("20 saniye"));
+}
+
+#[tokio::test]
+async fn a_lost_connection_stops_the_countdown() {
+    let r = rig();
+    *r.bus.rights.lock().unwrap() = Rights {
+        power_off: true,
+        reboot: true,
+    };
+    let mut agent = r.agent;
+    agent
+        .do_intent("a".into(), "power.reboot", &json!({}), None)
+        .await;
+    let (inbox, inbox_rx) = mpsc::channel(1);
+    drop(inbox);
+    let (_d, desk) = watch::channel(0);
+    let (_a, audio) = watch::channel(0);
+    let (_m, media) = watch::channel(0);
+    let (_e, events) = mpsc::channel(1);
+    let mut signals = Signals {
+        desk,
+        audio,
+        media,
+        events,
+    };
+    agent.run(inbox_rx, &mut signals).await;
+    tokio::time::sleep(Duration::from_millis(50)).await;
+    let calls = r.bus.calls.lock().unwrap().clone();
+    assert_eq!(calls.last().unwrap(), "close 1");
+    assert!(!calls.iter().any(|c| c.starts_with("power")));
+}
+
+#[tokio::test]
+async fn the_qr_window_closes_when_a_phone_pairs() {
+    let mut r = rig();
+    r.agent.on_event(BusEvent::Menu(Menu::Connect)).await;
+    r.out.recv().await;
+    r.agent
+        .handle(ToAgent::Invite {
+            url: "https://tahtapilot.example/i/1".into(),
+            expires_at: 1,
+        })
+        .await;
+    r.screen
+        .desk
+        .lock()
+        .unwrap()
+        .clients
+        .push(client(0x50, "Ristretto"));
+    r.agent.report_desk().await;
+    // A second press brings that window forward instead of a new one.
+    r.agent.on_event(BusEvent::Menu(Menu::Connect)).await;
+    assert_matches!(r.out.recv().await, Some(FromAgent::Facts { .. }));
+    assert_matches!(r.out.recv().await, Some(FromAgent::InviteRequest {}));
+    system(
+        &mut r,
+        "system.approval",
+        json!({"pairingId": "P".repeat(22), "deviceName": "Ali", "code": "1111"}),
+    )
+    .await;
+    system(
+        &mut r,
+        "system.approval",
+        json!({"pairingId": "P".repeat(22), "outcome": "approved"}),
+    )
+    .await;
+    assert_eq!(
+        r.screen.calls.lock().unwrap().as_slice(),
+        ["activate 80", "close 80"]
+    );
+    assert!(r.agent.qr.is_none());
 }

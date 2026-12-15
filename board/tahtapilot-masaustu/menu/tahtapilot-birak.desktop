@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Denetimi bitir
+Comment=Tahtayı yöneten telefonun denetimini sona erdirir
+Exec=/usr/bin/tahtapilot-masaustu birak
+Icon=process-stop
+Terminal=false
+Categories=Education;
+Keywords=TahtaPilot;telefon;

@@ -16,9 +16,15 @@ tokio = { version = "1.54.2", features = ["rt", "macros", "time", "net", "fs", "
 tracing = "0.1.45"
 tracing-subscriber = { version = "0.3.24", default-features = false, features = ["fmt", "std"] }
 x11rb = { version = "0.14.0", default-features = false, features = ["xtest"] }
+qrcode = { version = "0.15.0", default-features = false, features = ["std"] }
+png = "0.18.1"
 
 [dev-dependencies]
 tempfile = "3.27.0"
 
 [lints]
 workspace = true
+
+[target."cfg(unix)".dependencies]
+futures-util = { version = "0.3.34", default-features = false, features = ["alloc"] }
+zbus = { version = "6.6.0", default-features = false, features = ["tokio", "proxy", "service"] }

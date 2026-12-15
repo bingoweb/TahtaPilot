@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=TahtaPilot masaüstü ajanı
+Comment=Tahtayı telefondan yönetmeyi sağlar
+Exec=/usr/bin/tahtapilot-masaustu
+NoDisplay=true
+X-GNOME-Autostart-enabled=true
