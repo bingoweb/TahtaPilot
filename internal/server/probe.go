@@ -27,10 +27,7 @@ func (s *Server) handleProbeHold(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "s must be a non-negative integer"})
 		return
 	}
-	hold := time.Duration(n) * time.Second
-	if hold > MaxProbeHold {
-		hold = MaxProbeHold
-	}
+	hold := min(time.Duration(n)*time.Second, MaxProbeHold)
 	start := s.now()
 	select {
 	case <-time.After(hold):
@@ -78,7 +75,7 @@ func (s *Server) handleProbeWS(w http.ResponseWriter, r *http.Request) {
 
 func headerContainsToken(h http.Header, name, token string) bool {
 	for _, v := range h.Values(name) {
-		for _, part := range strings.Split(v, ",") {
+		for part := range strings.SplitSeq(v, ",") {
 			if strings.EqualFold(strings.TrimSpace(part), token) {
 				return true
 			}

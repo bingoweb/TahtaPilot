@@ -199,9 +199,7 @@ func TestReplayIsAtomicAndCanonical(t *testing.T) {
 	var successes atomic.Int32
 	var wg sync.WaitGroup
 	for range 16 {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
+		wg.Go(func() {
 			w := httptest.NewRecorder()
 			h.ServeHTTP(w, signed(id, board, *now))
 			if w.Code == 200 {
@@ -209,7 +207,7 @@ func TestReplayIsAtomicAndCanonical(t *testing.T) {
 			} else if w.Code != 401 {
 				t.Errorf("concurrent status %d", w.Code)
 			}
-		}()
+		})
 	}
 	wg.Wait()
 	if successes.Load() != 1 {

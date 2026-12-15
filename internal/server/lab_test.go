@@ -344,7 +344,7 @@ func TestLabStateGapRequestsSyncOnce(t *testing.T) {
 		},
 	}, nil)
 	uri := "/v1/lab/boards/" + board + "/state"
-	for i := 0; i < 2; i++ {
+	for i := range 2 {
 		w := labCall(t, s, "GET", uri, testLabToken, nil)
 		if w.Code != http.StatusNotFound || !strings.Contains(w.Body.String(), `"no_state"`) {
 			t.Fatalf("gap state %d = %d %s", i, w.Code, w.Body.String())

@@ -2,7 +2,6 @@ package server
 
 import (
 	"context"
-	"crypto/ecdh"
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
@@ -43,18 +42,14 @@ func controllerVerify(nonce string, frame controllerAuthFrame) ([]byte, bool) {
 	if err != nil || len(raw) != 65 {
 		return nil, false
 	}
-	if _, err := ecdh.P256().NewPublicKey(raw); err != nil {
-		return nil, false
-	}
-	x, y := elliptic.Unmarshal(elliptic.P256(), raw)
-	if x == nil || y == nil {
+	pub, err := ecdsa.ParseUncompressedPublicKey(elliptic.P256(), raw)
+	if err != nil {
 		return nil, false
 	}
 	sig, err := base64.RawURLEncoding.Strict().DecodeString(frame.Signature)
 	if err != nil {
 		return nil, false
 	}
-	pub := &ecdsa.PublicKey{Curve: elliptic.P256(), X: x, Y: y}
 	sum := sha256.Sum256([]byte("tahtapilot-controller-v1\n" + nonce))
 	if len(sig) != 64 {
 		return nil, false

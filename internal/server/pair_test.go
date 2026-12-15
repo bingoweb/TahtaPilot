@@ -138,7 +138,7 @@ func TestPairRedeemRejectsBadInput(t *testing.T) {
 	if unknown.Code != 410 || !strings.Contains(unknown.Body.String(), "invite_gone") {
 		t.Fatalf("unknown invite = %d %s", unknown.Code, unknown.Body.String())
 	}
-	for i := 0; i < 6; i++ {
+	for i := range 6 {
 		w := pairTestRedeem(t, s, map[string]any{"invite": "short", "devicePublicKey": key, "deviceName": "Ayşe"}, "203.0.113.99")
 		want := 400
 		if i == 5 {

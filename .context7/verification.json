@@ -1,8 +1,12 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-12-15T12:33:54Z",
-  "scope": "M6: equivalent modern JavaScript, TypeScript and CSS constructs",
-  "libraries": [],
-  "noLookup": "M6 inherits M4's no-Context7 rule: only modern-tara's standard-language and CSS equivalents were applied. Verified the all-lines scan, workspace tests and typecheck, phone build, packaging key tests and full gate; no new library APIs or dependencies.",
+  "verifiedAtUtc": "2026-12-15T15:03:04Z",
+  "scope": "M8: equivalent modern Go constructs and P-256 public key parsing",
+  "libraries": [
+    {
+      "libraryId": "/websites/pkg_go_dev_go1_25_3",
+      "verified": "2026-12-15 M8: ParseUncompressedPublicKey returns (*ecdsa.PublicKey, error), accepts the same NIST uncompressed format as ecdh.NewPublicKey, and rejects malformed, off-curve and infinity points (query: \"Go 1.25 crypto/ecdsa ParseUncompressedPublicKey signature, SEC 1 uncompressed P-256 point validation and rejection of invalid public keys\")."
+    }
+  ],
   "vendorSources": []
 }

@@ -457,8 +457,7 @@ func (s *Server) handleLabMaterial(w http.ResponseWriter, r *http.Request) (stri
 		size += copied
 		if err != nil {
 			_ = file.Close()
-			var tooLarge *http.MaxBytesError
-			if errors.As(err, &tooLarge) {
+			if _, ok := errors.AsType[*http.MaxBytesError](err); ok {
 				writeJSON(w, http.StatusRequestEntityTooLarge, map[string]string{"error": "bad_request"})
 			} else {
 				labBadRequest(w)

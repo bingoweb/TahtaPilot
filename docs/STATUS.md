@@ -111,7 +111,7 @@
 - [x] **M6** — Shared packages and scripts modernised: all 25 initial high-confidence findings resolved, 27 low-confidence findings retained; workspace tests, typecheck, phone build and full gate passed. **[~] Visual check pending (Claude) for the scenes.**
 - [C] **D132c** — (Claude) After D132: delete the unused `packages/theme/themes/sahin-sevin-logo.png`; the agent skips it.
 - [–] **M7** — Modern Go constructs in `internal/board` (P-37 decided: `go fix` one analyzer per call). **Dropped by the user's decision of 2026-12-14 (ADR 0019: files open in Pardus programs, TahtaPilot draws no board screen, classroom tools leave the product); do not implement.**
-- [ ] **M8** — Modern Go constructs in `internal/server`. **No longer waits for M7 (dropped); M7's rules apply from its text (revised 2026-12-15).**
+- [x] **M8** — Server modernisation: 18 high-confidence Go findings resolved, three audit changes applied; all-lines scan, server tests, Linux vet and full gate passed.
 - [ ] **M9** — Modern Go constructs in `cmd/` and the other `internal/` packages.
 - [C] **5.2** — (Claude) Rust board workspace: Cargo workspace for the board binaries, shared protocol and signing crates proven against the Go test vectors and `contracts/fixtures`, gate and CI steps (ADR 0019, Faz 5). Faz 5 cards 5.3+ follow from 5.1's measurements.
 - [–] **2.4w** — (Claude) Polish of the content scene until the Kalem audit passes (open: originality / signature motion, painted page mat). **Dropped by the user's decision of 2026-12-14 (ADR 0019: files open in Pardus programs, TahtaPilot draws no board screen, classroom tools leave the product); do not implement.**
@@ -284,6 +284,13 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-12-15 — M8
+- Baseline fast gate and M6 CI 49541227153 (10 min 4 sec) passed; modern-tara 0.10.0. Initial all-lines scan returned exit 2 (installed Go 1.27.4; pin 1.27.5); P-42's approved PATH prefix restored the scan without a waiver.
+- Red: 18 high-confidence findings in 62 files; green: 0 findings, exit 0 (var/M8-before.json and var/M8-after.json). All ten single-analyzer Windows/Linux calls exited 0.
+- Modernised (files per analyzer): errorsastype 3, minmax 1, rangeint 6, stringsseq 3, waitgroupgo 2; no out-of-scope Go changes. Also removed the unused handler, compiled the pairing regexp once, and used ecdsa.ParseUncompressedPublicKey (Context7 confirmed equivalent NIST key validation).
+- Server and store tests passed, gofmt clean, Linux vet passed. Full gate: 9/9, `Hepsi geçti.` (EXIT:0); Go race, vulnerability scan, contracts, TypeScript, Vitest and Clippy passed. No waivers.
+- Self-review: only 16 server Go files changed; no UI, Turkish copy, signature length, signature verification, limits or test assertions changed. No new dependencies or release note.
 
 ### 2026-12-15 — M6
 - Baseline fast gate and D132 CI 49536028999 (10 min 54 sec) passed; modern-tara 0.10.0 meets the prerequisite.

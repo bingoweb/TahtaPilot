@@ -96,7 +96,7 @@ func mirrorRequest(t *testing.T, s *Server, name, requestedRange, ip string) *ht
 
 func TestMirrorServesAndCaches(t *testing.T) {
 	f := newUpdateMirrorFixture(t)
-	for i := 0; i < 2; i++ {
+	for range 2 {
 		for _, tc := range []struct{ name, body string }{
 			{"manifest.json", "raw unverified manifest"},
 			{"manifest.json.sig", "raw unverified signature"},
@@ -169,7 +169,7 @@ func TestMirrorRejectsOtherNames(t *testing.T) {
 
 func TestMirrorRateLimit(t *testing.T) {
 	f := newUpdateMirrorFixture(t)
-	for i := 0; i < 600; i++ {
+	for i := range 600 {
 		got := mirrorRequest(t, f.server, "manifest.json", "", "192.0.2.5")
 		if got.Code != http.StatusOK {
 			t.Fatalf("request %d returned %d", i+1, got.Code)

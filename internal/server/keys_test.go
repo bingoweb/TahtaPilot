@@ -16,16 +16,14 @@ func TestServerKeyStableAndPrivate(t *testing.T) {
 	keys := make(chan string, workers)
 	var wg sync.WaitGroup
 	for range workers {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
+		wg.Go(func() {
 			key, err := loadServerKey(path, time.Now())
 			if err != nil {
 				t.Error(err)
 				return
 			}
 			keys <- key.PublicKeyBase64()
-		}()
+		})
 	}
 	wg.Wait()
 	close(keys)

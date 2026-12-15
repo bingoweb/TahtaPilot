@@ -103,8 +103,7 @@ func requestBody(w http.ResponseWriter, r *http.Request, limit int64) ([]byte, b
 	_ = body.Close()
 	if err != nil {
 		status := http.StatusBadRequest
-		var tooLarge *http.MaxBytesError
-		if errors.As(err, &tooLarge) {
+		if _, ok := errors.AsType[*http.MaxBytesError](err); ok {
 			status = http.StatusRequestEntityTooLarge
 		}
 		writeJSON(w, status, map[string]string{"error": "bad_request"})

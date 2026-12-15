@@ -142,7 +142,7 @@ func TestHookIgnoresOtherTagsAndActions(t *testing.T) {
 func TestHookRateLimit(t *testing.T) {
 	s, _, _, _ := authFixture(t)
 	s.cfg.UpdateHookSecret = hookTestSecret
-	for i := 0; i < 31; i++ {
+	for i := range 31 {
 		w := signedHook(t, s, "ping", []byte("{}"), "valid", "192.0.2.16")
 		want := http.StatusNoContent
 		if i == 30 {

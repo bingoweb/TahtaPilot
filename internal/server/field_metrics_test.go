@@ -35,7 +35,7 @@ func (b *fieldLogBuffer) contents() string {
 func fieldLogs(t *testing.T, b *fieldLogBuffer, message string) []map[string]any {
 	t.Helper()
 	var found []map[string]any
-	for _, line := range strings.Split(strings.TrimSpace(b.contents()), "\n") {
+	for line := range strings.SplitSeq(strings.TrimSpace(b.contents()), "\n") {
 		if line == "" {
 			continue
 		}

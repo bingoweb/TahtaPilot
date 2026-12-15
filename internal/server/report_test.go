@@ -79,7 +79,7 @@ func TestBoardReportWritesReadableFieldLog(t *testing.T) {
 		t.Fatalf("report status = %d %s", w.Code, w.Body.String())
 	}
 	var lines []map[string]any
-	for _, line := range strings.Split(strings.TrimSpace(output.String()), "\n") {
+	for line := range strings.SplitSeq(strings.TrimSpace(output.String()), "\n") {
 		if line == "" {
 			continue
 		}
@@ -106,7 +106,7 @@ func sendReport(t *testing.T, s *Server, id *identity.Identity, board string, at
 
 func TestBoardReportStoresLast50(t *testing.T) {
 	s, id, board, clock := authFixture(t)
-	for i := 0; i < 55; i++ {
+	for i := range 55 {
 		v := validReport()
 		v.At += int64(i)
 		body, err := json.Marshal(v)

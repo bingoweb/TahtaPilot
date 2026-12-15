@@ -38,9 +38,10 @@ type pairDecisionRequest struct {
 	Accept    *bool  `json:"accept"`
 }
 
+var pairingIDPattern = regexp.MustCompile(`^[A-Za-z0-9_-]{22}$`)
+
 func validPairingID(id string) bool {
-	ok, _ := regexp.MatchString(`^[A-Za-z0-9_-]{22}$`, id)
-	return ok
+	return pairingIDPattern.MatchString(id)
 }
 
 func newPairToken() (string, error) {

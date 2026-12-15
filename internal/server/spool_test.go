@@ -192,7 +192,7 @@ func spoolEvictionFixture(t *testing.T, age time.Duration) (*materialSpool, stri
 		board: board[:16], materialID: id, ext: "pdf", size: spoolFileMaxBytes,
 		sha256: uploadSum([]byte(id)), created: now.Add(-age),
 	}
-	for i := 0; i < 10; i++ {
+	for i := range 10 {
 		owner := strings.Repeat(string(rune('c'+i)), 64)
 		if _, err := sp.offer(owner, "device", "pdf", spoolFileMaxBytes, uploadSum([]byte(owner))); err != nil {
 			t.Fatalf("reserve %d: %v", i, err)
@@ -259,7 +259,7 @@ func TestSpoolLimitsAndSweep(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(sp.dir, board[:16], id1+".pdf")); !os.IsNotExist(err) {
 		t.Fatalf("file older than 8 h remains: %v", err)
 	}
-	for i := 0; i < 5; i++ {
+	for i := range 5 {
 		owner := strings.Repeat(string(rune('b'+i)), 64)
 		id := strings.Repeat(string(rune('B'+i)), 22)
 		addSparse(id, "pdf", owner, 250*1024*1024, now.Add(-time.Hour+time.Duration(i)*time.Minute))
@@ -292,7 +292,7 @@ func TestSpoolLimitsAndSweep(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for i := 0; i < 11; i++ {
+	for i := range 11 {
 		owner := strings.Repeat(string(rune('a'+i)), 64)
 		if _, err := reservations.offer(owner, "device", "pdf", spoolFileMaxBytes, uploadSum([]byte(owner))); err != nil {
 			t.Fatalf("reserve %d: %v", i, err)
