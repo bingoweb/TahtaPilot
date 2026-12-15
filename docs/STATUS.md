@@ -112,7 +112,7 @@
 - [C] **D132c** — (Claude) After D132: delete the unused `packages/theme/themes/sahin-sevin-logo.png`; the agent skips it.
 - [–] **M7** — Modern Go constructs in `internal/board` (P-37 decided: `go fix` one analyzer per call). **Dropped by the user's decision of 2026-12-14 (ADR 0019: files open in Pardus programs, TahtaPilot draws no board screen, classroom tools leave the product); do not implement.**
 - [x] **M8** — Server modernisation: 18 high-confidence Go findings resolved, three audit changes applied; all-lines scan, server tests, Linux vet and full gate passed.
-- [ ] **M9** — Modern Go constructs in `cmd/` and the other `internal/` packages.
+- [?] **M9** — Modern Go constructs in `cmd/` and the other `internal/` packages. Claude bekleniyor: P-46.
 - [C] **5.2** — (Claude) Rust board workspace: Cargo workspace for the board binaries, shared protocol and signing crates proven against the Go test vectors and `contracts/fixtures`, gate and CI steps (ADR 0019, Faz 5). Faz 5 cards 5.3+ follow from 5.1's measurements.
 - [–] **2.4w** — (Claude) Polish of the content scene until the Kalem audit passes (open: originality / signature motion, painted page mat). **Dropped by the user's decision of 2026-12-14 (ADR 0019: files open in Pardus programs, TahtaPilot draws no board screen, classroom tools leave the product); do not implement.**
 - [C] **1.35w** — (Claude) Polish of the lab page until the Kalem audit passes.
@@ -284,6 +284,11 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-12-15 — P-46 / M9
+- Baseline fast gate and M8 CI 49570865017 (10 min 51 sec) passed.
+- Whole-repository Go scan: 177 files, 48 high and 2 low, EXIT:1. Of these, 34 high belong to the explicitly dropped M7 scope (`internal/board/`); 14 high and 2 low belong to M9. Evidence: var/M9-all.json.
+- M9's whole-repository acceptance contradicts the dropped M7 scope. P-46 requests a decision before any source change. No product or test files modified; no waiver.
 
 ### 2026-12-15 — M8
 - Baseline fast gate and M6 CI 49541227153 (10 min 4 sec) passed; modern-tara 0.10.0. Initial all-lines scan returned exit 2 (installed Go 1.27.4; pin 1.27.5); P-42's approved PATH prefix restored the scan without a waiver.

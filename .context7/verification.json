@@ -1,12 +1,12 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-12-15T15:03:04Z",
-  "scope": "M8: equivalent modern Go constructs and P-256 public key parsing",
+  "verifiedAtUtc": "2026-12-15T18:50:39Z",
+  "scope": "P-46: proposal only — M9 whole-repository scan versus dropped M7 scope",
   "libraries": [
     {
-      "libraryId": "/websites/pkg_go_dev_go1_25_3",
-      "verified": "2026-12-15 M8: ParseUncompressedPublicKey returns (*ecdsa.PublicKey, error), accepts the same NIST uncompressed format as ecdh.NewPublicKey, and rejects malformed, off-curve and infinity points (query: \"Go 1.25 crypto/ecdsa ParseUncompressedPublicKey signature, SEC 1 uncompressed P-256 point validation and rejection of invalid public keys\")."
+      "libraryId": "/golang/go/go1_25_2",
+      "verified": "2026-12-15 P-46: integer range produces 0 through n-1 and is supported since Go 1.22 (query: \"Go range over integer n introduced in Go 1.22, iteration values and equivalence to three-clause loops for modernizing legacy Go tests\"). Official Go 1.26 release notes confirm go fix applies modernizers intended to preserve behavior."
     }
   ],
-  "vendorSources": []
+  "vendorSources": ["https://go.dev/doc/go1.26"]
 }

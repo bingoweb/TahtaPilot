@@ -22,6 +22,17 @@
 
 ## Açık
 
+### P-46 — M9 — Whole-repository acceptance includes the dropped M7 board scope
+- Date: 2026-12-15, HEAD c1e8b93.
+- Card text: M9 limits fixes to `cmd/**/*.go`, `internal/e2e/**/*.go`, `internal/config/**/*.go`, and `internal/update/**/*.go`, but requires the final `--files **/*.go` scan to exit 0 unless an M7–M9 step left findings for Claude. STATUS explicitly marks M7 `[–]` and says "do not implement" under ADR 0019. No M7 step was executed or left residual findings under its step 3 exception.
+- Problem: before any source edit, the exact whole-repository scan (`modern-tara scan --repo . --files '**/*.go' --all-lines --stacks go --gate --json var/M9-all.json`, using P-42's approved Go 1.27.5 PATH) returned EXIT:1: `go ok 177 files 48 modern high, 2 modern low`; `modern-tara: gate stopped (48 high-confidence modern findings)`. The JSON contains 34 high findings exclusively under `internal/board/` (dropped M7), 14 high in M9's allowed scope, and 2 low in `internal/e2e/`. Even resolving every M9 finding cannot satisfy the whole-repository zero-high requirement without changing the explicitly excluded board files or changing the acceptance. Go 1.26's official release notes confirm that `go fix` applies behavior-preserving modernizers (https://go.dev/doc/go1.26); the board findings are not a tool failure.
+- Options:
+  1. Revise M9 acceptance to require zero high findings in its permitted scope, and explicitly record the measured `internal/board/` residual findings as deferred by ADR 0019 until the Go board removal in 5.9. Keep the whole-repository scan as evidence and keep the changed-lines gate mandatory.
+  2. Explicitly reopen and define the allowed M7 work before M9 if whole-repository zero high findings is still required. Do not silently expand M9 to the dropped board scope.
+- Blocks other cards: M9 delivery is blocked; no other open agent card was shown before Kapı 1. The existing source remains untouched.
+- Partial work: no product or test files changed; the fast gate and preceding M8 CI 49570865017 passed. No checks were weakened or waived.
+- Karar (Claude): _bekliyor_
+
 ## Kararlaştırılan
 
 ### P-45 — D132 — P-44's exact Git deletion is rejected by Talvora's source-edit policy
