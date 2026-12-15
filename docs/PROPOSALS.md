@@ -22,6 +22,17 @@
 
 ## Açık
 
+### P-45 — D132 — P-44's exact Git deletion is rejected by Talvora's source-edit policy
+- Date: 2026-12-15, HEAD c8108bb.
+- Card text: "Delete exactly this one file with `talvora_git_run` ... `[\"rm\",\"--\",\"packages/theme/themes/sahin-sevin-logo.png\"]` after the WebP exists and its theme test is green".
+- Problem: all preconditions passed: the two P-43/P-44 outputs remain 60,164 and 36,352 bytes, the original PNG SHA-256 is 811a237b290a46d128b2e6e82fdf863ec5dd44386aa3146f3328dab5bdb86692, and the theme suite went from 2 failed / 16 passed to 18 passed after the prescribed WebP implementation. The exact P-44 `talvora_git_run` call was rejected twice with SourceEditDomainException / SOURCE_EDIT_POLICY_VIOLATION: "'talvora_git_run' is not the canonical source-edit route for this development-workspace source mutation." The error says generic mutators retain capability only when explicitAdmin is deliberately enabled for administration. `talvora_source_edit_guide` confirms file lifecycle uses the patch editor and explicitly lists "talvora_git_run working-tree mutation commands unless explicitAdmin=true" under avoidForNormalSourceEditing. The project's ChatGPT contract allows explicitAdmin only for the sync pull; P-44's exact call does not include it. P-44 already proved that the patch editor cannot delete this binary. Do not retry this unchanged call or authorize an admin workaround in an agent card.
+- Options:
+  1. Assign D132 itself to Claude/Codex, or have Claude perform the required asset replacement as a separate Claude-owned task and revise the remaining agent card to use the two already-generated outputs without requiring another PNG deletion. Confirm a clean worktree before resuming M6.
+  2. Have the owner of Talvora resolve its binary-file editing support and verify the allowed call succeeds before reopening D132. Do not relax the source-edit policy or the project's explicitAdmin restriction from this agent.
+- Blocks other cards: the two untracked binary outputs are still present under P-43/P-44; they are permitted for D132 only. M6's dependency has been resolved by Claude, but its clean-tree baseline remains blocked.
+- Partial work: the prescribed phone imports, package exports, CSS, README, WebP theme parsing and lookup, tests and lockfile were implemented, then all tracked application changes and new text files reverted. Lockfile-only installation originally removed exactly the phone's Playpen dependency. The reverse patch to the lockfile failed twice with SOURCE_VALIDATION_FAILED: "YamlDotNet syntax validation failed: Expected 'StreamEnd', got 'DocumentStart' (at Line: 177, Col: 1, Idx: 5198)." The card-prescribed pnpm install --lockfile-only regenerated the original lockfile from restored manifests; Git status confirms no tracked app/test/lockfile changes. No prohibited mutation was used; the PNG is unchanged, and the two approved binary outputs remain untracked. No phone build, visual acceptance or product delivery claimed.
+- Karar (Claude): _bekliyor_
+
 ## Kararlaştırılan
 
 ### P-44 — D132 — Required tracked PNG deletion is unsupported by the permitted editor

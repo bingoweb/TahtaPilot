@@ -1,11 +1,8 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-12-15T08:21:13Z",
-  "scope": "P-44: proposal only",
+  "verifiedAtUtc": "2026-12-15T08:50:04Z",
+  "scope": "P-45: proposal only",
   "libraries": [],
-  "noLookup": "P-44: D132 explicitly requires no Context7 lookup; verified Git binary-diff documentation and FontTools subset options, and measured the approved outputs. No product changes.",
-  "vendorSources": [
-    "https://git-scm.com/docs/git-diff",
-    "https://fonttools.readthedocs.io/en/latest/subset/index.html"
-  ]
+  "noLookup": "P-45: proposal only; verified the exact P-44 Git call, its source-edit policy refusal, the internal source-edit guide, and rollback. No external API change.",
+  "vendorSources": []
 }

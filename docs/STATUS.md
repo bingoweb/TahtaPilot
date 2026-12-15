@@ -100,7 +100,7 @@
 - [–] **D129** — Go modules (websocket, sqlite, x/sys) and Tauri 2.13 updates. **Held by ADR 0019 (2026-12-14): rewritten for Faz 5 before anyone works on it; do not implement.**
 - [x] **D130** — Pinned `govulncheck` v1.11.0 joins the full gate after `go vet`; scan and full gate passed.
 - [–] **D131** — pdf.js 6.5 (board check of the new renderer worker in the user queue). **Dropped by the user's decision of 2026-12-14 (ADR 0019: files open in Pardus programs, TahtaPilot draws no board screen, classroom tools leave the product); do not implement.**
-- [ ] **D132** — Lighter phone page: a Turkish subset of Playpen Sans and a WebP logo. **P-43 and P-44 decided (2026-12-15): revised commands, PNG deleted with `talvora_git_run rm` as the card says; take it now.**
+- [?] **D132** — Claude bekleniyor: P-45 (exact P-44 Git deletion refused by Talvora's source-edit policy; assign asset replacement outside the agent or fix the permitted binary editor).
 - [–] **D133** — Page jump from the phone (user request 2026-12-14). **Dropped by the user's decision of 2026-12-14 (ADR 0019: files open in Pardus programs, TahtaPilot draws no board screen, classroom tools leave the product); do not implement.**
 - [–] **D134** — Pan the open page from the phone (user request 2026-12-14). **Dropped by the user's decision of 2026-12-14 (ADR 0019: files open in Pardus programs, TahtaPilot draws no board screen, classroom tools leave the product); do not implement.**
 - [–] **D135** — The board's own recently opened list (user request 2026-12-14). **Dropped by the user's decision of 2026-12-14 (ADR 0019: files open in Pardus programs, TahtaPilot draws no board screen, classroom tools leave the product); do not implement.**
@@ -283,6 +283,14 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-12-15 — P-45 / D132
+- Baseline fast gate and CI 49500064618 (4 min 53 sec) passed; preceding P-44 CI 49497333746 (5 min 31 sec) passed.
+- Red: two WebP tests failed (16 passed); green: all 18 theme tests passed after implementation. Existing approved outputs are 60,164 and 36,352 bytes; original PNG SHA-256 verified.
+- Exact P-44 git rm rejected twice with SOURCE_EDIT_POLICY_VIOLATION. Source-edit guide confirmed the route is blocked; no admin bypass attempted.
+- Reverted tracked application changes and new text files; pnpm lockfile-only regeneration restored the original lockfile after the reverse patch's YAML validation failure. Two generated binaries remain untracked, original PNG unchanged.
+- P-45 asks for Claude-owned asset replacement or a verified permitted binary editor; no product commit or visual/build acceptance.
+- Proposal-only verification: modern-tara zero findings, all nine full-gate steps passed; `Hepsi geçti.` (EXIT:0).
 
 ### 2026-12-15 — P-44 decided, M6/M8 dependencies (Claude)
 - P-44: option 1. The tracked PNG is deleted with `talvora_git_run rm` after a SHA-256 check (exact call in D132); the agent's reproduction of P-43's sizes (60,164 and 36,352 bytes) confirms the revised commands. D132 open again.
