@@ -96,7 +96,7 @@
 - [–] **D121v** — (Claude) Look of the camera view and the drawing pad on the phone and of both on the board. **Dropped by the user's decision of 2026-12-14 (ADR 0019: files open in Pardus programs, TahtaPilot draws no board screen, classroom tools leave the product); do not implement.**
 - [x] **D123** — Lab phone list and individual revocation implemented; server and UI tests, race, Linux vet, modern scan and full gate passed. **[~] Live lab browser verification pending Claude.**
 - [x] **D127** — Common HTTP security headers and fixed HTML-only CSP implemented; eight route cases and panic recovery test, modern scan and full gate passed. **[~] Live browser CSP verification pending Claude.**
-- [ ] **D128** — JavaScript tool updates: Vite 8.4, Vitest 5.1, plugin-react 6.3, type packages, fontsource and uqr.
+- [x] **D128** — Specified web dependencies updated; frozen install, lockfile version checks, phone build and full gate passed. **[~] Phone demo and board shot pending Claude.**
 - [–] **D129** — Go modules (websocket, sqlite, x/sys) and Tauri 2.13 updates. **Held by ADR 0019 (2026-12-14): rewritten for Faz 5 before anyone works on it; do not implement.**
 - [ ] **D130** — `govulncheck` joins the gate after `go vet`.
 - [–] **D131** — pdf.js 6.5 (board check of the new renderer worker in the user queue). **Dropped by the user's decision of 2026-12-14 (ADR 0019: files open in Pardus programs, TahtaPilot draws no board screen, classroom tools leave the product); do not implement.**
@@ -121,6 +121,8 @@
 - ⛔ **Kapı 1** — first school delivery (connection + content sending); the next phase does not start without the user's approval.
 
 ## Kullanıcı kuyruğu (ajan yapamaz; ajan hazırlar ve hatırlatır)
+
+- [~] **D128 visual verification** — Claude checks the phone demo at 320/390 px and a lab shot of the board after the release; no live device verification performed by the agent.
 
 - [~] **D127 live browser CSP verification** — Claude checks the console on the live phone and lab pages during pairing, sending, live preview and a lab shot; no live browser or server verification performed by the agent.
 
@@ -262,6 +264,8 @@
 
 > Ajan kart dışında fark ettiği şeyleri buraya tek satırla yazar (dosya:satır + ne gördü); düzeltmez (AGENTS.md EXECUTION MANDATE kural 2). Claude denetimde işler ve siler.
 
+- `pnpm-lock.yaml:1493` — D128 install reports the existing deprecated transitive package `node-domexception@1.0.0`; not changed by this card.
+
 ## Sabit bilgiler (kullanıcıdan)
 
 - Okul: ilkokul; **her öğretmenin kendi tahtası var**, tahtalar paylaşılmaz (ADR 0005).
@@ -278,6 +282,14 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-12-15 — D128
+- Baseline fast gate and D127 CI 49464808513 (11 min 27 sec) passed; cached Go 1.27.5 first in PATH per P-42.
+- Updated only the nine specified dependency names across five manifests, with existing ranges/pins preserved; root pnpm 12.29.0 install resolved the requested versions.
+- pnpm automatically added a minimumReleaseAgeExclude entry for vite@8.4.3; removed that unapproved workspace change, and frozen install passed supply-chain policies with no exception retained.
+- Lockfile contains vite@8.4.3 and vitest@5.1.2, no vite@8.3.4; protected direct package versions unchanged. Phone build passed with 140 modules transformed.
+- Modern scan zero findings; full gate including Go race, TypeScript, Vitest and Clippy passed: `Hepsi geçti.` (EXIT:0). Existing deprecation warning recorded for audit.
+- [~] Phone demo and board shot remain with Claude; no Context7 lookup per card.
 
 ### 2026-12-15 — D127
 - Baseline fast gate and D123 CI 49396531677 (11 min 33 sec) passed; cached Go 1.27.5 first in PATH per P-42.

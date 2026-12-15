@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-12-15T04:36:16Z",
-  "scope": "D127: HTTP security headers and HTML content security policy",
+  "verifiedAtUtc": "2026-12-15T04:55:51Z",
+  "scope": "D128: specified web dependency updates",
   "libraries": [],
-  "noLookup": "D127: the card explicitly requires no Context7 lookup; uses standard net/http headers and the exact CSP Level 3 and Permissions Policy values fixed by the card.",
+  "noLookup": "D128: the card explicitly requires no Context7 lookup; only the specified patch and minor dependency releases are installed, with no API changes.",
   "vendorSources": []
 }
