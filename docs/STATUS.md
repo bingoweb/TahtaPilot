@@ -82,7 +82,7 @@
 - [x] **D138** — DONE by Claude (audit 2026-12-14-04): a phone that ends control while the board is offline now queues `system.controller {name:null}`, so the returning board drops the old badge, its in-use flag and a dark or frozen screen. Red/green `TestControllerIntentWhileBoardOffline`, server race passed.
 - [x] **D139** — DONE by Claude (audit 2026-12-14-04): lab token failures are read and counted in one critical section (parallel wrong tokens can no longer slip past the 10-per-minute limit), expired windows are dropped and at most 4096 failing clients are kept (fail closed). Red/green `TestLabFailuresCountedAndPruned`, server race passed.
 - [x] **D124** — Go 1.27.5, Node 26.15.0, pnpm 12.29.0, Rust 1.100.1 security pins; Go archive SHA-256 check and pinned release image; only P-40-approved pnpm lock changes. Frozen install, unchanged Go dependency resolution, version checks, modern scan and full gate passed.
-- [x] **5.1** — Read-only desktop probe via lab and tp-lab; server validation, daemon IPC, CLI output and Rust helpers tested red-to-green. P-41/P-42 decisions followed; full gate passed. **[~] Real classroom board measurement pending Claude.**
+- [x] **5.1** — Read-only desktop probe via lab and tp-lab; server validation, daemon IPC, CLI output and Rust helpers tested red-to-green. P-41/P-42 decisions followed; full gate passed. Classroom measurement done by Claude 2026-12-15 (ROADMAP Faz 5 "Measured on the classroom board").
 - [x] **D136** — (Claude) Lab fixes: `handle.screen-show` in the shell's `LAB_TARGETS` with a test that keeps the three target lists equal, the lab state document's `rev` follows its envelopes, the shell `hello` frame reports the screen as `WxH@dpr`. Red/green tests and full gate passed. **[~] `press handle.screen-show` and `info` → `screen` on the classroom board after the release (Claude, lab).**
 - [x] **D115v** — (Claude) Phone look of D115 and D116: Karart/Dondur as a notebook row (the active one inked, reading "Ekranı aç"), the screen state as a yellow note on the preview (blank also darkens it), "Son gönderilenler" with "Bugün / Dün / 8 Ara" before the time, paper-coloured manifest and `theme-color`. Red/green tests, phone demo at 320/390 px and full gate passed. **[~] Real phone (Claude).**
 - [–] **D126** — Blank screen covers the taskbar and opens on a tap; frozen board shows only "Ekranı aç" (user decision 2026-12-14). **Dropped by the user's decision of 2026-12-14 (ADR 0019: files open in Pardus programs, TahtaPilot draws no board screen, classroom tools leave the product); do not implement.**
@@ -100,7 +100,7 @@
 - [–] **D129** — Go modules (websocket, sqlite, x/sys) and Tauri 2.13 updates. **Held by ADR 0019 (2026-12-14): rewritten for Faz 5 before anyone works on it; do not implement.**
 - [x] **D130** — Pinned `govulncheck` v1.11.0 joins the full gate after `go vet`; scan and full gate passed.
 - [–] **D131** — pdf.js 6.5 (board check of the new renderer worker in the user queue). **Dropped by the user's decision of 2026-12-14 (ADR 0019: files open in Pardus programs, TahtaPilot draws no board screen, classroom tools leave the product); do not implement.**
-- [?] **D132** — Claude bekleniyor: P-43 (both prescribed asset sizes exceed acceptance; untracked binary cleanup requires a decision).
+- [ ] **D132** — Lighter phone page: a Turkish subset of Playpen Sans and a WebP logo. **Revised by P-43 (2026-12-15): subset without `calt`, WebP quality 85; take it now.**
 - [–] **D133** — Page jump from the phone (user request 2026-12-14). **Dropped by the user's decision of 2026-12-14 (ADR 0019: files open in Pardus programs, TahtaPilot draws no board screen, classroom tools leave the product); do not implement.**
 - [–] **D134** — Pan the open page from the phone (user request 2026-12-14). **Dropped by the user's decision of 2026-12-14 (ADR 0019: files open in Pardus programs, TahtaPilot draws no board screen, classroom tools leave the product); do not implement.**
 - [–] **D135** — The board's own recently opened list (user request 2026-12-14). **Dropped by the user's decision of 2026-12-14 (ADR 0019: files open in Pardus programs, TahtaPilot draws no board screen, classroom tools leave the product); do not implement.**
@@ -122,11 +122,13 @@
 
 ## Kullanıcı kuyruğu (ajan yapamaz; ajan hazırlar ve hatırlatır)
 
-- [~] **D128 visual verification** — Claude checks the phone demo at 320/390 px and a lab shot of the board after the release; no live device verification performed by the agent.
+- [ ] **Cloudflare Web Analytics kapatılsın** (Claude, 2026-12-15) — Cloudflare, `tahtapilot.taylansoylu.tech` sayfalarına kendiliğinden bir ölçüm betiği (`beacon.min.js`) ekliyor; güvenlik başlığı bunu engelliyor, ama telefonda boşuna bir istek ve konsol hatası doğuyor ve öğretmen ziyaretlerini üçüncü tarafa saymak ürünün ilkesine aykırı. Cloudflare panelinde: alan adı → Analytics & Logs → Web Analytics → bu site için "Automatic setup"/RUM kapalı. Altyapı değişikliği olduğu için yalnız kullanıcı yapar.
 
-- [~] **D127 live browser CSP verification** — Claude checks the console on the live phone and lab pages during pairing, sending, live preview and a lab shot; no live browser or server verification performed by the agent.
+- [x] **D128 visual verification** — Done 2026-12-15: live phone page (release 0.245) at 320/390 px renders the pairing screen with Playpen Sans and the logo, no horizontal overflow, no console error besides the blocked Cloudflare beacon below; the board screen leaves the product (ADR 0019), so no board shot (Claude). Original: Claude checks the phone demo at 320/390 px and a lab shot of the board after the release; no live device verification performed by the agent.
 
-- [~] **D123 live lab device management** — Claude verifies the selected board's paired phones and the removal confirmation in the live lab browser; verifies revocation and reconnection behavior on the live server. No live server or real browser verification performed by the agent.
+- [x] **D127 live browser CSP verification** — Done 2026-12-15: live `/` and `/lab` send the fixed CSP, Permissions-Policy, COOP, nosniff and no-referrer; Chromium shows one violation only, Cloudflare's injected `static.cloudflareinsights.com/beacon.min.js`, which the CSP rightly blocks (see the Web Analytics line) (Claude). Original: Claude checks the console on the live phone and lab pages during pairing, sending, live preview and a lab shot; no live browser or server verification performed by the agent.
+
+- [x] **D123 live lab device management** — Done 2026-12-15 (API): `GET …/devices` on the classroom board lists the two paired phones (no lease, not revoked), `DELETE` of an unknown device answers 404; Claude did not revoke a real phone (the user's own); the confirmation dialog is covered by the panel tests (Claude). Original: Claude verifies the selected board's paired phones and the removal confirmation in the live lab browser; verifies revocation and reconnection behavior on the live server. No live server or real browser verification performed by the agent.
 
 - [~] **5.1 classroom desktop measurements** — After the release reaches ETAP 23, Claude runs `tp-lab probe`, verifies every key and a response within 20 s, and writes the measured facts into cards 5.2–5.5. No physical board measurement performed by the agent.
 
@@ -264,7 +266,6 @@
 
 > Ajan kart dışında fark ettiği şeyleri buraya tek satırla yazar (dosya:satır + ne gördü); düzeltmez (AGENTS.md EXECUTION MANDATE kural 2). Claude denetimde işler ve siler.
 
-- `pnpm-lock.yaml:1493` — D128 install reports the existing deprecated transitive package `node-domexception@1.0.0`; not changed by this card.
 
 ## Sabit bilgiler (kullanıcıdan)
 
@@ -282,6 +283,13 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-12-15 — Audit 2026-12-15-01 (Claude)
+- Range audit/2026-12-14-04..8fb5b27: 5.1, D123, D127, D128, D130 and P-43 within their cards; one commit each, `Card:` trailers right. GitHub and Gitea both at 8fb5b27. CI green for every push (49477358350 D130, 49490337904 P-43); no open Dependabot alert; modern scan clean in CI.
+- Claude field checks: `tp-lab probe` on the classroom board (0.245) answered in 7.7 s with every key; facts written into ROADMAP Faz 5. Live CSP/headers, D123 device API and the phone page at 320/390 px checked; only finding is Cloudflare's injected analytics beacon (user queue).
+- P-43 decided: measured `--layout-features-=calt` subset 60,164 bytes and WebP q85 36,352 bytes; D132 rewritten and open. The two untracked D132 outputs stay on the host; the revised commands overwrite them.
+- `node-domexception@1.0.0` deprecation finding closed: dev-only, pulled by `cloudflare@5.2.0` (wrangler, `infra/edge-forwarder`) through `formdata-node`; never on the board or phone; it leaves when wrangler drops it.
+- Minor (no card, Faz 5 replaces it): probe's LibreOffice `version` is null on Debian (`versionrc` has no `ProductVersion`).
 
 ### 2026-12-15 — P-43 / D132
 - Baseline fast gate and D130 CI 49477358350 (12 min 1 sec) passed.
