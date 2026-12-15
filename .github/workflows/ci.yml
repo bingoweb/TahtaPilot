@@ -239,6 +239,16 @@ jobs:
           key: go-mod-${{ runner.os }}-${{ hashFiles('go.mod', 'go.sum') }}
           restore-keys: go-mod-${{ runner.os }}-
 
+      # The gate saved this cache; without it every `go run` below compiles
+      # the release tool from scratch.
+      - name: Restore Go build cache
+        if: steps.credentials.outputs.enabled == 'true'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/go-build
+          key: go-build-ubuntu-24.04-${{ hashFiles('go.mod', 'go.sum') }}
+          restore-keys: go-build-ubuntu-24.04-
+
       - name: Choose next release version
         id: version
         if: steps.credentials.outputs.enabled == 'true'
@@ -477,6 +487,13 @@ jobs:
           path: ~/go/pkg/mod
           key: go-mod-${{ runner.os }}-${{ hashFiles('go.mod', 'go.sum') }}
           restore-keys: go-mod-${{ runner.os }}-
+
+      - name: Restore Go build cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/go-build
+          key: go-build-ubuntu-24.04-${{ hashFiles('go.mod', 'go.sum') }}
+          restore-keys: go-build-ubuntu-24.04-
 
       - name: Check release page credentials
         id: credentials
