@@ -12,7 +12,7 @@ const ctx = (origin: ReduceContext['origin'] = 'controller'): ReduceContext => (
 const run = (state: BoardState, type: string, args: Record<string, unknown> = {}, origin: ReduceContext['origin'] = 'controller') =>
   reduce(state, type, args, ctx(origin))
 function ok(result: ReturnType<typeof run>): BoardState {
-  if (!result.ok) throw new Error('Expected acceptance: ' + result.code)
+  if (!result.ok) throw new Error(`Expected acceptance: ${result.code}`)
   return result.state
 }
 function rejected(result: ReturnType<typeof run>, code: string) {

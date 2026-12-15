@@ -33,7 +33,7 @@ test('embeds exactly the packaged public key and its development warning without
   assert.ok(env.includes('TP_BOARD_NAME=Board\n'))
 })
 
-for (const content of ['', '# comment only\n', 'bad-key', key + '=', 'A'.repeat(42) + 'B', `${key}\n${key}\n`, Buffer.alloc(31).toString('base64url')]) {
+for (const content of ['', '# comment only\n', 'bad-key', `${key}=`, `${'A'.repeat(42)}B`, `${key}\n${key}\n`, Buffer.alloc(31).toString('base64url')]) {
   test(`rejects invalid packaged key: ${JSON.stringify(content)}`, (t) => {
     const { root, output } = fixture(t, content)
     assert.throws(() => prepareBoardEnvironment(output, root), /server-pubkey/)

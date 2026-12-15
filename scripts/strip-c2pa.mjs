@@ -21,8 +21,8 @@ function* walk(dir) {
 
 export function stripSvg(text) {
   const out = text
-    .replace(/<metadata>\s*<c2pa:manifest>[^<]*<\/c2pa:manifest>\s*<\/metadata>/g, '')
-    .replace(/\s+xmlns:c2pa="http:\/\/c2pa\.org\/manifest"/g, '')
+    .replaceAll(/<metadata>\s*<c2pa:manifest>[^<]*<\/c2pa:manifest>\s*<\/metadata>/g, '')
+    .replaceAll(/\s+xmlns:c2pa="http:\/\/c2pa\.org\/manifest"/g, '')
   if (/c2pa/i.test(out)) throw new Error('SVG still contains c2pa')
   return out
 }

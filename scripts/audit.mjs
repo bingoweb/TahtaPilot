@@ -139,7 +139,7 @@ const gateLine = status.split('\n').findIndex((l) => l.includes('⛔'))
 if (gateLine >= 0) {
   // Only the agent queue counts: stop at the next section ("## Kullanıcı kuyruğu" lists user work).
   const rest = status.split('\n').slice(gateLine + 1)
-  const end = rest.findIndex((l) => /^## /.test(l))
+  const end = rest.findIndex((l) => l.startsWith('## '))
   const after = (end < 0 ? rest : rest.slice(0, end)).filter((l) => /^- \[x\]/.test(l))
   for (const l of after) F('KRİTİK', '§5 faz disiplini', `Kapının arkasındaki iş işaretlenmiş: ${l.trim()}`)
 }
@@ -153,16 +153,16 @@ let md = `# Otomatik denetim ön raporu\n\n- Aralık: \`${base}..${head}\`\n- Ta
 md += `- Bulgular: KRİTİK ${count('KRİTİK')} · YÜKSEK ${count('YÜKSEK')} · ORTA ${count('ORTA')} · BİLGİ ${count('BİLGİ')}\n\n`
 md += `> Bu ön rapor şüpheli yerleri işaretler; karar el ile incelemede verilir (docs/AUDIT.md).\n\n`
 md += `## Commitler\n\n| Hash | Tarih | Yazar | Mesaj |\n|---|---|---|---|\n`
-for (const c of commits) md += `| ${c.h} | ${c.d} | ${c.e} | ${c.s.replace(/\|/g, '/')} |\n`
+for (const c of commits) md += `| ${c.h} | ${c.d} | ${c.e} | ${c.s.replaceAll('|', '/')} |\n`
 md += `\n## Değişen dosyalar\n\n`
 for (const f of files) md += `- \`${f.st}\` ${f.path}\n`
 md += `\n## Bulgular\n\n| Önem | Kural | Ayrıntı |\n|---|---|---|\n`
-for (const f of findings) md += `| ${f.sev} | ${f.rule} | ${f.msg.replace(/\|/g, '/')} |\n`
+for (const f of findings) md += `| ${f.sev} | ${f.rule} | ${f.msg.replaceAll('|', '/')} |\n`
 if (findings.length === 0) md += `| — | — | Bulgu yok |\n`
 
 const outDir = join(root, 'var', 'audit')
 mkdirSync(outDir, { recursive: true })
-const outFile = join(outDir, `${date}-${base.replace(/[^A-Za-z0-9._-]/g, '_')}..${head}.md`)
+const outFile = join(outDir, `${date}-${base.replaceAll(/[^A-Za-z0-9._-]/g, '_')}..${head}.md`)
 writeFileSync(outFile, md)
 console.log(md.split('## Commitler')[0].trim())
 console.log(`\nRapor: ${outFile}`)

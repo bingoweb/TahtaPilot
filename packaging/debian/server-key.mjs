@@ -1,9 +1,9 @@
 // Build-time trust anchor preparation. No network or user-entered key fallback.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
-import { fileURLToPath, pathToFileURL } from 'node:url'
+import { pathToFileURL } from 'node:url'
 
-const repository = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
+const repository = resolve(import.meta.dirname, '../..')
 
 export function readPackagedServerKey(root = repository) {
   const file = join(root, 'packaging/server-pubkey.txt')
@@ -19,13 +19,13 @@ export function readPackagedServerKey(root = repository) {
 
 export function prepareBoardEnvironment(output, root = repository) {
   const { key, development } = readPackagedServerKey(root)
-  const template = readFileSync(join(root, 'packaging/debian/board.env.example'), 'utf8').replace(/\r\n/g, '\n')
+  const template = readFileSync(join(root, 'packaging/debian/board.env.example'), 'utf8').replaceAll('\r\n', '\n')
   const slot = /^TP_SERVER_PUBKEY=.*$/gm
   if ([...template.matchAll(slot)].length !== 1) {
     throw new Error('board.env.example must have exactly one TP_SERVER_PUBKEY slot')
   }
   const warning = development ? '# GELİŞTİRME: Bu açık anahtar üretim sunucusuna ait değildir.\n' : ''
-  const content = warning + template.replace(slot, `TP_SERVER_PUBKEY=${key}`)
+  const content = warning + template.replaceAll(slot, `TP_SERVER_PUBKEY=${key}`)
   mkdirSync(dirname(output), { recursive: true })
   writeFileSync(output, content, { mode: 0o644 })
 }

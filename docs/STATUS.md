@@ -108,7 +108,7 @@
 - [–] **M4** — Modern constructs in `apps/kumanda/src` (P-36: vendor prefixes and falsy `||` fallbacks stay; modern-tara 0.7.1 rates them `low`, no waivers). **Held by ADR 0019 (2026-12-14): rewritten for Faz 5 before anyone works on it; do not implement.**
 - [–] **M5** — Modern constructs in `apps/sahne/src`. **Dropped by the user's decision of 2026-12-14 (ADR 0019: files open in Pardus programs, TahtaPilot draws no board screen, classroom tools leave the product); do not implement.**
 - [x] **D132** — Phone-only Turkish Playpen Sans subset and WebP logo; build sizes and local browser requests verified, all theme tests and full gate passed. PNG retained unused per P-45 for D132c. **[~] Visual check pending (Claude): phone demo at 320/390 px and Turkish glyphs.**
-- [ ] **M6** — Modern constructs in `packages/`, `scripts/` and `packaging/`. **No longer waits for M5 (dropped); M4's rules apply from its text (revised 2026-12-15).**
+- [x] **M6** — Shared packages and scripts modernised: all 25 initial high-confidence findings resolved, 27 low-confidence findings retained; workspace tests, typecheck, phone build and full gate passed. **[~] Visual check pending (Claude) for the scenes.**
 - [C] **D132c** — (Claude) After D132: delete the unused `packages/theme/themes/sahin-sevin-logo.png`; the agent skips it.
 - [–] **M7** — Modern Go constructs in `internal/board` (P-37 decided: `go fix` one analyzer per call). **Dropped by the user's decision of 2026-12-14 (ADR 0019: files open in Pardus programs, TahtaPilot draws no board screen, classroom tools leave the product); do not implement.**
 - [ ] **M8** — Modern Go constructs in `internal/server`. **No longer waits for M7 (dropped); M7's rules apply from its text (revised 2026-12-15).**
@@ -284,6 +284,14 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-12-15 — M6
+- Baseline fast gate and D132 CI 49536028999 (10 min 54 sec) passed; modern-tara 0.10.0 meets the prerequisite.
+- All-lines red: 25 modern high and 27 modern low findings; green: zero high, same 27 low, exit 0. Three intermediate literal-pattern suggestions also resolved; evidence in var/M6-before.json and var/M6-after.json.
+- Changed nine source files only: template literals, Number.parseInt, import.meta.dirname, startsWith, replaceAll and nine equivalent CSS colour notations; no changes to vendor prefixes, falsy semantics, design tokens, dimensions, animations or the gallery template.
+- Workspace 407/407 tests across 51 files, typecheck, phone production build and packaging server-key tests passed. The PDF fixture emitted a non-failing standardFontDataUrl warning.
+- Full gate: 9/9, `Hepsi geçti.` (EXIT:0); no waivers. Low findings left per M4: 15 logical CSS properties, 7 array sort, 2 spread, 1 structured clone, 1 array find, 1 includes.
+- Self-review: unchanged UI and validation semantics; no asset, dependency or release-note changes. Scene visual comparison remains pending Claude.
 
 ### 2026-12-15 — D132
 - Baseline fast gate and CI 49515057760 (5 min 34 sec) passed; preceding P-45 CI 49502420798 (5 min 12 sec) passed.

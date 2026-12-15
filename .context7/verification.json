@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-12-15T12:05:05Z",
-  "scope": "D132: phone font subset and WebP logo",
+  "verifiedAtUtc": "2026-12-15T12:33:54Z",
+  "scope": "M6: equivalent modern JavaScript, TypeScript and CSS constructs",
   "libraries": [],
-  "noLookup": "D132 explicitly requires no Context7 lookup: the card prescribes FontTools and sharp-cli options and the existing CSS/asset import APIs. Reused P-43 approved binary outputs, verified the generated production asset sizes, WebP theme tests and isolated local browser requests.",
+  "noLookup": "M6 inherits M4's no-Context7 rule: only modern-tara's standard-language and CSS equivalents were applied. Verified the all-lines scan, workspace tests and typecheck, phone build, packaging key tests and full gate; no new library APIs or dependencies.",
   "vendorSources": []
 }

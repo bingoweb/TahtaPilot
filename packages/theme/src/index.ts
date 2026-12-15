@@ -15,11 +15,11 @@ const logos = import.meta.glob('../themes/*.{png,webp}', { eager: true, query: '
 
 export function themeById(id: string | undefined): ThemePack {
   if (!id) return defaultTheme
-  const result = parseTheme(packs['../themes/' + id + '.json'])
+  const result = parseTheme(packs[`../themes/${id}.json`])
   if (!result.ok) return defaultTheme
   const theme = result.theme
   if (theme.logo) {
-    const logoUrl = logos['../themes/' + theme.logo]
+    const logoUrl = logos[`../themes/${theme.logo}`]
     if (logoUrl) return { ...theme, logoUrl }
   }
   return theme

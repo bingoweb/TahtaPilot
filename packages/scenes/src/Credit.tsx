@@ -8,7 +8,7 @@ import { MarkerLine } from './school/MarkerLine.tsx'
  */
 export function Credit({ width }: { width: number }) {
   return (
-    <figure className="tp-credit" aria-label={strings.credit.developer} style={{ fontSize: Math.round(width * 0.15) + 'px' }}>
+    <figure className="tp-credit" aria-label={strings.credit.developer} style={{ fontSize: `${Math.round(width * 0.15)}px` }}>
       <span className="tp-credit__sign" aria-hidden="true">
         <span className="tp-credit__name">{strings.credit.name}</span>
         <span className="tp-credit__nib" />
