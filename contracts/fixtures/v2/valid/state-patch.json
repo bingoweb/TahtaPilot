@@ -1,0 +1,17 @@
+{
+  "v": 1,
+  "kind": "state",
+  "rev": 58,
+  "patch": [
+    {
+      "op": "replace",
+      "path": "/focus/window",
+      "value": "3c00007"
+    },
+    {
+      "op": "replace",
+      "path": "/audio/volume",
+      "value": 40
+    }
+  ]
+}

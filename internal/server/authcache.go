@@ -65,7 +65,7 @@ func (s *Server) rememberRequest(key replayKey, now time.Time) (accepted, full b
 		return false, false
 	}
 	// Never evict an unexpired signature to make room: fail closed instead.
-	if len(s.auth.seen) >= 16384 {
+	if len(s.auth.seen) >= s.replayCapacity() {
 		return false, true
 	}
 	expiry := now.Add(6 * time.Minute)
@@ -73,6 +73,16 @@ func (s *Server) rememberRequest(key replayKey, now time.Time) (accepted, full b
 	heap.Push(&s.auth.expires, replayExpiry{key: key, at: expiry})
 	return true, false
 }
+
+// replayCapacity leaves room for every enrolled board's polls and reports
+// plus a full frame bucket (FrameBurst + six minutes of refill) per board,
+// up to replayCeiling so the fail-closed bound still bounds memory.
+func (s *Server) replayCapacity() int {
+	return min(replayCeiling, max(16384, s.cfg.MaxBoards*(FrameBurst+int(6*time.Minute/FrameRefill)+64)))
+}
+
+// replayCeiling is about 300 MB of replay entries (≈ 3000 boards at full rate).
+const replayCeiling = 1 << 20
 
 func (s *Server) allowEnrollment(r *http.Request, now time.Time) bool {
 	return s.allowPerIP(r, now, "enroll")

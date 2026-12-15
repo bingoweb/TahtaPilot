@@ -140,9 +140,26 @@ func (s *Server) handlePairRedeem(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "internal"})
 		return
 	}
+	// A model-2 board shows a code the teacher types on the phone (ADR 0020 §6).
+	var code string
+	var codeHash any
+	if status == PairingPending {
+		var model int
+		if err := tx.QueryRowContext(r.Context(), "SELECT state_model FROM boards WHERE id = ?", board).Scan(&model); err != nil {
+			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "internal"})
+			return
+		}
+		if model == 2 {
+			if code, err = newPairCode(); err != nil {
+				writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "internal"})
+				return
+			}
+			codeHash = pairCodeHash(pairingID, code)
+		}
+	}
 	if _, err := tx.ExecContext(r.Context(),
-		"INSERT INTO pairings (id, board_id, device_public_key, device_name, status, created_at) VALUES (?, ?, ?, ?, ?, ?)",
-		pairingID, board, pub, req.DeviceName, status, now); err != nil {
+		"INSERT INTO pairings (id, board_id, device_public_key, device_name, status, created_at, code_hash) VALUES (?, ?, ?, ?, ?, ?, ?)",
+		pairingID, board, pub, req.DeviceName, status, now, codeHash); err != nil {
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "internal"})
 		return
 	}
@@ -161,7 +178,11 @@ func (s *Server) handlePairRedeem(w http.ResponseWriter, r *http.Request) {
 			expireFailed()
 			return
 		}
-		args, err := json.Marshal(map[string]string{"pairingId": pairingID, "deviceName": req.DeviceName})
+		fields := map[string]string{"pairingId": pairingID, "deviceName": req.DeviceName}
+		if code != "" {
+			fields["code"] = code
+		}
+		args, err := json.Marshal(fields)
 		if err != nil {
 			expireFailed()
 			return
@@ -180,7 +201,11 @@ func (s *Server) handlePairRedeem(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	writeJSON(w, http.StatusOK, map[string]string{"pairingId": pairingID, "status": status})
+	reply := map[string]string{"pairingId": pairingID, "status": status}
+	if code != "" {
+		reply["confirm"] = "code"
+	}
+	writeJSON(w, http.StatusOK, reply)
 }
 
 func (s *Server) handlePairStatus(w http.ResponseWriter, r *http.Request) {
@@ -219,10 +244,10 @@ func (s *Server) handlePairDecide(w http.ResponseWriter, r *http.Request) {
 	defer func() { _ = tx.Rollback() }()
 	var status, name string
 	var created int64
-	var pub []byte
+	var pub, codeHash []byte
 	err = tx.QueryRowContext(r.Context(),
-		"SELECT status, created_at, device_public_key, device_name FROM pairings WHERE id = ? AND board_id = ?",
-		req.PairingID, board).Scan(&status, &created, &pub, &name)
+		"SELECT status, created_at, device_public_key, device_name, code_hash FROM pairings WHERE id = ? AND board_id = ?",
+		req.PairingID, board).Scan(&status, &created, &pub, &name, &codeHash)
 	if errors.Is(err, sql.ErrNoRows) {
 		writeJSON(w, http.StatusNotFound, map[string]string{"error": "not_found"})
 		return
@@ -239,20 +264,17 @@ func (s *Server) handlePairDecide(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusConflict, map[string]string{"error": "already_decided"})
 		return
 	}
+	// A code pairing is approved only by the code on the phone; the board's
+	// notification can only reject it (its Reddet button, ADR 0020 §6).
+	if *req.Accept && len(codeHash) > 0 {
+		body, _ := json.Marshal(map[string]string{"error": "code_required"})
+		s.writeSigned(w, r, http.StatusConflict, body)
+		return
+	}
 	decided := PairingRejected
 	if *req.Accept {
 		decided = PairingApproved
-		deviceID, err := newPairToken()
-		if err != nil {
-			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "internal"})
-			return
-		}
-		// Reapproving a revoked device does not create a second row.
-		_, err = tx.ExecContext(r.Context(),
-			`INSERT INTO devices (id, board_id, public_key, name, approved_at) VALUES (?, ?, ?, ?, ?)
-   ON CONFLICT (board_id, public_key) DO UPDATE SET name = excluded.name, approved_at = excluded.approved_at, revoked_at = NULL`,
-			deviceID, board, pub, name, now)
-		if err != nil {
+		if err := insertApprovedDevice(r.Context(), tx, board, pub, name, now); err != nil {
 			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "internal"})
 			return
 		}

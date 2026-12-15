@@ -54,6 +54,8 @@ type Server struct {
 	controllers      *controllerHub
 	spool            *materialSpool
 	fieldMu          sync.Mutex
+	frameMu          sync.Mutex
+	frameWindows     map[string]frameWindow
 	fieldBufMu       sync.Mutex
 	fieldBuf         []fieldEvent
 	fieldDropped     int
@@ -130,6 +132,7 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("POST /v1/board/lease/end", s.withBoardAuth(http.HandlerFunc(s.handleBoardLeaseEnd)))
 	mux.Handle("POST /v1/board/devices/forget", s.withBoardAuth(http.HandlerFunc(s.handleForgetDevices)))
 	mux.Handle("GET /v1/board/material/{materialId}", s.withBoardAuth(http.HandlerFunc(s.handleBoardMaterial)))
+	mux.Handle("POST /v1/board/frame", s.withBoardAuthLimit(FrameMaxBytes, http.HandlerFunc(s.handleBoardFrame)))
 	mux.HandleFunc("PUT /v1/transfer/{ticket}", s.handleUploadPut)
 
 	// Remote board lab (ADR 0014): board side, then the developer API.
@@ -148,6 +151,7 @@ func (s *Server) Handler() http.Handler {
 
 	// Faz 1: phone API.
 	mux.HandleFunc("POST /v1/pair/redeem", s.handlePairRedeem)
+	mux.HandleFunc("POST /v1/pair/confirm", s.handlePairConfirm)
 	mux.HandleFunc("GET /v1/pair/status/{pairingId}", s.handlePairStatus)
 	mux.HandleFunc("GET /v1/controller/ws", s.handleControllerWS)
 	mux.HandleFunc("POST /paylas", func(w http.ResponseWriter, r *http.Request) {

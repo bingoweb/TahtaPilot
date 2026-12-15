@@ -1,0 +1,11 @@
+{
+  "v": 1,
+  "kind": "intent",
+  "id": "01JF5V2002Q8K2N4P6R8T0V2X",
+  "lease": "bGVhc2VMZWFzZTAwMDE",
+  "baseRev": 12,
+  "type": "link.open",
+  "args": {
+    "url": "https://www.eba.gov.tr/"
+  }
+}

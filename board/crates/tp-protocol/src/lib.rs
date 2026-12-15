@@ -7,6 +7,7 @@
 mod board;
 mod enrollment;
 mod envelope;
+pub mod v2;
 
 pub use board::{
     HEADER_SERVER_SIG, MAX_CURSOR, MAX_EVENT_ENVELOPES, MAX_EVENTS_BODY, MAX_POLL_BODY,
@@ -42,6 +43,26 @@ pub fn sha256_hex(data: &[u8]) -> String {
 #[cfg(test)]
 pub(crate) fn contracts_dir() -> std::path::PathBuf {
     std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../contracts")
+}
+
+/// The `.json` files of `contracts/fixtures/<dir>`, sorted by name.
+#[cfg(test)]
+pub(crate) fn fixture_files(dir: &str) -> Vec<(String, Vec<u8>)> {
+    let dir = contracts_dir().join("fixtures").join(dir);
+    let mut out: Vec<_> = std::fs::read_dir(&dir)
+        .unwrap()
+        .map(|e| e.unwrap().path())
+        .filter(|p| p.extension().is_some_and(|x| x == "json"))
+        .map(|p| {
+            (
+                p.file_name().unwrap().to_string_lossy().into_owned(),
+                std::fs::read(&p).unwrap(),
+            )
+        })
+        .collect();
+    out.sort();
+    assert!(!out.is_empty(), "no fixtures in {}", dir.display());
+    out
 }
 
 #[cfg(test)]

@@ -13,6 +13,7 @@ import (
 
 type controllerConn struct {
 	socket   *websocket.Conn
+	frames   *frameSlot // nil only in tests that build a conn by hand
 	board    string
 	deviceID string
 	leaseMu  sync.RWMutex
@@ -172,7 +173,9 @@ func (h *controllerHub) Publish(board string, envs []json.RawMessage) {
 		if env.Kind == protocol.KindState && !h.server.controllerLeaseActive(context.Background(), target.board, target.currentLease()) {
 			continue
 		}
-		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+		// Twice frameWriteTimeout: a frame write holds the socket's writer, so a
+		// state message may wait for it; a write that times out closes the socket.
+		ctx, cancel := context.WithTimeout(context.Background(), 2*frameWriteTimeout)
 		_ = target.send(ctx, map[string]any{"t": "out", "env": raw})
 		cancel()
 	}

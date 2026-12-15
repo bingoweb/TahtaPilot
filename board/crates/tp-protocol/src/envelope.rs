@@ -388,21 +388,7 @@ mod tests {
     use super::*;
 
     fn fixtures(dir: &str) -> Vec<(String, Vec<u8>)> {
-        let dir = crate::contracts_dir().join("fixtures").join(dir);
-        let mut out: Vec<_> = std::fs::read_dir(&dir)
-            .unwrap()
-            .map(|e| e.unwrap().path())
-            .filter(|p| p.extension().is_some_and(|x| x == "json"))
-            .map(|p| {
-                (
-                    p.file_name().unwrap().to_string_lossy().into_owned(),
-                    std::fs::read(&p).unwrap(),
-                )
-            })
-            .collect();
-        out.sort();
-        assert!(!out.is_empty(), "no fixtures in {}", dir.display());
-        out
+        crate::fixture_files(dir)
     }
 
     #[test]

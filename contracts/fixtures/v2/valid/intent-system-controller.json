@@ -1,0 +1,11 @@
+{
+  "v": 1,
+  "kind": "intent",
+  "id": "01JF5V2017Q8K2N4P6R8T0V2X",
+  "baseRev": 12,
+  "type": "system.controller",
+  "args": {
+    "name": "Ayşe'nin telefonu",
+    "since": "2026-12-15T09:14:03Z"
+  }
+}

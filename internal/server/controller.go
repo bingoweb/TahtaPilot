@@ -333,7 +333,7 @@ func (s *Server) handleControllerWS(w http.ResponseWriter, r *http.Request) {
 		}
 		return
 	}
-	c := &controllerConn{socket: socket, board: board, deviceID: deviceID, lease: lease}
+	c := &controllerConn{socket: socket, board: board, deviceID: deviceID, lease: lease, frames: newFrameSlot()}
 	if !s.controllerLeaseActive(r.Context(), board, lease) {
 		_ = socket.Close(websocket.StatusCode(4409), "replaced")
 		return
@@ -361,6 +361,7 @@ func (s *Server) handleControllerWS(w http.ResponseWriter, r *http.Request) {
 	watchCtx, cancelWatch := context.WithCancel(r.Context())
 	defer cancelWatch()
 	go s.controllerWatchOnline(watchCtx, c, online)
+	go c.writeFrames(watchCtx)
 	s.controllerRead(watchCtx, c)
 }
 

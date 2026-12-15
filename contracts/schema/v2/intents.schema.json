@@ -1,0 +1,140 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://tahtapilot.local/contracts/v2/intents.schema.json",
+  "title": "Intent args by type, state model 2 (ADR 0020)",
+  "description": "Map of intent type -> args schema for the Rust board (Faz 5). The board service (board/crates/tp-protocol, v2 module) is the enforcement point. Envelope format is unchanged (envelope.schema.json, v=1).",
+  "type": "object",
+  "$defs": {
+    "empty": { "type": "object", "additionalProperties": false },
+    "materialId": { "type": "string", "pattern": "^[A-Za-z0-9_-]{22}$" },
+    "windowId": { "type": "string", "pattern": "^[0-9a-f]{1,8}$" },
+    "app": {
+      "description": "Launchable programs: the .desktop id without the suffix. The board launches one only when it is installed.",
+      "enum": [
+        "onlyoffice-desktopeditors",
+        "libreoffice-writer",
+        "libreoffice-calc",
+        "libreoffice-impress",
+        "org.gnome.Evince",
+        "google-chrome",
+        "firefox-esr",
+        "com.github.xournalpp.xournalpp",
+        "com.github.maoschanz.drawing",
+        "tr.org.pardus.pen",
+        "tr.org.pardus.eta-screen-cover",
+        "tr.org.pardus.eta.count",
+        "eta-keyboard",
+        "org.gnome.Calculator",
+        "google-earth-pro",
+        "nemo",
+        "vlc",
+        "e-tahta",
+        "mikroskop-tahta",
+        "okuyorum"
+      ]
+    },
+    "action": {
+      "enum": ["next", "prev", "first", "last", "zoomIn", "zoomOut", "zoomFit", "fullscreen", "play", "pause", "toggle", "seekBack", "seekForward", "close"]
+    }
+  },
+  "properties": {
+    "file.open": {
+      "type": "object",
+      "required": ["materialId"],
+      "additionalProperties": false,
+      "properties": { "materialId": { "$ref": "#/$defs/materialId" } }
+    },
+    "link.open": {
+      "type": "object",
+      "required": ["url"],
+      "additionalProperties": false,
+      "properties": { "url": { "type": "string", "minLength": 1, "maxLength": 2048, "pattern": "^[Hh][Tt][Tt][Pp][Ss]?://" } }
+    },
+    "program.act": {
+      "type": "object",
+      "required": ["action"],
+      "additionalProperties": false,
+      "properties": { "action": { "$ref": "#/$defs/action" } }
+    },
+    "window.focus": { "type": "object", "required": ["id"], "additionalProperties": false, "properties": { "id": { "$ref": "#/$defs/windowId" } } },
+    "window.minimize": { "type": "object", "required": ["id"], "additionalProperties": false, "properties": { "id": { "$ref": "#/$defs/windowId" } } },
+    "window.close": { "type": "object", "required": ["id"], "additionalProperties": false, "properties": { "id": { "$ref": "#/$defs/windowId" } } },
+    "desktop.show": { "$ref": "#/$defs/empty" },
+    "audio.set": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": false,
+      "properties": {
+        "volume": { "type": "integer", "minimum": 0, "maximum": 100 },
+        "muted": { "type": "boolean" }
+      }
+    },
+    "screen.lock": { "$ref": "#/$defs/empty" },
+    "app.launch": {
+      "type": "object",
+      "required": ["app"],
+      "additionalProperties": false,
+      "properties": { "app": { "$ref": "#/$defs/app" } }
+    },
+    "power.off": { "$ref": "#/$defs/empty" },
+    "power.reboot": { "$ref": "#/$defs/empty" },
+    "power.cancel": { "$ref": "#/$defs/empty" },
+    "screen.view": {
+      "type": "object",
+      "required": ["live"],
+      "additionalProperties": false,
+      "properties": { "live": { "type": "boolean" } }
+    },
+    "lease.end": { "$ref": "#/$defs/empty" },
+    "system.controller": {
+      "description": "origin=system only",
+      "oneOf": [
+        {
+          "type": "object",
+          "required": ["name", "since"],
+          "additionalProperties": false,
+          "properties": { "name": { "type": "string", "minLength": 1, "maxLength": 40 }, "since": { "type": "string", "format": "date-time" } }
+        },
+        { "type": "object", "required": ["name"], "additionalProperties": false, "properties": { "name": { "type": "null" } } }
+      ]
+    },
+    "system.incoming": {
+      "description": "origin=system only",
+      "type": "object",
+      "required": ["materialId", "ext", "size", "sha256"],
+      "additionalProperties": false,
+      "properties": {
+        "materialId": { "$ref": "#/$defs/materialId" },
+        "ext": { "enum": ["pdf", "docx", "doc", "odt", "rtf", "txt", "pptx", "ppt", "ppsx", "odp", "xlsx", "xls", "ods", "jpg", "png", "webp", "gif", "mp4", "webm", "mov", "mp3", "m4a", "wav", "ogg"] },
+        "size": { "type": "integer", "minimum": 1, "maximum": 94371840 },
+        "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+      }
+    },
+    "system.approval": {
+      "description": "origin=system only; the board shows the code in a Pardus notification with a Reddet button, the phone types the code (ADR 0020 §6)",
+      "oneOf": [
+        {
+          "type": "object",
+          "required": ["pairingId", "deviceName", "code"],
+          "additionalProperties": false,
+          "properties": {
+            "pairingId": { "type": "string", "pattern": "^[A-Za-z0-9_-]{22}$" },
+            "deviceName": { "type": "string", "minLength": 1, "maxLength": 40 },
+            "code": { "type": "string", "pattern": "^[0-9]{4}$" }
+          }
+        },
+        {
+          "description": "closes that pairing's notification; the board also closes it by itself after 5 minutes",
+          "type": "object",
+          "required": ["pairingId", "outcome"],
+          "additionalProperties": false,
+          "properties": {
+            "pairingId": { "type": "string", "pattern": "^[A-Za-z0-9_-]{22}$" },
+            "outcome": { "enum": ["approved", "rejected"] }
+          }
+        }
+      ]
+    }
+  },
+  "additionalProperties": false
+}

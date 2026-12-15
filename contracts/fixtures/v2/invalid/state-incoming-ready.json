@@ -1,0 +1,61 @@
+{
+  "v": 1,
+  "kind": "state",
+  "rev": 57,
+  "snapshot": {
+    "model": 2,
+    "rev": 57,
+    "controller": {
+      "name": "Ayşe'nin telefonu",
+      "since": "2026-12-15T09:14:03Z"
+    },
+    "incoming": {
+      "materialId": "TWF0ZXJpYWxNYXRlcmlhbA",
+      "status": "ready"
+    },
+    "open": {
+      "materialId": "TWF0ZXJpYWxNYXRlcmlhbA",
+      "kind": "slides"
+    },
+    "focus": {
+      "window": "4a0000c",
+      "kind": "slides",
+      "fullscreen": true
+    },
+    "windows": [
+      {
+        "id": "4a0000c",
+        "kind": "slides",
+        "app": "DesktopEditors",
+        "minimized": false
+      },
+      {
+        "id": "3c00007",
+        "kind": "browser",
+        "app": "Google-chrome",
+        "minimized": true
+      },
+      {
+        "id": "1e00004",
+        "kind": "other",
+        "app": "Nemo-desktop",
+        "minimized": false
+      }
+    ],
+    "media": null,
+    "audio": {
+      "volume": 80,
+      "muted": false
+    },
+    "screen": {
+      "seq": 41,
+      "at": 1797326043512,
+      "live": false
+    },
+    "power": {
+      "canPowerOff": true,
+      "canReboot": true,
+      "pending": null
+    }
+  }
+}

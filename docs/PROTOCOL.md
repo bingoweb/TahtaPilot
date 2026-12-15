@@ -293,3 +293,32 @@ Laboratuvar yeni bir bağlantı açmaz; tahtanın imzalı long-poll'unu kullanı
 - **Geliştirici API'si:** `/v1/lab/…` yolları yalnız `Authorization: Bearer <TP_LAB_TOKEN>` ile açılır; değişken boşsa hepsi 404 döner.
 - **Durum:** `GET /v1/lab/boards/{board}/state` tek bir `BoardState` JSON belgesi döndürür (`200`, `X-TP-Rev`, `Cache-Control: no-store`). Sunucu, son `snapshot` üzerine ardışık `patch` yamalarını uygular. Durum bilinmiyorsa, revizyon atlanmışsa veya yama geçersizse `404 {"error":"no_state"}` döner ve en sık 10 saniyede bir tahta kuyruğuna `sync` ekler. Laboratuvar `intent` için `baseRev` geçersiz durumda 0 olur.
 - **Komut bekleyicileri:** `GET /v1/lab/commands/{id}?wait=<seconds>` sırasında açılan bekleyici, komut tamamlandığında, bulunamadığında veya bekleme süresi dolduğunda serbest bırakılır.
+
+## 12. Durum modeli 2: Pardus yönetimi (ADR 0020, Faz 5)
+
+Rust tahta hizmeti zarfı değiştirmez (`"v": 1`); niyet tipleri ve durum gövdesi değişir. Şema `contracts/schema/v2/`, örnekler `contracts/fixtures/v2/` altındadır. ajv (`scripts/validate-contracts.mjs`), Rust (`board/crates/tp-protocol/src/v2.rs`) ve TypeScript (`packages/protocol/src/v2.ts`) aynı örneklerle sınanır. Bölüm 3, 4 ve 8 eski Go/Tauri tahtası için geçerlidir ve 5.9'da kalkar.
+
+**Durum** (her alan her zaman bulunur, yoksa `null`): `model: 2`, `rev`, `controller`, `incoming` (`downloading` ya da `failed` + `reason`: download/checksum/unsupported/open), `open` (`materialId`, `kind`), `focus` (`window`, `kind`, `fullscreen`), `windows` (en çok 30: `id`, `kind`, `app`, `minimized`), `media` (`status`, isteğe bağlı `positionMs`, `lengthMs`), `audio` (`volume` 0–150, `muted`), `screen` (`seq` ≥ 1, `at` ms, `live`), `power` (`canPowerOff`, `canReboot`, `pending: {action: off|reboot, at}`). Program türü (`kind`): pdf, slides, document, sheet, image, media, browser, other. Pencere kimliği 1–8 küçük hex hanedir. Pencere başlığı, dosya adı ve yolu durumda hiç bulunmaz.
+
+| Tip | args | Kimden |
+|---|---|---|
+| `file.open` | `{materialId}` | telefon |
+| `link.open` | `{url}` yalnız HTTP/HTTPS, en çok 2048 karakter | telefon |
+| `program.act` | `{action}`: next, prev, first, last, zoomIn, zoomOut, zoomFit, fullscreen, play, pause, toggle, seekBack, seekForward, close | telefon |
+| `window.focus` / `window.minimize` / `window.close` | `{id}` | telefon |
+| `desktop.show` / `screen.lock` | `{}` | telefon |
+| `audio.set` | `{volume?: 0…100, muted?: boolean}`, en az biri | telefon |
+| `app.launch` | `{app}` yalnız şemadaki 20 programdan biri, tahtada kuruluysa | telefon |
+| `power.off` / `power.reboot` / `power.cancel` | `{}`; tahta 30 sn geri sayımlı bildirim gösterir | telefon |
+| `screen.view` | `{live: boolean}` | telefon |
+| `lease.end` | `{}` | telefon |
+| `system.controller` | model 1 ile aynı | yalnız sunucu |
+| `system.incoming` | model 1 ile aynı | yalnız sunucu |
+| `system.approval` | `{pairingId, deviceName ≤ 40, code: 4 rakam}` bildirimi açar; `{pairingId, outcome: approved\|rejected}` yalnız o bildirimi kapatır; tahta bildirimi 5 dk sonra kendisi de kapatır | yalnız sunucu |
+
+Tahta model 1 tiplerini (`content.*`, `timer.*` …) `unknown_type` ile reddeder. Bir tam sayı Rust tarafında `35.0` gibi kesirli yazılırsa reddedilir.
+
+**Sunucu** (Go, iki modeli birlikte taşır):
+- **Model bayrağı:** Rust hizmeti poll isteğine `model=2` ekler (imzalı URI'nin parçası). Sunucu tahtanın modelini `boards.state_model`'e yazar; bayraksız poll modeli 1'e döndürür (Go hizmetine geri dönen tahta). `model` için başka değer ya da iki kez yazılması `400 bad_cursor`'dır.
+- **Kodla eşleşme:** Model 2 tahtada `POST /v1/pair/redeem` yanıtı `{"pairingId","status":"pending_approval","confirm":"code"}` olur ve `system.approval` args'ına 4 haneli rastgele `code` eklenir. Kod veritabanında yalnız eşleşmeye bağlı SHA-256 özeti olarak durur. `POST /v1/pair/confirm {pairingId, code}` (en çok 4096 bayt, bilinmeyen alan yok, kod tam 4 rakam; adres başına dakikada 5 istek, ayrı kova): doğru kod `200 {"status":"approved"}` ve cihaz kaydı; yanlış kod `403 {"error":"wrong_code","left":n}`, üçüncü yanlışta eşleşme `rejected` olur. Kapanmış eşleşme `409 {"error":"already_decided","status"}`, süresi dolmuş `409 expired`, kodsuz (model 1) eşleşme `409 no_code`, bilinmeyen `404`. Onayda ve retde tahta kuyruğuna `system.approval {pairingId, outcome}` eklenir (telefon bağlantıyı kopardıysa da). Tahtanın `POST /v1/board/pairing/decide` çağrısı kodlu eşleşmede yalnız reddedebilir: `accept:true` imzalı `409 {"error":"code_required"}`.
+- **Ekran karesi:** `POST /v1/board/frame?seq=<1…2^53-1>` (imzalı, gövde JPEG `FF D8 FF` ile başlar, en çok 200 KiB; başka sorgu parametresi yok). Sunucu kareyi saklamaz; etkin lease sahibinin telefon WebSocket'ine ikili ileti olarak gönderir: 8 bayt büyük sonlu `seq`, ardından JPEG. Her bağlantının tek kare yazıcısı yalnız en yeni kareyi tutar (yazma süresi en çok 4 sn; durum iletisi yazıcıyı 8 sn bekler). Yanıt imzalı `204`; bağlı lease sahibi yoksa imzalı `409 {"error":"no_viewer"}`. Tahta başına 60 karelik kova 2 sn'de bir dolar; boşsa (reddedilen kareler de sayılır) imzalı `429 {"error":"rate_limited"}` ve `Retry-After` saniyesi. Tekrar önbelleğinin sınırı `max(16384, TP_MAX_BOARDS × (60 + 180 + 64))`, en çok 2^20 (yaklaşık 3000 tahta tam hızda); dolarsa imzalı istekler `503 busy` olur.

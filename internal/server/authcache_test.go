@@ -18,7 +18,7 @@ func TestReplayCacheFailsClosedUntilExpiry(t *testing.T) {
 	if w.Code != 400 {
 		t.Fatal("initial authenticated request failed")
 	}
-	for i := range 16383 {
+	for i := range s.replayCapacity() - 1 {
 		key := replayKey{board: "fixture", unix: now.Unix()}
 		binary.LittleEndian.PutUint64(key.signature[:], uint64(i))
 		if accepted, full := s.rememberRequest(key, *now); !accepted || full {

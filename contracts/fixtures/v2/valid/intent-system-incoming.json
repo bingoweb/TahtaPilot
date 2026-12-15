@@ -1,0 +1,13 @@
+{
+  "v": 1,
+  "kind": "intent",
+  "id": "01JF5V2018Q8K2N4P6R8T0V2X",
+  "baseRev": 12,
+  "type": "system.incoming",
+  "args": {
+    "materialId": "TWF0ZXJpYWxNYXRlcmlhbA",
+    "ext": "pptx",
+    "size": 2483011,
+    "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  }
+}

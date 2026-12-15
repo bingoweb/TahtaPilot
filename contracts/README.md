@@ -11,12 +11,15 @@
 | `fixtures/invalid/*.json` | Reddedilmesi **zorunlu** örnekler |
 | `fixtures/signing/vectors.json` | İstek imzası ve sunucu yanıt imzası için sabit tohumlu ortak vektörler (Go üretti; Go ve Rust doğrular) |
 | `fixtures/signing/identity.json` | Tahta kimlik dosyası örneği; vektörlerdeki tahta anahtarını verir |
+| `schema/v2/state.schema.json`, `schema/v2/intents.schema.json` | Durum modeli 2 (ADR 0020): Rust tahtanın yayınladığı durum ve kabul ettiği niyetler; zarf aynıdır |
+| `fixtures/v2/valid/*.json`, `fixtures/v2/invalid/*.json` | Model 2 için kabul ve ret örnekleri |
 
 ## Doğrulama
 
 - Go: `internal/protocol/fixtures_test.go` her iki dizini okur.
 - TS: `packages/protocol/src/fixtures.test.ts` her iki dizini okur.
 - Rust (tahta, Faz 5): `board/crates/tp-protocol` zarf ve kayıt örneklerini, `board/crates/tp-signing` imza vektörlerini ve kimlik dosyasını okur; Go karşılıkları `internal/reqsign/vectors_test.go` ve `internal/identity/identity_test.go`.
+- Model 2: `board/crates/tp-protocol/src/v2.rs` (Rust) ve `packages/protocol/src/v2.ts` (TS) `fixtures/v2` dizinlerini okur; ajv niyet `args`ını da tipinin şemasına karşı doğrular.
 - Şema: `pnpm contracts:validate` (`scripts/validate-contracts.mjs`) fixture'ları şemaya karşı doğrular.
 
 Dördü de `pnpm check` içindedir. Bir fixture'ı geçirmek için validator'ı gevşetmek yasaktır; ya fixture yanlıştır ya şema, karar `docs/PROTOCOL.md`'ye göre verilir.

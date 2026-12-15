@@ -1,0 +1,153 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://tahtapilot.local/contracts/v2/state.schema.json",
+  "title": "BoardState, model 2 (ADR 0020)",
+  "description": "Published by the Rust board service; the phone only reads it. Never holds window titles, file names or paths.",
+  "type": "object",
+  "required": ["model", "rev", "controller", "incoming", "open", "focus", "windows", "media", "audio", "screen", "power"],
+  "additionalProperties": false,
+  "$defs": {
+    "materialId": { "type": "string", "pattern": "^[A-Za-z0-9_-]{22}$" },
+    "programKind": { "enum": ["pdf", "slides", "document", "sheet", "image", "media", "browser", "other"] }
+  },
+  "properties": {
+    "model": { "const": 2 },
+    "rev": { "type": "integer", "minimum": 0 },
+    "controller": {
+      "oneOf": [
+        { "type": "null" },
+        {
+          "type": "object",
+          "required": ["name", "since"],
+          "additionalProperties": false,
+          "properties": { "name": { "type": "string", "minLength": 1, "maxLength": 40 }, "since": { "type": "string", "format": "date-time" } }
+        }
+      ]
+    },
+    "incoming": {
+      "oneOf": [
+        { "type": "null" },
+        {
+          "type": "object",
+          "required": ["materialId", "status"],
+          "additionalProperties": false,
+          "properties": { "materialId": { "$ref": "#/$defs/materialId" }, "status": { "const": "downloading" } }
+        },
+        {
+          "type": "object",
+          "required": ["materialId", "status", "reason"],
+          "additionalProperties": false,
+          "properties": {
+            "materialId": { "$ref": "#/$defs/materialId" },
+            "status": { "const": "failed" },
+            "reason": { "enum": ["download", "checksum", "unsupported", "open"] }
+          }
+        }
+      ]
+    },
+    "open": {
+      "description": "The file TahtaPilot opened last, while its program is still running.",
+      "oneOf": [
+        { "type": "null" },
+        {
+          "type": "object",
+          "required": ["materialId", "kind"],
+          "additionalProperties": false,
+          "properties": { "materialId": { "$ref": "#/$defs/materialId" }, "kind": { "$ref": "#/$defs/programKind" } }
+        }
+      ]
+    },
+    "focus": {
+      "description": "The active window; null on the bare desktop.",
+      "oneOf": [
+        { "type": "null" },
+        {
+          "type": "object",
+          "required": ["window", "kind", "fullscreen"],
+          "additionalProperties": false,
+          "properties": {
+            "window": { "type": "string", "pattern": "^[0-9a-f]{1,8}$" },
+            "kind": { "$ref": "#/$defs/programKind" },
+            "fullscreen": { "type": "boolean" }
+          }
+        }
+      ]
+    },
+    "windows": {
+      "type": "array",
+      "maxItems": 30,
+      "items": {
+        "type": "object",
+        "required": ["id", "kind", "app", "minimized"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "type": "string", "pattern": "^[0-9a-f]{1,8}$" },
+          "kind": { "$ref": "#/$defs/programKind" },
+          "app": { "type": "string", "pattern": "^[A-Za-z0-9._-]{1,64}$", "description": "Program name from WM_CLASS, e.g. Evince" },
+          "minimized": { "type": "boolean" }
+        }
+      }
+    },
+    "media": {
+      "oneOf": [
+        { "type": "null" },
+        {
+          "type": "object",
+          "required": ["status"],
+          "additionalProperties": false,
+          "properties": {
+            "status": { "enum": ["playing", "paused", "stopped"] },
+            "positionMs": { "type": "integer", "minimum": 0 },
+            "lengthMs": { "type": "integer", "minimum": 0 }
+          }
+        }
+      ]
+    },
+    "audio": {
+      "oneOf": [
+        { "type": "null" },
+        {
+          "type": "object",
+          "required": ["volume", "muted"],
+          "additionalProperties": false,
+          "properties": { "volume": { "type": "integer", "minimum": 0, "maximum": 150 }, "muted": { "type": "boolean" } }
+        }
+      ]
+    },
+    "screen": {
+      "oneOf": [
+        { "type": "null" },
+        {
+          "type": "object",
+          "required": ["seq", "at", "live"],
+          "additionalProperties": false,
+          "properties": {
+            "seq": { "type": "integer", "minimum": 1 },
+            "at": { "type": "integer", "minimum": 0, "description": "epoch ms, board clock" },
+            "live": { "type": "boolean" }
+          }
+        }
+      ]
+    },
+    "power": {
+      "type": "object",
+      "required": ["canPowerOff", "canReboot", "pending"],
+      "additionalProperties": false,
+      "properties": {
+        "canPowerOff": { "type": "boolean" },
+        "canReboot": { "type": "boolean" },
+        "pending": {
+          "oneOf": [
+            { "type": "null" },
+            {
+              "type": "object",
+              "required": ["action", "at"],
+              "additionalProperties": false,
+              "properties": { "action": { "enum": ["off", "reboot"] }, "at": { "type": "integer", "minimum": 0, "description": "epoch ms when it runs" } }
+            }
+          ]
+        }
+      }
+    }
+  }
+}

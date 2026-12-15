@@ -1,0 +1,32 @@
+{
+  "v": 1,
+  "kind": "state",
+  "rev": 0,
+  "snapshot": {
+    "model": 2,
+    "rev": 0,
+    "controller": null,
+    "incoming": {
+      "materialId": "TWF0ZXJpYWxNYXRlcmlhbA",
+      "status": "downloading"
+    },
+    "open": null,
+    "focus": null,
+    "windows": [],
+    "media": {
+      "status": "playing",
+      "positionMs": 61000,
+      "lengthMs": 254000
+    },
+    "audio": null,
+    "screen": null,
+    "power": {
+      "canPowerOff": false,
+      "canReboot": true,
+      "pending": {
+        "action": "reboot",
+        "at": 1797326073512
+      }
+    }
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "v": 1,
+  "kind": "intent",
+  "id": "01JF5V2027Q8K2N4P6R8T0V2X",
+  "baseRev": 12,
+  "type": "system.approval",
+  "args": {
+    "pairingId": "Qm9hcmRQYWlyaW5nMDAwMQ",
+    "deviceName": "Ayşe'nin telefonu"
+  }
+}

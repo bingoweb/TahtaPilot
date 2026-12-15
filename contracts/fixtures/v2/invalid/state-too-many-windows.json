@@ -1,0 +1,226 @@
+{
+  "v": 1,
+  "kind": "state",
+  "rev": 57,
+  "snapshot": {
+    "model": 2,
+    "rev": 57,
+    "controller": {
+      "name": "Ayşe'nin telefonu",
+      "since": "2026-12-15T09:14:03Z"
+    },
+    "incoming": null,
+    "open": {
+      "materialId": "TWF0ZXJpYWxNYXRlcmlhbA",
+      "kind": "slides"
+    },
+    "focus": {
+      "window": "4a0000c",
+      "kind": "slides",
+      "fullscreen": true
+    },
+    "windows": [
+      {
+        "id": "100",
+        "kind": "other",
+        "app": "Nemo",
+        "minimized": false
+      },
+      {
+        "id": "101",
+        "kind": "other",
+        "app": "Nemo",
+        "minimized": false
+      },
+      {
+        "id": "102",
+        "kind": "other",
+        "app": "Nemo",
+        "minimized": false
+      },
+      {
+        "id": "103",
+        "kind": "other",
+        "app": "Nemo",
+        "minimized": false
+      },
+      {
+        "id": "104",
+        "kind": "other",
+        "app": "Nemo",
+        "minimized": false
+      },
+      {
+        "id": "105",
+        "kind": "other",
+        "app": "Nemo",
+        "minimized": false
+      },
+      {
+        "id": "106",
+        "kind": "other",
+        "app": "Nemo",
+        "minimized": false
+      },
+      {
+        "id": "107",
+        "kind": "other",
+        "app": "Nemo",
+        "minimized": false
+      },
+      {
+        "id": "108",
+        "kind": "other",
+        "app": "Nemo",
+        "minimized": false
+      },
+      {
+        "id": "109",
+        "kind": "other",
+        "app": "Nemo",
+        "minimized": false
+      },
+      {
+        "id": "10a",
+        "kind": "other",
+        "app": "Nemo",
+        "minimized": false
+      },
+      {
+        "id": "10b",
+        "kind": "other",
+        "app": "Nemo",
+        "minimized": false
+      },
+      {
+        "id": "10c",
+        "kind": "other",
+        "app": "Nemo",
+        "minimized": false
+      },
+      {
+        "id": "10d",
+        "kind": "other",
+        "app": "Nemo",
+        "minimized": false
+      },
+      {
+        "id": "10e",
+        "kind": "other",
+        "app": "Nemo",
+        "minimized": false
+      },
+      {
+        "id": "10f",
+        "kind": "other",
+        "app": "Nemo",
+        "minimized": false
+      },
+      {
+        "id": "110",
+        "kind": "other",
+        "app": "Nemo",
+        "minimized": false
+      },
+      {
+        "id": "111",
+        "kind": "other",
+        "app": "Nemo",
+        "minimized": false
+      },
+      {
+        "id": "112",
+        "kind": "other",
+        "app": "Nemo",
+        "minimized": false
+      },
+      {
+        "id": "113",
+        "kind": "other",
+        "app": "Nemo",
+        "minimized": false
+      },
+      {
+        "id": "114",
+        "kind": "other",
+        "app": "Nemo",
+        "minimized": false
+      },
+      {
+        "id": "115",
+        "kind": "other",
+        "app": "Nemo",
+        "minimized": false
+      },
+      {
+        "id": "116",
+        "kind": "other",
+        "app": "Nemo",
+        "minimized": false
+      },
+      {
+        "id": "117",
+        "kind": "other",
+        "app": "Nemo",
+        "minimized": false
+      },
+      {
+        "id": "118",
+        "kind": "other",
+        "app": "Nemo",
+        "minimized": false
+      },
+      {
+        "id": "119",
+        "kind": "other",
+        "app": "Nemo",
+        "minimized": false
+      },
+      {
+        "id": "11a",
+        "kind": "other",
+        "app": "Nemo",
+        "minimized": false
+      },
+      {
+        "id": "11b",
+        "kind": "other",
+        "app": "Nemo",
+        "minimized": false
+      },
+      {
+        "id": "11c",
+        "kind": "other",
+        "app": "Nemo",
+        "minimized": false
+      },
+      {
+        "id": "11d",
+        "kind": "other",
+        "app": "Nemo",
+        "minimized": false
+      },
+      {
+        "id": "11e",
+        "kind": "other",
+        "app": "Nemo",
+        "minimized": false
+      }
+    ],
+    "media": null,
+    "audio": {
+      "volume": 80,
+      "muted": false
+    },
+    "screen": {
+      "seq": 41,
+      "at": 1797326043512,
+      "live": false
+    },
+    "power": {
+      "canPowerOff": true,
+      "canReboot": true,
+      "pending": null
+    }
+  }
+}

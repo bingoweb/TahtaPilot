@@ -1,0 +1,45 @@
+# ADR 0020 — Pardus yönetim protokolü (durum modeli 2)
+
+- Durum: Kabul edildi (Claude, 2026-12-15; ADR 0019'un 5.3 adımı, 5.1 ölçümlerine dayanır)
+- Dayandığı: ADR 0019 (Pardus ile bütünleşme, Rust tahta), ADR 0006 (TLS'e güvenilmez, imza), ADR 0014 (laboratuvar)
+- Daralttığı: `docs/PROTOCOL.md` §3–4 (sahne, sayaç, onay kartı); bunlar 5.7'de yeni paket tahtaya girince kalkar
+
+## Bağlam
+ADR 0019 ile TahtaPilot tahtada ekran çizmeyi bırakır: dosya Pardus'un varsayılan programında açılır, telefon programı, pencereleri, sesi, kilidi, gücü yönetir ve tahtanın gerçek ekranını görür. Bugünkü durum modeli (`scene`, `overlays.timer`, `approval`) TahtaPilot'un kendi ekranını anlatır; yeni dünyada anlatacak bir ekran yoktur. 5.1 ölçümü (sınıf tahtası, 2026-12-15) şu gerçekleri verdi: X11, Cinnamon, Muffin, XTEST var, `xdotool`/`wmctrl` yok, EWMH tam; varsayılan programlar Evince, ONLYOFFICE, LibreOffice Writer/Calc, Ristretto, Celluloid, Chrome; bildirim sunucusu eylem düğmelerini destekler ama **resim göstermez**; logind kapatma ve yeniden başlatmaya izin verir, uyku yoktur; parlaklık aygıtı yoktur; ses PulseAudio (PipeWire).
+
+## Karar
+
+1. **Zarf aynı kalır** (`v: 1`, `contracts/schema/envelope.schema.json`). Değişen, niyet tipleri ve durum gövdesidir. Yeni gövdenin şeması `contracts/schema/v2/` altındadır; ilk alanı `"model": 2`'dir. Telefon `model` alanı 2 olmayan durumu kabul etmez, eski telefon da yeni durumu reddeder; ikisi aynı sürümde değişir (5.7).
+2. **Durumun sahibi tahtadaki Rust hizmetidir** (`tahtapilotd`). Masaüstü ajanı (`tahtapilot-masaustu`) gördüğü gerçekleri (etkin pencere, pencere listesi, ses, medya, ekran karesi) hizmete bildirir; hizmet bunları durum yamasına çevirip yayınlar. Telefon durumu yalnız okur. `packages/core` indirgeyicisi yeni dünyada kullanılmaz.
+3. **Durum modeli 2** (`contracts/schema/v2/state.schema.json`): `controller`, `incoming` (indiriliyor / hata), `open` (TahtaPilot'un son açtığı dosya ve türü), `focus` (etkin pencerenin program türü ve tam ekran olup olmadığı), `windows` (en çok 30 pencere: kimlik, program türü, `WM_CLASS` program adı, küçültülmüş mü), `media` (MPRIS: oynuyor/duraklatıldı/durdu, konum, uzunluk), `audio` (ses düzeyi 0–150, sessiz), `screen` (son ekran karesinin sıra numarası ve zamanı, canlı mı), `power` (kapatma/yeniden başlatma yapılabilir mi, geri sayımdaki eylem). **Pencere başlığı, dosya adı ve dosya yolu durumda hiç yoktur** (başlıkta öğrenci adı olabilir).
+4. **Program türü** pencerenin `WM_CLASS` değerinden ve açılan dosyanın türünden çıkar: `pdf` (Evince), `slides` (ONLYOFFICE ve LibreOffice Impress), `document` (Writer), `sheet` (Calc), `image` (Ristretto), `media` (Celluloid, VLC, mpv), `browser` (Chrome, Firefox), `other`. Her tür için tuş haritası tahtadaki ajandadır; haritası olmayan türde yalnız ortak eylemler (sonraki, önceki, yakınlaştır, uzaklaştır, kapat) çalışır.
+5. **Niyetler** (`contracts/schema/v2/intents.schema.json`):
+   - `file.open {materialId}`: tahtaya gelmiş bir dosyayı varsayılan programında yeniden açar. İndirilen dosya hazır olunca hizmet onu kendiliğinden açar.
+   - `link.open {url}`: HTTP/HTTPS adresini varsayılan tarayıcıda açar.
+   - `program.act {action}`: etkin programa eylem: `next`, `prev`, `first`, `last`, `zoomIn`, `zoomOut`, `zoomFit`, `fullscreen`, `play`, `pause`, `toggle`, `seekBack`, `seekForward`, `close`. Medya eylemleri MPRIS ile, diğerleri XTEST tuşuyla uygulanır.
+   - `window.focus {id}`, `window.minimize {id}`, `window.close {id}`, `desktop.show {}`: EWMH istemci iletileriyle.
+   - `audio.set {volume?, muted?}`: 0–100; en az biri bulunur.
+   - `screen.lock {}`: Cinnamon ekran koruyucusu.
+   - `app.launch {app}`: yalnız `contracts/schema/v2/intents.schema.json` içindeki sabit program listesinden ve tahtada kuruluysa.
+   - `power.off {}`, `power.reboot {}`: telefon önce kendi ekranında onay ister; tahta 30 saniyelik geri sayımlı bir Pardus bildirimi gösterir ("İptal" düğmesiyle) ve süre dolunca logind ile kapatır. `power.cancel {}` geri sayımı telefondan durdurur.
+   - `screen.view {live}`: hemen bir kare ister; `live: true` 60 saniye boyunca saniyede bir kare gönderir.
+   - `lease.end {}`: değişmez.
+   - Sistem niyetleri yalnız sunucudan: `system.controller` (değişmez), `system.incoming` (değişmez), `system.approval {pairingId, deviceName, code}` bildirimi açar, `system.approval {pairingId, outcome}` (`approved`/`rejected`) yalnız o eşleşmenin bildirimini kapatır (aşağıda).
+6. **Eşleşme bildirimle ve kodla.** Telefon daveti kullanınca sunucu 4 haneli rastgele bir kod üretir ve `system.approval`'a koyar; tahta "‘<cihaz adı>’ bağlanmak istiyor. Telefona şu kodu yaz: 4821" bildirimini gösterir. Davet yanıtına `"confirm": "code"` eklenir; telefon bundan kod soracağını anlar. Öğretmen kodu telefona yazar; telefon `POST /v1/pair/confirm {pairingId, code}` gönderir. Sunucu kodu yalnız eşleşmeye bağlı özetiyle saklar; üç yanlış denemede eşleşmeyi reddeder; onayda da retde de tahtaya `system.approval {pairingId, outcome}` göndererek o eşleşmenin bildirimini kapattırır (bekleyen başka eşleşmenin bildirimi kalır). Tahta bildirimi 5 dakika sonra (eşleşme süresi) kendiliğinden de kapatır. Onay için tahtada dokunuş gerekmez; bildirimdeki **"Reddet"** düğmesi `POST /v1/board/pairing/decide {accept:false}` ile eşleşmeyi düşürür. Kodlu bir eşleşmeyi tahta onaylayamaz (`accept:true` → `409 code_required`); onay yalnız telefona yazılan kodla olur. Bildirim sunucusu resim gösteremediği için (5.1) **QR bildirimde değil**, Pardus'un varsayılan resim görüntüleyicisinde açılır: menüdeki "Telefonla bağlan" kısayolu ve bildirimdeki "QR'ı göster" düğmesi daveti ister, QR'ı oturumun geçici dizinine PNG olarak yazar ve açar. Bu, ADR 0019'daki "QR bildirim balonunda" maddesinin ölçümle düzeltilmiş hâlidir.
+7. **Gerçek ekran.** Ajan X11 kök penceresini yakalar, en çok 960 piksel genişliğe küçültür, JPEG olarak (kare başına hedef ≈ 20 KB, sınır 200 KiB) hizmete verir. Hizmet `POST /v1/board/frame?seq=<n>` (imzalı) ile sunucuya yollar; sunucu kareyi **saklamaz**, o an bağlı lease sahibinin WebSocket'ine **ikili** ileti olarak (8 bayt büyük sonlu `seq`, ardından JPEG) iletir. Bağlı telefon yoksa `409 no_viewer`, tahtanın kare kovası boşsa (60 karelik kova, 2 saniyede bir dolar) `429 rate_limited` ve `Retry-After` döner; tahta canlı gönderimi durdurur, bekleyip tek kareyle sürdürür. Her imzalı istek altı dakika tekrar önbelleğinde kalır; önbelleğin sınırı en çok tahta sayısına göre, her tahtanın dolu kovasını taşıyacak kadar büyür, böylece tek tahtanın canlı görüntüsü diğer tahtaların bağlantısını tıkamaz. Reddedilen kare de kovadan düşer. Her telefon bağlantısının tek bir kare yazıcısı vardır ve yalnız en yeni kareyi tutar: yavaş telefon kare atlar, kuyruk birikmez. Her eylemden yaklaşık 0,6 sn sonra tek kare, `screen.view {live:true}` ile 60 sn saniyede bir kare. Kare diske yazılmaz; bellekte yalnız gönderilene kadar (bağlantı başına en yeni tek kare) durur, bağlantı kapanınca bırakılır.
+8. **Geçiş.** Sunucu iki modeli birlikte taşır: Rust hizmeti poll isteğine `model=2` ekler, sunucu bu tahtayı model 2 sayar (eşleşme kodu, kare ucu, yeni niyetler); eski Go hizmeti olduğu gibi çalışır. Eski şemalar ve Go/TS sahne kodu 5.9'da silinir.
+
+Şema `contracts/schema/v2/` altındadır; örnekler `contracts/fixtures/v2/` altındadır ve üç uygulama aynı dosyalarla sınanır: ajv (`scripts/validate-contracts.mjs`), Rust (`board/crates/tp-protocol/src/v2.rs`, niyetlerin uygulanma noktası), TypeScript (`packages/protocol/src/v2.ts`, telefon).
+
+## Sonuçlar
+- Sunucu niyetleri yine yorumlamadan taşır; yalnız `system.*` yasağı, kod doğrulaması ve kare yönlendirmesi eklenir.
+- Telefon her eylemden sonra gerçek ekranı görür; durum modeli küçük kalır (pencere listesi en çok 30).
+- Güvenlik modeli korunur: rastgele komut yok, program başlatma sabit listeyle sınırlı, güç eylemleri iki aşamalı onaylı ve iptal edilebilir.
+- **Kabul edilen risk (eşleşme):** Model 1'de onay tahtaya dokunmayı gerektiriyordu. Model 2'de QR ve kod tahta ekranında görünür; tahtayı gören biri (ör. bir öğrenci) beş dakika içinde önce davranıp eşleşebilir. Azaltanlar: bildirim cihaz adını gösterir ve "Reddet" düğmesi taşır, kod tek kullanımlık ve eşleşmeye bağlıdır, üç yanlışta düşer, davet tek kullanımlıktır ve eşleşmiş cihazlar tahtadan silinebilir. Kod istenince ekranda kalma süresi kısa tutulur (bildirim onay ya da retle hemen kapanır).
+- Öğrenci verisi tahtadan çıkmaz: pencere başlıkları ve dosya adları hiçbir zaman durumda ya da günlükte yer almaz; ekran karesi yalnız lease sahibine gider ve saklanmaz.
+
+## Değerlendirilen seçenekler
+- Protokol sürümünü 2'ye çıkarmak: sunucunun zarf doğrulaması ve laboratuvar boşuna değişirdi; gövde modeli yeterli.
+- Tahtada bildirim eylem düğmesiyle onay: dokunuş gerektirir; kod, dokunmadan aynı varlık kanıtını verir.
+- QR'ı küçük bir TahtaPilot penceresinde göstermek: ADR 0019 reddetti; varsayılan resim görüntüleyici Pardus'un kendi programıdır.
+- Kareyi WebSocket metninde Base64 ile göndermek: mobil veride %33 fazla; ikili ileti seçildi.
