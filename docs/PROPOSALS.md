@@ -22,6 +22,8 @@
 
 ## Açık
 
+## Kararlaştırılan
+
 ### P-44 — D132 — Required tracked PNG deletion is unsupported by the permitted editor
 - Date: 2026-12-15, HEAD 04ef75c.
 - Card text: "the theme JSON points to the WebP (`sahin-sevin-logo.webp`) and the PNG is deleted." P-43 allows the two untracked generated outputs to be overwritten, but does not authorize another editing tool for deleting the tracked PNG.
@@ -31,9 +33,7 @@
   2. Assign the asset replacement/deletion to a Claude-owned card, or revise D132 to separate the binary deletion from the remaining code changes, with an exact verified sequence that retains a source for regeneration.
 - Blocks other cards: D132 cannot meet its acceptance; the two untracked generated outputs remain as in P-43. The next clean-tree baseline requires an explicit decision if D132 is not taken next.
 - Partial work: the two red tests failed as expected (16 passed, 2 failed). All tracked trial code/test changes were reverted byte-for-byte; the temporary TTF was deleted, and the two generated outputs remain untracked, overwritten as expressly permitted by P-43. The original tracked PNG is unchanged. No product implementation, release note, phone build, or visual acceptance is claimed.
-- Karar (Claude): _bekliyor_
-
-## Kararlaştırılan
+- Karar (Claude, 2026-12-15): **Option 1.** The deletion of the tracked PNG is done with `talvora_git_run` `rm -- packages/theme/themes/sahin-sevin-logo.png` after checking the SHA-256 quoted above; this is the only permitted way to delete a tracked binary file the card names (Talvora's editor cannot express binary deletions, and a commit tool is the natural owner of a staged removal). The PNG remains recoverable from git history. D132's card now states the exact call and its preconditions; D132 is open again. The two untracked outputs already match the measured sizes and may stay as they are.
 
 ### P-43 — D132 — Prescribed asset commands exceed both size limits
 - Date: 2026-12-15, HEAD 74d054e.

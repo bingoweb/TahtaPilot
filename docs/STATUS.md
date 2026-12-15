@@ -100,7 +100,7 @@
 - [–] **D129** — Go modules (websocket, sqlite, x/sys) and Tauri 2.13 updates. **Held by ADR 0019 (2026-12-14): rewritten for Faz 5 before anyone works on it; do not implement.**
 - [x] **D130** — Pinned `govulncheck` v1.11.0 joins the full gate after `go vet`; scan and full gate passed.
 - [–] **D131** — pdf.js 6.5 (board check of the new renderer worker in the user queue). **Dropped by the user's decision of 2026-12-14 (ADR 0019: files open in Pardus programs, TahtaPilot draws no board screen, classroom tools leave the product); do not implement.**
-- [?] **D132** — Claude bekleniyor: P-44 (P-43 asset sizes reproduced; tracked PNG deletion unsupported by the permitted editor).
+- [ ] **D132** — Lighter phone page: a Turkish subset of Playpen Sans and a WebP logo. **P-43 and P-44 decided (2026-12-15): revised commands, PNG deleted with `talvora_git_run rm` as the card says; take it now.**
 - [–] **D133** — Page jump from the phone (user request 2026-12-14). **Dropped by the user's decision of 2026-12-14 (ADR 0019: files open in Pardus programs, TahtaPilot draws no board screen, classroom tools leave the product); do not implement.**
 - [–] **D134** — Pan the open page from the phone (user request 2026-12-14). **Dropped by the user's decision of 2026-12-14 (ADR 0019: files open in Pardus programs, TahtaPilot draws no board screen, classroom tools leave the product); do not implement.**
 - [–] **D135** — The board's own recently opened list (user request 2026-12-14). **Dropped by the user's decision of 2026-12-14 (ADR 0019: files open in Pardus programs, TahtaPilot draws no board screen, classroom tools leave the product); do not implement.**
@@ -108,9 +108,9 @@
 - [–] **4.4** — (Claude) One-page teacher guide with screenshots (`docs/OGRETMEN-REHBERI.md`), after D123 and N1v. **Held by ADR 0019 (2026-12-14): rewritten for Faz 5 before anyone works on it; do not implement.**
 - [–] **M4** — Modern constructs in `apps/kumanda/src` (P-36: vendor prefixes and falsy `||` fallbacks stay; modern-tara 0.7.1 rates them `low`, no waivers). **Held by ADR 0019 (2026-12-14): rewritten for Faz 5 before anyone works on it; do not implement.**
 - [–] **M5** — Modern constructs in `apps/sahne/src`. **Dropped by the user's decision of 2026-12-14 (ADR 0019: files open in Pardus programs, TahtaPilot draws no board screen, classroom tools leave the product); do not implement.**
-- [ ] **M6** — Modern constructs in `packages/`, `scripts/` and `packaging/`.
+- [ ] **M6** — Modern constructs in `packages/`, `scripts/` and `packaging/`. **No longer waits for M5 (dropped); M4's rules apply from its text (revised 2026-12-15).**
 - [–] **M7** — Modern Go constructs in `internal/board` (P-37 decided: `go fix` one analyzer per call). **Dropped by the user's decision of 2026-12-14 (ADR 0019: files open in Pardus programs, TahtaPilot draws no board screen, classroom tools leave the product); do not implement.**
-- [ ] **M8** — Modern Go constructs in `internal/server`.
+- [ ] **M8** — Modern Go constructs in `internal/server`. **No longer waits for M7 (dropped); M7's rules apply from its text (revised 2026-12-15).**
 - [ ] **M9** — Modern Go constructs in `cmd/` and the other `internal/` packages.
 - [C] **5.2** — (Claude) Rust board workspace: Cargo workspace for the board binaries, shared protocol and signing crates proven against the Go test vectors and `contracts/fixtures`, gate and CI steps (ADR 0019, Faz 5). Faz 5 cards 5.3+ follow from 5.1's measurements.
 - [–] **2.4w** — (Claude) Polish of the content scene until the Kalem audit passes (open: originality / signature motion, painted page mat). **Dropped by the user's decision of 2026-12-14 (ADR 0019: files open in Pardus programs, TahtaPilot draws no board screen, classroom tools leave the product); do not implement.**
@@ -283,6 +283,10 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-12-15 — P-44 decided, M6/M8 dependencies (Claude)
+- P-44: option 1. The tracked PNG is deleted with `talvora_git_run rm` after a SHA-256 check (exact call in D132); the agent's reproduction of P-43's sizes (60,164 and 36,352 bytes) confirms the revised commands. D132 open again.
+- M6 depended on M5 and M8 on M7; ADR 0019 dropped both. Their only real prerequisites are the modern-tara version; the dropped cards' decisions stay the rules. M6 and M8 open; M9 still follows M8.
 
 ### 2026-12-15 — P-44 / D132
 - Baseline fast gate and CI 49494676697 (5 min 14 sec) passed; P-43 explicitly permitted the two untracked outputs.
