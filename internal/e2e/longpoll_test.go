@@ -134,7 +134,7 @@ func TestLongPollThousandIntentsWithDeterministicDisconnections(t *testing.T) {
 	disrupt.Store(true)
 	received := 0
 	seen := make(map[string]bool)
-	for batch := 0; batch < 20; batch++ {
+	for batch := range 20 {
 		for i := batch*50 + 1; i <= (batch+1)*50; i++ {
 			rev := int64(0)
 			raw, err := json.Marshal(protocol.Envelope{

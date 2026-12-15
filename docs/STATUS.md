@@ -6,6 +6,7 @@
 
 - **Yön değişikliği (kullanıcı, 2026-12-14, ADR 0019):** dosyalar Pardus'un kendi programlarında açılır, telefon programları, masaüstünü ve sistemi yönetir; TahtaPilot tahtada ekran çizmez; tahta tarafı tamamen Rust'a geçer (ROADMAP Faz 5). Kuyrukta `[–]` olan kartlar düştü ya da bekletildi, yapılmaz.
 - **Aktif faz:** Faz 1 — Bağlantı ve içerik gönderimi, ilk okul teslimi (Kapı 0 geçti, 2026-10-27, `faz-0-tamam`; eski Faz 2 içerik kartları bu faza alındı, 2026-10-29)
+- **Uygulayıcı değişti (kullanıcı, 2026-12-15):** ChatGPT aboneliği bitti; kuyruktaki kartları sırayla Claude uygular, kartın kendi adımları ve kabul ölçütleriyle, doğrudan `main`'e commit ve iki uzağa push.
 - **Devam eden:** (yok)
 - **Saha teslim standardı:** Tek uygulama, gömülü test dosyaları/hedefler, test düğmeleri, otomatik ortam bilgisi ve tek rapor. Kullanıcıya terminal komutu, ayar alanı veya doldurulacak şablon verilmez; yeni saha testleri de aynı uygulamaya eklenir.
 
@@ -112,7 +113,7 @@
 - [x] **D132c** — (Claude) Unused `packages/theme/themes/sahin-sevin-logo.png` deleted after its SHA-256 matched P-44/P-45 (811a237b…6692); recoverable from git history.
 - [–] **M7** — Modern Go constructs in `internal/board` (P-37 decided: `go fix` one analyzer per call). **Dropped by the user's decision of 2026-12-14 (ADR 0019: files open in Pardus programs, TahtaPilot draws no board screen, classroom tools leave the product); do not implement.**
 - [x] **M8** — Server modernisation: 18 high-confidence Go findings resolved, three audit changes applied; all-lines scan, server tests, Linux vet and full gate passed.
-- [ ] **M9** — Modern Go constructs in `cmd/` and the other `internal/` packages. P-46 decided (option 1): the whole-repository acceptance reads `var/M9-all.json` (zero high outside `internal/board/`, board count exactly 34); never touch `internal/board/`.
+- [x] **M9** — Go's own `go fix` modernised 14 high-confidence findings in `cmd/` and the other `internal/` packages (9 files); all-lines scan 14 high → 0, whole-repository JSON: 34 high all in `internal/board/`, 2 low in `internal/e2e`; Linux vet and full gate passed.
 - [C] **5.2** — (Claude) Rust board workspace: Cargo workspace for the board binaries, shared protocol and signing crates proven against the Go test vectors and `contracts/fixtures`, gate and CI steps (ADR 0019, Faz 5). Faz 5 cards 5.3+ follow from 5.1's measurements.
 - [–] **2.4w** — (Claude) Polish of the content scene until the Kalem audit passes (open: originality / signature motion, painted page mat). **Dropped by the user's decision of 2026-12-14 (ADR 0019: files open in Pardus programs, TahtaPilot draws no board screen, classroom tools leave the product); do not implement.**
 - [C] **1.35w** — (Claude) Polish of the lab page until the Kalem audit passes.
@@ -284,6 +285,13 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-12-15 — M9 (Claude)
+- Baseline: CI 49630168910 green; modern-tara 0.10.0 with P-42's Go 1.27.5 PATH prefix.
+- Red: var/M9-before.json 14 high, 2 low in 39 files; green: var/M9-after.json 2 low, `gate passed`.
+- Single-analyzer `go fix` on Windows and Linux, every call exit 0 (cumulative Go files): mapsloop 1, minmax 2, rangeint 3, slicessort 4, stringscut 5, stringscutprefix 6, stringsseq 9; gofmt clean; no file outside the card's folders.
+- Whole repository (P-46): var/M9-all.json 34 high, all under `internal/board/`; 0 high elsewhere; 2 low in `internal/e2e` remain.
+- Linux vet (CGO_ENABLED=0) passed; full gate `Hepsi geçti.` (var/M9-gate.log). Self-review: behaviour-preserving rewrites only (maps.Copy, min, range int, slices.Sort, strings.Cut/CutPrefix/SplitSeq); no assertion, name or text changed.
 
 ### 2026-12-15 — Audit 2026-12-15-02 (Claude)
 - Range `audit/2026-12-15-01..bc51302`: D132, M6, M8 and P-46; CI green on every push (D132 49536028999, M6 49541227153, M8 49570865017, P-46 49620552508). Reviewed: D132 matches the card; M6 and M8 are behaviour-preserving rewrites (`errors.AsType`, `ecdsa.ParseUncompressedPublicKey` still rejects off-curve and compressed keys, `wg.Go`, `SplitSeq`, `min`, `rgb()` syntax). No findings.

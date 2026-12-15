@@ -42,7 +42,7 @@ func runLocalContentChecks(ctx context.Context, dir string) localContentResult {
 		output, err := exec.CommandContext(versionCtx, sofficePath, "--version").Output()
 		cancel()
 		if err == nil {
-			version := strings.SplitN(strings.TrimSpace(string(output)), "\n", 2)[0]
+			version, _, _ := strings.Cut(strings.TrimSpace(string(output)), "\n")
 			result.LibreOffice = &version
 		}
 	}

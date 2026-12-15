@@ -106,10 +106,10 @@ func pageHistory(releasesJSON string) (string, error) {
 			continue
 		}
 		var bullets []string
-		for _, line := range strings.Split(release.Body, "\n") {
+		for line := range strings.SplitSeq(release.Body, "\n") {
 			line = strings.TrimSuffix(line, "\r")
-			if strings.HasPrefix(line, "- ") {
-				bullets = append(bullets, strings.TrimPrefix(line, "- "))
+			if after, ok := strings.CutPrefix(line, "- "); ok {
+				bullets = append(bullets, after)
 			}
 		}
 		if len(bullets) == 0 || (len(bullets) == 1 && bullets[0] == "Küçük düzeltmeler ve iyileştirmeler.") {
@@ -138,10 +138,10 @@ func pageHistory(releasesJSON string) (string, error) {
 			return "", err
 		}
 		var bullets []string
-		for _, line := range strings.Split(release.Body, "\n") {
+		for line := range strings.SplitSeq(release.Body, "\n") {
 			line = strings.TrimSuffix(line, "\r")
-			if strings.HasPrefix(line, "- ") {
-				bullets = append(bullets, strings.TrimPrefix(line, "- "))
+			if after, ok := strings.CutPrefix(line, "- "); ok {
+				bullets = append(bullets, after)
 			}
 		}
 		notes := strings.Join(bullets, "; ")

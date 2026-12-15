@@ -1849,6 +1849,7 @@ The user's rule (2026-11-22): modern means the newest stable release of each lan
 - **Files:** `cmd/**/*.go`, `internal/e2e/**/*.go`, `internal/config/**/*.go`, `internal/update/**/*.go`, `docs/STATUS.md`.
 - **Release note:** none (`cmd/tp-netprobe` and `internal/update` ship; `cmd/tp-lab` and `cmd/tp-release` are tools; no visible change).
 - **Acceptance:** as M7 for these folders; afterwards M7 step 1's call with `--files` `**/*.go` and `--json` `var/M9-all.json` runs once for the whole repository. **P-46 (2026-12-15):** its exit code is 1 because of `internal/board/` (dropped M7, deleted in Faz 5.9); that is expected. Read `var/M9-all.json`: every high-confidence finding has a path starting with `internal/board/`, their count is exactly 34 (the number P-46 measured), and the 2 low findings in `internal/e2e` remain. Write these three counts in the Log entry. Never touch `internal/board/` and never add a waiver for it.
+- **Evidence:** 2026-12-15 M9 (Claude) — All-lines scan 14 high to 0 (2 low stay); whole repository 34 high, all in `internal/board/`; Linux vet and full gate `Hepsi geçti.` passed.
 
 ## Faz 5 — Pardus ile tam bütünleşme; tahta tarafı Rust (ADR 0019, user decisions 2026-12-14)
 

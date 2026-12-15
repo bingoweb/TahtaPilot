@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
 	"net/url"
 	"os"
@@ -435,9 +436,7 @@ func parseGlobals(args []string) (board string, jsonOutput bool, tail []string, 
 
 func parseOptions(args []string, defaults map[string]string) ([]string, map[string]string, error) {
 	options := make(map[string]string, len(defaults))
-	for key, value := range defaults {
-		options[key] = value
-	}
+	maps.Copy(options, defaults)
 	var positional []string
 	for i := 0; i < len(args); i++ {
 		if _, found := options[args[i]]; found {

@@ -91,7 +91,7 @@ func main() {
 		os.Exit(2)
 	}
 	var holds []int
-	for _, h := range strings.Split(*holdsFlag, ",") {
+	for h := range strings.SplitSeq(*holdsFlag, ",") {
 		n, err := strconv.Atoi(strings.TrimSpace(h))
 		if err != nil || n < 0 || n > 120 {
 			fmt.Fprintln(os.Stderr, "hata: -hold 0..120 arası sayılar olmalı")

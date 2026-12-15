@@ -139,7 +139,7 @@ func deepAt(root map[string]any, dotted string) (any, bool) {
 		return nil, false
 	}
 	var value any = root
-	for _, key := range strings.Split(dotted, ".") {
+	for key := range strings.SplitSeq(dotted, ".") {
 		if key == "" {
 			return nil, false
 		}
@@ -188,10 +188,7 @@ func (c *labClient) awaitState(ctx context.Context, board, path string, expected
 		if remaining <= 0 {
 			return errors.New("timeout")
 		}
-		sleep := 500 * time.Millisecond
-		if remaining < sleep {
-			sleep = remaining
-		}
+		sleep := min(remaining, 500*time.Millisecond)
 		if err := waitContext(ctx, sleep); err != nil {
 			return err
 		}
@@ -520,10 +517,7 @@ func (c *labClient) live(ctx context.Context, board string, seconds int, directo
 		if remaining <= 0 {
 			return nil
 		}
-		sleep := 3 * time.Second
-		if remaining < sleep {
-			sleep = remaining
-		}
+		sleep := min(remaining, 3*time.Second)
 		if err := waitContext(ctx, sleep); err != nil {
 			return err
 		}

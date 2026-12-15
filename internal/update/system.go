@@ -77,7 +77,7 @@ func (u *Updater) writeSystemStatus(at, result string, remaining int) error {
 
 func systemPlanNames(plan string) ([]string, error) {
 	var names []string
-	for _, line := range strings.Split(plan, "\n") {
+	for line := range strings.SplitSeq(plan, "\n") {
 		if !strings.HasPrefix(line, "Inst ") {
 			continue
 		}

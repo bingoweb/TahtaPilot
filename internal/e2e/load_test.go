@@ -17,7 +17,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
-	"sort"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -244,7 +244,7 @@ func loadProxy(origin *httptest.Server, enabled *atomic.Bool, polling chan<- str
 }
 
 func summarizeLatency(durations []time.Duration) (loadLatency, time.Duration) {
-	sort.Slice(durations, func(i, j int) bool { return durations[i] < durations[j] })
+	slices.Sort(durations)
 	p50 := durations[int(math.Ceil(float64(len(durations))*0.50))-1]
 	p95 := durations[int(math.Ceil(float64(len(durations))*0.95))-1]
 	return loadLatency{

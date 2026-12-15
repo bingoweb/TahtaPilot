@@ -167,7 +167,7 @@ func ParseServerPublicKey(value string) (ed25519.PublicKey, error) {
 // Only https is allowed, except loopback hosts used in development.
 func ParseServerURLs(raw string) ([]*url.URL, error) {
 	var out []*url.URL
-	for _, part := range strings.Split(raw, ",") {
+	for part := range strings.SplitSeq(raw, ",") {
 		part = strings.TrimSpace(part)
 		if part == "" {
 			continue
