@@ -96,12 +96,6 @@ jobs:
           path: ${{ steps.pnpm-store.outputs.path }}
           key: ${{ steps.pnpm-cache.outputs.cache-primary-key }}
 
-      - name: Linux libraries for the Tauri shell
-        run: |
-          sudo apt-get update
-          sudo apt-get install --yes --no-install-recommends \
-            libwebkit2gtk-4.1-dev libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev
-
       - name: Rust toolchain
         run: |
           rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal --component clippy --component rustfmt
@@ -115,12 +109,11 @@ jobs:
             ~/.cargo/registry/index
             ~/.cargo/registry/cache
             ~/.cargo/git/db
-          key: cargo-registry-${{ runner.os }}-${{ hashFiles('apps/sahne/src-tauri/Cargo.lock', 'board/Cargo.lock') }}
+          key: cargo-registry-${{ runner.os }}-${{ hashFiles('board/Cargo.lock') }}
           restore-keys: cargo-registry-${{ runner.os }}-
 
       - name: Download crates
         run: |
-          cargo fetch --locked --target "$(rustc --print host-tuple)" --manifest-path apps/sahne/src-tauri/Cargo.toml
           cargo fetch --locked --target "$(rustc --print host-tuple)" --manifest-path board/Cargo.toml
 
       - name: Save the Cargo registry
@@ -138,9 +131,8 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
-            apps/sahne/src-tauri/target
             board/target
-          key: cargo-target-ubuntu-24.04-rust-${{ env.RUST_TOOLCHAIN }}-${{ hashFiles('apps/sahne/src-tauri/Cargo.lock', 'board/Cargo.lock') }}
+          key: cargo-target-ubuntu-24.04-rust-${{ env.RUST_TOOLCHAIN }}-${{ hashFiles('board/Cargo.lock') }}
           restore-keys: cargo-target-ubuntu-24.04-rust-${{ env.RUST_TOOLCHAIN }}-
 
       # A manual run has no pushed range, so the scan would cover the whole
@@ -152,15 +144,11 @@ jobs:
       - name: Full gate (scripts/check.mjs)
         run: node scripts/check.mjs
 
-      - name: Load test latency
-        run: go test -count=1 -run '^TestEndToEndThousandIntents$' ./internal/e2e/
-
       - name: Save the Cargo build cache
         if: steps.cargo-target-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
-            apps/sahne/src-tauri/target
             board/target
           key: ${{ steps.cargo-target-cache.outputs.cache-primary-key }}
 
@@ -216,7 +204,7 @@ jobs:
             [[ -z "$path" ]] && continue
             case "$path" in
               *_test.go|*.test.ts|*.test.tsx|*.md|docs/*|*/testdata/*|contracts/fixtures/*) ;;
-              apps/*|packages/*|internal/*|contracts/*|packaging/*|board/*|cmd/tahtapilotd/*|cmd/tahtapilot-update/*|cmd/tahtapilot-server/*|cmd/tahtapilot-server-update/*|cmd/tp-netprobe/*|go.mod|go.sum|package.json|pnpm-lock.yaml|pnpm-workspace.yaml|tsconfig.base.json)
+              apps/*|packages/*|internal/*|contracts/*|packaging/*|board/*|cmd/tahtapilot-update/*|cmd/tahtapilot-server/*|cmd/tahtapilot-server-update/*|cmd/tp-netprobe/*|go.mod|go.sum|package.json|pnpm-lock.yaml|pnpm-workspace.yaml|tsconfig.base.json)
                 publish=true; break ;;
             esac
           done <<< "$paths"

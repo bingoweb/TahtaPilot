@@ -252,7 +252,7 @@ Pilot okul: Şahin Sevin İlkokulu. Bu bir **tema**dır, iş kuralı değildir.
 | # | Karar | ADR |
 |---|---|---|
 | D1 | Bulut tarafı bu repodaki **bağımsız Go sunucusudur** (`cmd/tahtapilot-server`). Başka bir projenin (ör. sahin-sevin-ogretmen-aktarim) sunucusuna bağımlılık yoktur, oradan kod kopyalanmaz; yalnız desen referans alınır. | 0001 |
-| D2 | Tahta tarafında iki süreç vardır: **`tahtapilotd`** (Go, systemd sistem hizmeti, yetkisiz kullanıcı) ve **Sahne kabuğu** (`apps/sahne`, Tauri 2 + React, kullanıcı oturumunda). | 0002 |
+| D2 | Tahta tarafında iki süreç vardır: **`tahtapilotd`** (Rust, systemd sistem hizmeti, yetkisiz kullanıcı) ve **masaüstü ajanı** `tahtapilot-masaustu` (Rust, öğretmenin oturumunda). TahtaPilot tahtada ekran çizmez; dosyalar Pardus'un varsayılan programında açılır. | 0002, 0019 |
 | D3 | Protokol **Niyet → Durum**dur. Telefon `intent` gönderir, tahta `ack` + sürüm numaralı `state` yaması yayınlar. Komut dizesi (`"blue:+1"` gibi) yasaktır. | 0003 |
 | D4 | Tahta **yalnız dışarı** bağlanır. Taban taşıyıcı **HTTPS long-poll**'dur. Tahta→sunucu WSS yalnız sahada ölçüldükten sonra eklenen bir hızlandırıcıdır; hiçbir özellik ona bağımlı olamaz. | 0004 |
 | D5 | **Bir tahta = bir sahip öğretmen.** Tahta, sahibinin cihazını bir kez fiziksel onayla tanır; sonra telefon QR'sız bağlanır. Davet (QR) yalnız ilk eşleştirme ve yeni cihaz içindir (60 sn). Kontrol hakkı **lease** ile verilir; aynı anda tek lease. | 0005 |
@@ -277,14 +277,14 @@ Bu listede olmayan bir dil, çatı veya runtime bağımlılığı ekleme. Gereki
 - Paket yöneticisi **yalnız pnpm**. `npm`, `npx`, `yarn` kullanma; `package-lock.json` üretme.
 - React + Vite + TypeScript `strict`. Test: Vitest.
 - UI kütüphanesi (MUI, Chakra, Tailwind vb.) **yok**. Stil: CSS dosyaları + `packages/theme` CSS değişkenleri.
-- Durum yönetimi kütüphanesi (Redux, Zustand vb.) **yok**. Durum `packages/core` reducer'ındadır.
-- İzinli çalışma zamanı paketleri: `react`, `react-dom`, `@tauri-apps/api` (yalnız `apps/sahne`), `pdfjs-dist` (Faz 2, yalnız `apps/sahne`), `uqr` (QR üretimi, Faz 1, yalnız `apps/sahne`), `@fontsource-variable/atkinson-hyperlegible-next`, `@fontsource-variable/atkinson-hyperlegible-mono`, `@fontsource-variable/playpen-sans` (font gömme, hepsi 5.3.0; `docs/DESIGN.md` §3).
-- İzinli geliştirme paketleri: `typescript`, `vite`, `@vitejs/plugin-react`, `vitest`, `@types/*`, `@tauri-apps/cli`, `ajv` (yalnız `scripts/validate-contracts.mjs`), `wrangler` (yalnız `infra/edge-forwarder`).
+- Durum yönetimi kütüphanesi (Redux, Zustand vb.) **yok**. Tahtanın durumu tahtadadır (`tahtapilotd`); telefon gelen anlık görüntüyü ve yamaları uygular.
+- İzinli çalışma zamanı paketleri: `react`, `react-dom`, `@fontsource-variable/atkinson-hyperlegible-next`, `@fontsource-variable/atkinson-hyperlegible-mono`, `@fontsource-variable/playpen-sans` (font gömme, hepsi 5.3.0; `docs/DESIGN.md` §3).
+- İzinli geliştirme paketleri: `typescript`, `vite`, `@vitejs/plugin-react`, `vitest`, `@types/*`, `ajv` (yalnız `scripts/validate-contracts.mjs`), `wrangler` (yalnız `infra/edge-forwarder`).
 - Animasyon ve ikon kütüphanesi **yok** (D10).
 
 **Rust**
-- Yalnız `apps/sahne/src-tauri` içinde, ince yapıştırıcı olarak. İş mantığı Rust'a yazılmaz; TS veya Go'ya yazılır.
-- İzinli crate'ler: `tauri`, `serde`, `serde_json`; ADR 0014 ile yalnız uzaktan laboratuvar ekran görüntüsü için `x11rb` ve `jpeg-encoder` (kullanıcı kararı, 2026-11-01); ADR 0016 ile `x11rb` ayrıca tam ekran algısı için salt okunur X11 sorgularında (kullanıcı isteği, 2026-11-12). Başka crate için ADR.
+- Tahta yazılımının tamamı `board/` Cargo çalışma alanındadır (ADR 0019): `tahtapilotd`, `tahtapilot-masaustu`, `tahtapilot-update` ve ortak `crates/tp-protocol`, `crates/tp-signing`. Ortak sürümler `board/Cargo.toml` `[workspace.dependencies]` içindedir.
+- İzinli crate'ler bugün `board/Cargo.lock`'ta olanlardır; yeni bir crate için ADR.
 
 **Cloudflare**
 - Named Tunnel (`cloudflared`) VPS'te, sunucunun önünde.
@@ -299,25 +299,22 @@ Bu listede olmayan bir dil, çatı veya runtime bağımlılığı ekleme. Gereki
 
 ```
 cmd/tahtapilot-server/   Bulut kontrol sunucusu (main)
-cmd/tahtapilotd/         Tahta hizmeti (main)
 cmd/tp-netprobe/         MEB ağı ölçüm aracı (Faz 0, tahtada elle çalıştırılır)
 cmd/tp-lab/              Geliştiricinin uzaktan tahta laboratuvarı aracı (ADR 0014)
 infra/edge-forwarder/    workers.dev yedek yönlendiricisi (mantıksız)
 infra/vps/               cloudflared ve sunucu systemd birimleri
 internal/protocol/       Go zarf, niyet ve durum tipleri (contracts/ ile birebir)
 internal/server/         Sunucu: HTTP, kayıt, davet, lease, kuyruk, yönlendirme
-internal/board/          Tahta hizmeti: taşıma merdiveni, IPC, kasa, durum anlık görüntüsü
+board/                   Tahta yazılımı (Rust): hizmet, masaüstü ajanı, güncelleyici, ortak crate'ler
 internal/identity/       Ed25519 kimlik üretimi ve atomik saklama
 internal/config/         Ortam değişkeninden yapılandırma
 internal/version/        Sürüm bilgisi
 contracts/               JSON Schema + fixtures (TEK KAYNAK)
 packages/protocol/       TS zarf, niyet ve durum tipleri
-packages/core/           Saf reducer: (durum, niyet) -> (yeni durum, yama). Yan etkisiz.
-packages/scenes/         Sahne React bileşenleri (tahta VE telefon önizlemesi kullanır)
+packages/scenes/         Telefonun kâğıt ve kalem görsel bileşenleri
 packages/theme/          Tema belirteçleri ve okul tema paketleri
 packages/assets/         HAZIR ikonlar, illüstrasyonlar, animasyonlar (D10) — galeri: packages/assets/gallery.html
 apps/kumanda/            Telefon PWA
-apps/sahne/              Tahta kabuğu (Tauri 2 + React)
 packaging/debian/        systemd birimleri, desktop dosyaları, paket betikleri
 tools/etap-spike/        Faz 0 saha denemesi
 scripts/                 check, build, codegen betikleri
@@ -325,11 +322,10 @@ docs/                    Mimari, protokol, güvenlik, UX, yol haritası, durum, 
 ```
 
 **Bağımlılık yönü (ihlal yasak):**
-- `packages/core` → yalnız `packages/protocol`. React, DOM, ağ, zaman (`Date.now`) yok; zaman niyetle birlikte gelir.
-- `packages/scenes` → `protocol`, `theme`, `assets`. `core`'u import edebilir (seçiciler için), ağ katmanını import edemez.
+- `packages/scenes` → `protocol`, `theme`, `assets`; ağ katmanını import edemez.
 - `packages/assets` → hiçbir pakete bağımlı değildir (React yalnız `./react` girişinde).
 - `apps/*` → tüm `packages/*`. Bir uygulama diğer uygulamayı import edemez.
-- `internal/board` ↛ `internal/server` ve tersi. Ortak olan şey `internal/protocol`'dedir.
+- `board/` Go koduna bağlanmaz; sunucuyla ortak olan şey `contracts/`'tır (Rust tarafı `tp-protocol`).
 
 ---
 

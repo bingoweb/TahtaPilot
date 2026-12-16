@@ -12,9 +12,7 @@
     "typecheck": "pnpm -r --if-present typecheck",
     "test": "pnpm -r --if-present test",
     "dev:server": "go run ./cmd/tahtapilot-server",
-    "dev:board": "go run ./cmd/tahtapilotd",
     "dev:kumanda": "pnpm --filter @tahtapilot/kumanda dev",
-    "dev:sahne": "pnpm --filter @tahtapilot/sahne tauri dev",
     "audit": "node scripts/audit.mjs"
   },
   "devDependencies": {

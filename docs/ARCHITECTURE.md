@@ -5,16 +5,16 @@
 ```
  Öğretmen telefonu            Bulut (okul dışı)                    Tahta (Pardus ETAP 23)
 ┌──────────────────┐   WSS   ┌──────────────────────────┐  long-poll ┌──────────────────────────┐
-│ apps/kumanda     │────────▶│ cmd/tahtapilot-server     │◀───────────│ cmd/tahtapilotd           │
-│ React PWA        │         │ Go + SQLite (VPS)         │  (dışa)    │ Go, systemd, yetkisiz     │
+│ apps/kumanda     │────────▶│ cmd/tahtapilot-server     │◀───────────│ board/tahtapilotd         │
+│ React PWA        │         │ Go + SQLite (VPS)         │  (dışa)    │ Rust, systemd, yetkisiz   │
 │ cihaz anahtarı   │         │ kayıt · davet · lease ·   │            │ kimlik · taşıma · kasa    │
 └──────────────────┘         │ kuyruk · yönlendirme      │            └────────────┬─────────────┘
    (mobil veri)              └──────────────────────────┘    (MEB ağı)            │ Unix soket
                                                                                   │ (SO_PEERCRED)
                                                                      ┌────────────┴─────────────┐
-                                                                         │ apps/sahne                │
-                                                                         │ Tauri 2 + React           │
-                                                                         │ reducer · sahneler · pdf  │
+                                                                         │ board/tahtapilot-masaustu │
+                                                                         │ Rust, öğretmen oturumu    │
+                                                                         │ pencere · tuş · bildirim  │
                                                                          └──────────────────────────┘
 ```
 
@@ -54,9 +54,9 @@ Telefon (yalnız mobil veri) ────────────▶ aynı iki a
 - **Yapar:** `workers.dev` adresine gelen isteği (WebSocket dahil) `TP_ORIGIN` adresine olduğu gibi iletir.
 - **Yapmaz:** hiçbir şey saklamaz, doğrulamaz, değiştirmez. Mantık eklemek yasaktır (`AGENTS.md` §6.14).
 
-### `cmd/tahtapilotd` (tahta, sistem hizmeti)
-- **Yapar:** Ed25519 kimlik, enroll, taşıma merdiveni, lease doğrulama (sunucudan gelen lease listesiyle), niyetleri kabuğa iletme, kabuk çıktısını sunucuya taşıma, durum anlık görüntüsünü diske yazma, kasa (Faz 2).
-- **Yapmaz:** UI çizmez, reducer çalıştırmaz, gelen port açmaz.
+### `board/tahtapilotd` (tahta, sistem hizmeti, Rust; Faz 5.4)
+- **Yapar:** Ed25519 kimlik, enroll, taşıma merdiveni, lease doğrulama (sunucudan gelen lease listesiyle), tahta durumunun sahipliği (model 2, ADR 0020), niyetleri masaüstü ajanına iletme, kasa, laboratuvar, öz sınama, `status.json`.
+- **Yapmaz:** UI çizmez, gelen port açmaz.
 - Çalışma: `User=tahtapilot`, `Group=tahtapilot`, `StateDirectory=tahtapilot` (0755), `RuntimeDirectory=tahtapilot`.
 
 Adım 1.3'te açılış `Enroll` üzerinden geçer. D4/ADR 0007 ile `TP_SERVER_PUBKEY` her açılışta zorunludur; paket girdisinden otomatik gelir ve yok/geçersizse ağ/disk öncesinde hata verilir. İlk HTTP kayıt isteğinden önce `identity.json` kalıcıdır; başarılı yanıtın `boardId` ve `serverPublicKey` alanları aynı dizindeki `server_key.json` dosyasına 0600 ve atomik yazılır. Yanıttaki ve önceden kaydedilmiş sunucu anahtarı paket anahtarıyla ham baytlarda sabit zamanlı eşleşmelidir. Geçerli yerel kayıt varsa yeniden enroll yapılmaz; aktivasyon kodu veya ağ gerekmez. Kayıt yerel kimliğin açık anahtar özetiyle de eşleşmelidir; bozuk/uyuşmayan kayıt sessizce yenilenmez. Ağ/disk hatası sonrası aynı kimlikle yeniden denenir. Long-poll, davet ve lease sonraki adımlardadır.
@@ -65,37 +65,35 @@ Denetim D1 düzeltmesiyle daemon ilk ağ isteğinden önce IPC'yi dinler. Kayıt
 
 Uç nokta seçimi HTTP 200 yanında `ok:true` ve `product:"tahtapilot"` ister; 4096 bayttan büyük/bozuk yanıtı veya başka uygulamayı kabul etmez. Yalnız yapılandırılmış kök adresler kullanılır; kayıt ve sağlık istekleri HTTP yönlendirmelerini izlemez. Sistem TLS güveni korunur. Kaydedilmiş kimlikle yeniden açılışta yeniden kayıt yapılmadan normal uç nokta yoklaması sürebilir.
 
-### `cmd/tahtapilot-update` (board, root systemd oneshot)
+### `board/tahtapilot-update` (board, root systemd oneshot; Rust since Faz 5.8)
+- The Go `cmd/tahtapilot-update` stays installed as `tahtapilot-update-go` and runs only through `OnFailure=` after a failed Rust round, behind the same lock in `/run/lock`, until Step 5.9b removes it. The rules below hold for both.
 - A separate root oneshot retrieves the latest signed manifest from public GitHub Releases, then the configured `TP_SERVER_URLS` mirrors. Each invocation checks the network; the fallback timer runs every two minutes and `tahtapilot-update.path` watches the future `update-now` signal (1.17b).
 - `internal/update` verifies the raw manifest with the packaged Ed25519 public key before parsing JSON, validates release version, package name, SHA-256 and length, and downloads into a root-owned 0700 cache. Interrupted transfers resume using HTTP Range. No tokens, GitHub API calls or manifest-supplied commands are used.
 - A verified newer package is immediately installed by `apt-get` with a 600-second dpkg lock wait. The daemon writes `/run/tahtapilot/status.json` atomically on startup and every 30 seconds; the updater accepts the installation only if the daemon reports the new version and the service is active within 90 seconds after installation. Otherwise it marks the release failed and invokes `apt-get --allow-downgrades` on the cached previous package when available.
 - Before upgrading, the updater caches the installed release's signed package when available so even the first automatic upgrade can roll back.
-- Dependency upgrades are limited to the named WebKitGTK, GStreamer and LibreOffice packages once every 24 hours. The last two successfully downloaded packages are retained.
-- The daemon sends its build version in IPC `welcome`. Sahne compares it with the Vite build-time `__TP_VERSION__` value and calls the Tauri `restart_shell` command once per different valid release version. The persistent `localStorage` guard prevents loops; development builds do not restart.
+- System packages are upgraded by the separate `--system` round, one package at a time and only while the board is not in use.
 
-### `apps/sahne` (tahta, kullanıcı oturumu)
-- **Yapar:** `BoardState`'in **sahibidir**. Reducer'ı çalıştırır, sahneleri çizer, dokunmatik girdiyi niyete çevirir, ack/state üretir.
-- **Yapmaz:** ağa çıkmaz (yalnız Unix soket), dosya indirmez, kasadan başka yerden içerik açmaz.
-- Rust tarafı yalnız: pencere ayarları (şeffaf, üstte, click-through), Unix soket köprüsü, kasadan dosya okuma izni.
+### `board/tahtapilot-masaustu` (tahta, öğretmen oturumu, Rust; Faz 5.5)
+- **Yapar:** gönderilen dosyayı Pardus'un varsayılan programında açar, programı türüne göre tuşlarla sürer, pencereleri, sesi, kilidi ve kapatmayı yönetir, ekran görüntüsünü telefona gönderir, eşleştirme kodunu ve onayları Pardus bildirimiyle gösterir.
+- **Yapmaz:** ağa çıkmaz (yalnız `/run/tahtapilot/sahne.sock` Unix soketi), tahtada kendi ekranını çizmez.
 
 ### `apps/kumanda` (telefon)
-- **Yapar:** eşleştirme, cihaz anahtarı, WebSocket bağlantısı, niyet gönderme, gelen state'i `packages/scenes` ile önizleme.
-- **Yapmaz:** reducer çalıştırmaz (tek istisna: `docs/PROTOCOL.md` §6 iyimser güncellemeleri, yalnız görüntü).
+- **Yapar:** eşleştirme, cihaz anahtarı, WebSocket bağlantısı, niyet gönderme, gelen durumu ve yamaları `checkStateV2` ile doğrulayıp gösterme, tahtanın gerçek ekranı.
+- **Yapmaz:** tahtanın durumunu kendisi üretmez.
 
 ## 3. Paylaşılan TS paketleri
 
 | Paket | İçerik | Kural |
 |---|---|---|
 | `@tahtapilot/protocol` | Zarf tipleri, `parseEnvelope`, niyet tip listesi | Bağımlılıksız |
-| `@tahtapilot/core` | `reduce(state, intent, ctx)`, `diffState`, `IntentLedger`, `initialState` | Saf; DOM/ağ/zaman yok |
-| `@tahtapilot/scenes` | `ScenePresenter` ve sahne bileşenleri | Hem tahtada hem telefonda çalışır; boyuttan bağımsız (`vmin`, kapsayıcıya göre) |
+| `@tahtapilot/scenes` | Kâğıt, keçeli kalem ve okul işareti bileşenleri | Telefonda kullanılır; ağ yok |
 | `@tahtapilot/theme` | CSS değişkenleri, tema paketi tipi, Türkçe metinler (`strings.ts`) | Okul adı/renk yalnız burada |
 
 ## 4. Durumun sahipliği
 
 | Veri | Sahibi | Nerede saklanır |
 |---|---|---|
-| `BoardState` | Sahne kabuğu | Bellek + hizmetin anlık görüntüsü (`/var/lib/tahtapilot/state.json`) |
+| `BoardState` | `tahtapilotd` (model 2) | Bellek + hizmetin anlık görüntüsü (`/var/lib/tahtapilot/state.json`) |
 | Tahta kimliği | `tahtapilotd` | `/var/lib/tahtapilot/identity.json` (0600) |
 | Lease, davet, cihazlar | Sunucu | SQLite |
 | Materyaller (Faz 2) | `tahtapilotd` | `/var/lib/tahtapilot/vault/` |

@@ -37,12 +37,6 @@ const steps = [
   { name: 'contracts (JSON Schema)', cmd: 'node', args: ['scripts/validate-contracts.mjs'] },
   { name: 'tsc (all packages)', cmd: 'pnpm', args: ['-r', '--if-present', 'typecheck'] },
   { name: 'vitest (all packages)', cmd: 'pnpm', args: ['-r', '--if-present', 'test'] },
-  {
-    name: 'cargo clippy (apps/sahne)',
-    cmd: 'cargo',
-    args: ['clippy', '--all-targets', '--all-features', '--manifest-path', 'apps/sahne/src-tauri/Cargo.toml', '--', '-D', 'warnings'],
-    skip: fast,
-  },
   // Rust board workspace (ADR 0019, Faz 5): shared protocol and signing crates.
   { name: 'cargo fmt (board)', cmd: 'cargo', args: ['fmt', '--all', '--check', '--manifest-path', 'board/Cargo.toml'] },
   {
@@ -81,10 +75,6 @@ for (const step of steps) {
     if (out) console.log(out.split('\n').map((l) => `  ${l}`).join('\n'))
     if (step.summaryOnly) console.log('  Rapor: var/modern-tara.json')
   }
-}
-
-if (!existsSync(join(root, 'apps/sahne/src-tauri/icons/icon.ico'))) {
-  console.log('! apps/sahne/src-tauri/icons eksik: pnpm --filter @tahtapilot/sahne tauri icon ../../packages/assets/brand/png/app-icon-1024.png')
 }
 
 console.log(failed === 0 ? '\nHepsi geçti.' : `\n${failed} adım başarısız.`)

@@ -16,28 +16,26 @@ Pardus ETAP akıllı tahtayı bir **sahne**, öğretmenin telefonunu o sahnenin 
 | Yol | Ne | Teknoloji |
 |---|---|---|
 | `cmd/tahtapilot-server` | Bulut kontrol sunucusu | Go |
-| `cmd/tahtapilotd` | Tahta hizmeti (systemd) | Go |
-| `apps/sahne` | Tahta ekranı (kullanıcı oturumu) | Tauri 2 + React |
+| `board/tahtapilotd` | Tahta hizmeti (systemd) | Rust |
+| `board/tahtapilot-masaustu` | Masaüstü ajanı (öğretmen oturumu) | Rust |
+| `board/tahtapilot-update` | Tahta güncelleyicisi | Rust |
 | `apps/kumanda` | Öğretmen telefonu (PWA) | React + Vite |
-| `packages/*` | Ortak protokol, reducer, sahneler, tema | TypeScript |
+| `packages/*` | Ortak protokol, görsel bileşenler, tema | TypeScript |
 | `contracts/` | Protokolün tek kaynağı | JSON Schema |
 
 ## Gereksinimler
 
 - Go 1.27+ (SQLite sürücüsü gereksinimi)
 - Node.js 22+ ve pnpm 10+
-- Rust stable (yalnız `apps/sahne` için)
-- Linux'ta Tauri için: `libwebkit2gtk-4.1-dev`, `libayatana-appindicator3-dev`, `librsvg2-dev`
+- Rust stable (tahta yazılımı, `board/`)
 
 ## Komutlar
 
 ```sh
 pnpm install
 pnpm check            # her şeyi doğrular (bitti tanımı)
-pnpm check --fast     # cargo clippy hariç
+pnpm check --fast     # go test -race yerine go test
 
 pnpm dev:server       # go run ./cmd/tahtapilot-server
-pnpm dev:board        # go run ./cmd/tahtapilotd
 pnpm dev:kumanda      # Vite, telefon PWA
-pnpm dev:sahne        # Tauri geliştirme penceresi
 ```

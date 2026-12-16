@@ -23,9 +23,9 @@
 - Stil: bileşen yanında `.css`, yalnız `--tp-*` CSS değişkenleri (tema). Satır içi stil yalnız dinamik konum/boyut için.
 - Test: Vitest; reducer'ın her niyet tipi için en az bir başarı ve bir ret testi.
 
-## Rust (`apps/sahne/src-tauri`)
-- Yalnız pencere, IPC köprüsü, dosya izinleri. İş mantığı yok.
-- `cargo fmt`, `cargo clippy -D warnings` (Faz 1'den itibaren `pnpm check`'e eklenir).
+## Rust (`board/`)
+- Tahta yazılımının tamamı burada (ADR 0019); iş mantığı Rust'tadır.
+- `cargo fmt`, `cargo clippy -D warnings` ve `cargo test` `pnpm check` içindedir; çalışma alanının dışından dosya okuyan sınama yazılmaz.
 
 ## Saha teslimi (kullanıcının kalıcı talimatı, 2026-10-17)
 
@@ -38,7 +38,6 @@
 ## Sözleşme değişikliği sırası
 1. `contracts/schema/*.json`
 2. `contracts/fixtures/` (geçerli + geçersiz örnek)
-3. `packages/protocol` + `internal/protocol`
-4. `packages/core` reducer + test
-5. `docs/PROTOCOL.md`
-6. `pnpm check`
+3. `packages/protocol` + `internal/protocol` + `board/crates/tp-protocol`
+4. `docs/PROTOCOL.md`
+5. `pnpm check`

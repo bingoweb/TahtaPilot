@@ -119,19 +119,6 @@ func TestGitHubStatusConfig(t *testing.T) {
 	}
 }
 
-func TestBoardDefaults(t *testing.T) {
-	cfg, err := LoadBoard(env(map[string]string{"STATE_DIRECTORY": "/var/lib/tahtapilot", "TP_SERVER_PUBKEY": configTestServerKey}))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if cfg.StateDir != "/var/lib/tahtapilot" {
-		t.Fatalf("StateDir = %q", cfg.StateDir)
-	}
-	if cfg.Dev {
-		t.Fatal("Dev must default to false")
-	}
-}
-
 func TestServerActivationCode(t *testing.T) {
 	cfg, err := LoadServer(env(nil))
 	if err != nil || cfg.ActivationCode != "" {
@@ -176,13 +163,6 @@ func TestEnrollmentModeAndMaxBoards(t *testing.T) {
 		if _, err := LoadServer(env(map[string]string{"TP_ENROLLMENT_MODE": tc.mode, "TP_MAX_BOARDS": tc.cap})); err == nil {
 			t.Fatalf("accepted invalid enrollment settings: mode=%q cap=%q", tc.mode, tc.cap)
 		}
-	}
-	board, err := LoadBoard(env(map[string]string{"TP_SERVER_PUBKEY": configTestServerKey}))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if board.ActivationCode != "open" {
-		t.Fatalf("board default activation code = %q, want open", board.ActivationCode)
 	}
 }
 

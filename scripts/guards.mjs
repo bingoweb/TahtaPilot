@@ -36,8 +36,8 @@ for (const f of code) {
   if (/Şahin Sevin|Sahin Sevin|Taylan Öğretmen/i.test(s)) fail('§6.4 tema', `${f}: okul/öğretmen adı koda gömülmüş; tema paketine taşı`)
 }
 
-// AGENTS.md §6.12: the board shell must not reach any non-Cloudflare host; everything is bundled.
-for (const f of code.filter((f) => f.startsWith('apps/sahne/src/') || f.startsWith('packages/scenes/src/') || f.startsWith('packages/assets/'))) {
+// AGENTS.md §6.12: shared UI code must not reach any non-Cloudflare host; everything is bundled.
+for (const f of code.filter((f) => f.startsWith('packages/scenes/src/') || f.startsWith('packages/assets/'))) {
   if (f === 'packages/assets/gallery.html') continue
   const s = read(f)
   const urls = s.match(/https?:\/\/[^\s'"`)]+/g) ?? []
@@ -60,14 +60,7 @@ for (const f of files.filter((f) => f.endsWith('package.json'))) {
 // AGENTS.md §6.5: never hand content to the system viewer.
 for (const f of code.filter((f) => f.startsWith('apps/') || f.startsWith('internal/'))) {
   const text = read(f)
-  if (f === 'apps/sahne/src-tauri/src/link.rs') {
-    const literal = 'std::process::Command::new("xdg-open")'
-    if (text.split(literal).length - 1 > 1) fail('§6.5 xdg-open', 'apps/sahne/src-tauri/src/link.rs: tam bir kez Command::new("xdg-open") olmalı')
-    if (/xdg-open|shell\.open\(|open::that|UseShellExecute/.test(text.replaceAll('std::process::Command::new("xdg-open")', ''))) fail('§6.5 xdg-open', `${f}: içerik kabukta açılır, sistem görüntüleyicisine devredilmez`)
-  } else if (f === 'apps/sahne/src-tauri/src/probe.rs') {
-    // P-41 (ADR 0019 step 5.1): the read-only probe may name xdg-open in its tool list, never run it.
-    if (/Command::new\(\s*"xdg-open"|run\(\s*"xdg-open"|shell\.open\(|open::that|UseShellExecute/.test(text)) fail('§6.5 xdg-open', `${f}: yoklama xdg-open'ı yalnız adıyla listeler, çalıştıramaz`)
-  } else if (/xdg-open|shell\.open\(|open::that|UseShellExecute/.test(text)) {
+  if (/xdg-open|shell\.open\(|open::that|UseShellExecute/.test(text)) {
     fail('§6.5 xdg-open', `${f}: içerik kabukta açılır, sistem görüntüleyicisine devredilmez`)
   }
 }
@@ -77,9 +70,10 @@ for (const f of code.filter((f) => f.startsWith('apps/') && /\.(ts|tsx)$/.test(f
   if (/send\(\s*'[a-z]+'\s*,\s*'[^']*:[^']*'\s*\)/.test(read(f))) fail('ADR 0003', `${f}: dize komut kullanımı; niyet + args nesnesi kullan`)
 }
 
-// AGENTS.md §6.2: no loopback HTTP API in the board daemon.
-for (const f of code.filter((f) => f.startsWith('internal/board/') && f.endsWith('.go') && !f.endsWith('_test.go'))) {
-  if (/http\.ListenAndServe|net\.Listen\("tcp/.test(read(f))) fail('§6.2 loopback', `${f}: tahta hizmeti TCP dinleyemez; Unix soket kullan`)
+// AGENTS.md §6.2: no network listener on the board (Rust, Faz 5); test modules may run one.
+for (const f of files.filter((f) => /^board\/tahtapilot[^/]*\/src\/.*\.rs$/.test(f) && !f.endsWith('/tests.rs'))) {
+  const text = read(f).split('#[cfg(test)]')[0]
+  if (/TcpListener|UdpSocket|axum::serve|hyper::server/.test(text)) fail('§6.2 loopback', `${f}: tahta yazılımı ağdan dinleyemez; Unix soket kullan`)
 }
 
 // AGENTS.md §6.13: no TLS pinning / custom roots.
