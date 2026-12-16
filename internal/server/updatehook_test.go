@@ -76,7 +76,7 @@ func TestHookReleaseSignalsAndWakesPolls(t *testing.T) {
 	s.cfg.PollHold = 3 * time.Second
 	responses := make(chan *httptest.ResponseRecorder, 1)
 	go func() {
-		responses <- pollSigned(t, s, id, board, *clock, http.MethodGet, "/v1/board/poll?cursor=0", nil)
+		responses <- pollSigned(t, s, id, board, *clock, http.MethodGet, "/v1/board/poll?cursor=0&model=2", nil)
 	}()
 	waitUntil := time.After(time.Second)
 	for {
@@ -106,7 +106,7 @@ func TestHookReleaseSignalsAndWakesPolls(t *testing.T) {
 		if w.Code != http.StatusOK {
 			t.Fatalf("poll status %d: %s", w.Code, w.Body.String())
 		}
-		verifyPollSigned(t, s, id, board, http.MethodGet, "/v1/board/poll?cursor=0", *clock, nil, w)
+		verifyPollSigned(t, s, id, board, http.MethodGet, "/v1/board/poll?cursor=0&model=2", *clock, nil, w)
 		var got protocol.PollResponse
 		if err := json.Unmarshal(w.Body.Bytes(), &got); err != nil || got.Update <= 0 || got.Update != s.updateSignal.Load() {
 			t.Fatalf("signed poll update = %+v: %v", got, err)

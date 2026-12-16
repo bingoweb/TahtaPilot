@@ -56,19 +56,10 @@ func (s *Server) handlePoll(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "bad_cursor"})
 		return
 	}
-	// model=2 marks a Rust board (ADR 0020 §8); its absence a model-1 board, so
-	// a board that falls back to the Go service is treated as model 1 again.
-	modelParam := r.URL.Query()["model"]
-	if len(modelParam) > 1 || (len(modelParam) == 1 && modelParam[0] != "2") {
+	// Only the Rust board (state model 2, ADR 0020 §8) is served; the Go board
+	// of model 1 left with Step 5.10.
+	if modelParam := r.URL.Query()["model"]; len(modelParam) != 1 || modelParam[0] != "2" {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "bad_cursor"})
-		return
-	}
-	model := 1
-	if len(modelParam) == 1 {
-		model = 2
-	}
-	if _, err := s.db.ExecContext(r.Context(), "UPDATE boards SET state_model = ? WHERE id = ? AND state_model <> ?", model, board, model); err != nil {
-		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "internal"})
 		return
 	}
 	var head int64

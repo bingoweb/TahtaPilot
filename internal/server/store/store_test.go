@@ -16,7 +16,7 @@ func TestOpenMigratesEmptyDatabase(t *testing.T) {
 	for query, want := range map[string]string{
 		"PRAGMA journal_mode": "wal",
 		"PRAGMA foreign_keys": "1",
-		"PRAGMA user_version": "6",
+		"PRAGMA user_version": "7",
 	} {
 		var got string
 		if err := db.QueryRowContext(ctx, query).Scan(&got); err != nil || got != want {
@@ -24,7 +24,7 @@ func TestOpenMigratesEmptyDatabase(t *testing.T) {
 		}
 	}
 	want := map[string][]string{
-		"boards":        {"id", "public_key", "name", "enrolled_at", "last_seen_at", "queue_seq", "state_model"},
+		"boards":        {"id", "public_key", "name", "enrolled_at", "last_seen_at", "queue_seq"},
 		"devices":       {"id", "board_id", "public_key", "name", "approved_at", "revoked_at"},
 		"invites":       {"id", "board_id", "expires_at", "used_at"},
 		"pairings":      {"id", "board_id", "device_public_key", "device_name", "status", "created_at", "code_hash", "code_tries"},

@@ -88,8 +88,8 @@ func TestPairRedeemQueuesApprovalAndConsumesInvite(t *testing.T) {
 		t.Fatalf("invalid approval envelope: %+v %v", env, err)
 	}
 	var args map[string]string
-	if err := json.Unmarshal(env.Args, &args); err != nil || len(args) != 2 ||
-		args["deviceName"] != deviceName || args["pairingId"] != result.PairingID {
+	if err := json.Unmarshal(env.Args, &args); err != nil || len(args) != 3 ||
+		args["deviceName"] != deviceName || args["pairingId"] != result.PairingID || !fourDigits.MatchString(args["code"]) {
 		t.Fatalf("approval args invalid: %v %v", args, err)
 	}
 	var count int
@@ -152,58 +152,35 @@ func TestPairRedeemRejectsBadInput(t *testing.T) {
 	}
 }
 
-func TestPairingDecideRegistersDevice(t *testing.T) {
-	s, id, board, clock := authFixture(t)
-	key := pairTestKey(t)
-	invite := pairTestInvite(t, s, id, board, *clock)
-	red := pairTestRedeem(t, s, map[string]any{
-		"invite": invite, "devicePublicKey": key, "deviceName": "Ayşe'nin telefonu",
-	}, "203.0.113.30")
-	var created struct {
-		PairingID string `json:"pairingId"`
-		Status    string `json:"status"`
+func TestKnownDeviceSkipsApproval(t *testing.T) {
+	p := newModel2Pairing(t)
+	if ok := p.try(t, p.code); ok.Code != http.StatusOK {
+		t.Fatalf("code = %d %s", ok.Code, ok.Body.String())
 	}
-	if red.Code != 200 || json.Unmarshal(red.Body.Bytes(), &created) != nil ||
-		created.Status != "pending_approval" {
-		t.Fatalf("initial redeem = %d %s", red.Code, red.Body.String())
-	}
-	before := pairTestStatus(t, s, created.PairingID)
-	if before.Code != 200 || strings.TrimSpace(before.Body.String()) != `{"status":"pending_approval"}` {
-		t.Fatalf("initial status = %d %s", before.Code, before.Body.String())
-	}
-	body, _ := json.Marshal(map[string]any{"pairingId": created.PairingID, "accept": true})
-	decision := pollSigned(t, s, id, board, *clock, "POST", "/v1/board/pairing/decide", body)
-	if decision.Code != 200 || decision.Body.String() != `{"status":"approved"}` {
-		t.Fatalf("approval = %d: %s", decision.Code, decision.Body.String())
-	}
-	verifyPollSigned(t, s, id, board, "POST", "/v1/board/pairing/decide", *clock, body, decision)
-	var count int
-	if err := s.db.QueryRow("SELECT COUNT(*) FROM devices WHERE board_id = ? AND revoked_at IS NULL", board).Scan(&count); err != nil || count != 1 {
-		t.Fatalf("active devices = %d %v", count, err)
-	}
-	after := pairTestStatus(t, s, created.PairingID)
-	if after.Code != 200 || strings.TrimSpace(after.Body.String()) != `{"status":"approved"}` {
-		t.Fatalf("approved status = %d %s", after.Code, after.Body.String())
-	}
-	*clock = clock.Add(time.Second)
-	duplicate := pollSigned(t, s, id, board, *clock, "POST", "/v1/board/pairing/decide", body)
+	*p.clock = p.clock.Add(time.Second)
+	body, _ := json.Marshal(map[string]any{"pairingId": p.pairingID, "accept": false})
+	duplicate := pollSigned(t, p.s, p.id, p.board, *p.clock, "POST", "/v1/board/pairing/decide", body)
 	if duplicate.Code != 409 || !strings.Contains(duplicate.Body.String(), "already_decided") {
-		t.Fatalf("duplicate decision = %d %s", duplicate.Code, duplicate.Body.String())
+		t.Fatalf("decision after approval = %d %s", duplicate.Code, duplicate.Body.String())
 	}
-	*clock = clock.Add(time.Second)
-	newInvite := pairTestInvite(t, s, id, board, *clock)
-	second := pairTestRedeem(t, s, map[string]any{
-		"invite": newInvite, "devicePublicKey": key, "deviceName": "Ayşe'nin telefonu",
+	var queued int
+	if err := p.s.db.QueryRow("SELECT COUNT(*) FROM queue WHERE board_id = ?", p.board).Scan(&queued); err != nil {
+		t.Fatal(err)
+	}
+	*p.clock = p.clock.Add(time.Second)
+	invite := pairTestInvite(t, p.s, p.id, p.board, *p.clock)
+	second := pairTestRedeem(t, p.s, map[string]any{
+		"invite": invite, "devicePublicKey": p.key, "deviceName": "Ayşe'nin telefonu",
 	}, "203.0.113.30")
 	var known struct {
-		PairingID string `json:"pairingId"`
-		Status    string `json:"status"`
+		Status string `json:"status"`
 	}
 	if second.Code != 200 || json.Unmarshal(second.Body.Bytes(), &known) != nil || known.Status != "approved" {
 		t.Fatalf("known device = %d %s", second.Code, second.Body.String())
 	}
-	if err := s.db.QueryRow("SELECT COUNT(*) FROM queue WHERE board_id = ?", board).Scan(&count); err != nil || count != 1 {
-		t.Fatalf("known device enqueued approval: %d %v", count, err)
+	var after int
+	if err := p.s.db.QueryRow("SELECT COUNT(*) FROM queue WHERE board_id = ?", p.board).Scan(&after); err != nil || after != queued {
+		t.Fatalf("known device enqueued an approval: %d -> %d %v", queued, after, err)
 	}
 }
 

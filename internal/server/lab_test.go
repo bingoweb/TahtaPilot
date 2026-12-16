@@ -25,12 +25,12 @@ func jpegBytes(size int) []byte {
 func TestPollCarriesLabOnlyWithLabParam(t *testing.T) {
 	s, id, board, clock := labFixture(t)
 	cmd := labCommandID(t, s, board, `{"kind":"info","args":{}}`)
-	w := pollSigned(t, s, id, board, *clock, "GET", "/v1/board/poll?cursor=0", nil)
+	w := pollSigned(t, s, id, board, *clock, "GET", "/v1/board/poll?cursor=0&model=2", nil)
 	if w.Code != 200 || strings.Contains(w.Body.String(), `"lab"`) {
 		t.Fatalf("poll without lab=1 = %d %s", w.Code, w.Body.String())
 	}
 	*clock = clock.Add(time.Second)
-	w = pollSigned(t, s, id, board, *clock, "GET", "/v1/board/poll?cursor=0&clock=1&lab=1", nil)
+	w = pollSigned(t, s, id, board, *clock, "GET", "/v1/board/poll?cursor=0&clock=1&lab=1&model=2", nil)
 	var got protocol.PollResponse
 	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &got) != nil || len(got.Lab) != 1 || !strings.Contains(string(got.Lab[0]), cmd) {
 		t.Fatalf("poll with lab=1 = %d %s", w.Code, w.Body.String())
@@ -38,7 +38,7 @@ func TestPollCarriesLabOnlyWithLabParam(t *testing.T) {
 	s.cfg.LabToken = ""
 	*clock = clock.Add(time.Second)
 	labCommandIDDirect(t, s, board)
-	w = pollSigned(t, s, id, board, *clock, "GET", "/v1/board/poll?cursor=0&clock=1&lab=1", nil)
+	w = pollSigned(t, s, id, board, *clock, "GET", "/v1/board/poll?cursor=0&clock=1&lab=1&model=2", nil)
 	if strings.Contains(w.Body.String(), `"lab"`) {
 		t.Fatalf("disabled lab still delivered: %s", w.Body.String())
 	}
@@ -59,7 +59,7 @@ func TestLabCommandWakesHeldPoll(t *testing.T) {
 	s.cfg.PollHold = 5 * time.Second
 	done := make(chan *httptest.ResponseRecorder, 1)
 	go func() {
-		done <- pollSigned(t, s, id, board, *clock, "GET", "/v1/board/poll?cursor=0&clock=1&lab=1", nil)
+		done <- pollSigned(t, s, id, board, *clock, "GET", "/v1/board/poll?cursor=0&clock=1&lab=1&model=2", nil)
 	}()
 	time.Sleep(100 * time.Millisecond)
 	cmd := labCommandID(t, s, board, `{"kind":"shot","args":{}}`)

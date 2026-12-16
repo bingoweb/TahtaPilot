@@ -26,12 +26,12 @@ func TestSignedPollSelftestRequestFromFile(t *testing.T) {
 		if err := json.Unmarshal(w.Body.Bytes(), &result); err != nil {
 			t.Fatal(err)
 		}
-		if uri == "/v1/board/poll?cursor=0" && strings.Contains(w.Body.String(), "selftest") {
+		if uri == "/v1/board/poll?cursor=0&model=2" && strings.Contains(w.Body.String(), "selftest") {
 			t.Fatalf("legacy poll exposed selftest request: %s", w.Body.String())
 		}
 		return result
 	}
-	uri := "/v1/board/poll?cursor=0&clock=1"
+	uri := "/v1/board/poll?cursor=0&clock=1&model=2"
 	if result := read(uri); result.Selftest != 0 {
 		t.Fatalf("selftest present without request file: %+v", result)
 	}
@@ -46,7 +46,7 @@ func TestSignedPollSelftestRequestFromFile(t *testing.T) {
 	if result := read(uri); result.Selftest != mtime.Unix() {
 		t.Fatalf("selftest token = %d, want %d", result.Selftest, mtime.Unix())
 	}
-	if result := read("/v1/board/poll?cursor=0"); result.Selftest != 0 {
+	if result := read("/v1/board/poll?cursor=0&model=2"); result.Selftest != 0 {
 		t.Fatalf("legacy poll token = %+v", result)
 	}
 }

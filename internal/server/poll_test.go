@@ -72,11 +72,11 @@ func TestLongPollQueueSignatureAndCursor(t *testing.T) {
 			t.Fatalf("enqueue %d = %d, %v", i, seq, err)
 		}
 	}
-	w := pollSigned(t, s, id, board, *clock, "GET", "/v1/board/poll?cursor=0", nil)
+	w := pollSigned(t, s, id, board, *clock, "GET", "/v1/board/poll?cursor=0&model=2", nil)
 	if w.Code != 200 {
 		t.Fatalf("poll = %d: %s", w.Code, w.Body.String())
 	}
-	verifyPollSigned(t, s, id, board, "GET", "/v1/board/poll?cursor=0", *clock, nil, w)
+	verifyPollSigned(t, s, id, board, "GET", "/v1/board/poll?cursor=0&model=2", *clock, nil, w)
 	var got protocol.PollResponse
 	if err := json.Unmarshal(w.Body.Bytes(), &got); err != nil || got.Cursor != 3 || len(got.Envelopes) != 3 {
 		t.Fatalf("poll response = %+v, %v", got, err)
@@ -90,12 +90,12 @@ func TestLongPollQueueSignatureAndCursor(t *testing.T) {
 	sig, _ := base64.RawURLEncoding.DecodeString(w.Header().Get(protocol.HeaderServerSig))
 	tampered := append([]byte(nil), w.Body.Bytes()...)
 	tampered[len(tampered)-1] ^= 1
-	ts0, reqSig0 := reqsign.Sign(id.Private, "GET", "/v1/board/poll?cursor=0", *clock, nil)
-	if ed25519.Verify(s.key.Public, protocol.ResponseCanonical("GET", "/v1/board/poll?cursor=0", board, ts0, reqSig0, 200, tampered), sig) {
+	ts0, reqSig0 := reqsign.Sign(id.Private, "GET", "/v1/board/poll?cursor=0&model=2", *clock, nil)
+	if ed25519.Verify(s.key.Public, protocol.ResponseCanonical("GET", "/v1/board/poll?cursor=0&model=2", board, ts0, reqSig0, 200, tampered), sig) {
 		t.Fatal("changed body verified")
 	}
 	*clock = clock.Add(time.Second)
-	empty := pollSigned(t, s, id, board, *clock, "GET", "/v1/board/poll?cursor=3", nil)
+	empty := pollSigned(t, s, id, board, *clock, "GET", "/v1/board/poll?cursor=3&model=2", nil)
 	if empty.Code != 200 || !strings.Contains(empty.Body.String(), "\"envelopes\":[]") {
 		t.Fatalf("empty poll = %d %s", empty.Code, empty.Body.String())
 	}
@@ -104,11 +104,11 @@ func TestLongPollQueueSignatureAndCursor(t *testing.T) {
 		t.Fatalf("ack did not delete queue: %d %v", pending, err)
 	}
 	*clock = clock.Add(time.Second)
-	ahead := pollSigned(t, s, id, board, *clock, "GET", "/v1/board/poll?cursor=4", nil)
+	ahead := pollSigned(t, s, id, board, *clock, "GET", "/v1/board/poll?cursor=4&model=2", nil)
 	if ahead.Code != 409 || !strings.Contains(ahead.Body.String(), "\"cursor\":3") {
 		t.Fatalf("ahead = %d %s", ahead.Code, ahead.Body.String())
 	}
-	verifyPollSigned(t, s, id, board, "GET", "/v1/board/poll?cursor=4", *clock, nil, ahead)
+	verifyPollSigned(t, s, id, board, "GET", "/v1/board/poll?cursor=4&model=2", *clock, nil, ahead)
 	for _, bad := range []string{"", "?cursor=-1", "?cursor=01", "?cursor=abc", "?cursor=9007199254740992", "?cursor=0&cursor=1"} {
 		*clock = clock.Add(time.Second)
 		uri := "/v1/board/poll" + bad
@@ -123,12 +123,12 @@ func TestLongPollQueueSignatureAndCursor(t *testing.T) {
 		}
 	}
 	*clock = clock.Add(time.Second)
-	first := pollSigned(t, s, id, board, *clock, "GET", "/v1/board/poll?cursor=3", nil)
+	first := pollSigned(t, s, id, board, *clock, "GET", "/v1/board/poll?cursor=3&model=2", nil)
 	if err := json.Unmarshal(first.Body.Bytes(), &got); err != nil || got.Cursor != 67 || len(got.Envelopes) != 64 {
 		t.Fatalf("batch 64: %+v, %v", got, err)
 	}
 	*clock = clock.Add(time.Second)
-	second := pollSigned(t, s, id, board, *clock, "GET", "/v1/board/poll?cursor=67", nil)
+	second := pollSigned(t, s, id, board, *clock, "GET", "/v1/board/poll?cursor=67&model=2", nil)
 	if err := json.Unmarshal(second.Body.Bytes(), &got); err != nil || got.Cursor != 73 || len(got.Envelopes) != 6 {
 		t.Fatalf("batch 6: %+v, %v", got, err)
 	}
@@ -150,7 +150,7 @@ func TestPollSkipsUndecodableRow(t *testing.T) {
 	if seq, err := s.Enqueue(context.Background(), board, intentForPoll(t, 3)); err != nil || seq != 3 {
 		t.Fatalf("third enqueue = %d, %v", seq, err)
 	}
-	const uri = "/v1/board/poll?cursor=0"
+	const uri = "/v1/board/poll?cursor=0&model=2"
 	w := pollSigned(t, s, id, board, *clock, "GET", uri, nil)
 	if w.Code != 200 {
 		t.Fatalf("poll status = %d: %s", w.Code, w.Body.String())
@@ -167,7 +167,7 @@ func TestPollSkipsUndecodableRow(t *testing.T) {
 		}
 	}
 	*clock = clock.Add(time.Second)
-	ack := pollSigned(t, s, id, board, *clock, "GET", "/v1/board/poll?cursor=3", nil)
+	ack := pollSigned(t, s, id, board, *clock, "GET", "/v1/board/poll?cursor=3&model=2", nil)
 	if ack.Code != 200 {
 		t.Fatalf("ack poll = %d: %s", ack.Code, ack.Body.String())
 	}
@@ -200,11 +200,11 @@ func TestPollSkipsStaleControllerIntents(t *testing.T) {
 		}
 	}
 	*clock = now
-	w := pollSigned(t, s, id, board, *clock, "GET", "/v1/board/poll?cursor=0", nil)
+	w := pollSigned(t, s, id, board, *clock, "GET", "/v1/board/poll?cursor=0&model=2", nil)
 	if w.Code != 200 {
 		t.Fatalf("poll status = %d: %s", w.Code, w.Body.String())
 	}
-	verifyPollSigned(t, s, id, board, "GET", "/v1/board/poll?cursor=0", *clock, nil, w)
+	verifyPollSigned(t, s, id, board, "GET", "/v1/board/poll?cursor=0&model=2", *clock, nil, w)
 	var got protocol.PollResponse
 	if err := json.Unmarshal(w.Body.Bytes(), &got); err != nil || got.Cursor != 4 || len(got.Envelopes) != 2 {
 		t.Fatalf("stale filter = %+v, %v", got, err)
@@ -216,7 +216,7 @@ func TestPollSkipsStaleControllerIntents(t *testing.T) {
 		}
 	}
 	*clock = now.Add(time.Second)
-	ack := pollSigned(t, s, id, board, *clock, "GET", "/v1/board/poll?cursor=4", nil)
+	ack := pollSigned(t, s, id, board, *clock, "GET", "/v1/board/poll?cursor=4&model=2", nil)
 	if ack.Code != 200 {
 		t.Fatalf("ack poll = %d: %s", ack.Code, ack.Body.String())
 	}
@@ -229,7 +229,7 @@ func TestPollSkipsStaleControllerIntents(t *testing.T) {
 func TestLongPollWakeWithoutHoldingDBConnection(t *testing.T) {
 	s, id, board, clock := authFixture(t)
 	s.cfg.PollHold = 5 * time.Second
-	req := httptest.NewRequest("GET", "/v1/board/poll?cursor=0", nil)
+	req := httptest.NewRequest("GET", "/v1/board/poll?cursor=0&model=2", nil)
 	ts, sig := reqsign.Sign(id.Private, req.Method, req.URL.RequestURI(), *clock, nil)
 	req.Header.Set(reqsign.HeaderBoard, board)
 	req.Header.Set(reqsign.HeaderTime, ts)
