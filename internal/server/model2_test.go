@@ -18,31 +18,17 @@ import (
 	"github.com/taylansoylu/tahtapilot/internal/identity"
 )
 
-func model2State(t *testing.T, s *Server, board string) int {
-	t.Helper()
-	var model int
-	if err := s.db.QueryRow("SELECT state_model FROM boards WHERE id = ?", board).Scan(&model); err != nil {
-		t.Fatal(err)
-	}
-	return model
-}
-
-func TestPollRecordsStateModel(t *testing.T) {
+func TestPollRequiresModelTwo(t *testing.T) {
 	s, id, board, clock := authFixture(t)
 	s.cfg.PollHold = time.Millisecond
-	if got := model2State(t, s, board); got != 1 {
-		t.Fatalf("new board model = %d", got)
-	}
 	poll := func(uri string) int {
 		return pollSigned(t, s, id, board, *clock, "GET", uri, nil).Code
 	}
 	if code := poll("/v1/board/poll?cursor=0&model=2"); code != http.StatusOK {
 		t.Fatalf("model=2 poll = %d", code)
 	}
-	if got := model2State(t, s, board); got != 2 {
-		t.Fatalf("after model=2 poll model = %d", got)
-	}
 	for _, uri := range []string{
+		"/v1/board/poll?cursor=0",
 		"/v1/board/poll?cursor=0&model=1",
 		"/v1/board/poll?cursor=0&model=3",
 		"/v1/board/poll?cursor=0&model=2&model=2",
@@ -51,16 +37,6 @@ func TestPollRecordsStateModel(t *testing.T) {
 		if code := poll(uri); code != http.StatusBadRequest {
 			t.Fatalf("%s = %d", uri, code)
 		}
-	}
-	if got := model2State(t, s, board); got != 2 {
-		t.Fatalf("a refused poll changed the model to %d", got)
-	}
-	// A board that falls back to the Go service polls without the flag.
-	if code := poll("/v1/board/poll?cursor=0"); code != http.StatusOK {
-		t.Fatalf("plain poll = %d", code)
-	}
-	if got := model2State(t, s, board); got != 1 {
-		t.Fatalf("after plain poll model = %d", got)
 	}
 }
 
@@ -71,6 +47,7 @@ type model2Pairing struct {
 	clock     *time.Time
 	pairingID string
 	code      string
+	key       string
 }
 
 var confirmIP atomic.Int32
@@ -80,12 +57,10 @@ var fourDigits = regexp.MustCompile(`^[0-9]{4}$`)
 func newModel2Pairing(t *testing.T) model2Pairing {
 	t.Helper()
 	s, id, board, clock := authFixture(t)
-	if _, err := s.db.Exec("UPDATE boards SET state_model = 2 WHERE id = ?", board); err != nil {
-		t.Fatal(err)
-	}
+	key := pairTestKey(t)
 	invite := pairTestInvite(t, s, id, board, *clock)
 	reply := pairTestRedeem(t, s, map[string]any{
-		"invite": invite, "devicePublicKey": pairTestKey(t), "deviceName": "Ayşe'nin telefonu",
+		"invite": invite, "devicePublicKey": key, "deviceName": "Ayşe'nin telefonu",
 	}, "203.0.113.20")
 	if reply.Code != http.StatusOK {
 		t.Fatalf("redeem = %d %s", reply.Code, reply.Body.String())
@@ -105,7 +80,7 @@ func newModel2Pairing(t *testing.T) model2Pairing {
 		!fourDigits.MatchString(args["code"]) {
 		t.Fatalf("approval args = %v %v", args, err)
 	}
-	return model2Pairing{s: s, id: id, board: board, clock: clock, pairingID: result["pairingId"], code: args["code"]}
+	return model2Pairing{s: s, id: id, board: board, clock: clock, pairingID: result["pairingId"], code: args["code"], key: key}
 }
 
 func (p model2Pairing) wrongCode() string {
@@ -229,22 +204,6 @@ func TestPairConfirmRefusesBadInput(t *testing.T) {
 	}
 	if status := pairTestStatus(t, p.s, p.pairingID); status.Body.String() != `{"status":"pending_approval"}`+"\n" {
 		t.Fatalf("bad input changed the pairing: %s", status.Body.String())
-	}
-}
-
-func TestPairModelOneBoardHasNoCode(t *testing.T) {
-	s, id, board, clock := authFixture(t)
-	invite := pairTestInvite(t, s, id, board, *clock)
-	reply := pairTestRedeem(t, s, map[string]any{
-		"invite": invite, "devicePublicKey": pairTestKey(t), "deviceName": "Ali",
-	}, "203.0.113.21")
-	var result map[string]string
-	if err := json.Unmarshal(reply.Body.Bytes(), &result); err != nil || len(result) != 2 || result["confirm"] != "" {
-		t.Fatalf("model-1 redeem reply = %v %v", result, err)
-	}
-	p := model2Pairing{s: s, board: board, clock: clock, pairingID: result["pairingId"]}
-	if w := p.try(t, "0000"); w.Code != http.StatusConflict || w.Body.String() != `{"error":"no_code"}`+"\n" {
-		t.Fatalf("model-1 confirm = %d %q", w.Code, w.Body.String())
 	}
 }
 

@@ -143,7 +143,7 @@ func TestLabBoardsCountsHeldPolls(t *testing.T) {
 	}
 	var wg sync.WaitGroup
 	defer wg.Wait()
-	for _, uri := range []string{"/v1/board/poll?cursor=0&extra=1", "/v1/board/poll?cursor=0&extra=2"} {
+	for _, uri := range []string{"/v1/board/poll?cursor=0&extra=1&model=2", "/v1/board/poll?cursor=0&extra=2&model=2"} {
 		wg.Go(func() {
 			w := pollSigned(t, s, id, board, *clock, "GET", uri, nil)
 			if w.Code != http.StatusOK {

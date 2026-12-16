@@ -13,7 +13,7 @@ import (
 
 func TestSignedClockSkewAndBadSignature(t *testing.T) {
 	s, id, board, now := authFixture(t)
-	const uri = "/v1/board/poll?cursor=0"
+	const uri = "/v1/board/poll?cursor=0&model=2"
 	stale := now.Add(-300 * time.Second)
 	w := pollSigned(t, s, id, board, stale, "GET", uri, nil)
 	if w.Code != http.StatusUnauthorized {
@@ -45,10 +45,10 @@ func TestPollClockQueryIsOptInAndStrict(t *testing.T) {
 		code int
 		want bool
 	}{
-		{"/v1/board/poll?cursor=0&clock=1", http.StatusOK, true},
-		{"/v1/board/poll?cursor=0", http.StatusOK, false},
-		{"/v1/board/poll?cursor=0&clock=2", http.StatusBadRequest, false},
-		{"/v1/board/poll?cursor=0&clock=1&clock=1", http.StatusBadRequest, false},
+		{"/v1/board/poll?cursor=0&clock=1&model=2", http.StatusOK, true},
+		{"/v1/board/poll?cursor=0&model=2", http.StatusOK, false},
+		{"/v1/board/poll?cursor=0&clock=2&model=2", http.StatusBadRequest, false},
+		{"/v1/board/poll?cursor=0&clock=1&clock=1&model=2", http.StatusBadRequest, false},
 	} {
 		w := pollSigned(t, s, id, board, *now, "GET", tc.uri, nil)
 		if w.Code != tc.code {

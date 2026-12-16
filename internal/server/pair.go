@@ -140,22 +140,15 @@ func (s *Server) handlePairRedeem(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "internal"})
 		return
 	}
-	// A model-2 board shows a code the teacher types on the phone (ADR 0020 §6).
+	// The board shows a code the teacher types on the phone (ADR 0020 §6).
 	var code string
 	var codeHash any
 	if status == PairingPending {
-		var model int
-		if err := tx.QueryRowContext(r.Context(), "SELECT state_model FROM boards WHERE id = ?", board).Scan(&model); err != nil {
+		if code, err = newPairCode(); err != nil {
 			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "internal"})
 			return
 		}
-		if model == 2 {
-			if code, err = newPairCode(); err != nil {
-				writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "internal"})
-				return
-			}
-			codeHash = pairCodeHash(pairingID, code)
-		}
+		codeHash = pairCodeHash(pairingID, code)
 	}
 	if _, err := tx.ExecContext(r.Context(),
 		"INSERT INTO pairings (id, board_id, device_public_key, device_name, status, created_at, code_hash) VALUES (?, ?, ?, ?, ?, ?, ?)",
@@ -242,12 +235,11 @@ func (s *Server) handlePairDecide(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer func() { _ = tx.Rollback() }()
-	var status, name string
+	var status string
 	var created int64
-	var pub, codeHash []byte
 	err = tx.QueryRowContext(r.Context(),
-		"SELECT status, created_at, device_public_key, device_name, code_hash FROM pairings WHERE id = ? AND board_id = ?",
-		req.PairingID, board).Scan(&status, &created, &pub, &name, &codeHash)
+		"SELECT status, created_at FROM pairings WHERE id = ? AND board_id = ?",
+		req.PairingID, board).Scan(&status, &created)
 	if errors.Is(err, sql.ErrNoRows) {
 		writeJSON(w, http.StatusNotFound, map[string]string{"error": "not_found"})
 		return
@@ -264,21 +256,14 @@ func (s *Server) handlePairDecide(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusConflict, map[string]string{"error": "already_decided"})
 		return
 	}
-	// A code pairing is approved only by the code on the phone; the board's
+	// A pairing is approved only by the code on the phone; the board's
 	// notification can only reject it (its Reddet button, ADR 0020 §6).
-	if *req.Accept && len(codeHash) > 0 {
+	if *req.Accept {
 		body, _ := json.Marshal(map[string]string{"error": "code_required"})
 		s.writeSigned(w, r, http.StatusConflict, body)
 		return
 	}
 	decided := PairingRejected
-	if *req.Accept {
-		decided = PairingApproved
-		if err := insertApprovedDevice(r.Context(), tx, board, pub, name, now); err != nil {
-			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "internal"})
-			return
-		}
-	}
 	if _, err := tx.ExecContext(r.Context(), "UPDATE pairings SET status = ? WHERE id = ? AND board_id = ?",
 		decided, req.PairingID, board); err != nil {
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "internal"})
