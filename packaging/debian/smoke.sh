@@ -41,12 +41,13 @@ dpkg-deb --root-owner-group --build "$tp_old" /tmp/tahta-pilot-sahne_0.0.2_amd64
 dpkg -i /tmp/tahta-pilot-sahne_0.0.2_amd64.deb
 rm -rf "$tp_old"
 
-# Faz 5.7: with the last Tauri-built release in /pkg/old, upgrade from it the
-# way the updater does (it keeps changed conffiles).
+# With an earlier release in /pkg/old (a Tauri-built one, or since 5.9b one
+# with the Go fallback updater), upgrade from it the way the updater does
+# (it keeps changed conffiles).
 tp_previous=$(find /pkg/old -maxdepth 1 -name 'tahtapilot_*_amd64.deb' 2>/dev/null | head -n 1 || true)
 if [[ -n "$tp_previous" ]]; then
   apt-get -o Acquire::Retries=3 install -y "$tp_previous"
-  test -x /usr/bin/tahtapilot-sahne
+  test "$(dpkg-query -W -f='${Version}' tahtapilot)" = "$(dpkg-deb -f "$tp_previous" Version)"
   apt-get -o Acquire::Retries=3 -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold \
     -y install "$tp_deb" < /dev/null
   test -z "$(find /etc /usr/share/applications -name '*.dpkg-*' 2>/dev/null)"
@@ -69,7 +70,7 @@ done
 test -z "$(dpkg-deb -f "$tp_deb" Depends | grep -Ei 'webkit|gstreamer|libreoffice' || true)"
 
 for tp_exe in /opt/tahtapilot/bin/tahtapilotd /opt/tahtapilot/bin/tahtapilot-update \
-  /opt/tahtapilot/bin/tahtapilot-update-go /opt/tahtapilot/bin/tp-netprobe /usr/bin/tahtapilot-masaustu; do
+  /opt/tahtapilot/bin/tp-netprobe /usr/bin/tahtapilot-masaustu; do
   test -f "$tp_exe"
   test "$(stat -c %a "$tp_exe")" = 755
 done
@@ -77,26 +78,24 @@ done
 for tp_exe in /opt/tahtapilot/bin/tahtapilotd /usr/bin/tahtapilot-masaustu /opt/tahtapilot/bin/tahtapilot-update; do
   ! ldd "$tp_exe" | grep -q 'not found'
 done
-# Faz 5.8: the Rust updater is the one the units run; the Go one is the fallback.
-tp_ldd=$(ldd /opt/tahtapilot/bin/tahtapilot-update-go 2>&1 || true)
-[[ "$tp_ldd" == *'not a dynamic executable'* ]]
+# 5.9b: the Go fallback updater and its units are gone.
+test ! -e /opt/tahtapilot/bin/tahtapilot-update-go
+test ! -e /lib/systemd/system/tahtapilot-update-go.service
+test ! -e /lib/systemd/system/tahtapilot-system-update-go.service
+if grep -q '^OnFailure=' /lib/systemd/system/tahtapilot-update.service /lib/systemd/system/tahtapilot-system-update.service; then
+  exit 1
+fi
 set +e
 /opt/tahtapilot/bin/tahtapilot-update --wrong 2>/dev/null
 tp_usage=$?
 set -e
 test "$tp_usage" = 2
-grep -qx 'OnFailure=tahtapilot-update-go.service' /lib/systemd/system/tahtapilot-update.service
-grep -qx 'OnFailure=tahtapilot-system-update-go.service' /lib/systemd/system/tahtapilot-system-update.service
-command -v flock >/dev/null
-grep -q '^ExecStart=/usr/bin/flock -n -E 0 /run/lock/tahtapilot-update.lock ' /lib/systemd/system/tahtapilot-update-go.service
-grep -q '^ExecStart=/usr/bin/flock -n -E 0 /run/lock/tahtapilot-system-update.lock ' /lib/systemd/system/tahtapilot-system-update-go.service
 grep -qx 'TimeoutStartSec=1h' /lib/systemd/system/tahtapilot-update.service
 test "$(/usr/bin/tahtapilot-masaustu --version)" = "tahtapilot-masaustu $TP_VERSION"
 
 for tp_unit in tahtapilotd.service tahtapilot-update.service \
   tahtapilot-update.timer tahtapilot-update.path \
-  tahtapilot-system-update.service tahtapilot-system-update.timer \
-  tahtapilot-update-go.service tahtapilot-system-update-go.service; do
+  tahtapilot-system-update.service tahtapilot-system-update.timer; do
   test -f "/lib/systemd/system/$tp_unit"
   test "$(stat -c %a "/lib/systemd/system/$tp_unit")" = 644
 done
@@ -139,9 +138,7 @@ systemd-analyze verify \
   /lib/systemd/system/tahtapilot-update.timer \
   /lib/systemd/system/tahtapilot-update.path \
   /lib/systemd/system/tahtapilot-system-update.service \
-  /lib/systemd/system/tahtapilot-system-update.timer \
-  /lib/systemd/system/tahtapilot-update-go.service \
-  /lib/systemd/system/tahtapilot-system-update-go.service
+  /lib/systemd/system/tahtapilot-system-update.timer
 
 while IFS= read -r tp_path; do
   if [[ "$tp_path" == /etc/* && -f "$tp_path" && "$tp_path" != /etc/xdg/autostart/tahtapilot-sahne.desktop ]]; then

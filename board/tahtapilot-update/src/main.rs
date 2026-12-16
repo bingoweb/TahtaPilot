@@ -1,10 +1,8 @@
 //! `tahtapilot-update`: one signed release round, or with `--system` one
 //! Pardus system upgrade round, then exit (systemd timers and the update
-//! signal start it). Replaces the Go `cmd/tahtapilot-update` (ROADMAP 5.8);
-//! the Go binary stays installed as `tahtapilot-update-go`, which systemd
-//! runs when a round here fails, until this one has updated the classroom
-//! board by itself three times. Both take the same lock, so they never run
-//! at once.
+//! signal start it). Replaced the Go `cmd/tahtapilot-update` in ROADMAP
+//! 5.8; its fallback left in 5.9b. A round takes a lock in `/run/lock`, so
+//! two rounds of a kind never run at once.
 
 mod manifest;
 mod system;
@@ -226,7 +224,7 @@ fn free_bytes(_: &Path) -> std::io::Result<u64> {
     Ok(u64::MAX)
 }
 
-/// The held lock, or `None` while another round (Rust or Go) holds it.
+/// The held lock, or `None` while another round holds it.
 fn try_lock(path: &Path) -> Result<Option<File>, String> {
     let file = File::options()
         .create(true)

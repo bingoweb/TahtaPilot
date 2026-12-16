@@ -136,8 +136,7 @@ func (u *ServerUpdater) switchVersion(v string) error {
 }
 
 func (u *ServerUpdater) fetch(ctx context.Context, target string, maxSize int64) ([]byte, error) {
-	client := &Updater{Client: u.Client}
-	return client.fetchBytes(ctx, target, maxSize)
+	return fetchBytes(ctx, u.Client, target, maxSize)
 }
 
 func (u *ServerUpdater) readManifest(ctx context.Context) (Manifest, error) {
@@ -179,7 +178,7 @@ func (u *ServerUpdater) downloadAsset(ctx context.Context, m Manifest, asset Rel
 
 // Round verifies both artifacts, swaps the current symlink and checks health.
 func (u *ServerUpdater) Round(parent context.Context) error {
-	ctx, cancel := context.WithTimeout(parent, RoundTimeout)
+	ctx, cancel := context.WithTimeout(parent, ServerRoundTimeout)
 	defer cancel()
 	if u.Runner == nil || u.RootDir == "" || u.KeyPath == "" ||
 		u.Source.Manifest == "" || u.Source.Signature == "" || u.Source.PackageBase == "" {

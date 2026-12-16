@@ -3,9 +3,6 @@ Description=TahtaPilot signed release updater
 After=network-online.target
 Wants=network-online.target
 StartLimitIntervalSec=0
-# Faz 5.8: a failed round of the Rust updater runs the Go one, which reads
-# the same state file (a release that failed is not tried again).
-OnFailure=tahtapilot-update-go.service
 
 [Service]
 Type=oneshot

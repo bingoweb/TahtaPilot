@@ -8,7 +8,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"hash/fnv"
 	"io"
 	"net/url"
 	"regexp"
@@ -151,33 +150,12 @@ func CompareVersion(a, b string) int {
 	return 0
 }
 
-// RolloutBucket keeps staged delivery stable across reboots.
-func RolloutBucket(fingerprint string) int {
-	h := fnv.New32a()
-	_, _ = h.Write([]byte(fingerprint))
-	return int(h.Sum32() % 100)
-}
-
 // Source identifies one complete manifest, signature and package download origin.
 type Source struct {
 	Manifest    string
 	Signature   string
 	PackageBase string
 	TagDir      bool
-}
-
-func (s Source) Package(m Manifest) string {
-	if s.TagDir {
-		return s.PackageBase + "/" + m.Tag + "/" + m.Deb
-	}
-	return s.PackageBase + "/" + m.Deb
-}
-
-func (s Source) ReleaseManifest(tag string) (manifest, signature string, ok bool) {
-	if s.TagDir {
-		return s.PackageBase + "/" + tag + "/manifest.json", s.PackageBase + "/" + tag + "/manifest.json.sig", true
-	}
-	return "", "", false
 }
 
 // ServerAssetBase validates the repository for server and web release assets.

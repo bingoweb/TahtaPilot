@@ -115,15 +115,6 @@ func TestVersionCompare(t *testing.T) {
 	}
 }
 
-func TestRolloutBucket(t *testing.T) {
-	if got := RolloutBucket("0123456789abcdef"); got != 45 {
-		t.Fatalf("bucket = %d", got)
-	}
-	if RolloutBucket("0123456789abcdef") >= 46 {
-		t.Fatal("rollout 46 should accept")
-	}
-}
-
 func TestSourceURLs(t *testing.T) {
 	u, err := url.Parse("https://board.example")
 	if err != nil {
@@ -139,13 +130,13 @@ func TestSourceURLs(t *testing.T) {
 	if got := sources[0].Manifest; got != "https://github.com/owner/releases/releases/latest/download/manifest.json" {
 		t.Fatal(got)
 	}
-	if got := sources[0].Package(testManifest("0.023")); got != "https://github.com/owner/releases/releases/download/v0.023/tahtapilot_0.023_amd64.deb" {
+	if got := sources[0].PackageBase; got != "https://github.com/owner/releases/releases/download" || !sources[0].TagDir {
 		t.Fatal(got)
 	}
 	if got := sources[1].Signature; got != "https://board.example/v1/update/manifest.json.sig" {
 		t.Fatal(got)
 	}
-	if got := sources[1].Package(testManifest("0.023")); got != "https://board.example/v1/update/tahtapilot_0.023_amd64.deb" {
+	if got := sources[1].PackageBase; got != "https://board.example/v1/update" || sources[1].TagDir {
 		t.Fatal(got)
 	}
 }

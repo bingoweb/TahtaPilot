@@ -204,7 +204,7 @@ jobs:
             [[ -z "$path" ]] && continue
             case "$path" in
               *_test.go|*.test.ts|*.test.tsx|*.md|docs/*|*/testdata/*|contracts/fixtures/*) ;;
-              apps/*|packages/*|internal/*|contracts/*|packaging/*|board/*|cmd/tahtapilot-update/*|cmd/tahtapilot-server/*|cmd/tahtapilot-server-update/*|cmd/tp-netprobe/*|go.mod|go.sum|package.json|pnpm-lock.yaml|pnpm-workspace.yaml|tsconfig.base.json)
+              apps/*|packages/*|internal/*|contracts/*|packaging/*|board/*|cmd/tahtapilot-server/*|cmd/tahtapilot-server-update/*|cmd/tp-netprobe/*|go.mod|go.sum|package.json|pnpm-lock.yaml|pnpm-workspace.yaml|tsconfig.base.json)
                 publish=true; break ;;
             esac
           done <<< "$paths"
