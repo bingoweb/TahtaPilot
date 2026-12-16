@@ -220,9 +220,6 @@ importers:
       '@tahtapilot/assets':
         specifier: workspace:*
         version: link:../../packages/assets
-      '@tahtapilot/core':
-        specifier: workspace:*
-        version: link:../../packages/core
       '@tahtapilot/protocol':
         specifier: workspace:*
         version: link:../../packages/protocol

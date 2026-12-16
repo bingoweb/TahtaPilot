@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { isValidElement, type ReactElement, type ReactNode } from 'react'
-import type { BoardState } from '@tahtapilot/protocol'
+import type { BoardStateV2 } from '@tahtapilot/protocol'
 import { strings } from '@tahtapilot/theme'
 import type { BoardLink } from '../link/BoardLink.ts'
 import { SendPanel } from './Send.tsx'
@@ -194,8 +194,7 @@ describe('sending notebook sheet', () => {
     const opened = {
       ...props,
       activeMaterialId: 'M'.repeat(22),
-      state: { scene: { kind: 'content', materialId: 'M'.repeat(22), media: 'image',
-        zoom: 1, playing: false } } as BoardState,
+      state: { open: { materialId: 'M'.repeat(22), kind: 'image' } } as BoardStateV2,
     }
     panel(opened)
     const current = sheet(panel(opened))
@@ -209,8 +208,7 @@ describe('sending notebook sheet', () => {
     const next = {
       ...opened,
       activeMaterialId: 'N'.repeat(22),
-      state: { scene: { kind: 'content', materialId: 'N'.repeat(22), media: 'image',
-        zoom: 1, playing: false } } as BoardState,
+      state: { open: { materialId: 'N'.repeat(22), kind: 'image' } } as BoardStateV2,
     }
     panel(next)
     expect(sheet(panel(next))).toBeUndefined()

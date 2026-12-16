@@ -23,7 +23,7 @@ const shareAt = shareParam !== null && /^[0-9]{13}$/.test(shareParam) ? Number(s
 async function createLink(): Promise<BoardLink> {
   if (import.meta.env.DEV && new URLSearchParams(location.search).has('demo')) {
     const { DemoLink } = await import('./link/DemoLink.ts')
-    return new DemoLink(theme.attentionMessage)
+    return new DemoLink()
   }
   return new CloudLink(`${location.origin.replace(/^http/, 'ws')}/v1/controller/ws`)
 }

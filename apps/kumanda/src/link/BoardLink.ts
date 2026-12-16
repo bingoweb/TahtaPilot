@@ -1,4 +1,4 @@
-import type { AckEnvelope, BoardState, IntentType } from '@tahtapilot/protocol'
+import type { AckEnvelope, BoardStateV2, PhoneIntentV2 } from '@tahtapilot/protocol'
 
 /** Shown to the teacher as the connection indicator (docs/UX.md §3). */
 // Phone and board are never on the same network (AGENTS.md D9): there is no "local" status.
@@ -10,16 +10,21 @@ export type UploadOffer =
   | { kind: 'dedup'; materialId: string }
   | { kind: 'error'; code: string }
 
+/** The board's real screen (ADR 0020 §7): a JPEG the phone shows as an object URL. */
+export type ScreenFrame = { seq: number; url: string; at: number }
+
 /**
  * The phone's only way to talk to a board. The UI never knows which transport
  * is behind it. Implementations:
- *  - DemoLink  (DEV only): runs SceneEngine in the browser for UI work without a board.
- *  - CloudLink (Faz 1):    WebSocket to cmd/tahtapilot-server.
+ *  - DemoLink  (DEV only): a pretend Pardus board for UI work without one.
+ *  - CloudLink:            WebSocket to cmd/tahtapilot-server, state model 2.
  */
 export interface BoardLink {
-  send(type: IntentType, args?: Record<string, unknown>): Promise<AckEnvelope>
+  send(type: PhoneIntentV2, args?: Record<string, unknown>): Promise<AckEnvelope>
   requestUpload(meta: UploadMeta): Promise<UploadOffer>
-  subscribe(onState: (state: BoardState) => void, onStatus: (status: LinkStatus) => void): () => void
+  subscribe(onState: (state: BoardStateV2) => void, onStatus: (status: LinkStatus) => void): () => void
+  /** The newest screen frame now and whenever one arrives. */
+  subscribeFrames(onFrame: (frame: ScreenFrame) => void): () => void
   /** Estimated board clock minus local clock, ms (used by useNow). */
   clockOffsetMs(): number
   /** Name from the server's ready frame, if available. */

@@ -25,13 +25,16 @@
 
 | Sekme | İçerik | Faz |
 |---|---|---|
-| **Canlı** | Tahtanın önizlemesi + etkin sahneye özel kontroller | 1 |
-| **Araçlar** | Dikkat, Sayaç (+ Faz 3 araçları) | 1 |
-| **Çanta** | Ders çantası, gönderim | 2 |
+| **Tahta** | Tahtanın gerçek ekranı, öndeki programın uzaktan kumandası (türüne göre tuşlar), dosya ve bağlantı gönderme | 5.6 |
+| **Pencereler** | Tahtadaki pencereler (öne getir, küçült, kapat), masaüstü, program açma | 5.6 |
+| **Sistem** | Ses, ekran kilidi, kapatma ve yeniden başlatma (onaylı, 30 sn içinde iptal edilebilir), denetimi bırakma | 5.6 |
+| **Çanta** | Son yedi günde gönderilenler | 2 |
+
+Model 2 tahtalarda (ADR 0020) Dikkat, Sayaç ve sahne yoktur; telefon tahtanın masaüstünü yönetir. Geri alınamayan eylemler (programı ya da pencereyi kapatmak, tahtayı kapatmak) önce telefonda sorulur.
 
 - **Kurulum yok, giriş yok:** Kumanda telefonun normal tarayıcı sekmesinde eksiksiz çalışır; hesap, şifre, uygulama kurulumu istenmez. "Ana ekrana ekle" yalnız isteğe bağlı kolaylıktır (ROADMAP "Ürün hedefi").
 - **Kesintisiz oturum (kullanıcı kararı, 2026-10-30):** Telefon uyusa, sekme arka plana geçse, tarayıcı kapanıp açılsa ya da telefon yeniden başlasa bile öğretmen hiçbir şey yapmadan bağlı kalır; ekran açılınca bağlantı bir anda yenilenir, son durum beklemeden görünür. Yalnız tarayıcı verisi silinirse ya da cihaz iptal edilirse QR gerekir.
-- Günlük açılış: tahtadaki "Telefonla bağlan" QR'ını okutmak ya da kayıtlı sekmeyi açmak → doğrudan **Canlı** sekmesi, bağlı. Tanınmış telefon için onay yoktur; tahtada onay yalnız ilk eşleştirmede ve yeni telefonda istenir.
+- Günlük açılış: tahtadaki "Telefonla bağlan" QR'ını okutmak ya da kayıtlı sekmeyi açmak → doğrudan **Tahta** sekmesi, bağlı. Tanınmış telefon için onay yoktur; tahtada onay yalnız ilk eşleştirmede ve yeni telefonda istenir.
 - Tek elle kullanım: birincil kontroller ekranın alt %40'ında.
 - Her eylem 200 ms içinde görsel geri bildirim verir (basılı durumu); sonuç `ack` ile gelir.
 - Hata mesajları ne olduğunu ve ne yapılacağını söyler: "Tahta şu an kapalı görünüyor. Tahtayı açıp tekrar dene."
@@ -45,4 +48,4 @@ Tüm kullanıcı metinleri `packages/theme/src/strings.ts`'te. Ton: kısa, sıca
 
 Okul adı, logo, renkler, varsayılan dikkat metni, zil takvimi (Faz 3). Örnek: `packages/theme/themes/sahin-sevin.json`. Kod tema içeriğini **asla** sabit yazmaz.
 
-Tema derleme anında seçilir (`VITE_TP_THEME`, Adım 1.15). Okul logosu (`SchoolMark`) ve geliştirici imzası (`Credit`, "Geliştiren: Taylan Soylu") yalnız şu yerlerde görünür: tahtada QR kartı; telefonda başlık, eşleştirme ekranları ve Araçlar sekmesinin altı. Tutamaçta, ders sahnelerinde ve içeriğin üstünde **görünmez** (§1.1). İmza, kullanıcının kendi hareketli GIF'idir ve olduğu gibi oynar; §2'deki "yanıp sönen öğe yok" kuralının tek istisnasıdır (kullanıcı kararı, 2026-10-29).
+Tema derleme anında seçilir (`VITE_TP_THEME`, Adım 1.15). Okul logosu (`SchoolMark`) ve geliştirici imzası (`Credit`, "Geliştiren: Taylan Soylu") yalnız şu yerlerde görünür: tahtada QR kartı; telefonda başlık, eşleştirme ekranları ve Sistem sekmesinin altı. Tutamaçta, ders sahnelerinde ve içeriğin üstünde **görünmez** (§1.1). İmza, kullanıcının kendi hareketli GIF'idir ve olduğu gibi oynar; §2'deki "yanıp sönen öğe yok" kuralının tek istisnasıdır (kullanıcı kararı, 2026-10-29).

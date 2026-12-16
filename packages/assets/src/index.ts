@@ -3,11 +3,12 @@
 // assets test and `pnpm --filter @tahtapilot/assets gallery`.
 
 export const ICON_NAMES = [
-  'arti-dakika', 'ayarlar', 'baglanti', 'bilgi', 'bulut', 'canta', 'cevrimdisi', 'devam',
-  'dikkat', 'dondur', 'duraklat', 'geri-al', 'gonder', 'gorsel', 'kamera', 'kapat', 'karart',
-  'kilit', 'kisi-yok', 'kupa', 'lazer', 'onay', 'onceki', 'pdf', 'qr',
-  'sayac', 'secici', 'ses', 'sifirla', 'sinif-listesi', 'sonraki', 'tahta', 'takimlar', 'telefon',
-  'tutamac', 'uyari', 'uzaklastir', 'video', 'yakinlastir', 'yukleniyor', 'zil',
+  'arti-dakika', 'ayarlar', 'baglanti', 'bilgi', 'bulut', 'canta', 'cevrimdisi', 'devam', 'dikkat',
+  'dondur', 'duraklat', 'geri-al', 'geri-sar', 'gonder', 'gorsel', 'guc', 'ileri-sar', 'ilk',
+  'kamera', 'kapat', 'karart', 'kilit', 'kisi-yok', 'kupa', 'lazer', 'masaustu', 'onay', 'onceki',
+  'pdf', 'pencere', 'qr', 'sayac', 'secici', 'ses', 'sessiz', 'sifirla', 'sigdir', 'sinif-listesi',
+  'son', 'sonraki', 'tahta', 'takimlar', 'tam-ekran', 'telefon', 'tutamac', 'uyari', 'uzaklastir',
+  'video', 'yakinlastir', 'yukleniyor', 'zil',
 ] as const
 
 export const ILLUSTRATION_NAMES = [

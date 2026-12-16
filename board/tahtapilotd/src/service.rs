@@ -38,6 +38,9 @@ pub const DO_TIMEOUT: Duration = Duration::from_secs(15);
 const SEEN_INTENTS: usize = 256;
 /// The server's frame limit.
 const MAX_FRAME_BYTES: usize = 200 * 1024;
+/// The agent sends live frames this long (ADR 0020 §7); the flag then ends
+/// here too, a second later, so the phone never shows a live view that stopped.
+const LIVE_FOR: Duration = Duration::from_secs(61);
 const DOWNLOAD_ATTEMPTS: u32 = 6;
 /// Board-side server calls (pairing rejection, lease end) try this often.
 const CALL_ATTEMPTS: u32 = 3;
@@ -132,6 +135,7 @@ pub struct Service {
     frame_next: Option<Vec<u8>>,
     /// The phone asked for live frames (`screen.view`).
     live: bool,
+    live_until: Option<Instant>,
     autos: u64,
     watchers: Watchers,
     calls: Arc<[AtomicBool; 4]>,
@@ -169,6 +173,7 @@ impl Service {
             frame_busy: false,
             frame_next: None,
             live: false,
+            live_until: None,
             autos: 0,
             watchers,
             calls: Arc::default(),
@@ -427,6 +432,9 @@ impl Service {
 
     async fn expire(&mut self) {
         let now = Instant::now();
+        if self.live_until.is_some_and(|until| until <= now) {
+            self.set_live(false);
+        }
         let late: Vec<String> = self
             .pending
             .iter()
@@ -478,6 +486,7 @@ impl Service {
         self.owner.agent_gone();
         self.frame_next = None;
         self.live = false;
+        self.live_until = None;
         let pending: Vec<Pending> = self.pending.drain().map(|(_, p)| p).collect();
         for p in pending {
             self.fail(p.reply, ErrorCode::ShellOffline).await;
@@ -703,6 +712,7 @@ impl Service {
 
     fn set_live(&mut self, live: bool) {
         self.live = live;
+        self.live_until = live.then(|| Instant::now() + LIVE_FOR);
         if let Some(mut screen) = self.owner.state().screen.clone() {
             screen.live = live;
             if let Err(e) = self.owner.set_screen(Some(screen)) {

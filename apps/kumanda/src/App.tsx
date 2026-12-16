@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState, type CSSProperties } from 'react'
-import type { BoardState, IntentType, TimerState } from '@tahtapilot/protocol'
+import { useEffect, useRef, useState } from 'react'
+import type { BoardStateV2, PhoneIntentV2 } from '@tahtapilot/protocol'
 import { Icon, Illustration } from '@tahtapilot/assets/react'
-import { Credit, MarkerLine, Paper, ScenePresenter, SchoolMark, formatClock, remainingMs, useNow } from '@tahtapilot/scenes'
+import { Credit, Paper, SchoolMark, useNow } from '@tahtapilot/scenes'
 import type { IconName } from '@tahtapilot/assets'
 import { strings, type ThemePack } from '@tahtapilot/theme'
 import type { BoardLink, LinkStatus } from './link/BoardLink.ts'
@@ -12,18 +12,33 @@ import { BagPanel, SendPanel } from './send/Send.tsx'
 import { RecentStrip } from './send/RecentStrip.tsx'
 import { InstallHint, type InstallPrompt } from './send/InstallHint.tsx'
 import { takeShared, type Shared } from './send/shareInbox.ts'
+import { RemotePad } from './remote/RemotePad.tsx'
+import { secondsUntil } from './remote/remote.ts'
+import { ScreenView } from './remote/ScreenView.tsx'
+import { PowerCountdown, SystemTab } from './remote/SystemTab.tsx'
+import { WindowsTab } from './remote/WindowsTab.tsx'
+import type { Send } from './remote/ui.tsx'
 
-type Tab = 'live' | 'tools' | 'bag'
-type StandbyReason = 'replaced' | 'ended' | null
-type Send = (action: string, type: IntentType, args?: Record<string, unknown>) => Promise<void>
+type Tab = 'board' | 'windows' | 'system' | 'bag'
+type StandbyReason = 'replaced' | 'ended' | 'released' | null
+
+/** The message for a refused intent: `invalid_state` means something different per intent. */
+export function refusal(code: string, type: PhoneIntentV2): string {
+  if (code === 'invalid_state') {
+    if (type === 'app.launch') return strings.windows.notInstalled
+    if (type === 'program.act') return strings.remote.unsupported
+    if (type === 'power.off' || type === 'power.reboot') return strings.system.powerBusy
+  }
+  return ackMessage(code)
+}
 
 export function App({ link, theme, shareLaunch = false, shareAt }: { link: BoardLink; theme: ThemePack; shareLaunch?: boolean; shareAt?: number }) {
-  const [state, setState] = useState<BoardState | null>(null)
+  const [state, setState] = useState<BoardStateV2 | null>(null)
   const [status, setStatus] = useState<LinkStatus>('connecting')
   const [boardName, setBoardName] = useState<string>(strings.app.name)
   const [standbyReason, setStandbyReason] = useState<StandbyReason>(null)
   const [offlineVisible, setOfflineVisible] = useState(false)
-  const [tab, setTab] = useState<Tab>('live')
+  const [tab, setTab] = useState<Tab>('board')
   const [bag, setBag] = useState<BagItem[]>([])
   const [recentBoard, setRecentBoard] = useState<string | null>(null)
   const loadedBoard = useRef<string | null>(null)
@@ -43,7 +58,7 @@ export function App({ link, theme, shareLaunch = false, shareAt }: { link: Board
 
   useEffect(() => link.subscribe(setState, (next) => {
     setStatus(next)
-    setBoardName(next === 'board-online' || next === 'board-waiting'
+    setBoardName(next === 'board-online' || next === 'board-waiting' || next === 'demo'
       ? link.boardName?.() || strings.app.name
       : strings.app.name)
     const name = next === 'demo' ? strings.phase.demoMode :
@@ -103,7 +118,7 @@ export function App({ link, theme, shareLaunch = false, shareAt }: { link: Board
     void takeShared(shareAt).then((entry) => {
       if (!mounted.current) return
       if (!entry) { missing(); return }
-      setTab('live')
+      setTab('board')
       setShared(entry)
     }).catch(missing)
   }, [shareLaunch])
@@ -119,8 +134,8 @@ export function App({ link, theme, shareLaunch = false, shareAt }: { link: Board
     return () => window.removeEventListener('beforeinstallprompt', onPrompt)
   }, [])
 
-  const reportError = (code: string) => {
-    setError(ackMessage(code))
+  const reportError = (message: string) => {
+    setError(message)
     if (errorTimer.current !== null) clearTimeout(errorTimer.current)
     errorTimer.current = setTimeout(() => {
       errorTimer.current = null
@@ -138,8 +153,12 @@ export function App({ link, theme, shareLaunch = false, shareAt }: { link: Board
       const ack = await link.send(type, args)
       if (!mounted.current) return
       if (!ack.ok) {
-        reportError(ack.code || '')
+        reportError(refusal(ack.code || '', type))
         return
+      }
+      if (type === 'lease.end') {
+        setStandbyReason('released')
+        setTab('board')
       }
       const previous = confirmTimers.current.get(action)
       if (previous !== undefined) clearTimeout(previous)
@@ -154,7 +173,7 @@ export function App({ link, theme, shareLaunch = false, shareAt }: { link: Board
       }, 900)
       confirmTimers.current.set(action, timeout)
     } catch (e) {
-      if (mounted.current) reportError(e instanceof Error && e.message === strings.connection.noAck ? 'noAck' : '')
+      if (mounted.current) reportError(ackMessage(e instanceof Error && e.message === strings.connection.noAck ? 'noAck' : ''))
     }
   }
 
@@ -171,6 +190,10 @@ export function App({ link, theme, shareLaunch = false, shareAt }: { link: Board
     setBag((current) => current.filter((entry) => entry.materialId !== item.materialId))
   }
 
+  // A countdown from a board that has since switched off stays in the saved state: never show it stale.
+  const reachable = status === 'board-online' || status === 'demo'
+  const pending = reachable && state?.power.pending && secondsUntil(state.power.pending.at, now) > 0
+    ? state.power.pending : null
   return (
     <Paper>
     <main className="k-shell">
@@ -180,20 +203,26 @@ export function App({ link, theme, shareLaunch = false, shareAt }: { link: Board
       </header>
 
       <section className="k-body">
-        {tab === 'live' && (
-          <LiveTab state={state} theme={theme} now={now} status={status}
+        {pending && tab !== 'system' && <PowerCountdown pending={pending} now={now} send={send} compact />}
+        {tab === 'board' && (
+          <BoardTab state={state} now={now} status={status}
             offlineVisible={offlineVisible} standbyReason={standbyReason} confirmed={confirmed} send={send}
             link={link} activeMaterialId={activeMaterialId} onActive={setActiveMaterialId}
             bag={bag} onReopen={onReopen} onExpired={onExpired} latestBatch={latestBatch} onLatestBatch={setLatestBatch}
             shared={shared} onSharedHandled={() => setShared(null)}
             onSent={(item) => setBag((current) => addToBag(current, { ...item, sentAt: Date.now() }))} />
         )}
-        {tab === 'tools' && <ToolsTab state={state} theme={theme} now={now} confirmed={confirmed} send={send}
-          installPrompt={installPrompt} onInstallUsed={() => setInstallPrompt(null)} />}
+        {tab === 'windows' && <WindowsTab state={state} send={send} confirmed={confirmed} />}
+        {tab === 'system' && (
+          <SystemTab state={state} pending={pending} send={send} confirmed={confirmed} now={now}>
+            <InstallHint promptEvent={installPrompt} onUsed={() => setInstallPrompt(null)} />
+            <div className="k-tools-credit"><Credit width={140} /></div>
+          </SystemTab>
+        )}
         {tab === 'bag' && (
           <BagPanel items={bag} link={link} onExpired={onExpired} onReopen={(item, materialId) => {
             onReopen(item, materialId)
-            setTab('live')
+            setTab('board')
           }} />
         )}
         {error && <p className="k-error" role="alert"><Icon name="uyari" size={24} />{error}</p>}
@@ -201,7 +230,7 @@ export function App({ link, theme, shareLaunch = false, shareAt }: { link: Board
       </section>
 
       <nav className="k-tabs" role="tablist">
-        {(['live', 'tools', 'bag'] as const).map((t) => (
+        {(['board', 'windows', 'system', 'bag'] as const).map((t) => (
           <button key={t} className={t === tab ? 'is-active' : ''}
             role="tab" aria-selected={t === tab} aria-label={strings.tabs[t]}
             onClick={() => setTab(t)}>
@@ -215,13 +244,7 @@ export function App({ link, theme, shareLaunch = false, shareAt }: { link: Board
   )
 }
 
-const TAB_ICONS: Record<Tab, IconName> = { live: 'tahta', tools: 'sayac', bag: 'canta' }
-
-/** 1.11v: an action icon that turns into the teacher's red tick for 900 ms after a confirmed ack. */
-function ActionIcon({ name, done, size = 24 }: { name: IconName; done: boolean; size?: number }) {
-  if (!done) return <Icon name={name} size={size} />
-  return <MarkerLine className="k-tick" d="M5 13 L10 18 L20 5" color="#C8302A" width={3.5} viewBox="0 0 24 24" w={size} h={size} />
-}
+const TAB_ICONS: Record<Tab, IconName> = { board: 'tahta', windows: 'pencere', system: 'ayarlar', bag: 'canta' }
 
 function ConnectionChip({ status, boardName }: { status: LinkStatus; boardName: string }) {
   if (status === 'demo') return <span className="tp-chip k-chip k-chip--demo">{strings.phase.demoMode}</span>
@@ -231,7 +254,7 @@ function ConnectionChip({ status, boardName }: { status: LinkStatus; boardName: 
     : status === 'standby' ? strings.connection.standby
     : strings.connection.offline
   return (
-    <span className={'tp-chip k-chip k-chip--' + status}>
+    <span className={`tp-chip k-chip k-chip--${status}`}>
       {status === 'connecting'
         ? <Icon name="yukleniyor" size={14} className="tp-spin" />
         : <span className="k-chip__dot" aria-hidden="true" />}
@@ -243,27 +266,10 @@ function ConnectionChip({ status, boardName }: { status: LinkStatus; boardName: 
   )
 }
 
-function TimerRing({ timer, now }: { timer: TimerState; now: number }) {
-  const remaining = remainingMs(timer, now)
-  const progress = Math.max(0, Math.min(1, remaining / timer.durationMs))
-  const clock = formatClock(remaining)
-  return (
-    <div className="k-timer-ring">
-      <svg className="tp-ring" viewBox="0 0 100 100" aria-hidden="true">
-        <circle className="tp-ring__track" cx="50" cy="50" r="45" pathLength="1" />
-        <circle className="tp-ring__value" cx="50" cy="50" r="45" pathLength="1"
-          style={{ '--progress': progress } as CSSProperties} />
-      </svg>
-      <span className="k-timer-remaining" role="timer">{clock}</span>
-    </div>
-  )
-}
-
-function LiveTab({ state, theme, now, status, offlineVisible, standbyReason, confirmed, send,
+function BoardTab({ state, now, status, offlineVisible, standbyReason, confirmed, send,
   link, activeMaterialId, onActive, onSent, shared, onSharedHandled, bag, onReopen, onExpired,
   latestBatch, onLatestBatch }: {
-  state: BoardState | null
-  theme: ThemePack
+  state: BoardStateV2 | null
   now: number
   status: LinkStatus
   offlineVisible: boolean
@@ -283,7 +289,6 @@ function LiveTab({ state, theme, now, status, offlineVisible, standbyReason, con
   onExpired: (item: BagItem) => void
 }) {
   const [sheetVisible, setSheetVisible] = useState(false)
-  const timer = state?.overlays.timer
   const offline = status === 'offline' && offlineVisible
   const waiting = status === 'board-waiting'
   return (
@@ -301,157 +306,28 @@ function LiveTab({ state, theme, now, status, offlineVisible, standbyReason, con
         </div>
       ) : (
         <>
-          <div className="k-preview-row">
-            <div className={state?.overlays.screen ? `k-preview k-preview--${state.overlays.screen.mode}` : 'k-preview'}>
-              {state && <ScenePresenter state={state} theme={theme} now={now} mode="preview" />}
-              {state?.overlays.screen && (
-                <p className="k-screen-note" role="status">
-                  <Icon name={state.overlays.screen.mode === 'blank' ? 'karart' : 'dondur'} size={18} />
-                  {state.overlays.screen.mode === 'blank' ? strings.screen.blankOn : strings.screen.freezeOn}
-                </p>
-              )}
-            </div>
-            {timer?.status === 'done' && (
-              <div className="k-timer-finished">
-                <Illustration name="sure-doldu" style={{ width: 96 }} />
-                <span>{strings.timer.done}</span>
-              </div>
-            )}
-          </div>
-          {timer && timer.status !== 'done' && <TimerRing timer={timer} now={now} />}
+          <ScreenView link={link} state={state} send={send} now={now}
+            canAsk={status === 'board-online' || status === 'demo'} />
           {status === 'standby' && standbyReason && (
             <p className="k-standby">
-              {standbyReason === 'ended' ? strings.connection.endedByBoard : strings.connection.replaced}
+              {standbyReason === 'released' ? strings.system.released
+                : standbyReason === 'ended' ? strings.connection.endedByBoard : strings.connection.replaced}
             </p>
           )}
+          <RemotePad state={state} send={send} confirmed={confirmed} />
         </>
       )}
       {!sheetVisible && (
         <RecentStrip items={bag} link={link}
-          currentMaterialId={state?.scene.kind === 'content' ? state.scene.materialId : null}
+          currentMaterialId={state?.open?.materialId ?? null}
           onReopen={onReopen} onExpired={onExpired} />
       )}
       <div className="k-controls">
-        {state?.scene.kind === 'attention' && (
-          <button className="k-btn tp-btn tp-press" onClick={() => void send('lesson', 'attention.hide')}>
-            <ActionIcon name="dikkat" done={confirmed.has('lesson')} />
-            {strings.tools.backToLesson}
-          </button>
-        )}
-        {timer?.status === 'running' && (
-          <button className="k-btn tp-btn tp-btn--quiet tp-press" onClick={() => void send('pause', 'timer.pause')}>
-            <ActionIcon name="duraklat" done={confirmed.has('pause')} />
-            {strings.tools.timerPause}
-          </button>
-        )}
-        {timer?.status === 'paused' && (
-          <button className="k-btn tp-btn tp-btn--quiet tp-press" onClick={() => void send('resume', 'timer.resume')}>
-            <ActionIcon name="devam" done={confirmed.has('resume')} />
-            {strings.tools.timerResume}
-          </button>
-        )}
-        {timer && timer.status !== 'done' && (
-          <button className="k-btn tp-btn tp-btn--quiet tp-press" onClick={() => void send('add-minute', 'timer.adjust', { deltaMs: 60_000 })}>
-            <ActionIcon name="arti-dakika" done={confirmed.has('add-minute')} />
-            {strings.tools.timerAddMinute}
-          </button>
-        )}
-        {timer && (
-          <button className="k-btn tp-btn tp-btn--quiet tp-press" onClick={() => void send('clear', 'timer.clear')}>
-            <ActionIcon name="kapat" done={confirmed.has('clear')} />
-            {strings.tools.timerClear}
-          </button>
-        )}
         <SendPanel link={link} state={state} status={status} send={send} onSent={onSent}
           activeMaterialId={activeMaterialId} onActive={onActive}
           latestBatch={latestBatch} onLatestBatch={onLatestBatch}
           shared={shared} onSharedHandled={onSharedHandled} onSheetVisible={setSheetVisible} />
       </div>
-    </div>
-  )
-}
-
-export function ToolsTab({ state, theme, now, confirmed, send, installPrompt, onInstallUsed }: {
-  state: BoardState | null
-  theme: ThemePack
-  now: number
-  confirmed: ReadonlySet<string>
-  send: Send
-  installPrompt: InstallPrompt | null
-  onInstallUsed: () => void
-}) {
-  const on = state?.scene.kind === 'attention'
-  const timer = state?.overlays.timer
-  const screen = state?.overlays.screen ?? null
-  return (
-    <div className="k-tools">
-      <button role="switch" aria-checked={on} className="k-switch tp-press"
-        onClick={() => void (on ? send('lesson', 'attention.hide') : send('attention', 'attention.show'))}>
-        <Icon name="dikkat" size={28} />
-        <span>
-          <strong>{strings.tools.attention}</strong>
-          <span>{on ? strings.tools.attentionOn(theme.attentionMessage) : strings.tools.attentionHint}</span>
-        </span>
-        <span className="k-switch__track" aria-hidden="true">
-          <span className="k-switch__knob" />
-        </span>
-      </button>
-      <div className="k-screen-row">
-        <button className="k-screen-btn tp-press" aria-pressed={screen?.mode === 'blank'}
-          onClick={() => void (screen?.mode === 'blank' ? send('screen-show', 'screen.show') : send('screen-blank', 'screen.blank'))}>
-          <Icon name="karart" size={26} />
-          <span>{screen?.mode === 'blank' ? strings.screen.show : strings.screen.blank}</span>
-        </button>
-        <button className="k-screen-btn tp-press" aria-pressed={screen?.mode === 'freeze'}
-          onClick={() => void (screen?.mode === 'freeze' ? send('screen-show', 'screen.show') : send('screen-freeze', 'screen.freeze'))}>
-          <Icon name="dondur" size={26} />
-          <span>{screen?.mode === 'freeze' ? strings.screen.show : strings.screen.freeze}</span>
-        </button>
-      </div>
-      <h2>{strings.tools.timer}</h2>
-      <div className="k-minute-row">
-        {[1, 3, 5, 10].map((m) => (
-          <button key={m} className="k-minute tp-press" aria-label={strings.tools.timerQuick(m)}
-            onClick={() => void send('timer-' + m, 'timer.start', { durationMs: m * 60_000 })}>
-            {strings.tools.minutes(m)}
-          </button>
-        ))}
-      </div>
-      {timer && (
-        <>
-          <p>{strings.tools.timerRunning(formatClock(remainingMs(timer, now)))}</p>
-          <div className="k-controls">
-            {timer.status === 'running' && (
-              <button className="k-btn tp-btn tp-btn--quiet tp-press"
-                onClick={() => void send('pause', 'timer.pause')}>
-                <ActionIcon name="duraklat" done={confirmed.has('pause')} />
-                {strings.tools.timerPause}
-              </button>
-            )}
-            {timer.status === 'paused' && (
-              <button className="k-btn tp-btn tp-btn--quiet tp-press"
-                onClick={() => void send('resume', 'timer.resume')}>
-                <ActionIcon name="devam" done={confirmed.has('resume')} />
-                {strings.tools.timerResume}
-              </button>
-            )}
-            {timer.status !== 'done' && (
-              <button className="k-btn tp-btn tp-btn--quiet tp-press"
-                onClick={() => void send('add-minute', 'timer.adjust', { deltaMs: 60_000 })}>
-                <ActionIcon name="arti-dakika" done={confirmed.has('add-minute')} />
-                {strings.tools.timerAddMinute}
-              </button>
-            )}
-            <button className="k-btn tp-btn tp-btn--quiet tp-press"
-              onClick={() => void send('clear', 'timer.clear')}>
-              <ActionIcon name="kapat" done={confirmed.has('clear')} />
-              {strings.tools.timerClear}
-            </button>
-          </div>
-        </>
-      )}
-      <InstallHint promptEvent={installPrompt} onUsed={onInstallUsed} />
-      <div className="k-tools-credit"><Credit width={140} /></div>
     </div>
   )
 }

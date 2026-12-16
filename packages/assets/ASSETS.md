@@ -31,6 +31,13 @@ Görmek için: `packages/assets/gallery.html`. Kurallar: `docs/VISUAL.md`.
 | `pdf` / `gorsel` / `baglanti` | İçerik türü | Çanta listesi, içerik sahnesi | 2 |
 | `sonraki` / `onceki` | Sayfa | Kumanda Canlı (içerik açıkken) | 2 |
 | `yakinlastir` / `uzaklastir` | Zoom | Kumanda Canlı (içerik açıkken) | 2 |
+| `ilk` / `son` | İlk / son sayfa | Kumanda uzaktan kumandası (Faz 5.6) | 5 |
+| `sigdir` / `tam-ekran` | Sığdır / tam ekran | Kumanda uzaktan kumandası | 5 |
+| `geri-sar` / `ileri-sar` | 10 sn geri / ileri | Kumanda uzaktan kumandası (medya) | 5 |
+| `pencere` | Tahtadaki pencereler | Kumanda Pencereler sekmesi | 5 |
+| `masaustu` | Masaüstünü göster | Kumanda Pencereler sekmesi | 5 |
+| `sessiz` | Ses kapalı | Kumanda Sistem sekmesi | 5 |
+| `guc` | Kapat / yeniden başlat | Kumanda Sistem sekmesi | 5 |
 | `secici` | Öğrenci seç | Araçlar, yay menüsü | 3 |
 | `sinif-listesi` | Sınıf listesi | Seçici ayarları | 3 |
 | `kisi-yok` | Bugün yok | Seçici | 3 |

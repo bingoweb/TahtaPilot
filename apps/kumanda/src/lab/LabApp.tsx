@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
-import { INTENT_TYPES } from '@tahtapilot/protocol'
+import { PHONE_INTENTS_V2 } from '@tahtapilot/protocol'
 import { strings } from '@tahtapilot/theme'
 import { LabApi, LabApiError, selftestNames, storedLabToken } from './labApi.ts'
 import type { LabBoard, LabDevice, LabImage, LabResult } from './labApi.ts'
@@ -11,8 +11,8 @@ const targets = [
   'confirm.yes', 'confirm.no', 'handle.screen-show',
 ] as const
 
-const controllerIntents = INTENT_TYPES.filter((type) =>
-  type !== 'approval.decide' && type !== 'lease.end' && type !== 'content.pages' && !type.startsWith('system.'))
+// State model 2 boards (ADR 0020); the lease is the phone's, not the lab's.
+const controllerIntents = PHONE_INTENTS_V2.filter((type) => type !== 'lease.end')
 
 function errorCode(error: unknown): string {
   return error instanceof LabApiError ? error.code : 'network'
@@ -42,7 +42,7 @@ export function LabApp() {
   const [feedback, setFeedback] = useState('')
   const [output, setOutput] = useState('')
   const [target, setTarget] = useState<string>(targets[0])
-  const [intent, setIntent] = useState<string>(controllerIntents[0] ?? 'scene.idle')
+  const [intent, setIntent] = useState<string>(controllerIntents[0] ?? 'screen.view')
   const [argsText, setArgsText] = useState('{}')
   const [file, setFile] = useState<File | null>(null)
   const screenUrl = useRef<string | null>(null)

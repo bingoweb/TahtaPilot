@@ -1,13 +1,18 @@
-import { applyPatch } from '@tahtapilot/core'
-import { LIMITS, MATERIAL_ID_PATTERN, MEDIA, PAIRING_ID_PATTERN, ZOOM_LEVELS, newIntentId, parseEnvelope, type AckEnvelope, type BoardState, type IntentEnvelope, type IntentType } from '@tahtapilot/protocol'
+import { MATERIAL_ID_PATTERN, checkStateV2, newIntentId, parseEnvelope, type AckEnvelope, type BoardStateV2, type IntentEnvelope, type PhoneIntentV2 } from '@tahtapilot/protocol'
 import { strings } from '@tahtapilot/theme'
 import { deviceKey, publicKeyBase64, signChallenge } from './deviceKey.ts'
-import type { BoardLink, LinkStatus, UploadMeta, UploadOffer } from './BoardLink.ts'
+import { parseFrame } from './frames.ts'
+import { checkedSnapshot, patchedState } from './statePatch.ts'
+import type { BoardLink, LinkStatus, ScreenFrame, UploadMeta, UploadOffer } from './BoardLink.ts'
 
 type Subscription = {
-  state: (state: BoardState) => void
+  state: (state: BoardStateV2) => void
   status: (status: LinkStatus) => void
 }
+
+/** Model-2 snapshots are kept under a new key; the model-1 one is dropped. */
+const STATE_KEY = 'tp.lastState2'
+const OLD_STATE_KEY = 'tp.lastState'
 
 type PendingIntent = {
   env: IntentEnvelope
@@ -27,96 +32,26 @@ type PendingUpload = {
 type Obj = Record<string, unknown>
 const isObj = (value: unknown): value is Obj =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
-const isInt = (value: unknown, min: number, max = Number.MAX_SAFE_INTEGER): value is number =>
-  Number.isSafeInteger(value) && (value as number) >= min && (value as number) <= max
-const onlyKeys = (value: Obj, keys: string[]) => Object.keys(value).every((key) => keys.includes(key))
 
-// Keep the same strict snapshot validation as the stage IPC receiver.
-function parseBoardState(raw: unknown): BoardState | null {
-  if (!isObj(raw) || !onlyKeys(raw, ['rev', 'scene', 'overlays', 'controller', 'approval', 'incoming']) ||
-    !('incoming' in raw) || !isInt(raw.rev, 0)) return null
-  if (!validScene(raw.scene)) return null
-  const overlays = raw.overlays
-  if (!isObj(overlays) || !onlyKeys(overlays, ['timer', 'screen'])) return null
-  const screen = overlays.screen
-  if (screen !== undefined && screen !== null) {
-    if (!isObj(screen)) return null
-    if (screen.mode === 'blank') {
-      if (!onlyKeys(screen, ['mode'])) return null
-    } else if (screen.mode === 'freeze') {
-      if (!onlyKeys(screen, ['mode', 'scene']) || !validScene(screen.scene)) return null
-    } else return null
-  }
-  const timer = overlays.timer
-  if (timer !== null) {
-    if (!isObj(timer) || !isInt(timer.durationMs, LIMITS.timerMinMs, LIMITS.timerMaxMs)) return null
-    if (timer.status === 'running') {
-      if (!onlyKeys(timer, ['status', 'durationMs', 'endsAt']) || !isInt(timer.endsAt, 0)) return null
-    } else if (timer.status === 'paused') {
-      if (!onlyKeys(timer, ['status', 'durationMs', 'remainingMs']) || !isInt(timer.remainingMs, 0)) return null
-    } else if (timer.status === 'done') {
-      if (!onlyKeys(timer, ['status', 'durationMs'])) return null
-    } else return null
-  }
-  const controller = raw.controller
-  if (controller !== null) {
-    if (!isObj(controller) || !onlyKeys(controller, ['name', 'since']) ||
-      typeof controller.name !== 'string' || controller.name.length < 1 ||
-      controller.name.length > LIMITS.controllerNameMax ||
-      typeof controller.since !== 'string' || Number.isNaN(Date.parse(controller.since))) return null
-  }
-  const approval = raw.approval
-  if (approval !== null) {
-    if (!isObj(approval) || !onlyKeys(approval, ['pairingId', 'deviceName']) ||
-      typeof approval.pairingId !== 'string' || !PAIRING_ID_PATTERN.test(approval.pairingId) ||
-      typeof approval.deviceName !== 'string' || approval.deviceName.length < 1 ||
-      approval.deviceName.length > LIMITS.deviceNameMax) return null
-  }
-  const incoming = raw.incoming
-  if (incoming !== null) {
-    if (!isObj(incoming) || typeof incoming.materialId !== 'string' ||
-      !MATERIAL_ID_PATTERN.test(incoming.materialId)) return null
-    if (incoming.status === 'failed') {
-      if (!onlyKeys(incoming, ['materialId', 'status', 'reason']) ||
-        !['download', 'checksum', 'convert', 'unsupported'].includes(incoming.reason as string)) return null
-    } else if (incoming.status === 'downloading' || incoming.status === 'converting') {
-      if (!onlyKeys(incoming, ['materialId', 'status'])) return null
-    } else return null
-  }
-  return raw as BoardState
-}
-
-function validScene(scene: unknown): boolean {
-  if (!isObj(scene)) return false
-  if (scene.kind === 'idle') {
-    if (!onlyKeys(scene, ['kind'])) return false
-  } else if (scene.kind === 'attention') {
-    if (!onlyKeys(scene, ['kind', 'message']) || typeof scene.message !== 'string' ||
-      scene.message.length < 1 || scene.message.length > LIMITS.attentionMessageMax) return false
-  } else if (scene.kind === 'content') {
-    if (!onlyKeys(scene, ['kind', 'materialId', 'media', 'page', 'pageCount', 'zoom', 'playing']) ||
-      typeof scene.materialId !== 'string' || !MATERIAL_ID_PATTERN.test(scene.materialId) ||
-      !MEDIA.some((media) => media === scene.media) || !isInt(scene.page, 1) ||
-      !isInt(scene.pageCount, 0, LIMITS.pageCountMax) || !ZOOM_LEVELS.some((level) => level === scene.zoom) ||
-      typeof scene.playing !== 'boolean') return false
-  } else return false
-  return true
-}
-
-function lastState(): BoardState | null {
+function forget(key: string): void {
   try {
-    const raw = localStorage.getItem('tp.lastState')
-    if (raw === null) return null
-    const state = parseBoardState(JSON.parse(raw))
-    if (state) return state
-  } catch {
-    // Invalid storage is never used as a board snapshot.
-  }
-  try {
-    localStorage.removeItem('tp.lastState')
+    localStorage.removeItem(key)
   } catch {
     // Storage can be blocked by the browser.
   }
+}
+
+function lastState(): BoardStateV2 | null {
+  forget(OLD_STATE_KEY)
+  try {
+    const raw = localStorage.getItem(STATE_KEY)
+    if (raw === null) return null
+    const result = checkStateV2(JSON.parse(raw))
+    if (result.ok) return result.value
+  } catch {
+    // Invalid storage is never used as a board snapshot.
+  }
+  forget(STATE_KEY)
   return null
 }
 
@@ -125,7 +60,13 @@ export class CloudLink implements BoardLink {
   private readonly subscriptions = new Set<Subscription>()
   private readonly pending = new Map<string, PendingIntent>()
   private pendingUpload: PendingUpload | null = null
-  private state: BoardState | null = lastState()
+  private state: BoardStateV2 | null = lastState()
+  private readonly frameSubscriptions = new Set<(frame: ScreenFrame) => void>()
+  private frame: ScreenFrame | null = null
+  /** Highest frame sequence on this connection; a restarted board may count from 1 again. */
+  private frameSeq = 0
+  /** The frame before the newest: still on screen until the new one has loaded. */
+  private shownFrame: ScreenFrame | null = null
   private status: LinkStatus = 'connecting'
   private online = false
   private ready = false
@@ -150,12 +91,18 @@ export class CloudLink implements BoardLink {
     this.connect()
   }
 
-  subscribe(onState: (state: BoardState) => void, onStatus: (status: LinkStatus) => void): () => void {
+  subscribe(onState: (state: BoardStateV2) => void, onStatus: (status: LinkStatus) => void): () => void {
     const subscription = { state: onState, status: onStatus }
     this.subscriptions.add(subscription)
     onStatus(this.status)
     if (this.state) onState(this.state)
     return () => { this.subscriptions.delete(subscription) }
+  }
+
+  subscribeFrames(onFrame: (frame: ScreenFrame) => void): () => void {
+    this.frameSubscriptions.add(onFrame)
+    if (this.frame) onFrame(this.frame)
+    return () => { this.frameSubscriptions.delete(onFrame) }
   }
 
   clockOffsetMs(): number {
@@ -184,7 +131,7 @@ export class CloudLink implements BoardLink {
     this.connect()
   }
 
-  send(type: IntentType, args: Record<string, unknown> = {}): Promise<AckEnvelope> {
+  send(type: PhoneIntentV2, args: Record<string, unknown> = {}): Promise<AckEnvelope> {
     const env: IntentEnvelope = {
       v: 1, kind: 'intent', id: newIntentId(), baseRev: this.state?.rev ?? 0, type, args,
     }
@@ -222,10 +169,10 @@ export class CloudLink implements BoardLink {
     for (const subscription of this.subscriptions) subscription.status(status)
   }
 
-  private changeState(state: BoardState): void {
+  private changeState(state: BoardStateV2): void {
     this.state = state
     try {
-      localStorage.setItem('tp.lastState', JSON.stringify(state))
+      localStorage.setItem(STATE_KEY, JSON.stringify(state))
     } catch {
       // In-memory state remains available even if storage is disabled.
     }
@@ -238,7 +185,8 @@ export class CloudLink implements BoardLink {
   }
 
   private wake(): void {
-    if (this.forgotten) return
+    // An ended lease (board button or "Denetimi bırak") waits for the next send.
+    if (this.forgotten || this.standbyReason === 'ended') return
     const state = this.socket?.readyState
     if (state === WebSocket.OPEN || state === WebSocket.CONNECTING) return
     this.backoffAttempt = 0
@@ -256,15 +204,22 @@ export class CloudLink implements BoardLink {
     this.standbyReason = null
     this.ready = false
     this.online = false
+    this.frameSeq = 0
     this.changeStatus('connecting')
     const socket = new WebSocket(this.url)
+    socket.binaryType = 'arraybuffer'
     this.socket = socket
     socket.onmessage = (event) => this.receive(socket, event.data)
     socket.onclose = (event) => this.closed(socket, event.code)
   }
 
   private receive(socket: WebSocket, data: unknown): void {
-    if (this.socket !== socket || typeof data !== 'string') return
+    if (this.socket !== socket) return
+    if (data instanceof ArrayBuffer) {
+      this.receiveFrame(data)
+      return
+    }
+    if (typeof data !== 'string') return
     let frame: unknown
     try {
       frame = JSON.parse(data)
@@ -328,22 +283,37 @@ export class CloudLink implements BoardLink {
       clearTimeout(pending.timeout)
       this.pending.delete(result.env.id)
       if (!pending.settled) pending.resolve(result.env)
+      // The teacher let the board go: stay away until the phone is used again,
+      // or the server's lease check would close and the reconnect take it back.
+      if (pending.env.type === 'lease.end' && result.env.ok) this.standby(socket, 'ended')
       return
     }
     if (result.env.kind !== 'state') return
     const env = result.env
     if ('snapshot' in env) {
-      const snapshot = parseBoardState(env.snapshot)
-      if (snapshot && snapshot.rev === env.rev) this.changeState(snapshot)
+      const snapshot = checkedSnapshot(env.snapshot, env.rev)
+      if (snapshot) this.changeState(snapshot)
       return
     }
     if (!this.state || env.rev !== this.state.rev + 1) {
       this.sendFrame({ t: 'sync' })
       return
     }
-    const patched = applyPatch(this.state, env.patch, env.rev)
-    if (parseBoardState(patched)) this.changeState(patched)
+    const patched = patchedState(this.state, env.patch, env.rev)
+    if (patched) this.changeState(patched)
     else this.sendFrame({ t: 'sync' })
+  }
+
+  /** Keeps only the newest frame; an older or broken one is dropped. */
+  private receiveFrame(data: ArrayBuffer): void {
+    const parsed = parseFrame(data)
+    if (!parsed || parsed.seq <= this.frameSeq) return
+    this.frameSeq = parsed.seq
+    const url = URL.createObjectURL(new Blob([parsed.jpeg], { type: 'image/jpeg' }))
+    if (this.shownFrame) URL.revokeObjectURL(this.shownFrame.url)
+    this.shownFrame = this.frame
+    this.frame = { seq: parsed.seq, url, at: Date.now() }
+    for (const subscription of this.frameSubscriptions) subscription(this.frame)
   }
 
   private async auth(socket: WebSocket, nonce: string): Promise<void> {

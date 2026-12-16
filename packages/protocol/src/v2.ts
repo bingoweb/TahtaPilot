@@ -59,6 +59,14 @@ export type IntentTypeV2 = keyof IntentArgsV2
 /** Intents only the server sends; the phone never does. */
 export const SYSTEM_ONLY_V2: ReadonlySet<string> = new Set(['system.controller', 'system.incoming', 'system.approval'])
 
+/** Every intent a phone (or the lab) may send to a model-2 board. */
+export const PHONE_INTENTS_V2 = [
+  'file.open', 'link.open', 'program.act', 'window.focus', 'window.minimize', 'window.close',
+  'desktop.show', 'audio.set', 'screen.lock', 'app.launch', 'power.off', 'power.reboot',
+  'power.cancel', 'screen.view', 'lease.end',
+] as const satisfies readonly Exclude<IntentTypeV2, 'system.controller' | 'system.incoming' | 'system.approval'>[]
+export type PhoneIntentV2 = (typeof PHONE_INTENTS_V2)[number]
+
 export type ControllerV2 = { name: string; since: string }
 export type IncomingStateV2 =
   | { materialId: string; status: 'downloading' }

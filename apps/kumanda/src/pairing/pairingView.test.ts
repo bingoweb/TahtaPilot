@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { errorKind, errorView, stampDate } from './pairingView.ts'
+import { codeErrorKind, errorKind, errorView, stampDate } from './pairingView.ts'
 
 describe('pairingView', () => {
   it('maps every error kind', () => {
@@ -26,5 +26,16 @@ describe('pairingView', () => {
   it('stamp date is dd.MM', () => {
     expect(stampDate(new Date(2026, 9, 30))).toBe('30.10')
     expect(stampDate(new Date(2026, 0, 5))).toBe('05.01')
+  })
+})
+
+describe('code answers', () => {
+  it('ends pairing only for answers that cannot be retried', () => {
+    expect(codeErrorKind({ kind: 'tooMany' })).toBe('wrongCode')
+    expect(errorView('wrongCode')).toMatchObject({ banner: 'Kod üç kez yanlış yazıldı', note: 'yanlış kod' })
+    expect(codeErrorKind({ kind: 'rejected' })).toBe('rejected')
+    expect(codeErrorKind({ kind: 'expired' })).toBe('expired')
+    expect(codeErrorKind({ kind: 'gone' })).toBe('gone')
+    expect(codeErrorKind({ kind: 'bad' })).toBe('gone')
   })
 })

@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import type { BoardState, IntentType } from '@tahtapilot/protocol'
-import { ZOOM_LEVELS } from '@tahtapilot/protocol'
+import type { BoardStateV2, PhoneIntentV2 } from '@tahtapilot/protocol'
 import { Icon, Illustration } from '@tahtapilot/assets/react'
 import type { IconName } from '@tahtapilot/assets'
 import { strings } from '@tahtapilot/theme'
@@ -22,7 +21,7 @@ import type { Shared } from './shareInbox.ts'
 
 const PICKER_ACCEPT = '.pdf,.docx,.doc,.odt,.rtf,.txt,.pptx,.ppt,.ppsx,.odp,.xlsx,.xls,.ods,.jpg,.jpeg,.png,.webp,.gif,.heic,.heif,.mp4,.webm,.mov,.mp3,.m4a,.wav,.ogg,application/pdf,image/*,video/mp4,video/webm,video/quicktime,audio/*'
 
-type SendControl = (action: string, type: IntentType, args?: Record<string, unknown>) => Promise<void>
+type SendControl = (action: string, type: PhoneIntentV2, args?: Record<string, unknown>) => Promise<void>
 
 export function sendErrorMessage(error: unknown): string {
   if (error instanceof PrepareError) return strings.send[error.code]
@@ -41,7 +40,7 @@ function sharedFileIcon(name: string): IconName {
 export function SendPanel({ link, state, status, send, onSent, activeMaterialId, onActive,
   latestBatch, onLatestBatch, shared, onSharedHandled, onSheetVisible }: {
   link: BoardLink
-  state: BoardState | null
+  state: BoardStateV2 | null
   status: LinkStatus
   send: SendControl
   onSent: (item: Omit<BagItem, 'sentAt'>) => void
@@ -76,7 +75,7 @@ export function SendPanel({ link, state, status, send, onSent, activeMaterialId,
   const [pasteOpen, setPasteOpen] = useState(false)
   const [copiedUrl, setCopiedUrl] = useState<string | null>(null)
   const [pasteEmpty, setPasteEmpty] = useState(false)
-  const openSceneId = state?.scene.kind === 'content' ? state.scene.materialId : null
+  const openSceneId = state?.open?.materialId ?? null
 
   function startAwake() {
     if (awake.current === null) awake.current = keepAwake()
@@ -293,8 +292,7 @@ export function SendPanel({ link, state, status, send, onSent, activeMaterialId,
         onSent: (sent) => onSent({ ...sent.prepared, materialId: sent.materialId,
           displayName: sent.displayName }),
         openFirst: async (first) => {
-          await send('batch-first', 'content.open',
-            { materialId: first.materialId, media: first.prepared.media })
+          await send('batch-first', 'file.open', { materialId: first.materialId })
         },
       })
       if (result.cancelled) {
@@ -333,8 +331,8 @@ export function SendPanel({ link, state, status, send, onSent, activeMaterialId,
   }
 
   async function moveBatch(delta: number) {
-    if (navigating || working.current || state?.scene.kind !== 'content') return
-    const currentId = state.scene.materialId
+    const currentId = state?.open?.materialId
+    if (navigating || working.current || !currentId) return
     const index = latestBatch.findIndex((item) => item.materialId === currentId)
     const next = latestBatch[index + delta]
     if (index < 0 || !next) return
@@ -367,17 +365,13 @@ export function SendPanel({ link, state, status, send, onSent, activeMaterialId,
       ? strings.send.batchUploading(batchPosition.index, batchPosition.total, progress)
     : incoming?.status === 'failed' ? strings.send.boardFailed
     : incoming?.status === 'downloading' ? strings.send.boardDownloading
-    : incoming?.status === 'converting' ? strings.send.boardConverting
     : phase === 'waiting' && !incoming && status !== 'board-online' ? strings.send.waitingBoard
     : phase === 'uploading' || phase === 'waiting' ? strings.send.uploading(progress) : null
-  const scene = state?.scene
-  const content = scene?.kind === 'content' ? scene : null
-  const batchIndex = content ? latestBatch.findIndex((item) => item.materialId === content.materialId) : -1
-  const zoomIndex = content ? ZOOM_LEVELS.indexOf(content.zoom) : -1
+  const batchIndex = openSceneId ? latestBatch.findIndex((item) => item.materialId === openSceneId) : -1
 
   return (
     <div className="k-send">
-      {content && latestBatch.length >= 2 && batchIndex >= 0 && (
+      {latestBatch.length >= 2 && batchIndex >= 0 && (
         <div className="k-send-content-controls k-send-batch-nav">
           <button className="tp-btn tp-btn--quiet tp-press"
             disabled={batchIndex === 0 || navigating} aria-label={strings.content.prevFile}
@@ -387,49 +381,6 @@ export function SendPanel({ link, state, status, send, onSent, activeMaterialId,
             disabled={batchIndex === latestBatch.length - 1 || navigating}
             aria-label={strings.content.nextFile}
             onClick={() => void moveBatch(1)}><Icon name="sonraki" size={24} /></button>
-        </div>
-      )}
-      {content && (
-        <div className="k-send-content-controls">
-          {content.media === 'pdf' && (
-            <>
-              <button className="tp-btn tp-btn--quiet tp-press" disabled={content.page <= 1}
-                aria-label={strings.content.prevPage}
-                onClick={() => void send('page-prev', 'content.page', { delta: -1 })}>
-                <Icon name="onceki" size={24} />
-              </button>
-              <span>{strings.content.pageOf(content.page, content.pageCount)}</span>
-              <button className="tp-btn tp-btn--quiet tp-press"
-                aria-label={strings.content.nextPage}
-                disabled={content.pageCount === 0 || content.page >= content.pageCount}
-                onClick={() => void send('page-next', 'content.page', { delta: 1 })}>
-                <Icon name="sonraki" size={24} />
-              </button>
-            </>
-          )}
-          {(content.media === 'pdf' || content.media === 'image') && (
-            <>
-              <button className="tp-btn tp-btn--quiet tp-press" disabled={zoomIndex <= 0}
-                aria-label={strings.content.zoomOut}
-                onClick={() => void send('zoom-out', 'content.zoom', { level: ZOOM_LEVELS[zoomIndex - 1] })}>
-                <Icon name="uzaklastir" size={24} />
-              </button>
-              <button className="tp-btn tp-btn--quiet tp-press" disabled={zoomIndex >= ZOOM_LEVELS.length - 1}
-                aria-label={strings.content.zoomIn}
-                onClick={() => void send('zoom-in', 'content.zoom', { level: ZOOM_LEVELS[zoomIndex + 1] })}>
-                <Icon name="yakinlastir" size={24} />
-              </button>
-            </>
-          )}
-          {(content.media === 'video' || content.media === 'audio') && (
-            <button className="tp-btn tp-btn--quiet tp-press" onClick={() => void send('play', content.playing ? 'content.pause' : 'content.play')}>
-              <Icon name={content.playing ? 'duraklat' : 'devam'} size={24} />
-              {content.playing ? strings.tools.timerPause : strings.tools.timerResume}
-            </button>
-          )}
-          <button className="tp-btn tp-btn--quiet tp-press" onClick={() => void send('content-close', 'content.close')}>
-            <Icon name="kapat" size={24} />{strings.edge.close}
-          </button>
         </div>
       )}
       {error && <p className="k-error" role="alert"><Icon name="uyari" size={20} />{error}</p>}
@@ -447,7 +398,6 @@ export function SendPanel({ link, state, status, send, onSent, activeMaterialId,
               <div style={{ width: progress + '%' }} />
             </div>
           )}
-          {incoming?.status === 'failed' && incoming.reason === 'convert' && <span>{strings.send.convertHint}</span>}
         </div>
       )}
       {batchSummary && batchSummary.failedNames.length > 0 && (
@@ -538,7 +488,7 @@ export function SendPanel({ link, state, status, send, onSent, activeMaterialId,
           setCopiedUrl(null)
           if (shared?.kind === 'link') onSharedHandled()
         }}
-        onSend={(url) => send('web-link', 'content.link', { url })} />}
+        onSend={(url) => send('web-link', 'link.open', { url })} />}
     </div>
   )
 }

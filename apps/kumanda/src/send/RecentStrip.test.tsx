@@ -73,9 +73,7 @@ describe('recent sent files', () => {
     const tree = strip({ items: [current], link, currentMaterialId: null, onReopen, onExpired: vi.fn() })
     ;(buttons(tree)[0]?.props.onClick as () => void)()
     await vi.waitFor(() => expect(onReopen).toHaveBeenCalledWith(current, 'X'.repeat(22)))
-    expect(link.send).toHaveBeenCalledWith('content.open', {
-      materialId: current.materialId, media: 'pdf',
-    })
+    expect(link.send).toHaveBeenCalledWith('file.open', { materialId: current.materialId })
     expect(link.requestUpload).toHaveBeenCalledWith({
       ext: 'pdf', size: 1, sha256: 'a'.repeat(64),
     })
@@ -88,7 +86,7 @@ describe('recent sent files', () => {
     const tree = strip({ items: [current], link, currentMaterialId: null, onReopen, onExpired: vi.fn() })
     ;(buttons(tree)[0]?.props.onClick as () => void)()
     await vi.waitFor(() => expect(onReopen).toHaveBeenCalledWith(current, current.materialId))
-    expect(link.send).toHaveBeenCalledWith('content.open', { materialId: current.materialId, media: current.media })
+    expect(link.send).toHaveBeenCalledWith('file.open', { materialId: current.materialId })
     expect(link.requestUpload).not.toHaveBeenCalled()
   })
 

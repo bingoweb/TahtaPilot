@@ -51,9 +51,7 @@ describe('in-memory lesson bag', () => {
     } as unknown as BoardLink
     await expect(reopenFromBag(board, current, vi.fn()))
       .resolves.toEqual({ kind: 'reuploaded', materialId: 'B'.repeat(22) })
-    expect(board.send).toHaveBeenCalledWith('content.open', {
-      materialId: current.materialId, media: 'pdf',
-    })
+    expect(board.send).toHaveBeenCalledWith('file.open', { materialId: current.materialId })
     expect(board.requestUpload).toHaveBeenCalledWith({
       ext: 'pdf', size: 4, sha256: 'a'.repeat(64),
     })

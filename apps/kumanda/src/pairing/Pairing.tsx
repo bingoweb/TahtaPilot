@@ -4,10 +4,10 @@ import { Credit, Highlight, MarkerLine, NameLabel, Paper, SchoolMark, Stamp, Sta
 import { strings, type ThemePack } from '@tahtapilot/theme'
 import { deviceKey } from '../link/deviceKey.ts'
 import { entryRoute } from './entry.ts'
-import { pairingStatus, redeem } from './pairingApi.ts'
-import { errorKind, errorView, stampDate, type ErrorKind } from './pairingView.ts'
+import { confirmCode, pairingStatus, redeem } from './pairingApi.ts'
+import { codeErrorKind, errorKind, errorView, stampDate, type ErrorKind } from './pairingView.ts'
 
-type Step = 'scan' | 'name' | 'waiting' | 'done' | 'error'
+type Step = 'scan' | 'name' | 'waiting' | 'code' | 'done' | 'error'
 const p = strings.pairing
 
 function Title({ text, big = false }: { text: readonly [string, string] | string; big?: boolean }) {
@@ -71,6 +71,8 @@ export function Pairing({ theme, forgotten = false, onStart }: {
   const [busy, setBusy] = useState(false)
   const [pairingId, setPairingId] = useState<string | null>(null)
   const [failure, setFailure] = useState<ErrorKind>('gone')
+  const [code, setCode] = useState('')
+  const [codeError, setCodeError] = useState<string | null>(null)
   const connectButtonRef = useRef<HTMLButtonElement>(null)
   const focusAfterChoice = useRef(false)
 
@@ -112,7 +114,7 @@ export function Pairing({ theme, forgotten = false, onStart }: {
         setStep('done')
       } else {
         setPairingId(result.pairingId)
-        setStep('waiting')
+        setStep(result.code ? 'code' : 'waiting')
       }
     } catch {
       fail('network')
@@ -121,8 +123,31 @@ export function Pairing({ theme, forgotten = false, onStart }: {
     }
   }
 
+  async function sendCode(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (busy || step !== 'code' || pairingId === null || code.length !== 4) return
+    setBusy(true)
+    setCodeError(null)
+    const result = await confirmCode(pairingId, code)
+    setBusy(false)
+    if (result.kind === 'approved') {
+      localStorage.setItem('tp.paired', '1')
+      setStep('done')
+    } else if (result.kind === 'wrong') {
+      setCode('')
+      setCodeError(p.codeWrong(result.left))
+    } else if (result.kind === 'rate') {
+      setCodeError(p.rateLimited)
+    } else if (result.kind === 'network') {
+      setCodeError(strings.connection.offlineHint)
+    } else {
+      fail(codeErrorKind(result))
+    }
+  }
+
   useEffect(() => {
-    if (step !== 'waiting' || pairingId === null) return
+    // A rejection on the board ("Reddet") or the pairing's end reaches the code screen too.
+    if ((step !== 'waiting' && step !== 'code') || pairingId === null) return
     let active = true
     let polling = false
     const timer = window.setInterval(() => {
@@ -197,6 +222,33 @@ export function Pairing({ theme, forgotten = false, onStart }: {
             </>
           )}
 
+          {step === 'code' && (
+            <>
+              <Title text={p.codeTitle} />
+              <p className="k-pair__text">{p.codeBody}</p>
+              <form id="k-code-form" className="k-pair__form" onSubmit={(event) => { void sendCode(event) }}>
+                <label className="k-code">
+                  <span className="k-code__label">{p.codeLabel}</span>
+                  <input name="code" value={code} inputMode="numeric" autoComplete="one-time-code" enterKeyHint="go"
+                    pattern="[0-9]*" aria-invalid={codeError !== null} autoFocus
+                    onChange={(event) => setCode(event.target.value.replaceAll(/[^0-9]/g, '').slice(0, 4))} />
+                  <span className="k-code__cells" aria-hidden="true">
+                    {[0, 1, 2, 3].map((i) => (
+                      <span key={i} className={i === code.length ? 'k-code__cell is-next' : 'k-code__cell'}>{code[i] ?? ''}</span>
+                    ))}
+                  </span>
+                </label>
+              </form>
+              {codeError ? (
+                <div className="k-pair__note k-pair__note--code" role="alert">
+                  <MarkerLine className="k-pair__note-arrow" d="M52 44 C 30 40, 14 28, 8 6 M8 6 L 4 18 M8 6 L 18 12" color="#C8302A" width={3} viewBox="0 0 60 50" w={48} h={40} />
+                  <span>{codeError}</span>
+                </div>
+              ) : <p className="k-pair__small">{p.codeHint}</p>}
+              <Label name={name} school={theme.schoolName} tilt={1} />
+            </>
+          )}
+
           {step === 'done' && (
             <>
               <div className="k-pair__approved">
@@ -233,6 +285,9 @@ export function Pairing({ theme, forgotten = false, onStart }: {
         <footer className="k-pair__bottom">
           {step === 'name' && (
             <button ref={connectButtonRef} form="k-pair-form" className="tp-btn tp-press" type="submit" disabled={busy || name.length === 0}>{p.connect}</button>
+          )}
+          {step === 'code' && (
+            <button form="k-code-form" className="tp-btn tp-press" type="submit" disabled={busy || code.length !== 4}>{p.codeConfirm}</button>
           )}
           {step === 'done' && (
             <button className="tp-btn tp-press" type="button" onClick={() => {

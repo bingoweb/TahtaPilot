@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { BoardState } from '@tahtapilot/protocol'
+import type { BoardStateV2 } from '@tahtapilot/protocol'
 import { strings } from '@tahtapilot/theme'
 import { CloudLink } from './CloudLink.ts'
 
@@ -33,6 +33,9 @@ class FakeSocket {
   receive(value: unknown) {
     this.onmessage?.({ data: JSON.stringify(value) } as MessageEvent)
   }
+  receiveBinary(data: ArrayBuffer) {
+    this.onmessage?.({ data } as MessageEvent)
+  }
   send(value: string) {
     this.sent.push(JSON.parse(value))
   }
@@ -42,13 +45,26 @@ class FakeSocket {
   }
 }
 
-const state: BoardState = {
+const state: BoardStateV2 = {
+  model: 2,
   rev: 4,
-  scene: { kind: 'idle' },
-  overlays: { timer: null },
   controller: null,
-  approval: null,
   incoming: null,
+  open: null,
+  focus: null,
+  windows: [],
+  media: null,
+  audio: null,
+  screen: null,
+  power: { canPowerOff: true, canReboot: true, pending: null },
+}
+
+/** 8-byte big-endian sequence, then a JPEG's first bytes (ADR 0020 §7). */
+function frame(seq: number, body = [0xff, 0xd8, 0xff, 0xe0, 1, 2]): ArrayBuffer {
+  const data = new ArrayBuffer(8 + body.length)
+  new DataView(data).setBigUint64(0, BigInt(seq))
+  new Uint8Array(data, 8).set(body)
+  return data
 }
 
 const flush = async () => {
@@ -120,7 +136,7 @@ describe('CloudLink', () => {
   it('resends unacked intents with the same id after reconnect', async () => {
     const link = new CloudLink('wss://example.test/ws')
     const socket = await makeReady()
-    const ack = link.send('attention.show', {})
+    const ack = link.send('screen.lock', {})
     const first = findFrame(socket, 'intent')
     expect(first).toBeTruthy()
     socket.close()
@@ -137,51 +153,115 @@ describe('CloudLink', () => {
 
   it('applies consecutive patches and asks for sync on a gap', async () => {
     const link = new CloudLink('wss://example.test/ws')
-    const observed: BoardState[] = []
+    const observed: BoardStateV2[] = []
     link.subscribe((value) => observed.push(value), () => {})
     const socket = await makeReady()
     socket.receive({ t: 'out', env: { v: 1, kind: 'state', rev: 4, snapshot: state } })
     expect(observed.at(-1)).toEqual(state)
     socket.receive({ t: 'out', env: { v: 1, kind: 'state', rev: 5,
-      patch: [{ op: 'replace', path: '/scene', value: { kind: 'attention', message: 'Hello' } }] } })
+      patch: [{ op: 'replace', path: '/audio', value: { volume: 40, muted: false } }] } })
     expect(observed.at(-1)?.rev).toBe(5)
-    expect(observed.at(-1)?.scene.kind).toBe('attention')
+    expect(observed.at(-1)?.audio).toEqual({ volume: 40, muted: false })
+    // A patched state that breaks model 2 is never shown; the phone asks again.
+    socket.sent = []
+    socket.receive({ t: 'out', env: { v: 1, kind: 'state', rev: 6,
+      patch: [{ op: 'replace', path: '/audio', value: { volume: 400, muted: false } }] } })
+    expect(observed.at(-1)?.rev).toBe(5)
+    expect(findFrame(socket, 'sync')).toBeDefined()
+    socket.sent = []
+    socket.receive({ t: 'out', env: { v: 1, kind: 'state', rev: 6,
+      patch: [{ op: 'add', path: '/__proto__/polluted', value: true }] } })
+    expect(({} as Record<string, unknown>).polluted).toBeUndefined()
+    expect(findFrame(socket, 'sync')).toBeDefined()
+    socket.sent = []
     socket.receive({ t: 'out', env: { v: 1, kind: 'state', rev: 7, patch: [] } })
     expect(observed.at(-1)?.rev).toBe(5)
     expect(findFrame(socket, 'sync')).toBeDefined()
   })
 
-  it('accepts a content snapshot with file progress', async () => {
+  it('accepts a full model-2 snapshot and rejects model 1 or a mismatched rev', async () => {
     const link = new CloudLink('wss://example.test/ws')
-    const observed: BoardState[] = []
+    const observed: BoardStateV2[] = []
     link.subscribe((value) => observed.push(value), () => {})
     const socket = await makeReady()
-    const content = { ...state, scene: { kind: 'content', materialId: 'AAAAAAAAAAAAAAAAAAAAAA', media: 'image', page: 1, pageCount: 0, zoom: 1, playing: false }, incoming: { materialId: 'BBBBBBBBBBBBBBBBBBBBBB', status: 'downloading' } }
-    socket.receive({ t: 'out', env: { v: 1, kind: 'state', rev: 4, snapshot: content } })
-    expect(observed.at(-1)).toEqual(content)
+    const busy: BoardStateV2 = {
+      ...state,
+      incoming: { materialId: 'B'.repeat(22), status: 'downloading' },
+      open: { materialId: 'A'.repeat(22), kind: 'slides' },
+      focus: { window: '3a00004', kind: 'slides', fullscreen: true },
+      windows: [{ id: '3a00004', kind: 'slides', app: 'DesktopEditors', minimized: false }],
+      media: { status: 'paused', positionMs: 1000, lengthMs: 9000 },
+      audio: { volume: 120, muted: true },
+      screen: { seq: 7, at: 1, live: true },
+      power: { canPowerOff: true, canReboot: false, pending: { action: 'off', at: 2 } },
+    }
+    socket.receive({ t: 'out', env: { v: 1, kind: 'state', rev: 4, snapshot: busy } })
+    expect(observed.at(-1)).toEqual(busy)
+    const old = { rev: 5, scene: { kind: 'idle' }, overlays: { timer: null }, controller: null, approval: null, incoming: null }
+    socket.receive({ t: 'out', env: { v: 1, kind: 'state', rev: 5, snapshot: old } })
+    socket.receive({ t: 'out', env: { v: 1, kind: 'state', rev: 6, snapshot: { ...state, rev: 7 } } })
+    socket.receive({ t: 'out', env: { v: 1, kind: 'state', rev: 6, snapshot: { ...state, rev: 6, title: 'x' } } })
+    expect(observed.at(-1)).toEqual(busy)
   })
 
-  it('accepts optional screen overlays and rejects unknown or malformed overlays', async () => {
+  it('passes on the newest screen frame and drops older or broken ones', async () => {
     const link = new CloudLink('wss://example.test/ws')
-    const observed: BoardState[] = []
-    link.subscribe((value) => observed.push(value), () => {})
+    const urls: string[] = []
+    let made = 0
+    const revoked: string[] = []
+    vi.stubGlobal('URL', { createObjectURL: () => `blob:${++made}`, revokeObjectURL: (url: string) => revoked.push(url) })
+    const seen: number[] = []
+    link.subscribeFrames((f) => {
+      seen.push(f.seq)
+      urls.push(f.url)
+    })
     const socket = await makeReady()
-    let rev = 4
-    for (const screen of [null, { mode: 'blank' }, { mode: 'freeze', scene: { kind: 'attention', message: 'First' } }]) {
-      const snapshot = { ...state, rev: rev++, overlays: { ...state.overlays, screen } }
-      socket.receive({ t: 'out', env: { v: 1, kind: 'state', rev: snapshot.rev, snapshot } })
-      expect(observed.at(-1)).toEqual(snapshot)
-    }
-    const last = observed.at(-1)
-    for (const overlays of [
-      { ...state.overlays, unknown: null },
-      { ...state.overlays, screen: { mode: 'blank', extra: true } },
-      { ...state.overlays, screen: { mode: 'freeze', scene: { kind: 'idle', extra: true } } },
-    ]) {
-      const snapshot = { ...state, rev: rev++, overlays }
-      socket.receive({ t: 'out', env: { v: 1, kind: 'state', rev: snapshot.rev, snapshot } })
-      expect(observed.at(-1)).toEqual(last)
-    }
+    socket.receiveBinary(frame(3))
+    socket.receiveBinary(frame(2))
+    socket.receiveBinary(frame(4, [0x89, 0x50, 0x4e, 0x47]))
+    socket.receiveBinary(frame(0))
+    socket.receiveBinary(new ArrayBuffer(6))
+    socket.receiveBinary(frame(5))
+    socket.receiveBinary(frame(6))
+    expect(seen).toEqual([3, 5, 6])
+    // The frame on screen stays valid until the next one replaces it.
+    expect(revoked).toEqual(['blob:1'])
+    const late: number[] = []
+    link.subscribeFrames((f) => late.push(f.seq))
+    expect(late).toEqual([6])
+  })
+
+  it('stays released after lease.end until the phone is used again', async () => {
+    const link = new CloudLink('wss://example.test/ws')
+    const ended = vi.fn()
+    link.onEnded(ended)
+    const socket = await makeReady()
+    const ack = link.send('lease.end')
+    const intent = findFrame(socket, 'intent')?.env as { id: string }
+    socket.receive({ t: 'out', env: { v: 1, kind: 'ack', id: intent.id, ok: true, rev: 5 } })
+    await expect(ack).resolves.toMatchObject({ ok: true })
+    expect(ended).toHaveBeenCalledTimes(1)
+    socket.close(1000)
+    await vi.advanceTimersByTimeAsync(30000)
+    win.dispatchEvent(new Event('focus'))
+    doc.dispatchEvent(new Event('visibilitychange'))
+    expect(FakeSocket.instances).toHaveLength(1)
+    void link.send('screen.lock').catch(() => {})
+    expect(FakeSocket.instances).toHaveLength(2)
+  })
+
+  it('accepts frames from the start again on a new connection', async () => {
+    const link = new CloudLink('wss://example.test/ws')
+    vi.stubGlobal('URL', { createObjectURL: () => 'blob:x', revokeObjectURL: () => {} })
+    const seen: number[] = []
+    link.subscribeFrames((f) => seen.push(f.seq))
+    const first = await makeReady()
+    first.receiveBinary(frame(40))
+    first.close()
+    await vi.advanceTimersByTimeAsync(1000)
+    const second = await makeReady()
+    second.receiveBinary(frame(1))
+    expect(seen).toEqual([40, 1])
   })
 
   it('maps board online/offline to link status', async () => {
@@ -222,7 +302,7 @@ describe('CloudLink', () => {
     await vi.advanceTimersByTimeAsync(20000)
     expect(ended).toHaveBeenCalledTimes(1)
     expect(FakeSocket.instances).toHaveLength(1)
-    const ack = link.send('attention.show')
+    const ack = link.send('screen.lock')
     expect(FakeSocket.instances).toHaveLength(2)
     const next = await makeReady()
     const intent = findFrame(next, 'intent')?.env as { id: string }
@@ -260,27 +340,29 @@ describe('CloudLink', () => {
   })
 
   it('starts with the last known state from localStorage and drops an invalid one', async () => {
-    storage.set('tp.lastState', JSON.stringify(state))
+    storage.set('tp.lastState', JSON.stringify({ rev: 1, scene: { kind: 'idle' } }))
+    storage.set('tp.lastState2', JSON.stringify(state))
     const link = new CloudLink('wss://example.test/ws')
-    const observed: BoardState[] = []
+    const observed: BoardStateV2[] = []
     link.subscribe((value) => observed.push(value), () => {})
     expect(observed).toEqual([state])
     const socket = await makeReady()
     expect(findFrame(socket, 'sync')).toBeDefined()
     socket.receive({ t: 'out', env: { v: 1, kind: 'state', rev: 5, snapshot: { ...state, rev: 5 } } })
-    expect(JSON.parse(storage.get('tp.lastState') ?? '{}')).toMatchObject({ rev: 5 })
-    storage.set('tp.lastState', JSON.stringify({ ...state, scene: { kind: 'not-a-scene' } }))
+    expect(storage.has('tp.lastState')).toBe(false)
+    expect(JSON.parse(storage.get('tp.lastState2') ?? '{}')).toMatchObject({ rev: 5 })
+    storage.set('tp.lastState2', JSON.stringify({ ...state, model: 1 }))
     const invalid = new CloudLink('wss://example.test/ws')
-    const observedInvalid: BoardState[] = []
+    const observedInvalid: BoardStateV2[] = []
     invalid.subscribe((value) => observedInvalid.push(value), () => {})
     expect(observedInvalid).toEqual([])
-    expect(storage.has('tp.lastState')).toBe(false)
+    expect(storage.has('tp.lastState2')).toBe(false)
   })
 
   it('drops pending intents older than 30 s', async () => {
     const link = new CloudLink('wss://example.test/ws')
     const first = await makeReady()
-    const result = link.send('attention.show')
+    const result = link.send('screen.lock')
     void result.catch(() => {})
     expect(findFrame(first, 'intent')).toBeDefined()
     first.close(4409)
@@ -293,7 +375,7 @@ describe('CloudLink', () => {
 
   it('an intent rejected after 10 s is not sent again after reconnect', async () => {
     const link = new CloudLink('wss://example.test/ws')
-    const result = link.send('attention.show')
+    const result = link.send('screen.lock')
     const rejected = expect(result).rejects.toThrow(strings.connection.noAck)
     await vi.advanceTimersByTimeAsync(10000)
     await rejected
@@ -304,7 +386,7 @@ describe('CloudLink', () => {
   it('rejects with noAck after 10 s but keeps the intent pending', async () => {
     const link = new CloudLink('wss://example.test/ws')
     const first = await makeReady()
-    const result = link.send('attention.show')
+    const result = link.send('screen.lock')
     expect(findFrame(first, 'intent')).toBeDefined()
     void result.catch(() => {})
     await vi.advanceTimersByTimeAsync(10000)
@@ -317,7 +399,7 @@ describe('CloudLink', () => {
 
   it('queues an intent before ready and pings every 25 s afterward', async () => {
     const link = new CloudLink('wss://example.test/ws')
-    const send = link.send('attention.show')
+    const send = link.send('screen.lock')
     void send.catch(() => {})
     const socket = await makeReady()
     const intent = findFrame(socket, 'intent')?.env as { id: string }

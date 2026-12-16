@@ -43,7 +43,7 @@ export async function reopenFromBag(
   item: BagItem,
   onProgress: (percent: number) => void,
 ): Promise<{ kind: 'opened' | 'reuploaded'; materialId: string }> {
-  const ack = await link.send('content.open', { materialId: item.materialId, media: item.media })
+  const ack = await link.send('file.open', { materialId: item.materialId })
   if (ack.ok) return { kind: 'opened', materialId: item.materialId }
   if (ack.code !== 'invalid_state') throw new Error(ack.code)
   if (item.blob === null) throw new UploadError('expired')

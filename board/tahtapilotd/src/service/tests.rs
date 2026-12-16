@@ -468,6 +468,15 @@ async fn frames_follow_the_server_answer() {
             live: true
         })
     );
+    // The agent's live window ends by itself; so does the flag the phone sees.
+    r.service.live_until = Some(Instant::now());
+    r.service.expire().await;
+    assert!(
+        !r.service.owner.state().screen.as_ref().unwrap().live,
+        "live ends with the agent's window"
+    );
+    assert_eq!(r.service.live_until, None);
+    r.service.set_live(true);
     r.service.frame_busy = true;
     r.service.frame_sent(start + 2, Some(409));
     assert!(

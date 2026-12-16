@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { parseEnvelopeText } from './envelope.ts'
 import { MATERIAL_EXTENSIONS } from './intents.ts'
-import { ACTIONS, LAUNCHABLE_APPS, MAX_MATERIAL_BYTES, PROGRAM_KINDS, checkIntentV2, checkStateV2 } from './v2.ts'
+import { ACTIONS, LAUNCHABLE_APPS, MAX_MATERIAL_BYTES, PHONE_INTENTS_V2, PROGRAM_KINDS, SYSTEM_ONLY_V2, checkIntentV2, checkStateV2 } from './v2.ts'
 
 // Same files as board/crates/tp-protocol (Rust) and scripts/validate-contracts.mjs (ajv).
 const root = join(import.meta.dirname, '..', '..', '..', 'contracts', 'fixtures', 'v2')
@@ -58,6 +58,11 @@ describe('lists copied from contracts/schema/v2', () => {
       const r = checkIntentV2(type, {})
       expect(r.ok || !r.error.startsWith('unknown intent type'), type).toBe(true)
     }
+  })
+
+  it('list every phone intent once', () => {
+    const phone = Object.keys(intents.properties).filter((type) => !SYSTEM_ONLY_V2.has(type))
+    expect([...PHONE_INTENTS_V2].sort()).toEqual(phone.sort())
   })
 })
 
