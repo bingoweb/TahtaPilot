@@ -2,7 +2,7 @@
 # Build one Pardus board package inside node:26.15.0-bookworm-slim.
 # Since Faz 5.7 the board runs the Rust service (tahtapilotd) and the Rust
 # desktop agent (tahtapilot-masaustu); since 5.8 also the Rust updater, with
-# the Go updater kept as tahtapilot-update-go for systemd's OnFailure= until 5.9.
+# the Go updater kept as tahtapilot-update-go for systemd's OnFailure= until 5.9b.
 set -euo pipefail
 
 source /etc/os-release

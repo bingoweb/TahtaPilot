@@ -1,4 +1,4 @@
-//! Service configuration from the environment (Go: `config.LoadBoard`).
+//! Service configuration from the environment (once Go `config.LoadBoard`).
 //! The systemd unit and `/etc/tahtapilot/board.env` set the same variables
 //! for the Go and the Rust service.
 

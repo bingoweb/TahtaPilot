@@ -29,3 +29,7 @@ TahtaPilot bugün gönderilen dosyayı kendi tam ekran penceresinde (Tauri + Web
 - Go hizmetini tutup yalnız kabuğu Rust yapmak — kullanıcı tahta tarafının tamamen Rust olmasını seçti.
 - Tauri kabuğunu görünmez bırakmak — WebKit ve büyük paket boşuna kalırdı.
 - QR ve onay için küçük bir TahtaPilot penceresi — kullanıcı bildirimi seçti.
+
+## Ek (2026-12-16, Adım 5.9a)
+
+Tauri kabuğu ve Go tahta hizmeti depodan kaldırıldı. `scripts/guards.mjs` buna uyar: dış kaynak kuralı yalnız `packages/scenes` ve `packages/assets` dosyalarına bakar; `xdg-open` kuralındaki kabuk ve yoklama istisnaları kalktı; "tahta ağdan dinlemez" kuralı (§6.2) artık `board/` altındaki Rust kaynaklarını, test modülüne kadar okur. Go tahtasını süren uçtan uca yük sınaması (`internal/e2e`) da gitti; bir niyetin iki kez uygulanmaması Rust hizmetinin kendi sınamalarında kalır, uçtan uca gecikme ölçümü bilerek bırakıldı.

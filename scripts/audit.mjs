@@ -86,11 +86,10 @@ const RULES = [
   [/\bas any\b|:\s*any\b|<any>/, 'ORTA', 'CONVENTIONS any yasak'],
   [/eslint-disable|@ts-ignore|@ts-expect-error|nolint/, 'ORTA', 'Uyarı bastırma'],
   [/Şahin Sevin|Sahin Sevin|Taylan Öğretmen/i, 'YÜKSEK', '§6.4 tema dışı okul/öğretmen adı'],
-  [/https?:\/\/(?!localhost|127\.0\.0\.1|ipc\.localhost|www\.w3\.org|schema\.tauri\.app|json-schema\.org|tahtapilot\.local|github\.com\/bingoweb|.*workers\.dev|.*ornek)/, 'ORTA', '§6.12 dış URL (tahta tarafında yasak)'],
+  [/https?:\/\/(?!localhost|127\.0\.0\.1|ipc\.localhost|www\.w3\.org|json-schema\.org|tahtapilot\.local|github\.com\/bingoweb|.*workers\.dev|.*ornek)/, 'ORTA', '§6.12 dış URL (tahta tarafında yasak)'],
   [/localStorage|sessionStorage/, 'BİLGİ', 'Tarayıcı depolaması (lease/anahtar burada olmamalı)'],
   [/console\.log\(/, 'BİLGİ', 'console.log kalıntısı'],
   [/Math\.random\(\)/, 'ORTA', 'Kimlik/anahtar için Math.random yasak (crypto kullan)'],
-  [/Date\.now\(\)/, 'BİLGİ', 'Date.now (packages/core içinde yasak)'],
   [/\bpanic\(/, 'BİLGİ', 'panic (yalnız programcı hatası)'],
   [/#[0-9a-fA-F]{6}\b/, 'BİLGİ', 'Sabit renk (yalnız tema/brand dosyalarında olmalı)'],
   [/git push --force|push -f\b|reset --hard/, 'KRİTİK', '§6.11 zorla push/reset'],
@@ -103,7 +102,6 @@ for (const { file, text } of added) {
     if (!re.test(text)) continue
     if (rule.startsWith('§6.2') && file.startsWith('internal/server/') ) continue
     if (rule.startsWith('§6.2') && file.startsWith('cmd/tahtapilot-server/')) continue
-    if (rule.startsWith('Date.now') && !file.startsWith('packages/core/')) continue
     if (rule.startsWith('Sabit renk') && /^(packages\/theme\/themes|packages\/assets\/brand|apps\/kumanda\/public)/.test(file)) continue
     if (rule.includes('dış URL') && !/^packages\/(scenes|assets|protocol)\//.test(file)) continue
     if (rule.includes('any yasak') && !/\.(ts|tsx)$/.test(file)) continue

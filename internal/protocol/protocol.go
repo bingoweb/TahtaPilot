@@ -3,9 +3,8 @@
 // The schema is the source of truth. Every change here must be preceded by a
 // change in contracts/ and covered by contracts/fixtures (see fixtures_test.go).
 //
-// Go components (server, board daemon) validate envelopes structurally. They do
-// NOT interpret intent args or BoardState: that authority belongs to the
-// reducer in packages/core.
+// The Go server validates envelopes structurally. It does NOT interpret intent
+// args or BoardState: that authority belongs to the board (tahtapilotd, Rust).
 package protocol
 
 import (

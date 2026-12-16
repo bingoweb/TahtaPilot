@@ -1,45 +1,5 @@
-/* Scene styles. Sized in container units so the same markup fits a 75" board and a phone preview. */
-.tp-stage {
-  container-type: size;
-  position: relative;
-  width: 100%;
-  height: 100%;
-  overflow: hidden;
-  font-family: var(--tp-font);
-  color: var(--tp-ink);
-}
-.tp-stage--preview {
-  background: var(--tp-surface);
-  border-radius: var(--tp-radius);
-}
-.tp-stage--board {
-  background: transparent;
-  pointer-events: none; /* only explicit controls take touches (docs/UX.md §2) */
-}
-
-.tp-stage > * { --tp-u: calc(100cqh / 900); }
-
-.tp-content-preview {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  align-content: center;
-  justify-items: center;
-  gap: 3cqmin;
-  font-size: 5cqmin;
-  color: var(--tp-ink);
-}
-
-/* Attention (DESIGN.md §7.9): the message written large on the white board. */
-.tp-attention { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: calc(10 * var(--tp-u)); padding: 0 calc(120 * var(--tp-u)); }
-/* D82w: about 21% of the board height so the back row reads it from 8 m. */
-.tp-attention__message { margin: 0; font-size: calc(190 * var(--tp-u)); line-height: 1.05; font-weight: 800; letter-spacing: -0.015em; text-align: center; text-wrap: balance; color: var(--tp-ink); }
-.tp-attention__message .tp-highlight-in { animation-delay: 300ms; }
-.tp-attention__underline { width: calc(880 * var(--tp-u)); max-width: 100%; height: calc(30 * var(--tp-u)); }
-
-/* Idle phone preview: the empty white board with the school mark. */
-.tp-idle { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: calc(24 * var(--tp-u)); }
-.tp-idle .tp-school-mark { width: calc(160 * var(--tp-u)) !important; height: calc(160 * var(--tp-u)) !important; font-size: calc(56 * var(--tp-u)) !important; }
+/* Shared phone marks: the school mark and the developer signature. */
+.tp-school-mark { width: calc(160 * var(--tp-u)) !important; height: calc(160 * var(--tp-u)) !important; font-size: calc(56 * var(--tp-u)) !important; }
 .tp-idle__school { color: var(--tp-ink-muted); font-size: calc(40 * var(--tp-u)); font-weight: 700; }
 
 /* Timer (DESIGN.md §7.7): marker digits, a wooden ruler with a marker, the school bell. */

@@ -71,9 +71,10 @@ for (const f of code.filter((f) => f.startsWith('apps/') && /\.(ts|tsx)$/.test(f
 }
 
 // AGENTS.md §6.2: no network listener on the board (Rust, Faz 5); test modules may run one.
-for (const f of files.filter((f) => /^board\/tahtapilot[^/]*\/src\/.*\.rs$/.test(f) && !f.endsWith('/tests.rs'))) {
-  const text = read(f).split('#[cfg(test)]')[0]
-  if (/TcpListener|UdpSocket|axum::serve|hyper::server/.test(text)) fail('§6.2 loopback', `${f}: tahta yazılımı ağdan dinleyemez; Unix soket kullan`)
+for (const f of files.filter((f) => /^board\/(tahtapilot[^/]*|crates\/[^/]+)\/src\/.*\.rs$/.test(f) && !f.endsWith('/tests.rs'))) {
+  // Cut at the test module (a column-0 `#[cfg(test)]` + `mod`), not at the first test-only item.
+  const text = read(f).split(/^#\[cfg\(test\)\]\s*\n\s*(?:pub(?:\([^)]*\))? )?mod\s/m)[0]
+  if (/TcpListener|TcpSocket|UdpSocket|socket2|axum::serve|hyper::server/.test(text)) fail('§6.2 loopback', `${f}: tahta yazılımı ağdan dinleyemez; Unix soket kullan`)
 }
 
 // AGENTS.md §6.13: no TLS pinning / custom roots.

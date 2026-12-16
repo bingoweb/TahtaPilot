@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://tahtapilot.local/contracts/intents.schema.json",
   "title": "Intent args by type (v1)",
-  "description": "Map of intent type -> args schema. The reducer (packages/core) is the enforcement point. Adding a type: see docs/CONVENTIONS.md 'Sözleşme değişikliği sırası'.",
+  "description": "Map of intent type -> args schema. The board service (tahtapilotd) is the enforcement point. Adding a type: see docs/CONVENTIONS.md 'Sözleşme değişikliği sırası'.",
   "type": "object",
   "properties": {
     "scene.idle": { "type": "object", "additionalProperties": false },

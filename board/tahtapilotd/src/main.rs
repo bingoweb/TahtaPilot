@@ -1,6 +1,6 @@
 //! `TahtaPilot` board service (system service, user `tahtapilot`): enrolment,
 //! signed long-poll transport, material vault, lab, self-test and status.
-//! Built up to parity with the Go `cmd/tahtapilotd` in ROADMAP Step 5.4 and
+//! Built up to parity with the former Go `cmd/tahtapilotd` in ROADMAP Step 5.4 and
 //! packaged in its place since Step 5.7.
 
 mod agent;

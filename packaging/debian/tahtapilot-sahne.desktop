@@ -1,9 +1,0 @@
-[Desktop Entry]
-Type=Application
-Name=TahtaPilot
-Comment=Akıllı tahta kumandası
-Exec=/usr/bin/tahtapilot-sahne
-Icon=tahtapilot-sahne
-Terminal=false
-Categories=Education;
-X-GNOME-Autostart-enabled=true
