@@ -93,7 +93,7 @@ describe('remote pad map', () => {
     expect(secondsUntil(9_000, 10_000)).toBe(0)
     const grouped = APP_GROUPS.flatMap((group) => group.apps)
     expect(new Set(grouped).size).toBe(grouped.length)
-    expect([...grouped].sort()).toEqual([...LAUNCHABLE_APPS].sort())
+    expect(grouped.toSorted()).toEqual(LAUNCHABLE_APPS.toSorted())
     expect(frontWindow(slides)?.app).toBe('DesktopEditors')
     expect(frontWindow(base)).toBeNull()
   })

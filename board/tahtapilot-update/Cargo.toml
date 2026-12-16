@@ -16,23 +16,23 @@ jiff.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 sha2.workspace = true
-tracing = "0.1.45"
-tracing-subscriber = { version = "0.3.24", default-features = false, features = ["fmt", "std"] }
-url = "2.5.9"
+tracing.workspace = true
+tracing-subscriber.workspace = true
+url.workspace = true
 
 [target.'cfg(unix)'.dependencies]
-rustix = { version = "1.1.6", features = ["fs"] }
+rustix.workspace = true
 
 # As tahtapilotd: aws-lc-rs on Pardus, ring for development elsewhere.
 [target.'cfg(target_os = "linux")'.dependencies]
-reqwest = { version = "0.13.5", default-features = false, features = ["rustls", "blocking"] }
+reqwest = { workspace = true, features = ["rustls", "blocking"] }
 
 [target.'cfg(not(target_os = "linux"))'.dependencies]
-reqwest = { version = "0.13.5", default-features = false, features = ["rustls-no-provider", "blocking"] }
-rustls = { version = "0.23.49", default-features = false, features = ["ring", "std", "tls12"] }
+reqwest = { workspace = true, features = ["rustls-no-provider", "blocking"] }
+rustls.workspace = true
 
 [dev-dependencies]
-tempfile = "3.27.0"
+tempfile.workspace = true
 
 [lints]
 workspace = true
