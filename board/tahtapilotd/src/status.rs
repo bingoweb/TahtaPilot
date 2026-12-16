@@ -22,6 +22,23 @@ pub const VERSION: &str = match option_env!("TP_VERSION") {
     None => "dev",
 };
 
+/// The release's codename (Go: `version.Codename`): the three names take
+/// turns by the release number after the dot; anything else is the first.
+#[must_use]
+pub fn codename(version: &str) -> &'static str {
+    const SIGNATURE: [&str; 3] = ["Taylan", "Arya", "Melinda"];
+    let release = version
+        .split_once('.')
+        .filter(|(major, minor)| {
+            !major.is_empty()
+                && minor.len() == 3
+                && major.bytes().all(|b| b.is_ascii_digit())
+                && minor.bytes().all(|b| b.is_ascii_digit())
+        })
+        .and_then(|(_, minor)| minor.parse::<usize>().ok());
+    release.map_or(SIGNATURE[0], |n| SIGNATURE[n % 3])
+}
+
 /// `/run/tahtapilot/…` on a real board, the state directory otherwise.
 #[must_use]
 pub fn run_path(state_dir: &Path, dev: bool, system: &str) -> PathBuf {
@@ -138,6 +155,24 @@ impl UpdateSignal {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn codename_matches_go() {
+        for (version, name) in [
+            ("0.001", "Arya"),
+            ("0.002", "Melinda"),
+            ("0.003", "Taylan"),
+            ("0.999", "Taylan"),
+            ("1.001", "Arya"),
+            ("0.251", "Melinda"),
+            ("dev", "Taylan"),
+            ("0.0.0-dev", "Taylan"),
+            ("0.01", "Taylan"),
+            ("x.001", "Taylan"),
+        ] {
+            assert_eq!(codename(version), name, "{version}");
+        }
+    }
 
     #[test]
     fn status_matches_the_go_file() {

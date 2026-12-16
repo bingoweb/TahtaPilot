@@ -102,14 +102,26 @@ pub struct DBus {
     login: Option<LoginProxy<'static>>,
 }
 
+/// Another desktop agent already owns the agent's bus name in this session.
+#[derive(Debug)]
+pub struct Taken;
+
 impl DBus {
     /// Joins both buses; a bus that cannot be reached leaves its parts off
     /// (no notifications, no power) instead of stopping the agent.
     /// Notification buttons and menu presses go to `events`; `media` is
     /// bumped when a player appears, goes or changes.
-    pub async fn connect(events: mpsc::Sender<BusEvent>, media: watch::Sender<u64>) -> Self {
+    ///
+    /// # Errors
+    /// `Taken` when another agent already serves this session: two agents
+    /// would take the service's single agent slot from each other forever.
+    pub async fn connect(
+        events: mpsc::Sender<BusEvent>,
+        media: watch::Sender<u64>,
+    ) -> Result<Self, Taken> {
         let session = match session(events.clone()).await {
             Ok(c) => Some(c),
+            Err(zbus::Error::NameTaken) => return Err(Taken),
             Err(e) => {
                 tracing::warn!(err = %e, "session bus not reachable");
                 None
@@ -131,12 +143,12 @@ impl DBus {
             }
             tokio::spawn(watch_media(conn.clone(), media));
         }
-        Self {
+        Ok(Self {
             session,
             names,
             notes,
             login,
-        }
+        })
     }
 
     /// The MPRIS player that process `pid` (the media window's) owns: a
@@ -174,8 +186,9 @@ async fn session(events: mpsc::Sender<BusEvent>) -> zbus::Result<Connection> {
         .await;
     match named {
         Ok(c) => Ok(c),
+        Err(zbus::Error::NameTaken) => Err(zbus::Error::NameTaken),
         Err(e) => {
-            // Another agent holds the name: work on, without the shortcuts.
+            // The name could not be asked for: work on, without the shortcuts.
             tracing::warn!(err = %e, "menu name not taken");
             Connection::session().await
         }

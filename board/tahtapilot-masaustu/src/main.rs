@@ -144,7 +144,11 @@ async fn serve() -> Result<(), String> {
     let session = Arc::new(programs::Session::from_env(|k| std::env::var(k).ok()));
     let (events_tx, events_rx) = mpsc::channel(32);
     let (media_tx, media_rx) = watch::channel(0u64);
-    let bus = Arc::new(dbus::DBus::connect(events_tx, media_tx).await);
+    let Ok(bus) = dbus::DBus::connect(events_tx, media_tx).await else {
+        tracing::info!("another desktop agent already serves this session");
+        return Ok(());
+    };
+    let bus = Arc::new(bus);
     let mut signals = agent::Signals {
         desk: desk_rx,
         audio: audio_rx,

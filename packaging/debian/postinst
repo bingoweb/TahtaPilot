@@ -1,5 +1,75 @@
 #!/bin/sh
 set -e
+
+# Starts the desktop agent in every logged-in X11 session now, instead of at
+# the next login. It replaces a running agent of the previous release, and the
+# old Sahne shell (before Faz 5.7), whose windows would otherwise stay on the
+# screen with nothing behind them. A transient unit outlives the updater's own
+# service, whose processes systemd stops when it ends.
+
+# Prints one --setenv=NAME=VALUE line per variable of a process of the session
+# that has a display (the session leader under LightDM has none). Variables
+# with whitespace are left out, so each line stays one argument.
+tp_session_env() {
+  for tp_pid in $(pgrep -u "$1" 2>/dev/null); do
+    tp_file="/proc/$tp_pid/environ"
+    [ -r "$tp_file" ] || continue
+    tr '\0' '\n' < "$tp_file" 2>/dev/null | grep -qx "XDG_SESSION_ID=$2" || continue
+    tr '\0' '\n' < "$tp_file" 2>/dev/null | grep -q '^DISPLAY=:' || continue
+    tr '\0' '\n' < "$tp_file" 2>/dev/null |
+      grep -E '^[A-Za-z_][A-Za-z0-9_]*=' |
+      grep -Ev '^(_|PWD|OLDPWD|SHLVL|INVOCATION_ID|JOURNAL_STREAM|SYSTEMD_EXEC_PID|MANAGERPID|NOTIFY_SOCKET|LISTEN_[A-Z]*|WATCHDOG_[A-Z]*)=' |
+      grep -v '[[:space:]]' |
+      sed 's/^/--setenv=/'
+    return 0
+  done
+  return 1
+}
+
+tp_start_agents() {
+  command -v loginctl >/dev/null 2>&1 || return 0
+  tp_plan=$(mktemp -d /tmp/tahtapilot-agents.XXXXXX) || return 0
+  for tp_session in $(loginctl list-sessions --no-legend 2>/dev/null | awk '{ print $1 }'); do
+    case "$tp_session" in *[!A-Za-z0-9]* | '') continue ;; esac
+    [ "$(loginctl show-session "$tp_session" -p Type --value 2>/dev/null)" = x11 ] || continue
+    [ "$(loginctl show-session "$tp_session" -p Class --value 2>/dev/null)" = user ] || continue
+    tp_uid=$(loginctl show-session "$tp_session" -p User --value 2>/dev/null)
+    case "$tp_uid" in *[!0-9]* | '') continue ;; esac
+    tp_gid=$(id -g "$tp_uid" 2>/dev/null) || continue
+    tp_session_env "$tp_uid" "$tp_session" > "$tp_plan/$tp_session.env" || {
+      rm -f "$tp_plan/$tp_session.env"
+      continue
+    }
+    printf '%s %s\n' "$tp_uid" "$tp_gid" > "$tp_plan/$tp_session.ids"
+  done
+  # Without a session to start in, nothing is stopped: the next login starts
+  # the agent from its autostart entry.
+  if ls "$tp_plan"/*.ids >/dev/null 2>&1; then
+    pkill -x -f /usr/bin/tahtapilot-masaustu 2>/dev/null || true
+    # The old agent must let go of its bus name first, or the new one leaves.
+    tp_wait=0
+    while [ "$tp_wait" -lt 20 ] && pgrep -x -f /usr/bin/tahtapilot-masaustu >/dev/null 2>&1; do
+      sleep 0.25
+      tp_wait=$((tp_wait + 1))
+    done
+    tp_started=0
+    for tp_ids in "$tp_plan"/*.ids; do
+      read -r tp_uid tp_gid < "$tp_ids"
+      set -f
+      # shellcheck disable=SC2046
+      if systemd-run --quiet --collect --uid="$tp_uid" --gid="$tp_gid" \
+        --setenv=XDG_RUNTIME_DIR="/run/user/$tp_uid" $(cat "${tp_ids%.ids}.env") \
+        /usr/bin/tahtapilot-masaustu; then
+        tp_started=1
+      fi
+      set +f
+    done
+    # The old shell goes only once its replacement runs.
+    [ "$tp_started" = 1 ] && pkill -f '^/usr/bin/tahtapilot-sahne' 2>/dev/null || true
+  fi
+  rm -rf "$tp_plan"
+}
+
 if [ "$1" = "configure" ]; then
   getent passwd tahtapilot >/dev/null || adduser --system --group --no-create-home --home /var/lib/tahtapilot tahtapilot
   if [ -d /run/systemd/system ]; then
@@ -9,6 +79,7 @@ if [ "$1" = "configure" ]; then
     systemctl enable --now tahtapilot-update.timer || true
     systemctl enable --now tahtapilot-system-update.timer || true
     systemctl enable --now tahtapilot-update.path || true
+    tp_start_agents || true
   fi
 fi
 exit 0

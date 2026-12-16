@@ -1,7 +1,7 @@
 //! `TahtaPilot` board service (system service, user `tahtapilot`): enrolment,
 //! signed long-poll transport, material vault, lab, self-test and status.
-//! Built up to parity with the Go `cmd/tahtapilotd` in ROADMAP Step 5.4; it
-//! is not packaged before Step 5.7.
+//! Built up to parity with the Go `cmd/tahtapilotd` in ROADMAP Step 5.4 and
+//! packaged in its place since Step 5.7.
 
 mod agent;
 mod config;
@@ -23,7 +23,12 @@ use std::process::ExitCode;
 
 fn main() -> ExitCode {
     if std::env::args_os().nth(1).is_some_and(|a| a == "--version") {
-        println!("tahtapilotd {}", env!("CARGO_PKG_VERSION"));
+        // The same line as Go's: the package build reads the codename from it.
+        println!(
+            "{} ({})",
+            status::VERSION,
+            status::codename(status::VERSION)
+        );
         return ExitCode::SUCCESS;
     }
     let ring = std::sync::Arc::new(logring::Ring::default());

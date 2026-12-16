@@ -24,6 +24,8 @@ printf '%s\n' 'deb http://depo.etap.org.tr/etap yirmiuc main contrib non-free no
 apt-get update
 
 test "$(dpkg-deb -f "$tp_deb" Package)" = tahtapilot
+# Every directory the package names is world-readable (./ included: it is /).
+test -z "$(dpkg-deb -c "$tp_deb" | awk '$1 ~ /^d/ && $1 != "drwxr-xr-x"')"
 test "$(dpkg-deb -f "$tp_deb" Version)" = "$TP_VERSION"
 test "$(dpkg-deb -f "$tp_deb" Conflicts)" = tahta-pilot-sahne
 test "$(dpkg-deb -f "$tp_deb" Replaces)" = tahta-pilot-sahne
@@ -39,21 +41,43 @@ dpkg-deb --root-owner-group --build "$tp_old" /tmp/tahta-pilot-sahne_0.0.2_amd64
 dpkg -i /tmp/tahta-pilot-sahne_0.0.2_amd64.deb
 rm -rf "$tp_old"
 
-apt-get -o Acquire::Retries=3 install -y "$tp_deb"
+# Faz 5.7: with the last Tauri-built release in /pkg/old, upgrade from it the
+# way the updater does (it keeps changed conffiles).
+tp_previous=$(find /pkg/old -maxdepth 1 -name 'tahtapilot_*_amd64.deb' 2>/dev/null | head -n 1 || true)
+if [[ -n "$tp_previous" ]]; then
+  apt-get -o Acquire::Retries=3 install -y "$tp_previous"
+  test -x /usr/bin/tahtapilot-sahne
+  apt-get -o Acquire::Retries=3 -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold \
+    -y install "$tp_deb" < /dev/null
+  test -z "$(find /etc /usr/share/applications -name '*.dpkg-*' 2>/dev/null)"
+  test ! -e /usr/share/applications/tahtapilot-sahne.desktop
+else
+  apt-get -o Acquire::Retries=3 install -y "$tp_deb"
+fi
 test "$(dpkg-query -W -f='${db:Status-Status}' tahta-pilot-sahne 2>/dev/null || true)" != installed
-test "$(dpkg-query -S /usr/bin/tahtapilot-sahne | cut -d: -f1)" = tahtapilot
+# Faz 5.7: the old shell's binary went with the old field app; nothing ships it.
+test ! -e /usr/bin/tahtapilot-sahne
 
 test "$(dpkg-query -W -f='${Version}' tahtapilot)" = "$TP_VERSION"
-for tp_dep in libwebkit2gtk-4.1-0 gstreamer1.0-plugins-good gstreamer1.0-libav gstreamer1.0-tools \
-  libreoffice-writer libreoffice-impress libreoffice-calc adduser; do
+for tp_dep in adduser procps libglib2.0-bin pulseaudio-utils xdg-utils; do
   test "$(dpkg-query -W -f='${Status}' "$tp_dep")" = 'install ok installed'
 done
-command -v gst-launch-1.0 >/dev/null
-
-for tp_exe in tahtapilotd tahtapilot-update tp-netprobe; do
-  test -f "/opt/tahtapilot/bin/$tp_exe"
-  test "$(stat -c %a "/opt/tahtapilot/bin/$tp_exe")" = 755
+for tp_tool in pkill gio pactl xdg-mime; do
+  command -v "$tp_tool" >/dev/null
 done
+# No browser engine, media framework or office suite comes with the package.
+test -z "$(dpkg-deb -f "$tp_deb" Depends | grep -Ei 'webkit|gstreamer|libreoffice' || true)"
+
+for tp_exe in /opt/tahtapilot/bin/tahtapilotd /opt/tahtapilot/bin/tahtapilot-update \
+  /opt/tahtapilot/bin/tp-netprobe /usr/bin/tahtapilot-masaustu; do
+  test -f "$tp_exe"
+  test "$(stat -c %a "$tp_exe")" = 755
+done
+# The Rust service and agent run on this system's libraries.
+for tp_exe in /opt/tahtapilot/bin/tahtapilotd /usr/bin/tahtapilot-masaustu; do
+  ! ldd "$tp_exe" | grep -q 'not found'
+done
+test "$(/usr/bin/tahtapilot-masaustu --version)" = "tahtapilot-masaustu $TP_VERSION"
 
 for tp_unit in tahtapilotd.service tahtapilot-update.service \
   tahtapilot-update.timer tahtapilot-update.path \
@@ -62,27 +86,25 @@ for tp_unit in tahtapilotd.service tahtapilot-update.service \
   test "$(stat -c %a "/lib/systemd/system/$tp_unit")" = 644
 done
 test -f /etc/xdg/autostart/tahtapilot-sahne.desktop
-test -f /usr/share/applications/tahtapilot-sahne.desktop
 test -s /usr/share/tahtapilot/release-key.pub
 test -f /usr/lib/tahtapilot/board.env
 grep -Eq '^TP_SERVER_PUBKEY=[A-Za-z0-9_-]{43}$' /usr/lib/tahtapilot/board.env
-# D93: the package reaches the live server, and the menu and autostart entry start the shell.
+# D93: the package reaches the live server; the autostart entry starts the agent, the menu runs its shortcuts.
 grep -qx 'TP_SERVER_URLS=https://tahtapilot.taylansoylu.tech,https://tahtapilot-edge.taylansoylu.workers.dev' /usr/lib/tahtapilot/board.env
 test -z "$(grep 'ornek' /usr/lib/tahtapilot/board.env || true)"
-for tp_entry in /etc/xdg/autostart/tahtapilot-sahne.desktop /usr/share/applications/tahtapilot-sahne.desktop; do
-  tp_exec=$(sed -n 's/^Exec=//p' "$tp_entry")
-  test -x "$tp_exec"
-  test -f "/usr/share/icons/hicolor/128x128/apps/$(sed -n 's/^Icon=//p' "$tp_entry").png"
+test "$(sed -n 's/^Exec=//p' /etc/xdg/autostart/tahtapilot-sahne.desktop)" = /usr/bin/tahtapilot-masaustu
+for tp_word in baglan birak unut; do
+  tp_entry="/usr/share/applications/tahtapilot-$tp_word.desktop"
+  test "$(sed -n 's/^Exec=//p' "$tp_entry")" = "/usr/bin/tahtapilot-masaustu $tp_word"
+  grep -q '^Icon=' "$tp_entry"
 done
-test "$(dpkg-query -L tahtapilot | grep -c '^/usr/share/applications/.*\.desktop$')" = 1
-for tp_fixture in ornek.docx ornek-h264.mp4 ornek.mp3; do
-  test -s "/usr/share/tahtapilot/selftest/$tp_fixture"
-done
+test "$(dpkg-query -L tahtapilot | grep -c '^/usr/share/applications/.*\.desktop$')" = 3
+test ! -e /usr/share/tahtapilot/selftest
 
 tp_version_line=$(/opt/tahtapilot/bin/tahtapilotd --version)
 [[ "$tp_version_line" == "$TP_VERSION ("*")" ]]
 
-apt-get -o Acquire::Retries=3 install -y --no-install-recommends python3-minimal systemd
+apt-get -o Acquire::Retries=3 install -y --no-install-recommends python3 systemd
 python3 - "$TP_VERSION" "$TP_COMMIT" "$tp_version_line" <<'PY'
 import datetime
 import json
@@ -111,16 +133,12 @@ while IFS= read -r tp_path; do
   fi
 done < <(dpkg-query -L tahtapilot)
 
-tp_conffiles=$(dpkg-query --showformat='${Conffiles}\n' --show tahtapilot)
-if [[ -n "$tp_conffiles" ]]; then
-  while IFS= read -r tp_conf; do
-    [[ -z "$tp_conf" || "$tp_conf" =~ ^[[:space:]]*/etc/xdg/autostart/tahtapilot-sahne.desktop[[:space:]] ]]
-  done <<< "$tp_conffiles"
-fi
+# No conffiles: the Tauri package had none, so dpkg could not replace the
+# autostart entry in place under the updater's --force-confold.
+test -z "$(dpkg-query --showformat='${Conffiles}' --show tahtapilot)"
+test -z "$(dpkg-deb --ctrl-tarfile "$tp_deb" | tar -t | grep conffiles || true)"
 
-tp_shell=$(dpkg-query -L tahtapilot | grep -E '^/usr/bin/[^/]+$' | head -n 1)
-test -n "$tp_shell"
-grep -aq 'sahin-sevin-logo' "$tp_shell"
+test "$(dpkg-query -L tahtapilot | grep -E '^/usr/bin/[^/]+$')" = /usr/bin/tahtapilot-masaustu
 
 tp_repack=$(mktemp -d /tmp/tahtapilot-smoke.XXXXXX)
 dpkg-deb -R "$tp_deb" "$tp_repack"

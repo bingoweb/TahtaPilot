@@ -1,0 +1,12 @@
+#!/bin/sh
+set -e
+
+# A running agent outlives its deleted binary and would keep knocking on a
+# service that is gone or (after a rollback) speaks another protocol. A newer
+# package's postinst starts its own agent again.
+case "$1" in
+  remove | upgrade | deconfigure)
+    pkill -x -f /usr/bin/tahtapilot-masaustu 2>/dev/null || true
+    ;;
+esac
+exit 0
