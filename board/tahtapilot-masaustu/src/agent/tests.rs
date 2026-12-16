@@ -575,7 +575,7 @@ async fn pairing_shows_the_code_and_reddet_rejects() {
     let note = r.bus.last_note();
     assert_eq!(
         note.body,
-        "‘Ayşe <b>’ bağlanmak istiyor. Telefona şu kodu yaz: 4821"
+        "‘Ayşe <b>’ bağlanmak istiyor. Telefona şu kodu girin: 4821"
     );
     assert_eq!((note.actions[0], note.urgent), (("reject", "Reddet"), true));
     r.agent
@@ -888,7 +888,7 @@ async fn another_pairing_keeps_its_notification() {
     }
     assert_eq!(
         r.bus.notes.lock().unwrap()[0].body,
-        "‘Ali’ bağlanmak istiyor. Telefona şu kodu yaz: 1234",
+        "‘Ali’ bağlanmak istiyor. Telefona şu kodu girin: 1234",
         "no control or direction characters"
     );
     system(

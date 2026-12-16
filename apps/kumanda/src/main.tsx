@@ -1,5 +1,4 @@
-import '@fontsource-variable/atkinson-hyperlegible-next'
-import '@fontsource-variable/atkinson-hyperlegible-mono'
+import '@fontsource-variable/ibm-plex-sans'
 import '@tahtapilot/theme/fonts.css'
 import '@tahtapilot/theme/tokens.css'
 import '@tahtapilot/assets/animations.css'

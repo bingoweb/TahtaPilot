@@ -201,7 +201,7 @@ async fn idle(events: &mut tokio::sync::mpsc::Receiver<bus::BusEvent>, bus: &dbu
         if matches!(event, bus::BusEvent::Menu(_)) {
             let note = bus::Note::info(
                 "TahtaPilot hizmetine ulaşılamıyor",
-                "Biraz sonra yeniden dene; sorun sürerse tahtayı yeniden başlat.",
+                "Biraz sonra yeniden deneyin; sorun sürerse tahtayı yeniden başlatın.",
             );
             let _ = bus.notify(note).await;
         }

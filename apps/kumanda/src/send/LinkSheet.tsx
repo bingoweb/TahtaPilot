@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react'
+import { Icon } from '@tahtapilot/assets/react'
 import { strings } from '@tahtapilot/theme'
 import { normalizeUrl } from './linkInput.ts'
 
@@ -49,11 +50,11 @@ export function LinkSheet({ onClose, onSend, initialUrl = '' }: {
   }
 
   return (
-    <div role="dialog" aria-modal="true" aria-label={strings.link.label}>
+    <div className="k-sheet" role="dialog" aria-modal="true" aria-label={strings.link.label}>
       {confirmed ? (
-        <div className="k-send-confirm">
-          <p>{strings.link.confirm}</p>
-          <div className="k-send-sheet"><strong>{confirmed.hostname}</strong></div>
+        <div className="k-sheet__body">
+          <p className="k-sheet__question">{strings.link.confirm}</p>
+          <div className="k-send-file"><Icon name="baglanti" size={26} /><strong>{confirmed.hostname}</strong></div>
           <div className="k-sheet-actions">
             <button className="tp-btn tp-press" type="button" disabled={sending}
               onClick={() => void confirm()}>{strings.send.confirm}</button>
@@ -64,15 +65,15 @@ export function LinkSheet({ onClose, onSend, initialUrl = '' }: {
           </div>
         </div>
       ) : (
-        <form className="k-send-confirm" onSubmit={prepare}>
-          <label className="k-send-sheet" htmlFor="tp-web-address">
+        <form className="k-sheet__body" onSubmit={prepare}>
+          <label className="k-field-label" htmlFor="tp-web-address">
             {strings.link.label}
             <input id="tp-web-address" type="text" inputMode="url" autoFocus enterKeyHint="go"
               autoCapitalize="off" autoCorrect="off" spellCheck={false}
               placeholder={strings.link.placeholder} className="k-field" value={text}
               onChange={(event) => { setText(event.target.value); setInvalid(false) }} />
           </label>
-          {invalid && <p role="alert">{strings.link.invalid}</p>}
+          {invalid && <p className="k-error" role="alert">{strings.link.invalid}</p>}
           <div className="k-sheet-actions">
             <button className="tp-btn tp-press" type="submit">{strings.link.send}</button>
             <div className="k-sheet-actions__row">

@@ -395,7 +395,7 @@ impl<S: Screen, P: Programs, B: Bus> Agent<S, P, B> {
         if why == QrEnd::Expired {
             let note = Note::info(
                 "Bağlantı kodunun süresi doldu",
-                "Yeni kod için menüden “Telefonla bağlan”a dokun.",
+                "Yeni kod için menüden “Telefonla bağlan”a dokunun.",
             );
             self.show(note, None).await;
         }
@@ -463,7 +463,7 @@ impl<S: Screen, P: Programs, B: Bus> Agent<S, P, B> {
                 self.show(
                     Note::info(
                         "Bağlantı kodu gösterilemedi",
-                        "Menüden “Telefonla bağlan”ı yeniden dene.",
+                        "Menüden “Telefonla bağlan”ı yeniden deneyin.",
                     ),
                     None,
                 )
@@ -505,7 +505,7 @@ impl<S: Screen, P: Programs, B: Bus> Agent<S, P, B> {
                     replaces: old.unwrap_or(0),
                     summary: "Telefon bağlanmak istiyor".into(),
                     body: format!(
-                        "‘{device_name}’ bağlanmak istiyor. Telefona şu kodu yaz: {code}"
+                        "‘{device_name}’ bağlanmak istiyor. Telefona şu kodu girin: {code}"
                     ),
                     actions: vec![("reject", "Reddet")],
                     urgent: true,
@@ -626,11 +626,11 @@ impl<S: Screen, P: Programs, B: Bus> Agent<S, P, B> {
                 match p.action {
                     PowerAction::Off => Note::info(
                         "Tahta kapatılamadı",
-                        "Tahtayı kendi düğmesiyle kapatabilirsin.",
+                        "Tahtayı kendi düğmesiyle kapatabilirsiniz.",
                     ),
                     PowerAction::Reboot => Note::info(
                         "Tahta yeniden başlatılamadı",
-                        "Tahtayı kendi düğmesiyle kapatıp açabilirsin.",
+                        "Tahtayı kendi düğmesiyle kapatıp açabilirsiniz.",
                     ),
                 },
                 None,
@@ -659,7 +659,7 @@ impl<S: Screen, P: Programs, B: Bus> Agent<S, P, B> {
                         actions: vec![("qr", "QR’ı göster")],
                         ..Note::info(
                             "TahtaPilot hazır",
-                            "Tahtayı telefonla yönetmek için “QR’ı göster”e dokun ve kodu okut.",
+                            "Tahtayı telefonla yönetmek için “QR’ı göster”e dokunun ve kodu okutun.",
                         )
                     };
                     self.show(note, Some(Role::Greeting)).await;
@@ -681,7 +681,7 @@ impl<S: Screen, P: Programs, B: Bus> Agent<S, P, B> {
                 self.end_qr(QrEnd::Failed).await;
                 let note = Note::info(
                     "Bağlantı kodu alınamadı",
-                    "İnternet bağlantısını denetleyip yeniden dene.",
+                    "İnternet bağlantısını denetleyip yeniden deneyin.",
                 );
                 self.show(note, None).await;
             }
@@ -695,7 +695,7 @@ impl<S: Screen, P: Programs, B: Bus> Agent<S, P, B> {
             ToAgent::ForgetError {} => {
                 let note = Note::info(
                     "Telefonlar unutulamadı",
-                    "İnternet bağlantısını denetleyip yeniden dene.",
+                    "İnternet bağlantısını denetleyip yeniden deneyin.",
                 );
                 self.show(note, None).await;
             }
@@ -1048,14 +1048,14 @@ fn countdown(action: PowerAction, left: Duration, replaces: u32) -> Note {
         PowerAction::Off => (
             "Tahta kapanıyor",
             format!(
-                "Telefondan istendi. Tahta {secs} saniye sonra kapanacak; durdurmak için “İptal”e dokun."
+                "Telefondan istendi. Tahta {secs} saniye sonra kapanacak; durdurmak için “İptal”e dokunun."
             ),
         ),
         PowerAction::Reboot => (
             "Tahta yeniden başlıyor",
             format!(
                 "Telefondan istendi. Tahta {secs} saniye sonra yeniden başlayacak; durdurmak için \
-                 “İptal”e dokun."
+                 “İptal”e dokunun."
             ),
         ),
     };

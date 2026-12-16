@@ -2,20 +2,24 @@ import { useEffect, useRef } from 'react'
 import type { PhoneIntentV2 } from '@tahtapilot/protocol'
 import type { IconName } from '@tahtapilot/assets'
 import { Icon } from '@tahtapilot/assets/react'
-import { MarkerLine } from '@tahtapilot/scenes'
 
 /** Sends one intent; `action` names the button that gets the confirming tick. */
 export type Send = (action: string, type: PhoneIntentV2, args?: Record<string, unknown>) => Promise<void>
 
-/** 1.11v: an action icon that turns into the teacher's red tick for 900 ms after a confirmed ack. */
+/** An action icon that turns into a green tick for 900 ms after a confirmed ack (docs/DESIGN.md §6). */
 export function ActionIcon({ name, done, size = 24 }: { name: IconName; done: boolean; size?: number }) {
   if (!done) return <Icon name={name} size={size} />
-  return <MarkerLine className="k-tick" d="M5 13 L10 18 L20 5" color="#C8302A" width={3.5} viewBox="0 0 24 24" w={size} h={size} />
+  return (
+    <svg className="k-tick" width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M5 13 L10 18 L20 5" pathLength={1} fill="none" stroke="currentColor" strokeWidth={3.2}
+        strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  )
 }
 
 /**
- * A question asked on a torn-out sheet before something that cannot be taken
- * back from the phone (closing a program, switching the board off).
+ * A question asked before something that cannot be taken back from the
+ * phone (closing a program, switching the board off).
  */
 export function Confirm({ title, body, yes, no, onYes, onNo }: {
   title: string
@@ -41,6 +45,7 @@ export function Confirm({ title, body, yes, no, onYes, onNo }: {
         event.preventDefault()
         onNo()
       }}>
+      <span className="k-confirm__mark" aria-hidden="true">!</span>
       <strong>{title}</strong>
       {body && <p>{body}</p>}
       <div className="k-confirm__row">

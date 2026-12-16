@@ -1,12 +1,11 @@
-// React wrappers. The ONLY way to put an icon or illustration on screen
-// (docs/VISUAL.md §2-3). SVGs are local, trusted build inputs, so inlining is safe;
-// inlining is required so illustrations pick up the theme's CSS variables.
+// React wrapper. The ONLY way to put an icon on screen (docs/VISUAL.md §2).
+// SVGs are local, trusted build inputs, so inlining is safe; inlining lets the
+// icon take currentColor and the stroke width from CSS.
 
 import type { CSSProperties } from 'react'
-import type { IconName, IllustrationName } from './index.ts'
+import type { IconName } from './index.ts'
 
 const iconFiles = import.meta.glob<string>('../icons/*.svg', { query: '?raw', import: 'default', eager: true })
-const illustrationFiles = import.meta.glob<string>('../illustrations/*.svg', { query: '?raw', import: 'default', eager: true })
 
 function lookup(files: Record<string, string>, dir: string, name: string): string {
   const svg = files[`../${dir}/${name}.svg`]
@@ -37,18 +36,3 @@ export function Icon({ name, size = 24, className, label, style }: IconProps) {
   )
 }
 
-export type IllustrationProps = {
-  name: IllustrationName
-  className?: string
-  style?: CSSProperties
-}
-
-export function Illustration({ name, className, style }: IllustrationProps) {
-  return (
-    <div
-      className={['tp-illustration', className].filter(Boolean).join(' ')}
-      style={{ width: '100%', maxWidth: 320, ...style }}
-      dangerouslySetInnerHTML={{ __html: lookup(illustrationFiles, 'illustrations', name) }}
-    />
-  )
-}

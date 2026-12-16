@@ -1,6 +1,6 @@
 # Görsel Dil ve Animasyon Kuralları
 
-Projedeki **tüm** ikon, illüstrasyon ve animasyonlar `packages/assets` içinde hazırdır (AGENTS.md D10).
+Projedeki **tüm** ikonlar ve ortak CSS hareketleri `packages/assets` içinde hazırdır (AGENTS.md D10). Telefondaki kısa hareket işlevleri `apps/kumanda/src/motion.ts` içindedir (Web Animations API, ADR 0022).
 Galeri: `packages/assets/gallery.html` (tarayıcıda aç). Katalog: `packages/assets/ASSETS.md`.
 
 Ajanların görevi bu varlıkları **doğru yerde kullanmaktır**, yenisini çizmek değil.
@@ -9,7 +9,7 @@ Ajanların görevi bu varlıkları **doğru yerde kullanmaktır**, yenisini çiz
 
 ## 1. Karakter
 
-**“Sınıf Defteri”** (kullanıcı kararı, 2026-10-30): telefon öğretmenin kareli defteri, tahta sınıfın beyaz tahtası. Renk, yazı tipi, gölge, ölçü ve hareketin tamamı `docs/DESIGN.md` içindedir; bu dosyayla çeliştiği her yerde DESIGN.md geçerlidir. Bu dosya yalnız varlık düzenini (ikon, illüstrasyon, animasyon sınıfları) anlatır.
+**Resmî ve kurumsal** (ADR 0022, 2026-12-16): lacivert üst bant, açık sayfa, beyaz paneller; benzetme ve konsept yoktur. Renk, yazı tipi, ölçü ve hareketin tamamı `docs/DESIGN.md` içindedir; bu dosyayla çeliştiği her yerde DESIGN.md geçerlidir. Bu dosya yalnız varlık düzenini (ikon, hareket sınıfları, uygulama ikonu) anlatır. Hiçbir görsel üretilmez; her şey kodla çizilir.
 
 ## 2. İkonlar (`packages/assets/icons/*.svg`)
 
@@ -24,34 +24,25 @@ Ajanların görevi bu varlıkları **doğru yerde kullanmaktır**, yenisini çiz
 
 Adlandırma Türkçe ve kebab-case: `sayac`, `arti-dakika`, `cevrimdisi`.
 
-## 3. İllüstrasyonlar (`packages/assets/illustrations/*.svg`)
+## 3. Sahneler
 
-- `viewBox="0 0 320 240"`, düz şekiller, en çok 4 renk.
-- Renkler yalnız CSS değişkeni: `var(--tp-accent)`, `var(--tp-ink)`, `var(--tp-surface)`, `var(--tp-line)`, `var(--tp-good)`, `var(--tp-warn)`. Böylece okul teması otomatik uygulanır.
-- Yalnız `<Illustration name="..." />` ile, satır içi (inline) olarak kullanılır; `<img>` CSS değişkenlerini görmez.
-- Kullanım yeri: boş durumlar, hata ekranları, eşleştirme adımları. Ana ekranda süs olarak kullanılmaz.
+İllüstrasyon ve sahne yoktur. Boş ve hata durumları kare içinde bir ikondur (`apps/kumanda/src/StateMark.tsx`); renkler yalnız `var(--tp-*)`.
 
-## 4. Animasyonlar (`packages/assets/animations/*.css`)
+## 4. Hareket
 
-Tüm animasyonlar **yalnız CSS** (keyframes + sınıf). Animasyon kütüphanesi yasak (Lottie, GSAP, Framer Motion, react-spring).
-
-| Sınıf | Süre | Ne zaman |
-|---|---|---|
-| Mikro (`tp-press`, `tp-fade-*`, `tp-check-draw`) | ≤ 200 ms | Dokunma geri bildirimi, küçük geçişler |
-| Sahne (`tp-scene-enter`, `tp-attention-enter`, `tp-page-turn`) | ≤ 600 ms | Sahne değişimi, sayfa çevirme |
-| Kutlama (`tp-timer-done`, `tp-confetti`, `tp-picker-*`, `tp-score-bump`) | ≤ 1500 ms | Süre bitti, seçim yapıldı, puan |
+Kısa geri bildirimler CSS sınıflarıdır (`packages/assets/animations/index.css`): `tp-press`, `tp-spin`, `tp-check-draw`, `tp-fade-in`. Ekran değişimi, Gönder sayfası, gönderim onayı ve yeni ekran görüntüsü `apps/kumanda/src/motion.ts` içindeki kısa işlevlerdir. Animasyon kütüphanesi yasaktır (GSAP, Lottie, Framer Motion, react-spring).
 
 Değişmez kurallar:
-1. **Sonsuz döngü yok** — istisnalar: telefonda `tp-spin` (bağlanıyor), tahtada lazer noktası (`tp-laser`) ve yalnız bekleme ekranlarında `tp-ruler-scan` ile `tp-circle-wait` (DESIGN.md §6).
+1. **Sonsuz döngü** yalnız bir şey beklerken ya da canlıyken: `tp-spin`, gönderim çizgisi, canlı noktası (DESIGN.md §6).
 2. **Yanıp sönme yok** (saniyede 3'ten fazla parlaklık değişimi yasak; nöbet riski).
-3. `prefers-reduced-motion: reduce` → her animasyon 0–1 kez, yalnız opaklık. Bu, `animations/index.css` içinde merkezi olarak uygulanır; bileşen bunu yeniden yazmaz.
-4. Animasyon durumu değiştirmez; yalnız görüntüdür. Durum reducer'dadır.
-5. Animasyon bitişine iş mantığı bağlanmaz (`animationend` ile niyet gönderilmez).
+3. `prefers-reduced-motion: reduce` → `motion.ts` işlevleri hiç oynamaz, döngüler durur.
+4. Hareket durumu değiştirmez; yalnız görüntüdür.
+5. Hareketin bitişine iş mantığı bağlanmaz (`animationend` ya da zaman çizelgesi sonuyla niyet gönderilmez).
 
 ## 5. Uygulama ikonu
 
 `packages/assets/brand/app-icon.svg` (okuldan bağımsız TahtaPilot işareti). Üretilmiş boyutlar:
-`brand/png/` (16–1024), PWA ikonları `brand/pwa/`. Tauri ikonları `apps/sahne/src-tauri/icons/` (bu dosyadan `pnpm --filter @tahtapilot/sahne tauri icon` ile üretilir).
+`brand/png/` (16–1024), PWA ikonları `brand/pwa/` (kumanda `public/icons/` aynı dosyaların kopyasıdır). PNG'ler SVG'den başsız Chrome ile çizilir. Tahta menüsünün simgeleri `board/tahtapilot-masaustu/menu/icons/` içindedir.
 
 Okul logosu uygulama ikonuna **konmaz**; okul kimliği tema paketindedir (`shortMark`, renkler).
 

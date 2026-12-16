@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
-// docs/DESIGN.md §2 and §8: every text colour stays readable on every surface (WCAG 2.1).
+// docs/DESIGN.md §2 and §8: every text colour stays readable on every surface it is used on (WCAG 2.1).
 const css = readFileSync(join(import.meta.dirname, 'tokens.css'), 'utf8')
 
 function token(name: string): string {
@@ -25,22 +25,27 @@ function contrast(a: string, b: string): number {
   return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05)
 }
 
-const surfaces = ['--tp-paper', '--tp-board', '--tp-sheet']
+// Text sits on the page, on panels, on panel heads and on the soft wells.
+const lights = ['--tp-page', '--tp-panel', '--tp-panel-head', '--tp-navy-soft']
 
 describe('token contrast', () => {
-  it.each(['--tp-ink', '--tp-ink-muted'])('%s is at least 7:1 on every surface', (ink) => {
-    for (const s of surfaces) expect(contrast(token(ink), token(s)), `${ink} on ${s}`).toBeGreaterThanOrEqual(7)
+  it('body ink is at least 12:1 on every light surface', () => {
+    for (const s of lights) expect(contrast(token('--tp-ink'), token(s)), s).toBeGreaterThanOrEqual(12)
   })
 
-  it.each(['--tp-blue', '--tp-green', '--tp-red', '--tp-amber'])('%s is at least 4.5:1 on every surface', (ink) => {
-    for (const s of surfaces) expect(contrast(token(ink), token(s)), `${ink} on ${s}`).toBeGreaterThanOrEqual(4.5)
+  it.each(['--tp-ink-muted', '--tp-navy', '--tp-red', '--tp-green', '--tp-amber'])('%s is at least 4.5:1 on every light surface', (ink) => {
+    for (const s of lights) expect(contrast(token(ink), token(s)), `${ink} on ${s}`).toBeGreaterThanOrEqual(4.5)
   })
 
-  it('ink is readable on the highlighter yellow', () => {
-    expect(contrast(token('--tp-ink'), token('--tp-yellow'))).toBeGreaterThanOrEqual(4.5)
+  it.each([['--tp-red', '--tp-red-soft'], ['--tp-green', '--tp-green-soft'], ['--tp-amber', '--tp-amber-soft']])('%s is at least 4.5:1 on its soft fill', (ink, fill) => {
+    expect(contrast(token(ink), token(fill))).toBeGreaterThanOrEqual(4.5)
   })
 
-  it('white is readable on the red banner', () => {
-    expect(contrast('#FFFFFF', token('--tp-red'))).toBeGreaterThanOrEqual(4.5)
+  it.each(['--tp-navy', '--tp-navy-dark', '--tp-red', '--tp-green'])('white text is at least 4.5:1 on the %s fill', (fill) => {
+    expect(contrast(token('--tp-on-navy'), token(fill))).toBeGreaterThanOrEqual(4.5)
+  })
+
+  it('the muted header text is at least 4.5:1 on the header band', () => {
+    expect(contrast(token('--tp-on-navy-muted'), token('--tp-navy-dark'))).toBeGreaterThanOrEqual(4.5)
   })
 })

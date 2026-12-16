@@ -18,7 +18,7 @@ export function SendingSheet({ file, phase, progress }: {
 }) {
   return (
     <div className={'k-sending' + (phase === 'opened' ? ' is-sent' : '')} data-phase={phase}>
-      <span className="k-sending__holes" aria-hidden="true" />
+      <span className="k-sending__icon" aria-hidden="true"><Icon name="gonder" size={20} /></span>
       <span className={'k-badge k-badge--' + file.media}>
         <Icon name={icons[file.media]} size={14} />{file.ext.toUpperCase()}
       </span>

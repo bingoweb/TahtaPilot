@@ -4,6 +4,7 @@ import { Icon } from '@tahtapilot/assets/react'
 import { strings } from '@tahtapilot/theme'
 import type { BoardLink, ScreenFrame } from '../link/BoardLink.ts'
 import type { Send } from './ui.tsx'
+import { fadeIn } from '../motion.ts'
 
 /** `screen.view {live: true}` lasts this long on the board (ADR 0020 §7). */
 export const LIVE_MS = 60_000
@@ -22,8 +23,10 @@ export function ScreenView({ link, state, send, now, canAsk }: {
   const [frame, setFrame] = useState<ScreenFrame | null>(null)
   const [liveSince, setLiveSince] = useState<number | null>(null)
   const asked = useRef(false)
+  const picture = useRef<HTMLImageElement>(null)
 
   useEffect(() => link.subscribeFrames(setFrame), [link])
+  useEffect(() => { if (frame) fadeIn(picture.current) }, [frame?.url])
 
   // One fresh look when the tab opens (each action brings its own frame).
   useEffect(() => {
@@ -41,12 +44,13 @@ export function ScreenView({ link, state, send, now, canAsk }: {
   const left = liveSince === null ? null : Math.max(0, Math.ceil((LIVE_MS - (now - liveSince)) / 1000))
 
   return (
-    <figure className={live ? 'k-screen k-screen--live' : 'k-screen'}>
+    <figure className={live ? 'k-screen k-screen--live' : 'k-screen'} data-reveal>
+      <div className="k-panel-head" aria-hidden="true">{strings.screenView.label}</div>
       <button className="k-screen__glass" aria-label={strings.screenView.refresh}
         onClick={() => void send('view', 'screen.view', { live: false })}>
         {frame
-          ? <img src={frame.url} alt={strings.screenView.label} />
-          : <span className="k-screen__empty">{strings.screenView.empty}</span>}
+          ? <img ref={picture} src={frame.url} alt={strings.screenView.label} />
+          : <span className="k-screen__empty"><Icon name="tahta" size={34} />{strings.screenView.empty}</span>}
       </button>
       <figcaption className="k-screen__bar">
         {live ? (

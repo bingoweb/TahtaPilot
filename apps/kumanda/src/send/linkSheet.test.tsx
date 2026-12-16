@@ -71,19 +71,19 @@ describe('web address sheet', () => {
     expect(buttons.map((button) => button.props.type)).toEqual(['submit', 'button', 'button'])
   })
 
-  it('hides the four send buttons while open', () => {
+  it('swaps the send tiles for the address sheet and closes both together', () => {
     const props: Parameters<typeof SendPanel>[0] = {
       link: {} as BoardLink, state: null, status: 'board-online',
       send: vi.fn(async () => {}), onSent: vi.fn(), activeMaterialId: null,
       onActive: vi.fn(), latestBatch: [], onLatestBatch: vi.fn(),
-      shared: null, onSharedHandled: vi.fn(),
+      shared: null, onSharedHandled: vi.fn(), open: true, onOpenChange: vi.fn(),
     }
     const renderPanel = () => {
       hooks.index = 0
       return SendPanel(props)
     }
     const actions = (tree: ReactNode) => allElements(tree).find((element) =>
-      element.type === 'div' && element.props.className === 'k-send-actions')
+      element.type === 'div' && element.props.className === 'k-tiles')
     let tree = renderPanel()
     let buttons = allElements(actions(tree)).filter((element) => element.type === 'button')
     expect(buttons).toHaveLength(4)
@@ -99,6 +99,7 @@ describe('web address sheet', () => {
     tree = renderPanel()
     buttons = allElements(actions(tree)).filter((element) => element.type === 'button')
     expect(buttons).toHaveLength(4)
+    expect(props.onOpenChange).toHaveBeenCalledWith(false)
   })
 
   it('enter submits', async () => {

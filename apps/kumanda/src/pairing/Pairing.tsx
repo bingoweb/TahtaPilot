@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Icon } from '@tahtapilot/assets/react'
-import { Credit, Highlight, MarkerLine, NameLabel, Paper, SchoolMark, Stamp, StarSticker } from '@tahtapilot/scenes'
-import { strings, type ThemePack } from '@tahtapilot/theme'
+import { Credit, SchoolMark } from '@tahtapilot/scenes'
+import { useReveal } from '../motion.ts'
+import { defaultTheme, strings, type ThemePack } from '@tahtapilot/theme'
 import { deviceKey } from '../link/deviceKey.ts'
 import { entryRoute } from './entry.ts'
 import { confirmCode, pairingStatus, redeem } from './pairingApi.ts'
@@ -10,53 +11,50 @@ import { codeErrorKind, errorKind, errorView, stampDate, type ErrorKind } from '
 type Step = 'scan' | 'name' | 'waiting' | 'code' | 'done' | 'error'
 const p = strings.pairing
 
-function Title({ text, big = false }: { text: readonly [string, string] | string; big?: boolean }) {
-  const cls = big ? 'k-pair__title k-pair__title--big' : 'k-pair__title'
-  if (typeof text === 'string') return <h1 className={cls}>{text}</h1>
-  return <h1 className={cls}>{text[0]} <Highlight>{text[1]}</Highlight></h1>
+function Title({ text }: { text: string }) {
+  return <h1 className="k-pair__title" data-reveal>{text}</h1>
 }
 
-function Label({ name, school, tilt, children }: { name: string; school: string; tilt: number; children?: ReactNode }) {
+/** The three numbered steps of pairing; `current` is 0-based, 3 means all done. */
+function Steps({ current }: { current: number }) {
   return (
-    <div className="k-pair__label" style={{ transform: `rotate(${tilt}deg)` }}>
-      <NameLabel rows={[{ key: p.labelName, value: name.trim() || p.labelEmpty }, { key: p.labelSchool, value: school }]} />
-      {children}
-    </div>
-  )
-}
-
-const CORNERS = ['M6 60 C 5 30, 8 10, 58 6', 'M232 6 C 262 7, 284 12, 284 60', 'M284 230 C 285 262, 280 284, 232 284', 'M58 284 C 26 285, 7 280, 6 230']
-
-// D82w: a QR-like picture (three finder corners and a few fixed modules), so the teacher recognises what to scan.
-const FINDERS: [number, number][] = [[0, 0], [14, 0], [0, 14]]
-const MODULES: [number, number][] = [
-  [9, 1], [11, 2], [8, 3], [10, 4], [12, 5], [9, 6], [1, 9], [4, 8], [6, 10], [3, 11], [9, 9], [11, 9], [13, 8],
-  [16, 9], [19, 8], [18, 10], [8, 11], [10, 12], [14, 11], [17, 12], [20, 11], [9, 14], [12, 14], [15, 15], [18, 14],
-  [10, 16], [13, 17], [16, 17], [19, 16], [8, 18], [11, 19], [14, 20], [17, 19], [20, 20],
-]
-
-function MiniCode() {
-  return (
-    <svg className="k-pair__mini-code" viewBox="-1 -1 23 23">
-      <rect x={-1} y={-1} width={23} height={23} fill="#FFFFFF" />
-      {FINDERS.map(([x, y]) => (
-        <g key={`${x}-${y}`} fill="#2F3338">
-          <path d={`M${x} ${y}h7v7h-7z M${x + 1} ${y + 1}v5h5v-5z`} fillRule="evenodd" />
-          <rect x={x + 2} y={y + 2} width={3} height={3} />
-        </g>
+    <ol className="k-steps" data-reveal>
+      {p.stepNames.map((label, i) => (
+        <li key={label} className={i < current ? 'is-done' : i === current ? 'is-current' : undefined}
+          aria-current={i === current ? 'step' : undefined}>
+          <span className="k-steps__num">{i < current ? <Icon name="onay" size={14} /> : i + 1}</span>
+          {label}
+        </li>
       ))}
-      {MODULES.map(([x, y]) => <rect key={`${x}-${y}`} x={x} y={y} width={1} height={1} fill="#2F3338" />)}
-    </svg>
+    </ol>
   )
 }
 
-function ScanPicture() {
+/**
+ * What the board's notification will show for this phone: its name and school,
+ * as a plain record. `state` marks it approved (with the date) or ended.
+ */
+function Summary({ name, school, state = 'open', date, note }: {
+  name: string
+  school: string | null
+  state?: 'open' | 'approved' | 'void'
+  date?: string
+  note?: string | null
+}) {
   return (
-    <div className="k-pair__scan" aria-hidden="true">
-      {CORNERS.map((d, i) => <MarkerLine key={d} className="k-pair__corner" d={d} color="#2F3338" width={5} viewBox="0 0 290 290" w="100%" h="100%" delayMs={i * 120} />)}
-      <div className="k-pair__mini-board"><MiniCode /></div>
-      <div className="k-pair__scanbar tp-ruler-scan" />
-    </div>
+    <section className={`k-summary k-summary--${state}`} data-reveal>
+      <h2 className="k-summary__head">{p.summaryTitle}</h2>
+      <dl className="k-summary__rows">
+        <div><dt>{p.labelName}</dt><dd>{name.trim() || p.labelEmpty}</dd></div>
+        {school && <div><dt>{p.labelSchool}</dt><dd>{school}</dd></div>}
+      </dl>
+      {state === 'approved' && date && (
+        <p className="k-summary__status k-summary__status--ok"><Icon name="onay" size={18} />{p.approvedOn(date)}</p>
+      )}
+      {state === 'void' && note && (
+        <p className="k-summary__status k-summary__status--void"><Icon name="uyari" size={18} />{note}</p>
+      )}
+    </section>
   )
 }
 
@@ -75,6 +73,7 @@ export function Pairing({ theme, forgotten = false, onStart }: {
   const [codeError, setCodeError] = useState<string | null>(null)
   const connectButtonRef = useRef<HTMLButtonElement>(null)
   const focusAfterChoice = useRef(false)
+  const body = useRef<HTMLElement>(null)
 
   useEffect(() => {
     if (!focusAfterChoice.current) return
@@ -170,23 +169,31 @@ export function Pairing({ theme, forgotten = false, onStart }: {
   }, [step, pairingId])
 
   const err = errorView(failure)
+  useReveal(body, [step])
+
+  const stepIndex = step === 'scan' ? 0 : step === 'name' ? 1 : step === 'done' ? 3 : 2
 
   return (
-    <Paper>
+    <div className="k-app">
+      <header className="k-top">
+        <div className="k-top__row">
+          <SchoolMark theme={theme} size={40} />
+          <div className="k-top__text">
+            <small>{strings.app.pairingLabel}</small>
+            <strong>{theme.id !== defaultTheme.id ? theme.schoolName : p.headerTitle}</strong>
+          </div>
+        </div>
+      </header>
       <main className="k-pair">
-        <header className="k-pair__top">
-          <span className="tp-chip">{strings.app.name}</span>
-          <SchoolMark theme={theme} size={42} />
-        </header>
+        <section key={step} className="k-pair__body" ref={body}>
+          {step !== 'error' && <Steps current={stepIndex} />}
 
-        <section key={step} className="k-pair__body">
           {step === 'scan' && (
             <>
               {forgotten && <div className="k-pair__banner" role="alert"><Icon name="uyari" size={22} />{p.forgotten}</div>}
               <Title text={p.scanTitle} />
-              <p className="k-pair__text">{p.scanHint}</p>
-              <ScanPicture />
-              <ol className="k-pair__steps">
+              <p className="k-pair__text" data-reveal>{p.scanHint}</p>
+              <ol className="k-pair__steps" data-reveal>
                 {[p.step1, p.step2, p.step3].map((s, i) => <li key={s}><span className="k-pair__num" aria-hidden="true">{i + 1}</span>{s}</li>)}
               </ol>
             </>
@@ -195,9 +202,8 @@ export function Pairing({ theme, forgotten = false, onStart }: {
           {step === 'name' && (
             <>
               <Title text={p.nameTitle} />
-              <p className="k-pair__text">{p.nameHint}</p>
-              <Label name={name} school={theme.schoolName} tilt={-1.2}><span className="tp-tape k-pair__tape" aria-hidden="true" /></Label>
-              <form id="k-pair-form" className="k-pair__form" onSubmit={(event) => { void submit(event) }}>
+              <p className="k-pair__text" data-reveal>{p.nameHint}</p>
+              <form id="k-pair-form" className="k-pair__form" onSubmit={(event) => { void submit(event) }} data-reveal>
                 <label htmlFor="tp-device-name">{p.nameLabel}</label>
                 <input id="tp-device-name" name="deviceName" type="text" value={name} onChange={(event) => setName(event.target.value)} maxLength={40} autoComplete="off" placeholder={strings.pairing.namePlaceholder} enterKeyHint="go" autoCapitalize="words" />
                 <span className="k-pair__count" aria-live="polite">{`${name.length}/40`}</span>
@@ -206,27 +212,28 @@ export function Pairing({ theme, forgotten = false, onStart }: {
                   <button className="k-suggest__chip tp-press" type="button" onClick={() => chooseName(p.suggestLesson)}>{p.suggestLesson}</button>
                 </div>
               </form>
+              <Summary name={name} school={theme.id !== defaultTheme.id ? theme.schoolName : null} />
             </>
           )}
 
           {step === 'waiting' && (
             <>
               <Title text={p.waitHeading} />
-              <p className="k-pair__text">{p.waitBody}</p>
-              <div className="k-pair__action">
+              <p className="k-pair__text" data-reveal>{p.waitBody}</p>
+              <div className="k-pair__action" data-reveal>
+                <Icon name="yukleniyor" size={20} className="tp-spin" />
                 <span>{p.waitAction}</span>
-                <MarkerLine className="k-pair__circle" d="M 150 6 C 292 4, 298 126, 150 126 C 2 126, 8 6, 152 8" color="#C8302A" width={4} viewBox="0 0 300 132" w="100%" h="100%" loop preserveAspectRatio="none" />
               </div>
-              <Label name={name} school={theme.schoolName} tilt={1} />
-              <p className="k-pair__text">{p.waitHint}</p>
+              <Summary name={name} school={theme.id !== defaultTheme.id ? theme.schoolName : null} />
+              <p className="k-pair__small" data-reveal>{p.waitHint}</p>
             </>
           )}
 
           {step === 'code' && (
             <>
               <Title text={p.codeTitle} />
-              <p className="k-pair__text">{p.codeBody}</p>
-              <form id="k-code-form" className="k-pair__form" onSubmit={(event) => { void sendCode(event) }}>
+              <p className="k-pair__text" data-reveal>{p.codeBody}</p>
+              <form id="k-code-form" className="k-pair__form" onSubmit={(event) => { void sendCode(event) }} data-reveal>
                 <label className="k-code">
                   <span className="k-code__label">{p.codeLabel}</span>
                   <input name="code" value={code} inputMode="numeric" autoComplete="one-time-code" enterKeyHint="go"
@@ -234,50 +241,35 @@ export function Pairing({ theme, forgotten = false, onStart }: {
                     onChange={(event) => setCode(event.target.value.replaceAll(/[^0-9]/g, '').slice(0, 4))} />
                   <span className="k-code__cells" aria-hidden="true">
                     {[0, 1, 2, 3].map((i) => (
-                      <span key={i} className={i === code.length ? 'k-code__cell is-next' : 'k-code__cell'}>{code[i] ?? ''}</span>
+                      <span key={i} className={(i === code.length ? 'k-code__cell is-next' : 'k-code__cell') + (i < code.length ? ' is-filled' : '')}>{code[i] ?? ''}</span>
                     ))}
                   </span>
                 </label>
               </form>
-              {codeError ? (
-                <div className="k-pair__note k-pair__note--code" role="alert">
-                  <MarkerLine className="k-pair__note-arrow" d="M52 44 C 30 40, 14 28, 8 6 M8 6 L 4 18 M8 6 L 18 12" color="#C8302A" width={3} viewBox="0 0 60 50" w={48} h={40} />
-                  <span>{codeError}</span>
-                </div>
-              ) : <p className="k-pair__small">{p.codeHint}</p>}
-              <Label name={name} school={theme.schoolName} tilt={1} />
+              {codeError
+                ? <p className="k-pair__note" role="alert"><Icon name="uyari" size={20} />{codeError}</p>
+                : <p className="k-pair__info" data-reveal><Icon name="uyari" size={20} />{p.codeHint}</p>}
+              <Summary name={name} school={theme.id !== defaultTheme.id ? theme.schoolName : null} />
             </>
           )}
 
           {step === 'done' && (
             <>
-              <div className="k-pair__approved">
-                <MarkerLine className="k-pair__tick" d="M10 70 C 30 84, 44 100, 56 118 C 80 70, 112 30, 152 8" color="#1C7C45" width={12} viewBox="0 0 160 130" w={120} h={98} />
-                <Stamp text={p.stamp} date={stampDate(new Date())} />
-              </div>
-              <Title text={p.doneTitle} big />
-              <p className="k-pair__text">{p.doneHint}</p>
-              <p className="k-pair__small">{p.homeHint}</p>
-              <Label name={name} school={theme.schoolName} tilt={-0.8}><StarSticker size={60} style={{ position: 'absolute', right: 6, top: -36 }} /></Label>
+              <div className="k-pair__done" data-reveal><Icon name="onay" size={32} /></div>
+              <Title text={p.doneTitle} />
+              <p className="k-pair__text" data-reveal>{p.doneHint}</p>
+              <Summary name={name} school={theme.id !== defaultTheme.id ? theme.schoolName : null} state="approved" date={stampDate(new Date())} />
+              <p className="k-pair__small" data-reveal>{p.homeHint}</p>
             </>
           )}
 
           {step === 'error' && (
             <>
-              {/* D82w: an expired code is already said by the heading, body and margin note; only real errors get the red banner. */}
+              {/* An expired code is already said by the heading, body and note; only real errors get the banner. */}
               {failure !== 'gone' && failure !== 'expired' && <div className="k-pair__banner" role="alert"><Icon name="uyari" size={22} />{err.banner}</div>}
               <Title text={err.heading} />
-              <p className="k-pair__text">{err.body}</p>
-              <div className="k-pair__crossed">
-                <Label name={name} school={theme.schoolName} tilt={0} />
-                <MarkerLine className="k-pair__cross" d="M160 12 C 290 6, 306 92, 270 150 C 230 196, 60 190, 20 140 C -8 96, 30 20, 168 16" color="#C8302A" width={4} viewBox="0 0 310 190" w="100%" h="100%" delayMs={200} preserveAspectRatio="none" />
-              </div>
-              {err.note && (
-                <div className="k-pair__note">
-                  <MarkerLine className="k-pair__note-arrow" d="M52 44 C 30 40, 14 28, 8 6 M8 6 L 4 18 M8 6 L 18 12" color="#C8302A" width={3} viewBox="0 0 60 50" w={48} h={40} delayMs={900} />
-                  <span>{err.note}</span>
-                </div>
-              )}
+              <p className="k-pair__text" data-reveal>{err.body}</p>
+              <Summary name={name} school={theme.id !== defaultTheme.id ? theme.schoolName : null} state="void" note={err.note} />
             </>
           )}
         </section>
@@ -299,9 +291,9 @@ export function Pairing({ theme, forgotten = false, onStart }: {
           {step === 'error' && (
             <button className="tp-btn tp-press" type="button" onClick={() => setStep('scan')}>{p.retry}</button>
           )}
-          {(step === 'scan' || step === 'done') && <div className="k-pair__credit"><Credit width={140} /></div>}
+          {(step === 'scan' || step === 'done') && <div className="k-credit"><Credit width={150} /></div>}
         </footer>
       </main>
-    </Paper>
+    </div>
   )
 }

@@ -22,9 +22,9 @@ export function WindowsTab({ state, send, confirmed }: {
   const front = state?.focus?.window ?? null
   return (
     <div className="k-windows">
-      <h2 className="k-hand-title">{strings.windows.title}</h2>
+      <h2 className="k-title">{strings.windows.title}</h2>
       {windows.length === 0 && <p className="k-pad__hint">{strings.windows.empty}</p>}
-      <ul className="k-window-list">
+      <ul className="k-window-list" data-reveal>
         {windows.map((w) => {
           const name = appLabel(w.app)
           return (
@@ -36,7 +36,7 @@ export function WindowsTab({ state, send, confirmed }: {
                   <strong>{name}</strong>
                   <span>
                     {strings.kinds[w.kind]}
-                    {w.id === front && <em className="tp-highlight"> · {strings.windows.front}</em>}
+                    {w.id === front && <em className="k-window__front"> · {strings.windows.front}</em>}
                     {w.minimized && <> · {strings.windows.minimized}</>}
                   </span>
                 </span>
@@ -62,13 +62,13 @@ export function WindowsTab({ state, send, confirmed }: {
           }}
           onNo={() => setClosing(null)} />
       )}
-      <button className="tp-btn tp-btn--quiet tp-press k-windows__desktop"
+      <button data-reveal className="tp-btn tp-btn--quiet tp-press k-windows__desktop"
         onClick={() => void send('desktop', 'desktop.show')}>
         <ActionIcon name="masaustu" done={confirmed.has('desktop')} />{strings.windows.desktop}
       </button>
-      <h2 className="k-hand-title">{strings.windows.launchTitle}</h2>
+      <h2 className="k-title">{strings.windows.launchTitle}</h2>
       {APP_GROUPS.map((group) => (
-        <section key={group.key} className="k-launch" aria-label={strings.windows.groups[group.key]}>
+        <section key={group.key} className="k-launch" data-reveal aria-label={strings.windows.groups[group.key]}>
           <h3>{strings.windows.groups[group.key]}</h3>
           <div className="k-launch__grid">
             {group.apps.map((app) => (

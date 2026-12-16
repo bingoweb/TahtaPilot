@@ -5,96 +5,47 @@ Görmek için: `packages/assets/gallery.html`. Kurallar: `docs/VISUAL.md`.
 
 ## İkonlar (`<Icon name="…" />`)
 
-| Ad | Anlam | Kullanım yeri | Faz |
-|---|---|---|---|
-| `dikkat` | Dikkat modu | Kumanda Araçlar, tahta yay menüsü | 1 |
-| `sayac` | Sayaç | Kumanda Araçlar, yay menüsü | 1 |
-| `arti-dakika` | Süreye 1 dk ekle | Kumanda Canlı (sayaç açıkken) | 1 |
-| `duraklat` / `devam` | Sayaç duraklat / devam | Kumanda Canlı | 1 |
-| `kapat` | Kapat / iptal | Tüm diyaloglar, sayaç kapat, yay menüsü kapat | 1 |
-| `tutamac` | Kenar tutamacı | Tahta tutamaç penceresi | 1 |
-| `telefon` | Bağlı telefon | Tahta kontrol rozeti, eşleştirme | 1 |
-| `tahta` | Tahta | Kumanda başlık, eşleştirme | 1 |
-| `kamera` | Fotoğraf çek | Kumanda Gönder (Adım 2.5) | 1 |
-| `video` | Video içerik | Tahta içerik sahnesi, telefon önizlemesi, Çanta (2.4, 2.5) | 1 |
-| `ses` | Ses içerik | Tahta içerik sahnesi, telefon önizlemesi, Çanta (2.4, 2.5) | 1 |
-| `bulut` / `cevrimdisi` | Bağlantı var / yok | Kumanda bağlantı göstergesi | 1 |
-| `yukleniyor` | Bağlanıyor | Kumanda (yalnız `tp-spin` ile) | 1 |
-| `onay` | Başarılı (ack ok) | Kumanda geri bildirim (`tp-check-draw`), tahta onay kartı | 1 |
-| `uyari` | Hata | Kumanda hata satırı | 1 |
-| `bilgi` | Bilgi | Ayarlar, yardım metinleri | 1 |
-| `qr` | Yeni cihaz ekle | Tahta ayarları | 1 |
-| `kilit` | Sahiplik / güvenlik | Tahta ayarları "sahipliği sıfırla" | 1 |
-| `ayarlar` | Ayarlar | Tahta tutamaç menüsü (uzun bas) | 1 |
-| `canta` | Ders çantası | Kumanda Çanta sekmesi | 2 |
-| `gonder` | Tahtaya gönder | Kumanda Çanta | 2 |
-| `pdf` / `gorsel` / `baglanti` | İçerik türü | Çanta listesi, içerik sahnesi | 2 |
-| `sonraki` / `onceki` | Sayfa | Kumanda Canlı (içerik açıkken) | 2 |
-| `yakinlastir` / `uzaklastir` | Zoom | Kumanda Canlı (içerik açıkken) | 2 |
-| `ilk` / `son` | İlk / son sayfa | Kumanda uzaktan kumandası (Faz 5.6) | 5 |
-| `sigdir` / `tam-ekran` | Sığdır / tam ekran | Kumanda uzaktan kumandası | 5 |
-| `geri-sar` / `ileri-sar` | 10 sn geri / ileri | Kumanda uzaktan kumandası (medya) | 5 |
-| `pencere` | Tahtadaki pencereler | Kumanda Pencereler sekmesi | 5 |
-| `masaustu` | Masaüstünü göster | Kumanda Pencereler sekmesi | 5 |
-| `sessiz` | Ses kapalı | Kumanda Sistem sekmesi | 5 |
-| `guc` | Kapat / yeniden başlat | Kumanda Sistem sekmesi | 5 |
-| `secici` | Öğrenci seç | Araçlar, yay menüsü | 3 |
-| `sinif-listesi` | Sınıf listesi | Seçici ayarları | 3 |
-| `kisi-yok` | Bugün yok | Seçici | 3 |
-| `geri-al` | Seçimi geri al | Seçici, takımlar | 3 |
-| `takimlar` | Takımlar | Araçlar, yay menüsü | 3 |
-| `kupa` | Kazanan takım | Takımlar sahnesi | 3 |
-| `sifirla` | Puanları sıfırla | Takımlar | 3 |
-| `lazer` | Lazer işaretçi | Araçlar | 3 |
-| `karart` | Ekranı karart | Araçlar, yay menüsü | 3 |
-| `dondur` | Görüntüyü dondur | Araçlar | 3 |
-| `zil` | Zil / teneffüs | Tema ayarları, teneffüs | 3 |
+Çizgi 2 px (telefonda CSS ile 2,4 px gösterilir), renk yalnız `currentColor`.
 
-## İllüstrasyonlar (`<Illustration name="…" />`)
-
-| Ad | Kullanım yeri | Faz |
+| Ad | Anlam | Kullanım yeri |
 |---|---|---|
-| `eslestirme-qr` | Kumanda ilk açılış, adım 1: "Tahtadaki kodu okut" | 1 |
-| `eslestirme-onay` | Kumanda eşleştirme adım 2: "Tahtada Onayla'ya dokun" | 1 |
-| `hosgeldin` | Eşleştirme tamamlandı ekranı | 1 |
-| `tahta-kapali` | Kumanda: `shell_offline` / tahta çevrimdışı | 1 |
-| `internet-yok` | Kumanda: telefonun interneti yok | 1 |
-| `sure-doldu` | Kumanda Canlı: sayaç bitti durumu (küçük) | 1 |
-| `bos-canta` | Kumanda Çanta boş durumu | 2 |
-| `sinif-listesi-bos` | Seçici: liste yok | 3 |
-| `teneffus` | Tahta teneffüs modu, kumanda teneffüs durumu | 3 |
+| `tahta` | Tahta | Alt dokta "Tahta" sekmesi, boş ekran görüntüsü |
+| `pencere` | Tahtadaki pencereler | Alt dokta "Pencereler" sekmesi, program açma düğmeleri |
+| `ayarlar` | Sistem | Alt dokta "Sistem" sekmesi |
+| `gecmis` | Gönderdiklerin | Alt dokta "Geçmiş" sekmesi |
+| `gonder` | Dosya gönder | Gönder sayfasındaki sarı kare |
+| `kamera` | Fotoğraf çek | Gönder sayfasındaki pembe kare |
+| `baglanti` | Web adresi | Gönder sayfasındaki buz mavisi kare, adres sayfası |
+| `kopya` | Kopyaladığını gönder | Gönder sayfasındaki yeşil kare |
+| `pdf` / `gorsel` / `video` / `ses` | İçerik türü | Geçmiş listesi, son gönderilenler |
+| `sonraki` / `onceki` | Sayfa | Kumanda (içerik açıkken) |
+| `ilk` / `son` | İlk / son sayfa | Kumanda |
+| `yakinlastir` / `uzaklastir` | Yakınlaştır / uzaklaştır | Kumanda |
+| `sigdir` / `tam-ekran` | Sığdır / tam ekran | Kumanda |
+| `geri-sar` / `ileri-sar` | 10 sn geri / ileri | Kumanda (medya) |
+| `duraklat` / `devam` | Duraklat / oynat | Kumanda (medya) |
+| `masaustu` | Masaüstünü göster | Pencereler |
+| `kapat` | Kapat / iptal | Pencere kapatma, sayfa kapatma |
+| `ses` / `sessiz` | Ses açık / kapalı | Sistem |
+| `kilit` | Ekranı kilitle | Sistem |
+| `guc` / `sifirla` | Kapat / yeniden başlat | Sistem |
+| `telefon` | Bağlı telefon | Sistem "Bağlantı" |
+| `yukleniyor` | Bağlanıyor | Bağlantı göstergesi (yalnız `tp-spin` ile) |
+| `onay` | Başarılı | Geri bildirim (`tp-check-draw`) |
+| `uyari` | Hata | Hata satırları |
+
+İllüstrasyon dosyası yoktur (ADR 0022): boş ve hata durumları kare içinde bir ikondur (`apps/kumanda/src/StateMark.tsx`).
 
 ## Animasyonlar (`@tahtapilot/assets/animations.css`)
 
-| Sınıf | Nerede | Faz |
-|---|---|---|
-| `tp-press` | Tüm dokunulabilir düğmeler | 1 |
-| `tp-fade-in` / `tp-fade-out` | Küçük görünür/gizlenir öğeler | 1 |
-| `tp-scene-enter` / `tp-scene-exit` | Her sahne değişimi (tahta + önizleme) | 1 |
-| `tp-attention-mark` / `tp-attention-message` | Dikkat sahnesi | 1 |
-| `tp-ring` (+ `__track`, `__value`, `--progress`) | Sayaç halkası | 1 |
-| `tp-timer-done` | Sayaç sıfıra ulaştığında rakamlar (bir kez) | 1 |
-| `tp-handle-hint` | Kabuk açılışında tutamaç (bir kez) | 1 |
-| `tp-arc-item` (+ `--i`) | Yay menüsü öğeleri | 1 |
-| `tp-badge-connect` | Telefon bağlandığında rozet noktası | 1 |
-| `tp-check-draw` | Kumanda: komut tahtaya ulaştı | 1 |
-| `tp-spin` | Kumanda: bağlanıyor | 1 |
-| `tp-page-turn` (+ `data-dir`) | PDF/görsel sayfa değişimi | 2 |
-| `tp-confetti` | Takım kazandı, seçici sonucu | 3 |
-| `tp-score-bump` / `tp-score-delta` | Puan değişimi | 3 |
-| `tp-picker-window` / `tp-picker-reel` / `tp-picker-reveal` | Öğrenci seçici | 3 |
-| `tp-laser` | Lazer noktası | 3 |
-| `tp-blank-in` | Ekranı karart | 3 |
-| `tp-marker-draw` (+ `--tp-delay`) | Kalemle çizilen alt çizgi, tik, daire, ok (DESIGN.md §6) | 1 |
-| `tp-highlight-in` | Fosforlu kalem vurgusu | 1 |
-| `tp-tear-off` | Gönderilen sayfa defterden kopar | 2 |
-| `tp-magnet-in` / `tp-magnet-snap` | Kâğıt tahtaya kayar, mıknatıs oturur | 1 |
-| `tp-stamp-in` | Onay damgası | 1 |
-| `tp-sticker` | Yıldız çıkartması | 1 |
-| `tp-rewrite` | Sayaç rakamı yeniden yazılır | 1 |
-| `tp-bell` | Süre bitince zil (üç sallanma) | 1 |
-| `tp-ruler-scan` | Eşleştirme A: kodu bekleme (yalnız bekleme ekranı) | 1 |
-| `tp-circle-wait` | Eşleştirme C: onay bekleme (yalnız bekleme ekranı) | 1 |
+Ortak CSS sınıfları kısa ve tektir; ekran değişimi, Gönder sayfası, gönderim onayı ve ekran görüntüsünün belirmesi telefondaki kısa işlevlerdir (`apps/kumanda/src/motion.ts`, Web Animations API, ADR 0022).
+
+| Sınıf | Ne zaman |
+|---|---|
+| `tp-press` | Her dokunulan düğme: mıknatıs gibi çekilip geri yaylanır |
+| `tp-spin` | Bağlanıyor (sonsuz döngüsü olan tek sınıf) |
+| `tp-check-draw` | Onay ikonunun çizgileri kendini çizer |
+| `tp-fade-in` | Zaman çizelgesi olmadan beliren küçük öğeler |
 
 ## Marka
 
@@ -102,8 +53,8 @@ Görmek için: `packages/assets/gallery.html`. Kurallar: `docs/VISUAL.md`.
 |---|---|
 | `brand/app-icon.svg` | Kaynak uygulama ikonu (okuldan bağımsız) |
 | `brand/app-icon-maskable.svg` | Android maskable kaynak |
-| `brand/png/app-icon-{16…1024}.png` | Masaüstü, `.deb`, Tauri ikon üretimi |
+| `brand/png/app-icon-{16…1024}.png` | Uygulama ikonunun hazır boyutları |
 | `brand/pwa/icon-192.png`, `icon-512.png`, `icon-maskable-512.png` | Kumanda PWA manifest |
-| `brand/developer-mark.gif` | Geliştirici imzası: kullanıcının kendi hareketli GIF'i (">_Taylan Soylu", 640 × 360, 30 kare, 3 sn, sonsuz döngü), **olduğu gibi**, kırpılmadan ve değiştirilmeden kullanılır (kullanıcı kararı, 2026-10-29). Yalnız Adım 1.15 `Credit` bileşeninde. |
+| `brand/developer-mark.gif` | Geliştirici imzası: kullanıcının kendi hareketli GIF'i (">_Taylan Soylu", 640 × 360, 30 kare, 3 sn, sonsuz döngü), **olduğu gibi**, kırpılmadan ve değiştirilmeden saklanır (kullanıcı kararı, 2026-10-29). 2026-11-01'den beri ekranda kullanılmaz: imza kodla yazılır (`Credit`). |
 
 Okul logosu buraya değil, tema paketine aittir: `packages/theme/themes/sahin-sevin-logo.webp` (401 × 367, kullanıcının verdiği okul logosu; dış beyaz zemin yumuşak kenarla saydamlaştırıldı, iç beyaz daire korunur, 2026-10-29; AGENTS.md §6.4).

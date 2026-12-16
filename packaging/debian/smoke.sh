@@ -114,7 +114,8 @@ test "$(sed -n 's/^Exec=//p' /etc/xdg/autostart/tahtapilot-sahne.desktop)" = /us
 for tp_word in baglan birak unut; do
   tp_entry="/usr/share/applications/tahtapilot-$tp_word.desktop"
   test "$(sed -n 's/^Exec=//p' "$tp_entry")" = "/usr/bin/tahtapilot-masaustu $tp_word"
-  grep -q '^Icon=' "$tp_entry"
+  test "$(sed -n 's/^Icon=//p' "$tp_entry")" = "tahtapilot-$tp_word"
+  test -s "/usr/share/icons/hicolor/scalable/apps/tahtapilot-$tp_word.svg"
 done
 test "$(dpkg-query -L tahtapilot | grep -c '^/usr/share/applications/.*\.desktop$')" = 3
 test ! -e /usr/share/tahtapilot/selftest

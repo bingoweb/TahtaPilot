@@ -15,7 +15,7 @@ export function RemotePad({ state, send, confirmed }: {
   const front = frontWindow(state)
   if (!front) {
     return (
-      <section className="k-pad k-pad--empty" aria-label={strings.remote.nothing}>
+      <section className="k-pad k-pad--empty" aria-label={strings.remote.nothing} data-reveal>
         <p className="k-pad__title">{strings.remote.nothing}</p>
         <p className="k-pad__hint">{strings.remote.nothingHint}</p>
       </section>
@@ -28,12 +28,14 @@ export function RemotePad({ state, send, confirmed }: {
   const act = (key: string) => () => void send(key, 'program.act', { action: key })
   return (
     <section className="k-pad" aria-label={strings.remote.nowOpen(kind)}>
-      <p className="k-pad__title">
-        {strings.remote.nowOpen(kind)}
+      <header className="k-pad__head" data-reveal>
+        <span className="k-sr">{strings.remote.nowOpen(kind)}</span>
+        <span className="k-kicker" aria-hidden="true">{strings.remote.front}</span>
+        <h2 className="k-pad__kind" aria-hidden="true">{kind}</h2>
         {front.app && <span className="k-pad__app">{appLabel(front.app)}</span>}
-      </p>
+      </header>
       {front.kind === 'media' && (
-        <div className="k-pad__media">
+        <div className="k-pad__media" data-reveal>
           <button className="tp-btn tp-press k-pad__play" onClick={act('toggle')}>
             <ActionIcon name={playing ? 'duraklat' : 'devam'} done={confirmed.has('toggle')} size={28} />
             {playing ? strings.remote.pause : strings.remote.play}
@@ -50,7 +52,7 @@ export function RemotePad({ state, send, confirmed }: {
           )}
         </div>
       )}
-      <div className="k-pad__step">
+      <div className="k-pad__step" data-reveal>
         {pad.step.map((key, index) => (
           <button key={key.action} className={index === 1 && front.kind !== 'media' ? 'tp-btn tp-press' : 'tp-btn tp-btn--quiet tp-press'}
             onClick={act(key.action)}>
@@ -60,7 +62,7 @@ export function RemotePad({ state, send, confirmed }: {
           </button>
         ))}
       </div>
-      <div className="k-pad__view">
+      <div className="k-pad__view" data-reveal>
         {pad.view.map((key) => (
           <button key={key.action} className="k-pad__key tp-press" onClick={act(key.action)}
             aria-pressed={key.action === 'fullscreen' ? front.fullscreen : undefined}>
@@ -77,7 +79,7 @@ export function RemotePad({ state, send, confirmed }: {
           }}
           onNo={() => setClosing(null)} />
       ) : (
-        <button className="k-pad__close tp-press" onClick={() => setClosing(front.window)}>{strings.remote.close}</button>
+        <button className="tp-btn tp-btn--danger tp-press k-pad__close" onClick={() => setClosing(front.window)}>{strings.remote.close}</button>
       )}
     </section>
   )

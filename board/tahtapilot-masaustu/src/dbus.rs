@@ -352,7 +352,7 @@ pub async fn press(menu: Menu) -> Result<(), String> {
                     0,
                     "",
                     "TahtaPilot çalışmıyor",
-                    "Tahtayı yeniden başlat; sorun sürerse okul yöneticisine haber ver.",
+                    "Tahtayı yeniden başlatın; sorun sürerse okul yöneticisine bildirin.",
                     &[],
                     &hints,
                     10_000,

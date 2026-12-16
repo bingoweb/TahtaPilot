@@ -43,7 +43,7 @@ export function RecentStrip({ items, link, currentMaterialId, onReopen, onExpire
   if (items.length === 0 && !error) return null
   return (
     <div className="k-recent">
-      {items.length > 0 && <h2>{strings.recent.title}</h2>}
+      {items.length > 0 && <h3 className="k-kicker">{strings.recent.title}</h3>}
       {items.slice(-3).toReversed().map((item, index) => {
         const stem = displayStem(item.displayName)
         const current = currentMaterialId === item.materialId

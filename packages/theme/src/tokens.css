@@ -1,41 +1,51 @@
-/* Design tokens: "Sınıf Defteri" (docs/DESIGN.md §2–§4). Components use only --tp-* variables.
-   Colours are fixed for every school; a school's identity is its logo and name (theme pack). */
+/* Design tokens: formal and institutional (docs/DESIGN.md §2–§4, ADR 0022). Components use only --tp-* variables.
+   Colours are fixed for every school; a school's identity is its logo and name (theme pack).
+   Palette measured with Kalem renk.py (2026-12-16, gate GEÇTİ): calm grey-blue page, white panels, one navy accent. */
 :root {
-  --tp-paper: #FBF8EF;
-  --tp-paper-grid: #DCE6EF;
-  --tp-margin: #E79A93;
-  --tp-board: #F7F8F5;
-  --tp-frame: #D3D7DB;
-  --tp-frame-edge: #A9AFB5;
-  --tp-sheet: #FFFFFF;
-  --tp-ink: #1E2328;
-  --tp-ink-muted: #4F555C;
-  --tp-blue: #1D3F9E;
-  --tp-green: #1C7C45;
-  --tp-red: #C8302A;
-  --tp-yellow: #FFE14D;
-  --tp-star: #FFC93C;
-  --tp-wood: #F2C14E;
-  --tp-amber: #9A5B00;
+  /* Surfaces. */
+  --tp-page: #DDE4EC;        /* the page behind every panel */
+  --tp-panel: #FFFFFF;       /* panels, sheets, fields */
+  --tp-panel-head: #F2F5F8;  /* a panel's title strip, table heads */
+  --tp-line: #C9D3DD;        /* every border and divider */
+  --tp-line-strong: #8A98A7; /* field borders, input cells */
 
-  /* Compatibility aliases until every screen is restyled. */
-  --tp-accent: var(--tp-blue);
-  --tp-accent-ink: #FFFFFF;
-  --tp-surface: var(--tp-sheet);
+  /* Text. */
+  --tp-ink: #15212C;
+  --tp-ink-muted: #46525F;
+  --tp-on-navy: #FFFFFF;
+  --tp-on-navy-muted: #C9D6E4;
+
+  /* The one accent: institutional navy. */
+  --tp-navy: #143F6B;        /* primary buttons, active tab, links */
+  --tp-navy-dark: #0E2E50;   /* the header band and sheet titles */
+  --tp-navy-soft: #E6EDF5;   /* selected rows, icon wells */
+
+  /* Status: text and thin borders on white; soft fills behind them. */
+  --tp-red: #A3302E;         /* destructive, errors, the header rule */
+  --tp-red-soft: #F8E9E8;
+  --tp-green: #11653F;       /* connected, done, confirmed */
+  --tp-green-soft: #E3F1EA;
+  --tp-amber: #835400;       /* waiting, demo */
+  --tp-amber-soft: #FBF1DC;
+
+  /* Compatibility names still read by shared code. */
+  --tp-accent: var(--tp-navy);
+  --tp-accent-ink: var(--tp-on-navy);
+  --tp-surface: var(--tp-panel);
   --tp-good: var(--tp-green);
   --tp-warn: var(--tp-amber);
   --tp-danger: var(--tp-red);
-  --tp-line: var(--tp-paper-grid);
 
-  --tp-u: calc(100vh / 900); /* board unit: designed at 1600 × 900 */
-  --tp-radius: 10px;
-  --tp-radius-label: 16px;
-  --tp-touch: 64px; /* minimum touch target on the board */
+  --tp-radius: 6px;
+  --tp-radius-small: 4px;
   --tp-touch-phone: 48px;
-  --tp-motion: 180ms; /* docs/UX.md: transitions <= 200ms */
+  --tp-motion: 160ms;
+  --tp-ease-out: cubic-bezier(.2, .7, .2, 1);
+  --tp-shadow: 0 1px 2px rgb(21 33 44 / .08);
+  --tp-shadow-raised: 0 10px 30px rgb(14 46 80 / .18);
+  --tp-scrim: rgb(14 46 80 / .45);
 
-  /* Bundled by each app (@fontsource-variable/*); never loaded from a CDN (AGENTS.md §6.12). */
-  --tp-font: 'Atkinson Hyperlegible Next Variable', 'Noto Sans', 'DejaVu Sans', sans-serif;
-  --tp-font-mono: 'Atkinson Hyperlegible Mono Variable', 'DejaVu Sans Mono', monospace;
-  --tp-font-hand: 'Playpen Sans Variable', var(--tp-font);
+  /* Bundled by each app (@fontsource-variable/ibm-plex-sans); never loaded from a CDN (AGENTS.md §6.12). */
+  --tp-font: 'IBM Plex Sans Variable', 'Noto Sans', 'DejaVu Sans', sans-serif;
+  --tp-font-hand: 'Playpen Sans Variable', var(--tp-font); /* the developer signature only */
 }

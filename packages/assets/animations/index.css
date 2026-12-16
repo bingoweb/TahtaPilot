@@ -1,244 +1,27 @@
-/*
- * TahtaPilot animation library (docs/VISUAL.md §4).
- * CSS only. Import once per app:  import '@tahtapilot/assets/animations.css'
- *
- * Usage: add the class to the element when it mounts / when the event happens.
- * Re-trigger a one-shot animation by re-mounting (change React `key`).
- *
- * Durations: micro <= 200ms, scene <= 600ms, celebration <= 1500ms.
- * No infinite loops except .tp-spin, .tp-laser, .tp-ruler-scan and .tp-circle-wait (waiting screens only).
- */
+/* Shared CSS motion (docs/DESIGN.md §6, ADR 0022): short, quiet and functional; no animation library.
+   Every class has a reduced-motion form at the end. */
 
-:root {
-  --tp-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
-  --tp-ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
-  --tp-ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
-  --tp-dur-micro: 160ms;
-  --tp-dur-scene: 420ms;
-  --tp-dur-celebrate: 1200ms;
+/* A press gives way slightly and returns. */
+.tp-press {
+  transition: transform 120ms ease-out, box-shadow 160ms ease-out, background-color 160ms ease-out;
+  -webkit-tap-highlight-color: transparent;
 }
+.tp-press:active:not(:disabled) { transform: scale(.98); }
 
-/* ---------------------------------------------------------------- micro */
-
-/* Touch feedback on any button (phone + board). */
-.tp-press { transition: transform var(--tp-dur-micro) var(--tp-ease-out); }
-.tp-press:active { transform: scale(0.96); }
-
-.tp-fade-in { animation: tp-fade-in var(--tp-dur-micro) var(--tp-ease-out) both; }
-.tp-fade-out { animation: tp-fade-in var(--tp-dur-micro) var(--tp-ease-out) reverse both; }
-@keyframes tp-fade-in { from { opacity: 0; } to { opacity: 1; } }
-
-/* Ack success on the phone: wrap an <Icon name="onay"> (its path is ~23 units long). */
-.tp-check-draw path { stroke-dasharray: 24; stroke-dashoffset: 24; animation: tp-draw 200ms var(--tp-ease-out) forwards; }
-@keyframes tp-draw { to { stroke-dashoffset: 0; } }
-
-/* Phone only: "connecting" spinner. Use with <Icon name="yukleniyor">. */
-.tp-spin { animation: tp-spin 900ms linear infinite; transform-origin: 50% 50%; }
+/* Busy marker (connecting). */
+.tp-spin { animation: tp-spin 900ms linear infinite; }
 @keyframes tp-spin { to { transform: rotate(360deg); } }
 
-/* ---------------------------------------------------------------- scene */
+/* A drawn tick (confirmed): the icon's own paths draw themselves. */
+.tp-check-draw svg * { stroke-dasharray: 40; stroke-dashoffset: 40; animation: tp-draw 420ms var(--tp-ease-out, ease-out) forwards; }
+@keyframes tp-draw { to { stroke-dashoffset: 0; } }
 
-/* Any scene that appears on the board (stage) or in the phone preview. */
-.tp-scene-enter { animation: tp-scene-enter var(--tp-dur-scene) var(--tp-ease-out) both; }
-.tp-scene-exit { animation: tp-scene-enter 240ms var(--tp-ease-in-out) reverse both; }
-@keyframes tp-scene-enter {
-  from { opacity: 0; transform: scale(0.985); }
-  to { opacity: 1; transform: scale(1); }
-}
-
-/* Attention scene: mark pops, message rises. Put on the mark and message respectively. */
-.tp-attention-mark { animation: tp-pop 520ms var(--tp-ease-spring) both; }
-.tp-attention-message { animation: tp-rise 520ms var(--tp-ease-out) 80ms both; }
-@keyframes tp-pop {
-  0% { opacity: 0; transform: scale(0.6); }
-  100% { opacity: 1; transform: scale(1); }
-}
-@keyframes tp-rise {
-  from { opacity: 0; transform: translateY(6%); }
-  to { opacity: 1; transform: translateY(0); }
-}
-
-/* Faz 2: PDF/image page turn. Direction via data attribute on the page element. */
-.tp-page-turn[data-dir='next'] { animation: tp-page-next 280ms var(--tp-ease-out) both; }
-.tp-page-turn[data-dir='prev'] { animation: tp-page-prev 280ms var(--tp-ease-out) both; }
-@keyframes tp-page-next { from { opacity: 0; transform: translateX(3%); } to { opacity: 1; transform: none; } }
-@keyframes tp-page-prev { from { opacity: 0; transform: translateX(-3%); } to { opacity: 1; transform: none; } }
-
-/* Faz 3: blank screen ("karart"). Apply to a full-screen black layer. */
-.tp-blank-in { animation: tp-fade-in 400ms var(--tp-ease-in-out) both; background: black; }
-
-/* Board edge handle: one gentle nudge when the shell starts, so people notice it. Not repeated. */
-.tp-handle-hint { animation: tp-nudge 700ms var(--tp-ease-in-out) 1200ms 1 both; }
-@keyframes tp-nudge {
-  0%, 100% { transform: translateX(0); }
-  40% { transform: translateX(-10px); }
-  70% { transform: translateX(-4px); }
-}
-
-/* Arc menu: put on each item, set --i (0,1,2...) inline for the stagger. */
-.tp-arc-item {
-  animation: tp-arc-in 260ms var(--tp-ease-spring) both;
-  animation-delay: calc(var(--i, 0) * 35ms);
-}
-@keyframes tp-arc-in {
-  from { opacity: 0; transform: translateX(24px) scale(0.9); }
-  to { opacity: 1; transform: none; }
-}
-
-/* Controller badge: one ripple when a phone connects. Put on the dot element. */
-.tp-badge-connect { position: relative; }
-.tp-badge-connect::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: 50%;
-  box-shadow: 0 0 0 0 var(--tp-good);
-  animation: tp-ripple 900ms var(--tp-ease-out) 2 both;
-}
-@keyframes tp-ripple {
-  from { box-shadow: 0 0 0 0 color-mix(in srgb, var(--tp-good) 70%, transparent); }
-  to { box-shadow: 0 0 0 14px transparent; }
-}
-
-/* ---------------------------------------------------------------- timer */
-
-/*
- * Progress ring. Markup (draw from state, not from a keyframe):
- * <svg viewBox="0 0 100 100" class="tp-ring">
- *   <circle class="tp-ring__track" cx="50" cy="50" r="45" pathLength="1"/>
- *   <circle class="tp-ring__value" cx="50" cy="50" r="45" pathLength="1" style="--progress: 0.42"/>
- * </svg>
- * --progress = remaining / duration (0..1)
- */
-.tp-ring { transform: rotate(-90deg); overflow: visible; }
-.tp-ring circle { fill: none; stroke-width: 6; }
-.tp-ring__track { stroke: var(--tp-line); }
-.tp-ring__value {
-  stroke: var(--tp-accent);
-  stroke-linecap: round;
-  stroke-dasharray: 1;
-  stroke-dashoffset: calc(1 - var(--progress, 1));
-  transition: stroke-dashoffset 1000ms linear;
-}
-.tp-timer--done .tp-ring__value { stroke: var(--tp-warn); }
-
-/* Time is up: digits bounce three times, then rest. No blinking. */
-.tp-timer-done { animation: tp-bounce 1200ms var(--tp-ease-out) both; transform-origin: 50% 70%; }
-@keyframes tp-bounce {
-  0% { transform: scale(1); }
-  12% { transform: scale(1.08); }
-  24% { transform: scale(0.98); }
-  40% { transform: scale(1.05); }
-  52% { transform: scale(0.99); }
-  68% { transform: scale(1.02); }
-  100% { transform: scale(1); }
-}
-
-/* ----------------------------------------------------------- celebration */
-
-/*
- * Confetti burst (team score, picker reveal). Markup: 12 spans.
- * <div class="tp-confetti" aria-hidden="true"><i style="--n:0"></i> ... <i style="--n:11"></i></div>
- * Place inside a positioned parent; it centres itself.
- */
-.tp-confetti { position: absolute; left: 50%; top: 50%; width: 0; height: 0; pointer-events: none; }
-.tp-confetti i {
-  position: absolute;
-  width: 1.4cqmin;
-  height: 0.7cqmin;
-  min-width: 8px;
-  min-height: 4px;
-  border-radius: 2px;
-  background: var(--tp-accent);
-  --angle: calc(var(--n) * 30deg);
-  animation: tp-confetti 1100ms var(--tp-ease-out) both;
-  animation-delay: calc(var(--n) * 12ms);
-}
-.tp-confetti i:nth-child(3n) { background: var(--tp-warn); }
-.tp-confetti i:nth-child(3n + 1) { background: var(--tp-good); }
-@keyframes tp-confetti {
-  0% { opacity: 1; transform: rotate(var(--angle)) translateX(0) rotate(0); }
-  70% { opacity: 1; }
-  100% { opacity: 0; transform: rotate(var(--angle)) translateX(18cqmin) translateY(6cqmin) rotate(220deg); }
-}
-
-/* Team score change: the number pops; a "+1"/"-1" label floats up and fades. */
-.tp-score-bump { animation: tp-bump 300ms var(--tp-ease-spring) both; display: inline-block; }
-@keyframes tp-bump { 0% { transform: scale(1); } 45% { transform: scale(1.22); } 100% { transform: scale(1); } }
-.tp-score-delta { animation: tp-float-up 900ms var(--tp-ease-out) both; display: inline-block; }
-@keyframes tp-float-up {
-  from { opacity: 1; transform: translateY(0); }
-  to { opacity: 0; transform: translateY(-60%); }
-}
-
-/*
- * Picker: names roll like a slot machine, then the chosen name pops.
- * <div class="tp-picker-window"><div class="tp-picker-reel"> name × N, chosen last </div></div>
- * Set --rows (number of names in the reel) inline. The window shows one row.
- */
-.tp-picker-window { overflow: hidden; height: 1.2em; line-height: 1.2em; }
-.tp-picker-reel { animation: tp-reel 1400ms var(--tp-ease-in-out) both; }
-.tp-picker-reel > * { display: block; height: 1.2em; }
-@keyframes tp-reel {
-  from { transform: translateY(0); }
-  to { transform: translateY(calc((var(--rows, 8) - 1) * -1.2em)); }
-}
-.tp-picker-reveal { animation: tp-pop 420ms var(--tp-ease-spring) both; color: var(--tp-accent); }
-
-/* ---------------------------------------------------------------- laser */
-
-/* Faz 3 board pointer. The element is positioned from state; this only styles it. */
-.tp-laser {
-  width: 3.2cqmin;
-  height: 3.2cqmin;
-  min-width: 24px;
-  min-height: 24px;
-  border-radius: 50%;
-  background: radial-gradient(circle, var(--tp-danger) 0 35%, color-mix(in srgb, var(--tp-danger) 35%, transparent) 36% 60%, transparent 61%);
-  transform: translate(-50%, -50%);
-  transition: left 90ms linear, top 90ms linear; /* smooths batched long-poll positions */
-  animation: tp-laser 1600ms var(--tp-ease-in-out) infinite;
-}
-@keyframes tp-laser { 0%, 100% { scale: 1; } 50% { scale: 1.12; } }
-
-/* ------------------------------------------------- "Sınıf Defteri" (DESIGN.md §6) */
-
-/* D82w: dash and gap of 3 path lengths, because non-scaling strokes in a stretched viewBox measure the dash on screen; a dash of 1 stopped short on wide lines. */
-.tp-marker-draw { stroke-dasharray: 3; stroke-dashoffset: 3; animation: tp-marker-draw 700ms cubic-bezier(.4,0,.2,1) var(--tp-delay, 0ms) forwards; }
-@keyframes tp-marker-draw { to { stroke-dashoffset: 0; } }
-.tp-highlight-in { animation: tp-highlight-in 700ms cubic-bezier(.3,.7,.2,1) 200ms both; }
-@keyframes tp-highlight-in { from { background-size: 0% 42%; } to { background-size: 100% 42%; } }
-.tp-tear-off { animation: tp-tear-off 650ms cubic-bezier(.5,0,.2,1) forwards; }
-@keyframes tp-tear-off { 0% { transform: rotate(0); } 18% { transform: rotate(-3deg) translateY(4px); } 100% { transform: translateY(-520px) rotate(8deg) scale(.8); opacity: 0; } }
-.tp-magnet-in { animation: tp-magnet-in 600ms cubic-bezier(.2,.8,.25,1) both; }
-@keyframes tp-magnet-in { 0% { transform: translateX(70px) rotate(4deg); opacity: 0; } 70% { transform: translateX(-4px) rotate(var(--tp-tilt, 0deg)); opacity: 1; } 100% { transform: rotate(var(--tp-tilt, 0deg)); opacity: 1; } }
-.tp-magnet-snap { animation: tp-magnet-snap 280ms cubic-bezier(.3,1.8,.5,1) 500ms both; }
-@keyframes tp-magnet-snap { from { transform: scale(0); } to { transform: scale(1); } }
-.tp-stamp-in { animation: tp-stamp-in 380ms cubic-bezier(.2,1.4,.4,1) 650ms both; }
-@keyframes tp-stamp-in { from { transform: scale(1.7) rotate(-8deg); opacity: 0; } to { transform: scale(1) rotate(-8deg); opacity: 1; } }
-.tp-sticker { animation: tp-sticker 420ms cubic-bezier(.2,1.5,.4,1) 900ms both; }
-@keyframes tp-sticker { from { transform: scale(1.5) rotate(-30deg); opacity: 0; } to { transform: scale(1) rotate(12deg); opacity: 1; } }
-.tp-rewrite { animation: tp-rewrite 420ms steps(10) both; }
-@keyframes tp-rewrite { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
-.tp-bell { transform-origin: 50% 10%; animation: tp-bell 500ms ease-in-out 3; }
-@keyframes tp-bell { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(14deg); } 75% { transform: rotate(-14deg); } }
-.tp-ruler-scan { animation: tp-ruler-scan 3s ease-in-out infinite alternate; }
-@keyframes tp-ruler-scan { from { top: 8%; } to { top: 86%; } }
-.tp-circle-wait { stroke-dasharray: 1; stroke-dashoffset: 1; animation: tp-circle-wait 3s ease-in-out infinite; }
-@keyframes tp-circle-wait { 0% { stroke-dashoffset: 1; opacity: 1; } 45%, 80% { stroke-dashoffset: 0; opacity: 1; } 100% { stroke-dashoffset: 0; opacity: 0; } }
-
-/* ------------------------------------------------------- reduced motion */
+/* Gentle entrance for things that appear. */
+.tp-fade-in { animation: tp-fade-in 240ms ease-out both; }
+@keyframes tp-fade-in { from { opacity: 0; transform: translateY(4px); } }
 
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
-    animation-duration: 1ms !important;
-    animation-iteration-count: 1 !important;
-    animation-delay: 0ms !important;
-    transition-duration: 1ms !important;
-  }
-  .tp-spin { animation: none !important; opacity: 0.7; }
-  .tp-laser { animation: none !important; }
-  .tp-marker-draw, .tp-circle-wait { animation: none !important; stroke-dashoffset: 0 !important; opacity: 1 !important; }
-  .tp-highlight-in, .tp-tear-off, .tp-magnet-in, .tp-magnet-snap, .tp-stamp-in, .tp-sticker, .tp-rewrite, .tp-bell { animation: none !important; }
-  .tp-ruler-scan { animation: none !important; top: 50% !important; }
+  .tp-press, .tp-press:active:not(:disabled) { transition: none; transform: none; }
+  .tp-spin { animation-duration: 2400ms; }
+  .tp-check-draw svg *, .tp-fade-in { animation: none; stroke-dashoffset: 0; }
 }

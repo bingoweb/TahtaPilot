@@ -218,6 +218,13 @@ mod tests {
         for (entry, (word, _)) in entries.iter().zip(Menu::ALL) {
             let exec = entry.lines().find_map(|l| l.strip_prefix("Exec=")).unwrap();
             assert_eq!(exec, format!("/usr/bin/tahtapilot-masaustu {word}"));
+            // ADR 0022: each entry names its own icon, shipped beside it.
+            let icon = entry.lines().find_map(|l| l.strip_prefix("Icon=")).unwrap();
+            assert_eq!(icon, format!("tahtapilot-{word}"));
+            let svg = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("menu/icons")
+                .join(format!("{icon}.svg"));
+            assert!(std::fs::read_to_string(svg).unwrap().starts_with("<svg"));
         }
     }
 }

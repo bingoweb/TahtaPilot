@@ -1,9 +1,9 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { BoardStateV2, PhoneIntentV2 } from '@tahtapilot/protocol'
-import { Icon, Illustration } from '@tahtapilot/assets/react'
+import { Icon } from '@tahtapilot/assets/react'
 import type { IconName } from '@tahtapilot/assets'
 import { strings } from '@tahtapilot/theme'
-import { MarkerLine } from '@tahtapilot/scenes'
+import { StateMark } from '../StateMark.tsx'
 import type { BoardLink, LinkStatus } from '../link/BoardLink.ts'
 import { ackMessage } from '../feedback.ts'
 import type { BagItem } from './bag.ts'
@@ -18,6 +18,7 @@ import { PasteSheet } from './PasteSheet.tsx'
 import { readCopied, type Copied } from './clipboard.ts'
 import { SendingSheet, type SheetFile } from './SendingSheet.tsx'
 import type { Shared } from './shareInbox.ts'
+import { confirmOnScreen, openSheet } from '../motion.ts'
 
 const PICKER_ACCEPT = '.pdf,.docx,.doc,.odt,.rtf,.txt,.pptx,.ppt,.ppsx,.odp,.xlsx,.xls,.ods,.jpg,.jpeg,.png,.webp,.gif,.heic,.heif,.mp4,.webm,.mov,.mp3,.m4a,.wav,.ogg,application/pdf,image/*,video/mp4,video/webm,video/quicktime,audio/*'
 
@@ -38,7 +39,7 @@ function sharedFileIcon(name: string): IconName {
 }
 
 export function SendPanel({ link, state, status, send, onSent, activeMaterialId, onActive,
-  latestBatch, onLatestBatch, shared, onSharedHandled, onSheetVisible }: {
+  latestBatch, onLatestBatch, shared, onSharedHandled, open = false, onOpenChange, children }: {
   link: BoardLink
   state: BoardStateV2 | null
   status: LinkStatus
@@ -50,7 +51,11 @@ export function SendPanel({ link, state, status, send, onSent, activeMaterialId,
   onLatestBatch: (items: BagItem[]) => void
   shared: Shared
   onSharedHandled: () => void
-  onSheetVisible?: (visible: boolean) => void
+  /** The send sheet (the dock's "Gönder"); status, questions and the flight card show without it. */
+  open?: boolean
+  onOpenChange?: (open: boolean) => void
+  /** Shown under the tiles: the recently sent files. */
+  children?: ReactNode
 }) {
   const filePicker = useRef<HTMLInputElement>(null)
   const cameraPicker = useRef<HTMLInputElement>(null)
@@ -76,6 +81,7 @@ export function SendPanel({ link, state, status, send, onSent, activeMaterialId,
   const [copiedUrl, setCopiedUrl] = useState<string | null>(null)
   const [pasteEmpty, setPasteEmpty] = useState(false)
   const openSceneId = state?.open?.materialId ?? null
+  const sheet = useRef<HTMLDivElement>(null)
 
   function startAwake() {
     if (awake.current === null) awake.current = keepAwake()
@@ -119,8 +125,21 @@ export function SendPanel({ link, state, status, send, onSent, activeMaterialId,
   }, [activeMaterialId, openSceneId, batchSummary, latestBatch])
 
   useEffect(() => {
-    onSheetVisible?.(sheetFile !== null && phase !== 'idle')
-  }, [onSheetVisible, sheetFile, phase])
+    if (phase === 'opened') confirmOnScreen()
+  }, [phase])
+
+  useEffect(() => {
+    if (!open) return
+    openSheet(sheet.current)
+    sheet.current?.querySelector<HTMLElement>('[data-tile]')?.focus()
+  }, [open])
+
+  useEffect(() => {
+    if (!open || linkOpen || pasteOpen) return
+    const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') onOpenChange?.(false) }
+    globalThis.addEventListener('keydown', onKey)
+    return () => globalThis.removeEventListener('keydown', onKey)
+  }, [open, linkOpen, pasteOpen, onOpenChange])
 
   function clearPasteStatus() {
     if (pasteTimer.current !== null) {
@@ -369,89 +388,119 @@ export function SendPanel({ link, state, status, send, onSent, activeMaterialId,
     : phase === 'uploading' || phase === 'waiting' ? strings.send.uploading(progress) : null
   const batchIndex = openSceneId ? latestBatch.findIndex((item) => item.materialId === openSceneId) : -1
 
+  const busy = working.current || pending !== null
+  const closeSheet = () => onOpenChange?.(false)
+  const tiles: { key: string; icon: IconName; label: string; note: string; run: () => void }[] = [
+    { key: 'file', icon: 'gonder', label: strings.send.file, note: strings.send.fileNote,
+      run: () => filePicker.current?.click() },
+    { key: 'photo', icon: 'kamera', label: strings.send.photo, note: strings.send.photoNote,
+      run: () => cameraPicker.current?.click() },
+    { key: 'link', icon: 'baglanti', label: strings.send.link, note: strings.send.linkNote,
+      run: () => {
+        clearPasteStatus()
+        setCopiedUrl(null)
+        setLinkOpen(true)
+      } },
+    { key: 'paste', icon: 'kopya', label: strings.send.paste, note: strings.send.pasteNote,
+      run: () => void pasteCopied() },
+  ]
+
   return (
     <div className="k-send">
-      {latestBatch.length >= 2 && batchIndex >= 0 && (
-        <div className="k-send-content-controls k-send-batch-nav">
-          <button className="tp-btn tp-btn--quiet tp-press"
-            disabled={batchIndex === 0 || navigating} aria-label={strings.content.prevFile}
-            onClick={() => void moveBatch(-1)}><Icon name="onceki" size={24} /></button>
-          <span>{strings.content.fileOf(batchIndex + 1, latestBatch.length)}</span>
-          <button className="tp-btn tp-btn--quiet tp-press"
-            disabled={batchIndex === latestBatch.length - 1 || navigating}
-            aria-label={strings.content.nextFile}
-            onClick={() => void moveBatch(1)}><Icon name="sonraki" size={24} /></button>
-        </div>
-      )}
-      {error && <p className="k-error" role="alert"><Icon name="uyari" size={20} />{error}</p>}
-      {retryFile && error === strings.send.failedNetwork && (
-        <button className="tp-btn tp-btn--quiet"
-          style={{ height: 'var(--tp-touch-phone)' }}
-          onClick={() => void transmit(retryFile.prepared, retryFile.displayName)}>{strings.send.retry}</button>
-      )}
-      {statusText && (
-        <div className={'k-send-status' + (phase === 'opened' && !batchLimit ? ' k-send-status--opened'
-          : incoming?.status === 'failed' ? ' k-send-status--failed' : '')} role="status">
-          <span>{phase === 'opened' && !batchLimit && <Icon name="onay" size={22} className="tp-check-draw" />}{statusText}</span>
-          {(phase === 'uploading') && (
-            <div className="k-send-progress" role="progressbar" aria-valuenow={progress} aria-valuemin={0} aria-valuemax={100}>
-              <div style={{ width: progress + '%' }} />
-            </div>
-          )}
-        </div>
-      )}
-      {batchSummary && batchSummary.failedNames.length > 0 && (
-        <p className="k-error" role="status">{strings.send.batchFailed(batchSummary.failedNames.join(', '))}</p>
-      )}
+      <div className="k-send__float">
+        {latestBatch.length >= 2 && batchIndex >= 0 && (
+          <div className="k-send-batch-nav">
+            <button className="k-round tp-press"
+              disabled={batchIndex === 0 || navigating} aria-label={strings.content.prevFile}
+              onClick={() => void moveBatch(-1)}><Icon name="onceki" size={24} /></button>
+            <span>{strings.content.fileOf(batchIndex + 1, latestBatch.length)}</span>
+            <button className="k-round tp-press"
+              disabled={batchIndex === latestBatch.length - 1 || navigating}
+              aria-label={strings.content.nextFile}
+              onClick={() => void moveBatch(1)}><Icon name="sonraki" size={24} /></button>
+          </div>
+        )}
+        {error && <p className="k-error" role="alert"><Icon name="uyari" size={20} />{error}</p>}
+        {retryFile && error === strings.send.failedNetwork && (
+          <button className="tp-btn tp-press"
+            onClick={() => void transmit(retryFile.prepared, retryFile.displayName)}>{strings.send.retry}</button>
+        )}
+        {sheetFile && phase !== 'idle' && (
+          <div className="k-send__card">
+            <SendingSheet file={sheetFile} phase={phase === 'retrying' ? 'uploading' : phase} progress={progress} />
+          </div>
+        )}
+        {statusText && (
+          <div className={`k-send-status${phase === 'opened' && !batchLimit ? ' k-send-status--opened'
+            : incoming?.status === 'failed' ? ' k-send-status--failed' : ''}`} role="status">
+            <span>{phase === 'opened' && !batchLimit && <Icon name="onay" size={22} className="tp-check-draw" />}{statusText}</span>
+            {(phase === 'uploading') && (
+              <div className="k-send-progress" role="progressbar" aria-valuenow={progress} aria-valuemin={0} aria-valuemax={100}>
+                <div style={{ width: `${progress}%` }} />
+              </div>
+            )}
+          </div>
+        )}
+        {batchSummary && batchSummary.failedNames.length > 0 && (
+          <p className="k-error" role="status">{strings.send.batchFailed(batchSummary.failedNames.join(', '))}</p>
+        )}
+      </div>
+
       {shared?.kind === 'files' && shared.files[0] && (
-        <div className="k-send-confirm" role="dialog" aria-modal="true">
-          <div className={'k-send-sheet' + (shared.files.length > 1 ? ' k-send-sheet--stack' : '')}>
-            <Icon name={sharedFileIcon(shared.files[0].name)} size={24} />
+        <div className="k-sheet k-sheet--ask" role="dialog" aria-modal="true" aria-label={strings.share.confirmTitle}>
+          <div className={`k-send-file${shared.files.length > 1 ? ' k-send-file--stack' : ''}`}>
+            <Icon name={sharedFileIcon(shared.files[0].name)} size={26} />
             <strong>{shared.files[0].name}</strong>
           </div>
           {shared.files.length > 1 && <p className="k-send-more">{strings.share.moreFiles(shared.files.length - 1)}</p>}
-          <p>{strings.share.confirmTitle}</p>
-          <button className="tp-btn tp-press" onClick={() => {
-            const files = shared.files
-            onSharedHandled()
-            void chooseMany(files)
-          }}>{strings.send.confirm}</button>
-          <button className="tp-btn tp-btn--quiet tp-press"
-            onClick={onSharedHandled}>{strings.send.cancel}</button>
+          <p className="k-sheet__question">{strings.share.confirmTitle}</p>
+          <div className="k-sheet-actions">
+            <button className="tp-btn tp-press" onClick={() => {
+              const files = shared.files
+              onSharedHandled()
+              void chooseMany(files)
+            }}>{strings.send.confirm}</button>
+            <button className="tp-btn tp-btn--quiet tp-press"
+              onClick={onSharedHandled}>{strings.send.cancel}</button>
+          </div>
         </div>
       )}
       {pending && (
-        <div className="k-send-confirm" role="dialog" aria-modal="true">
-          <div className="k-send-sheet">
+        <div className="k-sheet k-sheet--ask" role="dialog" aria-modal="true" aria-label={strings.send.confirm}>
+          <div className="k-send-file">
             <span className={'k-badge k-badge--' + pending.prepared.media}>{pending.prepared.ext.toUpperCase()}</span>
             <strong>{pending.displayName}</strong>
           </div>
-          <p>{strings.send.dataConfirm(dataMegabytes(pending.prepared.size))}</p>
-          <button className="tp-btn tp-press" onClick={() => {
-            const next = pending
-            setPending(null)
-            void transmit(next.prepared, next.displayName)
-          }}>{strings.send.confirm}</button>
-          <button className="tp-btn tp-btn--quiet tp-press" onClick={() => {
-            setPending(null)
-            setSheetFile(null)
-            releaseAwake()
-          }}>{strings.send.cancel}</button>
+          <p className="k-sheet__question">{strings.send.dataConfirm(dataMegabytes(pending.prepared.size))}</p>
+          <div className="k-sheet-actions">
+            <button className="tp-btn tp-press" onClick={() => {
+              const next = pending
+              setPending(null)
+              void transmit(next.prepared, next.displayName)
+            }}>{strings.send.confirm}</button>
+            <button className="tp-btn tp-btn--quiet tp-press" onClick={() => {
+              setPending(null)
+              setSheetFile(null)
+              releaseAwake()
+            }}>{strings.send.cancel}</button>
+          </div>
         </div>
       )}
       {batchConfirmation && (
-        <div className="k-send-confirm" role="dialog" aria-modal="true">
-          <p>{strings.send.dataConfirm(batchConfirmation.mb)}</p>
-          <button className="tp-btn tp-press" onClick={() => {
-            const next = batchConfirmation
-            setBatchConfirmation(null)
-            next.resolve(true)
-          }}>{strings.send.confirm}</button>
-          <button className="tp-btn tp-btn--quiet tp-press" onClick={() => {
-            const next = batchConfirmation
-            setBatchConfirmation(null)
-            next.resolve(false)
-          }}>{strings.send.cancel}</button>
+        <div className="k-sheet k-sheet--ask" role="dialog" aria-modal="true" aria-label={strings.send.confirm}>
+          <p className="k-sheet__question">{strings.send.dataConfirm(batchConfirmation.mb)}</p>
+          <div className="k-sheet-actions">
+            <button className="tp-btn tp-press" onClick={() => {
+              const next = batchConfirmation
+              setBatchConfirmation(null)
+              next.resolve(true)
+            }}>{strings.send.confirm}</button>
+            <button className="tp-btn tp-btn--quiet tp-press" onClick={() => {
+              const next = batchConfirmation
+              setBatchConfirmation(null)
+              next.resolve(false)
+            }}>{strings.send.cancel}</button>
+          </div>
         </div>
       )}
       <input ref={filePicker} type="file" accept={PICKER_ACCEPT} multiple hidden onChange={(event) => {
@@ -464,28 +513,46 @@ export function SendPanel({ link, state, status, send, onSent, activeMaterialId,
         event.currentTarget.value = ''
         if (chosen) void choose(chosen, true)
       }} />
-      {sheetFile && phase !== 'idle' && (
-        <SendingSheet file={sheetFile} phase={phase === 'retrying' ? 'uploading' : phase} progress={progress} />
+      {(open || linkOpen || pasteOpen) && <div className="k-sheet-backdrop" aria-hidden="true" onClick={() => {
+        if (linkOpen || pasteOpen) return
+        closeSheet()
+      }} />}
+      {open && !linkOpen && !pasteOpen && (
+        <div ref={sheet} className="k-sheet" role="dialog" aria-modal="true" aria-label={strings.send.sheetTitle}>
+          <div className="k-sheet__head">
+            <h2>{strings.send.sheetTitle}</h2>
+            <button className="k-round tp-press" aria-label={strings.send.close} onClick={closeSheet}>
+              <Icon name="kapat" size={22} />
+            </button>
+          </div>
+          <div className="k-tiles">
+            {tiles.map((tile) => (
+              <button key={tile.key} data-tile className="k-tile tp-press" disabled={busy}
+                onClick={() => {
+                  tile.run()
+                  if (tile.key !== 'link') closeSheet()
+                }}>
+                <span className="k-tile__icon"><Icon name={tile.icon} size={24} /></span>
+                <span className="k-tile__text">
+                  <strong>{tile.label}</strong>
+                  <span className="k-tile__note">{tile.note}</span>
+                </span>
+                <Icon name="sonraki" size={20} className="k-tile__chev" />
+              </button>
+            ))}
+          </div>
+          {children}
+        </div>
       )}
-      {!linkOpen && !pasteOpen && <div className="k-send-actions">
-        <button className="tp-btn tp-press" disabled={working.current || pending !== null}
-          onClick={() => filePicker.current?.click()}><Icon name="gonder" size={24} />{strings.send.file}</button>
-        <button className="tp-btn tp-btn--quiet tp-press" disabled={working.current || pending !== null}
-          onClick={() => {
-            clearPasteStatus()
-            setCopiedUrl(null)
-            setLinkOpen(true)
-          }}><Icon name="baglanti" size={24} />{strings.send.link}</button>
-        <button className="tp-btn tp-btn--quiet tp-press" disabled={working.current || pending !== null}
-          onClick={() => cameraPicker.current?.click()}><Icon name="kamera" size={24} />{strings.send.photo}</button>
-        <button className="tp-btn tp-btn--quiet tp-press" disabled={working.current || pending !== null}
-          onClick={() => void pasteCopied()}><Icon name="gonder" size={24} />{strings.send.paste}</button>
-      </div>}
-      {pasteOpen && <PasteSheet onCopied={receiveCopied} onClose={() => setPasteOpen(false)} />}
+      {pasteOpen && <PasteSheet onCopied={(copied) => {
+        receiveCopied(copied)
+        closeSheet()
+      }} onClose={() => setPasteOpen(false)} />}
       {linkOpen && <LinkSheet initialUrl={copiedUrl ?? (shared?.kind === 'link' ? shared.url : '')}
         onClose={() => {
           setLinkOpen(false)
           setCopiedUrl(null)
+          closeSheet()
           if (shared?.kind === 'link') onSharedHandled()
         }}
         onSend={(url) => send('web-link', 'link.open', { url })} />}
@@ -523,32 +590,36 @@ export function BagPanel({ items, link, onReopen, onExpired }: {
     }
   }
   if (items.length === 0) return (
-    <div className="k-state-screen">
-      <Illustration name="bos-canta" />
+    <div className="k-state-screen" data-reveal>
+      <StateMark kind="empty-log" />
+      <strong>{strings.bag.title}</strong>
       <p>{strings.bag.empty}</p>
       {error && <p className="k-error" role="alert">{error}</p>}
     </div>
   )
   return (
     <div className="k-bag">
-      <h2 className="k-bag-title">{strings.bag.title}</h2>
-      {items.map((item, index) => (
-        <div className="k-bag-row" key={item.materialId + '-' + index}>
-          <MarkerLine className="k-bag-tick" d="M5 13 L10 18 L20 5" color="#C8302A" width={3.5} viewBox="0 0 24 24" w={22} h={22} />
-          <span className="k-bag-file">
-            <span className="k-bag-name">{displayStem(item.displayName)}</span>
-            <span className="k-bag-meta">
-              <span className={'k-badge k-badge--' + item.media}>
-                <Icon name={BAG_ICONS[item.media]} size={14} />{item.ext.toUpperCase()}
+      <header className="k-section-head" data-reveal>
+        <span className="k-kicker">{strings.bag.kicker}</span>
+        <h2 className="k-title">{strings.bag.title}</h2>
+      </header>
+      <ol className="k-log">
+        {items.map((item, index) => (
+          <li className={`k-log__row k-log__row--${item.media}`} key={`${item.materialId}-${index}`} data-reveal>
+            <span className="k-log__type" aria-hidden="true"><Icon name={BAG_ICONS[item.media]} size={22} /></span>
+            <span className="k-log__file">
+              <span className="k-log__name">{displayStem(item.displayName)}</span>
+              <span className="k-log__meta">
+                <span className={`k-badge k-badge--${item.media}`}>{item.ext.toUpperCase()}</span>
+                <time dateTime={new Date(item.sentAt).toISOString()}>{bagWhen(item.sentAt)}</time>
               </span>
-              <time className="k-bag-time" dateTime={new Date(item.sentAt).toISOString()}>{bagWhen(item.sentAt)}</time>
             </span>
-          </span>
-          <button className="tp-btn tp-btn--quiet tp-press" disabled={busy !== null}
-            onClick={() => void reopen(item)}>{strings.bag.reopen}</button>
-        </div>
-      ))}
-      {busy && <div role="status">{strings.send.uploading(progress)}</div>}
+            <button className="k-log__again tp-press" disabled={busy !== null}
+              onClick={() => void reopen(item)}>{strings.bag.reopen}</button>
+          </li>
+        ))}
+      </ol>
+      {busy && <div className="k-send-status" role="status">{strings.send.uploading(progress)}</div>}
       {error && <p className="k-error" role="alert"><Icon name="uyari" size={20} />{error}</p>}
     </div>
   )

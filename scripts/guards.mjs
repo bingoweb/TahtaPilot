@@ -48,7 +48,7 @@ for (const f of code.filter((f) => f.startsWith('packages/scenes/src/') || f.sta
 }
 
 // AGENTS.md D10: no icon/animation libraries.
-const bannedDeps = ['lucide', 'heroicons', 'react-icons', '@mui/', '@chakra-ui', 'tailwindcss', 'lottie', 'gsap', 'framer-motion', 'motion', 'react-spring', 'redux', 'zustand', 'mobx', 'jotai', 'axios', 'socket.io']
+const bannedDeps = ['lucide', 'heroicons', 'react-icons', '@mui/', '@chakra-ui', 'tailwindcss', 'gsap', 'lottie', 'framer-motion', 'motion', 'react-spring', 'redux', 'zustand', 'mobx', 'jotai', 'axios', 'socket.io']
 for (const f of files.filter((f) => f.endsWith('package.json'))) {
   const pkg = JSON.parse(read(f))
   const deps = { ...pkg.dependencies, ...pkg.devDependencies, ...pkg.peerDependencies }
@@ -82,14 +82,14 @@ for (const f of code.filter((f) => f.endsWith('.go'))) {
   if (/InsecureSkipVerify|RootCAs\s*:|VerifyPeerCertificate/.test(read(f))) fail('§6.13 TLS', `${f}: TLS doğrulamasına dokunma; sistem güven deposu kullanılır`)
 }
 
-// D10: every illustration/icon used in code must exist.
+// D10: every icon used in code must exist.
 const used = new Set()
 for (const f of code.filter((f) => /\.(tsx)$/.test(f))) {
-  for (const m of read(f).matchAll(/<(?:Icon|Illustration)\s+name="([a-z-]+)"/g)) used.add(m[1])
+  for (const m of read(f).matchAll(/<Icon\s+name="([a-z-]+)"/g)) used.add(m[1])
 }
 for (const name of used) {
-  if (!existsSync(join(root, 'packages/assets/icons', `${name}.svg`)) && !existsSync(join(root, 'packages/assets/illustrations', `${name}.svg`))) {
-    fail('D10 varlık', `"${name}" adlı ikon/illüstrasyon yok (packages/assets/ASSETS.md)`)
+  if (!existsSync(join(root, 'packages/assets/icons', `${name}.svg`))) {
+    fail('D10 varlık', `"${name}" adlı ikon yok (packages/assets/ASSETS.md)`)
   }
 }
 

@@ -57,7 +57,7 @@ const PROTECTED = [
   [/^docs\/adr\//, 'ADR'],
   [/^scripts\/(guards|check|audit|validate-contracts)\.mjs$/, 'denetim/kontrol betiği'],
   [/^packages\/assets\/src\/assets\.test\.ts$/, 'varlık kural testi'],
-  [/^packages\/assets\/(icons|illustrations|brand|animations)\//, 'hazır görsel/animasyon (D10)'],
+  [/^packages\/assets\/(icons|brand|animations)\//, 'hazır görsel/animasyon (D10)'],
   [/^contracts\/fixtures\/invalid\//, 'reddedilmesi zorunlu fixture'],
   [/^\.gitignore$|^\.gitattributes$/, 'repo ayarı'],
 ]

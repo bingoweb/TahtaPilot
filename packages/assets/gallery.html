@@ -1,368 +1,136 @@
-<!doctype html>
-<html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>TahtaPilot Varlıkları</title>
-<style>
-/* Design tokens: "Sınıf Defteri" (docs/DESIGN.md §2–§4). Components use only --tp-* variables.
-   Colours are fixed for every school; a school's identity is its logo and name (theme pack). */
+<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TahtaPilot varlıkları</title><style>
+/* Design tokens: formal and institutional (docs/DESIGN.md §2–§4, ADR 0022). Components use only --tp-* variables.
+   Colours are fixed for every school; a school's identity is its logo and name (theme pack).
+   Palette measured with Kalem renk.py (2026-12-16, gate GEÇTİ): calm grey-blue page, white panels, one navy accent. */
 :root {
-  --tp-paper: #FBF8EF;
-  --tp-paper-grid: #DCE6EF;
-  --tp-margin: #E79A93;
-  --tp-board: #F7F8F5;
-  --tp-frame: #D3D7DB;
-  --tp-frame-edge: #A9AFB5;
-  --tp-sheet: #FFFFFF;
-  --tp-ink: #1E2328;
-  --tp-ink-muted: #4F555C;
-  --tp-blue: #1D3F9E;
-  --tp-green: #1C7C45;
-  --tp-red: #C8302A;
-  --tp-yellow: #FFE14D;
-  --tp-star: #FFC93C;
-  --tp-wood: #F2C14E;
-  --tp-amber: #9A5B00;
+  /* Surfaces. */
+  --tp-page: #DDE4EC;        /* the page behind every panel */
+  --tp-panel: #FFFFFF;       /* panels, sheets, fields */
+  --tp-panel-head: #F2F5F8;  /* a panel's title strip, table heads */
+  --tp-line: #C9D3DD;        /* every border and divider */
+  --tp-line-strong: #8A98A7; /* field borders, input cells */
 
-  /* Compatibility aliases until every screen is restyled. */
-  --tp-accent: var(--tp-blue);
-  --tp-accent-ink: #FFFFFF;
-  --tp-surface: var(--tp-sheet);
+  /* Text. */
+  --tp-ink: #15212C;
+  --tp-ink-muted: #46525F;
+  --tp-on-navy: #FFFFFF;
+  --tp-on-navy-muted: #C9D6E4;
+
+  /* The one accent: institutional navy. */
+  --tp-navy: #143F6B;        /* primary buttons, active tab, links */
+  --tp-navy-dark: #0E2E50;   /* the header band and sheet titles */
+  --tp-navy-soft: #E6EDF5;   /* selected rows, icon wells */
+
+  /* Status: text and thin borders on white; soft fills behind them. */
+  --tp-red: #A3302E;         /* destructive, errors, the header rule */
+  --tp-red-soft: #F8E9E8;
+  --tp-green: #11653F;       /* connected, done, confirmed */
+  --tp-green-soft: #E3F1EA;
+  --tp-amber: #835400;       /* waiting, demo */
+  --tp-amber-soft: #FBF1DC;
+
+  /* Compatibility names still read by shared code. */
+  --tp-accent: var(--tp-navy);
+  --tp-accent-ink: var(--tp-on-navy);
+  --tp-surface: var(--tp-panel);
   --tp-good: var(--tp-green);
   --tp-warn: var(--tp-amber);
   --tp-danger: var(--tp-red);
-  --tp-line: var(--tp-paper-grid);
 
-  --tp-u: calc(100vh / 900); /* board unit: designed at 1600 × 900 */
-  --tp-radius: 10px;
-  --tp-radius-label: 16px;
-  --tp-touch: 64px; /* minimum touch target on the board */
+  --tp-radius: 6px;
+  --tp-radius-small: 4px;
   --tp-touch-phone: 48px;
-  --tp-motion: 180ms; /* docs/UX.md: transitions <= 200ms */
+  --tp-motion: 160ms;
+  --tp-ease-out: cubic-bezier(.2, .7, .2, 1);
+  --tp-shadow: 0 1px 2px rgb(21 33 44 / .08);
 
-  /* Bundled by each app (@fontsource-variable/*); never loaded from a CDN (AGENTS.md §6.12). */
-  --tp-font: 'Atkinson Hyperlegible Next Variable', 'Noto Sans', 'DejaVu Sans', sans-serif;
-  --tp-font-mono: 'Atkinson Hyperlegible Mono Variable', 'DejaVu Sans Mono', monospace;
-  --tp-font-hand: 'Playpen Sans Variable', var(--tp-font);
+  /* Bundled by each app (@fontsource-variable/ibm-plex-sans); never loaded from a CDN (AGENTS.md §6.12). */
+  --tp-font: 'IBM Plex Sans Variable', 'Noto Sans', 'DejaVu Sans', sans-serif;
+  --tp-font-hand: 'Playpen Sans Variable', var(--tp-font); /* the developer signature only */
 }
 
-/*
- * TahtaPilot animation library (docs/VISUAL.md §4).
- * CSS only. Import once per app:  import '@tahtapilot/assets/animations.css'
- *
- * Usage: add the class to the element when it mounts / when the event happens.
- * Re-trigger a one-shot animation by re-mounting (change React `key`).
- *
- * Durations: micro <= 200ms, scene <= 600ms, celebration <= 1500ms.
- * No infinite loops except .tp-spin, .tp-laser, .tp-ruler-scan and .tp-circle-wait (waiting screens only).
- */
+/* Shared CSS motion (docs/DESIGN.md §6, ADR 0022): short, quiet and functional; no animation library.
+   Every class has a reduced-motion form at the end. */
 
-:root {
-  --tp-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
-  --tp-ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
-  --tp-ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
-  --tp-dur-micro: 160ms;
-  --tp-dur-scene: 420ms;
-  --tp-dur-celebrate: 1200ms;
+/* A press gives way slightly and returns. */
+.tp-press {
+  transition: transform 120ms ease-out, box-shadow 160ms ease-out, background-color 160ms ease-out;
+  -webkit-tap-highlight-color: transparent;
 }
+.tp-press:active:not(:disabled) { transform: scale(.98); }
 
-/* ---------------------------------------------------------------- micro */
-
-/* Touch feedback on any button (phone + board). */
-.tp-press { transition: transform var(--tp-dur-micro) var(--tp-ease-out); }
-.tp-press:active { transform: scale(0.96); }
-
-.tp-fade-in { animation: tp-fade-in var(--tp-dur-micro) var(--tp-ease-out) both; }
-.tp-fade-out { animation: tp-fade-in var(--tp-dur-micro) var(--tp-ease-out) reverse both; }
-@keyframes tp-fade-in { from { opacity: 0; } to { opacity: 1; } }
-
-/* Ack success on the phone: wrap an <Icon name="onay"> (its path is ~23 units long). */
-.tp-check-draw path { stroke-dasharray: 24; stroke-dashoffset: 24; animation: tp-draw 200ms var(--tp-ease-out) forwards; }
-@keyframes tp-draw { to { stroke-dashoffset: 0; } }
-
-/* Phone only: "connecting" spinner. Use with <Icon name="yukleniyor">. */
-.tp-spin { animation: tp-spin 900ms linear infinite; transform-origin: 50% 50%; }
+/* Busy marker (connecting). */
+.tp-spin { animation: tp-spin 900ms linear infinite; }
 @keyframes tp-spin { to { transform: rotate(360deg); } }
 
-/* ---------------------------------------------------------------- scene */
+/* A drawn tick (confirmed): the icon's own paths draw themselves. */
+.tp-check-draw svg * { stroke-dasharray: 40; stroke-dashoffset: 40; animation: tp-draw 420ms var(--tp-ease-out, ease-out) forwards; }
+@keyframes tp-draw { to { stroke-dashoffset: 0; } }
 
-/* Any scene that appears on the board (stage) or in the phone preview. */
-.tp-scene-enter { animation: tp-scene-enter var(--tp-dur-scene) var(--tp-ease-out) both; }
-.tp-scene-exit { animation: tp-scene-enter 240ms var(--tp-ease-in-out) reverse both; }
-@keyframes tp-scene-enter {
-  from { opacity: 0; transform: scale(0.985); }
-  to { opacity: 1; transform: scale(1); }
-}
-
-/* Attention scene: mark pops, message rises. Put on the mark and message respectively. */
-.tp-attention-mark { animation: tp-pop 520ms var(--tp-ease-spring) both; }
-.tp-attention-message { animation: tp-rise 520ms var(--tp-ease-out) 80ms both; }
-@keyframes tp-pop {
-  0% { opacity: 0; transform: scale(0.6); }
-  100% { opacity: 1; transform: scale(1); }
-}
-@keyframes tp-rise {
-  from { opacity: 0; transform: translateY(6%); }
-  to { opacity: 1; transform: translateY(0); }
-}
-
-/* Faz 2: PDF/image page turn. Direction via data attribute on the page element. */
-.tp-page-turn[data-dir='next'] { animation: tp-page-next 280ms var(--tp-ease-out) both; }
-.tp-page-turn[data-dir='prev'] { animation: tp-page-prev 280ms var(--tp-ease-out) both; }
-@keyframes tp-page-next { from { opacity: 0; transform: translateX(3%); } to { opacity: 1; transform: none; } }
-@keyframes tp-page-prev { from { opacity: 0; transform: translateX(-3%); } to { opacity: 1; transform: none; } }
-
-/* Faz 3: blank screen ("karart"). Apply to a full-screen black layer. */
-.tp-blank-in { animation: tp-fade-in 400ms var(--tp-ease-in-out) both; background: black; }
-
-/* Board edge handle: one gentle nudge when the shell starts, so people notice it. Not repeated. */
-.tp-handle-hint { animation: tp-nudge 700ms var(--tp-ease-in-out) 1200ms 1 both; }
-@keyframes tp-nudge {
-  0%, 100% { transform: translateX(0); }
-  40% { transform: translateX(-10px); }
-  70% { transform: translateX(-4px); }
-}
-
-/* Arc menu: put on each item, set --i (0,1,2...) inline for the stagger. */
-.tp-arc-item {
-  animation: tp-arc-in 260ms var(--tp-ease-spring) both;
-  animation-delay: calc(var(--i, 0) * 35ms);
-}
-@keyframes tp-arc-in {
-  from { opacity: 0; transform: translateX(24px) scale(0.9); }
-  to { opacity: 1; transform: none; }
-}
-
-/* Controller badge: one ripple when a phone connects. Put on the dot element. */
-.tp-badge-connect { position: relative; }
-.tp-badge-connect::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: 50%;
-  box-shadow: 0 0 0 0 var(--tp-good);
-  animation: tp-ripple 900ms var(--tp-ease-out) 2 both;
-}
-@keyframes tp-ripple {
-  from { box-shadow: 0 0 0 0 color-mix(in srgb, var(--tp-good) 70%, transparent); }
-  to { box-shadow: 0 0 0 14px transparent; }
-}
-
-/* ---------------------------------------------------------------- timer */
-
-/*
- * Progress ring. Markup (draw from state, not from a keyframe):
- * <svg viewBox="0 0 100 100" class="tp-ring">
- *   <circle class="tp-ring__track" cx="50" cy="50" r="45" pathLength="1"/>
- *   <circle class="tp-ring__value" cx="50" cy="50" r="45" pathLength="1" style="--progress: 0.42"/>
- * </svg>
- * --progress = remaining / duration (0..1)
- */
-.tp-ring { transform: rotate(-90deg); overflow: visible; }
-.tp-ring circle { fill: none; stroke-width: 6; }
-.tp-ring__track { stroke: var(--tp-line); }
-.tp-ring__value {
-  stroke: var(--tp-accent);
-  stroke-linecap: round;
-  stroke-dasharray: 1;
-  stroke-dashoffset: calc(1 - var(--progress, 1));
-  transition: stroke-dashoffset 1000ms linear;
-}
-.tp-timer--done .tp-ring__value { stroke: var(--tp-warn); }
-
-/* Time is up: digits bounce three times, then rest. No blinking. */
-.tp-timer-done { animation: tp-bounce 1200ms var(--tp-ease-out) both; transform-origin: 50% 70%; }
-@keyframes tp-bounce {
-  0% { transform: scale(1); }
-  12% { transform: scale(1.08); }
-  24% { transform: scale(0.98); }
-  40% { transform: scale(1.05); }
-  52% { transform: scale(0.99); }
-  68% { transform: scale(1.02); }
-  100% { transform: scale(1); }
-}
-
-/* ----------------------------------------------------------- celebration */
-
-/*
- * Confetti burst (team score, picker reveal). Markup: 12 spans.
- * <div class="tp-confetti" aria-hidden="true"><i style="--n:0"></i> ... <i style="--n:11"></i></div>
- * Place inside a positioned parent; it centres itself.
- */
-.tp-confetti { position: absolute; left: 50%; top: 50%; width: 0; height: 0; pointer-events: none; }
-.tp-confetti i {
-  position: absolute;
-  width: 1.4cqmin;
-  height: 0.7cqmin;
-  min-width: 8px;
-  min-height: 4px;
-  border-radius: 2px;
-  background: var(--tp-accent);
-  --angle: calc(var(--n) * 30deg);
-  animation: tp-confetti 1100ms var(--tp-ease-out) both;
-  animation-delay: calc(var(--n) * 12ms);
-}
-.tp-confetti i:nth-child(3n) { background: var(--tp-warn); }
-.tp-confetti i:nth-child(3n + 1) { background: var(--tp-good); }
-@keyframes tp-confetti {
-  0% { opacity: 1; transform: rotate(var(--angle)) translateX(0) rotate(0); }
-  70% { opacity: 1; }
-  100% { opacity: 0; transform: rotate(var(--angle)) translateX(18cqmin) translateY(6cqmin) rotate(220deg); }
-}
-
-/* Team score change: the number pops; a "+1"/"-1" label floats up and fades. */
-.tp-score-bump { animation: tp-bump 300ms var(--tp-ease-spring) both; display: inline-block; }
-@keyframes tp-bump { 0% { transform: scale(1); } 45% { transform: scale(1.22); } 100% { transform: scale(1); } }
-.tp-score-delta { animation: tp-float-up 900ms var(--tp-ease-out) both; display: inline-block; }
-@keyframes tp-float-up {
-  from { opacity: 1; transform: translateY(0); }
-  to { opacity: 0; transform: translateY(-60%); }
-}
-
-/*
- * Picker: names roll like a slot machine, then the chosen name pops.
- * <div class="tp-picker-window"><div class="tp-picker-reel"> name × N, chosen last </div></div>
- * Set --rows (number of names in the reel) inline. The window shows one row.
- */
-.tp-picker-window { overflow: hidden; height: 1.2em; line-height: 1.2em; }
-.tp-picker-reel { animation: tp-reel 1400ms var(--tp-ease-in-out) both; }
-.tp-picker-reel > * { display: block; height: 1.2em; }
-@keyframes tp-reel {
-  from { transform: translateY(0); }
-  to { transform: translateY(calc((var(--rows, 8) - 1) * -1.2em)); }
-}
-.tp-picker-reveal { animation: tp-pop 420ms var(--tp-ease-spring) both; color: var(--tp-accent); }
-
-/* ---------------------------------------------------------------- laser */
-
-/* Faz 3 board pointer. The element is positioned from state; this only styles it. */
-.tp-laser {
-  width: 3.2cqmin;
-  height: 3.2cqmin;
-  min-width: 24px;
-  min-height: 24px;
-  border-radius: 50%;
-  background: radial-gradient(circle, var(--tp-danger) 0 35%, color-mix(in srgb, var(--tp-danger) 35%, transparent) 36% 60%, transparent 61%);
-  transform: translate(-50%, -50%);
-  transition: left 90ms linear, top 90ms linear; /* smooths batched long-poll positions */
-  animation: tp-laser 1600ms var(--tp-ease-in-out) infinite;
-}
-@keyframes tp-laser { 0%, 100% { scale: 1; } 50% { scale: 1.12; } }
-
-/* ------------------------------------------------- "Sınıf Defteri" (DESIGN.md §6) */
-
-/* D82w: dash and gap of 3 path lengths, because non-scaling strokes in a stretched viewBox measure the dash on screen; a dash of 1 stopped short on wide lines. */
-.tp-marker-draw { stroke-dasharray: 3; stroke-dashoffset: 3; animation: tp-marker-draw 700ms cubic-bezier(.4,0,.2,1) var(--tp-delay, 0ms) forwards; }
-@keyframes tp-marker-draw { to { stroke-dashoffset: 0; } }
-.tp-highlight-in { animation: tp-highlight-in 700ms cubic-bezier(.3,.7,.2,1) 200ms both; }
-@keyframes tp-highlight-in { from { background-size: 0% 42%; } to { background-size: 100% 42%; } }
-.tp-tear-off { animation: tp-tear-off 650ms cubic-bezier(.5,0,.2,1) forwards; }
-@keyframes tp-tear-off { 0% { transform: rotate(0); } 18% { transform: rotate(-3deg) translateY(4px); } 100% { transform: translateY(-520px) rotate(8deg) scale(.8); opacity: 0; } }
-.tp-magnet-in { animation: tp-magnet-in 600ms cubic-bezier(.2,.8,.25,1) both; }
-@keyframes tp-magnet-in { 0% { transform: translateX(70px) rotate(4deg); opacity: 0; } 70% { transform: translateX(-4px) rotate(var(--tp-tilt, 0deg)); opacity: 1; } 100% { transform: rotate(var(--tp-tilt, 0deg)); opacity: 1; } }
-.tp-magnet-snap { animation: tp-magnet-snap 280ms cubic-bezier(.3,1.8,.5,1) 500ms both; }
-@keyframes tp-magnet-snap { from { transform: scale(0); } to { transform: scale(1); } }
-.tp-stamp-in { animation: tp-stamp-in 380ms cubic-bezier(.2,1.4,.4,1) 650ms both; }
-@keyframes tp-stamp-in { from { transform: scale(1.7) rotate(-8deg); opacity: 0; } to { transform: scale(1) rotate(-8deg); opacity: 1; } }
-.tp-sticker { animation: tp-sticker 420ms cubic-bezier(.2,1.5,.4,1) 900ms both; }
-@keyframes tp-sticker { from { transform: scale(1.5) rotate(-30deg); opacity: 0; } to { transform: scale(1) rotate(12deg); opacity: 1; } }
-.tp-rewrite { animation: tp-rewrite 420ms steps(10) both; }
-@keyframes tp-rewrite { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
-.tp-bell { transform-origin: 50% 10%; animation: tp-bell 500ms ease-in-out 3; }
-@keyframes tp-bell { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(14deg); } 75% { transform: rotate(-14deg); } }
-.tp-ruler-scan { animation: tp-ruler-scan 3s ease-in-out infinite alternate; }
-@keyframes tp-ruler-scan { from { top: 8%; } to { top: 86%; } }
-.tp-circle-wait { stroke-dasharray: 1; stroke-dashoffset: 1; animation: tp-circle-wait 3s ease-in-out infinite; }
-@keyframes tp-circle-wait { 0% { stroke-dashoffset: 1; opacity: 1; } 45%, 80% { stroke-dashoffset: 0; opacity: 1; } 100% { stroke-dashoffset: 0; opacity: 0; } }
-
-/* ------------------------------------------------------- reduced motion */
+/* Gentle entrance for things that appear. */
+.tp-fade-in { animation: tp-fade-in 240ms ease-out both; }
+@keyframes tp-fade-in { from { opacity: 0; transform: translateY(4px); } }
 
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
-    animation-duration: 1ms !important;
-    animation-iteration-count: 1 !important;
-    animation-delay: 0ms !important;
-    transition-duration: 1ms !important;
-  }
-  .tp-spin { animation: none !important; opacity: 0.7; }
-  .tp-laser { animation: none !important; }
-  .tp-marker-draw, .tp-circle-wait { animation: none !important; stroke-dashoffset: 0 !important; opacity: 1 !important; }
-  .tp-highlight-in, .tp-tear-off, .tp-magnet-in, .tp-magnet-snap, .tp-stamp-in, .tp-sticker, .tp-rewrite, .tp-bell { animation: none !important; }
-  .tp-ruler-scan { animation: none !important; top: 50% !important; }
+  .tp-press, .tp-press:active:not(:disabled) { transition: none; transform: none; }
+  .tp-spin { animation-duration: 2400ms; }
+  .tp-check-draw svg *, .tp-fade-in { animation: none; stroke-dashoffset: 0; }
 }
 
 *{box-sizing:border-box}
-body{margin:0;background:var(--tp-surface);color:var(--tp-ink);font:15px/1.5 var(--tp-font);padding:32px 16px 64px}
-main{max-width:1120px;margin:0 auto}
-h1{font-size:28px;margin:0 0 4px}h2{font-size:18px;margin:40px 0 12px;color:var(--tp-ink-muted);font-weight:600}
+body{margin:0;background:var(--tp-page);color:var(--tp-ink);font:15px/1.5 system-ui,sans-serif;padding:32px 16px 64px}
+main{max-width:1080px;margin:0 auto}
+h1{font-size:24px;font-weight:600;margin:0 0 4px}h2{font-size:13px;margin:36px 0 12px;color:var(--tp-navy-dark);letter-spacing:.05em;text-transform:uppercase}
 p.lead{color:var(--tp-ink-muted);margin:0 0 8px}
-.bar{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0}
-.bar button{font:inherit;color:var(--tp-ink);background:transparent;border:1px solid var(--tp-line);border-radius:999px;padding:6px 14px;cursor:pointer}
-.grid-i{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px}
-.g-icon{margin:0;padding:16px 8px 10px;border:1px solid var(--tp-line);border-radius:14px;text-align:center}
-.g-icon svg{width:32px;height:32px}
-.g-icon figcaption,.g-ill figcaption{font-size:12px;color:var(--tp-ink-muted);margin-top:6px}
-.grid-l{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px}
-.g-ill{margin:0;padding:12px;border:1px solid var(--tp-line);border-radius:16px}
-.g-ill svg{width:100%;height:auto;display:block}
-.grid-d{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
-.g-demo{margin:0;border:1px solid var(--tp-line);border-radius:16px;overflow:hidden}
-.g-demo__box{height:170px;container-type:size;position:relative}
+.bar button{font:inherit;font-weight:600;color:var(--tp-on-navy);background:var(--tp-navy);border:0;border-radius:4px;padding:8px 16px;cursor:pointer}
+.grid-s,.grid-i,.grid-d{display:grid;gap:10px}
+.grid-s{grid-template-columns:repeat(auto-fill,minmax(130px,1fr))}.grid-i{grid-template-columns:repeat(auto-fill,minmax(110px,1fr))}.grid-d{grid-template-columns:repeat(auto-fill,minmax(220px,1fr))}
+.g-swatch,.g-icon,.g-demo{margin:0;border-radius:6px;background:var(--tp-panel);border:1px solid var(--tp-line)}
+.g-swatch{padding:8px}.g-swatch div{height:64px;border-radius:4px;border:1px solid var(--tp-line)}
+.g-icon{padding:16px 8px 10px;text-align:center;color:var(--tp-navy)}.g-icon svg{width:32px;height:32px}
+.g-swatch figcaption,.g-icon figcaption{font-size:12px;color:var(--tp-ink-muted);margin-top:6px}
+.g-demo div{display:grid;place-items:center;height:130px}
 .g-demo figcaption{padding:10px 12px;border-top:1px solid var(--tp-line);display:flex;justify-content:space-between;gap:8px;font-size:13px}
 .g-demo code{color:var(--tp-ink-muted);font-size:11px}
-.d-stage{position:absolute;inset:0;display:grid;place-items:center;align-content:center;gap:8px;font-size:22px}
-.d-att{gap:10px}.d-mark{display:grid;place-items:center;width:44px;height:44px;border-radius:12px;background:var(--tp-accent);color:var(--tp-accent-ink);font-weight:700}
-.d-ring{width:120px;height:120px;position:absolute}.d-digits{font-size:30px;font-variant-numeric:tabular-nums}
-.d-delta{position:absolute;margin:-48px 0 0 64px;color:var(--tp-good);font-weight:700}
-.d-pick{font-size:30px;font-weight:700}
-.d-arc{justify-items:end;padding-right:24px}.d-chip{padding:8px 16px;border-radius:12px;border:1px solid var(--tp-line);font-size:15px}
-.d-edge{justify-items:end}.d-handle{display:grid;place-items:center;width:28px;height:90px;border-radius:14px 0 0 14px;background:var(--tp-accent);color:var(--tp-accent-ink);font-size:11px;writing-mode:vertical-rl}
-.d-dot{width:14px;height:14px;border-radius:50%;background:var(--tp-good)}
-.d-page{width:120px;height:120px;border-radius:8px;background:color-mix(in srgb,var(--tp-ink) 10%,transparent);display:grid;place-items:center;font-size:15px}
-.d-check svg{width:56px;height:56px;color:var(--tp-good)}
-.light{--tp-surface:#F6F8FB;--tp-ink:#0B1422}
+.d-btn{font:inherit;font-weight:600;min-height:48px;padding:0 28px;border:0;border-radius:4px;background:var(--tp-navy);color:var(--tp-on-navy);cursor:pointer}
+.d-spin,.d-check{display:inline-flex;width:48px;height:48px;color:var(--tp-navy)}.d-spin svg,.d-check svg{width:100%;height:100%}.d-check{color:var(--tp-green)}
+.d-chip{padding:10px 16px;border-radius:4px;border:1px solid var(--tp-green);background:var(--tp-green-soft);color:var(--tp-green);font-weight:600}
 </style></head><body><main>
 <h1>TahtaPilot varlıkları</h1>
-<p class="lead">Projede kullanılan tüm ikonlar, illüstrasyonlar ve animasyonlar. Kurallar: docs/VISUAL.md · Katalog: packages/assets/ASSETS.md</p>
-<div class="bar"><button onclick="replay()">Animasyonları yeniden oynat</button><button onclick="document.body.classList.toggle('light')">Açık / koyu</button><button onclick="accent()">Vurgu rengini değiştir</button></div>
-<h2>Animasyonlar (14)</h2><div class="grid-d" id="demos"><figure class="g-demo"><div class="g-demo__box"><div class="d-stage tp-scene-enter"><b>Sahne</b></div></div><figcaption><b>Sahne girişi</b><code>tp-scene-enter</code></figcaption></figure>
-<figure class="g-demo"><div class="g-demo__box"><div class="d-stage d-att"><span class="d-mark tp-attention-mark">SS</span><b class="tp-attention-message">Bana bakın</b></div></div><figcaption><b>Dikkat sahnesi</b><code>tp-attention-*</code></figcaption></figure>
-<figure class="g-demo"><div class="g-demo__box"><div class="d-stage tp-timer--done"><svg viewBox="0 0 100 100" class="tp-ring d-ring"><circle class="tp-ring__track" cx="50" cy="50" r="45" pathLength="1"/><circle class="tp-ring__value" cx="50" cy="50" r="45" pathLength="1" style="--progress:0.001"/></svg><b class="tp-timer-done d-digits">0:00</b></div></div><figcaption><b>Süre doldu</b><code>tp-timer-done + tp-ring</code></figcaption></figure>
-<figure class="g-demo"><div class="g-demo__box"><div class="d-stage"><svg viewBox="0 0 100 100" class="tp-ring d-ring"><circle class="tp-ring__track" cx="50" cy="50" r="45" pathLength="1"/><circle class="tp-ring__value" cx="50" cy="50" r="45" pathLength="1" style="--progress:0.42"/></svg><b class="d-digits">2:06</b></div></div><figcaption><b>Sayaç halkası (%42)</b><code>tp-ring</code></figcaption></figure>
-<figure class="g-demo"><div class="g-demo__box"><div class="d-stage"><div class="tp-confetti"><i style="--n:0"></i><i style="--n:1"></i><i style="--n:2"></i><i style="--n:3"></i><i style="--n:4"></i><i style="--n:5"></i><i style="--n:6"></i><i style="--n:7"></i><i style="--n:8"></i><i style="--n:9"></i><i style="--n:10"></i><i style="--n:11"></i></div><b>Mavi takım!</b></div></div><figcaption><b>Kutlama</b><code>tp-confetti</code></figcaption></figure>
-<figure class="g-demo"><div class="g-demo__box"><div class="d-stage"><b class="tp-score-bump d-digits">12</b><span class="tp-score-delta d-delta">+1</span></div></div><figcaption><b>Puan</b><code>tp-score-bump</code></figcaption></figure>
-<figure class="g-demo"><div class="g-demo__box"><div class="d-stage"><div class="tp-picker-window d-pick"><div class="tp-picker-reel" style="--rows:8"><span>Ada</span><span>Mert</span><span>Zeynep</span><span>Efe</span><span>Elif</span><span>Can</span><span>Defne</span><span class="tp-picker-reveal">Yusuf</span></div></div></div></div><figcaption><b>Öğrenci seçici</b><code>tp-picker-*</code></figcaption></figure>
-<figure class="g-demo"><div class="g-demo__box"><div class="d-stage d-arc"><span class="tp-arc-item d-chip" style="--i:0">Dikkat</span><span class="tp-arc-item d-chip" style="--i:1">5 dk sayaç</span><span class="tp-arc-item d-chip" style="--i:2">Seç</span></div></div><figcaption><b>Yay menüsü</b><code>tp-arc-item</code></figcaption></figure>
-<figure class="g-demo"><div class="g-demo__box"><div class="d-stage d-edge"><span class="tp-handle-hint d-handle">TP</span></div></div><figcaption><b>Tutamaç ipucu</b><code>tp-handle-hint</code></figcaption></figure>
-<figure class="g-demo"><div class="g-demo__box"><div class="d-stage"><span class="tp-badge-connect d-dot"></span><b>Taylan'ın telefonu bağlı</b></div></div><figcaption><b>Telefon bağlandı</b><code>tp-badge-connect</code></figcaption></figure>
-<figure class="g-demo"><div class="g-demo__box"><div class="d-stage"><div class="tp-page-turn d-page" data-dir="next">Sayfa 8</div></div></div><figcaption><b>Sayfa çevirme</b><code>tp-page-turn</code></figcaption></figure>
-<figure class="g-demo"><div class="g-demo__box"><div class="d-stage"><span class="tp-check-draw d-check"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>
-</span></div></div><figcaption><b>Komut ulaştı</b><code>tp-check-draw</code></figcaption></figure>
-<figure class="g-demo"><div class="g-demo__box"><div class="d-stage"><span class="tp-spin d-check"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-6.2-8.56"/></svg>
-</span></div></div><figcaption><b>Bağlanıyor (telefon)</b><code>tp-spin</code></figcaption></figure>
-<figure class="g-demo"><div class="g-demo__box"><div class="d-stage"><span class="tp-laser" style="position:absolute;left:50%;top:50%"></span></div></div><figcaption><b>Lazer noktası</b><code>tp-laser</code></figcaption></figure></div>
-<h2>İkonlar (51)</h2><div class="grid-i"><figure class="g-icon"><div><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="13" r="7"/><path d="M10 10v3l2 1.5"/><path d="M19 2v6"/><path d="M16 5h6"/></svg>
-</div><figcaption>arti-dakika</figcaption></figure>
-<figure class="g-icon"><div><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h10"/><path d="M18 6h2"/><path d="M4 12h4"/><path d="M12 12h8"/><path d="M4 18h12"/><path d="M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>
+<p class="lead">Resmî palet, ikonlar ve ortak hareket sınıfları. Kurallar: docs/VISUAL.md, docs/DESIGN.md · Katalog: packages/assets/ASSETS.md</p>
+<div class="bar"><button onclick="replay()">Hareketleri yeniden oynat</button></div>
+<h2>Palet (16)</h2><div class="grid-s"><figure class="g-swatch"><div style="background:var(--tp-page)"></div><figcaption>--tp-page</figcaption></figure>
+<figure class="g-swatch"><div style="background:var(--tp-panel)"></div><figcaption>--tp-panel</figcaption></figure>
+<figure class="g-swatch"><div style="background:var(--tp-panel-head)"></div><figcaption>--tp-panel-head</figcaption></figure>
+<figure class="g-swatch"><div style="background:var(--tp-line)"></div><figcaption>--tp-line</figcaption></figure>
+<figure class="g-swatch"><div style="background:var(--tp-line-strong)"></div><figcaption>--tp-line-strong</figcaption></figure>
+<figure class="g-swatch"><div style="background:var(--tp-ink)"></div><figcaption>--tp-ink</figcaption></figure>
+<figure class="g-swatch"><div style="background:var(--tp-ink-muted)"></div><figcaption>--tp-ink-muted</figcaption></figure>
+<figure class="g-swatch"><div style="background:var(--tp-navy)"></div><figcaption>--tp-navy</figcaption></figure>
+<figure class="g-swatch"><div style="background:var(--tp-navy-dark)"></div><figcaption>--tp-navy-dark</figcaption></figure>
+<figure class="g-swatch"><div style="background:var(--tp-navy-soft)"></div><figcaption>--tp-navy-soft</figcaption></figure>
+<figure class="g-swatch"><div style="background:var(--tp-red)"></div><figcaption>--tp-red</figcaption></figure>
+<figure class="g-swatch"><div style="background:var(--tp-red-soft)"></div><figcaption>--tp-red-soft</figcaption></figure>
+<figure class="g-swatch"><div style="background:var(--tp-green)"></div><figcaption>--tp-green</figcaption></figure>
+<figure class="g-swatch"><div style="background:var(--tp-green-soft)"></div><figcaption>--tp-green-soft</figcaption></figure>
+<figure class="g-swatch"><div style="background:var(--tp-amber)"></div><figcaption>--tp-amber</figcaption></figure>
+<figure class="g-swatch"><div style="background:var(--tp-amber-soft)"></div><figcaption>--tp-amber-soft</figcaption></figure></div>
+<h2>Hareket (4)</h2><div class="grid-d" id="demos"><figure class="g-demo"><div><button class="d-btn tp-press">Bas</button></div><figcaption>Basma geri bildirimi<code>.tp-press</code></figcaption></figure>
+<figure class="g-demo"><div><span class="d-spin tp-spin"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-6.2-8.56"/></svg>
+</span></div><figcaption>Bağlanıyor<code>.tp-spin</code></figcaption></figure>
+<figure class="g-demo"><div><span class="d-check tp-check-draw"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>
+</span></div><figcaption>Onaylandı<code>.tp-check-draw</code></figcaption></figure>
+<figure class="g-demo"><div><span class="d-chip tp-fade-in">Tahtada açıldı</span></div><figcaption>Yumuşak giriş<code>.tp-fade-in</code></figcaption></figure></div>
+<h2>İkonlar (34)</h2><div class="grid-i"><figure class="g-icon"><div><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h10"/><path d="M18 6h2"/><path d="M4 12h4"/><path d="M12 12h8"/><path d="M4 18h12"/><path d="M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>
 </div><figcaption>ayarlar</figcaption></figure>
 <figure class="g-icon"><div><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg>
 </div><figcaption>baglanti</figcaption></figure>
-<figure class="g-icon"><div><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>
-</div><figcaption>bilgi</figcaption></figure>
-<figure class="g-icon"><div><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 19a5 5 0 0 1-.6-9.96A6 6 0 0 1 17.7 8.3 5.4 5.4 0 0 1 17.5 19z"/></svg>
-</div><figcaption>bulut</figcaption></figure>
-<figure class="g-icon"><div><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2z"/><path d="M9 6V4.5A1.5 1.5 0 0 1 10.5 3h3A1.5 1.5 0 0 1 15 4.5V6"/><path d="M6 11h12"/><rect x="9" y="14" width="6" height="4" rx="1"/></svg>
-</div><figcaption>canta</figcaption></figure>
-<figure class="g-icon"><div><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 19a5 5 0 0 1-.6-9.96A6 6 0 0 1 17.7 8.3 5.4 5.4 0 0 1 17.5 19z"/><path d="M3 3l18 18"/></svg>
-</div><figcaption>cevrimdisi</figcaption></figure>
 <figure class="g-icon"><div><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12-7.5a1 1 0 0 0 0-1.72l-12-7.5A1 1 0 0 0 7 4.5z"/></svg>
 </div><figcaption>devam</figcaption></figure>
-<figure class="g-icon"><div><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8V5a2 2 0 0 1 2-2h3"/><path d="M16 3h3a2 2 0 0 1 2 2v3"/><path d="M21 16v3a2 2 0 0 1-2 2h-3"/><path d="M8 21H5a2 2 0 0 1-2-2v-3"/><path d="M6.5 12s2-3.5 5.5-3.5 5.5 3.5 5.5 3.5-2 3.5-5.5 3.5S6.5 12 6.5 12z"/><circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"/></svg>
-</div><figcaption>dikkat</figcaption></figure>
-<figure class="g-icon"><div><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v20"/><path d="M3.3 7l17.4 10"/><path d="M3.3 17l17.4-10"/><path d="M9.5 3.5L12 5.5l2.5-2"/><path d="M9.5 20.5l2.5-2 2.5 2"/></svg>
-</div><figcaption>dondur</figcaption></figure>
 <figure class="g-icon"><div><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>
 </div><figcaption>duraklat</figcaption></figure>
-<figure class="g-icon"><div><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg>
-</div><figcaption>geri-al</figcaption></figure>
+<figure class="g-icon"><div><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 2.6-6.4"/><path d="M3 4v4h4"/><path d="M12 7v5l3 2"/></svg></div><figcaption>gecmis</figcaption></figure>
 <figure class="g-icon"><div><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 7l-6 5 6 5z"/><path d="M19 7l-6 5 6 5z"/></svg>
 </div><figcaption>geri-sar</figcaption></figure>
 <figure class="g-icon"><div><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3"/><path d="M7 8l5-5 5 5"/><path d="M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg>
@@ -379,16 +147,9 @@ p.lead{color:var(--tp-ink-muted);margin:0 0 8px}
 </div><figcaption>kamera</figcaption></figure>
 <figure class="g-icon"><div><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6L6 18"/><path d="M6 6l12 12"/></svg>
 </div><figcaption>kapat</figcaption></figure>
-<figure class="g-icon"><div><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8"/><path d="M12 17v4"/><path d="M13.5 6.5a3.5 3.5 0 1 0 2.8 5.6 2.8 2.8 0 0 1-2.8-5.6z"/></svg>
-</div><figcaption>karart</figcaption></figure>
 <figure class="g-icon"><div><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
 </div><figcaption>kilit</figcaption></figure>
-<figure class="g-icon"><div><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="8" r="3.5"/><path d="M3.5 20a6.5 6.5 0 0 1 13 0"/><path d="M17 9l4 4"/><path d="M21 9l-4 4"/></svg>
-</div><figcaption>kisi-yok</figcaption></figure>
-<figure class="g-icon"><div><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 21h8"/><path d="M12 17v4"/><path d="M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 6H4v1a3 3 0 0 0 3 3"/><path d="M17 6h3v1a3 3 0 0 1-3 3"/></svg>
-</div><figcaption>kupa</figcaption></figure>
-<figure class="g-icon"><div><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20L15 9"/><path d="M18 1.5v1.5"/><path d="M22.5 6H21"/><path d="M21.2 2.8l-1 1"/><circle cx="18" cy="6" r="2.2" fill="currentColor" stroke="none"/></svg>
-</div><figcaption>lazer</figcaption></figure>
+<figure class="g-icon"><div><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="3" width="8" height="4" rx="1.5"/><path d="M16 5h1.5A1.5 1.5 0 0 1 19 6.5v13a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 5 19.5v-13A1.5 1.5 0 0 1 6.5 5H8"/><path d="M9 12h6"/><path d="M9 16h4"/></svg></div><figcaption>kopya</figcaption></figure>
 <figure class="g-icon"><div><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8"/><path d="M12 16v4"/></svg>
 </div><figcaption>masaustu</figcaption></figure>
 <figure class="g-icon"><div><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>
@@ -399,12 +160,6 @@ p.lead{color:var(--tp-ink-muted);margin:0 0 8px}
 </div><figcaption>pdf</figcaption></figure>
 <figure class="g-icon"><div><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18"/><path d="M6.5 6.5h.01"/><path d="M9.5 6.5h.01"/></svg>
 </div><figcaption>pencere</figcaption></figure>
-<figure class="g-icon"><div><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3"/><path d="M20 14v.01"/><path d="M17 20h4v-3"/><path d="M14 20v.01"/></svg>
-</div><figcaption>qr</figcaption></figure>
-<figure class="g-icon"><div><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5"/><path d="M10 2h4"/><path d="M12 2v3"/><path d="M19 6l1.5-1.5"/></svg>
-</div><figcaption>sayac</figcaption></figure>
-<figure class="g-icon"><div><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="8" r="3.5"/><path d="M3.5 20a6.5 6.5 0 0 1 13 0"/><path d="M19 2v6"/><path d="M16 5h6"/></svg>
-</div><figcaption>secici</figcaption></figure>
 <figure class="g-icon"><div><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5L6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg>
 </div><figcaption>ses</figcaption></figure>
 <figure class="g-icon"><div><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5L6 9H3v6h3l5 4z"/><path d="M16 9.5l5 5"/><path d="M21 9.5l-5 5"/></svg>
@@ -413,22 +168,16 @@ p.lead{color:var(--tp-ink-muted);margin:0 0 8px}
 </div><figcaption>sifirla</figcaption></figure>
 <figure class="g-icon"><div><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4H4v5"/><path d="M15 4h5v5"/><path d="M9 20H4v-5"/><path d="M15 20h5v-5"/><rect x="8.5" y="8.5" width="7" height="7" rx="1"/></svg>
 </div><figcaption>sigdir</figcaption></figure>
-<figure class="g-icon"><div><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="7" r="4"/><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
-</div><figcaption>sinif-listesi</figcaption></figure>
 <figure class="g-icon"><div><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 5v14"/><path d="M7 6l7 6-7 6"/></svg>
 </div><figcaption>son</figcaption></figure>
 <figure class="g-icon"><div><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg>
 </div><figcaption>sonraki</figcaption></figure>
 <figure class="g-icon"><div><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="13" rx="2"/><path d="M7 21l3-5"/><path d="M17 21l-3-5"/></svg>
 </div><figcaption>tahta</figcaption></figure>
-<figure class="g-icon"><div><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21V4"/><path d="M5 4h7l-1.5 3.5L12 11H5"/><path d="M14 21V9"/><path d="M14 9h6l-1.5 3L20 15h-6"/></svg>
-</div><figcaption>takimlar</figcaption></figure>
 <figure class="g-icon"><div><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5"/><path d="M20 9V4h-5"/><path d="M4 15v5h5"/><path d="M20 15v5h-5"/></svg>
 </div><figcaption>tam-ekran</figcaption></figure>
 <figure class="g-icon"><div><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M11 18h2"/></svg>
 </div><figcaption>telefon</figcaption></figure>
-<figure class="g-icon"><div><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="6" r="1.2" fill="currentColor" stroke="none"/><circle cx="9" cy="12" r="1.2" fill="currentColor" stroke="none"/><circle cx="9" cy="18" r="1.2" fill="currentColor" stroke="none"/><circle cx="15" cy="6" r="1.2" fill="currentColor" stroke="none"/><circle cx="15" cy="12" r="1.2" fill="currentColor" stroke="none"/><circle cx="15" cy="18" r="1.2" fill="currentColor" stroke="none"/></svg>
-</div><figcaption>tutamac</figcaption></figure>
 <figure class="g-icon"><div><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>
 </div><figcaption>uyari</figcaption></figure>
 <figure class="g-icon"><div><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-5-5"/><path d="M8 11h6"/></svg>
@@ -438,30 +187,8 @@ p.lead{color:var(--tp-ink-muted);margin:0 0 8px}
 <figure class="g-icon"><div><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-5-5"/><path d="M11 8v6"/><path d="M8 11h6"/></svg>
 </div><figcaption>yakinlastir</figcaption></figure>
 <figure class="g-icon"><div><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-6.2-8.56"/></svg>
-</div><figcaption>yukleniyor</figcaption></figure>
-<figure class="g-icon"><div><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16v-5a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 21a2 2 0 0 0 4 0"/></svg>
-</div><figcaption>zil</figcaption></figure></div>
-<h2>İllüstrasyonlar (9)</h2><div class="grid-l"><figure class="g-ill"><div><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 240" role="img" aria-label="Çanta boş" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M24 214h272" stroke="var(--tp-line)" stroke-width="4"/><path d="M100 92a14 14 0 0 1 14-14h92a14 14 0 0 1 14 14v104a14 14 0 0 1-14 14h-92a14 14 0 0 1-14-14z" fill="var(--tp-surface)" stroke="var(--tp-ink)" stroke-width="4"/><path d="M134 78V64a10 10 0 0 1 10-10h32a10 10 0 0 1 10 10v14M100 118h120" stroke="var(--tp-ink)" stroke-width="4"/><rect x="132" y="146" width="56" height="36" rx="8" stroke="var(--tp-line)" stroke-width="4" stroke-dasharray="6 7"/><path d="M240 52v16M232 60h16M78 80v12M72 86h12" stroke="var(--tp-accent)" stroke-width="4"/></svg>
-</div><figcaption>bos-canta</figcaption></figure>
-<figure class="g-ill"><div><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 240" role="img" aria-label="Tahtada Onayla düğmesine dokun" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M24 214h272" stroke="var(--tp-line)" stroke-width="4"/><rect x="40" y="36" width="240" height="140" rx="12" fill="var(--tp-surface)" stroke="var(--tp-ink)" stroke-width="4"/><path d="M112 204l14-28M208 204l-14-28" stroke="var(--tp-ink)" stroke-width="4"/><rect x="92" y="62" width="136" height="88" rx="10" fill="var(--tp-ink)" fill-opacity="0.08" stroke="var(--tp-line)" stroke-width="3"/><path d="M112 84h96" stroke="var(--tp-ink)" stroke-width="5"/><path d="M124 100h72" stroke="var(--tp-ink)" stroke-opacity="0.5" stroke-width="4"/><rect x="120" y="114" width="80" height="24" rx="12" fill="var(--tp-accent)"/><circle cx="182" cy="134" r="22" stroke="var(--tp-accent)" stroke-width="3" stroke-opacity="0.45"/><circle cx="182" cy="134" r="34" stroke="var(--tp-accent)" stroke-width="2" stroke-opacity="0.25"/><path d="M190 150c-4-10-8-16-4-20 3-3 7-1 9 3l3 6 2-14c1-4 7-4 8 0l1 16 4-4c3-3 8 0 7 4l-6 18c-2 6-6 9-12 9h-6c-4 0-7-2-8-6z" fill="var(--tp-surface)" stroke="var(--tp-ink)" stroke-width="4"/></svg>
-</div><figcaption>eslestirme-onay</figcaption></figure>
-<figure class="g-ill"><div><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 240" role="img" aria-label="Telefonla tahtadaki QR kodunu okut" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M24 214h272" stroke="var(--tp-line)" stroke-width="4"/><rect x="28" y="40" width="176" height="120" rx="12" fill="var(--tp-surface)" stroke="var(--tp-ink)" stroke-width="4"/><path d="M81 188l14-28M151 188l-14-28" stroke="var(--tp-ink)" stroke-width="4"/><rect x="84" y="66" width="21.76" height="21.76" rx="3" stroke="var(--tp-ink)" stroke-width="4"/><rect x="90.5" y="72.5" width="8.7" height="8.7" rx="1.5" fill="var(--tp-ink)"/><rect x="126.24" y="66" width="21.76" height="21.76" rx="3" stroke="var(--tp-ink)" stroke-width="4"/><rect x="132.8" y="72.5" width="8.7" height="8.7" rx="1.5" fill="var(--tp-ink)"/><rect x="84" y="108.24" width="21.76" height="21.76" rx="3" stroke="var(--tp-ink)" stroke-width="4"/><rect x="90.5" y="114.8" width="8.7" height="8.7" rx="1.5" fill="var(--tp-ink)"/><rect x="112.8" y="69.2" width="6.4" height="6.4" rx="1" fill="var(--tp-ink)"/><rect x="112.8" y="82.0" width="6.4" height="6.4" rx="1" fill="var(--tp-ink)"/><rect x="106.4" y="94.8" width="6.4" height="6.4" rx="1" fill="var(--tp-ink)"/><rect x="119.2" y="94.8" width="6.4" height="6.4" rx="1" fill="var(--tp-ink)"/><rect x="132.0" y="94.8" width="6.4" height="6.4" rx="1" fill="var(--tp-ink)"/><rect x="112.8" y="107.6" width="6.4" height="6.4" rx="1" fill="var(--tp-ink)"/><rect x="125.6" y="107.6" width="6.4" height="6.4" rx="1" fill="var(--tp-ink)"/><rect x="138.4" y="107.6" width="6.4" height="6.4" rx="1" fill="var(--tp-ink)"/><rect x="119.2" y="120.4" width="6.4" height="6.4" rx="1" fill="var(--tp-ink)"/><rect x="132.0" y="120.4" width="6.4" height="6.4" rx="1" fill="var(--tp-ink)"/><rect x="138.4" y="120.4" width="6.4" height="6.4" rx="1" fill="var(--tp-ink)"/><rect x="106.4" y="114.0" width="6.4" height="6.4" rx="1" fill="var(--tp-ink)"/><path d="M222 112L156 88M222 168L156 126" stroke="var(--tp-accent)" stroke-width="3" stroke-dasharray="6 8"/><rect x="222" y="82" width="56" height="104" rx="12" fill="var(--tp-surface)" stroke="var(--tp-ink)" stroke-width="4"/><path d="M244.0 174h12" stroke="var(--tp-ink)" stroke-width="4"/><path d="M234 104v-8h8M266 96h8v8M274 140v8h-8M242 148h-8v-8" stroke="var(--tp-accent)" stroke-width="4"/></svg>
-</div><figcaption>eslestirme-qr</figcaption></figure>
-<figure class="g-ill"><div><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 240" role="img" aria-label="Telefon ve tahta bağlandı" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M24 214h272" stroke="var(--tp-line)" stroke-width="4"/><rect x="24" y="48" width="160" height="110" rx="12" fill="var(--tp-surface)" stroke="var(--tp-ink)" stroke-width="4"/><path d="M72 186l14-28M136 186l-14-28" stroke="var(--tp-ink)" stroke-width="4"/><rect x="56" y="76" width="96" height="54" rx="8" fill="var(--tp-accent)" fill-opacity="0.18"/><path d="M76 103h56" stroke="var(--tp-accent)" stroke-width="6"/><rect x="236" y="90" width="56" height="104" rx="12" fill="var(--tp-surface)" stroke="var(--tp-ink)" stroke-width="4"/><path d="M258.0 182h12" stroke="var(--tp-ink)" stroke-width="4"/><path d="M232 110c-20-34-50-46-78-40" stroke="var(--tp-accent)" stroke-width="3" stroke-dasharray="2 9"/><circle cx="264" cy="72" r="18" fill="var(--tp-good)"/><path d="M256 72l6 6 10-12" stroke="var(--tp-surface)" stroke-width="4"/></svg>
-</div><figcaption>hosgeldin</figcaption></figure>
-<figure class="g-ill"><div><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 240" role="img" aria-label="İnternet bağlantısı yok" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M24 214h272" stroke="var(--tp-line)" stroke-width="4"/><rect x="160" y="86" width="68" height="124" rx="12" fill="var(--tp-surface)" stroke="var(--tp-ink)" stroke-width="4"/><path d="M188.0 198h12" stroke="var(--tp-ink)" stroke-width="4"/><path d="M178 182v8M190 176v14M202 170v20M214 164v26" stroke="var(--tp-ink)" stroke-opacity="0.25" stroke-width="5"/><path d="M66 82a20 20 0 0 1 3-39.8A26 26 0 0 1 117 36a22 22 0 0 1 2 46z" fill="var(--tp-surface)" stroke="var(--tp-ink)" stroke-width="4"/><path d="M58 22l68 68" stroke="var(--tp-warn)" stroke-width="5"/></svg>
-</div><figcaption>internet-yok</figcaption></figure>
-<figure class="g-ill"><div><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 240" role="img" aria-label="Sınıf listesi henüz yok" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M24 214h272" stroke="var(--tp-line)" stroke-width="4"/><rect x="96" y="40" width="128" height="164" rx="12" fill="var(--tp-surface)" stroke="var(--tp-ink)" stroke-width="4"/><rect x="132" y="30" width="56" height="22" rx="8" fill="var(--tp-surface)" stroke="var(--tp-ink)" stroke-width="4"/><circle cx="122" cy="82" r="6" stroke="var(--tp-line)" stroke-width="4"/><path d="M138 82h56" stroke="var(--tp-line)" stroke-width="4"/><circle cx="122" cy="110" r="6" stroke="var(--tp-line)" stroke-width="4"/><path d="M138 110h56" stroke="var(--tp-line)" stroke-width="4"/><circle cx="122" cy="138" r="6" stroke="var(--tp-line)" stroke-width="4"/><path d="M138 138h56" stroke="var(--tp-line)" stroke-width="4"/><circle cx="214" cy="180" r="22" fill="var(--tp-accent)"/><path d="M214 170v20M204 180h20" stroke="var(--tp-surface)" stroke-width="4"/></svg>
-</div><figcaption>sinif-listesi-bos</figcaption></figure>
-<figure class="g-ill"><div><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 240" role="img" aria-label="Süre doldu" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M24 214h272" stroke="var(--tp-line)" stroke-width="4"/><path d="M124 40h72M124 200h72" stroke="var(--tp-ink)" stroke-width="5"/><path d="M132 40c0 40 28 52 28 80s-28 40-28 80h56c0-40-28-52-28-80s28-40 28-80z" fill="var(--tp-surface)" stroke="var(--tp-ink)" stroke-width="4"/><path d="M140 196c4-22 12-30 20-34 8 4 16 12 20 34z" fill="var(--tp-warn)"/><path d="M232 70l4 10 10 4-10 4-4 10-4-10-10-4 10-4zM86 120l3 7 7 3-7 3-3 7-3-7-7-3 7-3z" fill="var(--tp-accent)"/></svg>
-</div><figcaption>sure-doldu</figcaption></figure>
-<figure class="g-ill"><div><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 240" role="img" aria-label="Tahta kapalı görünüyor" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M24 214h272" stroke="var(--tp-line)" stroke-width="4"/><rect x="40" y="40" width="240" height="140" rx="12" fill="var(--tp-ink)" fill-opacity="0.12" stroke="var(--tp-ink)" stroke-width="4"/><path d="M112 208l14-28M208 208l-14-28" stroke="var(--tp-ink)" stroke-width="4"/><path d="M190 84a20 20 0 1 0 22 26 16 16 0 0 1-22-26z" fill="var(--tp-warn)"/><path d="M110 92h18l-18 22h18M140 74h12l-12 14h12" stroke="var(--tp-ink)" stroke-opacity="0.6" stroke-width="4"/></svg>
-</div><figcaption>tahta-kapali</figcaption></figure>
-<figure class="g-ill"><div><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 240" role="img" aria-label="Teneffüs zamanı" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M24 214h272" stroke="var(--tp-line)" stroke-width="4"/><circle cx="236" cy="66" r="24" fill="var(--tp-warn)"/><path d="M272 66l9 0" stroke="var(--tp-warn)" stroke-width="4"/><path d="M261 91l6 6" stroke="var(--tp-warn)" stroke-width="4"/><path d="M236 102l0 9" stroke="var(--tp-warn)" stroke-width="4"/><path d="M211 91l-6 6" stroke="var(--tp-warn)" stroke-width="4"/><path d="M200 66l-9 0" stroke="var(--tp-warn)" stroke-width="4"/><path d="M211 41l-6 -6" stroke="var(--tp-warn)" stroke-width="4"/><path d="M236 30l0 -9" stroke="var(--tp-warn)" stroke-width="4"/><path d="M261 41l6 -6" stroke="var(--tp-warn)" stroke-width="4"/><circle cx="112" cy="170" r="42" fill="var(--tp-surface)" stroke="var(--tp-ink)" stroke-width="4"/><path d="M72 158c26 6 50 30 54 54M92 132c10 24 40 34 60 30" stroke="var(--tp-ink)" stroke-width="4"/></svg>
-</div><figcaption>teneffus</figcaption></figure></div>
+</div><figcaption>yukleniyor</figcaption></figure></div>
 </main>
 <script>
 function replay(){const d=document.getElementById('demos');d.innerHTML=d.innerHTML}
-const accents=['#2D8CFF','#E5484D','#30A46C','#8E4EC6','#F76B15'];let ai=0
-function accent(){ai=(ai+1)%accents.length;document.documentElement.style.setProperty('--tp-accent',accents[ai])}
 </script></body></html>

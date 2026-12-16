@@ -18,9 +18,9 @@ export function PasteSheet({ onCopied, onClose }: {
   }
 
   return (
-    <div className="k-send-confirm" role="dialog" aria-modal="true" aria-label={strings.send.pasteTitle}>
-      <div className="k-send-sheet k-paste-sheet">
-        <span>{strings.send.pasteTitle}</span>
+    <div className="k-sheet" role="dialog" aria-modal="true" aria-label={strings.send.pasteTitle}>
+      <div className="k-sheet__body k-paste-sheet">
+        <span className="k-field-label">{strings.send.pasteTitle}</span>
         <div ref={field} className="k-field k-paste-field" contentEditable role="textbox" aria-multiline="true"
           aria-label={strings.send.pasteTitle} data-hint={strings.send.pasteHint} suppressContentEditableWarning
           onPaste={paste} onBeforeInput={(event) => event.preventDefault()}

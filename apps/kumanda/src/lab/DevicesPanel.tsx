@@ -12,11 +12,10 @@ type Props = {
 
 export function DevicesPanel({ devices, confirming, busy, onRequest, onConfirm, onCancel }: Props) {
   return (
-    <section>
+    <section className="lab-devices">
       <h2 className="lab-label">{strings.lab.devices}</h2>
       {devices.map((device) => (
-        <div className="lab-row" key={device.id} data-revoked={device.revokedAt !== null}
-          style={device.revokedAt !== null ? { color: 'var(--lab-muted)' } : undefined}>
+        <div className="lab-row" key={device.id} data-revoked={device.revokedAt !== null}>
           <span>{device.name}</span>
           <time>{new Date(device.approvedAt * 1000).toLocaleDateString('tr-TR')}</time>
           {device.holdsLease && <span>{strings.lab.connected}</span>}

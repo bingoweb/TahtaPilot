@@ -8,7 +8,6 @@
     "./react": "./src/react.tsx",
     "./animations.css": "./animations/index.css",
     "./icons/*": "./icons/*",
-    "./illustrations/*": "./illustrations/*",
     "./brand/*": "./brand/*"
   },
   "scripts": {

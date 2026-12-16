@@ -3,11 +3,11 @@ import { codeErrorKind, errorKind, errorView, stampDate } from './pairingView.ts
 
 describe('pairingView', () => {
   it('maps every error kind', () => {
-    expect(errorView('gone')).toEqual({ banner: 'Kodun süresi doldu', heading: 'Yeni bir kod gerekiyor', body: 'Bu kodun süresi dolmuş. Tahtadaki yeni kodu okut.', note: 'süresi doldu!' })
-    expect(errorView('expired')).toEqual({ banner: 'Onay süresi doldu', heading: 'Yeni bir kod gerekiyor', body: 'Onay süresi doldu. Tahtadaki yeni kodu okut.', note: 'süresi doldu!' })
-    expect(errorView('rejected')).toEqual({ banner: 'Tahtada reddedildi', heading: 'Yeni bir kod gerekiyor', body: 'Tahtada reddedildi. Tekrar denemek için yeni kodu okut.', note: 'reddedildi' })
-    expect(errorView('rate')).toEqual({ banner: 'Çok fazla deneme', heading: 'Biraz bekle', body: 'Çok fazla deneme. Bir dakika sonra tekrar dene.', note: null })
-    expect(errorView('network')).toEqual({ banner: 'Bağlantı kurulamadı', heading: 'İnternet yok', body: 'İnternet yok', note: null })
+    expect(errorView('gone')).toEqual({ banner: 'Kodun süresi doldu', heading: 'Yeni bir kod gerekiyor', body: 'Bu kodun süresi dolmuş. Tahtadaki yeni kodu okutun.', note: 'Süresi doldu' })
+    expect(errorView('expired')).toEqual({ banner: 'Onay süresi doldu', heading: 'Yeni bir kod gerekiyor', body: 'Onay süresi doldu. Tahtadaki yeni kodu okutun.', note: 'Süresi doldu' })
+    expect(errorView('rejected')).toEqual({ banner: 'Tahtada reddedildi', heading: 'Yeni bir kod gerekiyor', body: 'Tahtada reddedildi. Yeniden denemek için yeni kodu okutun.', note: 'Reddedildi' })
+    expect(errorView('rate')).toEqual({ banner: 'Çok fazla deneme yapıldı', heading: 'Lütfen bekleyin', body: 'Çok fazla deneme yapıldı. Bir dakika sonra yeniden deneyin.', note: null })
+    expect(errorView('network')).toEqual({ banner: 'Bağlantı kurulamadı', heading: 'İnternet bağlantısı yok', body: 'İnternet yok', note: null })
   })
 
   it('note only for gone, expired, rejected', () => {
@@ -32,7 +32,7 @@ describe('pairingView', () => {
 describe('code answers', () => {
   it('ends pairing only for answers that cannot be retried', () => {
     expect(codeErrorKind({ kind: 'tooMany' })).toBe('wrongCode')
-    expect(errorView('wrongCode')).toMatchObject({ banner: 'Kod üç kez yanlış yazıldı', note: 'yanlış kod' })
+    expect(errorView('wrongCode')).toMatchObject({ banner: 'Kod üç kez hatalı girildi', note: 'Hatalı kod' })
     expect(codeErrorKind({ kind: 'rejected' })).toBe('rejected')
     expect(codeErrorKind({ kind: 'expired' })).toBe('expired')
     expect(codeErrorKind({ kind: 'gone' })).toBe('gone')

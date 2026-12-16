@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useState, type CSSProperties, type ReactNode } from 'react'
 import type { BoardStateV2 } from '@tahtapilot/protocol'
 import { MAX_SET_VOLUME } from '@tahtapilot/protocol'
 import { Icon } from '@tahtapilot/assets/react'
@@ -33,8 +33,8 @@ export function SystemTab({ state, pending, send, confirmed, now, children }: {
   }
   return (
     <div className="k-system">
-      <section className="k-card" aria-label={s.volumeTitle}>
-        <h2 className="k-hand-title">{s.volumeTitle}</h2>
+      <section className="k-card" data-reveal aria-label={s.volumeTitle}>
+        <h2 className="k-title">{s.volumeTitle}</h2>
         {audio ? (
           <>
             <div className="k-volume">
@@ -47,6 +47,7 @@ export function SystemTab({ state, pending, send, confirmed, now, children }: {
                 onClick={() => setVolume(volume + STEP)}>+</button>
             </div>
             <input className="k-volume__range" type="range" min={0} max={MAX_SET_VOLUME} step={5} value={volume}
+              style={{ '--k-fill': `${(volume / MAX_SET_VOLUME) * 100}%` } as CSSProperties}
               aria-label={s.volumeLabel}
               onChange={(event) => setDragging(Number(event.currentTarget.value))}
               onPointerUp={(event) => setVolume(Number(event.currentTarget.value))}
@@ -62,15 +63,15 @@ export function SystemTab({ state, pending, send, confirmed, now, children }: {
         ) : <p className="k-pad__hint">{s.noAudio}</p>}
       </section>
 
-      <section className="k-card" aria-label={s.screenTitle}>
-        <h2 className="k-hand-title">{s.screenTitle}</h2>
+      <section className="k-card" data-reveal aria-label={s.screenTitle}>
+        <h2 className="k-title">{s.screenTitle}</h2>
         <button className="tp-btn tp-btn--quiet tp-press" onClick={() => void send('lock', 'screen.lock')}>
           <ActionIcon name="kilit" done={confirmed.has('lock')} />{s.lock}
         </button>
       </section>
 
-      <section className="k-card" aria-label={s.powerTitle}>
-        <h2 className="k-hand-title">{s.powerTitle}</h2>
+      <section className="k-card" data-reveal aria-label={s.powerTitle}>
+        <h2 className="k-title">{s.powerTitle}</h2>
         {pending ? (
           <PowerCountdown pending={pending} now={now} send={send} />
         ) : asking ? (
@@ -95,8 +96,8 @@ export function SystemTab({ state, pending, send, confirmed, now, children }: {
         )}
       </section>
 
-      <section className="k-card" aria-label={s.leaseTitle}>
-        <h2 className="k-hand-title">{s.leaseTitle}</h2>
+      <section className="k-card" data-reveal aria-label={s.leaseTitle}>
+        <h2 className="k-title">{s.leaseTitle}</h2>
         <button className="tp-btn tp-btn--quiet tp-press" onClick={() => void send('lease', 'lease.end')}>
           <ActionIcon name="telefon" done={confirmed.has('lease')} />{s.leaseEnd}
         </button>

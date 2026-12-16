@@ -82,6 +82,9 @@ install -m 644 board/tahtapilot-masaustu/menu/tahtapilot-masaustu.desktop \
 for tp_entry in baglan birak unut; do
   install -m 644 "board/tahtapilot-masaustu/menu/tahtapilot-$tp_entry.desktop" \
     "$tp_root/usr/share/applications/tahtapilot-$tp_entry.desktop"
+  # ADR 0022: the menu entries carry their own icons, not stock ones.
+  install -D -m 644 "board/tahtapilot-masaustu/menu/icons/tahtapilot-$tp_entry.svg" \
+    "$tp_root/usr/share/icons/hicolor/scalable/apps/tahtapilot-$tp_entry.svg"
 done
 node packaging/debian/server-key.mjs "$tp_root/usr/lib/tahtapilot/board.env"
 install -m 644 packaging/debian/release-key.pub "$tp_root/usr/share/tahtapilot/release-key.pub"
