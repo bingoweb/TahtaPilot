@@ -99,12 +99,12 @@ export function Pairing({ theme, forgotten = false, onStart }: {
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (busy || step !== 'name' || name.length === 0) return
+    if (busy || step !== 'name' || name.trim().length === 0) return
     setBusy(true)
     try {
       const keys = await deviceKey()
       const invite = location.pathname.slice('/e/'.length)
-      const result = await redeem(invite, name, keys)
+      const result = await redeem(invite, name.trim(), keys)
       history.replaceState(null, '', '/')
       if (result.kind !== 'ok' || result.status === 'rejected' || result.status === 'expired') {
         fail(errorKind(result))
@@ -276,7 +276,7 @@ export function Pairing({ theme, forgotten = false, onStart }: {
 
         <footer className="k-pair__bottom">
           {step === 'name' && (
-            <button ref={connectButtonRef} form="k-pair-form" className="tp-btn tp-press" type="submit" disabled={busy || name.length === 0}>{p.connect}</button>
+            <button ref={connectButtonRef} form="k-pair-form" className="tp-btn tp-press" type="submit" disabled={busy || name.trim().length === 0}>{p.connect}</button>
           )}
           {step === 'code' && (
             <button form="k-code-form" className="tp-btn tp-press" type="submit" disabled={busy || code.length !== 4}>{p.codeConfirm}</button>

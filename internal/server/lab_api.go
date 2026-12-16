@@ -39,13 +39,21 @@ var labTargets = map[string]bool{
 }
 
 // labIntentTypes are the controller intents the lab may send; never
-// approval.decide, lease.end, system.* or board-only intents.
+// approval.decide, lease.end, system.* or board-only intents. The first group
+// is model 1 (the Go board, kept while it can come back); the second is the
+// phone's model 2 (docs/PROTOCOL.md §13) without power.*, screen.lock and
+// lease.end: shutting the board down or locking a lesson's screen stays a
+// step the teacher confirms on the phone.
 var labIntentTypes = map[string]bool{
 	"scene.idle": true, "attention.show": true, "attention.hide": true,
 	"screen.blank": true, "screen.freeze": true, "screen.show": true,
 	"timer.start": true, "timer.pause": true, "timer.resume": true, "timer.clear": true, "timer.adjust": true,
 	"content.open": true, "content.page": true, "content.zoom": true, "content.play": true,
 	"content.pause": true, "content.close": true, "content.link": true,
+
+	"file.open": true, "link.open": true, "program.act": true,
+	"window.focus": true, "window.minimize": true, "window.close": true,
+	"desktop.show": true, "audio.set": true, "app.launch": true, "screen.view": true,
 }
 
 type labFailWindow struct {

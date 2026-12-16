@@ -6,46 +6,19 @@
     },
     {
       "do": "shot",
-      "name": "bos"
+      "name": "ekran"
     },
     {
       "do": "intent",
-      "type": "attention.show",
-      "args": {}
-    },
-    {
-      "do": "until",
-      "path": "scene.kind",
-      "equals": "attention"
-    },
-    {
-      "do": "shot",
-      "name": "dikkat"
-    },
-    {
-      "do": "intent",
-      "type": "attention.hide",
-      "args": {}
-    },
-    {
-      "do": "intent",
-      "type": "timer.start",
+      "type": "screen.view",
       "args": {
-        "durationMs": 60000
+        "live": false
       }
     },
     {
-      "do": "wait",
-      "ms": 2500
-    },
-    {
-      "do": "shot",
-      "name": "sayac"
-    },
-    {
-      "do": "intent",
-      "type": "timer.clear",
-      "args": {}
+      "do": "until",
+      "path": "model",
+      "equals": 2
     },
     {
       "do": "logs",

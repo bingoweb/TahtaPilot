@@ -343,7 +343,7 @@ impl<S: Screen, P: Programs, B: Bus> Agent<S, P, B> {
                     replaces: 0,
                     summary: "Telefonlar unutulsun mu?".into(),
                     body: "Bu tahtaya bağlı bütün telefonlar unutulur; onları yeniden \
-                           eşleştirmen gerekir."
+                           eşleştirmeniz gerekir."
                         .into(),
                     actions: vec![("forget", "Unut"), ("keep", "Vazgeç")],
                     urgent: false,

@@ -7,8 +7,8 @@
     },
     {
       "do": "until",
-      "path": "scene.kind",
-      "equals": "content",
+      "path": "open.materialId",
+      "equals": "$sent",
       "timeoutMs": 90000
     },
     {
@@ -17,9 +17,9 @@
     },
     {
       "do": "intent",
-      "type": "content.page",
+      "type": "program.act",
       "args": {
-        "delta": 1
+        "action": "next"
       }
     },
     {
@@ -31,14 +31,26 @@
       "name": "sayfa-2"
     },
     {
+      "do": "intent",
+      "type": "program.act",
+      "args": {
+        "action": "close"
+      }
+    },
+    {
       "do": "send",
       "file": "tools/etap-spike/fixtures/content/ornek-h264.mp4"
     },
     {
       "do": "until",
-      "path": "scene.media",
-      "equals": "video",
+      "path": "open.materialId",
+      "equals": "$sent",
       "timeoutMs": 60000
+    },
+    {
+      "do": "expect",
+      "path": "open.kind",
+      "equals": "media"
     },
     {
       "do": "wait",
@@ -46,8 +58,10 @@
     },
     {
       "do": "intent",
-      "type": "content.play",
-      "args": {}
+      "type": "program.act",
+      "args": {
+        "action": "toggle"
+      }
     },
     {
       "do": "wait",
@@ -59,8 +73,10 @@
     },
     {
       "do": "intent",
-      "type": "content.close",
-      "args": {}
+      "type": "program.act",
+      "args": {
+        "action": "close"
+      }
     }
   ]
 }

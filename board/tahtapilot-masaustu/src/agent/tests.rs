@@ -666,6 +666,10 @@ async fn forgetting_asks_first() {
     let mut r = rig();
     r.agent.on_event(BusEvent::Menu(Menu::Forget)).await;
     assert!(r.out.try_recv().is_err(), "nothing before the answer");
+    assert!(
+        r.bus.last_note().body.contains("eşleştirmeniz gerekir"),
+        "the teacher is addressed with siz"
+    );
     r.agent
         .on_event(BusEvent::Action {
             note: 1,

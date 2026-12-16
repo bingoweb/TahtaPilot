@@ -184,6 +184,33 @@ func TestLabIntentEnqueuedLikePhoneIntent(t *testing.T) {
 	}
 }
 
+// The Rust board speaks model 2: the lab page and the morning check send its
+// intents. Shutting the board down, locking its screen or ending a lease stay
+// the phone's.
+func TestLabSendsModel2Intents(t *testing.T) {
+	s, _, board, _ := labFixture(t)
+	for _, body := range []string{
+		`{"kind":"intent","args":{"type":"screen.view","args":{"live":false}}}`,
+		`{"kind":"intent","args":{"type":"file.open","args":{"materialId":"TWF0ZXJpYWxNYXRlcmlhbA"}}}`,
+		`{"kind":"intent","args":{"type":"window.focus","args":{"id":"4a0000c"}}}`,
+		`{"kind":"intent","args":{"type":"program.act","args":{"action":"next"}}}`,
+		`{"kind":"intent","args":{"type":"desktop.show","args":{}}}`,
+		`{"kind":"intent","args":{"type":"link.open","args":{"url":"https://example.org"}}}`,
+		`{"kind":"intent","args":{"type":"window.minimize","args":{"id":"4a0000c"}}}`,
+		`{"kind":"intent","args":{"type":"window.close","args":{"id":"4a0000c"}}}`,
+		`{"kind":"intent","args":{"type":"audio.set","args":{"volume":40}}}`,
+		`{"kind":"intent","args":{"type":"app.launch","args":{"app":"firefox-esr"}}}`,
+	} {
+		labCommandID(t, s, board, body)
+	}
+	for _, typ := range []string{"power.off", "power.reboot", "power.cancel", "screen.lock", "lease.end", "system.controller", "system.incoming", "system.approval", "approval.decide"} {
+		body := `{"kind":"intent","args":{"type":"` + typ + `","args":{}}}`
+		if w := labCall(t, s, "POST", "/v1/lab/boards/"+board+"/commands", testLabToken, []byte(body)); w.Code != http.StatusBadRequest {
+			t.Errorf("%s = %d, want 400", typ, w.Code)
+		}
+	}
+}
+
 func TestLabMaterialUsesSpool(t *testing.T) {
 	s, _, board, _ := labFixture(t)
 	pdf := []byte("%PDF-1.7\nlab test\n")

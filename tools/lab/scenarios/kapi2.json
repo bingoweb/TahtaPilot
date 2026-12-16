@@ -15,14 +15,17 @@
         },
         {
           "do": "until",
-          "path": "scene.materialId",
+          "path": "open.materialId",
           "equals": "$sent",
           "timeoutMs": 60000,
           "maxMs": 10000
         },
         {
           "do": "intent",
-          "type": "content.close"
+          "type": "program.act",
+          "args": {
+            "action": "close"
+          }
         },
         {
           "do": "wait",
@@ -43,13 +46,16 @@
         },
         {
           "do": "until",
-          "path": "scene.materialId",
+          "path": "open.materialId",
           "equals": "$sent",
           "maxMs": 10000
         },
         {
           "do": "intent",
-          "type": "content.close"
+          "type": "program.act",
+          "args": {
+            "action": "close"
+          }
         },
         {
           "do": "wait",
@@ -70,14 +76,17 @@
         },
         {
           "do": "until",
-          "path": "scene.materialId",
+          "path": "open.materialId",
           "equals": "$sent",
           "timeoutMs": 90000,
           "maxMs": 30000
         },
         {
           "do": "intent",
-          "type": "content.close"
+          "type": "program.act",
+          "args": {
+            "action": "close"
+          }
         },
         {
           "do": "wait",
@@ -98,14 +107,17 @@
         },
         {
           "do": "until",
-          "path": "scene.materialId",
+          "path": "open.materialId",
           "equals": "$sent",
           "timeoutMs": 90000,
           "maxMs": 30000
         },
         {
           "do": "intent",
-          "type": "content.close"
+          "type": "program.act",
+          "args": {
+            "action": "close"
+          }
         },
         {
           "do": "wait",
@@ -127,13 +139,16 @@
         },
         {
           "do": "until",
-          "path": "scene.materialId",
+          "path": "open.materialId",
           "equals": "$sent",
           "timeoutMs": 180000
         },
         {
           "do": "intent",
-          "type": "content.close"
+          "type": "program.act",
+          "args": {
+            "action": "close"
+          }
         },
         {
           "do": "wait",

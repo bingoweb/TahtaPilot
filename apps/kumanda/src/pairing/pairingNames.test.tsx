@@ -40,7 +40,11 @@ vi.mock('./pairingApi.ts', () => ({
   pairingStatus: vi.fn(),
 }))
 
-type Element = ReactElement<{ children?: ReactNode; [key: string]: unknown }>
+vi.mock('../link/deviceKey.ts', () => ({
+  deviceKey: vi.fn(async () => ({ key: 'test' })),
+}))
+
+type Element =ReactElement<{ children?: ReactNode; [key: string]: unknown }>
 
 function elements(node: ReactNode): Element[] {
   if (Array.isArray(node)) return node.flatMap(elements)
@@ -112,6 +116,28 @@ describe('pairing name suggestions', () => {
     const connect = screen().find((node) =>
       node.type === 'button' && node.props.children === strings.pairing.connect)
     expect(connect?.props.type).toBe('submit')
+  })
+
+  it('a name of spaces cannot be sent', () => {
+    const onChange = nameInput(screen()).props.onChange as (event: { target: { value: string } }) => void
+    onChange({ target: { value: '   ' } })
+    const connect = screen().find((node) =>
+      node.type === 'button' && node.props.children === strings.pairing.connect)
+    expect(connect?.props.disabled).toBe(true)
+  })
+
+  it('name is trimmed before it is sent', async () => {
+    vi.mocked(redeem).mockReturnValue(new Promise(() => {}))
+    const onChange = nameInput(screen()).props.onChange as (event: { target: { value: string } }) => void
+    onChange({ target: { value: '   ' } })
+    const blank = screen().find((node) => node.type === 'form')
+    ;(blank?.props.onSubmit as (event: { preventDefault: () => void }) => void)({ preventDefault: () => {} })
+    expect(redeem).not.toHaveBeenCalled()
+    onChange({ target: { value: '  Ayşe ' } })
+    const form = screen().find((node) => node.type === 'form')
+    ;(form?.props.onSubmit as (event: { preventDefault: () => void }) => void)({ preventDefault: () => {} })
+    await vi.waitFor(() => expect(redeem).toHaveBeenCalled())
+    expect(redeem).toHaveBeenCalledWith(expect.anything(), 'Ayşe', expect.anything())
   })
 
   it('placeholder shown when empty', () => {

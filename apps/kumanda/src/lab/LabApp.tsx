@@ -11,8 +11,10 @@ const targets = [
   'confirm.yes', 'confirm.no', 'handle.screen-show',
 ] as const
 
-// State model 2 boards (ADR 0020); the lease is the phone's, not the lab's.
-const controllerIntents = PHONE_INTENTS_V2.filter((type) => type !== 'lease.end')
+// State model 2 boards (ADR 0020). The lease, shutting down and locking the
+// screen stay the phone's: the server refuses them from the lab.
+const phoneOnly: ReadonlySet<string> = new Set(['lease.end', 'power.off', 'power.reboot', 'power.cancel', 'screen.lock'])
+const controllerIntents = PHONE_INTENTS_V2.filter((type) => !phoneOnly.has(type))
 
 function errorCode(error: unknown): string {
   return error instanceof LabApiError ? error.code : 'network'

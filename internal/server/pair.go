@@ -89,11 +89,18 @@ func (s *Server) handlePairRedeem(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "bad_request"})
 		return
 	}
+	// The board's notification shows this name: it must say something.
+	visible := false
 	for _, r := range req.DeviceName {
 		if unicode.IsControl(r) || r == '�' {
 			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "bad_request"})
 			return
 		}
+		visible = visible || (unicode.IsGraphic(r) && !unicode.IsSpace(r))
+	}
+	if !visible {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "bad_request"})
+		return
 	}
 	n := len(utf16.Encode([]rune(req.DeviceName)))
 	if n < 1 || n > 40 {

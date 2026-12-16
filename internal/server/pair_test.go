@@ -115,6 +115,8 @@ func TestPairRedeemRejectsBadInput(t *testing.T) {
 		{"short invite", map[string]any{"invite": "short", "devicePublicKey": key, "deviceName": "Ayşe"}},
 		{"invalid P-256 point", map[string]any{"invite": invite, "devicePublicKey": base64.RawURLEncoding.EncodeToString(make([]byte, 65)), "deviceName": "Ayşe"}},
 		{"empty name", map[string]any{"invite": invite, "devicePublicKey": key, "deviceName": ""}},
+		{"blank name", map[string]any{"invite": invite, "devicePublicKey": key, "deviceName": "   "}},
+		{"invisible name", map[string]any{"invite": invite, "devicePublicKey": key, "deviceName": " ​"}},
 		{"41 UTF-16 units", map[string]any{"invite": invite, "devicePublicKey": key, "deviceName": strings.Repeat("ş", 41)}},
 		{"unexpected field", map[string]any{"invite": invite, "devicePublicKey": key, "deviceName": "Ayşe", "extra": true}},
 	} {

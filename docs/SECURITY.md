@@ -131,7 +131,7 @@ Loglar: kişi adı, dosya adı, IP'nin tamamı loglanmaz. Cihaz ve tahta kimlikl
 ## 11. Uzaktan laboratuvar (ADR 0014, Adım 1.31)
 
 - **Erişim:** `/v1/lab/*` yalnız `TP_LAB_TOKEN` (en az 43 karakter) ile açılır; karşılaştırma iki tarafın SHA-256 özeti üzerinde sabit zamanlıdır. Değişken boşsa laboratuvar tamamen kapalıdır (404). Bir istemci IP'sinden (`CF-Connecting-IP`) 60 sn içinde 10 hatalı denemeden sonra o dakikanın geri kalanında 429 döner. Anahtar hiçbir zaman günlüğe yazılmaz; her yetkili çağrı yalnız `field lab` satırını (işlem, tahtanın ilk 8 karakteri, tür) yazar.
-- **Tahtada serbest komut yok:** Sunucu yalnız sabit tür listesini kabul eder; `press` yalnız `LAB_TARGETS` öğelerine, `intent` yalnız denetleyici niyetlerine izin verir (`approval.decide`, `lease.end`, `system.*` ve tahtaya özel niyetler yasaktır). Laboratuvar telefonun kirasına dokunmaz.
+- **Tahtada serbest komut yok:** Sunucu yalnız sabit tür listesini kabul eder; `press` yalnız `LAB_TARGETS` öğelerine, `intent` yalnız denetleyici niyetlerine izin verir (`approval.decide`, `lease.end`, `power.*`, `screen.lock`, `system.*` ve tahtaya özel niyetler yasaktır; tahtayı kapatmak ya da ekranı kilitlemek telefonda öğretmenin onayıyla kalır). Laboratuvar telefonun kirasına dokunmaz.
 - **Görüntü yükleme sınırı (P-27):** Yalnız `POST /v1/board/lab/shot` 4 MiB gövde kabul eder; tahta kimliği gövde okunmadan önce doğrulanır, imza, saat farkı ve tekrar koruması değişmez.
 - **Saklama:** Ekran görüntüleri 24 saat, laboratuvar komut kayıtları 30 gün tutulur; saatlik temizlik ve sunucu açılışında silinir. Görüntüler başka hiçbir yere gönderilmez.
 
