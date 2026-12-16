@@ -44,8 +44,11 @@ rm -rf "$tp_old"
 # With an earlier release in /pkg/old (a Tauri-built one, or since 5.9b one
 # with the Go fallback updater), upgrade from it the way the updater does
 # (it keeps changed conffiles).
-tp_previous=$(find /pkg/old -maxdepth 1 -name 'tahtapilot_*_amd64.deb' 2>/dev/null | head -n 1 || true)
+# One release per run, so the log names the upgrade path it tested.
+test "$(find /pkg/old -maxdepth 1 -name 'tahtapilot_*_amd64.deb' 2>/dev/null | wc -l)" -le 1
+tp_previous=$(find /pkg/old -maxdepth 1 -name 'tahtapilot_*_amd64.deb' 2>/dev/null || true)
 if [[ -n "$tp_previous" ]]; then
+  printf 'Upgrading from %s\n' "$(dpkg-deb -f "$tp_previous" Version)"
   apt-get -o Acquire::Retries=3 install -y "$tp_previous"
   test "$(dpkg-query -W -f='${Version}' tahtapilot)" = "$(dpkg-deb -f "$tp_previous" Version)"
   apt-get -o Acquire::Retries=3 -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold \
@@ -70,7 +73,7 @@ done
 test -z "$(dpkg-deb -f "$tp_deb" Depends | grep -Ei 'webkit|gstreamer|libreoffice' || true)"
 
 for tp_exe in /opt/tahtapilot/bin/tahtapilotd /opt/tahtapilot/bin/tahtapilot-update \
-  /opt/tahtapilot/bin/tp-netprobe /usr/bin/tahtapilot-masaustu; do
+  /usr/bin/tahtapilot-masaustu; do
   test -f "$tp_exe"
   test "$(stat -c %a "$tp_exe")" = 755
 done
@@ -80,6 +83,7 @@ for tp_exe in /opt/tahtapilot/bin/tahtapilotd /usr/bin/tahtapilot-masaustu /opt/
 done
 # 5.9b: the Go fallback updater and its units are gone.
 test ! -e /opt/tahtapilot/bin/tahtapilot-update-go
+test ! -e /opt/tahtapilot/bin/tp-netprobe
 test ! -e /lib/systemd/system/tahtapilot-update-go.service
 test ! -e /lib/systemd/system/tahtapilot-system-update-go.service
 if grep -q '^OnFailure=' /lib/systemd/system/tahtapilot-update.service /lib/systemd/system/tahtapilot-system-update.service; then

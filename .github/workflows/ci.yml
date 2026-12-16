@@ -204,7 +204,7 @@ jobs:
             [[ -z "$path" ]] && continue
             case "$path" in
               *_test.go|*.test.ts|*.test.tsx|*.md|docs/*|*/testdata/*|contracts/fixtures/*) ;;
-              apps/*|packages/*|internal/*|contracts/*|packaging/*|board/*|cmd/tahtapilot-server/*|cmd/tahtapilot-server-update/*|cmd/tp-netprobe/*|go.mod|go.sum|package.json|pnpm-lock.yaml|pnpm-workspace.yaml|tsconfig.base.json)
+              apps/*|packages/*|internal/*|contracts/*|packaging/*|board/*|cmd/tahtapilot-server/*|cmd/tahtapilot-server-update/*|go.mod|go.sum|package.json|pnpm-lock.yaml|pnpm-workspace.yaml|tsconfig.base.json)
                 publish=true; break ;;
             esac
           done <<< "$paths"
@@ -265,7 +265,7 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/tp-build-cache
-          key: deb-build-${{ runner.os }}-${{ hashFiles('board/Cargo.lock', 'go.sum', 'packaging/debian/build.sh') }}
+          key: deb-build-${{ runner.os }}-${{ hashFiles('board/Cargo.lock', 'packaging/debian/build.sh') }}
           restore-keys: |
             deb-build-${{ runner.os }}-
 

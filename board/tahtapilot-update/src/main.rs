@@ -310,7 +310,7 @@ fn main() -> ExitCode {
     };
     let _lock = match try_lock(Path::new(if system { SYSTEM_LOCK } else { RELEASE_LOCK })) {
         Ok(Some(lock)) => lock,
-        // Not a failure: that would start the Go fallback next to it.
+        // Not a failure: the other round does the work.
         Ok(None) => {
             tracing::info!("another {what} is running");
             return ExitCode::SUCCESS;

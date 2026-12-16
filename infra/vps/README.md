@@ -31,9 +31,6 @@ pnpm --filter @tahtapilot/edge-forwarder run deploy
 ## 4. Tahtalara verilecek adres listesi
 `/etc/tahtapilot/board.env` → `TP_SERVER_URLS=https://tahta.<alan-adın>,https://tahtapilot-edge.<hesap>.workers.dev`
 
-## 5. Kapı 0 ölçümü
-Tahtada: `./tp-netprobe -urls "$TP_SERVER_URLS" > rapor.md` → `tools/etap-spike/RESULTS.md`'ye ekle.
-
 ## 6. Sunucunun imzalı sürümlerle otomatik güncellenmesi (1.20)
 
 Bu bölüm bir kez uygulanır. Uygulayıcı ajan VPS'e bağlanmaz; kurulum kullanıcı veya izin verdiği Claude tarafından yapılır. İlk kurulumdan önce `bingoweb/tahtapilot-releases` deposunda sunucu ve web dosyalarını taşıyan imzalı bir sürüm bulunmalıdır.

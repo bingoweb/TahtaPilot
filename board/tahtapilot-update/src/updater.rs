@@ -1,4 +1,4 @@
-//! One bounded release round (Go: `update/updater.go`): fetch the signed
+//! One bounded release round (once Go `update/updater.go`): fetch the signed
 //! manifest, download and check the package, install it with apt, wait for
 //! the service to report the new release, roll back otherwise.
 

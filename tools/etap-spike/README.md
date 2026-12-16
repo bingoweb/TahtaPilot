@@ -4,7 +4,5 @@ Faz 0'da tahtanın MEB ağında nasıl davrandığını ölçmek için kullanıl
 
 Kalanlar:
 
-- `build-netprobe.mjs`: `cmd/tp-netprobe` ağ ölçüm aracını Linux/amd64 için `dist/` altına derler ve SHA-256 değerini yazar. Kullanımı için bkz. `NETPROBE-KART.md` ve `infra/vps/README.md`.
-- `RESULTS.md`: Faz 0 ağ ölçümlerinin sonuçları.
-- `saha/targets.json`: ölçülen sunucu adresleri (`https://tahtapilot.taylansoylu.tech` ve önündeki `https://tahtapilot-edge.taylansoylu.workers.dev`); `internal/fieldtests` bu dosyayı okur.
+- `RESULTS.md`: Faz 0 ağ ölçümlerinin sonuçları. Ölçüm aracı (`tp-netprobe`), sunucudaki ölçüm uçları ve saha testi kodu 2026-12-16'da kaldırıldı.
 - `fixtures/content/`: örnek Word, PowerPoint, video ve ses dosyaları; `cmd/tp-lab` sınamaları kullanır.

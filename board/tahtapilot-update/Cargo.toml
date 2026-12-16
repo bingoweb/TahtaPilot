@@ -1,6 +1,6 @@
 [package]
 name = "tahtapilot-update"
-description = "TahtaPilot signed-release and Pardus system updater for the board (Go: cmd/tahtapilot-update)"
+description = "TahtaPilot signed-release and Pardus system updater for the board (once Go cmd/tahtapilot-update)"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

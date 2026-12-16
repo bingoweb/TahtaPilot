@@ -2,7 +2,7 @@
 # Build one Pardus board package inside node:26.15.0-bookworm-slim.
 # Since Faz 5.7 the board runs the Rust service (tahtapilotd) and the Rust
 # desktop agent (tahtapilot-masaustu); since 5.8 also the Rust updater (the
-# Go fallback updater left in 5.9b). Only tp-netprobe is still Go.
+# Go fallback updater left in 5.9b). The package holds no Go code.
 set -euo pipefail
 
 source /etc/os-release
@@ -28,12 +28,10 @@ export CARGO_HOME=/cache/cargo
 export CARGO_TARGET_DIR=/cache/board-target
 export RUSTUP_TOOLCHAIN=1.100.1
 export CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-4}"
-export GOCACHE=/cache/go-build
-export GOPATH=/cache/gopath
 export PATH="$CARGO_HOME/bin:$PATH"
 mkdir -p "$tp_output" /cache
-# The Tauri shell's build outputs and pnpm store are no longer used.
-rm -rf /cache/target /cache/pnpm /cache/pnpm-store
+# The Tauri shell's build outputs, the pnpm store and the Go toolchain are no longer used.
+rm -rf /cache/target /cache/pnpm /cache/pnpm-store /cache/go /cache/go-build /cache/gopath
 
 # The downloaded .deb files stay in the build cache, so a release does not
 # fetch the same libraries from Debian every time.
@@ -44,17 +42,6 @@ apt-get update
 apt-get "${tp_apt_cache[@]}" install --yes --no-install-recommends \
   ca-certificates curl xz-utils git file build-essential pkg-config cmake
 apt-get "${tp_apt_cache[@]}" autoclean
-
-tp_go_version=$(awk '$1 == "go" { print $2; exit }' "$tp_source/go.mod")
-tp_go_sha256=174b28eaedab04ef98bf14ee72d24122d14f66fcde618c76028b61d9f88fff91 # SHA-256 of the go.dev/dl linux-amd64 archive; update together with go.mod
-tp_go_root="/cache/go/toolchains/$tp_go_version"
-if [[ ! -x "$tp_go_root/go/bin/go" ]]; then
-  mkdir -p "$tp_go_root"
-  curl --proto '=https' --tlsv1.2 -fsSL "https://go.dev/dl/go${tp_go_version}.linux-amd64.tar.gz" -o /tmp/tahtapilot-go.tar.gz
-  echo "$tp_go_sha256  /tmp/tahtapilot-go.tar.gz" | sha256sum -c -
-  tar -xzf /tmp/tahtapilot-go.tar.gz -C "$tp_go_root"
-fi
-export PATH="$tp_go_root/go/bin:$PATH"
 
 if ! command -v rustup >/dev/null; then
   curl --proto '=https' --tlsv1.2 -fsSL https://sh.rustup.rs -o /tmp/tahtapilot-rustup.sh
@@ -68,7 +55,7 @@ trap 'rm -rf "$tp_work" "$tp_root"' EXIT
 # mktemp makes 0700; the package's ./ entry would carry that onto /.
 chmod 755 "$tp_root"
 tar -C "$tp_source" --exclude=.git --exclude=node_modules --exclude=target \
-  --exclude=dist --exclude=var --exclude='.env*' -cf - go.mod go.sum cmd internal board packaging | tar -C "$tp_work" -xf -
+  --exclude=dist --exclude=var --exclude='.env*' -cf - board packaging | tar -C "$tp_work" -xf -
 cd "$tp_work"
 
 # Rust: the service, the desktop agent and the updater. TP_VERSION is compiled
@@ -81,10 +68,6 @@ install -d -m 755 "$tp_root/opt/tahtapilot/bin" "$tp_root/usr/bin" "$tp_root/lib
 install -m 755 "$CARGO_TARGET_DIR/release/tahtapilotd" "$tp_root/opt/tahtapilot/bin/tahtapilotd"
 install -m 755 "$CARGO_TARGET_DIR/release/tahtapilot-masaustu" "$tp_root/usr/bin/tahtapilot-masaustu"
 install -m 755 "$CARGO_TARGET_DIR/release/tahtapilot-update" "$tp_root/opt/tahtapilot/bin/tahtapilot-update"
-CGO_ENABLED=0 GOOS=linux GOARCH=amd64 \
-  go build -trimpath -ldflags "-X github.com/taylansoylu/tahtapilot/internal/version.Version=$TP_VERSION" \
-    -o "$tp_root/opt/tahtapilot/bin/tp-netprobe" ./cmd/tp-netprobe
-chmod 755 "$tp_root/opt/tahtapilot/bin/tp-netprobe"
 
 for tp_unit in tahtapilotd.service tahtapilot-update.service tahtapilot-update.timer \
   tahtapilot-update.path tahtapilot-system-update.service tahtapilot-system-update.timer; do

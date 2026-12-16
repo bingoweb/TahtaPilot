@@ -1,5 +1,5 @@
 //! Pardus system upgrades, one package at a time, never during a lesson
-//! (Go: `update/system.go`).
+//! (once Go `update/system.go`).
 
 use std::path::Path;
 use std::time::{Duration, SystemTime};

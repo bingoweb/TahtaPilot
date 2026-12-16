@@ -41,13 +41,12 @@ type Server struct {
 	db               *sql.DB
 	key              *identity.Identity
 	auth             boardAuthState
-	blob             probeBlobLimiter
-	mirrorLimiter    probeBlobLimiter
+	mirrorLimiter    clientLimiter
 	mirrorHTTPClient *http.Client
 	githubHTTPClient *http.Client
 	githubStatusURL  string
 	mirrorState      updateMirrorState
-	hookLimiter      probeBlobLimiter
+	hookLimiter      clientLimiter
 	updateSignal     atomic.Int64
 	hub              pollHub
 	events           eventSink
@@ -116,11 +115,6 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /healthz", s.handleHealth)
 	mux.HandleFunc("POST /v1/update/hook", s.handleUpdateHook)
 	mux.HandleFunc("GET /v1/update/{file}", s.handleUpdateMirror)
-
-	// Faz 0: network measurement endpoints used by cmd/tp-netprobe (ADR 0006).
-	mux.HandleFunc("GET /v1/probe/hold", s.handleProbeHold)
-	mux.HandleFunc("GET /v1/probe/ws", s.handleProbeWS)
-	mux.HandleFunc("GET /v1/probe/blob/{name}", s.handleProbeBlob)
 
 	// Faz 1: board API (signed requests, docs/SECURITY.md §3).
 	mux.HandleFunc("POST /v1/board/enroll", s.handleEnroll)

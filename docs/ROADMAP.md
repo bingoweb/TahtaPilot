@@ -1866,7 +1866,7 @@ The user's rule (2026-11-22): modern means the newest stable release of each lan
 - 5.6 Phone app for remote management (logic cards, then `[C]` look): remote pad by program kind, windows list, system panel with confirmations, the board's real screen. Settled by 5.3: the phone applies a state patch and runs `checkStateV2` on the result before showing it (no implementation checks patches); a `confirm: "code"` redeem reply opens the code entry, and the phone of this release replaces every older one (an older phone would wait for `expired`).
 - 5.7 Packaging switch: the deb ships the Rust binaries and drops Tauri/WebKit/pdf.js; vault and owner files migrate in place; the Go updater stays installed. CI's release path list (`ci.yml`, step "Check changed files") gains `board/*` in the same card.
 - 5.8 Rust updater (last); the Go updater remains a fallback until the Rust one has updated the classroom board by itself at least three times. Built on 2026-12-16 (STATUS 5.8): the Go updater runs through `OnFailure=` after a failed Rust round, never beside it.
-- 5.9 Removal: `apps/sahne`, `internal/board`, `cmd/tahtapilotd`, the Go board updater and the board-only parts of `packages/core`/`packages/scenes`; docs. Split on 2026-12-16: **5.9a** removes the Tauri shell, the Go board service, `packages/core`, the scene presenter, the Go e2e tests that drove the Go board, and the Tauri CI steps (none of them is in the v0.260 package); it ships as one of the three releases the Rust updater must install. **5.9b** removes the Go updater (`cmd/tahtapilot-update`, the board updater in `internal/update`, the `-go` units and `OnFailure=`; the manifest checks and the server updater stay) after those three updates. The server's model-1 routes stay until no board can roll back to a model-1 release.
+- 5.9 Removal: `apps/sahne`, `internal/board`, `cmd/tahtapilotd`, the Go board updater and the board-only parts of `packages/core`/`packages/scenes`; docs. Split on 2026-12-16: **5.9a** removes the Tauri shell, the Go board service, `packages/core`, the scene presenter, the Go e2e tests that drove the Go board, and the Tauri CI steps (none of them is in the v0.260 package); it ships as one of the three releases the Rust updater must install. User decision 2026-12-16: both ship in one release without waiting for the three field updates. **5.9b** removes the Go updater (`cmd/tahtapilot-update`, the board updater in `internal/update`, the `-go` units and `OnFailure=`; the manifest checks and the server updater stay). The server's model-1 routes stay until no board can roll back to a model-1 release.
 
 **Measured on the classroom board (Claude, 2026-12-15, `tp-lab probe` on 063a03a2, release 0.245; answer in 7.7 s, probe itself 826 ms). Cards 5.2–5.5 are written from these facts:**
 - **Session:** X11, `X-Cinnamon` (session `cinnamon`), `tr_TR.UTF-8`; window manager Mutter (Muffin); one screen 3840×2160; **XTEST present**.
@@ -1936,7 +1936,7 @@ The user's rule (2026-11-22): modern means the newest stable release of each lan
 - **Varlıklar:** ikonlar `karart`, `dondur`; animasyon `tp-blank-in`.
 
 ### Adım 3.6 — Tahta WSS hızlandırıcısı (koşullu)
-- **Ön koşul:** `tp-netprobe` MEB ağında WebSocket'in geçtiğini gösterdi.
+- **Ön koşul:** MEB ağında WebSocket'in geçtiği ölçüldü (Faz 0 ölçüm aracı 2026-12-16'da kaldırıldı; ölçüm gerekirse laboratuvardan yapılır).
 - **Yap:** `Transport` arayüzünün ikinci uygulaması; koparsa long-poll'a düşer.
 
 ### Kapı 3
@@ -1952,7 +1952,7 @@ The user's rule (2026-11-22): modern means the newest stable release of each lan
 - Adım 1.17 (tahta aracı) ve 1.18 (sürüm hattı ve ayna), ADR 0009: GitHub Releases birincil, kendi sunucumuz yedek ayna. Kullanıcı MEB ağından GitHub ve Pardus depolarına erişimi doğruladı (2026-10-29).
 
 ### Adım 4.2 — Tanı aracı
-- **Yap:** `tp-netprobe`'u genişlet: hizmet durumu, oturum, paket sürümü. Kişisel veri, anahtar, ham log **yok**.
+- **Yap:** Laboratuvarın öz sınamasını (`tahtapilotd` lab) genişlet: hizmet durumu, oturum, paket sürümü. Kişisel veri, anahtar, ham log **yok**.
 
 ### Adım 4.3 — Yönetim ekranı
 - **Yap:** Tahtalar, sahip cihazlar, lease geçmişi; cihaz iptali. Öğrenci verisi yok.
