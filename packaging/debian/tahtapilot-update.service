@@ -3,6 +3,9 @@ Description=TahtaPilot signed release updater
 After=network-online.target
 Wants=network-online.target
 StartLimitIntervalSec=0
+# Faz 5.8: a failed round of the Rust updater runs the Go one, which reads
+# the same state file (a release that failed is not tried again).
+OnFailure=tahtapilot-update-go.service
 
 [Service]
 Type=oneshot
@@ -12,3 +15,5 @@ EnvironmentFile=-/etc/tahtapilot/board.env
 ExecStart=/opt/tahtapilot/bin/tahtapilot-update
 Nice=10
 IOSchedulingClass=idle
+# 30 min round, 15 min to roll back, then systemd stops a hung one.
+TimeoutStartSec=1h

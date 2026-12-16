@@ -8,6 +8,8 @@ pub mod agent;
 mod board;
 mod enrollment;
 mod envelope;
+pub mod release;
+pub mod servers;
 pub mod v2;
 
 pub use board::{

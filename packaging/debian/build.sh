@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Build one Pardus board package inside node:26.15.0-bookworm-slim.
 # Since Faz 5.7 the board runs the Rust service (tahtapilotd) and the Rust
-# desktop agent (tahtapilot-masaustu); the Go updater stays until 5.8.
+# desktop agent (tahtapilot-masaustu); since 5.8 also the Rust updater, with
+# the Go updater kept as tahtapilot-update-go for systemd's OnFailure= until 5.9.
 set -euo pipefail
 
 source /etc/os-release
@@ -72,22 +73,26 @@ cd "$tp_work"
 
 # Rust: the service and the desktop agent. TP_VERSION is compiled in; the
 # Go updater's health check waits for the service to report it.
-cargo build --release --locked --manifest-path board/Cargo.toml -p tahtapilotd -p tahtapilot-masaustu
+cargo build --release --locked --manifest-path board/Cargo.toml -p tahtapilotd -p tahtapilot-masaustu -p tahtapilot-update
 
 install -d -m 755 "$tp_root/opt/tahtapilot/bin" "$tp_root/usr/bin" "$tp_root/lib/systemd/system" \
   "$tp_root/etc/xdg/autostart" "$tp_root/usr/share/applications" "$tp_root/usr/lib/tahtapilot" \
   "$tp_root/usr/share/tahtapilot" "$tp_root/DEBIAN"
 install -m 755 "$CARGO_TARGET_DIR/release/tahtapilotd" "$tp_root/opt/tahtapilot/bin/tahtapilotd"
 install -m 755 "$CARGO_TARGET_DIR/release/tahtapilot-masaustu" "$tp_root/usr/bin/tahtapilot-masaustu"
+install -m 755 "$CARGO_TARGET_DIR/release/tahtapilot-update" "$tp_root/opt/tahtapilot/bin/tahtapilot-update"
 for tp_bin in tahtapilot-update tp-netprobe; do
+  tp_name="$tp_bin"
+  [[ "$tp_bin" == tahtapilot-update ]] && tp_name=tahtapilot-update-go
   CGO_ENABLED=0 GOOS=linux GOARCH=amd64 \
     go build -trimpath -ldflags "-X github.com/taylansoylu/tahtapilot/internal/version.Version=$TP_VERSION" \
-      -o "$tp_root/opt/tahtapilot/bin/$tp_bin" "./cmd/$tp_bin"
-  chmod 755 "$tp_root/opt/tahtapilot/bin/$tp_bin"
+      -o "$tp_root/opt/tahtapilot/bin/$tp_name" "./cmd/$tp_bin"
+  chmod 755 "$tp_root/opt/tahtapilot/bin/$tp_name"
 done
 
 for tp_unit in tahtapilotd.service tahtapilot-update.service tahtapilot-update.timer \
-  tahtapilot-update.path tahtapilot-system-update.service tahtapilot-system-update.timer; do
+  tahtapilot-update.path tahtapilot-system-update.service tahtapilot-system-update.timer \
+  tahtapilot-update-go.service tahtapilot-system-update-go.service; do
   install -m 644 "packaging/debian/$tp_unit" "$tp_root/lib/systemd/system/$tp_unit"
 done
 # The agent starts at login. The file keeps the old shell's name and, like the

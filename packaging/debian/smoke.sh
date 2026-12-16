@@ -69,19 +69,34 @@ done
 test -z "$(dpkg-deb -f "$tp_deb" Depends | grep -Ei 'webkit|gstreamer|libreoffice' || true)"
 
 for tp_exe in /opt/tahtapilot/bin/tahtapilotd /opt/tahtapilot/bin/tahtapilot-update \
-  /opt/tahtapilot/bin/tp-netprobe /usr/bin/tahtapilot-masaustu; do
+  /opt/tahtapilot/bin/tahtapilot-update-go /opt/tahtapilot/bin/tp-netprobe /usr/bin/tahtapilot-masaustu; do
   test -f "$tp_exe"
   test "$(stat -c %a "$tp_exe")" = 755
 done
 # The Rust service and agent run on this system's libraries.
-for tp_exe in /opt/tahtapilot/bin/tahtapilotd /usr/bin/tahtapilot-masaustu; do
+for tp_exe in /opt/tahtapilot/bin/tahtapilotd /usr/bin/tahtapilot-masaustu /opt/tahtapilot/bin/tahtapilot-update; do
   ! ldd "$tp_exe" | grep -q 'not found'
 done
+# Faz 5.8: the Rust updater is the one the units run; the Go one is the fallback.
+tp_ldd=$(ldd /opt/tahtapilot/bin/tahtapilot-update-go 2>&1 || true)
+[[ "$tp_ldd" == *'not a dynamic executable'* ]]
+set +e
+/opt/tahtapilot/bin/tahtapilot-update --wrong 2>/dev/null
+tp_usage=$?
+set -e
+test "$tp_usage" = 2
+grep -qx 'OnFailure=tahtapilot-update-go.service' /lib/systemd/system/tahtapilot-update.service
+grep -qx 'OnFailure=tahtapilot-system-update-go.service' /lib/systemd/system/tahtapilot-system-update.service
+command -v flock >/dev/null
+grep -q '^ExecStart=/usr/bin/flock -n -E 0 /run/lock/tahtapilot-update.lock ' /lib/systemd/system/tahtapilot-update-go.service
+grep -q '^ExecStart=/usr/bin/flock -n -E 0 /run/lock/tahtapilot-system-update.lock ' /lib/systemd/system/tahtapilot-system-update-go.service
+grep -qx 'TimeoutStartSec=1h' /lib/systemd/system/tahtapilot-update.service
 test "$(/usr/bin/tahtapilot-masaustu --version)" = "tahtapilot-masaustu $TP_VERSION"
 
 for tp_unit in tahtapilotd.service tahtapilot-update.service \
   tahtapilot-update.timer tahtapilot-update.path \
-  tahtapilot-system-update.service tahtapilot-system-update.timer; do
+  tahtapilot-system-update.service tahtapilot-system-update.timer \
+  tahtapilot-update-go.service tahtapilot-system-update-go.service; do
   test -f "/lib/systemd/system/$tp_unit"
   test "$(stat -c %a "/lib/systemd/system/$tp_unit")" = 644
 done
@@ -124,7 +139,9 @@ systemd-analyze verify \
   /lib/systemd/system/tahtapilot-update.timer \
   /lib/systemd/system/tahtapilot-update.path \
   /lib/systemd/system/tahtapilot-system-update.service \
-  /lib/systemd/system/tahtapilot-system-update.timer
+  /lib/systemd/system/tahtapilot-system-update.timer \
+  /lib/systemd/system/tahtapilot-update-go.service \
+  /lib/systemd/system/tahtapilot-system-update-go.service
 
 while IFS= read -r tp_path; do
   if [[ "$tp_path" == /etc/* && -f "$tp_path" && "$tp_path" != /etc/xdg/autostart/tahtapilot-sahne.desktop ]]; then

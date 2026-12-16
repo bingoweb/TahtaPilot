@@ -5,3 +5,4 @@
 *.woff2 binary
 *.pdf binary
 *.ps1 text eol=crlf
+board/tahtapilot-update/tests/fixtures/** -text

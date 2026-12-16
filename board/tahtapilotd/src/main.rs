@@ -27,7 +27,7 @@ fn main() -> ExitCode {
         println!(
             "{} ({})",
             status::VERSION,
-            status::codename(status::VERSION)
+            tp_protocol::release::codename(status::VERSION)
         );
         return ExitCode::SUCCESS;
     }

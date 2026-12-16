@@ -2,6 +2,7 @@
 Description=TahtaPilot Pardus system updater
 After=network-online.target
 Wants=network-online.target
+OnFailure=tahtapilot-system-update-go.service
 
 [Service]
 Type=oneshot

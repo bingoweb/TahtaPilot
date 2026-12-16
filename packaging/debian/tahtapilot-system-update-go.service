@@ -1,0 +1,15 @@
+[Unit]
+Description=TahtaPilot Pardus system updater (Go fallback, until Faz 5.9)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=root
+# The Rust updater holds the same lock while it runs; never both at once.
+ExecStart=/usr/bin/flock -n -E 0 /run/lock/tahtapilot-system-update.lock /opt/tahtapilot/bin/tahtapilot-update-go --system
+EnvironmentFile=/usr/lib/tahtapilot/board.env
+EnvironmentFile=-/etc/tahtapilot/board.env
+Nice=19
+IOSchedulingClass=idle
+TimeoutStartSec=4h
