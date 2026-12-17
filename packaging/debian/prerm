@@ -15,8 +15,8 @@ esac
 # already running keeps its own unit and finishes.
 if [ -d /run/systemd/system ]; then
   case "$1" in
-    upgrade) systemctl stop tahtapilot-root.socket 2>/dev/null || true ;;
-    remove | deconfigure) systemctl disable --now tahtapilot-root.socket 2>/dev/null || true ;;
+    upgrade) systemctl stop tahtapilot-root.socket tahtapilot-vnc.socket 2>/dev/null || true ;;
+    remove | deconfigure) systemctl disable --now tahtapilot-root.socket tahtapilot-vnc.socket 2>/dev/null || true ;;
   esac
 fi
 exit 0

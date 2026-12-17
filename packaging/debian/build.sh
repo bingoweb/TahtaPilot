@@ -69,7 +69,7 @@ install -m 755 "$CARGO_TARGET_DIR/release/tahtapilot-root" "$tp_root/opt/tahtapi
 
 for tp_unit in tahtapilotd.service tahtapilot-update.service tahtapilot-update.timer \
   tahtapilot-update.path tahtapilot-system-update.service tahtapilot-system-update.timer \
-  tahtapilot-root.socket tahtapilot-root@.service; do
+  tahtapilot-root.socket tahtapilot-root@.service tahtapilot-vnc.socket tahtapilot-vnc@.service; do
   install -m 644 "packaging/debian/$tp_unit" "$tp_root/lib/systemd/system/$tp_unit"
 done
 # The agent starts at login. The file keeps the old shell's name and, like the
@@ -119,6 +119,7 @@ Architecture: amd64
 Maintainer: Taylan, Arya, Melinda
 Installed-Size: $tp_size
 Depends: adduser, procps, libglib2.0-bin, pulseaudio-utils, xdg-utils
+Recommends: x11vnc
 Conflicts: tahta-pilot-sahne
 Replaces: tahta-pilot-sahne
 Section: education

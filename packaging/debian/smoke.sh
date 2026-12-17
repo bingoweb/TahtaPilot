@@ -29,6 +29,7 @@ test -z "$(dpkg-deb -c "$tp_deb" | awk '$1 ~ /^d/ && $1 != "drwxr-xr-x"')"
 test "$(dpkg-deb -f "$tp_deb" Version)" = "$TP_VERSION"
 test "$(dpkg-deb -f "$tp_deb" Conflicts)" = tahta-pilot-sahne
 test "$(dpkg-deb -f "$tp_deb" Replaces)" = tahta-pilot-sahne
+test "$(dpkg-deb -f "$tp_deb" Recommends)" = x11vnc
 
 # D92: a board that still has the old field app must take the package without errors.
 tp_old=$(mktemp -d /tmp/tahtapilot-old.XXXXXX)
@@ -100,7 +101,7 @@ test "$(/usr/bin/tahtapilot-masaustu --version)" = "tahtapilot-masaustu $TP_VERS
 for tp_unit in tahtapilotd.service tahtapilot-update.service \
   tahtapilot-update.timer tahtapilot-update.path \
   tahtapilot-system-update.service tahtapilot-system-update.timer \
-  tahtapilot-root.socket tahtapilot-root@.service; do
+  tahtapilot-root.socket tahtapilot-root@.service tahtapilot-vnc.socket tahtapilot-vnc@.service; do
   test -f "/lib/systemd/system/$tp_unit"
   test "$(stat -c %a "/lib/systemd/system/$tp_unit")" = 644
 done
@@ -145,9 +146,17 @@ systemd-analyze verify \
   /lib/systemd/system/tahtapilot-update.path \
   /lib/systemd/system/tahtapilot-system-update.service \
   /lib/systemd/system/tahtapilot-system-update.timer \
-  /lib/systemd/system/tahtapilot-root.socket
+  /lib/systemd/system/tahtapilot-root.socket \
+  /lib/systemd/system/tahtapilot-vnc.socket \
+  /lib/systemd/system/tahtapilot-vnc@.service
 grep -qx 'SocketGroup=tahtapilot' /lib/systemd/system/tahtapilot-root.socket
 grep -qx 'SocketMode=0660' /lib/systemd/system/tahtapilot-root.socket
+# The remote desktop is reachable by root alone, through SSH, never a port;
+# apt brought x11vnc along as recommended.
+test -x /usr/bin/x11vnc
+grep -qx 'ListenStream=/run/tahtapilot-vnc.sock' /lib/systemd/system/tahtapilot-vnc.socket
+grep -qx 'SocketMode=0600' /lib/systemd/system/tahtapilot-vnc.socket
+test "$(grep -c SocketGroup /lib/systemd/system/tahtapilot-vnc.socket)" = 0
 
 # The root helper answers one command over its socket, as tahtapilotd asks it.
 python3 - <<'PY'

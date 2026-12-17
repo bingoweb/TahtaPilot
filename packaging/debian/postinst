@@ -101,6 +101,8 @@ if [ "$1" = "configure" ]; then
     systemctl enable --now tahtapilot-update.path || true
     # Root commands for the owner's lab (decision 2026-12-17).
     systemctl enable --now tahtapilot-root.socket || true
+    # Remote desktop inside SSH (decision 2026-12-18): x11vnc per connection.
+    systemctl enable --now tahtapilot-vnc.socket || true
     # A configuration change reaches a running SSH server (tunnel, 2026-12-17).
     systemctl try-reload-or-restart ssh.service || true
     tp_start_agents || true

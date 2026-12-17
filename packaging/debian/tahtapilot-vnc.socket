@@ -1,0 +1,14 @@
+[Unit]
+Description=TahtaPilot remote desktop socket (reached only through SSH)
+
+[Socket]
+# A Unix socket, not a port: only root can connect, and the owner's computer
+# reaches it with `ssh -L 5900:/run/tahtapilot-vnc.sock tahta`.
+ListenStream=/run/tahtapilot-vnc.sock
+SocketMode=0600
+RemoveOnStop=yes
+Accept=yes
+MaxConnections=2
+
+[Install]
+WantedBy=sockets.target

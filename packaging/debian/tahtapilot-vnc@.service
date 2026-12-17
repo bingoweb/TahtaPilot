@@ -1,0 +1,21 @@
+[Unit]
+Description=TahtaPilot remote desktop session
+ConditionPathExists=/usr/bin/x11vnc
+# Every connection is its own instance; one that ends badly (a logout takes
+# the display away) is not left behind in the failed list.
+CollectMode=inactive-or-failed
+
+[Service]
+# One x11vnc per connection, speaking RFB on the accepted socket. It shows
+# the board's own screen :0 with the X authority lightdm keeps for root, so
+# it works on the login screen and in any session, and it quits when the
+# viewer disconnects. -safer: programs on the board's desktop cannot steer
+# this root x11vnc through X properties (remote control, reverse connect).
+# ETAP boards are 16:9, 4K or 1080p; the picture is sent as 1920x1080:
+# through the server tunnel (about 200 KB/s) a full 4K frame took 18 s with
+# Tight JPEG, 1080p takes 4 s, and later changes arrive in 0.2 s
+# (measured 2026-12-18).
+ExecStart=/usr/bin/x11vnc -inetd -safer -display :0 -auth /var/run/lightdm/root/:0 -nopw -noxrecord -nobell -scale 1920x1080
+StandardInput=socket
+StandardOutput=socket
+StandardError=journal
