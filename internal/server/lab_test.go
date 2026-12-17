@@ -233,7 +233,7 @@ func TestLabLiveKeepsNewest(t *testing.T) {
 
 func TestLabAckOfLabIntentNotRoutedToPhone(t *testing.T) {
 	s, _, board, _ := labFixture(t)
-	cmd := labCommandID(t, s, board, `{"kind":"intent","args":{"type":"timer.start","args":{"durationMs":60000}}}`)
+	cmd := labCommandID(t, s, board, `{"kind":"intent","args":{"type":"program.act","args":{"action":"next"}}}`)
 	ok, rev := true, int64(4)
 	ack, _ := json.Marshal(protocol.Envelope{V: 1, Kind: protocol.KindAck, ID: cmd, OK: &ok, Rev: &rev})
 	s.controllers.mu.Lock()

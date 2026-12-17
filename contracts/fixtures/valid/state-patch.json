@@ -5,8 +5,8 @@
   "patch": [
     {
       "op": "replace",
-      "path": "/overlays/timer",
-      "value": null
+      "path": "/audio/volume",
+      "value": 40
     }
   ]
 }

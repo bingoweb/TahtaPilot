@@ -60,15 +60,11 @@ func (h *pollHub) notifyAll() {
 	}
 }
 
-// eventSink receives ack/state envelopes from boards. Adım 1.10 replaces the
-// discard sink with the controller fan-out.
+// eventSink receives ack/state envelopes from boards; the controller hub fans
+// them out.
 type eventSink interface {
 	Publish(boardID string, envs []json.RawMessage)
 }
-
-type discardEvents struct{}
-
-func (discardEvents) Publish(string, []json.RawMessage) {}
 
 // Enqueue appends an intent or sync envelope to a board's queue and wakes its long-poll.
 func (s *Server) Enqueue(ctx context.Context, boardID string, env []byte) (int64, error) {

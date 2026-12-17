@@ -316,7 +316,7 @@ func TestControllerIntentRouting(t *testing.T) {
 	c := controllerTestDial(t, f)
 	controllerTestAuth(t, c, key, false)
 	controllerTestReady(t, c)
-	env := controllerTestIntent("IntentRouting0001", "timer.start")
+	env := controllerTestIntent("IntentRouting0001", "desktop.show")
 	controllerTestSend(t, c, map[string]any{"t": "intent", "env": env})
 	deadline := time.Now().Add(2 * time.Second)
 	var queued protocol.Envelope
@@ -348,7 +348,7 @@ func TestControllerIntentRouting(t *testing.T) {
 }
 
 func TestControllerIntentWhileBoardOffline(t *testing.T) {
-	for _, typ := range []string{"timer.start", "lease.end"} {
+	for _, typ := range []string{"desktop.show", "lease.end"} {
 		t.Run(typ, func(t *testing.T) {
 			f := newControllerTestFixture(t)
 			key := controllerTestKey(t)
@@ -472,7 +472,7 @@ func TestControllerReacquiresAfterTimeout(t *testing.T) {
 				if _, err := f.server.db.Exec("UPDATE boards SET last_seen_at = ? WHERE id = ?", f.clock.Unix(), f.board); err != nil {
 					t.Fatal(err)
 				}
-				controllerTestSend(t, c, map[string]any{"t": "intent", "env": controllerTestIntent("ReacquiredIntent01", "timer.start")})
+				controllerTestSend(t, c, map[string]any{"t": "intent", "env": controllerTestIntent("ReacquiredIntent01", "desktop.show")})
 			}
 			var current string
 			deadline := time.Now().Add(2 * time.Second)
@@ -509,7 +509,7 @@ func TestControllerReacquiresAfterTimeout(t *testing.T) {
 				t.Fatalf("new owner = %+v", args)
 			}
 			if mode == "intent" {
-				if len(queued) != before+2 || queued[before+1].Type != "timer.start" || queued[before+1].Lease != current {
+				if len(queued) != before+2 || queued[before+1].Type != "desktop.show" || queued[before+1].Lease != current {
 					t.Fatalf("reacquired intent not routed: %+v", queued)
 				}
 			}

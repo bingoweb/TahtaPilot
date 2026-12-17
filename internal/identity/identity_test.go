@@ -8,57 +8,39 @@ import (
 	"time"
 )
 
-func TestLoadOrCreateIsStable(t *testing.T) {
+func TestSavedIdentityLoadsBack(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "state", "identity.json")
-	now := time.Date(2026, 10, 17, 9, 0, 0, 0, time.UTC)
-
-	first, created, err := LoadOrCreate(path, now)
+	first, err := Generate(time.Date(2026, 10, 17, 9, 0, 0, 0, time.UTC))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !created {
-		t.Fatal("expected a new identity")
+	if err := Save(path, first); err != nil {
+		t.Fatal(err)
 	}
-
-	second, created, err := LoadOrCreate(path, now.Add(time.Hour))
+	second, err := Load(path)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if created {
-		t.Fatal("expected the persisted identity to be reused")
-	}
-	if !first.Public.Equal(second.Public) {
-		t.Fatal("public key changed across loads")
-	}
-	if first.Fingerprint() != second.Fingerprint() || len(first.Fingerprint()) != 8 {
-		t.Fatalf("unexpected fingerprint %q", first.Fingerprint())
-	}
-}
-
-func TestCorruptIdentityIsNotReplaced(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "identity.json")
-	if err := os.WriteFile(path, []byte(`{"version":1,"seed":"bm9wZQ=="}`), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	if _, _, err := LoadOrCreate(path, time.Now()); err == nil {
-		t.Fatal("corrupt identity must be an error, not silently regenerated")
-	}
-}
-
-func TestIdentityFileMode(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		return // POSIX modes are not meaningful on the Windows dev platform.
-	}
-	path := filepath.Join(t.TempDir(), "identity.json")
-	if _, _, err := LoadOrCreate(path, time.Now()); err != nil {
-		t.Fatal(err)
+	if !first.Public.Equal(second.Public) || !first.CreatedAt.Equal(second.CreatedAt) {
+		t.Fatal("identity changed across a save")
 	}
 	info, err := os.Stat(path)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if info.Mode().Perm() != 0o600 {
+	// POSIX modes are not meaningful on the Windows dev platform.
+	if runtime.GOOS != "windows" && info.Mode().Perm() != 0o600 {
 		t.Fatalf("identity mode = %v, want 0600", info.Mode().Perm())
+	}
+}
+
+func TestCorruptIdentityIsAnError(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "identity.json")
+	if err := os.WriteFile(path, []byte(`{"version":1,"seed":"bm9wZQ=="}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Load(path); err == nil {
+		t.Fatal("corrupt identity must be an error")
 	}
 }
 
@@ -71,8 +53,5 @@ func TestIdentityFixture(t *testing.T) {
 	}
 	if got := id.PublicKeyBase64(); got != "A6EHv_POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg" {
 		t.Fatalf("public key %s", got)
-	}
-	if got := id.Fingerprint(); got != "56475aa7" {
-		t.Fatalf("fingerprint %q", got)
 	}
 }

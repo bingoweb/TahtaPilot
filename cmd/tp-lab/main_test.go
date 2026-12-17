@@ -235,14 +235,14 @@ func TestExpiredExit1(t *testing.T) {
 			w.WriteHeader(http.StatusAccepted)
 			_, _ = w.Write([]byte(`{"id":"` + testCommandID + `"}`))
 		case strings.HasPrefix(r.URL.Path, "/v1/lab/commands/"):
-			labStatus(w, "reload", "expired", "timeout")
+			labStatus(w, "selftest", "expired", "timeout")
 		default:
 			http.NotFound(w, r)
 		}
 	})
 	defer server.Close()
 	var out bytes.Buffer
-	code, err := execute(context.Background(), []string{"reload"}, &out, testConfig(t, server))
+	code, err := execute(context.Background(), []string{"selftest"}, &out, testConfig(t, server))
 	if code != 1 || err == nil || !strings.Contains(err.Error(), "timeout") {
 		t.Fatalf("code=%d err=%v", code, err)
 	}

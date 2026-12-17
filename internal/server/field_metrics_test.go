@@ -69,7 +69,7 @@ func TestFieldAckLogsOnceWithTypeAndDuration(t *testing.T) {
 		t.Fatal("controller not attached")
 	}
 	const id = "FieldAckMetrics01"
-	f.server.controllers.track(conn, id, "timer.start")
+	f.server.controllers.track(conn, id, "desktop.show")
 	millis.Add(175)
 	ok, rev := true, int64(1)
 	ack, err := json.Marshal(protocol.Envelope{V: 1, Kind: protocol.KindAck, ID: id, OK: &ok, Rev: &rev})
@@ -80,7 +80,7 @@ func TestFieldAckLogsOnceWithTypeAndDuration(t *testing.T) {
 	f.server.controllers.Publish(f.board, []json.RawMessage{ack})
 	found := fieldLogs(t, &logs, "field ack")
 	if len(found) != 1 || found[0]["board"] != f.board[:8] ||
-		found[0]["type"] != "timer.start" || found[0]["ms"] != float64(175) || found[0]["ok"] != true {
+		found[0]["type"] != "desktop.show" || found[0]["ms"] != float64(175) || found[0]["ok"] != true {
 		t.Fatalf("ack metrics = %+v", found)
 	}
 	if strings.Contains(logs.contents(), device) || strings.Contains(logs.contents(), id) ||

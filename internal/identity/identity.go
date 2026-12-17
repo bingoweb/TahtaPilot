@@ -1,16 +1,11 @@
-// Package identity creates, persists and loads the board's Ed25519 identity.
-//
-// Rule (docs/SECURITY.md, ROADMAP Faz 1): the identity is written to disk
-// BEFORE it is ever sent to the server, so a crash during enrollment retries
-// with the same key.
+// Package identity creates, persists and loads Ed25519 identity files: the
+// server's key, in the same format as the board's identity.json (tp-signing).
 package identity
 
 import (
 	"crypto/ed25519"
 	"crypto/rand"
-	"crypto/sha256"
 	"encoding/base64"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -21,7 +16,7 @@ import (
 
 const fileVersion = 1
 
-// Identity is a board's long-lived signing key.
+// Identity is a long-lived signing key.
 type Identity struct {
 	Private   ed25519.PrivateKey
 	Public    ed25519.PublicKey
@@ -32,12 +27,6 @@ type fileFormat struct {
 	Version   int       `json:"version"`
 	Seed      string    `json:"seed"` // base64 std, 32 bytes
 	CreatedAt time.Time `json:"createdAt"`
-}
-
-// Fingerprint is a short, log-safe identifier (first 8 hex chars of sha256(pub)).
-func (id *Identity) Fingerprint() string {
-	sum := sha256.Sum256(id.Public)
-	return hex.EncodeToString(sum[:])[:8]
 }
 
 // PublicKeyBase64 returns the raw public key, base64url without padding.
@@ -86,26 +75,6 @@ func Save(path string, id *Identity) error {
 		return err
 	}
 	return WriteFileAtomic(path, data, 0o600)
-}
-
-// LoadOrCreate loads the identity at path, creating and persisting a new one
-// if none exists. A corrupt file is an error, never silently replaced.
-func LoadOrCreate(path string, now time.Time) (id *Identity, created bool, err error) {
-	id, err = Load(path)
-	if err == nil {
-		return id, false, nil
-	}
-	if !errors.Is(err, os.ErrNotExist) {
-		return nil, false, err
-	}
-	id, err = Generate(now)
-	if err != nil {
-		return nil, false, err
-	}
-	if err := Save(path, id); err != nil {
-		return nil, false, err
-	}
-	return id, true, nil
 }
 
 // WriteFileAtomic writes data to a temp file in the same directory, fsyncs it,

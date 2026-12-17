@@ -1,6 +1,6 @@
 # Debian package for Pardus ETAP 23
 
-Step 1.13 produces a single `tahtapilot_A.BBB_amd64.deb` (or `tahtapilot_0.0.0-dev_amd64.deb` without a release version). Since Faz 5.7 the package holds the Rust board service (`/opt/tahtapilot/bin/tahtapilotd`), the Rust desktop agent (`/usr/bin/tahtapilot-masaustu`) with its autostart entry and three menu shortcuts, the Rust signed-release updater (since 5.8, with the Go one kept as a fallback), the Go network probe, the systemd units, the release public key and build metadata. It no longer carries the Tauri shell, WebKitGTK, GStreamer, pdf.js, LibreOffice dependencies or self-test media; `apt` adds only small command-line tools the agent calls (`gio`, `pactl`, `xdg-mime`, `pkill`).
+Step 1.13 produces a single `tahtapilot_A.BBB_amd64.deb` (or `tahtapilot_0.0.0-dev_amd64.deb` without a release version). Since Faz 5.7 the package holds the Rust board service (`/opt/tahtapilot/bin/tahtapilotd`), the Rust desktop agent (`/usr/bin/tahtapilot-masaustu`) with its autostart entry and three menu shortcuts, the Rust signed-release updater, the root helper of the lab, the systemd units, the release public key and build metadata. It no longer carries the Tauri shell, WebKitGTK, GStreamer, pdf.js, LibreOffice dependencies or self-test media; `apt` adds only small command-line tools the agent calls (`gio`, `pactl`, `xdg-mime`, `pkill`).
 
 ## Build
 

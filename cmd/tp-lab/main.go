@@ -691,11 +691,11 @@ func execute(ctx context.Context, args []string, out io.Writer, cfg runtimeConfi
 		}
 		printJSON(out, raw)
 		return 0, nil
-	case "info", "selftest", "reload", "probe", "logs", "journal", "press", "intent":
+	case "info", "selftest", "probe", "logs", "journal", "intent":
 		kind := verb
 		var payload any = map[string]any{}
 		switch verb {
-		case "info", "selftest", "reload", "probe":
+		case "info", "selftest", "probe":
 			if len(rest) != 0 {
 				return 1, errors.New("unexpected arguments")
 			}
@@ -712,11 +712,6 @@ func execute(ctx context.Context, args []string, out io.Writer, cfg runtimeConfi
 				return 1, errors.New("invalid lines")
 			}
 			payload = map[string]any{"lines": n}
-		case "press":
-			if len(rest) != 1 {
-				return 1, errors.New("press requires one target")
-			}
-			payload = map[string]any{"target": rest[0]}
 		case "intent":
 			if len(rest) < 1 || len(rest) > 2 {
 				return 1, errors.New("intent requires type and optional JSON args")

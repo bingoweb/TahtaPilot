@@ -5,53 +5,42 @@ import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import Ajv2020 from 'ajv/dist/2020.js'
 
-const root = join(import.meta.dirname, '..', 'contracts')
-const load = (...p) => JSON.parse(readFileSync(join(root, ...p), 'utf8'))
+const contracts = join(import.meta.dirname, '..', 'contracts')
+const load = (...p) => JSON.parse(readFileSync(join(contracts, ...p), 'utf8'))
 
+const base = 'https://tahtapilot.local/contracts/v2/'
 const ajv = new Ajv2020({ strict: false, allErrors: true })
-const state = load('schema', 'state.schema.json')
-ajv.addSchema(state, 'state.schema.json')
-ajv.addSchema(load('schema', 'intents.schema.json'))
-const validate = ajv.compile(load('schema', 'envelope.schema.json'))
-
-let bad = 0
-for (const dir of ['valid', 'invalid']) {
-  for (const f of readdirSync(join(root, 'fixtures', dir)).filter((x) => x.endsWith('.json'))) {
-    const ok = validate(load('fixtures', dir, f))
-    if (ok !== (dir === 'valid')) {
-      bad++
-      console.error(`${dir}/${f}: ${dir === 'valid' ? ajv.errorsText(validate.errors) : 'şema bunu kabul etti'}`)
-    }
-  }
-}
-
-// State model 2 (ADR 0020): the same envelope, whose snapshot is the v2 state
-// and whose intent args must match the v2 schema for their type.
-const v2 = new Ajv2020({ strict: false, allErrors: true })
-const v2Base = 'https://tahtapilot.local/contracts/v2/'
-v2.addSchema(load('schema', 'v2', 'state.schema.json'))
-const intentsV2 = load('schema', 'v2', 'intents.schema.json')
-v2.addSchema(intentsV2)
-const validateV2 = v2.compile({ ...load('schema', 'envelope.schema.json'), $id: `${v2Base}envelope.schema.json` })
-const argsV2 = new Map(
-  Object.keys(intentsV2.properties).map((type) => [
+const intents = load('schema', 'v2', 'intents.schema.json')
+ajv.addSchema(load('schema', 'v2', 'state.schema.json'))
+ajv.addSchema(intents)
+const envelope = ajv.compile(load('schema', 'envelope.schema.json'))
+const argsOf = new Map(
+  Object.keys(intents.properties).map((type) => [
     type,
-    v2.compile({ $ref: `${v2Base}intents.schema.json#/properties/${type}` }),
+    ajv.compile({ $ref: `${base}intents.schema.json#/properties/${type}` }),
   ]),
 )
-const checkV2 = (env) => {
-  if (!validateV2(env)) return v2.errorsText(validateV2.errors)
-  if (env.kind !== 'intent') return null
-  const args = argsV2.get(env.type)
+
+const checkEnvelope = (env) => (envelope(env) ? null : ajv.errorsText(envelope.errors))
+// State model 2 (ADR 0020): intent args must also match the schema of their type.
+const checkModel = (env) => {
+  const error = checkEnvelope(env)
+  if (error !== null || env.kind !== 'intent') return error
+  const args = argsOf.get(env.type)
   if (!args) return `bilinmeyen niyet ${env.type}`
-  return args(env.args) ? null : v2.errorsText(args.errors)
+  return args(env.args) ? null : ajv.errorsText(args.errors)
 }
-for (const dir of ['valid', 'invalid']) {
-  for (const f of readdirSync(join(root, 'fixtures', 'v2', dir)).filter((x) => x.endsWith('.json'))) {
-    const error = checkV2(load('fixtures', 'v2', dir, f))
-    if ((error === null) !== (dir === 'valid')) {
-      bad++
-      console.error(`v2/${dir}/${f}: ${dir === 'valid' ? error : 'şema bunu kabul etti'}`)
+
+let bad = 0
+for (const [root, check] of [[[], checkEnvelope], [['v2'], checkModel]]) {
+  for (const dir of ['valid', 'invalid']) {
+    const path = ['fixtures', ...root, dir]
+    for (const f of readdirSync(join(contracts, ...path)).filter((x) => x.endsWith('.json'))) {
+      const error = check(load(...path, f))
+      if ((error === null) !== (dir === 'valid')) {
+        bad++
+        console.error(`${[...root, dir, f].join('/')}: ${dir === 'valid' ? error : 'şema bunu kabul etti'}`)
+      }
     }
   }
 }

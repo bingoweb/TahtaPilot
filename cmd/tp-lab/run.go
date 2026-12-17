@@ -26,7 +26,6 @@ type scenarioFile struct {
 type scenarioStep struct {
 	Do         string          `json:"do"`
 	Name       string          `json:"name"`
-	Target     string          `json:"target"`
 	Type       string          `json:"type"`
 	File       string          `json:"file"`
 	Path       string          `json:"path"`
@@ -247,12 +246,6 @@ func (c *labClient) scenarioStep(ctx context.Context, board boardItem, step scen
 		file := fmt.Sprintf("%02d-%s.jpg", index, step.Name)
 		_, _, _, err := c.shot(ctx, board.Board, filepath.Join(directory, file))
 		return file, "", err
-	case "press":
-		if step.Target == "" {
-			return "", "", errors.New("missing target")
-		}
-		_, _, err := c.command(ctx, board.Board, "press", map[string]any{"target": step.Target})
-		return "", "", err
 	case "intent":
 		if step.Type == "" {
 			return "", "", errors.New("missing intent type")

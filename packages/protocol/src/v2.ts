@@ -2,7 +2,7 @@
 // board/crates/tp-protocol/src/v2.rs. Both must accept contracts/fixtures/v2/valid
 // and reject contracts/fixtures/v2/invalid. The envelope is unchanged (envelope.ts).
 
-import { MATERIAL_EXTENSIONS, MATERIAL_ID_PATTERN } from './intents.ts'
+import { MATERIAL_EXTENSIONS, MATERIAL_ID_PATTERN } from './materials.ts'
 
 export const STATE_MODEL = 2
 export const MAX_WINDOWS = 30

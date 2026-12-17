@@ -1,0 +1,25 @@
+{
+  "name": "pardus",
+  "steps": [
+    { "do": "send", "file": "tools/etap-spike/fixtures/content/ornek.pptx" },
+    { "do": "until", "path": "open.materialId", "equals": "$sent", "timeoutMs": 90000 },
+    { "do": "until", "path": "focus.kind", "equals": "slides", "timeoutMs": 30000 },
+    { "do": "wait", "ms": 3000 },
+    { "do": "intent", "type": "program.act", "args": { "action": "fullscreen" } },
+    { "do": "until", "path": "focus.fullscreen", "equals": true, "timeoutMs": 15000 },
+    { "do": "wait", "ms": 2000 },
+    { "do": "shot", "name": "gosteri" },
+    { "do": "intent", "type": "program.act", "args": { "action": "next" } },
+    { "do": "wait", "ms": 1500 },
+    { "do": "shot", "name": "gosteri-2" },
+    { "do": "intent", "type": "program.act", "args": { "action": "fullscreen" } },
+    { "do": "until", "path": "focus.fullscreen", "equals": false, "timeoutMs": 15000 },
+    { "do": "intent", "type": "app.launch", "args": { "app": "org.gnome.Calculator" } },
+    { "do": "until", "path": "focus.kind", "equals": "other", "timeoutMs": 15000 },
+    { "do": "shot", "name": "hesap-makinesi" },
+    { "do": "intent", "type": "program.act", "args": { "action": "close" } },
+    { "do": "until", "path": "focus.kind", "equals": "slides", "timeoutMs": 15000 },
+    { "do": "intent", "type": "program.act", "args": { "action": "close" } },
+    { "do": "until", "path": "focus", "equals": null, "timeoutMs": 15000 }
+  ]
+}

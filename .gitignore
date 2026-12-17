@@ -9,11 +9,9 @@ var/
 
 # Go
 /tahtapilot-server
-/tahtapilotd
-/tp-netprobe
 *.exe
 
-# Tauri / Rust
+# Rust
 board/target/
 
 # Field reports may contain network details; keep them local unless reviewed
@@ -23,5 +21,3 @@ tools/etap-spike/rapor*.md
 .DS_Store
 Thumbs.db
 
-# Field tool binaries (built by tools/etap-spike/build-netprobe.mjs)
-tools/etap-spike/dist/

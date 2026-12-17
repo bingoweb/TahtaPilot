@@ -23,7 +23,8 @@ func fixtureFiles(t *testing.T, dir string) []string {
 }
 
 func TestValidFixtures(t *testing.T) {
-	for _, f := range fixtureFiles(t, "valid") {
+	files := append(fixtureFiles(t, "valid"), fixtureFiles(t, filepath.Join("v2", "valid"))...)
+	for _, f := range files {
 		t.Run(filepath.Base(f), func(t *testing.T) {
 			data, err := os.ReadFile(f)
 			if err != nil {

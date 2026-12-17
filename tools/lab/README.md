@@ -18,7 +18,6 @@ go run ./cmd/tp-lab --board 12345678 journal --lines 200
 go run ./cmd/tp-lab --board 12345678 field --hours 24
 go run ./cmd/tp-lab --board 12345678 state
 go run ./cmd/tp-lab --board 12345678 selftest
-go run ./cmd/tp-lab --board 12345678 reload
 go run ./cmd/tp-lab --board 12345678 intent screen.view '{"live":false}'
 go run ./cmd/tp-lab --board 12345678 send tools/etap-spike/fixtures/content/ornek.docx
 go run ./cmd/tp-lab --board 12345678 shot -o shots/tahta.jpg
@@ -40,6 +39,7 @@ go run ./cmd/tp-lab --board 12345678 root --timeout 300 -- apt-get -y install pa
 
 - `tools/lab/scenarios/smoke.json`: Tahta bilgisi, ekran görüntüsü, masaüstü ajanının yanıtı (model 2) ve günlükler.
 - `tools/lab/scenarios/content.json`: Word ve video örnekleri Pardus programlarında; sonraki sayfa, oynatma ve kapatma.
+- `tools/lab/scenarios/pardus.json`: Sununun tam ekran gösterimi, öndeki programı kapatma ve uygulama açma.
 - `tools/lab/scenarios/kapi2.json`: PDF, fotoğraf, Word, PowerPoint ve video için onar gönderim; her türde en az dokuz başarılı deneme.
 
 `run` komutu her adımı sırayla çalıştırır; normal bir adım başarısız olduğunda durur ve yine de `report.md` üretir. `repeat` adımı, belirtilen deneme sayısını tamamlar; başarı eşiğine ulaşamazsa senaryo başarısız sayılır ancak sonraki bloklar çalışır. Çıktılar varsayılan olarak `var/lab/<yyyyMMdd-HHmmss>-<senaryo-adı>/` içine yazılır; `run … -o <klasör>` ile yer seçilebilir. Görüntüler `NN-<ad>.jpg` biçiminde kaydedilir.

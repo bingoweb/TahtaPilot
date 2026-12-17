@@ -55,7 +55,7 @@
         "v": { "$ref": "#/$defs/version" },
         "kind": { "const": "state" },
         "rev": { "$ref": "#/$defs/rev" },
-        "snapshot": { "$ref": "state.schema.json" },
+        "snapshot": { "$ref": "v2/state.schema.json" },
         "patch": {
           "type": "array",
           "items": {

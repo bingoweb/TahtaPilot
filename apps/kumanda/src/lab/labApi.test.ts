@@ -26,7 +26,7 @@ afterEach(() => {
 
 describe('lab API', () => {
   it('self-test names are Turkish', () => {
-    expect(selftestNames(['media', 'vault', 'unknown'])).toBe('medya, kasa, unknown')
+    expect(selftestNames(['shell', 'vault', 'unknown'])).toBe('masaüstü, dosya kasası, unknown')
   })
 
   it('adds bearer header', async () => {

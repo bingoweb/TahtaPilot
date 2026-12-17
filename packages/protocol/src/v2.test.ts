@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { parseEnvelopeText } from './envelope.ts'
-import { MATERIAL_EXTENSIONS } from './intents.ts'
+import { MATERIAL_EXTENSIONS } from './materials.ts'
 import { ACTIONS, LAUNCHABLE_APPS, MAX_MATERIAL_BYTES, PHONE_INTENTS_V2, PROGRAM_KINDS, SYSTEM_ONLY_V2, checkIntentV2, checkStateV2 } from './v2.ts'
 
 // Same files as board/crates/tp-protocol (Rust) and scripts/validate-contracts.mjs (ajv).

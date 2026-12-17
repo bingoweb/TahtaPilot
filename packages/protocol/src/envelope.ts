@@ -2,7 +2,7 @@
 // Both implementations must accept contracts/fixtures/valid and reject
 // contracts/fixtures/invalid. Never loosen this parser to make a fixture pass.
 
-import type { BoardState } from './state.ts'
+import type { BoardStateV2 } from './v2.ts'
 
 export const PROTOCOL_VERSION = 1
 export const MAX_ENVELOPE_BYTES = 8 * 1024
@@ -42,7 +42,7 @@ export type AckEnvelope =
   | { v: 1; kind: 'ack'; id: string; ok: false; code: ErrorCode; message?: string; rev?: number }
 
 export type StateEnvelope =
-  | { v: 1; kind: 'state'; rev: number; snapshot: BoardState }
+  | { v: 1; kind: 'state'; rev: number; snapshot: BoardStateV2 }
   | { v: 1; kind: 'state'; rev: number; patch: PatchOp[] }
 
 export type SyncEnvelope = { v: 1; kind: 'sync' }

@@ -15,9 +15,9 @@ import (
 func TestFieldSummary(t *testing.T) {
 	s, _, board, clock := labFixture(t)
 	for i := int64(1); i <= 20; i++ {
-		kind := "attention.show"
+		kind := "window.focus"
 		if i > 10 {
-			kind = "timer.start"
+			kind = "desktop.show"
 		}
 		s.recordField(board, "ack", i*10, kind)
 		s.recordField(board, "phone_ready", i*20, "")
@@ -35,7 +35,7 @@ func TestFieldSummary(t *testing.T) {
 		s.recordField(board, "selftest", value, detail)
 		*clock = clock.Add(time.Second)
 	}
-	s.recordField(strings.Repeat("a", 64), "ack", 9999, "timer.start")
+	s.recordField(strings.Repeat("a", 64), "ack", 9999, "desktop.show")
 	if _, err := s.db.Exec("INSERT INTO field_events (board_id, at, kind, value) VALUES (?, ?, 'ack', 9999)", board, clock.Add(-25*time.Hour).UnixMilli()); err != nil {
 		t.Fatal(err)
 	}
@@ -67,8 +67,8 @@ func TestFieldSummary(t *testing.T) {
 		t.Fatalf("field window = %+v", got)
 	}
 	if got.Acks.Count != 20 || got.Acks.P50 != 100 || got.Acks.P95 != 190 || got.Acks.Max != 200 ||
-		got.Acks.ByType["attention.show"].Count != 10 || got.Acks.ByType["attention.show"].P95 != 100 ||
-		got.Acks.ByType["timer.start"].Count != 10 || got.Acks.ByType["timer.start"].P95 != 200 {
+		got.Acks.ByType["window.focus"].Count != 10 || got.Acks.ByType["window.focus"].P95 != 100 ||
+		got.Acks.ByType["desktop.show"].Count != 10 || got.Acks.ByType["desktop.show"].P95 != 200 {
 		t.Fatalf("acks = %+v", got.Acks)
 	}
 	if got.PhoneReady.Count != 20 || got.PhoneReady.P50 != 200 || got.PhoneReady.P95 != 380 || got.PhoneReady.Max != 400 ||
@@ -107,9 +107,9 @@ func TestFieldHoursAndAuthorization(t *testing.T) {
 func TestFieldPrunesOldEvents(t *testing.T) {
 	s, _, board, clock := labFixture(t)
 	*clock = clock.Add(-8 * 24 * time.Hour)
-	s.recordField(board, "ack", 25, "timer.start")
+	s.recordField(board, "ack", 25, "desktop.show")
 	*clock = clock.Add(8 * 24 * time.Hour)
-	s.recordField(board, "ack", 50, "timer.start")
+	s.recordField(board, "ack", 50, "desktop.show")
 	s.flushField(t.Context())
 	var count, value int
 	if err := s.db.QueryRow("SELECT count(*), max(value) FROM field_events WHERE board_id = ?", board).Scan(&count, &value); err != nil || count != 1 || value != 50 {
@@ -124,18 +124,18 @@ func TestFieldWriteFailuresAreRateLimited(t *testing.T) {
 	if _, err := s.db.Exec("DROP TABLE field_events"); err != nil {
 		t.Fatal(err)
 	}
-	s.recordField(board, "ack", 25, "timer.start")
+	s.recordField(board, "ack", 25, "desktop.show")
 	s.flushField(t.Context())
-	s.recordField(board, "ack", 50, "timer.start")
+	s.recordField(board, "ack", 50, "desktop.show")
 	s.flushField(t.Context())
 	*clock = clock.Add(59 * time.Second)
-	s.recordField(board, "ack", 75, "timer.start")
+	s.recordField(board, "ack", 75, "desktop.show")
 	s.flushField(t.Context())
 	if got := len(fieldLogs(t, &logs, "field record failed")); got != 1 {
 		t.Fatalf("warnings within one minute = %d, want 1", got)
 	}
 	*clock = clock.Add(time.Second)
-	s.recordField(board, "ack", 100, "timer.start")
+	s.recordField(board, "ack", 100, "desktop.show")
 	s.flushField(t.Context())
 	if got := len(fieldLogs(t, &logs, "field record failed")); got != 2 {
 		t.Fatalf("warnings after one minute = %d, want 2", got)
@@ -149,7 +149,7 @@ func TestFieldRecordAfterDatabaseClose(t *testing.T) {
 	if err := s.db.Close(); err != nil {
 		t.Fatal(err)
 	}
-	s.recordField(board, "ack", 25, "timer.start")
+	s.recordField(board, "ack", 25, "desktop.show")
 	if got := len(fieldLogs(t, &logs, "field record failed")); got != 0 {
 		t.Fatalf("record touched the closed database: %d warnings", got)
 	}
@@ -164,7 +164,7 @@ func TestFieldBufferKeepsNewestEvents(t *testing.T) {
 	var logs fieldLogBuffer
 	s.log = slog.New(slog.NewJSONHandler(&logs, nil))
 	for i := range 4100 {
-		s.recordField(board, "ack", int64(i), "timer.start")
+		s.recordField(board, "ack", int64(i), "desktop.show")
 	}
 	var count, first, last int
 	if err := s.db.QueryRowContext(t.Context(), "SELECT count(*) FROM field_events WHERE board_id = ?", board).Scan(&count); err != nil || count != 0 {
@@ -195,7 +195,7 @@ func TestFieldRecordingDoesNotWaitForDatabase(t *testing.T) {
 	done := make(chan struct{})
 	wg.Go(func() {
 		for i := range 1000 {
-			s.recordField(board, "ack", int64(i), "timer.start")
+			s.recordField(board, "ack", int64(i), "desktop.show")
 		}
 		close(done)
 	})
@@ -208,7 +208,7 @@ func TestFieldRecordingDoesNotWaitForDatabase(t *testing.T) {
 
 func TestFieldLabFlushesPendingEvents(t *testing.T) {
 	s, _, board, _ := labFixture(t)
-	s.recordField(board, "ack", 42, "timer.start")
+	s.recordField(board, "ack", 42, "desktop.show")
 	w := labCall(t, s, "GET", "/v1/lab/boards/"+board+"/field", testLabToken, nil)
 	var got fieldSummary
 	if w.Code != http.StatusOK || json.Unmarshal(w.Body.Bytes(), &got) != nil || got.Acks.Count != 1 || got.Acks.Max != 42 {
@@ -218,7 +218,7 @@ func TestFieldLabFlushesPendingEvents(t *testing.T) {
 
 func TestFieldFlushSurvivesCancelledCaller(t *testing.T) {
 	s, _, board, _ := labFixture(t)
-	s.recordField(board, "ack", 25, "timer.start")
+	s.recordField(board, "ack", 25, "desktop.show")
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
 	s.flushField(ctx)
@@ -240,7 +240,7 @@ func TestFieldWriterFlushesOnTickAndCancellation(t *testing.T) {
 			wg.Wait()
 		}()
 		synctest.Wait()
-		s.recordField(board, "ack", 25, "timer.start")
+		s.recordField(board, "ack", 25, "desktop.show")
 		var count, value int
 		synctest.Sleep(999 * time.Millisecond)
 		if err := s.db.QueryRowContext(t.Context(), "SELECT count(*) FROM field_events WHERE board_id = ?", board).Scan(&count); err != nil || count != 0 {
@@ -250,7 +250,7 @@ func TestFieldWriterFlushesOnTickAndCancellation(t *testing.T) {
 		if err := s.db.QueryRowContext(t.Context(), "SELECT count(*), max(value) FROM field_events WHERE board_id = ?", board).Scan(&count, &value); err != nil || count != 1 || value != 25 {
 			t.Fatalf("events after tick = %d, max = %d, err = %v", count, value, err)
 		}
-		s.recordField(board, "ack", 50, "timer.start")
+		s.recordField(board, "ack", 50, "desktop.show")
 		cancel()
 		wg.Wait()
 		if err := s.db.QueryRowContext(t.Context(), "SELECT count(*), max(value) FROM field_events WHERE board_id = ?", board).Scan(&count, &value); err != nil || count != 2 || value != 50 {

@@ -16,7 +16,7 @@ import (
 
 func scenarioFixture(t *testing.T, scenario string, stateCode int) (runtimeConfig, func(), *int) {
 	t.Helper()
-	var pressCalls int
+	var intentCalls int
 	s := labServer(t, func(w http.ResponseWriter, r *http.Request) {
 		switch {
 		case r.URL.Path == "/v1/lab/boards":
@@ -24,8 +24,8 @@ func scenarioFixture(t *testing.T, scenario string, stateCode int) (runtimeConfi
 		case r.Method == "POST" && strings.HasSuffix(r.URL.Path, "/commands"):
 			var req struct{ Kind string }
 			_ = json.NewDecoder(r.Body).Decode(&req)
-			if req.Kind == "press" {
-				pressCalls++
+			if req.Kind == "intent" {
+				intentCalls++
 			}
 			w.WriteHeader(http.StatusAccepted)
 			_, _ = w.Write([]byte(`{"id":"` + testCommandID + `"}`))
@@ -49,7 +49,7 @@ func scenarioFixture(t *testing.T, scenario string, stateCode int) (runtimeConfi
 	if err := os.WriteFile(filename, []byte(scenario), 0600); err != nil {
 		t.Fatal(err)
 	}
-	return cfg, s.Close, &pressCalls
+	return cfg, s.Close, &intentCalls
 }
 
 func TestScenarioPassWritesReport(t *testing.T) {
@@ -85,12 +85,12 @@ func TestScenarioPassWritesReport(t *testing.T) {
 }
 
 func TestScenarioStopsAtFirstFailure(t *testing.T) {
-	cfg, closeServer, pressCalls := scenarioFixture(t, `{
+	cfg, closeServer, intentCalls := scenarioFixture(t, `{
 		"name":"stops",
 		"steps":[
 			{"do":"info"},
 			{"do":"expect","path":"scene.kind","equals":"attention"},
-			{"do":"press","target":"handle.open"}
+			{"do":"intent","type":"program.act","args":{"action":"next"}}
 		]
 	}`, 200)
 	defer closeServer()
@@ -100,8 +100,8 @@ func TestScenarioStopsAtFirstFailure(t *testing.T) {
 	if code != 1 || err == nil {
 		t.Fatalf("code=%d err=%v", code, err)
 	}
-	if *pressCalls != 0 {
-		t.Fatalf("scenario continued after failure (%d presses)", *pressCalls)
+	if *intentCalls != 0 {
+		t.Fatalf("scenario continued after failure (%d intents)", *intentCalls)
 	}
 	report, err := os.ReadFile(filepath.Join(dir, "report.md"))
 	if err != nil {
@@ -139,14 +139,14 @@ func TestReportTableTurkish(t *testing.T) {
 		Name: "smoke", Board: testBoardA, Version: "0.031", Started: start,
 		Steps: []stepResult{
 			{Index: 1, Action: "info", OK: true, Duration: 75 * time.Millisecond},
-			{Index: 2, Action: "press", OK: false, Error: "not_found", Duration: 12 * time.Millisecond},
+			{Index: 2, Action: "intent", OK: false, Error: "not_found", Duration: 12 * time.Millisecond},
 		},
 		Shots: []string{"02-onay.jpg"},
 		Logs:  []string{"last log line"},
 	})
 	for _, s := range []string{
 		"# Laboratuvar: smoke", "| # | Adım | Sonuç | Süre |",
-		"| 1 | info | geçti |", "| 2 | press | kaldı: not_found |",
+		"| 1 | info | geçti |", "| 2 | intent | kaldı: not_found |",
 		"02-onay.jpg", "last log line", "02.11.2026", "0.031",
 	} {
 		if !strings.Contains(got, s) {

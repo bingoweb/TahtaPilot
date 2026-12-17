@@ -104,7 +104,9 @@ func TestLabCommandValidation(t *testing.T) {
 		`{"kind":"journal","args":{"lines":0}}`,
 		`{"kind":"journal","args":{"lines":501}}`,
 		`{"kind":"journal","args":{"lines":500,"extra":1}}`,
-		`{"kind":"press","args":{"target":"body"}}`,
+		`{"kind":"press","args":{"target":"qr.close"}}`,
+		`{"kind":"reload","args":{}}`,
+		`{"kind":"intent","args":{"type":"content.page","args":{"delta":1}}}`,
 		`{"kind":"intent","args":{"type":"approval.decide","args":{}}}`,
 		`{"kind":"intent","args":{"type":"lease.end","args":{}}}`,
 		`{"kind":"intent","args":{"type":"system.incoming","args":{}}}`,
@@ -124,7 +126,8 @@ func TestLabCommandValidation(t *testing.T) {
 	}
 	for _, body := range []string{`{"kind":"shot","args":{}}`, `{"kind":"live","args":{"seconds":600}}`,
 		`{"kind":"probe","args":{}}`,
-		`{"kind":"logs","args":{"lines":500}}`, `{"kind":"journal","args":{"lines":500}}`, `{"kind":"press","args":{"target":"qr.close"}}`,
+		`{"kind":"logs","args":{"lines":500}}`, `{"kind":"journal","args":{"lines":500}}`,
+		`{"kind":"intent","args":{"type":"program.act","args":{"action":"next"}}}`,
 		`{"kind":"root","args":{"cmd":"systemctl restart tahtapilotd; ps -ef","timeoutS":300}}`} {
 		labCommandID(t, s, board, body)
 	}
@@ -178,13 +181,13 @@ func TestLabBoardsCountsHeldPolls(t *testing.T) {
 
 func TestLabIntentEnqueuedLikePhoneIntent(t *testing.T) {
 	s, _, board, _ := labFixture(t)
-	id := labCommandID(t, s, board, `{"kind":"intent","args":{"type":"attention.show","args":{}}}`)
+	id := labCommandID(t, s, board, `{"kind":"intent","args":{"type":"desktop.show","args":{}}}`)
 	resp, err := s.readQueue(context.Background(), board, 0)
 	if err != nil || len(resp.Envelopes) != 1 {
 		t.Fatalf("queue = %+v %v", resp, err)
 	}
 	env, err := protocol.Decode(resp.Envelopes[0])
-	if err != nil || env.Kind != protocol.KindIntent || env.ID != id || env.Type != "attention.show" || env.BaseRev == nil || *env.BaseRev != 0 {
+	if err != nil || env.Kind != protocol.KindIntent || env.ID != id || env.Type != "desktop.show" || env.BaseRev == nil || *env.BaseRev != 0 {
 		t.Fatalf("envelope = %+v %v", env, err)
 	}
 	if strings.Contains(string(resp.Envelopes[0]), "origin") {

@@ -34,26 +34,11 @@ const (
 	labWaitMax        = 30
 )
 
-var labTargets = map[string]bool{
-	"handle.open": true, "handle.attention": true, "handle.timer": true, "handle.qr": true,
-	"handle.forget": true, "handle.close": true, "approval.accept": true, "approval.reject": true,
-	"qr.close": true, "content.close": true, "confirm.yes": true, "confirm.no": true,
-	"handle.screen-show": true,
-}
-
-// labIntentTypes are the controller intents the lab may send; never
-// approval.decide, lease.end, system.* or board-only intents. The first group
-// is model 1 (the Go board, kept while it can come back); the second is the
-// phone's model 2 (docs/PROTOCOL.md §13) without power.*, screen.lock and
-// lease.end: shutting the board down or locking a lesson's screen stays a
-// step the teacher confirms on the phone.
+// labIntentTypes are the phone's intents (docs/PROTOCOL.md §13) the lab may
+// send: never system.*, and not power.*, screen.lock or lease.end either,
+// because shutting the board down or locking a lesson's screen stays a step
+// the teacher confirms on the phone.
 var labIntentTypes = map[string]bool{
-	"scene.idle": true, "attention.show": true, "attention.hide": true,
-	"screen.blank": true, "screen.freeze": true, "screen.show": true,
-	"timer.start": true, "timer.pause": true, "timer.resume": true, "timer.clear": true, "timer.adjust": true,
-	"content.open": true, "content.page": true, "content.zoom": true, "content.play": true,
-	"content.pause": true, "content.close": true, "content.link": true,
-
 	"file.open": true, "link.open": true, "program.act": true,
 	"window.focus": true, "window.minimize": true, "window.close": true,
 	"desktop.show": true, "audio.set": true, "app.launch": true, "screen.view": true,
@@ -230,7 +215,7 @@ func validLabArgs(kind string, args json.RawMessage) bool {
 		return err == nil && v >= lo && v <= hi
 	}
 	switch kind {
-	case "shot", "info", "selftest", "reload", "probe":
+	case "shot", "info", "selftest", "probe":
 		return len(obj) == 0
 	case "live":
 		return intArg("seconds", 0, 600)
@@ -246,9 +231,6 @@ func validLabArgs(kind string, args json.RawMessage) bool {
 		n, err := strconv.Atoi(seconds.String())
 		return strings.TrimSpace(cmd) != "" && len(cmd) <= labRootCmdMax && !strings.ContainsRune(cmd, 0) &&
 			err == nil && n >= 1 && n <= labRootMaxSeconds
-	case "press":
-		var target string
-		return len(obj) == 1 && json.Unmarshal(obj["target"], &target) == nil && labTargets[target]
 	case "intent":
 		var typ string
 		var inner map[string]json.RawMessage

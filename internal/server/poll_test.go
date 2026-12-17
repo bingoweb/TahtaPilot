@@ -185,8 +185,8 @@ func TestPollSkipsStaleControllerIntents(t *testing.T) {
 		age time.Duration
 		env protocol.Envelope
 	}{
-		{61 * time.Second, controllerTestIntent("StaleTimerStart01", "timer.start")},
-		{59 * time.Second, controllerTestIntent("FreshTimerStart01", "timer.start")},
+		{61 * time.Second, controllerTestIntent("StaleTimerStart01", "desktop.show")},
+		{59 * time.Second, controllerTestIntent("FreshTimerStart01", "desktop.show")},
 		{2 * time.Hour, controllerTestIntent("SystemApproval01", "system.approval")},
 		{61 * time.Second, protocol.Envelope{V: 1, Kind: protocol.KindSync}},
 	} {
@@ -209,7 +209,7 @@ func TestPollSkipsStaleControllerIntents(t *testing.T) {
 	if err := json.Unmarshal(w.Body.Bytes(), &got); err != nil || got.Cursor != 4 || len(got.Envelopes) != 2 {
 		t.Fatalf("stale filter = %+v, %v", got, err)
 	}
-	for i, want := range []string{"timer.start", "system.approval"} {
+	for i, want := range []string{"desktop.show", "system.approval"} {
 		env, err := protocol.Decode(got.Envelopes[i])
 		if err != nil || env.Kind != protocol.KindIntent || env.Type != want {
 			t.Fatalf("retained envelope %d = %+v, %v", i, env, err)

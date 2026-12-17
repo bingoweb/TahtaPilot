@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
 # Build one Pardus board package inside node:26.15.0-bookworm-slim.
-# Since Faz 5.7 the board runs the Rust service (tahtapilotd) and the Rust
-# desktop agent (tahtapilot-masaustu); since 5.8 also the Rust updater (the
-# Go fallback updater left in 5.9b). The package holds no Go code.
+# It holds only the Rust programs of board/: the service (tahtapilotd), the
+# desktop agent (tahtapilot-masaustu), the updater and the root helper.
 set -euo pipefail
 
 source /etc/os-release
@@ -30,8 +29,6 @@ export RUSTUP_TOOLCHAIN=1.100.1
 export CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-4}"
 export PATH="$CARGO_HOME/bin:$PATH"
 mkdir -p "$tp_output" /cache
-# The Tauri shell's build outputs, the pnpm store and the Go toolchain are no longer used.
-rm -rf /cache/target /cache/pnpm /cache/pnpm-store /cache/go /cache/go-build /cache/gopath
 
 # The downloaded .deb files stay in the build cache, so a release does not
 # fetch the same libraries from Debian every time.

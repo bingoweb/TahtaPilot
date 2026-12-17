@@ -5,13 +5,7 @@ import { LabApi, LabApiError, selftestNames, storedLabToken } from './labApi.ts'
 import type { LabBoard, LabDevice, LabImage, LabResult } from './labApi.ts'
 import { DevicesPanel } from './DevicesPanel.tsx'
 
-const targets = [
-  'handle.open', 'handle.attention', 'handle.timer', 'handle.qr', 'handle.forget',
-  'handle.close', 'approval.accept', 'approval.reject', 'qr.close', 'content.close',
-  'confirm.yes', 'confirm.no', 'handle.screen-show',
-] as const
-
-// State model 2 boards (ADR 0020). The lease, shutting down and locking the
+// The phone's intents (ADR 0020). The lease, shutting down and locking the
 // screen stay the phone's: the server refuses them from the lab.
 const phoneOnly: ReadonlySet<string> = new Set(['lease.end', 'power.off', 'power.reboot', 'power.cancel', 'screen.lock'])
 const controllerIntents = PHONE_INTENTS_V2.filter((type) => !phoneOnly.has(type))
@@ -43,7 +37,6 @@ export function LabApp() {
   const [busy, setBusy] = useState(false)
   const [feedback, setFeedback] = useState('')
   const [output, setOutput] = useState('')
-  const [target, setTarget] = useState<string>(targets[0])
   const [intent, setIntent] = useState<string>(controllerIntents[0] ?? 'screen.view')
   const [argsText, setArgsText] = useState('{}')
   const [file, setFile] = useState<File | null>(null)
@@ -321,16 +314,6 @@ export function LabApp() {
               <button type="button" disabled={busy} onClick={() => { void runCommand('info', {}) }}>{strings.lab.info}</button>
               <button type="button" disabled={busy} onClick={() => { void runCommand('logs', { lines: 200 }) }}>{strings.lab.logs}</button>
               <button type="button" disabled={busy} onClick={() => { void runCommand('selftest', {}) }}>{strings.lab.selftest}</button>
-              <button type="button" disabled={busy} onClick={() => { void runCommand('reload', {}) }}>{strings.lab.reload}</button>
-            </div>
-            <div className="lab-row">
-              <label>
-                {strings.lab.target}
-                <select value={target} onChange={(event) => setTarget(event.currentTarget.value)}>
-                  {targets.map((value) => <option key={value} value={value}>{value}</option>)}
-                </select>
-              </label>
-              <button type="button" disabled={busy} onClick={() => { void runCommand('press', { target }) }}>{strings.lab.press}</button>
             </div>
             <div className="lab-row">
               <label>
@@ -353,7 +336,8 @@ export function LabApp() {
               <button type="button" disabled={busy || !file} onClick={() => { void sendFile() }}>{strings.lab.send}</button>
             </div>
           </div>
-          <p role="status" className="lab-feedback">{feedback}</p>
+          <p role="status" className="lab-feedback"
+            data-failed={feedback !== strings.lab.done && feedback !== strings.lab.waiting}>{feedback}</p>
           <section className="lab-output"><h2 className="lab-label">{strings.lab.outputTitle}</h2><pre key={output}>{output}</pre></section>
           <section className="lab-state"><h2 className="lab-label">{strings.lab.stateTitle}</h2><pre>{stateDoc === null ? '' : JSON.stringify(stateDoc, null, 2)}</pre></section>
         </section>
