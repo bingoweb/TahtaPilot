@@ -130,8 +130,11 @@ func (s *Server) handleBoardFrame(w http.ResponseWriter, r *http.Request) {
 		s.writeSigned(w, r, http.StatusTooManyRequests, reply)
 		return
 	}
-	raw := r.URL.Query()["seq"]
-	if len(raw) != 1 || len(r.URL.Query()) != 1 {
+	// seq, and the signing nonce n= every Rust board request carries (P-26).
+	query := r.URL.Query()
+	raw := query["seq"]
+	nonces := len(query["n"])
+	if len(raw) != 1 || nonces > 1 || len(query) != 1+nonces {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "bad_request"})
 		return
 	}

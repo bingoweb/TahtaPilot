@@ -222,7 +222,8 @@ func TestBoardFrameReachesOnlyTheLeaseHolder(t *testing.T) {
 	f := controllerTestFixture{server: s, board: board, clock: clock, http: ts}
 	jpeg := append([]byte{0xFF, 0xD8, 0xFF, 0xE0}, bytes.Repeat([]byte{7}, 1000)...)
 
-	uri := "/v1/board/frame?seq=41"
+	// The Rust board signs every request with a random n= (P-26).
+	uri := "/v1/board/frame?seq=41&n=AbCdEfGhIjKlMnOp"
 	none := frameTestPost(t, s, id, board, clock, uri, jpeg)
 	if none.Code != http.StatusConflict || none.Body.String() != `{"error":"no_viewer"}` {
 		t.Fatalf("frame without phone = %d %q", none.Code, none.Body.String())
@@ -272,6 +273,8 @@ func TestBoardFrameRefusesBadInput(t *testing.T) {
 		{"/v1/board/frame?seq=9007199254740992", jpeg, http.StatusBadRequest},
 		{"/v1/board/frame?seq=1&seq=2", jpeg, http.StatusBadRequest},
 		{"/v1/board/frame?seq=1&x=1", jpeg, http.StatusBadRequest},
+		{"/v1/board/frame?seq=1&n=AbCdEfGhIjKlMnOp&n=AbCdEfGhIjKlMnOq", jpeg, http.StatusBadRequest},
+		{"/v1/board/frame?seq=1&n=AbCdEfGhIjKlMnOp&x=1", jpeg, http.StatusBadRequest},
 		{"/v1/board/frame?seq=1", []byte("\x89PNG\r\n"), http.StatusUnsupportedMediaType},
 		{"/v1/board/frame?seq=1", append(bytes.Clone(jpeg), make([]byte, FrameMaxBytes)...), http.StatusRequestEntityTooLarge},
 	} {
