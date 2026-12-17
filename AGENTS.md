@@ -196,7 +196,7 @@ When the user says **"TahtaPilot'a devam et"**, **"devam et"**, **"sıradaki ad�
 | Branch | `main` only. `legacy/v0.1` and the `v0.1-legacy` tag are the old version — **never touch**. No new branches. |
 | Commit identity | Repo-local `Taylan Soylu <6751394+bingoweb@users.noreply.github.com>`. Do not change it (GitHub e-mail privacy). |
 | Package manager | **pnpm only** (§3). Go 1.27.5 (`go.mod`), Rust 1.100.1, Node 26.15.0+, pnpm 12.29.0. |
-| Live server | `https://tahtapilot.taylansoylu.tech` (Tunnel) and `https://tahtapilot-edge.taylansoylu.workers.dev` (Worker). Read-only for the agent (§6.18). |
+| Live server | `https://tahtapilot.taylansoylu.tech` (Tunnel) and `https://tahtapilot-edge.taylansoylu.workers.dev` (Worker), and `https://tahtapilot-edge.fly.dev` (Fly.io, `infra/fly-edge`). Read-only for the agent (§6.18). |
 
 **Sequence**
 1. **Location:** work only in the folder above.
@@ -301,6 +301,7 @@ Bu listede olmayan bir dil, çatı veya runtime bağımlılığı ekleme. Gereki
 cmd/tahtapilot-server/   Bulut kontrol sunucusu (main)
 cmd/tp-lab/              Geliştiricinin uzaktan tahta laboratuvarı aracı (ADR 0014)
 infra/edge-forwarder/    workers.dev yedek yönlendiricisi (mantıksız)
+infra/fly-edge/          Fly.io yedek yönlendiricisi, Rust (mantıksız)
 infra/vps/               cloudflared ve sunucu systemd birimleri
 internal/protocol/       Go zarf, niyet ve durum tipleri (contracts/ ile birebir)
 internal/server/         Sunucu: HTTP, kayıt, davet, lease, kuyruk, yönlendirme

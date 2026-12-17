@@ -28,7 +28,7 @@ Telefon (yalnız mobil veri) ────────────▶ aynı iki a
 
 - Telefon ile tahta **asla aynı ağda değildir** (AGENTS.md D9); aralarında yerel yol yoktur.
 - VPS'in IP'si hiçbir istemcide yok. Sunucu dış dünyaya yalnız Tunnel'dan açılır.
-- Tahta `TP_SERVER_URLS`'deki adresleri sırayla dener (ilki Tunnel alan adı, ikincisi workers.dev).
+- Tahta `TP_SERVER_URLS`'deki adresleri sırayla dener (ilki Tunnel alan adı, ikincisi workers.dev, üçüncüsü Fly.io'daki `infra/fly-edge`; ADR 0006 Ek).
 - TLS'e güvenilmez, imzaya güvenilir (`docs/SECURITY.md` §4.1).
 
 ## 2. Bileşenler ve sorumluluklar

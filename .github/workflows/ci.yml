@@ -109,12 +109,13 @@ jobs:
             ~/.cargo/registry/index
             ~/.cargo/registry/cache
             ~/.cargo/git/db
-          key: cargo-registry-${{ runner.os }}-${{ hashFiles('board/Cargo.lock') }}
+          key: cargo-registry-${{ runner.os }}-${{ hashFiles('board/Cargo.lock', 'infra/fly-edge/Cargo.lock') }}
           restore-keys: cargo-registry-${{ runner.os }}-
 
       - name: Download crates
         run: |
           cargo fetch --locked --target "$(rustc --print host-tuple)" --manifest-path board/Cargo.toml
+          cargo fetch --locked --target "$(rustc --print host-tuple)" --manifest-path infra/fly-edge/Cargo.toml
 
       - name: Save the Cargo registry
         if: steps.cargo-registry-cache.outputs.cache-hit != 'true'
@@ -132,7 +133,8 @@ jobs:
         with:
           path: |
             board/target
-          key: cargo-target-ubuntu-24.04-rust-${{ env.RUST_TOOLCHAIN }}-${{ hashFiles('board/Cargo.lock') }}
+            infra/fly-edge/target
+          key: cargo-target-ubuntu-24.04-rust-${{ env.RUST_TOOLCHAIN }}-${{ hashFiles('board/Cargo.lock', 'infra/fly-edge/Cargo.lock') }}
           restore-keys: cargo-target-ubuntu-24.04-rust-${{ env.RUST_TOOLCHAIN }}-
 
       # A manual run has no pushed range, so the scan would cover the whole
@@ -150,6 +152,7 @@ jobs:
         with:
           path: |
             board/target
+            infra/fly-edge/target
           key: ${{ steps.cargo-target-cache.outputs.cache-primary-key }}
 
       - name: Save the Go build cache

@@ -46,6 +46,15 @@ const steps = [
     skip: fast,
   },
   { name: 'cargo test (board)', cmd: 'cargo', args: ['test', '--workspace', '--locked', '--manifest-path', 'board/Cargo.toml'] },
+  // Fly.io fallback entry (infra/fly-edge, ADR 0006).
+  { name: 'cargo fmt (fly-edge)', cmd: 'cargo', args: ['fmt', '--check', '--manifest-path', 'infra/fly-edge/Cargo.toml'] },
+  {
+    name: 'cargo clippy (fly-edge)',
+    cmd: 'cargo',
+    args: ['clippy', '--all-targets', '--locked', '--manifest-path', 'infra/fly-edge/Cargo.toml', '--', '-D', 'warnings'],
+    skip: fast,
+  },
+  { name: 'cargo test (fly-edge)', cmd: 'cargo', args: ['test', '--locked', '--manifest-path', 'infra/fly-edge/Cargo.toml'] },
 ]
 
 mkdirSync(join(root, 'var'), { recursive: true })

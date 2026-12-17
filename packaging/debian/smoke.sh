@@ -109,7 +109,7 @@ test -s /usr/share/tahtapilot/release-key.pub
 test -f /usr/lib/tahtapilot/board.env
 grep -Eq '^TP_SERVER_PUBKEY=[A-Za-z0-9_-]{43}$' /usr/lib/tahtapilot/board.env
 # D93: the package reaches the live server; the autostart entry starts the agent, the menu runs its shortcuts.
-grep -qx 'TP_SERVER_URLS=https://tahtapilot.taylansoylu.tech,https://tahtapilot-edge.taylansoylu.workers.dev' /usr/lib/tahtapilot/board.env
+grep -qx 'TP_SERVER_URLS=https://tahtapilot.taylansoylu.tech,https://tahtapilot-edge.taylansoylu.workers.dev,https://tahtapilot-edge.fly.dev' /usr/lib/tahtapilot/board.env
 test -z "$(grep 'ornek' /usr/lib/tahtapilot/board.env || true)"
 test "$(sed -n 's/^Exec=//p' /etc/xdg/autostart/tahtapilot-sahne.desktop)" = /usr/bin/tahtapilot-masaustu
 for tp_word in baglan birak unut; do

@@ -37,3 +37,12 @@
 - Doğrudan VPS IP/alan adı — MEB filtresine takılır.
 - Cloudflare Worker + Durable Object'te iş mantığı (v0.1) — ikinci çalışma ortamı; yalnız erişim sorunu için gereksiz.
 - Tahtada `cloudflared` çalıştırmak — tahta zaten yalnız dışa bağlanıyor; ek bir şey kazandırmaz.
+
+## Ek (2026-12-17): üçüncü uç Fly.io, ölçümler
+
+Sınıftaki tahtadan (MEB ağı, `tp-lab root`) ölçüldü:
+- MEB bütün HTTPS trafiğini açıyor (sertifikayı veren `MEB-CERT-DSL`). `taylansoylu.tech` alan adının tamamı engelli: kök, `tahtapilot` ve yeni bir alt ad "MEB Erişim Engeli" (503) veriyor. Tahta yalnız `workers.dev` üzerinden çalışıyor.
+- SSH (22 ve 443) bağlantıdan sonra kesiliyor; Cloudflare tünel uçlarına (7844) TLS kurulamıyor; ngrok, Tailscale, GitHub Pages, `pages.dev` ve `deno.net` engelli.
+- Açık: `workers.dev`, Fly.io, AWS, Azure App Service, `deno.dev`, Cloud Run, Render, Railway, Koyeb. WebSocket MEB'den geçiyor (101); bağlantı 300 saniye boşta kaldıktan sonra açıktı, 600 saniye boşta kalınca düştü.
+
+Karar: madde 1'deki "tek çıkış Cloudflare" genişler. `TP_SERVER_URLS` listesine üçüncü uç olarak `https://tahtapilot-edge.fly.dev` eklenir: `infra/fly-edge`, Worker gibi mantıksız bir Rust yönlendiricisidir; her isteği, WebSocket dahil, Tunnel adresine yalnız `Host` başlığını değiştirerek iletir. Farklı bir şirkette durduğu için Cloudflare'in `workers.dev` alanı engellenirse tahta Fly.io üzerinden çalışmayı sürdürür. Kimlik ve bütünlük yine uçtan uca Ed25519 imzalarındadır. Fly.io'dan gelen bütün istekler, Worker'dakiler gibi, sunucuda ortak bir `CF-Connecting-IP` paylaşır; hız sınırları bu yolda tahta başına değil uç başınadır. Tahta yalnız Fly.io üzerinden 3 dakika çalıştırıldı: ekran görüntüsü 5 saniyede geldi, uzun bekletmelerde hata yok.

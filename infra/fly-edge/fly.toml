@@ -1,0 +1,32 @@
+# Second fallback entry of TahtaPilot (ADR 0006); see README.md.
+app = "tahtapilot-edge"
+primary_region = "fra"
+
+[env]
+  TP_ORIGIN = "https://tahtapilot.taylansoylu.tech"
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  # Boards hold long-polls and WebSockets: one machine always runs.
+  auto_stop_machines = "off"
+  auto_start_machines = true
+  min_machines_running = 1
+
+  # Each board keeps a long-poll and a WebSocket open; Fly's default limits
+  # (soft 20, hard 25) would cap a school at about a dozen boards.
+  [http_service.concurrency]
+    type = "connections"
+    soft_limit = 800
+    hard_limit = 1000
+
+  [[http_service.checks]]
+    method = "GET"
+    path = "/__edge/health"
+    interval = "30s"
+    timeout = "5s"
+    grace_period = "10s"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "256mb"
