@@ -301,7 +301,7 @@ impl Lab {
                 fit(id, lines.iter().map(|l| json!(l)).collect())
             }
             "journal" => journal(id, lines_arg(&cmd.args)).await,
-            "root" => root(id, &cmd.args).await,
+            "root" => root(id, &cmd.args, std::path::Path::new(ROOT_SOCKET)).await,
             "selftest" => match self.w.selftest.try_send(()) {
                 // Full: a run is already queued and covers this one.
                 Ok(()) | Err(mpsc::error::TrySendError::Full(())) => {
@@ -614,11 +614,13 @@ async fn journal(id: &str, lines: usize) -> Answer {
 
 /// The helper's longest run (`tahtapilot-root` `MAX_SECONDS`).
 const ROOT_MAX_SECONDS: u64 = 300;
+/// Where `tahtapilot-root.socket` listens (packaging/debian).
+const ROOT_SOCKET: &str = "/run/tahtapilot-root.sock";
 
 /// One command as root through `tahtapilot-root` (owner decision
 /// 2026-12-17: the lab runs any command on the owner's board). The helper
 /// checks, runs and logs it; its JSON answer is passed on as it is.
-async fn root(id: &str, args: &Value) -> Answer {
+async fn root(id: &str, args: &Value, socket: &std::path::Path) -> Answer {
     let Some(cmd) = args.get("cmd").and_then(Value::as_str) else {
         return Answer::fail(id, "bad_args");
     };
@@ -629,7 +631,7 @@ async fn root(id: &str, args: &Value) -> Answer {
         .clamp(1, ROOT_MAX_SECONDS);
     let request = json!({ "cmd": cmd, "timeoutS": seconds }).to_string();
     let limit = Duration::from_secs(seconds + 15);
-    match tokio::time::timeout(limit, root_call(request)).await {
+    match tokio::time::timeout(limit, root_call(socket, request)).await {
         Err(_) => Answer::fail(id, "root_timeout"),
         Ok(Err(e))
             if matches!(
@@ -660,11 +662,9 @@ async fn root(id: &str, args: &Value) -> Answer {
 }
 
 #[cfg(unix)]
-async fn root_call(request: String) -> std::io::Result<Vec<u8>> {
+async fn root_call(socket: &std::path::Path, request: String) -> std::io::Result<Vec<u8>> {
     use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
-    /// Where `tahtapilot-root.socket` listens (packaging/debian).
-    const ROOT_SOCKET: &str = "/run/tahtapilot-root.sock";
-    let mut stream = tokio::net::UnixStream::connect(ROOT_SOCKET).await?;
+    let mut stream = tokio::net::UnixStream::connect(socket).await?;
     stream.write_all(request.as_bytes()).await?;
     stream.shutdown().await?;
     let mut out = Vec::new();
@@ -674,7 +674,7 @@ async fn root_call(request: String) -> std::io::Result<Vec<u8>> {
 
 #[cfg(not(unix))]
 #[expect(clippy::unused_async, reason = "the Unix version awaits the socket")]
-async fn root_call(_: String) -> std::io::Result<Vec<u8>> {
+async fn root_call(_: &std::path::Path, _: String) -> std::io::Result<Vec<u8>> {
     Err(std::io::ErrorKind::NotFound.into())
 }
 

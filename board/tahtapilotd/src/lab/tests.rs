@@ -454,3 +454,66 @@ fn long_lines_are_cut_from_the_oldest() {
             <= LINES_MAX
     );
 }
+
+#[tokio::test]
+async fn root_without_the_helper_or_a_command() {
+    let dir = tempfile::tempdir().expect("dir");
+    let missing = dir.path().join("none.sock");
+    let a = root("r1", &json!({ "cmd": "id", "timeoutS": 5 }), &missing).await;
+    assert_eq!(a.error, "unsupported");
+    let a = root("r2", &json!({ "timeoutS": 5 }), &missing).await;
+    assert_eq!(a.error, "bad_args");
+}
+
+/// A fake helper that reads the request and answers `reply` (unix only).
+#[cfg(unix)]
+async fn fake_helper(
+    reply: &'static [u8],
+) -> (
+    tempfile::TempDir,
+    std::path::PathBuf,
+    tokio::task::JoinHandle<Vec<u8>>,
+) {
+    use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
+    let dir = tempfile::tempdir().expect("dir");
+    let path = dir.path().join("root.sock");
+    let listener = tokio::net::UnixListener::bind(&path).expect("bind");
+    let task = tokio::spawn(async move {
+        let (mut s, _) = listener.accept().await.expect("accept");
+        let mut request = Vec::new();
+        s.read_to_end(&mut request).await.expect("read");
+        s.write_all(reply).await.expect("write");
+        request
+    });
+    (dir, path, task)
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn root_passes_the_helpers_answer_on() {
+    let (_dir, path, task) = fake_helper(br#"{"exit":0,"stdout":"0\n"}"#).await;
+    let a = root("r3", &json!({ "cmd": "id -u", "timeoutS": 999 }), &path).await;
+    assert!(a.ok, "{}", a.error);
+    assert_eq!(a.data.as_ref().expect("data")["stdout"], "0\n");
+    let request: Value = serde_json::from_slice(&task.await.expect("task")).expect("json");
+    assert_eq!(request, json!({ "cmd": "id -u", "timeoutS": 300 }));
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn root_names_an_empty_or_broken_answer() {
+    let (_dir, path, _task) = fake_helper(b"").await;
+    assert_eq!(
+        root("r4", &json!({ "cmd": "id", "timeoutS": 5 }), &path)
+            .await
+            .error,
+        "root_busy"
+    );
+    let (_dir, path, _task) = fake_helper(b"[1]").await;
+    assert_eq!(
+        root("r5", &json!({ "cmd": "id", "timeoutS": 5 }), &path)
+            .await
+            .error,
+        "root_failed"
+    );
+}

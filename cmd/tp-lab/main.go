@@ -503,7 +503,8 @@ func rootCommand(ctx context.Context, client *labClient, board string, rest []st
 	}
 	result, raw, err := client.awaitCommandWithin(ctx, id, time.Duration(seconds+60)*time.Second)
 	if err != nil {
-		return 1, err
+		// Never resent: an unanswered command may still have run (or restarted the service).
+		return 1, fmt.Errorf("%w; the command may have run, see journal", err)
 	}
 	if asJSON {
 		printJSON(out, raw)
@@ -520,12 +521,13 @@ func rootCommand(ctx context.Context, client *labClient, board string, rest []st
 	if answer.Stderr != "" {
 		fmt.Fprint(out, answer.Stderr)
 	}
-	switch {
-	case answer.TimedOut:
+	if answer.TimedOut {
 		printLine(out, "[süre doldu, komut durduruldu]")
-	case answer.Truncated:
+	}
+	if answer.Truncated {
 		printLine(out, "[çıktı kısaltıldı]")
-	case answer.PipeOpen:
+	}
+	if answer.PipeOpen && !answer.TimedOut {
 		printLine(out, "[arka planda süren bir süreç çıktıyı açık tuttu; gelen kadarı yazıldı]")
 	}
 	if answer.Exit == nil {
