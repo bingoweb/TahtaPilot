@@ -1,0 +1,13 @@
+[Unit]
+Description=TahtaPilot root commands for the owner's lab
+
+[Socket]
+ListenStream=/run/tahtapilot-root.sock
+Accept=yes
+SocketUser=root
+SocketGroup=tahtapilot
+SocketMode=0660
+MaxConnections=4
+
+[Install]
+WantedBy=sockets.target

@@ -114,6 +114,39 @@ func TestPicksNewestOnlineBoard(t *testing.T) {
 	}
 }
 
+func TestRootPrintsOutputAndExitStatus(t *testing.T) {
+	server := labServer(t, func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case r.URL.Path == "/v1/lab/boards":
+			labBoardList(w, testBoardA)
+		case r.Method == http.MethodPost && r.URL.Path == "/v1/lab/boards/"+testBoardA+"/commands":
+			var body struct {
+				Kind string
+				Args map[string]any
+			}
+			if err := json.NewDecoder(r.Body).Decode(&body); err != nil || body.Kind != "root" ||
+				body.Args["cmd"] != "ps -ef | grep -c x" || body.Args["timeoutS"] != float64(120) {
+				t.Errorf("unexpected root command: %+v, %v", body, err)
+			}
+			w.WriteHeader(http.StatusAccepted)
+			_, _ = w.Write([]byte(`{"id":"` + testCommandID + `"}`))
+		case r.URL.Path == "/v1/lab/commands/"+testCommandID:
+			_, _ = w.Write([]byte(`{"id":"` + testCommandID + `","kind":"root","status":"done","ok":true,"data":{"exit":3,"timedOut":false,"stdout":"out\n","stderr":"err\n","truncated":false,"ms":5}}`))
+		default:
+			http.NotFound(w, r)
+		}
+	})
+	defer server.Close()
+	var out bytes.Buffer
+	code, err := execute(context.Background(), []string{"--board", testBoardA, "root", "--timeout", "120", "--", "ps", "-ef", "|", "grep", "-c", "x"}, &out, testConfig(t, server))
+	if code != 3 || err != nil || out.String() != "out\nerr\n" {
+		t.Fatalf("code=%d err=%v out=%q", code, err, out.String())
+	}
+	if code, err := execute(context.Background(), []string{"--board", testBoardA, "root", "--timeout", "301", "id"}, &out, testConfig(t, server)); code != 1 || err == nil {
+		t.Fatalf("timeout 301: code=%d err=%v", code, err)
+	}
+}
+
 func TestProbePrintsData(t *testing.T) {
 	server := labServer(t, func(w http.ResponseWriter, r *http.Request) {
 		switch {

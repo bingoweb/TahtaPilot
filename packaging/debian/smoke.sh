@@ -99,7 +99,8 @@ test "$(/usr/bin/tahtapilot-masaustu --version)" = "tahtapilot-masaustu $TP_VERS
 
 for tp_unit in tahtapilotd.service tahtapilot-update.service \
   tahtapilot-update.timer tahtapilot-update.path \
-  tahtapilot-system-update.service tahtapilot-system-update.timer; do
+  tahtapilot-system-update.service tahtapilot-system-update.timer \
+  tahtapilot-root.socket tahtapilot-root@.service; do
   test -f "/lib/systemd/system/$tp_unit"
   test "$(stat -c %a "/lib/systemd/system/$tp_unit")" = 644
 done
@@ -143,7 +144,29 @@ systemd-analyze verify \
   /lib/systemd/system/tahtapilot-update.timer \
   /lib/systemd/system/tahtapilot-update.path \
   /lib/systemd/system/tahtapilot-system-update.service \
-  /lib/systemd/system/tahtapilot-system-update.timer
+  /lib/systemd/system/tahtapilot-system-update.timer \
+  /lib/systemd/system/tahtapilot-root.socket
+grep -qx 'SocketGroup=tahtapilot' /lib/systemd/system/tahtapilot-root.socket
+grep -qx 'SocketMode=0660' /lib/systemd/system/tahtapilot-root.socket
+
+# The root helper answers one command over its socket, as tahtapilotd asks it.
+python3 - <<'PY'
+import json
+import socket
+import subprocess
+
+mine, theirs = socket.socketpair()
+helper = subprocess.Popen(['/opt/tahtapilot/bin/tahtapilot-root'], stdin=theirs, stdout=theirs)
+theirs.close()
+mine.sendall(json.dumps({'cmd': 'id -u; echo err >&2; exit 4', 'timeoutS': 10}).encode())
+mine.shutdown(socket.SHUT_WR)
+raw = b''
+while chunk := mine.recv(65536):
+    raw += chunk
+assert helper.wait(timeout=20) == 0
+answer = json.loads(raw)
+assert answer['exit'] == 4 and answer['stdout'] == '0\n' and answer['stderr'] == 'err\n', answer
+PY
 
 while IFS= read -r tp_path; do
   if [[ "$tp_path" == /etc/* && -f "$tp_path" && "$tp_path" != /etc/xdg/autostart/tahtapilot-sahne.desktop ]]; then

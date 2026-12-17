@@ -24,7 +24,11 @@ go run ./cmd/tp-lab --board 12345678 send tools/etap-spike/fixtures/content/orne
 go run ./cmd/tp-lab --board 12345678 shot -o shots/tahta.jpg
 go run ./cmd/tp-lab --board 12345678 live --seconds 60 -o shots/canli
 go run ./cmd/tp-lab --board 12345678 run tools/lab/scenarios/smoke.json
+go run ./cmd/tp-lab --board 12345678 root -- systemctl status tahtapilotd
+go run ./cmd/tp-lab --board 12345678 root --timeout 300 -- apt-get -y install paket
 ```
+
+`root`, komutu tahtada yönetici (root) olarak `bash -c` ile çalıştırır. Önce çıktıyı, sonra hata çıktısını yazar ve komutun kendi çıkış koduyla biter. Seçenekler komuttan önce gelir; `--` sonrası olduğu gibi komuttur. Süre varsayılan olarak 60 saniyedir, en fazla 300 saniye olabilir. Süre dolarsa komutun bütün süreç grubu durdurulur. Daha uzun bir iş için komut `systemd-run` ile arka plana verilir. Her komut tahtanın sistem günlüğüne yazılır (`journal`).
 
 `journal`, tahta servisinin ve güncelleyicilerin bu açılıştaki sistem günlüğünü getirir; servis yeniden başlasa da önceki çalışmanın satırları buradadır.
 

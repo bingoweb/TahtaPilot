@@ -291,6 +291,7 @@ impl Lab {
                 fit(id, lines.iter().map(|l| json!(l)).collect())
             }
             "journal" => journal(id, lines_arg(&cmd.args)).await,
+            "root" => root(id, &cmd.args).await,
             "selftest" => match self.w.selftest.try_send(()) {
                 // Full: a run is already queued and covers this one.
                 Ok(()) | Err(mpsc::error::TrySendError::Full(())) => {
@@ -579,6 +580,7 @@ async fn journal(id: &str, lines: usize) -> Answer {
         "--unit=tahtapilotd.service",
         "--unit=tahtapilot-update.service",
         "--unit=tahtapilot-system-update.service",
+        "--unit=tahtapilot-root@*.service",
         "--boot",
         "--no-pager",
         "--output=short-iso",
@@ -598,6 +600,60 @@ async fn journal(id: &str, lines: usize) -> Answer {
     }
     let text = String::from_utf8_lossy(&out.stdout);
     fit(id, text.lines().map(Value::from).collect())
+}
+
+/// The helper's longest run (`tahtapilot-root` `MAX_SECONDS`).
+const ROOT_MAX_SECONDS: u64 = 300;
+
+/// One command as root through `tahtapilot-root` (owner decision
+/// 2026-12-17: the lab runs any command on the owner's board). The helper
+/// checks, runs and logs it; its JSON answer is passed on as it is.
+async fn root(id: &str, args: &Value) -> Answer {
+    let Some(cmd) = args.get("cmd").and_then(Value::as_str) else {
+        return Answer::fail(id, "bad_args");
+    };
+    let seconds = args
+        .get("timeoutS")
+        .and_then(Value::as_u64)
+        .unwrap_or(60)
+        .clamp(1, ROOT_MAX_SECONDS);
+    let request = json!({ "cmd": cmd, "timeoutS": seconds }).to_string();
+    let limit = Duration::from_secs(seconds + 15);
+    match tokio::time::timeout(limit, root_call(request)).await {
+        Err(_) => Answer::fail(id, "root_timeout"),
+        Ok(Err(e))
+            if matches!(
+                e.kind(),
+                std::io::ErrorKind::NotFound | std::io::ErrorKind::ConnectionRefused
+            ) =>
+        {
+            Answer::fail(id, "unsupported")
+        }
+        Ok(Err(_)) => Answer::fail(id, "root_failed"),
+        Ok(Ok(raw)) => match serde_json::from_slice::<Value>(&raw) {
+            Ok(data) if data.is_object() => Answer::ok(id, data),
+            _ => Answer::fail(id, "root_failed"),
+        },
+    }
+}
+
+#[cfg(unix)]
+async fn root_call(request: String) -> std::io::Result<Vec<u8>> {
+    use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
+    /// Where `tahtapilot-root.socket` listens (packaging/debian).
+    const ROOT_SOCKET: &str = "/run/tahtapilot-root.sock";
+    let mut stream = tokio::net::UnixStream::connect(ROOT_SOCKET).await?;
+    stream.write_all(request.as_bytes()).await?;
+    stream.shutdown().await?;
+    let mut out = Vec::new();
+    stream.take(RESULT_MAX as u64).read_to_end(&mut out).await?;
+    Ok(out)
+}
+
+#[cfg(not(unix))]
+#[expect(clippy::unused_async, reason = "the Unix version awaits the socket")]
+async fn root_call(_: String) -> std::io::Result<Vec<u8>> {
+    Err(std::io::ErrorKind::NotFound.into())
 }
 
 /// `{lines}` cut from the oldest line until the answer fits [`LINES_MAX`];

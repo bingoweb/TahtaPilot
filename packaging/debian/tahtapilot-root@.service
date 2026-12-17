@@ -1,0 +1,14 @@
+[Unit]
+Description=TahtaPilot root command from the lab
+CollectMode=inactive-or-failed
+
+[Service]
+Type=oneshot
+User=root
+ExecStart=/opt/tahtapilot/bin/tahtapilot-root
+StandardInput=socket
+StandardOutput=socket
+StandardError=journal
+# The helper ends the command at its own deadline (at most 300 s).
+TimeoutStartSec=330
+KillMode=control-group

@@ -2,7 +2,7 @@
 # Step 5.9a removed the Go board service and the Tauri shell; 5.9b removes the Go updater.
 [workspace]
 resolver = "3"
-members = ["crates/tp-protocol", "crates/tp-signing", "tahtapilotd", "tahtapilot-masaustu", "tahtapilot-update"]
+members = ["crates/tp-protocol", "crates/tp-signing", "tahtapilotd", "tahtapilot-masaustu", "tahtapilot-update", "tahtapilot-root"]
 
 [workspace.package]
 version = "0.0.0"

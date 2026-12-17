@@ -1450,6 +1450,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "tahtapilot-root"
+version = "0.0.0"
+dependencies = [
+ "rustix",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "tahtapilot-update"
 version = "0.0.0"
 dependencies = [

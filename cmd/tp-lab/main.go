@@ -270,7 +270,12 @@ func (c *labClient) beginCommand(ctx context.Context, board, kind string, args a
 }
 
 func (c *labClient) awaitCommand(ctx context.Context, id string) (commandResult, []byte, error) {
-	ctx, cancel := context.WithTimeout(ctx, 90*time.Second)
+	return c.awaitCommandWithin(ctx, id, 90*time.Second)
+}
+
+// awaitCommandWithin waits up to limit for the board's answer.
+func (c *labClient) awaitCommandWithin(ctx context.Context, id string, limit time.Duration) (commandResult, []byte, error) {
+	ctx, cancel := context.WithTimeout(ctx, limit)
 	defer cancel()
 	for {
 		var result commandResult
@@ -278,7 +283,7 @@ func (c *labClient) awaitCommand(ctx context.Context, id string) (commandResult,
 			"/v1/lab/commands/"+id+"?wait=30", nil, &result)
 		if err != nil {
 			if errors.Is(ctx.Err(), context.DeadlineExceeded) {
-				return result, nil, errors.New("board did not answer within 90 s")
+				return result, nil, fmt.Errorf("board did not answer within %d s", int(limit.Seconds()))
 			}
 			return result, nil, err
 		}
@@ -452,6 +457,78 @@ func parseOptions(args []string, defaults map[string]string) ([]string, map[stri
 		}
 	}
 	return positional, options, nil
+}
+
+// rootAnswer is tahtapilot-root's answer (board/tahtapilot-root).
+type rootAnswer struct {
+	Exit      *int   `json:"exit"`
+	Signal    *int   `json:"signal"`
+	TimedOut  bool   `json:"timedOut"`
+	Stdout    string `json:"stdout"`
+	Stderr    string `json:"stderr"`
+	Truncated bool   `json:"truncated"`
+	Error     string `json:"error"`
+}
+
+// rootCommand runs one command as root on the board (owner decision
+// 2026-12-17) and exits with the command's own exit status.
+func rootCommand(ctx context.Context, client *labClient, board string, rest []string, out io.Writer, asJSON bool) (int, error) {
+	// Options only before the command, which may have its own dashes; "--" ends them.
+	timeout := "60"
+	for len(rest) > 0 {
+		if rest[0] == "--" {
+			rest = rest[1:]
+			break
+		}
+		if rest[0] != "--timeout" {
+			break
+		}
+		if len(rest) < 2 {
+			return 1, errors.New("missing option value")
+		}
+		timeout, rest = rest[1], rest[2:]
+	}
+	seconds, err := strconv.Atoi(timeout)
+	if err != nil || seconds < 1 || seconds > 300 {
+		return 1, errors.New("invalid timeout")
+	}
+	cmd := strings.Join(rest, " ")
+	if strings.TrimSpace(cmd) == "" {
+		return 1, errors.New("root requires a command")
+	}
+	id, err := client.beginCommand(ctx, board, "root", map[string]any{"cmd": cmd, "timeoutS": seconds})
+	if err != nil {
+		return 1, err
+	}
+	result, raw, err := client.awaitCommandWithin(ctx, id, time.Duration(seconds+60)*time.Second)
+	if err != nil {
+		return 1, err
+	}
+	if asJSON {
+		printJSON(out, raw)
+		return 0, nil
+	}
+	var answer rootAnswer
+	if json.Unmarshal(result.Data, &answer) != nil {
+		return 1, errors.New("invalid root answer")
+	}
+	if answer.Error != "" {
+		return 1, errors.New(answer.Error)
+	}
+	fmt.Fprint(out, answer.Stdout)
+	if answer.Stderr != "" {
+		fmt.Fprint(out, answer.Stderr)
+	}
+	switch {
+	case answer.TimedOut:
+		printLine(out, "[süre doldu, komut durduruldu]")
+	case answer.Truncated:
+		printLine(out, "[çıktı kısaltıldı]")
+	}
+	if answer.Exit == nil {
+		return 1, nil
+	}
+	return *answer.Exit, nil
 }
 
 func printLine(out io.Writer, text string) { fmt.Fprintln(out, text) }
@@ -650,6 +727,8 @@ func execute(ctx context.Context, args []string, out io.Writer, cfg runtimeConfi
 		}
 		printCommand(out, result, raw, asJSON)
 		return 0, nil
+	case "root":
+		return rootCommand(ctx, client, board.Board, rest, out, asJSON)
 	case "send":
 		if len(rest) != 1 {
 			return 1, errors.New("send requires a file")

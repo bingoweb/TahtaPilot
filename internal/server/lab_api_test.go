@@ -109,6 +109,13 @@ func TestLabCommandValidation(t *testing.T) {
 		`{"kind":"intent","args":{"type":"lease.end","args":{}}}`,
 		`{"kind":"intent","args":{"type":"system.incoming","args":{}}}`,
 		`{"kind":"shot","args":{},"extra":1}`,
+		`{"kind":"root","args":{"cmd":"","timeoutS":5}}`,
+		`{"kind":"root","args":{"cmd":"  ","timeoutS":5}}`,
+		`{"kind":"root","args":{"cmd":"id","timeoutS":0}}`,
+		`{"kind":"root","args":{"cmd":"id","timeoutS":301}}`,
+		`{"kind":"root","args":{"cmd":"id"}}`,
+		`{"kind":"root","args":{"cmd":"a\u0000b","timeoutS":5}}`,
+		`{"kind":"root","args":{"cmd":"` + strings.Repeat("a", 4097) + `","timeoutS":5}}`,
 	}
 	for _, body := range bad {
 		if w := labCall(t, s, "POST", "/v1/lab/boards/"+board+"/commands", testLabToken, []byte(body)); w.Code != http.StatusBadRequest {
@@ -117,7 +124,8 @@ func TestLabCommandValidation(t *testing.T) {
 	}
 	for _, body := range []string{`{"kind":"shot","args":{}}`, `{"kind":"live","args":{"seconds":600}}`,
 		`{"kind":"probe","args":{}}`,
-		`{"kind":"logs","args":{"lines":500}}`, `{"kind":"journal","args":{"lines":500}}`, `{"kind":"press","args":{"target":"qr.close"}}`} {
+		`{"kind":"logs","args":{"lines":500}}`, `{"kind":"journal","args":{"lines":500}}`, `{"kind":"press","args":{"target":"qr.close"}}`,
+		`{"kind":"root","args":{"cmd":"systemctl restart tahtapilotd; ps -ef","timeoutS":300}}`} {
 		labCommandID(t, s, board, body)
 	}
 	if w := labCall(t, s, "POST", "/v1/lab/boards/"+strings.Repeat("0", 64)+"/commands", testLabToken, []byte(`{"kind":"shot","args":{}}`)); w.Code != http.StatusNotFound {

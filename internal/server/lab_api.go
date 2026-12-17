@@ -26,6 +26,9 @@ import (
 
 const (
 	labCommandBodyMax = 8 << 10
+	// labRootCmdMax and labRootMaxSeconds match the board's tahtapilot-root.
+	labRootCmdMax     = 4096
+	labRootMaxSeconds = 300
 	labFailLimit      = 10
 	labFailClients    = 4096
 	labWaitMax        = 30
@@ -233,6 +236,16 @@ func validLabArgs(kind string, args json.RawMessage) bool {
 		return intArg("seconds", 0, 600)
 	case "logs", "journal":
 		return intArg("lines", 1, 500)
+	case "root":
+		// Any command as root on the owner's board (decision 2026-12-17).
+		var cmd string
+		var seconds json.Number
+		if len(obj) != 2 || json.Unmarshal(obj["cmd"], &cmd) != nil || json.Unmarshal(obj["timeoutS"], &seconds) != nil {
+			return false
+		}
+		n, err := strconv.Atoi(seconds.String())
+		return strings.TrimSpace(cmd) != "" && len(cmd) <= labRootCmdMax && !strings.ContainsRune(cmd, 0) &&
+			err == nil && n >= 1 && n <= labRootMaxSeconds
 	case "press":
 		var target string
 		return len(obj) == 1 && json.Unmarshal(obj["target"], &target) == nil && labTargets[target]
