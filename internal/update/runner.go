@@ -20,7 +20,7 @@ type Runner interface {
 }
 
 // ExecRunner invokes only systemctl, never a shell: the server updater only
-// restarts its own service.
+// restarts the Go and Rust server services.
 type ExecRunner struct{}
 
 func (ExecRunner) Run(ctx context.Context, name string, args ...string) (string, error) {

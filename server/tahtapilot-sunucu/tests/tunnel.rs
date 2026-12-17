@@ -316,7 +316,11 @@ async fn everything_else_goes_to_go() {
         "{body}"
     );
     let (status, body) = get(&f, HEALTH_PATH, None).await;
-    assert_eq!((status, body.ends_with("ok")), (200, true));
+    assert_eq!(status, 200);
+    let json = &body[body.find("\r\n\r\n").unwrap() + 4..];
+    let v: serde_json::Value = serde_json::from_str(json).unwrap();
+    assert_eq!(v["product"], "tahtapilot-sunucu");
+    assert_eq!(v["version"], tahtapilot_sunucu::VERSION);
 }
 
 #[tokio::test]

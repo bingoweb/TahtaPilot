@@ -128,6 +128,7 @@ func TestSignIncludesServerAndWeb(t *testing.T) {
 	deb := filepath.Join(dir, "tahtapilot_0.023_amd64.deb")
 	server := filepath.Join(dir, "tahtapilot-server_0.023_linux_amd64")
 	web := filepath.Join(dir, "tahtapilot-web_0.023.tar.gz")
+	rust := filepath.Join(dir, "tahtapilot-sunucu_0.023_linux_amd64")
 	contents := []struct {
 		file string
 		raw  []byte
@@ -135,6 +136,7 @@ func TestSignIncludesServerAndWeb(t *testing.T) {
 		{deb, []byte("board binary package")},
 		{server, []byte("server executable")},
 		{web, []byte("web archive")},
+		{rust, []byte("rust server executable")},
 	}
 	for _, item := range contents {
 		if err := os.WriteFile(item.file, item.raw, 0600); err != nil {
@@ -144,7 +146,7 @@ func TestSignIncludesServerAndWeb(t *testing.T) {
 	out := filepath.Join(dir, "output")
 	seed := base64.RawURLEncoding.EncodeToString(priv.Seed())
 	if err := runCommand([]string{"sign", "-key-env", "TP_RELEASE_SIGNING_KEY",
-		"-deb", deb, "-server", server, "-web", web, "-version", "0.023",
+		"-deb", deb, "-server", server, "-web", web, "-rust-server", rust, "-version", "0.023",
 		"-commit", strings.Repeat("a", 40), "-rollout", "100", "-out", out},
 		func(key string) string {
 			if key == "TP_RELEASE_SIGNING_KEY" {
@@ -173,6 +175,7 @@ func TestSignIncludesServerAndWeb(t *testing.T) {
 	}{
 		{manifest.Server, filepath.Base(server), contents[1].raw},
 		{manifest.Web, filepath.Base(web), contents[2].raw},
+		{manifest.RustServer, filepath.Base(rust), contents[3].raw},
 	} {
 		var asset update.ReleaseAsset
 		if err := json.Unmarshal(tc.raw, &asset); err != nil {
@@ -187,5 +190,52 @@ func TestSignIncludesServerAndWeb(t *testing.T) {
 	tampered := bytes.Replace(raw, []byte(filepath.Base(web)), []byte("tahtapilot-web_0.024.tar.gz"), 1)
 	if _, err := update.VerifyManifest(tampered, sig, pub); err == nil {
 		t.Fatal("modified web asset name accepted with an old signature")
+	}
+}
+
+func TestSignAssetCombinations(t *testing.T) {
+	_, priv, err := ed25519.GenerateKey(rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	seed := base64.RawURLEncoding.EncodeToString(priv.Seed())
+	getenv := func(name string) string {
+		if name == "TP_RELEASE_SIGNING_KEY" {
+			return seed
+		}
+		return ""
+	}
+	dir := t.TempDir()
+	files := map[string]string{}
+	for _, name := range []string{"tahtapilot_0.023_amd64.deb", "tahtapilot-server_0.023_linux_amd64",
+		"tahtapilot-web_0.023.tar.gz", "tahtapilot-sunucu_0.023_linux_amd64"} {
+		files[name] = filepath.Join(dir, name)
+		if err := os.WriteFile(files[name], []byte(name), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	sign := func(out string, extra ...string) error {
+		args := append([]string{"sign", "-key-env", "TP_RELEASE_SIGNING_KEY",
+			"-deb", files["tahtapilot_0.023_amd64.deb"], "-version", "0.023",
+			"-commit", strings.Repeat("a", 40), "-rollout", "100", "-out", out}, extra...)
+		return runCommand(args, getenv, &bytes.Buffer{}, time.Now)
+	}
+	// Server and web without the Rust server: the manifest has no rustServer.
+	out := filepath.Join(dir, "two")
+	if err := sign(out, "-server", files["tahtapilot-server_0.023_linux_amd64"],
+		"-web", files["tahtapilot-web_0.023.tar.gz"]); err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile(filepath.Join(out, "manifest.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var m update.Manifest
+	if err := json.Unmarshal(raw, &m); err != nil || len(m.Server) == 0 || len(m.Web) == 0 || len(m.RustServer) != 0 {
+		t.Fatalf("server and web only: %s, %v", raw, err)
+	}
+	// The Rust server alone, without the Go server and web bundle, is refused.
+	if err := sign(filepath.Join(dir, "rust"), "-rust-server", files["tahtapilot-sunucu_0.023_linux_amd64"]); err == nil {
+		t.Fatal("Rust server accepted without the Go server")
 	}
 }

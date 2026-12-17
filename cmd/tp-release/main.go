@@ -15,6 +15,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -91,6 +92,7 @@ func runCommand(args []string, getenv func(string) string, stdout io.Writer, now
 		deb := flags.String("deb", "", "Debian package")
 		server := flags.String("server", "", "Linux server binary")
 		web := flags.String("web", "", "phone web bundle")
+		rustServer := flags.String("rust-server", "", "Linux Rust server binary (with -server and -web)")
 		release := flags.String("version", "", "release version")
 		commit := flags.String("commit", "", "source revision")
 		rollout := flags.Int("rollout", -1, "rollout percentage")
@@ -100,13 +102,11 @@ func runCommand(args []string, getenv func(string) string, stdout io.Writer, now
 		}
 		if flags.NArg() != 0 || *keyEnv != "TP_RELEASE_SIGNING_KEY" || *deb == "" || *out == "" ||
 			!releaseVersionPattern.MatchString(*release) || !releaseCommitPattern.MatchString(*commit) ||
-			*rollout < 0 || *rollout > 100 || (*server == "") != (*web == "") {
+			*rollout < 0 || *rollout > 100 || (*server == "") != (*web == "") || (*rustServer != "" && *server == "") {
 			return errors.New("sign requires a valid key environment, package, version, commit, rollout and output")
 		}
-		if *server != "" {
-			return signRelease(getenv(*keyEnv), *deb, *release, *commit, *rollout, *out, now(), *server, *web)
-		}
-		return signRelease(getenv(*keyEnv), *deb, *release, *commit, *rollout, *out, now())
+		assets := slices.DeleteFunc([]string{*server, *web, *rustServer}, func(s string) bool { return s == "" })
+		return signRelease(getenv(*keyEnv), *deb, *release, *commit, *rollout, *out, now(), assets...)
 	default:
 		return errors.New("unknown tp-release command")
 	}
@@ -209,7 +209,7 @@ func signRelease(encodedSeed, deb, release, commit string, rollout int, out stri
 		PublishedAt: now.UTC().Format(time.RFC3339),
 	}
 	if len(assets) != 0 {
-		if len(assets) != 2 {
+		if len(assets) != 2 && len(assets) != 3 {
 			return errors.New("expected both server and web release files")
 		}
 		server, err := signReleaseAsset(assets[0], "tahtapilot-server_"+release+"_linux_amd64")
@@ -227,6 +227,16 @@ func signRelease(encodedSeed, deb, release, commit string, rollout int, out stri
 		m.Web, err = json.Marshal(web)
 		if err != nil {
 			return err
+		}
+		if len(assets) == 3 {
+			rust, err := signReleaseAsset(assets[2], "tahtapilot-sunucu_"+release+"_linux_amd64")
+			if err != nil {
+				return err
+			}
+			m.RustServer, err = json.Marshal(rust)
+			if err != nil {
+				return err
+			}
 		}
 	}
 	raw, err := json.Marshal(m)

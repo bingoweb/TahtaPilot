@@ -36,6 +36,7 @@ func main() {
 		Client: &http.Client{}, Runner: update.ExecRunner{},
 		RootDir: update.ServerRootDir, KeyPath: update.ServerReleaseKeyPath,
 		Source: sources[0], HealthURL: update.ServerHealthURL,
+		RustPath: update.RustServerPath, RustHealthURL: update.RustServerHealthURL,
 	}
 	if err := u.Round(context.Background()); err != nil {
 		log.Error("server update round failed", "err", err)

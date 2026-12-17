@@ -11,6 +11,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"net/http"
 	"os"
 	"path"
@@ -27,6 +28,14 @@ const (
 	ServerReleaseKeyPath = "/etc/tahtapilot-server/release-key.pub"
 	ServerHealthURL      = "http://127.0.0.1:8080/healthz"
 	ServerHealthTimeout  = 30 * time.Second
+	// The Rust server in front of Go (ADR 0023). It lives outside the
+	// release links: the previous binary waits next to it as .prev until
+	// the new one is healthy.
+	RustServerPath      = "/opt/tahtapilot-sunucu/tahtapilot-sunucu"
+	RustServerHealthURL = "http://127.0.0.1:8090/v2/front/health"
+	rustServerUnit      = "tahtapilot-sunucu"
+	goServerProduct     = "tahtapilot"
+	rustServerProduct   = "tahtapilot-sunucu"
 )
 
 // ReleaseAsset names one content-addressed file inside a signed release.
@@ -44,7 +53,8 @@ func (a ReleaseAsset) validate(want string) error {
 	return nil
 }
 
-// ServerUpdater installs the server and web assets from the same signed release.
+// ServerUpdater installs the server and web assets from the same signed release,
+// and the Rust server when the release carries one.
 // Current and Switch are test seams; production uses an atomic symlink rename.
 type ServerUpdater struct {
 	Client        *http.Client
@@ -55,6 +65,10 @@ type ServerUpdater struct {
 	Source        Source
 	HealthURL     string
 	HealthTimeout time.Duration
+	// RustPath and RustHealthURL are where the Rust server runs and answers;
+	// a release with a Rust server is refused while RustPath is empty.
+	RustPath      string
+	RustHealthURL string
 	Sleep         func(context.Context, time.Duration) error
 	Current       func() (string, error)
 	Switch        func(string) error
@@ -201,6 +215,19 @@ func (u *ServerUpdater) Round(parent context.Context) error {
 	if err := webAsset.validate("tahtapilot-web_" + m.Version + ".tar.gz"); err != nil {
 		return err
 	}
+	var rustAsset *ReleaseAsset
+	if len(m.RustServer) != 0 {
+		rustAsset = &ReleaseAsset{}
+		if err := json.Unmarshal(m.RustServer, rustAsset); err != nil {
+			return errors.New("signed Rust server asset invalid")
+		}
+		if err := rustAsset.validate("tahtapilot-sunucu_" + m.Version + "_linux_amd64"); err != nil {
+			return err
+		}
+		if u.RustPath == "" || u.RustHealthURL == "" {
+			return errors.New("Rust server path missing")
+		}
+	}
 	failedVersion, err := u.failedVersion()
 	if err != nil {
 		return err
@@ -212,7 +239,30 @@ func (u *ServerUpdater) Round(parent context.Context) error {
 	if err != nil {
 		return err
 	}
-	if CompareVersion(m.Version, previous) <= 0 {
+	if CompareVersion(m.Version, previous) < 0 {
+		return nil
+	}
+	if m.Version == previous {
+		// An interrupted round can leave this release's Go server in place
+		// without its Rust server, or a Rust binary that was never checked.
+		// A confirmed binary that merely does not answer is left alone: the
+		// cause is elsewhere (its unit, its settings, a deliberate stop).
+		if rustAsset == nil || u.rustConfirmed(rustAsset.SHA256) {
+			return nil
+		}
+		if u.waitHealthy(ctx, u.RustHealthURL, rustServerProduct, m.Version) == nil {
+			if err := os.Remove(u.RustPath + ".unchecked"); err != nil && !errors.Is(err, fs.ErrNotExist) {
+				return err
+			}
+			return nil
+		}
+		rustBinary, err := u.downloadAsset(ctx, m, *rustAsset)
+		if err != nil {
+			return err
+		}
+		if err := u.installRust(ctx, rustBinary, rustAsset.SHA256, m.Version); err != nil {
+			return errors.Join(err, u.saveFailedVersion(m.Version))
+		}
 		return nil
 	}
 	binary, err := u.downloadAsset(ctx, m, binaryAsset)
@@ -222,6 +272,12 @@ func (u *ServerUpdater) Round(parent context.Context) error {
 	bundle, err := u.downloadAsset(ctx, m, webAsset)
 	if err != nil {
 		return err
+	}
+	var rustBinary []byte
+	if rustAsset != nil {
+		if rustBinary, err = u.downloadAsset(ctx, m, *rustAsset); err != nil {
+			return err
+		}
 	}
 	if err := os.MkdirAll(u.releaseRoot(), 0755); err != nil {
 		return err
@@ -251,7 +307,10 @@ func (u *ServerUpdater) Round(parent context.Context) error {
 	_, restartErr := u.Runner.Run(ctx, "systemctl", "restart", "tahtapilot-server")
 	healthErr := restartErr
 	if healthErr == nil {
-		healthErr = u.waitHealthy(ctx, m.Version)
+		healthErr = u.waitHealthy(ctx, u.HealthURL, goServerProduct, m.Version)
+	}
+	if healthErr == nil && rustBinary != nil {
+		healthErr = u.installRust(ctx, rustBinary, rustAsset.SHA256, m.Version)
 	}
 	if healthErr != nil {
 		stateErr := u.saveFailedVersion(m.Version)
@@ -261,7 +320,7 @@ func (u *ServerUpdater) Round(parent context.Context) error {
 			}
 			_, rollbackErr := u.Runner.Run(ctx, "systemctl", "restart", "tahtapilot-server")
 			if rollbackErr == nil {
-				rollbackErr = u.waitHealthy(ctx, previous)
+				rollbackErr = u.waitHealthy(ctx, u.HealthURL, goServerProduct, previous)
 			}
 			if rollbackErr != nil {
 				if err := u.switchVersion(m.Version); err != nil {
@@ -276,13 +335,95 @@ func (u *ServerUpdater) Round(parent context.Context) error {
 	return u.pruneThree()
 }
 
-func (u *ServerUpdater) waitHealthy(ctx context.Context, version string) error {
+// installRust puts the Rust server binary in place and restarts it. The
+// previous binary is kept as .prev and comes back when the new one does not
+// report this release. When this release's binary is already in place (an
+// interrupted round), .prev still holds the older one and is left as it is.
+func (u *ServerUpdater) installRust(ctx context.Context, binary []byte, sha, version string) error {
+	if err := os.MkdirAll(filepath.Dir(u.RustPath), 0o755); err != nil {
+		return err
+	}
+	prev, unchecked := u.RustPath+".prev", u.RustPath+".unchecked"
+	// A copy left by an atomic write the updater did not live to finish,
+	// of the binary or of the marker.
+	for _, pattern := range []string{"-*", ".unchecked-*"} {
+		leftovers, _ := filepath.Glob(filepath.Join(filepath.Dir(u.RustPath), ".tmp-"+filepath.Base(u.RustPath)+pattern))
+		for _, name := range leftovers {
+			_ = os.Remove(name)
+		}
+	}
+	// Until the new binary reports this release, it may still be rolled back.
+	if err := identity.WriteFileAtomic(unchecked, []byte(version+"\n"), 0o644); err != nil {
+		return err
+	}
+	var hadPrevious bool
+	if inPlace, err := fileSHA256(u.RustPath); err == nil && inPlace == sha {
+		_, statErr := os.Stat(prev)
+		hadPrevious = statErr == nil
+	} else {
+		if err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return err
+		}
+		if err := os.Remove(prev); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return err
+		}
+		switch err := os.Link(u.RustPath, prev); {
+		case err == nil:
+			hadPrevious = true
+		case !errors.Is(err, fs.ErrNotExist):
+			return err
+		}
+		if err := identity.WriteFileAtomic(u.RustPath, binary, 0o755); err != nil {
+			return err
+		}
+	}
+	_, err := u.Runner.Run(ctx, "systemctl", "restart", rustServerUnit)
+	if err == nil {
+		err = u.waitHealthy(ctx, u.RustHealthURL, rustServerProduct, version)
+	}
+	if err == nil {
+		return os.Remove(unchecked)
+	}
+	if !hadPrevious {
+		return fmt.Errorf("Rust server health check failed: %w", err)
+	}
+	if restoreErr := os.Rename(prev, u.RustPath); restoreErr != nil {
+		return errors.Join(err, restoreErr)
+	}
+	_ = os.Remove(unchecked)
+	_, restartErr := u.Runner.Run(ctx, "systemctl", "restart", rustServerUnit)
+	return errors.Join(fmt.Errorf("Rust server health check failed; previous binary restored: %w", err), restartErr)
+}
+
+// rustConfirmed reports whether the binary in place is this release's and
+// once answered with it (no .unchecked marker).
+func (u *ServerUpdater) rustConfirmed(sha string) bool {
+	if _, err := os.Stat(u.RustPath + ".unchecked"); !errors.Is(err, fs.ErrNotExist) {
+		return false
+	}
+	inPlace, err := fileSHA256(u.RustPath)
+	return err == nil && inPlace == sha
+}
+
+func fileSHA256(name string) (string, error) {
+	f, err := os.Open(name)
+	if err != nil {
+		return "", err
+	}
+	defer f.Close()
+	hash := sha256.New()
+	if _, err := io.Copy(hash, f); err != nil {
+		return "", err
+	}
+	return hex.EncodeToString(hash.Sum(nil)), nil
+}
+
+func (u *ServerUpdater) waitHealthy(ctx context.Context, url, product, version string) error {
 	timeout := u.HealthTimeout
 	if timeout <= 0 {
 		timeout = ServerHealthTimeout
 	}
 	deadline := time.Now().Add(timeout)
-	url := u.HealthURL
 	if url == "" {
 		url = ServerHealthURL
 	}
@@ -311,7 +452,7 @@ func (u *ServerUpdater) waitHealthy(ctx context.Context, version string) error {
 			_ = resp.Body.Close()
 			stop()
 			if resp.StatusCode == http.StatusOK && readErr == nil &&
-				health.Product == "tahtapilot" && health.Version == version {
+				health.Product == product && health.Version == version {
 				return nil
 			}
 		} else {

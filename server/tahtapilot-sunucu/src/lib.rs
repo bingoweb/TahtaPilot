@@ -17,11 +17,18 @@ use hyper::{
     Request, Response, StatusCode, Uri, body::Incoming, server::conn::http1, service::service_fn,
 };
 use hyper_util::rt::TokioIo;
-use tahtapilot_fly_edge::{Body, Forwarder, text};
+use tahtapilot_fly_edge::{Body, Forwarder};
 use tokio::net::TcpListener;
 
-/// Answered by this server itself, for the release health check.
+/// Answered by this server itself, for the release health check:
+/// `{"ok":true,"product":"tahtapilot-sunucu","version":…}`.
 pub const HEALTH_PATH: &str = "/v2/front/health";
+/// The release this binary was built for (`TP_VERSION` at build time); the
+/// VPS updater waits for it after a restart.
+pub const VERSION: &str = match option_env!("TP_VERSION") {
+    Some(v) => v,
+    None => "dev",
+};
 
 /// What the server needs from its environment.
 pub struct Config {
@@ -88,7 +95,9 @@ pub async fn serve(listener: TcpListener, config: Config) -> std::io::Result<()>
 async fn route(app: Arc<App>, req: Request<Incoming>) -> Result<Response<Body>, Infallible> {
     let path = req.uri().path();
     if path == HEALTH_PATH {
-        return Ok(text(StatusCode::OK, "ok"));
+        let body =
+            serde_json::json!({ "ok": true, "product": "tahtapilot-sunucu", "version": VERSION });
+        return Ok(tunnel::json(StatusCode::OK, body.to_string()));
     }
     if path.starts_with(tunnel::PREFIX) {
         return Ok(tunnel::handle(&app, req).await);

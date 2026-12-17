@@ -210,7 +210,7 @@ jobs:
             [[ -z "$path" ]] && continue
             case "$path" in
               *_test.go|*.test.ts|*.test.tsx|*.md|docs/*|*/testdata/*|contracts/fixtures/*) ;;
-              apps/*|packages/*|internal/*|contracts/*|packaging/*|board/*|cmd/tahtapilot-server/*|cmd/tahtapilot-server-update/*|go.mod|go.sum|package.json|pnpm-lock.yaml|pnpm-workspace.yaml|tsconfig.base.json)
+              apps/*|packages/*|internal/*|contracts/*|packaging/*|board/*|server/*|infra/fly-edge/*|cmd/tahtapilot-server/*|cmd/tahtapilot-server-update/*|go.mod|go.sum|package.json|pnpm-lock.yaml|pnpm-workspace.yaml|tsconfig.base.json)
                 publish=true; break ;;
             esac
           done <<< "$paths"
@@ -271,11 +271,12 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/tp-build-cache
-          key: deb-build-${{ runner.os }}-${{ hashFiles('board/Cargo.lock', 'packaging/debian/build.sh') }}
+          key: deb-build-${{ runner.os }}-${{ hashFiles('board/Cargo.lock', 'server/Cargo.lock', 'packaging/debian/build.sh') }}
           restore-keys: |
             deb-build-${{ runner.os }}-
 
       - name: Build the single Debian package
+        id: deb-build
         if: steps.credentials.outputs.enabled == 'true'
         shell: bash
         env:
@@ -292,10 +293,35 @@ jobs:
             node:26.15.0-bookworm-slim@sha256:4a5807762790d6e489c993634938788d597859e636be4c5219f4f3690119ba2f bash /src/packaging/debian/build.sh
           sudo chown -R "$(id -u):$(id -g)" "$RUNNER_TEMP/tp-build-cache"
 
+      # The Rust server in front of Go (ADR 0023), built on the VPS's Debian
+      # release so its glibc matches; registry and target share the package
+      # build cache.
+      - name: Build the Rust server
+        if: steps.credentials.outputs.enabled == 'true'
+        shell: bash
+        env:
+          TP_VERSION: ${{ steps.version.outputs.value }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/tp-build-cache/server/registry"
+          docker run --rm \
+            -e TP_VERSION="$TP_VERSION" \
+            -e CARGO_TARGET_DIR=/cache/target \
+            -v "$GITHUB_WORKSPACE:/src:ro" \
+            -v "$GITHUB_WORKSPACE/dist/packages:/out" \
+            -v "$RUNNER_TEMP/tp-build-cache/server:/cache" \
+            -v "$RUNNER_TEMP/tp-build-cache/server/registry:/usr/local/cargo/registry" \
+            rust:1.100-slim-trixie@sha256:391b75c3f92c9be38199a8c5b93a4e05394f1b33e288aac99f327706f918a578 \
+            sh -euc 'cargo build --release --locked --manifest-path /src/server/Cargo.toml -p tahtapilot-sunucu
+              install -m 0755 /cache/target/release/tahtapilot-sunucu "/out/tahtapilot-sunucu_${TP_VERSION}_linux_amd64"'
+          sudo chown -R "$(id -u):$(id -g)" "$RUNNER_TEMP/tp-build-cache" dist/packages
+
       # Saved as soon as the package is built, so a later publishing failure
       # does not throw away the toolchains and the compiled shell.
+      # Runs even when the Rust server build above failed: the package itself
+      # was built.
       - name: Save the package build cache
-        if: steps.credentials.outputs.enabled == 'true' && steps.deb-cache.outputs.cache-hit != 'true'
+        if: ${{ !cancelled() && steps.deb-build.outcome == 'success' && steps.deb-cache.outputs.cache-hit != 'true' }}
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/tp-build-cache
@@ -353,6 +379,7 @@ jobs:
             -deb "dist/packages/tahtapilot_${TP_VERSION}_amd64.deb" \
             -server "dist/packages/tahtapilot-server_${TP_VERSION}_linux_amd64" \
             -web "dist/packages/tahtapilot-web_${TP_VERSION}.tar.gz" \
+            -rust-server "dist/packages/tahtapilot-sunucu_${TP_VERSION}_linux_amd64" \
             -version "$TP_VERSION" -commit "$GITHUB_SHA" \
             -rollout 100 -out dist/packages
 
@@ -409,6 +436,7 @@ jobs:
               --title "Sunucu $TP_VERSION" \
               --notes "TahtaPilot $TP_VERSION sunucu dosyaları." \
               "dist/packages/tahtapilot-server_${TP_VERSION}_linux_amd64" \
+              "dist/packages/tahtapilot-sunucu_${TP_VERSION}_linux_amd64" \
               "dist/packages/tahtapilot-web_${TP_VERSION}.tar.gz"; then
               break
             fi
@@ -416,6 +444,7 @@ jobs:
             if gh release view "v$TP_VERSION" --repo bingoweb/tahtapilot-sunucu; then
               gh release upload "v$TP_VERSION" \
                 "dist/packages/tahtapilot-server_${TP_VERSION}_linux_amd64" \
+                "dist/packages/tahtapilot-sunucu_${TP_VERSION}_linux_amd64" \
                 "dist/packages/tahtapilot-web_${TP_VERSION}.tar.gz" \
                 --repo bingoweb/tahtapilot-sunucu --clobber
               break
