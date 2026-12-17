@@ -93,7 +93,7 @@ impl FakeHttp {
 }
 
 impl Http for FakeHttp {
-    fn open(&self, url: &str, offset: u64) -> Result<Body, String> {
+    fn open(&self, url: &str, offset: u64, _want: u64) -> Result<Body, String> {
         self.opened.borrow_mut().push(format!("{url}@{offset}"));
         let Some(body) = self.files.borrow().get(url).cloned() else {
             return Ok(Body {
@@ -388,6 +388,31 @@ fn rolls_back_when_the_service_is_not_active() {
         .reply("systemctl is-active tahtapilotd", Err("failed"));
     assert!(f.updater().round().is_err());
     assert_eq!(f.state().last_result, "rollback");
+}
+
+#[test]
+fn a_package_manager_left_open_is_named() {
+    // 2026-12-17: Synaptic held the dpkg lock and every round said install-failed.
+    let f = Fixture::new();
+    f.publish("0.250", b"old", false);
+    f.publish("0.251", b"new", true);
+    f.runner.reply(
+        "-y install",
+        Err("apt-get: exit status: 100 (E: Unable to acquire the dpkg frontend lock (/var/lib/dpkg/lock-frontend), is another process using it?\nWaiting for cache lock: Could not get lock /var/lib/dpkg/lock-frontend. It is held by process 242085 (synaptic)...)"),
+    );
+    f.runner.reply("${db:Status-Abbrev}", Ok("ii |0.250"));
+    assert!(f.updater().round().is_err());
+    let state = f.state();
+    assert_eq!(
+        (state.last_result.as_str(), state.failed_version.as_str()),
+        ("dpkg-busy:synaptic", "")
+    );
+    assert_eq!(
+        super::lock_holder("held by process 7 (apt-get)..."),
+        Some("apt-get")
+    );
+    assert_eq!(super::lock_holder("held by process 7 (a b)"), None);
+    assert_eq!(super::lock_holder("locked"), None);
 }
 
 #[test]

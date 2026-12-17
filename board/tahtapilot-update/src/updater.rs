@@ -42,11 +42,12 @@ pub struct Body {
     pub reader: Box<dyn Read>,
 }
 
-/// GET requests; `offset > 0` asks for the rest of a file (`Range`).
+/// GET requests; `offset > 0` asks for the rest of a file (`Range`) and
+/// `want` is the most bytes the answer should carry (its time budget).
 pub trait Http {
     /// # Errors
     /// The request failed before a response.
-    fn open(&self, url: &str, offset: u64) -> Result<Body, String>;
+    fn open(&self, url: &str, offset: u64, want: u64) -> Result<Body, String>;
 }
 
 /// Time, replaceable in tests.
@@ -257,7 +258,7 @@ impl Updater<'_> {
     }
 
     fn fetch(&self, url: &str, max: u64) -> Result<Vec<u8>, String> {
-        let body = self.http.open(url, 0)?;
+        let body = self.http.open(url, 0, max)?;
         if body.status != 200 {
             return Err(format!("HTTP {}", body.status));
         }
@@ -375,7 +376,12 @@ impl Updater<'_> {
             );
             if status.as_deref() == Ok(&format!("ii |{installed}")) {
                 // apt stopped before it touched the old package: try again later.
-                "install-failed".clone_into(&mut state.last_result);
+                state.last_result = match lock_holder(&e) {
+                    // A package manager left open on the board (Synaptic):
+                    // named, so the lab journal says who to close.
+                    Some(holder) => format!("dpkg-busy:{holder}"),
+                    None => "install-failed".to_owned(),
+                };
                 return Err(e);
             }
             state.failed_version.clone_from(&m.version);
@@ -542,7 +548,7 @@ impl Updater<'_> {
             let _ = fs::remove_file(&partial);
             offset = 0;
         }
-        let body = self.http.open(url, offset)?;
+        let body = self.http.open(url, offset, m.size() - offset)?;
         match body.status {
             206 => {
                 let want = format!("bytes {offset}-");
@@ -570,6 +576,20 @@ impl Updater<'_> {
         fs::rename(&partial, &done).map_err(|e| e.to_string())?;
         Ok(done)
     }
+}
+
+/// The program apt waited for, from "held by process N (name)"; a plain
+/// name only, since it ends up in the state file.
+fn lock_holder(apt_error: &str) -> Option<&str> {
+    let (_, rest) = apt_error.split_once("held by process ")?;
+    let (_, rest) = rest.split_once(" (")?;
+    let (name, _) = rest.split_once(')')?;
+    let plain = !name.is_empty()
+        && name.len() <= 32
+        && name
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.'));
+    plain.then_some(name)
 }
 
 fn valid_package(path: &Path, m: &Manifest) -> Result<(), String> {

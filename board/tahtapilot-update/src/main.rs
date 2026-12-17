@@ -142,7 +142,8 @@ impl Clock for RealClock {
     }
 }
 
-/// Every request ends by the round's deadline (a stalled download too).
+/// A stalled request gives up within its own budget, so the next source
+/// still has time; every request also ends by the round's deadline.
 struct RealHttp {
     client: reqwest::blocking::Client,
     deadline: Instant,
@@ -169,13 +170,24 @@ impl RealHttp {
     }
 }
 
+/// The slowest transfer still worth waiting for (a school network at its
+/// worst); anything slower moves on to the next source, resuming there.
+const FLOOR_BYTES_PER_SEC: u64 = 16 * 1024;
+const ATTEMPT_BASE: Duration = Duration::from_mins(1);
+
+/// How long one request may take for `want` bytes, within `left`.
+fn attempt_budget(want: u64, left: Duration) -> Duration {
+    let transfer = Duration::from_secs(want / FLOOR_BYTES_PER_SEC);
+    ATTEMPT_BASE.saturating_add(transfer).min(left)
+}
+
 impl Http for RealHttp {
-    fn open(&self, url: &str, offset: u64) -> Result<Body, String> {
+    fn open(&self, url: &str, offset: u64, want: u64) -> Result<Body, String> {
         let left = self.deadline.saturating_duration_since(Instant::now());
         if left.is_zero() {
             return Err("round time is up".to_owned());
         }
-        let mut request = self.client.get(url).timeout(left);
+        let mut request = self.client.get(url).timeout(attempt_budget(want, left));
         if offset > 0 {
             request = request.header(reqwest::header::RANGE, format!("bytes={offset}-"));
         }
@@ -207,7 +219,7 @@ impl Http for RealHttp {
 struct NoHttp;
 
 impl Http for NoHttp {
-    fn open(&self, _: &str, _: u64) -> Result<Body, String> {
+    fn open(&self, _: &str, _: u64, _: u64) -> Result<Body, String> {
         Err("no downloads in a system round".to_owned())
     }
 }
@@ -372,6 +384,24 @@ mod tests {
             &["--allow-downgrades", "install", "x.deb"]
         ));
         assert!(!rescue("apt-get", &["update"]));
+    }
+
+    #[test]
+    fn a_stalled_request_does_not_take_the_round() {
+        let round = Duration::from_mins(30);
+        // A manifest: one minute, never the whole round.
+        assert_eq!(attempt_budget(4096, round), Duration::from_secs(60));
+        // A 2.2 MB package: a minute plus 16 KiB/s.
+        assert_eq!(
+            attempt_budget(2_253_244, round),
+            Duration::from_secs(60 + 137)
+        );
+        // Never past the round's end.
+        assert_eq!(
+            attempt_budget(2_253_244, Duration::from_secs(40)),
+            Duration::from_secs(40)
+        );
+        assert_eq!(attempt_budget(u64::MAX, round), round);
     }
 
     #[test]
