@@ -101,6 +101,31 @@ func TestLabResendAndExpire(t *testing.T) {
 	}
 }
 
+// A root command runs at most once: one that restarts the board service
+// answers nothing, and a resend would run it again (hakem, 2026-12-17).
+func TestLabRootIsDeliveredOnce(t *testing.T) {
+	s, _, board, clock := labFixture(t)
+	ctx := context.Background()
+	cmd := labCommandID(t, s, board, `{"kind":"root","args":{"cmd":"systemctl restart tahtapilotd","timeoutS":100}}`)
+	if got, err := s.labDue(ctx, board); err != nil || len(got) != 1 {
+		t.Fatalf("first delivery = %d %v", len(got), err)
+	}
+	*clock = clock.Add(159 * time.Second)
+	if got, _ := s.labDue(ctx, board); len(got) != 0 {
+		t.Fatal("root command resent")
+	}
+	if c, _ := s.labGet(ctx, cmd); c.status() != "delivered" {
+		t.Fatalf("within timeoutS + 60 s = %s", c.status())
+	}
+	*clock = clock.Add(time.Second)
+	if got, _ := s.labDue(ctx, board); len(got) != 0 {
+		t.Fatal("root command resent")
+	}
+	if c, _ := s.labGet(ctx, cmd); c.status() != "expired" {
+		t.Fatalf("after timeoutS + 60 s = %s", c.status())
+	}
+}
+
 func TestLabResultFromOtherBoardIs404(t *testing.T) {
 	s, id, board, clock := labFixture(t)
 	other := strings.Repeat("a", 64)

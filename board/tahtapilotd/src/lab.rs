@@ -235,9 +235,19 @@ impl Lab {
         });
         shared.handled.insert(cmd.id.clone(), handled.clone());
         shared.order.push_back(cmd.id.clone());
-        while shared.order.len() > KEEP_HANDLED {
-            if let Some(old) = shared.order.pop_front() {
-                shared.handled.remove(&old);
+        // The oldest answered ones go first; a command still running stays,
+        // so its resend never starts it a second time.
+        let s = &mut *shared;
+        while s.order.len() > KEEP_HANDLED {
+            let Some(pos) = s.order.iter().position(|old| {
+                s.handled
+                    .get(old)
+                    .is_none_or(|h| h.answer.borrow().is_some())
+            }) else {
+                break;
+            };
+            if let Some(old) = s.order.remove(pos) {
+                s.handled.remove(&old);
             }
         }
         drop(shared);
@@ -627,12 +637,24 @@ async fn root(id: &str, args: &Value) -> Answer {
                 std::io::ErrorKind::NotFound | std::io::ErrorKind::ConnectionRefused
             ) =>
         {
+            tracing::warn!(err = %e, "root helper not installed");
             Answer::fail(id, "unsupported")
         }
-        Ok(Err(_)) => Answer::fail(id, "root_failed"),
+        Ok(Err(e)) => {
+            tracing::warn!(err = %e, "root helper failed");
+            Answer::fail(id, "root_failed")
+        }
+        // Closed without a word: over the socket's MaxConnections, or refused.
+        Ok(Ok(raw)) if raw.is_empty() => {
+            tracing::warn!("root helper closed without an answer");
+            Answer::fail(id, "root_busy")
+        }
         Ok(Ok(raw)) => match serde_json::from_slice::<Value>(&raw) {
             Ok(data) if data.is_object() => Answer::ok(id, data),
-            _ => Answer::fail(id, "root_failed"),
+            _ => {
+                tracing::warn!(bytes = raw.len(), "root helper answer unreadable");
+                Answer::fail(id, "root_failed")
+            }
         },
     }
 }

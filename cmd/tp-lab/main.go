@@ -467,6 +467,7 @@ type rootAnswer struct {
 	Stdout    string `json:"stdout"`
 	Stderr    string `json:"stderr"`
 	Truncated bool   `json:"truncated"`
+	PipeOpen  bool   `json:"pipeOpen"`
 	Error     string `json:"error"`
 }
 
@@ -524,8 +525,13 @@ func rootCommand(ctx context.Context, client *labClient, board string, rest []st
 		printLine(out, "[süre doldu, komut durduruldu]")
 	case answer.Truncated:
 		printLine(out, "[çıktı kısaltıldı]")
+	case answer.PipeOpen:
+		printLine(out, "[arka planda süren bir süreç çıktıyı açık tuttu; gelen kadarı yazıldı]")
 	}
 	if answer.Exit == nil {
+		if answer.Signal != nil {
+			printLine(out, fmt.Sprintf("[komut %d sinyaliyle bitti]", *answer.Signal))
+		}
 		return 1, nil
 	}
 	return *answer.Exit, nil

@@ -8,6 +8,7 @@ SocketUser=root
 SocketGroup=tahtapilot
 SocketMode=0660
 MaxConnections=4
+RemoveOnStop=yes
 
 [Install]
 WantedBy=sockets.target

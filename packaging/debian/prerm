@@ -9,4 +9,14 @@ case "$1" in
     pkill -x -f /usr/bin/tahtapilot-masaustu 2>/dev/null || true
     ;;
 esac
+
+# The lab's root socket (decision 2026-12-17): stopped for an upgrade, so the
+# new postinst starts it from the new unit; gone with the package. A command
+# already running keeps its own unit and finishes.
+if [ -d /run/systemd/system ]; then
+  case "$1" in
+    upgrade) systemctl stop tahtapilot-root.socket 2>/dev/null || true ;;
+    remove | deconfigure) systemctl disable --now tahtapilot-root.socket 2>/dev/null || true ;;
+  esac
+fi
 exit 0

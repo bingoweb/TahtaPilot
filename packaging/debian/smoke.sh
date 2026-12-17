@@ -166,6 +166,42 @@ while chunk := mine.recv(65536):
 assert helper.wait(timeout=20) == 0
 answer = json.loads(raw)
 assert answer['exit'] == 4 and answer['stdout'] == '0\n' and answer['stderr'] == 'err\n', answer
+
+# Through a listening socket, as systemd hands it over: the service user is
+# let in, any other user is refused before a command runs.
+import os
+import pwd
+
+path = '/tmp/tahtapilot-root-smoke.sock'
+server = socket.socket(socket.AF_UNIX)
+server.bind(path)
+os.chmod(path, 0o777)
+server.listen(1)
+client = '''
+import json, socket, sys
+s = socket.socket(socket.AF_UNIX)
+s.connect(sys.argv[1])
+s.sendall(json.dumps({"cmd": "id -u", "timeoutS": 5}).encode())
+s.shutdown(socket.SHUT_WR)
+raw = b""
+while chunk := s.recv(65536):
+    raw += chunk
+sys.stdout.write(raw.decode())
+'''
+for user, allowed in (('tahtapilot', True), ('nobody', False)):
+    uid = pwd.getpwnam(user).pw_uid
+    asker = subprocess.Popen(['setpriv', f'--reuid={uid}', f'--regid={pwd.getpwnam(user).pw_gid}',
+                              '--clear-groups', 'python3', '-c', client, path], stdout=subprocess.PIPE)
+    conn, _ = server.accept()
+    helper = subprocess.Popen(['/opt/tahtapilot/bin/tahtapilot-root'], stdin=conn, stdout=conn)
+    conn.close()
+    status = helper.wait(timeout=20)
+    out, _ = asker.communicate(timeout=20)
+    if allowed:
+        assert status == 0 and json.loads(out)['stdout'] == '0\n', (user, status, out)
+    else:
+        assert status == 1 and out == b'', (user, status, out)
+os.unlink(path)
 PY
 
 while IFS= read -r tp_path; do

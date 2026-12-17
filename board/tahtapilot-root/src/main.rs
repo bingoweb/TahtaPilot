@@ -15,10 +15,10 @@ use serde::{Deserialize, Serialize};
 /// Longest command text, and the request around it.
 const MAX_CMD: usize = 4096;
 const MAX_REQUEST: usize = 8 << 10;
-/// Longest run; the lab resends an unanswered command after 120 s and the
-/// board answers a resend from the same run.
+/// Longest run; the server never resends a root command and gives up on
+/// its answer `timeoutS` + 60 s after delivery.
 pub const MAX_SECONDS: u64 = 300;
-/// The answer must fit the lab's 48 KiB answer with room to spare.
+/// The answer must fit the lab's 64 KiB result with room to spare.
 const MAX_ANSWER: usize = 40 << 10;
 
 #[derive(Debug, Deserialize)]
@@ -36,6 +36,9 @@ struct Answer {
     #[serde(skip_serializing_if = "Option::is_none")]
     signal: Option<i32>,
     timed_out: bool,
+    /// A background child still held stdout or stderr when the answer left;
+    /// the output is what had arrived by then.
+    pipe_open: bool,
     stdout: String,
     stderr: String,
     truncated: bool,
@@ -58,17 +61,6 @@ fn parse(raw: &[u8]) -> Result<Request, &'static str> {
     Ok(req)
 }
 
-/// The longest prefix of `s` within `max` bytes, on a character boundary.
-fn cut(s: &mut String, max: usize) {
-    if s.len() > max {
-        let mut end = max;
-        while !s.is_char_boundary(end) {
-            end -= 1;
-        }
-        s.truncate(end);
-    }
-}
-
 /// Serialises the answer, halving the longer output until it fits.
 fn encode(mut a: Answer) -> Vec<u8> {
     loop {
@@ -82,8 +74,8 @@ fn encode(mut a: Answer) -> Vec<u8> {
         } else {
             &mut a.stderr
         };
-        let half = longer.len() / 2;
-        cut(longer, half);
+        let half = longer.floor_char_boundary(longer.len() / 2);
+        longer.truncate(half);
     }
 }
 
@@ -93,8 +85,16 @@ mod run {
     use std::io::Read;
     use std::os::unix::process::{CommandExt, ExitStatusExt};
     use std::process::{Command, Stdio};
-    use std::sync::mpsc;
+    use std::sync::{Arc, Mutex, PoisonError};
     use std::time::{Duration, Instant};
+
+    /// What one pipe has given so far.
+    #[derive(Default)]
+    struct Pipe {
+        kept: Vec<u8>,
+        more: bool,
+        closed: bool,
+    }
 
     /// After the shell ends, how long a background child may keep a pipe open.
     const DRAIN: Duration = Duration::from_secs(2);
@@ -127,32 +127,29 @@ mod run {
                 };
             }
         };
-        let (tx, rx) = mpsc::channel();
-        let pipes: [(bool, Option<Box<dyn Read + Send>>); 2] = [
-            (false, child.stdout.take().map(|p| Box::new(p) as _)),
-            (true, child.stderr.take().map(|p| Box::new(p) as _)),
+        let shared: [Arc<Mutex<Pipe>>; 2] = Default::default();
+        let pipes: [Option<Box<dyn Read + Send>>; 2] = [
+            child.stdout.take().map(|p| Box::new(p) as _),
+            child.stderr.take().map(|p| Box::new(p) as _),
         ];
-        for (is_err, pipe) in pipes {
-            let tx = tx.clone();
+        for (pipe, into) in pipes.into_iter().zip(shared.iter().cloned()) {
             std::thread::spawn(move || {
                 // Keeps reading past the cap so the command never blocks on a full pipe.
-                let mut kept = Vec::new();
-                let mut more = false;
+                let mut buf = [0u8; 8192];
                 if let Some(mut pipe) = pipe {
-                    let mut buf = [0u8; 8192];
                     while let Ok(n) = pipe.read(&mut buf) {
                         if n == 0 {
                             break;
                         }
-                        let room = MAX_ANSWER.saturating_sub(kept.len());
-                        kept.extend_from_slice(&buf[..n.min(room)]);
-                        more |= n > room;
+                        let mut p = into.lock().unwrap_or_else(PoisonError::into_inner);
+                        let room = MAX_ANSWER.saturating_sub(p.kept.len());
+                        p.kept.extend_from_slice(&buf[..n.min(room)]);
+                        p.more |= n > room;
                     }
                 }
-                let _ = tx.send((is_err, kept, more));
+                into.lock().unwrap_or_else(PoisonError::into_inner).closed = true;
             });
         }
-        drop(tx);
         let group = rustix::process::Pid::from_child(&child);
         let mut answer = Answer::default();
         let status = loop {
@@ -176,23 +173,24 @@ mod run {
             answer.signal = status.signal();
         }
         let drain_until = Instant::now() + DRAIN;
-        for _ in 0..2 {
-            let left = drain_until.saturating_duration_since(Instant::now());
-            match rx.recv_timeout(left) {
-                Ok((is_err, kept, more)) => {
-                    let text = String::from_utf8_lossy(&kept).into_owned();
-                    answer.truncated |= more;
-                    if is_err {
-                        answer.stderr = text;
-                    } else {
-                        answer.stdout = text;
-                    }
-                }
-                // A background child still holds the pipe: answer without it.
-                Err(_) => {
-                    answer.truncated = true;
-                    break;
-                }
+        let all_closed = || {
+            shared
+                .iter()
+                .all(|p| p.lock().unwrap_or_else(PoisonError::into_inner).closed)
+        };
+        while !all_closed() && Instant::now() < drain_until {
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        for (i, p) in shared.iter().enumerate() {
+            let p = p.lock().unwrap_or_else(PoisonError::into_inner);
+            // A background child still holding the pipe: what arrived so far.
+            answer.pipe_open |= !p.closed;
+            answer.truncated |= p.more;
+            let text = String::from_utf8_lossy(&p.kept).into_owned();
+            if i == 0 {
+                answer.stdout = text;
+            } else {
+                answer.stderr = text;
             }
         }
         answer.ms = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
@@ -239,7 +237,7 @@ fn main() {
     let answer = match parse(&raw) {
         Ok(req) => {
             eprintln!(
-                "root command uid={uid} timeout={}s: {}",
+                "root command uid={uid} timeout={}s: {:?}",
                 req.timeout_s, req.cmd
             );
             let a = run::command(&req);
@@ -327,7 +325,18 @@ mod tests {
             (a.exit, a.stdout.as_str(), a.stderr.as_str()),
             (Some(3), "out\n", "err\n")
         );
-        assert!(!a.timed_out);
+        assert!(!a.timed_out && !a.pipe_open);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn keeps_output_a_background_child_holds_open() {
+        let a = run::command(&Request {
+            cmd: "echo started; sleep 20 &".to_owned(),
+            timeout_s: 10,
+        });
+        assert_eq!((a.exit, a.stdout.as_str()), (Some(0), "started\n"));
+        assert!(a.pipe_open && !a.timed_out);
     }
 
     #[cfg(unix)]
@@ -339,6 +348,8 @@ mod tests {
             timeout_s: 1,
         });
         assert!(a.timed_out);
+        // The whole group died, so both pipes closed before the drain ended.
+        assert!(!a.pipe_open, "a background sleep outlived the deadline");
         assert!(started.elapsed() < std::time::Duration::from_secs(10));
     }
 }

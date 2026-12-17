@@ -79,6 +79,18 @@ func (s *Server) labGet(ctx context.Context, id string) (labCommand, error) {
 	return c, nil
 }
 
+// labRootAnswerWait is how long a delivered root command may stay
+// unanswered: its own time limit and a minute for the answer to arrive.
+func labRootAnswerWait(args json.RawMessage) time.Duration {
+	var a struct {
+		TimeoutS int `json:"timeoutS"`
+	}
+	if json.Unmarshal(args, &a) != nil || a.TimeoutS < 1 || a.TimeoutS > labRootMaxSeconds {
+		a.TimeoutS = labRootMaxSeconds
+	}
+	return time.Duration(a.TimeoutS)*time.Second + time.Minute
+}
+
 // labExpireIfDue marks a command expired when it can no longer be delivered.
 func (s *Server) labExpireIfDue(ctx context.Context, c *labCommand) bool {
 	if c.DoneAt.Valid {
@@ -88,6 +100,8 @@ func (s *Server) labExpireIfDue(ctx context.Context, c *labCommand) bool {
 	due := false
 	if !c.DeliveredAt.Valid {
 		due = now.Sub(time.Unix(c.CreatedAt, 0)) > labQueuedMaxAge
+	} else if c.Kind == "root" {
+		due = now.Sub(time.Unix(c.DeliveredAt.Int64, 0)) >= labRootAnswerWait(c.Args)
 	} else if c.Kind != "intent" {
 		due = c.Attempts >= labMaxDeliveries && now.Sub(time.Unix(c.DeliveredAt.Int64, 0)) >= labResendAfter
 	} else {
@@ -139,7 +153,9 @@ func (s *Server) labDue(ctx context.Context, board string) ([]json.RawMessage, e
 		if s.labExpireIfDue(ctx, &c) {
 			continue
 		}
-		if c.DeliveredAt.Valid && now.Sub(time.Unix(c.DeliveredAt.Int64, 0)) < labResendAfter {
+		// A root command is never resent: it may have restarted the service
+		// that would have answered, and a second run is a second effect.
+		if c.DeliveredAt.Valid && (c.Kind == "root" || now.Sub(time.Unix(c.DeliveredAt.Int64, 0)) < labResendAfter) {
 			continue
 		}
 		if _, err := s.db.ExecContext(ctx,
