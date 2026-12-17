@@ -19,6 +19,8 @@ tokio = { version = "1.54.2", features = ["rt", "macros", "time", "net", "fs", "
 tracing.workspace = true
 tracing-subscriber = { workspace = true, features = ["registry"] }
 url.workspace = true
+tokio-tungstenite = { version = "0.30.0", default-features = false, features = ["handshake"] }
+futures-util = { version = "0.3.34", default-features = false, features = ["sink"] }
 
 [target.'cfg(unix)'.dependencies]
 rustix.workspace = true

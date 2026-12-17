@@ -1,0 +1,25 @@
+# Server side of TahtaPilot in Rust (2026-12-17 decision: everything moves to
+# Rust). The Rust server stands in front of the Go server, answers what has
+# been ported and forwards the rest to it; tp-tunel is the computer's end of
+# the board tunnel (`ssh tahta`).
+[workspace]
+resolver = "3"
+members = ["tahtapilot-sunucu", "tp-tunel"]
+
+[workspace.package]
+version = "0.0.0"
+edition = "2024"
+rust-version = "1.100"
+publish = false
+license = "UNLICENSED"
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[workspace.lints.clippy]
+pedantic = { level = "warn", priority = -1 }
+
+[profile.release]
+codegen-units = 1
+lto = true
+strip = true

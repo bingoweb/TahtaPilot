@@ -1,22 +1,27 @@
+# Shared with the server workspace (server/, ADR 0023): no workspace
+# inheritance, so the crate builds the same from either side.
 [package]
 name = "tp-signing"
 description = "Board request signatures, server response checks and the board identity file (mirror of internal/reqsign and internal/identity)"
-version.workspace = true
-edition.workspace = true
-rust-version.workspace = true
-publish.workspace = true
-license.workspace = true
+version = "0.0.0"
+edition = "2024"
+rust-version = "1.100"
+publish = false
+license = "UNLICENSED"
 
 [dependencies]
-tp-protocol.workspace = true
-base64.workspace = true
-ed25519-dalek.workspace = true
-getrandom.workspace = true
-jiff.workspace = true
-serde.workspace = true
-serde_json.workspace = true
-sha2.workspace = true
-zeroize.workspace = true
+tp-protocol = { path = "../tp-protocol" }
+base64 = "0.23.1"
+ed25519-dalek = { version = "3.0.0", default-features = false, features = ["fast", "signature", "zeroize"] }
+getrandom = "0.4.4"
+jiff = { version = "1.1.1", default-features = false, features = ["serde", "std"] }
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = { version = "1.0.157", features = ["float_roundtrip", "raw_value"] }
+sha2 = "0.11.3"
+zeroize = { version = "1.9.2", features = ["serde"] }
 
-[lints]
-workspace = true
+[lints.rust]
+unsafe_code = "forbid"
+
+[lints.clippy]
+pedantic = { level = "warn", priority = -1 }

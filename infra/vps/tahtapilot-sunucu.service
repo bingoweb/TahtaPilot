@@ -1,0 +1,31 @@
+[Unit]
+Description=TahtaPilot Rust server (loopback only, in front of the Go server, ADR 0023)
+After=network-online.target tahtapilot-server.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=tahtapilot
+Group=tahtapilot
+EnvironmentFile=/etc/tahtapilot/server.env
+Environment=TP_FRONT_LISTEN=127.0.0.1:8090
+Environment=TP_ORIGIN=http://127.0.0.1:8080
+# Its own folder: the Go updater swaps /opt/tahtapilot-server/current.
+ExecStart=/opt/tahtapilot-sunucu/tahtapilot-sunucu
+Restart=on-failure
+RestartSec=2
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ReadWritePaths=/var/lib/tahtapilot-server
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+LockPersonality=true
+RestrictSUIDSGID=true
+UMask=0027
+
+[Install]
+WantedBy=multi-user.target

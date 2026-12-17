@@ -27,7 +27,6 @@ tempfile = "3.27.0"
 tracing = "0.1.45"
 tracing-subscriber = { version = "0.3.24", default-features = false, features = ["fmt", "std"] }
 url = "2.5.9"
-zeroize = { version = "1.9.2", features = ["serde"] }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

@@ -81,6 +81,7 @@ async fn serve(cfg: &Config, endpoints: Arc<Endpoints>, ring: Arc<Ring>) -> Resu
     let (inputs, inputs_rx) = mpsc::channel(64);
     let (agent, agent_rx) = mpsc::channel(64);
     tokio::spawn(send_events(carrier.clone(), events_rx));
+    tokio::spawn(crate::tunnel::run(carrier.clone(), crate::tunnel::SSH));
     #[cfg(unix)]
     tokio::spawn(crate::agent::accept(listener, cfg.dev, agent));
     #[cfg(not(unix))]

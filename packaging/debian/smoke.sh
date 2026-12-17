@@ -205,11 +205,18 @@ os.unlink(path)
 PY
 
 while IFS= read -r tp_path; do
-  if [[ "$tp_path" == /etc/* && -f "$tp_path" && "$tp_path" != /etc/xdg/autostart/tahtapilot-sahne.desktop ]]; then
+  if [[ "$tp_path" == /etc/* && -f "$tp_path" && "$tp_path" != /etc/xdg/autostart/tahtapilot-sahne.desktop && "$tp_path" != /etc/ssh/sshd_config.d/tahtapilot.conf ]]; then
     printf 'Unexpected packaged /etc file: %s\n' "$tp_path" >&2
     exit 1
   fi
 done < <(dpkg-query -L tahtapilot)
+
+# The SSH drop-in (ADR 0023): loopback only, keys only.
+tp_sshd=/etc/ssh/sshd_config.d/tahtapilot.conf
+test "$(stat -c %a "$tp_sshd")" = 644
+grep -qx 'ListenAddress 127.0.0.1' "$tp_sshd"
+grep -qx 'PasswordAuthentication no' "$tp_sshd"
+test "$(grep -c '^ListenAddress' "$tp_sshd")" = 2
 
 # No conffiles: the Tauri package had none, so dpkg could not replace the
 # autostart entry in place under the updater's --force-confold.

@@ -148,6 +148,45 @@ pub fn verify_response(
         .map_err(|_| SignatureError::Invalid)
 }
 
+/// The bytes the server signs in a tunnel `open` (ADR 0023): the board, the
+/// stream id and the Unix second, under their own label so that such a
+/// signature never stands for a response.
+#[must_use]
+pub fn tunnel_open_canonical(board: &str, id: &str, unix: i64) -> Vec<u8> {
+    format!("tahtapilot-tunnel-open-v1\n{board}\n{id}\n{unix}").into_bytes()
+}
+
+/// The server signs a tunnel `open`; returns its Unix second and signature.
+#[must_use]
+pub fn sign_tunnel_open(key: &SigningKey, board: &str, id: &str, at: SystemTime) -> (i64, String) {
+    let unix = unix_seconds(at);
+    let sig = key.sign(&tunnel_open_canonical(board, id, unix));
+    (unix, URL_SAFE_NO_PAD.encode(sig.to_bytes()))
+}
+
+/// The board checks a tunnel `open`: the server's signature and the clock.
+///
+/// # Errors
+/// [`SignatureError::Invalid`] before [`SignatureError::Skew`], as [`verify`].
+pub fn verify_tunnel_open(
+    server: &VerifyingKey,
+    board: &str,
+    id: &str,
+    unix: i64,
+    sig: &str,
+    now: SystemTime,
+) -> Result<(), SignatureError> {
+    let sig = decode_signature(sig)?;
+    server
+        .verify_strict(&tunnel_open_canonical(board, id, unix), &sig)
+        .map_err(|_| SignatureError::Invalid)?;
+    let skew = unix_nanos(now) - i128::from(unix) * 1_000_000_000;
+    if skew.unsigned_abs() > MAX_SKEW.as_nanos() {
+        return Err(SignatureError::Skew);
+    }
+    Ok(())
+}
+
 /// Decodes a 32-byte public key in canonical unpadded base64url.
 ///
 /// # Errors
@@ -457,5 +496,37 @@ mod tests {
     fn unix_seconds_floor_like_go() {
         assert_eq!(unix_seconds(UNIX_EPOCH + Duration::from_millis(1_500)), 1);
         assert_eq!(unix_seconds(UNIX_EPOCH - Duration::from_millis(500)), -1);
+    }
+
+    #[test]
+    fn tunnel_open_is_bound_to_board_id_and_time() {
+        let server = SigningKey::from_bytes(&[9; 32]);
+        let public = server.verifying_key();
+        let now = UNIX_EPOCH + Duration::from_hours(500_000);
+        let (unix, sig) = sign_tunnel_open(&server, "ab", "01", now);
+        assert_eq!(
+            verify_tunnel_open(&public, "ab", "01", unix, &sig, now),
+            Ok(())
+        );
+        for (board, id, at) in [
+            ("ac", "01", unix),
+            ("ab", "02", unix),
+            ("ab", "01", unix + 1),
+        ] {
+            assert_eq!(
+                verify_tunnel_open(&public, board, id, at, &sig, now),
+                Err(SignatureError::Invalid)
+            );
+        }
+        let late = now + MAX_SKEW + Duration::from_secs(1);
+        assert_eq!(
+            verify_tunnel_open(&public, "ab", "01", unix, &sig, late),
+            Err(SignatureError::Skew)
+        );
+        let other = SigningKey::from_bytes(&[8; 32]).verifying_key();
+        assert_eq!(
+            verify_tunnel_open(&other, "ab", "01", unix, &sig, now),
+            Err(SignatureError::Invalid)
+        );
     }
 }

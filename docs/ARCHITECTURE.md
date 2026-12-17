@@ -30,6 +30,7 @@ Telefon (yalnız mobil veri) ────────────▶ aynı iki a
 - VPS'in IP'si hiçbir istemcide yok. Sunucu dış dünyaya yalnız Tunnel'dan açılır.
 - Tahta `TP_SERVER_URLS`'deki adresleri sırayla dener (ilki Tunnel alan adı, ikincisi workers.dev, üçüncüsü Fly.io'daki `infra/fly-edge`; ADR 0006 Ek).
 - TLS'e güvenilmez, imzaya güvenilir (`docs/SECURITY.md` §4.1).
+- Tünel yolu 127.0.0.1:8090'daki Rust sunucuya (`server/tahtapilot-sunucu`) çıkar. Rust sunucu taşınmış yolları kendisi yanıtlar, kalanı 8080'deki Go sunucusuna iletir. Tahta tüneli (`/v2/tunnel/…`) bilgisayardan `ssh tahta` ile tahtanın yalnız kendi içinde dinleyen SSH sunucusuna ulaşmayı sağlar (ADR 0023).
 
 ## 2. Bileşenler ve sorumluluklar
 

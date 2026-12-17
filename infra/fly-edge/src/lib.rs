@@ -6,6 +6,9 @@
 //! Worker it MUST stay logic-free: no storage, no validation, no rewriting of
 //! bodies (AGENTS.md §6.14). Authentication is end-to-end between board/phone
 //! and the server (Ed25519 signatures).
+//!
+//! The same [`Forwarder`] also stands in the Rust server in front of the Go
+//! server (`server/tahtapilot-sunucu`) and passes on every route not yet ported.
 
 use std::{convert::Infallible, sync::Arc, time::Duration};
 
@@ -26,7 +29,8 @@ use hyper_util::{
 };
 use tokio::net::TcpListener;
 
-type Body = BoxBody<Bytes, hyper::Error>;
+/// The body every forwarded or local answer carries.
+pub type Body = BoxBody<Bytes, hyper::Error>;
 type Upstream = Client<HttpsConnector<HttpConnector>, Incoming>;
 
 /// Path answered by the edge itself, for Fly's health check.
@@ -35,11 +39,13 @@ pub const HEALTH_PATH: &str = "/__edge/health";
 /// A black-holed origin fails fast so the board moves on to its next address.
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
 
-struct Edge {
+/// Passes requests on to one origin, `Host` rewritten, upgrades spliced.
+pub struct Forwarder {
     client: Upstream,
     scheme: Scheme,
     authority: Authority,
-    host: HeaderValue,
+    /// `None`: the incoming `Host` goes on unchanged.
+    host: Option<HeaderValue>,
 }
 
 /// Serves the forwarder on `listener` until the process ends.
@@ -49,7 +55,7 @@ struct Edge {
 /// Fails only when `origin` has no scheme or host, or TLS cannot be set up;
 /// accept errors are logged and the loop goes on.
 pub async fn serve(listener: TcpListener, origin: Uri) -> std::io::Result<()> {
-    let edge = Arc::new(edge(&origin)?);
+    let edge = Arc::new(Forwarder::new(&origin)?);
     loop {
         let stream = match listener.accept().await {
             Ok((stream, _)) => stream,
@@ -75,7 +81,36 @@ pub async fn serve(listener: TcpListener, origin: Uri) -> std::io::Result<()> {
     }
 }
 
-fn edge(origin: &Uri) -> std::io::Result<Edge> {
+impl Forwarder {
+    /// A forwarder to `origin` (`https://host` or `http://host:port`).
+    ///
+    /// # Errors
+    ///
+    /// When `origin` has no scheme or host, or TLS cannot be set up.
+    pub fn new(origin: &Uri) -> std::io::Result<Self> {
+        forwarder(origin)
+    }
+
+    /// A forwarder to a local origin that keeps the incoming `Host` (the Rust
+    /// server in front of Go: Go checks a browser `Origin` against `Host`).
+    ///
+    /// # Errors
+    ///
+    /// As [`Forwarder::new`].
+    pub fn keeping_host(origin: &Uri) -> std::io::Result<Self> {
+        let mut f = forwarder(origin)?;
+        f.host = None;
+        Ok(f)
+    }
+
+    /// Passes `req` on and returns the origin's answer (502 when it is
+    /// unreachable). A 101 answer splices both sides in a background task.
+    pub async fn forward(&self, req: Request<Incoming>) -> Response<Body> {
+        forward(self, req).await
+    }
+}
+
+fn forwarder(origin: &Uri) -> std::io::Result<Forwarder> {
     let bad = |m: &str| std::io::Error::new(std::io::ErrorKind::InvalidInput, m.to_owned());
     let scheme = origin
         .scheme()
@@ -95,9 +130,9 @@ fn edge(origin: &Uri) -> std::io::Result<Edge> {
         .https_or_http()
         .enable_http1()
         .wrap_connector(http);
-    Ok(Edge {
+    Ok(Forwarder {
         client: Client::builder(TokioExecutor::new()).build(connector),
-        host: HeaderValue::from_str(authority.as_str()).map_err(|_| bad("bad origin host"))?,
+        host: Some(HeaderValue::from_str(authority.as_str()).map_err(|_| bad("bad origin host"))?),
         scheme,
         authority,
     })
@@ -117,7 +152,9 @@ fn provider() -> rustls::crypto::CryptoProvider {
     rustls::crypto::ring::default_provider()
 }
 
-fn text(status: StatusCode, body: &'static str) -> Response<Body> {
+/// A short plain-text answer.
+#[must_use]
+pub fn text(status: StatusCode, body: &'static str) -> Response<Body> {
     let mut r = Response::new(
         Full::new(Bytes::from_static(body.as_bytes()))
             .map_err(|never| match never {})
@@ -127,7 +164,7 @@ fn text(status: StatusCode, body: &'static str) -> Response<Body> {
     r
 }
 
-fn target(edge: &Edge, uri: &Uri) -> Option<Uri> {
+fn target(edge: &Forwarder, uri: &Uri) -> Option<Uri> {
     let mut parts = hyper::http::uri::Parts::default();
     parts.scheme = Some(edge.scheme.clone());
     parts.authority = Some(edge.authority.clone());
@@ -135,12 +172,19 @@ fn target(edge: &Edge, uri: &Uri) -> Option<Uri> {
     Uri::from_parts(parts).ok()
 }
 
-async fn handle(edge: Arc<Edge>, mut req: Request<Incoming>) -> Result<Response<Body>, Infallible> {
+async fn handle(
+    edge: Arc<Forwarder>,
+    req: Request<Incoming>,
+) -> Result<Response<Body>, Infallible> {
     if req.uri().path() == HEALTH_PATH {
         return Ok(text(StatusCode::OK, "ok"));
     }
-    let Some(uri) = target(&edge, req.uri()) else {
-        return Ok(text(StatusCode::BAD_REQUEST, "bad request target"));
+    Ok(forward(&edge, req).await)
+}
+
+async fn forward(edge: &Forwarder, mut req: Request<Incoming>) -> Response<Body> {
+    let Some(uri) = target(edge, req.uri()) else {
+        return text(StatusCode::BAD_REQUEST, "bad request target");
     };
     let client_side = req
         .headers()
@@ -150,12 +194,14 @@ async fn handle(edge: Arc<Edge>, mut req: Request<Incoming>) -> Result<Response<
     let (mut parts, body) = req.into_parts();
     parts.uri = uri;
     parts.version = Version::HTTP_11;
-    parts.headers.insert(header::HOST, edge.host.clone());
+    if let Some(host) = &edge.host {
+        parts.headers.insert(header::HOST, host.clone());
+    }
     let mut resp = match edge.client.request(Request::from_parts(parts, body)).await {
         Ok(r) => r,
         Err(e) => {
             eprintln!("origin: {e}");
-            return Ok(text(StatusCode::BAD_GATEWAY, "origin unreachable"));
+            return text(StatusCode::BAD_GATEWAY, "origin unreachable");
         }
     };
 
@@ -176,5 +222,5 @@ async fn handle(edge: Arc<Edge>, mut req: Request<Incoming>) -> Result<Response<
         });
     }
     let (parts, body) = resp.into_parts();
-    Ok(Response::from_parts(parts, body.boxed()))
+    Response::from_parts(parts, body.boxed())
 }

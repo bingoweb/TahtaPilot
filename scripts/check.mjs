@@ -25,6 +25,11 @@ function findModernTara() {
 const modernTara = findModernTara()
 const modernReport = join(root, 'var', 'modern-tara.json')
 const inCi = process.env.GITHUB_ACTIONS === 'true'
+// Bundled C (SQLite, aws-lc) in server/: a global MinGW `CC` on a Windows
+// development machine builds objects the MSVC linker cannot use, so those
+// steps run without it and the cc crate finds MSVC itself.
+const cEnv = { ...process.env }
+if (process.platform === 'win32') delete cEnv.CC
 
 /** @type {{name: string, cmd: string, args: string[], cwd?: string, emptyStdout?: boolean, skip?: boolean, skipNote?: string, noShell?: boolean, summaryOnly?: boolean}[]} */
 const steps = [
@@ -55,6 +60,17 @@ const steps = [
     skip: fast,
   },
   { name: 'cargo test (fly-edge)', cmd: 'cargo', args: ['test', '--locked', '--manifest-path', 'infra/fly-edge/Cargo.toml'] },
+  // Rust server and the computer's tunnel end (server/, decision 2026-12-17).
+  { name: 'shared crates match board/', cmd: 'node', args: ['scripts/shared-crates.mjs'] },
+  { name: 'cargo fmt (server)', cmd: 'cargo', args: ['fmt', '--all', '--check', '--manifest-path', 'server/Cargo.toml'], env: cEnv },
+  {
+    name: 'cargo clippy (server)',
+    cmd: 'cargo',
+    args: ['clippy', '--workspace', '--all-targets', '--locked', '--manifest-path', 'server/Cargo.toml', '--', '-D', 'warnings'],
+    env: cEnv,
+    skip: fast,
+  },
+  { name: 'cargo test (server)', cmd: 'cargo', args: ['test', '--workspace', '--locked', '--manifest-path', 'server/Cargo.toml'], env: cEnv },
 ]
 
 mkdirSync(join(root, 'var'), { recursive: true })
@@ -67,6 +83,7 @@ for (const step of steps) {
   const started = Date.now()
   const r = spawnSync(step.cmd, step.args, {
     cwd: step.cwd ?? root,
+    env: step.env ?? process.env,
     encoding: 'utf8',
     shell: step.noShell ? false : process.platform === 'win32',
     maxBuffer: 64 * 1024 * 1024,

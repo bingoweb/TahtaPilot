@@ -131,6 +131,14 @@ struct Signed {
     sig: String,
 }
 
+/// See [`LongPoll::signed_get`].
+pub struct SignedGet {
+    pub url: String,
+    pub board: String,
+    pub time: String,
+    pub sig: String,
+}
+
 /// One signed request to make.
 struct Call<'a> {
     method: &'static str,
@@ -163,6 +171,29 @@ impl LongPoll {
             receive: tokio::sync::Mutex::new(()),
             state: Mutex::new(PollState::default()),
         }
+    }
+
+    /// A signed `GET` made outside this carrier (the tunnel's WebSockets):
+    /// the full URL on the current server address and its header values.
+    /// `None` while no server address has been chosen.
+    #[must_use]
+    pub fn signed_get(&self, path: &str) -> Option<SignedGet> {
+        let origin = self.endpoints.current()?;
+        let signed = self.sign("GET", path, b"");
+        Some(SignedGet {
+            url: endpoint_url(&origin, &signed.uri),
+            board: self.board_id.clone(),
+            time: signed.time,
+            sig: signed.sig,
+        })
+    }
+
+    /// Whether a tunnel `open` carries the server's signature for this board,
+    /// made within the clock skew of the server-corrected time.
+    #[must_use]
+    pub fn tunnel_open_signed(&self, id: &str, at: i64, sig: &str) -> bool {
+        tp_signing::verify_tunnel_open(&self.server_key, &self.board_id, id, at, sig, self.now())
+            .is_ok()
     }
 
     fn state(&self) -> std::sync::MutexGuard<'_, PollState> {

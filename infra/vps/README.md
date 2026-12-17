@@ -86,3 +86,30 @@ journalctl -u tahtapilot-server | grep field
 - Aynı değer yalnız geliştiricinin bilgisayarında `%USERPROFILE%\.tahtapilot\lab-token.txt` dosyasında durur; depoya, tahtaya ve telefona girmez.
 - **Anahtarı değiştirmek:** `/etc/tahtapilot/server.env` içindeki `TP_LAB_TOKEN` satırına yeni değeri yazın, `systemctl restart tahtapilot-server` ile sunucuyu yeniden başlatın ve geliştirici bilgisayarındaki dosyayı da güncelleyin. Eski anahtar o anda geçersiz olur.
 - Kayıtları okumak: `journalctl -u tahtapilot-server | grep "field lab"`.
+
+## 8. Rust sunucu ve tahta tüneli (ADR 0023)
+
+Rust sunucu (`server/tahtapilot-sunucu`) `127.0.0.1:8090`'da Go sunucusunun önünde durur. Tünel yolları dışındaki her isteği Go'ya iletir. İmzalı sürüm bildirimi `rustServer` alanını taşımaya başlayana kadar elle kurulur:
+
+```sh
+install -D -m 0755 tahtapilot-sunucu /opt/tahtapilot-sunucu/tahtapilot-sunucu
+install -m 0644 tahtapilot-sunucu.service /etc/systemd/system/
+systemctl daemon-reload && systemctl enable --now tahtapilot-sunucu
+curl -fsS http://127.0.0.1:8090/v2/front/health && curl -fsS http://127.0.0.1:8090/healthz
+```
+
+Ardından `/etc/cloudflared/tahtapilot/config.yml` içindeki servis `http://127.0.0.1:8090` yapılır ve `systemctl restart tahtapilot-tunnel` çalıştırılır. Geri dönmek için yine 8080 yazılır.
+
+Bilgisayarda `~/.ssh/config`:
+
+```text
+Host tahta
+    HostName tahta
+    User root
+    IdentityFile ~/.ssh/tahta_ed25519
+    IdentitiesOnly yes
+    UserKnownHostsFile ~/.ssh/known_hosts_tahta
+    # The full id: a prefix could match a second board someone enrolls.
+    ProxyCommand tp-tunel 063a03a2853d8881eecd69e5e8a2f7cc863ba7eb1fd3242ecbdb6e83ee57d9c3
+    ServerAliveInterval 30
+```

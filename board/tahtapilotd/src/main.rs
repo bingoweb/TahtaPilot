@@ -17,6 +17,7 @@ mod session;
 mod state;
 mod status;
 mod transport;
+mod tunnel;
 mod vault;
 
 use std::process::ExitCode;

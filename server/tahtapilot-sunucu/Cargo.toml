@@ -1,0 +1,28 @@
+[package]
+name = "tahtapilot-sunucu"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[dependencies]
+ed25519-dalek = { version = "3.0.0", default-features = false, features = ["fast"] }
+futures-util = "0.3.34"
+getrandom = "0.4.4"
+http-body-util = "0.1.5"
+hyper = { version = "1.13.1", features = ["server", "http1"] }
+hyper-util = { version = "0.1.22", features = ["tokio"] }
+rusqlite = { version = "0.44.0", features = ["bundled"] }
+serde_json = "1.0.157"
+sha2 = "0.11.3"
+tahtapilot-fly-edge = { version = "0.1.0", path = "../../infra/fly-edge" }
+tokio = { version = "1.54.2", features = ["rt-multi-thread", "macros", "net", "io-util", "time", "sync"] }
+tokio-tungstenite = "0.30.0"
+tp-signing = { version = "0.0.0", path = "../../board/crates/tp-signing" }
+
+[lints]
+workspace = true
+
+[dev-dependencies]
+tempfile = "3.27.0"

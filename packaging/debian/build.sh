@@ -85,6 +85,8 @@ for tp_entry in baglan birak unut; do
   install -D -m 644 "board/tahtapilot-masaustu/menu/icons/tahtapilot-$tp_entry.svg" \
     "$tp_root/usr/share/icons/hicolor/scalable/apps/tahtapilot-$tp_entry.svg"
 done
+# The board's SSH server listens on loopback only; the tunnel reaches it.
+install -D -m 644 packaging/debian/sshd-tahtapilot.conf "$tp_root/etc/ssh/sshd_config.d/tahtapilot.conf"
 node packaging/debian/server-key.mjs "$tp_root/usr/lib/tahtapilot/board.env"
 install -m 644 packaging/debian/release-key.pub "$tp_root/usr/share/tahtapilot/release-key.pub"
 

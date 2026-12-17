@@ -36,6 +36,14 @@ pub struct Manifest {
     #[serde(default)]
     #[expect(dead_code, reason = "the server updater's part, only carried")]
     pub web: Option<Box<RawValue>>,
+    /// The Rust server in front of the Go server (2026-12-17); the server
+    /// updater's part, only carried.
+    #[serde(default, rename = "rustServer")]
+    #[cfg_attr(
+        not(test),
+        expect(dead_code, reason = "the server updater's part, only carried")
+    )]
+    pub rust_server: Option<Box<RawValue>>,
 }
 
 impl Manifest {
@@ -309,6 +317,8 @@ pub mod tests {
         assert!(signed(&format!("{good} {{}}")).is_err(), "two values");
         let with_server = good.replace('}', r#","server":{"version":"0.023"}}"#);
         assert!(signed(&with_server).is_ok());
+        let with_rust = good.replace('}', r#","rustServer":{"file":"x"}}"#);
+        assert!(signed(&with_rust).unwrap().rust_server.is_some());
     }
 
     #[test]

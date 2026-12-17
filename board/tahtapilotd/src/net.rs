@@ -36,6 +36,18 @@ pub fn download_client() -> Client {
         .expect("TLS client configuration is static")
 }
 
+/// A client for WebSocket upgrades: no total limit (the connection lives on
+/// after the answer), only the connection setup is bounded.
+///
+/// # Panics
+/// As [`client`].
+#[must_use]
+pub fn upgrade_client() -> Client {
+    builder()
+        .build()
+        .expect("TLS client configuration is static")
+}
+
 fn builder() -> reqwest::ClientBuilder {
     #[cfg(not(target_os = "linux"))]
     {

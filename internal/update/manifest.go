@@ -46,6 +46,8 @@ type Manifest struct {
 	PublishedAt string          `json:"publishedAt"`
 	Server      json.RawMessage `json:"server,omitempty"`
 	Web         json.RawMessage `json:"web,omitempty"`
+	// RustServer is the Rust server in front of the Go server (2026-12-17).
+	RustServer json.RawMessage `json:"rustServer,omitempty"`
 }
 
 func releaseLine(raw []byte) ([]byte, error) {
