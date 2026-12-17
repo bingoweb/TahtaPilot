@@ -312,7 +312,6 @@ impl Lab {
             "live" => self.live(id, &cmd.args),
             "shot" => self.agent_job(id, LabKind::Shot, "full").await,
             "probe" => self.agent_job(id, LabKind::Probe, "full").await,
-            "press" | "reload" => Answer::fail(id, "unsupported"),
             _ => Answer::fail(id, "unknown_kind"),
         }
     }

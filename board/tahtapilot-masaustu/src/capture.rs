@@ -49,102 +49,134 @@ pub struct Jpeg {
     pub height: u16,
 }
 
-/// 32-bit `ZPixmap` (B, G, R, unused) to packed RGB.
-///
-/// # Errors
-/// When the data does not hold exactly `width` × `height` pixels.
-pub fn bgrx_to_rgb(raw: &[u8], width: u16, height: u16) -> Result<Vec<u8>, &'static str> {
-    let pixels = usize::from(width) * usize::from(height);
-    if raw.len() != pixels * 4 {
-        return Err("capture_failed");
-    }
-    let mut rgb = Vec::with_capacity(pixels * 3);
-    for p in raw.as_chunks::<4>().0 {
-        rgb.extend_from_slice(&[p[2], p[1], p[0]]);
-    }
-    Ok(rgb)
+/// Takes the screen strip by strip (32-bit `ZPixmap` rows: B, G, R, unused)
+/// and averages boxes of pixels down to a picture of at most the given
+/// width, keeping the aspect ratio. Only the small picture stays in memory.
+pub struct Scaler {
+    width: usize,
+    height: usize,
+    out_width: u16,
+    out_height: u16,
+    /// The first source column of every output column, and the end.
+    columns: Vec<usize>,
+    /// Channel sums of the output row being filled.
+    sums: Vec<u32>,
+    /// Source rows taken so far, and how many of them are in `sums`.
+    taken: usize,
+    summed: usize,
+    rgb: Vec<u8>,
 }
 
-/// Averages boxes of pixels down to at most `max_width` wide, keeping the
-/// aspect ratio.
-///
-/// # Errors
-/// An empty picture or data that does not match its size.
-pub fn box_scale_rgb(
-    rgb: &[u8],
-    width: u16,
-    height: u16,
-    max_width: u16,
-) -> Result<(Vec<u8>, u16, u16), &'static str> {
-    if width == 0
-        || height == 0
-        || max_width == 0
-        || rgb.len() != usize::from(width) * usize::from(height) * 3
-    {
-        return Err("capture_failed");
+impl Scaler {
+    /// # Errors
+    /// An empty screen or picture.
+    pub fn new(width: u16, height: u16, max_width: u16) -> Result<Self, &'static str> {
+        if width == 0 || height == 0 || max_width == 0 {
+            return Err("capture_failed");
+        }
+        let out_width = width.min(max_width);
+        let scaled =
+            (u32::from(height) * u32::from(out_width) + u32::from(width) / 2) / u32::from(width);
+        let out_height = u16::try_from(scaled.max(1)).map_err(|_| "capture_failed")?;
+        let (w, dw) = (usize::from(width), usize::from(out_width));
+        Ok(Self {
+            width: w,
+            height: usize::from(height),
+            out_width,
+            out_height,
+            columns: (0..=dw).map(|x| x * w / dw).collect(),
+            sums: vec![0; dw * 3],
+            taken: 0,
+            summed: 0,
+            rgb: Vec::with_capacity(dw * usize::from(out_height) * 3),
+        })
     }
-    let out_w = width.min(max_width);
-    let out_h = if out_w == width {
-        height
-    } else {
-        let h = (u32::from(height) * u32::from(out_w) + u32::from(width) / 2) / u32::from(width);
-        u16::try_from(h.max(1)).map_err(|_| "capture_failed")?
-    };
-    if (out_w, out_h) == (width, height) {
-        return Ok((rgb.to_vec(), width, height));
-    }
-    let (w, h, dw, dh) = (
-        usize::from(width),
-        usize::from(height),
-        usize::from(out_w),
-        usize::from(out_h),
-    );
-    let mut scaled = Vec::with_capacity(dw * dh * 3);
-    for y in 0..dh {
-        let y0 = y * h / dh;
-        let y1 = ((y + 1) * h / dh).max(y0 + 1);
-        for x in 0..dw {
-            let x0 = x * w / dw;
-            let x1 = ((x + 1) * w / dw).max(x0 + 1);
-            let mut totals = [0u64; 3];
-            for sy in y0..y1 {
-                let row = &rgb[(sy * w + x0) * 3..(sy * w + x1) * 3];
-                for p in row.as_chunks::<3>().0 {
-                    for (t, c) in totals.iter_mut().zip(p) {
-                        *t += u64::from(*c);
-                    }
+
+    /// Adds whole rows, top to bottom.
+    ///
+    /// # Errors
+    /// Data that is not whole rows, or more rows than the screen has.
+    pub fn push(&mut self, strip: &[u8]) -> Result<(), &'static str> {
+        let row_bytes = self.width * 4;
+        if !strip.len().is_multiple_of(row_bytes)
+            || self.taken + strip.len() / row_bytes > self.height
+        {
+            return Err("capture_failed");
+        }
+        for row in strip.chunks_exact(row_bytes) {
+            let pixels = row.as_chunks::<4>().0;
+            for (sums, ends) in self
+                .sums
+                .as_chunks_mut::<3>()
+                .0
+                .iter_mut()
+                .zip(self.columns.windows(2))
+            {
+                for p in &pixels[ends[0]..ends[1]] {
+                    sums[0] += u32::from(p[2]);
+                    sums[1] += u32::from(p[1]);
+                    sums[2] += u32::from(p[0]);
                 }
             }
-            let count = ((y1 - y0) * (x1 - x0)) as u64;
-            for sum in totals {
-                scaled.push(u8::try_from(sum / count).map_err(|_| "capture_failed")?);
+            self.taken += 1;
+            self.summed += 1;
+            let done = self.rgb.len() / self.sums.len();
+            if self.taken == (done + 1) * self.height / usize::from(self.out_height) {
+                self.finish_row()?;
             }
         }
+        Ok(())
     }
-    Ok((scaled, out_w, out_h))
-}
 
-/// Scales and encodes a picture for `purpose`, lowering the quality until
-/// it fits.
-///
-/// # Errors
-/// `capture_failed` when even the lowest quality does not fit.
-pub fn encode(rgb: &[u8], width: u16, height: u16, purpose: Purpose) -> Result<Jpeg, &'static str> {
-    let (pixels, width, height) = box_scale_rgb(rgb, width, height, purpose.max_width())?;
-    for quality in purpose.qualities() {
-        let mut bytes = Vec::new();
-        jpeg_encoder::Encoder::new(&mut bytes, *quality)
-            .encode(&pixels, width, height, jpeg_encoder::ColorType::Rgb)
-            .map_err(|_| "capture_failed")?;
-        if bytes.len() <= purpose.max_bytes() {
-            return Ok(Jpeg {
-                bytes,
-                width,
-                height,
-            });
+    fn finish_row(&mut self) -> Result<(), &'static str> {
+        for (sums, ends) in self
+            .sums
+            .as_chunks_mut::<3>()
+            .0
+            .iter_mut()
+            .zip(self.columns.windows(2))
+        {
+            let count =
+                u32::try_from((ends[1] - ends[0]) * self.summed).map_err(|_| "capture_failed")?;
+            for sum in sums {
+                self.rgb
+                    .push(u8::try_from(*sum / count).map_err(|_| "capture_failed")?);
+                *sum = 0;
+            }
         }
+        self.summed = 0;
+        Ok(())
     }
-    Err("capture_failed")
+
+    /// Encodes the finished picture, lowering the quality until it fits.
+    ///
+    /// # Errors
+    /// `capture_failed` when rows are missing or even the lowest quality
+    /// does not fit.
+    pub fn encode(&self, purpose: Purpose) -> Result<Jpeg, &'static str> {
+        if self.taken != self.height {
+            return Err("capture_failed");
+        }
+        for quality in purpose.qualities() {
+            let mut bytes = Vec::new();
+            jpeg_encoder::Encoder::new(&mut bytes, *quality)
+                .encode(
+                    &self.rgb,
+                    self.out_width,
+                    self.out_height,
+                    jpeg_encoder::ColorType::Rgb,
+                )
+                .map_err(|_| "capture_failed")?;
+            if bytes.len() <= purpose.max_bytes() {
+                return Ok(Jpeg {
+                    bytes,
+                    width: self.out_width,
+                    height: self.out_height,
+                });
+            }
+        }
+        Err("capture_failed")
+    }
 }
 
 /// Standard base64 chunks of at most [`MAX_CHUNK_CHARS`] for `lab-shot`.
@@ -168,30 +200,54 @@ mod tests {
 
     #[test]
     fn pixels_convert_and_scale() {
-        let data = [10, 20, 30, 255, 40, 50, 60, 0];
-        assert_eq!(
-            bgrx_to_rgb(&data, 2, 1).unwrap(),
-            vec![30, 20, 10, 60, 50, 40]
-        );
-        assert!(bgrx_to_rgb(&data[..7], 2, 1).is_err());
-        let src = [
-            10, 20, 30, 10, 20, 30, 20, 30, 40, 20, 30, 40, //
-            30, 40, 50, 30, 40, 50, 40, 50, 60, 40, 50, 60,
+        // Two rows of four B, G, R, unused pixels.
+        let screen = [
+            30, 20, 10, 0, 30, 20, 10, 9, 40, 30, 20, 0, 40, 30, 20, 0, //
+            50, 40, 30, 0, 50, 40, 30, 0, 60, 50, 40, 0, 60, 50, 40, 0,
         ];
-        let (pixels, width, height) = box_scale_rgb(&src, 4, 2, 2).unwrap();
-        assert_eq!((width, height), (2, 1));
-        assert_eq!(pixels, vec![20, 30, 40, 30, 40, 50]);
-        let (_, width, height) = box_scale_rgb(&src, 4, 2, 1920).unwrap();
-        assert_eq!((width, height), (4, 2));
+        let mut half = Scaler::new(4, 2, 2).unwrap();
+        half.push(&screen[..16]).unwrap();
+        assert!(half.encode(Purpose::Frame).is_err(), "a row is missing");
+        half.push(&screen[16..]).unwrap();
+        assert_eq!((half.out_width, half.out_height), (2, 1));
+        assert_eq!(half.rgb, [20, 30, 40, 30, 40, 50]);
+        assert!(
+            half.push(&screen[..16]).is_err(),
+            "more rows than the screen"
+        );
+        let mut whole = Scaler::new(4, 2, 1920).unwrap();
+        whole.push(&screen).unwrap();
+        assert_eq!((whole.out_width, whole.out_height), (4, 2));
+        assert_eq!(whole.rgb[..6], [10, 20, 30, 10, 20, 30]);
+        assert!(Scaler::new(4, 2, 2).unwrap().push(&screen[..15]).is_err());
+        assert!(Scaler::new(0, 2, 2).is_err());
+    }
+
+    /// The boxes of an uneven scale still cover every source row and column.
+    #[test]
+    fn an_uneven_scale_loses_no_pixel() {
+        let (w, h) = (1366u16, 768u16);
+        let mut picture = Scaler::new(w, h, 960).unwrap();
+        let row = vec![200; usize::from(w) * 4];
+        for _ in 0..h {
+            picture.push(&row).unwrap();
+        }
+        assert_eq!((picture.out_width, picture.out_height), (960, 540));
+        assert_eq!(picture.rgb.len(), 960 * 540 * 3);
+        assert!(picture.rgb.iter().all(|c| *c == 200));
     }
 
     #[test]
     fn a_board_screen_becomes_a_small_frame() {
         let (w, h) = (3840u16, 2160u16);
-        let rgb: Vec<u8> = (0..usize::from(w) * usize::from(h) * 3)
-            .map(|i| u8::try_from((i / 3 % 3840) * 255 / 3840).unwrap())
+        let row: Vec<u8> = (0..usize::from(w) * 4)
+            .map(|i| u8::try_from((i / 4) * 255 / 3840).unwrap())
             .collect();
-        let frame = encode(&rgb, w, h, Purpose::Frame).unwrap();
+        let mut picture = Scaler::new(w, h, Purpose::Frame.max_width()).unwrap();
+        for _ in 0..h {
+            picture.push(&row).unwrap();
+        }
+        let frame = picture.encode(Purpose::Frame).unwrap();
         assert_eq!((frame.width, frame.height), (960, 540));
         assert!(frame.bytes.len() <= MAX_FRAME_BYTES);
         assert_eq!(&frame.bytes[..2], &[0xFF, 0xD8]);

@@ -142,6 +142,9 @@ async fn serve() -> Result<(), String> {
         }
     });
     let session = Arc::new(programs::Session::from_env(|k| std::env::var(k).ok()));
+    if let Err(e) = session.settle_vlc() {
+        tracing::warn!(err = %e, "VLC settings not written");
+    }
     let (events_tx, events_rx) = mpsc::channel(32);
     let (media_tx, media_rx) = watch::channel(0u64);
     let Ok(bus) = dbus::DBus::connect(events_tx, media_tx).await else {

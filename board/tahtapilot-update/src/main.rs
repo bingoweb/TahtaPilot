@@ -163,7 +163,10 @@ impl RealHttp {
         }
         let client = reqwest::blocking::Client::builder()
             .connect_timeout(Duration::from_secs(30))
-            .user_agent(concat!("tahtapilot-update/", env!("CARGO_PKG_VERSION")))
+            .user_agent(format!(
+                "tahtapilot-update/{}",
+                option_env!("TP_VERSION").unwrap_or("dev")
+            ))
             .build()
             .map_err(|e| e.to_string())?;
         Ok(Self { client, deadline })

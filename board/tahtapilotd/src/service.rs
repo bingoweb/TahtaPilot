@@ -459,7 +459,7 @@ impl Service {
                 self.agent = Some(Link { conn, out });
                 self.watchers.agent.send_replace(Some(version));
                 let welcome = ToAgent::Welcome {
-                    version: env!("CARGO_PKG_VERSION").to_owned(),
+                    version: crate::status::VERSION.to_owned(),
                     board_name: self.board_name.clone(),
                     enrolled: true,
                 };

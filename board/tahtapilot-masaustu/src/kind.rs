@@ -13,6 +13,7 @@ pub mod sym {
     pub const END: u32 = 0xff57;
     pub const LEFT: u32 = 0xff51;
     pub const RIGHT: u32 = 0xff53;
+    pub const ESCAPE: u32 = 0xff1b;
     pub const F5: u32 = 0xffc2;
     pub const F11: u32 = 0xffc8;
     pub const CONTROL: u32 = 0xffe3;
@@ -198,6 +199,30 @@ pub fn plan(kind: ProgramKind, action: Action) -> Option<Plan> {
         (Other, Fullscreen) => Some(Plan::ToggleFullscreen),
         (_, Play | Pause | Toggle | SeekBack | SeekForward | First | Last | ZoomFit) => None,
     }
+}
+
+/// The keys that start a slideshow, or end the one that is `running`. F5
+/// does nothing in `ONLYOFFICE`, which starts with Ctrl+F5; in Impress that
+/// opens the navigator (both measured on the board, 2026-12-17).
+#[must_use]
+pub fn slideshow(instance: &str, running: bool) -> Vec<u32> {
+    if running {
+        vec![sym::ESCAPE]
+    } else if instance.eq_ignore_ascii_case("desktopeditors")
+        || instance.to_ascii_lowercase().starts_with("onlyoffice")
+    {
+        vec![sym::CONTROL, sym::F5]
+    } else {
+        vec![sym::F5]
+    }
+}
+
+/// Pardus Kalem lies over the whole screen while the teacher writes: an
+/// action is meant for the program behind it. No other program is passed
+/// over.
+#[must_use]
+pub fn is_overlay(instance: &str, class: &str) -> bool {
+    instance.eq_ignore_ascii_case("pardus-pen") || class.eq_ignore_ascii_case("Pardus Kalem")
 }
 
 /// A `WM_CLASS` name as the state's `app` (`[A-Za-z0-9._-]{1,64}`).

@@ -167,10 +167,6 @@ async fn local_commands_answer_without_the_agent() {
         again.ok && queued.ok,
         "a queued run covers the next request"
     );
-    for kind in ["press", "reload"] {
-        let a = r.lab.execute(&command(&id(kind), kind, json!({}))).await;
-        assert_eq!(a.error, "unsupported");
-    }
     let a = r.lab.execute(&command(&id("x"), "dance", json!({}))).await;
     assert_eq!(a.error, "unknown_kind");
     let a = r

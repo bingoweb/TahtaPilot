@@ -973,6 +973,31 @@ async fn a_lost_connection_stops_the_countdown() {
 }
 
 #[tokio::test]
+async fn a_qr_window_closed_by_hand_opens_again() {
+    let mut r = rig();
+    let opens = |r: &Rig| {
+        let calls = r.programs.calls.lock().unwrap();
+        calls.iter().filter(|c| c.starts_with("open ")).count()
+    };
+    for round in 1..=2 {
+        r.agent.on_event(BusEvent::Menu(Menu::Connect)).await;
+        r.agent
+            .handle(ToAgent::Invite {
+                url: "https://tahtapilot.example/i/1".into(),
+                expires_at: 1,
+            })
+            .await;
+        assert_eq!(opens(&r), round, "each press shows the code");
+        let viewer = client(0x50, "Ristretto");
+        r.screen.desk.lock().unwrap().clients.push(viewer);
+        r.agent.report_desk().await;
+        r.screen.desk.lock().unwrap().clients.pop();
+        r.agent.report_desk().await;
+        assert!(r.agent.qr.is_none(), "no more codes are fetched");
+    }
+}
+
+#[tokio::test]
 async fn the_qr_window_closes_when_a_phone_pairs() {
     let mut r = rig();
     r.agent.on_event(BusEvent::Menu(Menu::Connect)).await;

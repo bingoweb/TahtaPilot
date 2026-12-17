@@ -2,10 +2,10 @@
 //! side ([`crate::x11`]) fills these in; the state facts come from here,
 //! so tests drive them without an X server.
 
-use tp_protocol::v2::{Focus, MAX_WINDOWS, ProgramKind, Window, window_id};
+use tp_protocol::v2::{Action, Focus, MAX_WINDOWS, ProgramKind, Window, window_id};
 
 use crate::capture::{Jpeg, Purpose};
-use crate::kind;
+use crate::kind::{self, Plan};
 
 /// One client window as X11 reports it.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -25,7 +25,27 @@ pub struct Client {
 impl Client {
     #[must_use]
     pub fn kind(&self) -> ProgramKind {
+        // Impress shows its slides in a window of their own, which names
+        // only the suite (measured 2026-12-17).
+        if self.fullscreen && self.class.eq_ignore_ascii_case("soffice") {
+            return ProgramKind::Slides;
+        }
         kind::of_class(&self.instance, &self.class)
+    }
+
+    /// How `action` is done in this window.
+    #[must_use]
+    pub fn plan(&self, action: Action) -> Option<Plan> {
+        match (self.kind(), action) {
+            (ProgramKind::Slides, Action::Fullscreen) => {
+                Some(Plan::Keys(kind::slideshow(&self.instance, self.fullscreen)))
+            }
+            (kind, action) => kind::plan(kind, action),
+        }
+    }
+
+    fn overlay(&self) -> bool {
+        kind::is_overlay(&self.instance, &self.class)
     }
 }
 
@@ -71,21 +91,26 @@ impl Desk {
         })
     }
 
-    /// The window a program action goes to: the active one, unless it is no
-    /// known program (an overlay such as Pardus Kalem, measured above the
-    /// others in Step 5.1); then the newest visible known program.
+    /// The window a program action goes to: the active one, unless that is
+    /// Pardus Kalem; then the newest visible known program behind it, or the
+    /// newest visible window when none is known.
     #[must_use]
     pub fn target(&self) -> Option<&Client> {
         // No active window: the desktop is showing.
-        match self.focused()? {
-            c if c.kind() != ProgramKind::Other => Some(c),
-            focused => self
-                .clients
+        let focused = self.focused()?;
+        if !focused.overlay() {
+            return Some(focused);
+        }
+        let behind = || {
+            self.clients
                 .iter()
                 .rev()
-                .find(|c| c.listed && !c.minimized && c.kind() != ProgramKind::Other)
-                .or(Some(focused)),
-        }
+                .filter(|c| c.listed && !c.minimized && !c.overlay())
+        };
+        behind()
+            .find(|c| c.kind() != ProgramKind::Other)
+            .or_else(|| behind().next())
+            .or(Some(focused))
     }
 
     /// The process of the media window a media action or fact is about:
@@ -182,12 +207,41 @@ mod tests {
     }
 
     #[test]
+    fn a_slideshow_starts_and_ends_in_both_programs() {
+        use crate::kind::sym::{CONTROL, ESCAPE, F5};
+        let keys = |c: &Client| c.plan(Action::Fullscreen).unwrap();
+        let mut office = client(1, "DesktopEditors", true);
+        assert_eq!(keys(&office), Plan::Keys(vec![CONTROL, F5]));
+        office.fullscreen = true;
+        assert_eq!(keys(&office), Plan::Keys(vec![ESCAPE]));
+        let impress = client(2, "libreoffice-impress", true);
+        assert_eq!(keys(&impress), Plan::Keys(vec![F5]));
+        let mut show = client(3, "Soffice", true);
+        assert_eq!(show.kind(), ProgramKind::Other, "a window still starting");
+        show.fullscreen = true;
+        assert_eq!(show.kind(), ProgramKind::Slides);
+        assert_eq!(keys(&show), Plan::Keys(vec![ESCAPE]));
+    }
+
+    #[test]
+    fn an_unknown_program_in_front_is_the_one_acted_on() {
+        let desk = Desk {
+            clients: vec![
+                client(1, "DesktopEditors", true),
+                client(2, "gnome-calculator", true),
+            ],
+            active: Some(2),
+        };
+        assert_eq!(desk.target().unwrap().id, 2);
+    }
+
+    #[test]
     fn actions_pass_an_overlay_to_the_program_behind() {
         let mut desk = Desk {
             clients: vec![
                 client(1, "Evince", true),
                 client(2, "Google-chrome", true),
-                client(3, "Pardus-pen", true),
+                client(3, "Pardus Kalem", true),
             ],
             active: Some(3),
         };
@@ -197,7 +251,11 @@ mod tests {
         desk.active = Some(1);
         assert_eq!(desk.target().unwrap().id, 1);
         desk.clients.clear();
-        desk.clients.push(client(3, "Pardus-pen", true));
+        desk.clients.push(client(4, "gnome-calculator", true));
+        desk.clients.push(client(3, "Pardus Kalem", true));
+        desk.active = Some(3);
+        assert_eq!(desk.target().unwrap().id, 4, "an unknown program behind");
+        desk.clients.remove(0);
         desk.active = Some(3);
         assert_eq!(
             desk.target().unwrap().id,

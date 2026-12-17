@@ -4,8 +4,10 @@ set -e
 # Starts the desktop agent in every logged-in X11 session now, instead of at
 # the next login. It replaces a running agent of the previous release, and the
 # old Sahne shell (before Faz 5.7), whose windows would otherwise stay on the
-# screen with nothing behind them. A transient unit outlives the updater's own
-# service, whose processes systemd stops when it ends.
+# screen with nothing behind them. The agent runs in the teacher's own systemd
+# manager: there polkit counts it as part of the session, so it may shut the
+# board down, and it outlives the updater's service, whose processes systemd
+# stops when it ends.
 
 # Prints one --setenv=NAME=VALUE line per variable of a process of the session
 # that has a display (the session leader under LightDM has none). Variables
@@ -24,6 +26,29 @@ tp_session_env() {
     return 0
   done
   return 1
+}
+
+# Starts the agent for a user: tp_start_agent <uid> <gid> <environment file>.
+# Programs the agent opened stay when it is replaced (KillMode=process). A
+# board without a user manager falls back to a system unit of that user,
+# where everything but shutting down works.
+tp_start_agent() {
+  tp_run="/run/user/$1"
+  set -f
+  # shellcheck disable=SC2046
+  if [ -S "$tp_run/bus" ] && timeout 20 setpriv --reuid="$1" --regid="$2" --init-groups \
+    env XDG_RUNTIME_DIR="$tp_run" DBUS_SESSION_BUS_ADDRESS="unix:path=$tp_run/bus" \
+    systemd-run --user --quiet --collect --property=KillMode=process \
+    $(cat "$3") /usr/bin/tahtapilot-masaustu; then
+    set +f
+    return 0
+  fi
+  # shellcheck disable=SC2046
+  systemd-run --quiet --collect --uid="$1" --gid="$2" --property=KillMode=process \
+    --setenv=XDG_RUNTIME_DIR="$tp_run" $(cat "$3") /usr/bin/tahtapilot-masaustu
+  tp_code=$?
+  set +f
+  return "$tp_code"
 }
 
 tp_start_agents() {
@@ -55,14 +80,9 @@ tp_start_agents() {
     tp_started=0
     for tp_ids in "$tp_plan"/*.ids; do
       read -r tp_uid tp_gid < "$tp_ids"
-      set -f
-      # shellcheck disable=SC2046
-      if systemd-run --quiet --collect --uid="$tp_uid" --gid="$tp_gid" \
-        --setenv=XDG_RUNTIME_DIR="/run/user/$tp_uid" $(cat "${tp_ids%.ids}.env") \
-        /usr/bin/tahtapilot-masaustu; then
+      if tp_start_agent "$tp_uid" "$tp_gid" "${tp_ids%.ids}.env"; then
         tp_started=1
       fi
-      set +f
     done
     # The old shell goes only once its replacement runs.
     [ "$tp_started" = 1 ] && pkill -f '^/usr/bin/tahtapilot-sahne' 2>/dev/null || true

@@ -7,6 +7,9 @@ use std::time::Duration;
 use reqwest::redirect::Policy;
 use reqwest::{Client, Response};
 
+/// A server that does not take the connection in this time is not there.
+const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
+
 /// Builds a client whose every request ends after `timeout`.
 ///
 /// # Panics
@@ -28,7 +31,6 @@ pub fn client(timeout: Duration) -> Client {
 #[must_use]
 pub fn download_client() -> Client {
     builder()
-        .connect_timeout(Duration::from_secs(10))
         .read_timeout(Duration::from_secs(30))
         .build()
         .expect("TLS client configuration is static")
@@ -48,7 +50,9 @@ fn builder() -> reqwest::ClientBuilder {
             let _ = provider.install_default();
         });
     }
-    Client::builder().redirect(Policy::none())
+    Client::builder()
+        .redirect(Policy::none())
+        .connect_timeout(CONNECT_TIMEOUT)
 }
 
 /// The error with its whole cause chain (DNS, TLS, timeout), without URLs.

@@ -40,6 +40,8 @@ pub struct Session {
     pub app_dirs: Vec<PathBuf>,
     /// `$XDG_RUNTIME_DIR/tahtapilot`: the QR goes there.
     pub runtime: Option<PathBuf>,
+    /// `$XDG_CONFIG_HOME` or `~/.config`.
+    pub config: Option<PathBuf>,
 }
 
 impl Session {
@@ -68,6 +70,31 @@ impl Session {
             runtime: get("XDG_RUNTIME_DIR")
                 .filter(|d| d.starts_with('/'))
                 .map(|d| Path::new(&d).join("tahtapilot")),
+            config: get("XDG_CONFIG_HOME")
+                .filter(|d| d.starts_with('/'))
+                .or_else(|| get("HOME").map(|h| format!("{h}/.config")))
+                .map(PathBuf::from),
+        }
+    }
+
+    /// Answers VLC's first-run question for a user who has no VLC settings
+    /// yet. It is a modal English dialog over the video that takes every key,
+    /// so the phone can neither fill the screen nor close the program
+    /// (measured 2026-12-17). VLC's network lookups stay off, its default;
+    /// settings the user already has are never touched.
+    ///
+    /// # Errors
+    /// The settings folder cannot be written.
+    pub fn settle_vlc(&self) -> std::io::Result<()> {
+        use std::io::Write as _;
+        let Some(dir) = self.config.as_ref().map(|c| c.join("vlc")) else {
+            return Ok(());
+        };
+        std::fs::create_dir_all(&dir)?;
+        match std::fs::File::create_new(dir.join("vlcrc")) {
+            Ok(mut file) => file.write_all(b"[qt]\nqt-privacy-ask=0\n"),
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => Ok(()),
+            Err(e) => Err(e),
         }
     }
 }
@@ -188,7 +215,9 @@ impl Programs for Session {
 }
 
 /// Writes `name` in `dir` (made 0700) through a 0600 temporary file and a
-/// rename, so a viewer never reads half a file.
+/// rename, so a viewer never reads half a file. A file already there is
+/// written over in place: Ristretto shows the new picture only then, and
+/// after a rename it keeps the old QR (seen on the board, 2026-12-17).
 fn write_private(dir: &Path, name: &str, bytes: &[u8]) -> Result<String, String> {
     use std::io::Write;
     let mut builder = std::fs::DirBuilder::new();
@@ -197,15 +226,22 @@ fn write_private(dir: &Path, name: &str, bytes: &[u8]) -> Result<String, String>
     std::os::unix::fs::DirBuilderExt::mode(&mut builder, 0o700);
     builder.create(dir).map_err(|e| e.to_string())?;
     let target = dir.join(name);
-    let temp = dir.join(format!(".{name}.yeni"));
     let mut options = std::fs::OpenOptions::new();
-    options.write(true).create(true).truncate(true);
-    #[cfg(unix)]
-    std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
-    let mut file = options.open(&temp).map_err(|e| e.to_string())?;
-    file.write_all(bytes).map_err(|e| e.to_string())?;
-    file.sync_all().map_err(|e| e.to_string())?;
-    std::fs::rename(&temp, &target).map_err(|e| e.to_string())?;
+    options.write(true);
+    if let Ok(mut file) = options.open(&target) {
+        file.write_all(bytes).map_err(|e| e.to_string())?;
+        file.set_len(bytes.len() as u64)
+            .map_err(|e| e.to_string())?;
+    } else {
+        let temp = dir.join(format!(".{name}.yeni"));
+        options.create(true).truncate(true);
+        #[cfg(unix)]
+        std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
+        let mut file = options.open(&temp).map_err(|e| e.to_string())?;
+        file.write_all(bytes).map_err(|e| e.to_string())?;
+        file.sync_all().map_err(|e| e.to_string())?;
+        std::fs::rename(&temp, &target).map_err(|e| e.to_string())?;
+    }
     target
         .into_os_string()
         .into_string()
@@ -309,11 +345,35 @@ mod tests {
     }
 
     #[test]
+    fn vlc_asks_nothing_and_keeps_the_users_settings() {
+        let home = tempfile::tempdir().unwrap();
+        let mut session = Session::from_env(|_| None);
+        session.settle_vlc().unwrap();
+        session.config = Some(home.path().join(".config"));
+        let file = home.path().join(".config/vlc/vlcrc");
+        session.settle_vlc().unwrap();
+        assert_eq!(
+            std::fs::read_to_string(&file).unwrap(),
+            "[qt]\nqt-privacy-ask=0\n"
+        );
+        std::fs::write(&file, "[core]\nvolume-save=0\n").unwrap();
+        session.settle_vlc().unwrap();
+        assert_eq!(
+            std::fs::read_to_string(&file).unwrap(),
+            "[core]\nvolume-save=0\n"
+        );
+    }
+
+    #[test]
     fn the_qr_replaces_the_last_one_in_place() {
         let root = tempfile::tempdir().unwrap();
         let dir = root.path().join("tahtapilot");
         let first = write_private(&dir, "baglan.png", b"one").unwrap();
+        let mut open = std::fs::File::open(&first).unwrap();
         let second = write_private(&dir, "baglan.png", b"two").unwrap();
+        let mut seen = String::new();
+        std::io::Read::read_to_string(&mut open, &mut seen).unwrap();
+        assert_eq!(seen, "two", "the viewer holds on to the file it opened");
         assert_eq!(first, second);
         assert_eq!(std::fs::read(&second).unwrap(), b"two");
         assert_eq!(

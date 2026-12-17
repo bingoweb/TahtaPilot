@@ -401,12 +401,16 @@ impl<S: Screen, P: Programs, B: Bus> Agent<S, P, B> {
         }
     }
 
-    /// The viewer window that appeared after the QR opened.
+    /// The viewer window that appeared after the QR opened. Once someone
+    /// closes it, the QR is over and the next press opens it again.
     fn find_qr_window(&mut self, desk: &Desk) {
         let Some(qr) = &mut self.qr else {
             return;
         };
-        if qr.window.is_some() {
+        if let Some(id) = qr.window {
+            if desk.listed(id).is_none() {
+                self.qr = None;
+            }
             return;
         }
         if let Some(before) = &qr.before {
@@ -843,14 +847,14 @@ impl<S: Screen, P: Programs, B: Bus> Agent<S, P, B> {
     async fn program_act(&self, action: Action) -> Result<(), Fail> {
         let desk = self.desk().await?;
         let client = desk.target().ok_or(Fail::InvalidState)?;
-        let (id, kind) = (client.id, client.kind());
+        let id = client.id;
         if desk.active != Some(id) {
             // An overlay (Pardus Kalem) holds the focus: the program behind
             // it gets the keys.
             self.on_screen(move |s| s.activate(id)).await?;
             tokio::time::sleep(FOCUS_SETTLE).await;
         }
-        match kind::plan(kind, action).ok_or(Fail::InvalidState)? {
+        match client.plan(action).ok_or(Fail::InvalidState)? {
             Plan::Keys(keys) => self.on_screen(move |s| s.keys(&keys)).await,
             Plan::CloseWindow => self.on_screen(move |s| s.close(id)).await,
             Plan::ToggleFullscreen => self.on_screen(move |s| s.toggle_fullscreen(id)).await,

@@ -135,14 +135,15 @@ async fn intents_go_to_the_agent_and_are_acked_after_the_state() {
 
     let mut agent = connect(&mut r).await;
     let Some(ToAgent::Welcome {
+        version,
         board_name,
         enrolled,
-        ..
     }) = agent.recv().await
     else {
         panic!("welcome first");
     };
     assert_eq!((board_name.as_str(), enrolled), ("Sınıf 3-A", true));
+    assert_eq!(version, crate::status::VERSION);
 
     r.service.envelope(intent("b", "desktop.show", "{}")).await;
     let Some(ToAgent::Do {

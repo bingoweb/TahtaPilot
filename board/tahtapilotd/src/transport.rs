@@ -25,6 +25,14 @@ use crate::net;
 
 /// Covers the longest server hold (`TP_POLL_HOLD` ≤ 110 s) plus transfer.
 pub const POLL_REQUEST_TIMEOUT: Duration = Duration::from_secs(130);
+/// Every other call is answered at once. A line that died under the open
+/// connection must not hold the board's facts back for a whole poll.
+const CALL_TIMEOUT: Duration = Duration::from_secs(15);
+/// Events are answered after the server has passed them on, and a phone on a
+/// slow line makes it wait several seconds for each.
+const EVENTS_TIMEOUT: Duration = Duration::from_secs(40);
+/// A picture gets a second more for every this many bytes (a slow line).
+const SLOW_LINE: usize = 32 * 1024;
 pub const CURSOR_FILE: &str = "poll_cursor.json";
 /// The state model this service speaks (ADR 0020).
 pub const STATE_MODEL: &str = "2";
@@ -112,6 +120,10 @@ pub struct LongPoll {
     state: Mutex<PollState>,
 }
 
+fn call_timeout(body: usize) -> Duration {
+    CALL_TIMEOUT + Duration::from_secs((body / SLOW_LINE) as u64)
+}
+
 /// A signed request: its signed URI and header values.
 struct Signed {
     uri: String,
@@ -128,6 +140,7 @@ struct Call<'a> {
     limit: usize,
     /// Every answer must be signed (polls and events).
     signed_only: bool,
+    timeout: Duration,
 }
 
 impl LongPoll {
@@ -330,7 +343,9 @@ impl LongPoll {
         let url = self.endpoint().await?;
         let body_bytes = call.body.as_ref().map_or(&[][..], |(b, _)| b.as_slice());
         let signed = self.sign(call.method, call.path, body_bytes);
-        let request = self.build(&self.client, &url, call.method, &signed, call.body);
+        let request = self
+            .build(&self.client, &url, call.method, &signed, call.body)
+            .timeout(call.timeout);
         let mut response = match request.send().await {
             Ok(r) => r,
             Err(e) => {
@@ -397,6 +412,7 @@ impl LongPoll {
             body: None,
             limit: MAX_POLL_BODY,
             signed_only: true,
+            timeout: POLL_REQUEST_TIMEOUT,
         };
         let (url, answer) = self.exchange(call).await?;
         match answer.status {
@@ -464,6 +480,7 @@ impl LongPoll {
             body: Some((body, "application/json")),
             limit: 0,
             signed_only: true,
+            timeout: EVENTS_TIMEOUT,
         };
         let (url, answer) = self.exchange(call).await?;
         if answer.status != StatusCode::NO_CONTENT {
@@ -486,12 +503,14 @@ impl LongPoll {
         path: &str,
         body: Option<(Vec<u8>, &'static str)>,
     ) -> Result<Answer, TransportError> {
+        let timeout = call_timeout(body.as_ref().map_or(0, |(b, _)| b.len()));
         let call = Call {
             method,
             path,
             body,
             limit: MAX_CALL_BODY,
             signed_only: false,
+            timeout,
         };
         let (_, answer) = self.exchange(call).await?;
         // Only a verified answer proves the endpoint is the server.

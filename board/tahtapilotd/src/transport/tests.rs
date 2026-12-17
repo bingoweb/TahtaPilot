@@ -1,3 +1,4 @@
+use std::assert_matches;
 use std::collections::VecDeque;
 use std::sync::{Arc, Mutex};
 
@@ -80,6 +81,89 @@ fn poller(origin: &str, dir: &std::path::Path) -> LongPoll {
         server_key().verifying_key(),
         dir.to_owned(),
     )
+}
+
+/// A poller whose server answers the health check and then reads requests
+/// without a word, as a line that died under an open connection does. The
+/// receiver hears of each such request.
+async fn dead_line(dir: &std::path::Path) -> (Arc<LongPoll>, tokio::sync::mpsc::Receiver<()>) {
+    use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let origin = format!("http://{}", listener.local_addr().unwrap());
+    let (asked, requests) = tokio::sync::mpsc::channel(8);
+    tokio::spawn(async move {
+        let (mut socket, _) = listener.accept().await.unwrap();
+        let _ = socket.read(&mut [0; 4096]).await;
+        let reply = format!(
+            "HTTP/1.1 200 X\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{HEALTH}",
+            HEALTH.len()
+        );
+        socket.write_all(reply.as_bytes()).await.unwrap();
+        drop(socket);
+        let mut held = Vec::new();
+        while let Ok((mut socket, _)) = listener.accept().await {
+            let _ = socket.read(&mut [0; 4096]).await;
+            let _ = asked.send(()).await;
+            held.push(socket);
+        }
+    });
+    let poll = Arc::new(poller(&origin, dir));
+    poll.endpoint().await.unwrap();
+    (poll, requests)
+}
+
+/// How long `work` goes on once its request has reached the silent server.
+async fn silence<F>(mut requests: tokio::sync::mpsc::Receiver<()>, work: F) -> (Duration, F::Output)
+where
+    F: Future + Send + 'static,
+    F::Output: Send,
+{
+    let work = tokio::spawn(work);
+    requests.recv().await.unwrap();
+    tokio::time::pause();
+    let begun = tokio::time::Instant::now();
+    let answer = work.await.unwrap();
+    (begun.elapsed(), answer)
+}
+
+#[tokio::test]
+async fn a_dead_line_holds_a_call_for_seconds_not_for_a_poll() {
+    let dir = tempfile::tempdir().unwrap();
+    let (poll, requests) = dead_line(dir.path()).await;
+    let (took, answer) = silence(requests, async move {
+        poll.call("POST", "/v1/board/report", None).await
+    })
+    .await;
+    assert_matches!(answer, Err(TransportError::Network(_)));
+    assert!(took <= CALL_TIMEOUT + Duration::from_secs(1), "{took:?}");
+    assert_eq!(call_timeout(0), CALL_TIMEOUT);
+    assert_eq!(
+        call_timeout(10 * SLOW_LINE),
+        CALL_TIMEOUT + Duration::from_secs(10),
+        "a picture on a slow line"
+    );
+}
+
+/// The server holds a poll for up to 110 s before it answers.
+#[tokio::test]
+async fn a_poll_outlives_the_servers_hold() {
+    let dir = tempfile::tempdir().unwrap();
+    let (poll, requests) = dead_line(dir.path()).await;
+    let (took, answer) = silence(requests, async move { poll.receive().await.map(|_| ()) }).await;
+    assert_matches!(answer, Err(TransportError::Network(_)));
+    assert!(took > Duration::from_secs(115), "{took:?}");
+}
+
+/// The server answers events only after a slow phone has taken them.
+#[tokio::test]
+async fn events_wait_for_a_slow_phone() {
+    let dir = tempfile::tempdir().unwrap();
+    let (poll, requests) = dead_line(dir.path()).await;
+    let event: serde_json::Value = serde_json::from_str(ENV).unwrap();
+    let (took, answer) = silence(requests, async move { poll.send(&[event]).await }).await;
+    assert_matches!(answer, Err(TransportError::Network(_)));
+    assert!(took > Duration::from_secs(30), "{took:?}");
+    assert!(took <= EVENTS_TIMEOUT + Duration::from_secs(1), "{took:?}");
 }
 
 const ENV: &str = r#"{"v":1,"kind":"intent","id":"01JF5V2031Q8K2N4P6R8T0V2X","baseRev":0,"type":"desktop.show","args":{}}"#;

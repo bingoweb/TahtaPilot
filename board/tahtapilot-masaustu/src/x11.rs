@@ -15,7 +15,7 @@ use x11rb::protocol::xproto::{
 use x11rb::protocol::xtest::ConnectionExt as _;
 use x11rb::rust_connection::RustConnection;
 
-use crate::capture::{self, Jpeg, Purpose};
+use crate::capture::{Jpeg, Purpose, Scaler};
 use crate::desk::{Client, Desk, Screen};
 
 x11rb::atom_manager! {
@@ -40,6 +40,9 @@ x11rb::atom_manager! {
 const STATE_TOGGLE: u32 = 2;
 /// Requests from a pager (the user), per EWMH.
 const SOURCE_PAGER: u32 = 2;
+/// The screen is read in strips of this many rows, so a picture never holds
+/// the whole screen in memory (1 MB a strip at 1920 px).
+const STRIP_ROWS: u16 = 128;
 /// ICCCM `IconicState`.
 const ICONIC: u32 = 3;
 
@@ -180,7 +183,14 @@ impl X11 {
                     watched.clear();
                     follow(&mut watched);
                 }
-                if [a._NET_ACTIVE_WINDOW, a._NET_CLIENT_LIST, a._NET_WM_STATE].contains(&e.atom) {
+                // LibreOffice names the program only after its window shows.
+                let told = [
+                    a._NET_ACTIVE_WINDOW,
+                    a._NET_CLIENT_LIST,
+                    a._NET_WM_STATE,
+                    AtomEnum::WM_CLASS.into(),
+                ];
+                if told.contains(&e.atom) {
                     changed();
                 }
             }
@@ -296,17 +306,23 @@ impl Screen for X11 {
         if !matches!(depth, 24 | 32) || !true_color || !packed {
             return Err("unsupported_visual".into());
         }
-        let reply = self
-            .conn
-            .get_image(ImageFormat::Z_PIXMAP, self.root, 0, 0, width, height, !0)
-            .map_err(|_| "capture_failed")?
-            .reply()
-            .map_err(|_| "capture_failed")?;
-        if reply.depth != depth || reply.visual != screen.root_visual {
-            return Err("unsupported_visual".into());
+        let mut picture = Scaler::new(width, height, purpose.max_width())?;
+        let mut top = 0;
+        while top < height {
+            let rows = STRIP_ROWS.min(height - top);
+            let y = i16::try_from(top).map_err(|_| "capture_failed")?;
+            let strip = self
+                .conn
+                .get_image(ImageFormat::Z_PIXMAP, self.root, 0, y, width, rows, !0)
+                .map_err(|_| "capture_failed")?
+                .reply()
+                .map_err(|_| "capture_failed")?;
+            if strip.depth != depth || strip.visual != screen.root_visual {
+                return Err("unsupported_visual".into());
+            }
+            picture.push(&strip.data)?;
+            top += rows;
         }
-        let rgb = capture::bgrx_to_rgb(&reply.data, width, height)?;
-        drop(reply);
-        Ok(capture::encode(&rgb, width, height, purpose)?)
+        Ok(picture.encode(purpose)?)
     }
 }
