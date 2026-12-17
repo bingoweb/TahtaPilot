@@ -467,7 +467,7 @@ async fn root_without_the_helper_or_a_command() {
 
 /// A fake helper that reads the request and answers `reply` (unix only).
 #[cfg(unix)]
-async fn fake_helper(
+fn fake_helper(
     reply: &'static [u8],
 ) -> (
     tempfile::TempDir,
@@ -491,7 +491,7 @@ async fn fake_helper(
 #[cfg(unix)]
 #[tokio::test]
 async fn root_passes_the_helpers_answer_on() {
-    let (_dir, path, task) = fake_helper(br#"{"exit":0,"stdout":"0\n"}"#).await;
+    let (_dir, path, task) = fake_helper(br#"{"exit":0,"stdout":"0\n"}"#);
     let a = root("r3", &json!({ "cmd": "id -u", "timeoutS": 999 }), &path).await;
     assert!(a.ok, "{}", a.error);
     assert_eq!(a.data.as_ref().expect("data")["stdout"], "0\n");
@@ -502,14 +502,14 @@ async fn root_passes_the_helpers_answer_on() {
 #[cfg(unix)]
 #[tokio::test]
 async fn root_names_an_empty_or_broken_answer() {
-    let (_dir, path, _task) = fake_helper(b"").await;
+    let (_dir, path, _task) = fake_helper(b"");
     assert_eq!(
         root("r4", &json!({ "cmd": "id", "timeoutS": 5 }), &path)
             .await
             .error,
         "root_busy"
     );
-    let (_dir, path, _task) = fake_helper(b"[1]").await;
+    let (_dir, path, _task) = fake_helper(b"[1]");
     assert_eq!(
         root("r5", &json!({ "cmd": "id", "timeoutS": 5 }), &path)
             .await
