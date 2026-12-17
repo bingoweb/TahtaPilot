@@ -82,18 +82,18 @@ Paket girdisi `packaging/server-pubkey.txt`, açık anahtar olduğu için commit
 
 Kayıttan önce seçilen sağlık yanıtı TahtaPilot ürün işaretini taşımalıdır; bu kontrol kriptografik sunucu doğrulaması yerine geçmez. İstekler yönlendirme izlemez; URL içinde kullanıcı bilgisi, yol, query veya fragment kabul edilmez. HTTP yalnız geliştirme loopback adreslerinde mümkündür. TLS sertifika denetimi sistem güven deposundadır; pinning/özel CA/denetimi kapatan kod eklenmedi. Kayıt için sağlık yoklaması ve POST toplam 10 sn ile, yanıtlar 4096 bayt ile sınırlıdır. Upstream hata gövdeleri koda/loga yansıtılmaz; kodu geri yansıtan bir hata yanıtı da kimlik bilgisini sızdırmaz. HTTP yönlendirmelerinin engellenmesi standart `ErrUseLastResponse` davranışını kullanır ([Go HTTP istemcisi](https://pkg.go.dev/net/http#Client)).
 
-## 5. Hizmet ↔ kabuk
+## 5. Hizmet ↔ masaüstü ajanı
 
-- `/run/tahtapilot/sahne.sock`, sahibi hizmet, mod `0666`. Kabuk bilinmeyen masaüstü kullanıcısı olarak çalıştığı için dosya izni kapı **olamaz**; kapı aşağıdaki kontroldür.
+- `/run/tahtapilot/sahne.sock`, sahibi hizmet, mod `0666`. Ajan oturumu açan masaüstü kullanıcısı olarak çalıştığı için dosya izni kapı **olamaz**; kapı aşağıdaki kontroldür.
 - Hizmet bağlanan sürecin uid'ini `SO_PEERCRED` ile alır; logind'den **etkin grafik oturumun** uid'i ile karşılaştırır. Eşleşmezse bağlantıyı kapatır ve loglar. Etkin oturum `loginctl show-seat seat0` → `show-session` ile okunur; yalnız `Type=x11`, `Class=user`, `Active=yes`, `Remote=no`, `State=active` kabul edilir; her hata (komut yok, zaman aşımı 2 sn, beklenmeyen çıktı) reddedir.
-- Aynı anda tek kabuk bağlantısı.
+- Aynı anda tek ajan bağlantısı.
 
 ## 6. Dosyalar (Faz 2)
 
-- İzin listesi: `contracts/README.md` ve `MATERIAL_EXTENSIONS` (Adım 2.1) — PDF; Office (`docx doc odt rtf txt pptx ppt ppsx odp xlsx xls ods`, tahtada PDF'e çevrilir); görsel (`jpg png webp gif`); video (`mp4 webm`); ses (`mp3 m4a wav ogg`). İçerik imzası (sniff) **ve** uzantı birlikte kontrol edilir.
+- İzin listesi: `contracts/README.md` ve `MATERIAL_EXTENSIONS` (Adım 2.1) — PDF; Office (`docx doc odt rtf txt pptx ppt ppsx odp xlsx xls ods`); görsel (`jpg png webp gif`); video (`mp4 webm mov`); ses (`mp3 m4a wav ogg`). İçerik imzası (sniff) **ve** uzantı birlikte kontrol edilir.
 - Boyut akış sırasında sayılır; `Content-Length`'e güvenilmez.
 - İndirme SHA-256 ile doğrulanır; uyuşmazsa dosya silinir, açılmaz.
-- Kabuk yalnız kasa dizinindeki dosyaları açar; dış URL'den içerik çekmez.
+- Ajan yalnız kasa dizinindeki dosyaları açar; bağlantıyı tarayıcıya verir, kendisi içerik çekmez.
 - Materyal kasası `/var/lib/tahtapilot/vault/` 0755, içindeki tamamlanmış dosyalar 0644 izinlidir. Daemon `tahtapilot` kullanıcısıyla çalışır; kimlik ve kayıt dosyaları 0600 kalır.
 
 ## 7. Veri ilkeleri
@@ -102,19 +102,19 @@ Kayıttan önce seçilen sağlık yanıtı TahtaPilot ürün işaretini taşıma
 |---|---|---|
 | Bulutta kalıcı | Tahta açık anahtarı, cihaz açık anahtarı ve görünen adı, teslim kayıtları | Sunucu SQLite |
 | Bulutta geçici | Aktarılan dosya | Spool, teslim sonrası veya TTL ile silinir |
-| Yalnız tahtada | Sınıf listesi (yalnız ad), puanlar, materyaller, sahne geçmişi | `/var/lib/tahtapilot` |
+| Yalnız tahtada | Materyaller (7 gün) | `/var/lib/tahtapilot` |
 | Hiç tutulmaz | Soyad, öğrenci numarası, fotoğraf, not | — |
 
 Loglar: kişi adı, dosya adı, IP'nin tamamı loglanmaz. Cihaz ve tahta kimlikleri kısaltılmış (ilk 8 karakter) yazılır.
 
 ## 8. Signed automatic board releases (1.17)
 
-- The updater runs as a separate root `Type=oneshot` systemd unit. The board daemon and Sahne never gain package-install privileges. No password prompt, polkit invocation or shell command is used during updates (ADR 0012).
+- The updater runs as a separate root `Type=oneshot` systemd unit. The board daemon and the desktop agent have no package-install privileges of their own (the lab's root command, §11, is the one exception). No password prompt, polkit invocation or shell command is used during updates (ADR 0012).
 - `/usr/share/tahtapilot/release-key.pub` is a packaged, single-line, canonical base64url Ed25519 trust anchor. A missing, malformed or wrong key prevents an update. The updater checks the Ed25519 signature of the exact raw `manifest.json` bytes before JSON decoding; unknown fields and invalid version/package names are rejected.
 - Only a SHA-256-matching package with the exact signed filename and size can reach `apt-get install`. Manifest and signature responses are limited to 4 KiB and 256 bytes, packages to 300 MiB. HTTP failures or invalid signatures fall back to the next configured source without disabling TLS verification. No GitHub token, API endpoint or remote command is trusted.
-- System commands are limited to fixed `dpkg-query`, `apt-get` and `systemctl is-active tahtapilotd` invocations; `DEBIAN_FRONTEND=noninteractive` and a fixed PATH are used. The only daily upgrades are the explicitly listed WebKitGTK, GStreamer and LibreOffice dependencies, not the rest of ETAP.
+- System commands are limited to fixed `dpkg-query`, `apt-get` and `systemctl is-active tahtapilotd` invocations; `DEBIAN_FRONTEND=noninteractive` and a fixed PATH are used. System packages are upgraded by the separate `--system` round, only while the board is not in use.
 - The daemon's atomic 0644 status file contains only the current build version and Unix timestamp. After an update, the updater requires a running service and matching fresh daemon version. A failed version is persisted in a root-owned 0600 state file; rollback uses the cached previous package if available. The updater never considers an unreported or stale daemon version healthy.
-- The update wake-up file only triggers a new manifest check; it does not carry a command or trusted URL. Sahne restart requests require two different valid release versions and a durable one-time guard in localStorage, preventing repeated restarts on unchanged or development versions.
+- The update wake-up file only triggers a new manifest check; it does not carry a command or trusted URL. After an update the package's `postinst` replaces the running desktop agent.
 
 ## 9. GitHub release webhook authentication (1.17b)
 
@@ -125,14 +125,14 @@ Loglar: kişi adı, dosya adı, IP'nin tamamı loglanmaz. Cihaz ve tahta kimlikl
 ## 10. Board self-test reports and GitHub commit status (1.19)
 
 - `POST /v1/board/report` requires the existing signed board request authentication and replay prevention. The body is limited to 16 KiB and strictly validated; report details are capped at 120 characters and include no personal data, paths, addresses or secrets. The server retains at most 50 reports per board in the SQLite database.
-- The daemon executes the fixed Office and GStreamer self-test commands with timeouts; LibreOffice conversions are serialized, and the `soffice` subprocess receives only `HOME=/var/lib/tahtapilot`, `PATH=/usr/bin:/bin` and `LANG=tr_TR.UTF-8`. Temporary PDF outputs are deleted after the test. The self-test does not itself authorize package rollback.
+- The self-test runs inside the board service and asks the desktop agent; it starts no other program and does not itself authorize package rollback.
 - `TP_GITHUB_STATUS_TOKEN` exists only in the server environment and is optional. If set, the server writes a GitHub commit status using a 10-second timeout and a single request; absent credentials disable publishing. The token, authorization headers and response body are never logged or included in the board report. `TP_GITHUB_STATUS_REPO` defaults to `bingoweb/TahtaPilot`.
 
 ## 11. Uzaktan laboratuvar (ADR 0014, Adım 1.31)
 
 - **Erişim:** `/v1/lab/*` yalnız `TP_LAB_TOKEN` (en az 43 karakter) ile açılır; karşılaştırma iki tarafın SHA-256 özeti üzerinde sabit zamanlıdır. Değişken boşsa laboratuvar tamamen kapalıdır (404). Bir istemci IP'sinden (`CF-Connecting-IP`) 60 sn içinde 10 hatalı denemeden sonra o dakikanın geri kalanında 429 döner. Anahtar hiçbir zaman günlüğe yazılmaz; her yetkili çağrı yalnız `field lab` satırını (işlem, tahtanın ilk 8 karakteri, tür) yazar.
 - **Yönetici komutu (karar 2026-12-17):** Tahta sahibinin kararıyla laboratuvar tahtada her komutu yönetici (root) olarak çalıştırabilir: `root` türü `{cmd, timeoutS}` (en fazla 4096 bayt, 1–300 sn) taşır. Bir izin listesi yoktur. Ağa açık tahta hizmeti yetkisiz çalışır, ama `tahtapilot` kullanıcısı olarak çalışan her kod artık root yetkisine eşdeğerdir (ADR 0009'un ayrı yetki sınırı bu yol için bilerek kaldırıldı). Komutu, `tahtapilot-root.socket` üzerinden her bağlantı için başlayan ayrı `tahtapilot-root` yardımcısı çalıştırır. Soket 0660 root:tahtapilot'tur, yardımcı da karşı tarafın root ya da `tahtapilot` kullanıcısı olduğunu denetler. Sunucu `root` komutunu bir kez teslim eder, hiç yeniden göndermez. Her komut çalışmadan önce sistem günlüğüne yazılır. Süresi dolan komutun bütün süreç grubu durdurulur. Bu yetkinin bedeli şudur: laboratuvar anahtarını ele geçiren kişi tahtada tam yetki kazanır. Anahtar yalnız geliştirici bilgisayarında ve sunucuda durur.
-- **Diğer türlerde serbest komut yok:** Sunucu yalnız sabit tür listesini kabul eder; `press` yalnız `LAB_TARGETS` öğelerine, `intent` yalnız denetleyici niyetlerine izin verir (`approval.decide`, `lease.end`, `power.*`, `screen.lock`, `system.*` ve tahtaya özel niyetler yasaktır; tahtayı kapatmak ya da ekranı kilitlemek telefonda öğretmenin onayıyla kalır). Laboratuvar telefonun kirasına dokunmaz.
+- **Diğer türlerde serbest komut yok:** Sunucu yalnız sabit tür listesini kabul eder; `intent` yalnız telefonun niyetlerine izin verir (`lease.end`, `power.*`, `screen.lock` ve `system.*` yasaktır; tahtayı kapatmak ya da ekranı kilitlemek telefonda öğretmenin onayıyla kalır). Laboratuvar telefonun kirasına dokunmaz.
 - **Görüntü yükleme sınırı (P-27):** Yalnız `POST /v1/board/lab/shot` 4 MiB gövde kabul eder; tahta kimliği gövde okunmadan önce doğrulanır, imza, saat farkı ve tekrar koruması değişmez.
 - **Saklama:** Ekran görüntüleri 24 saat, laboratuvar komut kayıtları 30 gün tutulur; saatlik temizlik ve sunucu açılışında silinir. Görüntüler başka hiçbir yere gönderilmez.
 

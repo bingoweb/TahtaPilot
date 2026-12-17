@@ -107,7 +107,7 @@ Violations found in Claude's audits become `D<n>` cards that revert the unreques
 ### DELIVERY EVIDENCE (Context7)
 
 `talvora_git_run` refuses every push unless a fresh `.context7/verification.json` exists (Talvora `ProjectDeliveryGate`; `verifiedAtUtc` ≤ 14 days old, not in the future; at least one library and one vendor source). TahtaPilot keeps it for **every** agent:
-- **`.context7/verification.json`** — before relying on a library, standard-library package, CLI or protocol detail (Go `net/http`, `crypto/ed25519`, `database/sql`, modernc SQLite, Tauri, Vite, Vitest, cloudflared…), look up the current official docs (Context7 if available) and record it:
+- **`.context7/verification.json`** — before relying on a library, standard-library package, CLI or protocol detail (Go `net/http`, `crypto/ed25519`, `database/sql`, modernc SQLite, tokio, Vite, Vitest, cloudflared…), look up the current official docs (Context7 if available) and record it:
   ```json
   { "schemaVersion": 1, "verifiedAtUtc": "2026-10-27T12:00:00Z",
     "scope": "<card>: <what was verified>",
@@ -240,7 +240,7 @@ Bunları okumadan kod yazma. Okuduğunu varsayma; oku.
 
 ## 1. Ürün tek cümlede
 
-TahtaPilot, Pardus ETAP 23 akıllı tahtayı bir **sahne**, öğretmenin telefonunu o sahnenin **kumandası** yapar.
+TahtaPilot, öğretmenin Pardus ETAP 23 akıllı tahtayı kendi telefonundan yönetmesini sağlar; dosyalar Pardus'un kendi programlarında açılır.
 Telefon niyet gönderir; durumun tek sahibi tahtadır; telefon tahtadan gelen durumu çizer.
 
 Pilot okul: Şahin Sevin İlkokulu. Bu bir **tema**dır, iş kuralı değildir.
@@ -299,14 +299,13 @@ Bu listede olmayan bir dil, çatı veya runtime bağımlılığı ekleme. Gereki
 
 ```
 cmd/tahtapilot-server/   Bulut kontrol sunucusu (main)
-cmd/tp-netprobe/         MEB ağı ölçüm aracı (Faz 0, tahtada elle çalıştırılır)
 cmd/tp-lab/              Geliştiricinin uzaktan tahta laboratuvarı aracı (ADR 0014)
 infra/edge-forwarder/    workers.dev yedek yönlendiricisi (mantıksız)
 infra/vps/               cloudflared ve sunucu systemd birimleri
 internal/protocol/       Go zarf, niyet ve durum tipleri (contracts/ ile birebir)
 internal/server/         Sunucu: HTTP, kayıt, davet, lease, kuyruk, yönlendirme
 board/                   Tahta yazılımı (Rust): hizmet, masaüstü ajanı, güncelleyici, ortak crate'ler
-internal/identity/       Ed25519 kimlik üretimi ve atomik saklama
+internal/identity/       Ed25519 kimlik dosyası ve atomik yazma (sunucu anahtarı)
 internal/config/         Ortam değişkeninden yapılandırma
 internal/version/        Sürüm bilgisi
 contracts/               JSON Schema + fixtures (TEK KAYNAK)

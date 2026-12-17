@@ -35,7 +35,7 @@ Telefon (yalnız mobil veri) ────────────▶ aynı iki a
 
 ### `cmd/tahtapilot-server` (bulut)
 - **Yapar:** tahta kaydı, imza doğrulama, davet üretimi, cihaz eşleştirme, lease yaşam döngüsü, niyet kuyruğu, ack/state yönlendirme, geçici dosya spool'u (Faz 2), hız sınırı.
-- **Yapmaz:** reducer çalıştırmaz, `BoardState`'in anlamını bilmez (state'i opak olarak iletir ve son tam görüntüyü önbellekler), öğrenci verisi saklamaz.
+- **Yapmaz:** tahta durumunun anlamını bilmez (state'i opak olarak iletir ve son tam görüntüyü önbellekler), öğrenci verisi saklamaz.
 - Dağıtım: tek statik binary, systemd, yalnız `127.0.0.1`'de dinler, önünde Cloudflare Named Tunnel (`infra/vps/`). Docker gerekmez.
 - Telefon PWA'sını (`apps/kumanda` build çıktısı) da aynı adresten sunar.
 
@@ -86,27 +86,26 @@ Uç nokta seçimi HTTP 200 yanında `ok:true` ve `product:"tahtapilot"` ister; 4
 | Paket | İçerik | Kural |
 |---|---|---|
 | `@tahtapilot/protocol` | Zarf tipleri, `parseEnvelope`, niyet tip listesi | Bağımlılıksız |
-| `@tahtapilot/scenes` | Kâğıt, keçeli kalem ve okul işareti bileşenleri | Telefonda kullanılır; ağ yok |
+| `@tahtapilot/scenes` | Okul işareti ve geliştirici imzası bileşenleri | Telefonda kullanılır; ağ yok |
 | `@tahtapilot/theme` | CSS değişkenleri, tema paketi tipi, Türkçe metinler (`strings.ts`) | Okul adı/renk yalnız burada |
 
 ## 4. Durumun sahipliği
 
 | Veri | Sahibi | Nerede saklanır |
 |---|---|---|
-| `BoardState` | `tahtapilotd` (model 2) | Bellek + hizmetin anlık görüntüsü (`/var/lib/tahtapilot/state.json`) |
+| Tahtanın durumu (model 2) | `tahtapilotd` | Yalnız bellekte; hizmet yeniden başlayınca masaüstünden yeniden okunur |
 | Tahta kimliği | `tahtapilotd` | `/var/lib/tahtapilot/identity.json` (0600) |
 | Lease, davet, cihazlar | Sunucu | SQLite |
 | Materyaller (Faz 2) | `tahtapilotd` | `/var/lib/tahtapilot/vault/` |
-| Sınıf listesi, puanlar (Faz 3) | Sahne kabuğu | Yalnız tahtada |
 
 ## 5. Bir niyetin yolculuğu (Faz 1)
 
 1. Telefon `intent`'i WebSocket ile sunucuya gönderir.
 2. Sunucu: zarf geçerli mi, lease bu cihaza mı ait, hız sınırı? → tahtanın kuyruğuna ekler.
 3. `tahtapilotd` açık duran long-poll yanıtında niyeti alır, lease'i kendi listesinde doğrular.
-4. Hizmet niyeti `{t:"intent", origin:"controller"}` olarak Unix soketten kabuğa yazar.
-5. Kabuk: `IntentLedger` (tekrar mı?) → `reduce` → yeni durum → `diffState` → `ack` + `state`.
-6. Kabuk `{t:"out"}` çerçeveleriyle hizmete; hizmet `POST /v1/board/events` ile sunucuya.
+4. Hizmet tekrarı eler, niyeti denetler ve Unix soketten masaüstü ajanına yaptırır.
+5. Ajan programı, pencereyi ya da sesi sürer; sonucu ve masaüstünde değişen olguları hizmete bildirir.
+6. Hizmet `ack` ve `state` zarflarını `POST /v1/board/events` ile sunucuya yollar.
 7. Sunucu ack'i gönderen cihaza, state'i lease sahibine iletir.
 
 ## 6. Ortam ve yapılandırma
@@ -118,10 +117,10 @@ Tüm yapılandırma ortam değişkeniyle (`internal/config`). Önek `TP_`.
 | `TP_LISTEN` | server | `127.0.0.1:8080` |
 | `TP_PUBLIC_URL` | server | `http://127.0.0.1:8080` |
 | `TP_DB` | server | `./var/server.db` |
-| `TP_SERVER_URLS` | board, netprobe | `http://127.0.0.1:8080` (virgülle ayrılmış, öncelik sırasıyla) |
+| `TP_SERVER_URLS` | board | `http://127.0.0.1:8080` (virgülle ayrılmış, öncelik sırasıyla) |
 | `TP_POLL_HOLD` | server | `25s` (Kapı 0 ölçümüne göre ayarlanır) |
 | `TP_STATE_DIR` | board | `$STATE_DIRECTORY` veya `./var/board` |
-| `TP_IPC_SOCKET` | board, sahne | `/run/tahtapilot/sahne.sock` (Linux), `./var/sahne.sock` (diğer) |
+| `TP_IPC_SOCKET` | board, masaüstü ajanı | `/run/tahtapilot/sahne.sock` (Linux), `./var/sahne.sock` (diğer) |
 | `TP_ACTIVATION_CODE` | server, board | Boş: sunucuda yeni kayıt kapalı; geliştirici tarafından sağlanır |
 | `TP_SERVER_PUBKEY` | board | Zorunlu kanonik base64url 32 bayt; `packaging/server-pubkey.txt` → paket içinde `board.env` (ADR 0007) |
 | `TP_BOARD_NAME` | board | `Akıllı Tahta` |

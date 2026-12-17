@@ -8,117 +8,66 @@ Protokol sürümü: **1** (`"v": 1`). Geriye uyumsuz her değişiklik sürümü 
 
 ## 1. Temel fikir
 
-- Telefon **niyet** (`intent`) gönderir: "sayacı 5 dakikaya kur".
-- Tahtadaki Sahne kabuğu niyeti `packages/core` reducer'ından geçirir.
-- Kabuk `ack` (kabul/ret) ve sürüm numaralı `state` (yama veya tam görüntü) yayınlar.
-- Telefon UI'ı **yalnız** gelen `state` ile değişir. Kendi başına durum uydurmaz (istisna §6).
-- Tahtadaki dokunmatik etkileşimler de niyet üretir ve **aynı reducer'dan** geçer (`origin: "board"`).
+- Telefon **niyet** (`intent`) gönderir: "sonraki slayta geç".
+- Tahta hizmeti (`tahtapilotd`) niyeti denetler ve masaüstü ajanına yaptırır.
+- Hizmet `ack` (kabul/ret) ve sürüm numaralı `state` (yama veya tam görüntü) yayınlar.
+- Telefon ekranı **yalnız** gelen `state` ile değişir. Kendi başına durum uydurmaz.
 
 ## 2. Zarf türleri
 
 Her mesaj bir JSON nesnesidir, en çok **8 KiB**. Ortak alanlar: `v` (sayı, 1), `kind` (dize).
 
-### 2.1 `intent` — telefon/tahta → kabuk
+### 2.1 `intent` — telefon → tahta
 
 ```json
 { "v": 1, "kind": "intent", "id": "01JB7Q3M9Z8K2N4P6R8T0V2X4Y", "lease": "L_6f3b…", "baseRev": 41,
-  "type": "timer.start", "args": { "durationMs": 300000 } }
+  "type": "program.act", "args": { "action": "next" } }
 ```
 
 | Alan | Kural |
 |---|---|
 | `id` | 16–64 karakter, `[A-Za-z0-9_-]`. Gönderen üretir (ULID önerilir). Tekrar gönderimde aynı kalır. |
-| `lease` | Telefondan gelen niyette zorunlu. Tahta kaynaklı niyette yoktur. |
+| `lease` | Telefondan gelen niyette zorunlu. |
 | `baseRev` | Gönderenin gördüğü son `rev`. Bilmiyorsa `0`. |
-| `type` | `alan.eylem` biçiminde, 3–64 karakter. Bilinen tipler §4'te. |
-| `args` | Nesne. Tipe göre doğrulamayı **reducer** yapar. |
+| `type` | `alan.eylem` biçiminde, 3–64 karakter. Bilinen tipler §12'de. |
+| `args` | Nesne. Tipe göre doğrulamayı tahta hizmeti yapar. |
 
-### 2.2 `ack` — kabuk → gönderen
+### 2.2 `ack` — tahta → gönderen
 
 ```json
 { "v": 1, "kind": "ack", "id": "01JB7Q…", "ok": true, "rev": 42 }
-{ "v": 1, "kind": "ack", "id": "01JB7Q…", "ok": false, "code": "bad_args", "message": "durationMs out of range" }
+{ "v": 1, "kind": "ack", "id": "01JB7Q…", "ok": false, "code": "bad_args", "message": "volume out of range" }
 ```
 
 `ok: true` ise `rev` zorunlu; `ok: false` ise `code` zorunlu.
 
-### 2.3 `state` — kabuk → tüm izleyenler
+### 2.3 `state` — tahta → izleyen telefon
 
 Ya tam görüntü (`snapshot`) ya yama (`patch`) taşır; ikisi birden **asla**.
 
 ```json
-{ "v": 1, "kind": "state", "rev": 42, "patch": [ { "op": "replace", "path": "/overlays/timer", "value": { … } } ] }
-{ "v": 1, "kind": "state", "rev": 42, "snapshot": { …BoardState… } }
+{ "v": 1, "kind": "state", "rev": 42, "patch": [ { "op": "replace", "path": "/audio", "value": { … } } ] }
+{ "v": 1, "kind": "state", "rev": 42, "snapshot": { …durum modeli 2, §12… } }
 ```
 
 - `patch`, RFC 6902'nin alt kümesidir: yalnız `add`, `replace`, `remove`.
 - Alıcı `rev` atlaması görürse (`rev != son+1`) tam görüntü ister: `{ "v":1, "kind":"sync" }`.
 
-### 2.4 `sync` — alıcı → kabuk
+### 2.4 `sync` — alıcı → tahta
 
-Tam görüntü isteği. Kabuk bir `state` + `snapshot` ile yanıtlar.
+Tam görüntü isteği. Tahta bir `state` + `snapshot` ile yanıtlar.
 
 ### 2.5 `pointer` — yüksek frekans şeridi (Faz 3)
 
 `{ "v":1, "kind":"pointer", "x":0.42, "y":0.61 }` — kimliksiz, ack'siz, kayıplı; `rev` artırmaz. Telefon saniyede en çok 15 gönderir; sunucu tahta başına yalnız **son** konumu tutar. Long-poll basamağında tahta konumları toplu alır ve aradaki hareketi yumuşatarak (interpolasyon) çizer.
 
-## 3. Durum modeli (`BoardState`)
+## 3. Durum modeli
 
-```ts
-type BoardState = {
-  rev: number
-  scene: { kind: 'idle' } | { kind: 'attention'; message: string }
-    | { kind: 'content'; materialId: string; media: 'pdf'|'image'|'video'|'audio';
-        page: number; pageCount: number; zoom: 1|1.5|2|3; playing: boolean }
-  overlays: { timer: TimerState | null; screen?: ScreenOverlay | null }
-  controller: { name: string; since: string } | null                 // lease sahibi (rozet)
-  approval: { pairingId: string; deviceName: string } | null        // tahtada bekleyen eşleştirme onayı
-  incoming: { materialId: string; status: 'downloading'|'converting' } |
-    { materialId: string; status: 'failed'; reason: 'download'|'checksum'|'convert'|'unsupported' } | null
-}
-type TimerState =
-  | { status: 'running'; durationMs: number; endsAt: number }        // epoch ms, tahta saati
-  | { status: 'paused'; durationMs: number; remainingMs: number }
-  | { status: 'done'; durationMs: number }
-type ScreenOverlay = { mode: 'blank' } | { mode: 'freeze'; scene: BoardState['scene'] }
-```
-
-Kalan süreyi alıcı kendi hesaplar (`endsAt - now`). Tahta her saniye durum yayınlamaz.
-
-İçerik sahnesinde `materialId` 22 karakterlik base64url'dir (16 bayt). `page` en az 1, `pageCount` 0…2000 (0: henüz bilinmiyor), `zoom` 1/1.5/2/3. `incoming` yalnız indirme/hazırlama/hata durumlarını gösterir; hata için `reason` zorunludur ve diğer durumlarda bulunmaz. Dosya adı, dosya yolu ve içerik hiçbir zaman durum modelinde bulunmaz. Sayaç içeriğin üzerinde çalışmaya devam eder.
+Tek durum modeli §12'deki model 2'dir. Faz 1-4'teki model 1 (`scene`, `overlays`) tahta kabuğuyla birlikte kalktı; sunucu onu 5.10'dan beri kabul etmez, şeması ve örnekleri 2026-12-17'de silindi.
 
 ## 4. Niyet tipleri
 
-| Tip | args | Kimden | Faz |
-|---|---|---|---|
-| `scene.idle` | `{}` | herkes | 1 |
-| `screen.blank` / `screen.freeze` / `screen.show` | `{}` | telefon/tahta | 3 |
-| `attention.show` | `{ message?: string ≤ 120 }` (varsayılan tema metni) | herkes | 1 |
-| `attention.hide` | `{}` | herkes | 1 |
-| `timer.start` | `{ durationMs: 1000…7200000 }` | herkes | 1 |
-| `timer.pause` / `timer.resume` / `timer.clear` | `{}` | herkes | 1 |
-| `timer.adjust` | `{ deltaMs: -600000…600000, ≠ 0 }` | herkes | 1 |
-| `lease.end` | `{}` | herkes | 1 |
-| `approval.decide` | `{ pairingId: string; accept: boolean }` | yalnız `board` | 1 |
-| `system.controller` | `{ name: string ≤ 40, since: ISO-8601 } \| { name: null }` | yalnız `system` | 1 |
-| `system.approval` | `{ pairingId: string; deviceName: string ≤ 40 } \| { pairingId: null }` | yalnız `system` | 1 |
-| `content.open` | `{materialId,media}` (medya: pdf/image/video/audio) | telefon/tahta | 2 |
-| `content.page` | `{delta:-1\|1}` veya `{to:1…pageCount}`; yalnız PDF, sayfa sayısı bilinmeli | telefon/tahta | 2 |
-| `content.zoom` | `{level:1\|1.5\|2\|3}`; PDF ve resim | telefon/tahta | 2 |
-| `content.play` / `content.pause` | `{}`; video ve ses, yinelenebilir | telefon/tahta | 2 |
-| `content.close` | `{}`; yalnız açık içerikte | telefon/tahta | 2 |
-| `content.pages` | `{materialId, count}`; ignored unless it names the open file | yalnız `board` | 2 |
-| `content.link` | `{url:1…2048 karakter}`; yalnız HTTP/HTTPS, sahneyi boşaltır | telefon/tahta | 2 |
-| `system.material` | `{materialId,status:'downloading'\|'converting'}`, `{materialId,status:'failed',reason}` veya `{materialId,status:'ready',media}` | yalnız `system` | 2 |
-| `system.incoming` | `{materialId,ext,size:1…94371840,sha256:64 küçük hex}` | yalnız sunucu → daemon; reducer her kaynaktan reddeder | 2 |
-| `bag.next` | | | 2 |
-| `picker.draw`, `teams.score`, `board.blank` | | | 3 |
-
-Yeni tip eklemek: önce `contracts/schema/intents.schema.json`, sonra fixture, sonra `packages/protocol`, sonra reducer + test, sonra `internal/protocol` sabit listesi.
-
-Telefon kendi onayını veremez; `approval.decide` yalnız tahtadaki dokunuştur. `content.pages` yalnız tahtadan gelir; `system.material` yalnız daemon'un sistem kaynağından gelir. `system.incoming` yalnız daemon'a bildirimdir; kabuğa niyet olarak gönderilmez. `system.material` `ready` olduğunda içerik sahnesi kendiliğinden açılır ve `incoming` sıfırlanır. `content.link` dış tarayıcı açma yan etkisini 2.7 adımında kazanır.
-
-`screen.blank` ekranı karartır, `screen.freeze` sahnenin bir kopyasını (içerikte oynatma kapalı) saklar; ikinci dondurma ilk kopyayı korur. Telefon canlı sahneyi izlemeye devam eder. `screen.show`, `lease.end` ve `system.controller {name:null}` ekran katmanını temizler. Eski durum kayıtlarında `screen` bulunmayabilir; geri yüklemede varsayılanı null olur.
+Niyet tipleri §12'dedir. Yeni tip eklemek: önce `contracts/schema/v2/intents.schema.json`, sonra örnek, sonra `packages/protocol/src/v2.ts` ve `board/crates/tp-protocol/src/v2.rs`, sonra tahtadaki davranış ve testi.
 
 ## 5. Hata kodları
 
@@ -128,16 +77,15 @@ Telefon kendi onayını veremez; `approval.decide` yalnız tahtadaki dokunuştur
 | `unknown_type` | Tip tanınmıyor (bağlantı kapanmaz) |
 | `bad_args` | Tip biliniyor, args geçersiz |
 | `forbidden` | Bu kaynak bu tipi gönderemez |
-| `invalid_state` | Mevcut durumda anlamsız (ör. çalışmayan sayacı duraklatmak) |
+| `invalid_state` | Mevcut durumda anlamsız (ör. açık program yokken sonraki sayfa) |
 | `lease_invalid` | Lease yok, süresi dolmuş veya başkasına ait |
-| `shell_offline` | Tahtada kabuk çalışmıyor |
+| `shell_offline` | Tahtada masaüstü ajanı çalışmıyor |
 | `rate_limited` | Hız sınırı |
 | `internal` | Beklenmeyen hata |
 
-## 6. Tekrar ve iyimser güncelleme
+## 6. Tekrar
 
-- Kabuk son **256** niyet kimliğini ve ack'lerini tutar. Aynı `id` tekrar gelirse niyet **uygulanmaz**, eski ack aynen döner.
-- İyimser güncelleme yalnız `content.page` ve `timer.adjust` için serbesttir; telefon ack gelmezse 3 sn sonra geri alır.
+Tahta hizmeti son **256** niyet kimliğini ve ack'lerini tutar. Aynı `id` tekrar gelirse niyet **uygulanmaz**, eski ack aynen döner. Telefon iyimser güncelleme yapmaz.
 
 ## 7. Taşıyıcılar
 
@@ -202,47 +150,9 @@ Faz 0 ölçüm uçları (`/v1/probe/hold`, `/v1/probe/ws`, `/v1/probe/blob/{name
 9. **Web arayüzü:** `TP_WEB_DIR` boş değilse `GET /` ve tanınmayan `GET` yollarında önce temizlenmiş yoldaki doğrudan dosya `http.FileServer` ile sunulur; dosya yoksa `index.html` döner. `/v1/` ve `/healthz` SPA kapsamı dışındadır. `TP_WEB_DIR` boşken SPA sunumu yoktur.
 10. **Dosya yükleme bileti (2.2):** Etkin lease sahibi telefon `{"t":"upload","ext":"pdf","size":1234,"sha256":"<64 küçük hex>"}` gönderir. Yanıt `{"t":"upload-ticket","url":"/v1/transfer/<ticket>","materialId":"<22 base64url>"}` veya aynı tahta için aynı SHA-256 ve uzantı önceden yüklüyse `{"t":"upload-dedup","materialId":"<22 base64url>"}` olur. Etkin lease yoksa `upload-error/lease_invalid`; geçersiz uzantı, boyut veya SHA için `upload-error/bad_request` döner. Tekrar bulunan içerik için tahta kuyruğuna yeni bir `system.incoming` gönderilir.
 
-## 8. IPC: `tahtapilotd` ↔ Sahne kabuğu
+## 8. IPC
 
-- Unix soket: `/run/tahtapilot/sahne.sock` (geliştirmede `TP_IPC_SOCKET`).
-- Satır sonlu JSON (NDJSON), satır başına en çok 64 KiB.
-- Çerçeve: `{ "t": "<tür>", ... }`
-
-| `t` | Yön | İçerik |
-|---|---|---|
-| `hello` | kabuk → hizmet | `{ shellVersion, screen? }` (optional `screen` is `"<w>x<h>@<dpr>"` in device pixels, e.g. `"1920x1080@1"`, when the shell can report it; D136) |
-| `welcome` | hizmet → kabuk | `{ boardName, enrollment, snapshot?, paired?, clockOffsetMs? }` (son kayıtlı durum; `paired` yalnız durum dizini varsa `true` veya `false`; `clockOffsetMs` D46 ile, sunucu saati biliniyorsa) |
-| `clock` | hizmet → kabuk | `{ clockOffsetMs }` (D46: sunucu saati − tahta saati, ms; en az 1 sn değişince) |
-| `invite-request` | kabuk → hizmet | `{}` (QR daveti isteği) |
-| `invite` | hizmet → kabuk | `{ url, expiresAt }` (imzalı sunucu yanıtından alınan HTTPS davet adresi) |
-| `invite-error` | hizmet → kabuk | `{}` (kayıt yok veya davet alınamadı) |
-| `forget-devices` | kabuk → hizmet | `{}` (tahtanın bütün telefonları unutma isteği) |
-| `forget-error` | hizmet → kabuk | `{}` (kayıt yok veya unutma çağrısı başarısız) |
-| `intent` | hizmet → kabuk | `{ origin: "controller"\|"system", env: <intent> }` |
-| `sync` | hizmet → kabuk | `{}` (izleyici `rev` boşluğu gördü; kabuk tam `state` gönderir) |
-| `out` | kabuk → hizmet | `{ env: <ack\|state> }` |
-| `persist` | kabuk → hizmet | `{ snapshot }` (en çok 5 sn'de bir) |
-| `decision` | kabuk → hizmet | `{ pairingId, accept }` (yalnız tahtadaki başarılı `approval.decide` sonrası) |
-| `release` | kabuk → hizmet | `{}` (yalnız tahtadaki başarılı `lease.end` sonrası; sunucuya imzalı bitirme çağrısı) |
-| `lab` | daemon → shell | `{ id, kind: "shot"\|"frame"\|"press"\|"reload", args }`; capture uses the X11 root window without displaying an overlay |
-| `lab-shot` | shell → daemon | `{ id, seq, last, b64 }`; consecutive zero-based chunks, each standard Base64 payload at most 48 KiB |
-| `lab-result` | shell → daemon | `{ id, ok, error, data }`; successful capture returns `{ width, height, bytes }`; a failed capture reports only an error code |
-| `lab-console` | shell → daemon | `{ level: "error"\|"warn", msg }`; message at most 500 characters; at most 20 frames per second |
-
-`theme` Adım 1.13'te eklenir. `persist.snapshot` en çok 60 KiB'lik tek JSON nesnesidir; `/var/lib/tahtapilot/state.json`'a (0600, atomik) yazılır, geçersizi yok sayılır. Hizmet bir çerçeveyi 2 sn'de yazamazsa kabuk bağlantısını kapatır.
-
-Tahtadaki dokunmatik niyetler kabuğun içinde kalır (`origin: "board"`); yalnız sonuçları (`state`) dışarı çıkar.
-Sunucu kuyruğundan gelen `system.` önekli niyetler `origin: "system"`, diğer niyetler `origin: "controller"` olarak kabuğa iletilir. Kaynak ataması yalnız sunucudan alınan niyetlerde yapılır.
-
-IPC, bulut kaydı beklenmeden dinlemeye başlar. `welcome.enrollment` yerel kaydın hazır olup olmadığını bildirir; kayıt henüz tamamlanmadıysa `unregistered` olur. Kayıt diske kalıcı yazıldığında mevcut kabuk bağlantısına da `registered` içeren yeni bir `welcome` gönderilir. Bu alan aktivasyon kodunu veya anahtarı içermez; HTTP intent/state zarf sözleşmesini değiştirmez.
-
-QR isteği için daemon, sunucunun `POST /v1/board/invite` ucuna tek bir gövdesiz, imzalı istek gönderir. Yalnızca doğrulanmış 200 yanıtı, 22 karakterlik davet kimliği ve eşleşen HTTPS adresi `invite` çerçevesine dönüşür; hata durumunda veya kayıt öncesinde `invite-error` gönderilir. Davet adresi diske yazılmaz ve günlüğe kaydedilmez. Tahtadan gelen onay `approved` olunca `owner.json` dosyasına tam olarak `{"paired":true}` ve satır sonu, atomik ve 0600 izinleriyle yazılır; bağlı kabuğa yeni `welcome.paired=true` iletilir. Daha sonraki bağlantılarda bu dosyanın varlığı `paired` alanını belirler.
-
-Tahtadan `forget-devices` çerçevesi gelince daemon kayıtlıysa `POST /v1/board/devices/forget` çağrısını bir kez yapar. Doğrulanmış, gövdesiz 204 yanıtında `owner.json` silinir ve bağlı kabuğa `welcome.paired=false` yeniden gönderilir; kayıt yoksa veya çağrı başarısızsa `forget-error` bildirilir.
-
-Kabukta Rust yalnız aktarıcıdır: daemon satırlarını `tp://ipc-in` olayıyla (yük: satırın kendisi, JSON dizesi) `stage` penceresine verir, `tp://ipc-out` olayındaki dizeyi tek satır olarak yazar, bağlantı durumunu `tp://ipc-status` (`true`/`false`) ile bildirir. Yeniden bağlanma 1 sn'den 30 sn'ye iki katına çıkar ve yalnız daemon'dan ilk satır alındığında sıfırlanır; böylece reddedilen bir kabuk saniyede bir yeniden denemez (denetim 2026-10-29, D7). Hizmet bir niyeti ancak o bağlantı `hello` gönderdikten sonra iletir; öncesinde `ForwardIntent` `ErrShellOffline` döner (D8). `hello` gönderimi ve çerçeve ayrıştırması sahnededir.
-
-Sahne açılışta ve her yeniden bağlanmada `hello` gönderir. `welcome.snapshot` sahnedeki durumdan yeniyse benimsenir; ardından sahne tam `state` anlık görüntüsünü `out` ile yollar. Yerel niyetlerin `ack`'ı dışarı çıkmaz, `state` yamaları çıkar. `persist` yalnız `rev` değiştiyse ve en çok 5 sn'de bir gönderilir.
+Tahta hizmeti ile masaüstü ajanı arasındaki soket §13'tedir. Eski kabuğun soketi kabukla birlikte kalktı.
 
 ## 9. Tahta kaydı (HTTP, Adım 1.2)
 
@@ -284,15 +194,15 @@ Adım 1.8b eşleştirme HTTP uçları:
 Laboratuvar yeni bir bağlantı açmaz; tahtanın imzalı long-poll'unu kullanır.
 
 - **Poll:** `lab=1` sorgu parametresiyle gelen poll yanıtına `lab` alanı eklenir: tahtanın teslim edilmemiş ya da yeniden gönderilecek komutları, en eskiden başlayarak en çok 8 tane, her biri `{"id","kind","args","at"}`. Bekleyen bir laboratuvar komutu varken poll bekletilmez; yeni komut bekleyen poll'u uyandırır. Sonuç gelmeyen komut 120 sn sonra yeniden gönderilir, en çok 3 kez; sonra `expired`. `root` hiç yeniden gönderilmez; teslimden `timeoutS` + 60 sn sonra cevapsızsa `expired` olur. Hiç teslim edilmeyen komut 10 dakika sonra `expired` olur.
-- **Türler:** `shot`, `live` (`seconds` 0–600), `info`, `logs` (`lines` 1–500), `selftest`, `press` (yalnız `LAB_TARGETS`), `reload`, `intent`, `journal` (`lines` 1–500), `root` (`cmd` en fazla 4096 bayt, `timeoutS` 1–300; ADR 0014 Ek 2026-12-17). `intent` poll'un `lab` alanına girmez: telefon niyetiyle aynı zarf olarak (`id` = komut kimliği) tahta kuyruğuna eklenir; tahtanın `ack`'i komutu bitirir ve telefona gönderilmez.
+- **Türler:** `shot`, `live` (`seconds` 0–600), `info`, `logs` (`lines` 1–500), `selftest`, `probe`, `intent`, `journal` (`lines` 1–500), `root` (`cmd` en fazla 4096 bayt, `timeoutS` 1–300; ADR 0014 Ek 2026-12-17). `intent` poll'un `lab` alanına girmez: telefon niyetiyle aynı zarf olarak (`id` = komut kimliği) tahta kuyruğuna eklenir; tahtanın `ack`'i komutu bitirir ve telefona gönderilmez.
 - **Tahta → sunucu (imzalı):** `POST /v1/board/lab/result` gövde `{"id","ok","error","data"}` (≤ 64 KiB, `error` `^[a-z_]{1,32}$`) → 204. `POST /v1/board/lab/shot?id=<id>&part=full|live` gövde JPEG (`FF D8 FF` ile başlar; tam görüntü ≤ 4 MiB, canlı kare ≤ 200 KiB) → 204. Yalnız bu yol 4 MiB gövde kabul eder; diğer imzalı yollar 64 KiB'de kalır.
 - **Geliştirici API'si:** `/v1/lab/…` yolları yalnız `Authorization: Bearer <TP_LAB_TOKEN>` ile açılır; değişken boşsa hepsi 404 döner.
-- **Durum:** `GET /v1/lab/boards/{board}/state` tek bir `BoardState` JSON belgesi döndürür (`200`, `X-TP-Rev`, `Cache-Control: no-store`). Sunucu, son `snapshot` üzerine ardışık `patch` yamalarını uygular. Durum bilinmiyorsa, revizyon atlanmışsa veya yama geçersizse `404 {"error":"no_state"}` döner ve en sık 10 saniyede bir tahta kuyruğuna `sync` ekler. Laboratuvar `intent` için `baseRev` geçersiz durumda 0 olur.
+- **Durum:** `GET /v1/lab/boards/{board}/state` tahtanın durumunu tek bir JSON belgesi olarak döndürür (`200`, `X-TP-Rev`, `Cache-Control: no-store`). Sunucu, son `snapshot` üzerine ardışık `patch` yamalarını uygular. Durum bilinmiyorsa, revizyon atlanmışsa veya yama geçersizse `404 {"error":"no_state"}` döner ve en sık 10 saniyede bir tahta kuyruğuna `sync` ekler. Laboratuvar `intent` için `baseRev` geçersiz durumda 0 olur.
 - **Komut bekleyicileri:** `GET /v1/lab/commands/{id}?wait=<seconds>` sırasında açılan bekleyici, komut tamamlandığında, bulunamadığında veya bekleme süresi dolduğunda serbest bırakılır.
 
 ## 12. Durum modeli 2: Pardus yönetimi (ADR 0020, Faz 5)
 
-Rust tahta hizmeti zarfı değiştirmez (`"v": 1`); niyet tipleri ve durum gövdesi değişir. Şema `contracts/schema/v2/`, örnekler `contracts/fixtures/v2/` altındadır. ajv (`scripts/validate-contracts.mjs`), Rust (`board/crates/tp-protocol/src/v2.rs`) ve TypeScript (`packages/protocol/src/v2.ts`) aynı örneklerle sınanır. Bölüm 3, 4 ve 8 eski Go/Tauri tahtası için geçerlidir ve 5.9'da kalkar.
+Rust tahta hizmeti zarfı değiştirmez (`"v": 1`); niyet tipleri ve durum gövdesi değişir. Şema `contracts/schema/v2/`, örnekler `contracts/fixtures/v2/` altındadır. ajv (`scripts/validate-contracts.mjs`), Rust (`board/crates/tp-protocol/src/v2.rs`) ve TypeScript (`packages/protocol/src/v2.ts`) aynı örneklerle sınanır.
 
 **Durum** (her alan her zaman bulunur, yoksa `null`): `model: 2`, `rev`, `controller`, `incoming` (`downloading` ya da `failed` + `reason`: download/checksum/unsupported/open), `open` (`materialId`, `kind`), `focus` (`window`, `kind`, `fullscreen`), `windows` (en çok 30: `id`, `kind`, `app`, `minimized`), `media` (`status`, isteğe bağlı `positionMs`, `lengthMs`), `audio` (`volume` 0–150, `muted`), `screen` (`seq` ≥ 1, `at` ms, `live`), `power` (`canPowerOff`, `canReboot`, `pending: {action: off|reboot, at}`). Program türü (`kind`): pdf, slides, document, sheet, image, media, browser, other. Pencere kimliği 1–8 küçük hex hanedir. Pencere başlığı, dosya adı ve yolu durumda hiç bulunmaz.
 
@@ -308,13 +218,13 @@ Rust tahta hizmeti zarfı değiştirmez (`"v": 1`); niyet tipleri ve durum gövd
 | `power.off` / `power.reboot` / `power.cancel` | `{}`; tahta 30 sn geri sayımlı bildirim gösterir | telefon |
 | `screen.view` | `{live: boolean}` | telefon |
 | `lease.end` | `{}` | telefon |
-| `system.controller` | model 1 ile aynı | yalnız sunucu |
-| `system.incoming` | model 1 ile aynı | yalnız sunucu |
+| `system.controller` | `{name ≤ 40, since: ISO-8601}` ya da `{name: null}` | yalnız sunucu |
+| `system.incoming` | `{materialId, ext, size: 1…94371840, sha256: 64 küçük hex}` | yalnız sunucu |
 | `system.approval` | `{pairingId, deviceName ≤ 40, code: 4 rakam}` bildirimi açar; `{pairingId, outcome: approved\|rejected}` yalnız o bildirimi kapatır; tahta bildirimi 5 dk sonra kendisi de kapatır | yalnız sunucu |
 
 Tahta model 1 tiplerini (`content.*`, `timer.*` …) `unknown_type` ile reddeder. Bir tam sayı Rust tarafında `35.0` gibi kesirli yazılırsa reddedilir.
 
-**Sunucu** (Go, iki modeli birlikte taşır):
+**Sunucu** (Go):
 - **Model bayrağı:** Rust hizmeti poll isteğine `model=2` ekler (imzalı URI'nin parçası). Adım 5.10'dan beri sunucu yalnız model 2'ye hizmet eder: bayraksız poll, başka bir `model` değeri ya da iki kez yazılması `400 bad_cursor`'dır (model 1'deki Go tahtası artık yok).
 - **Kodla eşleşme:** Her eşleşmede `POST /v1/pair/redeem` yanıtı `{"pairingId","status":"pending_approval","confirm":"code"}` olur ve `system.approval` args'ına 4 haneli rastgele `code` eklenir. Kod veritabanında yalnız eşleşmeye bağlı SHA-256 özeti olarak durur. `POST /v1/pair/confirm {pairingId, code}` (en çok 4096 bayt, bilinmeyen alan yok, kod tam 4 rakam; adres başına dakikada 5 istek, ayrı kova): doğru kod `200 {"status":"approved"}` ve cihaz kaydı; yanlış kod `403 {"error":"wrong_code","left":n}`, üçüncü yanlışta eşleşme `rejected` olur. Kapanmış eşleşme `409 {"error":"already_decided","status"}`, süresi dolmuş `409 expired`, kodsuz eski bir eşleşme `409 no_code`, bilinmeyen `404`. Onayda ve retde tahta kuyruğuna `system.approval {pairingId, outcome}` eklenir (telefon bağlantıyı kopardıysa da). Tahtanın `POST /v1/board/pairing/decide` çağrısı yalnız reddedebilir: `accept:true` imzalı `409 {"error":"code_required"}`.
 - **Ekran karesi:** `POST /v1/board/frame?seq=<1…2^53-1>` (imzalı, gövde JPEG `FF D8 FF` ile başlar, en çok 200 KiB; başka sorgu parametresi yok). Sunucu kareyi saklamaz; etkin lease sahibinin telefon WebSocket'ine ikili ileti olarak gönderir: 8 bayt büyük sonlu `seq`, ardından JPEG. Her bağlantının tek kare yazıcısı yalnız en yeni kareyi tutar (yazma süresi en çok 4 sn; durum iletisi yazıcıyı 8 sn bekler). Yanıt imzalı `204`; bağlı lease sahibi yoksa imzalı `409 {"error":"no_viewer"}`. Tahta başına 60 karelik kova 2 sn'de bir dolar; boşsa (reddedilen kareler de sayılır) imzalı `429 {"error":"rate_limited"}` ve `Retry-After` saniyesi. Tekrar önbelleğinin sınırı `max(16384, TP_MAX_BOARDS × (60 + 180 + 64))`, en çok 2^20 (yaklaşık 3000 tahta tam hızda); dolarsa imzalı istekler `503 busy` olur.
@@ -349,15 +259,15 @@ Satır sonlu JSON, her satır bir nesne ve `t` alanı türünü söyler. Ajan sa
 
 **Dosya.** `system.incoming` gelince hizmet dosyayı imzalı `GET /v1/board/material/{id}` ile `.part/` içine indirir (kesilirse `Range` ile kaldığı yerden, en çok altı deneme), boyutu ve SHA-256'yı denetler ve `<id>.<ext>` olarak (0644) kasaya taşır. Bu sürede `incoming` `downloading` olur; hata `failed` + `download` ya da `checksum` verir. Dosya hazır olunca hizmet kendiliğinden `file.open`'ı ajana gönderir: başarıda `incoming` boşalır ve `open` dolar, başarısızlıkta `failed` + `open` olur; ajan yoksa `incoming` boşalır ve telefon dosyayı sonra açabilir. Kasa yedi gün ve 2 GiB ile sınırlıdır; yarım indirmeler bu sınıra sayılır ve bir gün dokunulmazsa silinir. Süpürme indirmeden sonra çalışır, hatası yalnız günlüğe yazılır. Dönüştürme yoktur, her dosya kendi programında açılır.
 
-**Laboratuvar, öz sınama, durum.** Laboratuvar komutları (§11) hizmette çalışır: `info`, `logs` (hizmetin son 1000 günlük satırı), `journal`, `selftest`, `live`; `root` komutu `tahtapilot-root` soketine verir, yardımcının cevabını (`exit`, `signal`, `timedOut`, `pipeOpen`, `stdout`, `stderr`, `truncated`, `ms`) olduğu gibi yollar, soket yoksa `unsupported`, cevapsız kapanırsa `root_busy`, başka bir hatada `root_failed` döner; `shot`, `probe` ve canlı kareler yukarıdaki `lab` işiyle ajana gider (20 sn; ajan bu sürede koparsa iş hemen `shell_offline` olur); model 2'de sahne olmadığından `press` ve `reload` `unsupported` döner. `logs` ve `journal` en eski satırdan kesilerek 48 KiB'a sığdırılır (`truncated: true`); 64 KiB'ı aşan her cevap yerine `too_large` hatası gider. Aynı komut kimliği bir kez çalışır, tekrarında saklı cevap yeniden gönderilir (cevaplanmış son 64; süren bir komut hiç unutulmaz). Öz sınama her sürümde bir kez, sunucu yeni bir istek numarası (poll'daki `selftest`, Unix sn) verdiğinde ve laboratuvar istediğinde çalışır; sunucu istekleri `selftest-request.json`'daki son numaradan büyükse ve rapor ulaştıysa işlenmiş sayılır, laboratuvar çalıştırmaları bu numaraya dokunmaz. Rapor 4xx alırsa bırakılır, öteki hatalarda on denemeye kadar yinelenir; denetimleri `version`, `server`, `clock`, `shell` (ajan bağlı mı), `vault`, `system`'dir, sonuç `POST /v1/board/report` ile gider. Hizmet 30 sn'de bir ve telefon denetimi değiştiğinde `/run/tahtapilot/status.json` (`{version, at, inUse}`) yazar ve denetçiyi `controller.json`'a saklar; yeniden başlayan hizmet sunucu cevap verene dek bu denetçiyle başlar, güncelleyiciler ders ortasında çalışmaz; poll'daki güncelleme sinyali değişince `/run/tahtapilot/update-now` dosyasına yazılır.
+**Laboratuvar, öz sınama, durum.** Laboratuvar komutları (§11) hizmette çalışır: `info`, `logs` (hizmetin son 1000 günlük satırı), `journal`, `selftest`, `live`; `root` komutu `tahtapilot-root` soketine verir, yardımcının cevabını (`exit`, `signal`, `timedOut`, `pipeOpen`, `stdout`, `stderr`, `truncated`, `ms`) olduğu gibi yollar, soket yoksa `unsupported`, cevapsız kapanırsa `root_busy`, başka bir hatada `root_failed` döner; `shot`, `probe` ve canlı kareler yukarıdaki `lab` işiyle ajana gider (20 sn; ajan bu sürede koparsa iş hemen `shell_offline` olur). Bilinmeyen tür `unknown_kind` alır. `logs` ve `journal` en eski satırdan kesilerek 48 KiB'a sığdırılır (`truncated: true`); 64 KiB'ı aşan her cevap yerine `too_large` hatası gider. Aynı komut kimliği bir kez çalışır, tekrarında saklı cevap yeniden gönderilir (cevaplanmış son 64; süren bir komut hiç unutulmaz). Öz sınama her sürümde bir kez, sunucu yeni bir istek numarası (poll'daki `selftest`, Unix sn) verdiğinde ve laboratuvar istediğinde çalışır; sunucu istekleri `selftest-request.json`'daki son numaradan büyükse ve rapor ulaştıysa işlenmiş sayılır, laboratuvar çalıştırmaları bu numaraya dokunmaz. Rapor 4xx alırsa bırakılır, öteki hatalarda on denemeye kadar yinelenir; denetimleri `version`, `server`, `clock`, `shell` (ajan bağlı mı), `vault`, `system`'dir, sonuç `POST /v1/board/report` ile gider. Hizmet 30 sn'de bir ve telefon denetimi değiştiğinde `/run/tahtapilot/status.json` (`{version, at, inUse}`) yazar ve denetçiyi `controller.json`'a saklar; yeniden başlayan hizmet sunucu cevap verene dek bu denetçiyle başlar, güncelleyiciler ders ortasında çalışmaz; poll'daki güncelleme sinyali değişince `/run/tahtapilot/update-now` dosyasına yazılır.
 
-**Masaüstü ajanı.** `tahtapilot-masaustu` öğretmenin X11 oturumunda çalışır ve soket kapanınca 1 sn'den 30 sn'ye büyüyen aralıklarla yeniden bağlanır; X oturumu bitince kendisi de biter. İleti türleri iki uçta da `tp_protocol::agent` içindedir. Pencereleri yalnız EWMH istemci iletileriyle, tuşları XTEST ile sürer; `xdotool` ve `wmctrl` kullanılmaz. Durumdaki pencereler `_NET_CLIENT_LIST` içinden türü normal (ya da iletişim kutusu) olan ve görev çubuğundan gizlenmemiş istemcilerdir; telefon yalnız bu pencerelere dokunabilir, listede olmayan kimlik `invalid_state` alır. Program türü `WM_CLASS` değerinden çıkar; `program.act` etkin pencerenin türüne göre tuşa çevrilir (Evince, ONLYOFFICE ve Impress, Writer, Calc, Ristretto, tarayıcı; yakınlaştırma klavye düzeninden bağımsız olsun diye sayısal tuş takımının `+` ve `-` tuşlarıyla; Writer ve Calc'ta bu tuşlar belgeyi değiştirdiğinden yakınlaştırma yoktur), `close` her türde `_NET_CLOSE_WINDOW`'dur, programın yapamadığı eylem `invalid_state` alır. Etkin pencere tanınan bir program değilse (tahtada her şeyin üstünde duran Pardus Kalem gibi) eylem en yeni görünür tanınan programa gider; ajan önce onu etkinleştirir. Masaüstü gösteriliyorsa `invalid_state`. `file.open` dosyayı `gio open` ile açar (başlatılan program çıktıyı tutmasın diye çıktı alınmaz, yalnız çıkış kodu beklenir), türü `xdg-mime`'ın varsayılan programından (yoksa uzantıdan) bulur; o türden pencere 15 sn içinde görünmez ya da sonra kapanırsa ajan `open: null` bildirir. `app.launch` programın `.desktop` dosyasını XDG dizinlerinde arar ve `gio launch` ile başlatır; kurulu değilse `invalid_state`. Ses `pactl` ile okunur ve ayarlanır, `pactl subscribe` her değişikliği bildirir; kilit `cinnamon-screensaver-command --lock`'tır. Olgular yalnız değişen parçalarıyla gider ve en geç 10 sn'de bir yeniden okunur. Her başarılı eylemden 0,6 sn sonra bir kare, `screen.view {live: true}` ile 60 sn boyunca saniyede bir kare gider; kareler 960 px genişliğinde JPEG'dir ve sığmazsa kalite düşürülür, aynı anda tek kare çekilir. Laboratuvar görüntüsü 1920 px'tir. Ajan bağlantısı koparsa hizmet açık dosya bilgisini de siler: yeni ajan o programın ne zaman kapandığını bilemez. Ajan bağlantı kopunca açtığı bütün bildirimleri kapatır.
+**Masaüstü ajanı.** `tahtapilot-masaustu` öğretmenin X11 oturumunda çalışır ve soket kapanınca 1 sn'den 30 sn'ye büyüyen aralıklarla yeniden bağlanır; X oturumu bitince kendisi de biter. İleti türleri iki uçta da `tp_protocol::agent` içindedir. Pencereleri yalnız EWMH istemci iletileriyle, tuşları XTEST ile sürer; `xdotool` ve `wmctrl` kullanılmaz. Durumdaki pencereler `_NET_CLIENT_LIST` içinden türü normal (ya da iletişim kutusu) olan ve görev çubuğundan gizlenmemiş istemcilerdir; telefon yalnız bu pencerelere dokunabilir, listede olmayan kimlik `invalid_state` alır. Program türü `WM_CLASS` değerinden çıkar; `program.act` etkin pencerenin türüne göre tuşa çevrilir (Evince, ONLYOFFICE ve Impress, Writer, Calc, Ristretto, tarayıcı; sunum gösterisi ONLYOFFICE'te Ctrl+F5, Impress'te F5 ile başlar ve Escape ile biter; yakınlaştırma klavye düzeninden bağımsız olsun diye sayısal tuş takımının `+` ve `-` tuşlarıyla; Writer ve Calc'ta bu tuşlar belgeyi değiştirdiğinden yakınlaştırma yoktur), `close` her türde `_NET_CLOSE_WINDOW`'dur, programın yapamadığı eylem `invalid_state` alır. Etkin pencere Pardus Kalem ise (ders boyunca her şeyin üstünde durur) eylem arkasındaki en yeni görünür tanınan programa gider; ajan önce onu etkinleştirir. Başka her etkin pencere eylemi kendisi alır. Masaüstü gösteriliyorsa `invalid_state`. `file.open` dosyayı `gio open` ile açar (başlatılan program çıktıyı tutmasın diye çıktı alınmaz, yalnız çıkış kodu beklenir), türü `xdg-mime`'ın varsayılan programından (yoksa uzantıdan) bulur; o türden pencere 15 sn içinde görünmez ya da sonra kapanırsa ajan `open: null` bildirir. `app.launch` programın `.desktop` dosyasını XDG dizinlerinde arar ve `gio launch` ile başlatır; kurulu değilse `invalid_state`. Ses `pactl` ile okunur ve ayarlanır, `pactl subscribe` her değişikliği bildirir; kilit `cinnamon-screensaver-command --lock`'tır. Olgular yalnız değişen parçalarıyla gider ve en geç 10 sn'de bir yeniden okunur. VLC ayarı olmayan kullanıcıda ajan açılışta `qt-privacy-ask=0` içeren bir `~/.config/vlc/vlcrc` yazar: VLC'nin ilk açılış sorusu videonun üstünde durup bütün tuşları alıyordu; var olan ayara dokunulmaz. Her başarılı eylemden 0,6 sn sonra bir kare, `screen.view {live: true}` ile 60 sn boyunca saniyede bir kare gider; kareler 960 px genişliğinde JPEG'dir ve sığmazsa kalite düşürülür, aynı anda tek kare çekilir. Laboratuvar görüntüsü 1920 px'tir. Ajan bağlantısı koparsa hizmet açık dosya bilgisini de siler: yeni ajan o programın ne zaman kapandığını bilemez. Ajan bağlantı kopunca açtığı bütün bildirimleri kapatır.
 
 **Masaüstü ajanı: D-Bus.** Bildirimler `org.freedesktop.Notifications` ile gider (gönderen "TahtaPilot", metindeki `<`, `>`, `&` kaçırılır; telefonun verdiği adlardan denetim ve yön değiştirme karakterleri atılır); düğmelere basılması ve kapanma sinyalleri ajana döner, başka bir bağlantının bildirimine basmak bir şey yapmaz. Hizmete bağlı değilken menü kısayolu "TahtaPilot hizmetine ulaşılamıyor" bildirimini gösterir, öteki olaylar atılır; dolu kuyrukta olay düşer, veriyolu bağlantısı beklemez.
 - `system.approval {pairingId, deviceName, code}`: acil bildirim "‘<cihaz>’ bağlanmak istiyor. Telefona şu kodu yaz: <kod>", "Reddet" düğmesiyle (`pair-reject`). Aynı eşleşme için gelen yeni istek bildirimi değiştirir; `{pairingId, outcome}` bildirimi kapatır, onayda "Telefon bağlandı" bildirimi çıkar; 5 dakikada kendiliğinden kapanır.
 - `system.controller {name}`: "‘<ad>’ bu tahtayı yönetiyor." ve "Denetimi bitir" (`release-request`); `null` bildirimi kapatır. `system.incoming` bildirim göstermez.
 - Ajanın oturumdaki ilk kayıtlı `welcome`'ı "TahtaPilot hazır" bildirimini "QR’ı göster" düğmesiyle açar.
-- "Telefonla bağlan" (menü ya da "QR’ı göster") `invite-request` gönderir; gelen davet QR olarak (PNG, beyaz zemin üstüne siyah, en az 8 px modül, 4 modül boşluk) `$XDG_RUNTIME_DIR/tahtapilot/baglan.png` dosyasına (dizin 0700, dosya 0600, yeni dosya yerine taşınarak) yazılır ve ilk kez varsayılan resim görüntüleyicide açılır. Davetler 60 sn geçerli olduğundan ajan 3 dakika boyunca 50 sn'de bir yeni davet ister ve dosyayı yeniler. Bu sırada yeniden basmak yeni pencere açmaz, açık QR penceresini öne getirip süreyi uzatır. Süre dolunca, eşleşme onaylanınca ya da `invite-error` gelince ajan açtığı görüntüleyici penceresini (açılıştan sonra beliren yeni resim penceresi) kapatır; süre dolduysa "Bağlantı kodunun süresi doldu" bildirimi çıkar. Görüntüleyicinin değişen dosyayı yeniden okuyup okumadığı tahtada ölçülecek.
+- "Telefonla bağlan" (menü ya da "QR’ı göster") `invite-request` gönderir; gelen davet QR olarak (PNG, beyaz zemin üstüne siyah, en az 8 px modül, 4 modül boşluk) `$XDG_RUNTIME_DIR/tahtapilot/baglan.png` dosyasına (dizin 0700, dosya 0600) yazılır ve ilk kez varsayılan resim görüntüleyicide açılır. Davetler 60 sn geçerli olduğundan ajan 3 dakika boyunca 50 sn'de bir yeni davet ister ve aynı dosyanın içine yazar: Ristretto yerine taşınan yeni dosyayı göstermez (tahtada ölçüldü, 2026-12-17). Bu sırada yeniden basmak yeni pencere açmaz, açık QR penceresini öne getirip süreyi uzatır; pencere elle kapatıldıysa gösterim biter ve yeniden basmak onu yeniden açar. Süre dolunca, eşleşme onaylanınca ya da `invite-error` gelince ajan açtığı görüntüleyici penceresini (açılıştan sonra beliren yeni resim penceresi) kapatır; süre dolduysa "Bağlantı kodunun süresi doldu" bildirimi çıkar.
 - "Telefonları unut" önce "Telefonlar unutulsun mu?" bildirimini "Unut" ve "Vazgeç" düğmeleriyle gösterir; "Unut" `forget-request` gönderir, `forget-done` ve `forget-error` birer bildirimle söylenir. "Denetimi bitir" doğrudan `release-request` gönderir.
 - Menü kısayolları `tahtapilot-masaustu baglan|unut|birak` komutlarıdır (`board/tahtapilot-masaustu/menu/`): ajanın oturum veriyolundaki `tr.org.tahtapilot.Masaustu` adına, `/tr/org/tahtapilot/Masaustu` nesnesinin `tr.org.tahtapilot.Masaustu1` arayüzünde `Connect`, `Forget`, `Release` çağrısı yaparlar; ajan çalışmıyorsa "TahtaPilot çalışmıyor" bildirimi çıkar. Ad başka bir ajandaysa ajan kısayolsuz çalışır.
 - Güç: `canPowerOff` ve `canReboot` logind'in `CanPowerOff`/`CanReboot` cevabı yalnız `yes` iken doğrudur. `power.off`/`power.reboot` izin yoksa ya da bir geri sayım sürüyorsa `invalid_state` alır; bildirim gösterilemezse hiçbir şey yapılmaz (`notify_failed`). Aksi hâlde kalıcı acil bildirim "Tahta kapanıyor" ya da "Tahta yeniden başlıyor", "İptal" düğmesiyle açılır, `pending {action, at}` bildirilir ve 30 sn sonra logind `PowerOff(false)`/`Reboot(false)` çağrılır. Bildirim 5 sn'de bir kalan saniyeyi gösterecek biçimde yenilenir; kapatılmış ya da kaybolmuşsa yeniden açılır. "İptal" ya da `power.cancel` geri sayımı durdurur (`power.cancel` geri sayım yokken de başarılıdır); bildirimi kapatmak durdurmaz. Hizmet bağlantısı koparsa geri sayım durur ve bildirim kapanır. Çağrı başarısız olursa "Tahta kapatılamadı" ya da "Tahta yeniden başlatılamadı" bildirimi çıkar.

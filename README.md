@@ -1,6 +1,6 @@
 # TahtaPilot 2
 
-Pardus ETAP akıllı tahtayı bir **sahne**, öğretmenin telefonunu o sahnenin **kumandası** yapan sınıf aracı.
+Öğretmenin Pardus ETAP akıllı tahtayı kendi telefonundan yönetmesini sağlayan sınıf aracı. Gönderilen dosya Pardus'un kendi programında açılır; telefon o programı, pencereleri ve sesi yönetir.
 
 > Bu repo yeniden kuruldu. Eski .NET/Avalonia sürümü `legacy/v0.1` dalında ve `v0.1-legacy` etiketinde durur.
 
