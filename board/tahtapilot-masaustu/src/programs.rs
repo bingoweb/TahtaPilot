@@ -99,13 +99,28 @@ impl Session {
     }
 }
 
+/// Opens a sent file or a link in its default program. `LibreOffice` asks about
+/// the documents an earlier power cut left open before it shows the new one,
+/// and that window takes the phone's keys; with this variable it goes straight
+/// to the file and asks at its next ordinary start (measured on the board
+/// with 7.4, 2026-12-19). Other programs do not know the variable.
+fn opener(target: &str) -> Command {
+    let mut gio = Command::new("gio");
+    gio.args(["open", target]).env("OOO_DISABLE_RECOVERY", "1");
+    gio
+}
+
 /// Runs a program that starts another one (`gio open`, `gio launch`) and
 /// waits for its exit only: the started program would inherit a stdout pipe
-/// and keep it open, so nothing is read from it.
-async fn start(program: &str, args: &[&str]) -> Result<(), String> {
-    let mut child = Command::new(program)
-        .args(args)
-        .env("LC_ALL", "C")
+/// and keep it open, so nothing is read from it. The started program keeps
+/// the session's language.
+async fn start(command: &mut Command) -> Result<(), String> {
+    let program = command
+        .as_std()
+        .get_program()
+        .to_string_lossy()
+        .into_owned();
+    let mut child = command
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null())
@@ -148,7 +163,7 @@ async fn run(program: &str, args: &[&str]) -> Result<String, String> {
 
 impl Programs for Session {
     async fn open(&self, target: &str) -> Result<(), String> {
-        start("gio", &["open", target]).await
+        start(&mut opener(target)).await
     }
 
     async fn default_for(&self, mime: &str) -> Option<String> {
@@ -159,7 +174,7 @@ impl Programs for Session {
 
     async fn launch(&self, desktop: &Path) -> Result<(), String> {
         let path = desktop.to_str().ok_or("path not UTF-8")?;
-        start("gio", &["launch", path]).await
+        start(Command::new("gio").args(["launch", path])).await
     }
 
     async fn find_app(&self, id: &str) -> Option<PathBuf> {
@@ -201,7 +216,7 @@ impl Programs for Session {
     }
 
     async fn lock(&self) -> Result<(), String> {
-        start("cinnamon-screensaver-command", &["--lock"])
+        start(Command::new("cinnamon-screensaver-command").arg("--lock"))
             .await
             .map(drop)
     }
@@ -323,6 +338,18 @@ mod tests {
     }
 
     #[test]
+    fn a_sent_file_opens_past_libreoffice_recovery() {
+        let gio = opener("/vault/a.docx");
+        let gio = gio.as_std();
+        assert!(gio.get_args().eq(["open", "/vault/a.docx"]));
+        let set = (
+            "OOO_DISABLE_RECOVERY".as_ref(),
+            Some(std::ffi::OsStr::new("1")),
+        );
+        assert!(gio.get_envs().any(|e| e == set));
+    }
+
+    #[test]
     fn app_dirs_follow_xdg() {
         let session = Session::from_env(|k| match k {
             "HOME" => Some("/home/ogretmen".into()),
@@ -393,11 +420,22 @@ mod tests {
     #[tokio::test]
     async fn a_started_program_does_not_hold_the_caller() {
         let begun = std::time::Instant::now();
-        start("sh", &["-c", "sleep 30 &"]).await.unwrap();
+        let sh = |script| {
+            let mut sh = Command::new("sh");
+            sh.args(["-c", script]);
+            sh
+        };
+        start(&mut sh("sleep 30 &")).await.unwrap();
         assert!(begun.elapsed() < Duration::from_secs(5));
-        assert!(start("sh", &["-c", "exit 3"]).await.is_err());
+        assert!(start(&mut sh("exit 3")).await.is_err());
+        let mut own = sh("test $LC_ALL = tr_TR.UTF-8");
+        start(own.env("LC_ALL", "tr_TR.UTF-8")).await.unwrap();
         assert_eq!(run("sh", &["-c", "echo hi"]).await.unwrap(), "hi\n");
-        assert!(start("no-such-program-tp", &[]).await.is_err());
+        assert!(
+            start(&mut Command::new("no-such-program-tp"))
+                .await
+                .is_err()
+        );
     }
 
     #[cfg(unix)]
