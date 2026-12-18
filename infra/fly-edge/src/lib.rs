@@ -41,8 +41,7 @@ pub struct Forwarder {
     client: Upstream,
     scheme: Scheme,
     authority: Authority,
-    /// `None`: the incoming `Host` goes on unchanged.
-    host: Option<HeaderValue>,
+    host: HeaderValue,
 }
 
 /// Serves the forwarder on `listener` until the process ends.
@@ -88,18 +87,6 @@ impl Forwarder {
         forwarder(origin)
     }
 
-    /// A forwarder to a local origin that keeps the incoming `Host` (the Rust
-    /// server in front of Go: Go checks a browser `Origin` against `Host`).
-    ///
-    /// # Errors
-    ///
-    /// As [`Forwarder::new`].
-    pub fn keeping_host(origin: &Uri) -> std::io::Result<Self> {
-        let mut f = forwarder(origin)?;
-        f.host = None;
-        Ok(f)
-    }
-
     /// Passes `req` on and returns the origin's answer (502 when it is
     /// unreachable). A 101 answer splices both sides in a background task.
     pub async fn forward(&self, req: Request<Incoming>) -> Response<Body> {
@@ -129,7 +116,7 @@ fn forwarder(origin: &Uri) -> std::io::Result<Forwarder> {
         .wrap_connector(http);
     Ok(Forwarder {
         client: Client::builder(TokioExecutor::new()).build(connector),
-        host: Some(HeaderValue::from_str(authority.as_str()).map_err(|_| bad("bad origin host"))?),
+        host: HeaderValue::from_str(authority.as_str()).map_err(|_| bad("bad origin host"))?,
         scheme,
         authority,
     })
@@ -191,9 +178,7 @@ async fn forward(edge: &Forwarder, mut req: Request<Incoming>) -> Response<Body>
     let (mut parts, body) = req.into_parts();
     parts.uri = uri;
     parts.version = Version::HTTP_11;
-    if let Some(host) = &edge.host {
-        parts.headers.insert(header::HOST, host.clone());
-    }
+    parts.headers.insert(header::HOST, edge.host.clone());
     let mut resp = match edge.client.request(Request::from_parts(parts, body)).await {
         Ok(r) => r,
         Err(e) => {

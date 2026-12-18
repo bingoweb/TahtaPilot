@@ -1,9 +1,11 @@
 # Server side of TahtaPilot in Rust (2026-12-17 decision: everything moves to
-# Rust): tahtapilot-sunucu is the whole server, tp-tunel is the computer's end
-# of the board tunnel (`ssh tahta`).
+# Rust): tahtapilot-sunucu is the whole server, tahtapilot-server-update
+# installs its releases on the VPS. The rest are tools: tp-tunel is the
+# computer's end of the board tunnel (`ssh tahta`), tp-lab the remote board
+# laboratory, tp-release signs releases in CI.
 [workspace]
 resolver = "3"
-members = ["tahtapilot-sunucu", "tp-tunel"]
+members = ["tahtapilot-sunucu", "tahtapilot-server-update", "tp-tunel", "tp-lab", "tp-release"]
 
 [workspace.package]
 version = "0.0.0"

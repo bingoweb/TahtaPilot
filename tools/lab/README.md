@@ -6,25 +6,25 @@ Bu araç, açık olan sınıf tahtalarında okulun MEB ağına yerel bağlantı 
 
 Laboratuvar erişim anahtarı yalnızca geliştirici bilgisayarında `%USERPROFILE%\.tahtapilot\lab-token.txt` dosyasında (Linux/macOS: `~/.tahtapilot/lab-token.txt`) veya `TP_LAB_TOKEN` ortam değişkeninde tutulur. Sunucudaki anahtar ile aynı olmalıdır. Anahtarı komut satırında yazmayın, raporlara, ekran görüntülerine veya depoya eklemeyin. Sunucu değiştirilecekse `TP_LAB_URL` kullanılabilir; aksi hâlde `https://tahtapilot.taylansoylu.tech` seçilir.
 
-Komutlar proje kökünden `go run ./cmd/tp-lab` ile kullanılır. `--board` değeri listede görünen tam tahta kimliği veya ilk sekiz karakteridir. Verilmezse en son görülen **çevrimiçi** tahta seçilir. Aşağıdaki `12345678` örnektir; kendi tahta kodunuzla değiştirilir. `--json` sunucu yanıtını JSON olarak gösterir; erişim anahtarını göstermez.
+Araç bir kez `cargo install --locked --path server/tp-lab` ile kurulur (Windows'ta MinGW'yi gösteren bir `CC` değişkeni varsa onsuz) ve proje klasöründen `tp-lab` diye çağrılır. `--board` değeri listede görünen tam tahta kimliği veya ilk sekiz karakteridir. Verilmezse en son görülen **çevrimiçi** tahta seçilir. Aşağıdaki `12345678` örnektir; kendi tahta kodunuzla değiştirilir. `--json` sunucu yanıtını JSON olarak gösterir; erişim anahtarını göstermez.
 
 ## Komutlar
 
 ```powershell
-go run ./cmd/tp-lab boards
-go run ./cmd/tp-lab --board 12345678 info
-go run ./cmd/tp-lab --board 12345678 logs --lines 200
-go run ./cmd/tp-lab --board 12345678 journal --lines 200
-go run ./cmd/tp-lab --board 12345678 field --hours 24
-go run ./cmd/tp-lab --board 12345678 state
-go run ./cmd/tp-lab --board 12345678 selftest
-go run ./cmd/tp-lab --board 12345678 intent screen.view '{"live":false}'
-go run ./cmd/tp-lab --board 12345678 send tools/etap-spike/fixtures/content/ornek.docx
-go run ./cmd/tp-lab --board 12345678 shot -o shots/tahta.jpg
-go run ./cmd/tp-lab --board 12345678 live --seconds 60 -o shots/canli
-go run ./cmd/tp-lab --board 12345678 run tools/lab/scenarios/smoke.json
-go run ./cmd/tp-lab --board 12345678 root -- systemctl status tahtapilotd
-go run ./cmd/tp-lab --board 12345678 root --timeout 300 -- apt-get -y install paket
+tp-lab boards
+tp-lab --board 12345678 info
+tp-lab --board 12345678 logs --lines 200
+tp-lab --board 12345678 journal --lines 200
+tp-lab --board 12345678 field --hours 24
+tp-lab --board 12345678 state
+tp-lab --board 12345678 selftest
+tp-lab --board 12345678 intent screen.view '{"live":false}'
+tp-lab --board 12345678 send tools/etap-spike/fixtures/content/ornek.docx
+tp-lab --board 12345678 shot -o shots/tahta.jpg
+tp-lab --board 12345678 live --seconds 60 -o shots/canli
+tp-lab --board 12345678 run tools/lab/scenarios/smoke.json
+tp-lab --board 12345678 root -- systemctl status tahtapilotd
+tp-lab --board 12345678 root --timeout 300 -- apt-get -y install paket
 ```
 
 `root`, komutu tahtada yönetici (root) olarak `bash -c` ile çalıştırır. Önce çıktıyı, sonra hata çıktısını yazar ve komutun kendi çıkış koduyla biter. Seçenekler komuttan önce gelir; `--` sonrası olduğu gibi komuttur. Süre varsayılan olarak 60 saniyedir, en fazla 300 saniye olabilir. Süre dolarsa komutun bütün süreç grubu durdurulur. Daha uzun bir iş için komut `systemd-run` ile arka plana verilir. Her komut tahtanın sistem günlüğüne yazılır (`journal`).
@@ -48,4 +48,4 @@ go run ./cmd/tp-lab --board 12345678 root --timeout 300 -- apt-get -y install pa
 
 Eksik anahtar çıkış kodu 2; çevrimiçi tahta bulunamaması çıkış kodu 3; diğer hatalar ve başarısız senaryolar çıkış kodu 1 üretir.
 
-`kapi2.json` senaryosunda PDF 5 MiB, video 20 MiB boyutuna tamamlanır. Gönderilen dosyalar her denemede benzersizdir; geçici kopyalar gönderimden sonra silinir. `$sent` yalnızca son gönderilen içerik kimliğiyle eşleşir; `maxMs` bekleme süresinin kabul sınırıdır. Rapor, her tekrar bloğu için başarı sayısı ve p50/p95 sürelerini gösterir. Bu ölçüm sunucudan tahtaya olan yolu kapsar; telefonun mobil veri bağlantısı ayrıca sınanır.
+`kapi2.json` senaryosunda PDF 5 MiB, video 20 MiB boyutuna tamamlanır. Gönderilen dosyalar her denemede benzersizdir; kopyalar bellekte hazırlanır, diske yazılmaz. `$sent` yalnızca son gönderilen içerik kimliğiyle eşleşir; `maxMs` bekleme süresinin kabul sınırıdır. Rapor, her tekrar bloğu için başarı sayısı ve p50/p95 sürelerini gösterir. Bu ölçüm sunucudan tahtaya olan yolu kapsar; telefonun mobil veri bağlantısı ayrıca sınanır.

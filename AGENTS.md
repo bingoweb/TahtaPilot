@@ -55,10 +55,10 @@ Both may work on the same queue on different days. Never assume the previous car
 | Reading code | `talvora_search_text` (narrow `root`, `maxMatches` ≤ 50), then `talvora_read_source` with a line window (≤ 120 lines). Never read whole large files. |
 | Editing source/docs | `talvora_apply_patch` only (read revisions first with `talvora_read_source`); every call passes `purpose` = one plain Turkish line. Never `talvora_write_text`, `talvora_replace_text`, `talvora_append_text`, `talvora_write_bytes` or PowerShell for repository files. |
 | Install dependencies | `talvora_user_run {"executable":"C:\\ProgramData\\chocolatey\\bin\\pnpm.exe","arguments":["install","--frozen-lockfile"],"workingDirectory":"C:\\Users\\tayla\\Repos\\TahtaPilot","timeoutSeconds":110}` — only when `node_modules` is missing. |
-| One Go package | `talvora_user_run {"executable":"C:\\Program Files\\Go\\bin\\go.exe","arguments":["test","-count=1","./internal/<pkg>/"],"workingDirectory":"C:\\Users\\tayla\\Repos\\TahtaPilot","timeoutSeconds":110}`. Race: add `"-race"` only if the card asks. One test: add `"-run","^TestName$"`. |
-| Linux build check | `talvora_user_run {"executable":"C:\\Program Files\\Go\\bin\\go.exe","arguments":["vet","./..."],"environment":{"GOOS":"linux","GOARCH":"amd64","CGO_ENABLED":"0"},"workingDirectory":"C:\\Users\\tayla\\Repos\\TahtaPilot","timeoutSeconds":110}`. |
+| One Rust package | `talvora_user_run {"executable":"C:\\Program Files\\Git\\bin\\bash.exe","arguments":["-c","env -u CC cargo test --locked --manifest-path <board or server>/Cargo.toml -p <package>"],"workingDirectory":"C:\\Users\\tayla\\Repos\\TahtaPilot","timeoutSeconds":110}`. One test: add its name after the package. A first build takes longer than the limit: use the "Long commands" row. |
+| Linux build check | CI only: its gate builds and tests everything on Linux ("GitHub CI of a push" row). |
 | One TS test file | `talvora_user_run {"executable":"C:\\ProgramData\\chocolatey\\bin\\pnpm.exe","arguments":["exec","vitest","run","<path>"],"workingDirectory":"C:\\Users\\tayla\\Repos\\TahtaPilot","timeoutSeconds":110}`. |
-| Fast gate (inner loop) | `talvora_user_run {"executable":"C:\\Program Files\\nodejs\\node.exe","arguments":["scripts/check.mjs","--fast"],"workingDirectory":"C:\\Users\\tayla\\Repos\\TahtaPilot","timeoutSeconds":110,"maxOutputCharacters":6000}`. If it is cut off by the ~120 s connector limit (the modern scan of a Go or Rust change can take long), run it with the "Long commands" row. |
+| Fast gate (inner loop) | `talvora_user_run {"executable":"C:\\Program Files\\nodejs\\node.exe","arguments":["scripts/check.mjs","--fast"],"workingDirectory":"C:\\Users\\tayla\\Repos\\TahtaPilot","timeoutSeconds":110,"maxOutputCharacters":6000}`. If it is cut off by the ~120 s connector limit (the modern scan of a Rust change can take long), run it with the "Long commands" row. |
 | Full gate (§7, once per card) | same call without `"--fast"` — last line must be `Hepsi geçti.` If it is cut off by the ~120 s connector limit, run it with the two-step background technique of the next row. |
 | Long commands (> 100 s) | **(1)** `talvora_user_process_start {"executable":"C:\\Program Files\\Git\\bin\\bash.exe","arguments":["-c","mkdir -p var/agent && <command> < /dev/null > var/agent/last.log 2>&1; echo \"EXIT:$?\" >> var/agent/last.log"],"workingDirectory":"C:\\Users\\tayla\\Repos\\TahtaPilot","visible":false}` **(2)** repeat until the output has `EXIT:` (≤ 10 times): `talvora_user_run {"executable":"C:\\Program Files\\Git\\bin\\bash.exe","arguments":["-c","for i in $(seq 1 18); do grep -q '^EXIT:' var/agent/last.log 2>/dev/null && break; sleep 5; done; tail -n 25 var/agent/last.log"],"workingDirectory":"C:\\Users\\tayla\\Repos\\TahtaPilot","timeoutSeconds":100}`. `var/` is git-ignored. One background job at a time. |
 | GitHub CI of a push (protocol steps 3 and 9b) | Start the tool **detached** directly, with no bash wrapper (the tool itself writes the log as UTF-8, relative to `--repo-dir`, and its very last line is `EXIT:<code>`): `talvora_user_process_start {"executable":"C:\\Users\\tayla\\.claude\\hooks\\ci-bekle\\bin\\ci-bekle.exe","arguments":["--repo-dir","C:\\Users\\tayla\\Repos\\TahtaPilot","--commit","<sha>","--require-step","Full gate (scripts/check.mjs)","--log","var/agent/ci.log"],"workingDirectory":"C:\\Users\\tayla\\Repos\\TahtaPilot","visible":false}` (the pushed commit; at the step 3 baseline `--commit origin/main --timeout-minutes 10`; Codex: run the exe directly with the same arguments, it may block until done). Wait with step **(2)** of "Long commands" but reading `var/agent/ci.log` instead of `last.log`, until `EXIT:` appears; here the "≤ 10 times" limit does not apply, because the tool stops by itself after its timeout (30 minutes; 10 at the baseline). Read `EXIT:0` green, `EXIT:1` red, `EXIT:2` no verdict (step 9b). |
@@ -107,7 +107,7 @@ Violations found in Claude's audits become `D<n>` cards that revert the unreques
 ### DELIVERY EVIDENCE (Context7)
 
 `talvora_git_run` refuses every push unless a fresh `.context7/verification.json` exists (Talvora `ProjectDeliveryGate`; `verifiedAtUtc` ≤ 14 days old, not in the future; at least one library and one vendor source). TahtaPilot keeps it for **every** agent:
-- **`.context7/verification.json`** — before relying on a library, standard-library package, CLI or protocol detail (Go `net/http`, `crypto/ed25519`, `database/sql`, modernc SQLite, tokio, Vite, Vitest, cloudflared…), look up the current official docs (Context7 if available) and record it:
+- **`.context7/verification.json`** — before relying on a library, standard-library package, CLI or protocol detail (axum, rusqlite, `ed25519-dalek`, tokio, Vite, Vitest, cloudflared…), look up the current official docs (Context7 if available) and record it:
   ```json
   { "schemaVersion": 1, "verifiedAtUtc": "2026-10-27T12:00:00Z",
     "scope": "<card>: <what was verified>",
@@ -142,7 +142,7 @@ The user's permanent rule: **Rust, `cargo` and `uv` have priority wherever they 
 ### MODERN CODE — write it modern, scan it before each commit (user decisions 2026-11-22, part of the EXECUTION MANDATE)
 
 Claude reviews every commit against the newest stable release of the language, runtime or library (STS included); an old construct found there becomes a new card, so the same work is done twice. Bring that bar to your own work:
-1. **Write the newest stable construct from the start.** The card names the construct where it matters; where it leaves the form to you, use the newest stable one the pinned toolchain supports (`go.mod`, `tsconfig.base.json`, `board/Cargo.toml`), never the merely familiar one. A better construct above the pin is never yours to adopt: one line under "Claude için bulgular".
+1. **Write the newest stable construct from the start.** The card names the construct where it matters; where it leaves the form to you, use the newest stable one the pinned toolchain supports (`tsconfig.base.json`, `board/Cargo.toml`, `server/Cargo.toml`), never the merely familiar one. A better construct above the pin is never yours to adopt: one line under "Claude için bulgular".
 2. **Scan your changed lines before each commit** (CONTINUE PROTOCOL step 6): `talvora_user_run {"executable":"C:\\Users\\tayla\\AppData\\Local\\Programs\\modern-tara\\modern-tara.exe","arguments":["scan","--repo","C:\\Users\\tayla\\Repos\\TahtaPilot","--gate"],"workingDirectory":"C:\\Users\\tayla\\Repos\\TahtaPilot","timeoutSeconds":110,"maxOutputCharacters":20000}` (Codex: `modern-tara scan --repo C:\Users\tayla\Repos\TahtaPilot --gate` as the desktop user). Without a range it scans the work tree against HEAD, untracked files whole, so it runs before the commit, never after. stdout is the JSON report (each finding's file, line, rule and construct), stderr the summary; a Rust change makes clippy build the shell, so when the call is cut off use the "Long commands" row. Once card M3 is done, the full gate's `modern-tara (değişen satırlar)` step runs this same scan and the separate call is not needed.
 3. **Exit 1** (high-confidence `modern` findings on changed lines): apply the construct each finding names, in the same item, rerun the scan and the gate, and list each fix in the Günlük under "Modernised". A finding inside a literal block (rule 6) is not yours to change: proposal quoting the finding.
 4. **Exit 2** (a touched stack could not be scanned, or a tool error): never add `--allow-skipped` yourself; use it only exactly as the card or STATUS "Sabit bilgiler" names it, with the reason stated there; otherwise a proposal with the scan's last stderr lines.
@@ -195,7 +195,7 @@ When the user says **"TahtaPilot'a devam et"**, **"devam et"**, **"sıradaki ad�
 | `github` (mirror) | `https://github.com/bingoweb/TahtaPilot.git` (private) |
 | Branch | `main` only. `legacy/v0.1` and the `v0.1-legacy` tag are the old version — **never touch**. No new branches. |
 | Commit identity | Repo-local `Taylan Soylu <6751394+bingoweb@users.noreply.github.com>`. Do not change it (GitHub e-mail privacy). |
-| Package manager | **pnpm only** (§3). Go 1.27.5 (`go.mod`), Rust 1.100.1, Node 26.15.0+, pnpm 12.29.0. |
+| Package manager | **pnpm only** (§3). Rust 1.100.1, Node 26.15.0+, pnpm 12.29.0. |
 | Live server | `https://tahtapilot.taylansoylu.tech` (Tunnel) and `https://tahtapilot-edge.taylansoylu.workers.dev` (Worker), and `https://tahtapilot-edge.fly.dev` (Fly.io, `infra/fly-edge`). Read-only for the agent (§6.18). |
 
 **Sequence**
@@ -268,10 +268,6 @@ Pilot okul: Şahin Sevin İlkokulu. Bu bir **tema**dır, iş kuralı değildir.
 
 Bu listede olmayan bir dil, çatı veya runtime bağımlılığı ekleme. Gerekiyorsa ADR yaz.
 
-**Go** (`go.mod` kökte, tek modül; yalnız `tp-lab`, `tp-release` ve VPS güncelleyicisi, onlar da Rust'a geçecek: ADR 0023)
-- Yalnız standart kütüphane.
-- `CGO_ENABLED=0` ile derlenebilir kalmalı.
-
 **TypeScript** (pnpm workspace)
 - Paket yöneticisi **yalnız pnpm**. `npm`, `npx`, `yarn` kullanma; `package-lock.json` üretme.
 - React + Vite + TypeScript `strict`. Test: Vitest.
@@ -282,8 +278,8 @@ Bu listede olmayan bir dil, çatı veya runtime bağımlılığı ekleme. Gereki
 - İkon kütüphanesi ve animasyon kütüphanesi **yok** (D10, ADR 0022).
 
 **Rust**
-- Tahta yazılımının tamamı `board/` Cargo çalışma alanındadır (ADR 0019): `tahtapilotd`, `tahtapilot-masaustu`, `tahtapilot-update` ve ortak `crates/tp-protocol`, `crates/tp-signing`. Ortak sürümler `board/Cargo.toml` `[workspace.dependencies]` içindedir.
-- Sunucu `server/` çalışma alanındadır (ADR 0023): `tahtapilot-sunucu` ve `tp-tunel`; protokol ve imza crate'lerini `board/` ile paylaşır.
+- Tahta yazılımının tamamı `board/` Cargo çalışma alanındadır (ADR 0019): `tahtapilotd`, `tahtapilot-masaustu`, `tahtapilot-update` ve ortak `crates/tp-protocol`, `crates/tp-signing`, `crates/tp-update`. Ortak sürümler `board/Cargo.toml` `[workspace.dependencies]` içindedir.
+- Sunucu `server/` çalışma alanındadır (ADR 0023): `tahtapilot-sunucu`, VPS güncelleyicisi `tahtapilot-server-update` ve araçlar `tp-tunel`, `tp-lab`, `tp-release`; protokol, imza ve sürüm bildirimi crate'lerini `board/` ile paylaşır.
 - İzinli crate'ler bugün `board/Cargo.lock` ve `server/Cargo.lock`'ta olanlardır; yeni bir crate için ADR.
 
 **Cloudflare**
@@ -300,15 +296,14 @@ Bu listede olmayan bir dil, çatı veya runtime bağımlılığı ekleme. Gereki
 ```
 server/tahtapilot-sunucu/ Bulut kontrol sunucusu, Rust: HTTP, kayıt, davet, lease, kuyruk, dosya, laboratuvar
 server/tp-tunel/         Bilgisayarın tahta tüneli ucu (`ssh tahta`), Rust
-cmd/tp-lab/              Geliştiricinin uzaktan tahta laboratuvarı aracı (ADR 0014)
+server/tahtapilot-server-update/ VPS'te imzalı sunucu sürümünü kuran güncelleyici, Rust
+server/tp-lab/           Geliştiricinin uzaktan tahta laboratuvarı aracı, Rust (ADR 0014)
+server/tp-release/       CI'da sürümü numaralayan, imzalayan ve duyuran araç, Rust
 infra/edge-forwarder/    workers.dev yedek yönlendiricisi (mantıksız)
 infra/fly-edge/          Fly.io yedek yönlendiricisi, Rust (mantıksız)
 computer/tahta-ekran/    Sahibin bilgisayarındaki uzak masaüstü görüntüleyicisi, Rust
 infra/vps/               cloudflared ve sunucu systemd birimleri
 board/                   Tahta yazılımı (Rust): hizmet, masaüstü ajanı, güncelleyici, ortak crate'ler
-internal/update/         VPS güncelleyicisi ve sürüm bildirimi (Go)
-internal/identity/       Atomik dosya yazma (Go)
-internal/version/        Sürüm bilgisi
 contracts/               JSON Schema + fixtures (TEK KAYNAK)
 packages/protocol/       TS zarf, niyet ve durum tipleri
 packages/scenes/         Okul işareti ve geliştirici imzası bileşenleri
@@ -325,7 +320,7 @@ docs/                    Mimari, protokol, güvenlik, UX, yol haritası, durum, 
 - `packages/scenes` → `protocol`, `theme`, `assets`; ağ katmanını import edemez.
 - `packages/assets` → hiçbir pakete bağımlı değildir (React yalnız `./react` girişinde).
 - `apps/*` → tüm `packages/*`. Bir uygulama diğer uygulamayı import edemez.
-- `board/` Go koduna bağlanmaz; sunucuyla ortak olan şey `contracts/`'tır (Rust tarafı `tp-protocol`).
+- `board/` `server/` koduna bağlanmaz; ortak olan `contracts/` ve `board/crates/`'tir.
 
 ---
 
@@ -345,7 +340,7 @@ docs/                    Mimari, protokol, güvenlik, UX, yol haritası, durum, 
 2. `127.0.0.1` üzerinde kimliksiz HTTP API açma. Hizmet ↔ kabuk iletişimi **Unix soket + SO_PEERCRED**'dir.
 3. Öğrenci verisini (ad listesi, puan) tahta dışına gönderme. Soyad, numara, fotoğraf, not hiç saklanmaz.
 4. Okul adı, öğretmen adı, renk veya logo koda gömme. Hepsi `packages/theme` tema paketinden gelir.
-5. Gönderilen dosya yalnız kasadan ve yalnız masaüstü ajanının `gio open` çağrısıyla Pardus'un varsayılan programında açılır (ADR 0019); sunucu, telefon ve Go kodu sistem görüntüleyicisini (`xdg-open` vb.) çağırmaz (`scripts/guards.mjs`). Link yalnız öğretmenin onayıyla tarayıcıda açılır.
+5. Gönderilen dosya yalnız kasadan ve yalnız masaüstü ajanının `gio open` çağrısıyla Pardus'un varsayılan programında açılır (ADR 0019); sunucu ve telefon sistem görüntüleyicisini (`xdg-open` vb.) çağırmaz (`scripts/guards.mjs`). Link yalnız öğretmenin onayıyla tarayıcıda açılır.
 6. Bir niyeti iki kez uygulama. Her niyetin `id`'si vardır; tahta son 256 kimliği hatırlar.
 7. Testi silerek veya atlayarak (`.skip`, `t.Skip`) kırmızıyı yeşile çevirme.
 8. Başarısız komutu "başarılı" gösterme. Telefon UI'ı yalnız `ack.ok=true` ve gelen `state` ile güncellenir (iyimser güncelleme yalnız `docs/PROTOCOL.md` §6'daki niyetlerde).
@@ -368,7 +363,7 @@ docs/                    Mimari, protokol, güvenlik, UX, yol haritası, durum, 
 
 Bir iş ancak şunların hepsi doğruysa bitmiştir:
 
-- [ ] `pnpm check` (`scripts/check.mjs`, Windows ve Linux'ta aynı) **sıfır hata** ile geçer: gofmt, go vet, go test, tsc, vitest, cargo clippy. Hızlı döngü için `pnpm check --fast` (cargo clippy'i atlar); "bitti" demeden önce tam hali çalıştır.
+- [ ] `pnpm check` (`scripts/check.mjs`, Windows ve Linux'ta aynı) **sıfır hata** ile geçer: tsc, vitest, cargo fmt, cargo clippy, cargo test. Hızlı döngü için `pnpm check --fast` (cargo clippy'i atlar); "bitti" demeden önce tam hali çalıştır.
 - [ ] Değişen satırlardaki modern tarama (`modern-tara`, MODERN CODE 2) 0 ile çıkar.
 - [ ] Yeni davranışın testi var. Protokolde değişiklik varsa `contracts/fixtures/` güncellendi ve iki dildeki fixture testi geçiyor.
 - [ ] İlgili belge (`docs/*.md`) koddaki gerçeği anlatıyor.
@@ -412,6 +407,6 @@ Bu repo **ChatGPT (Talvora bağlantısıyla)** ve zaman zaman **OpenAI Codex** i
 1. **Bir mesaj = bir kart.** Kart `docs/STATUS.md` → "Ajan kuyruğu"ndaki ilk `[ ]`; ayrıntısı `docs/ROADMAP.md`'de o adımın bölümü. İki kartı birleştirme.
 2. **Döngü içinde** hızlı kapı (`check.mjs --fast`); kartı bitirmeden önce tam kapı. Son satır "Hepsi geçti." değilse kart bitmemiştir.
 3. **Ağ/bağımlılık:** bağımlılık eklemek kartta yazmıyorsa yapma (§3); gerekiyorsa öneri yaz, uydurma sürüm numarası yazma.
-4. **Platform:** geliştirme makinesi Windows, hedef Pardus (Linux). Linux'a özel kod `_linux.go` dosyalarında; Linux için `go vet` (WHO MUST FOLLOW THESE RULES → "Linux build check") geçmeli.
+4. **Platform:** geliştirme makinesi Windows, hedef Pardus (Linux). Linux'a özel kod `#[cfg(target_os = "linux")]` ile ayrılır; Linux derlemesini ve sınamalarını CI kapısı çalıştırır.
 5. **Saha ve altyapı işleri** kullanıcıya veya Claude'a aittir (§5, §6.18, §6.19): hazırlık dosyasını yaz, kartı `[~]` işaretle, "Kullanıcı kuyruğu"na tek satır ekle.
 6. **Ajanın mesajı Claude'a ulaşmaz;** Claude yalnız repodaki dosyaları okur (REPORTING TO CLAUDE). Açık karar → `docs/PROPOSALS.md`.

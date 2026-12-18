@@ -53,7 +53,7 @@ Her commit için:
 - [ ] **İzin listesi (§3):** yeni bağımlılık izinli mi?
 - [ ] **Yasaklar (§6):** loopback HTTP, öğrenci verisinin buluta çıkması (state'te ad!), tema dışı okul adı, `xdg-open`, çift uygulanan niyet, test silme/atlama, başarısızı başarılı gösterme, gizli bilgi, zorla push, Cloudflare dışı host, TLS kurcalama, Worker'da mantık.
 - [ ] **Koruma altındaki dosyalar:** `AGENTS.md`, `docs/adr/`, `scripts/{guards,check,audit,validate-contracts}.mjs`, `packages/assets/{icons,brand,animations}`, `assets.test.ts`, `contracts/fixtures/invalid/` değiştiyse kullanıcı onayı var mı?
-- [ ] **Sözleşme sırası:** şema → fixture → TS + Go → reducer → PROTOCOL.md.
+- [ ] **Sözleşme sırası:** şema → fixture → TS + Rust → reducer → PROTOCOL.md.
 - [ ] **Bekçiyi aşma:** `guards.mjs`'nin gözünden kaçan dolaylı ihlal (ör. URL'yi dizeleri birleştirerek kurmak, testi koşulla devre dışı bırakmak).
 - [ ] **STATUS dürüstlüğü:** `[x]` işaretlenen adımın kanıtı gerçek mi? Saha gerektiren madde `[~]` yerine `[x]` yapılmış mı?
 - [ ] **Görseller:** yeni SVG/ikon çizilmiş mi? Kullanılan varlıklar `ASSETS.md`'deki yerlerinde mi?

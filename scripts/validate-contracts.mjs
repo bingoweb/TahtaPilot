@@ -1,5 +1,5 @@
 // Validates contracts/fixtures against contracts/schema with a real JSON Schema
-// engine (ajv, draft 2020-12). The Go and TS hand-written parsers are tested
+// engine (ajv, draft 2020-12). The Rust and TS hand-written parsers are tested
 // against the same fixtures; this script proves the fixtures match the schema.
 import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'

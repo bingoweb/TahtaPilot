@@ -2,7 +2,7 @@
 # Everything that runs on the board is in this workspace.
 [workspace]
 resolver = "3"
-members = ["crates/tp-protocol", "crates/tp-signing", "tahtapilotd", "tahtapilot-masaustu", "tahtapilot-update", "tahtapilot-root"]
+members = ["crates/tp-protocol", "crates/tp-signing", "crates/tp-update", "tahtapilotd", "tahtapilot-masaustu", "tahtapilot-update", "tahtapilot-root"]
 
 [workspace.package]
 version = "0.0.0"

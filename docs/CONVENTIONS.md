@@ -5,15 +5,6 @@
 - Yorum "neden"i anlatır, "ne"yi değil.
 - Kodda yorum, tanımlayıcı, log: İngilizce. Kullanıcı metni: Türkçe ve yalnız `packages/theme/src/strings.ts`.
 
-## Go
-- `gofmt`, `go vet` temiz. Paket adları tek kelime, küçük harf.
-- Hata: `fmt.Errorf("...: %w", err)`; sentinel hatalar `var ErrX = errors.New(...)`. `panic` yalnız programcı hatası için.
-- Log: `log/slog`, JSON handler, anahtar-değer. Kişisel veri loglanmaz (`docs/SECURITY.md` §7).
-- `context.Context` ilk parametre; her ağ çağrısında zaman aşımı.
-- Global değişken yok (sabitler hariç). Bağımlılıklar yapıcıyla verilir.
-- Test: tablo güdümlü, `t.Parallel()` uygun yerde, `httptest` ile HTTP. Dosya sistemi için `t.TempDir()`.
-- Platforma özel kod: `_linux.go` / `_other.go` + build tag.
-
 ## TypeScript
 - Bağımlılıklar `pnpm-workspace.yaml` içindeki `packageImportMethod: copy` ile kurulur. Windows'ta SYSTEM hesabının pnpm deposundan gelen hard link'ler yalnız SYSTEM / Administrators erişimi taşıyabilir; kopyalama proje klasörünün izinlerini korur. pnpm 11 ve sonrası bu ayarı `.npmrc` dosyasından okumaz ([pnpm ayarları](https://pnpm.io/settings)).
 - Eski kurulumda `EPERM` / `ERR_INVALID_PACKAGE_CONFIG` görülürse aynı kurulum hesabından `pnpm install --force --frozen-lockfile` çalıştır, sonra normal geliştirme oturumunda `pnpm check` ile doğrula. Kilit dosyasını veya bağımlılık sürümlerini değiştirme.

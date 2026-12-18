@@ -5,4 +5,4 @@ Faz 0'da tahtanın MEB ağında nasıl davrandığını ölçmek için kullanıl
 Kalanlar:
 
 - `RESULTS.md`: Faz 0 ağ ölçümlerinin sonuçları. Ölçüm aracı (`tp-netprobe`), sunucudaki ölçüm uçları ve saha testi kodu 2026-12-16'da kaldırıldı.
-- `fixtures/content/`: örnek Word, PowerPoint, video ve ses dosyaları; `cmd/tp-lab` sınamaları kullanır.
+- `fixtures/content/`: örnek Word, PowerPoint, video ve ses dosyaları; `server/tp-lab` sınamaları kullanır.

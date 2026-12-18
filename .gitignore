@@ -7,12 +7,14 @@ var/
 .env.*
 !*.example
 
-# Go
-/tahtapilot-server
 *.exe
 
 # Rust
 board/target/
+/server-update/
+
+# Pictures of the board (tp-lab)
+/shots/
 
 # Field reports may contain network details; keep them local unless reviewed
 tools/etap-spike/rapor*.md

@@ -1,0 +1,26 @@
+[package]
+name = "tp-release"
+description = "Numbers, signs and announces releases in CI; never runs on a board or the VPS"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[dependencies]
+base64 = "0.23.1"
+clap = { version = "4.6.10", features = ["derive"] }
+ed25519-dalek = { version = "3.0.0", default-features = false, features = ["fast", "zeroize"] }
+getrandom = "0.4.4"
+jiff = { version = "1.1.1", default-features = false, features = ["std"] }
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = { version = "1.0.157", features = ["raw_value"] }
+sha2 = "0.11.3"
+tp-protocol = { version = "0.0.0", path = "../../board/crates/tp-protocol" }
+tp-update = { version = "0.0.0", path = "../../board/crates/tp-update" }
+
+[dev-dependencies]
+tempfile = "3.27.0"
+
+[lints]
+workspace = true

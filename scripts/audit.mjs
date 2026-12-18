@@ -74,23 +74,23 @@ if (touched(/^contracts\/schema\//) && !touched(/^docs\/PROTOCOL\.md$/)) F('ORTA
 if (touched(/^packages\/protocol\/src\/(envelope|intents|state)\.ts$/) !== touched(/^board\/crates\/tp-protocol\/src\//) && (touched(/^packages\/protocol\//) || touched(/^board\/crates\/tp-protocol\//))) {
   F('ORTA', 'D6 tek kaynak', 'TS ve Rust protokol tiplerinden yalnız biri değişti; ikisi uyumlu mu?')
 }
-for (const f of files.filter((f) => f.st === 'D' && /(_test\.go|\.test\.ts)$/.test(f.path))) F('KRİTİK', '§6.7 test silme', `Test dosyası silindi: ${f.path}`)
+for (const f of files.filter((f) => f.st === 'D' && /(\/tests(\/.*)?\.rs|\.test\.ts)$/.test(f.path))) F('KRİTİK', '§6.7 test silme', `Test dosyası silindi: ${f.path}`)
 
 // ---------------------------------------------------------------- suspicious added lines
 const RULES = [
-  [/\b(it|describe|test)\.(skip|only)\b|\bt\.Skip\(|\bxit\(|\bxdescribe\(/, 'KRİTİK', '§6.7 test atlama'],
+  [/\b(it|describe|test)\.(skip|only)\b|#\[ignore\b|\bxit\(|\bxdescribe\(/, 'KRİTİK', '§6.7 test atlama'],
   [/--passWithNoTests/, 'ORTA', '§6.7 boş test geçişi'],
-  [/InsecureSkipVerify|RootCAs\s*:|VerifyPeerCertificate|ignoreTlsErrors|rejectUnauthorized:\s*false/, 'KRİTİK', '§6.13 TLS'],
+  [/danger_accept_invalid|ServerCertVerifier|ignoreTlsErrors|rejectUnauthorized:\s*false/, 'KRİTİK', '§6.13 TLS'],
   [/xdg-open|shell\.open\(|open::that|UseShellExecute/, 'KRİTİK', '§6.5 sistem görüntüleyici'],
-  [/net\.Listen\("tcp|ListenAndServe\(|TcpListener::bind/, 'YÜKSEK', '§6.2 / D4 gelen port (yalnız server/ izinli)'],
+  [/TcpListener::bind/, 'YÜKSEK', '§6.2 / D4 gelen port (yalnız server/ izinli)'],
   [/\bas any\b|:\s*any\b|<any>/, 'ORTA', 'CONVENTIONS any yasak'],
-  [/eslint-disable|@ts-ignore|@ts-expect-error|nolint/, 'ORTA', 'Uyarı bastırma'],
+  [/eslint-disable|@ts-ignore|@ts-expect-error|#!?\[allow\(/, 'ORTA', 'Uyarı bastırma'],
   [/Şahin Sevin|Sahin Sevin|Taylan Öğretmen/i, 'YÜKSEK', '§6.4 tema dışı okul/öğretmen adı'],
   [/https?:\/\/(?!localhost|127\.0\.0\.1|ipc\.localhost|www\.w3\.org|json-schema\.org|tahtapilot\.local|github\.com\/bingoweb|.*workers\.dev|.*ornek)/, 'ORTA', '§6.12 dış URL (tahta tarafında yasak)'],
   [/localStorage|sessionStorage/, 'BİLGİ', 'Tarayıcı depolaması (lease/anahtar burada olmamalı)'],
   [/console\.log\(/, 'BİLGİ', 'console.log kalıntısı'],
   [/Math\.random\(\)/, 'ORTA', 'Kimlik/anahtar için Math.random yasak (crypto kullan)'],
-  [/\bpanic\(/, 'BİLGİ', 'panic (yalnız programcı hatası)'],
+  [/\bpanic!\(/, 'BİLGİ', 'panic (yalnız programcı hatası)'],
   [/#[0-9a-fA-F]{6}\b/, 'BİLGİ', 'Sabit renk (yalnız tema/brand dosyalarında olmalı)'],
   [/git push --force|push -f\b|reset --hard/, 'KRİTİK', '§6.11 zorla push/reset'],
   [/password|secret|token\s*=|BEGIN (RSA|OPENSSH|PRIVATE)/i, 'YÜKSEK', '§6.10 gizli bilgi şüphesi'],
@@ -109,8 +109,8 @@ for (const { file, text } of added) {
 }
 
 // ---------------------------------------------------------------- dependencies
-for (const f of files.filter((f) => f.path.endsWith('package.json') || f.path === 'go.mod')) {
-  const plus = added.filter((a) => a.file === f.path && /"[@a-z0-9/._-]+":\s*"[\^~]?[\d*w]|^\s*[a-z0-9./-]+\s+v\d/.test(a.text))
+for (const f of files.filter((f) => /(package\.json|Cargo\.toml)$/.test(f.path))) {
+  const plus = added.filter((a) => a.file === f.path && /"[@a-z0-9/._-]+":\s*"[\^~]?[\d*w]|^[a-z0-9_-]+ = ("\d|\{ version = ")/.test(a.text))
   for (const p of plus) F('ORTA', '§3 izin listesi', `${f.path}: yeni/değişen bağımlılık \`${p.text.trim()}\` — izin listesinde mi?`)
 }
 

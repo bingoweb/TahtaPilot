@@ -29,8 +29,11 @@ Kart cevapları (2026-12-17): uzaktan erişim WebSocket içinden gerçek SSH ola
     - Davranışın aynı kaldığı, aynı uçtan uca sınamaların (`tests/api`) son Go sunucusunda ve Rust sunucuda çalıştırılmasıyla ölçüldü.
     - Bilerek bırakılanlar: öz sınama sonucunu GitHub'a commit durumu olarak yazmak (`TP_GITHUB_STATUS_*`; canlıda hiç açılmadı) ve laboratuvar anahtarının yanlış deneme sayacı (madde 6'daki gerekçe).
     - Kod kipinde de (`TP_ENROLLMENT_MODE=code`) `TP_MAX_BOARDS` sınırı geçerlidir.
+12. Son parça (2026-12-19): VPS güncelleyicisi (`server/tahtapilot-server-update`), `tp-lab` ve `tp-release` Rust'tadır; Go depodan, yayın hattından ve denetim kapısından çıktı. Sürüm bildirimini okuyan, imzalayan ve denetleyen kod tektir (`board/crates/tp-update`); tahta, VPS ve yayın hattı aynı kuralı uygular. Bildirimden `rustServer` alanı kalktı.
+    - Yeni crate'ler: `clap` (komut satırı), `tar` ve `flate2` (telefon sayfasının arşivi), `zip` ve `jpeg-encoder` (laboratuvarın deneme dosyaları). Hepsi araçlarda ya da VPS'te kalır, tahtaya girmez.
+    - `tp-release` yayın kapısında bir kez derlenir, imzalama ve yayın sayfası işleri aynı dosyayı kullanır. Go aracıyla aynı bildirimi, aynı sürüm numaralarını ve aynı yayın sayfasını verdiği gerçek sürümlerle ölçüldü.
 
 ## Sonuçlar
 
 - `ssh tahta`, `scp` ve VS Code Remote-SSH, okul ağı değişmeden çalışır.
-- İkinci parçaya kadar Rust sunucu VPS'te kendi klasöründe (`/opt/tahtapilot-sunucu`) ve bildirimde ayrı bir alanda (`rustServer`) durdu; güncelleyicinin bu alana ait kodu üçüncü parçayla gider. Sürümünü bir kez bildirmiş bir Rust sunucu sonradan yanıt vermezse güncelleyici ona dokunmaz, çünkü sebep ikili dosyada değildir.
+- İkinci parçaya kadar Rust sunucu VPS'te kendi klasöründe (`/opt/tahtapilot-sunucu`) ve bildirimde ayrı bir alanda (`rustServer`) durdu; güncelleyicinin bu alana ait kodu üçüncü parçayla gitti. Sürümünü bir kez bildirmiş bir Rust sunucu sonradan yanıt vermezse güncelleyici ona dokunmaz, çünkü sebep ikili dosyada değildir.

@@ -32,10 +32,10 @@ function repository(t) {
 }
 
 test('only what reaches the board, the server or the phone is the product', () => {
-  for (const p of ['board/tahtapilotd/src/main.rs', 'server/Cargo.lock', 'cmd/tahtapilot-server-update/main.go', 'go.mod', 'apps/kumanda/src/a.tsx']) {
+  for (const p of ['board/tahtapilotd/src/main.rs', 'server/Cargo.lock', 'server/tahtapilot-server-update/src/main.rs', 'apps/kumanda/src/a.tsx']) {
     assert.equal(isProduct(p), true, p)
   }
-  for (const p of ['docs/STATUS.md', 'internal/update/a_test.go', 'cmd/tp-release/page.go', 'scripts/check.mjs', 'apps/a.test.tsx', 'board/README.md', 'computer/tahta-ekran/src/main.rs']) {
+  for (const p of ['docs/STATUS.md', 'server/tp-release/src/page.rs', 'server/tp-lab/Cargo.toml', 'scripts/check.mjs', 'apps/a.test.tsx', 'board/README.md', 'computer/tahta-ekran/src/main.rs']) {
     assert.equal(isProduct(p), false, p)
   }
 })

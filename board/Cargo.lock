@@ -1491,6 +1491,7 @@ dependencies = [
  "tempfile",
  "tp-protocol",
  "tp-signing",
+ "tp-update",
  "tracing",
  "tracing-subscriber",
  "url",
@@ -1709,6 +1710,19 @@ dependencies = [
  "sha2",
  "tp-protocol",
  "zeroize",
+]
+
+[[package]]
+name = "tp-update"
+version = "0.0.0"
+dependencies = [
+ "base64",
+ "ed25519-dalek",
+ "jiff",
+ "serde",
+ "serde_json",
+ "tp-protocol",
+ "url",
 ]
 
 [[package]]

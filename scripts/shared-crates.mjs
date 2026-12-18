@@ -1,5 +1,5 @@
-// tp-protocol and tp-signing are built by two workspaces (board/ and server/,
-// ADR 0023), so they cannot inherit from board/Cargo.toml. This step keeps
+// tp-protocol, tp-signing and tp-update are built by two workspaces (board/
+// and server/, ADR 0023), so they cannot inherit from board/Cargo.toml. This step keeps
 // their package values and dependency versions equal to the board
 // workspace's, so a version bump there cannot leave a second copy behind.
 import { readFileSync } from 'node:fs'
@@ -31,7 +31,7 @@ const board = read('board/Cargo.toml')
 const deps = section(board, 'workspace.dependencies')
 const pkg = section(board, 'workspace.package')
 const problems = []
-for (const crate of ['tp-protocol', 'tp-signing']) {
+for (const crate of ['tp-protocol', 'tp-signing', 'tp-update']) {
   const manifest = read(`board/crates/${crate}/Cargo.toml`)
   const own = section(manifest, 'package')
   for (const key of ['version', 'edition', 'rust-version', 'license']) {

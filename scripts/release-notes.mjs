@@ -19,11 +19,10 @@ export const NOTES = 'docs/surum-notlari/'
 /** Shorter than this, a note cannot tell what was done. */
 export const SHORTEST = 300
 
-const NOT_PRODUCT = [/_test\.go$/, /\.test\.tsx?$/, /\.md$/, /^docs\//, /\/testdata\//, /^contracts\/fixtures\//]
+const NOT_PRODUCT = [/\.test\.tsx?$/, /\.md$/, /^docs\//, /^contracts\/fixtures\//, /^server\/tp-(tunel|lab|release)\//]
 const PRODUCT = [
-  /^(apps|packages|internal|contracts|packaging|board|server|infra\/fly-edge)\//,
-  /^cmd\/tahtapilot-server-update\//,
-  /^(go\.mod|go\.sum|package\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml|tsconfig\.base\.json)$/,
+  /^(apps|packages|contracts|packaging|board|server|infra\/fly-edge)\//,
+  /^(package\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml|tsconfig\.base\.json)$/,
 ]
 
 /** Does this path reach the board, the server or the phone? */

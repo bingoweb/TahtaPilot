@@ -11,8 +11,7 @@ use ed25519_dalek::VerifyingKey;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest as _, Sha256};
 use tp_protocol::release;
-
-use crate::manifest::{self, MAX_MANIFEST_BYTES, MAX_SIGNATURE_BYTES, Manifest, Source};
+use tp_update::{MAX_MANIFEST_BYTES, MAX_SIGNATURE_BYTES, Manifest, Source};
 
 pub const SIGNAL_WINDOW: Duration = Duration::from_mins(3);
 pub const HEALTH_TIMEOUT: Duration = Duration::from_secs(90);
@@ -228,7 +227,7 @@ impl Updater<'_> {
     pub fn round(&self) -> Result<(), String> {
         let key = fs::read(&self.paths.release_key)
             .map_err(|_| "release key missing".to_owned())
-            .and_then(|raw| manifest::parse_release_key(&raw))?;
+            .and_then(|raw| tp_update::parse_release_key(&raw))?;
         private_dir(&self.paths.cache).map_err(|e| format!("update cache: {e}"))?;
         let mut state = self.read_state()?;
         state.last_check = rfc3339(self.clock.now());
@@ -281,7 +280,7 @@ impl Updater<'_> {
     ) -> Result<Manifest, String> {
         let raw = self.fetch(manifest, MAX_MANIFEST_BYTES)?;
         let sig = self.fetch(signature, MAX_SIGNATURE_BYTES)?;
-        manifest::verify(&raw, &sig, key)
+        tp_update::verify(&raw, &sig, key)
     }
 
     fn fetch_manifest(&self, key: &VerifyingKey) -> Result<(Manifest, usize), String> {
@@ -330,7 +329,7 @@ impl Updater<'_> {
                 "up-to-date".clone_into(&mut state.last_result);
                 return Ok(());
             }
-            if manifest::rollout_bucket(&self.fingerprint()) >= m.rollout {
+            if tp_update::rollout_bucket(&self.fingerprint()) >= m.rollout {
                 "rollout-skipped".clone_into(&mut state.last_result);
                 return Ok(());
             }

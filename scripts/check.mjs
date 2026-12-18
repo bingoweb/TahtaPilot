@@ -31,15 +31,11 @@ const inCi = process.env.GITHUB_ACTIONS === 'true'
 const cEnv = { ...process.env }
 if (process.platform === 'win32') delete cEnv.CC
 
-/** @type {{name: string, cmd: string, args: string[], cwd?: string, emptyStdout?: boolean, skip?: boolean, skipNote?: string, noShell?: boolean, summaryOnly?: boolean}[]} */
+/** @type {{name: string, cmd: string, args: string[], cwd?: string, skip?: boolean, skipNote?: string, noShell?: boolean, summaryOnly?: boolean}[]} */
 const steps = [
   { name: 'release notes', cmd: 'node', args: ['--test', 'scripts/release-notes.test.mjs'] },
   { name: 'guards (AGENTS.md rules)', cmd: 'node', args: ['scripts/guards.mjs'] },
   { name: 'modern-tara (değişen satırlar)', cmd: modernTara ?? 'modern-tara', args: ['scan', '--repo', root, '--gate', '--json', modernReport], skip: inCi, skipNote: 'CI eylemi denetledi, atlandı', noShell: true, summaryOnly: true },
-  { name: 'gofmt', cmd: 'gofmt', args: ['-l', 'cmd', 'internal'], emptyStdout: true },
-  { name: 'go vet', cmd: 'go', args: ['vet', './...'] },
-  { name: 'govulncheck', cmd: 'go', args: ['tool', 'govulncheck', './...'], skip: fast },
-  { name: fast ? 'go test' : 'go test -race', cmd: 'go', args: fast ? ['test', './...'] : ['test', '-race', '-count=1', './...'] },
   { name: 'contracts (JSON Schema)', cmd: 'node', args: ['scripts/validate-contracts.mjs'] },
   { name: 'tsc (all packages)', cmd: 'pnpm', args: ['-r', '--if-present', 'typecheck'] },
   { name: 'vitest (all packages)', cmd: 'pnpm', args: ['-r', '--if-present', 'test'] },
@@ -61,7 +57,7 @@ const steps = [
     skip: fast,
   },
   { name: 'cargo test (fly-edge)', cmd: 'cargo', args: ['test', '--locked', '--manifest-path', 'infra/fly-edge/Cargo.toml'] },
-  // Rust server and the computer's tunnel end (server/, decision 2026-12-17).
+  // Rust server, its updater and the tools around them (server/, ADR 0023).
   { name: 'shared crates match board/', cmd: 'node', args: ['scripts/shared-crates.mjs'] },
   { name: 'cargo fmt (server)', cmd: 'cargo', args: ['fmt', '--all', '--check', '--manifest-path', 'server/Cargo.toml'], env: cEnv },
   {
@@ -101,7 +97,7 @@ for (const step of steps) {
   })
   const secs = ((Date.now() - started) / 1000).toFixed(1)
   const out = (step.summaryOnly ? r.stderr ?? '' : `${r.stdout ?? ''}${r.stderr ?? ''}`).trim()
-  const ok = r.status === 0 && (!step.emptyStdout || (r.stdout ?? '').trim() === '')
+  const ok = r.status === 0
   if (ok) {
     console.log(`✓ ${step.name} (${secs}s)`)
     if (step.summaryOnly && out) console.log(out.split('\n').map((l) => `  ${l}`).join('\n'))

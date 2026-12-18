@@ -37,10 +37,12 @@ Bu bölüm bir kez uygulanır. Uygulayıcı ajan VPS'e bağlanmaz; kurulum kulla
 
 Güncelleme aracı imzalı listeyi tahtapilot-releases deposundan, sunucu ve web dosyalarını tahtapilot-sunucu deposundan alır; başka bir depo için TP_SERVER_ASSET_REPO ortam değişkeni kullanılır.
 
-Depodaki kaynaklardan Linux güncelleme aracını derle, ardından bu dosyayı, `packaging/debian/release-key.pub` dosyasını ve `infra/vps/tahtapilot-server*.service`, `infra/vps/tahtapilot-server-update.timer`, `infra/vps/tahtapilot-server-update.path` dosyalarını VPS'e aktar:
+Güncelleme aracını VPS'in Debian sürümünde derle (`server-update/` klasörüne çıkar), ardından bu dosyayı, `packaging/debian/release-key.pub` dosyasını ve `infra/vps/tahtapilot-server*.service`, `infra/vps/tahtapilot-server-update.timer`, `infra/vps/tahtapilot-server-update.path` dosyalarını VPS'e aktar:
 
 ```sh
-CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -o tahtapilot-server-update ./cmd/tahtapilot-server-update
+docker run --rm -v "$PWD:/src:ro" -v "$PWD/server-update:/out" -e CARGO_TARGET_DIR=/tmp/target rust:1.100-slim-trixie \
+  sh -euc 'cargo build --release --locked --manifest-path /src/server/Cargo.toml -p tahtapilot-server-update
+    install -m 0755 /tmp/target/release/tahtapilot-server-update /out/'
 ```
 
 VPS üzerinde:

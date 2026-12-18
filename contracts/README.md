@@ -4,10 +4,10 @@
 |---|---|
 | `schema/envelope.schema.json` | Tüm zarf türleri (intent, ack, state, sync, pointer) |
 | `schema/enrollment.schema.json` | HTTP tahta kayıt isteği ve yanıtı (zarf değildir) |
-| `fixtures/enrollment.json` | Kayıt sözleşmesinin Go ve TS ortak kabul/ret örnekleri |
+| `fixtures/enrollment.json` | Kayıt sözleşmesinin Rust ve TS ortak kabul/ret örnekleri |
 | `fixtures/valid/*.json` | Geçerli olması **zorunlu** zarf örnekleri |
 | `fixtures/invalid/*.json` | Reddedilmesi **zorunlu** zarf örnekleri |
-| `fixtures/signing/vectors.json` | İstek imzası ve sunucu yanıt imzası için sabit tohumlu ortak vektörler (Go üretti; Rust doğrular) |
+| `fixtures/signing/vectors.json` | İstek imzası ve sunucu yanıt imzası için sabit tohumlu vektörler; tahta ve sunucu aynı crate ile doğrular |
 | `fixtures/signing/identity.json` | Tahta kimlik dosyası örneği; vektörlerdeki tahta anahtarını verir |
 | `schema/v2/state.schema.json`, `schema/v2/intents.schema.json` | Durum modeli 2 (ADR 0020): tahtanın yayınladığı durum ve niyet tipine göre `args`; model 1 (Faz 1-4) 2026-12-17'de kaldırıldı |
 | `fixtures/v2/valid/*.json`, `fixtures/v2/invalid/*.json` | Model 2 için kabul ve ret örnekleri |

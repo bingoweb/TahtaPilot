@@ -4,7 +4,6 @@
 //! 5.8; its fallback left in 5.9b. A round takes a lock in `/run/lock`, so
 //! two rounds of a kind never run at once.
 
-mod manifest;
 mod system;
 mod updater;
 
@@ -269,7 +268,7 @@ fn release_round(started: Instant) -> Result<(), String> {
         .ok()
         .map(|r| r.trim().to_owned())
         .filter(|r| !r.is_empty())
-        .unwrap_or_else(|| manifest::DEFAULT_REPO.to_owned());
+        .unwrap_or_else(|| tp_update::DEFAULT_REPO.to_owned());
     let servers = std::env::var("TP_SERVER_URLS")
         .ok()
         .map(|r| r.trim().to_owned())
@@ -277,7 +276,8 @@ fn release_round(started: Instant) -> Result<(), String> {
         .unwrap_or_else(|| "http://127.0.0.1:8080".to_owned());
     let servers = tp_protocol::servers::parse_server_urls(&servers)
         .map_err(|e| format!("update endpoints: {e}"))?;
-    let sources = manifest::sources(&repo, &servers).map_err(|e| format!("update sources: {e}"))?;
+    let sources =
+        tp_update::sources(&repo, &servers).map_err(|e| format!("update sources: {e}"))?;
     let deadline = started + ROUND;
     let http = RealHttp::new(deadline)?;
     let runner = ExecRunner { deadline };

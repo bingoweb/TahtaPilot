@@ -1,0 +1,34 @@
+[package]
+name = "tahtapilot-server-update"
+description = "Installs signed server releases on the VPS (infra/vps, systemd timer)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[dependencies]
+flate2 = "1.1.11"
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+sha2 = "0.11.3"
+tar = { version = "0.4.47", default-features = false }
+tp-protocol = { version = "0.0.0", path = "../../board/crates/tp-protocol" }
+tp-signing = { version = "0.0.0", path = "../../board/crates/tp-signing" }
+tp-update = { version = "0.0.0", path = "../../board/crates/tp-update" }
+
+# As tahtapilot-sunucu: aws-lc-rs on the VPS, ring for development elsewhere.
+[target.'cfg(target_os = "linux")'.dependencies]
+reqwest = { version = "0.13.5", default-features = false, features = ["rustls", "blocking"] }
+
+[target.'cfg(not(target_os = "linux"))'.dependencies]
+reqwest = { version = "0.13.5", default-features = false, features = ["rustls-no-provider", "blocking"] }
+rustls = { version = "0.23.49", default-features = false, features = ["ring", "std", "tls12"] }
+
+[dev-dependencies]
+base64 = "0.23.1"
+ed25519-dalek = { version = "3.0.0", default-features = false, features = ["fast"] }
+tempfile = "3.27.0"
+
+[lints]
+workspace = true

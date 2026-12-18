@@ -26,12 +26,12 @@ for (const lock of ['package-lock.json', 'yarn.lock', 'bun.lockb', 'npm-shrinkwr
   for (const f of files) if (f.endsWith(lock)) fail('§3 pnpm', `${f} yasak; yalnız pnpm-lock.yaml`)
 }
 
-const code = files.filter((f) => /\.(ts|tsx|mjs|js|go|rs|css|json)$/.test(f) && !f.startsWith('docs/'))
+const code = files.filter((f) => /\.(ts|tsx|mjs|js|rs|css|json)$/.test(f) && !f.startsWith('docs/'))
 
 // AGENTS.md §6.4: no school/teacher identity in code (themes and docs are the only place).
 for (const f of code) {
   if (f.startsWith('packages/theme/themes/') || f.startsWith('contracts/fixtures/') || f === 'scripts/guards.mjs' || f === 'scripts/audit.mjs') continue
-  if (f.endsWith('.test.ts') || f.endsWith('_test.go')) continue
+  if (f.endsWith('.test.ts')) continue
   const s = read(f)
   if (/Şahin Sevin|Sahin Sevin|Taylan Öğretmen/i.test(s)) fail('§6.4 tema', `${f}: okul/öğretmen adı koda gömülmüş; tema paketine taşı`)
 }
@@ -58,7 +58,7 @@ for (const f of files.filter((f) => f.endsWith('package.json'))) {
 }
 
 // AGENTS.md §6.5: never hand content to the system viewer.
-for (const f of code.filter((f) => f.startsWith('apps/') || f.startsWith('internal/'))) {
+for (const f of code.filter((f) => /^(apps|server)\//.test(f))) {
   const text = read(f)
   if (/xdg-open|shell\.open\(|open::that|UseShellExecute/.test(text)) {
     fail('§6.5 xdg-open', `${f}: içerik kabukta açılır, sistem görüntüleyicisine devredilmez`)
@@ -78,8 +78,8 @@ for (const f of files.filter((f) => /^board\/(tahtapilot[^/]*|crates\/[^/]+)\/sr
 }
 
 // AGENTS.md §6.13: no TLS pinning / custom roots.
-for (const f of code.filter((f) => f.endsWith('.go'))) {
-  if (/InsecureSkipVerify|RootCAs\s*:|VerifyPeerCertificate/.test(read(f))) fail('§6.13 TLS', `${f}: TLS doğrulamasına dokunma; sistem güven deposu kullanılır`)
+for (const f of code.filter((f) => f.endsWith('.rs'))) {
+  if (/danger_accept_invalid|ServerCertVerifier|tls_certs_only|add_root_certificate/.test(read(f))) fail('§6.13 TLS', `${f}: TLS doğrulamasına dokunma; sistem güven deposu kullanılır`)
 }
 
 // D10: every icon used in code must exist.

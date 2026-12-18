@@ -8,7 +8,22 @@ use std::rc::Rc;
 use ed25519_dalek::SigningKey;
 
 use super::*;
-use crate::manifest::tests::{manifest_json, sign, test_key};
+
+/// A fixed test key (never a release key).
+fn test_key() -> SigningKey {
+    SigningKey::from_bytes(&[7; 32])
+}
+
+fn manifest_json(version: &str, sha256: &str, size: u64) -> String {
+    let size = i64::try_from(size).expect("size");
+    let commit = "a".repeat(40);
+    let m = Manifest::new(version, &commit, sha256, size, "2026-12-16T00:13:48Z");
+    serde_json::to_string(&m).expect("manifest")
+}
+
+fn sign(key: &SigningKey, raw: &[u8]) -> Vec<u8> {
+    tp_update::sign(key, raw).into_bytes()
+}
 
 type Hook = Box<dyn Fn()>;
 
