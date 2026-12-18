@@ -13,13 +13,24 @@ getrandom = "0.4.4"
 http-body-util = "0.1.5"
 hyper = { version = "1.13.1", features = ["server", "http1"] }
 hyper-util = { version = "0.1.22", features = ["tokio"] }
+percent-encoding = "2.3.2"
 rusqlite = { version = "0.44.0", features = ["bundled"] }
 serde_json = "1.0.157"
 sha2 = "0.11.3"
 tahtapilot-fly-edge = { version = "0.1.0", path = "../../infra/fly-edge" }
-tokio = { version = "1.54.2", features = ["rt-multi-thread", "macros", "net", "io-util", "time", "sync"] }
+tokio = { version = "1.54.2", features = ["rt-multi-thread", "macros", "net", "io-util", "time", "sync", "fs"] }
 tokio-tungstenite = "0.30.0"
+tower-http = { version = "0.7.1", default-features = false, features = ["fs"] }
 tp-signing = { version = "0.0.0", path = "../../board/crates/tp-signing" }
+
+# The VPS (production): aws-lc-rs with post-quantum key exchange. Elsewhere
+# (development on Windows) the ring provider; it is never shipped.
+[target.'cfg(target_os = "linux")'.dependencies]
+reqwest = { version = "0.13.5", default-features = false, features = ["rustls"] }
+
+[target.'cfg(not(target_os = "linux"))'.dependencies]
+reqwest = { version = "0.13.5", default-features = false, features = ["rustls-no-provider"] }
+rustls = { version = "0.23.49", default-features = false, features = ["ring", "std", "tls12"] }
 
 [lints]
 workspace = true

@@ -94,6 +94,8 @@ async fn start() -> Fixture {
         origin: origin().await.parse().unwrap(),
         db,
         server_key,
+        web: dir.path().join("web"),
+        releases: String::new(),
         lab_token: TOKEN.into(),
     };
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();

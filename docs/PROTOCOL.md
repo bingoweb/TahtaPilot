@@ -120,9 +120,11 @@ Tahta hizmeti çalışan en iyi taşıyıcıyı seçer; WSS koparsa long-poll'a 
 
 ### 7.1b Public signed-release mirror (1.18)
 
+Answered by the Rust server since 5.19a (ADR 0023 point 10).
+
 - `GET /v1/update/{file}` is unsigned and read-only. The only allowed names are `manifest.json`, `manifest.json.sig`, and `tahtapilot_A.BBB_amd64.deb` with a numeric major version and exactly three digits after the dot. All other names return 404.
-- The server reads raw manifest and signature bytes from `https://github.com/<TP_UPDATE_REPO>/releases/latest/download/`. Both are cached in memory for 30 seconds; a valid signed GitHub release webhook invalidates the cache by advancing the existing update signal.
-- A Debian package is fetched from `https://github.com/<TP_UPDATE_REPO>/releases/download/vA.BBB/tahtapilot_A.BBB_amd64.deb` and cached as-is in the `update-cache` directory beside the server's `TP_DB` file. At most three packages remain cached. `http.ServeContent` handles byte ranges, including 206 responses.
+- The server reads raw manifest and signature bytes from `https://github.com/<TP_UPDATE_REPO>/releases/latest/download/`. Both are cached in memory for 30 seconds; a GitHub webhook that the server has accepted empties the cache.
+- A Debian package is fetched from `https://github.com/<TP_UPDATE_REPO>/releases/download/vA.BBB/tahtapilot_A.BBB_amd64.deb` and cached as-is in the `update-cache` directory beside the server's `TP_DB` file. At most three packages remain cached. Byte ranges are answered, including 206 responses.
 - This mirror does not verify or alter signatures, manifests or packages: the board's 1.17 updater always verifies the Ed25519 signature and SHA-256. A separate per-IP limit allows 600 requests per minute (all boards of a school share one address); subsequent requests receive 429 and `Retry-After: 60`.
 
 ### 7.1c Signed board self-test report (1.19)

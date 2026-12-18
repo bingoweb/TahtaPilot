@@ -90,7 +90,7 @@ pub fn json(status: StatusCode, body: String) -> Response<Body> {
     let mut r = Response::new(
         Full::new(Bytes::from(body))
             .map_err(|never| match never {})
-            .boxed(),
+            .boxed_unsync(),
     );
     *r.status_mut() = status;
     r.headers_mut().insert(
@@ -132,7 +132,7 @@ fn accept(req: &mut Request<Incoming>) -> Result<(Response<Body>, OnUpgrade), Re
         return Err(text(StatusCode::BAD_REQUEST, "websocket expected"));
     };
     let on = hyper::upgrade::on(req);
-    let mut r = Response::new(Empty::new().map_err(|never| match never {}).boxed());
+    let mut r = Response::new(Empty::new().map_err(|never| match never {}).boxed_unsync());
     *r.status_mut() = StatusCode::SWITCHING_PROTOCOLS;
     let h = r.headers_mut();
     h.insert(header::UPGRADE, HeaderValue::from_static("websocket"));

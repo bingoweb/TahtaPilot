@@ -12,7 +12,7 @@
 
 use std::{convert::Infallible, sync::Arc, time::Duration};
 
-use http_body_util::{BodyExt, Full, combinators::BoxBody};
+use http_body_util::{BodyExt, Full, combinators::UnsyncBoxBody};
 use hyper::{
     Request, Response, StatusCode, Uri, Version,
     body::{Bytes, Incoming},
@@ -30,7 +30,7 @@ use hyper_util::{
 use tokio::net::TcpListener;
 
 /// The body every forwarded or local answer carries.
-pub type Body = BoxBody<Bytes, hyper::Error>;
+pub type Body = UnsyncBoxBody<Bytes, Box<dyn std::error::Error + Send + Sync>>;
 type Upstream = Client<HttpsConnector<HttpConnector>, Incoming>;
 
 /// Path answered by the edge itself, for Fly's health check.
@@ -158,7 +158,7 @@ pub fn text(status: StatusCode, body: &'static str) -> Response<Body> {
     let mut r = Response::new(
         Full::new(Bytes::from_static(body.as_bytes()))
             .map_err(|never| match never {})
-            .boxed(),
+            .boxed_unsync(),
     );
     *r.status_mut() = status;
     r
@@ -222,5 +222,5 @@ async fn forward(edge: &Forwarder, mut req: Request<Incoming>) -> Response<Body>
         });
     }
     let (parts, body) = resp.into_parts();
-    Response::from_parts(parts, body.boxed())
+    Response::from_parts(parts, body.map_err(Into::into).boxed_unsync())
 }

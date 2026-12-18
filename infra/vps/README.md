@@ -89,7 +89,7 @@ journalctl -u tahtapilot-server | grep field
 
 ## 8. Rust sunucu ve tahta tüneli (ADR 0023)
 
-Rust sunucu (`server/tahtapilot-sunucu`) `127.0.0.1:8090`'da Go sunucusunun önünde durur. Tünel yolları dışındaki her isteği Go'ya iletir. Güncellemelerini imzalı sürümle `tahtapilot-server-update` kurar. İlk kurulum elle yapılır:
+Rust sunucu (`server/tahtapilot-sunucu`) `127.0.0.1:8090`'da Go sunucusunun önünde durur. Tüneli, telefon ve laboratuvar sayfalarını (`TP_WEB_DIR`) ve güncelleme aynasını kendisi yanıtlar, kalan her isteği Go'ya iletir. Güncellemelerini imzalı sürümle `tahtapilot-server-update` kurar. İlk kurulum elle yapılır:
 
 ```sh
 install -D -m 0755 tahtapilot-sunucu /opt/tahtapilot-sunucu/tahtapilot-sunucu
