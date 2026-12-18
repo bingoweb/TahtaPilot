@@ -211,14 +211,18 @@ impl Staging {
     pub fn new(into: &Path) -> io::Result<Self> {
         fs::create_dir_all(into)?;
         let pid = std::process::id();
+        let mut refused = io::ErrorKind::AlreadyExists.into();
         for n in 0..1000 {
             let dir = into.join(format!(".tahtapilot-{pid}-{n}"));
             match fs::create_dir(&dir) {
                 Err(e) if e.kind() == io::ErrorKind::AlreadyExists => {}
+                // Windows says this of a name whose folder is just being
+                // removed; another name works.
+                Err(e) if e.kind() == io::ErrorKind::PermissionDenied => refused = e,
                 made => return made.map(|()| Self(dir)),
             }
         }
-        Err(io::ErrorKind::AlreadyExists.into())
+        Err(refused)
     }
 
     /// Moves what was unpacked for each of `chosen` beside this folder.

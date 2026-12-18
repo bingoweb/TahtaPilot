@@ -14,6 +14,7 @@
 #![cfg_attr(windows, windows_subsystem = "windows")]
 
 mod app;
+mod board;
 mod carry;
 mod files;
 mod keys;
@@ -22,6 +23,7 @@ mod log;
 mod pack;
 mod paint;
 mod rfb;
+mod side;
 mod tight;
 mod view;
 

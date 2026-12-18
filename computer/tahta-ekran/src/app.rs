@@ -1,5 +1,6 @@
 //! The window: shows the board's picture and passes on the mouse, the
-//! keyboard, the clipboard and files.
+//! keyboard, the clipboard and files; the toolbar and the management panel
+//! are around the picture.
 
 use std::{
     collections::HashMap,
@@ -18,21 +19,23 @@ use winit::{
     event_loop::{ActiveEventLoop, ControlFlow, EventLoop, EventLoopProxy},
     keyboard::{Key, KeyCode, ModifiersState, NamedKey, PhysicalKey},
     platform::modifier_supplement::KeyEventExtModifierSupplement as _,
-    window::{CursorIcon, CustomCursor, Fullscreen, Window, WindowId},
+    window::{Cursor as Shape, CursorIcon, CustomCursor, Fullscreen, Window, WindowId},
 };
 
 use crate::{
+    board,
     carry::{self, Step},
     files::{self, Files},
     keys,
     link::{Event, Link, State},
-    paint::{Drawn, Fonts, INK, PAGE, Painter, Panel},
+    paint::{AMBER, Drawn, Fonts, GREEN, INK, PAGE, Painter, Panel, RED, u},
     rfb::{Cursor, Out, Rect},
+    side::{Do, Layout, Release, Side},
     view::{Place, Scaler},
 };
 
-const TITLE: &str = "Tahta ekranı – tam ekran için F11";
-const HINT: &str = "Tam ekrandan çıkmak için F11’e basın.";
+const TITLE: &str = "Tahta ekranı";
+const HINT: &str = "Tam ekrandan çıkmak için F11’e, yönetim paneli için F12’ye basın.";
 const DROP_HINT: &str = "Bıraktığınız dosya tahtanın masaüstüne gönderilir.";
 const HINT_TIME: Duration = Duration::from_secs(4);
 const ANIMATE_EVERY: Duration = Duration::from_millis(33);
@@ -52,6 +55,7 @@ pub enum News {
     Link(Event),
     /// Of the transfer with this number.
     Files(u64, Step),
+    Board(board::News),
 }
 
 pub fn run(command: Vec<String>, shell: Vec<String>) -> Result<(), Failure> {
@@ -136,13 +140,17 @@ struct Open {
     /// Off when Windows' animation effects are.
     animated: bool,
 
-    /// The scaled picture without anything over it.
+    side: Side,
+    /// The scaled picture without anything over it, and what is around it.
     canvas: Vec<u32>,
-    size: (usize, usize),
+    layout: Layout,
     place: Option<Place>,
     scaler: Option<Scaler>,
 
     pointer: PhysicalPosition<f64>,
+    /// The board's own pointer shape, and the one shown now.
+    board_shape: Shape,
+    shape: Shape,
     buttons: u8,
     /// Buttons that were down when the connection broke.
     left_down: Option<(u8, Instant)>,
@@ -188,6 +196,10 @@ impl ApplicationHandler<News> for App {
                 open.files.step(number, step);
                 return open.strip_changed();
             }
+            News::Board(news) => {
+                open.side.news(news);
+                return open.strip_changed();
+            }
         };
         match event {
             Event::State(state) => {
@@ -222,6 +234,9 @@ impl ApplicationHandler<News> for App {
                 open.let_go();
                 open.window.set_visible(false);
                 open.files.end();
+                if open.side.is_open() {
+                    open.side.toggle();
+                }
                 open.link.close();
                 event_loop.exit();
             }
@@ -245,6 +260,15 @@ impl ApplicationHandler<News> for App {
             WindowEvent::CursorMoved { position, .. } => {
                 open.pointer = position;
                 open.point(false);
+                open.hover();
+            }
+            WindowEvent::CursorLeft { .. } => {
+                // The last place on the board stays: a button may still have
+                // to come up there.
+                open.side.hover(None);
+                if open.side.dirty {
+                    open.window.request_redraw();
+                }
             }
             WindowEvent::MouseInput { state, button, .. } => {
                 open.click(button, state == ElementState::Pressed);
@@ -288,7 +312,7 @@ impl ApplicationHandler<News> for App {
                 }
                 State::Live => open.hint_until,
             };
-            let moves = open.animated && open.files.waiting();
+            let moves = open.animated && (open.files.waiting() || open.side.moves());
             let line = moves.then(|| now + ANIMATE_EVERY);
             open.wake = [own, line, open.files.until()].into_iter().flatten().min();
         }
@@ -300,13 +324,16 @@ impl Open {
     fn new(event_loop: &ActiveEventLoop, app: &App) -> Result<Self, Failure> {
         let mut attributes = Window::default_attributes()
             .with_title(TITLE)
-            .with_min_inner_size(LogicalSize::new(640, 360));
+            .with_min_inner_size(LogicalSize::new(760, 480));
         let monitor = event_loop
             .primary_monitor()
             .or_else(|| event_loop.available_monitors().next());
         if let Some(monitor) = monitor {
             let screen = monitor.size();
-            let (w, h) = first_size((screen.width, screen.height));
+            #[expect(clippy::cast_possible_truncation, reason = "1.0 to 5.0")]
+            let bar = u(Painter::TOOLBAR * monitor.scale_factor() as f32);
+            let bar = u32::try_from(bar).unwrap_or(0);
+            let (w, h) = first_size((screen.width, screen.height), bar);
             let origin = monitor.position();
             attributes = attributes
                 .with_inner_size(PhysicalSize::new(w, h))
@@ -336,6 +363,13 @@ impl Open {
                 let _ = proxy.send_event(News::Files(number, step));
             }),
         );
+        let proxy = app.proxy.clone();
+        let side = Side::new(
+            app.shell.clone(),
+            Arc::new(move |news| {
+                let _ = proxy.send_event(News::Board(news));
+            }),
+        );
         Ok(Self {
             window,
             surface,
@@ -346,11 +380,14 @@ impl Open {
             hint_until: None,
             wake: None,
             animated: animations_on(),
+            side,
             canvas: Vec::new(),
-            size: (0, 0),
+            layout: Layout::default(),
             place: None,
             scaler: None,
             pointer: PhysicalPosition::default(),
+            board_shape: CursorIcon::Default.into(),
+            shape: CursorIcon::Default.into(),
             buttons: 0,
             left_down: None,
             wheel: (0.0, 0.0),
@@ -378,6 +415,7 @@ impl Open {
     }
 
     fn enter(&mut self, state: State) {
+        self.side.dirty = true;
         if state == State::Live {
             self.seen = true;
             // A new session on the board shares no text with this computer.
@@ -402,12 +440,13 @@ impl Open {
             if self.buttons != 0 {
                 self.left_down = Some((std::mem::take(&mut self.buttons), Instant::now()));
             }
-            self.window.set_cursor(CursorIcon::Default);
+            self.board_shape = CursorIcon::Default.into();
         }
         if self.pressed == Pressed::Retry {
             self.pressed = Pressed::Nothing;
         }
         self.state = state;
+        self.hover();
     }
 
     fn redraw(&mut self, fonts: &Fonts) -> Result<(), softbuffer::SoftBufferError> {
@@ -419,18 +458,26 @@ impl Open {
             return Ok(());
         };
         let size = (size.width as usize, size.height as usize);
-        self.update_canvas(size);
+        #[expect(clippy::cast_possible_truncation, reason = "1.0 to 5.0")]
+        let scale = self.window.scale_factor() as f32;
+        let full = self.window.fullscreen().is_some();
+        let layout = Layout::new(size, scale, full, self.side.is_open());
+        self.update_canvas(layout);
+        let time = self.animated.then(|| self.started.elapsed());
+        if self.side.dirty || self.side.moves() {
+            let state = match self.state {
+                State::Live => ("Tahtaya bağlı", GREEN),
+                State::Connecting | State::Receiving => ("Bağlanıyor", AMBER),
+                State::Lost { .. } => ("Bağlantı yok", RED),
+            };
+            let mut painter = Painter::new(&mut self.canvas, size, fonts, scale);
+            self.side.draw(&mut painter, layout, state, time);
+        }
         self.surface.resize(w, h)?;
         let mut buffer = self.surface.buffer_mut()?;
         buffer.copy_from_slice(&self.canvas);
-        #[expect(clippy::cast_possible_truncation, reason = "1.0 to 5.0")]
-        let mut painter = Painter {
-            px: &mut buffer,
-            w: size.0,
-            h: size.1,
-            fonts,
-            scale: self.window.scale_factor() as f32,
-        };
+        let mut painter = Painter::new(&mut buffer, size, fonts, scale);
+        painter.area = layout.picture;
         self.button = None;
         if self.state == State::Live {
             if self.hint_until.is_some() {
@@ -440,7 +487,7 @@ impl Open {
             if self.seen {
                 painter.fade();
             } else {
-                painter.px.fill(PAGE);
+                painter.fill(layout.picture, (0.0, 0.0), PAGE);
             }
             let note;
             let panel = match &self.state {
@@ -474,13 +521,12 @@ impl Open {
                     }
                 }
             };
-            self.button = painter.panel(&panel, self.animated.then(|| self.started.elapsed()));
+            self.button = painter.panel(&panel, time);
         }
         let pressed = match self.pressed {
             Pressed::Strip(button) => button,
             _ => None,
         };
-        let time = self.animated.then(|| self.started.elapsed());
         self.strip = self
             .files
             .strip()
@@ -493,11 +539,13 @@ impl Open {
     }
 
     /// Brings the scaled picture up to date with the board's.
-    fn update_canvas(&mut self, size: (usize, usize)) {
+    fn update_canvas(&mut self, layout: Layout) {
         let mut frame = self.link.frame();
-        let place = Place::fit((frame.w, frame.h), size);
-        if size != self.size || place != self.place {
-            self.size = size;
+        let size = layout.size;
+        let place = Place::fit((frame.w, frame.h), layout.picture);
+        if layout != self.layout || place != self.place {
+            self.layout = layout;
+            self.side.dirty = true;
             self.canvas.clear();
             self.canvas.resize(size.0 * size.1, INK);
             self.place = place;
@@ -515,7 +563,7 @@ impl Open {
     }
 
     /// The board's own pointer shape, drawn here so it never lags.
-    fn show_cursor(&self, event_loop: &ActiveEventLoop, cursor: &Cursor) {
+    fn show_cursor(&mut self, event_loop: &ActiveEventLoop, cursor: &Cursor) {
         let side = |n| u16::try_from(n).unwrap_or(0);
         // The touch screen's session hides its pointer; the mouse here
         // still needs one.
@@ -527,12 +575,80 @@ impl Open {
             side(cursor.hot_x.min(cursor.w.saturating_sub(1))),
             side(cursor.hot_y.min(cursor.h.saturating_sub(1))),
         );
-        match source {
-            Ok(source) if !empty => self
-                .window
-                .set_cursor(event_loop.create_custom_cursor(source)),
-            _ => self.window.set_cursor(CursorIcon::Default),
+        self.board_shape = match source {
+            Ok(source) if !empty => event_loop.create_custom_cursor(source).into(),
+            _ => CursorIcon::Default.into(),
+        };
+        self.hover();
+    }
+
+    /// Where the pointer is on the toolbar or the panel.
+    fn around(&self) -> Option<(usize, usize)> {
+        if !self.layout.side.is_some_and(|r| self.over(r)) {
+            let (w, h) = (self.layout.size.0, self.layout.bar);
+            let bar = Rect { x: 0, y: 0, w, h };
+            if !self.over(bar) {
+                return None;
+            }
         }
+        #[expect(
+            clippy::cast_possible_truncation,
+            clippy::cast_sign_loss,
+            reason = "it is inside the window"
+        )]
+        Some((self.pointer.x as usize, self.pointer.y as usize))
+    }
+
+    /// Marks what the pointer is on and gives it its shape there.
+    fn hover(&mut self) {
+        let around = self.around();
+        let beside = self.outside() && self.buttons == 0;
+        let shape = match self.side.hover(around) {
+            Some(Do::Field) => CursorIcon::Text.into(),
+            Some(_) => CursorIcon::Pointer.into(),
+            None if beside => CursorIcon::Default.into(),
+            None => self.board_shape.clone(),
+        };
+        if shape != self.shape {
+            self.window.set_cursor(shape.clone());
+            self.shape = shape;
+        }
+        if self.side.dirty {
+            self.window.request_redraw();
+        }
+    }
+
+    /// A click on the toolbar or the panel; true when it was theirs. What
+    /// went down on the board's picture comes up there.
+    fn click_around(&mut self, button: MouseButton, down: bool) -> bool {
+        let around = self.around();
+        if button != MouseButton::Left {
+            return down && around.is_some();
+        }
+        if down {
+            match around.filter(|_| self.buttons == 0) {
+                Some(at) => self.side.press(at),
+                None => self.side.leave(),
+            }
+            self.window.request_redraw();
+            return around.is_some();
+        }
+        match self.side.release(around) {
+            Release::Passed => return false,
+            Release::Window(Do::Panel) => self.toggle_panel(),
+            Release::Window(_) => self.toggle_fullscreen(),
+            Release::Done => {}
+        }
+        if self.side.typing() {
+            self.let_go();
+        }
+        self.strip_changed();
+        true
+    }
+
+    fn toggle_panel(&mut self) {
+        self.side.toggle();
+        self.strip_changed();
     }
 
     /// Sends the pointer; beside the picture only while a button is held.
@@ -586,7 +702,7 @@ impl Open {
     }
 
     fn click(&mut self, button: MouseButton, down: bool) {
-        if self.click_strip(button, down) {
+        if self.click_strip(button, down) || self.click_around(button, down) {
             return;
         }
         if !self.live() {
@@ -621,6 +737,15 @@ impl Open {
     }
 
     fn scroll(&mut self, delta: MouseScrollDelta) {
+        if self.layout.side.is_some_and(|r| self.over(r)) {
+            #[expect(clippy::cast_possible_truncation, reason = "a few hundred pixels")]
+            self.side.wheel(match delta {
+                MouseScrollDelta::LineDelta(_, y) => y * 78.0 * self.window.scale_factor() as f32,
+                MouseScrollDelta::PixelDelta(p) => p.y as f32,
+            });
+            self.window.request_redraw();
+            return;
+        }
         if !self.live() || self.outside() || self.strip.at.is_some_and(|r| self.over(r)) {
             return;
         }
@@ -651,6 +776,18 @@ impl Open {
         if event.logical_key == Key::Named(NamedKey::F11) {
             if down && !event.repeat {
                 self.toggle_fullscreen();
+            }
+            return;
+        }
+        if event.logical_key == Key::Named(NamedKey::F12) {
+            if down && !event.repeat {
+                self.toggle_panel();
+            }
+            return;
+        }
+        if self.side.typing() {
+            if down {
+                self.type_in_panel(event, clipboard);
             }
             return;
         }
@@ -716,6 +853,28 @@ impl Open {
         if !syms.is_empty() {
             self.held.insert(event.physical_key, syms);
         }
+    }
+
+    fn type_in_panel(&mut self, event: &KeyEvent, clipboard: &mut Option<Clipboard>) {
+        // AltGr is reported as both.
+        let shortcut = self.modifiers.control_key() != self.modifiers.alt_key();
+        match &event.logical_key {
+            Key::Named(NamedKey::Escape) => self.side.escape(),
+            Key::Named(NamedKey::Backspace) => self.side.erase(),
+            _ if shortcut => {
+                let pastes = self.modifiers.control_key()
+                    && event.physical_key == PhysicalKey::Code(KeyCode::KeyV);
+                if pastes && let Some(text) = plain_text(clipboard) {
+                    self.side.type_text(&text);
+                }
+            }
+            _ => {
+                if let Some(text) = &event.text {
+                    self.side.type_text(text);
+                }
+            }
+        }
+        self.window.request_redraw();
     }
 
     /// Hands this computer's newer text over before the board pastes.
@@ -824,18 +983,20 @@ const fn animations_on() -> bool {
     true
 }
 
-/// The first window: the picture's shape, as large as it fits with some
-/// desktop left around it, and never larger than the picture itself.
-fn first_size((w, h): (u32, u32)) -> (u32, u32) {
+/// The first window: the picture's shape under the toolbar, as large as it
+/// fits with some desktop left around it, and never larger than the picture
+/// itself.
+fn first_size((w, h): (u32, u32), bar: u32) -> (u32, u32) {
     let (pw, ph) = PICTURE;
-    let (w, h) = (w * 9 / 10, h * 17 / 20);
-    if w >= pw && h >= ph {
+    let (w, h) = (w * 9 / 10, (h * 17 / 20).saturating_sub(bar));
+    let (w, h) = if w >= pw && h >= ph {
         PICTURE
     } else if w * ph <= h * pw {
         (w, w * ph / pw)
     } else {
         (h * pw / ph, h)
-    }
+    };
+    (w, h + bar)
 }
 
 /// Takes the whole notches of one direction out of `wheel`.
@@ -894,10 +1055,10 @@ mod tests {
 
     #[test]
     fn the_first_window_keeps_the_shape() {
-        assert_eq!(first_size((3840, 2160)), PICTURE);
-        assert_eq!(first_size((1920, 1080)), (1632, 918));
-        let (w, h) = first_size((1080, 1920));
-        assert_eq!((w, h), (972, 546));
+        assert_eq!(first_size((3840, 2160), 0), PICTURE);
+        assert_eq!(first_size((3840, 2160), 72), (1920, 1152));
+        assert_eq!(first_size((1920, 1080), 0), (1632, 918));
+        assert_eq!(first_size((1080, 1920), 0), (972, 546));
     }
 
     #[test]

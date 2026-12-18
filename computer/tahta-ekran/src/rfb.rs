@@ -17,7 +17,7 @@ const DESKTOP_SIZE: i32 = -223;
 const LAST_RECT: i32 = -224;
 const CURSOR: i32 = -239;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Default, Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Rect {
     pub x: usize,
     pub y: usize,

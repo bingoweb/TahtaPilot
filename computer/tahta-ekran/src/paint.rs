@@ -1,7 +1,8 @@
-//! What the window shows besides the board's picture: the status panel and a
-//! short hint. Colours, type and sizes are `docs/DESIGN.md` §2–§5.
+//! What the window shows besides the board's picture: the toolbar, the status
+//! panel and short hints; the management panel (`side`) draws with the same
+//! tools. Colours, type and sizes are `docs/DESIGN.md` §2–§5.
 
-use std::time::Duration;
+use std::{ops::Range, time::Duration};
 
 use ab_glyph::{Font as _, FontRef, PxScale, ScaleFont as _, point};
 
@@ -9,16 +10,20 @@ use crate::rfb::Rect;
 
 pub const PAGE: u32 = 0x00DD_E4EC;
 pub const INK: u32 = 0x0015_212C;
-const PANEL: u32 = 0x00FF_FFFF;
-const LINE: u32 = 0x00C9_D3DD;
-const NAVY: u32 = 0x0014_3F6B;
-const NAVY_DARK: u32 = 0x000E_2E50;
+pub const PANEL: u32 = 0x00FF_FFFF;
+pub const HEAD: u32 = 0x00F2_F5F8;
+pub const LINE: u32 = 0x00C9_D3DD;
+pub const MUTED: u32 = 0x0046_525F;
+pub const FIELD: u32 = 0x008A_98A7;
+pub const NAVY: u32 = 0x0014_3F6B;
+pub const NAVY_DARK: u32 = 0x000E_2E50;
+pub const NAVY_SOFT: u32 = 0x00E6_EDF5;
 const ON_NAVY: u32 = 0x00FF_FFFF;
 const ON_NAVY_MUTED: u32 = 0x00C9_D6E4;
-const RED: u32 = 0x00A3_302E;
+pub const RED: u32 = 0x00A3_302E;
 const RED_SOFT: u32 = 0x00F8_E9E8;
-const GREEN: u32 = 0x0011_653F;
-const AMBER: u32 = 0x0083_5400;
+pub const GREEN: u32 = 0x0011_653F;
+pub const AMBER: u32 = 0x0083_5400;
 const AMBER_SOFT: u32 = 0x00FB_F1DC;
 
 #[derive(Clone, Copy)]
@@ -50,17 +55,55 @@ impl Fonts {
 }
 
 #[derive(Clone, Copy)]
-struct Style {
+pub struct Style {
     weight: Weight,
     size: f32,
     colour: u32,
 }
 
-const BUTTON: Style = Style {
-    weight: Weight::SemiBold,
-    size: 16.0 * 1.3,
-    colour: ON_NAVY,
-};
+impl Style {
+    /// `size` in logical pixels.
+    pub const fn regular(size: f32, colour: u32) -> Self {
+        Self {
+            weight: Weight::Regular,
+            size: size * 1.3,
+            colour,
+        }
+    }
+
+    pub const fn bold(size: f32, colour: u32) -> Self {
+        Self {
+            weight: Weight::SemiBold,
+            size: size * 1.3,
+            colour,
+        }
+    }
+}
+
+/// The text size of the window's own buttons, and of those in a row.
+pub const LARGE: f32 = 16.0;
+pub const SMALL: f32 = 14.0;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Kind {
+    /// Navy: what is most likely wanted.
+    Main,
+    Quiet,
+    Danger,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Touch {
+    None,
+    Over,
+    Down,
+}
+
+impl Touch {
+    const fn down(is: bool) -> Self {
+        if is { Self::Down } else { Self::None }
+    }
+}
 
 /// The status panel's words.
 pub struct Panel<'a> {
@@ -99,12 +142,17 @@ pub struct Drawn {
 }
 
 pub struct Painter<'a> {
-    pub px: &'a mut [u32],
-    pub w: usize,
-    pub h: usize,
-    pub fonts: &'a Fonts,
+    px: &'a mut [u32],
+    w: usize,
+    fonts: &'a Fonts,
     /// Physical pixels per logical one.
-    pub scale: f32,
+    scale: f32,
+    /// Where the status panel and the hints go: the board's picture.
+    pub area: Rect,
+    /// A scrolled list: everything is drawn this much higher, and only on
+    /// these lines.
+    pub lift: usize,
+    pub lines: Range<usize>,
 }
 
 fn mix(under: u32, over: u32, alpha: f32) -> u32 {
@@ -126,7 +174,7 @@ fn to_byte(n: f32) -> u32 {
 }
 
 #[expect(clippy::cast_precision_loss, reason = "window sides are small")]
-const fn f(n: usize) -> f32 {
+pub const fn f(n: usize) -> f32 {
     n as f32
 }
 
@@ -135,22 +183,42 @@ const fn f(n: usize) -> f32 {
     clippy::cast_sign_loss,
     reason = "never negative, and a window's side at most"
 )]
-const fn u(n: f32) -> usize {
+pub const fn u(n: f32) -> usize {
     n.round().max(0.0) as usize
+}
+
+impl<'a> Painter<'a> {
+    pub const fn new(
+        px: &'a mut [u32],
+        (w, h): (usize, usize),
+        fonts: &'a Fonts,
+        scale: f32,
+    ) -> Self {
+        Self {
+            px,
+            w,
+            fonts,
+            scale,
+            area: Rect { x: 0, y: 0, w, h },
+            lift: 0,
+            lines: 0..h,
+        }
+    }
 }
 
 impl Painter<'_> {
     /// Logical pixels to physical ones.
-    fn s(&self, n: f32) -> usize {
+    pub fn s(&self, n: f32) -> usize {
         u(n * self.scale)
     }
 
     /// A filled rectangle with smooth corners: `radius` for the four corners
     /// in the order top, bottom.
-    fn fill(&mut self, r: Rect, (top, bottom): (f32, f32), colour: u32) {
+    pub fn fill(&mut self, r: Rect, (top, bottom): (f32, f32), colour: u32) {
         let half_h = f(r.h) / 2.0;
         let half_w = f(r.w) / 2.0;
-        for y in r.y..(r.y + r.h).min(self.h) {
+        let (first, last) = (self.lines.start + self.lift, self.lines.end + self.lift);
+        for y in r.y.max(first)..(r.y + r.h).min(last) {
             let dy = f(y - r.y) + 0.5 - half_h;
             let radius = if dy < 0.0 { top } else { bottom };
             for x in r.x..(r.x + r.w).min(self.w) {
@@ -160,13 +228,13 @@ impl Painter<'_> {
                 let qy = dy.abs() - half_h + radius;
                 let edge = qx.max(qy).min(0.0) + qx.max(0.0).hypot(qy.max(0.0)) - radius;
                 let inside = (0.5 - edge).clamp(0.0, 1.0);
-                let px = &mut self.px[y * self.w + x];
+                let px = &mut self.px[(y - self.lift) * self.w + x];
                 *px = mix(*px, colour, inside);
             }
         }
     }
 
-    fn width(&self, text: &str, style: Style) -> f32 {
+    pub fn width(&self, text: &str, style: Style) -> f32 {
         let font = self
             .fonts
             .get(style.weight)
@@ -183,7 +251,13 @@ impl Painter<'_> {
     }
 
     /// Writes one line; `y` is the middle of its capital letters.
-    fn write(&mut self, text: &str, x: usize, y: usize, style: Style) {
+    pub fn write(&mut self, text: &str, x: usize, y: usize, style: Style) {
+        let reach = u(style.size * self.scale);
+        let (first, last) = (self.lines.start + self.lift, self.lines.end + self.lift);
+        if y + reach < first || y >= last + reach {
+            return;
+        }
+        let lift = self.lift;
         let face = self.fonts.get(style.weight);
         let font = face.as_scaled(PxScale::from(style.size * self.scale));
         // Capital height of IBM Plex Sans: 0.698 em; ab_glyph scales by the
@@ -199,11 +273,11 @@ impl Painter<'_> {
             let glyph = id.with_scale_and_position(font.scale(), point(at, baseline));
             if let Some(outline) = face.outline_glyph(glyph) {
                 let bounds = outline.px_bounds();
-                let (w, h, px) = (self.w, self.h, &mut *self.px);
+                let (w, px) = (self.w, &mut *self.px);
                 outline.draw(|gx, gy, cover| {
                     let (gx, gy) = (gx as usize + u(bounds.min.x), gy as usize + u(bounds.min.y));
-                    if gx < w && gy < h {
-                        let px = &mut px[gy * w + gx];
+                    if gx < w && (first..last).contains(&gy) {
+                        let px = &mut px[(gy - lift) * w + gx];
                         *px = mix(*px, style.colour, cover);
                     }
                 });
@@ -212,7 +286,7 @@ impl Painter<'_> {
         }
     }
 
-    fn wrap<'t>(&self, text: &'t str, style: Style, width: usize) -> Vec<&'t str> {
+    pub fn wrap<'t>(&self, text: &'t str, style: Style, width: usize) -> Vec<&'t str> {
         let mut lines = Vec::new();
         let mut start = 0;
         let mut end = 0;
@@ -235,23 +309,22 @@ impl Painter<'_> {
     /// The last picture of a lost connection, pale enough not to be taken
     /// for a live one.
     pub fn fade(&mut self) {
-        for px in self.px.iter_mut() {
-            let grey = ((*px >> 16 & 0xFF) * 3 + (*px >> 8 & 0xFF) * 6 + (*px & 0xFF)) / 10;
-            let flat = grey << 16 | grey << 8 | grey;
-            *px = mix(flat, PAGE, 0.6);
+        let Rect { x, y, w, h } = self.area;
+        for line in self.px.chunks_exact_mut(self.w.max(1)).skip(y).take(h) {
+            for px in line.iter_mut().skip(x).take(w) {
+                let grey = ((*px >> 16 & 0xFF) * 3 + (*px >> 8 & 0xFF) * 6 + (*px & 0xFF)) / 10;
+                let flat = grey << 16 | grey << 8 | grey;
+                *px = mix(flat, PAGE, 0.6);
+            }
         }
     }
 
     /// Draws the panel in the middle; returns where its button is. Without a
     /// `time` nothing moves.
     pub fn panel(&mut self, panel: &Panel, time: Option<Duration>) -> Option<Rect> {
-        let text = Style {
-            weight: Weight::Regular,
-            size: 16.0 * 1.3,
-            colour: INK,
-        };
+        let text = Style::regular(LARGE, INK);
         let pad = self.s(24.0);
-        let w = self.s(440.0).min(self.w.saturating_sub(self.s(16.0)));
+        let w = self.s(440.0).min(self.area.w.saturating_sub(self.s(16.0)));
         let inner = w.saturating_sub(2 * pad);
         let lines = self.wrap(panel.text, text, inner);
         let note = panel.note.map(|n| self.wrap(n, text, inner));
@@ -266,7 +339,8 @@ impl Painter<'_> {
         if panel.button.is_some() {
             h += gap + button_h;
         }
-        let (x, y) = (self.w.saturating_sub(w) / 2, self.h.saturating_sub(h) / 2);
+        let x = self.area.x + self.area.w.saturating_sub(w) / 2;
+        let y = self.area.y + self.area.h.saturating_sub(h) / 2;
         let radius = 6.0 * self.scale;
         let hair = self.s(1.0).max(1);
         self.fill(
@@ -280,7 +354,7 @@ impl Painter<'_> {
             LINE,
         );
         self.fill(Rect { x, y, w, h }, (radius, radius), PANEL);
-        self.band(Rect { x, y, w, h: band }, rule, pad);
+        self.band(Rect { x, y, w, h: band }, pad, radius, "Tahta ekranı");
 
         let mut at = y + band + rule + pad;
         self.chip(panel, x + pad, at, chip_h);
@@ -312,24 +386,28 @@ impl Painter<'_> {
         let r = Rect {
             x: x + pad,
             y: at,
-            w: self.button_width(label),
+            w: self.button_width(label, LARGE),
             h: button_h,
         };
-        self.button(label, r, true, panel.pressed);
+        self.button(label, LARGE, r, Kind::Main, Touch::down(panel.pressed));
         Some(r)
     }
 
-    fn button_width(&self, label: &str) -> usize {
-        u(self.width(label, BUTTON)) + 2 * self.s(20.0)
+    pub fn button_width(&self, label: &str, size: f32) -> usize {
+        let style = Style::bold(size, ON_NAVY);
+        u(self.width(label, style)) + 2 * self.s(size * 1.25)
     }
 
-    /// The main button is navy, any other white with a navy outline.
-    fn button(&mut self, label: &str, r: Rect, main: bool, pressed: bool) {
+    pub fn button(&mut self, label: &str, size: f32, r: Rect, kind: Kind, touch: Touch) {
         let radius = 4.0 * self.scale;
-        let navy = if pressed { NAVY_DARK } else { NAVY };
-        self.fill(r, (radius, radius), navy);
-        let mut style = BUTTON;
-        if !main {
+        let colour = match (kind, touch) {
+            (Kind::Danger, _) => RED,
+            (_, Touch::None) => NAVY,
+            _ => NAVY_DARK,
+        };
+        self.fill(r, (radius, radius), colour);
+        let mut ink = ON_NAVY;
+        if kind != Kind::Main {
             let line = self.s(1.0).max(1);
             let inside = Rect {
                 x: r.x + line,
@@ -338,10 +416,73 @@ impl Painter<'_> {
                 h: r.h.saturating_sub(2 * line),
             };
             let radius = (radius - f(line)).max(0.0);
-            self.fill(inside, (radius, radius), if pressed { PAGE } else { PANEL });
-            style.colour = navy;
+            let ground = match (kind, touch) {
+                (_, Touch::None) => PANEL,
+                (Kind::Danger, _) => RED_SOFT,
+                (_, Touch::Over) => NAVY_SOFT,
+                (_, Touch::Down) => PAGE,
+            };
+            self.fill(inside, (radius, radius), ground);
+            ink = colour;
         }
-        self.write(label, r.x + self.s(20.0), r.y + r.h / 2, style);
+        let style = Style::bold(size, ink);
+        let free = r.w.saturating_sub(u(self.width(label, style)));
+        self.write(label, r.x + free / 2, r.y + r.h / 2, style);
+    }
+
+    /// How high the toolbar is, in logical pixels.
+    pub const TOOLBAR: f32 = 48.0;
+
+    /// The white line over the picture: how the connection is, and the
+    /// buttons, from the right; returns where each was drawn.
+    pub fn toolbar(
+        &mut self,
+        state: &str,
+        colour: u32,
+        buttons: &[(&str, Kind)],
+        over: Option<usize>,
+        pressed: Option<usize>,
+    ) -> Vec<Rect> {
+        let (w, h, hair) = (self.w, self.s(Self::TOOLBAR), self.s(1.0).max(1));
+        let (pad, dot, button_h) = (self.s(16.0), self.s(8.0), self.s(34.0));
+        self.fill(Rect { x: 0, y: 0, w, h }, (0.0, 0.0), PANEL);
+        let foot = Rect {
+            x: 0,
+            y: h.saturating_sub(hair),
+            w,
+            h: hair,
+        };
+        self.fill(foot, (0.0, 0.0), LINE);
+        let middle = h.saturating_sub(hair) / 2;
+        let mark = Rect {
+            x: pad,
+            y: middle.saturating_sub(dot / 2),
+            w: dot,
+            h: dot,
+        };
+        self.fill(mark, (f(dot) / 2.0, f(dot) / 2.0), colour);
+        let style = Style::bold(SMALL, colour);
+        self.write(state, pad + dot + self.s(8.0), middle, style);
+        let mut right = w.saturating_sub(pad);
+        let mut drawn = Vec::new();
+        for (i, (label, kind)) in buttons.iter().enumerate() {
+            let w = self.button_width(label, SMALL);
+            let r = Rect {
+                x: right.saturating_sub(w),
+                y: middle.saturating_sub(button_h / 2),
+                w,
+                h: button_h,
+            };
+            let touch = match (pressed == Some(i), over == Some(i)) {
+                (true, _) => Touch::Down,
+                (_, true) => Touch::Over,
+                _ => Touch::None,
+            };
+            self.button(label, SMALL, r, *kind, touch);
+            drawn.push(r);
+            right = r.x.saturating_sub(self.s(8.0));
+        }
+        drawn
     }
 
     /// Draws the strip above the board's own task bar. `pressed` is the
@@ -352,16 +493,16 @@ impl Painter<'_> {
         pressed: Option<usize>,
         time: Option<Duration>,
     ) -> Drawn {
-        let text = Style {
-            weight: Weight::Regular,
-            size: 16.0 * 1.3,
-            colour: INK,
-        };
+        let text = Style::regular(LARGE, INK);
         let (pad, gap) = (self.s(20.0), self.s(8.0));
         let (h, rule, button_h) = (self.s(67.0), self.s(3.0), self.s(40.0));
-        let widths: Vec<usize> = strip.buttons.iter().map(|b| self.button_width(b)).collect();
+        let widths: Vec<usize> = strip
+            .buttons
+            .iter()
+            .map(|b| self.button_width(b, LARGE))
+            .collect();
         let buttons: usize = widths.iter().map(|w| w + gap).sum();
-        let most = self.w.saturating_sub(2 * self.s(16.0));
+        let most = self.area.w.saturating_sub(2 * self.s(16.0));
         let room = most.saturating_sub(2 * pad + buttons + gap);
         let line = self.cut(&strip.text, text, room);
         let text_w = u(self.width(&line, text).ceil());
@@ -372,8 +513,8 @@ impl Painter<'_> {
         };
         let w = (2 * pad + text_w + gap + buttons).min(most);
         let at = Rect {
-            x: self.w.saturating_sub(w) / 2,
-            y: self.h.saturating_sub(h + self.s(84.0)),
+            x: self.area.x + self.area.w.saturating_sub(w) / 2,
+            y: (self.area.y + self.area.h).saturating_sub(h + self.s(84.0)),
             w,
             h,
         };
@@ -400,8 +541,12 @@ impl Painter<'_> {
                 h: button_h,
             };
             // Only what the user is asked for is navy.
-            let main = i == 0 && strip.buttons.len() > 1;
-            self.button(label, r, main, pressed == Some(i));
+            let kind = if i == 0 && strip.buttons.len() > 1 {
+                Kind::Main
+            } else {
+                Kind::Quiet
+            };
+            self.button(label, LARGE, r, kind, Touch::down(pressed == Some(i)));
             drawn.push(r);
             x += w + gap;
         }
@@ -435,7 +580,7 @@ impl Painter<'_> {
     }
 
     /// The text, or as much of it as fits.
-    fn cut(&self, text: &str, style: Style, width: usize) -> String {
+    pub fn cut(&self, text: &str, style: Style, width: usize) -> String {
         let mut line = text.to_owned();
         while self.width(&line, style) > f(width) {
             let Some((end, _)) = line.trim_end_matches('…').char_indices().next_back() else {
@@ -451,29 +596,19 @@ impl Painter<'_> {
     /// Files are held over the window: a frame, and what dropping them does.
     pub fn drop_here(&mut self, text: &str) {
         let line = self.s(4.0).max(1);
-        let (w, h) = (self.w, self.h);
+        let Rect { x, y, w, h } = self.area;
         for r in [
+            Rect { x, y, w, h: line },
             Rect {
-                x: 0,
-                y: 0,
+                x,
+                y: (y + h).saturating_sub(line),
                 w,
                 h: line,
             },
+            Rect { x, y, w: line, h },
             Rect {
-                x: 0,
-                y: h.saturating_sub(line),
-                w,
-                h: line,
-            },
-            Rect {
-                x: 0,
-                y: 0,
-                w: line,
-                h,
-            },
-            Rect {
-                x: w.saturating_sub(line),
-                y: 0,
+                x: (x + w).saturating_sub(line),
+                y,
                 w: line,
                 h,
             },
@@ -484,12 +619,12 @@ impl Painter<'_> {
     }
 
     /// The navy title band and the red rule under it.
-    fn band(&mut self, r: Rect, rule: usize, pad: usize) {
-        self.fill(r, (6.0 * self.scale, 0.0), NAVY_DARK);
+    pub fn band(&mut self, r: Rect, pad: usize, radius: f32, title: &str) {
+        self.fill(r, (radius, 0.0), NAVY_DARK);
         self.fill(
             Rect {
                 y: r.y + r.h,
-                h: rule,
+                h: self.s(3.0),
                 ..r
             },
             (0.0, 0.0),
@@ -499,21 +634,13 @@ impl Painter<'_> {
             "TahtaPilot · Uzak masaüstü",
             r.x + pad,
             r.y + self.s(21.0),
-            Style {
-                weight: Weight::Regular,
-                size: 13.0 * 1.3,
-                colour: ON_NAVY_MUTED,
-            },
+            Style::regular(13.0, ON_NAVY_MUTED),
         );
         self.write(
-            "Tahta ekranı",
+            title,
             r.x + pad,
             r.y + self.s(42.0),
-            Style {
-                weight: Weight::SemiBold,
-                size: 20.0 * 1.3,
-                colour: ON_NAVY,
-            },
+            Style::bold(20.0, ON_NAVY),
         );
     }
 
@@ -523,11 +650,7 @@ impl Painter<'_> {
         } else {
             (RED, RED_SOFT)
         };
-        let style = Style {
-            weight: Weight::SemiBold,
-            size: 14.0 * 1.3,
-            colour: ink,
-        };
+        let style = Style::bold(14.0, ink);
         let dot = self.s(8.0);
         let side = self.s(10.0);
         let w = side + dot + self.s(8.0) + u(self.width(panel.chip, style)) + side;
@@ -548,7 +671,7 @@ impl Painter<'_> {
 
     /// The red rule under the band turns into a track with a moving piece
     /// while something is awaited (`docs/DESIGN.md` §6, "Waiting").
-    fn waiting_line(&mut self, track: Rect, time: Duration, colour: u32) {
+    pub fn waiting_line(&mut self, track: Rect, time: Duration, colour: u32) {
         self.fill(track, (0.0, 0.0), LINE);
         let piece = track.w / 4;
         let turn = time.as_secs_f32() / 1.6 % 1.0;
@@ -568,15 +691,11 @@ impl Painter<'_> {
 
     /// One sentence near the top edge, over the picture.
     pub fn hint(&mut self, text: &str) {
-        let style = Style {
-            weight: Weight::SemiBold,
-            size: 16.0 * 1.3,
-            colour: ON_NAVY,
-        };
+        let style = Style::bold(LARGE, ON_NAVY);
         let w = u(self.width(text, style)) + 2 * self.s(20.0);
         let r = Rect {
-            x: self.w.saturating_sub(w) / 2,
-            y: self.s(24.0),
+            x: self.area.x + self.area.w.saturating_sub(w) / 2,
+            y: self.area.y + self.s(24.0),
             w,
             h: self.s(44.0),
         };
@@ -596,13 +715,7 @@ mod tests {
     fn paint<T>(scale: f32, f: impl FnOnce(&mut Painter) -> T) -> (Vec<u32>, T) {
         let mut px = vec![PAGE; W * H];
         let fonts = Fonts::load().unwrap();
-        let got = f(&mut Painter {
-            px: &mut px,
-            w: W,
-            h: H,
-            fonts: &fonts,
-            scale,
-        });
+        let got = f(&mut Painter::new(&mut px, (W, H), &fonts, scale));
         (px, got)
     }
 
@@ -648,6 +761,28 @@ mod tests {
     }
 
     #[test]
+    fn a_lifted_list_stays_on_its_lines() {
+        let (px, ()) = paint(1.0, |p| {
+            p.lift = 100;
+            p.lines = 50..60;
+            let r = Rect {
+                x: 0,
+                y: 120,
+                w: W,
+                h: 600,
+            };
+            p.fill(r, (0.0, 0.0), NAVY);
+            for y in [148, 155, 162, 5000] {
+                p.write("ĞÜŞİÖÇ", 10, y, Style::bold(20.0, RED));
+            }
+        });
+        for y in 0..H {
+            let untouched = px[y * W..(y + 1) * W].iter().all(|p| *p == PAGE);
+            assert_eq!(untouched, !(50..60).contains(&y), "line {y}");
+        }
+    }
+
+    #[test]
     fn the_button_is_where_it_is_drawn() {
         for scale in [1.0, 1.5] {
             let (px, r) = paint(scale, |p| p.panel(&panel("Tahta yanıt vermiyor."), None));
@@ -662,15 +797,7 @@ mod tests {
     fn long_sentences_wrap_inside_the_panel() {
         let long = "Tahtanın kimliği kayıtlı olanla aynı değil. Bağlantı, güvenlik için kurulmadı.";
         let (px, short_button) = paint(1.0, |p| {
-            let lines = p.wrap(
-                long,
-                Style {
-                    weight: Weight::Regular,
-                    size: 20.8,
-                    colour: INK,
-                },
-                392,
-            );
+            let lines = p.wrap(long, Style::regular(16.0, INK), 392);
             assert!(lines.len() >= 2);
             assert_eq!(lines.join(" "), long);
             p.panel(&panel(long), None)
@@ -722,14 +849,9 @@ mod tests {
         let fonts = Fonts::load().unwrap();
         for (w, h) in [(1, 1), (40, 900), (900, 20)] {
             let mut px = vec![0; w * h];
-            let mut p = Painter {
-                px: &mut px,
-                w,
-                h,
-                fonts: &fonts,
-                scale: 2.0,
-            };
+            let mut p = Painter::new(&mut px, (w, h), &fonts, 2.0);
             p.fade();
+            p.toolbar("Bağlı", GREEN, &[("Tam ekran", Kind::Quiet)], None, None);
             p.panel(
                 &panel("Tahta yanıt vermiyor."),
                 Some(Duration::from_secs(1)),

@@ -220,9 +220,9 @@ mod tests {
             NamedKey::NumLock,
             NamedKey::AltGraph,
         ] {
-            assert_eq!(press(&Key::Named(key), None, false), []);
+            assert_eq!(press(&Key::Named(key), None, false), [0_u32; 0]);
         }
-        assert_eq!(press(&Key::Dead(Some('^')), None, false), []);
+        assert_eq!(press(&Key::Dead(Some('^')), None, false), [0_u32; 0]);
         let right = of_press(
             &Key::Named(NamedKey::Control),
             KeyLocation::Right,

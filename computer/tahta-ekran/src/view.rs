@@ -29,7 +29,8 @@ impl Frame {
     }
 }
 
-/// The picture's place in the window: as large as fits, centred, in shape.
+/// The picture's place in its part of the window: as large as fits, centred,
+/// in shape.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Place {
     pub at: Rect,
@@ -37,10 +38,10 @@ pub struct Place {
 }
 
 impl Place {
-    /// `None` while there is no picture or no window.
-    pub fn fit(frame: (usize, usize), window: (usize, usize)) -> Option<Self> {
+    /// `None` while there is no picture or no room.
+    pub fn fit(frame: (usize, usize), room: Rect) -> Option<Self> {
         let (fw, fh) = frame;
-        let (ww, wh) = window;
+        let (ww, wh) = (room.w, room.h);
         if fw == 0 || fh == 0 || ww == 0 || wh == 0 {
             return None;
         }
@@ -52,8 +53,8 @@ impl Place {
         let (w, h) = (w.clamp(1, ww), h.clamp(1, wh));
         Some(Self {
             at: Rect {
-                x: (ww - w) / 2,
-                y: (wh - h) / 2,
+                x: room.x + (ww - w) / 2,
+                y: room.y + (wh - h) / 2,
                 w,
                 h,
             },
@@ -239,7 +240,11 @@ mod tests {
     use super::*;
 
     fn place(frame: (usize, usize), window: (usize, usize)) -> Place {
-        Place::fit(frame, window).unwrap()
+        Place::fit(frame, room(window)).unwrap()
+    }
+
+    fn room((w, h): (usize, usize)) -> Rect {
+        Rect { x: 0, y: 0, w, h }
     }
 
     #[test]
@@ -250,8 +255,18 @@ mod tests {
         assert_eq!((p.at.x, p.at.y, p.at.w, p.at.h), (0, 218, 1000, 563));
         let p = place((1920, 1080), (3000, 1080));
         assert_eq!((p.at.x, p.at.y, p.at.w, p.at.h), (540, 0, 1920, 1080));
-        assert_eq!(Place::fit((0, 0), (10, 10)), None);
-        assert_eq!(Place::fit((10, 10), (0, 5)), None);
+        assert_eq!(Place::fit((0, 0), room((10, 10))), None);
+        assert_eq!(Place::fit((10, 10), room((0, 5))), None);
+        let part = Rect {
+            x: 100,
+            y: 40,
+            w: 960,
+            h: 600,
+        };
+        let p = Place::fit((1920, 1080), part).unwrap();
+        assert_eq!((p.at.x, p.at.y, p.at.w, p.at.h), (100, 70, 960, 540));
+        assert_eq!(p.to_board(100.0, 70.0), (0, 0, false));
+        assert_eq!(p.to_board(1060.0, 70.0), (1919, 0, true));
     }
 
     #[test]
