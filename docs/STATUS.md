@@ -313,6 +313,9 @@
 - Found in that live run: after LibreOffice had been cut off with a document open, the next sent file stays behind "Document Recovery", and the phone's `close` goes to that window. `gio open` now runs with `OOO_DISABLE_RECOVERY=1`.
 - Measured on the board with the window really pending: with the variable the document opens at once, and the recovery entry is still there after closing it, so a teacher's own unfinished document is asked about at the next ordinary start (seen: the window came back).
 - Second fault, seen by the window's title: the agent started programs with `LC_ALL=C`, so everything opened from the phone had English menus. Only the programs whose output is parsed still get it.
+- Live on 0.364 with the recovery entry still pending: the sent Word document opened at once with Turkish menus, `next` scrolled it, `close` left no window. The entry, left by a measurement of 2026-12-17, was then removed from the board.
+- Seen on the VPS while 0.364 was being published: two rounds in the same second refused it with "invalid release signature", most likely the manifest of one release read with the signature of the other; the next round, two minutes later, installed it.
+- The commit `0a539dc` carries the text of 5.19c by mistake; its content is D141.
 
 ### 2026-12-19 — [C] 5.19c, the tools in Rust, Go leaves (Claude)
 
