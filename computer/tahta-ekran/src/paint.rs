@@ -1,0 +1,518 @@
+//! What the window shows besides the board's picture: the status panel and a
+//! short hint. Colours, type and sizes are `docs/DESIGN.md` §2–§5.
+
+use std::time::Duration;
+
+use ab_glyph::{Font as _, FontRef, PxScale, ScaleFont as _, point};
+
+use crate::rfb::Rect;
+
+pub const PAGE: u32 = 0x00DD_E4EC;
+pub const INK: u32 = 0x0015_212C;
+const PANEL: u32 = 0x00FF_FFFF;
+const LINE: u32 = 0x00C9_D3DD;
+const NAVY: u32 = 0x0014_3F6B;
+const NAVY_DARK: u32 = 0x000E_2E50;
+const ON_NAVY: u32 = 0x00FF_FFFF;
+const ON_NAVY_MUTED: u32 = 0x00C9_D6E4;
+const RED: u32 = 0x00A3_302E;
+const RED_SOFT: u32 = 0x00F8_E9E8;
+const AMBER: u32 = 0x0083_5400;
+const AMBER_SOFT: u32 = 0x00FB_F1DC;
+
+#[derive(Clone, Copy)]
+enum Weight {
+    Regular,
+    SemiBold,
+}
+
+pub struct Fonts {
+    regular: FontRef<'static>,
+    semibold: FontRef<'static>,
+}
+
+impl Fonts {
+    /// IBM Plex Sans, cut to the Turkish and Latin letters in use.
+    pub fn load() -> Result<Self, ab_glyph::InvalidFont> {
+        Ok(Self {
+            regular: FontRef::try_from_slice(include_bytes!("../assets/plex-400.ttf"))?,
+            semibold: FontRef::try_from_slice(include_bytes!("../assets/plex-600.ttf"))?,
+        })
+    }
+
+    const fn get(&self, weight: Weight) -> &FontRef<'static> {
+        match weight {
+            Weight::Regular => &self.regular,
+            Weight::SemiBold => &self.semibold,
+        }
+    }
+}
+
+#[derive(Clone, Copy)]
+struct Style {
+    weight: Weight,
+    size: f32,
+    colour: u32,
+}
+
+/// The status panel's words.
+pub struct Panel<'a> {
+    pub chip: &'a str,
+    /// Waiting (amber, with the moving line) or stopped (red).
+    pub waiting: bool,
+    pub text: &'a str,
+    pub note: Option<&'a str>,
+    pub button: Option<&'a str>,
+    pub pressed: bool,
+}
+
+pub struct Painter<'a> {
+    pub px: &'a mut [u32],
+    pub w: usize,
+    pub h: usize,
+    pub fonts: &'a Fonts,
+    /// Physical pixels per logical one.
+    pub scale: f32,
+}
+
+fn mix(under: u32, over: u32, alpha: f32) -> u32 {
+    let a = to_byte(alpha * 255.0);
+    let one = |shift: u32| {
+        let (u, o) = (under >> shift & 0xFF, over >> shift & 0xFF);
+        ((u * (255 - a) + o * a + 127) / 255) << shift
+    };
+    one(16) | one(8) | one(0)
+}
+
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    reason = "clamped to a byte"
+)]
+fn to_byte(n: f32) -> u32 {
+    n.round().clamp(0.0, 255.0) as u32
+}
+
+#[expect(clippy::cast_precision_loss, reason = "window sides are small")]
+const fn f(n: usize) -> f32 {
+    n as f32
+}
+
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    reason = "never negative, and a window's side at most"
+)]
+const fn u(n: f32) -> usize {
+    n.round().max(0.0) as usize
+}
+
+impl Painter<'_> {
+    /// Logical pixels to physical ones.
+    fn s(&self, n: f32) -> usize {
+        u(n * self.scale)
+    }
+
+    /// A filled rectangle with smooth corners: `radius` for the four corners
+    /// in the order top, bottom.
+    fn fill(&mut self, r: Rect, (top, bottom): (f32, f32), colour: u32) {
+        let half_h = f(r.h) / 2.0;
+        let half_w = f(r.w) / 2.0;
+        for y in r.y..(r.y + r.h).min(self.h) {
+            let dy = f(y - r.y) + 0.5 - half_h;
+            let radius = if dy < 0.0 { top } else { bottom };
+            for x in r.x..(r.x + r.w).min(self.w) {
+                let dx = f(x - r.x) + 0.5 - half_w;
+                // The signed distance to the rounded edge.
+                let qx = dx.abs() - half_w + radius;
+                let qy = dy.abs() - half_h + radius;
+                let edge = qx.max(qy).min(0.0) + qx.max(0.0).hypot(qy.max(0.0)) - radius;
+                let inside = (0.5 - edge).clamp(0.0, 1.0);
+                let px = &mut self.px[y * self.w + x];
+                *px = mix(*px, colour, inside);
+            }
+        }
+    }
+
+    fn width(&self, text: &str, style: Style) -> f32 {
+        let font = self
+            .fonts
+            .get(style.weight)
+            .as_scaled(PxScale::from(style.size * self.scale));
+        let mut previous = None;
+        text.chars()
+            .map(|c| {
+                let glyph = font.glyph_id(c);
+                let kern = previous.map_or(0.0, |p| font.kern(p, glyph));
+                previous = Some(glyph);
+                kern + font.h_advance(glyph)
+            })
+            .sum()
+    }
+
+    /// Writes one line; `y` is the middle of its capital letters.
+    fn write(&mut self, text: &str, x: usize, y: usize, style: Style) {
+        let face = self.fonts.get(style.weight);
+        let font = face.as_scaled(PxScale::from(style.size * self.scale));
+        // Capital height of IBM Plex Sans: 0.698 em; ab_glyph scales by the
+        // line height (1.3 em).
+        let baseline = (f(y) + style.size * self.scale / 1.3 * 0.698 / 2.0).round();
+        let mut at = f(x);
+        let mut previous = None;
+        for c in text.chars() {
+            let id = font.glyph_id(c);
+            at += previous.map_or(0.0, |p| font.kern(p, id));
+            previous = Some(id);
+            let advance = font.h_advance(id);
+            let glyph = id.with_scale_and_position(font.scale(), point(at, baseline));
+            if let Some(outline) = face.outline_glyph(glyph) {
+                let bounds = outline.px_bounds();
+                let (w, h, px) = (self.w, self.h, &mut *self.px);
+                outline.draw(|gx, gy, cover| {
+                    let (gx, gy) = (gx as usize + u(bounds.min.x), gy as usize + u(bounds.min.y));
+                    if gx < w && gy < h {
+                        let px = &mut px[gy * w + gx];
+                        *px = mix(*px, style.colour, cover);
+                    }
+                });
+            }
+            at += advance;
+        }
+    }
+
+    fn wrap<'t>(&self, text: &'t str, style: Style, width: usize) -> Vec<&'t str> {
+        let mut lines = Vec::new();
+        let mut start = 0;
+        let mut end = 0;
+        for (i, word) in text.split(' ').scan(0, |at, word| {
+            let i = *at;
+            *at += word.len() + 1;
+            Some((i, word))
+        }) {
+            let next = i + word.len();
+            if end > start && self.width(&text[start..next], style) > f(width) {
+                lines.push(&text[start..end]);
+                start = i;
+            }
+            end = next;
+        }
+        lines.push(&text[start..end]);
+        lines
+    }
+
+    /// The last picture of a lost connection, pale enough not to be taken
+    /// for a live one.
+    pub fn fade(&mut self) {
+        for px in self.px.iter_mut() {
+            let grey = ((*px >> 16 & 0xFF) * 3 + (*px >> 8 & 0xFF) * 6 + (*px & 0xFF)) / 10;
+            let flat = grey << 16 | grey << 8 | grey;
+            *px = mix(flat, PAGE, 0.6);
+        }
+    }
+
+    /// Draws the panel in the middle; returns where its button is. Without a
+    /// `time` nothing moves.
+    pub fn panel(&mut self, panel: &Panel, time: Option<Duration>) -> Option<Rect> {
+        let text = Style {
+            weight: Weight::Regular,
+            size: 16.0 * 1.3,
+            colour: INK,
+        };
+        let pad = self.s(24.0);
+        let w = self.s(440.0).min(self.w.saturating_sub(self.s(16.0)));
+        let inner = w.saturating_sub(2 * pad);
+        let lines = self.wrap(panel.text, text, inner);
+        let note = panel.note.map(|n| self.wrap(n, text, inner));
+        let line_h = self.s(16.0 * 1.45);
+        let (band, rule, chip_h) = (self.s(64.0), self.s(3.0), self.s(28.0));
+        let gap = self.s(16.0);
+        let button_h = self.s(48.0);
+        let mut h = band + rule + pad + chip_h + gap + lines.len() * line_h + pad;
+        if let Some(note) = &note {
+            h += self.s(4.0) + note.len() * line_h;
+        }
+        if panel.button.is_some() {
+            h += gap + button_h;
+        }
+        let (x, y) = (self.w.saturating_sub(w) / 2, self.h.saturating_sub(h) / 2);
+        let radius = 6.0 * self.scale;
+        let hair = self.s(1.0).max(1);
+        self.fill(
+            Rect {
+                x: x.saturating_sub(hair),
+                y: y.saturating_sub(hair),
+                w: w + 2 * hair,
+                h: h + 2 * hair,
+            },
+            (radius + 1.0, radius + 1.0),
+            LINE,
+        );
+        self.fill(Rect { x, y, w, h }, (radius, radius), PANEL);
+        self.band(Rect { x, y, w, h: band }, rule, pad);
+
+        let mut at = y + band + rule + pad;
+        self.chip(panel, x + pad, at, chip_h);
+        at += chip_h + gap;
+        for line in lines {
+            self.write(line, x + pad, at + line_h / 2, text);
+            at += line_h;
+        }
+        if let Some(note) = note {
+            at += self.s(4.0);
+            for line in note {
+                self.write(line, x + pad, at + line_h / 2, text);
+                at += line_h;
+            }
+        }
+        if panel.waiting
+            && let Some(time) = time
+        {
+            let track = Rect {
+                x,
+                y: y + band,
+                w,
+                h: rule,
+            };
+            self.waiting_line(track, time);
+        }
+        let label = panel.button?;
+        at += gap;
+        let style = Style {
+            weight: Weight::SemiBold,
+            size: 16.0 * 1.3,
+            colour: ON_NAVY,
+        };
+        let r = Rect {
+            x: x + pad,
+            y: at,
+            w: u(self.width(label, style)) + 2 * self.s(20.0),
+            h: button_h,
+        };
+        let radius = 4.0 * self.scale;
+        let colour = if panel.pressed { NAVY_DARK } else { NAVY };
+        self.fill(r, (radius, radius), colour);
+        self.write(label, r.x + self.s(20.0), r.y + r.h / 2, style);
+        Some(r)
+    }
+
+    /// The navy title band and the red rule under it.
+    fn band(&mut self, r: Rect, rule: usize, pad: usize) {
+        self.fill(r, (6.0 * self.scale, 0.0), NAVY_DARK);
+        self.fill(
+            Rect {
+                y: r.y + r.h,
+                h: rule,
+                ..r
+            },
+            (0.0, 0.0),
+            RED,
+        );
+        self.write(
+            "TahtaPilot · Uzak masaüstü",
+            r.x + pad,
+            r.y + self.s(21.0),
+            Style {
+                weight: Weight::Regular,
+                size: 13.0 * 1.3,
+                colour: ON_NAVY_MUTED,
+            },
+        );
+        self.write(
+            "Tahta ekranı",
+            r.x + pad,
+            r.y + self.s(42.0),
+            Style {
+                weight: Weight::SemiBold,
+                size: 20.0 * 1.3,
+                colour: ON_NAVY,
+            },
+        );
+    }
+
+    fn chip(&mut self, panel: &Panel, x: usize, y: usize, h: usize) {
+        let (ink, soft) = if panel.waiting {
+            (AMBER, AMBER_SOFT)
+        } else {
+            (RED, RED_SOFT)
+        };
+        let style = Style {
+            weight: Weight::SemiBold,
+            size: 14.0 * 1.3,
+            colour: ink,
+        };
+        let dot = self.s(8.0);
+        let side = self.s(10.0);
+        let w = side + dot + self.s(8.0) + u(self.width(panel.chip, style)) + side;
+        let radius = 4.0 * self.scale;
+        self.fill(Rect { x, y, w, h }, (radius, radius), soft);
+        self.fill(
+            Rect {
+                x: x + side,
+                y: y + (h - dot) / 2,
+                w: dot,
+                h: dot,
+            },
+            (f(dot) / 2.0, f(dot) / 2.0),
+            ink,
+        );
+        self.write(panel.chip, x + side + dot + self.s(8.0), y + h / 2, style);
+    }
+
+    /// The red rule under the band turns into a track with a moving piece
+    /// while something is awaited (`docs/DESIGN.md` §6, "Waiting").
+    fn waiting_line(&mut self, track: Rect, time: Duration) {
+        self.fill(track, (0.0, 0.0), LINE);
+        let piece = track.w / 4;
+        let turn = time.as_secs_f32() / 1.6 % 1.0;
+        let end = u(turn * f(track.w + piece));
+        let from = end.saturating_sub(piece);
+        let to = end.min(track.w);
+        self.fill(
+            Rect {
+                x: track.x + from,
+                w: to - from.min(to),
+                ..track
+            },
+            (0.0, 0.0),
+            RED,
+        );
+    }
+
+    /// One sentence near the top edge, over the picture.
+    pub fn hint(&mut self, text: &str) {
+        let style = Style {
+            weight: Weight::SemiBold,
+            size: 16.0 * 1.3,
+            colour: ON_NAVY,
+        };
+        let w = u(self.width(text, style)) + 2 * self.s(20.0);
+        let r = Rect {
+            x: self.w.saturating_sub(w) / 2,
+            y: self.s(24.0),
+            w,
+            h: self.s(44.0),
+        };
+        let radius = 6.0 * self.scale;
+        self.fill(r, (radius, radius), NAVY_DARK);
+        self.write(text, r.x + self.s(20.0), r.y + r.h / 2, style);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const W: usize = 900;
+    const H: usize = 700;
+
+    fn paint<T>(scale: f32, f: impl FnOnce(&mut Painter) -> T) -> (Vec<u32>, T) {
+        let mut px = vec![PAGE; W * H];
+        let fonts = Fonts::load().unwrap();
+        let got = f(&mut Painter {
+            px: &mut px,
+            w: W,
+            h: H,
+            fonts: &fonts,
+            scale,
+        });
+        (px, got)
+    }
+
+    fn panel(text: &str) -> Panel<'_> {
+        Panel {
+            chip: "Bağlantı yok",
+            waiting: false,
+            text,
+            note: Some("8 saniye sonra yeniden denenecek."),
+            button: Some("Şimdi dene"),
+            pressed: false,
+        }
+    }
+
+    #[test]
+    fn every_letter_of_the_texts_is_in_the_font() {
+        let fonts = Fonts::load().unwrap();
+        for c in
+            "AaBbCcÇçDdEeFfGgĞğHhIıİiJjKkLlMmNnOoÖöPpRrSsŞşTtUuÜüVvYyZz0123456789.,·“”’".chars()
+        {
+            for font in [&fonts.regular, &fonts.semibold] {
+                assert_ne!(font.glyph_id(c).0, 0, "{c}");
+            }
+        }
+    }
+
+    #[test]
+    fn fills_are_solid_to_their_square_edges() {
+        let r = Rect {
+            x: 10,
+            y: 10,
+            w: 40,
+            h: 20,
+        };
+        let (px, ()) = paint(1.0, |p| p.fill(r, (6.0, 0.0), NAVY));
+        let at = |x: usize, y: usize| px[y * W + x];
+        for (x, y) in [(10, 29), (49, 29), (30, 10), (30, 20), (10, 20), (30, 29)] {
+            assert_eq!(at(x, y), NAVY, "{x},{y}");
+        }
+        for (x, y) in [(10, 10), (9, 20), (50, 20), (30, 30), (30, 9)] {
+            assert_eq!(at(x, y), PAGE, "{x},{y}");
+        }
+    }
+
+    #[test]
+    fn the_button_is_where_it_is_drawn() {
+        for scale in [1.0, 1.5] {
+            let (px, r) = paint(scale, |p| p.panel(&panel("Tahta yanıt vermiyor."), None));
+            let r = r.unwrap();
+            assert_eq!(px[(r.y + r.h / 2) * W + r.x + 3], NAVY);
+            assert_eq!(px[(r.y + r.h / 2) * W + r.x - 3], PANEL);
+            assert_eq!(px[0], PAGE);
+        }
+    }
+
+    #[test]
+    fn long_sentences_wrap_inside_the_panel() {
+        let long = "Tahtanın kimliği kayıtlı olanla aynı değil. Bağlantı, güvenlik için kurulmadı.";
+        let (px, short_button) = paint(1.0, |p| {
+            let lines = p.wrap(
+                long,
+                Style {
+                    weight: Weight::Regular,
+                    size: 20.8,
+                    colour: INK,
+                },
+                392,
+            );
+            assert!(lines.len() >= 2);
+            assert_eq!(lines.join(" "), long);
+            p.panel(&panel(long), None)
+        });
+        assert!(short_button.is_some());
+        // Nothing dark touches the panel's inner margin on the right.
+        let right = usize::midpoint(W, 440);
+        for y in 330..H / 2 + 100 {
+            assert_eq!(px[y * W + right - 12], PANEL, "line {y}");
+        }
+    }
+
+    #[test]
+    fn a_tiny_window_does_not_panic() {
+        let fonts = Fonts::load().unwrap();
+        for (w, h) in [(1, 1), (40, 900), (900, 20)] {
+            let mut px = vec![0; w * h];
+            let mut p = Painter {
+                px: &mut px,
+                w,
+                h,
+                fonts: &fonts,
+                scale: 2.0,
+            };
+            p.fade();
+            p.panel(
+                &panel("Tahta yanıt vermiyor."),
+                Some(Duration::from_secs(1)),
+            );
+            p.hint("Tam ekrandan çıkmak için F11’e basın.");
+        }
+    }
+}

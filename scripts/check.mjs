@@ -71,6 +71,16 @@ const steps = [
     skip: fast,
   },
   { name: 'cargo test (server)', cmd: 'cargo', args: ['test', '--workspace', '--locked', '--manifest-path', 'server/Cargo.toml'], env: cEnv },
+  // The board's screen on the owner's computer (ADR 0023 point 8).
+  { name: 'cargo fmt (tahta-ekran)', cmd: 'cargo', args: ['fmt', '--check', '--manifest-path', 'computer/tahta-ekran/Cargo.toml'], env: cEnv },
+  {
+    name: 'cargo clippy (tahta-ekran)',
+    cmd: 'cargo',
+    args: ['clippy', '--all-targets', '--locked', '--manifest-path', 'computer/tahta-ekran/Cargo.toml', '--', '-D', 'warnings'],
+    env: cEnv,
+    skip: fast,
+  },
+  { name: 'cargo test (tahta-ekran)', cmd: 'cargo', args: ['test', '--locked', '--manifest-path', 'computer/tahta-ekran/Cargo.toml'], env: cEnv },
 ]
 
 mkdirSync(join(root, 'var'), { recursive: true })

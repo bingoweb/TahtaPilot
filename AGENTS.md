@@ -302,6 +302,7 @@ cmd/tahtapilot-server/   Bulut kontrol sunucusu (main)
 cmd/tp-lab/              Geliştiricinin uzaktan tahta laboratuvarı aracı (ADR 0014)
 infra/edge-forwarder/    workers.dev yedek yönlendiricisi (mantıksız)
 infra/fly-edge/          Fly.io yedek yönlendiricisi, Rust (mantıksız)
+computer/tahta-ekran/    Sahibin bilgisayarındaki uzak masaüstü görüntüleyicisi, Rust
 infra/vps/               cloudflared ve sunucu systemd birimleri
 internal/protocol/       Go zarf, niyet ve durum tipleri (contracts/ ile birebir)
 internal/server/         Sunucu: HTTP, kayıt, davet, lease, kuyruk, yönlendirme

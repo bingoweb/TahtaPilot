@@ -11,11 +11,16 @@ CollectMode=inactive-or-failed
 # it works on the login screen and in any session, and it quits when the
 # viewer disconnects. -safer: programs on the board's desktop cannot steer
 # this root x11vnc through X properties (remote control, reverse connect).
+# -clear_keys: a key held when the connection breaks (Ctrl, Shift) does not
+# stay down on the board. -timeout: a connection that ends before the RFB
+# greeting leaves instead of keeping one of the socket's two places for good.
+# -noprimary: text only selected on the board does not replace what is copied
+# on the viewer's computer.
 # ETAP boards are 16:9, 4K or 1080p; the picture is sent as 1920x1080:
 # through the server tunnel (about 200 KB/s) a full 4K frame took 18 s with
 # Tight JPEG, 1080p takes 4 s, and later changes arrive in 0.2 s
 # (measured 2026-12-18).
-ExecStart=/usr/bin/x11vnc -inetd -safer -display :0 -auth /var/run/lightdm/root/:0 -nopw -noxrecord -nobell -scale 1920x1080
+ExecStart=/usr/bin/x11vnc -inetd -safer -display :0 -auth /var/run/lightdm/root/:0 -nopw -noxrecord -nobell -clear_keys -timeout 15 -noprimary -scale 1920x1080
 StandardInput=socket
 StandardOutput=socket
 StandardError=journal
