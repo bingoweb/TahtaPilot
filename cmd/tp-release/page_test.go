@@ -125,6 +125,18 @@ func TestPageHistoryIgnoresInstallHeader(t *testing.T) {
 	}
 }
 
+func TestPageHistoryLinksDetailedNotes(t *testing.T) {
+	body := "## Bu sürümde\n\n### Yeni sunucu\n\nGiriş.\n\n- **Uzun.** Anlatım\n\n### İkinci iş\n\n- Bir\n\nKaynak: 1111111"
+	data, err := json.Marshal([]pageRelease{{TagName: "v0.370", PublishedAt: "2026-12-18T08:00:00Z", Body: body}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := renderTestPage(t, samplePage, string(data), "none", "2026-12-18")
+	if !strings.Contains(got, "| 0.370 | 18 Aralık 2026 | Yeni sunucu; İkinci iş · [Ayrıntılar](../../releases/tag/v0.370) |") {
+		t.Fatalf("history must name the notes and link to them: %q", got)
+	}
+}
+
 func TestPageHistoryEmptyKeepsTemplate(t *testing.T) {
 	got := renderTestPage(t, samplePage, "[]", "none", "2026-11-01")
 	if got != samplePage {

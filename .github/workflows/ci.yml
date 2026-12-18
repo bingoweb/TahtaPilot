@@ -200,24 +200,16 @@ jobs:
             echo "publish=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          if git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
-            range="$BEFORE..$AFTER"
-            paths=$(git diff --name-only "$BEFORE" "$AFTER")
+          # From the newest release on, not from the last push: a push that was
+          # refused or failed goes out, and is told, with the next one.
+          released=$(curl -fsSL --retry 3 https://github.com/bingoweb/tahtapilot-releases/releases/latest/download/manifest.json | jq -er .commit || true)
+          if [[ -n "$released" ]] && git cat-file -e "$released^{commit}" 2>/dev/null; then
+            BEFORE="$released"
           else
-            range="$AFTER"
-            paths=$(git diff-tree --root --no-commit-id --name-only -r "$AFTER")
+            echo "::warning::the newest release's commit is not known; comparing with the last push"
           fi
-          echo "range=$range" >> "$GITHUB_OUTPUT"
-          publish=false
-          while IFS= read -r path; do
-            [[ -z "$path" ]] && continue
-            case "$path" in
-              *_test.go|*.test.ts|*.test.tsx|*.md|docs/*|*/testdata/*|contracts/fixtures/*) ;;
-              apps/*|packages/*|internal/*|contracts/*|packaging/*|board/*|server/*|infra/fly-edge/*|cmd/tahtapilot-server/*|cmd/tahtapilot-server-update/*|go.mod|go.sum|package.json|pnpm-lock.yaml|pnpm-workspace.yaml|tsconfig.base.json)
-                publish=true; break ;;
-            esac
-          done <<< "$paths"
-          echo "publish=$publish" >> "$GITHUB_OUTPUT"
+          # Refuses a product change that brings no detailed note.
+          node scripts/release-notes.mjs plan "$BEFORE" "$AFTER" "$RUNNER_TEMP/notes.json" >> "$GITHUB_OUTPUT"
 
       - name: Check release credentials
         id: credentials
@@ -390,39 +382,8 @@ jobs:
         if: steps.credentials.outputs.enabled == 'true'
         shell: bash
         env:
-          RANGE: ${{ steps.scope.outputs.range }}
           TP_VERSION: ${{ steps.version.outputs.value }}
-        run: |
-          set -euo pipefail
-          count=0
-          declare -A seen=()
-          {
-            printf '**Tahtaya kuracağın dosya:** `tahtapilot_%s_amd64.deb`\n\n' "$TP_VERSION"
-            printf '%s\n\n' 'Tahtada yalnızca bu dosyayı indirip çift tıklaman yeterli; uygulama, arka plan hizmeti ve otomatik güncelleme bu tek pakette. Yanındaki iki küçük imza dosyası otomatik güncellemenin kendi dosyaları, onları indirmen gerekmiyor.'
-            printf '%s\n\n' '**Bu sürümde:**'
-            while IFS= read -r revision; do
-              trailer=$(git show -s --format=%B "$revision" | sed '/^[[:space:]]*$/d' | tail -n 1)
-              [[ "$trailer" =~ ^Card:[[:space:]]P-[0-9]+$ ]] && continue
-              while IFS= read -r line; do
-                [[ "$line" == "Sürüm notu: "* ]] || continue
-                note="${line#Sürüm notu: }"
-                [[ -n "$note" ]] || continue
-                if [[ -n "${seen[$note]+x}" ]]; then
-                  continue
-                fi
-                seen["$note"]=1
-                printf -- '- %s\n' "$note"
-                count=$((count+1))
-                if [[ "$count" -ge 20 ]]; then
-                  break 2
-                fi
-              done < <(git show -s --format=%B "$revision")
-            done < <(git rev-list "$RANGE")
-            if [[ "$count" -eq 0 ]]; then
-              printf '%s\n' '- Küçük düzeltmeler ve iyileştirmeler.'
-            fi
-            printf '\nKaynak: %.7s\n' "$GITHUB_SHA"
-          } > dist/packages/release-notes.md
+        run: node scripts/release-notes.mjs render "$TP_VERSION" "$GITHUB_SHA" "$RUNNER_TEMP/notes.json" > dist/packages/release-notes.md
 
       - name: Publish signed release
         if: steps.credentials.outputs.enabled == 'true'

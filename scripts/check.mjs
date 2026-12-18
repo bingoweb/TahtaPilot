@@ -33,6 +33,7 @@ if (process.platform === 'win32') delete cEnv.CC
 
 /** @type {{name: string, cmd: string, args: string[], cwd?: string, emptyStdout?: boolean, skip?: boolean, skipNote?: string, noShell?: boolean, summaryOnly?: boolean}[]} */
 const steps = [
+  { name: 'release notes', cmd: 'node', args: ['--test', 'scripts/release-notes.test.mjs'] },
   { name: 'guards (AGENTS.md rules)', cmd: 'node', args: ['scripts/guards.mjs'] },
   { name: 'modern-tara (değişen satırlar)', cmd: modernTara ?? 'modern-tara', args: ['scan', '--repo', root, '--gate', '--json', modernReport], skip: inCi, skipNote: 'CI eylemi denetledi, atlandı', noShell: true, summaryOnly: true },
   { name: 'gofmt', cmd: 'gofmt', args: ['-l', 'cmd', 'internal'], emptyStdout: true },

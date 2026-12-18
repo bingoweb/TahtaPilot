@@ -95,6 +95,16 @@ func replacePageMarker(template, section, contents string) (string, error) {
 	return template[:start] + "\n" + contents + "\n" + template[end:], nil
 }
 
+func linesAfter(body, prefix string) []string {
+	var out []string
+	for line := range strings.SplitSeq(body, "\n") {
+		if after, ok := strings.CutPrefix(strings.TrimSuffix(line, "\r"), prefix); ok {
+			out = append(out, after)
+		}
+	}
+	return out
+}
+
 func pageHistory(releasesJSON string) (string, error) {
 	var published []pageRelease
 	if err := json.Unmarshal([]byte(releasesJSON), &published); err != nil {
@@ -105,13 +115,7 @@ func pageHistory(releasesJSON string) (string, error) {
 		if !pageReleaseTagPattern.MatchString(release.TagName) {
 			continue
 		}
-		var bullets []string
-		for line := range strings.SplitSeq(release.Body, "\n") {
-			line = strings.TrimSuffix(line, "\r")
-			if after, ok := strings.CutPrefix(line, "- "); ok {
-				bullets = append(bullets, after)
-			}
-		}
+		bullets := linesAfter(release.Body, "- ")
 		if len(bullets) == 0 || (len(bullets) == 1 && bullets[0] == "Küçük düzeltmeler ve iyileştirmeler.") {
 			continue
 		}
@@ -137,16 +141,16 @@ func pageHistory(releasesJSON string) (string, error) {
 		if err != nil {
 			return "", err
 		}
-		var bullets []string
-		for line := range strings.SplitSeq(release.Body, "\n") {
-			line = strings.TrimSuffix(line, "\r")
-			if after, ok := strings.CutPrefix(line, "- "); ok {
-				bullets = append(bullets, after)
+		// The titles of the notes and the way to all of them; releases before
+		// 2026-12-18 have only bullets.
+		var notes string
+		if titles := linesAfter(release.Body, "### "); len(titles) > 0 {
+			notes = fmt.Sprintf("%s · [Ayrıntılar](../../releases/tag/%s)", strings.Join(titles, "; "), release.TagName)
+		} else {
+			notes = strings.Join(linesAfter(release.Body, "- "), "; ")
+			if runes := []rune(notes); len(runes) > 160 {
+				notes = string(runes[:159]) + "…"
 			}
-		}
-		notes := strings.Join(bullets, "; ")
-		if runes := []rune(notes); len(runes) > 160 {
-			notes = string(runes[:159]) + "…"
 		}
 		fmt.Fprintf(&table, "\n| %s | %s | %s |", strings.TrimPrefix(release.TagName, "v"), date, notes)
 	}
