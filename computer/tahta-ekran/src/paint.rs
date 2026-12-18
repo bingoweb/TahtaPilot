@@ -17,6 +17,7 @@ const ON_NAVY: u32 = 0x00FF_FFFF;
 const ON_NAVY_MUTED: u32 = 0x00C9_D6E4;
 const RED: u32 = 0x00A3_302E;
 const RED_SOFT: u32 = 0x00F8_E9E8;
+const GREEN: u32 = 0x0011_653F;
 const AMBER: u32 = 0x0083_5400;
 const AMBER_SOFT: u32 = 0x00FB_F1DC;
 
@@ -55,6 +56,12 @@ struct Style {
     colour: u32,
 }
 
+const BUTTON: Style = Style {
+    weight: Weight::SemiBold,
+    size: 16.0 * 1.3,
+    colour: ON_NAVY,
+};
+
 /// The status panel's words.
 pub struct Panel<'a> {
     pub chip: &'a str,
@@ -64,6 +71,31 @@ pub struct Panel<'a> {
     pub note: Option<&'a str>,
     pub button: Option<&'a str>,
     pub pressed: bool,
+}
+
+/// The strip over the picture's lower edge.
+pub struct Strip {
+    pub text: String,
+    pub tone: Tone,
+    /// The first one is the main one.
+    pub buttons: &'static [&'static str],
+}
+
+/// What the line at the strip's foot shows.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Tone {
+    Plain,
+    /// The share that is done, once it is known.
+    Busy(Option<f32>),
+    Done,
+    Failed,
+}
+
+/// Where the strip and its buttons were drawn.
+#[derive(Debug, Clone, Default)]
+pub struct Drawn {
+    pub at: Option<Rect>,
+    pub buttons: Vec<Rect>,
 }
 
 pub struct Painter<'a> {
@@ -273,26 +305,182 @@ impl Painter<'_> {
                 w,
                 h: rule,
             };
-            self.waiting_line(track, time);
+            self.waiting_line(track, time, RED);
         }
         let label = panel.button?;
         at += gap;
-        let style = Style {
-            weight: Weight::SemiBold,
-            size: 16.0 * 1.3,
-            colour: ON_NAVY,
-        };
         let r = Rect {
             x: x + pad,
             y: at,
-            w: u(self.width(label, style)) + 2 * self.s(20.0),
+            w: self.button_width(label),
             h: button_h,
         };
-        let radius = 4.0 * self.scale;
-        let colour = if panel.pressed { NAVY_DARK } else { NAVY };
-        self.fill(r, (radius, radius), colour);
-        self.write(label, r.x + self.s(20.0), r.y + r.h / 2, style);
+        self.button(label, r, true, panel.pressed);
         Some(r)
+    }
+
+    fn button_width(&self, label: &str) -> usize {
+        u(self.width(label, BUTTON)) + 2 * self.s(20.0)
+    }
+
+    /// The main button is navy, any other white with a navy outline.
+    fn button(&mut self, label: &str, r: Rect, main: bool, pressed: bool) {
+        let radius = 4.0 * self.scale;
+        let navy = if pressed { NAVY_DARK } else { NAVY };
+        self.fill(r, (radius, radius), navy);
+        let mut style = BUTTON;
+        if !main {
+            let line = self.s(1.0).max(1);
+            let inside = Rect {
+                x: r.x + line,
+                y: r.y + line,
+                w: r.w.saturating_sub(2 * line),
+                h: r.h.saturating_sub(2 * line),
+            };
+            let radius = (radius - f(line)).max(0.0);
+            self.fill(inside, (radius, radius), if pressed { PAGE } else { PANEL });
+            style.colour = navy;
+        }
+        self.write(label, r.x + self.s(20.0), r.y + r.h / 2, style);
+    }
+
+    /// Draws the strip above the board's own task bar. `pressed` is the
+    /// number of a held button; without a `time` nothing moves.
+    pub fn strip(
+        &mut self,
+        strip: &Strip,
+        pressed: Option<usize>,
+        time: Option<Duration>,
+    ) -> Drawn {
+        let text = Style {
+            weight: Weight::Regular,
+            size: 16.0 * 1.3,
+            colour: INK,
+        };
+        let (pad, gap) = (self.s(20.0), self.s(8.0));
+        let (h, rule, button_h) = (self.s(67.0), self.s(3.0), self.s(40.0));
+        let widths: Vec<usize> = strip.buttons.iter().map(|b| self.button_width(b)).collect();
+        let buttons: usize = widths.iter().map(|w| w + gap).sum();
+        let most = self.w.saturating_sub(2 * self.s(16.0));
+        let room = most.saturating_sub(2 * pad + buttons + gap);
+        let line = self.cut(&strip.text, text, room);
+        let text_w = u(self.width(&line, text).ceil());
+        // Steady while the numbers in the text change.
+        let text_w = match strip.tone {
+            Tone::Busy(_) => text_w.max(self.s(560.0)).min(room),
+            _ => text_w,
+        };
+        let w = (2 * pad + text_w + gap + buttons).min(most);
+        let at = Rect {
+            x: self.w.saturating_sub(w) / 2,
+            y: self.h.saturating_sub(h + self.s(84.0)),
+            w,
+            h,
+        };
+        let radius = 6.0 * self.scale;
+        let hair = self.s(1.0).max(1);
+        let edge = Rect {
+            x: at.x.saturating_sub(hair),
+            y: at.y.saturating_sub(hair),
+            w: w + 2 * hair,
+            h: h + 2 * hair,
+        };
+        self.fill(edge, (radius + 1.0, radius + 1.0), LINE);
+        self.fill(at, (radius, radius), PANEL);
+        let middle = at.y + (h - rule) / 2;
+        self.write(&line, at.x + pad, middle, text);
+
+        let mut x = (at.x + w).saturating_sub(pad + buttons) + gap;
+        let mut drawn = Vec::new();
+        for (i, (label, w)) in strip.buttons.iter().zip(widths).enumerate() {
+            let r = Rect {
+                x,
+                y: middle.saturating_sub(button_h / 2),
+                w,
+                h: button_h,
+            };
+            // Only what the user is asked for is navy.
+            let main = i == 0 && strip.buttons.len() > 1;
+            self.button(label, r, main, pressed == Some(i));
+            drawn.push(r);
+            x += w + gap;
+        }
+
+        // Inside the rounded corners.
+        let track = Rect {
+            x: at.x + self.s(6.0),
+            y: at.y + h - rule,
+            w: w.saturating_sub(2 * self.s(6.0)),
+            h: rule,
+        };
+        let full = |p: &mut Self, colour| p.fill(track, (0.0, 0.0), colour);
+        match strip.tone {
+            Tone::Plain => full(self, NAVY),
+            Tone::Done => full(self, GREEN),
+            Tone::Failed => full(self, RED),
+            Tone::Busy(None) => match time {
+                Some(time) => self.waiting_line(track, time, NAVY),
+                None => full(self, LINE),
+            },
+            Tone::Busy(Some(part)) => {
+                full(self, LINE);
+                let w = u(f(track.w) * part.clamp(0.0, 1.0));
+                self.fill(Rect { w, ..track }, (0.0, 0.0), NAVY);
+            }
+        }
+        Drawn {
+            at: Some(at),
+            buttons: drawn,
+        }
+    }
+
+    /// The text, or as much of it as fits.
+    fn cut(&self, text: &str, style: Style, width: usize) -> String {
+        let mut line = text.to_owned();
+        while self.width(&line, style) > f(width) {
+            let Some((end, _)) = line.trim_end_matches('…').char_indices().next_back() else {
+                break;
+            };
+            line.truncate(end);
+            line.truncate(line.trim_end().len());
+            line.push('…');
+        }
+        line
+    }
+
+    /// Files are held over the window: a frame, and what dropping them does.
+    pub fn drop_here(&mut self, text: &str) {
+        let line = self.s(4.0).max(1);
+        let (w, h) = (self.w, self.h);
+        for r in [
+            Rect {
+                x: 0,
+                y: 0,
+                w,
+                h: line,
+            },
+            Rect {
+                x: 0,
+                y: h.saturating_sub(line),
+                w,
+                h: line,
+            },
+            Rect {
+                x: 0,
+                y: 0,
+                w: line,
+                h,
+            },
+            Rect {
+                x: w.saturating_sub(line),
+                y: 0,
+                w: line,
+                h,
+            },
+        ] {
+            self.fill(r, (0.0, 0.0), NAVY);
+        }
+        self.hint(text);
     }
 
     /// The navy title band and the red rule under it.
@@ -360,7 +548,7 @@ impl Painter<'_> {
 
     /// The red rule under the band turns into a track with a moving piece
     /// while something is awaited (`docs/DESIGN.md` §6, "Waiting").
-    fn waiting_line(&mut self, track: Rect, time: Duration) {
+    fn waiting_line(&mut self, track: Rect, time: Duration, colour: u32) {
         self.fill(track, (0.0, 0.0), LINE);
         let piece = track.w / 4;
         let turn = time.as_secs_f32() / 1.6 % 1.0;
@@ -374,7 +562,7 @@ impl Painter<'_> {
                 ..track
             },
             (0.0, 0.0),
-            RED,
+            colour,
         );
     }
 
@@ -432,8 +620,8 @@ mod tests {
     #[test]
     fn every_letter_of_the_texts_is_in_the_font() {
         let fonts = Fonts::load().unwrap();
-        for c in
-            "AaBbCcÇçDdEeFfGgĞğHhIıİiJjKkLlMmNnOoÖöPpRrSsŞşTtUuÜüVvYyZz0123456789.,·“”’".chars()
+        for c in "AaBbCcÇçDdEeFfGgĞğHhIıİiJjKkLlMmNnOoÖöPpRrSsŞşTtUuÜüVvYyZz0123456789.,:%…·“”’âîûé"
+            .chars()
         {
             for font in [&fonts.regular, &fonts.semibold] {
                 assert_ne!(font.glyph_id(c).0, 0, "{c}");
@@ -495,6 +683,40 @@ mod tests {
         }
     }
 
+    fn strip(text: &str) -> Strip {
+        Strip {
+            text: text.to_owned(),
+            tone: Tone::Busy(Some(0.5)),
+            buttons: &["Bilgisayara indir", "Kapat"],
+        }
+    }
+
+    #[test]
+    fn the_strip_shows_how_much_is_done() {
+        let (px, drawn) = paint(1.0, |p| p.strip(&strip("ödev.pdf"), None, None));
+        let at = drawn.at.unwrap();
+        let foot = (at.y + at.h - 2) * W;
+        assert_eq!(px[foot + at.x + at.w / 4], NAVY);
+        assert_eq!(px[foot + at.x + at.w * 3 / 4], LINE);
+        let [main, other] = drawn.buttons[..] else {
+            panic!("{drawn:?}")
+        };
+        let inside = |r: Rect| px[(r.y + r.h / 2) * W + r.x + 5];
+        assert_eq!((inside(main), inside(other)), (NAVY, PANEL));
+        assert!(other.x + other.w < at.x + at.w);
+    }
+
+    #[test]
+    fn a_long_text_never_reaches_the_buttons() {
+        let long = "Üçüncü sınıf ".repeat(30);
+        let (px, drawn) = paint(1.5, |p| p.strip(&strip(&long), None, None));
+        let (at, first) = (drawn.at.unwrap(), drawn.buttons[0]);
+        assert!(at.x + at.w <= W);
+        for y in at.y + 2..at.y + at.h - 6 {
+            assert_eq!(px[y * W + first.x - 4], PANEL, "line {y}");
+        }
+    }
+
     #[test]
     fn a_tiny_window_does_not_panic() {
         let fonts = Fonts::load().unwrap();
@@ -513,6 +735,8 @@ mod tests {
                 Some(Duration::from_secs(1)),
             );
             p.hint("Tam ekrandan çıkmak için F11’e basın.");
+            p.strip(&strip("ödev.pdf"), Some(0), Some(Duration::ZERO));
+            p.drop_here("Bırakın");
         }
     }
 }

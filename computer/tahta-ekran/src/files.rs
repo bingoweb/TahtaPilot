@@ -1,0 +1,592 @@
+//! What the strip over the picture says and does: files on their way, an
+//! offer to fetch what was copied on the board, and how a transfer ended.
+
+use std::{
+    collections::VecDeque,
+    fmt::Write as _,
+    path::{Path, PathBuf},
+    sync::Arc,
+    time::{Duration, Instant},
+};
+
+use crate::{
+    carry::{Carrier, Job, Step},
+    log, pack,
+    paint::{Strip, Tone},
+};
+
+/// Long, because x11vnc tells of the same text only once: copying the same
+/// file again brings no second offer.
+const OFFER_TIME: Duration = Duration::from_secs(60);
+const ARRIVED_TIME: Duration = Duration::from_secs(8);
+const FAILED_TIME: Duration = Duration::from_secs(20);
+const WARNED_TIME: Duration = Duration::from_secs(6);
+/// The window is hidden by then; removing many files takes a while.
+const END_LIMIT: Duration = Duration::from_secs(10);
+/// The speed of the first seconds says nothing yet.
+const GUESS_AFTER: Duration = Duration::from_secs(4);
+
+type Tell = Arc<dyn Fn(u64, Step) + Send + Sync>;
+
+pub struct Files {
+    shell: Vec<String>,
+    into: PathBuf,
+    /// Passes a transfer's steps to the window's thread, with its number.
+    tell: Tell,
+    queue: VecDeque<Job>,
+    /// Copied on the board while something else was shown.
+    copied: Option<Job>,
+    show: Show,
+    number: u64,
+    /// A transfer of this row left something out.
+    partly: bool,
+    /// Cancelled, and perhaps still clearing up.
+    ending: Vec<Carrier>,
+}
+
+enum Show {
+    Nothing,
+    Running {
+        job: Job,
+        since: Instant,
+        done: u64,
+        total: u64,
+        /// The window was asked to close in the meantime.
+        warned: Option<Instant>,
+        carrier: Carrier,
+    },
+    Offer {
+        job: Job,
+        until: Instant,
+    },
+    Arrived {
+        text: String,
+        /// What to show in the computer's file manager.
+        here: Option<PathBuf>,
+        until: Instant,
+    },
+    Failed {
+        text: String,
+        until: Instant,
+    },
+}
+
+impl Files {
+    pub fn new(shell: Vec<String>, into: PathBuf, tell: Tell) -> Self {
+        Self {
+            shell,
+            into,
+            tell,
+            queue: VecDeque::new(),
+            copied: None,
+            show: Show::Nothing,
+            number: 0,
+            partly: false,
+            ending: Vec::new(),
+        }
+    }
+
+    /// Files dropped on the window.
+    pub fn send(&mut self, paths: Vec<PathBuf>) {
+        self.add(Job::ToBoard(paths));
+    }
+
+    /// Text was copied on the board; `paths` if it was files.
+    pub fn copied(&mut self, paths: Option<Vec<String>>) {
+        let job = paths.map(Job::FromBoard);
+        match (&self.show, job) {
+            (Show::Nothing | Show::Offer { .. }, Some(job)) => self.offer(job),
+            (Show::Offer { .. }, None) => self.show = Show::Nothing,
+            (_, job) => self.copied = job,
+        }
+    }
+
+    fn offer(&mut self, job: Job) {
+        let until = Instant::now() + OFFER_TIME;
+        self.show = Show::Offer { job, until };
+    }
+
+    fn add(&mut self, job: Job) {
+        // The board will not tell of these files again.
+        if let Show::Offer { job, .. } = &self.show {
+            self.copied = Some(job.clone());
+        }
+        self.queue.push_back(job);
+        if !self.busy() {
+            self.next();
+        }
+    }
+
+    /// Starts what waits, if anything does.
+    fn next(&mut self) -> bool {
+        let Some(job) = self.queue.pop_front() else {
+            return false;
+        };
+        self.number += 1;
+        let (number, tell) = (self.number, Arc::clone(&self.tell));
+        let carrier = Carrier::start(
+            self.shell.clone(),
+            job.clone(),
+            self.into.clone(),
+            move |step| tell(number, step),
+        );
+        self.show = Show::Running {
+            job,
+            since: Instant::now(),
+            done: 0,
+            total: 0,
+            warned: None,
+            carrier,
+        };
+        true
+    }
+
+    /// The strip is free again.
+    fn rest(&mut self) {
+        self.show = Show::Nothing;
+        self.partly = false;
+        if let Some(job) = self.copied.take() {
+            self.offer(job);
+        }
+    }
+
+    pub const fn busy(&self) -> bool {
+        matches!(self.show, Show::Running { .. })
+    }
+
+    /// Whether closing the window can go on; the first time it would end a
+    /// transfer it only warns.
+    pub fn may_close(&mut self) -> bool {
+        match &mut self.show {
+            Show::Running {
+                warned: warned @ None,
+                ..
+            } => {
+                *warned = Some(Instant::now() + WARNED_TIME);
+                false
+            }
+            _ => true,
+        }
+    }
+
+    /// The window closes: nothing half done stays behind.
+    pub fn end(&self) {
+        let until = Instant::now() + END_LIMIT;
+        if let Show::Running { carrier, .. } = &self.show {
+            carrier.cancel();
+            carrier.wait(until);
+        }
+        self.ending.iter().for_each(|c| c.wait(until));
+    }
+
+    /// A transfer's step; one that was cancelled is no longer ours.
+    pub fn step(&mut self, number: u64, step: Step) {
+        let Show::Running {
+            job, done, total, ..
+        } = &mut self.show
+        else {
+            return;
+        };
+        if number != self.number {
+            return;
+        }
+        match step {
+            Step::Moved { done: d, total: t } => (*done, *total) = (d, t),
+            Step::Arrived { files, partly } => {
+                self.partly |= partly;
+                let ended = arrived(job, files, self.partly);
+                if !self.next() {
+                    self.show = ended;
+                    self.partly = false;
+                }
+            }
+            Step::Failed(why) => {
+                let verb = match job {
+                    Job::ToBoard(_) => "gönderilemedi",
+                    Job::FromBoard(_) => "indirilemedi",
+                };
+                let mut text = format!("{} {verb}. {why}", job.title());
+                self.partly = false;
+                // The rest would most likely fail the same way, one by one.
+                if !self.queue.is_empty() {
+                    self.queue.clear();
+                    text += " Sıradakiler iptal edildi.";
+                }
+                self.show = Show::Failed {
+                    text,
+                    until: Instant::now() + FAILED_TIME,
+                };
+            }
+        }
+    }
+
+    /// When the strip next changes by itself.
+    pub const fn until(&self) -> Option<Instant> {
+        match &self.show {
+            Show::Nothing => None,
+            Show::Running { warned, .. } => *warned,
+            Show::Offer { until, .. }
+            | Show::Arrived { until, .. }
+            | Show::Failed { until, .. } => Some(*until),
+        }
+    }
+
+    /// Something moves on the strip.
+    pub const fn waiting(&self) -> bool {
+        matches!(self.show, Show::Running { total: 0, .. })
+    }
+
+    pub fn expire(&mut self, now: Instant) {
+        if self.until().is_none_or(|until| until > now) {
+            return;
+        }
+        match &mut self.show {
+            Show::Running { warned, .. } => *warned = None,
+            _ => self.rest(),
+        }
+    }
+
+    pub fn strip(&self) -> Option<Strip> {
+        Some(match &self.show {
+            Show::Nothing => return None,
+            Show::Running {
+                warned: Some(_), ..
+            } => Strip {
+                text: "Aktarım sürüyor. İptal edip çıkmak için pencereyi yeniden kapatın."
+                    .to_owned(),
+                tone: Tone::Failed,
+                buttons: &[],
+            },
+            Show::Running {
+                job,
+                since,
+                done,
+                total,
+                ..
+            } => Strip {
+                text: running(job, *done, *total, since.elapsed()),
+                tone: Tone::Busy(part(*done, *total)),
+                buttons: &["İptal"],
+            },
+            Show::Offer { job, .. } => Strip {
+                text: format!("Tahtada kopyalandı: {}", job.title()),
+                tone: Tone::Plain,
+                buttons: &["Bilgisayara indir", "Kapat"],
+            },
+            Show::Arrived { text, here, .. } => Strip {
+                text: text.clone(),
+                tone: Tone::Done,
+                buttons: if here.is_some() {
+                    &["Klasörü aç", "Kapat"]
+                } else {
+                    &["Kapat"]
+                },
+            },
+            Show::Failed { text, .. } => Strip {
+                text: text.clone(),
+                tone: Tone::Failed,
+                buttons: &["Kapat"],
+            },
+        })
+    }
+
+    /// The strip's button number `i` was pressed.
+    pub fn press(&mut self, i: usize) {
+        match std::mem::replace(&mut self.show, Show::Nothing) {
+            Show::Running { carrier, .. } => {
+                carrier.cancel();
+                self.ending.retain(|c| !c.finished());
+                self.ending.push(carrier);
+                if !self.next() {
+                    self.rest();
+                }
+            }
+            Show::Offer { job, .. } if i == 0 => self.add(job),
+            Show::Arrived {
+                here: Some(path), ..
+            } if i == 0 => {
+                show_in_folder(&path);
+                self.rest();
+            }
+            _ => self.rest(),
+        }
+    }
+}
+
+fn arrived(job: &Job, files: Vec<PathBuf>, partly: bool) -> Show {
+    let name = match files.as_slice() {
+        [one] => pack::short(&pack::display_name(one)),
+        _ => job.title(),
+    };
+    let (place, here) = match job {
+        Job::ToBoard(_) => ("tahtanın masaüstünde", None),
+        Job::FromBoard(_) => ("İndirilenler klasöründe", files.into_iter().next()),
+    };
+    let rest = if partly {
+        " Bazı dosyalar atlandı."
+    } else {
+        ""
+    };
+    Show::Arrived {
+        text: format!("{name} {place}.{rest}"),
+        here,
+        until: Instant::now() + ARRIVED_TIME,
+    }
+}
+
+#[expect(
+    clippy::cast_precision_loss,
+    clippy::cast_possible_truncation,
+    reason = "a share of a line"
+)]
+fn part(done: u64, total: u64) -> Option<f32> {
+    (total > 0).then(|| (done as f64 / total as f64) as f32)
+}
+
+fn running(job: &Job, done: u64, total: u64, since: Duration) -> String {
+    let verb = match job {
+        Job::ToBoard(_) => "tahtaya gönderiliyor",
+        Job::FromBoard(_) => "bilgisayara indiriliyor",
+    };
+    let mut text = format!("{} {verb}", job.title());
+    if total == 0 {
+        return text;
+    }
+    if done >= total {
+        // Written here, but still on its way through the tunnel.
+        return text + " · tamamlanıyor";
+    }
+    let percent = u128::from(done) * 100 / u128::from(total);
+    let _ = write!(text, " · %{percent}");
+    if since >= GUESS_AFTER && done > 0 {
+        let left = since.as_millis() * u128::from(total - done) / u128::from(done);
+        let minutes = (left + 30_000) / 60_000;
+        if minutes > 0 {
+            let _ = write!(text, " · yaklaşık {minutes} dakika kaldı");
+        }
+    }
+    text
+}
+
+/// The user's downloads folder, also when it was moved.
+pub fn downloads() -> PathBuf {
+    let home = std::env::home_dir().unwrap_or_else(std::env::temp_dir);
+    moved_downloads(&home).unwrap_or_else(|| home.join("Downloads"))
+}
+
+#[cfg(windows)]
+fn moved_downloads(home: &Path) -> Option<PathBuf> {
+    use winreg::{RegKey, enums::HKEY_CURRENT_USER};
+    const FOLDERS: &str = r"Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders";
+    const DOWNLOADS: &str = "{374DE290-123F-4565-9164-39C4925E467B}";
+    let path: String = RegKey::predef(HKEY_CURRENT_USER)
+        .open_subkey(FOLDERS)
+        .and_then(|key| key.get_value(DOWNLOADS))
+        .ok()?;
+    let path = PathBuf::from(path.replace("%USERPROFILE%", &home.to_string_lossy()));
+    (path.is_absolute() && path.is_dir()).then_some(path)
+}
+
+#[cfg(not(windows))]
+const fn moved_downloads(_: &Path) -> Option<PathBuf> {
+    None
+}
+
+/// Opens the folder with the file selected.
+fn show_in_folder(path: &Path) {
+    #[cfg(windows)]
+    let started = {
+        use std::os::windows::process::CommandExt as _;
+        // Explorer reads its command line itself, not as arguments. A file
+        // name here has no quotation mark.
+        std::process::Command::new("explorer.exe")
+            .raw_arg(format!("/select,\"{}\"", path.display()))
+            .spawn()
+    };
+    #[cfg(not(windows))]
+    let started = std::process::Command::new("xdg-open")
+        .arg(path.parent().unwrap_or(path))
+        .spawn();
+    if let Err(e) = started {
+        log::write(&format!("{}: {e}", path.display()));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Nothing is started: the program does not exist, and what it would say
+    /// goes nowhere.
+    fn files() -> Files {
+        let into = std::env::temp_dir().join("tahta-ekran-test");
+        Files::new(
+            vec!["olmayan-program".to_owned()],
+            into,
+            Arc::new(|_, _| ()),
+        )
+    }
+
+    fn text(files: &Files) -> String {
+        files.strip().map_or_default(|s| s.text)
+    }
+
+    fn arrive(name: &str) -> Step {
+        Step::Arrived {
+            files: vec![PathBuf::from(name)],
+            partly: false,
+        }
+    }
+
+    #[test]
+    fn dropped_files_go_one_batch_after_another() {
+        let mut f = files();
+        f.send(vec!["a.pdf".into()]);
+        f.send(vec!["b.pdf".into(), "c.pdf".into()]);
+        assert_eq!(text(&f), "a.pdf tahtaya gönderiliyor");
+        f.step(1, Step::Moved { done: 3, total: 10 });
+        assert_eq!(text(&f), "a.pdf tahtaya gönderiliyor · %30");
+        f.step(1, arrive("a.pdf"));
+        assert_eq!(text(&f), "2 öğe tahtaya gönderiliyor");
+        // Late news of the first one.
+        f.step(1, Step::Failed("x".to_owned()));
+        assert!(f.busy());
+        f.step(
+            2,
+            Step::Arrived {
+                files: vec!["b.pdf".into(), "c.pdf".into()],
+                partly: false,
+            },
+        );
+        assert_eq!(text(&f), "2 öğe tahtanın masaüstünde.");
+        f.expire(Instant::now() + ARRIVED_TIME);
+        assert!(f.strip().is_none());
+    }
+
+    #[test]
+    fn the_name_the_board_gave_is_the_one_shown() {
+        let mut f = files();
+        f.send(vec!["ödev.pdf".into()]);
+        f.step(1, arrive("ödev (2).pdf"));
+        assert_eq!(text(&f), "ödev (2).pdf tahtanın masaüstünde.");
+    }
+
+    #[test]
+    fn copied_files_are_offered_and_fetched() {
+        let mut f = files();
+        f.copied(Some(vec!["/home/a/ödev.pdf".to_owned()]));
+        assert_eq!(text(&f), "Tahtada kopyalandı: ödev.pdf");
+        // Then some text was copied: the files are no longer meant.
+        f.copied(None);
+        assert!(f.strip().is_none());
+        f.copied(Some(vec!["/home/a/ödev.pdf".to_owned()]));
+        f.press(0);
+        assert_eq!(text(&f), "ödev.pdf bilgisayara indiriliyor");
+        // Copied meanwhile: offered once the strip is free.
+        f.copied(Some(vec!["/home/a/b".to_owned()]));
+        f.step(1, arrive("/d/ödev.pdf"));
+        assert_eq!(text(&f), "ödev.pdf İndirilenler klasöründe.");
+        assert_eq!(f.strip().unwrap().buttons, ["Klasörü aç", "Kapat"]);
+        f.press(1);
+        assert_eq!(text(&f), "Tahtada kopyalandı: b");
+    }
+
+    #[test]
+    fn closing_waits_for_a_cancelled_transfer_too() {
+        let own = std::env::current_exe().unwrap();
+        let shell = [
+            own.to_str().unwrap(),
+            "--ignored",
+            "--exact",
+            "carry::tests::sleeper",
+        ];
+        let into = pack::tests::scratch();
+        let mut f = Files::new(
+            shell.map(str::to_owned).to_vec(),
+            into.path().to_owned(),
+            Arc::new(|_, _| ()),
+        );
+        let half_done = || std::fs::read_dir(into.path()).unwrap().count();
+        f.copied(Some(vec!["/home/a/b".to_owned()]));
+        f.press(0);
+        while half_done() == 0 {
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        f.press(0);
+        assert!(!f.busy());
+        f.end();
+        assert_eq!(half_done(), 0);
+    }
+
+    #[test]
+    fn an_offer_waits_while_dropped_files_go() {
+        let mut f = files();
+        f.copied(Some(vec!["/home/a/b".to_owned()]));
+        f.send(vec!["c".into()]);
+        assert_eq!(text(&f), "c tahtaya gönderiliyor");
+        f.step(1, arrive("c"));
+        f.press(0);
+        assert_eq!(text(&f), "Tahtada kopyalandı: b");
+    }
+
+    #[test]
+    fn what_was_left_out_is_said_at_the_end_of_the_row() {
+        let mut f = files();
+        f.send(vec!["a".into()]);
+        f.send(vec!["b".into()]);
+        let files = vec![PathBuf::from("a")];
+        f.step(
+            1,
+            Step::Arrived {
+                files,
+                partly: true,
+            },
+        );
+        f.step(2, arrive("b"));
+        assert_eq!(text(&f), "b tahtanın masaüstünde. Bazı dosyalar atlandı.");
+        f.press(0);
+        f.send(vec!["c".into()]);
+        f.step(3, arrive("c"));
+        assert_eq!(text(&f), "c tahtanın masaüstünde.");
+    }
+
+    #[test]
+    fn closing_warns_once_while_something_runs() {
+        let mut f = files();
+        assert!(f.may_close());
+        f.send(vec!["a".into()]);
+        assert!(!f.may_close());
+        assert!(text(&f).starts_with("Aktarım sürüyor."));
+        assert!(f.may_close());
+        f.expire(Instant::now() + WARNED_TIME);
+        assert!(f.busy());
+        assert!(!f.may_close());
+    }
+
+    #[test]
+    fn a_failure_stops_the_rest_and_cancelling_does_not() {
+        let mut f = files();
+        f.send(vec!["a".into()]);
+        f.send(vec!["b".into()]);
+        f.press(0);
+        assert_eq!(text(&f), "b tahtaya gönderiliyor");
+        f.send(vec!["c".into()]);
+        f.step(2, Step::Failed("Tahtada yer kalmadı.".to_owned()));
+        assert_eq!(
+            text(&f),
+            "b gönderilemedi. Tahtada yer kalmadı. Sıradakiler iptal edildi."
+        );
+        f.press(0);
+        assert!(f.strip().is_none());
+    }
+
+    #[test]
+    fn the_time_left_is_a_careful_guess() {
+        let job = Job::ToBoard(vec!["a".into()]);
+        let at = |done, seconds| running(&job, done, 1000, Duration::from_secs(seconds));
+        assert!(at(10, 2).ends_with("· %1"));
+        assert!(at(100, 20).ends_with("· %10 · yaklaşık 3 dakika kaldı"));
+        assert!(at(500, 20).ends_with("· %50"));
+        assert!(at(1000, 20).ends_with("· tamamlanıyor"));
+    }
+}

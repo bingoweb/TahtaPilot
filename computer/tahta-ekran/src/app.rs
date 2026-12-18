@@ -1,9 +1,11 @@
 //! The window: shows the board's picture and passes on the mouse, the
-//! keyboard and the clipboard.
+//! keyboard, the clipboard and files.
 
 use std::{
     collections::HashMap,
+    path::PathBuf,
     rc::Rc,
+    sync::Arc,
     time::{Duration, Instant},
 };
 
@@ -20,15 +22,18 @@ use winit::{
 };
 
 use crate::{
+    carry::{self, Step},
+    files::{self, Files},
     keys,
     link::{Event, Link, State},
-    paint::{Fonts, INK, PAGE, Painter, Panel},
+    paint::{Drawn, Fonts, INK, PAGE, Painter, Panel},
     rfb::{Cursor, Out, Rect},
     view::{Place, Scaler},
 };
 
 const TITLE: &str = "Tahta ekranı – tam ekran için F11";
 const HINT: &str = "Tam ekrandan çıkmak için F11’e basın.";
+const DROP_HINT: &str = "Bıraktığınız dosya tahtanın masaüstüne gönderilir.";
 const HINT_TIME: Duration = Duration::from_secs(4);
 const ANIMATE_EVERY: Duration = Duration::from_millis(33);
 /// The board's picture as x11vnc sends it (`tahtapilot-vnc@.service`).
@@ -42,10 +47,18 @@ const RELEASE_WITHIN: Duration = Duration::from_secs(30);
 
 type Failure = Box<dyn std::error::Error>;
 
-pub fn run(command: Vec<String>) -> Result<(), Failure> {
-    let event_loop = EventLoop::<Event>::with_user_event().build()?;
+/// News from the other threads.
+pub enum News {
+    Link(Event),
+    /// Of the transfer with this number.
+    Files(u64, Step),
+}
+
+pub fn run(command: Vec<String>, shell: Vec<String>) -> Result<(), Failure> {
+    let event_loop = EventLoop::<News>::with_user_event().build()?;
     let mut app = App {
         command,
+        shell,
         proxy: event_loop.create_proxy(),
         fonts: Fonts::load()?,
         clipboard: Clipboard::new().ok(),
@@ -58,11 +71,54 @@ pub fn run(command: Vec<String>) -> Result<(), Failure> {
 
 struct App {
     command: Vec<String>,
-    proxy: EventLoopProxy<Event>,
+    shell: Vec<String>,
+    proxy: EventLoopProxy<News>,
     fonts: Fonts,
     clipboard: Option<Clipboard>,
     open: Option<Open>,
     failed: Option<Failure>,
+}
+
+/// What of the window's own the mouse button went down on.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Pressed {
+    Nothing,
+    /// "Şimdi dene" on the panel.
+    Retry,
+    /// The strip, or one of its buttons.
+    Strip(Option<usize>),
+}
+
+/// Whose a click of the left button is.
+#[derive(Debug, PartialEq, Eq)]
+enum Click {
+    /// Not the strip's.
+    Passed,
+    Strip,
+    /// A whole click on this button of the strip.
+    Button(usize),
+}
+
+impl Pressed {
+    /// `on` the strip, `at` one of its buttons; `held` while the board has a
+    /// button down, whose release belongs to it wherever the pointer is.
+    fn click_strip(&mut self, down: bool, on: bool, at: Option<usize>, held: bool) -> Click {
+        if down {
+            // A release can get lost, to a lock screen for one.
+            *self = Self::Nothing;
+            if !on || held {
+                return Click::Passed;
+            }
+            *self = Self::Strip(at);
+            return Click::Strip;
+        }
+        let Self::Strip(pressed) = *self else {
+            return Click::Passed;
+        };
+        *self = Self::Nothing;
+        at.filter(|_| at == pressed)
+            .map_or(Click::Strip, Click::Button)
+    }
 }
 
 /// Everything that exists while the window does.
@@ -92,7 +148,14 @@ struct Open {
     left_down: Option<(u8, Instant)>,
     wheel: (f64, f64),
     button: Option<Rect>,
-    button_pressed: bool,
+    pressed: Pressed,
+
+    files: Files,
+    strip: Drawn,
+    /// Files are held over the window.
+    hovered: bool,
+    /// Each dropped file is an event of its own; they go together.
+    dropped: Vec<PathBuf>,
 
     modifiers: ModifiersState,
     /// What each held key sent, so its release matches its press.
@@ -103,12 +166,12 @@ struct Open {
     live_since: Instant,
 }
 
-impl ApplicationHandler<Event> for App {
+impl ApplicationHandler<News> for App {
     fn resumed(&mut self, event_loop: &ActiveEventLoop) {
         if self.open.is_some() {
             return;
         }
-        match Open::new(event_loop, self.command.clone(), self.proxy.clone()) {
+        match Open::new(event_loop, self) {
             Ok(open) => self.open = Some(open),
             Err(e) => {
                 self.failed = Some(e);
@@ -117,8 +180,15 @@ impl ApplicationHandler<Event> for App {
         }
     }
 
-    fn user_event(&mut self, event_loop: &ActiveEventLoop, event: Event) {
+    fn user_event(&mut self, event_loop: &ActiveEventLoop, news: News) {
         let Some(open) = &mut self.open else { return };
+        let event = match news {
+            News::Link(event) => event,
+            News::Files(number, step) => {
+                open.files.step(number, step);
+                return open.strip_changed();
+            }
+        };
         match event {
             Event::State(state) => {
                 open.enter(state);
@@ -134,10 +204,11 @@ impl ApplicationHandler<Event> for App {
                     let same = plain_text(&mut self.clipboard).as_ref() == Some(&text);
                     let set = |c: &mut Clipboard| c.set_text(&text).is_ok();
                     if same || self.clipboard.as_mut().is_some_and(set) {
-                        open.shared_text = Some(text);
+                        open.shared_text = Some(text.clone());
                     }
                 }
-                return;
+                open.files.copied(carry::copied_paths(&text));
+                return open.strip_changed();
             }
         }
         open.window.request_redraw();
@@ -146,9 +217,11 @@ impl ApplicationHandler<Event> for App {
     fn window_event(&mut self, event_loop: &ActiveEventLoop, _: WindowId, event: WindowEvent) {
         let Some(open) = &mut self.open else { return };
         match event {
+            WindowEvent::CloseRequested if !open.files.may_close() => open.strip_changed(),
             WindowEvent::CloseRequested => {
                 open.let_go();
                 open.window.set_visible(false);
+                open.files.end();
                 open.link.close();
                 event_loop.exit();
             }
@@ -177,6 +250,14 @@ impl ApplicationHandler<Event> for App {
                 open.click(button, state == ElementState::Pressed);
             }
             WindowEvent::MouseWheel { delta, .. } => open.scroll(delta),
+            WindowEvent::HoveredFile(_) | WindowEvent::HoveredFileCancelled => {
+                open.hovered = matches!(event, WindowEvent::HoveredFile(_));
+                open.window.request_redraw();
+            }
+            WindowEvent::DroppedFile(path) => {
+                open.hovered = false;
+                open.dropped.push(path);
+            }
             _ => {}
         }
     }
@@ -184,16 +265,21 @@ impl ApplicationHandler<Event> for App {
     /// Wakes up only while something on the window moves by itself.
     fn about_to_wait(&mut self, event_loop: &ActiveEventLoop) {
         let Some(open) = &mut self.open else { return };
+        if !open.dropped.is_empty() {
+            open.files.send(std::mem::take(&mut open.dropped));
+            open.strip_changed();
+        }
         let now = Instant::now();
         // Checked here and not on the timer's own event: a moving mouse
         // would keep cancelling that one.
         if open.wake.is_some_and(|t| t <= now) {
             open.wake = None;
             open.hint_until = open.hint_until.filter(|t| *t > now);
+            open.files.expire(now);
             open.window.request_redraw();
         }
         if open.wake.is_none() {
-            open.wake = match &open.state {
+            let own = match &open.state {
                 State::Connecting | State::Receiving => open.animated.then(|| now + ANIMATE_EVERY),
                 State::Lost { retry_at, .. } => {
                     // The next change of the seconds shown.
@@ -202,17 +288,16 @@ impl ApplicationHandler<Event> for App {
                 }
                 State::Live => open.hint_until,
             };
+            let moves = open.animated && open.files.waiting();
+            let line = moves.then(|| now + ANIMATE_EVERY);
+            open.wake = [own, line, open.files.until()].into_iter().flatten().min();
         }
         event_loop.set_control_flow(open.wake.map_or(ControlFlow::Wait, ControlFlow::WaitUntil));
     }
 }
 
 impl Open {
-    fn new(
-        event_loop: &ActiveEventLoop,
-        command: Vec<String>,
-        proxy: EventLoopProxy<Event>,
-    ) -> Result<Self, Failure> {
+    fn new(event_loop: &ActiveEventLoop, app: &App) -> Result<Self, Failure> {
         let mut attributes = Window::default_attributes()
             .with_title(TITLE)
             .with_min_inner_size(LogicalSize::new(640, 360));
@@ -238,10 +323,19 @@ impl Open {
         let window = Rc::new(event_loop.create_window(attributes)?);
         let context = Context::new(Rc::clone(&window))?;
         let surface = Surface::new(&context, Rc::clone(&window))?;
-        let link = Link::open(command, move |event| {
+        let proxy = app.proxy.clone();
+        let link = Link::open(app.command.clone(), move |event| {
             // Fails only after the window is gone.
-            let _ = proxy.send_event(event);
+            let _ = proxy.send_event(News::Link(event));
         });
+        let proxy = app.proxy.clone();
+        let files = Files::new(
+            app.shell.clone(),
+            files::downloads(),
+            Arc::new(move |number, step| {
+                let _ = proxy.send_event(News::Files(number, step));
+            }),
+        );
         Ok(Self {
             window,
             surface,
@@ -261,7 +355,11 @@ impl Open {
             left_down: None,
             wheel: (0.0, 0.0),
             button: None,
-            button_pressed: false,
+            pressed: Pressed::Nothing,
+            files,
+            strip: Drawn::default(),
+            hovered: false,
+            dropped: Vec::new(),
             modifiers: ModifiersState::empty(),
             held: HashMap::new(),
             shared_text: None,
@@ -271,6 +369,12 @@ impl Open {
 
     fn live(&self) -> bool {
         self.state == State::Live
+    }
+
+    /// The strip says something else, or is gone.
+    fn strip_changed(&mut self) {
+        self.wake = None;
+        self.window.request_redraw();
     }
 
     fn enter(&mut self, state: State) {
@@ -300,7 +404,9 @@ impl Open {
             }
             self.window.set_cursor(CursorIcon::Default);
         }
-        self.button_pressed = false;
+        if self.pressed == Pressed::Retry {
+            self.pressed = Pressed::Nothing;
+        }
         self.state = state;
     }
 
@@ -364,11 +470,23 @@ impl Open {
                         text: reason,
                         note: Some(&note),
                         button: Some("Şimdi dene"),
-                        pressed: self.button_pressed,
+                        pressed: self.pressed == Pressed::Retry,
                     }
                 }
             };
             self.button = painter.panel(&panel, self.animated.then(|| self.started.elapsed()));
+        }
+        let pressed = match self.pressed {
+            Pressed::Strip(button) => button,
+            _ => None,
+        };
+        let time = self.animated.then(|| self.started.elapsed());
+        self.strip = self
+            .files
+            .strip()
+            .map_or_else(Drawn::default, |strip| painter.strip(&strip, pressed, time));
+        if self.hovered {
+            painter.drop_here(DROP_HINT);
         }
         self.window.pre_present_notify();
         buffer.present()
@@ -424,7 +542,8 @@ impl Open {
         }
         if let Some(place) = self.place {
             let (x, y, outside) = place.to_board(self.pointer.x, self.pointer.y);
-            if always || !outside || self.buttons != 0 {
+            let covered = outside || self.strip.at.is_some_and(|r| self.over(r));
+            if always || !covered || self.buttons != 0 {
                 self.link.send(Out::Pointer {
                     buttons: self.buttons,
                     x,
@@ -439,22 +558,48 @@ impl Open {
             .is_none_or(|p| p.to_board(self.pointer.x, self.pointer.y).2)
     }
 
+    /// The pointer is in this part of the window.
+    fn over(&self, r: Rect) -> bool {
+        let inside = |p: f64, start: usize, len: usize| {
+            let range = u32::try_from(start).unwrap_or(0)..u32::try_from(start + len).unwrap_or(0);
+            p >= f64::from(range.start) && p < f64::from(range.end)
+        };
+        inside(self.pointer.x, r.x, r.w) && inside(self.pointer.y, r.y, r.h)
+    }
+
+    /// A click on the strip is not for the board. A button that went down on
+    /// the board's picture comes up there too, wherever the pointer is.
+    fn click_strip(&mut self, button: MouseButton, down: bool) -> bool {
+        let on_strip = self.strip.at.is_some_and(|r| self.over(r));
+        if button != MouseButton::Left {
+            return down && on_strip;
+        }
+        let at = self.strip.buttons.iter().position(|r| self.over(*r));
+        let held = self.buttons != 0;
+        match self.pressed.click_strip(down, on_strip, at, held) {
+            Click::Passed => return false,
+            Click::Strip => {}
+            Click::Button(i) => self.files.press(i),
+        }
+        self.strip_changed();
+        true
+    }
+
     fn click(&mut self, button: MouseButton, down: bool) {
+        if self.click_strip(button, down) {
+            return;
+        }
         if !self.live() {
             if button == MouseButton::Left {
-                let on_button = self.button.is_some_and(|r| {
-                    let p = self.pointer;
-                    let inside = |p: f64, start: usize, len: usize| {
-                        let range = u32::try_from(start).unwrap_or(0)
-                            ..u32::try_from(start + len).unwrap_or(0);
-                        p >= f64::from(range.start) && p < f64::from(range.end)
-                    };
-                    inside(p.x, r.x, r.w) && inside(p.y, r.y, r.h)
-                });
-                if !down && on_button && self.button_pressed {
+                let on_button = self.button.is_some_and(|r| self.over(r));
+                if !down && on_button && self.pressed == Pressed::Retry {
                     self.link.retry_now();
                 }
-                self.button_pressed = down && on_button;
+                self.pressed = if down && on_button {
+                    Pressed::Retry
+                } else {
+                    Pressed::Nothing
+                };
                 self.window.request_redraw();
             }
             return;
@@ -476,7 +621,7 @@ impl Open {
     }
 
     fn scroll(&mut self, delta: MouseScrollDelta) {
-        if !self.live() || self.outside() {
+        if !self.live() || self.outside() || self.strip.at.is_some_and(|r| self.over(r)) {
             return;
         }
         let (x, y) = match delta {
@@ -622,6 +767,7 @@ impl Open {
 
     /// Releases every key and button on the board.
     fn let_go(&mut self) {
+        self.pressed = Pressed::Nothing;
         for sym in self.held.drain().flat_map(|(_, syms)| syms) {
             self.link.send(Out::Key { down: false, sym });
         }
@@ -752,6 +898,23 @@ mod tests {
         assert_eq!(first_size((1920, 1080)), (1632, 918));
         let (w, h) = first_size((1080, 1920));
         assert_eq!((w, h), (972, 546));
+    }
+
+    #[test]
+    fn a_click_belongs_to_where_it_began() {
+        let mut p = Pressed::Nothing;
+        // A whole click on a button, and one that slid off it.
+        assert_eq!(p.click_strip(true, true, Some(1), false), Click::Strip);
+        assert_eq!(p.click_strip(false, true, Some(1), false), Click::Button(1));
+        assert_eq!(p.click_strip(true, true, Some(1), false), Click::Strip);
+        assert_eq!(p.click_strip(false, false, None, false), Click::Strip);
+        // Pulled from the board onto the strip: both ends are the board's.
+        assert_eq!(p.click_strip(true, false, None, false), Click::Passed);
+        assert_eq!(p.click_strip(false, true, Some(0), true), Click::Passed);
+        // The release on the strip got lost; the board still gets its own.
+        assert_eq!(p.click_strip(true, true, None, false), Click::Strip);
+        assert_eq!(p.click_strip(true, false, None, false), Click::Passed);
+        assert_eq!(p.click_strip(false, false, None, true), Click::Passed);
     }
 
     #[test]

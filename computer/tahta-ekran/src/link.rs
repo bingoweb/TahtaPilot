@@ -58,7 +58,7 @@ struct Shared {
 }
 
 /// A panic elsewhere must not take the window down with it.
-fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
+pub fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     m.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
@@ -179,17 +179,7 @@ fn session(command: &[String], shared: &Arc<Shared>, tell: &impl Fn(Event)) -> E
         return end;
     };
     lock(&shared.child).replace(child);
-    let said = Arc::new(Mutex::new(String::new()));
-    let heard = Arc::clone(&said);
-    thread::spawn(move || {
-        for line in BufReader::new(errors).split(b'\n').map_while(Result::ok) {
-            let mut said = lock(&heard);
-            if said.len() < 16 * 1024 {
-                said.push_str(&String::from_utf8_lossy(&line));
-                said.push('\n');
-            }
-        }
-    });
+    let said = Said::listen(errors);
     // Nothing else bounds the wait for a board that never answers.
     let (opened, opening) = mpsc::channel::<()>();
     let watched = Arc::clone(shared);
@@ -216,13 +206,44 @@ fn session(command: &[String], shared: &Arc<Shared>, tell: &impl Fn(Event)) -> E
     if let Some(mut child) = child {
         let _ = child.wait();
     }
-    // Its last words may still be on the way.
-    thread::sleep(Duration::from_millis(100));
-    end.said.clone_from(&lock(&said));
+    end.said = said.all();
     end
 }
 
-fn start(command: &[String]) -> io::Result<Child> {
+/// What a program writes on its standard error.
+pub struct Said {
+    text: Arc<Mutex<String>>,
+    ended: Receiver<()>,
+}
+
+impl Said {
+    pub fn listen(errors: impl io::Read + Send + 'static) -> Self {
+        let text = Arc::new(Mutex::new(String::new()));
+        let heard = Arc::clone(&text);
+        let (end, ended) = mpsc::channel::<()>();
+        thread::spawn(move || {
+            for line in BufReader::new(errors).split(b'\n').map_while(Result::ok) {
+                let mut said = lock(&heard);
+                if said.len() < 16 * 1024 {
+                    said.push_str(&String::from_utf8_lossy(&line));
+                    said.push('\n');
+                }
+            }
+            drop(end);
+        });
+        Self { text, ended }
+    }
+
+    /// All of it, once the program has ended. Its last words may still be on
+    /// the way, but `tp-tunel`, which `ssh` started, can hold the pipe open
+    /// after it; that is not waited for.
+    pub fn all(&self) -> String {
+        let _ = self.ended.recv_timeout(Duration::from_millis(300));
+        lock(&self.text).clone()
+    }
+}
+
+pub fn start(command: &[String]) -> io::Result<Child> {
     let (program, args) = command
         .split_first()
         .ok_or_else(|| io::Error::from(io::ErrorKind::NotFound))?;
@@ -405,11 +426,22 @@ fn squeeze(queue: impl Iterator<Item = Out>, held: &mut u8) -> Vec<Out> {
 /// One plain sentence for the window.
 fn explain(end: &End) -> String {
     let said = |what: &str| end.said.contains(what);
-    let text = if end
-        .error
-        .as_ref()
-        .is_some_and(|e| e.kind() == io::ErrorKind::NotFound)
-    {
+    let text = if said("/run/tahtapilot-vnc.sock") {
+        "Tahtada uzak masaüstü hizmeti çalışmıyor."
+    } else if let Some(reason) = reason(end.error.as_ref(), &end.said) {
+        reason
+    } else if end.was_live {
+        "Tahtayla bağlantı kesildi."
+    } else {
+        "Tahtaya bağlanılamadı."
+    };
+    text.to_owned()
+}
+
+/// What `ssh` and `tp-tunel` said, if they are the reason.
+pub fn reason(error: Option<&io::Error>, all: &str) -> Option<&'static str> {
+    let said = |what: &str| all.contains(what);
+    let text = if error.is_some_and(|e| e.kind() == io::ErrorKind::NotFound) {
         "Bu bilgisayarda ssh programı bulunamadı."
     } else if said("IDENTIFICATION HAS CHANGED") || said("Host key verification failed") {
         "Tahtanın kimliği kayıtlı olanla aynı değil. Bağlantı, güvenlik için kurulmadı."
@@ -425,16 +457,12 @@ fn explain(end: &End) -> String {
         "Sunucu, bu bilgisayarın anahtarını kabul etmedi."
     } else if said("sunucu HTTP") {
         "Sunucu şu an yanıt vermiyor."
-    } else if said("/run/tahtapilot-vnc.sock") {
-        "Tahtada uzak masaüstü hizmeti çalışmıyor."
-    } else if end.was_live {
-        "Tahtayla bağlantı kesildi."
     } else if said("bağlantı kurulamadı") {
         "Sunucuya ulaşılamıyor. İnternet bağlantınızı denetleyin."
     } else {
-        "Tahtaya bağlanılamadı."
+        return None;
     };
-    text.to_owned()
+    Some(text)
 }
 
 #[cfg(test)]
