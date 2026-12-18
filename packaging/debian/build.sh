@@ -87,6 +87,8 @@ for tp_entry in baglan birak unut; do
 done
 # The board's SSH server listens on loopback only; the tunnel reaches it.
 install -D -m 644 packaging/debian/sshd-tahtapilot.conf "$tp_root/etc/ssh/sshd_config.d/tahtapilot.conf"
+# No needrestart window over a lesson after an automatic install.
+install -D -m 644 packaging/debian/needrestart-tahtapilot.conf "$tp_root/etc/needrestart/conf.d/tahtapilot.conf"
 node packaging/debian/server-key.mjs "$tp_root/usr/lib/tahtapilot/board.env"
 install -m 644 packaging/debian/release-key.pub "$tp_root/usr/share/tahtapilot/release-key.pub"
 

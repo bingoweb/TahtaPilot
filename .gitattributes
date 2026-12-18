@@ -3,6 +3,7 @@
 *.ico binary
 *.icns binary
 *.woff2 binary
+*.ttf binary
 *.pdf binary
 *.ps1 text eol=crlf
 board/tahtapilot-update/tests/fixtures/** -text
