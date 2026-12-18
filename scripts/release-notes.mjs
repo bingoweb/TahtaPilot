@@ -22,7 +22,7 @@ export const SHORTEST = 300
 const NOT_PRODUCT = [/_test\.go$/, /\.test\.tsx?$/, /\.md$/, /^docs\//, /\/testdata\//, /^contracts\/fixtures\//]
 const PRODUCT = [
   /^(apps|packages|internal|contracts|packaging|board|server|infra\/fly-edge)\//,
-  /^cmd\/tahtapilot-server(-update)?\//,
+  /^cmd\/tahtapilot-server-update\//,
   /^(go\.mod|go\.sum|package\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml|tsconfig\.base\.json)$/,
 ]
 

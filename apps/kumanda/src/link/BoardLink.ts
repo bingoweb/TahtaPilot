@@ -17,7 +17,7 @@ export type ScreenFrame = { seq: number; url: string; at: number }
  * The phone's only way to talk to a board. The UI never knows which transport
  * is behind it. Implementations:
  *  - DemoLink  (DEV only): a pretend Pardus board for UI work without one.
- *  - CloudLink:            WebSocket to cmd/tahtapilot-server, state model 2.
+ *  - CloudLink:            WebSocket to server/tahtapilot-sunucu, state model 2.
  */
 export interface BoardLink {
   send(type: PhoneIntentV2, args?: Record<string, unknown>): Promise<AckEnvelope>

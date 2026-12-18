@@ -11,7 +11,7 @@
     "guards": "node scripts/guards.mjs",
     "typecheck": "pnpm -r --if-present typecheck",
     "test": "pnpm -r --if-present test",
-    "dev:server": "go run ./cmd/tahtapilot-server",
+    "dev:server": "cargo run --manifest-path server/Cargo.toml -p tahtapilot-sunucu",
     "dev:kumanda": "pnpm --filter @tahtapilot/kumanda dev",
     "audit": "node scripts/audit.mjs"
   },

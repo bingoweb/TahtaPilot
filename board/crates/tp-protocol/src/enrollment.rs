@@ -1,5 +1,4 @@
-//! Board enrolment HTTP contract (`contracts/schema/enrollment.schema.json`,
-//! Go: `internal/protocol/enrollment.go`).
+//! Board enrolment HTTP contract (`contracts/schema/enrollment.schema.json`).
 
 use base64::Engine as _;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;

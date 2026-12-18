@@ -2,7 +2,7 @@
 # inheritance, so the crate builds the same from either side.
 [package]
 name = "tp-protocol"
-description = "TahtaPilot envelopes and board HTTP messages (mirror of contracts/ and internal/protocol)"
+description = "TahtaPilot envelopes and board HTTP messages (mirror of contracts/)"
 version = "0.0.0"
 edition = "2024"
 rust-version = "1.100"

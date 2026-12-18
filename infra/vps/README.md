@@ -87,18 +87,9 @@ journalctl -u tahtapilot-server | grep field
 - **Anahtarı değiştirmek:** `/etc/tahtapilot/server.env` içindeki `TP_LAB_TOKEN` satırına yeni değeri yazın, `systemctl restart tahtapilot-server` ile sunucuyu yeniden başlatın ve geliştirici bilgisayarındaki dosyayı da güncelleyin. Eski anahtar o anda geçersiz olur.
 - Kayıtları okumak: `journalctl -u tahtapilot-server | grep "field lab"`.
 
-## 8. Rust sunucu ve tahta tüneli (ADR 0023)
+## 9. Tahta tüneli (ADR 0023)
 
-Rust sunucu (`server/tahtapilot-sunucu`) `127.0.0.1:8090`'da Go sunucusunun önünde durur. Tüneli, telefon ve laboratuvar sayfalarını (`TP_WEB_DIR`) ve güncelleme aynasını kendisi yanıtlar, kalan her isteği Go'ya iletir. Güncellemelerini imzalı sürümle `tahtapilot-server-update` kurar. İlk kurulum elle yapılır:
-
-```sh
-install -D -m 0755 tahtapilot-sunucu /opt/tahtapilot-sunucu/tahtapilot-sunucu
-install -m 0644 tahtapilot-sunucu.service /etc/systemd/system/
-systemctl daemon-reload && systemctl enable --now tahtapilot-sunucu
-curl -fsS http://127.0.0.1:8090/v2/front/health && curl -fsS http://127.0.0.1:8090/healthz
-```
-
-Ardından `/etc/cloudflared/tahtapilot/config.yml` içindeki servis `http://127.0.0.1:8090` yapılır ve `systemctl restart tahtapilot-tunnel` çalıştırılır. Geri dönmek için yine 8080 yazılır.
+Tahtaya SSH ile ulaşan tünel de aynı sunucudadır ve laboratuvarın anahtarıyla açılır.
 
 Bilgisayarda `~/.ssh/config`:
 

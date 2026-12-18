@@ -1,25 +1,21 @@
-//! The Rust server end to end: a fake Go origin, a fake board on the tunnel
-//! and a computer reaching the board through it.
+//! The tunnel end to end: a fake board, and a computer that reaches the board
+//! through the server.
 
 use std::{
-    convert::Infallible,
     net::SocketAddr,
     time::{Duration, SystemTime},
 };
 
 use ed25519_dalek::{SigningKey, VerifyingKey};
 use futures_util::{SinkExt as _, StreamExt as _};
-use http_body_util::Full;
-use hyper::{Response, body::Bytes, server::conn::http1, service::service_fn};
-use hyper_util::rt::TokioIo;
-use tahtapilot_sunucu::{Config, HEALTH_PATH, serve};
+use tahtapilot_sunucu::{Config, serve};
 use tokio::net::{TcpListener, TcpStream};
 use tokio_tungstenite::{
     MaybeTlsStream, WebSocketStream, connect_async,
     tungstenite::{Message, client::IntoClientRequest as _, http::HeaderValue},
 };
 
-const TOKEN: &str = "lab-secret";
+const TOKEN: &str = "a-lab-token-that-is-long-enough-for-the-server";
 
 type Client = WebSocketStream<MaybeTlsStream<TcpStream>>;
 
@@ -38,30 +34,20 @@ fn other_board() -> String {
     "cd".repeat(32)
 }
 
-async fn origin() -> String {
-    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
-    let addr = listener.local_addr().unwrap();
-    tokio::spawn(async move {
-        loop {
-            let (s, _) = listener.accept().await.unwrap();
-            tokio::spawn(async move {
-                let svc = service_fn(|req: hyper::Request<hyper::body::Incoming>| async move {
-                    let host = req
-                        .headers()
-                        .get(hyper::header::HOST)
-                        .and_then(|h| h.to_str().ok())
-                        .unwrap_or_default()
-                        .to_owned();
-                    let body = format!("go {} host={host}", req.uri());
-                    Ok::<_, Infallible>(Response::new(Full::new(Bytes::from(body))))
-                });
-                let _ = http1::Builder::new()
-                    .serve_connection(TokioIo::new(s), svc)
-                    .await;
-            });
-        }
-    });
-    format!("http://{addr}")
+/// Enrolls both boards.
+fn boards(db: &std::path::Path, board: &str, key: &SigningKey) -> rusqlite::Result<()> {
+    let mut conn = rusqlite::Connection::open(db)?;
+    let tx = conn.transaction()?;
+    for (id, key) in [
+        (board.to_owned(), key.clone()),
+        (other_board(), SigningKey::from_bytes(&OTHER_KEY)),
+    ] {
+        tx.execute(
+            "INSERT INTO boards (id, public_key, name, enrolled_at) VALUES (?1, ?2, 'Tahta', 0)",
+            (id, key.verifying_key().as_bytes().to_vec()),
+        )?;
+    }
+    tx.commit()
 }
 
 async fn start() -> Fixture {
@@ -69,38 +55,27 @@ async fn start() -> Fixture {
     let db = dir.path().join("server.db");
     let key = SigningKey::from_bytes(&[7u8; 32]);
     let board = "ab".repeat(32);
-    let conn = rusqlite::Connection::open(&db).unwrap();
-    conn.execute_batch(
-        "PRAGMA journal_mode = WAL;
-         CREATE TABLE boards (id TEXT PRIMARY KEY NOT NULL, public_key BLOB NOT NULL UNIQUE,
-            name TEXT NOT NULL, enrolled_at INTEGER NOT NULL, last_seen_at INTEGER);",
-    )
-    .unwrap();
-    for (id, k) in [
-        (board.clone(), key.clone()),
-        (other_board(), SigningKey::from_bytes(&OTHER_KEY)),
-    ] {
-        conn.execute(
-            "INSERT INTO boards (id, public_key, name, enrolled_at) VALUES (?1, ?2, 'Tahta', 0)",
-            rusqlite::params![id, k.verifying_key().as_bytes().to_vec()],
-        )
-        .unwrap();
-    }
-    drop(conn);
     let server_key = dir.path().join("server_key.json");
     let identity = tp_signing::Identity::generate(SystemTime::now()).unwrap();
     identity.save(&server_key).unwrap();
-    let config = Config {
-        origin: origin().await.parse().unwrap(),
-        db,
-        server_key,
-        web: dir.path().join("web"),
-        releases: String::new(),
-        lab_token: TOKEN.into(),
-    };
+    let config = Config::from_env(|name| match name {
+        "TP_DB" => db.to_str().map(str::to_owned),
+        "TP_LAB_TOKEN" => Some(TOKEN.to_owned()),
+        _ => None,
+    })
+    .unwrap();
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = listener.local_addr().unwrap();
-    tokio::spawn(serve(listener, config));
+    tokio::spawn(async move {
+        serve(listener, config, std::future::pending())
+            .await
+            .unwrap();
+    });
+    // The first answer tells that the database is ready.
+    TcpStream::connect(addr).await.unwrap();
+    while !db.exists() || boards(&db, &board, &key).is_err() {
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
     // The server refuses signatures made before it started (D2), to the second.
     tokio::time::sleep(Duration::from_millis(1100)).await;
     Fixture {
@@ -305,24 +280,6 @@ async fn refusals() {
             .err(),
         Some(404)
     );
-}
-
-#[tokio::test]
-async fn everything_else_goes_to_go() {
-    let f = start().await;
-    let (status, body) = get(&f, "/v1/board/poll?cursor=3", None).await;
-    assert_eq!(status, 200);
-    // The phone's Host reaches Go unchanged: Go checks Origin against it.
-    assert!(
-        body.ends_with("go /v1/board/poll?cursor=3 host=x"),
-        "{body}"
-    );
-    let (status, body) = get(&f, HEALTH_PATH, None).await;
-    assert_eq!(status, 200);
-    let json = &body[body.find("\r\n\r\n").unwrap() + 4..];
-    let v: serde_json::Value = serde_json::from_str(json).unwrap();
-    assert_eq!(v["product"], "tahtapilot-sunucu");
-    assert_eq!(v["version"], tahtapilot_sunucu::VERSION);
 }
 
 #[tokio::test]

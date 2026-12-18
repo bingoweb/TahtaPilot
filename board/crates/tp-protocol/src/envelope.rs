@@ -1,8 +1,7 @@
-//! Envelopes (`contracts/schema/envelope.schema.json`, Go:
-//! `internal/protocol/protocol.go`).
+//! Envelopes (`contracts/schema/envelope.schema.json`).
 //!
-//! Like the Go service, the board validates envelopes structurally only: it
-//! never interprets intent args or the board state.
+//! The board and the server validate envelopes structurally only: intent args
+//! and the board state are not interpreted here.
 //!
 //! `args`, `snapshot` and a patch `value` stay raw JSON bytes, exactly as
 //! Go's `json.RawMessage`: they are checked for JSON syntax only (numbers of

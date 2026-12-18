@@ -3,33 +3,25 @@
 //! unread; the board checks the signature itself.
 
 use std::{
-    collections::HashMap,
-    net::IpAddr,
     path::{Path, PathBuf},
     sync::{
-        Arc, Mutex,
+        Arc,
         atomic::{AtomicU64, Ordering},
     },
     time::{Duration, Instant, SystemTime},
 };
 
-use http_body_util::{BodyExt as _, Full};
 use hyper::{
-    HeaderMap, Request, Response, StatusCode,
+    Request, Response, StatusCode,
     body::{Bytes, Incoming},
     header::{self, HeaderValue},
 };
-use tahtapilot_fly_edge::Body;
 use tokio::{fs, io::AsyncWriteExt as _};
 
 use crate::{
-    pages::{plain, send, set_cache},
-    tunnel::json,
+    http::{self, Body, Limiter, plain, set_cache},
+    pages::send,
 };
-
-pub const PREFIX: &str = "/v1/update/";
-/// GitHub tells here of a new release; still answered by the Go server.
-pub const HOOK_PATH: &str = "/v1/update/hook";
 
 const MANIFEST: &str = "manifest.json";
 const SIGNATURE: &str = "manifest.json.sig";
@@ -95,7 +87,7 @@ impl Mirror {
             latest: tokio::sync::Mutex::new(None),
             downloading: tokio::sync::Mutex::new(()),
             generation: AtomicU64::new(0),
-            limiter: Limiter::default(),
+            limiter: Limiter::new(PER_MINUTE),
         })
     }
 
@@ -104,22 +96,14 @@ impl Mirror {
         self.generation.fetch_add(1, Ordering::Relaxed);
     }
 
-    pub async fn answer(self: &Arc<Self>, req: &Request<Incoming>) -> Response<Body> {
-        let name = &req.uri().path()[PREFIX.len()..];
+    pub async fn answer(self: &Arc<Self>, name: &str, req: &Request<Incoming>) -> Response<Body> {
         let manifest = name == MANIFEST || name == SIGNATURE;
         let version = package_version(name);
         if !manifest && version.is_none() {
             return plain(StatusCode::NOT_FOUND, "not found");
         }
-        if !self.limiter.allow(client(req.headers()), Instant::now()) {
-            let mut r = json(
-                StatusCode::TOO_MANY_REQUESTS,
-                r#"{"error":"rate_limited"}"#.to_owned(),
-            );
-            r.headers_mut()
-                .insert(header::RETRY_AFTER, HeaderValue::from_static("60"));
-            set_cache(&mut r, "no-store");
-            return r;
+        if !self.limiter.allow(req.headers()) {
+            return http::rate_limited();
         }
         let answer = match version {
             Some(version) => self.package(name, version, req).await,
@@ -155,11 +139,7 @@ impl Mirror {
             (l.manifest.clone(), "application/json")
         };
         *latest = Some(l);
-        let mut r = Response::new(
-            Full::new(body)
-                .map_err(|never| match never {})
-                .boxed_unsync(),
-        );
+        let mut r = http::bytes(StatusCode::OK, body);
         r.headers_mut()
             .insert(header::CONTENT_TYPE, HeaderValue::from_static(kind));
         Ok(r)
@@ -290,34 +270,6 @@ fn package_version(name: &str) -> Option<&str> {
     (digits(major) && digits(minor) && minor.len() == 3).then_some(version)
 }
 
-/// Who asks, as Cloudflare tells it; everyone else shares one count.
-fn client(headers: &HeaderMap) -> Option<IpAddr> {
-    let mut given = headers.get_all("cf-connecting-ip").iter();
-    let ip: IpAddr = given.next()?.to_str().ok()?.parse().ok()?;
-    given.next().is_none().then(|| ip.to_canonical())
-}
-
-/// So many requests a minute for each client.
-#[derive(Default)]
-struct Limiter(Mutex<HashMap<Option<IpAddr>, (Instant, u32)>>);
-
-impl Limiter {
-    const CLIENTS: usize = 4096;
-
-    fn allow(&self, client: Option<IpAddr>, now: Instant) -> bool {
-        let Ok(mut windows) = self.0.lock() else {
-            return false;
-        };
-        windows.retain(|_, (start, _)| now.duration_since(*start) < Duration::from_mins(1));
-        if !windows.contains_key(&client) && windows.len() >= Self::CLIENTS {
-            return false;
-        }
-        let (_, count) = windows.entry(client).or_insert((now, 0));
-        *count += 1;
-        *count <= PER_MINUTE
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -341,33 +293,6 @@ mod tests {
         ] {
             assert_eq!(package_version(name), None, "{name}");
         }
-    }
-
-    #[test]
-    fn each_client_has_its_own_minute() {
-        let limiter = Limiter::default();
-        let (a, b) = ("192.0.2.1".parse().ok(), None);
-        let now = Instant::now();
-        for _ in 0..PER_MINUTE {
-            assert!(limiter.allow(a, now));
-        }
-        assert!(!limiter.allow(a, now));
-        assert!(limiter.allow(b, now));
-        assert!(!limiter.allow(a, now + Duration::from_secs(59)));
-        assert!(limiter.allow(a, now + Duration::from_mins(1)));
-    }
-
-    #[test]
-    fn the_client_is_the_one_cloudflare_names() {
-        let mut headers = HeaderMap::new();
-        assert_eq!(client(&headers), None);
-        headers.insert(
-            "cf-connecting-ip",
-            HeaderValue::from_static("::ffff:192.0.2.1"),
-        );
-        assert_eq!(client(&headers), "192.0.2.1".parse().ok());
-        headers.append("cf-connecting-ip", HeaderValue::from_static("192.0.2.9"));
-        assert_eq!(client(&headers), None);
     }
 
     /// The manifest is asked for again after a while, not only after news.

@@ -1,5 +1,5 @@
-//! HTTP messages between the board service and the server (Go:
-//! `internal/protocol/board.go`). They wrap envelopes; they are not envelopes.
+//! HTTP messages between the board service and the server. They wrap
+//! envelopes; they are not envelopes.
 
 use crate::sha256_hex;
 

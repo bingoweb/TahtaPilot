@@ -190,8 +190,8 @@ mod tests {
             "wss://a.example/v2/tunnel/lab/063a03a2"
         );
         assert_eq!(
-            ws_url("http://127.0.0.1:8090", "063a03a2"),
-            "ws://127.0.0.1:8090/v2/tunnel/lab/063a03a2"
+            ws_url("http://127.0.0.1:8080", "063a03a2"),
+            "ws://127.0.0.1:8080/v2/tunnel/lab/063a03a2"
         );
     }
 }

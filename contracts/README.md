@@ -7,22 +7,21 @@
 | `fixtures/enrollment.json` | Kayıt sözleşmesinin Go ve TS ortak kabul/ret örnekleri |
 | `fixtures/valid/*.json` | Geçerli olması **zorunlu** zarf örnekleri |
 | `fixtures/invalid/*.json` | Reddedilmesi **zorunlu** zarf örnekleri |
-| `fixtures/signing/vectors.json` | İstek imzası ve sunucu yanıt imzası için sabit tohumlu ortak vektörler (Go üretti; Go ve Rust doğrular) |
+| `fixtures/signing/vectors.json` | İstek imzası ve sunucu yanıt imzası için sabit tohumlu ortak vektörler (Go üretti; Rust doğrular) |
 | `fixtures/signing/identity.json` | Tahta kimlik dosyası örneği; vektörlerdeki tahta anahtarını verir |
 | `schema/v2/state.schema.json`, `schema/v2/intents.schema.json` | Durum modeli 2 (ADR 0020): tahtanın yayınladığı durum ve niyet tipine göre `args`; model 1 (Faz 1-4) 2026-12-17'de kaldırıldı |
 | `fixtures/v2/valid/*.json`, `fixtures/v2/invalid/*.json` | Model 2 için kabul ve ret örnekleri |
 
 ## Doğrulama
 
-- Go: `internal/protocol/fixtures_test.go` her iki dizini ve `fixtures/v2/valid` zarflarını okur.
 - TS: `packages/protocol/src/fixtures.test.ts` her iki dizini okur.
-- Rust (tahta, Faz 5): `board/crates/tp-protocol` zarf ve kayıt örneklerini, `board/crates/tp-signing` imza vektörlerini ve kimlik dosyasını okur; Go karşılıkları `internal/reqsign/vectors_test.go` ve `internal/identity/identity_test.go`.
+- Rust (tahta ve sunucu): `board/crates/tp-protocol` zarf ve kayıt örneklerini, `board/crates/tp-signing` imza vektörlerini ve kimlik dosyasını okur.
 - Model 2: `board/crates/tp-protocol/src/v2.rs` (Rust) ve `packages/protocol/src/v2.ts` (TS) `fixtures/v2` dizinlerini okur; ajv niyet `args`ını da tipinin şemasına karşı doğrular.
 - Şema: `pnpm contracts:validate` (`scripts/validate-contracts.mjs`) fixture'ları şemaya karşı doğrular.
 
-Dördü de `pnpm check` içindedir. Bir fixture'ı geçirmek için validator'ı gevşetmek yasaktır; ya fixture yanlıştır ya şema, karar `docs/PROTOCOL.md`'ye göre verilir.
+Hepsi `pnpm check` içindedir. Bir fixture'ı geçirmek için validator'ı gevşetmek yasaktır; ya fixture yanlıştır ya şema, karar `docs/PROTOCOL.md`'ye göre verilir.
 
-Kayıt örnekleri ayrı `internal/protocol/enrollment_test.go` ve `packages/protocol/src/enrollment.test.ts` testlerinde iki dilde doğrulanır; mevcut zarf validator'ının girişlerine eklenmez. HTTP sözleşmesinin alanları `enrollment.schema.json` içindedir.
+Kayıt örnekleri ayrı `board/crates/tp-protocol/src/enrollment.rs` ve `packages/protocol/src/enrollment.test.ts` testlerinde iki dilde doğrulanır; mevcut zarf validator'ının girişlerine eklenmez. HTTP sözleşmesinin alanları `enrollment.schema.json` içindedir.
 
 ## Değişiklik sırası
 

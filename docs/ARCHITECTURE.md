@@ -5,8 +5,8 @@
 ```
  Öğretmen telefonu            Bulut (okul dışı)                    Tahta (Pardus ETAP 23)
 ┌──────────────────┐   WSS   ┌──────────────────────────┐  long-poll ┌──────────────────────────┐
-│ apps/kumanda     │────────▶│ cmd/tahtapilot-server     │◀───────────│ board/tahtapilotd         │
-│ React PWA        │         │ Go + SQLite (VPS)         │  (dışa)    │ Rust, systemd, yetkisiz   │
+│ apps/kumanda     │────────▶│ server/tahtapilot-sunucu  │◀───────────│ board/tahtapilotd         │
+│ React PWA        │         │ Rust + SQLite (VPS)       │  (dışa)    │ Rust, systemd, yetkisiz   │
 │ cihaz anahtarı   │         │ kayıt · davet · lease ·   │            │ kimlik · taşıma · kasa    │
 └──────────────────┘         │ kuyruk · yönlendirme      │            └────────────┬─────────────┘
    (mobil veri)              └──────────────────────────┘    (MEB ağı)            │ Unix soket
@@ -30,22 +30,22 @@ Telefon (yalnız mobil veri) ────────────▶ aynı iki a
 - VPS'in IP'si hiçbir istemcide yok. Sunucu dış dünyaya yalnız Tunnel'dan açılır.
 - Tahta `TP_SERVER_URLS`'deki adresleri sırayla dener (ilki Tunnel alan adı, ikincisi workers.dev, üçüncüsü Fly.io'daki `infra/fly-edge`; ADR 0006 Ek).
 - TLS'e güvenilmez, imzaya güvenilir (`docs/SECURITY.md` §4.1).
-- Tünel yolu 127.0.0.1:8090'daki Rust sunucuya (`server/tahtapilot-sunucu`) çıkar. Rust sunucu taşınmış yolları kendisi yanıtlar, kalanı 8080'deki Go sunucusuna iletir. Tahta tüneli (`/v2/tunnel/…`) bilgisayardan `ssh tahta` ile tahtanın yalnız kendi içinde dinleyen SSH sunucusuna ulaşmayı sağlar (ADR 0023).
+- Tahta tüneli (`/v2/tunnel/…`) bilgisayardan `ssh tahta` ile tahtanın yalnız kendi içinde dinleyen SSH sunucusuna ulaşmayı sağlar (ADR 0023).
 
 ## 2. Bileşenler ve sorumluluklar
 
-### `cmd/tahtapilot-server` (bulut)
+### `server/tahtapilot-sunucu` (bulut)
 - **Yapar:** tahta kaydı, imza doğrulama, davet üretimi, cihaz eşleştirme, lease yaşam döngüsü, niyet kuyruğu, ack/state yönlendirme, geçici dosya spool'u (Faz 2), hız sınırı.
 - **Yapmaz:** tahta durumunun anlamını bilmez (state'i opak olarak iletir ve son tam görüntüyü önbellekler), öğrenci verisi saklamaz.
-- Dağıtım: tek statik binary, systemd, yalnız `127.0.0.1`'de dinler, önünde Cloudflare Named Tunnel (`infra/vps/`). Docker gerekmez.
+- Dağıtım: tek ikili dosya, systemd, yalnız `127.0.0.1`'de dinler, önünde Cloudflare Named Tunnel (`infra/vps/`). Docker gerekmez.
 - Telefon PWA'sını (`apps/kumanda` build çıktısı) da aynı adresten sunar.
 
 #### Veri katmanı (Adım 1.1)
 
-`internal/server/store.Open(ctx, path)`, `TP_DB` için dosya yolunu alır; üst dizini ve veritabanını oluşturur, WAL modunu doğrular ve binary'ye gömülü `migrations/0001_init.sql` ile şemayı kurar. Dönen `*sql.DB` çağıran tarafından kapatılır. HTTP uçlarına bağlama sonraki adımlardadır.
+`src/store.rs` içindeki `open(path)`, `TP_DB` için dosya yolunu alır; üst dizini ve veritabanını oluşturur, WAL modunu doğrular ve programa gömülü `migrations/` dosyalarıyla şemayı kurar.
 
-- Sürücü `modernc.org/sqlite` 1.60.1; CGO gerekmez. Bu sürüm Go 1.27+ ister. ORM yoktur.
-- Tek bağlantılı havuz yazmaları sıraya koyar. Her yeni bağlantıda foreign key kontrolü, 5 sn busy timeout ve `synchronous=FULL` uygulanır; SQLite varsayılanına güvenilmez ([sürücü belgesi](https://pkg.go.dev/modernc.org/sqlite#Driver.Open), [SQLite foreign_keys](https://sqlite.org/pragma.html#pragma_foreign_keys)).
+- Sürücü `rusqlite`; SQLite programın içine derlenir. ORM yoktur.
+- Tek bağlantı yazmaları sıraya koyar (`App::db`); istek yarıda kalsa da başlayan iş sonuna kadar gider. Bağlantıda foreign key kontrolü, 5 sn busy timeout ve `synchronous=FULL` açıktır; SQLite varsayılanına güvenilmez ([SQLite foreign_keys](https://sqlite.org/pragma.html#pragma_foreign_keys)).
 - Migration dosyaları `0001_…sql`, `0002_…sql` sırasıyla ve boşluksuz numaralanır. Bekleyen migration'lar ile `PRAGMA user_version` tek transaction'da kaydedilir; hata halinde tamamı geri alınır. Aynı sürümde yeniden açılış şemayı/veriyi değiştirmez; daha yeni bir DB sürümü reddedilir. Eski migration değiştirilmez, yeni dosya eklenir.
 - Tablolar yalnız tahta/cihaz açık anahtarları, görünen adlar, davet/eşleştirme/lease kayıtları ve opak zarf kuyruğunu tutar. Zaman alanları UTC Unix saniyesidir; henüz gerçekleşmemiş alanlar `NULL` olur. Öğrenci bilgisi, IP veya materyal içeriği kolonu yoktur.
 - Foreign key'ler kayıt ilişkilerini korur; lease'in cihazı aynı tahtaya ait olmalıdır. `ended_at IS NULL` için tahta başına tek lease vardır; biten kayıt yeni lease'i engellemez. Kuyruk anahtarı `(board_id, seq)` olup sıra numarası pozitiftir.

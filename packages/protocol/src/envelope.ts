@@ -1,4 +1,4 @@
-// Mirrors contracts/schema/envelope.schema.json and internal/protocol (Go).
+// Mirrors contracts/schema/envelope.schema.json and board/crates/tp-protocol (Rust).
 // Both implementations must accept contracts/fixtures/valid and reject
 // contracts/fixtures/invalid. Never loosen this parser to make a fixture pass.
 

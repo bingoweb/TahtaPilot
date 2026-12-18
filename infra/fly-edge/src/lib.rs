@@ -6,9 +6,6 @@
 //! Worker it MUST stay logic-free: no storage, no validation, no rewriting of
 //! bodies (AGENTS.md §6.14). Authentication is end-to-end between board/phone
 //! and the server (Ed25519 signatures).
-//!
-//! The same [`Forwarder`] also stands in the Rust server in front of the Go
-//! server (`server/tahtapilot-sunucu`) and passes on every route not yet ported.
 
 use std::{convert::Infallible, sync::Arc, time::Duration};
 

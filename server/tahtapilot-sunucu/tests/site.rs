@@ -1,5 +1,5 @@
-//! The pages and the update mirror end to end, with a fake Go server and a
-//! fake GitHub behind the Rust server.
+//! The pages and the update mirror end to end, with a fake GitHub behind the
+//! server.
 
 use std::{
     collections::HashMap,
@@ -7,9 +7,10 @@ use std::{
     net::SocketAddr,
     path::PathBuf,
     sync::{Arc, Mutex},
-    time::{Duration, SystemTime},
+    time::Duration,
 };
 
+use hmac::{Hmac, KeyInit as _, Mac as _};
 use http_body_util::{BodyExt as _, Full, StreamBody, combinators::UnsyncBoxBody};
 use hyper::{
     Method, Request, Response, StatusCode,
@@ -27,6 +28,7 @@ use tokio::{
 const PACKAGE: &str = "/v1/update/tahtapilot_0.023_amd64.deb";
 /// GitHub promises ten bytes of this one and sends five.
 const CUT_OFF: &str = "/download/v0.777/tahtapilot_0.777_amd64.deb";
+const HOOK: &str = "a-hook-secret-that-is-long-enough";
 const CSP_START: &str = "default-src 'self'; script-src 'self';";
 
 type Body = UnsyncBoxBody<Bytes, Infallible>;
@@ -144,39 +146,23 @@ impl Site {
             std::fs::write(web.join(name), content).unwrap();
         }
         std::fs::write(dir.path().join("secret.txt"), "SECRET").unwrap();
-        let server_key = dir.path().join("server_key.json");
-        tp_signing::Identity::generate(SystemTime::now())
-            .unwrap()
-            .save(&server_key)
-            .unwrap();
-        let go = fake(|req| async move {
-            let hook = req.uri().path() == "/v1/update/hook";
-            let signed = req.headers().contains_key("x-hub-signature-256");
-            let said = format!("go {} {}", req.method(), req.uri());
-            let mut r = Response::new(full(said));
-            if hook {
-                *r.status_mut() = if signed {
-                    StatusCode::NO_CONTENT
-                } else {
-                    StatusCode::UNAUTHORIZED
-                };
-                *r.body_mut() = full("");
-            }
-            r
-        })
-        .await;
         let github = GitHub::start().await;
-        let config = Config {
-            origin: go.parse().unwrap(),
-            db: dir.path().join("server.db"),
-            server_key,
-            web,
-            releases: github.address.clone(),
-            lab_token: String::new(),
-        };
+        let db = dir.path().join("server.db");
+        let mut config = Config::from_env(|name| match name {
+            "TP_DB" => db.to_str().map(str::to_owned),
+            "TP_WEB_DIR" => web.to_str().map(str::to_owned),
+            "TP_UPDATE_HOOK_SECRET" => Some(HOOK.to_owned()),
+            _ => None,
+        })
+        .unwrap();
+        config.releases.clone_from(&github.address);
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let addr = listener.local_addr().unwrap();
-        tokio::spawn(serve(listener, config));
+        tokio::spawn(async move {
+            serve(listener, config, std::future::pending())
+                .await
+                .unwrap();
+        });
         // Development builds get their TLS provider from the server's start.
         tokio::net::TcpStream::connect(addr).await.unwrap();
         tokio::time::sleep(Duration::from_millis(50)).await;
@@ -352,20 +338,16 @@ async fn a_shared_file_without_the_worker_opens_the_app() {
 }
 
 #[tokio::test]
-async fn what_is_not_ported_goes_to_go() {
+async fn pages_are_only_read() {
     let site = Site::start(PAGES).await;
     for (method, path) in [
-        (Method::GET, "/healthz"),
-        (Method::GET, "/v1/board/poll?cursor=3"),
-        (Method::GET, "/v1/controller/ws"),
-        (Method::PUT, "/v1/transfer/abc"),
-        (Method::POST, "/v1/pair/redeem"),
         (Method::POST, "/"),
         (Method::DELETE, "/lab"),
+        (Method::PUT, "/paylas"),
     ] {
-        let want = format!("go {method} {path}");
         let r = site.request(method, path).send().await.unwrap();
-        assert_eq!(r.text().await.unwrap(), want);
+        assert_eq!(r.status(), 405, "{path}");
+        assert_eq!(header(&r, "x-content-type-options"), "nosniff");
     }
 }
 
@@ -386,12 +368,17 @@ async fn the_newest_manifest_is_kept_until_there_is_news() {
     assert_eq!(site.github.asked(MANIFEST), 1);
     assert_eq!(site.github.asked(SIGNATURE), 1);
 
-    // Only a hook that the Go server has accepted is news.
-    for (signed, status, asked) in [(false, 401, 1), (true, 204, 2)] {
-        let mut hook = site.request(Method::POST, "/v1/update/hook");
-        if signed {
-            hook = hook.header("X-Hub-Signature-256", "sha256=00");
-        }
+    // Only a release that GitHub has signed is news.
+    let news = r#"{"action":"published","release":{"tag_name":"v0.999"}}"#;
+    for (secret, status, asked) in [("wrong", 401, 1), (HOOK, 204, 2)] {
+        let mut mac = Hmac::<sha2::Sha256>::new_from_slice(secret.as_bytes()).unwrap();
+        mac.update(news.as_bytes());
+        let signature = tp_protocol::hex_lower(&mac.finalize().into_bytes());
+        let hook = site
+            .request(Method::POST, "/v1/update/hook")
+            .header("X-Hub-Signature-256", format!("sha256={signature}"))
+            .header("X-GitHub-Event", "release")
+            .body(news);
         assert_eq!(hook.send().await.unwrap().status(), status);
         site.get("/v1/update/manifest.json").await;
         assert_eq!(site.github.asked(MANIFEST), asked);

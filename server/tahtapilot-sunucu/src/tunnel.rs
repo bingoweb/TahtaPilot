@@ -30,28 +30,21 @@ use futures_util::{
     SinkExt as _, StreamExt as _,
     stream::{SplitSink, SplitStream},
 };
-use http_body_util::{BodyExt as _, Empty, Full};
 use hyper::{
     Method, Request, Response, StatusCode,
     body::{Bytes, Incoming},
-    header::{self, HeaderValue},
-    upgrade::{OnUpgrade, Upgraded},
 };
-use hyper_util::rt::TokioIo;
-use tahtapilot_fly_edge::{Body, text};
 use tokio::sync::{mpsc, oneshot};
-use tokio_tungstenite::{
-    WebSocketStream,
-    tungstenite::{
-        Message,
-        handshake::derive_accept_key,
-        protocol::{Role, WebSocketConfig},
-    },
+use tokio_tungstenite::tungstenite::Message;
+
+use crate::{
+    App,
+    auth::{self, Denied},
+    http::{self, Body, Reply, plain},
+    short,
+    ws::{Ws, accept, open},
 };
 
-use crate::{App, auth::Denied};
-
-pub const PREFIX: &str = "/v2/tunnel/";
 /// How long a computer waits for the board to answer an `open`.
 const OPEN_WAIT: Duration = Duration::from_secs(20);
 /// Pings keep every hop busy: the MEB network drops a WebSocket idle 10 minutes.
@@ -60,8 +53,6 @@ const PING_EVERY: Duration = Duration::from_secs(25);
 const SILENT_LIMIT: Duration = Duration::from_secs(90);
 /// SSH packets are at most 256 KiB; a WebSocket message here never is more.
 const MAX_MESSAGE: usize = 1 << 20;
-
-type Ws = WebSocketStream<TokioIo<Upgraded>>;
 
 struct Board {
     generation: u64,
@@ -80,79 +71,12 @@ pub struct Hub {
     generation: AtomicU64,
 }
 
-fn ws_config() -> WebSocketConfig {
-    WebSocketConfig::default()
-        .max_message_size(Some(MAX_MESSAGE))
-        .max_frame_size(Some(MAX_MESSAGE))
-}
-
-pub fn json(status: StatusCode, body: String) -> Response<Body> {
-    let mut r = Response::new(
-        Full::new(Bytes::from(body))
-            .map_err(|never| match never {})
-            .boxed_unsync(),
-    );
-    *r.status_mut() = status;
-    r.headers_mut().insert(
-        header::CONTENT_TYPE,
-        HeaderValue::from_static("application/json"),
-    );
-    r
-}
-
 fn denied(d: Denied) -> Response<Body> {
     match d {
-        Denied::Unauthorized => text(StatusCode::UNAUTHORIZED, "unauthorized"),
-        Denied::Disabled => text(StatusCode::NOT_FOUND, "not found"),
-        Denied::Busy => text(StatusCode::SERVICE_UNAVAILABLE, "busy"),
-        Denied::Internal => text(StatusCode::INTERNAL_SERVER_ERROR, "internal"),
-    }
-}
-
-fn has_token(req: &Request<Incoming>, name: header::HeaderName, token: &str) -> bool {
-    req.headers().get_all(name).iter().any(|v| {
-        v.to_str()
-            .is_ok_and(|v| v.split(',').any(|t| t.trim().eq_ignore_ascii_case(token)))
-    })
-}
-
-/// Checks a WebSocket handshake; returns the 101 answer and the upgrade.
-fn accept(req: &mut Request<Incoming>) -> Result<(Response<Body>, OnUpgrade), Response<Body>> {
-    let key = req
-        .headers()
-        .get(header::SEC_WEBSOCKET_KEY)
-        .map(|k| derive_accept_key(k.as_bytes()));
-    let version = req.headers().get(header::SEC_WEBSOCKET_VERSION);
-    let (Some(key), true, true, true) = (
-        key,
-        version.is_some_and(|v| v == "13"),
-        has_token(req, header::CONNECTION, "upgrade"),
-        has_token(req, header::UPGRADE, "websocket"),
-    ) else {
-        return Err(text(StatusCode::BAD_REQUEST, "websocket expected"));
-    };
-    let on = hyper::upgrade::on(req);
-    let mut r = Response::new(Empty::new().map_err(|never| match never {}).boxed_unsync());
-    *r.status_mut() = StatusCode::SWITCHING_PROTOCOLS;
-    let h = r.headers_mut();
-    h.insert(header::UPGRADE, HeaderValue::from_static("websocket"));
-    h.insert(header::CONNECTION, HeaderValue::from_static("Upgrade"));
-    let accept =
-        HeaderValue::from_str(&key).map_err(|_| text(StatusCode::BAD_REQUEST, "bad key"))?;
-    h.insert(header::SEC_WEBSOCKET_ACCEPT, accept);
-    Ok((r, on))
-}
-
-async fn open(on: OnUpgrade) -> Option<Ws> {
-    match on.await {
-        Ok(up) => Some(
-            WebSocketStream::from_raw_socket(TokioIo::new(up), Role::Server, Some(ws_config()))
-                .await,
-        ),
-        Err(e) => {
-            eprintln!("tunnel upgrade: {e}");
-            None
-        }
+        Denied::Unauthorized | Denied::Skew => plain(StatusCode::UNAUTHORIZED, "unauthorized"),
+        Denied::Disabled => plain(StatusCode::NOT_FOUND, "not found"),
+        Denied::Busy => plain(StatusCode::SERVICE_UNAVAILABLE, "busy"),
+        Denied::Internal => plain(StatusCode::INTERNAL_SERVER_ERROR, "internal"),
     }
 }
 
@@ -169,45 +93,28 @@ fn random_id() -> String {
     })
 }
 
-fn short(board: &str) -> &str {
-    board.get(..8).unwrap_or(board)
-}
-
-pub async fn handle(app: &Arc<App>, mut req: Request<Incoming>) -> Response<Body> {
+pub async fn handle(app: &Arc<App>, req: &mut Request<Incoming>, rest: &[&str]) -> Reply {
     if req.method() != Method::GET {
-        return text(StatusCode::METHOD_NOT_ALLOWED, "method not allowed");
+        let no = "method not allowed";
+        return Err(plain(StatusCode::METHOD_NOT_ALLOWED, no));
     }
-    let rest = req.uri().path()[PREFIX.len()..].to_owned();
-    let parts: Vec<&str> = rest.split('/').collect();
-    match parts.as_slice() {
-        ["board"] => control(app, &mut req).await,
-        ["board", "stream", id] => stream(app, &mut req, id).await,
-        ["lab", board] => lab(app, &mut req, board),
-        ["boards"] => boards(app, &req),
-        _ => text(StatusCode::NOT_FOUND, "not found"),
+    match rest {
+        ["board"] => control(app, req).await,
+        ["board", "stream", id] => stream(app, req, id).await,
+        ["lab", board] => lab(app, req, board),
+        ["boards"] => boards(app, req),
+        _ => Err(plain(StatusCode::NOT_FOUND, "not found")),
     }
 }
 
-async fn board_auth(app: &App, req: &Request<Incoming>) -> Result<String, Response<Body>> {
-    let uri = req.uri().path_and_query().map_or("", |p| p.as_str());
-    app.auth
-        .board(req.headers(), req.method().as_str(), uri)
-        .await
-        .map_err(denied)
-}
-
-async fn control(app: &Arc<App>, req: &mut Request<Incoming>) -> Response<Body> {
-    let board = match board_auth(app, req).await {
-        Ok(b) => b,
-        Err(r) => return r,
-    };
-    let (answer, on) = match accept(req) {
-        Ok(x) => x,
-        Err(r) => return r,
-    };
+async fn control(app: &Arc<App>, req: &mut Request<Incoming>) -> Reply {
+    let board = auth::tunnel(app, req).await.map_err(denied)?;
+    let (answer, on) = accept(req)?;
     let app = app.clone();
     tokio::spawn(async move {
-        let Some(mut ws) = open(on).await else { return };
+        let Some(mut ws) = open(on, MAX_MESSAGE).await else {
+            return;
+        };
         let generation = app.hub.generation.fetch_add(1, Ordering::Relaxed);
         let (tx, mut rx) = mpsc::channel(16);
         if let Ok(mut boards) = app.hub.boards.lock() {
@@ -247,29 +154,25 @@ async fn control(app: &Arc<App>, req: &mut Request<Incoming>) -> Response<Body> 
         }
         eprintln!("tunnel board {} gone", short(&board));
     });
-    answer
+    Ok(answer)
 }
 
-async fn stream(app: &Arc<App>, req: &mut Request<Incoming>, id: &str) -> Response<Body> {
-    let board = match board_auth(app, req).await {
-        Ok(b) => b,
-        Err(r) => return r,
-    };
+async fn stream(app: &Arc<App>, req: &mut Request<Incoming>, id: &str) -> Reply {
+    let board = auth::tunnel(app, req).await.map_err(denied)?;
     let known = app
         .hub
         .pending
         .lock()
         .is_ok_and(|p| p.get(id).is_some_and(|p| p.board == board));
     if !known {
-        return text(StatusCode::NOT_FOUND, "no such stream");
+        return Err(plain(StatusCode::NOT_FOUND, "no such stream"));
     }
-    let (answer, on) = match accept(req) {
-        Ok(x) => x,
-        Err(r) => return r,
-    };
+    let (answer, on) = accept(req)?;
     let (app, id) = (app.clone(), id.to_owned());
     tokio::spawn(async move {
-        let Some(ws) = open(on).await else { return };
+        let Some(ws) = open(on, MAX_MESSAGE).await else {
+            return;
+        };
         let waiting = app.hub.pending.lock().ok().and_then(|mut p| p.remove(&id));
         if let Some(p) = waiting {
             if let Err(mut ws) = p.tx.send(ws) {
@@ -280,13 +183,11 @@ async fn stream(app: &Arc<App>, req: &mut Request<Incoming>, id: &str) -> Respon
             let _ = ws.close(None).await;
         }
     });
-    answer
+    Ok(answer)
 }
 
-fn lab(app: &Arc<App>, req: &mut Request<Incoming>, wanted: &str) -> Response<Body> {
-    if let Err(d) = app.auth.lab(req.headers()) {
-        return denied(d);
-    }
+fn lab(app: &Arc<App>, req: &mut Request<Incoming>, wanted: &str) -> Reply {
+    app.auth.lab(req.headers()).map_err(denied)?;
     let found: Vec<(String, mpsc::Sender<Message>)> = app.hub.boards.lock().map_or_else(
         |_| Vec::new(),
         |boards| {
@@ -298,15 +199,12 @@ fn lab(app: &Arc<App>, req: &mut Request<Incoming>, wanted: &str) -> Response<Bo
         },
     );
     let [(board, control)] = found.as_slice() else {
-        return text(StatusCode::NOT_FOUND, "board not connected");
+        return Err(plain(StatusCode::NOT_FOUND, "board not connected"));
     };
-    let (answer, on) = match accept(req) {
-        Ok(x) => x,
-        Err(r) => return r,
-    };
+    let (answer, on) = accept(req)?;
     let (app, board, control) = (app.clone(), board.clone(), control.clone());
     tokio::spawn(async move {
-        let Some(mut lab) = open(on).await else {
+        let Some(mut lab) = open(on, MAX_MESSAGE).await else {
             return;
         };
         let id = random_id();
@@ -347,21 +245,21 @@ fn lab(app: &Arc<App>, req: &mut Request<Incoming>, wanted: &str) -> Response<Bo
             let _ = lab.close(None).await;
         }
     });
-    answer
+    Ok(answer)
 }
 
-fn boards(app: &Arc<App>, req: &Request<Incoming>) -> Response<Body> {
-    if let Err(d) = app.auth.lab(req.headers()) {
-        return denied(d);
-    }
+fn boards(app: &Arc<App>, req: &Request<Incoming>) -> Reply {
+    app.auth.lab(req.headers()).map_err(denied)?;
     let mut ids: Vec<String> = app
         .hub
         .boards
         .lock()
         .map_or_else(|_| Vec::new(), |b| b.keys().cloned().collect());
     ids.sort();
-    let body = serde_json::json!({ "boards": ids }).to_string();
-    json(StatusCode::OK, body)
+    Ok(http::json(
+        StatusCode::OK,
+        &serde_json::json!({ "boards": ids }),
+    ))
 }
 
 enum Step {

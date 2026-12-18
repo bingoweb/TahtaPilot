@@ -7,20 +7,26 @@ publish.workspace = true
 license.workspace = true
 
 [dependencies]
+base64 = "0.23.1"
 ed25519-dalek = { version = "3.0.0", default-features = false, features = ["fast"] }
+form_urlencoded = "1.2.3"
 futures-util = "0.3.34"
 getrandom = "0.4.4"
+hmac = "0.13.0"
 http-body-util = "0.1.5"
 hyper = { version = "1.13.1", features = ["server", "http1"] }
 hyper-util = { version = "0.1.22", features = ["tokio"] }
+jiff = { version = "1.1.1", default-features = false, features = ["std"] }
+p256 = { version = "0.14.0", default-features = false, features = ["ecdsa", "std"] }
 percent-encoding = "2.3.2"
 rusqlite = { version = "0.44.0", features = ["bundled"] }
-serde_json = "1.0.157"
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = { version = "1.0.157", features = ["raw_value"] }
 sha2 = "0.11.3"
-tahtapilot-fly-edge = { version = "0.1.0", path = "../../infra/fly-edge" }
-tokio = { version = "1.54.2", features = ["rt-multi-thread", "macros", "net", "io-util", "time", "sync", "fs"] }
+tokio = { version = "1.54.2", features = ["rt-multi-thread", "macros", "net", "io-util", "time", "signal", "sync", "fs"] }
 tokio-tungstenite = "0.30.0"
 tower-http = { version = "0.7.1", default-features = false, features = ["fs"] }
+tp-protocol = { version = "0.0.0", path = "../../board/crates/tp-protocol" }
 tp-signing = { version = "0.0.0", path = "../../board/crates/tp-signing" }
 
 # The VPS (production): aws-lc-rs with post-quantum key exchange. Elsewhere

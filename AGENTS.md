@@ -251,7 +251,7 @@ Pilot okul: Şahin Sevin İlkokulu. Bu bir **tema**dır, iş kuralı değildir.
 
 | # | Karar | ADR |
 |---|---|---|
-| D1 | Bulut tarafı bu repodaki **bağımsız Go sunucusudur** (`cmd/tahtapilot-server`). Başka bir projenin (ör. sahin-sevin-ogretmen-aktarim) sunucusuna bağımlılık yoktur, oradan kod kopyalanmaz; yalnız desen referans alınır. | 0001 |
+| D1 | Bulut tarafı bu repodaki **bağımsız Rust sunucusudur** (`server/tahtapilot-sunucu`). Başka bir projenin (ör. sahin-sevin-ogretmen-aktarim) sunucusuna bağımlılık yoktur, oradan kod kopyalanmaz; yalnız desen referans alınır. | 0001, 0023 |
 | D2 | Tahta tarafında iki süreç vardır: **`tahtapilotd`** (Rust, systemd sistem hizmeti, yetkisiz kullanıcı) ve **masaüstü ajanı** `tahtapilot-masaustu` (Rust, öğretmenin oturumunda). TahtaPilot tahtada ekran çizmez; dosyalar Pardus'un varsayılan programında açılır. | 0002, 0019 |
 | D3 | Protokol **Niyet → Durum**dur. Telefon `intent` gönderir, tahta `ack` + sürüm numaralı `state` yaması yayınlar. Komut dizesi (`"blue:+1"` gibi) yasaktır. | 0003 |
 | D4 | Tahta **yalnız dışarı** bağlanır. Taban taşıyıcı **HTTPS long-poll**'dur. Tahta→sunucu WSS yalnız sahada ölçüldükten sonra eklenen bir hızlandırıcıdır; hiçbir özellik ona bağımlı olamaz. | 0004 |
@@ -259,7 +259,7 @@ Pilot okul: Şahin Sevin İlkokulu. Bu bir **tema**dır, iş kuralı değildir.
 | D9 | **Telefon ve tahta asla aynı ağda değildir.** Öğretmen telefonu kendi **mobil verisini** kullanır (MEB ağına bağlanmaz). Tahta MEB ağındadır. Aralarındaki tek yol buluttur. Yerel ağ (LAN) bağlantısı, mDNS, Wi-Fi Direct, Bluetooth gibi yollar **tasarlanmaz**. | 0004 |
 | D10 | **Görseller ve hareket hazırdır.** İkonlar ve ortak CSS hareketleri `packages/assets` içindedir; telefondaki kısa hareketler yalnız `apps/kumanda/src/motion.ts` içindeki işlevlerdir (ADR 0022). Yeni görsel çizmek, üretilmiş resim eklemek, ikon kütüphanesi (lucide, heroicons vb.) ya da animasyon kütüphanesi (GSAP, Lottie, Framer Motion, react-spring) eklemek yasaktır. Eksik bir görsel ya da hareket gerekiyorsa Claude ekler. | ADR 0022 |
 | D8 | **MEB sertifikalı ağ.** Tahtanın internete tek çıkışı **Cloudflare**'dir. Sunucu yalnız Cloudflare Named Tunnel arkasında yayımlanır; doğrudan VPS IP'si veya Cloudflare dışı bir alan adı kullanılmaz. Tahta, sıralı bir **uç nokta listesi** dener: (1) Tunnel'daki özel alan adı, (2) `*.workers.dev` üzerindeki mantıksız yönlendirici Worker. TLS **pinning yapılmaz** (MEB kök sertifikası araya girebilir); bütünlük uygulama katmanındaki Ed25519 imzalarıyla sağlanır. MEB'den izin istemek bir seçenek değildir. | 0006 |
-| D6 | Sözleşmenin tek kaynağı `contracts/`'tır. Go ve TS tipleri buna uyar; `contracts/fixtures/` her iki dilde testle doğrulanır. | 0003 |
+| D6 | Sözleşmenin tek kaynağı `contracts/`'tır. Rust ve TS tipleri buna uyar; `contracts/fixtures/` her iki dilde testle doğrulanır. | 0003 |
 | D7 | Hedef platform: Pardus ETAP 23 (Debian 12 tabanlı, Cinnamon, **X11**). Wayland desteği hedef değildir. | 0002 |
 
 ---
@@ -268,9 +268,8 @@ Pilot okul: Şahin Sevin İlkokulu. Bu bir **tema**dır, iş kuralı değildir.
 
 Bu listede olmayan bir dil, çatı veya runtime bağımlılığı ekleme. Gerekiyorsa ADR yaz.
 
-**Go** (`go.mod` kökte, tek modül)
-- Standart kütüphane öncelikli.
-- İzinli bağımlılıklar: `modernc.org/sqlite` (CGO'suz SQLite), `github.com/coder/websocket` (telefon WebSocket'i ve Faz 3 tahta WSS'i için). Başka bir şey için ADR.
+**Go** (`go.mod` kökte, tek modül; yalnız `tp-lab`, `tp-release` ve VPS güncelleyicisi, onlar da Rust'a geçecek: ADR 0023)
+- Yalnız standart kütüphane.
 - `CGO_ENABLED=0` ile derlenebilir kalmalı.
 
 **TypeScript** (pnpm workspace)
@@ -284,7 +283,8 @@ Bu listede olmayan bir dil, çatı veya runtime bağımlılığı ekleme. Gereki
 
 **Rust**
 - Tahta yazılımının tamamı `board/` Cargo çalışma alanındadır (ADR 0019): `tahtapilotd`, `tahtapilot-masaustu`, `tahtapilot-update` ve ortak `crates/tp-protocol`, `crates/tp-signing`. Ortak sürümler `board/Cargo.toml` `[workspace.dependencies]` içindedir.
-- İzinli crate'ler bugün `board/Cargo.lock`'ta olanlardır; yeni bir crate için ADR.
+- Sunucu `server/` çalışma alanındadır (ADR 0023): `tahtapilot-sunucu` ve `tp-tunel`; protokol ve imza crate'lerini `board/` ile paylaşır.
+- İzinli crate'ler bugün `board/Cargo.lock` ve `server/Cargo.lock`'ta olanlardır; yeni bir crate için ADR.
 
 **Cloudflare**
 - Named Tunnel (`cloudflared`) VPS'te, sunucunun önünde.
@@ -298,17 +298,16 @@ Bu listede olmayan bir dil, çatı veya runtime bağımlılığı ekleme. Gereki
 ## 4. Repo haritası ve sahiplik
 
 ```
-cmd/tahtapilot-server/   Bulut kontrol sunucusu (main)
+server/tahtapilot-sunucu/ Bulut kontrol sunucusu, Rust: HTTP, kayıt, davet, lease, kuyruk, dosya, laboratuvar
+server/tp-tunel/         Bilgisayarın tahta tüneli ucu (`ssh tahta`), Rust
 cmd/tp-lab/              Geliştiricinin uzaktan tahta laboratuvarı aracı (ADR 0014)
 infra/edge-forwarder/    workers.dev yedek yönlendiricisi (mantıksız)
 infra/fly-edge/          Fly.io yedek yönlendiricisi, Rust (mantıksız)
 computer/tahta-ekran/    Sahibin bilgisayarındaki uzak masaüstü görüntüleyicisi, Rust
 infra/vps/               cloudflared ve sunucu systemd birimleri
-internal/protocol/       Go zarf, niyet ve durum tipleri (contracts/ ile birebir)
-internal/server/         Sunucu: HTTP, kayıt, davet, lease, kuyruk, yönlendirme
 board/                   Tahta yazılımı (Rust): hizmet, masaüstü ajanı, güncelleyici, ortak crate'ler
-internal/identity/       Ed25519 kimlik dosyası ve atomik yazma (sunucu anahtarı)
-internal/config/         Ortam değişkeninden yapılandırma
+internal/update/         VPS güncelleyicisi ve sürüm bildirimi (Go)
+internal/identity/       Atomik dosya yazma (Go)
 internal/version/        Sürüm bilgisi
 contracts/               JSON Schema + fixtures (TEK KAYNAK)
 packages/protocol/       TS zarf, niyet ve durum tipleri

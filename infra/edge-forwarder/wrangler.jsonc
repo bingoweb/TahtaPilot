@@ -5,7 +5,7 @@
   "compatibility_date": "2026-09-01",
   "workers_dev": true,
   "vars": {
-    // Cloudflare Named Tunnel hostname of cmd/tahtapilot-server (infra/vps/README.md)
+    // Cloudflare Named Tunnel hostname of server/tahtapilot-sunucu (infra/vps/README.md)
     "TP_ORIGIN": "https://tahtapilot.taylansoylu.tech"
   }
 }

@@ -71,8 +71,8 @@ for (const f of files) {
 const touched = (re) => files.some((f) => re.test(f.path))
 if (touched(/^contracts\/schema\//) && !touched(/^contracts\/fixtures\//)) F('YÜKSEK', 'CONVENTIONS sözleşme sırası', 'Şema değişti ama fixture değişmedi')
 if (touched(/^contracts\/schema\//) && !touched(/^docs\/PROTOCOL\.md$/)) F('ORTA', 'CONVENTIONS sözleşme sırası', 'Şema değişti ama docs/PROTOCOL.md değişmedi')
-if (touched(/^packages\/protocol\/src\/(envelope|intents|state)\.ts$/) !== touched(/^internal\/protocol\//) && (touched(/^packages\/protocol\//) || touched(/^internal\/protocol\//))) {
-  F('ORTA', 'D6 tek kaynak', 'TS ve Go protokol tiplerinden yalnız biri değişti; ikisi uyumlu mu?')
+if (touched(/^packages\/protocol\/src\/(envelope|intents|state)\.ts$/) !== touched(/^board\/crates\/tp-protocol\/src\//) && (touched(/^packages\/protocol\//) || touched(/^board\/crates\/tp-protocol\//))) {
+  F('ORTA', 'D6 tek kaynak', 'TS ve Rust protokol tiplerinden yalnız biri değişti; ikisi uyumlu mu?')
 }
 for (const f of files.filter((f) => f.st === 'D' && /(_test\.go|\.test\.ts)$/.test(f.path))) F('KRİTİK', '§6.7 test silme', `Test dosyası silindi: ${f.path}`)
 
@@ -82,7 +82,7 @@ const RULES = [
   [/--passWithNoTests/, 'ORTA', '§6.7 boş test geçişi'],
   [/InsecureSkipVerify|RootCAs\s*:|VerifyPeerCertificate|ignoreTlsErrors|rejectUnauthorized:\s*false/, 'KRİTİK', '§6.13 TLS'],
   [/xdg-open|shell\.open\(|open::that|UseShellExecute/, 'KRİTİK', '§6.5 sistem görüntüleyici'],
-  [/net\.Listen\("tcp|ListenAndServe\(/, 'YÜKSEK', '§6.2 / D4 gelen port (yalnız cmd/tahtapilot-server izinli)'],
+  [/net\.Listen\("tcp|ListenAndServe\(|TcpListener::bind/, 'YÜKSEK', '§6.2 / D4 gelen port (yalnız server/ izinli)'],
   [/\bas any\b|:\s*any\b|<any>/, 'ORTA', 'CONVENTIONS any yasak'],
   [/eslint-disable|@ts-ignore|@ts-expect-error|nolint/, 'ORTA', 'Uyarı bastırma'],
   [/Şahin Sevin|Sahin Sevin|Taylan Öğretmen/i, 'YÜKSEK', '§6.4 tema dışı okul/öğretmen adı'],
@@ -100,8 +100,7 @@ for (const { file, text } of added) {
   if (IGNORE_FILES.test(file)) continue
   for (const [re, sev, rule] of RULES) {
     if (!re.test(text)) continue
-    if (rule.startsWith('§6.2') && file.startsWith('internal/server/') ) continue
-    if (rule.startsWith('§6.2') && file.startsWith('cmd/tahtapilot-server/')) continue
+    if (rule.startsWith('§6.2') && file.startsWith('server/')) continue
     if (rule.startsWith('Sabit renk') && /^(packages\/theme\/themes|packages\/assets\/brand|apps\/kumanda\/public)/.test(file)) continue
     if (rule.includes('dış URL') && !/^packages\/(scenes|assets|protocol)\//.test(file)) continue
     if (rule.includes('any yasak') && !/\.(ts|tsx)$/.test(file)) continue

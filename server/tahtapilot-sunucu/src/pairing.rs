@@ -1,0 +1,379 @@
+//! A phone meets its board (docs/PROTOCOL.md §8, ADR 0020 §6): the board
+//! shows a QR code with an invite, the phone redeems it, the board shows four
+//! digits, the teacher types them on the phone.
+
+use std::sync::Arc;
+
+use base64::{Engine as _, engine::general_purpose::URL_SAFE_NO_PAD};
+use hyper::{
+    Request, StatusCode,
+    body::{Bytes, Incoming},
+};
+use rusqlite::{Connection, OptionalExtension as _};
+use serde::Deserialize;
+use serde_json::json;
+use sha2::{Digest as _, Sha256};
+
+use crate::{
+    App,
+    auth::{Asker, signed},
+    board::is_id,
+    http::{self, Reply, bad_request, error, json as answer, not_found},
+    queue, token, unix_now,
+};
+
+/// How long a QR code is good for (ADR 0005).
+const INVITE: i64 = 60;
+/// How long a phone waits for its four digits.
+const PAIRING: i64 = 5 * 60;
+const TRIES: i64 = 3;
+const BODY: usize = 4096;
+
+const PENDING: &str = "pending_approval";
+const APPROVED: &str = "approved";
+const REJECTED: &str = "rejected";
+const EXPIRED: &str = "expired";
+
+/// The stored form of an invite: what a copy of the database shows cannot
+/// be redeemed.
+fn invite_id(token: &str) -> String {
+    tp_protocol::sha256_hex(token.as_bytes())
+}
+
+fn status_at(status: &str, created: i64, now: i64) -> &str {
+    if status == PENDING && now - created > PAIRING {
+        EXPIRED
+    } else {
+        status
+    }
+}
+
+/// `POST /v1/board/invite`: a new invite; the board's unused ones are gone.
+pub async fn invite(app: &Arc<App>, asker: &Asker) -> Reply {
+    let asker = asker.clone();
+    app.db(move |app, conn| {
+        let token = token();
+        let expires = unix_now() + INVITE;
+        let tx = conn.transaction()?;
+        let sql = "DELETE FROM invites WHERE board_id = ?1 AND used_at IS NULL";
+        tx.execute(sql, [&asker.board])?;
+        tx.execute(
+            "INSERT INTO invites (id, board_id, expires_at) VALUES (?1, ?2, ?3)",
+            (invite_id(&token), &asker.board, expires),
+        )?;
+        tx.commit()?;
+        let url = format!("{}/e/{token}", app.config.public_url);
+        let invite = json!({ "invite": token, "url": url, "expiresAt": expires });
+        Ok(signed(app, &asker, StatusCode::OK, &invite))
+    })
+    .await
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct Redeem {
+    invite: String,
+    device_public_key: String,
+    device_name: String,
+}
+
+/// The board shows this name: it has to say something.
+fn valid_name(name: &str) -> bool {
+    let invisible = |c: char| {
+        c.is_whitespace()
+            || matches!(c,
+                '\u{ad}' | '\u{34f}' | '\u{61c}' | '\u{115f}'..='\u{1160}' | '\u{17b4}'..='\u{17b5}'
+                | '\u{180b}'..='\u{180f}' | '\u{200b}'..='\u{200f}' | '\u{202a}'..='\u{202e}'
+                | '\u{2060}'..='\u{206f}' | '\u{3164}' | '\u{e000}'..='\u{f8ff}'
+                | '\u{fe00}'..='\u{fe0f}' | '\u{feff}' | '\u{ffa0}' | '\u{fff0}'..='\u{fffb}'
+                | '\u{e0000}'..='\u{10ffff}')
+    };
+    (1..=40).contains(&name.encode_utf16().count())
+        && !name
+            .chars()
+            .any(|c| c.is_control() || c == char::REPLACEMENT_CHARACTER)
+        && !name.chars().all(invisible)
+}
+
+/// A P-256 key as a browser exports it (65 bytes, uncompressed).
+pub fn phone_key(raw: &[u8]) -> Option<p256::ecdsa::VerifyingKey> {
+    let key = Some(raw).filter(|k| k.len() == 65)?;
+    p256::ecdsa::VerifyingKey::from_sec1_bytes(key).ok()
+}
+
+/// Four digits, each code as likely as the next.
+fn new_code() -> String {
+    const EVEN: u32 = u32::MAX - u32::MAX % 10_000;
+    loop {
+        let n = getrandom::u32().expect("the system has randomness");
+        if n < EVEN {
+            return format!("{:04}", n % 10_000);
+        }
+    }
+}
+
+/// Bound to its pairing: a stored hash says nothing of another code.
+fn code_hash(pairing: &str, code: &str) -> [u8; 32] {
+    Sha256::digest(format!("tahtapilot-pair-code-v1\n{pairing}\n{code}")).into()
+}
+
+/// `POST /v1/pair/redeem`
+pub async fn redeem(app: &Arc<App>, req: &mut Request<Incoming>) -> Reply {
+    if !app.limits.pair.allow(req.headers()) {
+        return Err(http::rate_limited());
+    }
+    let wanted: Redeem = http::read_json(req, BODY).await?;
+    if !is_id(&wanted.invite) || !valid_name(&wanted.device_name) {
+        return Err(bad_request());
+    }
+    let key = URL_SAFE_NO_PAD
+        .decode(&wanted.device_public_key)
+        .ok()
+        .filter(|raw| phone_key(raw).is_some())
+        .ok_or_else(bad_request)?;
+    app.db(move |app, conn| {
+        let (pairing, name, now) = (token(), &wanted.device_name, unix_now());
+        let tx = conn.transaction()?;
+        // Unknown, used and expired invites all look the same.
+        let sql = "UPDATE invites SET used_at = ?1 WHERE id = ?2 AND used_at IS NULL
+                   AND expires_at >= ?1 RETURNING board_id";
+        let board: Option<String> = tx
+            .query_row(sql, (now, invite_id(&wanted.invite)), |r| r.get(0))
+            .optional()?;
+        let Some(board) = board else {
+            return Ok(error(StatusCode::GONE, "invite_gone"));
+        };
+        let sql = "UPDATE devices SET approved_at = ?1
+                   WHERE board_id = ?2 AND public_key = ?3 AND revoked_at IS NULL";
+        let known = tx.execute(sql, (now, &board, &key))? > 0;
+        let code = (!known).then(new_code);
+        let hash = code.as_ref().map(|code| code_hash(&pairing, code));
+        let status = if known { APPROVED } else { PENDING };
+        tx.execute(
+            "INSERT INTO pairings
+             (id, board_id, device_public_key, device_name, status, created_at, code_hash)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+            (&pairing, &board, &key, name, status, now, hash),
+        )?;
+        tx.commit()?;
+        let mut redeemed = json!({ "pairingId": pairing, "status": status });
+        if let Some(code) = code {
+            let ask = json!({ "pairingId": pairing, "deviceName": name, "code": code });
+            if queue::tell(app, conn, &board, "system.approval", &ask).is_err() {
+                set_status(conn, &pairing, EXPIRED)?;
+                return Ok(error(StatusCode::SERVICE_UNAVAILABLE, "board_unavailable"));
+            }
+            redeemed["confirm"] = "code".into();
+        }
+        Ok(answer(StatusCode::OK, &redeemed))
+    })
+    .await
+}
+
+fn set_status(conn: &Connection, pairing: &str, status: &str) -> rusqlite::Result<usize> {
+    let sql = "UPDATE pairings SET status = ?1 WHERE id = ?2";
+    conn.execute(sql, (status, pairing))
+}
+
+/// `GET /v1/pair/status/{id}`
+pub async fn status(app: &Arc<App>, pairing: &str) -> Reply {
+    if !is_id(pairing) {
+        return Err(not_found());
+    }
+    let pairing = pairing.to_owned();
+    app.db(move |_, conn| {
+        let sql = "SELECT status, created_at FROM pairings WHERE id = ?1";
+        let found: Option<(String, i64)> = conn
+            .query_row(sql, [pairing], |r| Ok((r.get(0)?, r.get(1)?)))
+            .optional()?;
+        Ok(found.map_or_else(not_found, |(status, created)| {
+            let status = status_at(&status, created, unix_now());
+            answer(StatusCode::OK, &json!({ "status": status }))
+        }))
+    })
+    .await
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct Decision {
+    pairing_id: String,
+    accept: bool,
+}
+
+/// `POST /v1/board/pairing/decide`: the board's "Reddet" button. Only the
+/// digits typed on the phone can accept one.
+pub async fn decide(app: &Arc<App>, asker: Asker, body: &Bytes) -> Reply {
+    let decision: Decision = serde_json::from_slice(body).map_err(|_| bad_request())?;
+    if !is_id(&decision.pairing_id) {
+        return Err(bad_request());
+    }
+    app.db(move |app, conn| {
+        let pairing = &decision.pairing_id;
+        let sql = "SELECT status, created_at FROM pairings WHERE id = ?1 AND board_id = ?2";
+        let found: Option<(String, i64)> = conn
+            .query_row(sql, (pairing, &asker.board), |r| Ok((r.get(0)?, r.get(1)?)))
+            .optional()?;
+        let Some((status, created)) = found else {
+            return Ok(not_found());
+        };
+        match status_at(&status, created, unix_now()) {
+            PENDING => {}
+            EXPIRED => return Ok(error(StatusCode::CONFLICT, "expired")),
+            _ => return Ok(error(StatusCode::CONFLICT, "already_decided")),
+        }
+        if decision.accept {
+            let needs = json!({ "error": "code_required" });
+            return Ok(signed(app, &asker, StatusCode::CONFLICT, &needs));
+        }
+        set_status(conn, pairing, REJECTED)?;
+        let rejected = json!({ "status": REJECTED });
+        Ok(signed(app, &asker, StatusCode::OK, &rejected))
+    })
+    .await
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct Confirm {
+    pairing_id: String,
+    code: String,
+}
+
+struct Waiting {
+    board: String,
+    status: String,
+    created: i64,
+    key: Vec<u8>,
+    name: String,
+    hash: Option<[u8; 32]>,
+}
+
+impl Waiting {
+    fn find(conn: &Connection, pairing: &str) -> rusqlite::Result<Option<Self>> {
+        conn.query_row(
+            "SELECT board_id, status, created_at, device_public_key, device_name, code_hash
+             FROM pairings WHERE id = ?1",
+            [pairing],
+            |r| {
+                Ok(Self {
+                    board: r.get(0)?,
+                    status: r.get(1)?,
+                    created: r.get(2)?,
+                    key: r.get(3)?,
+                    name: r.get(4)?,
+                    hash: r.get(5)?,
+                })
+            },
+        )
+        .optional()
+    }
+}
+
+/// `POST /v1/pair/confirm`: the four digits from the board's notification.
+pub async fn confirm(app: &Arc<App>, req: &mut Request<Incoming>) -> Reply {
+    // A count of its own: one teacher redeems once and may need three tries.
+    if !app.limits.confirm.allow(req.headers()) {
+        return Err(http::rate_limited());
+    }
+    let given: Confirm = http::read_json(req, BODY).await?;
+    let digits = given.code.len() == 4 && given.code.bytes().all(|b| b.is_ascii_digit());
+    if !is_id(&given.pairing_id) || !digits {
+        return Err(bad_request());
+    }
+    app.db(move |app, conn| {
+        let pairing = &given.pairing_id;
+        let now = unix_now();
+        let tx = conn.transaction()?;
+        let Some(w) = Waiting::find(&tx, pairing)? else {
+            return Ok(not_found());
+        };
+        match status_at(&w.status, w.created, now) {
+            PENDING => {}
+            EXPIRED => return Ok(error(StatusCode::CONFLICT, "expired")),
+            status => {
+                let decided = json!({ "error": "already_decided", "status": status });
+                return Ok(answer(StatusCode::CONFLICT, &decided));
+            }
+        }
+        let Some(hash) = w.hash else {
+            return Ok(error(StatusCode::CONFLICT, "no_code"));
+        };
+        if code_hash(pairing, &given.code) != hash {
+            let sql = "UPDATE pairings SET code_tries = code_tries + 1 WHERE id = ?1
+                       RETURNING code_tries";
+            let tries: i64 = tx.query_row(sql, [pairing], |r| r.get(0))?;
+            let left = (TRIES - tries).max(0);
+            if left == 0 {
+                set_status(&tx, pairing, REJECTED)?;
+            }
+            tx.commit()?;
+            if left == 0 {
+                close(app, conn, &w.board, pairing, REJECTED);
+            }
+            let wrong = json!({ "error": "wrong_code", "left": left });
+            return Ok(answer(StatusCode::FORBIDDEN, &wrong));
+        }
+        // A phone that was forgotten comes back under its old id.
+        tx.execute(
+            "INSERT INTO devices (id, board_id, public_key, name, approved_at)
+             VALUES (?1, ?2, ?3, ?4, ?5)
+             ON CONFLICT (board_id, public_key) DO UPDATE SET
+             name = excluded.name, approved_at = excluded.approved_at, revoked_at = NULL",
+            (token(), &w.board, &w.key, &w.name, now),
+        )?;
+        set_status(&tx, pairing, APPROVED)?;
+        tx.commit()?;
+        close(app, conn, &w.board, pairing, APPROVED);
+        Ok(answer(StatusCode::OK, &json!({ "status": APPROVED })))
+    })
+    .await
+}
+
+/// Takes the digits off the board's screen; it also does so by itself after
+/// a while.
+fn close(app: &App, conn: &mut Connection, board: &str, pairing: &str, outcome: &str) {
+    let closed = json!({ "pairingId": pairing, "outcome": outcome });
+    let _ = queue::tell(app, conn, board, "system.approval", &closed);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_name_says_something() {
+        for name in ["Ayşe'nin telefonu", "📱", "a", &"ş".repeat(40)] {
+            assert!(valid_name(name), "{name}");
+        }
+        let long = "ş".repeat(41);
+        for name in [
+            "",
+            "   ",
+            "\u{200b}\u{200d}",
+            "a\nb",
+            "a\u{fffd}",
+            "\u{e000}",
+            &long,
+        ] {
+            assert!(!valid_name(name), "{name:?}");
+        }
+    }
+
+    #[test]
+    fn codes_are_four_digits_and_bound_to_their_pairing() {
+        for _ in 0..100 {
+            let code = new_code();
+            assert!(code.len() == 4 && code.bytes().all(|b| b.is_ascii_digit()));
+        }
+        assert_ne!(code_hash("a", "1234"), code_hash("b", "1234"));
+        assert_ne!(code_hash("a", "1234"), code_hash("a", "1235"));
+    }
+
+    #[test]
+    fn a_pairing_waits_five_minutes() {
+        assert_eq!(status_at(PENDING, 0, 300), PENDING);
+        assert_eq!(status_at(PENDING, 0, 301), EXPIRED);
+        assert_eq!(status_at(APPROVED, 0, 301), APPROVED);
+    }
+}

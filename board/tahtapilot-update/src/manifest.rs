@@ -36,8 +36,7 @@ pub struct Manifest {
     #[serde(default)]
     #[expect(dead_code, reason = "the server updater's part, only carried")]
     pub web: Option<Box<RawValue>>,
-    /// The Rust server in front of the Go server (2026-12-17); the server
-    /// updater's part, only carried.
+    /// Up to 0.361: a second server program beside `server`.
     #[serde(default, rename = "rustServer")]
     #[cfg_attr(
         not(test),

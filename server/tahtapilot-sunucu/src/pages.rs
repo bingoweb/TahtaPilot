@@ -12,8 +12,9 @@ use hyper::{
     header::{self, HeaderMap, HeaderName, HeaderValue},
 };
 use percent_encoding::percent_decode_str;
-use tahtapilot_fly_edge::{Body, text};
 use tower_http::services::ServeFile;
+
+use crate::http::{Body, plain, set_cache};
 
 const CONTENT_SECURITY_POLICY: &str = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self'; connect-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'";
 const PERMISSIONS_POLICY: &str = "camera=(self), microphone=(), geolocation=(), payment=(), usb=()";
@@ -34,16 +35,6 @@ pub fn secure(headers: &mut HeaderMap) {
     ] {
         headers.insert(name, HeaderValue::from_static(value));
     }
-}
-
-/// A short answer in plain words.
-pub fn plain(status: StatusCode, body: &'static str) -> Response<Body> {
-    let mut r = text(status, body);
-    r.headers_mut().insert(
-        header::CONTENT_TYPE,
-        HeaderValue::from_static("text/plain; charset=utf-8"),
-    );
-    r
 }
 
 /// Answers a `GET` or `HEAD` for a page or one of its files under `web`.
@@ -78,11 +69,6 @@ pub async fn serve(web: &Path, req: &Request<Incoming>) -> Response<Body> {
         );
     }
     r
-}
-
-pub fn set_cache(r: &mut Response<Body>, value: &'static str) {
-    r.headers_mut()
-        .insert(header::CACHE_CONTROL, HeaderValue::from_static(value));
 }
 
 /// How long a browser may keep a file: the names under `assets/` change with

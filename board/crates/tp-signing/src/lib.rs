@@ -1,9 +1,8 @@
-//! Board signatures (docs/SECURITY.md §3) for the Rust board side.
+//! Board signatures (docs/SECURITY.md §3) for the board and the server.
 //!
 //! TLS is not trusted on the MEB network (ADR 0006): the board signs every
 //! request with its Ed25519 identity and checks the server's signature on
-//! every response. Mirrors `internal/reqsign` and `internal/identity`; the
-//! shared vectors in `contracts/fixtures/signing` keep both languages equal.
+//! every response. The vectors in `contracts/fixtures/signing` pin the format.
 
 mod identity;
 

@@ -1,7 +1,6 @@
 # Server side of TahtaPilot in Rust (2026-12-17 decision: everything moves to
-# Rust). The Rust server stands in front of the Go server, answers what has
-# been ported and forwards the rest to it; tp-tunel is the computer's end of
-# the board tunnel (`ssh tahta`).
+# Rust): tahtapilot-sunucu is the whole server, tp-tunel is the computer's end
+# of the board tunnel (`ssh tahta`).
 [workspace]
 resolver = "3"
 members = ["tahtapilot-sunucu", "tp-tunel"]

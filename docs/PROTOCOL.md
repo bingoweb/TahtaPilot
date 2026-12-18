@@ -133,7 +133,6 @@ Answered by the Rust server since 5.19a (ADR 0023 point 10).
 - The `system` check reads `/var/lib/tahtapilot-update/system.json` with result `upgraded`, `paused-in-use`, `failed`, or `low-disk`. `upgraded` and `paused-in-use` pass; the detail includes `remaining` (number of packages not yet installed) and the pending restart flag when present.
 - `POST /v1/board/report` uses the existing board Ed25519 request headers and anti-replay checks. The JSON body is at most 16 KiB: `{"version":"0.023","commit":"<40 lowercase hex characters>","checks":[{"name":"version","state":"passed","detail":"matched"}],"at":<Unix seconds>}`. Only the nine named checks, `passed` or `failed`, 1–9 checks and detail lengths at most 120 characters are valid. Unknown JSON fields and invalid version/commit formats return 400 `{"error":"bad_request"}`.
 - Successful storage returns bodyless, D6-signed 204. The board verifies the response signature and retries failed delivery at most ten times using `PollRetryDelay`. The server retains only the last 50 reports per board in `board_reports`; insert and retention share a transaction. No report includes student, teacher, network, secret or lesson-file information.
-- A server configured with `TP_GITHUB_STATUS_TOKEN` publishes one asynchronous GitHub status for the report's commit in `TP_GITHUB_STATUS_REPO` (default `bingoweb/TahtaPilot`), under context `tahta/<board name>`. The token is never sent to a board; GitHub status failures do not change the signed 204.
 
 ### 7.2 İçerik indirme saha ölçümü (Adım 1.16)
 
@@ -158,7 +157,7 @@ Tahta hizmeti ile masaüstü ajanı arasındaki soket §13'tedir. Eski kabuğun 
 
 ## 9. Tahta kaydı (HTTP, Adım 1.2)
 
-Sözleşme: `contracts/schema/enrollment.schema.json`; Go ve TS ortak örnekleri `contracts/fixtures/enrollment.json`. Bu HTTP mesajları intent/state zarfı değildir.
+Sözleşme: `contracts/schema/enrollment.schema.json`; Rust ve TS ortak örnekleri `contracts/fixtures/enrollment.json`. Bu HTTP mesajları intent/state zarfı değildir.
 
 - `POST /v1/board/enroll`, `Content-Type: application/json`; gövde `{ activationCode, publicKey, name }`. Açık anahtar Ed25519'un 32 baytlık ham anahtarı, base64url (padding yok, kanonik gösterim). Kod 1–256, ad 1–128 Unicode karakteridir; boşluklardan oluşan ad reddedilir. Gövde sınırı 4096 bayttır; bilinmeyen/eksik alan kabul edilmez.
 - HTTP 200 yanıtı `{ boardId, serverPublicKey }`. `boardId`, ham tahta açık anahtarının SHA-256 özetinin 64 karakterlik küçük harfli hex gösterimidir. Sunucu açık anahtarı aynı base64url biçimindedir. Özel anahtar yanıtlanmaz.
@@ -181,7 +180,7 @@ Adım 1.8b eşleştirme HTTP uçları:
 İlk eşleştirmede sunucu `system.approval` niyetini tahta kuyruğuna yazar; cihaz yalnız tahtadaki karar sonrasında kaydedilir.
 - Adım 1.3 istemcisi başarı yanıtını aynı iki alanla `TP_STATE_DIR/server_key.json` içine atomik kaydeder. Dosya yerel `identity.json` ile eşleşiyorsa ikinci açılışta POST atlanır. Yanıt kaybolur veya yerel yazma başarısız olursa kayıt tamamlanmış sayılmaz; sonraki deneme aynı diskteki tahta anahtarıyla yapılır.
 - Daemon ağ/geçici kayıt hatalarında aynı kimlikle içeriden yeniden dener: 1 saniyeden başlayan ve 60 saniyede sınırlanan üstel taban aralığına ±%20 jitter uygulanır. Her denemede uç nokta seçimi yenilenir. HTTP 401/403 kalıcı aktivasyon reddidir; tek hata logundan sonra IPC açık tutulur ve yeniden kayıt denenmeden iptal/yeniden başlatma beklenir. Bozuk/uyuşmayan yerel durum ve geçersiz yapılandırma süreç hatasıdır.
-- İstemci yalnız HTTP 200 + `application/json` + geçerli ve kendisine ait kayıt yanıtını kabul eder. 401/429/5xx, yanlış içerik türü, farklı boardId, bozuk/ek alanlı/4096 baytı aşan yanıt kayıt dosyası oluşturmaz. Sözleşme alanları değişmedi; mevcut Go/TS kayıt tipleri kullanılır.
+- İstemci yalnız HTTP 200 + `application/json` + geçerli ve kendisine ait kayıt yanıtını kabul eder. 401/429/5xx, yanlış içerik türü, farklı boardId, bozuk/ek alanlı/4096 baytı aşan yanıt kayıt dosyası oluşturmaz. Sözleşme alanları değişmedi; mevcut Rust/TS kayıt tipleri kullanılır.
 
 ## 10. Dosya aktarımı (Adım 2.2)
 
@@ -226,7 +225,7 @@ Rust tahta hizmeti zarfı değiştirmez (`"v": 1`); niyet tipleri ve durum gövd
 
 Tahta model 1 tiplerini (`content.*`, `timer.*` …) `unknown_type` ile reddeder. Bir tam sayı Rust tarafında `35.0` gibi kesirli yazılırsa reddedilir.
 
-**Sunucu** (Go):
+**Sunucu:**
 - **Model bayrağı:** Rust hizmeti poll isteğine `model=2` ekler (imzalı URI'nin parçası). Adım 5.10'dan beri sunucu yalnız model 2'ye hizmet eder: bayraksız poll, başka bir `model` değeri ya da iki kez yazılması `400 bad_cursor`'dır (model 1'deki Go tahtası artık yok).
 - **Kodla eşleşme:** Her eşleşmede `POST /v1/pair/redeem` yanıtı `{"pairingId","status":"pending_approval","confirm":"code"}` olur ve `system.approval` args'ına 4 haneli rastgele `code` eklenir. Kod veritabanında yalnız eşleşmeye bağlı SHA-256 özeti olarak durur. `POST /v1/pair/confirm {pairingId, code}` (en çok 4096 bayt, bilinmeyen alan yok, kod tam 4 rakam; adres başına dakikada 5 istek, ayrı kova): doğru kod `200 {"status":"approved"}` ve cihaz kaydı; yanlış kod `403 {"error":"wrong_code","left":n}`, üçüncü yanlışta eşleşme `rejected` olur. Kapanmış eşleşme `409 {"error":"already_decided","status"}`, süresi dolmuş `409 expired`, kodsuz eski bir eşleşme `409 no_code`, bilinmeyen `404`. Onayda ve retde tahta kuyruğuna `system.approval {pairingId, outcome}` eklenir (telefon bağlantıyı kopardıysa da). Tahtanın `POST /v1/board/pairing/decide` çağrısı yalnız reddedebilir: `accept:true` imzalı `409 {"error":"code_required"}`.
 - **Ekran karesi:** `POST /v1/board/frame?seq=<1…2^53-1>` (imzalı, gövde JPEG `FF D8 FF` ile başlar, en çok 200 KiB; başka sorgu parametresi yok). Sunucu kareyi saklamaz; etkin lease sahibinin telefon WebSocket'ine ikili ileti olarak gönderir: 8 bayt büyük sonlu `seq`, ardından JPEG. Her bağlantının tek kare yazıcısı yalnız en yeni kareyi tutar (yazma süresi en çok 4 sn; durum iletisi yazıcıyı 8 sn bekler). Yanıt imzalı `204`; bağlı lease sahibi yoksa imzalı `409 {"error":"no_viewer"}`. Tahta başına 60 karelik kova 2 sn'de bir dolar; boşsa (reddedilen kareler de sayılır) imzalı `429 {"error":"rate_limited"}` ve `Retry-After` saniyesi. Tekrar önbelleğinin sınırı `max(16384, TP_MAX_BOARDS × (60 + 180 + 64))`, en çok 2^20 (yaklaşık 3000 tahta tam hızda); dolarsa imzalı istekler `503 busy` olur.

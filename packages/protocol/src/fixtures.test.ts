@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { parseEnvelopeText } from './envelope.ts'
 
-// Cross-language conformance: the same files are tested by internal/protocol (Go).
+// Cross-language conformance: the same files are tested by board/crates/tp-protocol (Rust).
 const root = join(import.meta.dirname, '..', '..', '..', 'contracts', 'fixtures')
 
 function load(dir: 'valid' | 'invalid') {

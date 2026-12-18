@@ -1,0 +1,402 @@
+//! The phone in control, its files and its view of the board.
+
+use std::time::Duration;
+
+use reqwest::{Method, header::RANGE};
+use serde_json::{Value, json};
+
+use crate::world::{Answer, Board, Phone, Server, Socket, id, kinds, refused};
+
+/// A board with a phone in control, and nothing left to say.
+async fn class(server: &Server) -> (Board<'_>, Phone, Socket) {
+    let board = server.enroll().await;
+    let phone = Phone::new();
+    phone.pair(server, &board, "Ayşe").await;
+    let socket = phone.take_control(server, "Ayşe").await;
+    server.empty(&board);
+    (board, phone, socket)
+}
+
+fn intent(id: &str, kind: &str) -> Value {
+    json!({
+        "t": "intent",
+        "env": { "v": 1, "kind": "intent", "id": id, "baseRev": 0, "type": kind, "args": {} },
+    })
+}
+
+fn no(id: &str, code: &str) -> Value {
+    json!({
+        "t": "out",
+        "env": { "v": 1, "kind": "ack", "id": id, "ok": false, "code": code },
+    })
+}
+
+#[tokio::test]
+async fn a_phone_has_to_prove_who_it_is() {
+    let server = Server::start().await;
+    let board = server.enroll().await;
+    let phone = Phone::new();
+    // Nobody let this one in.
+    assert_eq!(phone.connect(&server).await.ended().await, 4401);
+    phone.pair(&server, &board, "Ayşe").await;
+    let mut socket = Socket::open(&server, None).await.unwrap();
+    socket.hear().await;
+    socket.say(&phone.hello("another nonce")).await;
+    assert_eq!(socket.ended().await, 4401);
+    let mut socket = Socket::open(&server, None).await.unwrap();
+    socket.hear().await;
+    socket.say(&json!({ "t": "ping" })).await;
+    assert_eq!(socket.ended().await, 4401);
+    phone.take_control(&server, "Ayşe").await;
+}
+
+#[tokio::test]
+async fn another_site_cannot_open_the_connection() {
+    let server = Server::start().await;
+    let other = Socket::open(&server, Some("https://example.com")).await;
+    assert_eq!(other.err(), Some(403));
+    let own = server.url.clone();
+    assert!(Socket::open(&server, Some(&own)).await.is_ok());
+    let answer = server.get("/v1/controller/ws").await;
+    assert_eq!(answer.status, 426);
+}
+
+#[tokio::test]
+async fn a_wish_goes_to_the_board_and_its_answer_comes_back() {
+    let server = Server::start().await;
+    let board = server.enroll().await;
+    let phone = Phone::new();
+    phone.pair(&server, &board, "Ayşe").await;
+    server.empty(&board);
+    let mut socket = phone.take_control(&server, "Ayşe").await;
+    // The board hears who is in control and sends its state.
+    let before = server.queue_before(&board);
+    let (cursor, told) = board.catch_up(before).await;
+    assert_eq!(kinds(&told), ["system.controller", "sync"]);
+    assert_eq!(told[0]["args"]["name"], "Ayşe");
+    let since = told[0]["args"]["since"].as_str().unwrap();
+    assert!(since.ends_with('Z') && since.len() == 20, "{since}");
+
+    let wish = id();
+    socket.say(&intent(&wish, "audio.set")).await;
+    let (_, got) = board.catch_up(cursor).await;
+    assert_eq!(got[0]["id"], wish);
+    assert_eq!(got[0]["type"], "audio.set");
+    assert_eq!(got[0]["lease"].as_str().unwrap().len(), 22);
+    let ack = json!({ "v": 1, "kind": "ack", "id": wish, "ok": true, "rev": 7 });
+    board.say(ack.clone()).await;
+    assert_eq!(socket.hear().await, json!({ "t": "out", "env": ack }));
+    // Once is enough, and nobody waits for this other one.
+    board.say(ack.clone()).await;
+    let mut unknown = ack;
+    unknown["id"] = id().into();
+    board.say(unknown).await;
+    socket.is_quiet().await;
+    let state = json!({ "v": 1, "kind": "state", "rev": 1, "snapshot": { "x": [1, 2.5] } });
+    board.say(state.clone()).await;
+    assert_eq!(socket.hear().await, json!({ "t": "out", "env": state }));
+}
+
+#[tokio::test]
+async fn some_things_are_not_for_phones() {
+    let server = Server::start().await;
+    let (board, _, mut socket) = class(&server).await;
+    for kind in ["system.controller", "approval.decide"] {
+        let wish = id();
+        socket.say(&intent(&wish, kind)).await;
+        assert_eq!(socket.hear().await, no(&wish, "forbidden"));
+    }
+    // What makes no sense is passed over.
+    for nonsense in [
+        json!({ "t": "intent" }),
+        json!({ "t": "intent", "env": { "v": 1 } }),
+        json!({ "t": "?" }),
+        json!([1]),
+    ] {
+        socket.say(&nonsense).await;
+    }
+    socket.is_quiet().await;
+    // A board that is away cannot do anything.
+    server.sql("UPDATE boards SET last_seen_at = last_seen_at - 70");
+    let wish = id();
+    socket.say(&intent(&wish, "audio.set")).await;
+    assert_eq!(socket.hear().await, no(&wish, "shell_offline"));
+    // The end of control still reaches it, as the server's own notice.
+    let wish = id();
+    socket.say(&intent(&wish, "lease.end")).await;
+    assert_eq!(socket.hear().await, no(&wish, "shell_offline"));
+    let (_, told) = board.catch_up(server.queue_before(&board)).await;
+    assert_eq!(kinds(&told), ["system.controller"]);
+    assert_eq!(told[0]["args"], json!({ "name": null }));
+}
+
+#[tokio::test]
+async fn the_newest_phone_is_in_control() {
+    let server = Server::start().await;
+    let (board, _, mut first) = class(&server).await;
+    let other = Phone::new();
+    other.pair(&server, &board, "Can").await;
+    let mut second = other.take_control(&server, "Can").await;
+    assert_eq!(first.hear().await, json!({ "t": "replaced" }));
+    assert_eq!(first.ended().await, 4409);
+    second.is_quiet().await;
+    let state = json!({ "v": 1, "kind": "state", "rev": 1, "snapshot": {} });
+    board.say(state.clone()).await;
+    assert_eq!(second.hear().await["env"], state);
+}
+
+#[tokio::test]
+async fn control_ends_at_the_board_and_at_the_phone() {
+    let server = Server::start().await;
+    let (board, phone, mut socket) = class(&server).await;
+    let ended = board.call(Method::POST, "lease/end", "").await;
+    assert_eq!(ended.status, 204);
+    let (_, told) = board.catch_up(server.queue_before(&board)).await;
+    assert_eq!(told[0]["args"], json!({ "name": null }));
+    // The phone learns of it with the next thing it says.
+    socket.say(&json!({ "t": "ping" })).await;
+    assert_eq!(socket.hear().await, json!({ "t": "ended" }));
+    assert_eq!(socket.ended().await, 4410);
+    // Ending nothing is fine too.
+    let again = board.call(Method::POST, "lease/end", "").await;
+    assert_eq!(again.status, 204);
+
+    let mut socket = phone.take_control(&server, "Ayşe").await;
+    let cursor = server.empty(&board);
+    socket.say(&intent(&id(), "lease.end")).await;
+    let (_, got) = board.catch_up(cursor).await;
+    assert_eq!(kinds(&got), ["lease.end"]);
+    socket.say(&json!({ "t": "ping" })).await;
+    assert_eq!(socket.ended().await, 1000);
+}
+
+#[tokio::test]
+async fn a_phone_that_slept_gets_its_board_back() {
+    let server = Server::start().await;
+    let (board, _, mut socket) = class(&server).await;
+    let sleeps = "UPDATE leases SET ended_at = 1, end_reason = 'timeout' WHERE ended_at IS NULL";
+    server.sql(sleeps);
+    socket.is_quiet().await;
+    let (_, told) = board.catch_up(server.queue_before(&board)).await;
+    assert_eq!(told[0]["args"]["name"], "Ayşe");
+    server.empty(&board);
+    let wish = id();
+    server.sql(sleeps);
+    socket.say(&intent(&wish, "audio.set")).await;
+    let (_, got) = board.catch_up(server.queue_before(&board)).await;
+    assert_eq!(kinds(&got), ["system.controller", "audio.set"]);
+    let lease = got[1]["lease"].as_str().unwrap();
+    // Not when somebody else has the board meanwhile.
+    server.sql(&format!(
+        "{sleeps};
+         INSERT INTO leases (id, board_id, device_id, granted_at, last_heartbeat_at)
+         SELECT 'another', board_id, device_id, granted_at, last_heartbeat_at
+         FROM leases WHERE id = '{lease}'"
+    ));
+    socket.say(&json!({ "t": "ping" })).await;
+    assert_eq!(socket.hear().await, json!({ "t": "replaced" }));
+    assert_eq!(socket.ended().await, 4409);
+}
+
+#[tokio::test]
+async fn a_silent_phone_loses_the_board() {
+    let server = Server::start().await;
+    let (board, _, _socket) = class(&server).await;
+    server.sql("UPDATE leases SET last_heartbeat_at = last_heartbeat_at - 130");
+    let mut cursor = server.queue_before(&board);
+    for _ in 0..5 {
+        let (next, told) = board.catch_up(cursor).await;
+        if told.iter().any(|e| e["args"] == json!({ "name": null })) {
+            return;
+        }
+        cursor = next;
+    }
+    panic!("the board was not told");
+}
+
+fn upload(name: &str, body: &[u8]) -> Value {
+    let sha256 = tp_protocol::sha256_hex(body);
+    json!({ "t": "upload", "ext": name, "size": body.len(), "sha256": sha256 })
+}
+
+async fn put(server: &Server, url: &Value, body: &[u8]) -> Answer {
+    let request = server.ask(Method::PUT, url.as_str().unwrap());
+    Answer::of(request.body(body.to_vec())).await
+}
+
+#[tokio::test]
+async fn a_file_goes_from_the_phone_to_the_board() {
+    let server = Server::start().await;
+    let (board, _, mut socket) = class(&server).await;
+    let mut pdf = b"%PDF-1.7\n".to_vec();
+    pdf.extend((0..2_000_000_u32).map(|n| u8::try_from(n % 251).unwrap()));
+    socket.say(&upload("pdf", &pdf)).await;
+    let ticket = socket.hear().await;
+    assert_eq!(ticket["t"], "upload-ticket");
+    let file = ticket["materialId"].as_str().unwrap();
+    let sent = put(&server, &ticket["url"], &pdf).await;
+    assert_eq!(
+        (sent.status, &sent.json()["materialId"]),
+        (201, &json!(file))
+    );
+    let incoming = json!({
+        "materialId": file, "ext": "pdf", "size": pdf.len(),
+        "sha256": tp_protocol::sha256_hex(&pdf),
+    });
+    let (_, told) = board.catch_up(server.queue_before(&board)).await;
+    assert_eq!(kinds(&told), ["system.incoming"]);
+    assert_eq!(told[0]["args"], incoming);
+
+    let path = format!("material/{file}");
+    let got = board.call(Method::GET, &path, "").await;
+    assert_eq!((got.status, got.body == pdf), (200, true));
+    assert_eq!(got.header("Content-Type"), "application/octet-stream");
+    assert_eq!(got.header("Cache-Control"), "no-store");
+    let other = server.enroll().await;
+    let answer = other.call(Method::GET, &path, "").await;
+    assert_eq!(answer.refusal(), refused(404, "not_found"));
+
+    // An address is good for one file, and the same file comes only once.
+    let again = put(&server, &ticket["url"], &pdf).await;
+    assert_eq!(again.refusal(), refused(410, "ticket_gone"));
+    socket.say(&upload("pdf", &pdf)).await;
+    let kept = json!({ "t": "upload-dedup", "materialId": file });
+    assert_eq!(socket.hear().await, kept);
+    let (_, told) = board.catch_up(server.queue_before(&board)).await;
+    assert_eq!(told.last().unwrap()["args"], incoming);
+}
+
+#[tokio::test]
+async fn a_board_can_go_on_with_half_a_file() {
+    let server = Server::start().await;
+    let (board, _, mut socket) = class(&server).await;
+    let text = "yarın sınav var ".repeat(100);
+    socket.say(&upload("txt", text.as_bytes())).await;
+    let ticket = socket.hear().await;
+    put(&server, &ticket["url"], text.as_bytes()).await;
+    let uri = format!(
+        "/v1/board/material/{}?n=1",
+        ticket["materialId"].as_str().unwrap()
+    );
+    let now = std::time::SystemTime::now();
+    let (time, sig) = tp_signing::sign(&board.key, "GET", &uri, now, b"");
+    let request = server
+        .ask(Method::GET, &uri)
+        .header("X-TP-Board", &board.id)
+        .header("X-TP-Time", time)
+        .header("X-TP-Sig", sig)
+        .header(RANGE, "bytes=1000-");
+    let rest = Answer::of(request).await;
+    assert_eq!(rest.status, 206);
+    assert_eq!(rest.body, text.as_bytes()[1000..]);
+}
+
+#[tokio::test]
+async fn a_file_has_to_be_what_was_announced() {
+    let server = Server::start().await;
+    let (board, _, mut socket) = class(&server).await;
+    let pdf = b"%PDF-1.7 a lesson";
+    for (announced, sent, want) in [
+        (
+            pdf.as_slice(),
+            b"%PDF-1.7 b lesson".as_slice(),
+            refused(422, "checksum"),
+        ),
+        (pdf, b"%PDF-1.7", refused(400, "bad_request")),
+        (
+            b"MZ program",
+            b"MZ program",
+            refused(415, "unsupported_type"),
+        ),
+    ] {
+        socket.say(&upload("pdf", announced)).await;
+        let ticket = socket.hear().await;
+        assert_eq!(put(&server, &ticket["url"], sent).await.refusal(), want);
+    }
+    for (name, value) in [
+        ("ext", json!("exe")),
+        ("size", json!(0)),
+        ("size", json!(90 * 1024 * 1024 + 1)),
+        ("sha256", json!("short")),
+    ] {
+        let mut wrong = upload("pdf", pdf);
+        wrong[name] = value;
+        socket.say(&wrong).await;
+        let refusal = json!({ "t": "upload-error", "code": "bad_request" });
+        assert_eq!(socket.hear().await, refusal, "{wrong}");
+    }
+    // Nothing of all this stays, and nothing reached the board.
+    let spool = std::fs::read_dir(server.dir.path().join("spool")).unwrap();
+    assert_eq!(spool.count(), 0);
+    board.call(Method::POST, "lease/end", "").await;
+    socket.say(&upload("pdf", pdf)).await;
+    let refusal = json!({ "t": "upload-error", "code": "lease_invalid" });
+    assert_eq!(socket.hear().await, refusal);
+    let (_, told) = board.catch_up(server.queue_before(&board)).await;
+    assert_eq!(kinds(&told), ["system.controller"]);
+}
+
+#[tokio::test]
+async fn the_phone_in_control_sees_the_board() {
+    let server = Server::start().await;
+    let board = server.enroll().await;
+    let picture = b"\xff\xd8\xff a picture".to_vec();
+    let show = |path: &'static str, body: &[u8]| board.call(Method::POST, path, body.to_vec());
+    let nobody = refused(409, "no_viewer");
+    assert_eq!(show("frame?seq=1", &picture).await.refusal(), nobody);
+
+    let phone = Phone::new();
+    phone.pair(&server, &board, "Ayşe").await;
+    let mut socket = phone.take_control(&server, "Ayşe").await;
+    assert_eq!(show("frame?seq=258", &picture).await.status, 204);
+    let got = socket.picture().await;
+    assert_eq!(got[..8], [0, 0, 0, 0, 0, 0, 1, 2]);
+    assert_eq!(got[8..], picture);
+    for path in [
+        "frame",
+        "frame?seq=0",
+        "frame?seq=01",
+        "frame?seq=9007199254740992",
+    ] {
+        let answer = show(path, &picture).await;
+        assert_eq!(answer.refusal(), refused(400, "bad_request"), "{path}");
+    }
+    let answer = show("frame?seq=3", b"GIF89a").await;
+    assert_eq!(answer.refusal(), refused(415, "unsupported_type"));
+    let big = [picture.clone(), vec![0; 200 << 10]].concat();
+    assert_eq!(show("frame?seq=3", &big).await.status, 413);
+    drop(socket);
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    assert_eq!(show("frame?seq=4", &picture).await.refusal(), nobody);
+}
+
+#[tokio::test]
+async fn pictures_do_not_flood_the_server() {
+    let server = Server::start().await;
+    let board = server.enroll().await;
+    for n in 0..70 {
+        let answer = board.call(Method::POST, "frame?seq=0", "").await;
+        if n < 60 {
+            assert_eq!(answer.status, 400);
+        } else if answer.status == 429 {
+            assert_eq!(answer.refusal().1, "rate_limited");
+            assert!(["1", "2"].contains(&answer.header("Retry-After")));
+            return;
+        }
+    }
+    panic!("no limit");
+}
+
+#[tokio::test]
+async fn the_phone_hears_when_the_board_goes_and_comes() {
+    let server = Server::start().await;
+    let (board, _, mut socket) = class(&server).await;
+    server.sql("UPDATE boards SET last_seen_at = last_seen_at - 70");
+    for online in [false, true] {
+        // The server looks every ten seconds.
+        tokio::time::sleep(Duration::from_secs(8)).await;
+        let told = json!({ "t": "board", "online": online });
+        assert_eq!(socket.hear().await, told);
+        board.call(Method::POST, "lease/end", "").await;
+    }
+}

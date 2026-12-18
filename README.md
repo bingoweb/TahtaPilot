@@ -15,7 +15,7 @@
 
 | Yol | Ne | Teknoloji |
 |---|---|---|
-| `cmd/tahtapilot-server` | Bulut kontrol sunucusu | Go |
+| `server/tahtapilot-sunucu` | Bulut kontrol sunucusu | Rust |
 | `board/tahtapilotd` | Tahta hizmeti (systemd) | Rust |
 | `board/tahtapilot-masaustu` | Masaüstü ajanı (öğretmen oturumu) | Rust |
 | `board/tahtapilot-update` | Tahta güncelleyicisi | Rust |
@@ -25,9 +25,9 @@
 
 ## Gereksinimler
 
-- Go 1.27+ (SQLite sürücüsü gereksinimi)
+- Go 1.27+ (sürüm ve laboratuvar araçları)
 - Node.js 22+ ve pnpm 10+
-- Rust stable (tahta yazılımı, `board/`)
+- Rust stable (tahta yazılımı ve sunucu)
 
 ## Komutlar
 
@@ -36,6 +36,6 @@ pnpm install
 pnpm check            # her şeyi doğrular (bitti tanımı)
 pnpm check --fast     # hızlı tur: yarış denetimi, clippy ve govulncheck yok
 
-pnpm dev:server       # go run ./cmd/tahtapilot-server
+pnpm dev:server       # sunucu, 127.0.0.1:8080
 pnpm dev:kumanda      # Vite, telefon PWA
 ```

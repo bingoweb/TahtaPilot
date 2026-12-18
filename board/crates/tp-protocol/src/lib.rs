@@ -1,7 +1,7 @@
-//! `TahtaPilot`'s wire types for the Rust board side.
+//! `TahtaPilot`'s wire types for the board and the server.
 //!
-//! `contracts/` is the source of truth; this crate mirrors the Go package
-//! `internal/protocol` and is held to the same conformance suite
+//! `contracts/` is the source of truth; this crate and the phone's
+//! `packages/protocol` are held to the same conformance suite
 //! (`contracts/fixtures`). Never loosen a check to make a fixture pass.
 
 pub mod agent;

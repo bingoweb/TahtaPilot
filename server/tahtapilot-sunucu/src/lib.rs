@@ -1,153 +1,322 @@
-//! `TahtaPilot`'s Rust server (2026-12-17: the whole server moves to Rust,
-//! piece by piece). It stands in front of the Go server: the routes already
-//! ported are answered here, every other request goes on to Go unchanged
-//! (the same forwarder as the Fly.io fallback entry).
+//! `TahtaPilot`'s server. It listens on this machine only; Cloudflare's
+//! tunnel brings the internet to it (ADR 0006, ADR 0023).
 //!
-//! Ported so far:
-//! - the board tunnel (`/v2/tunnel/…`): the board keeps a WebSocket open to
-//!   this server, and a computer reaches the board's own SSH server through
-//!   it (`ssh tahta`). The MEB network blocks SSH, cloudflared and VPNs;
-//!   WebSocket is what it lets through (ADR 0006 Ek).
-//! - the phone app and the lab page (`pages`), and the update mirror
-//!   (`mirror`).
+//! - `board`, `queue`: what a board asks, and what waits for it;
+//! - `pairing`, `controller`, `spool`: the phone, its control and its files;
+//! - `lab`, `field`: the owner's computer and what it sees of a classroom;
+//! - `tunnel`: the way to a board's own SSH server (`ssh tahta`);
+//! - `pages`, `mirror`, `hook`: the phone app, the lab page, and the signed
+//!   releases for boards that GitHub does not reach.
+//!
+//! One process, one database connection (`App::db`). Locks are taken in one
+//! order: the connection, then whatever a module keeps in memory.
 
 mod auth;
+mod board;
+mod config;
+mod controller;
+mod field;
+mod hook;
+mod http;
+mod lab;
 mod mirror;
 mod pages;
+mod pairing;
+mod queue;
+mod spool;
+mod store;
 mod tunnel;
+mod ws;
 
-use std::{convert::Infallible, path::PathBuf, sync::Arc, time::Duration};
+use std::{
+    sync::{Arc, Mutex, PoisonError, atomic::AtomicI64},
+    time::{Duration, SystemTime, UNIX_EPOCH},
+};
 
+use base64::{Engine as _, engine::general_purpose::URL_SAFE_NO_PAD};
 use http_body_util::BodyExt as _;
 use hyper::{
-    Method, Request, Response, StatusCode, Uri,
-    body::Incoming,
+    Method, Request, Response, StatusCode,
+    body::{Body as _, Incoming},
     header::{self, HeaderValue},
     server::conn::http1,
     service::service_fn,
 };
-use hyper_util::rt::TokioIo;
-use tahtapilot_fly_edge::{Body, Forwarder};
-use tokio::net::TcpListener;
+use hyper_util::rt::{TokioIo, TokioTimer};
+use rusqlite::Connection;
+use tokio::{
+    net::TcpListener,
+    sync::{mpsc, watch},
+};
 
-/// Answered by this server itself, for the release health check:
-/// `{"ok":true,"product":"tahtapilot-sunucu","version":…}`.
-pub const HEALTH_PATH: &str = "/v2/front/health";
+pub use config::Config;
+use http::{Body, Limiter, Reply};
+
 /// The release this binary was built for (`TP_VERSION` at build time); the
-/// VPS updater waits for it after a restart.
+/// updater waits for it after a restart.
 pub const VERSION: &str = match option_env!("TP_VERSION") {
     Some(v) => v,
     None => "dev",
 };
 
-/// What the server needs from its environment.
-pub struct Config {
-    /// The Go server (`http://127.0.0.1:8080`).
-    pub origin: Uri,
-    /// The Go server's database, read for board keys.
-    pub db: PathBuf,
-    /// The Go server's identity file (`server_key.json`); its key signs the
-    /// tunnel `open` messages the board acts on.
-    pub server_key: PathBuf,
-    /// The release's `web` folder: the phone app and the lab page.
-    pub web: PathBuf,
-    /// The address of the signed releases that the mirror passes on
-    /// (`https://github.com/<owner>/<repository>/releases`).
-    pub releases: String,
-    /// The lab token (`TP_LAB_TOKEN`); empty turns the computer side off.
-    pub lab_token: String,
+/// How long requests may go on after the server was asked to stop.
+const LAST_WORDS: Duration = Duration::from_secs(10);
+/// How long a connection may stay without a request. cloudflared closes its
+/// idle ones after 120 s; were this shorter, a request could meet a closing end.
+const IDLE_LIMIT: Duration = Duration::from_secs(150);
+
+struct Limits {
+    enroll: Limiter,
+    pair: Limiter,
+    confirm: Limiter,
+    hook: Limiter,
 }
 
 struct App {
-    forwarder: Forwarder,
+    config: Config,
     signer: ed25519_dalek::SigningKey,
+    conn: Mutex<Connection>,
     auth: auth::Auth,
+    limits: Limits,
+    /// When GitHub last told of a release (Unix milliseconds); 0 for never.
+    update_signal: AtomicI64,
+    /// Ends every wait when the server is to stop.
+    stopping: watch::Sender<bool>,
+    bells: queue::Bells,
+    polls: board::Polls,
+    frames: board::Frames,
+    phones: controller::Phones,
+    spool: spool::Spool,
+    field: field::Field,
+    lab: lab::Lab,
     hub: tunnel::Hub,
-    web: PathBuf,
     mirror: Arc<mirror::Mirror>,
 }
 
-/// Serves on `listener` until the process ends.
-///
-/// # Errors
-///
-/// Fails when the origin is unusable or the server key cannot be read;
-/// accept errors are logged and the loop goes on.
-pub async fn serve(listener: TcpListener, config: Config) -> std::io::Result<()> {
-    let signer = tp_signing::Identity::load(&config.server_key)
-        .map_err(|e| std::io::Error::other(format!("{}: {e}", config.server_key.display())))?
-        .key;
-    let packages = config.db.with_file_name("update-cache");
-    let mirror = Arc::new(mirror::Mirror::new(config.releases, packages)?);
-    let app = Arc::new(App {
-        // Go checks a browser's `Origin` against `Host`: it must see the
-        // public name the phone used, not 127.0.0.1.
-        forwarder: Forwarder::keeping_host(&config.origin)?,
-        signer,
-        auth: auth::Auth::new(config.db, &config.lab_token),
-        hub: tunnel::Hub::default(),
-        web: config.web,
-        mirror,
-    });
-    loop {
-        let stream = match listener.accept().await {
-            Ok((stream, _)) => stream,
-            Err(e) => {
-                eprintln!("accept: {e}");
-                tokio::time::sleep(Duration::from_millis(100)).await;
-                continue;
-            }
-        };
-        let _ = stream.set_nodelay(true);
-        let app = app.clone();
-        tokio::spawn(async move {
-            let svc = service_fn(move |req| route(app.clone(), req));
-            if let Err(e) = http1::Builder::new()
-                .serve_connection(TokioIo::new(stream), svc)
-                .with_upgrades()
-                .await
-            {
-                eprintln!("connection: {e}");
-            }
+impl App {
+    /// Waits until the server is to stop.
+    async fn stopped(&self) {
+        let mut stopping = self.stopping.subscribe();
+        let _ = stopping.wait_for(|stop| *stop).await;
+    }
+
+    fn new(config: Config) -> Result<Self, Box<dyn std::error::Error>> {
+        let conn = store::open(&config.db)?;
+        // Beside the database since the first release; every board knows it.
+        let key = config.db.with_file_name("server_key.json");
+        let (identity, _) = tp_signing::Identity::load_or_create(&key, SystemTime::now())
+            .map_err(|e| format!("{}: {e}", key.display()))?;
+        let packages = config.db.with_file_name("update-cache");
+        let mirror = mirror::Mirror::new(config.releases.clone(), packages)?;
+        Ok(Self {
+            signer: identity.key,
+            conn: Mutex::new(conn),
+            auth: auth::Auth::new(&config.lab_token),
+            limits: Limits {
+                enroll: Limiter::new(5),
+                pair: Limiter::new(5),
+                confirm: Limiter::new(5),
+                hook: Limiter::new(30),
+            },
+            update_signal: AtomicI64::new(0),
+            stopping: watch::Sender::new(false),
+            bells: queue::Bells::default(),
+            polls: board::Polls::default(),
+            frames: board::Frames::default(),
+            phones: controller::Phones::default(),
+            spool: spool::Spool::open(config.spool.clone())?,
+            field: field::Field::default(),
+            lab: lab::Lab::default(),
+            hub: tunnel::Hub::default(),
+            mirror: Arc::new(mirror),
+            config,
+        })
+    }
+
+    /// Does `work` with the database. It goes on to its end even when the
+    /// one who asked has gone.
+    async fn db<T: Send + 'static>(
+        self: &Arc<Self>,
+        work: impl FnOnce(&Self, &mut Connection) -> rusqlite::Result<T> + Send + 'static,
+    ) -> Result<T, Response<Body>> {
+        let app = Arc::clone(self);
+        let done = tokio::task::spawn_blocking(move || {
+            // A panic has rolled its transaction back; the connection is whole.
+            let mut conn = app.conn.lock().unwrap_or_else(PoisonError::into_inner);
+            work(&app, &mut conn)
         });
+        match done.await {
+            Ok(Ok(done)) => Ok(done),
+            Ok(Err(e)) => {
+                eprintln!("database: {e}");
+                Err(http::internal())
+            }
+            Err(_) => Err(http::internal()),
+        }
     }
 }
 
-async fn route(app: Arc<App>, req: Request<Incoming>) -> Result<Response<Body>, Infallible> {
-    let path = req.uri().path();
-    if path == HEALTH_PATH {
-        let body =
-            serde_json::json!({ "ok": true, "product": "tahtapilot-sunucu", "version": VERSION });
-        return Ok(tunnel::json(StatusCode::OK, body.to_string()));
+fn unix_ms() -> i64 {
+    let now = SystemTime::now().duration_since(UNIX_EPOCH);
+    i64::try_from(now.unwrap_or_default().as_millis()).unwrap_or(i64::MAX)
+}
+
+fn unix_now() -> i64 {
+    unix_ms() / 1000
+}
+
+/// A new id, or a secret: 128 random bits.
+fn token() -> String {
+    let mut bits = [0; 16];
+    getrandom::fill(&mut bits).expect("the system has randomness");
+    URL_SAFE_NO_PAD.encode(bits)
+}
+
+/// A board's name in the log.
+fn short(board: &str) -> &str {
+    board.get(..8).unwrap_or(board)
+}
+
+/// Serves on `listener` until `stop`, then lets the open requests end.
+///
+/// # Errors
+///
+/// Fails when the database, the server's key or the file folder cannot be
+/// used; accept errors are logged and the loop goes on.
+pub async fn serve(
+    listener: TcpListener,
+    config: Config,
+    stop: impl Future<Output = ()>,
+) -> Result<(), Box<dyn std::error::Error>> {
+    let app = Arc::new(App::new(config)?);
+    let housekeeping = tokio::spawn(keep_house(Arc::clone(&app)));
+    // Every open connection holds one end.
+    let (open, mut closed) = mpsc::channel::<!>(1);
+    let mut stop = std::pin::pin!(stop);
+    loop {
+        let stream = tokio::select! {
+            accepted = listener.accept() => match accepted {
+                Ok((stream, _)) => stream,
+                Err(e) => {
+                    eprintln!("accept: {e}");
+                    tokio::time::sleep(Duration::from_millis(100)).await;
+                    continue;
+                }
+            },
+            () = &mut stop => break,
+        };
+        let _ = stream.set_nodelay(true);
+        let served = Arc::clone(&app);
+        let svc = service_fn(move |req| route(Arc::clone(&served), req));
+        let connection = http1::Builder::new()
+            .timer(TokioTimer::new())
+            .header_read_timeout(IDLE_LIMIT)
+            .serve_connection(TokioIo::new(stream), svc)
+            .with_upgrades();
+        let (app, open) = (Arc::clone(&app), open.clone());
+        tokio::spawn(async move {
+            let mut connection = std::pin::pin!(connection);
+            let ended = tokio::select! {
+                ended = &mut connection => ended,
+                () = app.stopped() => {
+                    connection.as_mut().graceful_shutdown();
+                    connection.await
+                }
+            };
+            if let Err(e) = ended {
+                eprintln!("connection: {e}");
+            }
+            drop(open);
+        });
     }
-    if path.starts_with(tunnel::PREFIX) {
-        return Ok(tunnel::handle(&app, req).await);
-    }
-    if req.method() == Method::POST && path == mirror::HOOK_PATH {
-        let answer = app.forwarder.forward(req).await;
-        if answer.status() == StatusCode::NO_CONTENT {
-            app.mirror.outdated();
+    drop((listener, open));
+    app.stopping.send_replace(true);
+    let _ = tokio::time::timeout(LAST_WORDS, closed.recv()).await;
+    housekeeping.abort();
+    let _ = app.db(field::write).await;
+    Ok(())
+}
+
+/// What has to be done every so often.
+async fn keep_house(app: Arc<App>) {
+    let mut second = tokio::time::interval(Duration::from_secs(1));
+    second.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+    let mut n = 0_u64;
+    loop {
+        second.tick().await;
+        let _ = app.db(field::write).await;
+        if n.is_multiple_of(15) {
+            let _ = app.db(controller::sweep).await;
         }
-        return Ok(answer);
+        if n.is_multiple_of(300) {
+            let app = Arc::clone(&app);
+            let _ = tokio::task::spawn_blocking(move || app.spool.sweep()).await;
+        }
+        if n.is_multiple_of(3600) {
+            let sweep = |app: &App, conn: &mut Connection| {
+                field::prune(conn)?;
+                lab::sweep(app, conn)
+            };
+            let _ = app.db(sweep).await;
+        }
+        n += 1;
     }
-    let mut answer = if req.method() == Method::POST && path == "/paylas" {
-        // A phone's share menu without the app's own worker. What was shared
-        // is read to its end, or the answer could be lost with the rest.
-        let mut shared = req.into_body();
-        while let Some(Ok(_)) = shared.frame().await {}
-        let mut r = pages::plain(StatusCode::SEE_OTHER, "");
-        r.headers_mut()
-            .insert(header::LOCATION, HeaderValue::from_static("/"));
-        r
-    } else if !(req.method() == Method::GET || req.method() == Method::HEAD) {
-        return Ok(app.forwarder.forward(req).await);
-    } else if path.starts_with(mirror::PREFIX) {
-        app.mirror.answer(&req).await
-    } else if path == "/healthz" || path.starts_with("/v1/") || path.starts_with("/v2/") {
-        return Ok(app.forwarder.forward(req).await);
-    } else {
-        pages::serve(&app.web, &req).await
-    };
-    pages::secure(answer.headers_mut());
-    Ok(answer)
+}
+
+async fn route(app: Arc<App>, mut req: Request<Incoming>) -> Result<Response<Body>, !> {
+    let mut r = answer(&app, &mut req)
+        .await
+        .unwrap_or_else(|refused| refused);
+    if r.status() != StatusCode::SWITCHING_PROTOCOLS {
+        if !req.body().is_end_stream() {
+            http::drain(req.body_mut()).await;
+        }
+        pages::secure(r.headers_mut());
+    }
+    Ok(r)
+}
+
+async fn answer(app: &Arc<App>, req: &mut Request<Incoming>) -> Reply {
+    let (method, path) = (req.method().clone(), req.uri().path().to_owned());
+    let get = method == Method::GET;
+    let parts: Vec<&str> = path.split('/').skip(1).collect();
+    match (&method, parts.as_slice()) {
+        (_, ["healthz"]) => Ok(health()),
+        (_, ["v1", "board", rest @ ..]) => board::route(app, req, rest).await,
+        (_, ["v1", "lab", rest @ ..]) => lab::route(app, req, rest).await,
+        (_, ["v2", "tunnel", rest @ ..]) => tunnel::handle(app, req, rest).await,
+        (&Method::POST, ["v1", "pair", "redeem"]) => pairing::redeem(app, req).await,
+        (&Method::POST, ["v1", "pair", "confirm"]) => pairing::confirm(app, req).await,
+        (_, ["v1", "pair", "status", id]) if get => pairing::status(app, id).await,
+        (_, ["v1", "controller", "ws"]) if get => controller::connect(app, req),
+        (&Method::PUT, ["v1", "transfer", ticket]) => spool::transfer(app, req, ticket).await,
+        (&Method::POST, ["v1", "update", "hook"]) => hook::hear(app, req).await,
+        (_, ["v1", "update", file]) if get || method == Method::HEAD => {
+            Ok(app.mirror.answer(file, req).await)
+        }
+        (_, ["v1" | "v2", ..]) => Err(http::not_found()),
+        (&Method::POST, ["paylas"]) => {
+            // A phone's share menu without the app's own worker. What was shared
+            // is read to its end, or the answer could be lost with the rest.
+            while let Some(Ok(_)) = req.body_mut().frame().await {}
+            let mut r = http::plain(StatusCode::SEE_OTHER, "");
+            r.headers_mut()
+                .insert(header::LOCATION, HeaderValue::from_static("/"));
+            Ok(r)
+        }
+        _ if get || method == Method::HEAD => Ok(pages::serve(&app.config.web, req).await),
+        _ => Err(http::plain(
+            StatusCode::METHOD_NOT_ALLOWED,
+            "method not allowed",
+        )),
+    }
+}
+
+/// `GET /healthz`: the updater waits here for the new version.
+fn health() -> Response<Body> {
+    let now = jiff::Timestamp::from_second(unix_now()).unwrap_or_default();
+    let health = serde_json::json!({
+        "ok": true, "product": "tahtapilot", "version": VERSION, "time": now.to_string(),
+    });
+    http::json(StatusCode::OK, &health)
 }

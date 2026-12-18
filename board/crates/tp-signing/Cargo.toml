@@ -2,7 +2,7 @@
 # inheritance, so the crate builds the same from either side.
 [package]
 name = "tp-signing"
-description = "Board request signatures, server response checks and the board identity file (mirror of internal/reqsign and internal/identity)"
+description = "Board request signatures, server response checks and the board identity file"
 version = "0.0.0"
 edition = "2024"
 rust-version = "1.100"

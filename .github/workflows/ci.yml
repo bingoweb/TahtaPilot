@@ -288,10 +288,9 @@ jobs:
             node:26.15.0-bookworm-slim@sha256:4a5807762790d6e489c993634938788d597859e636be4c5219f4f3690119ba2f bash /src/packaging/debian/build.sh
           sudo chown -R "$(id -u):$(id -g)" "$RUNNER_TEMP/tp-build-cache"
 
-      # The Rust server in front of Go (ADR 0023), built on the VPS's Debian
-      # release so its glibc matches; registry and target share the package
-      # build cache.
-      - name: Build the Rust server
+      # The server (ADR 0023), built on the VPS's Debian release so its glibc
+      # matches; registry and target share the package build cache.
+      - name: Build the server
         if: steps.credentials.outputs.enabled == 'true'
         shell: bash
         env:
@@ -308,12 +307,12 @@ jobs:
             -v "$RUNNER_TEMP/tp-build-cache/server/registry:/usr/local/cargo/registry" \
             rust:1.100-slim-trixie@sha256:391b75c3f92c9be38199a8c5b93a4e05394f1b33e288aac99f327706f918a578 \
             sh -euc 'cargo build --release --locked --manifest-path /src/server/Cargo.toml -p tahtapilot-sunucu
-              install -m 0755 /cache/target/release/tahtapilot-sunucu "/out/tahtapilot-sunucu_${TP_VERSION}_linux_amd64"'
+              install -m 0755 /cache/target/release/tahtapilot-sunucu "/out/tahtapilot-server_${TP_VERSION}_linux_amd64"'
           sudo chown -R "$(id -u):$(id -g)" "$RUNNER_TEMP/tp-build-cache" dist/packages
 
       # Saved as soon as the package is built, so a later publishing failure
       # does not throw away the toolchains and the compiled shell.
-      # Runs even when the Rust server build above failed: the package itself
+      # Runs even when the server build above failed: the package itself
       # was built.
       - name: Save the package build cache
         if: ${{ !cancelled() && steps.deb-build.outcome == 'success' && steps.deb-cache.outputs.cache-hit != 'true' }}
@@ -346,7 +345,7 @@ jobs:
           key: pnpm-store-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
           restore-keys: pnpm-store-${{ runner.os }}-
 
-      - name: Build VPS server and phone bundle
+      - name: Build the phone bundle
         if: steps.credentials.outputs.enabled == 'true'
         shell: bash
         env:
@@ -355,10 +354,6 @@ jobs:
           set -euo pipefail
           pnpm install --frozen-lockfile
           pnpm --filter @tahtapilot/kumanda build
-          CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build \
-            -ldflags "-X github.com/taylansoylu/tahtapilot/internal/version.Version=$TP_VERSION" \
-            -o "dist/packages/tahtapilot-server_${TP_VERSION}_linux_amd64" \
-            ./cmd/tahtapilot-server
           tar -C apps/kumanda/dist -czf "dist/packages/tahtapilot-web_${TP_VERSION}.tar.gz" .
 
       - name: Sign manifest
@@ -374,7 +369,6 @@ jobs:
             -deb "dist/packages/tahtapilot_${TP_VERSION}_amd64.deb" \
             -server "dist/packages/tahtapilot-server_${TP_VERSION}_linux_amd64" \
             -web "dist/packages/tahtapilot-web_${TP_VERSION}.tar.gz" \
-            -rust-server "dist/packages/tahtapilot-sunucu_${TP_VERSION}_linux_amd64" \
             -version "$TP_VERSION" -commit "$GITHUB_SHA" \
             -rollout 100 -out dist/packages
 
@@ -400,7 +394,6 @@ jobs:
               --title "Sunucu $TP_VERSION" \
               --notes "TahtaPilot $TP_VERSION sunucu dosyaları." \
               "dist/packages/tahtapilot-server_${TP_VERSION}_linux_amd64" \
-              "dist/packages/tahtapilot-sunucu_${TP_VERSION}_linux_amd64" \
               "dist/packages/tahtapilot-web_${TP_VERSION}.tar.gz"; then
               break
             fi
@@ -408,7 +401,6 @@ jobs:
             if gh release view "v$TP_VERSION" --repo bingoweb/tahtapilot-sunucu; then
               gh release upload "v$TP_VERSION" \
                 "dist/packages/tahtapilot-server_${TP_VERSION}_linux_amd64" \
-                "dist/packages/tahtapilot-sunucu_${TP_VERSION}_linux_amd64" \
                 "dist/packages/tahtapilot-web_${TP_VERSION}.tar.gz" \
                 --repo bingoweb/tahtapilot-sunucu --clobber
               break

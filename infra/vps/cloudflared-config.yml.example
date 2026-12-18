@@ -4,8 +4,7 @@ credentials-file: /etc/cloudflared/<TUNNEL-ID>.json
 
 ingress:
   - hostname: tahta.ornek-alan-adi.org
-    # The Rust server (ADR 0023); it forwards what it has not taken over to Go on 8080.
-    service: http://127.0.0.1:8090
+    service: http://127.0.0.1:8080
     originRequest:
       # Long-poll and phone WebSockets stay open; keep Cloudflare from closing them early.
       keepAliveTimeout: 120s

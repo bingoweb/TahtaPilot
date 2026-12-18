@@ -1,143 +1,101 @@
-//! Who may use the tunnel: a board by its signed request (docs/SECURITY.md §3,
-//! the same check as Go's `withBoardAuth`), the computer by the lab token.
+//! Who may ask: a board by its signed request (docs/SECURITY.md §3), the
+//! owner's computer by the lab token.
 
 use std::{
-    collections::HashMap,
-    path::PathBuf,
-    sync::Mutex,
-    time::{Duration, SystemTime, UNIX_EPOCH},
+    collections::{HashSet, VecDeque},
+    sync::{Arc, Mutex},
+    time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 
-use ed25519_dalek::VerifyingKey;
-use hyper::{HeaderMap, header::AUTHORIZATION};
-use rusqlite::{OpenFlags, OptionalExtension as _};
+use base64::{Engine as _, engine::general_purpose::URL_SAFE_NO_PAD};
+use ed25519_dalek::{Signer as _, VerifyingKey};
+use hyper::{
+    HeaderMap, Request, Response, StatusCode,
+    body::{Bytes, Incoming},
+    header::{self, AUTHORIZATION, HeaderValue},
+};
+use rusqlite::OptionalExtension as _;
 use sha2::{Digest as _, Sha256};
-use tp_signing::{HEADER_BOARD, HEADER_SIG, HEADER_TIME, MAX_SKEW, SignatureError};
+use tp_signing::{HEADER_BOARD, HEADER_SIG, HEADER_TIME, SignatureError};
 
-/// Remembered signatures; more at once is an attack or a defect.
-const MAX_REMEMBERED: usize = 4096;
+use crate::{
+    App, field,
+    http::{self, Body, one},
+    unix_now,
+};
+
+/// A signature stays valid for its clock skew both ways: 2 × 180 s.
+const REMEMBERED_FOR: Duration = Duration::from_mins(6);
+/// Remembered signatures; more at once is a defect. Never forget one early
+/// to make room: the request is refused instead.
+const MAX_REMEMBERED: usize = 1 << 17;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Denied {
     Unauthorized,
+    /// The signature is right, the board's clock is not.
+    Skew,
     /// The lab side is not configured on this server.
     Disabled,
     Busy,
     Internal,
 }
 
+/// A board's signed request, as its answer has to name it.
+#[derive(Debug, Clone)]
+pub struct Asker {
+    pub board: String,
+    method: String,
+    uri: String,
+    time: String,
+    sig: String,
+}
+
 pub struct Auth {
-    db: PathBuf,
     lab: Option<[u8; 32]>,
-    /// Signature → the Unix second after which it can be forgotten.
-    seen: Mutex<HashMap<String, i64>>,
+    seen: Mutex<Seen>,
     /// This process's start: a restarted server has forgotten what it saw,
-    /// so it refuses signatures made before it started (Go: D2).
+    /// so it refuses signatures made before it started (D2).
     started: SystemTime,
 }
 
-fn one<'a>(headers: &'a HeaderMap, name: &str) -> Option<&'a str> {
-    let mut values = headers.get_all(name).iter();
-    let value = values.next()?.to_str().ok()?;
-    values.next().is_none().then_some(value)
+#[derive(Default)]
+struct Seen {
+    signatures: HashSet<Arc<str>>,
+    /// The oldest first.
+    until: VecDeque<(Instant, Arc<str>)>,
 }
 
-fn unix_now() -> i64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map_or(0, |d| i64::try_from(d.as_secs()).unwrap_or(i64::MAX))
+impl Seen {
+    /// A signature is accepted once while its time is valid.
+    fn remember(&mut self, sig: &str, now: Instant) -> Result<(), Denied> {
+        while let Some((_, old)) = self.until.pop_front_if(|(until, _)| *until < now) {
+            self.signatures.remove(&old);
+        }
+        if self.signatures.contains(sig) {
+            return Err(Denied::Unauthorized);
+        }
+        if self.signatures.len() >= MAX_REMEMBERED {
+            return Err(Denied::Busy);
+        }
+        let sig: Arc<str> = sig.into();
+        self.signatures.insert(Arc::clone(&sig));
+        self.until.push_back((now + REMEMBERED_FOR, sig));
+        Ok(())
+    }
 }
 
 impl Auth {
-    pub fn new(db: PathBuf, lab_token: &str) -> Self {
+    pub fn new(lab_token: &str) -> Self {
         Self {
-            db,
             lab: (!lab_token.is_empty()).then(|| Sha256::digest(lab_token.as_bytes()).into()),
-            seen: Mutex::new(HashMap::new()),
+            seen: Mutex::default(),
             started: SystemTime::now(),
         }
     }
 
-    /// Checks a board's signed request (empty body) and returns its id.
-    pub async fn board(
-        &self,
-        headers: &HeaderMap,
-        method: &str,
-        uri: &str,
-    ) -> Result<String, Denied> {
-        let (Some(board), Some(time), Some(sig)) = (
-            one(headers, HEADER_BOARD),
-            one(headers, HEADER_TIME),
-            one(headers, HEADER_SIG),
-        ) else {
-            return Err(Denied::Unauthorized);
-        };
-        let id_ok = board.len() == 64
-            && board
-                .bytes()
-                .all(|b| b.is_ascii_hexdigit() && !b.is_ascii_uppercase());
-        if !id_ok || time.len() > 32 || sig.len() > 100 {
-            return Err(Denied::Unauthorized);
-        }
-        let key = self.board_key(board.to_owned()).await?;
-        match tp_signing::verify(&key, method, uri, time, sig, b"", SystemTime::now()) {
-            Ok(()) => {}
-            Err(SignatureError::Invalid | SignatureError::Skew) => {
-                return Err(Denied::Unauthorized);
-            }
-        }
-        let unix: i64 = time.parse().map_err(|_| Denied::Unauthorized)?;
-        let signed_at =
-            u64::try_from(unix).map_or(UNIX_EPOCH, |s| UNIX_EPOCH + Duration::from_secs(s));
-        if signed_at < self.started {
-            return Err(Denied::Unauthorized);
-        }
-        self.remember(format!("{board}:{sig}"), unix)?;
-        Ok(board.to_owned())
-    }
-
-    async fn board_key(&self, board: String) -> Result<VerifyingKey, Denied> {
-        let db = self.db.clone();
-        let found = tokio::task::spawn_blocking(move || -> rusqlite::Result<Option<Vec<u8>>> {
-            let conn = rusqlite::Connection::open_with_flags(
-                &db,
-                OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX,
-            )?;
-            conn.busy_timeout(Duration::from_secs(5))?;
-            conn.query_row(
-                "SELECT public_key FROM boards WHERE id = ?1",
-                [&board],
-                |row| row.get(0),
-            )
-            .optional()
-        })
-        .await
-        .map_err(|_| Denied::Internal)?
-        .map_err(|e| {
-            eprintln!("board key: {e}");
-            Denied::Internal
-        })?;
-        let bytes: [u8; 32] = found
-            .ok_or(Denied::Unauthorized)?
-            .try_into()
-            .map_err(|_| Denied::Unauthorized)?;
-        VerifyingKey::from_bytes(&bytes).map_err(|_| Denied::Unauthorized)
-    }
-
-    /// Replay protection: a signature is accepted once while its time is valid.
-    fn remember(&self, key: String, unix: i64) -> Result<(), Denied> {
-        let now = unix_now();
-        let mut seen = self.seen.lock().map_err(|_| Denied::Internal)?;
-        seen.retain(|_, until| *until >= now);
-        if seen.contains_key(&key) {
-            return Err(Denied::Unauthorized);
-        }
-        if seen.len() >= MAX_REMEMBERED {
-            return Err(Denied::Busy);
-        }
-        let skew = i64::try_from(MAX_SKEW.as_secs()).unwrap_or(i64::MAX);
-        seen.insert(key, unix.saturating_add(skew).saturating_add(1));
-        Ok(())
+    pub fn lab_enabled(&self) -> bool {
+        self.lab.is_some()
     }
 
     /// Checks the computer's `Authorization: Bearer <lab token>`.
@@ -152,5 +110,179 @@ impl Auth {
         } else {
             Err(Denied::Unauthorized)
         }
+    }
+
+    fn check(&self, asker: &Asker, key: &VerifyingKey, body: &[u8]) -> Result<(), Denied> {
+        let Asker {
+            method,
+            uri,
+            time,
+            sig,
+            ..
+        } = asker;
+        match tp_signing::verify(key, method, uri, time, sig, body, SystemTime::now()) {
+            Ok(()) => {}
+            Err(SignatureError::Invalid) => return Err(Denied::Unauthorized),
+            Err(SignatureError::Skew) => return Err(Denied::Skew),
+        }
+        let signed_at = time.parse().map_err(|_| Denied::Unauthorized)?;
+        if UNIX_EPOCH + Duration::from_secs(signed_at) < self.started {
+            return Err(Denied::Unauthorized);
+        }
+        let mut seen = self.seen.lock().map_err(|_| Denied::Internal)?;
+        seen.remember(sig, Instant::now())
+    }
+}
+
+/// The board a request names, and that board's key; nothing is proved yet.
+async fn claim(app: &Arc<App>, req: &Request<Incoming>) -> Result<(Asker, VerifyingKey), Denied> {
+    let headers = req.headers();
+    let (Some(board), Some(time), Some(sig)) = (
+        one(headers, HEADER_BOARD),
+        one(headers, HEADER_TIME),
+        one(headers, HEADER_SIG),
+    ) else {
+        return Err(Denied::Unauthorized);
+    };
+    if board.len() != 64 || time.len() > 32 || sig.len() > 100 {
+        return Err(Denied::Unauthorized);
+    }
+    let asker = Asker {
+        board: board.to_owned(),
+        method: req.method().as_str().to_owned(),
+        uri: req
+            .uri()
+            .path_and_query()
+            .map_or_else(String::new, |p| p.as_str().to_owned()),
+        time: time.to_owned(),
+        sig: sig.to_owned(),
+    };
+    let id = asker.board.clone();
+    let key: Option<[u8; 32]> = app
+        .db(move |_, conn| {
+            let sql = "SELECT public_key FROM boards WHERE id = ?1";
+            conn.query_row(sql, [id], |r| r.get(0)).optional()
+        })
+        .await
+        .map_err(|_| Denied::Internal)?;
+    let key = VerifyingKey::from_bytes(&key.ok_or(Denied::Unauthorized)?)
+        .map_err(|_| Denied::Unauthorized)?;
+    Ok((asker, key))
+}
+
+/// Checks a board's signed request without a body and returns the board's id.
+pub async fn tunnel(app: &Arc<App>, req: &Request<Incoming>) -> Result<String, Denied> {
+    let (asker, key) = claim(app, req).await?;
+    app.auth.check(&asker, &key, b"")?;
+    Ok(asker.board)
+}
+
+/// Checks a board's signed request and notes that the board is there. Only
+/// an enrolled board's body is read at all.
+pub async fn board(
+    app: &Arc<App>,
+    req: &mut Request<Incoming>,
+    limit: usize,
+) -> Result<(Asker, Bytes), Response<Body>> {
+    let denied = |d| match d {
+        Denied::Unauthorized | Denied::Disabled | Denied::Skew => {
+            http::error(StatusCode::UNAUTHORIZED, "unauthorized")
+        }
+        Denied::Busy => http::error(StatusCode::SERVICE_UNAVAILABLE, "busy"),
+        Denied::Internal => http::internal(),
+    };
+    let (asker, key) = claim(app, req).await.map_err(denied)?;
+    let body = http::read(req, limit).await?;
+    match app.auth.check(&asker, &key, &body) {
+        Ok(()) => {}
+        Err(Denied::Skew) => {
+            // The board sets its own clock by this, so it is signed.
+            let now = serde_json::json!({ "error": "clock_skew", "serverTime": crate::unix_ms() });
+            return Err(signed(app, &asker, StatusCode::UNAUTHORIZED, &now));
+        }
+        Err(d) => return Err(denied(d)),
+    }
+    let board = asker.board.clone();
+    app.db(move |app, conn| {
+        field::board_seen(app, &board);
+        let now = unix_now();
+        conn.execute(
+            "UPDATE boards SET last_seen_at = ?1 WHERE id = ?2 AND (last_seen_at IS NULL OR last_seen_at <= ?1 - 30)",
+            (now, board),
+        )
+    })
+    .await?;
+    Ok((asker, body))
+}
+
+/// An answer that the board can check: the signature binds it to the very
+/// request (TLS is not trusted on the MEB network, ADR 0006).
+pub fn signed(
+    app: &App,
+    asker: &Asker,
+    status: StatusCode,
+    body: &impl serde::Serialize,
+) -> Response<Body> {
+    let body = serde_json::to_vec(body).expect("answers are plain JSON");
+    let mut r = sign(app, asker, status, body);
+    r.headers_mut().insert(
+        header::CONTENT_TYPE,
+        HeaderValue::from_static("application/json"),
+    );
+    r
+}
+
+/// A signed `204 No Content`.
+pub fn done(app: &App, asker: &Asker) -> Response<Body> {
+    sign(app, asker, StatusCode::NO_CONTENT, Vec::new())
+}
+
+fn sign(app: &App, asker: &Asker, status: StatusCode, body: Vec<u8>) -> Response<Body> {
+    let canonical = tp_protocol::response_canonical(
+        &asker.method,
+        &asker.uri,
+        &asker.board,
+        &asker.time,
+        &asker.sig,
+        status.as_u16(),
+        &body,
+    );
+    let signature = URL_SAFE_NO_PAD.encode(app.signer.sign(&canonical).to_bytes());
+    let mut r = http::bytes(status, body);
+    r.headers_mut().insert(
+        tp_protocol::HEADER_SERVER_SIG,
+        HeaderValue::from_str(&signature).expect("base64 fits in a header"),
+    );
+    http::set_cache(&mut r, "no-store");
+    r
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_signature_is_used_once_and_forgotten_only_when_it_is_worthless() {
+        let mut seen = Seen::default();
+        let now = Instant::now();
+        assert_eq!(seen.remember("a", now), Ok(()));
+        assert_eq!(seen.remember("b", now), Ok(()));
+        assert_eq!(seen.remember("a", now), Err(Denied::Unauthorized));
+        let last = now + REMEMBERED_FOR;
+        assert_eq!(seen.remember("a", last), Err(Denied::Unauthorized));
+        let after = last + Duration::from_secs(1);
+        assert_eq!(seen.remember("a", after), Ok(()));
+        assert_eq!((seen.signatures.len(), seen.until.len()), (1, 1));
+    }
+
+    #[test]
+    fn a_full_memory_refuses_rather_than_forgets() {
+        let mut seen = Seen::default();
+        let now = Instant::now();
+        for n in 0..MAX_REMEMBERED {
+            seen.remember(&n.to_string(), now).unwrap();
+        }
+        assert_eq!(seen.remember("new", now), Err(Denied::Busy));
+        assert_eq!(seen.remember("0", now), Err(Denied::Unauthorized));
     }
 }

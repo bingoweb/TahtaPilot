@@ -23,8 +23,9 @@
 - Stil: bileşen yanında `.css`, yalnız `--tp-*` CSS değişkenleri (tema). Satır içi stil yalnız dinamik konum/boyut için.
 - Test: Vitest; reducer'ın her niyet tipi için en az bir başarı ve bir ret testi.
 
-## Rust (`board/`)
-- Tahta yazılımının tamamı burada (ADR 0019); iş mantığı Rust'tadır.
+## Rust (`board/`, `server/`)
+- Tahta yazılımının tamamı `board/` (ADR 0019), sunucu `server/` (ADR 0023) içindedir; iş mantığı Rust'tadır.
+- Sunucunun uçtan uca sınamaları (`server/tahtapilot-sunucu/tests/api`) gerçek programı başlatır ve ona tahta, telefon ve bilgisayar gibi davranır. `TP_TEST_SERVER=<program>` ile aynı sınamalar başka bir derlemede çalışır.
 - `cargo fmt`, `cargo clippy -D warnings` ve `cargo test` `pnpm check` içindedir; çalışma alanının dışından dosya okuyan sınama yazılmaz.
 
 ## Saha teslimi (kullanıcının kalıcı talimatı, 2026-10-17)
@@ -38,6 +39,6 @@
 ## Sözleşme değişikliği sırası
 1. `contracts/schema/*.json`
 2. `contracts/fixtures/` (geçerli + geçersiz örnek)
-3. `packages/protocol` + `internal/protocol` + `board/crates/tp-protocol`
+3. `packages/protocol` + `board/crates/tp-protocol`
 4. `docs/PROTOCOL.md`
 5. `pnpm check`
