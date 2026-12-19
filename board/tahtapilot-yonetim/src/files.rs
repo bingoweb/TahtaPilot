@@ -24,8 +24,8 @@ use rustix::{
 use serde_json::{Value, json};
 
 use crate::{
-    board::{Answer, Board, Failure, as_user, desktop, session},
-    contents, trash,
+    board::{Answer, Board, Failure, as_user, session},
+    contents, show, trash,
 };
 
 /// More than this nobody reads, and the tunnel would carry it for long.
@@ -525,18 +525,8 @@ pub fn owned(board: &impl Board, path: &Path, dir: &Held) -> Result<(), Failure>
 
 /// In the board's default program for it, on its screen.
 fn open(board: &impl Board, path: &Path) -> Answer {
-    // LibreOffice would first ask about a document it lost (D141).
-    let ask = format!(
-        "(() => {{ const G = imports.gi.Gio, c = global.create_app_launch_context(0, -1); \
-         c.setenv('OOO_DISABLE_RECOVERY', '1'); \
-         try {{ return G.AppInfo.launch_default_for_uri(G.File.new_for_path({}).get_uri(), c); }} \
-         catch (e) {{ return String(e.message); }} }})()",
-        json!(path)
-    );
-    match desktop(board, &session(board)?, &ask)? {
-        Value::Bool(true) => Ok(Value::Null),
-        said => Err(Failure::new("acilmadi", said.as_str().unwrap_or_default())),
-    }
+    let uri = format!("G.File.new_for_path({}).get_uri()", json!(path));
+    show::launch(board, &session(board)?, &uri)
 }
 
 /// The beginning of a text, or a picture, to look at before it is fetched.

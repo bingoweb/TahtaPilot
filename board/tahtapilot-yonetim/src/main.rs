@@ -11,6 +11,8 @@ mod bluetooth;
 #[cfg(unix)]
 mod board;
 #[cfg(unix)]
+mod check;
+#[cfg(unix)]
 mod contents;
 #[cfg(unix)]
 mod disks;
@@ -40,6 +42,8 @@ mod requests;
 mod screen;
 #[cfg(unix)]
 mod services;
+#[cfg(unix)]
+mod show;
 #[cfg(unix)]
 mod sound;
 #[cfg(unix)]

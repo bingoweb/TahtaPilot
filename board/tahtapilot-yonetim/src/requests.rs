@@ -15,8 +15,9 @@ use serde_json::{Value, json};
 use crate::{
     bluetooth,
     board::{Answer, Board, Failure, Real, desktop, greeters, session},
-    disks, files, health, login, logs, look, net, packages, panel, printers, processes, screen,
-    services, sound, sources, startup, status, system, term, timers, trash, users, wall,
+    check, disks, files, health, login, logs, look, net, packages, panel, printers, processes,
+    screen, services, show, sound, sources, startup, status, system, term, timers, trash, users,
+    wall,
 };
 
 /// Until the connection is gone. A change that was begun is finished first;
@@ -141,6 +142,9 @@ fn answer(board: &impl Board, what: &str, with: &Value) -> Answer {
             "packages" => return packages::answer(board, what, with),
             "login" => return login::answer(board, &login::Places::real(), what, with),
             "users" => return users::answer(board, &login::Places::real(), what, with),
+            "net" if what == "check" => {
+                return Ok(check::run(board, &net::Places::real().servers));
+            }
             "net" => return net::answer(board, &net::Places::real(), what, with),
             "look" => return look::answer(board, &look::Places::real(), what, with),
             "wall" => return wall::answer(board, &wall::Places::real(), what, with),
@@ -156,6 +160,7 @@ fn answer(board: &impl Board, what: &str, with: &Value) -> Answer {
             "services" => return services::answer(board, what, with),
             "sources" => return sources::answer(board, Path::new(sources::APT), what, with),
             "timers" => return timers::answer(board, what, with),
+            "show" => return show::answer(board, what, with),
             "sound" => return sound::answer(board, what, with),
             "screen" => return screen::answer(board, &screen::TRIAL, what, with),
             _ => {}
@@ -299,6 +304,7 @@ mod tests {
         );
         assert_eq!(ask(&board, "window.close", &json!({}))["error"], "istek");
         assert_eq!(ask(&board, "yok", &Value::Null)["error"], "bilinmiyor");
+        assert_eq!(ask(&board, "show.message", &json!({}))["error"], "istek");
         let nobody = Fake::default();
         assert_eq!(ask(&nobody, "power.lock", &Value::Null)["error"], "oturum");
     }

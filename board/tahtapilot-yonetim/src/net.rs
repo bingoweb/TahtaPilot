@@ -242,8 +242,8 @@ fn keep(board: &impl Board, at: &Places) -> Answer {
     Ok(Value::Null)
 }
 
-/// Whether one of the servers answers a new connection.
-pub fn reached(files: &[&Path]) -> bool {
+/// Where `TahtaPilot`'s servers are, the first choice first.
+pub fn servers(files: &[&Path]) -> Vec<String> {
     let texts = files
         .iter()
         .rev()
@@ -252,9 +252,15 @@ pub fn reached(files: &[&Path]) -> bool {
         let mut lines = t.lines();
         lines.find_map(|l| l.trim().strip_prefix("TP_SERVER_URLS=").map(str::to_owned))
     });
+    let urls = urls.unwrap_or_default();
+    let urls = urls.trim_matches('"').split(',').map(str::trim);
+    urls.filter(|u| !u.is_empty()).map(str::to_owned).collect()
+}
+
+/// Whether one of the servers answers a new connection.
+pub fn reached(files: &[&Path]) -> bool {
     let (tell, told) = mpsc::channel();
-    for url in urls.unwrap_or_default().split(',') {
-        let url = url.trim().trim_matches('"');
+    for url in servers(files) {
         let (host, port) = url
             .strip_prefix("https://")
             .map(|h| (h, ":443"))
