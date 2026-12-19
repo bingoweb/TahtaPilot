@@ -320,6 +320,7 @@
 - Review before the commit (fix first, ten findings). Fixed: an empty `OnCalendar=` also clears the package's `OnBootSec=`, so a board switched on late was never prepared (measured on the board); with two sessions the one in the background could be tidied; a half failed save looked saved; settings stay out of a removed package; the phone, the sound and the settings are read again after the wait for a login, which now lasts to the end of the two hours; texts promised more than closing a window does. Left as they are: a clock far ahead makes files look old; "N program hazır" counts programs that were open already.
 - `/run` is mounted `noexec` on the board; trial programs go to `/var/tmp` or `/opt`.
 - The corrected program was tried on the board again: an old test file in a known cache went, and the morning timer fired at its minute.
+- Live on 0.370 (2026-12-19, 11:28): both tasks are switched on for the classroom board, cleaning at 02:00 every day, preparation at 08:15 on weekdays with the volume at 40 and no programs chosen yet; the installed viewer shows them.
 - Not tried: a late start on a real morning (unit tests, and the timer's settings read back on the board), a phone in control or sound playing during the preparation (unit tests only).
 
 ### 2026-12-19 — [C] 5.22, live sound and smooth picture (Claude)
