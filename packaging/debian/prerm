@@ -25,5 +25,7 @@ fi
 if [ "$1" = remove ]; then
   [ ! -d /run/systemd/system ] || systemctl disable --now tahtapilot-temizlik.timer tahtapilot-hazirlik.timer tahtapilot-kapanma.timer 2>/dev/null || true
   rm -rf /var/lib/tahtapilot-gorev /etc/systemd/system/tahtapilot-temizlik.timer.d /etc/systemd/system/tahtapilot-hazirlik.timer.d /etc/systemd/system/tahtapilot-kapanma.timer.d
+  # Without it nobody could turn the automatic login off again (ADR 0028).
+  rm -f /etc/lightdm/lightdm.conf.d/90-tahtapilot.conf /etc/lightdm/lightdm.conf.d/91-tahtapilot-bir-kez.conf /run/tahtapilot-giris.conf
 fi
 exit 0

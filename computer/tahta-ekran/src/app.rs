@@ -34,7 +34,7 @@ use crate::{
     files::{self, Files},
     keys,
     link::{Event, Link, State},
-    paint::{AMBER, Drawn, Fonts, GREEN, INK, PAGE, Painter, Panel, RED, Strip, Tone, u},
+    paint::{AMBER, Drawn, Fonts, GREEN, PAGE, Painter, Panel, RED, Strip, Tone, u},
     record::{self, Record},
     rfb::{Cursor, Out, Rect},
     sound::{self, Sound},
@@ -905,7 +905,7 @@ impl Open {
             self.layout = layout;
             self.bar.dirty = true;
             self.canvas.clear();
-            self.canvas.resize(size.0 * size.1, INK);
+            self.canvas.resize(size.0 * size.1, PAGE);
             self.place = place;
             frame.touch_all();
         }

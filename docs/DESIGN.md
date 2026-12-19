@@ -84,13 +84,18 @@ An administration panel with the same tokens and font: the board list is a panel
 
 ## 9. Management screen on the computer (`computer/tahta-ekran/ui`, prefix `y-`, ADR 0025)
 
-- **Page list** (`y-side`): navy-dark, 232 px, the product's name over the red rule; the open page is navy with a white left rule; the connection's state stands at the foot, in words. The same width is `PAGES` in `src/bar.rs`, because the live screen is drawn beside it.
-- **Page head** (`y-head`): a white strip with the title, one muted line and the page's actions on the right; one navy button at most.
+The owner's decision of 2026-12-19 gives this screen a look of its own, "bir tık hacker": a terminal one can read. It holds here only; the phone, the lab and the board keep §1–§8. Tokens are in `ui/src/terminal.css` (palette measured with `renk.py`, gate GEÇTİ, every text at least 5.2:1), and `src/paint.rs` draws the bar over the live screen in the same colours.
+
+- **Colour**: dark green-black panels, one phosphor-green accent for what can be pressed and what is well, amber for waiting, red for danger and failure.
+- **Type**: IBM Plex Mono for page titles, panel titles, numbers, paths and everything the board itself says; sentences, buttons and labels stay in IBM Plex Sans. The page title reads `~/Dosyalar` and is followed by a cursor, the only thing that blinks (not with "reduce motion"). Words stay plain Turkish; no English jargon for the look's sake.
+- **Last request** (`y-trace`): one line at the foot shows what the last button really asked of the board, how it ended and how long it took. Hidden from screen readers; results are still told in messages.
+- **Page list** (`y-side`): 232 px, the darkest surface; the open page is green on soft green with a green left rule; the connection's state stands at the foot, in words. The same width is `PAGES` in `src/bar.rs`, because the live screen is drawn beside it.
+- **Page head** (`y-head`): a strip with the title, one muted line and the page's actions on the right; one filled button at most.
 - **Panels** (`y-panel`): title strips in normal case, 15 px / 600. Rows are at least 60 px, file rows 40 px; buttons 38 px (mouse, not touch).
 - **Files** (`y-files`): places on the left, the way to the folder and the search over the tools, the list, the preview on the right (hidden under 1240 px).
-- **Meters**: navy; amber from 85 %, red from 95 %, always with a sentence. The processor's line is the last three minutes on a fixed 0–100 % scale.
+- **Meters**: green; amber from 85 %, red from 95 %, always with a sentence. The processor's line is the last three minutes on a fixed 0–100 % scale.
 - **Settings** (`y-set`, `y-devices`): the name on the left, the control on the right; a slider always shows its value in percent and acts at once. Only what could leave the board unreadable is asked about: a new picture counts down in a dialog with the live picture and goes back by itself.
-- **Messages** (`y-message`) stand at the foot of the page: navy while something runs, green when done, red until they are closed. A question before something that cannot be taken back is a dialog with "Vazgeç" first.
+- **Messages** (`y-message`) stand at the foot of the page: plain while something runs, green when done, red until they are closed. A question before something that cannot be taken back is a dialog with "Vazgeç" first.
 
 ## 10. Checklist for every visual change
 

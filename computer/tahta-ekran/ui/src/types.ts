@@ -41,6 +41,10 @@ export type Prepared = {
 export type SwitchedOff = { result: string; when: string; asked: boolean }
 export type Tasks = { settings: Settings; running: string[]; clean: Cleaned | null; prepare: Prepared | null; off?: SwitchedOff | null }
 
+export type Account = { user: string; name: string; admin: boolean }
+/** `auto`: who is logged in by itself after the start. */
+export type Login = { auto: string | null; users: Account[] }
+
 export type Device = {
   id: string
   name: string

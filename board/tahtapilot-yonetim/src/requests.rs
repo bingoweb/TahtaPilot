@@ -10,7 +10,7 @@ use serde_json::{Value, json};
 
 use crate::{
     board::{Answer, Board, Failure, Real, desktop, greeters, session},
-    files, packages, panel, screen, sound, status, trash,
+    files, login, packages, panel, screen, sound, status, trash,
 };
 
 /// Until the connection is gone. A change that was begun is finished first;
@@ -25,7 +25,7 @@ pub fn serve() {
         };
         let tell = sender.clone();
         // One slow answer, a folder's size for one, holds up no other.
-        let changes = changes_files(&asked);
+        let changes = must_finish(&asked);
         let work = thread::spawn(move || say(&reply(&Real, &asked, &tell)));
         if changes {
             changing.retain(|w: &thread::JoinHandle<()>| !w.is_finished());
@@ -38,13 +38,14 @@ pub fn serve() {
     screen::end(&Real, &screen::TRIAL);
 }
 
-fn changes_files(asked: &Value) -> bool {
+fn must_finish(asked: &Value) -> bool {
     let parts = asked["do"].as_str().and_then(|what| what.split_once('.'));
     matches!(
         parts,
         Some(
             ("files", "new" | "rename" | "move" | "copy" | "trash")
                 | ("trash", "restore" | "delete")
+                | ("login", "set" | "now")
         )
     )
 }
@@ -76,6 +77,9 @@ fn answer(board: &impl Board, what: &str, with: &Value) -> Answer {
     }
     if let Some(what) = what.strip_prefix("packages.") {
         return packages::answer(board, what, with);
+    }
+    if let Some(what) = what.strip_prefix("login.") {
+        return login::answer(board, &login::Places::real(), what, with);
     }
     if let Some(what) = what.strip_prefix("sound.") {
         return sound::answer(board, what, with);

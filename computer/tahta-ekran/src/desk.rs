@@ -97,7 +97,7 @@ mod view {
             let mut context = WebContext::new(store());
             let dropped = tell.clone();
             let view = WebViewBuilder::new_with_web_context(&mut context)
-                .with_background_color((0xDD, 0xE4, 0xEC, 0xFF))
+                .with_background_color((0x0D, 0x14, 0x10, 0xFF))
                 .with_custom_protocol("tahta".to_owned(), move |_, asked: Request<Vec<u8>>| {
                     file(asked.uri().path(), &look)
                 })

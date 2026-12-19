@@ -74,6 +74,8 @@ const REFUSALS: Record<string, string> = {
   'geri-dondu': 'Süre dolduğu için tahta önceki görüntüye döndü.',
   'ekran-cok': 'Tahtaya birden çok ekran bağlı. Görüntü ayarı tahtanın başından yapılır.',
   'ekran-yanitsiz': 'Ekran yanıt vermedi. Biraz sonra yeniden deneyin.',
+  giris: 'Tahta bu ayarı kabul etmedi; önceki ayar duruyor.',
+  mesgul: 'Önceki işlem sürüyor. Yarım dakika sonra yeniden deneyin.',
   baglanti: 'Tahtaya bağlı değilsiniz.',
   kesildi: 'Bağlantı kesildi. Tahtada başlamış bir dosya işlemi orada tamamlanır.',
 }

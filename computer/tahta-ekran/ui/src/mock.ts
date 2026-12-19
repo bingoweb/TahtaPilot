@@ -68,6 +68,7 @@ function setScreen(what: string, given: Record<string, unknown>): unknown {
 }
 const programs = ['Çizim', 'Dosyalar', 'GIMP', 'Google Chrome', 'Hesap Makinesi', 'LibreOffice Impress', 'LibreOffice Writer', 'Metin Düzenleyici', 'Müzik Çalar', 'Pardus Mağaza', 'VLC', 'Xournal++']
 let locked = false
+let auto: string | null = null
 let windows = [
   { id: 1, program: 'Google Chrome', title: 'Eğitim Bilişim Ağı - Google Chrome' },
   { id: 2, program: 'LibreOffice Impress', title: 'Kesirler Sunusu.pptx' },
@@ -115,6 +116,8 @@ function answer(what: string, given: Record<string, unknown>): unknown {
     case 'panel.set': if (board.panel) Object.assign(board.panel, { [given['part'] as string]: given['level'] }); return given['level']
     case 'power.profile': if (board.profile) board.profile.now = given['name'] as string; return null
     case 'screen.text': case 'screen.night': case 'screen.try': case 'screen.keep': case 'screen.back': return setScreen(what.slice(7), given)
+    case 'login.get': return { auto, users: [{ user: 'etapadmin', name: 'ETAP Yönetici', admin: true }, { user: 'ogretmen', name: 'Öğretmen', admin: false }, { user: 'ogrenci', name: 'Öğrenci', admin: false }] }
+    case 'login.set': auto = given['user'] as string | null; return null
     case 'power.lock': locked = true; return null
     case 'power.unlock': locked = false; return null
     case 'window.close': case 'window.kill': windows = windows.filter((w) => w.id !== given['id']); return 1

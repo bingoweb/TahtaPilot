@@ -51,7 +51,7 @@ Pencerenin solunda sayfaların listesi durur (ADR 0025). Bilgiler üç saniyede 
 - **Güncellemeler:** bekleyen Pardus güncellemeleri ve TahtaPilot'un sürümü. TahtaPilot kendiliğinden güncellenir.
 - **Otomatik görevler:** gece temizliği ve sabah hazırlığı (ADR 0024).
 - **Ses ve ekran:** hoparlörler, mikrofonlar, parlaklık, karşıtlık, gece ışığı, yazı boyutu, çözünürlük ve öğelerin boyutu (ADR 0027). Yeni görüntü 20 saniye içinde onaylanmazsa tahta öncekine kendiliğinden döner.
-- **Kilit ve güç:** ekranı kilitleme ve kilidi açma, yeniden başlatma, kapatma, akşam kapanması ve işlemcinin çalışma biçimi. Yeniden başlatma ve kapatma onay ister; kapanan tahta buradan açılamaz.
+- **Kilit ve güç:** ekranı kilitleme ve kilidi açma, yeniden başlatma, kapatma, açılışta otomatik giriş (ADR 0028), hesap değiştirme, akşam kapanması ve işlemcinin çalışma biçimi. Yeniden başlatma ve kapatma onay ister; kapanan tahta buradan açılamaz.
 
 Dosya listesinde bilinen tuşlar çalışır: Ctrl+C, Ctrl+X, Ctrl+V, Ctrl+A, F2, F5, Delete, Enter, Backspace. Aramada büyük küçük harf ve Türkçe harf ayrımı yoktur: "muzik" yazınca "Müzik" bulunur.
 

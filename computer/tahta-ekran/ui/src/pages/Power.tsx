@@ -5,7 +5,7 @@ import { Button, Page, Panel, Switch } from '../parts.tsx'
 import { lock, restart, unlock } from '../power.ts'
 import { attempt, confirm, loadTasks, useAsk, useBoard, useConnected } from '../state.ts'
 import { switchedOff } from '../tasks.ts'
-import type { BoardSettings, Clean } from '../types.ts'
+import type { Account, BoardSettings, Clean, Login } from '../types.ts'
 import { When } from './Tasks.tsx'
 
 export function Power() {
@@ -43,10 +43,65 @@ export function Power() {
           </ul>
           {busy && <p className="y-note">Tahtada bir kurulum sürüyor; bitene kadar kapatılamaz.</p>}
         </Panel>
+        <Logins />
         <Evening />
         <Profile />
       </div>
     </Page>
+  )
+}
+
+/** The names ETAP gives its three accounts say more than what is in them. */
+const ACCOUNTS: Record<string, string> = { etapadmin: 'Yönetici', ogretmen: 'Öğretmen', ogrenci: 'Öğrenci' }
+const account = (of: Account) => ACCOUNTS[of.user] ?? of.name
+
+function Logins() {
+  const { data, again } = useAsk<Login>('login.get')
+  const now = useBoard((s) => s.status?.desktop)
+  const [next, setNext] = useState('')
+  if (!data) return null
+  const chosen = data.users.find((u) => u.user === next)
+  const auto = data.users.find((u) => u.user === data.auto)
+  const set = async (user: string) => {
+    const done = user ? 'Tahta bundan sonra bu hesapla açılacak.' : 'Tahta açılınca giriş ekranı gelecek.'
+    await attempt(ask('login.set', { user: user || null }), done)
+    again()
+  }
+  const enter = async () => {
+    if (!chosen) return
+    const yes = await confirm({ title: `${account(chosen)} hesabıyla girilsin mi?`, text: 'Tahtadaki oturum kapanır ve bu hesapla yeni oturum açılır. Açık programlar kapanır, kaydedilmemiş çalışmalar kaybolur.', yes: 'Hesabı değiştir', danger: true })
+    if (!yes) return
+    await attempt(ask('login.now', { user: chosen.user }), 'Oturum değiştiriliyor, yarım dakika sürer.')
+    setNext('')
+  }
+  const out = async () => {
+    const yes = await confirm({ title: 'Oturum kapatılsın mı?', text: 'Tahtada giriş ekranı görünür. Açık programlar kapanır, kaydedilmemiş çalışmalar kaybolur.', yes: 'Oturumu kapat', danger: true })
+    if (yes) await attempt(ask('login.out'), 'Oturum kapatıldı.')
+  }
+  return (
+    <Panel title="Oturum açma">
+      <div className="y-set">
+        <span>Açılışta giriş</span>
+        <div>
+          <select className="y-field" aria-label="Açılışta giriş" value={data.auto ?? ''} onChange={(e) => void set(e.currentTarget.value)}>
+            <option value="">Giriş ekranı gelsin</option>
+            {data.users.map((u) => <option key={u.user} value={u.user}>Kendiliğinden: {account(u)}</option>)}
+          </select>
+        </div>
+        {auto && <small>Tahtayı açan herkes parola yazmadan {account(auto)} hesabının dosyalarına ulaşır.{auto.admin && ' Yönetim işleri için parola yine sorulur.'}</small>}
+      </div>
+      <div className="y-set">
+        <span>Şimdi hesap değiştir</span>
+        <div>
+          <select className="y-field" aria-label="Yeni hesap" value={next} onChange={(e) => setNext(e.currentTarget.value)}>
+            <option value="">Hesap seçin</option>
+            {data.users.map((u) => <option key={u.user} value={u.user} disabled={u.user === now?.user}>{account(u)}</option>)}
+          </select>
+          <Button disabled={!chosen} onClick={() => void enter()}>Bu hesapla gir</Button>
+          <Button kind="plain" disabled={!now || now.state === 'out'} onClick={() => void out()}>Oturumu kapat</Button>
+        </div>
+      </div>
+    </Panel>
   )
 }
 

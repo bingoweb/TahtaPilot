@@ -11,6 +11,8 @@ mod board;
 #[cfg(unix)]
 mod files;
 #[cfg(unix)]
+mod login;
+#[cfg(unix)]
 mod packages;
 #[cfg(unix)]
 mod panel;

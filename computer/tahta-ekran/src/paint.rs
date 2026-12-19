@@ -1,6 +1,6 @@
 //! What the window shows besides the board's picture: the toolbar, the status
 //! panel, the strip and short hints. Colours, type and sizes are
-//! `docs/DESIGN.md` §2–§5.
+//! `docs/DESIGN.md` §9, the same as in `ui/src/terminal.css`.
 
 use std::time::Duration;
 
@@ -8,20 +8,22 @@ use ab_glyph::{Font as _, FontRef, PxScale, ScaleFont as _, point};
 
 use crate::rfb::Rect;
 
-pub const PAGE: u32 = 0x00DD_E4EC;
-pub const INK: u32 = 0x0015_212C;
-const PANEL: u32 = 0x00FF_FFFF;
-const LINE: u32 = 0x00C9_D3DD;
-const NAVY: u32 = 0x0014_3F6B;
-const NAVY_DARK: u32 = 0x000E_2E50;
-const NAVY_SOFT: u32 = 0x00E6_EDF5;
-const ON_NAVY: u32 = 0x00FF_FFFF;
-const ON_NAVY_MUTED: u32 = 0x00C9_D6E4;
-pub const RED: u32 = 0x00A3_302E;
-const RED_SOFT: u32 = 0x00F8_E9E8;
-pub const GREEN: u32 = 0x0011_653F;
-pub const AMBER: u32 = 0x0083_5400;
-const AMBER_SOFT: u32 = 0x00FB_F1DC;
+pub const PAGE: u32 = 0x000D_1410;
+const INK: u32 = 0x00D6_E6DB;
+const INK_MUTED: u32 = 0x008F_A898;
+const PANEL: u32 = 0x0013_1C17;
+const LINE: u32 = 0x0026_352C;
+/// The title band and the hints.
+const BAND: u32 = 0x0009_0E0B;
+const ACCENT: u32 = 0x006B_E38F;
+const ACCENT_LIT: u32 = 0x008C_F0AA;
+const ACCENT_SOFT: u32 = 0x001C_3426;
+const ON_ACCENT: u32 = 0x0007_120B;
+pub const RED: u32 = 0x00FF_8577;
+const RED_SOFT: u32 = 0x003A_1E1B;
+pub const GREEN: u32 = ACCENT;
+pub const AMBER: u32 = 0x00E8_B44C;
+const AMBER_SOFT: u32 = 0x0033_290F;
 
 #[derive(Clone, Copy)]
 enum Weight {
@@ -365,7 +367,7 @@ impl Painter<'_> {
                 w,
                 h: rule,
             };
-            self.waiting_line(track, time, RED);
+            self.waiting_line(track, time, ACCENT);
         }
         let label = panel.button?;
         at += gap;
@@ -380,7 +382,7 @@ impl Painter<'_> {
     }
 
     pub fn button_width(&self, label: &str, size: f32) -> usize {
-        let style = Style::bold(size, ON_NAVY);
+        let style = Style::bold(size, ON_ACCENT);
         u(self.width(label, style)) + 2 * self.s(size * 1.25)
     }
 
@@ -388,11 +390,11 @@ impl Painter<'_> {
         let radius = 4.0 * self.scale;
         let colour = match (kind, touch) {
             (Kind::Danger, _) => RED,
-            (_, Touch::None) => NAVY,
-            _ => NAVY_DARK,
+            (_, Touch::None) => ACCENT,
+            _ => ACCENT_LIT,
         };
         self.fill(r, (radius, radius), colour);
-        let mut ink = ON_NAVY;
+        let mut ink = ON_ACCENT;
         if kind != Kind::Main {
             let line = self.s(1.0).max(1);
             let inside = Rect {
@@ -405,7 +407,7 @@ impl Painter<'_> {
             let ground = match (kind, touch) {
                 (_, Touch::None) => PANEL,
                 (Kind::Danger, _) => RED_SOFT,
-                (_, Touch::Over) => NAVY_SOFT,
+                (_, Touch::Over) => ACCENT_SOFT,
                 (_, Touch::Down) => PAGE,
             };
             self.fill(inside, (radius, radius), ground);
@@ -419,7 +421,7 @@ impl Painter<'_> {
     /// How high the toolbar is, in logical pixels.
     pub const TOOLBAR: f32 = 48.0;
 
-    /// The white line over the picture, `at` the window's top: how the connection is, and the
+    /// The line over the picture, `at` the window's top: how the connection is, and the
     /// buttons, from the right; returns where each was drawn.
     pub fn toolbar(
         &mut self,
@@ -527,7 +529,7 @@ impl Painter<'_> {
                 w,
                 h: button_h,
             };
-            // Only what the user is asked for is navy.
+            // Only what the user is asked for is filled.
             let kind = if i == 0 && strip.buttons.len() > 1 {
                 Kind::Main
             } else {
@@ -547,17 +549,17 @@ impl Painter<'_> {
         };
         let full = |p: &mut Self, colour| p.fill(track, (0.0, 0.0), colour);
         match strip.tone {
-            Tone::Plain => full(self, NAVY),
+            Tone::Plain => full(self, ACCENT),
             Tone::Done => full(self, GREEN),
             Tone::Failed => full(self, RED),
             Tone::Busy(None) => match time {
-                Some(time) => self.waiting_line(track, time, NAVY),
+                Some(time) => self.waiting_line(track, time, ACCENT),
                 None => full(self, LINE),
             },
             Tone::Busy(Some(part)) => {
                 full(self, LINE);
                 let w = u(f(track.w) * part.clamp(0.0, 1.0));
-                self.fill(Rect { w, ..track }, (0.0, 0.0), NAVY);
+                self.fill(Rect { w, ..track }, (0.0, 0.0), ACCENT);
             }
         }
         Drawn {
@@ -600,14 +602,14 @@ impl Painter<'_> {
                 h,
             },
         ] {
-            self.fill(r, (0.0, 0.0), NAVY);
+            self.fill(r, (0.0, 0.0), ACCENT);
         }
         self.hint(text);
     }
 
-    /// The navy title band and the red rule under it.
+    /// The title band and the rule under it.
     pub fn band(&mut self, r: Rect, pad: usize, radius: f32, title: &str) {
-        self.fill(r, (radius, 0.0), NAVY_DARK);
+        self.fill(r, (radius, 0.0), BAND);
         self.fill(
             Rect {
                 y: r.y + r.h,
@@ -615,20 +617,15 @@ impl Painter<'_> {
                 ..r
             },
             (0.0, 0.0),
-            RED,
+            ACCENT,
         );
         self.write(
             "TahtaPilot · Uzak masaüstü",
             r.x + pad,
             r.y + self.s(21.0),
-            Style::regular(13.0, ON_NAVY_MUTED),
+            Style::regular(13.0, INK_MUTED),
         );
-        self.write(
-            title,
-            r.x + pad,
-            r.y + self.s(42.0),
-            Style::bold(20.0, ON_NAVY),
-        );
+        self.write(title, r.x + pad, r.y + self.s(42.0), Style::bold(20.0, INK));
     }
 
     fn chip(&mut self, panel: &Panel, x: usize, y: usize, h: usize) {
@@ -656,7 +653,7 @@ impl Painter<'_> {
         self.write(panel.chip, x + side + dot + self.s(8.0), y + h / 2, style);
     }
 
-    /// The red rule under the band turns into a track with a moving piece
+    /// The rule under the band turns into a track with a moving piece
     /// while something is awaited (`docs/DESIGN.md` §6, "Waiting").
     pub fn waiting_line(&mut self, track: Rect, time: Duration, colour: u32) {
         self.fill(track, (0.0, 0.0), LINE);
@@ -678,7 +675,7 @@ impl Painter<'_> {
 
     /// One sentence near the top edge, over the picture.
     pub fn hint(&mut self, text: &str) {
-        let style = Style::bold(LARGE, ON_NAVY);
+        let style = Style::bold(LARGE, ACCENT);
         let w = u(self.width(text, style)) + 2 * self.s(20.0);
         let r = Rect {
             x: self.area.x + self.area.w.saturating_sub(w) / 2,
@@ -687,7 +684,7 @@ impl Painter<'_> {
             h: self.s(44.0),
         };
         let radius = 6.0 * self.scale;
-        self.fill(r, (radius, radius), NAVY_DARK);
+        self.fill(r, (radius, radius), BAND);
         self.write(text, r.x + self.s(20.0), r.y + r.h / 2, style);
     }
 }
@@ -737,10 +734,10 @@ mod tests {
             w: 40,
             h: 20,
         };
-        let (px, ()) = paint(1.0, |p| p.fill(r, (6.0, 0.0), NAVY));
+        let (px, ()) = paint(1.0, |p| p.fill(r, (6.0, 0.0), ACCENT));
         let at = |x: usize, y: usize| px[y * W + x];
         for (x, y) in [(10, 29), (49, 29), (30, 10), (30, 20), (10, 20), (30, 29)] {
-            assert_eq!(at(x, y), NAVY, "{x},{y}");
+            assert_eq!(at(x, y), ACCENT, "{x},{y}");
         }
         for (x, y) in [(10, 10), (9, 20), (50, 20), (30, 30), (30, 9)] {
             assert_eq!(at(x, y), PAGE, "{x},{y}");
@@ -752,7 +749,7 @@ mod tests {
         for scale in [1.0, 1.5] {
             let (px, r) = paint(scale, |p| p.panel(&panel("Tahta yanıt vermiyor."), None));
             let r = r.unwrap();
-            assert_eq!(px[(r.y + r.h / 2) * W + r.x + 3], NAVY);
+            assert_eq!(px[(r.y + r.h / 2) * W + r.x + 3], ACCENT);
             assert_eq!(px[(r.y + r.h / 2) * W + r.x - 3], PANEL);
             assert_eq!(px[0], PAGE);
         }
@@ -788,13 +785,13 @@ mod tests {
         let (px, drawn) = paint(1.0, |p| p.strip(&strip("ödev.pdf"), None, None));
         let at = drawn.at.unwrap();
         let foot = (at.y + at.h - 2) * W;
-        assert_eq!(px[foot + at.x + at.w / 4], NAVY);
+        assert_eq!(px[foot + at.x + at.w / 4], ACCENT);
         assert_eq!(px[foot + at.x + at.w * 3 / 4], LINE);
         let [main, other] = drawn.buttons[..] else {
             panic!("{drawn:?}")
         };
         let inside = |r: Rect| px[(r.y + r.h / 2) * W + r.x + 5];
-        assert_eq!((inside(main), inside(other)), (NAVY, PANEL));
+        assert_eq!((inside(main), inside(other)), (ACCENT, PANEL));
         assert!(other.x + other.w < at.x + at.w);
     }
 

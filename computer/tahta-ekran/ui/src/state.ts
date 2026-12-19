@@ -101,7 +101,7 @@ export function start(): void {
 }
 
 export async function loadTasks(): Promise<void> {
-  set({ tasks: await ask<Tasks>('tasks.get') })
+  set({ tasks: await ask<Tasks>('tasks.get', {}, false) })
 }
 
 export function learn(names: Record<string, string>): void {
@@ -166,7 +166,7 @@ export function useAsk<T>(what: string, given: object = {}, options: { skip?: bo
     const run = async () => {
       let next: { key: string; data?: T; error: string }
       try {
-        next = { key, data: await ask<T>(name, details), error: '' }
+        next = { key, data: await ask<T>(name, details, false), error: '' }
       } catch (error) {
         next = { key, error: why(error) }
       }

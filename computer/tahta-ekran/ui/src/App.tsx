@@ -3,7 +3,7 @@ import type { ComponentChildren } from 'preact'
 import { useEffect, useErrorBoundary, useLayoutEffect, useRef, useState } from 'preact/hooks'
 import { Icon } from '@tahtapilot/assets/preact'
 import type { IconName } from '@tahtapilot/assets'
-import { ask, listen, tell } from './bridge.ts'
+import { ask, listen, tell, type Trace } from './bridge.ts'
 import { Button, QuestionDialog, State } from './parts.tsx'
 import { attempt, loadTasks, unsay, useBoard, useConnected } from './state.ts'
 import { percent, refusal } from './text.ts'
@@ -96,6 +96,7 @@ export function App() {
       <main className="y-main">
         <Guard key={page}>{pages[page]}</Guard>
         <Messages />
+        <LastAsked />
       </main>
       <QuestionDialog />
     </div>
@@ -130,6 +131,23 @@ function Connection() {
           <button type="button" onClick={() => tell('retry')}>Yeniden dene</button>
         </>
       )}
+    </div>
+  )
+}
+
+/** For those who want to see what a button really asks of the board. */
+function LastAsked() {
+  const [last, setLast] = useState<Trace & { at: string }>()
+  useEffect(
+    () => listen((what, data) => {
+      if (what === 'trace') setLast({ ...(data as Trace), at: new Date().toLocaleTimeString('tr-TR') })
+    }),
+    [],
+  )
+  return (
+    <div className="y-trace" aria-hidden>
+      <b>tahta:~#</b>
+      {last && <><span>{last.what}</span><span className={last.error && 'is-no'}>{last.error || 'tamam'}</span><span>{last.took} ms</span><span>{last.at}</span></>}
     </div>
   )
 }

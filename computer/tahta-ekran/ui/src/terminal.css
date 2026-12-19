@@ -1,0 +1,35 @@
+/* The management screen's own look (docs/DESIGN.md §9, owner's decision 2026-12-19): a terminal.
+   Measured with Kalem renk.py (gate GEÇTİ); green and amber are those of old phosphor screens.
+   Text is at least 5.2:1 on every surface here. src/paint.rs draws the live screen's bar in the same colours. */
+:root {
+  --tp-page: #0D1410;
+  --tp-panel: #131C17;
+  --tp-panel-head: #19241E;
+  --tp-side: #090E0B;
+  --tp-line: #26352C;
+  --tp-line-strong: #5E7869;
+
+  --tp-ink: #D6E6DB;
+  --tp-ink-muted: #8FA898;
+
+  --tp-accent: #6BE38F;
+  --tp-accent-lit: #8CF0AA;   /* a filled button under the pointer */
+  --tp-accent-soft: #1C3426;
+  --tp-on-accent: #07120B;
+
+  --tp-red: #FF8577;
+  --tp-red-soft: #3A1E1B;
+  --tp-green: var(--tp-accent);
+  --tp-green-soft: #17321F;
+  --tp-amber: #E8B44C;
+  --tp-amber-soft: #33290F;
+
+  --tp-radius: 3px;
+  --tp-radius-small: 2px;
+  --tp-shadow: none;
+  --tp-shadow-raised: 0 16px 40px rgb(0 0 0 / .6);
+  --tp-scrim: rgb(4 8 6 / .72);
+
+  /* Names, numbers and everything the board itself says. Sentences stay in --tp-font. */
+  --tp-mono: 'IBM Plex Mono', Consolas, monospace;
+}

@@ -3,7 +3,9 @@
 
 type Host = { ipc?: { postMessage: (text: string) => void }; tahta?: (message: Message) => void }
 type Message = { id?: number; ok?: unknown; error?: string; detail?: string; tell?: string; data?: unknown }
-type Waiting = { resolve: (value: never) => void; reject: (why: Refused) => void }
+type Waiting = { resolve: (value: never) => void; reject: (why: Refused) => void; what: string; from: number; pressed: boolean }
+/** Something that was pressed and answered, as the line at the foot of the window shows it. */
+export type Trace = { what: string; error: string; took: number }
 
 const host = globalThis as unknown as Host
 const waiting = new Map<number, Waiting>()
@@ -16,11 +18,11 @@ export class Refused extends Error {
   }
 }
 
-/** Asks the board for something. */
-export function ask<T = null>(what: string, given: object = {}): Promise<T> {
+/** Asks the board for something; what a page asks by itself is not `pressed`. */
+export function ask<T = null>(what: string, given: object = {}, pressed = true): Promise<T> {
   const id = ++last
   return new Promise<T>((resolve, reject) => {
-    waiting.set(id, { resolve, reject })
+    waiting.set(id, { resolve, reject, what, from: performance.now(), pressed })
     post({ id, do: what, with: given })
   })
 }
@@ -50,6 +52,8 @@ export function receive(message: Message): void {
   const one = waiting.get(message.id ?? 0)
   if (!one) return
   waiting.delete(message.id ?? 0)
+  const trace: Trace = { what: one.what, error: message.error ?? '', took: Math.round(performance.now() - one.from) }
+  if (one.pressed) for (const listener of listeners) listener('trace', trace)
   if (message.error) one.reject(new Refused(message.error, message.detail))
   else one.resolve(message.ok as never)
 }
