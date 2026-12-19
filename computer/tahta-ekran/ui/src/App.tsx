@@ -13,6 +13,7 @@ import { Disks } from './pages/Disks.tsx'
 import { Files } from './pages/Files.tsx'
 import { Health } from './pages/Health.tsx'
 import { Logs } from './pages/Logs.tsx'
+import { Look } from './pages/Look.tsx'
 import { Network } from './pages/Network.tsx'
 import { Overview } from './pages/Overview.tsx'
 import { Power } from './pages/Power.tsx'
@@ -29,7 +30,7 @@ import { Updates } from './pages/Updates.tsx'
 import { Users } from './pages/Users.tsx'
 import { Wall } from './pages/Wall.tsx'
 
-export type PageName = 'overview' | 'screen' | 'files' | 'programs' | 'updates' | 'tasks' | 'settings' | 'power' | 'network' | 'startup' | 'users' | 'devices' | 'health' | 'wall' | 'disks' | 'system' | 'terminal' | 'processes' | 'services' | 'timers' | 'logs'
+export type PageName = 'overview' | 'screen' | 'files' | 'programs' | 'updates' | 'tasks' | 'settings' | 'look' | 'power' | 'network' | 'startup' | 'users' | 'devices' | 'health' | 'wall' | 'disks' | 'system' | 'terminal' | 'processes' | 'services' | 'timers' | 'logs'
 type Entry = [PageName, string, IconName]
 const GROUPS: [string, Entry[]][] = [
   ['Tahta', [
@@ -42,6 +43,7 @@ const GROUPS: [string, Entry[]][] = [
   ['Ayarlar', [
     ['tasks', 'Otomatik görevler', 'gorev'],
     ['settings', 'Ses ve ekran', 'ayarlar'],
+    ['look', 'Görünüm', 'gorsel'],
     ['network', 'Ağ', 'baglanti'],
     ['devices', 'Yazıcı ve Bluetooth', 'yazici'],
     ['users', 'Kullanıcılar', 'kullanici'],
@@ -115,6 +117,7 @@ export function App() {
     updates: <Updates />,
     tasks: <Tasks />,
     settings: <Settings />,
+    look: <Look />,
     power: <Power />,
     network: <Network />,
     startup: <Startup />,

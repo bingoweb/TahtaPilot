@@ -97,6 +97,8 @@ const REFUSALS: Record<string, string> = {
   'depo-biri': 'Depolardan birine ulaşılamadı ya da imzası geçersiz. “Depolar” sekmesine bakın.',
   'baglanti-dosyasi': 'Bu bir kısayol bağlantısı. İşlemi asıl dosyada yapın.',
   'haksiz-disk': 'Bu disk dosya izinlerini ve sahiplerini desteklemiyor.',
+  'resim-degil': 'Bu dosya duvar kâğıdı olamıyor: resim değil ya da oturumdaki hesap onu açamıyor.',
+  'yazi-tipi-degil': 'Bu dosya bir yazı tipi değil ya da bozuk.',
   'metin-degil': 'Bu dosya düz metin değil; burada düzenlenemez.',
   'metin-buyuk': 'Dosya 1 MB’tan büyük; burada düzenlenemez.',
   'metin-degisti': 'Dosya siz düzenlerken tahtada değişti; üzerine yazılmadı. Metninizi kopyalayıp dosyayı yeniden açın.',

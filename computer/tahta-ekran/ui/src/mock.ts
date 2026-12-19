@@ -1,6 +1,6 @@
 // A board that is made up, for looking at the pages in a browser. Not in the program.
 import { receive } from './bridge.ts'
-import type { Bluetooth, BoardSettings, Device, Disk, Gate, Health, LogLine, Network, Opens, Person, Pc, Printers, Process, Row, Service, Settings, Source, Status, System, Timer, Wall } from './types.ts'
+import type { Bluetooth, BoardSettings, Device, Disk, Gate, Health, LogLine, Looks, Network, Opens, Person, Pc, Printers, Process, Row, Service, Settings, Source, Status, System, Timer, Wall } from './types.ts'
 
 const home = '/home/ogretmen'
 const day = (ago: number, hour = 10) => Math.floor(new Date(2026, 11, 19 - ago, hour, 24).getTime() / 1000)
@@ -158,6 +158,18 @@ const wall: Wall = {
   on: false, trial: false, dropped: null,
   rows: [gate(22, 'tcp', ['sshd'], false), gate(53, 'tcp', ['dotnet'], true), gate(53, 'udp', ['dotnet'], true), gate(631, 'tcp', ['cupsd'], false), gate(5353, 'udp', ['avahi-daemon'], true), gate(5380, 'tcp', ['dotnet'], true), gate(8080, 'tcp', ['docker-proxy'], true)],
 }
+const look: Looks = {
+  user: 'ogretmen', silent: false, wallpaper: '/usr/share/backgrounds/eba.webp', style: 'zoom',
+  pictures: ['eba', ...Array.from({ length: 23 }, (_, i) => `pardus-${i}`)].map((n) => `/usr/share/backgrounds/${n}.webp`),
+  opens: ([['web', 'Google Chrome', 'Firefox'], ['pdf', 'Google Chrome', 'Xournal++'], ['slides', 'ONLYOFFICE', 'LibreOffice Impress'], ['documents', 'LibreOffice Writer', 'ONLYOFFICE'], ['tables', 'LibreOffice Calc', 'ONLYOFFICE'], ['pictures', 'Ristretto', 'GIMP'], ['videos', 'Celluloid', 'VLC'], ['sounds', 'Celluloid', 'VLC'], ['texts', 'Metin Düzenleyici'], ['archives']] as string[][])
+    .map(([kind = '', ...all]) => ({ kind, now: all[0] ?? null, all: all.map((name) => ({ id: name, name })) })),
+  fonts: [{ file: 'Andika-Regular.ttf', family: 'Andika', style: 'Regular' }, { file: 'TTKB-Dik-Temel.ttf', family: 'TTKB Dik Temel Abece', style: 'Regular' }],
+}
+/** A wallpaper in small, in a shade of its own. */
+const small = (path: string) => {
+  const hue = [...path].reduce((sum, c) => sum + c.charCodeAt(0) * 7, 0) % 360
+  return `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="320" height="180"><rect width="320" height="180" fill="hsl(${hue} 35% 45%)"/><path d="M0 150l90-70 60 45 70-85 100 110v30H0z" fill="hsl(${hue} 40% 25%)"/></svg>`)}`
+}
 const disks: Disk[] = [
   {
     path: '/dev/nvme0n1', size: 1_024_209_543_168, name: 'KT1D0TM28P3PA', serial: 'Q', usb: false, loose: false, fixed: false, health: { well: true, heat: 54, hours: 2358, worn: 0, errors: 0 },
@@ -246,6 +258,14 @@ function answer(what: string, given: Record<string, unknown>): unknown {
     case 'net.auto': for (const s of network.saved) if (s.uuid === given['uuid']) s.auto = given['on'] as boolean; return null
     case 'health.get': return health
     case 'health.clear': health.failed = health.failed.filter((f) => f.name !== given['name']); return null
+    case 'look.get': return look
+    case 'look.small': return small(path)
+    case 'look.wallpaper': look.wallpaper = path; return null
+    case 'look.style': look.style = given['style'] as string; return null
+    case 'look.open': for (const o of look.opens ?? []) if (o.kind === given['kind']) o.now = given['id'] as string
+      return null
+    case 'look.font-add': return 'Andika'
+    case 'look.font-remove': look.fonts = look.fonts.filter((f) => f.file !== given['file']); return null
     case 'wall.get': return wall
     case 'wall.set':
       wall.on = given['on'] === true

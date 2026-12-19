@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/ho
 import { Icon } from '@tahtapilot/assets/preact'
 import type { IconName } from '@tahtapilot/assets'
 import { ask, listen, tell } from '../bridge.ts'
-import { NONE, called, choose, crumbs, isArchive, join, kept, kind, nameOf, ownPlace, parent, pathOf, shortfall, shown, sorted, type Choice, type Order } from '../files.ts'
+import { NONE, called, choose, crumbs, isArchive, isFont, isPicture, join, kept, kind, nameOf, ownPlace, parent, pathOf, shortfall, shown, sorted, type Choice, type Order } from '../files.ts'
 import { Button, Search, State, Waiting } from '../parts.tsx'
 import { attempt, confirm, say, useAsk, useBoard, useConnected } from '../state.ts'
 import { date, quoted, size } from '../text.ts'
@@ -204,6 +204,10 @@ function Folder({ at, places, go, back, forward }: FolderProps) {
     again()
     setChoice({ chosen: new Set([key]), anchor: key, focus: key })
   }
+  const font = async (path: string | undefined) => {
+    const family = await attempt(ask<string>('look.font-add', { path }))
+    if (family !== undefined) say(`“${family}” kuruldu. Açık programlar onu yeniden açılınca görür.`)
+  }
   const take = (cut: boolean) => {
     if (!paths.length) return
     clip = { paths, cut, system }
@@ -314,6 +318,8 @@ function Folder({ at, places, go, back, forward }: FolderProps) {
     : [
         { label: only?.folder ? 'Aç' : 'Tahtada aç', icon: only?.folder ? 'klasor' : 'tahta', act: () => only && open(only), off: !only },
         ...(only && !only.folder && isPackage(only.name) ? [{ label: 'Tahtaya kur', icon: 'programlar' as const, act: () => void (paths[0] && install(paths[0])) }] : []),
+        ...(only && !only.folder && isPicture(only.name) ? [{ label: 'Duvar kâğıdı yap', icon: 'gorsel' as const, act: () => void attempt(ask('look.wallpaper', { path: paths[0] }), `“${called(only)}” duvar kâğıdı oldu.`) }] : []),
+        ...(only && !only.folder && isFont(only.name) ? [{ label: 'Yazı tipini kur', icon: 'duzenle' as const, act: () => void font(paths[0]) }] : []),
         { label: 'Bilgisayara indir', icon: 'indir', act: download },
         { label: 'Kopyala', icon: 'kopya', act: () => take(false) },
         { label: 'Kes', icon: 'sonraki', act: () => take(true) },

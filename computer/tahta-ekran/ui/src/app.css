@@ -114,6 +114,14 @@ ul, ol { list-style: none; }
 .y-table td { padding: 9px 16px; border-top: 1px solid var(--tp-line); overflow-wrap: anywhere; }
 .y-narrow { display: grid; gap: 18px; max-width: 860px; }
 
+/* ---------- Look ---------- */
+.y-pictures { display: grid; grid-template-columns: repeat(auto-fill, minmax(148px, 1fr)); gap: 10px; max-height: 372px; padding: 14px 16px; overflow-y: auto; }
+.y-picture { position: relative; display: grid; place-items: center; aspect-ratio: 16 / 9; padding: 0; border: 1px solid var(--tp-line); border-radius: var(--tp-radius-small); background: var(--tp-panel-head); color: var(--tp-ink-muted); overflow: hidden; }
+.y-picture:hover { border-color: var(--tp-accent); }
+.y-picture[aria-pressed='true'] { outline: 2px solid var(--tp-accent); }
+.y-picture img { width: 100%; height: 100%; object-fit: cover; }
+.y-picture__now { position: absolute; inset: auto 6px 6px auto; display: grid; place-items: center; width: 24px; height: 24px; border-radius: var(--tp-radius-small); background: var(--tp-accent); color: var(--tp-on-accent); }
+
 /* ---------- Overview ---------- */
 .y-overview { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(300px, 1fr); gap: 18px; align-items: start; }
 .y-windows { grid-column: 1 / -1; }

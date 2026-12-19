@@ -23,6 +23,8 @@ mod login;
 #[cfg(unix)]
 mod logs;
 #[cfg(unix)]
+mod look;
+#[cfg(unix)]
 mod net;
 #[cfg(unix)]
 mod packages;

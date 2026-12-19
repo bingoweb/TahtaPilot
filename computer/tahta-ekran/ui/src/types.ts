@@ -226,6 +226,17 @@ export type Bluetooth = { stopped: boolean; card: boolean; on: boolean; devices:
 export type Gate = { port: number; kind: 'tcp' | 'udp'; programs: string[]; far: boolean; open: boolean; needed: boolean }
 /** `dropped`: packets since the rules were laid. */
 export type Wall = { on: boolean; trial: boolean; dropped: number | null; rows: Gate[] }
+/** The wallpaper and the programs belong to `user`, who is logged in; the fonts to everybody. */
+export type Looks = {
+  user: string | null
+  /** Logged in, but the desktop does not answer. */
+  silent: boolean
+  wallpaper: string | null
+  style: string | null
+  pictures: string[]
+  opens: { kind: string; now: string | null; all: { id: string; name: string }[] }[] | null
+  fonts: { file: string; family: string; style: string }[]
+}
 export type Health = {
   failed: { name: string; about: string | null }[]
   /** `most`: where the chip switches itself off; in °C. */
