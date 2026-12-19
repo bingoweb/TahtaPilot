@@ -27,18 +27,26 @@ pub const WORDS: Words = Words {
     said: ("oturum-yok", "Tahtada açık oturum yok, ses alınamıyor."),
 };
 
+/// Sets `u` to the person whose session is on the board's screen.
+pub const SESSION: &str = r#"for s in $(loginctl show-seat seat0 -p Sessions --value); do
+  [ "$(loginctl show-session "$s" -p Class --value)" = user ] && u=$(loginctl show-session "$s" -p Name --value) && break
+done"#;
+
+/// The only way the board's sound is taken, here and in `record.rs`.
+///
 /// Without `stream.capture.sink` a recording whose output went away (a
 /// television turned off) moves to the microphone. With it, it moves to the
 /// output in use; measured on the board's `PipeWire` 0.3.65. Another sound
-/// server would ignore it and record the microphone, so nothing starts there.
+/// server would ignore it and record the microphone, so `REAL` comes first.
+pub const PLAYED: &str = "parec --raw --format=s16le --rate=48000 --channels=2 --latency-msec=20 --property=stream.capture.sink=true";
+pub const REAL: &str = "pactl info | grep -q PipeWire";
+
 const ON_THE_BOARD: &str = r#"u=
-for s in $(loginctl show-seat seat0 -p Sessions --value); do
-  [ "$(loginctl show-session "$s" -p Class --value)" = user ] && u=$(loginctl show-session "$s" -p Name --value) && break
-done
+SESSION
 [ -n "$u" ] || { echo oturum-yok >&2; exit 3; }
 cd /; exec runuser -u "$u" -- env "XDG_RUNTIME_DIR=/run/user/$(id -u "$u")" sh -c '
-pactl info | grep -q PipeWire || { echo "not PipeWire" >&2; exit 4; }
-parec --raw --format=s16le --rate=48000 --channels=2 --latency-msec=20 --property=stream.capture.sink=true |
+REAL || { echo "not PipeWire" >&2; exit 4; }
+PLAYED |
 ffmpeg -nostdin -hide_banner -loglevel error -probesize 32 -analyzeduration 0 -f s16le -ar 48000 -ac 2 -i - \
   -c:a libopus -b:a 96k -frame_duration 20 -f ogg -page_duration 20000 -flush_packets 1 -'"#;
 
@@ -56,7 +64,10 @@ pub struct Sound;
 
 impl Source for Sound {
     fn script(&self) -> String {
-        ON_THE_BOARD.to_owned()
+        ON_THE_BOARD
+            .replace("SESSION", SESSION)
+            .replace("REAL", REAL)
+            .replace("PLAYED", PLAYED)
     }
 
     fn play(&mut self, mut from: &mut dyn Read, started: &dyn Fn()) -> Result<!, End> {
@@ -274,6 +285,18 @@ mod tests {
             assert_eq!(frames, Ok(10 * MS));
         }
         assert!(spent < Duration::from_millis(500), "{spent:?}");
+    }
+
+    /// The people in the classroom are never listened to.
+    #[test]
+    fn only_what_the_board_plays_is_taken() {
+        let script = Sound.script();
+        assert_eq!(script.matches("parec").count(), 1);
+        assert!(script.contains("--property=stream.capture.sink=true |"));
+        assert!(script.find("grep -q PipeWire || {") < script.find("parec"));
+        for word in ["--device", " -d ", "MONITOR", "SOURCE", "SESSION\n"] {
+            assert!(!script.contains(word), "{word}");
+        }
     }
 
     #[test]

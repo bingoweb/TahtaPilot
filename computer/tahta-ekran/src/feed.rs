@@ -28,6 +28,8 @@ pub enum State {
     Playing,
     /// Tried again by itself.
     Lost(String),
+    /// It came to the end it was given; it only has to be closed.
+    Ended,
 }
 
 /// What stopped a stream; the texts are for the log.
@@ -37,6 +39,15 @@ pub enum End {
     Here(String),
     /// The next connection asks for less at once.
     Slow,
+    /// All that was wanted is here.
+    Done,
+}
+
+/// What follows a connection.
+enum Next {
+    AtOnce,
+    Later(String),
+    Nothing,
 }
 
 impl From<io::Error> for End {
@@ -150,9 +161,14 @@ impl Feed {
         }
     }
 
+    /// For an owner that has checked already whose news it is.
+    pub fn renew(&mut self, state: State) {
+        self.news(self.number, state);
+    }
+
     pub fn strip(&self) -> Option<Strip> {
         let (text, tone) = match &self.state {
-            State::Off | State::Playing => return None,
+            State::Off | State::Playing | State::Ended => return None,
             State::Opening => (self.words.opening.to_owned(), Tone::Busy(None)),
             State::Lost(why) => (
                 format!("{why} Birkaç saniyede bir yeniden denenecek."),
@@ -189,9 +205,13 @@ fn keep_open(
 ) {
     let closed = || shared.closed.load(Ordering::Relaxed);
     while !closed() {
-        let Some(why) = session(shell, words, source, shared, tell) else {
-            tell(State::Opening);
-            continue;
+        let why = match session(shell, words, source, shared, tell) {
+            Next::AtOnce => {
+                tell(State::Opening);
+                continue;
+            }
+            Next::Nothing => return tell(State::Ended),
+            Next::Later(why) => why,
         };
         tell(State::Lost(why));
         let until = Instant::now() + AGAIN_AFTER;
@@ -201,24 +221,23 @@ fn keep_open(
     }
 }
 
-/// One connection; returns why it ended, or nothing when the next one should
-/// follow at once.
+/// One connection.
 fn session(
     shell: &[String],
     words: &Words,
     source: &mut dyn Source,
     shared: &Shared,
     tell: &dyn Fn(State),
-) -> Option<String> {
+) -> Next {
     let mut command = shell.to_vec();
     // A carriage return would become part of a command there.
     command.push(source.script().replace('\r', ""));
     let mut child = match link::start(&command) {
         Ok(child) => child,
-        Err(e) => return Some(explain(words, Some(&e), "")),
+        Err(e) => return Next::Later(explain(words, Some(&e), "")),
     };
     let (Some(from), Some(errors)) = (child.stdout.take(), child.stderr.take()) else {
-        return Some(explain(words, None, ""));
+        return Next::Later(explain(words, None, ""));
     };
     drop(child.stdin.take());
     lock(&shared.child).replace(child);
@@ -233,14 +252,16 @@ fn session(
     let why = match &end {
         End::Board(why) | End::Here(why) => why,
         End::Slow => "too slow",
+        End::Done => "done",
     };
     if !shared.closed.load(Ordering::Relaxed) {
         log::write(&format!("{} ended: {why}, said:\n{said}", words.name));
     }
     match end {
-        End::Slow => None,
-        End::Here(_) => Some(words.here.to_owned()),
-        End::Board(_) => Some(explain(words, None, &said)),
+        End::Slow => Next::AtOnce,
+        End::Done => Next::Nothing,
+        End::Here(_) => Next::Later(words.here.to_owned()),
+        End::Board(_) => Next::Later(explain(words, None, &said)),
     }
 }
 

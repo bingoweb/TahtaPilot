@@ -1,6 +1,6 @@
 # Tahta ekranı
 
-Sınıf tahtasının ekranını bilgisayarda bir pencerede gösterir; fare, klavye ve pano tahtada çalışır. İstenince tahtanın sesini çalar ve görüntüyü video gibi akıcı gösterir. Yanındaki yönetim paneli tahtanın durumunu gösterir; programları, güncellemeleri ve tahtanın kendisini yönetir. Görüntü tahtadaki `x11vnc`'den SSH'nin içinden gelir (ADR 0023). Program port açmaz, adres ya da anahtar bilmez: `~/.ssh/config` içindeki `Host tahta` kaydını kullanır.
+Sınıf tahtasının ekranını bilgisayarda bir pencerede gösterir; fare, klavye ve pano tahtada çalışır. İstenince tahtanın sesini çalar, görüntüyü video gibi akıcı gösterir ve ekranı sesiyle birlikte video dosyasına kaydeder. Yanındaki yönetim paneli tahtanın durumunu gösterir; programları, güncellemeleri ve tahtanın kendisini yönetir. Görüntü tahtadaki `x11vnc`'den SSH'nin içinden gelir (ADR 0023). Program port açmaz, adres ya da anahtar bilmez: `~/.ssh/config` içindeki `Host tahta` kaydını kullanır.
 
 ## Kurulum
 
@@ -12,7 +12,7 @@ Ardından `tahta-ekran` komutu ya da masaüstüne konan kısayolu pencereyi aça
 
 ## Kullanım
 
-- Görüntünün üstündeki çubukta bağlantının durumu ile "Sesi aç", "Akıcı görüntü", "Tam ekran" ve "Yönetim paneli" düğmeleri durur. Tam ekranda çubuk görünmez: F11 tam ekranı, F12 yönetim panelini açar ve kapatır. Pencereyi kapatmak bağlantıyı bitirir.
+- Görüntünün üstündeki çubukta bağlantının durumu ile "Ekranı kaydet", "Sesi aç", "Akıcı görüntü", "Tam ekran" ve "Yönetim paneli" düğmeleri durur. Tam ekranda çubuk görünmez: F11 tam ekranı, F12 yönetim panelini açar ve kapatır. Pencereyi kapatmak bağlantıyı bitirir.
 - Bağlantı koparsa program kendiliğinden yeniden bağlanır; beklemeden denemek için "Şimdi dene" düğmesi ya da Enter kullanılır.
 - Bilgisayarda kopyalanan metin, tahtada Ctrl+V'ye basınca gider. ı, ş, ğ gibi harfleri içeren metin harf harf yazılır.
 - Tahtada kopyalanan metin bilgisayarın panosuna gelir.
@@ -28,6 +28,16 @@ Ardından `tahta-ekran` komutu ya da masaüstüne konan kısayolu pencereyi aça
 - **"Akıcı görüntü"** ekranı saniyede 30 kareyle, 1920x1080 video olarak gösterir; tahtada video ya da animasyon izlenirken kullanılır. Fare ve klavye çalışmaya devam eder. Duran bir sayfadaki ince yazılar için **"Net görüntü"** daha uygundur; aynı düğme geri döndürür.
 - İkisi birlikte açılabilir. Bağlantı yavaşsa görüntü kendiliğinden daha düşük kaliteye iner. Kesilen ses ya da görüntü beş saniyede bir yeniden denenir.
 - Düğme kapatılınca ya da pencere kapanınca tahtadaki yayın da biter. Tahtaya bunun için bir şey kurulmaz; `parec` ve `ffmpeg` Pardus ile gelir.
+
+## Ekran kaydı
+
+- **"Ekranı kaydet"** tahtanın ekranını ve tahtada çalan sesi bilgisayara video olarak kaydeder. Düğme kayıt boyunca süreyi gösterir; "Kaydı bitir" ile kayıt durur.
+- Video, Videolar klasörünün içindeki "Tahta kayıtları" klasörüne "Tahta kaydı 2026-12-19 11.51.mp4" gibi bir adla gelir. Var olan bir dosyanın üstüne yazılmaz. "Klasörü aç" dosyayı gösterir.
+- Görüntü 1920x1080 ve saniyede 30 karedir; hareketli bir saatlik kayıt yaklaşık 600 MB yer tutar. Kayıt sürerken pencere de aynı akıcı görüntüyü gösterir, bu yüzden "Akıcı görüntü" düğmesi görünmez.
+- Yalnız tahtanın çaldığı ses kaydedilir, mikrofonu hiçbir zaman kaydedilmez. "Sesi aç" ayrı çalışır: kapalıyken de ses videoda vardır. Ses hiç alınamadıysa ya da bir bölümü eksikse bu, kayıt bitince pencerede yazar.
+- Bağlantı koparsa kayda ara verilir, bağlantı gelince aynı videoda sürer; aradaki bölüm videoda yoktur. Bağlantı yavaşsa kayıt kısa bir arayla daha düşük kalitede sürer.
+- Kayıt sürerken pencere ilk kapatışta uyarır; ikinci kapatışta kayıt bitirilir ve video hazırlanır. Bilgisayar ya da program beklenmedik biçimde kapanırsa o ana kadarki kayıt, program yeniden açılınca kurtarılır.
+- Kayıt sürerken bilgisayar kendiliğinden uykuya geçmez. Tahtaya hiçbir dosya yazılmaz.
 
 ## Yönetim paneli
 

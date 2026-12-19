@@ -36,6 +36,10 @@ Kart cevapları (2026-12-17): uzaktan erişim WebSocket içinden gerçek SSH ola
     - Ses: tahtada `parec` çalınan sesi alır, `ffmpeg` Opus'a çevirir. Kayıt `stream.capture.sink=true` ile yalnız çıkışa bağlanır ve aygıt adı verilmez; böylece çıkış kaybolsa bile mikrofona geçmez. Mikrofonu dinlemek bilerek sunulmaz, çünkü sınıftakiler haberleri olmadan dinlenmiş olur.
     - Görüntü: `ffmpeg` ekranı saniyede 30 kareyle H.264 yapar. Bu sırada VNC bağlantısı açık kalır, fare ve klavyeyi taşır, görüntü için yalnız bir noktayı ister; tünelin hızı (yaklaşık 1,9 Mbps) videoya kalır.
     - Yeni crate'ler: `ropus` (Opus), `openh264` (H.264, kaynaktan derlenir) ve `cpal` (Windows ses çıkışı). Hepsi bilgisayardaki programdadır.
+14. Ekran kaydı (2026-12-19, kart cevapları "Ekran kaydı" ve "Canlı yayından kaydet") aynı pencerededir; tahtada dosya oluşmaz.
+    - Tahtada tek bir `ffmpeg` ekranı ve 13. maddedeki yolla alınan sesi birlikte paketler (H.264 ve AAC). Pencere kayıt sürerken bu akışı gösterir; böylece tünelden ikinci bir görüntü geçmez.
+    - Gelen akış bilgisayarda olduğu gibi diske yazılır, her bağlantı ayrı bir parçadır. Kayıt bitince parçalar yeniden sıkıştırılmadan tek bir MP4 dosyası olur (`mp4.rs`). Program yarıda kapanırsa parçalar sonraki açılışta birleştirilir.
+    - Yeni crate'ler: `chrono` (dosya adındaki yerel saat) ve `keepawake` (kayıt sürerken bilgisayarın uyumaması).
 
 ## Sonuçlar
 

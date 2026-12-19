@@ -5,6 +5,7 @@
 
 use std::{
     io::{self, Read},
+    sync::{Arc, Mutex},
     thread,
     time::{Duration, Instant},
 };
@@ -13,7 +14,7 @@ use openh264::{decoder::Decoder, formats::YUVSource as _};
 
 use crate::{
     feed::{End, Source, Words},
-    link::Canvas,
+    link::{Canvas, lock},
     rfb::bad,
 };
 
@@ -36,6 +37,8 @@ const LATE_FOR: Duration = Duration::from_secs(3);
 const REMEMBERED: Duration = Duration::from_secs(60);
 /// A picture that took less waiting than this was here already.
 const READY: Duration = Duration::from_millis(2);
+/// No picture is here sooner after it was taken.
+const WAY: Duration = Duration::from_millis(400);
 /// With more pictures ready, one is still shown this often.
 const SHOW_EVERY: Duration = Duration::from_millis(100);
 
@@ -50,26 +53,43 @@ exec env DISPLAY=:0 XAUTHORITY=$x ffmpeg -nostdin -hide_banner -loglevel error \
   -crf 23 -maxrate RATEk -bufsize BUFFERk \
   -f flv -flvflags no_duration_filesize -flush_packets 1 -";
 
+/// The board's script and the recordings have this size.
+pub const SIZE: (u16, u16) = (1920, 1080);
+
+/// When the user had enough. The stream ends once it has shown that moment.
+pub type Stop = Arc<Mutex<Option<Instant>>>;
+
 pub struct Video {
     canvas: Canvas,
     /// Draws the window again.
     changed: Box<dyn Fn() + Send>,
     rate: usize,
+    stop: Stop,
 }
 
 impl Video {
-    pub const fn new(canvas: Canvas, changed: Box<dyn Fn() + Send>) -> Self {
+    pub fn new(canvas: Canvas, changed: Box<dyn Fn() + Send>) -> Self {
         Self {
             canvas,
             changed,
             rate: 0,
+            stop: Stop::default(),
         }
+    }
+
+    pub fn until(self, stop: Stop) -> Self {
+        Self { stop, ..self }
+    }
+
+    /// Kilobits a second.
+    pub const fn rate(&self) -> u32 {
+        RATES[self.rate]
     }
 }
 
 impl Source for Video {
     fn script(&self) -> String {
-        let rate = RATES[self.rate];
+        let rate = self.rate();
         ON_THE_BOARD
             .replace("RATE", &rate.to_string())
             .replace("BUFFER", &(rate / 3).to_string())
@@ -82,6 +102,7 @@ impl Source for Video {
         let mut late = Late::default();
         let mut picture = Vec::new();
         let mut first = true;
+        let mut quickest = None;
         let mut pace = Pace::default();
         loop {
             let asked = Instant::now();
@@ -107,12 +128,31 @@ impl Source for Video {
                     (self.changed)();
                 }
             }
-            if late.lasts(time, arrived) && self.rate + 1 < RATES.len() {
+            let quickest = quickest.get_or_insert((time, arrived));
+            if sooner(*quickest, (time, arrived)) {
+                *quickest = (time, arrived);
+            }
+            let stop = *lock(&self.stop);
+            if stop.is_some_and(|stop| covers(*quickest, time, stop)) {
+                return Err(End::Done);
+            }
+            if stop.is_none() && late.lasts(time, arrived) && self.rate + 1 < RATES.len() {
                 self.rate += 1;
                 return Err(End::Slow);
             }
         }
     }
+}
+
+/// The way here of the second picture was shorter than that of the first.
+fn sooner(one: (Duration, Instant), two: (Duration, Instant)) -> bool {
+    two.1.saturating_duration_since(one.1) < two.0.saturating_sub(one.0)
+}
+
+/// Whether the picture taken at `time` is not older than `stop`, by the one
+/// that came the quickest way; `WAY` is for that way itself.
+fn covers((taken, arrived): (Duration, Instant), time: Duration, stop: Instant) -> bool {
+    time.saturating_sub(taken) >= (stop + WAY).saturating_duration_since(arrived)
 }
 
 /// Leaves out pictures while more of them wait here already.
@@ -342,6 +382,21 @@ mod tests {
         assert_eq!(one(63, 102, 240)[0] >> 16, 0xFF);
         assert_eq!(one(173, 42, 26)[0] >> 8 & 0xFF, 0xFF);
         assert_eq!(one(32, 240, 118)[0] & 0xFF, 0xFF);
+    }
+
+    #[test]
+    fn the_end_waits_for_what_is_on_its_way() {
+        let begun = Instant::now();
+        let ms = Duration::from_millis;
+        let stop = begun + ms(5000);
+        assert!(!covers((ms(300), begun), ms(5600), stop));
+        assert!(covers((ms(300), begun), ms(5700), stop));
+        // Asked for before the first picture.
+        assert!(covers((ms(300), begun + ms(6000)), ms(300), stop));
+        // The first picture is a large one and takes longer than the next.
+        let first = (ms(0), begun + ms(900));
+        assert!(sooner(first, (ms(1000), begun + ms(1200))));
+        assert!(!sooner(first, (ms(1000), begun + ms(2000))));
     }
 
     #[test]

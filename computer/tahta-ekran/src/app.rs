@@ -30,8 +30,9 @@ use crate::{
     keys,
     link::{Event, Link, State},
     paint::{AMBER, Drawn, Fonts, GREEN, INK, PAGE, Painter, Panel, RED, u},
+    record::{self, Record},
     rfb::{Cursor, Out, Rect},
-    side::{Do, Layout, Release, Side},
+    side::{Do, Layout, Recording, Release, Side},
     sound::{self, Sound},
     video::{self, Video},
     view::{Place, Scaler},
@@ -62,6 +63,8 @@ pub enum News {
     /// Of the stream with this number.
     Sound(u64, feed::State),
     Video(u64, feed::State),
+    /// Of the recording with this number.
+    Record(u64, record::Step),
 }
 
 pub fn run(command: Vec<String>, shell: Vec<String>) -> Result<(), Failure> {
@@ -105,6 +108,7 @@ enum Of {
     Files,
     Sound,
     Video,
+    Record,
 }
 
 /// Whose a click of the left button is.
@@ -175,6 +179,7 @@ struct Open {
     files: Files,
     sound: Feed,
     video: Feed,
+    record: Record,
     strip: Drawn,
     strip_of: Of,
     /// Files are held over the window.
@@ -223,9 +228,10 @@ impl ApplicationHandler<News> for App {
             }
             News::Video(number, state) => {
                 open.video.news(number, state);
-                open.link.rest(open.video.plays());
+                open.rest();
                 return open.strip_changed();
             }
+            News::Record(number, step) => return open.record_step(number, step),
         };
         match event {
             Event::State(state) => {
@@ -255,11 +261,15 @@ impl ApplicationHandler<News> for App {
     fn window_event(&mut self, event_loop: &ActiveEventLoop, _: WindowId, event: WindowEvent) {
         let Some(open) = &mut self.open else { return };
         match event {
-            WindowEvent::CloseRequested if !open.files.may_close() => open.strip_changed(),
+            // Both are asked, so one more try is enough.
+            WindowEvent::CloseRequested if !(open.files.may_close() & open.record.may_close()) => {
+                open.strip_changed();
+            }
             WindowEvent::CloseRequested => {
                 open.let_go();
                 open.window.set_visible(false);
                 open.files.end();
+                open.record.end();
                 open.sound.close();
                 open.video.close();
                 if open.side.is_open() {
@@ -328,6 +338,8 @@ impl ApplicationHandler<News> for App {
             open.wake = None;
             open.hint_until = open.hint_until.filter(|t| *t > now);
             open.files.expire(now);
+            open.record.expire(now);
+            open.show_recording();
             open.window.request_redraw();
         }
         if open.wake.is_none() {
@@ -344,9 +356,13 @@ impl ApplicationHandler<News> for App {
                 && (open.files.waiting()
                     || open.sound.waiting()
                     || open.video.waiting()
+                    || open.record.waiting()
                     || open.side.moves());
             let line = moves.then(|| now + ANIMATE_EVERY);
-            open.wake = [own, line, open.files.until()].into_iter().flatten().min();
+            open.wake = [own, line, open.files.until(), open.record.until()]
+                .into_iter()
+                .flatten()
+                .min();
         }
         event_loop.set_control_flow(open.wake.map_or(ControlFlow::Wait, ControlFlow::WaitUntil));
     }
@@ -356,7 +372,7 @@ impl Open {
     fn new(event_loop: &ActiveEventLoop, app: &App) -> Result<Self, Failure> {
         let mut attributes = Window::default_attributes()
             .with_title(TITLE)
-            .with_min_inner_size(LogicalSize::new(760, 480));
+            .with_min_inner_size(LogicalSize::new(880, 480));
         let monitor = event_loop
             .primary_monitor()
             .or_else(|| event_loop.available_monitors().next());
@@ -402,7 +418,8 @@ impl Open {
                 let _ = proxy.send_event(News::Board(news));
             }),
         );
-        let (sound, video) = streams(app, &link);
+        let (sound, video, record) = streams(app, &link);
+        record.recover();
         Ok(Self {
             window,
             surface,
@@ -429,6 +446,7 @@ impl Open {
             files,
             sound,
             video,
+            record,
             strip: Drawn::default(),
             strip_of: Of::Files,
             hovered: false,
@@ -563,8 +581,12 @@ impl Open {
             Pressed::Strip(button) => button,
             _ => None,
         };
+        // An offer can wait, files on their way are shown.
+        let first = self.record.warns() || !self.files.busy();
         let strips = [
+            (Of::Record, self.record.strip().filter(|_| first)),
             (Of::Files, self.files.strip()),
+            (Of::Record, self.record.strip()),
             (Of::Video, self.video.strip()),
             (Of::Sound, self.sound.strip()),
         ];
@@ -680,6 +702,7 @@ impl Open {
             Release::Window(Do::Panel) => self.toggle_panel(),
             Release::Window(Do::Sound) => self.toggle_sound(),
             Release::Window(Do::Video) => self.toggle_video(),
+            Release::Window(Do::Record) => self.toggle_record(),
             Release::Window(_) => self.toggle_fullscreen(),
             Release::Done => {}
         }
@@ -710,6 +733,51 @@ impl Open {
         self.side.streams.video = self.video.is_on();
         self.side.dirty = true;
         self.strip_changed();
+    }
+
+    /// The recording has the smooth picture in it, so that one makes room.
+    fn toggle_record(&mut self) {
+        if self.record.ending() {
+            return;
+        }
+        let smooth = !self.record.is_on() && self.video.is_on();
+        if smooth {
+            self.toggle_video();
+        }
+        self.record.toggle(smooth);
+        self.recording_changed();
+    }
+
+    fn record_step(&mut self, number: u64, step: record::Step) {
+        self.record.step(number, step);
+        self.rest();
+        self.recording_changed();
+    }
+
+    /// The connection's own picture rests while another one is shown.
+    fn rest(&self) {
+        self.link.rest(self.video.plays() || self.record.plays());
+    }
+
+    fn recording_changed(&mut self) {
+        if let Some(smooth) = self.record.just_ended() {
+            self.link.take_back();
+            if smooth && !self.video.is_on() {
+                self.toggle_video();
+            }
+        }
+        self.show_recording();
+        self.strip_changed();
+    }
+
+    fn show_recording(&mut self) {
+        let recording = match self.record.length() {
+            Some(length) => Recording::On(length.as_secs()),
+            None if self.record.ending() => Recording::Ending,
+            None => Recording::Off,
+        };
+        self.side.dirty |= self.side.streams.recording != recording;
+        self.side.streams.recording = recording;
     }
 
     /// Sends the pointer; beside the picture only while a button is held.
@@ -760,6 +828,10 @@ impl Open {
                 Of::Files => self.files.press(i),
                 Of::Sound => self.toggle_sound(),
                 Of::Video => self.toggle_video(),
+                Of::Record => {
+                    self.record.press(i);
+                    self.recording_changed();
+                }
             },
         }
         self.strip_changed();
@@ -1011,8 +1083,8 @@ impl Open {
     }
 }
 
-/// The board's sound and its smooth picture, both off.
-fn streams(app: &App, link: &Link) -> (Feed, Feed) {
+/// The board's sound, its smooth picture and the recording, all off.
+fn streams(app: &App, link: &Link) -> (Feed, Feed, Record) {
     let proxy = app.proxy.clone();
     let sound = Feed::new(
         app.shell.clone(),
@@ -1023,22 +1095,35 @@ fn streams(app: &App, link: &Link) -> (Feed, Feed) {
         }),
     );
     let proxy = app.proxy.clone();
-    let (canvas, drawn) = (link.canvas(), app.proxy.clone());
-    let video = Feed::new(
-        app.shell.clone(),
-        &video::WORDS,
+    let source = || {
+        let (canvas, drawn) = (link.canvas(), app.proxy.clone());
         move || {
             let drawn = drawn.clone();
             let changed = move || {
                 let _ = drawn.send_event(News::Link(Event::Frame));
             };
-            Box::new(Video::new(canvas.next(), Box::new(changed)))
-        },
+            Video::new(canvas.next(), Box::new(changed))
+        }
+    };
+    let make = source();
+    let video = Feed::new(
+        app.shell.clone(),
+        &video::WORDS,
+        move || Box::new(make()),
         Arc::new(move |number, state| {
             let _ = proxy.send_event(News::Video(number, state));
         }),
     );
-    (sound, video)
+    let proxy = app.proxy.clone();
+    let record = Record::new(
+        app.shell.clone(),
+        (record::work(), files::recordings()),
+        source(),
+        Arc::new(move |number, step| {
+            let _ = proxy.send_event(News::Record(number, step));
+        }),
+    );
+    (sound, video, record)
 }
 
 #[derive(Debug, PartialEq, Eq)]

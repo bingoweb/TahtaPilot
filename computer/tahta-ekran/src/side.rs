@@ -115,6 +115,8 @@ pub enum Do {
     Sound,
     /// Between the smooth and the sharp picture.
     Video,
+    /// Starts or ends the recording.
+    Record,
     Tab(Tab),
     Field,
     CloseWindow(u64),
@@ -200,6 +202,17 @@ pub struct Streams {
     pub sound: bool,
     /// The smooth picture.
     pub video: bool,
+    pub recording: Recording,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Recording {
+    #[default]
+    Off,
+    /// For so many seconds.
+    On(u64),
+    /// The file is being finished.
+    Ending,
 }
 
 pub struct Side {
@@ -436,7 +449,7 @@ impl Side {
     fn act(&mut self, what: Do) -> Option<String> {
         match what {
             // The window's own.
-            Do::Panel | Do::FullScreen | Do::Sound | Do::Video => {}
+            Do::Panel | Do::FullScreen | Do::Sound | Do::Video | Do::Record => {}
             Do::Tab(tab) => {
                 self.focus = matches!(tab, Tab::Programs | Tab::Get);
                 self.picking = false;
@@ -619,7 +632,10 @@ impl Side {
         if pointer.and_then(|p| self.at(p)) != Some(&pressed) {
             return Release::Done;
         }
-        if matches!(pressed, Do::Panel | Do::FullScreen | Do::Sound | Do::Video) {
+        if matches!(
+            pressed,
+            Do::Panel | Do::FullScreen | Do::Sound | Do::Video | Do::Record
+        ) {
             return Release::Window(pressed);
         }
         let command = self.act(pressed);
@@ -683,9 +699,28 @@ impl Side {
             } else {
                 "Akıcı görüntü"
             };
-            let acts = [Do::Panel, Do::FullScreen, Do::Video, Do::Sound];
+            let mut buttons = vec![
+                (panel, Kind::Quiet, Do::Panel),
+                ("Tam ekran", Kind::Quiet, Do::FullScreen),
+            ];
+            let recording = self.streams.recording;
+            // The recording brings the smooth picture with it.
+            if recording == Recording::Off {
+                buttons.push((video, Kind::Quiet, Do::Video));
+            }
+            buttons.push((sound, Kind::Quiet, Do::Sound));
+            let end;
+            match recording {
+                Recording::Off => buttons.push(("Ekranı kaydet", Kind::Quiet, Do::Record)),
+                Recording::On(seconds) => {
+                    end = format!("Kaydı bitir · {}", clock(seconds));
+                    buttons.push((&end, Kind::Danger, Do::Record));
+                }
+                Recording::Ending => {}
+            }
+            let acts: Vec<Do> = buttons.iter().map(|b| b.2.clone()).collect();
+            let buttons: Vec<_> = buttons.iter().map(|b| (b.0, b.1)).collect();
             let index = |what: &Option<Do>| acts.iter().position(|a| Some(a) == what.as_ref());
-            let buttons = [panel, "Tam ekran", video, sound].map(|label| (label, Kind::Quiet));
             let drawn = p.toolbar(
                 state,
                 colour,
@@ -775,6 +810,15 @@ impl Side {
         let known = self.programs.iter().find(|p| p.id == id);
         known.map_or_else(|| id.trim_suffix(".desktop"), |p| p.name.as_str())
     }
+}
+
+/// `02:05`, `1:02:05`.
+fn clock(seconds: u64) -> String {
+    let (hours, minutes, seconds) = (seconds / 3600, seconds / 60 % 60, seconds % 60);
+    if hours > 0 {
+        return format!("{hours}:{minutes:02}:{seconds:02}");
+    }
+    format!("{minutes:02}:{seconds:02}")
 }
 
 /// Draws the panel from top to bottom.
@@ -1787,6 +1831,20 @@ mod tests {
         // Too small for either.
         let l = Layout::new((100, 20), 1.0, false, true);
         assert_eq!((l.picture.w, l.picture.h), (0, 0));
+    }
+
+    #[test]
+    fn a_recording_changes_the_toolbar() {
+        let mut side = side();
+        let shown = acts(&mut side);
+        assert!(shown.contains(&Do::Record) && shown.contains(&Do::Video));
+        side.streams.recording = Recording::On(5);
+        let shown = acts(&mut side);
+        assert!(shown.contains(&Do::Record) && !shown.contains(&Do::Video));
+        side.streams.recording = Recording::Ending;
+        let shown = acts(&mut side);
+        assert!(!shown.contains(&Do::Record) && shown.contains(&Do::Sound));
+        assert_eq!([clock(125), clock(3725)], ["02:05", "1:02:05"]);
     }
 
     #[test]

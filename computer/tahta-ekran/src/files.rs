@@ -370,30 +370,38 @@ fn running(job: &Job, done: u64, total: u64, since: Duration) -> String {
 
 /// The user's downloads folder, also when it was moved.
 pub fn downloads() -> PathBuf {
+    folder("{374DE290-123F-4565-9164-39C4925E467B}", "Downloads")
+}
+
+/// Where the recordings go, in the user's videos folder.
+pub fn recordings() -> PathBuf {
+    folder("My Video", "Videos").join("Tahta kayıtları")
+}
+
+fn folder(key: &str, usual: &str) -> PathBuf {
     let home = std::env::home_dir().unwrap_or_else(std::env::temp_dir);
-    moved_downloads(&home).unwrap_or_else(|| home.join("Downloads"))
+    moved(&home, key).unwrap_or_else(|| home.join(usual))
 }
 
 #[cfg(windows)]
-fn moved_downloads(home: &Path) -> Option<PathBuf> {
+fn moved(home: &Path, key: &str) -> Option<PathBuf> {
     use winreg::{RegKey, enums::HKEY_CURRENT_USER};
     const FOLDERS: &str = r"Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders";
-    const DOWNLOADS: &str = "{374DE290-123F-4565-9164-39C4925E467B}";
     let path: String = RegKey::predef(HKEY_CURRENT_USER)
         .open_subkey(FOLDERS)
-        .and_then(|key| key.get_value(DOWNLOADS))
+        .and_then(|folders| folders.get_value(key))
         .ok()?;
     let path = PathBuf::from(path.replace("%USERPROFILE%", &home.to_string_lossy()));
     (path.is_absolute() && path.is_dir()).then_some(path)
 }
 
 #[cfg(not(windows))]
-const fn moved_downloads(_: &Path) -> Option<PathBuf> {
+const fn moved(_: &Path, _: &str) -> Option<PathBuf> {
     None
 }
 
 /// Opens the folder with the file selected.
-fn show_in_folder(path: &Path) {
+pub fn show_in_folder(path: &Path) {
     #[cfg(windows)]
     let started = {
         use std::os::windows::process::CommandExt as _;

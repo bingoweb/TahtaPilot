@@ -164,7 +164,7 @@ impl Link {
 }
 
 /// The shared picture, for a source other than the connection itself.
-#[derive(Clone)]
+#[derive(Clone, Default)]
 pub struct Canvas {
     shared: Arc<Shared>,
     turn: u64,
