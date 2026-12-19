@@ -69,6 +69,7 @@ const steps = [
   },
   { name: 'cargo test (server)', cmd: 'cargo', args: ['test', '--workspace', '--locked', '--manifest-path', 'server/Cargo.toml'], env: cEnv },
   // The board's screen on the owner's computer (ADR 0023 point 8).
+  { name: 'management screen (tahta-ekran/ui)', cmd: 'pnpm', args: ['--filter', '@tahtapilot/yonetim', 'build'] },
   { name: 'cargo fmt (tahta-ekran)', cmd: 'cargo', args: ['fmt', '--check', '--manifest-path', 'computer/tahta-ekran/Cargo.toml'], env: cEnv },
   {
     name: 'cargo clippy (tahta-ekran)',

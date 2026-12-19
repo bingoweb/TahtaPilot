@@ -1,6 +1,6 @@
 //! The window: shows the board's picture and passes on the mouse, the
-//! keyboard, the clipboard and files; the toolbar and the management panel
-//! are around the picture.
+//! keyboard, the clipboard and files; the dashboard is beside the picture, or
+//! over all of it.
 
 use std::{
     collections::HashMap,
@@ -11,6 +11,7 @@ use std::{
 };
 
 use arboard::Clipboard;
+use serde_json::{Value, json};
 use softbuffer::{Context, Surface};
 use winit::{
     application::ApplicationHandler,
@@ -19,27 +20,30 @@ use winit::{
     event_loop::{ActiveEventLoop, ControlFlow, EventLoop, EventLoopProxy},
     keyboard::{Key, KeyCode, ModifiersState, NamedKey, PhysicalKey},
     platform::modifier_supplement::KeyEventExtModifierSupplement as _,
-    window::{Cursor as Shape, CursorIcon, CustomCursor, Fullscreen, Window, WindowId},
+    window::{
+        Cursor as Shape, CursorIcon, CustomCursor, Fullscreen, Window, WindowAttributes, WindowId,
+    },
 };
 
 use crate::{
-    board,
+    agent::{self, Agent},
+    bar::{Bar, Do, Layout, PAGES, Recording, Release},
     carry::{self, Step},
+    desk::{Desk, Look, Said},
     feed::{self, Feed},
     files::{self, Files},
     keys,
     link::{Event, Link, State},
-    paint::{AMBER, Drawn, Fonts, GREEN, INK, PAGE, Painter, Panel, RED, u},
+    paint::{AMBER, Drawn, Fonts, GREEN, INK, PAGE, Painter, Panel, RED, Strip, Tone, u},
     record::{self, Record},
     rfb::{Cursor, Out, Rect},
-    side::{Do, Layout, Recording, Release, Side},
     sound::{self, Sound},
     video::{self, Video},
     view::{Place, Scaler},
 };
 
-const TITLE: &str = "Tahta ekranı";
-const HINT: &str = "Tam ekrandan çıkmak için F11’e, yönetim paneli için F12’ye basın.";
+const TITLE: &str = "TahtaPilot · Tahta yönetimi";
+const HINT: &str = "Tam ekrandan çıkmak için F11’e basın.";
 const DROP_HINT: &str = "Bıraktığınız dosya tahtanın masaüstüne gönderilir.";
 const HINT_TIME: Duration = Duration::from_secs(4);
 const ANIMATE_EVERY: Duration = Duration::from_millis(33);
@@ -59,7 +63,10 @@ pub enum News {
     Link(Event),
     /// Of the transfer with this number.
     Files(u64, Step),
-    Board(board::News),
+    Agent(agent::News),
+    Desk(Said),
+    /// Chosen on this computer for a folder of the board.
+    Picked(Vec<PathBuf>, Option<String>),
     /// Of the stream with this number.
     Sound(u64, feed::State),
     Video(u64, feed::State),
@@ -143,9 +150,27 @@ impl Pressed {
     }
 }
 
+/// What the dashboard shows of the board's picture.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Page {
+    /// All of it, in the window beside the dashboard.
+    Screen,
+    /// A small one, now and then.
+    Look,
+    Other,
+}
+
+/// What the dashboard was told last, and whether that is old.
+#[derive(Default)]
+struct Told {
+    last: String,
+    old: bool,
+}
+
 /// Everything that exists while the window does.
 struct Open {
     window: Rc<Window>,
+    proxy: EventLoopProxy<News>,
     surface: Surface<Rc<Window>, Rc<Window>>,
     link: Link,
     state: State,
@@ -158,7 +183,19 @@ struct Open {
     /// Off when Windows' animation effects are.
     animated: bool,
 
-    side: Side,
+    /// What the board does when the dashboard asks it.
+    agent: Option<Agent>,
+    /// Why the dashboard cannot ask the board; empty while it connects.
+    down: Option<String>,
+    desk: Option<Desk>,
+    page: Page,
+    /// The board's folder the dashboard is in: files dropped go there. With
+    /// `true` the page asks before.
+    folder: Option<(String, bool)>,
+    /// Waiting for the answer.
+    unasked: Vec<PathBuf>,
+    told: Told,
+    bar: Bar,
     /// The scaled picture without anything over it, and what is around it.
     canvas: Vec<u32>,
     layout: Layout,
@@ -218,8 +255,25 @@ impl ApplicationHandler<News> for App {
                 open.files.step(number, step);
                 return open.strip_changed();
             }
-            News::Board(news) => {
-                open.side.news(news);
+            News::Agent(news) => return open.agent_says(news),
+            News::Desk(Said::Message(text)) => return open.asked(&text),
+            News::Desk(Said::Held(held)) => {
+                open.hovered = held;
+                return open.strip_changed();
+            }
+            News::Desk(Said::Dropped(paths)) => {
+                open.hovered = false;
+                if open.folder.as_ref().is_some_and(|f| f.1) {
+                    // A folder of the system's: the page asks first.
+                    open.unasked = paths;
+                    open.tell(&json!({ "tell": "dropped", "data": null }));
+                } else {
+                    open.files.send(paths, open.folder_path());
+                }
+                return open.strip_changed();
+            }
+            News::Picked(paths, folder) => {
+                open.files.send(paths, folder);
                 return open.strip_changed();
             }
             News::Sound(number, state) => {
@@ -272,9 +326,7 @@ impl ApplicationHandler<News> for App {
                 open.record.end();
                 open.sound.close();
                 open.video.close();
-                if open.side.is_open() {
-                    open.side.toggle();
-                }
+                open.agent = None;
                 open.link.close();
                 event_loop.exit();
             }
@@ -285,10 +337,17 @@ impl ApplicationHandler<News> for App {
                 }
             }
             WindowEvent::Resized(_) | WindowEvent::ScaleFactorChanged { .. } => {
+                open.place_desk();
                 open.window.request_redraw();
             }
             // Alt+Tab would leave Alt held on the board.
             WindowEvent::Focused(false) => open.let_go(),
+            // Windows gives the keyboard to the window, not to what is in it.
+            WindowEvent::Focused(true) if open.page != Page::Screen => {
+                if let Some(desk) = &open.desk {
+                    desk.focus(true);
+                }
+            }
             WindowEvent::ModifiersChanged(m) => open.modifiers = m.state(),
             WindowEvent::KeyboardInput {
                 event,
@@ -303,8 +362,8 @@ impl ApplicationHandler<News> for App {
             WindowEvent::CursorLeft { .. } => {
                 // The last place on the board stays: a button may still have
                 // to come up there.
-                open.side.hover(None);
-                if open.side.dirty {
+                open.bar.hover(None);
+                if open.bar.dirty {
                     open.window.request_redraw();
                 }
             }
@@ -328,7 +387,7 @@ impl ApplicationHandler<News> for App {
     fn about_to_wait(&mut self, event_loop: &ActiveEventLoop) {
         let Some(open) = &mut self.open else { return };
         if !open.dropped.is_empty() {
-            open.files.send(std::mem::take(&mut open.dropped));
+            open.files.send(std::mem::take(&mut open.dropped), None);
             open.strip_changed();
         }
         let now = Instant::now();
@@ -340,7 +399,10 @@ impl ApplicationHandler<News> for App {
             open.files.expire(now);
             open.record.expire(now);
             open.show_recording();
-            open.window.request_redraw();
+            open.strip_changed();
+        }
+        if open.told.old {
+            open.sync();
         }
         if open.wake.is_none() {
             let own = match &open.state {
@@ -356,9 +418,9 @@ impl ApplicationHandler<News> for App {
                 && (open.files.waiting()
                     || open.sound.waiting()
                     || open.video.waiting()
-                    || open.record.waiting()
-                    || open.side.moves());
-            let line = moves.then(|| now + ANIMATE_EVERY);
+                    || open.record.waiting());
+            // The dashboard moves its own.
+            let line = (moves && open.page == Page::Screen).then(|| now + ANIMATE_EVERY);
             open.wake = [own, line, open.files.until(), open.record.until()]
                 .into_iter()
                 .flatten()
@@ -370,32 +432,7 @@ impl ApplicationHandler<News> for App {
 
 impl Open {
     fn new(event_loop: &ActiveEventLoop, app: &App) -> Result<Self, Failure> {
-        let mut attributes = Window::default_attributes()
-            .with_title(TITLE)
-            .with_min_inner_size(LogicalSize::new(880, 480));
-        let monitor = event_loop
-            .primary_monitor()
-            .or_else(|| event_loop.available_monitors().next());
-        if let Some(monitor) = monitor {
-            let screen = monitor.size();
-            #[expect(clippy::cast_possible_truncation, reason = "1.0 to 5.0")]
-            let bar = u(Painter::TOOLBAR * monitor.scale_factor() as f32);
-            let bar = u32::try_from(bar).unwrap_or(0);
-            let (w, h) = first_size((screen.width, screen.height), bar);
-            let origin = monitor.position();
-            attributes = attributes
-                .with_inner_size(PhysicalSize::new(w, h))
-                .with_position(PhysicalPosition::new(
-                    origin.x + (screen.width.saturating_sub(w) / 2).cast_signed(),
-                    origin.y + (screen.height.saturating_sub(h) / 3).cast_signed(),
-                ));
-        }
-        #[cfg(windows)]
-        {
-            use winit::{platform::windows::IconExtWindows as _, window::Icon};
-            attributes = attributes.with_window_icon(Icon::from_resource(1, None).ok());
-        }
-        let window = Rc::new(event_loop.create_window(attributes)?);
+        let window = Rc::new(event_loop.create_window(attributes(event_loop))?);
         let context = Context::new(Rc::clone(&window))?;
         let surface = Surface::new(&context, Rc::clone(&window))?;
         let proxy = app.proxy.clone();
@@ -412,12 +449,18 @@ impl Open {
             }),
         );
         let proxy = app.proxy.clone();
-        let side = Side::new(
+        let agent = Agent::open(
             app.shell.clone(),
             Arc::new(move |news| {
-                let _ = proxy.send_event(News::Board(news));
+                let _ = proxy.send_event(News::Agent(news));
             }),
         );
+        let proxy = app.proxy.clone();
+        let canvas = link.canvas();
+        let look: Look = Box::new(move || canvas.look());
+        let desk = Desk::open(&window, look, move |said| {
+            let _ = proxy.send_event(News::Desk(said));
+        });
         let (sound, video, record) = streams(app, &link);
         record.recover();
         Ok(Self {
@@ -430,7 +473,19 @@ impl Open {
             hint_until: None,
             wake: None,
             animated: animations_on(),
-            side,
+            agent: Some(agent),
+            down: Some(String::new()),
+            page: if desk.is_some() {
+                Page::Look
+            } else {
+                Page::Screen
+            },
+            desk,
+            folder: None,
+            unasked: Vec::new(),
+            told: Told::default(),
+            proxy: app.proxy.clone(),
+            bar: Bar::default(),
             canvas: Vec::new(),
             layout: Layout::default(),
             place: None,
@@ -465,11 +520,13 @@ impl Open {
     /// The strip says something else, or is gone.
     fn strip_changed(&mut self) {
         self.wake = None;
+        self.told.old = true;
         self.window.request_redraw();
     }
 
     fn enter(&mut self, state: State) {
-        self.side.dirty = true;
+        self.bar.dirty = true;
+        self.told.old = true;
         if state == State::Live {
             self.seen = true;
             // A new session on the board shares no text with this computer.
@@ -504,6 +561,10 @@ impl Open {
     }
 
     fn redraw(&mut self, fonts: &Fonts) -> Result<(), softbuffer::SoftBufferError> {
+        // The dashboard is over everything.
+        if self.page != Page::Screen {
+            return Ok(());
+        }
         let size = self.window.inner_size();
         let (Some(w), Some(h)) = (
             std::num::NonZeroU32::new(size.width),
@@ -515,18 +576,19 @@ impl Open {
         #[expect(clippy::cast_possible_truncation, reason = "1.0 to 5.0")]
         let scale = self.window.scale_factor() as f32;
         let full = self.window.fullscreen().is_some();
-        let layout = Layout::new(size, scale, full, self.side.is_open());
+        let layout = Layout::new(size, scale, self.desk.is_some(), full);
         self.update_canvas(layout);
         let time = self.animated.then(|| self.started.elapsed());
-        if self.side.dirty || self.side.moves() {
+        if self.bar.dirty {
             let state = match self.state {
                 State::Live => ("Tahtaya bağlı", GREEN),
                 State::Connecting | State::Receiving => ("Bağlanıyor", AMBER),
                 State::Lost { .. } => ("Bağlantı yok", RED),
             };
             let mut painter = Painter::new(&mut self.canvas, size, fonts, scale);
-            self.side.draw(&mut painter, layout, state, time);
+            self.bar.draw(&mut painter, layout.bar, state);
         }
+        let strip = self.strip();
         self.surface.resize(w, h)?;
         let mut buffer = self.surface.buffer_mut()?;
         buffer.copy_from_slice(&self.canvas);
@@ -581,6 +643,16 @@ impl Open {
             Pressed::Strip(button) => button,
             _ => None,
         };
+        self.strip = strip.map_or_else(Drawn::default, |s| painter.strip(&s, pressed, time));
+        if self.hovered {
+            painter.drop_here(DROP_HINT);
+        }
+        self.window.pre_present_notify();
+        buffer.present()
+    }
+
+    /// What has to be said now, and by whom.
+    fn strip(&mut self) -> Option<Strip> {
         // An offer can wait, files on their way are shown.
         let first = self.record.warns() || !self.files.busy();
         let strips = [
@@ -590,16 +662,238 @@ impl Open {
             (Of::Video, self.video.strip()),
             (Of::Sound, self.sound.strip()),
         ];
-        let strip = strips.into_iter().find_map(|(of, s)| Some((of, s?)));
-        self.strip_of = strip.as_ref().map_or(Of::Files, |(of, _)| *of);
-        self.strip = strip
-            .map(|(_, strip)| strip)
-            .map_or_else(Drawn::default, |strip| painter.strip(&strip, pressed, time));
-        if self.hovered {
-            painter.drop_here(DROP_HINT);
+        let found = strips.into_iter().find_map(|(of, s)| Some((of, s?)));
+        let (of, strip) = found.unzip();
+        self.strip_of = of.unwrap_or(Of::Files);
+        strip
+    }
+
+    fn press_strip(&mut self, i: usize) {
+        match self.strip_of {
+            Of::Files => self.files.press(i),
+            Of::Sound => self.toggle_sound(),
+            Of::Video => self.toggle_video(),
+            Of::Record => {
+                self.record.press(i);
+                self.recording_changed();
+            }
         }
-        self.window.pre_present_notify();
-        buffer.present()
+        self.strip_changed();
+    }
+
+    /// Tells the dashboard how everything on this side is, if that changed.
+    fn sync(&mut self) {
+        self.told.old = false;
+        let strip = self.strip();
+        let Some(desk) = &self.desk else { return };
+        let (link, why) = match &self.state {
+            State::Connecting => ("connecting", ""),
+            State::Receiving => ("receiving", ""),
+            State::Live => ("live", ""),
+            State::Lost { reason, .. } => ("lost", reason.as_str()),
+        };
+        let strip = strip.map(|s| {
+            let (tone, part) = match s.tone {
+                Tone::Plain => ("plain", None),
+                Tone::Busy(part) => ("busy", part),
+                Tone::Done => ("done", None),
+                Tone::Failed => ("failed", None),
+            };
+            json!({ "text": s.text, "tone": tone, "part": part, "buttons": s.buttons })
+        });
+        let recording = match self.bar.recording {
+            Recording::Off => Value::Null,
+            Recording::On(seconds) => json!(seconds),
+            Recording::Ending => json!("ending"),
+        };
+        let now = json!({
+            "tell": "pc",
+            "data": {
+                "link": link,
+                "why": why,
+                "down": self.down,
+                "strip": strip,
+                "sound": self.sound.is_on(),
+                "smooth": self.video.is_on(),
+                "recording": recording,
+                "held": self.hovered,
+                "seen": self.seen,
+            },
+        });
+        let now = now.to_string();
+        if now != self.told.last {
+            desk.tell(&now);
+            self.told.last = now;
+        }
+    }
+
+    fn agent_says(&mut self, news: agent::News) {
+        match news {
+            agent::News::Line(line) => {
+                if self.down.take().is_some() {
+                    self.sync();
+                }
+                if let Some(desk) = &self.desk {
+                    desk.tell(&line);
+                }
+            }
+            agent::News::Down(why) => {
+                self.down = Some(why);
+                self.sync();
+            }
+        }
+    }
+
+    /// The dashboard wants something of the board, or of this window.
+    fn asked(&mut self, text: &str) {
+        let Ok(message) = serde_json::from_str::<Value>(text) else {
+            return;
+        };
+        let with = &message["with"];
+        let what = message["do"].as_str().unwrap_or_default();
+        let Some(own) = what.strip_prefix("pc.") else {
+            match &self.agent {
+                Some(agent) if self.down.is_none() => agent.send(message.to_string()),
+                _ => self.tell(&json!({ "id": message["id"], "error": "baglanti", "detail": "" })),
+            }
+            return;
+        };
+        let yes = |key: &str| with[key].as_bool().unwrap_or(false);
+        match own {
+            // It has just been loaded, perhaps again.
+            "ready" => self.told.last.clear(),
+            "page" => {
+                self.show(if yes("screen") {
+                    Page::Screen
+                } else if yes("look") {
+                    Page::Look
+                } else {
+                    Page::Other
+                });
+            }
+            "folder" => {
+                let path = with["path"].as_str();
+                self.folder = path.map(|p| (p.to_owned(), yes("asks")));
+                self.unasked.clear();
+            }
+            "drop" => {
+                let paths = std::mem::take(&mut self.unasked);
+                if yes("go") && !paths.is_empty() {
+                    self.files.send(paths, self.folder_path());
+                }
+            }
+            "full" => self.toggle_fullscreen(),
+            "sound" => self.toggle_sound(),
+            "video" => self.toggle_video(),
+            "record" => self.toggle_record(),
+            "retry" => {
+                if matches!(self.state, State::Lost { .. }) {
+                    self.link.retry_now();
+                }
+                if let Some(agent) = self.agent.as_ref().filter(|_| self.down.is_some()) {
+                    agent.retry_now();
+                }
+            }
+            "strip" => {
+                // It may have other buttons by now.
+                let button = self.strip().and_then(|s| {
+                    let mut all = s.buttons.iter();
+                    all.position(|&label| with["button"] == *label)
+                });
+                if let Some(button) = button {
+                    self.press_strip(button);
+                }
+            }
+            "upload" => self.pick(yes("folders")),
+            "download" => {
+                let paths = with["paths"].as_array().into_iter().flatten();
+                let paths: Vec<String> =
+                    paths.filter_map(Value::as_str).map(str::to_owned).collect();
+                if !paths.is_empty() {
+                    self.files.fetch(paths);
+                }
+            }
+            _ => {}
+        }
+        self.strip_changed();
+    }
+
+    fn folder_path(&self) -> Option<String> {
+        self.folder.as_ref().map(|f| f.0.clone())
+    }
+
+    fn tell(&self, message: &Value) {
+        if let Some(desk) = &self.desk {
+            desk.tell(&message.to_string());
+        }
+    }
+
+    /// Windows' own dialog, on a thread of its own: the picture goes on.
+    #[cfg(windows)]
+    fn pick(&self, folders: bool) {
+        let folder = self.folder_path();
+        let proxy = self.proxy.clone();
+        let dialog = rfd::FileDialog::new()
+            .set_title("Tahtaya gönderilecekleri seçin")
+            .set_parent(&*self.window);
+        std::thread::spawn(move || {
+            let chosen = if folders {
+                dialog.pick_folders()
+            } else {
+                dialog.pick_files()
+            };
+            if let Some(paths) = chosen {
+                let _ = proxy.send_event(News::Picked(paths, folder));
+            }
+        });
+    }
+
+    #[cfg(not(windows))]
+    fn pick(&self, _: bool) {
+        let _ = self.proxy.send_event(News::Picked(Vec::new(), None));
+    }
+
+    fn show(&mut self, page: Page) {
+        let Some(desk) = &self.desk else { return };
+        if page != self.page {
+            // Between the other pages it has the keyboard already.
+            if Page::Screen == page || Page::Screen == self.page {
+                desk.focus(page != Page::Screen);
+            }
+            self.page = page;
+            self.layout = Layout::default();
+        }
+        if page != Page::Screen {
+            self.let_go();
+            if self.window.fullscreen().is_some() {
+                self.window.set_fullscreen(None);
+                self.hint_until = None;
+            }
+        }
+        self.place_desk();
+        self.rest();
+    }
+
+    /// The dashboard covers the window, or only its part beside the picture.
+    fn place_desk(&mut self) {
+        let size = self.window.inner_size();
+        // A minimised window has none.
+        if size.width == 0 || size.height == 0 {
+            return;
+        }
+        let size = (size.width as usize, size.height as usize);
+        #[expect(clippy::cast_possible_truncation, reason = "1.0 to 5.0")]
+        let scale = self.window.scale_factor() as f32;
+        let full = self.window.fullscreen().is_some();
+        let page = self.page;
+        if let Some(desk) = &mut self.desk {
+            desk.place(if page == Page::Screen {
+                Layout::new(size, scale, true, full).pages
+            } else {
+                let (w, h) = size;
+                Rect { x: 0, y: 0, w, h }
+            });
+        }
     }
 
     /// Brings the scaled picture up to date with the board's.
@@ -609,7 +903,7 @@ impl Open {
         let place = Place::fit((frame.w, frame.h), layout.picture);
         if layout != self.layout || place != self.place {
             self.layout = layout;
-            self.side.dirty = true;
+            self.bar.dirty = true;
             self.canvas.clear();
             self.canvas.resize(size.0 * size.1, INK);
             self.place = place;
@@ -646,14 +940,10 @@ impl Open {
         self.hover();
     }
 
-    /// Where the pointer is on the toolbar or the panel.
+    /// Where the pointer is on the toolbar.
     fn around(&self) -> Option<(usize, usize)> {
-        if !self.layout.side.is_some_and(|r| self.over(r)) {
-            let (w, h) = (self.layout.size.0, self.layout.bar);
-            let bar = Rect { x: 0, y: 0, w, h };
-            if !self.over(bar) {
-                return None;
-            }
+        if !self.over(self.layout.bar) {
+            return None;
         }
         #[expect(
             clippy::cast_possible_truncation,
@@ -667,22 +957,23 @@ impl Open {
     fn hover(&mut self) {
         let around = self.around();
         let beside = self.outside() && self.buttons == 0;
-        let shape = match self.side.hover(around) {
-            Some(Do::Field) => CursorIcon::Text.into(),
-            Some(_) => CursorIcon::Pointer.into(),
-            None if beside => CursorIcon::Default.into(),
-            None => self.board_shape.clone(),
+        let shape = if self.bar.hover(around) {
+            CursorIcon::Pointer.into()
+        } else if beside {
+            CursorIcon::Default.into()
+        } else {
+            self.board_shape.clone()
         };
         if shape != self.shape {
             self.window.set_cursor(shape.clone());
             self.shape = shape;
         }
-        if self.side.dirty {
+        if self.bar.dirty {
             self.window.request_redraw();
         }
     }
 
-    /// A click on the toolbar or the panel; true when it was theirs. What
+    /// A click on the toolbar; true when it was its own. What
     /// went down on the board's picture comes up there.
     fn click_around(&mut self, button: MouseButton, down: bool) -> bool {
         let around = self.around();
@@ -691,37 +982,28 @@ impl Open {
         }
         if down {
             match around.filter(|_| self.buttons == 0) {
-                Some(at) => self.side.press(at),
-                None => self.side.leave(),
+                Some(at) => self.bar.press(at),
+                None => self.bar.leave(),
             }
             self.window.request_redraw();
             return around.is_some();
         }
-        match self.side.release(around) {
+        match self.bar.release(around) {
             Release::Passed => return false,
-            Release::Window(Do::Panel) => self.toggle_panel(),
-            Release::Window(Do::Sound) => self.toggle_sound(),
-            Release::Window(Do::Video) => self.toggle_video(),
-            Release::Window(Do::Record) => self.toggle_record(),
-            Release::Window(_) => self.toggle_fullscreen(),
-            Release::Done => {}
-        }
-        if self.side.typing() {
-            self.let_go();
+            Release::Do(Do::Sound) => self.toggle_sound(),
+            Release::Do(Do::Video) => self.toggle_video(),
+            Release::Do(Do::Record) => self.toggle_record(),
+            Release::Do(Do::FullScreen) => self.toggle_fullscreen(),
+            Release::Nothing => {}
         }
         self.strip_changed();
         true
     }
 
-    fn toggle_panel(&mut self) {
-        self.side.toggle();
-        self.strip_changed();
-    }
-
     fn toggle_sound(&mut self) {
         self.sound.toggle();
-        self.side.streams.sound = self.sound.is_on();
-        self.side.dirty = true;
+        self.bar.sound = self.sound.is_on();
+        self.bar.dirty = true;
         self.strip_changed();
     }
 
@@ -729,9 +1011,10 @@ impl Open {
         self.video.toggle();
         if !self.video.is_on() {
             self.link.take_back();
+            self.rest();
         }
-        self.side.streams.video = self.video.is_on();
-        self.side.dirty = true;
+        self.bar.video = self.video.is_on();
+        self.bar.dirty = true;
         self.strip_changed();
     }
 
@@ -754,14 +1037,18 @@ impl Open {
         self.recording_changed();
     }
 
-    /// The connection's own picture rests while another one is shown.
+    /// The connection's own picture rests while another one is shown, or
+    /// none.
     fn rest(&self) {
-        self.link.rest(self.video.plays() || self.record.plays());
+        let unseen = self.page == Page::Other;
+        self.link
+            .rest(unseen || self.video.plays() || self.record.plays());
     }
 
     fn recording_changed(&mut self) {
         if let Some(smooth) = self.record.just_ended() {
             self.link.take_back();
+            self.rest();
             if smooth && !self.video.is_on() {
                 self.toggle_video();
             }
@@ -776,8 +1063,8 @@ impl Open {
             None if self.record.ending() => Recording::Ending,
             None => Recording::Off,
         };
-        self.side.dirty |= self.side.streams.recording != recording;
-        self.side.streams.recording = recording;
+        self.bar.dirty |= self.bar.recording != recording;
+        self.bar.recording = recording;
     }
 
     /// Sends the pointer; beside the picture only while a button is held.
@@ -824,21 +1111,17 @@ impl Open {
         match self.pressed.click_strip(down, on_strip, at, held) {
             Click::Passed => return false,
             Click::Strip => {}
-            Click::Button(i) => match self.strip_of {
-                Of::Files => self.files.press(i),
-                Of::Sound => self.toggle_sound(),
-                Of::Video => self.toggle_video(),
-                Of::Record => {
-                    self.record.press(i);
-                    self.recording_changed();
-                }
-            },
+            Click::Button(i) => self.press_strip(i),
         }
         self.strip_changed();
         true
     }
 
     fn click(&mut self, button: MouseButton, down: bool) {
+        // The keyboard follows the mouse from the dashboard to the board.
+        if let Some(desk) = self.desk.as_ref().filter(|_| down) {
+            desk.focus(false);
+        }
         if self.click_strip(button, down) || self.click_around(button, down) {
             return;
         }
@@ -874,15 +1157,6 @@ impl Open {
     }
 
     fn scroll(&mut self, delta: MouseScrollDelta) {
-        if self.layout.side.is_some_and(|r| self.over(r)) {
-            #[expect(clippy::cast_possible_truncation, reason = "a few hundred pixels")]
-            self.side.wheel(match delta {
-                MouseScrollDelta::LineDelta(_, y) => y * 78.0 * self.window.scale_factor() as f32,
-                MouseScrollDelta::PixelDelta(p) => p.y as f32,
-            });
-            self.window.request_redraw();
-            return;
-        }
         if !self.live() || self.outside() || self.strip.at.is_some_and(|r| self.over(r)) {
             return;
         }
@@ -918,13 +1192,7 @@ impl Open {
         }
         if event.logical_key == Key::Named(NamedKey::F12) {
             if down && !event.repeat {
-                self.toggle_panel();
-            }
-            return;
-        }
-        if self.side.typing() {
-            if down {
-                self.type_in_panel(event, clipboard);
+                self.tell(&json!({ "tell": "back", "data": null }));
             }
             return;
         }
@@ -992,28 +1260,6 @@ impl Open {
         }
     }
 
-    fn type_in_panel(&mut self, event: &KeyEvent, clipboard: &mut Option<Clipboard>) {
-        // AltGr is reported as both.
-        let shortcut = self.modifiers.control_key() != self.modifiers.alt_key();
-        match &event.logical_key {
-            Key::Named(NamedKey::Escape) => self.side.escape(),
-            Key::Named(NamedKey::Backspace) => self.side.erase(),
-            _ if shortcut => {
-                let pastes = self.modifiers.control_key()
-                    && event.physical_key == PhysicalKey::Code(KeyCode::KeyV);
-                if pastes && let Some(text) = plain_text(clipboard) {
-                    self.side.type_text(&text);
-                }
-            }
-            _ => {
-                if let Some(text) = &event.text {
-                    self.side.type_text(text);
-                }
-            }
-        }
-        self.window.request_redraw();
-    }
-
     /// Hands this computer's newer text over before the board pastes.
     /// It goes only when the user pastes: whatever else is copied here,
     /// a password for one, never reaches the classroom. Returns whether the
@@ -1075,12 +1321,51 @@ impl Open {
 
     fn toggle_fullscreen(&mut self) {
         let full = self.window.fullscreen().is_none();
+        if full && self.page != Page::Screen {
+            self.tell(&json!({ "tell": "screen", "data": null }));
+            self.show(Page::Screen);
+        }
         self.window
             .set_fullscreen(full.then_some(Fullscreen::Borderless(None)));
         self.hint_until = full.then(|| Instant::now() + HINT_TIME);
-        self.wake = None;
-        self.window.request_redraw();
+        self.place_desk();
+        self.strip_changed();
     }
+}
+
+/// The first window: in the middle of the screen, as large as is useful.
+fn attributes(event_loop: &ActiveEventLoop) -> WindowAttributes {
+    let mut attributes = Window::default_attributes()
+        .with_title(TITLE)
+        // A trial must not take the keyboard from whoever is typing.
+        .with_active(std::env::var_os("TP_EKRAN_QUIET").is_none())
+        .with_min_inner_size(LogicalSize::new(1080, 640));
+    let monitor = event_loop
+        .primary_monitor()
+        .or_else(|| event_loop.available_monitors().next());
+    if let Some(monitor) = monitor {
+        let screen = monitor.size();
+        #[expect(clippy::cast_possible_truncation, reason = "1.0 to 5.0")]
+        let bar = u(Painter::TOOLBAR * monitor.scale_factor() as f32);
+        let bar = u32::try_from(bar).unwrap_or(0);
+        #[expect(clippy::cast_possible_truncation, reason = "1.0 to 5.0")]
+        let pages = u(PAGES * monitor.scale_factor() as f32);
+        let pages = u32::try_from(pages).unwrap_or(0);
+        let (w, h) = first_size((screen.width, screen.height), (pages, bar));
+        let origin = monitor.position();
+        attributes = attributes
+            .with_inner_size(PhysicalSize::new(w, h))
+            .with_position(PhysicalPosition::new(
+                origin.x + (screen.width.saturating_sub(w) / 2).cast_signed(),
+                origin.y + (screen.height.saturating_sub(h) / 3).cast_signed(),
+            ));
+    }
+    #[cfg(windows)]
+    {
+        use winit::{platform::windows::IconExtWindows as _, window::Icon};
+        attributes = attributes.with_window_icon(Icon::from_resource(1, None).ok());
+    }
+    attributes
 }
 
 /// The board's sound, its smooth picture and the recording, all off.
@@ -1163,12 +1448,16 @@ const fn animations_on() -> bool {
     true
 }
 
-/// The first window: the picture's shape under the toolbar, as large as it
+/// The first window: the picture's shape beside the dashboard's pages and
+/// under the toolbar, as large as it
 /// fits with some desktop left around it, and never larger than the picture
 /// itself.
-fn first_size((w, h): (u32, u32), bar: u32) -> (u32, u32) {
+fn first_size((w, h): (u32, u32), (pages, bar): (u32, u32)) -> (u32, u32) {
     let (pw, ph) = PICTURE;
-    let (w, h) = (w * 9 / 10, (h * 17 / 20).saturating_sub(bar));
+    let (w, h) = (
+        (w * 9 / 10).saturating_sub(pages),
+        (h * 17 / 20).saturating_sub(bar),
+    );
     let (w, h) = if w >= pw && h >= ph {
         PICTURE
     } else if w * ph <= h * pw {
@@ -1176,7 +1465,7 @@ fn first_size((w, h): (u32, u32), bar: u32) -> (u32, u32) {
     } else {
         (h * pw / ph, h)
     };
-    (w, h + bar)
+    (w + pages, h + bar)
 }
 
 /// Takes the whole notches of one direction out of `wheel`.
@@ -1235,10 +1524,10 @@ mod tests {
 
     #[test]
     fn the_first_window_keeps_the_shape() {
-        assert_eq!(first_size((3840, 2160), 0), PICTURE);
-        assert_eq!(first_size((3840, 2160), 72), (1920, 1152));
-        assert_eq!(first_size((1920, 1080), 0), (1632, 918));
-        assert_eq!(first_size((1080, 1920), 0), (972, 546));
+        assert_eq!(first_size((3840, 2160), (0, 0)), PICTURE);
+        assert_eq!(first_size((3840, 2160), (348, 72)), (2268, 1152));
+        assert_eq!(first_size((1920, 1080), (0, 0)), (1632, 918));
+        assert_eq!(first_size((1080, 1920), (0, 0)), (972, 546));
     }
 
     #[test]

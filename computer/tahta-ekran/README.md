@@ -1,10 +1,11 @@
 # Tahta ekranı
 
-Sınıf tahtasının ekranını bilgisayarda bir pencerede gösterir; fare, klavye ve pano tahtada çalışır. İstenince tahtanın sesini çalar, görüntüyü video gibi akıcı gösterir ve ekranı sesiyle birlikte video dosyasına kaydeder. Yanındaki yönetim paneli tahtanın durumunu gösterir; programları, güncellemeleri ve tahtanın kendisini yönetir. Görüntü tahtadaki `x11vnc`'den SSH'nin içinden gelir (ADR 0023). Program port açmaz, adres ya da anahtar bilmez: `~/.ssh/config` içindeki `Host tahta` kaydını kullanır.
+Sınıf tahtasının ekranını bilgisayarda bir pencerede gösterir; fare, klavye ve pano tahtada çalışır. İstenince tahtanın sesini çalar, görüntüyü video gibi akıcı gösterir ve ekranı sesiyle birlikte video dosyasına kaydeder. Aynı penceredeki yönetim ekranı tahtanın durumunu gösterir; dosyaları, programları, güncellemeleri ve tahtanın kendisini yönetir. Görüntü tahtadaki `x11vnc`'den SSH'nin içinden gelir (ADR 0023). Program port açmaz, adres ya da anahtar bilmez: `~/.ssh/config` içindeki `Host tahta` kaydını kullanır.
 
 ## Kurulum
 
 ```powershell
+pnpm --filter @tahtapilot/yonetim build
 cargo install --locked --path computer/tahta-ekran
 ```
 
@@ -12,11 +13,11 @@ Ardından `tahta-ekran` komutu ya da masaüstüne konan kısayolu pencereyi aça
 
 ## Kullanım
 
-- Görüntünün üstündeki çubukta bağlantının durumu ile "Ekranı kaydet", "Sesi aç", "Akıcı görüntü", "Tam ekran" ve "Yönetim paneli" düğmeleri durur. Tam ekranda çubuk görünmez: F11 tam ekranı, F12 yönetim panelini açar ve kapatır. Pencereyi kapatmak bağlantıyı bitirir.
+- Görüntünün üstündeki çubukta bağlantının durumu ile "Ekranı kaydet", "Sesi aç", "Akıcı görüntü" ve "Tam ekran" düğmeleri durur. Tam ekranda yalnız tahta görünür; F11 ile açılır ve kapanır. Pencereyi kapatmak bağlantıyı bitirir.
 - Bağlantı koparsa program kendiliğinden yeniden bağlanır; beklemeden denemek için "Şimdi dene" düğmesi ya da Enter kullanılır.
 - Bilgisayarda kopyalanan metin, tahtada Ctrl+V'ye basınca gider. ı, ş, ğ gibi harfleri içeren metin harf harf yazılır.
 - Tahtada kopyalanan metin bilgisayarın panosuna gelir.
-- Pencereye bırakılan dosya ve klasörler tahtanın masaüstüne gider. Orada aynı adda dosya varsa yenisi "ödev (2).pdf" gibi adlandırılır; hiçbir dosyanın üstüne yazılmaz.
+- Canlı ekrana bırakılan dosya ve klasörler tahtanın masaüstüne gider. Orada aynı adda dosya varsa yenisi "ödev (2).pdf" gibi adlandırılır; hiçbir dosyanın üstüne yazılmaz.
 - Tahtanın dosya yöneticisinde bir dosya kopyalanınca pencerede "Bilgisayara indir" düğmesi bir dakika görünür. Dosya İndirilenler klasörüne gelir.
 - İptal edilen ya da bağlantısı kopan aktarım iki tarafta da yarım dosya bırakmaz. Gönderilen bir klasörün içindeki klasör bağlantıları atlanır ve bu pencerede söylenir.
 - Bağlantının neden koptuğu `%LOCALAPPDATA%\TahtaPilot\tahta-ekran.log` dosyasına yazılır.
@@ -39,23 +40,26 @@ Ardından `tahta-ekran` komutu ya da masaüstüne konan kısayolu pencereyi aça
 - Kayıt sürerken pencere ilk kapatışta uyarır; ikinci kapatışta kayıt bitirilir ve video hazırlanır. Bilgisayar ya da program beklenmedik biçimde kapanırsa o ana kadarki kayıt, program yeniden açılınca kurtarılır.
 - Kayıt sürerken bilgisayar kendiliğinden uykuya geçmez. Tahtaya hiçbir dosya yazılmaz.
 
-## Yönetim paneli
+## Yönetim ekranı
 
-Panel görüntünün sağında açılır, görüntü yanına sığacak kadar küçülür. Bilgiler üç saniyede bir yenilenir.
+Pencerenin solunda sayfaların listesi durur (ADR 0025). Bilgiler üç saniyede bir yenilenir; bağlantı koparsa liste bunu yazar ve program kendiliğinden yeniden bağlanır.
 
-- **Genel:** işlemci, sıcaklık, bellek, disk ve tahtanın ne kadar süredir açık olduğu. Altında açık programlar vardır; "Kapat" programdan kapanmasını ister, beş saniye içinde kapanmayan program için "Zorla kapat" çıkar.
-- **Güncellemeler:** bekleyen Pardus güncellemesi sayısı ve son denetimin saati. "Denetle ve güncelle" depoyu yeniden okur ve bekleyenleri kurar. TahtaPilot'un kendi sürümü yalnız gösterilir, çünkü kendiliğinden kurulur.
-- **Tahta:** ekranı kilitleme, yeniden başlatma ve kapatma. Son ikisi onay ister. Kapatılan tahta buradan açılamaz. Tahta kilitliyken görüntü karanlıktır; "Kilidi aç" oturumu parola sormadan geri getirir.
-- **Programlar:** tahtadaki bütün programlar, Türkçe adlarıyla. "Aç" programı tahtanın ekranında açar. "Kaldır" önce birlikte nelerin gideceğini gösterir; masaüstünü, ağı ya da TahtaPilot'u götürecek bir kaldırma yapılmaz.
-- **Program kur:** Pardus Yazılım Merkezi'nin listesinden, bu tahtaya kurulabilen programlar; en çok kullanılanlar üsttedir. Kurulum, panel kapatılsa ya da bağlantı kopsa da tahtada sürer ve panel yeniden açılınca kaldığı yerden gösterilir.
-- **Görevler:** tahtanın kendiliğinden yaptığı iki iş, gece temizliği ve sabah hazırlığı (ADR 0024). Her birinin saati, günleri ve son sonucu burada durur; hazırlık için ses düzeyi ve açılacak programlar da seçilir. Değişiklikler "Kaydet" ile tahtaya gider. "Şimdi temizle" ve "Şimdi hazırla" beklemeden çalıştırır.
+- **Genel bakış:** tahtanın ekranı küçük bir canlı görüntü olarak, işlemci, bellek, disk, sıcaklık, ağ hızı ve açık pencereler. "Kapat" programdan kapanmasını ister; yanıt vermeyen program için "Zorla kapat" vardır ve onay ister.
+- **Canlı ekran:** tahtanın ekranı, fare ve klavyeyle. F12 bu sayfa ile son kullanılan sayfa arasında geçer.
+- **Dosyalar:** tahtadaki klasörler, USB bellekler ve çöp kutusu. Çift tıklamak klasörü açar, dosyayı tahtanın ekranında açar. Bilgisayardan bırakılan dosyalar açık olan klasöre gider. Silinen dosya tahtanın çöp kutusuna taşınır; kalıcı silme yalnız orada ve onayla yapılır. Sistem klasörlerindeki her değişiklik ayrıca sorulur.
+- **Programlar:** tahtadaki bütün programlar, Türkçe adlarıyla. "Kaldır" önce birlikte nelerin gideceğini gösterir; masaüstünü, ağı ya da TahtaPilot'u götürecek bir kaldırma yapılmaz. "Yeni program kur" Pardus Yazılım Merkezi'nin bu tahtaya kurulabilen programlarını gösterir; en çok kullanılanlar üsttedir. Kurulum, pencere kapatılsa ya da bağlantı kopsa da tahtada sürer.
+- **Güncellemeler:** bekleyen Pardus güncellemeleri ve TahtaPilot'un sürümü. TahtaPilot kendiliğinden güncellenir.
+- **Otomatik görevler:** gece temizliği ve sabah hazırlığı (ADR 0024).
+- **Kilit ve güç:** ekranı kilitleme ve kilidi açma, yeniden başlatma, kapatma. Son ikisi onay ister; kapatılan tahta buradan açılamaz.
 
-Aramada büyük küçük harf ve Türkçe harf ayrımı yoktur: "muzik" yazınca "Müzik" bulunur. Arama kutusu seçiliyken klavye panelindir; görüntüye tıklayınca yeniden tahtanın olur.
+Dosya listesinde bilinen tuşlar çalışır: Ctrl+C, Ctrl+X, Ctrl+V, Ctrl+A, F2, F5, Delete, Enter, Backspace. Aramada büyük küçük harf ve Türkçe harf ayrımı yoktur: "muzik" yazınca "Müzik" bulunur.
 
-Panel açılınca `src/board.sh` SSH'den gönderilir ve panel kapanana kadar tahtada çalışır; tahtada bir şey bırakmaz. Yalnız "Görevler" bölümü tahtadaki TahtaPilot paketinin `tahtapilot-gorev` programını kullanır, çünkü görevler bilgisayar kapalıyken de çalışır.
+Sayfalar `ui/` klasöründedir ve derlenince programın içine girer. Tahtada `tahtapilot-yonetim` programı cevap verir; pencere açıkken `ssh tahta` içinde çalışır, port açmaz ve bağlantı bitince biter. Tahtadaki TahtaPilot bu programdan eskiyse ekran bunu söyler, canlı ekran yine çalışır.
 
 ## Deneme
 
-`TP_EKRAN_COMMAND`, ssh komutunun yerine geçer: giriş ve çıkışından RFB konuşan herhangi bir program olabilir. `TP_EKRAN_SHELL` dosya taşıyan ve paneli besleyen ssh komutunun yerine geçer; kabuk komutunu son bağımsız değişken olarak alır (örneğin `docker exec -i tp-rig sh -c`).
+`TP_EKRAN_COMMAND`, ssh komutunun yerine geçer: giriş ve çıkışından RFB konuşan herhangi bir program olabilir. `TP_EKRAN_SHELL` dosya taşıyan ve yönetim ekranını besleyen ssh komutunun yerine geçer; kabuk komutunu son bağımsız değişken olarak alır (örneğin `docker exec -i tp-rig sh -c`). `TP_EKRAN_QUIET` pencereyi klavyeyi almadan açar.
+
+Sayfalara tahta olmadan bakmak için `pnpm --filter @tahtapilot/yonetim dev` örnek verilerle çalışır.
 
 Yazı tipi IBM Plex Sans'tır (`assets/IBM-Plex-Sans-OFL.txt`).

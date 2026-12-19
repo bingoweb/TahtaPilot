@@ -1,0 +1,90 @@
+// What the board and the window say. The board's side is board/tahtapilot-yonetim.
+
+export type OpenWindow = { id: number; program: string; title: string }
+export type Job = {
+  work: 'install' | 'remove' | 'upgrade'
+  package: string
+  state: 'starting' | 'downloading' | 'installing' | 'done' | 'failed'
+  part?: number | null
+  why?: string | null
+  detail?: string | null
+}
+export type Status = {
+  /** Processor time since the start: all of it, and idle. */
+  cpu: [number, number]
+  heat: number | null
+  /** Bytes: whole, available. */
+  memory: [number, number]
+  disk: [number, number] | null
+  /** Seconds since the start. */
+  up: number | null
+  /** Bytes since the start: received, sent. */
+  net: [number, number]
+  desktop: { state: 'open' | 'locked' | 'out'; user?: string; windows?: OpenWindow[] | null }
+  job: Job | null
+}
+
+export type Clean = { on: boolean; at: string; days: 'all' | 'weekdays' }
+export type Prepare = Clean & { volume: number | null; programs: string[] }
+export type Settings = { clean: Clean; prepare: Prepare; changed?: number }
+export type Cleaned = { result: string; when: string; asked: boolean; logs?: number; caches?: number; packages?: number }
+export type Prepared = {
+  result: string
+  when: string
+  asked: boolean
+  closed?: number
+  opened?: number
+  left?: string[]
+  missing?: string[]
+}
+export type Tasks = { settings: Settings; running: string[]; clean: Cleaned | null; prepare: Prepared | null }
+
+export type Strip = { text: string; tone: 'plain' | 'busy' | 'done' | 'failed'; part: number | null; buttons: string[] }
+export type Pc = {
+  link: 'connecting' | 'receiving' | 'live' | 'lost'
+  why: string
+  /** Null while the board answers; otherwise why not, or '' at the beginning. */
+  down: string | null
+  strip: Strip | null
+  sound: boolean
+  smooth: boolean
+  recording: number | 'ending' | null
+  /** Files are held over the window. */
+  held: boolean
+  seen: boolean
+}
+
+export type Row = {
+  name: string
+  /** What a shortcut is called on the desktop. */
+  title?: string
+  folder: boolean
+  size: number | null
+  changed: number
+  link: boolean
+  /** The folder it was found in. */
+  in?: string
+}
+export type Listing = { path: string; rows: Row[]; more: boolean; system: boolean }
+export type Found = { rows: Row[]; more: boolean }
+export type Places = {
+  own: { kind: string; path: string }[]
+  homes: { path: string; name: string; own: boolean }[]
+  drives: { path: string; name: string }[]
+}
+export type Done = { done: number; failed: { name: string; error: string; detail: string }[] }
+export type Look =
+  | { kind: 'text'; text: string; cut: boolean }
+  | { kind: 'picture'; type: string; data: string }
+  | { kind: 'large' | 'none' }
+export type Trashed = { bin: string; id: string; name: string; from: string; when: string; folder: boolean; size: number | null }
+
+export type Program = { id: string; name: string; file: string; package: string | null }
+export type Offer = { package: string; name: string; kind: string; installed: boolean }
+export type Plan = { goes: string[]; system: string | null }
+export type Updates = {
+  version: string
+  waiting: { name: string; old: string; new: string }[]
+  checked: number | null
+  restart: boolean
+}

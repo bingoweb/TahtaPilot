@@ -58,7 +58,7 @@ cd "$tp_work"
 
 # Rust: the service, the desktop agent and the updater. TP_VERSION is compiled
 # in; the updater's health check waits for the service to report it.
-cargo build --release --locked --manifest-path board/Cargo.toml -p tahtapilotd -p tahtapilot-masaustu -p tahtapilot-update -p tahtapilot-root -p tahtapilot-gorev
+cargo build --release --locked --manifest-path board/Cargo.toml -p tahtapilotd -p tahtapilot-masaustu -p tahtapilot-update -p tahtapilot-root -p tahtapilot-gorev -p tahtapilot-yonetim
 
 install -d -m 755 "$tp_root/opt/tahtapilot/bin" "$tp_root/usr/bin" "$tp_root/lib/systemd/system" \
   "$tp_root/etc/xdg/autostart" "$tp_root/usr/share/applications" "$tp_root/usr/lib/tahtapilot" \
@@ -68,6 +68,7 @@ install -m 755 "$CARGO_TARGET_DIR/release/tahtapilot-masaustu" "$tp_root/usr/bin
 install -m 755 "$CARGO_TARGET_DIR/release/tahtapilot-update" "$tp_root/opt/tahtapilot/bin/tahtapilot-update"
 install -m 755 "$CARGO_TARGET_DIR/release/tahtapilot-root" "$tp_root/opt/tahtapilot/bin/tahtapilot-root"
 install -m 755 "$CARGO_TARGET_DIR/release/tahtapilot-gorev" "$tp_root/opt/tahtapilot/bin/tahtapilot-gorev"
+install -m 755 "$CARGO_TARGET_DIR/release/tahtapilot-yonetim" "$tp_root/opt/tahtapilot/bin/tahtapilot-yonetim"
 
 for tp_unit in tahtapilotd.service tahtapilot-update.service tahtapilot-update.timer \
   tahtapilot-update.path tahtapilot-system-update.service tahtapilot-system-update.timer \

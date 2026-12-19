@@ -1,4 +1,4 @@
-//! What the strip over the picture says and does: files on their way, an
+//! What the strip says and does: files on their way, an
 //! offer to fetch what was copied on the board, and how a transfer ended.
 
 use std::{
@@ -86,9 +86,14 @@ impl Files {
         }
     }
 
-    /// Files dropped on the window.
-    pub fn send(&mut self, paths: Vec<PathBuf>) {
-        self.add(Job::ToBoard(paths));
+    /// Files of this computer for that folder of the board, or its desktop.
+    pub fn send(&mut self, paths: Vec<PathBuf>, to: Option<String>) {
+        self.add(Job::ToBoard(paths, to));
+    }
+
+    /// Files of the board for this computer.
+    pub fn fetch(&mut self, paths: Vec<String>) {
+        self.add(Job::FromBoard(paths));
     }
 
     /// Text was copied on the board; `paths` if it was files.
@@ -202,7 +207,7 @@ impl Files {
             }
             Step::Failed(why) => {
                 let verb = match job {
-                    Job::ToBoard(_) => "gönderilemedi",
+                    Job::ToBoard(..) => "gönderilemedi",
                     Job::FromBoard(_) => "indirilemedi",
                 };
                 let mut text = format!("{} {verb}. {why}", job.title());
@@ -319,8 +324,16 @@ fn arrived(job: &Job, files: Vec<PathBuf>, partly: bool) -> Show {
         _ => job.title(),
     };
     let (place, here) = match job {
-        Job::ToBoard(_) => ("tahtanın masaüstünde", None),
-        Job::FromBoard(_) => ("İndirilenler klasöründe", files.into_iter().next()),
+        Job::ToBoard(_, None) => ("tahtanın masaüstünde".to_owned(), None),
+        Job::ToBoard(_, Some(to)) => {
+            let folder = to.trim_end_matches('/').rsplit('/').next();
+            let folder = pack::short(folder.filter(|f| !f.is_empty()).unwrap_or("/"));
+            (format!("tahtada, “{folder}” klasöründe"), None)
+        }
+        Job::FromBoard(_) => (
+            "İndirilenler klasöründe".to_owned(),
+            files.into_iter().next(),
+        ),
     };
     let rest = if partly {
         " Bazı dosyalar atlandı."
@@ -345,7 +358,7 @@ fn part(done: u64, total: u64) -> Option<f32> {
 
 fn running(job: &Job, done: u64, total: u64, since: Duration) -> String {
     let verb = match job {
-        Job::ToBoard(_) => "tahtaya gönderiliyor",
+        Job::ToBoard(..) => "tahtaya gönderiliyor",
         Job::FromBoard(_) => "bilgisayara indiriliyor",
     };
     let mut text = format!("{} {verb}", job.title());
@@ -449,8 +462,8 @@ mod tests {
     #[test]
     fn dropped_files_go_one_batch_after_another() {
         let mut f = files();
-        f.send(vec!["a.pdf".into()]);
-        f.send(vec!["b.pdf".into(), "c.pdf".into()]);
+        f.send(vec!["a.pdf".into()], None);
+        f.send(vec!["b.pdf".into(), "c.pdf".into()], None);
         assert_eq!(text(&f), "a.pdf tahtaya gönderiliyor");
         f.step(1, Step::Moved { done: 3, total: 10 });
         assert_eq!(text(&f), "a.pdf tahtaya gönderiliyor · %30");
@@ -474,7 +487,7 @@ mod tests {
     #[test]
     fn the_name_the_board_gave_is_the_one_shown() {
         let mut f = files();
-        f.send(vec!["ödev.pdf".into()]);
+        f.send(vec!["ödev.pdf".into()], None);
         f.step(1, arrive("ödev (2).pdf"));
         assert_eq!(text(&f), "ödev (2).pdf tahtanın masaüstünde.");
     }
@@ -530,7 +543,7 @@ mod tests {
     fn an_offer_waits_while_dropped_files_go() {
         let mut f = files();
         f.copied(Some(vec!["/home/a/b".to_owned()]));
-        f.send(vec!["c".into()]);
+        f.send(vec!["c".into()], None);
         assert_eq!(text(&f), "c tahtaya gönderiliyor");
         f.step(1, arrive("c"));
         f.press(0);
@@ -540,8 +553,8 @@ mod tests {
     #[test]
     fn what_was_left_out_is_said_at_the_end_of_the_row() {
         let mut f = files();
-        f.send(vec!["a".into()]);
-        f.send(vec!["b".into()]);
+        f.send(vec!["a".into()], None);
+        f.send(vec!["b".into()], None);
         let files = vec![PathBuf::from("a")];
         f.step(
             1,
@@ -553,7 +566,7 @@ mod tests {
         f.step(2, arrive("b"));
         assert_eq!(text(&f), "b tahtanın masaüstünde. Bazı dosyalar atlandı.");
         f.press(0);
-        f.send(vec!["c".into()]);
+        f.send(vec!["c".into()], None);
         f.step(3, arrive("c"));
         assert_eq!(text(&f), "c tahtanın masaüstünde.");
     }
@@ -562,7 +575,7 @@ mod tests {
     fn closing_warns_once_while_something_runs() {
         let mut f = files();
         assert!(f.may_close());
-        f.send(vec!["a".into()]);
+        f.send(vec!["a".into()], None);
         assert!(!f.may_close());
         assert!(text(&f).starts_with("Aktarım sürüyor."));
         assert!(f.may_close());
@@ -574,11 +587,11 @@ mod tests {
     #[test]
     fn a_failure_stops_the_rest_and_cancelling_does_not() {
         let mut f = files();
-        f.send(vec!["a".into()]);
-        f.send(vec!["b".into()]);
+        f.send(vec!["a".into()], None);
+        f.send(vec!["b".into()], None);
         f.press(0);
         assert_eq!(text(&f), "b tahtaya gönderiliyor");
-        f.send(vec!["c".into()]);
+        f.send(vec!["c".into()], None);
         f.step(2, Step::Failed("Tahtada yer kalmadı.".to_owned()));
         assert_eq!(
             text(&f),
@@ -590,7 +603,7 @@ mod tests {
 
     #[test]
     fn the_time_left_is_a_careful_guess() {
-        let job = Job::ToBoard(vec!["a".into()]);
+        let job = Job::ToBoard(vec!["a".into()], None);
         let at = |done, seconds| running(&job, done, 1000, Duration::from_secs(seconds));
         assert!(at(10, 2).ends_with("· %1"));
         assert!(at(100, 20).ends_with("· %10 · yaklaşık 3 dakika kaldı"));

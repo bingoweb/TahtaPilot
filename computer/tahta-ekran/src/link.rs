@@ -17,7 +17,7 @@ use std::{
 use crate::{
     log,
     rfb::{self, Cursor, Out, Rect, Screen},
-    view::Frame,
+    view::{Frame, Place, Scaler},
 };
 
 /// SSH through the tunnel takes about 3 s; after this it will not come.
@@ -28,6 +28,8 @@ const CLOSE_LIMIT: Duration = Duration::from_secs(2);
 const WAITS: [u64; 5] = [2, 5, 10, 20, 30];
 /// Of 0–9: text stays readable and a full screen is about 750 KB.
 const JPEG_QUALITY: i32 = 6;
+/// The dashboard's small picture fits in this.
+const LOOK: (usize, usize) = (1280, 720);
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum State {
@@ -178,6 +180,40 @@ impl Canvas {
             shared: Arc::clone(&self.shared),
             turn: self.shared.turn.fetch_add(1, Ordering::Relaxed) + 1,
         }
+    }
+
+    /// The whole picture as a small JPEG.
+    pub fn look(&self) -> Option<Vec<u8>> {
+        let (w, h) = LOOK;
+        let (small, at) = {
+            let frame = lock(&self.shared.frame);
+            let fit = |w, h| Place::fit((frame.w, frame.h), Rect { x: 0, y: 0, w, h });
+            let Rect { w, h, .. } = fit(w, h)?.at;
+            // Without the room beside it.
+            let place = fit(w, h)?;
+            let all = Rect {
+                x: 0,
+                y: 0,
+                w: frame.w,
+                h: frame.h,
+            };
+            let mut small = vec![0; w * h];
+            Scaler::new(place).draw(&frame, all, place, &mut small, w);
+            (small, place.at)
+        };
+        let rgb: Vec<u8> = small
+            .iter()
+            .flat_map(|p| {
+                let [_, r, g, b] = p.to_be_bytes();
+                [r, g, b]
+            })
+            .collect();
+        let (w, h) = (u16::try_from(at.w).ok()?, u16::try_from(at.h).ok()?);
+        let mut jpeg = Vec::new();
+        jpeg_encoder::Encoder::new(&mut jpeg, 80)
+            .encode(&rgb, w, h, jpeg_encoder::ColorType::Rgb)
+            .ok()?;
+        Some(jpeg)
     }
 
     /// Takes over the lines that changed. Returns whether the window has to

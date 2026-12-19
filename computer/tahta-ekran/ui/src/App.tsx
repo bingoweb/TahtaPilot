@@ -1,0 +1,188 @@
+// The list of pages, the page, and what is said over it.
+import { Component, useEffect, useRef, useState, type ReactNode } from 'react'
+import { Icon } from '@tahtapilot/assets/react'
+import type { IconName } from '@tahtapilot/assets'
+import { ask, listen, tell } from './bridge.ts'
+import { Button, QuestionDialog, State } from './parts.tsx'
+import { attempt, loadTasks, unsay, useBoard, useConnected } from './state.ts'
+import { percent, refusal } from './text.ts'
+import type { Job, Strip } from './types.ts'
+import { Files } from './pages/Files.tsx'
+import { Overview } from './pages/Overview.tsx'
+import { Power } from './pages/Power.tsx'
+import { Programs } from './pages/Programs.tsx'
+import { Tasks } from './pages/Tasks.tsx'
+import { Updates } from './pages/Updates.tsx'
+
+export type PageName = 'overview' | 'screen' | 'files' | 'programs' | 'updates' | 'tasks' | 'power'
+const PAGES: [PageName, string, IconName][] = [
+  ['overview', 'Genel bakış', 'genel-bakis'],
+  ['screen', 'Canlı ekran', 'tahta'],
+  ['files', 'Dosyalar', 'klasor'],
+  ['programs', 'Programlar', 'programlar'],
+  ['updates', 'Güncellemeler', 'guncelleme'],
+  ['tasks', 'Otomatik görevler', 'gorev'],
+  ['power', 'Kilit ve güç', 'guc'],
+]
+
+export function App() {
+  const [page, setPage] = useState<PageName>('overview')
+  const last = useRef<PageName>('overview')
+  const connected = useConnected()
+  useEffect(() => {
+    if (page !== 'screen') last.current = page
+    tell('page', { screen: page === 'screen', look: page === 'overview' })
+  }, [page])
+  useEffect(
+    () => listen((what) => {
+      if (what === 'back') setPage(last.current)
+      if (what === 'screen') setPage('screen')
+    }),
+    [],
+  )
+  useEffect(() => {
+    // An older board has no tasks; its page says so.
+    if (connected) loadTasks().catch(() => undefined)
+  }, [connected])
+  useEffect(() => {
+    const keys = (e: KeyboardEvent) => {
+      if (e.key === 'F11') tell('full')
+      else if (e.key === 'F12') setPage((now) => (now === 'screen' ? last.current : 'screen'))
+      // It would load the page anew; the pages have their own.
+      else if (e.key !== 'F5') return
+      e.preventDefault()
+    }
+    const menu = (e: MouseEvent) => {
+      if (!(e.target as Element).closest('input, pre')) e.preventDefault()
+    }
+    addEventListener('keydown', keys)
+    addEventListener('contextmenu', menu)
+    return () => {
+      removeEventListener('keydown', keys)
+      removeEventListener('contextmenu', menu)
+    }
+  }, [])
+  const pages: Record<PageName, ReactNode> = {
+    overview: <Overview go={setPage} />,
+    screen: null,
+    files: <Files />,
+    programs: <Programs />,
+    updates: <Updates />,
+    tasks: <Tasks />,
+    power: <Power />,
+  }
+  return (
+    <div className="y-app">
+      <aside className="y-side">
+        <div className="y-brand">
+          <span className="y-brand__mark"><Icon name="tahta" size={22} /></span>
+          <span><strong>TahtaPilot</strong><small>Tahta yönetimi</small></span>
+        </div>
+        <nav aria-label="Sayfalar">
+          {PAGES.map(([name, label, icon]) => (
+            <button key={name} type="button" aria-current={page === name ? 'page' : undefined} onClick={() => setPage(name)}>
+              <Icon name={icon} size={20} />
+              {label}
+            </button>
+          ))}
+        </nav>
+        <Connection />
+      </aside>
+      <main className="y-main">
+        <Guard key={page}>{pages[page]}</Guard>
+        <Messages />
+      </main>
+      <QuestionDialog />
+    </div>
+  )
+}
+
+/** One page that cannot be drawn does not take the others with it. */
+class Guard extends Component<{ children: ReactNode }, { broken: boolean }> {
+  override state = { broken: false }
+  static getDerivedStateFromError() {
+    return { broken: true }
+  }
+  override render() {
+    if (!this.state.broken) return this.props.children
+    return (
+      <div className="y-fill">
+        <State icon="uyari" title="Bu sayfa gösterilemedi">
+          <Button onClick={() => this.setState({ broken: false })}>Yeniden dene</Button>
+        </State>
+      </div>
+    )
+  }
+}
+
+function Connection() {
+  const pc = useBoard((s) => s.pc)
+  const desktop = useBoard((s) => s.status?.desktop)
+  const tone = pc.down === null ? 'on' : pc.down ? 'off' : 'wait'
+  const about = { open: 'Oturum açık', locked: 'Ekran kilitli', out: 'Oturum kapalı' }
+  return (
+    <div className={`y-link-state is-${tone}`} role="status">
+      <strong><i />{{ on: 'Tahtaya bağlı', off: 'Bağlantı yok', wait: 'Bağlanıyor' }[tone]}</strong>
+      {tone === 'on' && desktop && <span>{about[desktop.state]}{desktop.user && `: ${desktop.user}`}</span>}
+      {tone === 'off' && (
+        <>
+          <span>{pc.down}</span>
+          <button type="button" onClick={() => tell('retry')}>Yeniden dene</button>
+        </>
+      )}
+    </div>
+  )
+}
+
+function Messages() {
+  const strip = useBoard((s) => s.pc.strip)
+  const job = useBoard((s) => s.status?.job)
+  const notice = useBoard((s) => s.notice)
+  return (
+    <div className="y-messages" aria-live="polite">
+      {notice && (
+        <Message tone={notice.tone} text={notice.text}>
+          {notice.tone === 'failed' && <Button onClick={unsay}>Kapat</Button>}
+        </Message>
+      )}
+      {job && <JobMessage job={job} />}
+      {strip && <StripMessage strip={strip} />}
+    </div>
+  )
+}
+
+function Message({ tone, text, part, children }: { tone: Strip['tone']; text: string; part?: number | null | undefined; children?: ReactNode }) {
+  const icon: IconName = { plain: 'uyari', busy: 'yukleniyor', done: 'onay', failed: 'uyari' }[tone] as IconName
+  return (
+    <div className={`y-message is-${tone} tp-fade-in`}>
+      <Icon name={icon} size={20} className={tone === 'busy' ? 'tp-spin' : ''} />
+      <p>{text}</p>
+      {children}
+      {tone === 'busy' && part != null && <span className="y-message__part" style={{ width: `${part * 100}%` }} />}
+    </div>
+  )
+}
+
+function StripMessage({ strip }: { strip: Strip }) {
+  return (
+    <Message tone={strip.tone} text={strip.text} part={strip.part}>
+      {strip.buttons.map((label) => <Button key={label} onClick={() => tell('strip', { button: label })}>{label}</Button>)}
+    </Message>
+  )
+}
+
+function JobMessage({ job }: { job: Job }) {
+  const names = useBoard((s) => s.names)
+  const [now, then, not] = {
+    install: ['kuruluyor', 'kuruldu', 'kurulamadı'],
+    remove: ['kaldırılıyor', 'kaldırıldı', 'kaldırılamadı'],
+    upgrade: ['güncelleniyor', 'güncellendi', 'güncellenemedi'],
+  }[job.work] as [string, string, string]
+  const what = job.work === 'upgrade' ? 'Pardus' : `“${names[job.package] ?? job.package}”`
+  if (job.state === 'done' || job.state === 'failed') {
+    const text = job.state === 'done' ? `${what} ${then}.` : `${what} ${not}. ${refusal(job.why ?? 'olmadi')}`
+    return <Message tone={job.state} text={text}><Button onClick={() => void attempt(ask('packages.seen'))}>Tamam</Button></Message>
+  }
+  const how = job.part == null ? 'hazırlanıyor' : `${job.state === 'downloading' ? 'indiriliyor, ' : ''}${percent(job.part)}`
+  return <Message tone="busy" text={`${what} ${now}: ${how}.`} part={job.part} />
+}

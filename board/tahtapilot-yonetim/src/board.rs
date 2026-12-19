@@ -1,0 +1,334 @@
+//! The board itself: its programs, and whose session is on its screen.
+
+use std::{
+    io::Write as _,
+    process::{Command, Output, Stdio},
+    time::Duration,
+};
+
+use serde_json::{Value, json};
+
+/// Why something was not done: a word the dashboard has a sentence for, and
+/// what the board said.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Failure {
+    pub code: &'static str,
+    pub detail: String,
+}
+
+impl Failure {
+    pub fn new(code: &'static str, detail: impl Into<String>) -> Self {
+        let detail = detail.into();
+        Self { code, detail }
+    }
+
+    /// The request itself is wrong.
+    pub fn wrong(part: &str) -> Self {
+        Self::new("istek", part)
+    }
+
+    pub fn io(e: &std::io::Error, at: impl std::fmt::Display) -> Self {
+        use std::io::ErrorKind as Kind;
+        let code = match e.kind() {
+            Kind::NotFound => "yok",
+            Kind::PermissionDenied => "izin",
+            Kind::StorageFull | Kind::QuotaExceeded => "dolu",
+            Kind::ReadOnlyFilesystem => "salt-okunur",
+            Kind::AlreadyExists => "var",
+            _ => "olmadi",
+        };
+        Self::new(code, format!("{at}: {e}"))
+    }
+}
+
+pub type Answer = Result<Value, Failure>;
+
+/// The board, or a made-up one in the tests.
+pub trait Board: Sync {
+    /// A program's output without the space around it.
+    fn run(&self, program: &str, args: &[&str]) -> Result<String, Failure>;
+    /// What a program printed, also when it ends with a failure.
+    fn said(&self, program: &str, args: &[&str]) -> String;
+    /// Gives a program its standard input.
+    fn feed(&self, program: &str, args: &[&str], input: &str) -> Result<Value, Failure>;
+    fn sleep(&self, time: Duration);
+}
+
+pub struct Real;
+
+impl Real {
+    fn start(program: &str, args: &[&str], input: &str) -> Result<Output, Failure> {
+        let failed = |e: std::io::Error| Failure::new("program", format!("{program}: {e}"));
+        let mut child = Command::new(program)
+            .args(args)
+            .env("LC_ALL", "C.UTF-8")
+            .current_dir("/")
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .map_err(failed)?;
+        // A program that does not read it has ended for a reason of its own.
+        if let Some(mut to) = child.stdin.take() {
+            let _ = to.write_all(input.as_bytes());
+        }
+        child.wait_with_output().map_err(failed)
+    }
+
+    fn ended(program: &str, args: &[&str], input: &str) -> Result<String, Failure> {
+        let out = Self::start(program, args, input)?;
+        let text = |raw: &[u8]| String::from_utf8_lossy(raw).trim().to_owned();
+        if out.status.success() {
+            return Ok(text(&out.stdout));
+        }
+        // Some, `systemctl is-active` for one, say why on the output.
+        let said = format!("{} {}", text(&out.stdout), text(&out.stderr));
+        let said: String = said.trim().chars().take(500).collect();
+        Err(Failure::new("program", said))
+    }
+}
+
+impl Board for Real {
+    fn run(&self, program: &str, args: &[&str]) -> Result<String, Failure> {
+        Self::ended(program, args, "")
+    }
+
+    fn said(&self, program: &str, args: &[&str]) -> String {
+        let out = Self::start(program, args, "").map(|o| o.stdout);
+        String::from_utf8_lossy(&out.unwrap_or_default())
+            .trim()
+            .to_owned()
+    }
+
+    fn feed(&self, program: &str, args: &[&str], input: &str) -> Result<Value, Failure> {
+        Self::ended(program, args, input).map(|_| Value::Null)
+    }
+
+    fn sleep(&self, time: Duration) {
+        std::thread::sleep(time);
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Session {
+    /// logind's name for it.
+    pub id: String,
+    pub user: String,
+    pub uid: String,
+    /// A locked board shows the login screen over the session.
+    pub active: bool,
+}
+
+/// Every session at the screen, with its class.
+fn sessions(board: &impl Board) -> Vec<(String, Session)> {
+    let args = ["show-seat", "seat0", "-p", "Sessions", "--value"];
+    let ids = board.run("loginctl", &args).unwrap_or_default();
+    ids.split_whitespace()
+        .filter_map(|id| {
+            let about = board.run("loginctl", &["show-session", id]).ok()?;
+            let value = |key: &str| {
+                let mut lines = about.lines();
+                lines.find_map(|l| l.strip_prefix(key)?.strip_prefix('=').map(str::to_owned))
+            };
+            let session = Session {
+                id: id.to_owned(),
+                user: value("Name")?,
+                uid: value("User")?,
+                active: value("Active")? == "yes",
+            };
+            Some((value("Class")?, session))
+        })
+        .collect()
+}
+
+/// Whose session is on the screen, also while it is locked.
+pub fn session(board: &impl Board) -> Result<Session, Failure> {
+    let mut users: Vec<Session> = sessions(board)
+        .into_iter()
+        .filter_map(|(class, session)| (class == "user").then_some(session))
+        .collect();
+    let at = users.iter().position(|s| s.active).unwrap_or(0);
+    if users.is_empty() {
+        return Err(Failure::new("oturum", ""));
+    }
+    Ok(users.swap_remove(at))
+}
+
+/// The login screens.
+pub fn greeters(board: &impl Board) -> Vec<String> {
+    let all = sessions(board).into_iter();
+    all.filter_map(|(class, session)| (class == "greeter").then_some(session.id))
+        .collect()
+}
+
+/// Runs a program as whoever is logged in, with their desktop.
+pub fn as_user(board: &impl Board, session: &Session, command: &[&str]) -> Result<String, Failure> {
+    let run = format!("XDG_RUNTIME_DIR=/run/user/{}", session.uid);
+    let bus = format!(
+        "DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/{}/bus",
+        session.uid
+    );
+    let args = ["-u", &session.user, "--", "env", "DISPLAY=:0", &run, &bus];
+    board.run("runuser", &[&args[..], command].concat())
+}
+
+/// Asks Cinnamon itself. `ask` is an expression over `all` (its programs),
+/// `wins` (the open windows), `win(id)`, `now` and `C`.
+pub fn desktop(board: &impl Board, session: &Session, ask: &str) -> Result<Value, Failure> {
+    let script = format!(
+        "(() => {{ const C = imports.gi.Cinnamon, all = C.AppSystem.get_default(), \
+         now = global.get_current_time(), \
+         wins = global.get_window_actors().map(a => a.meta_window) \
+         .filter(w => !w.is_skip_taskbar() && [0, 3, 4].includes(w.get_window_type())), \
+         win = n => wins.filter(w => w.get_stable_sequence() === n); \
+         return encodeURIComponent(JSON.stringify({ask})).replace(/'/g, '%27'); }})()"
+    );
+    // A JSON string is a GVariant string too.
+    let script = json!(script).to_string();
+    let mut command = vec!["timeout", "20", "gdbus", "call", "--session"];
+    command.extend(["--dest", "org.Cinnamon", "--object-path", "/org/Cinnamon"]);
+    command.extend(["--method", "org.Cinnamon.Eval", &script]);
+    let out = as_user(board, session, &command)?;
+    read(&out).ok_or_else(|| {
+        let out: String = out.chars().take(300).collect();
+        Failure::new("masaustu", out)
+    })
+}
+
+/// Reads `(true, '"%5B%5D"')`.
+fn read(out: &str) -> Option<Value> {
+    let text = out.strip_prefix("(true, '\"")?.strip_suffix("\"')")?;
+    serde_json::from_slice(&unescape(text)?).ok()
+}
+
+/// `%C5%9F` → `ş`, as raw bytes.
+pub fn unescape(text: &str) -> Option<Vec<u8>> {
+    let mut raw = Vec::with_capacity(text.len());
+    let mut rest = text.as_bytes();
+    while let Some((&b, after)) = rest.split_first() {
+        rest = after;
+        if b == b'%' {
+            let hex = std::str::from_utf8(rest.get(..2)?).ok()?;
+            raw.push(u8::from_str_radix(hex, 16).ok()?);
+            rest = &rest[2..];
+        } else {
+            raw.push(b);
+        }
+    }
+    Some(raw)
+}
+
+#[cfg(test)]
+pub mod tests {
+    use std::{collections::VecDeque, sync::Mutex};
+
+    use super::*;
+
+    type Answers = VecDeque<Result<String, Failure>>;
+
+    /// Answers what its rules say, in turn, and remembers every command.
+    #[derive(Default)]
+    pub struct Fake {
+        rules: Mutex<Vec<(&'static str, Answers)>>,
+        pub calls: Mutex<Vec<String>>,
+    }
+
+    impl Fake {
+        /// The last answer stays; one that begins with `!` is a failure.
+        pub fn on(self, part: &'static str, answers: &[&str]) -> Self {
+            let answers = answers.iter().map(|a| {
+                a.strip_prefix('!')
+                    .map_or_else(|| Ok((*a).to_owned()), |e| Err(Failure::new("program", e)))
+            });
+            let rule = (part, answers.collect());
+            self.rules.lock().unwrap().push(rule);
+            self
+        }
+
+        /// Locked, with `etapadmin` behind the login screen.
+        pub fn logged_in() -> Self {
+            Self::default()
+                .on("show-seat", &["c3 7"])
+                .on(
+                    "show-session c3",
+                    &["Name=lightdm\nUser=113\nActive=yes\nClass=greeter"],
+                )
+                .on(
+                    "show-session 7",
+                    &["Name=etapadmin\nUser=1000\nActive=no\nClass=user"],
+                )
+        }
+
+        pub fn called(&self, part: &str) -> usize {
+            let calls = self.calls.lock().unwrap();
+            calls.iter().filter(|c| c.contains(part)).count()
+        }
+    }
+
+    impl Board for Fake {
+        fn run(&self, program: &str, args: &[&str]) -> Result<String, Failure> {
+            let call = format!("{program} {}", args.join(" "));
+            self.calls.lock().unwrap().push(call.clone());
+            let mut rules = self.rules.lock().unwrap();
+            let Some((_, answers)) = rules.iter_mut().find(|(part, _)| call.contains(part)) else {
+                return Ok(String::new());
+            };
+            if answers.len() > 1 {
+                answers.pop_front().unwrap()
+            } else {
+                answers[0].clone()
+            }
+        }
+
+        fn said(&self, program: &str, args: &[&str]) -> String {
+            self.run(program, args).unwrap_or_else(|e| e.detail)
+        }
+
+        fn feed(&self, program: &str, args: &[&str], input: &str) -> Result<Value, Failure> {
+            let args = [args, &[input]].concat();
+            self.run(program, &args).map(|_| Value::Null)
+        }
+
+        fn sleep(&self, _: Duration) {}
+    }
+
+    #[test]
+    fn the_session_behind_the_login_screen_is_found() {
+        let found = session(&Fake::logged_in()).unwrap();
+        assert_eq!((found.id.as_str(), found.user.as_str()), ("7", "etapadmin"));
+        assert!(!found.active);
+        assert_eq!(greeters(&Fake::logged_in()), ["c3"]);
+    }
+
+    #[test]
+    fn the_session_on_the_screen_comes_first() {
+        let two = Fake::default()
+            .on("show-seat", &["7 9"])
+            .on(
+                "show-session 7",
+                &["Name=a\nUser=1000\nActive=no\nClass=user"],
+            )
+            .on(
+                "show-session 9",
+                &["Name=b\nUser=1001\nActive=yes\nClass=user"],
+            );
+        assert_eq!(session(&two).unwrap().user, "b");
+    }
+
+    #[test]
+    fn the_desktops_answer_is_read() {
+        let said = r#"(true, '"%5B7%2C%22Ders%20%C5%9F%27%22%5D"')"#;
+        assert_eq!(read(said), Some(json!([7, "Ders ş'"])));
+        for bad in ["(false, 'ReferenceError')", "(true, '\"%5\"')", ""] {
+            assert_eq!(read(bad), None, "{bad}");
+        }
+    }
+
+    #[test]
+    fn a_real_programs_failure_is_told() {
+        let board = Real;
+        assert_eq!(board.run("printf", &[" a "]).unwrap(), "a");
+        assert_eq!(board.run("cat", &["/yok"]).unwrap_err().code, "program");
+        assert!(board.run("boyle-program-yok", &[]).is_err());
+    }
+}

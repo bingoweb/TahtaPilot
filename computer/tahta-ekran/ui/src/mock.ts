@@ -1,0 +1,88 @@
+// A board that is made up, for looking at the pages in a browser. Not in the program.
+import { receive } from './bridge.ts'
+import type { Pc, Row, Settings, Status } from './types.ts'
+
+const home = '/home/ogretmen'
+const day = (ago: number, hour = 10) => Math.floor(new Date(2026, 11, 19 - ago, hour, 24).getTime() / 1000)
+const row = (name: string, bytes: number | null, ago: number): Row => ({ name, folder: bytes === null, size: bytes, changed: day(ago, 8 + (ago % 8)), link: false })
+const tree: Record<string, Row[]> = {
+  [`${home}/Masaüstü`]: [
+    row('Matematik', null, 1), row('Fen Bilimleri', null, 3), row('Türkçe Okuma Metinleri', null, 8),
+    row('Kesirler Sunusu.pptx', 4_812_000, 1), row('Çarpma Alıştırmaları.pdf', 812_400, 2), row('Gezegenler.png', 2_104_000, 4),
+    row('Istiklal Marsi.mp3', 3_702_000, 30), row('Deney Videosu.mp4', 148_220_000, 5), row('Ders Notları.txt', 1_840, 0), row('Yoklama.xlsx', 18_200, 0),
+    row('.gizli', 20, 9),
+  ],
+  [`${home}/Masaüstü/Matematik`]: [row('Geometri.pdf', 1_240_000, 2), row('Problem Çözme.docx', 44_000, 6)],
+  [`${home}/Belgeler`]: [], '/home': [row('ogretmen', null, 0)], '/': [row('etc', null, 12), row('home', null, 90), row('usr', null, 12)], '/etc': [row('hosts', 220, 90)],
+}
+let settings: Settings = {
+  clean: { on: true, at: '02:00', days: 'all' },
+  prepare: { on: true, at: '08:10', days: 'weekdays', volume: 60, programs: ['xournalpp.desktop', 'google-chrome.desktop'] },
+}
+const programs = ['Çizim', 'Dosyalar', 'GIMP', 'Google Chrome', 'Hesap Makinesi', 'LibreOffice Impress', 'LibreOffice Writer', 'Metin Düzenleyici', 'Müzik Çalar', 'Pardus Mağaza', 'VLC', 'Xournal++']
+let locked = false
+let windows = [
+  { id: 1, program: 'Google Chrome', title: 'Eğitim Bilişim Ağı - Google Chrome' },
+  { id: 2, program: 'LibreOffice Impress', title: 'Kesirler Sunusu.pptx' },
+]
+let ticks = 0
+const cpu: [number, number] = [0, 0]
+const net: [number, number] = [0, 0]
+const pc: Pc = { link: 'live', why: '', down: null, strip: null, sound: false, smooth: false, recording: null, held: false, seen: true }
+
+function status(): Status {
+  const load = 0.22 + 0.14 * Math.sin(ticks / 4) + 0.08 * Math.sin(ticks * 1.7)
+  ticks += 1
+  cpu[0] += 1200
+  cpu[1] += 1200 * (1 - load)
+  net[0] += 420_000 + 200_000 * Math.sin(ticks)
+  net[1] += 38_000
+  return {
+    cpu: [...cpu], heat: 54, memory: [8_200_000_000, 4_900_000_000], disk: [118_000_000_000, 71_000_000_000], up: 15_300, net: [...net],
+    desktop: locked ? { state: 'locked', user: 'ogretmen' } : { state: 'open', user: 'ogretmen', windows }, job: null,
+  }
+}
+
+function answer(what: string, given: Record<string, unknown>): unknown {
+  const path = given['path'] as string
+  switch (what) {
+    case 'files.places': return {
+      own: ['desktop:Masaüstü', 'downloads:İndirilenler', 'documents:Belgeler', 'pictures:Resimler', 'videos:Videolar', 'music:Müzik'].map((p) => ({ kind: p.split(':')[0], path: `${home}/${p.split(':')[1]}` })),
+      homes: [{ path: home, name: 'Öğretmen', own: true }, { path: '/home/ogrenci', name: 'Öğrenci', own: false }],
+      drives: [{ path: '/media/ogretmen/DERS', name: 'DERS' }],
+    }
+    case 'files.list': return { path, rows: tree[path] ?? [], more: false, system: !/^\/(home|media|tmp)/.test(path) }
+    case 'files.read': return path.endsWith('.txt') ? { kind: 'text', text: 'Pazartesi\n- Kesirlerde toplama\n- Problem çözme', cut: false } : { kind: 'none' }
+    case 'files.find': return { rows: (tree[`${home}/Masaüstü/Matematik`] ?? []).map((r) => ({ ...r, in: `${home}/Masaüstü/Matematik` })), more: false }
+    case 'files.new': tree[path]?.push(row('Yeni klasör', null, 0)); return 'Yeni klasör'
+    case 'files.size': return 18_400_000
+    case 'trash.list': return [{ bin: '/b', id: '1', name: 'Eski Sunu.pptx', from: `${home}/Masaüstü`, when: '2026-12-18T11:20:00', folder: false, size: 2_400_000 }, { bin: '/b', id: '2', name: 'Taslaklar', from: `${home}/Belgeler`, when: '2026-12-11T09:05:00', folder: true, size: null }]
+    case 'programs.list': return programs.map((name) => ({ id: name === 'Xournal++' ? 'xournalpp.desktop' : name === 'Google Chrome' ? 'google-chrome.desktop' : `${name}.desktop`, name, file: '', package: name }))
+    case 'packages.store': return ['Audacity:Ses düzenleme', 'GeoGebra:Matematik', 'GIMP:Grafik', 'Inkscape:Grafik', 'Kdenlive:Video düzenleme', 'Scratch:Eğitim', 'Stellarium:Gökbilim', 'VLC:Oynatıcı'].map((o) => ({ package: (o.split(':')[0] ?? '').toLowerCase(), name: o.split(':')[0], kind: o.split(':')[1], installed: /GIMP|VLC/.test(o) }))
+    case 'packages.plan': return { goes: [given['package'], 'ortak-dosyalar'], system: null }
+    case 'packages.updates': return { version: '0.372', waiting: [{ name: 'firefox-esr', old: '140.5.0', new: '140.6.0' }, { name: 'libssl3', old: '3.5.4-1', new: '3.5.4-2' }], checked: day(0, 7), restart: false }
+    case 'tasks.get': return { settings, running: [], clean: { result: 'done', when: '19 12 02.00', asked: false, logs: 210_000_000, caches: 480_000_000, packages: 90_000_000 }, prepare: { result: 'done', when: '18 12 08.10', asked: false, closed: 3, opened: 2, left: [], missing: [] } }
+    case 'tasks.set': settings = given["settings"] as Settings; return null
+    case 'power.lock': locked = true; return null
+    case 'power.unlock': locked = false; return null
+    case 'window.close': case 'window.kill': windows = windows.filter((w) => w.id !== given['id']); return 1
+    default: return /^files\.(move|copy|trash)|^trash\./.test(what) ? { done: 1, failed: [] } : null
+  }
+}
+
+export function install(): void {
+  const host = globalThis as unknown as { ipc: { postMessage: (text: string) => void }; mock: (part: Partial<Pc>) => void }
+  // For trying states by hand: mock({ down: 'Tahta yanıt vermiyor.' })
+  host.mock = (part) => receive({ tell: 'pc', data: Object.assign(pc, part) })
+  host.ipc = {
+    postMessage: (text) => {
+      const asked = JSON.parse(text) as { id?: number; do: string; with: Record<string, unknown> }
+      if (asked.do === 'pc.ready') {
+        receive({ tell: 'pc', data: pc })
+        for (let i = 0; i < 40; i++) receive({ tell: 'status', data: status() })
+        setInterval(() => receive({ tell: 'status', data: status() }), 3000)
+      }
+      if (asked.id !== undefined) setTimeout(() => receive({ ...(asked.id ? { id: asked.id } : {}), ok: structuredClone(answer(asked.do, asked.with)) }), 120)
+    },
+  }
+}

@@ -1,0 +1,42 @@
+//! The board's side of the management dashboard (ADR 0025). The owner's
+//! computer starts it as root through `ssh tahta`; it talks on its standard
+//! input and output, opens no port and ends with the connection.
+//!
+//! In: one request a line, `{"id":7,"do":"files.list","with":{"path":"/"}}`.
+//! Out: `{"id":7,"ok":…}` or `{"id":7,"error":"izin","detail":"…"}`, and what
+//! the board tells by itself: `{"tell":"status","data":…}`.
+
+#[cfg(unix)]
+mod board;
+#[cfg(unix)]
+mod files;
+#[cfg(unix)]
+mod packages;
+#[cfg(unix)]
+mod requests;
+#[cfg(unix)]
+mod status;
+#[cfg(unix)]
+mod trash;
+
+use std::process::ExitCode;
+
+fn main() -> ExitCode {
+    if std::env::args().len() > 1 {
+        eprintln!("kullanım: tahtapilot-yonetim (istekler standart girişten okunur)");
+        return ExitCode::from(2);
+    }
+    run()
+}
+
+#[cfg(unix)]
+fn run() -> ExitCode {
+    requests::serve();
+    ExitCode::SUCCESS
+}
+
+#[cfg(not(unix))]
+fn run() -> ExitCode {
+    eprintln!("tahtapilot-yonetim yalnızca tahtada çalışır");
+    ExitCode::from(2)
+}

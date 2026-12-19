@@ -278,7 +278,7 @@ Bu listede olmayan bir dil, çatı veya runtime bağımlılığı ekleme. Gereki
 - İkon kütüphanesi ve animasyon kütüphanesi **yok** (D10, ADR 0022).
 
 **Rust**
-- Tahta yazılımının tamamı `board/` Cargo çalışma alanındadır (ADR 0019): `tahtapilotd`, `tahtapilot-masaustu`, `tahtapilot-update`, `tahtapilot-gorev` (ADR 0024) ve ortak `crates/tp-protocol`, `crates/tp-signing`, `crates/tp-update`. Ortak sürümler `board/Cargo.toml` `[workspace.dependencies]` içindedir.
+- Tahta yazılımının tamamı `board/` Cargo çalışma alanındadır (ADR 0019): `tahtapilotd`, `tahtapilot-masaustu`, `tahtapilot-update`, `tahtapilot-gorev` (ADR 0024), `tahtapilot-yonetim` (ADR 0025) ve ortak `crates/tp-protocol`, `crates/tp-signing`, `crates/tp-update`. Ortak sürümler `board/Cargo.toml` `[workspace.dependencies]` içindedir.
 - Sunucu `server/` çalışma alanındadır (ADR 0023): `tahtapilot-sunucu`, VPS güncelleyicisi `tahtapilot-server-update` ve araçlar `tp-tunel`, `tp-lab`, `tp-release`; protokol, imza ve sürüm bildirimi crate'lerini `board/` ile paylaşır.
 - İzinli crate'ler bugün `board/Cargo.lock` ve `server/Cargo.lock`'ta olanlardır; yeni bir crate için ADR.
 

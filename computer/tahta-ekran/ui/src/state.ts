@@ -1,0 +1,178 @@
+// What the board and the window last said, for every page.
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { ask, forget, listen, tell } from './bridge.ts'
+import { why } from './text.ts'
+import type { Pc, Program, Status, Tasks } from './types.ts'
+
+export type Sample = { at: number; load: number }
+export type Notice = { id: number; text: string; tone: 'busy' | 'done' | 'failed' }
+export type Question = {
+  title: string
+  text: string
+  yes: string
+  danger?: boolean
+  /** More, under the text. */
+  list?: string[]
+  answer: (yes: boolean) => void
+}
+type State = {
+  pc: Pc
+  status: Status | null
+  /** The processor's load of the last minutes. */
+  load: Sample[]
+  /** Bytes in a second: received, sent. */
+  speed: [number, number] | null
+  tasks: Tasks | null
+  /** Names by desktop entry and by package. */
+  names: Record<string, string>
+  notice: Notice | null
+  question: Question | null
+}
+
+const KEPT = 60
+const NOTHING: Pc = {
+  link: 'connecting', why: '', down: '', strip: null, sound: false, smooth: false, recording: null, held: false, seen: false,
+}
+let state: State = {
+  pc: NOTHING, status: null, load: [], speed: null, tasks: null, names: {}, notice: null, question: null,
+}
+let statusAt = 0
+const changed = new Set<() => void>()
+
+function set(part: Partial<State>): void {
+  state = { ...state, ...part }
+  for (const one of changed) one()
+}
+
+export function useBoard<T>(pick: (state: State) => T): T {
+  return useSyncExternalStore(
+    (one) => {
+      changed.add(one)
+      return () => changed.delete(one)
+    },
+    () => pick(state),
+  )
+}
+
+export const useConnected = () => useBoard((s) => s.pc.down === null)
+
+export function heard(what: string, data: unknown, now = Date.now()): void {
+  if (what === 'pc') {
+    const pc = data as Pc
+    if (pc.down !== null && state.pc.down === null) {
+      // What it said is old now; the next one starts anew.
+      set({ pc, status: null, load: [], speed: null })
+      forget()
+    } else set({ pc })
+  } else if (what === 'status') {
+    const status = data as Status
+    const before = state.status
+    const part: Partial<State> = { status }
+    if (before) {
+      const [all, idle] = [status.cpu[0] - before.cpu[0], status.cpu[1] - before.cpu[1]]
+      if (all > 0) part.load = [...state.load, { at: now, load: 1 - idle / all }].slice(-KEPT)
+      const seconds = (now - statusAt) / 1000
+      const rate = (i: 0 | 1) => Math.max(0, status.net[i] - before.net[i]) / seconds
+      if (seconds > 0.5) part.speed = [rate(0), rate(1)]
+    }
+    statusAt = now
+    set(part)
+  } else if (what === 'tasks') set({ tasks: data as Tasks })
+}
+
+export function start(): void {
+  listen((what, data) => heard(what, data))
+  tell('ready')
+}
+
+export async function loadTasks(): Promise<void> {
+  set({ tasks: await ask<Tasks>('tasks.get') })
+}
+
+export function learn(names: Record<string, string>): void {
+  set({ names: { ...state.names, ...names } })
+}
+
+export function learnPrograms(programs: Program[]): void {
+  learn(Object.fromEntries(programs.flatMap((p) => [[p.id, p.name], ...(p.package ? [[p.package, p.name]] : [])])))
+}
+
+let notices = 0
+export function say(text: string, tone: Notice['tone'] = 'done'): void {
+  const id = ++notices
+  set({ notice: { id, text, tone } })
+  if (tone === 'done') setTimeout(() => state.notice?.id === id && set({ notice: null }), 5000)
+}
+export const unsay = () => set({ notice: null })
+
+/** Asks before something that cannot be taken back. */
+export function confirm(question: Omit<Question, 'answer'>): Promise<boolean> {
+  state.question?.answer(false)
+  return new Promise((resolve) => {
+    set({
+      question: {
+        ...question,
+        answer: (yes) => {
+          set({ question: null })
+          resolve(yes)
+        },
+      },
+    })
+  })
+}
+
+/** Does it and says how it went; `null` when it was refused. */
+export async function attempt<T>(work: Promise<T>, done?: string): Promise<T | undefined> {
+  try {
+    const value = await work
+    if (done) say(done)
+    return value
+  } catch (error) {
+    say(why(error), 'failed')
+    return undefined
+  }
+}
+
+export type Asked<T> = { data: T | undefined; error: string; busy: boolean; again: () => void }
+
+/** Asks when the page opens, when `what` changes and when the board is back. */
+export function useAsk<T>(what: string, given: object = {}, options: { skip?: boolean; every?: number } = {}): Asked<T> {
+  const connected = useConnected()
+  const key = JSON.stringify([what, given])
+  const [got, setGot] = useState<{ key: string; data?: T; error: string }>({ key: '', error: '' })
+  const [turn, setTurn] = useState(0)
+  const [busy, setBusy] = useState(false)
+  const text = useRef('')
+  const { skip = false, every } = options
+  useEffect(() => {
+    if (skip || !connected) return
+    let here = true
+    const [name, details] = JSON.parse(key) as [string, object]
+    const run = async () => {
+      let next: { key: string; data?: T; error: string }
+      try {
+        next = { key, data: await ask<T>(name, details), error: '' }
+      } catch (error) {
+        next = { key, error: why(error) }
+      }
+      if (!here) return
+      setBusy(false)
+      // The same again draws nothing.
+      const now = JSON.stringify(next)
+      if (now !== text.current) {
+        text.current = now
+        setGot(next)
+      }
+    }
+    setBusy(true)
+    void run()
+    const timer = every ? setInterval(() => void run(), every) : undefined
+    return () => {
+      here = false
+      clearInterval(timer)
+    }
+  }, [key, skip, connected, turn, every])
+  const again = useCallback(() => setTurn((n) => n + 1), [])
+  const own = got.key === key
+  return { data: own ? got.data : undefined, error: own ? got.error : '', busy, again }
+}

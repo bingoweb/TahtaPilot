@@ -1,5 +1,5 @@
-//! `tahta-ekran`: the classroom board's screen in a window on the owner's
-//! computer, with its mouse, keyboard and clipboard.
+//! `tahta-ekran`: the classroom board on the owner's computer: its screen with
+//! mouse, keyboard and clipboard, and the dashboard that manages it.
 //!
 //! The picture comes from the board's x11vnc (`tahtapilot-vnc.socket`)
 //! through `ssh tahta`, so the program needs the same `Host tahta` entry in
@@ -8,14 +8,16 @@
 //!
 //! `TP_EKRAN_COMMAND` replaces the ssh command, split at spaces: any program
 //! that speaks RFB on its standard input and output. `TP_EKRAN_SHELL` replaces
-//! the ssh command that carries files: it gets a shell command as its last
-//! argument.
+//! the ssh command of everything else: it gets a shell command as its last
+//! argument. `TP_EKRAN_QUIET` opens the window without the keyboard, for trials.
 
 #![cfg_attr(windows, windows_subsystem = "windows")]
 
+mod agent;
 mod app;
-mod board;
+mod bar;
 mod carry;
+mod desk;
 mod feed;
 mod files;
 mod keys;
@@ -26,7 +28,6 @@ mod pack;
 mod paint;
 mod record;
 mod rfb;
-mod side;
 mod sound;
 mod tight;
 mod video;

@@ -2,6 +2,7 @@ packages:
   - "packages/*"
   - "apps/*"
   - "infra/edge-forwarder"
+  - "computer/tahta-ekran/ui"
 
 # Avoid inheriting service-account store permissions through hard links on Windows.
 packageImportMethod: copy

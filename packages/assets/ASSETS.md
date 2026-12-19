@@ -33,6 +33,21 @@ Görmek için: `packages/assets/gallery.html`. Kurallar: `docs/VISUAL.md`.
 | `yukleniyor` | Bağlanıyor | Bağlantı göstergesi (yalnız `tp-spin` ile) |
 | `onay` | Başarılı | Geri bildirim (`tp-check-draw`) |
 | `uyari` | Hata | Hata satırları |
+| `genel-bakis` | Genel bakış | Yönetim ekranı menüsü |
+| `klasor` | Klasör | Yönetim ekranı, dosya listesi |
+| `dosya` | Dosya | Yönetim ekranı, dosya listesi |
+| `programlar` | Programlar | Yönetim ekranı menüsü |
+| `guncelleme` | Güncelleme | Yönetim ekranı menüsü, yenile düğmesi |
+| `gorev` | Otomatik görev | Yönetim ekranı menüsü |
+| `arama` | Ara | Yönetim ekranı, arama alanları |
+| `indir` | Bilgisayara indir | Yönetim ekranı, dosyalar |
+| `cop` | Çöp kutusu | Yönetim ekranı, dosyalar |
+| `usb` | USB bellek | Yönetim ekranı, dosyalar |
+| `ev` | Kişinin klasörü | Yönetim ekranı, dosyalar |
+| `yukari` | Üst klasör | Yönetim ekranı, dosyalar |
+| `disk` | Tahtanın diski | Yönetim ekranı, dosyalar |
+| `duzenle` | Yeniden adlandır | Yönetim ekranı, dosyalar |
+| `geri-koy` | Geri koy | Yönetim ekranı, çöp kutusu |
 
 İllüstrasyon dosyası yoktur (ADR 0022): boş ve hata durumları kare içinde bir ikondur (`apps/kumanda/src/StateMark.tsx`).
 

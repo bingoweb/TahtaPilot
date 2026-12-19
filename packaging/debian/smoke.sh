@@ -74,13 +74,13 @@ done
 test -z "$(dpkg-deb -f "$tp_deb" Depends | grep -Ei 'webkit|gstreamer|libreoffice' || true)"
 
 for tp_exe in /opt/tahtapilot/bin/tahtapilotd /opt/tahtapilot/bin/tahtapilot-update \
-  /opt/tahtapilot/bin/tahtapilot-gorev /usr/bin/tahtapilot-masaustu; do
+  /opt/tahtapilot/bin/tahtapilot-gorev /opt/tahtapilot/bin/tahtapilot-yonetim /usr/bin/tahtapilot-masaustu; do
   test -f "$tp_exe"
   test "$(stat -c %a "$tp_exe")" = 755
 done
 # The Rust service and agent run on this system's libraries.
 for tp_exe in /opt/tahtapilot/bin/tahtapilotd /usr/bin/tahtapilot-masaustu /opt/tahtapilot/bin/tahtapilot-update \
-  /opt/tahtapilot/bin/tahtapilot-gorev; do
+  /opt/tahtapilot/bin/tahtapilot-gorev /opt/tahtapilot/bin/tahtapilot-yonetim; do
   ! ldd "$tp_exe" | grep -q 'not found'
 done
 # 5.9b: the Go fallback updater and its units are gone.
@@ -157,6 +157,9 @@ systemd-analyze verify \
   /lib/systemd/system/tahtapilot-hazirlik.timer
 # The scheduled tasks stay off until the owner turns them on.
 test -z "$(find /etc/systemd/system -name 'tahtapilot-temizlik*' -o -name 'tahtapilot-hazirlik*')"
+# The management screen's side (ADR 0025): it answers and ends with its input.
+(printf '%s\n' '{"id":1,"do":"files.list","with":{"path":"/opt/tahtapilot"}}'; sleep 2) \
+  | timeout 20 /opt/tahtapilot/bin/tahtapilot-yonetim | grep '"id":1,"ok":.*"name":"bin"' >/dev/null
 /opt/tahtapilot/bin/tahtapilot-gorev status | python3 -c '
 import json, sys
 s = json.load(sys.stdin)["settings"]

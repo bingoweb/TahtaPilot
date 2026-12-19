@@ -1,0 +1,202 @@
+//! Reads the requests and gives each to what can answer it.
+
+use std::{
+    io::{BufRead as _, Write as _},
+    sync::mpsc::{self, Sender},
+    thread,
+};
+
+use serde_json::{Value, json};
+
+use crate::{
+    board::{Answer, Board, Failure, Real, desktop, greeters, session},
+    files, packages, status, trash,
+};
+
+/// Until the connection is gone. A change that was begun is finished first;
+/// what apt does goes on in a unit of its own.
+pub fn serve() {
+    let (sender, changes) = mpsc::channel();
+    thread::spawn(move || status::tell(&Real, &changes, &say));
+    let mut changing = Vec::new();
+    for line in std::io::stdin().lock().lines().map_while(Result::ok) {
+        let Ok(asked) = serde_json::from_str::<Value>(&line) else {
+            continue;
+        };
+        let tell = sender.clone();
+        // One slow answer, a folder's size for one, holds up no other.
+        let changes = changes_files(&asked);
+        let work = thread::spawn(move || say(&reply(&Real, &asked, &tell)));
+        if changes {
+            changing.retain(|w: &thread::JoinHandle<()>| !w.is_finished());
+            changing.push(work);
+        }
+    }
+    for work in changing {
+        let _ = work.join();
+    }
+}
+
+fn changes_files(asked: &Value) -> bool {
+    let parts = asked["do"].as_str().and_then(|what| what.split_once('.'));
+    matches!(
+        parts,
+        Some(
+            ("files", "new" | "rename" | "move" | "copy" | "trash")
+                | ("trash", "restore" | "delete")
+        )
+    )
+}
+
+/// One line; the connection may be gone already.
+fn say(value: &Value) {
+    let mut out = std::io::stdout().lock();
+    let _ = writeln!(out, "{value}").and_then(|()| out.flush());
+}
+
+fn reply(board: &impl Board, asked: &Value, changed: &Sender<()>) -> Value {
+    let what = asked["do"].as_str().unwrap_or_default();
+    let answer = answer(board, what, &asked["with"]);
+    if !what.starts_with("files.") {
+        let _ = changed.send(());
+    }
+    match answer {
+        Ok(value) => json!({ "id": asked["id"], "ok": value }),
+        Err(e) => json!({ "id": asked["id"], "error": e.code, "detail": e.detail }),
+    }
+}
+
+fn answer(board: &impl Board, what: &str, with: &Value) -> Answer {
+    if let Some(what) = what.strip_prefix("files.") {
+        return files::answer(board, what, with);
+    }
+    if let Some(what) = what.strip_prefix("trash.") {
+        return trash::answer(board, what, with);
+    }
+    if let Some(what) = what.strip_prefix("packages.") {
+        return packages::answer(board, what, with);
+    }
+    let window = || with["id"].as_u64().ok_or_else(|| Failure::wrong("id"));
+    match what {
+        "window.close" => {
+            let ask = format!("win({}).map(w => w.delete(now)).length", window()?);
+            desktop(board, &session(board)?, &ask)
+        }
+        "window.kill" => {
+            let ask = format!("win({}).map(w => w.kill()).length", window()?);
+            desktop(board, &session(board)?, &ask)
+        }
+        "programs.list" => packages::programs(board),
+        "programs.open" => {
+            let id = with["id"].as_str().ok_or_else(|| Failure::wrong("id"))?;
+            let ask = format!(
+                "(a => a ? (a.open_new_window(-1), true) : false)(all.lookup_app({}))",
+                json!(id)
+            );
+            match desktop(board, &session(board)?, &ask)? {
+                Value::Bool(true) => Ok(Value::Null),
+                _ => Err(Failure::new("yok", id)),
+            }
+        }
+        "tasks.get" => {
+            let said = board.run(status::TASKS, &["status"])?;
+            serde_json::from_str(&said).map_err(|e| Failure::new("program", e.to_string()))
+        }
+        "tasks.set" => board.feed(status::TASKS, &["set"], &with["settings"].to_string()),
+        "tasks.run" => {
+            let Some(name @ ("clean" | "prepare")) = with["name"].as_str() else {
+                return Err(Failure::wrong("name"));
+            };
+            let unit = format!("--unit=tahtapilot-gorev-{name}");
+            let args = ["-q", "--collect", &unit, status::TASKS, name, "--now"];
+            board.run("systemd-run", &args).map(|_| Value::Null)
+        }
+        "power.lock" => {
+            // As its own menu does: ETAP locks with lightdm, by a setting
+            // that needs the session's environment.
+            let ask = "imports.misc.util.spawnCommandLine('cinnamon-screensaver-command --lock')";
+            desktop(board, &session(board)?, &format!("({ask}, true)"))
+        }
+        "power.unlock" => unlock(board),
+        "power.restart" | "power.off" => {
+            // Never in the middle of an installation.
+            if !packages::all_idle(board) {
+                return Err(Failure::new("kurulum", ""));
+            }
+            let verb = if what == "power.off" {
+                "poweroff"
+            } else {
+                "reboot"
+            };
+            board.run("systemctl", &[verb]).map(|_| Value::Null)
+        }
+        _ => Err(Failure::new("bilinmiyor", what)),
+    }
+}
+
+fn unlock(board: &impl Board) -> Answer {
+    let session = session(board)?;
+    board.run("loginctl", &["activate", &session.id])?;
+    board.sleep(std::time::Duration::from_secs(1));
+    // The login screen would stay behind, with its own X server.
+    for id in greeters(board) {
+        board.run("loginctl", &["terminate-session", &id])?;
+    }
+    Ok(Value::Null)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::board::tests::Fake;
+
+    fn ask(board: &Fake, what: &str, with: &Value) -> Value {
+        let (changed, _changes) = mpsc::channel();
+        reply(board, &json!({"id": 3, "do": what, "with": with}), &changed)
+    }
+
+    #[test]
+    fn every_request_is_answered_with_its_number() {
+        let board = Fake::logged_in().on("Eval", &["(true, '\"1\"')"]);
+        assert_eq!(
+            ask(&board, "window.close", &json!({"id": 7})),
+            json!({"id": 3, "ok": 1})
+        );
+        assert_eq!(ask(&board, "window.close", &json!({}))["error"], "istek");
+        assert_eq!(ask(&board, "yok", &Value::Null)["error"], "bilinmiyor");
+        let nobody = Fake::default();
+        assert_eq!(ask(&nobody, "power.lock", &Value::Null)["error"], "oturum");
+    }
+
+    #[test]
+    fn a_program_the_board_does_not_have_is_said() {
+        let board = Fake::logged_in().on("Eval", &["(true, '\"false\"')"]);
+        let said = ask(&board, "programs.open", &json!({"id": "a'\".desktop"}));
+        assert_eq!(said["error"], "yok");
+    }
+
+    #[test]
+    fn the_board_stays_on_while_it_installs() {
+        for said in [
+            "!activating\ninactive\ninactive",
+            "!inactive\nactivating",
+            "",
+        ] {
+            let busy = Fake::default().on("is-active tahtapilot-is", &[said]);
+            assert_eq!(ask(&busy, "power.off", &Value::Null)["error"], "kurulum");
+            assert_eq!(busy.called("poweroff"), 0);
+        }
+        let said = "!inactive\nfailed\ninactive";
+        let idle = Fake::default().on("is-active tahtapilot-is", &[said]);
+        assert_eq!(ask(&idle, "power.restart", &Value::Null)["ok"], Value::Null);
+        assert_eq!(idle.called("systemctl reboot"), 1);
+    }
+
+    #[test]
+    fn unlocking_takes_the_login_screen_away() {
+        let board = Fake::logged_in();
+        assert_eq!(ask(&board, "power.unlock", &Value::Null)["ok"], Value::Null);
+        assert_eq!(board.called("loginctl activate 7"), 1);
+        assert_eq!(board.called("loginctl terminate-session c3"), 1);
+    }
+}

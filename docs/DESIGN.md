@@ -82,7 +82,16 @@ Rules: no flashing faster than three times a second; loops only where something 
 
 An administration panel with the same tokens and font: the board list is a panel under a navy title band; the selected board has a navy left rule on navy-soft; online is a green dot. The screenshot and the commands are white panels; the first key (screenshot) is navy; live turns red. Results are panels with grey title strips; monospace only for ids, versions and JSON.
 
-## 9. Checklist for every visual change
+## 9. Management screen on the computer (`computer/tahta-ekran/ui`, prefix `y-`, ADR 0025)
+
+- **Page list** (`y-side`): navy-dark, 232 px, the product's name over the red rule; the open page is navy with a white left rule; the connection's state stands at the foot, in words. The same width is `PAGES` in `src/bar.rs`, because the live screen is drawn beside it.
+- **Page head** (`y-head`): a white strip with the title, one muted line and the page's actions on the right; one navy button at most.
+- **Panels** (`y-panel`): title strips in normal case, 15 px / 600. Rows are at least 60 px, file rows 40 px; buttons 38 px (mouse, not touch).
+- **Files** (`y-files`): places on the left, the way to the folder and the search over the tools, the list, the preview on the right (hidden under 1240 px).
+- **Meters**: navy; amber from 85 %, red from 95 %, always with a sentence. The processor's line is the last three minutes on a fixed 0–100 % scale.
+- **Messages** (`y-message`) stand at the foot of the page: navy while something runs, green when done, red until they are closed. A question before something that cannot be taken back is a dialog with "Vazgeç" first.
+
+## 10. Checklist for every visual change
 
 1. Only tokens from §2; no new colour, font or library (ADR for a new one).
 2. Text contrast as in §2.

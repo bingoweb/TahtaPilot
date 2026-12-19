@@ -1,0 +1,20 @@
+[package]
+name = "tahtapilot-yonetim"
+description = "What the management dashboard on the owner's computer asks of the board, over SSH"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+# Only the board runs it; elsewhere it builds to a stub.
+[target."cfg(unix)".dependencies]
+base64.workspace = true
+rustix.workspace = true
+serde_json.workspace = true
+
+[target."cfg(unix)".dev-dependencies]
+tempfile.workspace = true

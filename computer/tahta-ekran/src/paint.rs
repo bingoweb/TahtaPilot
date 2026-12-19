@@ -1,8 +1,8 @@
 //! What the window shows besides the board's picture: the toolbar, the status
-//! panel and short hints; the management panel (`side`) draws with the same
-//! tools. Colours, type and sizes are `docs/DESIGN.md` §2–§5.
+//! panel, the strip and short hints. Colours, type and sizes are
+//! `docs/DESIGN.md` §2–§5.
 
-use std::{ops::Range, time::Duration};
+use std::time::Duration;
 
 use ab_glyph::{Font as _, FontRef, PxScale, ScaleFont as _, point};
 
@@ -10,14 +10,11 @@ use crate::rfb::Rect;
 
 pub const PAGE: u32 = 0x00DD_E4EC;
 pub const INK: u32 = 0x0015_212C;
-pub const PANEL: u32 = 0x00FF_FFFF;
-pub const HEAD: u32 = 0x00F2_F5F8;
-pub const LINE: u32 = 0x00C9_D3DD;
-pub const MUTED: u32 = 0x0046_525F;
-pub const FIELD: u32 = 0x008A_98A7;
-pub const NAVY: u32 = 0x0014_3F6B;
-pub const NAVY_DARK: u32 = 0x000E_2E50;
-pub const NAVY_SOFT: u32 = 0x00E6_EDF5;
+const PANEL: u32 = 0x00FF_FFFF;
+const LINE: u32 = 0x00C9_D3DD;
+const NAVY: u32 = 0x0014_3F6B;
+const NAVY_DARK: u32 = 0x000E_2E50;
+const NAVY_SOFT: u32 = 0x00E6_EDF5;
 const ON_NAVY: u32 = 0x00FF_FFFF;
 const ON_NAVY_MUTED: u32 = 0x00C9_D6E4;
 pub const RED: u32 = 0x00A3_302E;
@@ -149,10 +146,7 @@ pub struct Painter<'a> {
     scale: f32,
     /// Where the status panel and the hints go: the board's picture.
     pub area: Rect,
-    /// A scrolled list: everything is drawn this much higher, and only on
-    /// these lines.
-    pub lift: usize,
-    pub lines: Range<usize>,
+    h: usize,
 }
 
 fn mix(under: u32, over: u32, alpha: f32) -> u32 {
@@ -200,8 +194,7 @@ impl<'a> Painter<'a> {
             fonts,
             scale,
             area: Rect { x: 0, y: 0, w, h },
-            lift: 0,
-            lines: 0..h,
+            h,
         }
     }
 }
@@ -217,8 +210,7 @@ impl Painter<'_> {
     pub fn fill(&mut self, r: Rect, (top, bottom): (f32, f32), colour: u32) {
         let half_h = f(r.h) / 2.0;
         let half_w = f(r.w) / 2.0;
-        let (first, last) = (self.lines.start + self.lift, self.lines.end + self.lift);
-        for y in r.y.max(first)..(r.y + r.h).min(last) {
+        for y in r.y..(r.y + r.h).min(self.h) {
             let dy = f(y - r.y) + 0.5 - half_h;
             let radius = if dy < 0.0 { top } else { bottom };
             for x in r.x..(r.x + r.w).min(self.w) {
@@ -228,7 +220,7 @@ impl Painter<'_> {
                 let qy = dy.abs() - half_h + radius;
                 let edge = qx.max(qy).min(0.0) + qx.max(0.0).hypot(qy.max(0.0)) - radius;
                 let inside = (0.5 - edge).clamp(0.0, 1.0);
-                let px = &mut self.px[(y - self.lift) * self.w + x];
+                let px = &mut self.px[y * self.w + x];
                 *px = mix(*px, colour, inside);
             }
         }
@@ -252,12 +244,6 @@ impl Painter<'_> {
 
     /// Writes one line; `y` is the middle of its capital letters.
     pub fn write(&mut self, text: &str, x: usize, y: usize, style: Style) {
-        let reach = u(style.size * self.scale);
-        let (first, last) = (self.lines.start + self.lift, self.lines.end + self.lift);
-        if y + reach < first || y >= last + reach {
-            return;
-        }
-        let lift = self.lift;
         let face = self.fonts.get(style.weight);
         let font = face.as_scaled(PxScale::from(style.size * self.scale));
         // Capital height of IBM Plex Sans: 0.698 em; ab_glyph scales by the
@@ -273,11 +259,11 @@ impl Painter<'_> {
             let glyph = id.with_scale_and_position(font.scale(), point(at, baseline));
             if let Some(outline) = face.outline_glyph(glyph) {
                 let bounds = outline.px_bounds();
-                let (w, px) = (self.w, &mut *self.px);
+                let (w, h, px) = (self.w, self.h, &mut *self.px);
                 outline.draw(|gx, gy, cover| {
                     let (gx, gy) = (gx as usize + u(bounds.min.x), gy as usize + u(bounds.min.y));
-                    if gx < w && (first..last).contains(&gy) {
-                        let px = &mut px[(gy - lift) * w + gx];
+                    if gx < w && gy < h {
+                        let px = &mut px[gy * w + gx];
                         *px = mix(*px, style.colour, cover);
                     }
                 });
@@ -433,21 +419,22 @@ impl Painter<'_> {
     /// How high the toolbar is, in logical pixels.
     pub const TOOLBAR: f32 = 48.0;
 
-    /// The white line over the picture: how the connection is, and the
+    /// The white line over the picture, `at` the window's top: how the connection is, and the
     /// buttons, from the right; returns where each was drawn.
     pub fn toolbar(
         &mut self,
+        at: Rect,
         state: &str,
         colour: u32,
         buttons: &[(&str, Kind)],
         over: Option<usize>,
         pressed: Option<usize>,
     ) -> Vec<Rect> {
-        let (w, h, hair) = (self.w, self.s(Self::TOOLBAR), self.s(1.0).max(1));
+        let (Rect { x, w, h, .. }, hair) = (at, self.s(1.0).max(1));
         let (pad, dot, button_h) = (self.s(16.0), self.s(8.0), self.s(34.0));
-        self.fill(Rect { x: 0, y: 0, w, h }, (0.0, 0.0), PANEL);
+        self.fill(at, (0.0, 0.0), PANEL);
         let foot = Rect {
-            x: 0,
+            x,
             y: h.saturating_sub(hair),
             w,
             h: hair,
@@ -455,15 +442,15 @@ impl Painter<'_> {
         self.fill(foot, (0.0, 0.0), LINE);
         let middle = h.saturating_sub(hair) / 2;
         let mark = Rect {
-            x: pad,
+            x: x + pad,
             y: middle.saturating_sub(dot / 2),
             w: dot,
             h: dot,
         };
         self.fill(mark, (f(dot) / 2.0, f(dot) / 2.0), colour);
         let style = Style::bold(SMALL, colour);
-        self.write(state, pad + dot + self.s(8.0), middle, style);
-        let mut right = w.saturating_sub(pad);
+        self.write(state, x + pad + dot + self.s(8.0), middle, style);
+        let mut right = (x + w).saturating_sub(pad);
         let mut drawn = Vec::new();
         for (i, (label, kind)) in buttons.iter().enumerate() {
             let w = self.button_width(label, SMALL);
@@ -761,28 +748,6 @@ mod tests {
     }
 
     #[test]
-    fn a_lifted_list_stays_on_its_lines() {
-        let (px, ()) = paint(1.0, |p| {
-            p.lift = 100;
-            p.lines = 50..60;
-            let r = Rect {
-                x: 0,
-                y: 120,
-                w: W,
-                h: 600,
-            };
-            p.fill(r, (0.0, 0.0), NAVY);
-            for y in [148, 155, 162, 5000] {
-                p.write("ĞÜŞİÖÇ", 10, y, Style::bold(20.0, RED));
-            }
-        });
-        for y in 0..H {
-            let untouched = px[y * W..(y + 1) * W].iter().all(|p| *p == PAGE);
-            assert_eq!(untouched, !(50..60).contains(&y), "line {y}");
-        }
-    }
-
-    #[test]
     fn the_button_is_where_it_is_drawn() {
         for scale in [1.0, 1.5] {
             let (px, r) = paint(scale, |p| p.panel(&panel("Tahta yanıt vermiyor."), None));
@@ -851,7 +816,9 @@ mod tests {
             let mut px = vec![0; w * h];
             let mut p = Painter::new(&mut px, (w, h), &fonts, 2.0);
             p.fade();
-            p.toolbar("Bağlı", GREEN, &[("Tam ekran", Kind::Quiet)], None, None);
+            let bar = Rect { x: 0, y: 0, w, h };
+            let buttons = [("Tam ekran", Kind::Quiet)];
+            p.toolbar(bar, "Bağlı", GREEN, &buttons, None, None);
             p.panel(
                 &panel("Tahta yanıt vermiyor."),
                 Some(Duration::from_secs(1)),

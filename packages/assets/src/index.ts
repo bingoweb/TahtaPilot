@@ -3,10 +3,12 @@
 // assets test and `pnpm --filter @tahtapilot/assets gallery`.
 
 export const ICON_NAMES = [
-  'ayarlar', 'baglanti', 'devam', 'duraklat', 'gecmis', 'geri-sar', 'gonder', 'gorsel', 'guc',
-  'ileri-sar', 'ilk', 'kamera', 'kapat', 'kilit', 'kopya', 'masaustu', 'onay', 'onceki', 'pdf',
-  'pencere', 'ses', 'sessiz', 'sifirla', 'sigdir', 'son', 'sonraki', 'tahta', 'tam-ekran',
-  'telefon', 'uyari', 'uzaklastir', 'video', 'yakinlastir', 'yukleniyor',
+  'arama', 'ayarlar', 'baglanti', 'cop', 'devam', 'disk', 'dosya', 'duraklat', 'duzenle', 'ev',
+  'gecmis', 'genel-bakis', 'geri-koy', 'geri-sar', 'gonder', 'gorev', 'gorsel', 'guc', 'guncelleme',
+  'ileri-sar', 'ilk', 'indir', 'kamera', 'kapat', 'kilit', 'klasor', 'kopya', 'masaustu', 'onay',
+  'onceki', 'pdf', 'pencere', 'programlar', 'ses', 'sessiz', 'sifirla', 'sigdir', 'son', 'sonraki',
+  'tahta', 'tam-ekran', 'telefon', 'usb', 'uyari', 'uzaklastir', 'video', 'yakinlastir', 'yukari',
+  'yukleniyor',
 ] as const
 
 export type IconName = (typeof ICON_NAMES)[number]

@@ -33,8 +33,14 @@ const TO_DESKTOP: &str = r#"s=$(loginctl show-seat seat0 -p ActiveSession --valu
 [ -n "$u" ] || { echo tp:oturum >&2; exit 3; }
 cd /; exec runuser -u "$u" -- sh -c '"#;
 
+/// The same into the folder `$d`, as whom it belongs to.
+const TO_FOLDER: &str = r#"[ -d "$d" ] || { echo tp:klasor >&2; exit 4; }
+u=$(stat -Lc %U -- "$d"); id -u "$u" >/dev/null 2>&1 || u=root
+cd /; exec runuser -u "$u" -- sh -c '"#;
+
 const UNPACK: &str = r#"set -eu
-d=$(xdg-user-dir DESKTOP 2>/dev/null) || d=
+d=${1:-}
+[ -n "$d" ] || d=$(xdg-user-dir DESKTOP 2>/dev/null) || d=
 [ -n "$d" ] || d=$HOME/Desktop
 mkdir -p "$d"; cd "$d"
 t=$(mktemp -d .tahtapilot-XXXXXX)
@@ -66,8 +72,9 @@ printf '%s\n' "$l" | tr '\n' '\0' | find -L -files0-from - \( -type f -o -type d
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Job {
-    /// These files of this computer, to the board's desktop.
-    ToBoard(Vec<PathBuf>),
+    /// These files of this computer, to a folder of the board or else its
+    /// desktop.
+    ToBoard(Vec<PathBuf>, Option<String>),
     /// These paths on the board, to this computer's downloads.
     FromBoard(Vec<String>),
 }
@@ -76,7 +83,7 @@ impl Job {
     /// The file's name, or how many there are.
     pub fn title(&self) -> String {
         let (count, first) = match self {
-            Self::ToBoard(paths) => (paths.len(), paths.first().map(|p| pack::display_name(p))),
+            Self::ToBoard(paths, _) => (paths.len(), paths.first().map(|p| pack::display_name(p))),
             Self::FromBoard(paths) => (
                 paths.len(),
                 paths
@@ -132,7 +139,7 @@ impl Carrier {
         let for_window = Arc::clone(&shared);
         let thread = thread::spawn(move || {
             let outcome = match job {
-                Job::ToBoard(paths) => to_board(shell, &paths, &shared, &tell),
+                Job::ToBoard(paths, to) => to_board(shell, &paths, to.as_deref(), &shared, &tell),
                 Job::FromBoard(paths) => from_board(shell, &paths, &into, &shared, &tell),
             };
             if shared.cancelled.load(Ordering::Relaxed) {
@@ -231,9 +238,21 @@ impl<T: Read> Read for Counted<'_, T> {
     }
 }
 
+/// The command that takes the files in on the board.
+fn receiver(into: Option<&str>) -> String {
+    into.map_or_else(
+        || format!("{TO_DESKTOP}{UNPACK}'"),
+        |folder| {
+            let folder = folder.replace('\'', r"'\''");
+            format!("d='{folder}'\n{TO_FOLDER}{UNPACK}' sh \"$d\"")
+        },
+    )
+}
+
 fn to_board(
     shell: Vec<String>,
     paths: &[PathBuf],
+    into: Option<&str>,
     shared: &Shared,
     tell: &dyn Fn(Step),
 ) -> Result<(Vec<PathBuf>, bool), String> {
@@ -248,7 +267,7 @@ fn to_board(
     // runs behind; a file it could not write is a failure there.
     let (names, _) = over(
         shell,
-        &format!("{TO_DESKTOP}{UNPACK}'"),
+        &receiver(into),
         shared,
         |to, from| {
             // Dropping the pipe ends the stream; only then the names come.
@@ -397,6 +416,8 @@ fn wait(shared: &Shared) -> Option<std::process::ExitStatus> {
 fn explain(error: Option<&io::Error>, said: &str) -> String {
     let text = if said.contains("tp:oturum") {
         "Tahtada oturum açık değil."
+    } else if said.contains("tp:klasor") {
+        "Klasör artık tahtada değil."
     } else if said.contains("tp:yok") {
         "Dosya artık tahtada değil."
     } else if said.contains("No space left") {
@@ -465,7 +486,7 @@ mod tests {
 
     #[test]
     fn jobs_are_named_by_their_file_or_their_number() {
-        let to = |names: &[&str]| Job::ToBoard(names.iter().map(PathBuf::from).collect());
+        let to = |names: &[&str]| Job::ToBoard(names.iter().map(PathBuf::from).collect(), None);
         assert_eq!(to(&["x/ödev.pdf"]).title(), "ödev.pdf");
         assert_eq!(to(&["a", "b", "c"]).title(), "3 öğe");
         let from = Job::FromBoard(vec!["/home/a/ödev.pdf".to_owned()]);
@@ -589,7 +610,12 @@ mod tests {
 
         /// The whole way to the desktop, with stand-ins for the two programs
         /// that need a real login. Nobody is logged in without `user`.
-        fn send(home: &std::path::Path, user: &str, paths: Vec<PathBuf>) -> Step {
+        fn send(
+            home: &std::path::Path,
+            user: &str,
+            paths: Vec<PathBuf>,
+            to: Option<&std::path::Path>,
+        ) -> Step {
             use std::os::unix::fs::PermissionsExt as _;
             let bin = scratch();
             for (name, script) in [
@@ -614,7 +640,34 @@ mod tests {
             let path = format!("PATH={}:/usr/bin:/bin", bin.path().display());
             let home = format!("HOME={}", home.display());
             let shell = ["env", &path, &home, "sh", "-c"];
-            finish(&shell, Job::ToBoard(paths), PathBuf::new())
+            let to = to.map(|t| t.to_str().unwrap().to_owned());
+            finish(&shell, Job::ToBoard(paths, to), PathBuf::new())
+        }
+
+        #[test]
+        fn files_go_to_the_chosen_folder_as_its_owner() {
+            let (from, home) = (scratch(), scratch());
+            let file = from.path().join("ödev.pdf");
+            fs::write(&file, "yeni").unwrap();
+            let folder = home.path().join("Ali'nin $HOME \"klasörü\"");
+            fs::create_dir(&folder).unwrap();
+            fs::write(folder.join("ödev.pdf"), "eski").unwrap();
+            let me = std::process::Command::new("id")
+                .arg("-un")
+                .output()
+                .unwrap();
+            let me = String::from_utf8(me.stdout).unwrap();
+            let step = send(home.path(), me.trim(), vec![file.clone()], Some(&folder));
+            assert!(matches!(step, Step::Arrived { .. }), "{step:?}");
+            let read = |name: &str| fs::read_to_string(folder.join(name)).unwrap();
+            assert_eq!(
+                (read("ödev (2).pdf"), read("ödev.pdf")),
+                ("yeni".into(), "eski".into())
+            );
+            let gone = home.path().join("yok");
+            let step = send(home.path(), me.trim(), vec![file], Some(&gone));
+            assert_eq!(step, Step::Failed("Klasör artık tahtada değil.".to_owned()));
+            assert!(!gone.exists());
         }
 
         #[test]
@@ -630,7 +683,7 @@ mod tests {
                 files: vec![name.into()],
                 partly,
             };
-            let step = send(home.path(), "etapadmin", vec![file.clone()]);
+            let step = send(home.path(), "etapadmin", vec![file.clone()], None);
             assert_eq!(step, arrived(false, "ödev.pdf"));
             let there = home.path().join("Desktop/ödev.pdf");
             assert_eq!(fs::read_to_string(there).unwrap(), "içerik");
@@ -638,15 +691,19 @@ mod tests {
             let folder = from.path().join("k");
             fs::create_dir(&folder).unwrap();
             std::os::unix::fs::symlink("..", folder.join("geri")).unwrap();
-            let step = send(home.path(), "etapadmin", vec![folder]);
+            let step = send(home.path(), "etapadmin", vec![folder], None);
             assert_eq!(step, arrived(true, "k"));
 
             // A board that ends well but names nothing has delivered nothing.
             let silent = ["sh", "-c", "cat >/dev/null"];
-            let step = finish(&silent, Job::ToBoard(vec![file.clone()]), PathBuf::new());
+            let step = finish(
+                &silent,
+                Job::ToBoard(vec![file.clone()], None),
+                PathBuf::new(),
+            );
             assert!(matches!(step, Step::Failed(_)));
 
-            let step = send(home.path(), "", vec![file]);
+            let step = send(home.path(), "", vec![file], None);
             assert_eq!(step, Step::Failed("Tahtada oturum açık değil.".to_owned()));
         }
 

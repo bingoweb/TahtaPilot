@@ -1,0 +1,143 @@
+// The pieces every page is made of (docs/DESIGN.md).
+import { useEffect, useRef, type ButtonHTMLAttributes, type ReactNode } from 'react'
+import { Icon } from '@tahtapilot/assets/react'
+import type { IconName } from '@tahtapilot/assets'
+import { useBoard } from './state.ts'
+
+type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & { icon?: IconName; kind?: 'main' | 'quiet' | 'danger' | 'plain' }
+
+export function Button({ icon, kind = 'quiet', className, children, ...rest }: ButtonProps) {
+  return (
+    <button type="button" className={['y-button', `y-button--${kind}`, !children && 'y-button--icon', className].filter(Boolean).join(' ')} {...rest}>
+      {icon && <Icon name={icon} size={18} />}
+      {children}
+    </button>
+  )
+}
+
+export function Page({ title, note, actions, children }: { title: string; note?: ReactNode; actions?: ReactNode; children: ReactNode }) {
+  return (
+    <>
+      <header className="y-head">
+        <div>
+          <h1>{title}</h1>
+          {note && <p>{note}</p>}
+        </div>
+        {actions && <div className="y-head__actions">{actions}</div>}
+      </header>
+      <div className="y-body">{children}</div>
+    </>
+  )
+}
+
+export function Panel({ title, side, children, className }: { title: string; side?: ReactNode; children: ReactNode; className?: string }) {
+  return (
+    <section className={['y-panel', className].filter(Boolean).join(' ')}>
+      <div className="y-panel__head">
+        <h2>{title}</h2>
+        {side}
+      </div>
+      {children}
+    </section>
+  )
+}
+
+export function State({ icon, title, text, children }: { icon: IconName; title: string; text?: string; children?: ReactNode }) {
+  return (
+    <div className="y-state">
+      <span className="y-state__mark"><Icon name={icon} size={26} className={icon === 'yukleniyor' ? 'tp-spin' : ''} /></span>
+      <strong>{title}</strong>
+      {text && <p>{text}</p>}
+      {children}
+    </div>
+  )
+}
+
+/** What a page shows while there is nothing to show. */
+export function Waiting({ error, again, text = 'Tahtadan alınıyor' }: { error: string; again: () => void; text?: string }) {
+  const pc = useBoard((s) => s.pc)
+  if (pc.down) return <State icon="uyari" title="Tahtaya bağlı değilsiniz" text={pc.down} />
+  if (error) {
+    return (
+      <State icon="uyari" title="Alınamadı" text={error}>
+        <Button icon="guncelleme" onClick={again}>Yeniden dene</Button>
+      </State>
+    )
+  }
+  return <State icon="yukleniyor" title={text} />
+}
+
+export function Meter({ label, part, value, warn }: { label: string; part: number; value: string; warn?: string }) {
+  const level = part >= 0.95 ? 'high' : part >= 0.85 ? 'near' : 'fine'
+  return (
+    <div className={`y-meter y-meter--${level}`}>
+      <div className="y-meter__text">
+        <span>{label}</span>
+        <strong>{value}</strong>
+      </div>
+      <div className="y-meter__bar" role="meter" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(part * 100)} aria-valuetext={value}>
+        <span style={{ width: `${Math.min(1, part) * 100}%` }} />
+      </div>
+      {level !== 'fine' && warn && <p className="y-meter__warn"><Icon name="uyari" size={16} />{warn}</p>}
+    </div>
+  )
+}
+
+export function Search({ value, onChange, label }: { value: string; onChange: (value: string) => void; label: string }) {
+  return (
+    <label className="y-search">
+      <Icon name="arama" size={18} />
+      <input type="search" value={value} placeholder={label} aria-label={label} spellCheck={false} onChange={(e) => onChange(e.target.value)} />
+    </label>
+  )
+}
+
+export function Tabs<T extends string>({ tabs, now, choose }: { tabs: [T, string][]; now: T; choose: (tab: T) => void }) {
+  return (
+    <div className="y-tabs" role="tablist">
+      {tabs.map(([id, label]) => (
+        <button key={id} type="button" role="tab" aria-selected={now === id} onClick={() => choose(id)}>{label}</button>
+      ))}
+    </div>
+  )
+}
+
+export function Switch({ on, label, onChange }: { on: boolean; label: string; onChange: (on: boolean) => void }) {
+  return (
+    <label className="y-switch">
+      <input type="checkbox" role="switch" checked={on} onChange={(e) => onChange(e.target.checked)} />
+      <span aria-hidden />
+      {label}
+    </label>
+  )
+}
+
+export function QuestionDialog() {
+  const question = useBoard((s) => s.question)
+  const dialog = useRef<HTMLDialogElement>(null)
+  useEffect(() => {
+    if (question) dialog.current?.showModal()
+  }, [question])
+  if (!question) return null
+  return (
+    <dialog
+      ref={dialog}
+      className="y-dialog"
+      aria-labelledby="question"
+      onCancel={(e) => {
+        e.preventDefault()
+        question.answer(false)
+      }}
+    >
+      <h2 id="question">{question.title}</h2>
+      <div className="y-dialog__body">
+        <p>{question.text}</p>
+        {question.list && question.list.length > 0 && <ul>{question.list.map((one) => <li key={one}>{one}</li>)}</ul>}
+      </div>
+      <div className="y-dialog__foot">
+        <Button autoFocus onClick={() => question.answer(false)}>Vazgeç</Button>
+        <Button kind={question.danger ? 'danger' : 'main'} onClick={() => question.answer(true)}>{question.yes}</Button>
+      </div>
+    </dialog>
+  )
+}
