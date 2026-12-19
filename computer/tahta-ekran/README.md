@@ -1,6 +1,6 @@
 # Tahta ekranı
 
-Sınıf tahtasının ekranını bilgisayarda bir pencerede gösterir; fare, klavye ve pano tahtada çalışır. Yanındaki yönetim paneli tahtanın durumunu gösterir; programları, güncellemeleri ve tahtanın kendisini yönetir. Görüntü tahtadaki `x11vnc`'den SSH'nin içinden gelir (ADR 0023). Program port açmaz, adres ya da anahtar bilmez: `~/.ssh/config` içindeki `Host tahta` kaydını kullanır.
+Sınıf tahtasının ekranını bilgisayarda bir pencerede gösterir; fare, klavye ve pano tahtada çalışır. İstenince tahtanın sesini çalar ve görüntüyü video gibi akıcı gösterir. Yanındaki yönetim paneli tahtanın durumunu gösterir; programları, güncellemeleri ve tahtanın kendisini yönetir. Görüntü tahtadaki `x11vnc`'den SSH'nin içinden gelir (ADR 0023). Program port açmaz, adres ya da anahtar bilmez: `~/.ssh/config` içindeki `Host tahta` kaydını kullanır.
 
 ## Kurulum
 
@@ -12,7 +12,7 @@ Ardından `tahta-ekran` komutu ya da masaüstüne konan kısayolu pencereyi aça
 
 ## Kullanım
 
-- Görüntünün üstündeki çubukta bağlantının durumu, "Tam ekran" ve "Yönetim paneli" düğmeleri durur. Tam ekranda çubuk görünmez: F11 tam ekranı, F12 yönetim panelini açar ve kapatır. Pencereyi kapatmak bağlantıyı bitirir.
+- Görüntünün üstündeki çubukta bağlantının durumu ile "Sesi aç", "Akıcı görüntü", "Tam ekran" ve "Yönetim paneli" düğmeleri durur. Tam ekranda çubuk görünmez: F11 tam ekranı, F12 yönetim panelini açar ve kapatır. Pencereyi kapatmak bağlantıyı bitirir.
 - Bağlantı koparsa program kendiliğinden yeniden bağlanır; beklemeden denemek için "Şimdi dene" düğmesi ya da Enter kullanılır.
 - Bilgisayarda kopyalanan metin, tahtada Ctrl+V'ye basınca gider. ı, ş, ğ gibi harfleri içeren metin harf harf yazılır.
 - Tahtada kopyalanan metin bilgisayarın panosuna gelir.
@@ -21,6 +21,13 @@ Ardından `tahta-ekran` komutu ya da masaüstüne konan kısayolu pencereyi aça
 - İptal edilen ya da bağlantısı kopan aktarım iki tarafta da yarım dosya bırakmaz. Gönderilen bir klasörün içindeki klasör bağlantıları atlanır ve bu pencerede söylenir.
 - Bağlantının neden koptuğu `%LOCALAPPDATA%\TahtaPilot\tahta-ekran.log` dosyasına yazılır.
 - Windows tuşu, Alt+Tab ve Alt+F4 bilgisayarda kalır.
+
+## Ses ve akıcı görüntü
+
+- **"Sesi aç"** tahtada çalan sesi bilgisayarda da çalar. Tahtanın kendi sesi değişmez. Yalnız tahtanın çaldığı ses gelir, mikrofonu hiçbir zaman dinlenmez. Ses, ağın dalgalanmasına karşı yaklaşık 0,3 saniye biriktirilerek çalınır.
+- **"Akıcı görüntü"** ekranı saniyede 30 kareyle, 1920x1080 video olarak gösterir; tahtada video ya da animasyon izlenirken kullanılır. Fare ve klavye çalışmaya devam eder. Duran bir sayfadaki ince yazılar için **"Net görüntü"** daha uygundur; aynı düğme geri döndürür.
+- İkisi birlikte açılabilir. Bağlantı yavaşsa görüntü kendiliğinden daha düşük kaliteye iner. Kesilen ses ya da görüntü beş saniyede bir yeniden denenir.
+- Düğme kapatılınca ya da pencere kapanınca tahtadaki yayın da biter. Tahtaya bunun için bir şey kurulmaz; `parec` ve `ffmpeg` Pardus ile gelir.
 
 ## Yönetim paneli
 

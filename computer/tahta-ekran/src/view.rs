@@ -15,6 +15,18 @@ pub struct Frame {
 }
 
 impl Frame {
+    /// After a reconnect the old picture stays until the new one arrives.
+    pub fn resize(&mut self, w: usize, h: usize) {
+        if (self.w, self.h) != (w, h) {
+            *self = Self {
+                w,
+                h,
+                px: vec![0; w * h],
+                dirty: None,
+            };
+        }
+    }
+
     pub fn touch(&mut self, r: Rect) {
         self.dirty = Some(self.dirty.map_or(r, |d| d.union(r)));
     }
@@ -83,7 +95,7 @@ impl Place {
 }
 
 /// Fixed-point one: the weights of one pixel add up to this.
-const ONE: u32 = 1 << 12;
+const ONE: u32 = 1 << 8;
 
 /// The source pixels one output pixel is made of, and their weights.
 struct Mix {
@@ -173,6 +185,13 @@ impl Scaler {
         let first = (place.at.y + rows.start) * stride;
         let lines = &mut canvas[first..first + rows.len() * stride];
         let left = place.at.x + cols.start;
+        if self.from == self.to {
+            for (y, line) in rows.zip(lines.chunks_exact_mut(stride)) {
+                let source = &frame.px[y * frame.w..][cols.clone()];
+                line[left..left + source.len()].copy_from_slice(source);
+            }
+            return;
+        }
         let cols = &self.cols[cols];
         let rows = &self.rows[rows];
         // A full screen is worth several threads, a blinking cursor is not.
@@ -212,27 +231,48 @@ fn scale(frame: &Frame, cols: &[Mix], rows: &[Mix], lines: &mut [u32], left: usi
         let source = &frame.px[line * frame.w..(line + 1) * frame.w];
         for (mix, px) in cols.iter().zip(out) {
             *px = blend(
-                source[mix.start..mix.start + mix.weights.len()].iter(),
+                &source[mix.start..mix.start + mix.weights.len()],
                 &mix.weights,
             );
         }
     }
+    // A whole line at a time, so that the compiler can do several pixels at
+    // once.
+    let mut sums = vec![(0, 0); width];
     for (mix, line) in rows.iter().zip(lines.chunks_mut(stride)) {
-        let at = (mix.start - first) * width;
-        for (i, px) in line[left..left + width].iter_mut().enumerate() {
-            *px = blend(wide[at + i..].iter().step_by(width), &mix.weights);
+        sums.fill((HALVES, HALF));
+        let sources = wide[(mix.start - first) * width..].chunks_exact(width);
+        for (source, weight) in sources.zip(&mix.weights) {
+            for (sum, p) in sums.iter_mut().zip(source) {
+                add(sum, *p, *weight);
+            }
+        }
+        for (px, sum) in line[left..left + width].iter_mut().zip(&sums) {
+            *px = whole(*sum);
         }
     }
 }
 
-fn blend<'a>(pixels: impl Iterator<Item = &'a u32>, weights: &[u32]) -> u32 {
-    let (mut r, mut g, mut b) = (ONE / 2, ONE / 2, ONE / 2);
-    for (p, w) in pixels.zip(weights) {
-        r += (p >> 16 & 0xFF) * w;
-        g += (p >> 8 & 0xFF) * w;
-        b += (p & 0xFF) * w;
+const HALF: u32 = ONE / 2;
+const HALVES: u32 = HALF << 16 | HALF;
+
+/// Red and blue share the first number, 16 bits apart: with weights that add
+/// up to `ONE` neither reaches the other.
+const fn add(sum: &mut (u32, u32), p: u32, weight: u32) {
+    sum.0 += (p & 0x00FF_00FF) * weight;
+    sum.1 += (p >> 8 & 0xFF) * weight;
+}
+
+const fn whole((red_blue, green): (u32, u32)) -> u32 {
+    red_blue >> 8 & 0x00FF_00FF | green & 0xFF00
+}
+
+fn blend(pixels: &[u32], weights: &[u32]) -> u32 {
+    let mut sum = (HALVES, HALF);
+    for (p, w) in pixels.iter().zip(weights) {
+        add(&mut sum, *p, *w);
     }
-    ((r / ONE) << 16) | ((g / ONE) << 8) | (b / ONE)
+    whole(sum)
 }
 
 #[cfg(test)]

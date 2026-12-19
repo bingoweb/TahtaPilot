@@ -16,6 +16,7 @@
 mod app;
 mod board;
 mod carry;
+mod feed;
 mod files;
 mod keys;
 mod link;
@@ -24,7 +25,9 @@ mod pack;
 mod paint;
 mod rfb;
 mod side;
+mod sound;
 mod tight;
+mod video;
 mod view;
 
 use std::process::ExitCode;

@@ -90,6 +90,10 @@ pub enum Do {
     /// Opens or closes the panel.
     Panel,
     FullScreen,
+    /// Turns the board's sound on or off.
+    Sound,
+    /// Between the smooth and the sharp picture.
+    Video,
     Tab(Tab),
     Field,
     CloseWindow(u64),
@@ -142,6 +146,14 @@ enum Offers {
     Here(Vec<Offer>),
 }
 
+/// What else of the board is on here.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct Streams {
+    pub sound: bool,
+    /// The smooth picture.
+    pub video: bool,
+}
+
 pub struct Side {
     shell: Vec<String>,
     tell: Tell,
@@ -172,6 +184,7 @@ pub struct Side {
     hot: Vec<(Rect, Do)>,
     over: Option<Do>,
     pressed: Option<Do>,
+    pub streams: Streams,
     /// Has to be drawn again.
     pub dirty: bool,
 }
@@ -202,6 +215,7 @@ impl Side {
             hot: Vec::new(),
             over: None,
             pressed: None,
+            streams: Streams::default(),
             dirty: true,
         }
     }
@@ -219,8 +233,10 @@ impl Side {
         drop(session);
         let (shell, tell) = (self.shell.clone(), self.tell.clone());
         let names = std::mem::take(&mut self.names);
+        let streams = self.streams;
         *self = Self::new(shell, tell);
         self.names = names;
+        self.streams = streams;
         if open {
             let session = Session::open(self.shell.clone(), self.tell.clone());
             self.session = Some(session);
@@ -353,7 +369,7 @@ impl Side {
     fn act(&mut self, what: Do) -> Option<String> {
         match what {
             // The window's own.
-            Do::Panel | Do::FullScreen => {}
+            Do::Panel | Do::FullScreen | Do::Sound | Do::Video => {}
             Do::Tab(tab) => {
                 self.focus = tab != Tab::General;
                 if self.tab != tab {
@@ -475,7 +491,7 @@ impl Side {
         if pointer.and_then(|p| self.at(p)) != Some(&pressed) {
             return Release::Done;
         }
-        if matches!(pressed, Do::Panel | Do::FullScreen) {
+        if matches!(pressed, Do::Panel | Do::FullScreen | Do::Sound | Do::Video) {
             return Release::Window(pressed);
         }
         let command = self.act(pressed);
@@ -529,9 +545,19 @@ impl Side {
             } else {
                 "Yönetim paneli"
             };
-            let acts = [Do::Panel, Do::FullScreen];
+            let sound = if self.streams.sound {
+                "Sesi kapat"
+            } else {
+                "Sesi aç"
+            };
+            let video = if self.streams.video {
+                "Net görüntü"
+            } else {
+                "Akıcı görüntü"
+            };
+            let acts = [Do::Panel, Do::FullScreen, Do::Video, Do::Sound];
             let index = |what: &Option<Do>| acts.iter().position(|a| Some(a) == what.as_ref());
-            let buttons = [(panel, Kind::Quiet), ("Tam ekran", Kind::Quiet)];
+            let buttons = [panel, "Tam ekran", video, sound].map(|label| (label, Kind::Quiet));
             let drawn = p.toolbar(
                 state,
                 colour,

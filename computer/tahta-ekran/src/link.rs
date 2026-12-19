@@ -7,7 +7,7 @@ use std::{
     process::{Child, Command, Stdio},
     sync::{
         Arc, Mutex, MutexGuard, PoisonError,
-        atomic::{AtomicBool, Ordering},
+        atomic::{AtomicBool, AtomicU64, Ordering},
         mpsc::{self, Receiver, RecvTimeoutError, Sender},
     },
     thread,
@@ -50,11 +50,21 @@ pub enum Event {
     Clipboard(Vec<u8>),
 }
 
+#[derive(Default)]
 struct Shared {
+    /// Locked before the others.
     frame: Mutex<Frame>,
     out: Mutex<Option<Sender<Out>>>,
     child: Mutex<Option<Child>>,
     closing: AtomicBool,
+    /// The picture comes another way; only the pointer's shape is wanted.
+    resting: AtomicBool,
+    /// The size of the connection's own picture.
+    screen: Mutex<(usize, usize)>,
+    /// The frame lacks something the connection has sent.
+    missed: AtomicBool,
+    /// The only `Canvas` that may draw.
+    turn: AtomicU64,
 }
 
 /// A panic elsewhere must not take the window down with it.
@@ -70,12 +80,7 @@ pub struct Link {
 impl Link {
     /// Starts connecting; `tell` is called from the connection's threads.
     pub fn open(command: Vec<String>, tell: impl Fn(Event) + Send + Sync + 'static) -> Self {
-        let shared = Arc::new(Shared {
-            frame: Mutex::new(Frame::default()),
-            out: Mutex::new(None),
-            child: Mutex::new(None),
-            closing: AtomicBool::new(false),
-        });
+        let shared = Arc::new(Shared::default());
         let (retry, wake) = mpsc::channel();
         let link = Self {
             shared: Arc::clone(&shared),
@@ -87,6 +92,44 @@ impl Link {
 
     pub fn frame(&self) -> MutexGuard<'_, Frame> {
         lock(&self.shared.frame)
+    }
+
+    /// Where another source of the picture draws.
+    pub fn canvas(&self) -> Canvas {
+        Canvas {
+            shared: Arc::clone(&self.shared),
+            turn: 0,
+        }
+    }
+
+    /// Stops the picture of this connection, or brings all of it again.
+    pub fn rest(&self, rests: bool) {
+        {
+            // A picture is drawn either before this or not at all.
+            let _frame = self.frame();
+            self.shared.resting.store(rests, Ordering::Relaxed);
+        }
+        let out = lock(&self.shared.out);
+        // Without a connection the next one sees what is missing.
+        if let Some(sender) = out.as_ref().filter(|_| !rests)
+            && self.shared.missed.swap(false, Ordering::Relaxed)
+        {
+            let (w, h) = *lock(&self.shared.screen);
+            let _ = sender.send(Out::Request {
+                changes_only: false,
+                w,
+                h,
+            });
+        }
+    }
+
+    /// The other source is closed: what it still holds is not drawn.
+    pub fn take_back(&self) {
+        {
+            let _frame = self.frame();
+            self.shared.turn.fetch_add(1, Ordering::Relaxed);
+        }
+        self.rest(false);
     }
 
     /// Sends while connected; without a connection there is nobody to tell.
@@ -117,6 +160,54 @@ impl Link {
             thread::sleep(Duration::from_millis(20));
         }
         kill(&self.shared);
+    }
+}
+
+/// The shared picture, for a source other than the connection itself.
+#[derive(Clone)]
+pub struct Canvas {
+    shared: Arc<Shared>,
+    turn: u64,
+}
+
+impl Canvas {
+    /// For a new source; the ones before it draw no more.
+    pub fn next(&self) -> Self {
+        let _frame = lock(&self.shared.frame);
+        Self {
+            shared: Arc::clone(&self.shared),
+            turn: self.shared.turn.fetch_add(1, Ordering::Relaxed) + 1,
+        }
+    }
+
+    /// Takes over the lines that changed. Returns whether the window has to
+    /// be told; one time is enough until it has drawn.
+    pub fn show(&self, (w, h): (usize, usize), picture: &[u32]) -> bool {
+        let mut frame = lock(&self.shared.frame);
+        if self.shared.turn.load(Ordering::Relaxed) != self.turn {
+            return false;
+        }
+        self.shared.missed.store(true, Ordering::Relaxed);
+        frame.resize(w, h);
+        let told = frame.dirty.is_some();
+        let lines = frame.px.chunks_exact_mut(w).zip(picture.chunks_exact(w));
+        let (mut first, mut end) = (h, 0);
+        for (y, (line, new)) in lines.enumerate() {
+            if line != new {
+                line.copy_from_slice(new);
+                first = first.min(y);
+                end = y + 1;
+            }
+        }
+        if first < end {
+            frame.touch(Rect {
+                x: 0,
+                y: first,
+                w,
+                h: end - first,
+            });
+        }
+        !told && first < end
     }
 }
 
@@ -293,7 +384,7 @@ fn talk(
             // has more than one on the way, so the tunnel's buffers do not
             // fill up and a click is answered at once.
             Ok(true) => {
-                asked = ask(true, reader.size());
+                // First, so that `Link::rest` can ask before this does.
                 if !end.was_live {
                     end.was_live = true;
                     if !shared.closing.load(Ordering::Relaxed) {
@@ -301,6 +392,12 @@ fn talk(
                     }
                     tell(Event::State(State::Live));
                 }
+                asked = if shared.resting.load(Ordering::Relaxed) {
+                    ask(true, (1, 1))
+                } else {
+                    let missed = shared.missed.swap(false, Ordering::Relaxed);
+                    ask(!missed, reader.size())
+                };
             }
             Ok(false) => {}
             Err(e) => {
@@ -323,8 +420,18 @@ impl<F: Fn(Event)> Shown<'_, F> {
     fn change(&self, r: Rect, draw: impl FnOnce(&mut Frame)) {
         let first = {
             let mut frame = lock(&self.shared.frame);
-            draw(&mut frame);
+            if self.shared.resting.load(Ordering::Relaxed) {
+                self.shared.missed.store(true, Ordering::Relaxed);
+                return;
+            }
             let first = frame.dirty.is_none();
+            // The other source's picture may have had another size.
+            let (w, h) = *lock(&self.shared.screen);
+            if (frame.w, frame.h) != (w, h) {
+                frame.resize(w, h);
+                frame.touch_all();
+            }
+            draw(&mut frame);
             frame.touch(r);
             first
         };
@@ -337,14 +444,9 @@ impl<F: Fn(Event)> Shown<'_, F> {
 impl<F: Fn(Event)> Screen for Shown<'_, F> {
     fn resize(&mut self, w: usize, h: usize) {
         let mut frame = lock(&self.shared.frame);
-        // After a reconnect the old picture stays until the new one arrives.
-        if (frame.w, frame.h) != (w, h) {
-            *frame = Frame {
-                w,
-                h,
-                px: vec![0; w * h],
-                dirty: None,
-            };
+        *lock(&self.shared.screen) = (w, h);
+        if !self.shared.resting.load(Ordering::Relaxed) {
+            frame.resize(w, h);
         }
     }
 
@@ -517,12 +619,7 @@ mod tests {
     }
 
     fn shared() -> Arc<Shared> {
-        Arc::new(Shared {
-            frame: Mutex::new(Frame::default()),
-            out: Mutex::new(None),
-            child: Mutex::new(None),
-            closing: AtomicBool::new(false),
-        })
+        Arc::default()
     }
 
     #[test]
@@ -563,6 +660,55 @@ mod tests {
             assert!(Instant::now() < until, "{:?}", lock(&written));
             thread::sleep(Duration::from_millis(5));
         }
+    }
+
+    #[test]
+    fn the_sharp_picture_comes_back_whole() {
+        let shared = shared();
+        let (retry, _) = mpsc::channel();
+        let link = Link {
+            shared: Arc::clone(&shared),
+            retry,
+        };
+        let (sender, sent) = mpsc::channel();
+        lock(&shared.out).replace(sender);
+        let mut screen = Shown {
+            shared: &shared,
+            tell: &|_| (),
+        };
+        screen.resize(2, 1);
+        let all = Rect {
+            x: 0,
+            y: 0,
+            w: 2,
+            h: 1,
+        };
+        screen.draw(all, &[1, 2]);
+        // Nothing was drawn over it.
+        link.rest(false);
+        assert!(sent.try_recv().is_err());
+
+        let video = link.canvas().next();
+        assert!(!link.canvas().show((1, 1), &[9]));
+        video.show((3, 1), &[7, 7, 7]);
+        link.rest(true);
+        screen.draw(all, &[3, 4]);
+        assert_eq!(link.frame().px, [7, 7, 7]);
+
+        link.take_back();
+        // What the closed video still had.
+        assert!(!video.show((3, 1), &[8, 8, 8]));
+        assert_eq!(link.frame().px, [7, 7, 7]);
+        let whole = Out::Request {
+            changes_only: false,
+            w: 2,
+            h: 1,
+        };
+        assert_eq!(sent.try_recv(), Ok(whole));
+        screen.draw(Rect { w: 1, ..all }, &[5]);
+        assert_eq!(link.frame().px, [5, 0]);
+        link.rest(false);
+        assert!(sent.try_recv().is_err());
     }
 
     #[test]

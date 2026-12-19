@@ -25,12 +25,15 @@ use winit::{
 use crate::{
     board,
     carry::{self, Step},
+    feed::{self, Feed},
     files::{self, Files},
     keys,
     link::{Event, Link, State},
     paint::{AMBER, Drawn, Fonts, GREEN, INK, PAGE, Painter, Panel, RED, u},
     rfb::{Cursor, Out, Rect},
     side::{Do, Layout, Release, Side},
+    sound::{self, Sound},
+    video::{self, Video},
     view::{Place, Scaler},
 };
 
@@ -56,6 +59,9 @@ pub enum News {
     /// Of the transfer with this number.
     Files(u64, Step),
     Board(board::News),
+    /// Of the stream with this number.
+    Sound(u64, feed::State),
+    Video(u64, feed::State),
 }
 
 pub fn run(command: Vec<String>, shell: Vec<String>) -> Result<(), Failure> {
@@ -91,6 +97,14 @@ enum Pressed {
     Retry,
     /// The strip, or one of its buttons.
     Strip(Option<usize>),
+}
+
+/// What the strip tells about.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Of {
+    Files,
+    Sound,
+    Video,
 }
 
 /// Whose a click of the left button is.
@@ -159,7 +173,10 @@ struct Open {
     pressed: Pressed,
 
     files: Files,
+    sound: Feed,
+    video: Feed,
     strip: Drawn,
+    strip_of: Of,
     /// Files are held over the window.
     hovered: bool,
     /// Each dropped file is an event of its own; they go together.
@@ -200,6 +217,15 @@ impl ApplicationHandler<News> for App {
                 open.side.news(news);
                 return open.strip_changed();
             }
+            News::Sound(number, state) => {
+                open.sound.news(number, state);
+                return open.strip_changed();
+            }
+            News::Video(number, state) => {
+                open.video.news(number, state);
+                open.link.rest(open.video.plays());
+                return open.strip_changed();
+            }
         };
         match event {
             Event::State(state) => {
@@ -234,6 +260,8 @@ impl ApplicationHandler<News> for App {
                 open.let_go();
                 open.window.set_visible(false);
                 open.files.end();
+                open.sound.close();
+                open.video.close();
                 if open.side.is_open() {
                     open.side.toggle();
                 }
@@ -312,7 +340,11 @@ impl ApplicationHandler<News> for App {
                 }
                 State::Live => open.hint_until,
             };
-            let moves = open.animated && (open.files.waiting() || open.side.moves());
+            let moves = open.animated
+                && (open.files.waiting()
+                    || open.sound.waiting()
+                    || open.video.waiting()
+                    || open.side.moves());
             let line = moves.then(|| now + ANIMATE_EVERY);
             open.wake = [own, line, open.files.until()].into_iter().flatten().min();
         }
@@ -370,6 +402,7 @@ impl Open {
                 let _ = proxy.send_event(News::Board(news));
             }),
         );
+        let (sound, video) = streams(app, &link);
         Ok(Self {
             window,
             surface,
@@ -394,7 +427,10 @@ impl Open {
             button: None,
             pressed: Pressed::Nothing,
             files,
+            sound,
+            video,
             strip: Drawn::default(),
+            strip_of: Of::Files,
             hovered: false,
             dropped: Vec::new(),
             modifiers: ModifiersState::empty(),
@@ -527,9 +563,15 @@ impl Open {
             Pressed::Strip(button) => button,
             _ => None,
         };
-        self.strip = self
-            .files
-            .strip()
+        let strips = [
+            (Of::Files, self.files.strip()),
+            (Of::Video, self.video.strip()),
+            (Of::Sound, self.sound.strip()),
+        ];
+        let strip = strips.into_iter().find_map(|(of, s)| Some((of, s?)));
+        self.strip_of = strip.as_ref().map_or(Of::Files, |(of, _)| *of);
+        self.strip = strip
+            .map(|(_, strip)| strip)
             .map_or_else(Drawn::default, |strip| painter.strip(&strip, pressed, time));
         if self.hovered {
             painter.drop_here(DROP_HINT);
@@ -636,6 +678,8 @@ impl Open {
         match self.side.release(around) {
             Release::Passed => return false,
             Release::Window(Do::Panel) => self.toggle_panel(),
+            Release::Window(Do::Sound) => self.toggle_sound(),
+            Release::Window(Do::Video) => self.toggle_video(),
             Release::Window(_) => self.toggle_fullscreen(),
             Release::Done => {}
         }
@@ -648,6 +692,23 @@ impl Open {
 
     fn toggle_panel(&mut self) {
         self.side.toggle();
+        self.strip_changed();
+    }
+
+    fn toggle_sound(&mut self) {
+        self.sound.toggle();
+        self.side.streams.sound = self.sound.is_on();
+        self.side.dirty = true;
+        self.strip_changed();
+    }
+
+    fn toggle_video(&mut self) {
+        self.video.toggle();
+        if !self.video.is_on() {
+            self.link.take_back();
+        }
+        self.side.streams.video = self.video.is_on();
+        self.side.dirty = true;
         self.strip_changed();
     }
 
@@ -695,7 +756,11 @@ impl Open {
         match self.pressed.click_strip(down, on_strip, at, held) {
             Click::Passed => return false,
             Click::Strip => {}
-            Click::Button(i) => self.files.press(i),
+            Click::Button(i) => match self.strip_of {
+                Of::Files => self.files.press(i),
+                Of::Sound => self.toggle_sound(),
+                Of::Video => self.toggle_video(),
+            },
         }
         self.strip_changed();
         true
@@ -944,6 +1009,36 @@ impl Open {
         self.wake = None;
         self.window.request_redraw();
     }
+}
+
+/// The board's sound and its smooth picture, both off.
+fn streams(app: &App, link: &Link) -> (Feed, Feed) {
+    let proxy = app.proxy.clone();
+    let sound = Feed::new(
+        app.shell.clone(),
+        &sound::WORDS,
+        || Box::new(Sound),
+        Arc::new(move |number, state| {
+            let _ = proxy.send_event(News::Sound(number, state));
+        }),
+    );
+    let proxy = app.proxy.clone();
+    let (canvas, drawn) = (link.canvas(), app.proxy.clone());
+    let video = Feed::new(
+        app.shell.clone(),
+        &video::WORDS,
+        move || {
+            let drawn = drawn.clone();
+            let changed = move || {
+                let _ = drawn.send_event(News::Link(Event::Frame));
+            };
+            Box::new(Video::new(canvas.next(), Box::new(changed)))
+        },
+        Arc::new(move |number, state| {
+            let _ = proxy.send_event(News::Video(number, state));
+        }),
+    );
+    (sound, video)
 }
 
 #[derive(Debug, PartialEq, Eq)]

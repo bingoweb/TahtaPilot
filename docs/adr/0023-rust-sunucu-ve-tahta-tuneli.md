@@ -32,6 +32,10 @@ Kart cevapları (2026-12-17): uzaktan erişim WebSocket içinden gerçek SSH ola
 12. Son parça (2026-12-19): VPS güncelleyicisi (`server/tahtapilot-server-update`), `tp-lab` ve `tp-release` Rust'tadır; Go depodan, yayın hattından ve denetim kapısından çıktı. Sürüm bildirimini okuyan, imzalayan ve denetleyen kod tektir (`board/crates/tp-update`); tahta, VPS ve yayın hattı aynı kuralı uygular. Bildirimden `rustServer` alanı kalktı.
     - Yeni crate'ler: `clap` (komut satırı), `tar` ve `flate2` (telefon sayfasının arşivi), `zip` ve `jpeg-encoder` (laboratuvarın deneme dosyaları). Hepsi araçlarda ya da VPS'te kalır, tahtaya girmez.
     - `tp-release` yayın kapısında bir kez derlenir, imzalama ve yayın sayfası işleri aynı dosyayı kullanır. Go aracıyla aynı bildirimi, aynı sürüm numaralarını ve aynı yayın sayfasını verdiği gerçek sürümlerle ölçüldü.
+13. Canlı ses ve akıcı görüntü (2026-12-19) aynı pencereden, her biri ayrı bir `ssh tahta` komutuyla gelir; tahtaya program kurulmaz.
+    - Ses: tahtada `parec` çalınan sesi alır, `ffmpeg` Opus'a çevirir. Kayıt `stream.capture.sink=true` ile yalnız çıkışa bağlanır ve aygıt adı verilmez; böylece çıkış kaybolsa bile mikrofona geçmez. Mikrofonu dinlemek bilerek sunulmaz, çünkü sınıftakiler haberleri olmadan dinlenmiş olur.
+    - Görüntü: `ffmpeg` ekranı saniyede 30 kareyle H.264 yapar. Bu sırada VNC bağlantısı açık kalır, fare ve klavyeyi taşır, görüntü için yalnız bir noktayı ister; tünelin hızı (yaklaşık 1,9 Mbps) videoya kalır.
+    - Yeni crate'ler: `ropus` (Opus), `openh264` (H.264, kaynaktan derlenir) ve `cpal` (Windows ses çıkışı). Hepsi bilgisayardaki programdadır.
 
 ## Sonuçlar
 
