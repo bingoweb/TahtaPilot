@@ -1,6 +1,7 @@
 // The pieces every page is made of (docs/DESIGN.md).
-import { useEffect, useRef, type ButtonHTMLAttributes, type ReactNode } from 'react'
-import { Icon } from '@tahtapilot/assets/react'
+import type { ButtonHTMLAttributes, ComponentChildren } from 'preact'
+import { useLayoutEffect, useRef } from 'preact/hooks'
+import { Icon } from '@tahtapilot/assets/preact'
 import type { IconName } from '@tahtapilot/assets'
 import { useBoard } from './state.ts'
 
@@ -15,7 +16,7 @@ export function Button({ icon, kind = 'quiet', className, children, ...rest }: B
   )
 }
 
-export function Page({ title, note, actions, children }: { title: string; note?: ReactNode; actions?: ReactNode; children: ReactNode }) {
+export function Page({ title, note, actions, children }: { title: string; note?: ComponentChildren; actions?: ComponentChildren; children: ComponentChildren }) {
   return (
     <>
       <header className="y-head">
@@ -30,7 +31,7 @@ export function Page({ title, note, actions, children }: { title: string; note?:
   )
 }
 
-export function Panel({ title, side, children, className }: { title: string; side?: ReactNode; children: ReactNode; className?: string }) {
+export function Panel({ title, side, children, className }: { title: string; side?: ComponentChildren; children: ComponentChildren; className?: string }) {
   return (
     <section className={['y-panel', className].filter(Boolean).join(' ')}>
       <div className="y-panel__head">
@@ -42,7 +43,7 @@ export function Panel({ title, side, children, className }: { title: string; sid
   )
 }
 
-export function State({ icon, title, text, children }: { icon: IconName; title: string; text?: string; children?: ReactNode }) {
+export function State({ icon, title, text, children }: { icon: IconName; title: string; text?: string; children?: ComponentChildren }) {
   return (
     <div className="y-state">
       <span className="y-state__mark"><Icon name={icon} size={26} className={icon === 'yukleniyor' ? 'tp-spin' : ''} /></span>
@@ -87,7 +88,7 @@ export function Search({ value, onChange, label }: { value: string; onChange: (v
   return (
     <label className="y-search">
       <Icon name="arama" size={18} />
-      <input type="search" value={value} placeholder={label} aria-label={label} spellCheck={false} onChange={(e) => onChange(e.target.value)} />
+      <input type="search" value={value} placeholder={label} aria-label={label} spellcheck={false} onInput={(e) => onChange(e.currentTarget.value)} />
     </label>
   )
 }
@@ -105,7 +106,7 @@ export function Tabs<T extends string>({ tabs, now, choose }: { tabs: [T, string
 export function Switch({ on, label, onChange }: { on: boolean; label: string; onChange: (on: boolean) => void }) {
   return (
     <label className="y-switch">
-      <input type="checkbox" role="switch" checked={on} onChange={(e) => onChange(e.target.checked)} />
+      <input type="checkbox" role="switch" checked={on} onChange={(e) => onChange(e.currentTarget.checked)} />
       <span aria-hidden />
       {label}
     </label>
@@ -115,7 +116,7 @@ export function Switch({ on, label, onChange }: { on: boolean; label: string; on
 export function QuestionDialog() {
   const question = useBoard((s) => s.question)
   const dialog = useRef<HTMLDialogElement>(null)
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (question) dialog.current?.showModal()
   }, [question])
   if (!question) return null
@@ -135,7 +136,7 @@ export function QuestionDialog() {
         {question.list && question.list.length > 0 && <ul>{question.list.map((one) => <li key={one}>{one}</li>)}</ul>}
       </div>
       <div className="y-dialog__foot">
-        <Button autoFocus onClick={() => question.answer(false)}>Vazgeç</Button>
+        <Button autofocus onClick={() => question.answer(false)}>Vazgeç</Button>
         <Button kind={question.danger ? 'danger' : 'main'} onClick={() => question.answer(true)}>{question.yes}</Button>
       </div>
     </dialog>

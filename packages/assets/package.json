@@ -6,19 +6,15 @@
   "exports": {
     ".": "./src/index.ts",
     "./preact": "./src/preact.tsx",
-    "./react": "./src/react.tsx",
     "./animations.css": "./animations/index.css",
     "./icons/*": "./icons/*",
     "./brand/*": "./brand/*"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
-    "test": "vitest run",
-    "gallery": "node scripts/build-gallery.mjs"
+    "test": "vitest run"
   },
   "devDependencies": {
-    "@types/react": "^19.3.3",
-    "preact": "^11.3.0",
-    "react": "^19.3.1"
+    "preact": "^11.3.0"
   }
 }

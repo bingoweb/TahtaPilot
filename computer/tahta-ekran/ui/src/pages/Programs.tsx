@@ -1,6 +1,6 @@
 // The board's programs: open, remove, install from Pardus' own store.
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { Icon } from '@tahtapilot/assets/react'
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
+import { Icon } from '@tahtapilot/assets/preact'
 import { ask } from '../bridge.ts'
 import { Button, Page, Search, State, Tabs, Waiting } from '../parts.tsx'
 import { attempt, confirm, learn, learnPrograms, say, unsay, useAsk, useBoard } from '../state.ts'

@@ -239,7 +239,7 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/tp-build-cache
-          key: deb-build-${{ runner.os }}-${{ hashFiles('board/Cargo.lock', 'server/Cargo.lock', 'packaging/debian/build.sh') }}
+          key: deb-build-${{ runner.os }}-${{ hashFiles('board/Cargo.lock', 'server/Cargo.lock', 'tools/tp-arac/Cargo.lock', 'packaging/debian/build.sh') }}
           restore-keys: |
             deb-build-${{ runner.os }}-
 
@@ -258,7 +258,7 @@ jobs:
             -v "$GITHUB_WORKSPACE:/src:ro" \
             -v "$GITHUB_WORKSPACE/dist/packages:/out" \
             -v "$RUNNER_TEMP/tp-build-cache:/cache" \
-            node:26.15.0-bookworm-slim@sha256:4a5807762790d6e489c993634938788d597859e636be4c5219f4f3690119ba2f bash /src/packaging/debian/build.sh
+            debian:bookworm-slim@sha256:8fc23199a66929a35c183c2592c022cd5a99f07fd512fc0e1b9cee4b7329fe2c bash /src/packaging/debian/build.sh
           sudo chown -R "$(id -u):$(id -g)" "$RUNNER_TEMP/tp-build-cache"
 
       # The server (ADR 0023), built on the VPS's Debian release so its glibc

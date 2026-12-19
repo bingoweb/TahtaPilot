@@ -1,5 +1,4 @@
-import { StrictMode } from 'react'
-import { createRoot } from 'react-dom/client'
+import { render } from 'preact'
 import '@fontsource-variable/ibm-plex-sans/wght.css'
 import '@tahtapilot/theme/tokens.css'
 import '@tahtapilot/assets/animations.css'
@@ -13,4 +12,4 @@ if (import.meta.env.DEV && !('ipc' in globalThis)) (await import('./mock.ts')).i
 start()
 const root = document.getElementById('root')
 if (!root) throw new Error('no root')
-createRoot(root).render(<StrictMode><App /></StrictMode>)
+render(<App />, root)

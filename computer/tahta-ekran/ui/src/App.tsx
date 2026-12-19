@@ -1,6 +1,7 @@
 // The list of pages, the page, and what is said over it.
-import { Component, useEffect, useRef, useState, type ReactNode } from 'react'
-import { Icon } from '@tahtapilot/assets/react'
+import type { ComponentChildren } from 'preact'
+import { useEffect, useErrorBoundary, useLayoutEffect, useRef, useState } from 'preact/hooks'
+import { Icon } from '@tahtapilot/assets/preact'
 import type { IconName } from '@tahtapilot/assets'
 import { ask, listen, tell } from './bridge.ts'
 import { Button, QuestionDialog, State } from './parts.tsx'
@@ -29,7 +30,8 @@ export function App() {
   const [page, setPage] = useState<PageName>('overview')
   const last = useRef<PageName>('overview')
   const connected = useConnected()
-  useEffect(() => {
+  // Before the paint: the window puts the live picture where the page was.
+  useLayoutEffect(() => {
     if (page !== 'screen') last.current = page
     tell('page', { screen: page === 'screen', look: page === 'overview' })
   }, [page])
@@ -62,7 +64,7 @@ export function App() {
       removeEventListener('contextmenu', menu)
     }
   }, [])
-  const pages: Record<PageName, ReactNode> = {
+  const pages: Record<PageName, ComponentChildren> = {
     overview: <Overview go={setPage} />,
     screen: null,
     files: <Files />,
@@ -98,21 +100,16 @@ export function App() {
 }
 
 /** One page that cannot be drawn does not take the others with it. */
-class Guard extends Component<{ children: ReactNode }, { broken: boolean }> {
-  override state = { broken: false }
-  static getDerivedStateFromError() {
-    return { broken: true }
-  }
-  override render() {
-    if (!this.state.broken) return this.props.children
-    return (
-      <div className="y-fill">
-        <State icon="uyari" title="Bu sayfa gösterilemedi">
-          <Button onClick={() => this.setState({ broken: false })}>Yeniden dene</Button>
-        </State>
-      </div>
-    )
-  }
+function Guard({ children }: { children: ComponentChildren }) {
+  const [broken, again] = useErrorBoundary()
+  if (!broken) return <>{children}</>
+  return (
+    <div className="y-fill">
+      <State icon="uyari" title="Bu sayfa gösterilemedi">
+        <Button onClick={again}>Yeniden dene</Button>
+      </State>
+    </div>
+  )
 }
 
 function Connection() {
@@ -151,7 +148,7 @@ function Messages() {
   )
 }
 
-function Message({ tone, text, part, children }: { tone: Strip['tone']; text: string; part?: number | null | undefined; children?: ReactNode }) {
+function Message({ tone, text, part, children }: { tone: Strip['tone']; text: string; part?: number | null | undefined; children?: ComponentChildren }) {
   const icon: IconName = { plain: 'uyari', busy: 'yukleniyor', done: 'onay', failed: 'uyari' }[tone] as IconName
   return (
     <div className={`y-message is-${tone} tp-fade-in`}>

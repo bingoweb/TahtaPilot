@@ -5,7 +5,8 @@
 //!
 //! Stricter than the schema where documented: an integer written with a
 //! fraction or exponent (`35.0`, `3.5e1`) is rejected, and `since` holds at
-//! most 64 bytes (the schema's `date-time` format is not checked by ajv).
+//! most 64 bytes (`cargo arac contracts` does not check the
+//! schema's `date-time` format).
 
 use std::fmt;
 

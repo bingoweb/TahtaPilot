@@ -1,6 +1,6 @@
 // What was thrown away at the board: put back, or gone for good one by one.
-import { useState } from 'react'
-import { Icon } from '@tahtapilot/assets/react'
+import { useState } from 'preact/hooks'
+import { Icon } from '@tahtapilot/assets/preact'
 import { ask } from '../bridge.ts'
 import { kind, shortfall } from '../files.ts'
 import { Button, State, Waiting } from '../parts.tsx'

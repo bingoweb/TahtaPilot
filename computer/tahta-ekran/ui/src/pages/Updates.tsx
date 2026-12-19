@@ -1,5 +1,5 @@
 // Pardus' updates and TahtaPilot's own version.
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef } from 'preact/hooks'
 import { ask } from '../bridge.ts'
 import { Button, Page, Panel, State, Waiting } from '../parts.tsx'
 import { restart } from '../power.ts'

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build one Pardus board package inside node:26.15.0-bookworm-slim.
+# Build one Pardus board package inside debian:bookworm-slim.
 # It holds only the Rust programs of board/: the service (tahtapilotd), the
 # desktop agent (tahtapilot-masaustu), the updater, the root helper and the
 # scheduled tasks.
@@ -13,7 +13,6 @@ fi
 
 tp_source=/src
 tp_output=/out
-node "$tp_source/packaging/debian/server-key.mjs" --check
 
 export TP_VERSION="${TP_VERSION:-0.0.0-dev}"
 export TP_COMMIT="${TP_COMMIT:-0000000000000000000000000000000000000000}"
@@ -46,6 +45,12 @@ if ! command -v rustup >/dev/null; then
   sh /tmp/tahtapilot-rustup.sh -y --profile minimal --default-toolchain "$RUSTUP_TOOLCHAIN" --no-modify-path
 fi
 rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal
+
+# The repository's own tool checks the packaged server key before the long
+# build and writes board.env after it.
+cargo build --release --locked --manifest-path "$tp_source/tools/tp-arac/Cargo.toml" --target-dir /cache/arac-target
+tp_arac() { (cd "$tp_source" && /cache/arac-target/release/tp-arac "$@"); }
+tp_arac server-key --check
 
 tp_work=$(mktemp -d /tmp/tahtapilot-package.XXXXXX)
 tp_root=$(mktemp -d /tmp/tahtapilot-root.XXXXXX)
@@ -93,7 +98,8 @@ done
 install -D -m 644 packaging/debian/sshd-tahtapilot.conf "$tp_root/etc/ssh/sshd_config.d/tahtapilot.conf"
 # No needrestart window over a lesson after an automatic install.
 install -D -m 644 packaging/debian/needrestart-tahtapilot.conf "$tp_root/etc/needrestart/conf.d/tahtapilot.conf"
-node packaging/debian/server-key.mjs "$tp_root/usr/lib/tahtapilot/board.env"
+tp_arac server-key "$tp_root/usr/lib/tahtapilot/board.env"
+chmod 644 "$tp_root/usr/lib/tahtapilot/board.env"
 install -m 644 packaging/debian/release-key.pub "$tp_root/usr/share/tahtapilot/release-key.pub"
 
 tp_version_line=$("$tp_root/opt/tahtapilot/bin/tahtapilotd" --version)
@@ -103,16 +109,14 @@ if [[ "$tp_version_line" != "$TP_VERSION ($tp_codename)" || -z "$tp_codename" ]]
   printf 'Unexpected service version line: %s\n' "$tp_version_line" >&2
   exit 1
 fi
-TP_CODENAME="$tp_codename" TP_BUILD_JSON="$tp_root/usr/share/tahtapilot/build.json" node - <<'NODE'
-const { writeFileSync } = require('node:fs')
-const row = {
-  version: process.env.TP_VERSION,
-  codename: process.env.TP_CODENAME,
-  commit: process.env.TP_COMMIT,
-  builtAt: new Date().toISOString(),
-}
-writeFileSync(process.env.TP_BUILD_JSON, JSON.stringify(row) + '\n', { mode: 0o644 })
-NODE
+if [[ "$tp_codename" == *[\"\\]* || ! "$TP_COMMIT" =~ ^[0-9a-f]{40}$ ]]; then
+  printf '%s\n' 'The codename or TP_COMMIT does not fit build.json.' >&2
+  exit 1
+fi
+printf '{"version":"%s","codename":"%s","commit":"%s","builtAt":"%s"}\n' \
+  "$TP_VERSION" "$tp_codename" "$TP_COMMIT" "$(date -u +%Y-%m-%dT%H:%M:%S.%3NZ)" \
+  > "$tp_root/usr/share/tahtapilot/build.json"
+chmod 644 "$tp_root/usr/share/tahtapilot/build.json"
 
 install -m 755 packaging/debian/postinst "$tp_root/DEBIAN/postinst"
 install -m 755 packaging/debian/prerm "$tp_root/DEBIAN/prerm"

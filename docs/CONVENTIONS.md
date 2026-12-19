@@ -10,7 +10,7 @@
 - Eski kurulumda `EPERM` / `ERR_INVALID_PACKAGE_CONFIG` görülürse aynı kurulum hesabından `pnpm install --force --frozen-lockfile` çalıştır, sonra normal geliştirme oturumunda `pnpm check` ile doğrula. Kilit dosyasını veya bağımlılık sürümlerini değiştirme.
 - `strict: true`, `noUncheckedIndexedAccess: true`. `any` yasak; dış veri `unknown` olarak girer ve doğrulanır.
 - ESM, `import type` tip importlarında.
-- Preact (telefon) ve React (yönetim ekranı): fonksiyon bileşen, hook. Sınıf bileşen yok. Global durum kütüphanesi yok.
+- Preact (telefon, laboratuvar ve yönetim ekranı): fonksiyon bileşen, hook. Sınıf bileşen yok. Global durum kütüphanesi yok.
 - Stil: bileşen yanında `.css`, yalnız `--tp-*` CSS değişkenleri (tema). Satır içi stil yalnız dinamik konum/boyut için.
 - Test: Vitest; reducer'ın her niyet tipi için en az bir başarı ve bir ret testi.
 

@@ -1,6 +1,6 @@
 // The chosen file, beside the list.
-import { useEffect, useState } from 'react'
-import { Icon } from '@tahtapilot/assets/react'
+import { useEffect, useState } from 'preact/hooks'
+import { Icon } from '@tahtapilot/assets/preact'
 import { ask } from '../bridge.ts'
 import { called, kind } from '../files.ts'
 import { Button } from '../parts.tsx'

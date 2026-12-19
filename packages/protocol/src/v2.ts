@@ -128,7 +128,7 @@ const name = (v: unknown, what: string) => {
   return chars(s) >= 1 && chars(s) <= 40 ? s : bad(what)
 }
 // Like Rust: at most 64 bytes (an RFC 3339 time is ASCII); the schema's
-// date-time format itself is not checked by ajv.
+// date-time format itself is not checked by the contract check.
 const since = (v: unknown) => {
   const s = str(v, 'since')
   const n = new TextEncoder().encode(s).length

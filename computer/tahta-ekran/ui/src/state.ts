@@ -1,5 +1,5 @@
 // What the board and the window last said, for every page.
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
 import { ask, forget, listen, tell } from './bridge.ts'
 import { why } from './text.ts'
 import type { Pc, Program, Status, Tasks } from './types.ts'
@@ -45,13 +45,28 @@ function set(part: Partial<State>): void {
 }
 
 export function useBoard<T>(pick: (state: State) => T): T {
-  return useSyncExternalStore(
-    (one) => {
-      changed.add(one)
-      return () => changed.delete(one)
-    },
-    () => pick(state),
-  )
+  const [, draw] = useState(0)
+  const value = pick(state)
+  const drawn = useRef({ pick, value })
+  drawn.current = { pick, value }
+  useLayoutEffect(() => {
+    const look = () => {
+      let same = false
+      try {
+        same = Object.is(drawn.current.pick(state), drawn.current.value)
+      } catch {
+        // Drawing throws it again, where the page's guard catches it.
+      }
+      if (!same) draw((n) => n + 1)
+    }
+    changed.add(look)
+    // Something may have been said since it was drawn.
+    look()
+    return () => {
+      changed.delete(look)
+    }
+  }, [])
+  return value
 }
 
 export const useConnected = () => useBoard((s) => s.pc.down === null)

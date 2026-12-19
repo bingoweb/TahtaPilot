@@ -1,5 +1,5 @@
 /** @jsxImportSource preact */
-// The phone's icon: the ONLY way to put an icon on its screens (docs/VISUAL.md §2).
+// The icon: the ONLY way to put one on the phone's and the management screen's pages (docs/VISUAL.md §2).
 
 import type { IconName } from './index.ts'
 import { iconMarkup } from './svg.ts'

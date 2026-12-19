@@ -50,4 +50,4 @@ Okul logosu uygulama ikonuna **konmaz**; okul kimliği tema paketindedir (`short
 
 1. Önce katalogda benzerini ara; çoğu durumda vardır.
 2. Yoksa: `docs/STATUS.md` → "Açık sorular"a yaz, kullanıcıya sor.
-3. Onaylanırsa bu belgedeki kurallarla çiz, `ASSETS.md`'ye ekle, `pnpm --filter @tahtapilot/assets gallery` ile galeriyi yenile. Varlık testi (`assets.test.ts`) kuralları otomatik denetler.
+3. Onaylanırsa bu belgedeki kurallarla çiz, `ASSETS.md`'ye ekle, `cargo arac gallery` ile galeriyi yenile. Varlık testi (`assets.test.ts`) kuralları otomatik denetler.

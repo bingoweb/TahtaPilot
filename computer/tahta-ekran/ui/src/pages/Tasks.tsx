@@ -1,6 +1,6 @@
 // What the board does by itself at night and in the morning.
-import { useEffect, useState } from 'react'
-import { Icon } from '@tahtapilot/assets/react'
+import { useEffect, useState } from 'preact/hooks'
+import { Icon } from '@tahtapilot/assets/preact'
 import { ask } from '../bridge.ts'
 import { Button, Page, Panel, Switch, Waiting } from '../parts.tsx'
 import { attempt, confirm, learnPrograms, loadTasks, useAsk, useBoard } from '../state.ts'
@@ -72,7 +72,7 @@ export function Tasks() {
             <span>Ses düzeyi</span>
             <div>
               <Switch on={prepare.volume !== null} label={prepare.volume === null ? 'Değiştirilmez' : `%${prepare.volume}`} onChange={(on) => change({ prepare: { ...prepare, volume: on ? 50 : null } })} />
-              {prepare.volume !== null && <input type="range" min={0} max={100} step={5} value={prepare.volume} aria-label="Ses düzeyi" onChange={(e) => change({ prepare: { ...prepare, volume: Number(e.target.value) } })} />}
+              {prepare.volume !== null && <input type="range" min={0} max={100} step={5} value={prepare.volume} aria-label="Ses düzeyi" onInput={(e) => change({ prepare: { ...prepare, volume: Number(e.currentTarget.value) } })} />}
             </div>
           </div>
           <div className="y-set y-set--top">
@@ -85,8 +85,8 @@ export function Tasks() {
                 </span>
               ))}
               {prepare.programs.length < MOST && (
-                <select className="y-field" value="" disabled={!programs.data} aria-label="Program ekle" onChange={(e) => change({ prepare: { ...prepare, programs: [...prepare.programs, e.target.value] } })}>
-                  <option value="" disabled>Program ekle</option>
+                <select className="y-field" value="" disabled={!programs.data} aria-label="Program ekle" onChange={(e) => change({ prepare: { ...prepare, programs: [...prepare.programs, e.currentTarget.value] } })}>
+                  <option value="" disabled selected>Program ekle</option>
                   {left.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
                 </select>
               )}
@@ -100,16 +100,21 @@ export function Tasks() {
 }
 
 function When({ plan, onChange }: { plan: Clean; onChange: (part: Partial<Clean>) => void }) {
+  const at = (field: HTMLInputElement) => {
+    if (field.value) onChange({ at: field.value })
+    // There is always a time: an emptied field shows the last one again.
+    else field.value = plan.at
+  }
   return (
     <>
       <div className="y-set">
         <span>Saat</span>
-        <div><input type="time" className="y-field" value={plan.at} aria-label="Saat" onChange={(e) => e.target.value && onChange({ at: e.target.value })} /></div>
+        <div><input type="time" className="y-field" value={plan.at} aria-label="Saat" onInput={(e) => at(e.currentTarget)} /></div>
       </div>
       <div className="y-set">
         <span>Günler</span>
         <div>
-          <select className="y-field" value={plan.days} aria-label="Günler" onChange={(e) => onChange({ days: e.target.value as Clean['days'] })}>
+          <select className="y-field" value={plan.days} aria-label="Günler" onChange={(e) => onChange({ days: e.currentTarget.value as Clean['days'] })}>
             <option value="all">Her gün</option>
             <option value="weekdays">Hafta içi</option>
           </select>

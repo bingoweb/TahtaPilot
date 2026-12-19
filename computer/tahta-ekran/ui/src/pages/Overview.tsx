@@ -1,6 +1,7 @@
 // How the board is, at a glance, and what is done most.
-import { useEffect, useState, type MouseEvent } from 'react'
-import { Icon } from '@tahtapilot/assets/react'
+import type { TargetedMouseEvent } from 'preact'
+import { useEffect, useState } from 'preact/hooks'
+import { Icon } from '@tahtapilot/assets/preact'
 import { ask, tell } from '../bridge.ts'
 import { Button, Meter, Page, Panel, State, Waiting } from '../parts.tsx'
 import { lock, unlock } from '../power.ts'
@@ -85,7 +86,7 @@ function Load({ samples }: { samples: Sample[] }) {
   const x = (i: number) => W - (samples.length - 1 - i) * (W / 59)
   const y = (load: number) => H - 1 - load * (H - 3)
   const line = samples.map((s, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)} ${y(s.load).toFixed(1)}`).join('')
-  const move = (e: MouseEvent<SVGSVGElement>) => {
+  const move = (e: TargetedMouseEvent<SVGSVGElement>) => {
     const box = e.currentTarget.getBoundingClientRect()
     const i = Math.round(samples.length - 1 - (1 - (e.clientX - box.left) / box.width) * 59)
     setOver(i >= 0 && i < samples.length ? i : null)

@@ -1,6 +1,6 @@
 // The board's files, as at the board itself.
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react'
-import { Icon } from '@tahtapilot/assets/react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks'
+import { Icon } from '@tahtapilot/assets/preact'
 import type { IconName } from '@tahtapilot/assets'
 import { ask, listen, tell } from '../bridge.ts'
 import { NONE, called, choose, crumbs, join, kept, kind, nameOf, ownPlace, parent, pathOf, shortfall, shown, sorted, type Choice, type Order } from '../files.ts'
@@ -302,15 +302,12 @@ function Folder({ at, places, go, back, forward }: FolderProps) {
         { label: 'Sil', icon: 'cop', act: () => void remove(), danger: true },
       ]
   const heading = (by: Order['by'], label: string) => (
-    <button
-      type="button"
-      role="columnheader"
-      aria-sort={order.by === by ? (order.down ? 'descending' : 'ascending') : 'none'}
-      onClick={() => setOrder({ by, down: order.by === by && !order.down })}
-    >
-      {label}
-      {order.by === by && <Icon name="yukari" size={14} {...(order.down ? { className: 'y-turned' } : {})} />}
-    </button>
+    <span role="columnheader" aria-sort={order.by === by ? (order.down ? 'descending' : 'ascending') : 'none'}>
+      <button type="button" onClick={() => setOrder({ by, down: order.by === by && !order.down })}>
+        {label}
+        {order.by === by && <Icon name="yukari" size={14} {...(order.down ? { className: 'y-turned' } : {})} />}
+      </button>
+    </span>
   )
   const way = crumbs(at, places)
   const asked = sought ? found : listing
@@ -349,16 +346,16 @@ function Folder({ at, places, go, back, forward }: FolderProps) {
         <Button icon="cop" kind="danger" disabled={none} title="Sil" aria-label="Sil" onClick={() => void remove()} />
       </div>
       {system && (
-        <p className="y-warning"><Icon name="uyari" size={18} />Tahtanın sistem klasöründesiniz. Buradaki dosyaları değiştirmek tahtayı bozabilir.</p>
+        <p key="system" className="y-warning"><Icon name="uyari" size={18} />Tahtanın sistem klasöründesiniz. Buradaki dosyaları değiştirmek tahtayı bozabilir.</p>
       )}
       {filter && !sought && (
-        <p className="y-hint">
+        <p key="filter" className="y-hint">
           Yalnız bu klasördeki adlar gösteriliyor.
           <button type="button" className="y-link" onClick={() => setSought(filter.trim())}>Alt klasörlerde de ara</button>
         </p>
       )}
       {sought && (
-        <p className="y-hint">
+        <p key="sought" className="y-hint">
           {found.busy && !found.data ? `“${sought}” alt klasörlerde aranıyor.` : `“${sought}” için alt klasörlerde ${rows.length} sonuç.${found.data?.more ? ' Daha çok sonuç var; aramayı daraltın.' : ''}`}
           <button type="button" className="y-link" onClick={leave}>Aramayı kapat</button>
         </p>
@@ -389,7 +386,7 @@ function Folder({ at, places, go, back, forward }: FolderProps) {
                   aria-selected={isChosen}
                   className={['y-row', choice.focus === key && 'is-focus', clip?.cut && clip.paths.includes(key) && 'is-cut'].filter(Boolean).join(' ')}
                   onClick={(e) => click(e, key)}
-                  onDoubleClick={() => renaming !== key && open(row)}
+                  onDblClick={() => renaming !== key && open(row)}
                   onContextMenu={(e) => showMenu(e, key)}
                 >
                   <input
@@ -398,7 +395,7 @@ function Folder({ at, places, go, back, forward }: FolderProps) {
                     checked={isChosen}
                     aria-label={`${row.name} seç`}
                     onClick={(e) => e.stopPropagation()}
-                    onDoubleClick={(e) => e.stopPropagation()}
+                    onDblClick={(e) => e.stopPropagation()}
                     onChange={() => setChoice(choose(keys, choice, key, { add: true }))}
                   />
                   <span className="y-row__name">
@@ -435,11 +432,15 @@ function NameField({ row, done }: { row: Row; done: (name: string) => void }) {
     over.current = true
     done(name)
   }
-  useEffect(() => {
+  useLayoutEffect(() => {
     const { folder, name } = first.current
     const dot = folder ? -1 : name.lastIndexOf('.')
     field.current?.focus()
     field.current?.setSelectionRange(0, dot > 0 ? dot : name.length)
+    // A field that is taken away loses the focus too; that renames nothing.
+    return () => {
+      over.current = true
+    }
   }, [])
   return (
     <input
@@ -447,9 +448,9 @@ function NameField({ row, done }: { row: Row; done: (name: string) => void }) {
       className="y-field"
       defaultValue={row.name}
       aria-label="Yeni ad"
-      spellCheck={false}
+      spellcheck={false}
       onClick={(e) => e.stopPropagation()}
-      onBlur={(e) => end(e.target.value)}
+      onBlur={(e) => end(e.currentTarget.value)}
       onKeyDown={(e) => {
         e.stopPropagation()
         if (e.key === 'Enter') end(e.currentTarget.value)
@@ -464,7 +465,7 @@ type MenuItem = { label: string; icon: IconName; act: () => void; off?: boolean;
 function ContextMenu({ at, items, close }: { at: Menu; items: MenuItem[]; close: () => void }) {
   const menu = useRef<HTMLDivElement>(null)
   const [place, setPlace] = useState(at)
-  useEffect(() => {
+  useLayoutEffect(() => {
     const box = menu.current?.getBoundingClientRect()
     if (box) setPlace({ x: Math.min(at.x, innerWidth - box.width - 8), y: Math.min(at.y, innerHeight - box.height - 8) })
     menu.current?.querySelector<HTMLButtonElement>('button:enabled')?.focus()
@@ -483,7 +484,7 @@ function ContextMenu({ at, items, close }: { at: Menu; items: MenuItem[]; close:
   }
   return (
     <div className="y-veil" onMouseDown={close} onContextMenu={(e) => { e.preventDefault(); close() }}>
-      <div ref={menu} className="y-menu" role="menu" style={{ left: place.x, top: place.y }} onMouseDown={(e) => e.stopPropagation()} onKeyDown={keyDown}>
+      <div ref={menu} className="y-menu" role="menu" style={{ left: `${place.x}px`, top: `${place.y}px` }} onMouseDown={(e) => e.stopPropagation()} onKeyDown={keyDown}>
         {items.map((i) => (
           <button key={i.label} type="button" role="menuitem" disabled={i.off} className={i.danger ? 'is-danger' : ''} onClick={() => { close(); i.act() }}>
             <Icon name={i.icon} size={18} />

@@ -1,6 +1,6 @@
 // Icon registry (docs/VISUAL.md). Names are the file names without ".svg".
 // Adding an asset: draw it by docs/VISUAL.md rules, add the name below, run the
-// assets test and `pnpm --filter @tahtapilot/assets gallery`.
+// assets test and `cargo arac gallery`.
 
 export const ICON_NAMES = [
   'arama', 'ayarlar', 'baglanti', 'cop', 'devam', 'disk', 'dosya', 'duraklat', 'duzenle', 'ev',

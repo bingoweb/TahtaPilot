@@ -1,5 +1,5 @@
 {
   "extends": "../../../tsconfig.base.json",
-  "compilerOptions": { "lib": ["ES2025", "DOM", "DOM.Iterable"], "types": ["vite/client"] },
+  "compilerOptions": { "jsxImportSource": "preact", "lib": ["ES2025", "DOM", "DOM.Iterable"], "types": ["vite/client"] },
   "include": ["src", "vite.config.ts"]
 }

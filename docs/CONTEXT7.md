@@ -11,11 +11,9 @@ The boards run **Pardus ETAP 23 = Debian 12 (bookworm)**: systemd 252, apt 2.6, 
 | X11 client (desktop agent) | `x11rb` (`board/Cargo.lock`) | `/psychon/x11rb` | https://docs.rs/x11rb |
 | JPEG encoder (desktop agent) | `jpeg-encoder` (`board/Cargo.lock`) | **not in Context7** — record only vendorSources | https://docs.rs/jpeg-encoder |
 | Preact (phone, lab page) | 11.3 | not looked up in Context7 yet — record only vendorSources | https://preactjs.com/guide/v11/getting-started |
-| React (only `computer/tahta-ekran/ui`, until ADR 0026 point 3) | 19.3 | `/react/react/v19.2.8` — **gap**; guides: `/reactjs/react.dev` | https://react.dev/reference/react |
 | Vite | 8.3 | `/vitejs/vite/v8.0.0` | https://vite.dev/guide/ · https://vite.dev/config/ |
 | Vitest | 5.0 | `/vitest-dev/vitest/v4.1.6` — **gap** (major 5 not indexed) | https://vitest.dev/guide/ · migration: https://vitest.dev/guide/migration |
 | TypeScript | 7.0 | `/microsoft/typescript/v6.0.2` — **gap** | https://www.typescriptlang.org/docs/ |
-| Node.js (only `packages/assets/scripts` and `packaging/debian/server-key.mjs`, until 5.28) | node 26 | `/nodejs/node/v26.0.0` (added 2026-11-04 from D102) | https://nodejs.org/api/ |
 | Web platform (DOM, Fetch, Service Worker, Clipboard, Wake Lock, IndexedDB) | browsers | `/mdn/content` | https://developer.mozilla.org/en-US/docs/Web/API |
 | Service units | systemd 252 (Debian 12) | `/systemd/systemd/v252` | https://www.freedesktop.org/software/systemd/man/252/ |
 | Packages and updates | apt 2.6 / dpkg (Debian 12) | `/debian/apt` | https://manpages.debian.org/bookworm/apt/apt-get.8.en.html |
