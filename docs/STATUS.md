@@ -331,6 +331,7 @@
 
 ### 2026-12-20 — [C] 5.40, looks, default programs, fonts (Claude)
 
+- 5.38, 5.39 and 5.40 are live: 0.48.4, 0.48.5 and 0.48.6 came to the board and the server by themselves, and the computer has the new program. The firewall is off there. Next pieces are open.
 - Tried on the board and put back: a wallpaper of the system and one from the desktop (copied to `~/.local/share/tahtapilot`, so that it outlives a stick), its style, another program for pictures, a font added and removed. A broken font and a file that is no picture are refused.
 - Gio's list for a type leaves Chrome out: its package has two entries, one hidden. The page joins that list with every program that names the type.
 
