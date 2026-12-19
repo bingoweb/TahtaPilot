@@ -341,6 +341,7 @@
 - The review found that `--allow-downgrades` was also how the updater knew a rollback and gave it 15 minutes more: every install would have used up the time kept for repair. A repair is now asked for by name.
 - The board took 0.481 by itself (19:29 UTC). The VPS updater was replaced with the user's go-ahead (19:36 UTC, sha256 `798207d0…`, the old one kept as `.bak-d142`); one clean round, `/healthz` 0.481. Both now read the new numbers; 0.482 came to both by itself.
 - Rehearsed with the real packages in the Pardus container: 0.482 installed, 0.48.3 over it as the updater does it, `SMOKE OK`. CI does not run this step.
+- **0.48.3 (D143, `d683aa2`) is the first three-part release:** the board took it by itself at 20:03 UTC and the server before 20:03:28. On the board apt writes this one step as a downgrade, so "Kurulum geçmişi" shows it so once; nothing was lost.
 
 ### 2026-12-19 — [C] 5.36, package files, sources, timers (Claude)
 
