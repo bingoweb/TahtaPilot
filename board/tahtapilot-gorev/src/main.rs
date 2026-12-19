@@ -1,13 +1,15 @@
-//! Scheduled tasks on the board (ADR 0024): cleaning at night, and the board
-//! made ready before the first lesson. systemd starts them; the management
+//! Scheduled tasks on the board (ADR 0024): cleaning at night, the board made
+//! ready before the first lesson, and switched off in the evening. systemd starts them; the management
 //! panel on the owner's computer reads and changes their settings over SSH.
 //!
-//! - `clean` and `prepare`: started by the timers; `--now` by the owner.
+//! - `clean`, `prepare` and `off`: started by the timers; the first two also
+//!   by the owner, with `--now`.
 //! - `status`: settings and last results, one line of JSON.
 //! - `set`: new settings as JSON on the standard input.
 //! - `cache <folder>`: run by `clean` as the folder's own user.
 
 mod clean;
+mod off;
 mod prepare;
 mod settings;
 
@@ -26,7 +28,7 @@ use settings::Settings;
 
 const HOME: &str = "/var/lib/tahtapilot-gorev";
 const USAGE: &str =
-    "kullanım: tahtapilot-gorev clean|prepare [--now] | status | set | cache <klasör>";
+    "kullanım: tahtapilot-gorev clean|prepare [--now] | off | status | set | cache <klasör>";
 
 /// The board, or a made-up one in the tests.
 trait Board {
@@ -64,7 +66,7 @@ fn main() -> ExitCode {
     let args: Vec<&str> = args.iter().map(String::as_str).collect();
     let home = Path::new(HOME);
     let done = match args[..] {
-        [name @ ("clean" | "prepare")] => task(home, name, false),
+        [name @ ("clean" | "prepare" | "off")] => task(home, name, false),
         [name @ ("clean" | "prepare"), "--now"] => task(home, name, true),
         ["status"] => {
             println!("{}", status(home));
@@ -118,6 +120,9 @@ fn task(home: &Path, name: &str, asked: bool) -> Result<(), String> {
         // their mind.
         let what = || Settings::read(home).prepare;
         prepare::run(&Real, what, left.filter(|_| !asked))
+    } else if let Some(left) = settings.off_due(&now, last).filter(|_| name == "off") {
+        // Another time or other days: the timer comes again for those.
+        off::run(&Real, || Settings::read(home).off == settings.off, left)
     } else {
         println!("{name}: not its time");
         return Ok(());
@@ -126,7 +131,12 @@ fn task(home: &Path, name: &str, asked: bool) -> Result<(), String> {
     result["when"] = json!(now.strftime("%-d %-m %H.%M").to_string());
     result["asked"] = json!(asked);
     println!("{name}: {result}");
-    write(&home.join(format!("{name}.json")), &result)
+    write(&home.join(format!("{name}.json")), &result)?;
+    // Only now: what came of it is written down.
+    if name == "off" && result["result"] == "done" {
+        Real.run("systemctl", &["poweroff"])?;
+    }
+    Ok(())
 }
 
 fn read(home: &Path, name: &str) -> Value {
@@ -142,7 +152,7 @@ fn write(path: &Path, value: &impl serde::Serialize) -> Result<(), String> {
 }
 
 fn status(home: &Path) -> Value {
-    let running: Vec<&str> = ["clean", "prepare"]
+    let running: Vec<&str> = ["clean", "prepare", "off"]
         .into_iter()
         .filter(|name| {
             File::open(home.join(format!("{name}.lock")))
@@ -154,6 +164,7 @@ fn status(home: &Path) -> Value {
         "running": running,
         "clean": read(home, "clean"),
         "prepare": read(home, "prepare"),
+        "off": read(home, "off"),
     })
 }
 
@@ -163,7 +174,7 @@ fn set(home: &Path) -> Result<(), String> {
         .take(64 << 10)
         .read_to_end(&mut raw)
         .map_err(|e| e.to_string())?;
-    let mut new = Settings::parse(&raw)?;
+    let mut new = Settings::given(&raw, home)?;
     new.changed = ZonedDateTime::now().timestamp().as_second();
     new.apply(&Real, home, Path::new("/etc/systemd/system"))
 }

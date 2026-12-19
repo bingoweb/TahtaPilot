@@ -1,0 +1,8 @@
+[Unit]
+Description=TahtaPilot switching the board off in the evening
+
+[Service]
+Type=oneshot
+ExecStart=/opt/tahtapilot/bin/tahtapilot-gorev off
+# It waits two hours at most for a board that is in use.
+TimeoutStartSec=3h

@@ -10,19 +10,19 @@ use serde_json::{Value, json};
 use crate::{Board, settings::Prepare};
 
 /// Nobody has touched the board for this long.
-const QUIET: Duration = Duration::from_mins(10);
+pub const QUIET: Duration = Duration::from_mins(10);
 /// Windows of a session younger than this are today's.
-const FRESH: Duration = Duration::from_mins(10);
+pub const FRESH: Duration = Duration::from_mins(10);
 /// A desktop needs a while after the login.
 const SETTLED: Duration = Duration::from_secs(40);
 const ASK_EVERY: Duration = Duration::from_secs(15);
 /// How long programs may take to close.
 const CLOSE_TRIES: usize = 10;
 
-struct Session {
-    user: String,
-    id: String,
-    age: Duration,
+pub struct Session {
+    pub user: String,
+    pub id: String,
+    pub age: Duration,
 }
 
 /// `wait` is how long a login is waited for; nothing when the owner asked,
@@ -31,7 +31,7 @@ pub fn run(board: &impl Board, what: impl Fn() -> Prepare, wait: Option<Duration
     let asked = wait.is_none();
     let mut waited = Duration::ZERO;
     let session = loop {
-        let found = session(board);
+        let found = session(board).ok().flatten();
         if found.as_ref().is_some_and(|s| asked || s.age >= SETTLED) {
             break found;
         }
@@ -48,7 +48,8 @@ pub fn run(board: &impl Board, what: impl Fn() -> Prepare, wait: Option<Duration
     if !asked && !what.on {
         return json!({ "result": "off" });
     }
-    if !asked && (phone_in_use(board) || playing(board, &session)) {
+    if !asked && (phone_in_use(board).unwrap_or(false) || playing(board, &session).unwrap_or(false))
+    {
         return json!({ "result": "in-use" });
     }
     match prepare(board, &what, asked, &session) {
@@ -64,16 +65,8 @@ fn prepare(
     session: &Session,
 ) -> Result<Value, String> {
     let fresh = session.age < FRESH;
-    if !asked && !fresh {
-        let idle = desktop(
-            board,
-            session,
-            "imports.gi.Meta.IdleMonitor.get_core().get_idletime()",
-        )?;
-        let idle = Duration::from_millis(idle.as_u64().ok_or("no idle time")?);
-        if idle < QUIET {
-            return Ok(json!({ "result": "in-use" }));
-        }
+    if !asked && !fresh && untouched(board, session)? < QUIET {
+        return Ok(json!({ "result": "in-use" }));
     }
     let mut errors = Vec::new();
     let (mut closed, mut left) = (0, Vec::new());
@@ -161,6 +154,13 @@ fn desktop(board: &impl Board, session: &Session, ask: &str) -> Result<Value, St
     })
 }
 
+/// For how long nobody has touched the board.
+pub fn untouched(board: &impl Board, session: &Session) -> Result<Duration, String> {
+    let ask = "imports.gi.Meta.IdleMonitor.get_core().get_idletime()";
+    let idle = desktop(board, session, ask)?;
+    Ok(Duration::from_millis(idle.as_u64().ok_or("no idle time")?))
+}
+
 /// Reads `(true, '"%5B%5D"')`.
 fn answer(out: &str) -> Option<Value> {
     let text = out
@@ -187,32 +187,36 @@ fn names(list: &Value) -> Vec<String> {
     all.filter_map(|n| n.as_str().map(str::to_owned)).collect()
 }
 
-fn as_user(board: &impl Board, session: &Session, command: &[&str]) -> Result<String, String> {
+pub fn as_user(board: &impl Board, session: &Session, command: &[&str]) -> Result<String, String> {
     let run = format!("XDG_RUNTIME_DIR=/run/user/{}", session.id);
     let bus = format!(
         "DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/{}/bus",
         session.id
     );
-    let args = ["-u", &session.user, "--", "env", &run, &bus];
-    board.run("runuser", &[&args[..], command].concat())
+    // What is theirs may hang: a stopped sound server, for one.
+    let args = ["-k", "2", "25", "runuser", "-u", &session.user, "--"];
+    board.run(
+        "timeout",
+        &[&args[..], &["env", &run, &bus], command].concat(),
+    )
 }
 
 /// Something is heard from the board: a film nobody has to touch.
-fn playing(board: &impl Board, session: &Session) -> bool {
-    as_user(board, session, &["pactl", "list", "short", "sinks"])
-        .is_ok_and(|sinks| sinks.contains("RUNNING"))
+pub fn playing(board: &impl Board, session: &Session) -> Result<bool, String> {
+    let sinks = as_user(board, session, &["pactl", "list", "short", "sinks"])?;
+    Ok(sinks.contains("RUNNING"))
 }
 
 /// Whoever is logged in at the screen, also while it is locked: then the
-/// login screen is the active one.
-fn session(board: &impl Board) -> Option<Session> {
-    let show = |args: &[&str]| board.run("loginctl", args).ok();
+/// login screen is the active one. Nobody is `None`; an error means that it
+/// is not known.
+pub fn session(board: &impl Board) -> Result<Option<Session>, String> {
+    let show = |args: &[&str]| board.run("loginctl", args);
     let seat = |what| show(&["show-seat", "seat0", "-p", what, "--value"]);
     let all = format!("{} {}", seat("ActiveSession")?, seat("Sessions")?);
+    let mut other = false;
     for id in all.split_whitespace() {
-        let Some(about) = show(&["show-session", id]) else {
-            continue;
-        };
+        let about = show(&["show-session", id])?;
         let value = |key: &str| {
             about
                 .lines()
@@ -220,37 +224,44 @@ fn session(board: &impl Board) -> Option<Session> {
                 .unwrap_or_default()
         };
         if value("Class") != "user" || value("Type") != "x11" {
+            other |= value("Class") != "greeter";
             continue;
         }
-        let since = Duration::from_micros(value("TimestampMonotonic").parse().ok()?);
-        let up = board.run("cat", &["/proc/uptime"]).ok()?;
-        let up = Duration::try_from_secs_f64(up.split_whitespace().next()?.parse().ok()?).ok()?;
-        return Some(Session {
+        let since = value("TimestampMonotonic").parse().ok();
+        let up = board.run("cat", &["/proc/uptime"])?;
+        let up = up.split_whitespace().next().and_then(|up| up.parse().ok());
+        let up = up.and_then(|up| Duration::try_from_secs_f64(up).ok());
+        return Ok(Some(Session {
             user: value("Name").to_owned(),
             id: value("User").to_owned(),
-            age: up.saturating_sub(since),
-        });
+            age: up
+                .ok_or("no uptime")?
+                .saturating_sub(Duration::from_micros(since.ok_or("no login time")?)),
+        }));
     }
-    None
+    if other {
+        return Err("a session of another kind".to_owned());
+    }
+    Ok(None)
 }
 
 /// A phone controls the board: the service's own word, as the updater asks.
-fn phone_in_use(board: &impl Board) -> bool {
-    let read = |args: &[&str]| board.run(args[0], &args[1..]).unwrap_or_default();
-    let status: Value =
-        serde_json::from_str(&read(&["cat", "/run/tahtapilot/status.json"])).unwrap_or_default();
-    let now: i64 = read(&["date", "+%s"]).parse().unwrap_or(0);
-    status["inUse"] == true && now - status["at"].as_i64().unwrap_or(0) <= 120
+pub fn phone_in_use(board: &impl Board) -> Result<bool, String> {
+    let status = board.run("cat", &["/run/tahtapilot/status.json"])?;
+    let status: Value = serde_json::from_str(&status).map_err(|e| e.to_string())?;
+    let now = board.run("date", &["+%s"])?.parse::<i64>();
+    let now = now.map_err(|e| e.to_string())?;
+    Ok(status["inUse"] == true && now - status["at"].as_i64().unwrap_or(0) <= 120)
 }
 
 #[cfg(test)]
-mod tests {
+pub mod tests {
     use super::*;
     use crate::{settings::Settings, tests::Fake};
 
     const TIME: Option<Duration> = Some(Duration::from_mins(30));
     const IDLE: &str = "get_idletime";
-    const ABOUT: &str = "Id=7
+    pub const ABOUT: &str = "Id=7
 User=1000
 Name=etapadmin
 TimestampMonotonic=60000000
@@ -267,16 +278,16 @@ Class=user";
     }
 
     /// A board on since yesterday.
-    fn board() -> Fake {
+    pub fn board() -> Fake {
         Fake::default()
             .on("ActiveSession", &["c3"])
             .on("show-seat", &["c3 7"])
             .on("show-session c3", &["Class=greeter\nType=x11"])
             .on("show-session 7", &[ABOUT])
-            .on("date", &["1000"])
+            .on("date +%s", &["1000"])
     }
 
-    fn said(value: &Value) -> String {
+    pub fn said(value: &Value) -> String {
         let text = value.to_string().replace('%', "%25");
         let text = text.replace('"', "%22").replace('Ç', "%C3%87");
         format!("(true, '\"{text}\"')")
@@ -335,7 +346,7 @@ Class=user";
             .on("show-session 7", &[ABOUT])
             .on("show-session 9", &[&ABOUT.replace("etapadmin", "ogretmen")])
             .on("/proc/uptime", &["90000.10 1.0"]);
-        assert_eq!(session(&board).unwrap().user, "ogretmen");
+        assert_eq!(session(&board).unwrap().unwrap().user, "ogretmen");
     }
 
     #[test]

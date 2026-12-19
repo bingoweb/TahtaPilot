@@ -10,7 +10,7 @@ use serde_json::{Value, json};
 
 use crate::{
     board::{Answer, Board, Failure, Real, desktop, greeters, session},
-    files, packages, status, trash,
+    files, packages, panel, screen, sound, status, trash,
 };
 
 /// Until the connection is gone. A change that was begun is finished first;
@@ -35,6 +35,7 @@ pub fn serve() {
     for work in changing {
         let _ = work.join();
     }
+    screen::end(&Real, &screen::TRIAL);
 }
 
 fn changes_files(asked: &Value) -> bool {
@@ -76,6 +77,12 @@ fn answer(board: &impl Board, what: &str, with: &Value) -> Answer {
     if let Some(what) = what.strip_prefix("packages.") {
         return packages::answer(board, what, with);
     }
+    if let Some(what) = what.strip_prefix("sound.") {
+        return sound::answer(board, what, with);
+    }
+    if let Some(what) = what.strip_prefix("screen.") {
+        return screen::answer(board, &screen::TRIAL, what, with);
+    }
     let window = || with["id"].as_u64().ok_or_else(|| Failure::wrong("id"));
     match what {
         "window.close" => {
@@ -111,6 +118,20 @@ fn answer(board: &impl Board, what: &str, with: &Value) -> Answer {
             let args = ["-q", "--collect", &unit, status::TASKS, name, "--now"];
             board.run("systemd-run", &args).map(|_| Value::Null)
         }
+        "settings.get" => Ok(settings(board)),
+        "panel.set" => panel::set(board, with),
+        "power.profile" => {
+            let name = with["name"].as_str().unwrap_or_default();
+            if !profiles(board)["all"]
+                .as_array()
+                .is_some_and(|all| all.contains(&json!(name)))
+            {
+                return Err(Failure::wrong("name"));
+            }
+            board
+                .run("powerprofilesctl", &["set", name])
+                .map(|_| Value::Null)
+        }
         "power.lock" => {
             // As its own menu does: ETAP locks with lightdm, by a setting
             // that needs the session's environment.
@@ -132,6 +153,41 @@ fn answer(board: &impl Board, what: &str, with: &Value) -> Answer {
         }
         _ => Err(Failure::new("bilinmiyor", what)),
     }
+}
+
+/// Everything the settings page shows; what the board cannot say is missing.
+fn settings(board: &impl Board) -> Value {
+    thread::scope(|all| {
+        // The slow one: the screen takes its time over every answer.
+        let panel = all.spawn(|| panel::read(board));
+        let session = session(board).ok();
+        let sound = session.as_ref().map(|s| sound::read(board, s));
+        let screen = session.as_ref().map(|s| screen::read(board, s));
+        json!({
+            "sound": sound,
+            "screen": screen,
+            "panel": panel.join().unwrap_or_default(),
+            "profile": profiles(board),
+        })
+    })
+}
+
+/// How hard the processor works: the names, and the one in use.
+fn profiles(board: &impl Board) -> Value {
+    let Ok(said) = board.run("powerprofilesctl", &["list"]) else {
+        return Value::Null;
+    };
+    let names = said.lines().filter_map(|l| {
+        // What is said about one has a value after its colon.
+        let name = l.trim().strip_suffix(':')?;
+        let used = name.strip_prefix("* ");
+        Some((used.is_some(), used.unwrap_or(name)))
+    });
+    let names: Vec<(bool, &str)> = names.collect();
+    json!({
+        "now": names.iter().find(|(now, _)| *now).map(|(_, name)| name),
+        "all": names.iter().map(|(_, name)| name).collect::<Vec<_>>(),
+    })
 }
 
 fn unlock(board: &impl Board) -> Answer {
@@ -190,6 +246,21 @@ mod tests {
         let idle = Fake::default().on("is-active tahtapilot-is", &[said]);
         assert_eq!(ask(&idle, "power.restart", &Value::Null)["ok"], Value::Null);
         assert_eq!(idle.called("systemctl reboot"), 1);
+    }
+
+    #[test]
+    fn the_settings_say_what_the_board_has() {
+        let list = "performance:\n    Driver:     intel_pstate\n    Degraded:   no\n\n\
+            * balanced:\n    Driver:     intel_pstate\n\n  power-saver:\n    Driver:     x";
+        let board = Fake::default().on("powerprofilesctl list", &[list]);
+        let all = ask(&board, "settings.get", &Value::Null)["ok"].take();
+        let names = json!({"now": "balanced", "all": ["performance", "balanced", "power-saver"]});
+        assert_eq!(all["profile"], names);
+        assert_eq!((&all["sound"], &all["panel"]), (&Value::Null, &Value::Null));
+        let set = |name| ask(&board, "power.profile", &json!({ "name": name }));
+        assert_eq!(set("--help")["error"], "istek");
+        assert_eq!(set("power-saver")["ok"], Value::Null);
+        assert_eq!(board.called("powerprofilesctl set"), 1);
     }
 
     #[test]

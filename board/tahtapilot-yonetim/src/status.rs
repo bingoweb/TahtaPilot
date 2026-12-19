@@ -12,7 +12,7 @@ use serde_json::{Value, json};
 
 use crate::{
     board::{Board, desktop, session},
-    packages,
+    packages, screen,
 };
 
 pub const TASKS: &str = "/opt/tahtapilot/bin/tahtapilot-gorev";
@@ -23,6 +23,7 @@ pub fn tell(board: &impl Board, changes: &Receiver<()>, say: &dyn Fn(&Value)) {
     let heat = thermometer(Path::new("/sys/class"));
     let mut tasks = None;
     loop {
+        screen::overdue(board, &screen::TRIAL);
         say(&json!({ "tell": "status", "data": status(board, heat.as_deref()) }));
         let now = board
             .run(TASKS, &["status"])

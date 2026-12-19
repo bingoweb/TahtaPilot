@@ -99,7 +99,7 @@ export function Tasks() {
   )
 }
 
-function When({ plan, onChange }: { plan: Clean; onChange: (part: Partial<Clean>) => void }) {
+export function When({ plan, onChange }: { plan: Clean; onChange: (part: Partial<Clean>) => void }) {
   const at = (field: HTMLInputElement) => {
     if (field.value) onChange({ at: field.value })
     // There is always a time: an emptied field shows the last one again.

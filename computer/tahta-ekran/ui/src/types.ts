@@ -26,7 +26,8 @@ export type Status = {
 
 export type Clean = { on: boolean; at: string; days: 'all' | 'weekdays' }
 export type Prepare = Clean & { volume: number | null; programs: string[] }
-export type Settings = { clean: Clean; prepare: Prepare; changed?: number }
+/** `off`: switching the board off; an older board does not know it. */
+export type Settings = { clean: Clean; prepare: Prepare; off?: Clean; changed?: number }
 export type Cleaned = { result: string; when: string; asked: boolean; logs?: number; caches?: number; packages?: number }
 export type Prepared = {
   result: string
@@ -37,7 +38,33 @@ export type Prepared = {
   left?: string[]
   missing?: string[]
 }
-export type Tasks = { settings: Settings; running: string[]; clean: Cleaned | null; prepare: Prepared | null }
+export type SwitchedOff = { result: string; when: string; asked: boolean }
+export type Tasks = { settings: Settings; running: string[]; clean: Cleaned | null; prepare: Prepared | null; off?: SwitchedOff | null }
+
+export type Device = {
+  id: string
+  name: string
+  main: boolean
+  level: number
+  muted: boolean
+  /** The loudspeaker in the screen. */
+  screen: boolean
+}
+export type Picture = {
+  /** Null when it is none of these. */
+  mode: string | null
+  /** Null when it is one in between. */
+  scale: number | null
+  modes: { id: string; wide: number; high: number; scales: number[] }[]
+}
+export type PanelPart = 'brightness' | 'contrast' | 'volume'
+/** What the board cannot say is null. */
+export type BoardSettings = {
+  sound: { outputs: Device[] | null; microphones: Device[] | null } | null
+  screen: { picture: Picture | null; text: number | null; night: { on: boolean; warmth: number } | null } | null
+  panel: { brightness: number; contrast: number | null; volume: number | null } | null
+  profile: { now: string | null; all: string[] } | null
+}
 
 export type Strip = { text: string; tone: 'plain' | 'busy' | 'done' | 'failed'; part: number | null; buttons: string[] }
 export type Pc = {

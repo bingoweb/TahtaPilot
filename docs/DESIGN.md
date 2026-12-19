@@ -89,6 +89,7 @@ An administration panel with the same tokens and font: the board list is a panel
 - **Panels** (`y-panel`): title strips in normal case, 15 px / 600. Rows are at least 60 px, file rows 40 px; buttons 38 px (mouse, not touch).
 - **Files** (`y-files`): places on the left, the way to the folder and the search over the tools, the list, the preview on the right (hidden under 1240 px).
 - **Meters**: navy; amber from 85 %, red from 95 %, always with a sentence. The processor's line is the last three minutes on a fixed 0–100 % scale.
+- **Settings** (`y-set`, `y-devices`): the name on the left, the control on the right; a slider always shows its value in percent and acts at once. Only what could leave the board unreadable is asked about: a new picture counts down in a dialog with the live picture and goes back by itself.
 - **Messages** (`y-message`) stand at the foot of the page: navy while something runs, green when done, red until they are closed. A question before something that cannot be taken back is a dialog with "Vazgeç" first.
 
 ## 10. Checklist for every visual change

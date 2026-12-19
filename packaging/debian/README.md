@@ -24,7 +24,7 @@ Run `packaging/debian/smoke.sh` inside a **fresh** `pardus/yirmiuc:23.5` Docker 
 
 The installed package stores default settings at `/usr/lib/tahtapilot/board.env`. An optional `/etc/tahtapilot/board.env` may override them but is never shipped. `postinst` reloads systemd, enables and restarts the daemon, enables the update timer and path unit, the lab's root socket and the remote desktop socket. It never makes network requests. The daemon runs as the `tahtapilot` system user with its `StateDirectory` and IPC peer checks.
 
-The timers of the scheduled tasks (`tahtapilot-temizlik.timer`, `tahtapilot-hazirlik.timer`) are installed but not enabled: `tahtapilot-gorev set` enables them when the owner turns a task on, and an upgrade keeps that choice.
+The timers of the scheduled tasks (`tahtapilot-temizlik.timer`, `tahtapilot-hazirlik.timer`, `tahtapilot-kapanma.timer`) are installed but not enabled: `tahtapilot-gorev set` enables them when the owner turns a task on, and an upgrade keeps that choice.
 
 The real ETAP board installation and automatic enrollment remain a field acceptance check. The teacher installs the single `.deb` by opening it in the Pardus Package Installer; no terminal steps or setup fields are required.
 

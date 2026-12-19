@@ -13,7 +13,13 @@ mod files;
 #[cfg(unix)]
 mod packages;
 #[cfg(unix)]
+mod panel;
+#[cfg(unix)]
 mod requests;
+#[cfg(unix)]
+mod screen;
+#[cfg(unix)]
+mod sound;
 #[cfg(unix)]
 mod status;
 #[cfg(unix)]

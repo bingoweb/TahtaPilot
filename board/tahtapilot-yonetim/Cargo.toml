@@ -13,6 +13,7 @@ workspace = true
 # Only the board runs it; elsewhere it builds to a stub.
 [target."cfg(unix)".dependencies]
 base64.workspace = true
+i2cdev.workspace = true
 rustix.workspace = true
 serde_json.workspace = true
 

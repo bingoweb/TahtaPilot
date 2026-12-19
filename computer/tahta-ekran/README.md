@@ -50,7 +50,8 @@ Pencerenin solunda sayfaların listesi durur (ADR 0025). Bilgiler üç saniyede 
 - **Programlar:** tahtadaki bütün programlar, Türkçe adlarıyla. "Kaldır" önce birlikte nelerin gideceğini gösterir; masaüstünü, ağı ya da TahtaPilot'u götürecek bir kaldırma yapılmaz. "Yeni program kur" Pardus Yazılım Merkezi'nin bu tahtaya kurulabilen programlarını gösterir; en çok kullanılanlar üsttedir. Kurulum, pencere kapatılsa ya da bağlantı kopsa da tahtada sürer.
 - **Güncellemeler:** bekleyen Pardus güncellemeleri ve TahtaPilot'un sürümü. TahtaPilot kendiliğinden güncellenir.
 - **Otomatik görevler:** gece temizliği ve sabah hazırlığı (ADR 0024).
-- **Kilit ve güç:** ekranı kilitleme ve kilidi açma, yeniden başlatma, kapatma. Son ikisi onay ister; kapatılan tahta buradan açılamaz.
+- **Ses ve ekran:** hoparlörler, mikrofonlar, parlaklık, karşıtlık, gece ışığı, yazı boyutu, çözünürlük ve öğelerin boyutu (ADR 0027). Yeni görüntü 20 saniye içinde onaylanmazsa tahta öncekine kendiliğinden döner.
+- **Kilit ve güç:** ekranı kilitleme ve kilidi açma, yeniden başlatma, kapatma, akşam kapanması ve işlemcinin çalışma biçimi. Yeniden başlatma ve kapatma onay ister; kapanan tahta buradan açılamaz.
 
 Dosya listesinde bilinen tuşlar çalışır: Ctrl+C, Ctrl+X, Ctrl+V, Ctrl+A, F2, F5, Delete, Enter, Backspace. Aramada büyük küçük harf ve Türkçe harf ayrımı yoktur: "muzik" yazınca "Müzik" bulunur.
 

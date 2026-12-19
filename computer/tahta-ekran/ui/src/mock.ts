@@ -1,6 +1,6 @@
 // A board that is made up, for looking at the pages in a browser. Not in the program.
 import { receive } from './bridge.ts'
-import type { Pc, Row, Settings, Status } from './types.ts'
+import type { BoardSettings, Device, Pc, Row, Settings, Status } from './types.ts'
 
 const home = '/home/ogretmen'
 const day = (ago: number, hour = 10) => Math.floor(new Date(2026, 11, 19 - ago, hour, 24).getTime() / 1000)
@@ -18,6 +18,53 @@ const tree: Record<string, Row[]> = {
 let settings: Settings = {
   clean: { on: true, at: '02:00', days: 'all' },
   prepare: { on: true, at: '08:10', days: 'weekdays', volume: 60, programs: ['xournalpp.desktop', 'google-chrome.desktop'] },
+  off: { on: false, at: '18:00', days: 'all' },
+}
+const board: BoardSettings = {
+  sound: {
+    outputs: [
+      { id: 'usb', name: 'AC511 Sound Bar Analog Stereo', main: false, level: 39, muted: false, screen: false },
+      { id: 'hdmi', name: 'Dahili Ses', main: true, level: 40, muted: false, screen: true },
+    ],
+    microphones: [{ id: 'mic', name: 'AC511 Sound Bar Analog Stereo', main: true, level: 100, muted: false, screen: false }],
+  },
+  screen: {
+    picture: {
+      mode: '4k', scale: 2,
+      modes: [{ id: '4k', wide: 3840, high: 2160, scales: [1, 2, 3] }, { id: 'qhd', wide: 2560, high: 1440, scales: [1, 2] }, { id: 'hd', wide: 1920, high: 1080, scales: [1] }],
+    },
+    text: 100,
+    night: { on: false, warmth: 5500 },
+  },
+  panel: { brightness: 97, contrast: 100, volume: 15 },
+  profile: { now: 'balanced', all: ['performance', 'balanced', 'power-saver'] },
+}
+let before: { mode: string | null; scale: number | null } | null = null
+
+function setSound(given: Record<string, unknown>): null {
+  const all = (given['kind'] === 'output' ? board.sound?.outputs : board.sound?.microphones) ?? []
+  const { kind: _, id, ...part } = given
+  if (part['main']) for (const one of all) one.main = false
+  const one = all.find((d) => d.id === id)
+  if (one) Object.assign(one, part as Partial<Device>)
+  return null
+}
+
+function setScreen(what: string, given: Record<string, unknown>): unknown {
+  const picture = board.screen?.picture
+  if (!board.screen || !picture) return null
+  if (what === 'text') board.screen.text = given['size'] as number
+  else if (what === 'night') board.screen.night = given as { on: boolean; warmth: number }
+  else if (what === 'try') {
+    before = { mode: picture.mode, scale: picture.scale }
+    Object.assign(picture, given)
+    setTimeout(() => before && Object.assign(picture, before), 23_000)
+    return { seconds: 20 }
+  } else {
+    if (what === 'back') Object.assign(picture, before)
+    before = null
+  }
+  return null
 }
 const programs = ['Çizim', 'Dosyalar', 'GIMP', 'Google Chrome', 'Hesap Makinesi', 'LibreOffice Impress', 'LibreOffice Writer', 'Metin Düzenleyici', 'Müzik Çalar', 'Pardus Mağaza', 'VLC', 'Xournal++']
 let locked = false
@@ -63,6 +110,11 @@ function answer(what: string, given: Record<string, unknown>): unknown {
     case 'packages.updates': return { version: '0.372', waiting: [{ name: 'firefox-esr', old: '140.5.0', new: '140.6.0' }, { name: 'libssl3', old: '3.5.4-1', new: '3.5.4-2' }], checked: day(0, 7), restart: false }
     case 'tasks.get': return { settings, running: [], clean: { result: 'done', when: '19 12 02.00', asked: false, logs: 210_000_000, caches: 480_000_000, packages: 90_000_000 }, prepare: { result: 'done', when: '18 12 08.10', asked: false, closed: 3, opened: 2, left: [], missing: [] } }
     case 'tasks.set': settings = given["settings"] as Settings; return null
+    case 'settings.get': return board
+    case 'sound.set': return setSound(given)
+    case 'panel.set': if (board.panel) Object.assign(board.panel, { [given['part'] as string]: given['level'] }); return given['level']
+    case 'power.profile': if (board.profile) board.profile.now = given['name'] as string; return null
+    case 'screen.text': case 'screen.night': case 'screen.try': case 'screen.keep': case 'screen.back': return setScreen(what.slice(7), given)
     case 'power.lock': locked = true; return null
     case 'power.unlock': locked = false; return null
     case 'window.close': case 'window.kill': windows = windows.filter((w) => w.id !== given['id']); return 1

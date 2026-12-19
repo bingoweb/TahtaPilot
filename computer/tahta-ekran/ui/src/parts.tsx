@@ -1,6 +1,6 @@
 // The pieces every page is made of (docs/DESIGN.md).
 import type { ButtonHTMLAttributes, ComponentChildren } from 'preact'
-import { useLayoutEffect, useRef } from 'preact/hooks'
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
 import { Icon } from '@tahtapilot/assets/preact'
 import type { IconName } from '@tahtapilot/assets'
 import { useBoard } from './state.ts'
@@ -66,6 +66,25 @@ export function Waiting({ error, again, text = 'Tahtadan alınıyor' }: { error:
     )
   }
   return <State icon="yukleniyor" title={text} />
+}
+
+/** What is on the board's screen, a new picture every two seconds. */
+export function LivePicture() {
+  const seen = useBoard((s) => s.pc.seen)
+  const live = useBoard((s) => s.pc.link === 'live')
+  const [turn, setTurn] = useState(0)
+  const [failed, setFailed] = useState(false)
+  useEffect(() => {
+    if (!live) return
+    const timer = setInterval(() => setTurn((n) => n + 1), 2000)
+    return () => clearInterval(timer)
+  }, [live])
+  return (
+    <>
+      {seen && <img src={`/ekran.jpg?n=${turn}`} alt="Tahtada şu anda görünenler" hidden={failed} onLoad={() => setFailed(false)} onError={() => setFailed(true)} />}
+      {(!seen || failed) && <State icon="tahta" title="Görüntü bekleniyor" />}
+    </>
+  )
 }
 
 export function Meter({ label, part, value, warn }: { label: string; part: number; value: string; warn?: string }) {

@@ -78,7 +78,8 @@ install -m 755 "$CARGO_TARGET_DIR/release/tahtapilot-yonetim" "$tp_root/opt/taht
 for tp_unit in tahtapilotd.service tahtapilot-update.service tahtapilot-update.timer \
   tahtapilot-update.path tahtapilot-system-update.service tahtapilot-system-update.timer \
   tahtapilot-root.socket tahtapilot-root@.service tahtapilot-vnc.socket tahtapilot-vnc@.service \
-  tahtapilot-temizlik.service tahtapilot-temizlik.timer tahtapilot-hazirlik.service tahtapilot-hazirlik.timer; do
+  tahtapilot-temizlik.service tahtapilot-temizlik.timer tahtapilot-hazirlik.service tahtapilot-hazirlik.timer \
+  tahtapilot-kapanma.service tahtapilot-kapanma.timer; do
   install -m 644 "packaging/debian/$tp_unit" "$tp_root/lib/systemd/system/$tp_unit"
 done
 # The agent starts at login. The file keeps the old shell's name and, like the

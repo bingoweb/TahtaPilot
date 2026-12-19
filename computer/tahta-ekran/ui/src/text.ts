@@ -70,6 +70,10 @@ const REFUSALS: Record<string, string> = {
   icine: 'Bir klasör kendi içine taşınamaz.',
   acilmadi: 'Tahtada bunu açacak bir program bulunamadı.',
   degisti: 'Bu klasör artık başka bir yeri gösteriyor. Klasörü yeniden açıp deneyin.',
+  kilitli: 'Ekran kilitliyken görüntü değiştirilemez. Önce kilidi açın.',
+  'geri-dondu': 'Süre dolduğu için tahta önceki görüntüye döndü.',
+  'ekran-cok': 'Tahtaya birden çok ekran bağlı. Görüntü ayarı tahtanın başından yapılır.',
+  'ekran-yanitsiz': 'Ekran yanıt vermedi. Biraz sonra yeniden deneyin.',
   baglanti: 'Tahtaya bağlı değilsiniz.',
   kesildi: 'Bağlantı kesildi. Tahtada başlamış bir dosya işlemi orada tamamlanır.',
 }

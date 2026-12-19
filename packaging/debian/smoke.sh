@@ -103,7 +103,8 @@ for tp_unit in tahtapilotd.service tahtapilot-update.service \
   tahtapilot-update.timer tahtapilot-update.path \
   tahtapilot-system-update.service tahtapilot-system-update.timer \
   tahtapilot-root.socket tahtapilot-root@.service tahtapilot-vnc.socket tahtapilot-vnc@.service \
-  tahtapilot-temizlik.service tahtapilot-temizlik.timer tahtapilot-hazirlik.service tahtapilot-hazirlik.timer; do
+  tahtapilot-temizlik.service tahtapilot-temizlik.timer tahtapilot-hazirlik.service tahtapilot-hazirlik.timer \
+  tahtapilot-kapanma.service tahtapilot-kapanma.timer; do
   test -f "/lib/systemd/system/$tp_unit"
   test "$(stat -c %a "/lib/systemd/system/$tp_unit")" = 644
 done
@@ -154,9 +155,11 @@ systemd-analyze verify \
   /lib/systemd/system/tahtapilot-temizlik.service \
   /lib/systemd/system/tahtapilot-temizlik.timer \
   /lib/systemd/system/tahtapilot-hazirlik.service \
-  /lib/systemd/system/tahtapilot-hazirlik.timer
+  /lib/systemd/system/tahtapilot-hazirlik.timer \
+  /lib/systemd/system/tahtapilot-kapanma.service \
+  /lib/systemd/system/tahtapilot-kapanma.timer
 # The scheduled tasks stay off until the owner turns them on.
-test -z "$(find /etc/systemd/system -name 'tahtapilot-temizlik*' -o -name 'tahtapilot-hazirlik*')"
+test -z "$(find /etc/systemd/system -name 'tahtapilot-temizlik*' -o -name 'tahtapilot-hazirlik*' -o -name 'tahtapilot-kapanma*')"
 # The management screen's side (ADR 0025): it answers and ends with its input.
 (printf '%s\n' '{"id":1,"do":"files.list","with":{"path":"/opt/tahtapilot"}}'; sleep 2) \
   | timeout 20 /opt/tahtapilot/bin/tahtapilot-yonetim | grep '"id":1,"ok":.*"name":"bin"' >/dev/null

@@ -1,9 +1,9 @@
 // How the board is, at a glance, and what is done most.
 import type { TargetedMouseEvent } from 'preact'
-import { useEffect, useState } from 'preact/hooks'
+import { useState } from 'preact/hooks'
 import { Icon } from '@tahtapilot/assets/preact'
 import { ask, tell } from '../bridge.ts'
-import { Button, Meter, Page, Panel, State, Waiting } from '../parts.tsx'
+import { Button, LivePicture, Meter, Page, Panel, State, Waiting } from '../parts.tsx'
 import { lock, unlock } from '../power.ts'
 import { attempt, confirm, useBoard, type Sample } from '../state.ts'
 import { percent, since, size } from '../text.ts'
@@ -38,20 +38,11 @@ export function Overview({ go }: { go: (page: PageName) => void }) {
 }
 
 function Picture({ open }: { open: () => void }) {
-  const seen = useBoard((s) => s.pc.seen)
   const live = useBoard((s) => s.pc.link === 'live')
-  const [turn, setTurn] = useState(0)
-  const [failed, setFailed] = useState(false)
-  useEffect(() => {
-    if (!live) return
-    const timer = setInterval(() => setTurn((n) => n + 1), 2000)
-    return () => clearInterval(timer)
-  }, [live])
   return (
     <Panel title="Tahtanın ekranı" className="y-picture" side={<span className={`y-tag ${live ? 'is-green' : 'is-amber'}`}>{live ? 'Canlı' : 'Bekleniyor'}</span>}>
       <button type="button" className="y-picture__screen" onClick={open} aria-label="Canlı ekranı aç">
-        {seen && <img src={`/ekran.jpg?n=${turn}`} alt="Tahtada şu anda görünenler" hidden={failed} onLoad={() => setFailed(false)} onError={() => setFailed(true)} />}
-        {(!seen || failed) && <State icon="tahta" title="Görüntü bekleniyor" />}
+        <LivePicture />
       </button>
     </Panel>
   )

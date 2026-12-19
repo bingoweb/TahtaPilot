@@ -8,6 +8,8 @@ use std::{
 
 use serde_json::{Value, json};
 
+use crate::panel;
+
 /// Why something was not done: a word the dashboard has a sentence for, and
 /// what the board said.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -52,6 +54,8 @@ pub trait Board: Sync {
     /// Gives a program its standard input.
     fn feed(&self, program: &str, args: &[&str], input: &str) -> Result<Value, Failure>;
     fn sleep(&self, time: Duration);
+    /// Sends the screen a frame and, when asked, reads its answer.
+    fn panel(&self, frame: &[u8], answers: bool) -> Result<Option<panel::Reply>, Failure>;
 }
 
 pub struct Real;
@@ -106,6 +110,10 @@ impl Board for Real {
 
     fn sleep(&self, time: Duration) {
         std::thread::sleep(time);
+    }
+
+    fn panel(&self, frame: &[u8], answers: bool) -> Result<Option<panel::Reply>, Failure> {
+        panel::talk(frame, answers)
     }
 }
 
@@ -168,8 +176,10 @@ pub fn as_user(board: &impl Board, session: &Session, command: &[&str]) -> Resul
         "DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/{}/bus",
         session.uid
     );
-    let args = ["-u", &session.user, "--", "env", "DISPLAY=:0", &run, &bus];
-    board.run("runuser", &[&args[..], command].concat())
+    // What is theirs may hang: a stopped sound server, for one.
+    let args = ["-k", "2", "25", "runuser", "-u", &session.user, "--"];
+    let with = ["env", "DISPLAY=:0", &run, &bus];
+    board.run("timeout", &[&args[..], &with, command].concat())
 }
 
 /// Asks Cinnamon itself. `ask` is an expression over `all` (its programs),
@@ -231,6 +241,7 @@ pub mod tests {
     pub struct Fake {
         rules: Mutex<Vec<(&'static str, Answers)>>,
         pub calls: Mutex<Vec<String>>,
+        screen: Mutex<VecDeque<Option<panel::Reply>>>,
     }
 
     impl Fake {
@@ -257,6 +268,12 @@ pub mod tests {
                     "show-session 7",
                     &["Name=etapadmin\nUser=1000\nActive=no\nClass=user"],
                 )
+        }
+
+        /// What the screen answers, in turn; the last one stays.
+        pub fn screen(self, answers: &[Option<panel::Reply>]) -> Self {
+            self.screen.lock().unwrap().extend(answers);
+            self
         }
 
         pub fn called(&self, part: &str) -> usize {
@@ -290,6 +307,24 @@ pub mod tests {
         }
 
         fn sleep(&self, _: Duration) {}
+
+        fn panel(&self, frame: &[u8], answers: bool) -> Result<Option<panel::Reply>, Failure> {
+            let call = format!("panel {frame:?}");
+            self.calls.lock().unwrap().push(call);
+            if !answers {
+                return Ok(None);
+            }
+            let mut screen = self.screen.lock().unwrap();
+            let last = screen.len() < 2;
+            let said = if last {
+                screen.front().copied()
+            } else {
+                screen.pop_front()
+            };
+            said.flatten()
+                .map(Some)
+                .ok_or_else(|| Failure::new("ekran-yanitsiz", ""))
+        }
     }
 
     #[test]

@@ -12,10 +12,11 @@ import { Files } from './pages/Files.tsx'
 import { Overview } from './pages/Overview.tsx'
 import { Power } from './pages/Power.tsx'
 import { Programs } from './pages/Programs.tsx'
+import { Settings } from './pages/Settings.tsx'
 import { Tasks } from './pages/Tasks.tsx'
 import { Updates } from './pages/Updates.tsx'
 
-export type PageName = 'overview' | 'screen' | 'files' | 'programs' | 'updates' | 'tasks' | 'power'
+export type PageName = 'overview' | 'screen' | 'files' | 'programs' | 'updates' | 'tasks' | 'settings' | 'power'
 const PAGES: [PageName, string, IconName][] = [
   ['overview', 'Genel bakış', 'genel-bakis'],
   ['screen', 'Canlı ekran', 'tahta'],
@@ -23,6 +24,7 @@ const PAGES: [PageName, string, IconName][] = [
   ['programs', 'Programlar', 'programlar'],
   ['updates', 'Güncellemeler', 'guncelleme'],
   ['tasks', 'Otomatik görevler', 'gorev'],
+  ['settings', 'Ses ve ekran', 'ayarlar'],
   ['power', 'Kilit ve güç', 'guc'],
 ]
 
@@ -33,7 +35,7 @@ export function App() {
   // Before the paint: the window puts the live picture where the page was.
   useLayoutEffect(() => {
     if (page !== 'screen') last.current = page
-    tell('page', { screen: page === 'screen', look: page === 'overview' })
+    tell('page', { screen: page === 'screen', look: page === 'overview' || page === 'settings' })
   }, [page])
   useEffect(
     () => listen((what) => {
@@ -71,6 +73,7 @@ export function App() {
     programs: <Programs />,
     updates: <Updates />,
     tasks: <Tasks />,
+    settings: <Settings />,
     power: <Power />,
   }
   return (

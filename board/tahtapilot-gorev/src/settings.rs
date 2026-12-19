@@ -45,9 +45,20 @@ pub struct Prepare {
 pub struct Settings {
     pub clean: Clean,
     pub prepare: Prepare,
+    /// Switching the board off; settings from before it say nothing of it.
+    #[serde(default = "never_off")]
+    pub off: Clean,
     /// Unix seconds; a time that had passed by then is not made up for.
     #[serde(default)]
     pub changed: i64,
+}
+
+fn never_off() -> Clean {
+    Clean {
+        on: false,
+        at: "18:00".to_owned(),
+        days: Days::All,
+    }
 }
 
 impl Default for Settings {
@@ -66,6 +77,7 @@ impl Default for Settings {
                 volume: None,
                 programs: Vec::new(),
             },
+            off: never_off(),
             changed: 0,
         }
     }
@@ -91,7 +103,7 @@ impl Settings {
 
     pub fn parse(raw: &[u8]) -> Result<Self, String> {
         let new: Self = serde_json::from_slice(raw).map_err(|e| e.to_string())?;
-        for at in [&new.clean.at, &new.prepare.at] {
+        for at in [&new.clean.at, &new.prepare.at, &new.off.at] {
             time(at).ok_or_else(|| format!("not a time: {at:?}"))?;
         }
         if new.prepare.volume.is_some_and(|v| v > 100) {
@@ -101,6 +113,17 @@ impl Settings {
         let wrong = |id: &String| !id.contains(".desktop") || id.len() > 200;
         if programs.len() > 10 || programs.iter().any(wrong) {
             return Err("wrong programs".to_owned());
+        }
+        Ok(new)
+    }
+
+    /// What a dashboard sends. One from before the switching off says nothing
+    /// of it; then it stays as it is.
+    pub fn given(raw: &[u8], home: &Path) -> Result<Self, String> {
+        let mut new = Self::parse(raw)?;
+        let said: serde_json::Value = serde_json::from_slice(raw).map_err(|e| e.to_string())?;
+        if said.get("off").is_none() {
+            new.off = Self::read(home).off;
         }
         Ok(new)
     }
@@ -119,11 +142,12 @@ impl Settings {
     }
 
     fn schedule(&self, board: &impl Board, units: &Path) -> Result<(), String> {
-        let (c, p) = (&self.clean, &self.prepare);
+        let (c, p, o) = (&self.clean, &self.prepare, &self.off);
         let timers = [
             ("temizlik", c.on, c.days, &c.at, ""),
             // The empty line before takes this one of the package away too.
             ("hazirlik", p.on, p.days, &p.at, "OnBootSec=1min\n"),
+            ("kapanma", o.on, o.days, &o.at, ""),
         ];
         for (name, _, days, at, boot) in timers {
             let days = match days {
@@ -166,11 +190,28 @@ impl Settings {
     /// then. `last` is when it ran.
     pub fn prepare_due(&self, now: &ZonedDateTime, last: i64) -> Option<Duration> {
         let p = &self.prepare;
+        self.left(p.on, p.days, &p.at, now, last)
+    }
+
+    /// The same for switching off: a board in use then is given two hours.
+    pub fn off_due(&self, now: &ZonedDateTime, last: i64) -> Option<Duration> {
+        let o = &self.off;
+        self.left(o.on, o.days, &o.at, now, last)
+    }
+
+    fn left(
+        &self,
+        on: bool,
+        days: Days,
+        at: &str,
+        now: &ZonedDateTime,
+        last: i64,
+    ) -> Option<Duration> {
         let weekend = matches!(now.weekday(), Weekday::Saturday | Weekday::Sunday);
-        if !p.on || (p.days == Days::Weekdays && weekend) {
+        if !on || (days == Days::Weekdays && weekend) {
             return None;
         }
-        let begins = begin(&p.at, now)?.timestamp().as_second();
+        let begins = begin(at, now)?.timestamp().as_second();
         let now = now.timestamp().as_second();
         let left = (begins + LATE).checked_sub(now)?;
         (begins <= now && self.changed < begins && last < begins)
@@ -233,6 +274,31 @@ mod tests {
     }
 
     #[test]
+    fn switching_off_has_a_time_of_its_own() {
+        let mut s = Settings::default();
+        assert_eq!(s.off_due(&at("2026-12-21T18:01"), 0), None);
+        s.off.on = true;
+        assert!(s.off_due(&at("2026-12-21T18:01"), 0).is_some());
+        assert_eq!(s.off_due(&at("2026-12-21T17:59"), 0), None);
+        assert_eq!(s.off_due(&at("2026-12-21T20:01"), 0), None);
+        // Settings written before the board knew of it.
+        let old = r#"{"clean":{"on":true,"at":"02:00","days":"all"},"prepare":{"on":false,
+            "at":"08:15","days":"all","volume":null,"programs":[]},"changed":5}"#;
+        let old = Settings::parse(old.as_bytes()).unwrap();
+        assert!(old.clean.on && !old.off.on);
+        // A dashboard from before it does not turn it off.
+        let home = tempfile::tempdir().unwrap();
+        crate::write(&home.path().join("settings.json"), &s).unwrap();
+        let mut sent = serde_json::to_value(&old).unwrap();
+        let given = |sent: &serde_json::Value| {
+            Settings::given(sent.to_string().as_bytes(), home.path()).unwrap()
+        };
+        assert!(!given(&sent).off.on);
+        sent.as_object_mut().unwrap().remove("off");
+        assert!(given(&sent).off.on && given(&sent).clean.on);
+    }
+
+    #[test]
     fn wrong_settings_are_refused() {
         let good = serde_json::to_string(&on()).unwrap();
         assert_eq!(Settings::parse(good.as_bytes()).unwrap(), on());
@@ -279,6 +345,7 @@ mod tests {
                 "systemctl disable --now tahtapilot-temizlik.timer",
                 "systemctl enable tahtapilot-hazirlik.timer",
                 "systemctl restart tahtapilot-hazirlik.timer",
+                "systemctl disable --now tahtapilot-kapanma.timer",
             ]
         );
         // Nothing is told to be set that is not.

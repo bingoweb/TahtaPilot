@@ -1,0 +1,11 @@
+[Unit]
+Description=TahtaPilot switching the board off in the evening, schedule
+
+# Off until the board's owner turns it on (ADR 0027); the owner's time is in
+# /etc/systemd/system/tahtapilot-kapanma.timer.d. Not made up for: a board
+# switched on later that evening stays on.
+[Timer]
+OnCalendar=*-*-* 18:00:00
+
+[Install]
+WantedBy=timers.target
