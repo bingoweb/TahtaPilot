@@ -8,6 +8,7 @@ import { Button, QuestionDialog, State } from './parts.tsx'
 import { attempt, loadTasks, unsay, useBoard, useConnected } from './state.ts'
 import { percent, refusal } from './text.ts'
 import type { Job, Strip } from './types.ts'
+import { Devices } from './pages/Devices.tsx'
 import { Disks } from './pages/Disks.tsx'
 import { Files } from './pages/Files.tsx'
 import { Logs } from './pages/Logs.tsx'
@@ -25,7 +26,7 @@ import { Terminal } from './pages/Terminal.tsx'
 import { Updates } from './pages/Updates.tsx'
 import { Users } from './pages/Users.tsx'
 
-export type PageName = 'overview' | 'screen' | 'files' | 'programs' | 'updates' | 'tasks' | 'settings' | 'power' | 'network' | 'startup' | 'users' | 'disks' | 'system' | 'terminal' | 'processes' | 'services' | 'logs'
+export type PageName = 'overview' | 'screen' | 'files' | 'programs' | 'updates' | 'tasks' | 'settings' | 'power' | 'network' | 'startup' | 'users' | 'devices' | 'disks' | 'system' | 'terminal' | 'processes' | 'services' | 'logs'
 type Entry = [PageName, string, IconName]
 const GROUPS: [string, Entry[]][] = [
   ['Tahta', [
@@ -39,6 +40,7 @@ const GROUPS: [string, Entry[]][] = [
     ['tasks', 'Otomatik görevler', 'gorev'],
     ['settings', 'Ses ve ekran', 'ayarlar'],
     ['network', 'Ağ', 'baglanti'],
+    ['devices', 'Yazıcı ve Bluetooth', 'yazici'],
     ['users', 'Kullanıcılar', 'kullanici'],
     ['startup', 'Açılış programları', 'acilis'],
     ['power', 'Kilit ve güç', 'guc'],
@@ -107,6 +109,7 @@ export function App() {
     network: <Network />,
     startup: <Startup />,
     users: <Users />,
+    devices: <Devices />,
     disks: <Disks />,
     system: <System />,
     terminal: null,

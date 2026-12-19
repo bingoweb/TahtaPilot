@@ -160,6 +160,7 @@
 - [x] **5.32 Network, storage, start-up programs** — (Claude, 2026-12-19; same wish as 5.31) ADR 0030. Every change that may cut the way to the board is tried behind NetworkManager's own checkpoint and goes back after 90 s unless it is kept from the page. Disks with health and what takes the room; sticks are taken out safely or formatted. What opens at login, for each account. **[~] Taking out and formatting a real stick: none was in the board.**
 - [x] **5.33 Accounts** — (Claude, 2026-12-19; same wish as 5.31) ADR 0031. Passwords, names, rights, new accounts, closing and deleting; the board always keeps one open account that may manage it.
 - [x] **5.34 System, clock, language, name** — (Claude, 2026-12-19; same wish as 5.31) Page "Sistem ve saat": what the board is, its name, its clock and time zone, language and keyboard layout.
+- [x] **5.35 Printers and Bluetooth** — (Claude, 2026-12-19; same wish as 5.31) Page "Yazıcı ve Bluetooth": printers with their state, the default one, adding by address, what waits; Bluetooth on and off, finding, pairing, connecting.
 - [x] **5.19 The rest of the server to Rust** — (Claude, 2026-12-18; user's card answer: "Sunucuyu Rust'a taşı") Three pieces (ADR 0023 point 10). (a) The phone app, `/lab`, `/paylas`, security headers and the update mirror, in `server/tahtapilot-sunucu` (`pages.rs`, `mirror.rs`): live on 0.361. (b) Board, phone, lab, transfer and database routes together, then their Go code and the Go halves of (a) go: live on 0.362, one server on 8080. (c) VPS updater, `tp-release`, `tp-lab` in Rust; Go is out of CI, the gate and the repository: live on 0.363, the Rust updater runs on the VPS.
 - [x] **5.20 Detailed release notes** — (Claude, 2026-12-18; user: "her sürümde sürüm notunun geniş ve detaylı açıklaması eklenmeli") Each product change adds `docs/surum-notlari/<ID>.md`; `scripts/release-notes.mjs` collects the notes added since the newest release and refuses a product change without one, or with one that says nothing. The release page's table names the notes and links to them. The old `Sürüm notu:` commit line and the "Küçük düzeltmeler ve iyileştirmeler." fallback are gone.
 - [x] **5.13 end of the Rust move** — (Claude, 2026-12-17, user: "rust'a geçiş tamamen bitti mi, go kalıntıları temizlendi mi, optimize edildi mi") Field faults fixed, each with a red test first: after an update the agent ran outside the user's session, so power off and reboot were refused (`postinst` now starts it in the user's systemd manager); the slideshow keys; "Kapat" reached a program behind the focused window; VLC's first-run question; a dead line held the board's facts back for up to 130 s; the QR on the screen never refreshed and did not open again after its window was closed by hand. Screen captures go through 128-row strips: the agent's peak fell from 94.7 to 26.6 MB on the 3840×2160 board. Leftovers removed: model-1 schemas, fixtures and types, lab `press`/`reload`, Go's board identity path, `tools/etap-docker`, Tauri and Go-board wording in the documents.
@@ -320,6 +321,13 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-12-19 — [C] 5.35, printers and Bluetooth (Claude)
+
+- Tried on the board with a made-up network printer (`ippeveprinter`, gone again): added with a Turkish name, made the default, paused, a job cancelled, a test page printed to a file, removed. Bluetooth: off, on, ten seconds of searching; nothing was near, so pairing and connecting were **not** tried with a real device. The board's own printer was not printed on.
+- `lpadmin -m everywhere` says yes to any address and makes the printer's description later: the address is tried first, and a printer without a description after 25 s is taken away again.
+- The review said "fix first": requests without a time limit, two additions at once writing over each other, and a device whose name could pass for a pairing that did not happen. Bluetooth is now read from BlueZ's own objects (`busctl`), and everything asked has an end.
+- `cups-browsed` adds the school's printers by itself and would bring back one that is removed, so those have no "Kaldır".
 
 ### 2026-12-19 — [C] 5.34, system, clock, language, name (Claude)
 

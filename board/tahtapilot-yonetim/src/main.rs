@@ -7,6 +7,8 @@
 //! the board tells by itself: `{"tell":"status","data":…}`.
 
 #[cfg(unix)]
+mod bluetooth;
+#[cfg(unix)]
 mod board;
 #[cfg(unix)]
 mod disks;
@@ -22,6 +24,8 @@ mod net;
 mod packages;
 #[cfg(unix)]
 mod panel;
+#[cfg(unix)]
+mod printers;
 #[cfg(unix)]
 mod processes;
 #[cfg(unix)]

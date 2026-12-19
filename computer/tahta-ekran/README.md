@@ -53,6 +53,7 @@ Pencerenin solunda sayfaların listesi durur (ADR 0025). Bilgiler üç saniyede 
 - **Ses ve ekran:** hoparlörler, mikrofonlar, parlaklık, karşıtlık, gece ışığı, yazı boyutu, çözünürlük ve öğelerin boyutu (ADR 0027). Yeni görüntü 20 saniye içinde onaylanmazsa tahta öncekine kendiliğinden döner.
 - **Kilit ve güç:** ekranı kilitleme ve kilidi açma, yeniden başlatma, kapatma, açılışta otomatik giriş (ADR 0028), hesap değiştirme, akşam kapanması ve işlemcinin çalışma biçimi. Yeniden başlatma ve kapatma onay ister; kapanan tahta buradan açılamaz.
 - **Ağ:** kartlar, kayıtlı bağlantılar, kablosuz ağlar, sabit adres ve DNS (ADR 0030). Bağlantıyı kesebilecek değişiklik 90 saniye içinde onaylanmazsa ya da tahta yeni ayarla sunucusuna ulaşamazsa önceki ayara kendiliğinden dönülür.
+- **Yazıcı ve Bluetooth:** yazıcıların durumu, varsayılan yazıcı, adresle yazıcı ekleme, bekleyen yazdırmalar; kablosuz hoparlör, kulaklık, fare ve klavye eşleştirme.
 - **Kullanıcılar:** hesap açma, parola, görünen ad, yönetici yetkisi, kapatma ve silme (ADR 0031). Son yönetici hesabı korunur.
 - **Açılış programları:** her hesapta oturum açılınca başlayanlar.
 - **Sistem ve saat:** tahtanın donanımı, adı, saati, saat dilimi, dili ve klavye düzeni. İnternetten ayarlanan doğru saat elle değiştirilmez.

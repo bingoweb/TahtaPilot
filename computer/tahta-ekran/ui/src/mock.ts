@@ -1,6 +1,6 @@
 // A board that is made up, for looking at the pages in a browser. Not in the program.
 import { receive } from './bridge.ts'
-import type { BoardSettings, Device, Disk, LogLine, Network, Opens, Person, Pc, Process, Row, Service, Settings, Status, System } from './types.ts'
+import type { Bluetooth, BoardSettings, Device, Disk, LogLine, Network, Opens, Person, Pc, Printers, Process, Row, Service, Settings, Status, System } from './types.ts'
 
 const home = '/home/ogretmen'
 const day = (ago: number, hour = 10) => Math.floor(new Date(2026, 11, 19 - ago, hour, 24).getTime() / 1000)
@@ -108,6 +108,14 @@ const line = (n: number, at: number): LogLine => ({
   text: n % 17 === 0 ? 'ahenk.service: Main process exited, code=exited, status=1/FAILURE' : n % 11 === 0 ? 'device (wlp0s20f3): supplicant interface state: disconnected -> scanning' : `Started session-${n}.scope - Session ${n} of User ogretmen.`,
 })
 
+const printing: Printers = {
+  printers: [
+    { id: 'TA_UTAX_P_4532_MFP', name: null, state: 'idle', why: null, main: false, auto: true, at: 'implicitclass://TA_UTAX_P_4532_MFP/' },
+    { id: '__retmenler_Odas_', name: 'Öğretmenler Odası', state: 'paused', why: 'Paused', main: true, auto: false, at: 'ipp://192.168.1.50:631/ipp/print' },
+  ],
+  jobs: [{ id: 'TA_UTAX_P_4532_MFP-4', printer: 'TA_UTAX_P_4532_MFP', user: 'etapadmin', size: 38_912, when: 'Thu Nov 26 15:11:19 2026' }],
+}
+const radio: Bluetooth = { stopped: false, card: true, on: true, devices: [{ id: 'a', name: 'JBL Go 3', kind: 'audio-headset', paired: true, connected: true, battery: 80 }] }
 const system: System = {
   name: 'etap', maker: 'Decenta', model: 'S24-RPLP-OPSC28-C', serial: 'ASB20250600004', firmware: '103', system: 'Pardus ETAP GNU/Linux 23 (yirmiuc)', kernel: '6.12.118',
   processor: '12th Gen Intel(R) Core(TM) i5-12500H', cores: 16, graphics: 'Alder Lake-P Integrated Graphics Controller',
@@ -207,6 +215,18 @@ function answer(what: string, given: Record<string, unknown>): unknown {
     case 'startup.get': return opens
     case 'startup.set': for (const o of opens) if (o.id === given['id']) o.on = given['on'] as boolean; return null
     case 'startup.remove': opens.splice(opens.findIndex((o) => o.id === given['id']), 1); return null
+    case 'printers.get': return printing
+    case 'printers.add': printing.printers.push({ id: String(given['name']), name: null, state: 'idle', why: null, main: false, auto: false, at: `ipp://${given['address'] as string}:631/ipp/print` }); return null
+    case 'printers.main': for (const p of printing.printers) p.main = p.id === given['id']; return null
+    case 'printers.pause': case 'printers.resume': for (const p of printing.printers) if (p.id === given['id']) p.state = what.endsWith('pause') ? 'paused' : 'idle'; return null
+    case 'printers.cancel': printing.jobs = []; return null
+    case 'printers.delete': printing.printers = printing.printers.filter((p) => p.id !== given['id']); return null
+    case 'bluetooth.get': return radio
+    case 'bluetooth.power': radio.on = given['on'] as boolean; return null
+    case 'bluetooth.find': return [{ id: 'b', name: 'Logitech K380', kind: 'input-keyboard', paired: false, connected: false, battery: null }]
+    case 'bluetooth.pair': radio.devices.push({ id: 'b', name: 'Logitech K380', kind: 'input-keyboard', paired: true, connected: true, battery: null }); return null
+    case 'bluetooth.connect': case 'bluetooth.disconnect': for (const d of radio.devices) if (d.id === given['id']) d.connected = what.endsWith('.connect'); return null
+    case 'bluetooth.forget': radio.devices = radio.devices.filter((d) => d.id !== given['id']); return null
     case 'system.get': system.clock.now = Math.floor(Date.now() / 1000); return system
     case 'system.auto': system.clock.auto = given['on'] as boolean; system.clock.synced = system.clock.auto; return null
     case 'system.clock': return null

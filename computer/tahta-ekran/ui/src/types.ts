@@ -189,3 +189,16 @@ export type System = {
   /** In use, or chosen for the next start while nobody is logged in; null when it is none of ours. */
   keyboard: string | null
 }
+
+export type Printer = {
+  id: string; name: string | null; state: 'idle' | 'printing' | 'paused' | 'unknown'; why: string | null; main: boolean
+  /** Found in the network, and found again when it is removed. */
+  auto: boolean
+  at: string
+}
+export type PrintJob = { id: string; printer: string; user: string; size: number; when: string }
+export type Printers = { printers: Printer[]; jobs: PrintJob[] }
+
+export type Wirelessly = { id: string; name: string; kind: string | null; paired: boolean; connected: boolean; battery: number | null }
+/** `stopped`: its service does not run, so nothing is known. */
+export type Bluetooth = { stopped: boolean; card: boolean; on: boolean; devices: Wirelessly[] }

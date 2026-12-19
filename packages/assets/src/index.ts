@@ -8,7 +8,7 @@ export const ICON_NAMES = [
   'gunluk', 'hizmet',
   'ileri-sar', 'ilk', 'indir', 'islemler', 'kamera', 'kapat', 'kilit', 'klasor', 'kopya', 'kullanici', 'masaustu', 'onay',
   'onceki', 'pdf', 'pencere', 'programlar', 'ses', 'sessiz', 'sifirla', 'sigdir', 'son', 'sonraki',
-  'tahta', 'tam-ekran', 'telefon', 'terminal', 'usb', 'uyari', 'uzaklastir', 'video', 'yakinlastir', 'yukari',
+  'tahta', 'tam-ekran', 'telefon', 'terminal', 'usb', 'uyari', 'uzaklastir', 'video', 'yakinlastir', 'yazici', 'yukari',
   'yukleniyor',
 ] as const
 
