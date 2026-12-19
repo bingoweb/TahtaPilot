@@ -82,7 +82,7 @@ function Logins() {
         <div>
           <select className="y-field" aria-label="Açılışta giriş" value={data.auto ?? ''} onChange={(e) => void set(e.currentTarget.value)}>
             <option value="">Giriş ekranı gelsin</option>
-            {data.users.map((u) => <option key={u.user} value={u.user}>Kendiliğinden: {account(u)}</option>)}
+            {data.users.map((u) => <option key={u.user} value={u.user} disabled={u.locked}>Kendiliğinden: {account(u)}{u.locked && ' (kapalı)'}</option>)}
           </select>
         </div>
         {auto && <small>Tahtayı açan herkes parola yazmadan {account(auto)} hesabının dosyalarına ulaşır.{auto.admin && ' Yönetim işleri için parola yine sorulur.'}</small>}
@@ -92,7 +92,7 @@ function Logins() {
         <div>
           <select className="y-field" aria-label="Yeni hesap" value={next} onChange={(e) => setNext(e.currentTarget.value)}>
             <option value="">Hesap seçin</option>
-            {data.users.map((u) => <option key={u.user} value={u.user} disabled={u.user === now?.user}>{account(u)}</option>)}
+            {data.users.map((u) => <option key={u.user} value={u.user} disabled={u.locked || u.user === now?.user}>{account(u)}{u.locked && ' (kapalı)'}</option>)}
           </select>
           <Button disabled={!chosen} onClick={() => void enter()}>Bu hesapla gir</Button>
           <Button kind="plain" disabled={!now || now.state === 'out'} onClick={() => void out()}>Oturumu kapat</Button>

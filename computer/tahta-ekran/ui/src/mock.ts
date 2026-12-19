@@ -1,6 +1,6 @@
 // A board that is made up, for looking at the pages in a browser. Not in the program.
 import { receive } from './bridge.ts'
-import type { BoardSettings, Device, Disk, LogLine, Network, Opens, Pc, Process, Row, Service, Settings, Status } from './types.ts'
+import type { BoardSettings, Device, Disk, LogLine, Network, Opens, Person, Pc, Process, Row, Service, Settings, Status } from './types.ts'
 
 const home = '/home/ogretmen'
 const day = (ago: number, hour = 10) => Math.floor(new Date(2026, 11, 19 - ago, hour, 24).getTime() / 1000)
@@ -108,6 +108,12 @@ const line = (n: number, at: number): LogLine => ({
   text: n % 17 === 0 ? 'ahenk.service: Main process exited, code=exited, status=1/FAILURE' : n % 11 === 0 ? 'device (wlp0s20f3): supplicant interface state: disconnected -> scanning' : `Started session-${n}.scope - Session ${n} of User ogretmen.`,
 })
 
+const people: Person[] = [
+  { user: 'etapadmin', name: 'Etap Yetkili', admin: true, locked: false, bare: false, since: 20233, here: true },
+  { user: 'ogretmen', name: 'Öğretmen', admin: false, locked: false, bare: false, since: 20233, here: false },
+  { user: 'ogrenci', name: 'Sınırlı Erişim', admin: false, locked: true, bare: false, since: 20233, here: false },
+]
+
 const network: Network = {
   trial: null, wifi: true,
   devices: [
@@ -195,7 +201,16 @@ function answer(what: string, given: Record<string, unknown>): unknown {
     case 'startup.get': return opens
     case 'startup.set': for (const o of opens) if (o.id === given['id']) o.on = given['on'] as boolean; return null
     case 'startup.remove': opens.splice(opens.findIndex((o) => o.id === given['id']), 1); return null
-    case 'login.get': return { auto, users: [{ user: 'etapadmin', name: 'ETAP Yönetici', admin: true }, { user: 'ogretmen', name: 'Öğretmen', admin: false }, { user: 'ogrenci', name: 'Öğrenci', admin: false }] }
+    case 'users.get': return people
+    case 'users.new': people.push({ user: String(given['user']), name: String(given['name']), admin: given['admin'] === true, locked: false, bare: false, since: 20233, here: false }); return null
+    case 'users.delete': people.splice(people.findIndex((p) => p.user === given['user']), 1); return null
+    case 'users.password': return null
+    case 'users.name': case 'users.admin': case 'users.lock': {
+      const one = people.find((p) => p.user === given['user'])
+      if (one) Object.assign(one, what === 'users.name' ? { name: given['name'] } : what === 'users.admin' ? { admin: given['on'] } : { locked: given['on'] })
+      return null
+    }
+    case 'login.get': return { auto, users: people }
     case 'login.set': auto = given['user'] as string | null; return null
     case 'power.lock': locked = true; return null
     case 'power.unlock': locked = false; return null

@@ -40,6 +40,8 @@ mod status;
 mod term;
 #[cfg(unix)]
 mod trash;
+#[cfg(unix)]
+mod users;
 
 use std::process::ExitCode;
 

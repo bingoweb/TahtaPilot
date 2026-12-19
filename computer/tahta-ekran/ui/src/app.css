@@ -18,7 +18,7 @@ ul, ol { list-style: none; }
 /* ---------- Frame ---------- */
 /* 232px: the window leaves this much beside the live screen (PAGES in src/bar.rs). */
 .y-app { display: grid; grid-template-columns: 232px minmax(0, 1fr); height: 100%; }
-.y-side { width: 232px; display: flex; flex-direction: column; background: var(--tp-side); border-inline-end: 1px solid var(--tp-line); overflow: hidden auto; }
+.y-side { width: 232px; display: flex; flex-direction: column; background: var(--tp-side); border-inline-end: 1px solid var(--tp-line); overflow: hidden auto; scrollbar-width: thin; scrollbar-color: var(--tp-line) transparent; }
 .y-brand { display: flex; align-items: center; gap: 12px; height: 72px; flex: none; padding: 0 16px; border-bottom: 1px solid var(--tp-line); }
 .y-brand__mark { display: grid; place-items: center; width: 38px; height: 38px; border: 1px solid var(--tp-accent); border-radius: var(--tp-radius-small); color: var(--tp-accent); }
 .y-brand strong, .y-brand small { display: block; line-height: 1.3; }
@@ -342,3 +342,6 @@ input[type='radio'] { width: 17px; height: 17px; margin: 0; flex: none; }
 .y-room span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .y-room strong { font-family: var(--tp-mono); font-size: .93em; font-weight: 600; }
 .y-room i { position: absolute; inset: auto auto 0 0; height: 2px; background: var(--tp-accent); }
+
+/* Accounts */
+.y-wrong { flex-basis: 100%; font-style: normal; font-size: 14px; color: var(--tp-red); }

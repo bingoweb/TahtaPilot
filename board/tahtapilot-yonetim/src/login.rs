@@ -6,7 +6,7 @@ use std::{
     fs,
     io::Write as _,
     path::{Path, PathBuf},
-    time::Duration,
+    time::{Duration, SystemTime, UNIX_EPOCH},
 };
 
 use serde_json::{Value, json};
@@ -22,6 +22,8 @@ pub struct Places {
     /// only a link to it, and lightdm passes over one that leads nowhere.
     once: PathBuf,
     link: PathBuf,
+    /// Where the accounts' own folders are.
+    pub home: PathBuf,
 }
 
 impl Places {
@@ -32,12 +34,26 @@ impl Places {
         )
     }
 
-    fn at(folder: &Path, once: &Path) -> Self {
+    pub fn at(folder: &Path, once: &Path) -> Self {
         Self {
             always: folder.join("90-tahtapilot.conf"),
             once: once.to_owned(),
             link: folder.join("91-tahtapilot-bir-kez.conf"),
+            home: PathBuf::from("/home"),
         }
+    }
+
+    /// One change of the accounts at a time, over all dashboards: each looks
+    /// first at what the others left.
+    pub fn hold(&self) -> Result<fs::File, Failure> {
+        let path = self.once.with_extension("lock");
+        let lock = fs::File::create(&path).and_then(|f| f.lock().map(|()| f));
+        lock.map_err(|e| Failure::io(&e, path.display()))
+    }
+
+    /// Who is logged in by itself after the start.
+    pub fn auto(&self) -> Option<String> {
+        auto(&fs::read_to_string(&self.always).ok()?).map(str::to_owned)
     }
 
     fn forget_once(&self) {
@@ -50,10 +66,11 @@ pub fn answer(board: &impl Board, at: &Places, what: &str, with: &Value) -> Answ
     let file = at.always.as_path();
     match what {
         "get" => Ok(json!({
-            "auto": auto(&fs::read_to_string(file).unwrap_or_default()),
+            "auto": at.auto(),
             "users": users(board)?,
         })),
         "set" => {
+            let _held = at.hold()?;
             let user = with["user"].as_str();
             if let Some(user) = user {
                 known(board, user)?;
@@ -73,6 +90,7 @@ pub fn answer(board: &impl Board, at: &Places, what: &str, with: &Value) -> Answ
             done.map(|()| Value::Null)
         }
         "now" => {
+            let _held = at.hold()?;
             let user = with["user"].as_str().unwrap_or_default();
             known(board, user)?;
             // Whoever makes the file has the turn.
@@ -162,18 +180,21 @@ fn proven(board: &impl Board, user: Option<&str>) -> Result<(), Failure> {
 
 fn known(board: &impl Board, user: &str) -> Result<(), Failure> {
     let all = users(board)?;
-    if all.iter().any(|u| u["user"] == user) {
-        Ok(())
-    } else {
-        Err(Failure::wrong("user"))
+    let one = all.iter().find(|u| u["user"] == user);
+    let one = one.ok_or_else(|| Failure::wrong("user"))?;
+    // It would end at the login screen.
+    if one["locked"] == true {
+        return Err(Failure::new("hesap-kapali", user));
     }
+    Ok(())
 }
 
 /// The people of the board, without its services.
-fn users(board: &impl Board) -> Result<Vec<Value>, Failure> {
+pub fn users(board: &impl Board) -> Result<Vec<Value>, Failure> {
     let admins = board.run("getent", &["group", "sudo"]).unwrap_or_default();
     let admins = admins.rsplit(':').next().unwrap_or_default();
     let all = board.run("getent", &["passwd"])?;
+    let secrets = board.run("getent", &["shadow"])?;
     let users = all.lines().filter_map(|l| {
         let mut parts = l.split(':');
         let user = parts.next()?;
@@ -182,14 +203,36 @@ fn users(board: &impl Board) -> Result<Vec<Value>, Failure> {
         let shell = parts.nth(1)?;
         let person = (1000..60000).contains(&uid) && !shell.ends_with("nologin");
         (person && !shell.ends_with("/false")).then(|| {
+            let mut lines = secrets.lines();
+            let own = lines.find_map(|l| l.strip_prefix(user)?.strip_prefix(':'));
+            let (locked, bare, since) = state(own);
             json!({
                 "user": user,
                 "name": if name.is_empty() { user } else { name },
                 "admin": admins.split(',').any(|a| a == user),
+                // Nobody gets in with it; it has no password; the day its
+                // password is from, counted from 1970.
+                "locked": locked, "bare": bare, "since": since,
             })
         })
     });
     Ok(users.collect())
+}
+
+/// Closed, without a password, and since when, of `hash:20233:0:99999:7::1:`.
+/// The hash itself goes no further.
+fn state(secret: Option<&str>) -> (bool, bool, Option<u64>) {
+    let Some(secret) = secret else {
+        return (true, true, None);
+    };
+    let parts: Vec<&str> = secret.split(':').collect();
+    let day = |at: usize| parts.get(at).and_then(|d| d.parse::<u64>().ok());
+    let now = SystemTime::now().duration_since(UNIX_EPOCH);
+    let today = now.map_or(0, |d| d.as_secs() / 86400);
+    let hash = parts.first().copied().unwrap_or_default();
+    let over = day(6).is_some_and(|d| d <= today);
+    let bare = hash.trim_start_matches(['!', '*']).is_empty();
+    (hash.starts_with(['!', '*']) || over, bare, day(1))
 }
 
 #[cfg(test)]
@@ -207,6 +250,10 @@ mod tests {
         Fake::logged_in()
             .on("getent group sudo", &["sudo:x:27:etapadmin"])
             .on("getent passwd", &[PEOPLE])
+            .on(
+                "getent shadow",
+                &["etapadmin:$y$a:20233:0:99999:7:::\nogrenci:$y$b:20234:0:99999:7:::"],
+            )
             .on("--show-config", &[config])
     }
 
@@ -225,8 +272,10 @@ mod tests {
         assert_eq!(
             said,
             json!({"auto": "etapadmin", "users": [
-                {"user": "etapadmin", "name": "ETAP Yönetici", "admin": true},
-                {"user": "ogrenci", "name": "ogrenci", "admin": false},
+                {"user": "etapadmin", "name": "ETAP Yönetici", "admin": true,
+                 "locked": false, "bare": false, "since": 20233},
+                {"user": "ogrenci", "name": "ogrenci", "admin": false,
+                 "locked": false, "bare": false, "since": 20234},
             ]})
         );
         // Nobody who is not there, and no second line slipped in.
@@ -243,6 +292,49 @@ mod tests {
         answer(&off, &at, "set", &json!({"user": null})).unwrap();
         assert!(!file.exists());
         answer(&off, &at, "set", &json!({"user": null})).unwrap();
+    }
+
+    #[test]
+    fn a_closed_account_does_not_open_by_itself() {
+        let dir = tempfile::tempdir().unwrap();
+        for (secret, closed, bare) in [
+            ("$y$a:20233:0:99999:7:::", false, false),
+            ("!$y$a:20233:0:99999:7::1:", true, false),
+            // A new password takes the mark away, not the end.
+            ("$y$a:20233:0:99999:7::1:", true, false),
+            ("$y$a:20233:0:99999:7::99999:", false, false),
+            ("!:20233:0:99999:7:::", true, true),
+            (":20233:0:99999:7:::", false, true),
+        ] {
+            let (was, none, _) = state(Some(secret));
+            assert_eq!((was, none), (closed, bare), "{secret}");
+        }
+        let board = Fake::default()
+            .on("getent passwd", &[PEOPLE])
+            .on("getent shadow", &["ogrenci:$y$b:20234:0:99999:7::1:"]);
+        for what in ["set", "now"] {
+            let said = answer(&board, &places(&dir), what, &json!({"user": "ogrenci"}));
+            assert_eq!(said.unwrap_err().code, "hesap-kapali");
+        }
+    }
+
+    #[test]
+    fn a_choice_waits_for_the_accounts_to_be_changed() {
+        let dir = tempfile::tempdir().unwrap();
+        let at = places(&dir);
+        for what in ["set", "now"] {
+            let held = at.hold().unwrap();
+            let (tell, told) = std::sync::mpsc::channel();
+            std::thread::scope(|all| {
+                all.spawn(|| {
+                    let said = answer(&board(""), &at, what, &json!({"user": "yok"}));
+                    tell.send(said.unwrap_err().code).unwrap();
+                });
+                assert!(told.recv_timeout(Duration::from_millis(200)).is_err());
+                drop(held);
+                assert_eq!(told.recv().unwrap(), "istek");
+            });
+        }
     }
 
     #[test]

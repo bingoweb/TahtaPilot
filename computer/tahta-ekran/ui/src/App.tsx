@@ -22,8 +22,9 @@ import { Startup } from './pages/Startup.tsx'
 import { Tasks } from './pages/Tasks.tsx'
 import { Terminal } from './pages/Terminal.tsx'
 import { Updates } from './pages/Updates.tsx'
+import { Users } from './pages/Users.tsx'
 
-export type PageName = 'overview' | 'screen' | 'files' | 'programs' | 'updates' | 'tasks' | 'settings' | 'power' | 'network' | 'startup' | 'disks' | 'terminal' | 'processes' | 'services' | 'logs'
+export type PageName = 'overview' | 'screen' | 'files' | 'programs' | 'updates' | 'tasks' | 'settings' | 'power' | 'network' | 'startup' | 'users' | 'disks' | 'terminal' | 'processes' | 'services' | 'logs'
 type Entry = [PageName, string, IconName]
 const GROUPS: [string, Entry[]][] = [
   ['Tahta', [
@@ -37,6 +38,7 @@ const GROUPS: [string, Entry[]][] = [
     ['tasks', 'Otomatik görevler', 'gorev'],
     ['settings', 'Ses ve ekran', 'ayarlar'],
     ['network', 'Ağ', 'baglanti'],
+    ['users', 'Kullanıcılar', 'kullanici'],
     ['startup', 'Açılış programları', 'acilis'],
     ['power', 'Kilit ve güç', 'guc'],
   ]],
@@ -102,6 +104,7 @@ export function App() {
     power: <Power />,
     network: <Network />,
     startup: <Startup />,
+    users: <Users />,
     disks: <Disks />,
     terminal: null,
     processes: <Processes />,

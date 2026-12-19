@@ -41,7 +41,9 @@ export type Prepared = {
 export type SwitchedOff = { result: string; when: string; asked: boolean }
 export type Tasks = { settings: Settings; running: string[]; clean: Cleaned | null; prepare: Prepared | null; off?: SwitchedOff | null }
 
-export type Account = { user: string; name: string; admin: boolean }
+/** `bare`: without a password; `since`: the day its password is from, counted from 1970. */
+export type Account = { user: string; name: string; admin: boolean; locked: boolean; bare: boolean; since: number | null }
+export type Person = Account & { here: boolean }
 /** `auto`: who is logged in by itself after the start. */
 export type Login = { auto: string | null; users: Account[] }
 

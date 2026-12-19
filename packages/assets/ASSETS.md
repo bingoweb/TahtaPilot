@@ -17,6 +17,7 @@ Görmek için: `packages/assets/gallery.html`. Kurallar: `docs/VISUAL.md`.
 | `kamera` | Fotoğraf çek | Gönder sayfasındaki pembe kare |
 | `baglanti` | Web adresi | Gönder sayfasındaki buz mavisi kare, adres sayfası |
 | `kopya` | Kopyaladığını gönder | Gönder sayfasındaki yeşil kare |
+| `kullanici` | Kullanıcı hesabı | Yönetim ekranı menüsü |
 | `pdf` / `gorsel` / `video` / `ses` | İçerik türü | Geçmiş listesi, son gönderilenler |
 | `sonraki` / `onceki` | Sayfa | Kumanda (içerik açıkken) |
 | `ilk` / `son` | İlk / son sayfa | Kumanda |
