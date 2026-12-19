@@ -27,8 +27,9 @@ import { Terminal } from './pages/Terminal.tsx'
 import { Timers } from './pages/Timers.tsx'
 import { Updates } from './pages/Updates.tsx'
 import { Users } from './pages/Users.tsx'
+import { Wall } from './pages/Wall.tsx'
 
-export type PageName = 'overview' | 'screen' | 'files' | 'programs' | 'updates' | 'tasks' | 'settings' | 'power' | 'network' | 'startup' | 'users' | 'devices' | 'health' | 'disks' | 'system' | 'terminal' | 'processes' | 'services' | 'timers' | 'logs'
+export type PageName = 'overview' | 'screen' | 'files' | 'programs' | 'updates' | 'tasks' | 'settings' | 'power' | 'network' | 'startup' | 'users' | 'devices' | 'health' | 'wall' | 'disks' | 'system' | 'terminal' | 'processes' | 'services' | 'timers' | 'logs'
 type Entry = [PageName, string, IconName]
 const GROUPS: [string, Entry[]][] = [
   ['Tahta', [
@@ -50,6 +51,7 @@ const GROUPS: [string, Entry[]][] = [
   ]],
   ['Sistem', [
     ['health', 'Sağlık ve donanım', 'saglik'],
+    ['wall', 'Güvenlik duvarı', 'kalkan'],
     ['disks', 'Depolama', 'disk'],
     ['terminal', 'Terminal', 'terminal'],
     ['processes', 'İşlemler', 'islemler'],
@@ -119,6 +121,7 @@ export function App() {
     users: <Users />,
     devices: <Devices />,
     health: <Health go={setPage} logs={logs} />,
+    wall: <Wall />,
     disks: <Disks />,
     system: <System />,
     terminal: null,

@@ -79,7 +79,7 @@ for tp_unit in tahtapilotd.service tahtapilot-update.service tahtapilot-update.t
   tahtapilot-update.path tahtapilot-system-update.service tahtapilot-system-update.timer \
   tahtapilot-root.socket tahtapilot-root@.service tahtapilot-vnc.socket tahtapilot-vnc@.service \
   tahtapilot-temizlik.service tahtapilot-temizlik.timer tahtapilot-hazirlik.service tahtapilot-hazirlik.timer \
-  tahtapilot-kapanma.service tahtapilot-kapanma.timer; do
+  tahtapilot-kapanma.service tahtapilot-kapanma.timer tahtapilot-duvar.service; do
   install -m 644 "packaging/debian/$tp_unit" "$tp_root/lib/systemd/system/$tp_unit"
 done
 # The agent starts at login. The file keeps the old shell's name and, like the
@@ -130,7 +130,7 @@ Architecture: amd64
 Maintainer: Taylan, Arya, Melinda
 Installed-Size: $tp_size
 Depends: adduser, procps, libglib2.0-bin, pulseaudio-utils, xdg-utils
-Recommends: x11vnc, bubblewrap (>= 0.8.0-2+deb12u1), p7zip-full, xz-utils, zip, zstd
+Recommends: x11vnc, bubblewrap (>= 0.8.0-2+deb12u1), nftables, p7zip-full, xz-utils, zip, zstd
 Conflicts: tahta-pilot-sahne
 Replaces: tahta-pilot-sahne
 Section: education

@@ -56,6 +56,8 @@ mod timers;
 mod trash;
 #[cfg(unix)]
 mod users;
+#[cfg(unix)]
+mod wall;
 
 use std::process::ExitCode;
 

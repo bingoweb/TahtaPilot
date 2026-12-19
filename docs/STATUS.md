@@ -164,6 +164,7 @@
 - [x] **5.36 Package files, sources, timers** — (Claude, 2026-12-19; same wish as 5.31) A `.deb` on the board is looked into and installed from "Dosyalar"; "Güncellemeler" has the history and the sources; new page "Zamanlanmış görevler".
 - [x] **5.37 Texts, archives, file rights** — (Claude, 2026-12-19; same wish as 5.31) In "Dosyalar": texts edited in place, zip packing, unpacking zip, 7z and tar, owner and rights, also for all in a folder. Tried on the board in a folder of its own on 0.482. **[~] Not tried on a real stick.**
 - [x] **5.38 Health and hardware** — (Claude, 2026-12-19; same wish as 5.31) Page "Sağlık ve donanım": what is wrong now and where to act on it, temperatures, how long the last start took and what held it up, the last ten times the board was on and how each ended, memory modules, USB devices. "Genel bakış" shows the number of warnings.
+- [x] **5.39 Firewall** — (Claude, 2026-12-19; same wish as 5.31) ADR 0033. Page "Güvenlik duvarı": what listens on the board and who reaches it, one switch for the firewall, ports let in one by one. Every change goes back after 45 s unless the dashboard keeps it. Off until the owner switches it on.
 - [x] **D143 Zip warning** — (Claude, 2026-12-19) Found in the 5.37 trials: a file that changed while it was packed was told as a broken archive. Ships as the first three-part release.
 - [x] **D142 Three-part version numbers** — (Claude, 2026-12-19; user: "sürüm numaraları çok hızlı ilerliyor, 3 aşamalı olmalı") ADR 0032. `0.48.2`: each release adds one to the last number. 0.481 is the last old number and teaches the board's updater the new kind; the board and the VPS updater were moved first, D143 carries the first new number.
 - [x] **5.19 The rest of the server to Rust** — (Claude, 2026-12-18; user's card answer: "Sunucuyu Rust'a taşı") Three pieces (ADR 0023 point 10). (a) The phone app, `/lab`, `/paylas`, security headers and the update mirror, in `server/tahtapilot-sunucu` (`pages.rs`, `mirror.rs`): live on 0.361. (b) Board, phone, lab, transfer and database routes together, then their Go code and the Go halves of (a) go: live on 0.362, one server on 8080. (c) VPS updater, `tp-release`, `tp-lab` in Rust; Go is out of CI, the gate and the repository: live on 0.363, the Rust updater runs on the VPS.
@@ -326,6 +327,12 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-12-19 — [C] 5.39, firewall (Claude)
+
+- Nothing filtered the board: its DNS server (53, 5380) is open to the whole network. The firewall was not left on; that is the owner's choice.
+- Tried on the board from a network namespace behind a `veth` pair, as another device would come in: with 53 let in, 53 answered and 5380 did not; switched off, both did. An unkept change was gone after 45 s, and the tunnel lived through all of it. The PC cannot reach the board's network, so a real second device was not tried.
+- Next piece: default programs, fonts and the wallpaper.
 
 ### 2026-12-19 — [C] 5.38, health and hardware (Claude)
 

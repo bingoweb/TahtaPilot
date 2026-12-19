@@ -243,7 +243,7 @@ fn keep(board: &impl Board, at: &Places) -> Answer {
 }
 
 /// Whether one of the servers answers a new connection.
-fn reached(files: &[&Path]) -> bool {
+pub fn reached(files: &[&Path]) -> bool {
     let texts = files
         .iter()
         .rev()

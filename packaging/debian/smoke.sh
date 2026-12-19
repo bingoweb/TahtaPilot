@@ -30,7 +30,7 @@ test "$(dpkg-deb -f "$tp_deb" Version)" = "$TP_VERSION"
 test "$(dpkg-deb -f "$tp_deb" Conflicts)" = tahta-pilot-sahne
 test "$(dpkg-deb -f "$tp_deb" Replaces)" = tahta-pilot-sahne
 test "$(dpkg-deb -f "$tp_deb" Recommends)" = \
-  'x11vnc, bubblewrap (>= 0.8.0-2+deb12u1), p7zip-full, xz-utils, zip, zstd'
+  'x11vnc, bubblewrap (>= 0.8.0-2+deb12u1), nftables, p7zip-full, xz-utils, zip, zstd'
 
 # D92: a board that still has the old field app must take the package without errors.
 tp_old=$(mktemp -d /tmp/tahtapilot-old.XXXXXX)
@@ -105,7 +105,7 @@ for tp_unit in tahtapilotd.service tahtapilot-update.service \
   tahtapilot-system-update.service tahtapilot-system-update.timer \
   tahtapilot-root.socket tahtapilot-root@.service tahtapilot-vnc.socket tahtapilot-vnc@.service \
   tahtapilot-temizlik.service tahtapilot-temizlik.timer tahtapilot-hazirlik.service tahtapilot-hazirlik.timer \
-  tahtapilot-kapanma.service tahtapilot-kapanma.timer; do
+  tahtapilot-kapanma.service tahtapilot-kapanma.timer tahtapilot-duvar.service; do
   test -f "/lib/systemd/system/$tp_unit"
   test "$(stat -c %a "/lib/systemd/system/$tp_unit")" = 644
 done
@@ -158,7 +158,10 @@ systemd-analyze verify \
   /lib/systemd/system/tahtapilot-hazirlik.service \
   /lib/systemd/system/tahtapilot-hazirlik.timer \
   /lib/systemd/system/tahtapilot-kapanma.service \
-  /lib/systemd/system/tahtapilot-kapanma.timer
+  /lib/systemd/system/tahtapilot-kapanma.timer \
+  /lib/systemd/system/tahtapilot-duvar.service
+# The firewall (ADR 0033) has no rules until the owner switches it on.
+test ! -e /etc/tahtapilot/duvar.nft
 # The scheduled tasks stay off until the owner turns them on.
 test -z "$(find /etc/systemd/system -name 'tahtapilot-temizlik*' -o -name 'tahtapilot-hazirlik*' -o -name 'tahtapilot-kapanma*')"
 # The management screen's side (ADR 0025): it answers and ends with its input.
@@ -267,5 +270,11 @@ apt-get -o Acquire::Retries=3 -o DPkg::Lock::Timeout=600 \
   -y install --reinstall /tmp/tahtapilot-changed.deb < /dev/null
 grep -q 'changed during smoke upgrade' /usr/lib/tahtapilot/board.env
 test "$(dpkg-query -W -f='${Version}' tahtapilot)" = "$TP_VERSION"
+
+# The firewall goes with the package (ADR 0033): nobody could open it again.
+mkdir -p /etc/tahtapilot
+: > /etc/tahtapilot/duvar.nft
+dpkg --remove tahtapilot
+test ! -e /etc/tahtapilot/duvar.nft
 
 printf '%s\n' 'SMOKE OK'

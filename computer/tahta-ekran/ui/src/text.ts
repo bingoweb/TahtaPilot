@@ -127,6 +127,8 @@ const REFUSALS: Record<string, string> = {
   'ag-turu': 'Bu ağ kullanıcı adıyla giriş istiyor; buradan bağlanılamıyor.',
   'ag-denemesi': 'Bir ağ ayarı zaten deneniyor. Önce onu onaylayın ya da geri alın.',
   'ag-suruyor': 'Yeni ağ ayarı daha uygulanıyor. Birkaç saniye sonra yeniden deneyin.',
+  'duvar-ulasmaz': 'Tahta bu ayarla sunucusuna ulaşamadı; önceki ayar geri geldi.',
+  'duvar-geri-dondu': 'Ayar zamanında onaylanamadı ve geri alındı. Yeniden deneyin.',
   'ag-ulasmaz': 'Tahta yeni ayarla sunucusuna ulaşamıyor; ayar kalıcı yapılmadı. DNS ve ağ geçidi adreslerini denetleyin.',
   'ag-yazilmadi': 'Yeni ayar şu anda çalışıyor ama kalıcı olarak yazılamadı. Tahta yeniden başlarsa eski ayarına döner.',
   'ag-donmedi': 'Ağ kartlarından biri önceki ayarına dönemedi. Kayıtlı bağlantılardan birini yeniden kurun.',

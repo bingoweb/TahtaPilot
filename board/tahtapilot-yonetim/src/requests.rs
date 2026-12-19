@@ -16,7 +16,7 @@ use crate::{
     bluetooth,
     board::{Answer, Board, Failure, Real, desktop, greeters, session},
     disks, files, health, login, logs, net, packages, panel, printers, processes, screen, services,
-    sound, sources, startup, status, system, term, timers, trash, users,
+    sound, sources, startup, status, system, term, timers, trash, users, wall,
 };
 
 /// Until the connection is gone. A change that was begun is finished first;
@@ -74,6 +74,7 @@ fn must_finish(asked: &Value) -> bool {
             ) | ("trash", "restore" | "delete")
                 | ("login", "set" | "now")
                 | ("net", "up" | "down" | "set" | "join" | "keep" | "back")
+                | ("wall", "set" | "keep")
                 | ("disks", "eject" | "format")
                 | ("packages", "install-file")
                 | ("sources", "set")
@@ -110,6 +111,7 @@ fn reply(board: &impl Board, asked: &Value, changed: &Sender<()>) -> Value {
         "net.",
         "disks.",
         "health.get",
+        "wall.get",
     ]
     .iter()
     .any(|w| what.starts_with(w))
@@ -135,6 +137,7 @@ fn answer(board: &impl Board, what: &str, with: &Value) -> Answer {
             "login" => return login::answer(board, &login::Places::real(), what, with),
             "users" => return users::answer(board, &login::Places::real(), what, with),
             "net" => return net::answer(board, &net::Places::real(), what, with),
+            "wall" => return wall::answer(board, &wall::Places::real(), what, with),
             "disks" => return disks::answer(board, what, with),
             "health" => return health::answer(board, Path::new(health::SYS), what, with),
             "printers" => return printers::answer(board, Path::new(printers::LOCK), what, with),

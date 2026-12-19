@@ -1,0 +1,18 @@
+[Unit]
+Description=TahtaPilot firewall
+# There only once the board's owner switched it on (ADR 0033).
+ConditionPathExists=/etc/tahtapilot/duvar.nft
+DefaultDependencies=no
+# Its own rules, where somebody uses them, begin with emptying everything.
+After=local-fs.target nftables.service
+Wants=network-pre.target
+Before=network-pre.target shutdown.target
+Conflicts=shutdown.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/sbin/nft -f /etc/tahtapilot/duvar.nft
+
+[Install]
+WantedBy=sysinit.target

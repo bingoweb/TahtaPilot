@@ -1,6 +1,6 @@
 // A board that is made up, for looking at the pages in a browser. Not in the program.
 import { receive } from './bridge.ts'
-import type { Bluetooth, BoardSettings, Device, Disk, Health, LogLine, Network, Opens, Person, Pc, Printers, Process, Row, Service, Settings, Source, Status, System, Timer } from './types.ts'
+import type { Bluetooth, BoardSettings, Device, Disk, Gate, Health, LogLine, Network, Opens, Person, Pc, Printers, Process, Row, Service, Settings, Source, Status, System, Timer, Wall } from './types.ts'
 
 const home = '/home/ogretmen'
 const day = (ago: number, hour = 10) => Math.floor(new Date(2026, 11, 19 - ago, hour, 24).getTime() / 1000)
@@ -153,6 +153,11 @@ const network: Network = {
     { uuid: 'c', name: 'Okul Kablosuz', kind: 'wifi', auto: false, active: false, method: 'manual', address: '10.0.4.20/24', gateway: '10.0.4.1', dns: [] },
   ],
 }
+const gate = (port: number, kind: Gate['kind'], programs: string[], far: boolean): Gate => ({ port, kind, programs, far, open: false, needed: port === 5353 })
+const wall: Wall = {
+  on: false, trial: false, dropped: null,
+  rows: [gate(22, 'tcp', ['sshd'], false), gate(53, 'tcp', ['dotnet'], true), gate(53, 'udp', ['dotnet'], true), gate(631, 'tcp', ['cupsd'], false), gate(5353, 'udp', ['avahi-daemon'], true), gate(5380, 'tcp', ['dotnet'], true), gate(8080, 'tcp', ['docker-proxy'], true)],
+}
 const disks: Disk[] = [
   {
     path: '/dev/nvme0n1', size: 1_024_209_543_168, name: 'KT1D0TM28P3PA', serial: 'Q', usb: false, loose: false, fixed: false, health: { well: true, heat: 54, hours: 2358, worn: 0, errors: 0 },
@@ -241,6 +246,13 @@ function answer(what: string, given: Record<string, unknown>): unknown {
     case 'net.auto': for (const s of network.saved) if (s.uuid === given['uuid']) s.auto = given['on'] as boolean; return null
     case 'health.get': return health
     case 'health.clear': health.failed = health.failed.filter((f) => f.name !== given['name']); return null
+    case 'wall.get': return wall
+    case 'wall.set':
+      wall.on = given['on'] === true
+      wall.dropped = wall.on ? 12 : null
+      for (const g of wall.rows) g.open = wall.on && (given[g.kind] as number[]).includes(g.port)
+      return null
+    case 'wall.keep': return null
     case 'disks.get': return disks
     case 'disks.eject': disks.splice(1, 1); return null
     case 'disks.usage': return path === '/' ? { total: 61_700_000_000, rows: [['opt', 24.3], ['home', 14.8], ['usr', 8.2], ['var', 7.1], ['swapfile', 4]].map(([n, gb]) => ({ path: `/${n}`, size: Number(gb) * 1e9, folder: n !== 'swapfile' })) } : { total: 14_800_000_000, rows: ['ogretmen', 'etapadmin', 'ogrenci'].map((n, i) => ({ path: `${path}/${n}`, size: 9e9 / (i + 1), folder: true })) }

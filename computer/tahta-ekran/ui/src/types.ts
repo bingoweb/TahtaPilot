@@ -222,6 +222,10 @@ export type Wirelessly = { id: string; name: string; kind: string | null; paired
 /** `stopped`: its service does not run, so nothing is known. */
 export type Bluetooth = { stopped: boolean; card: boolean; on: boolean; devices: Wirelessly[] }
 
+/** One port of the board; `far`: it can be reached from the network, `open`: the firewall lets it in. */
+export type Gate = { port: number; kind: 'tcp' | 'udp'; programs: string[]; far: boolean; open: boolean; needed: boolean }
+/** `dropped`: packets since the rules were laid. */
+export type Wall = { on: boolean; trial: boolean; dropped: number | null; rows: Gate[] }
 export type Health = {
   failed: { name: string; about: string | null }[]
   /** `most`: where the chip switches itself off; in °C. */
