@@ -29,7 +29,8 @@ test -z "$(dpkg-deb -c "$tp_deb" | awk '$1 ~ /^d/ && $1 != "drwxr-xr-x"')"
 test "$(dpkg-deb -f "$tp_deb" Version)" = "$TP_VERSION"
 test "$(dpkg-deb -f "$tp_deb" Conflicts)" = tahta-pilot-sahne
 test "$(dpkg-deb -f "$tp_deb" Replaces)" = tahta-pilot-sahne
-test "$(dpkg-deb -f "$tp_deb" Recommends)" = x11vnc
+test "$(dpkg-deb -f "$tp_deb" Recommends)" = \
+  'x11vnc, bubblewrap (>= 0.8.0-2+deb12u1), p7zip-full, xz-utils, zip, zstd'
 
 # D92: a board that still has the old field app must take the package without errors.
 tp_old=$(mktemp -d /tmp/tahtapilot-old.XXXXXX)

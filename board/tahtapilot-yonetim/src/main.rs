@@ -11,6 +11,8 @@ mod bluetooth;
 #[cfg(unix)]
 mod board;
 #[cfg(unix)]
+mod contents;
+#[cfg(unix)]
 mod disks;
 #[cfg(unix)]
 mod files;

@@ -162,6 +162,7 @@
 - [x] **5.34 System, clock, language, name** — (Claude, 2026-12-19; same wish as 5.31) Page "Sistem ve saat": what the board is, its name, its clock and time zone, language and keyboard layout.
 - [x] **5.35 Printers and Bluetooth** — (Claude, 2026-12-19; same wish as 5.31) Page "Yazıcı ve Bluetooth": printers with their state, the default one, adding by address, what waits; Bluetooth on and off, finding, pairing, connecting.
 - [x] **5.36 Package files, sources, timers** — (Claude, 2026-12-19; same wish as 5.31) A `.deb` on the board is looked into and installed from "Dosyalar"; "Güncellemeler" has the history and the sources; new page "Zamanlanmış görevler".
+- [x] **5.37 Texts, archives, file rights** — (Claude, 2026-12-19; same wish as 5.31) In "Dosyalar": texts edited in place, zip packing, unpacking zip, 7z and tar, owner and rights, also for all in a folder. **[~] Not tried on the board or on a real stick.**
 - [~] **D142 Three-part version numbers** — (Claude, 2026-12-19; user: "sürüm numaraları çok hızlı ilerliyor, 3 aşamalı olmalı") ADR 0032. `0.48.2`: each release adds one to the last number. 0.481 is the last old number and teaches the board's updater the new kind; **the first three-part release (one after the last, by a `Sürüm:` line) waits for the board on 0.481 and for the VPS updater, replaced with the user's go-ahead.**
 - [x] **5.19 The rest of the server to Rust** — (Claude, 2026-12-18; user's card answer: "Sunucuyu Rust'a taşı") Three pieces (ADR 0023 point 10). (a) The phone app, `/lab`, `/paylas`, security headers and the update mirror, in `server/tahtapilot-sunucu` (`pages.rs`, `mirror.rs`): live on 0.361. (b) Board, phone, lab, transfer and database routes together, then their Go code and the Go halves of (a) go: live on 0.362, one server on 8080. (c) VPS updater, `tp-release`, `tp-lab` in Rust; Go is out of CI, the gate and the repository: live on 0.363, the Rust updater runs on the VPS.
 - [x] **5.20 Detailed release notes** — (Claude, 2026-12-18; user: "her sürümde sürüm notunun geniş ve detaylı açıklaması eklenmeli") Each product change adds `docs/surum-notlari/<ID>.md`; `scripts/release-notes.mjs` collects the notes added since the newest release and refuses a product change without one, or with one that says nothing. The release page's table names the notes and links to them. The old `Sürüm notu:` commit line and the "Küçük düzeltmeler ve iyileştirmeler." fallback are gone.
@@ -323,6 +324,13 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-12-19 — [C] 5.37, texts, archives, file rights (Claude)
+
+- Packing, unpacking and rights over a whole folder run in `bwrap`, where only the folder itself exists; both ends are handed over as open descriptors (`--bind-fd`). The review showed why: as root, `zip` and `chmod -R` follow a link that a student swaps in while they walk.
+- Tried in a Debian 12 container with the real tools: Turkish names, a file called `-rf`, an owner-only archive, locked and broken ones, three hostile tars, an archive that would fill the disk, a FAT disk, a shared setgid folder, and somebody swapping links during eight rounds: nothing read or written outside.
+- No user namespace: in one, root may not read the users' own files. `CAP_FSETID` keeps the setgid bit of shared folders.
+- `rar` needs `p7zip-rar`, which the board does not have, so it is not offered. The size limit holds for each file, not for all of them together.
 
 ### 2026-12-19 — [C] D142, three-part version numbers (Claude)
 

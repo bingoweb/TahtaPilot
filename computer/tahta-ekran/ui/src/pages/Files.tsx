@@ -3,13 +3,15 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/ho
 import { Icon } from '@tahtapilot/assets/preact'
 import type { IconName } from '@tahtapilot/assets'
 import { ask, listen, tell } from '../bridge.ts'
-import { NONE, called, choose, crumbs, join, kept, kind, nameOf, ownPlace, parent, pathOf, shortfall, shown, sorted, type Choice, type Order } from '../files.ts'
+import { NONE, called, choose, crumbs, isArchive, join, kept, kind, nameOf, ownPlace, parent, pathOf, shortfall, shown, sorted, type Choice, type Order } from '../files.ts'
 import { Button, Search, State, Waiting } from '../parts.tsx'
 import { attempt, confirm, say, useAsk, useBoard, useConnected } from '../state.ts'
 import { date, quoted, size } from '../text.ts'
 import type { Done, Found, Listing, Places, Row } from '../types.ts'
 import { install, isPackage } from '../package.ts'
+import { Edit } from './Edit.tsx'
 import { Preview } from './Preview.tsx'
+import { RightsDialog } from './RightsDialog.tsx'
 import { Trash } from './Trash.tsx'
 
 const TRASH = 'cop'
@@ -113,6 +115,8 @@ function Folder({ at, places, go, back, forward }: FolderProps) {
   const [choice, setChoice] = useState<Choice>(NONE)
   const [renaming, setRenaming] = useState<string | null>(null)
   const [menu, setMenu] = useState<Menu | null>(null)
+  const [editing, setEditing] = useState<string>()
+  const [rights, setRights] = useState<string>()
   const [, redraw] = useState(0)
   const list = useRef<HTMLDivElement>(null)
   const found = useAsk<Found>('files.find', { path: at, text: sought }, { skip: !sought })
@@ -167,10 +171,11 @@ function Folder({ at, places, go, back, forward }: FolderProps) {
     }
     refresh()
   }
-  const create = async () => {
-    if (!(await sure('Yeni klasör oluşturmak', 'Yine de oluştur'))) return
+  const create = async (file = false) => {
+    const what = file ? 'Yeni metin.txt' : 'Yeni klasör'
+    if (!(await sure(file ? 'Yeni dosya oluşturmak' : 'Yeni klasör oluşturmak', 'Yine de oluştur'))) return
     leave()
-    const name = await attempt(ask<string>('files.new', { path: at, name: 'Yeni klasör', system }))
+    const name = await attempt(ask<string>(file ? 'files.new-file' : 'files.new', { path: at, name: what, system }))
     if (name === undefined) return
     const key = join(at, name)
     again()
@@ -187,6 +192,17 @@ function Folder({ at, places, go, back, forward }: FolderProps) {
     const key = join(parent(from) ?? '/', name)
     setChoice({ chosen: new Set([key]), anchor: key, focus: key })
     refresh()
+  }
+  const archive = async (what: 'pack' | 'unpack') => {
+    const [first] = paths
+    if (!first || sought || !(await sure('Arşiv oluşturmak ya da açmak', 'Yine de yap'))) return
+    say(what === 'pack' ? 'Zip dosyası hazırlanıyor.' : 'Arşiv açılıyor.', 'busy')
+    const name = await attempt(ask<string>(`files.${what}`, { ...(what === 'pack' ? { paths } : { path: first }), system }))
+    if (name === undefined) return
+    say(`“${name}” hazır.`)
+    const key = join(at, name)
+    again()
+    setChoice({ chosen: new Set([key]), anchor: key, focus: key })
   }
   const take = (cut: boolean) => {
     if (!paths.length) return
@@ -289,6 +305,7 @@ function Folder({ at, places, go, back, forward }: FolderProps) {
     ? [
         { label: 'Yapıştır', icon: 'kopya', act: () => void paste(), off: !clip },
         { label: 'Yeni klasör', icon: 'klasor', act: () => void create() },
+        { label: 'Yeni metin dosyası', icon: 'dosya', act: () => void create(true) },
         { label: 'Bilgisayardan dosya gönder', icon: 'gonder', act: () => void upload(false) },
         { label: 'Bilgisayardan klasör gönder', icon: 'gonder', act: () => void upload(true) },
         { label: hidden ? 'Gizli dosyaları gizle' : 'Gizli dosyaları göster', icon: 'dosya', act: () => setHidden(!hidden) },
@@ -301,6 +318,10 @@ function Folder({ at, places, go, back, forward }: FolderProps) {
         { label: 'Kopyala', icon: 'kopya', act: () => take(false) },
         { label: 'Kes', icon: 'sonraki', act: () => take(true) },
         { label: 'Yeniden adlandır', icon: 'duzenle', act: () => setRenaming(paths[0] ?? null), off: !only },
+        ...(only && !only.folder ? [{ label: 'Metni düzenle', icon: 'duzenle' as const, act: () => setEditing(paths[0]) }] : []),
+        ...(sought ? [] : [{ label: 'Zip olarak sıkıştır', icon: 'programlar' as const, act: () => void archive('pack') }]),
+        ...(only && !only.folder && !sought && isArchive(only.name) ? [{ label: 'Arşivi buraya aç', icon: 'klasor' as const, act: () => void archive('unpack') }] : []),
+        { label: 'İzinler ve sahibi', icon: 'kullanici', act: () => setRights(paths[0]), off: !only || only.link },
         { label: 'Sil', icon: 'cop', act: () => void remove(), danger: true },
       ]
   const heading = (by: Order['by'], label: string) => (
@@ -412,13 +433,15 @@ function Folder({ at, places, go, back, forward }: FolderProps) {
             })
           )}
         </div>
-        <Preview row={only} path={paths[0]} open={open} download={download} />
+        <Preview row={only} path={paths[0]} open={open} download={download} edit={() => setEditing(paths[0])} />
       </div>
       <footer className="y-foot">
         {chosen.length ? `${chosen.length} öğe seçildi${total ? `, ${size(total)}` : ''}` : `${rows.length} öğe`}
         {listing.data?.more && !sought && ' · Klasörde daha çok dosya var; aramayı kullanın.'}
       </footer>
       {held && <div className="y-drop"><Icon name="gonder" size={34} /><strong>“{way.at(-1)?.name}” klasörüne göndermek için bırakın</strong></div>}
+      {editing && <Edit key={editing} path={editing} close={() => { setEditing(undefined); refresh() }} />}
+      {rights && <RightsDialog key={rights} path={rights} system={system || (!!sought && !/^\/(home|media|mnt|tmp|srv)\//.test(rights))} close={(changed) => { setRights(undefined); if (changed) refresh() }} />}
       {menu && <ContextMenu at={menu} items={items} close={() => { setMenu(null); list.current?.focus() }} />}
     </div>
   )

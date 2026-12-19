@@ -59,8 +59,19 @@ fn must_finish(asked: &Value) -> bool {
     matches!(
         parts,
         Some(
-            ("files", "new" | "rename" | "move" | "copy" | "trash")
-                | ("trash", "restore" | "delete")
+            (
+                "files",
+                "new"
+                    | "rename"
+                    | "move"
+                    | "copy"
+                    | "trash"
+                    | "new-file"
+                    | "write"
+                    | "pack"
+                    | "unpack"
+                    | "set-rights"
+            ) | ("trash", "restore" | "delete")
                 | ("login", "set" | "now")
                 | ("net", "up" | "down" | "set" | "join" | "keep" | "back")
                 | ("disks", "eject" | "format")
@@ -279,6 +290,17 @@ mod tests {
         assert_eq!(ask(&board, "yok", &Value::Null)["error"], "bilinmiyor");
         let nobody = Fake::default();
         assert_eq!(ask(&nobody, "power.lock", &Value::Null)["error"], "oturum");
+    }
+
+    #[test]
+    fn a_file_is_not_left_half_changed_when_the_line_drops() {
+        for what in ["new-file", "write", "pack", "unpack", "set-rights"] {
+            assert!(
+                must_finish(&json!({ "do": format!("files.{what}") })),
+                "{what}"
+            );
+        }
+        assert!(!must_finish(&json!({"do": "files.text"})));
     }
 
     #[test]

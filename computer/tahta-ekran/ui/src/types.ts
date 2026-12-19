@@ -110,6 +110,9 @@ export type Look =
   | { kind: 'text'; text: string; cut: boolean }
   | { kind: 'picture'; type: string; data: string }
   | { kind: 'large' | 'none' }
+export type Rights = { mode: number; owner: string; group: string; folder: boolean; people: { user: string; name: string }[] }
+/** `path`: where the text really is, when it was opened through a link. */
+export type Text = { path: string; text: string; stamp: string; system: boolean }
 export type Trashed = { bin: string; id: string; name: string; from: string; when: string; folder: boolean; size: number | null }
 
 export type Program = { id: string; name: string; file: string; package: string | null }

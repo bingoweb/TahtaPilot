@@ -181,6 +181,12 @@ function answer(what: string, given: Record<string, unknown>): unknown {
     case 'files.find': return { rows: (tree[`${home}/Masaüstü/Matematik`] ?? []).map((r) => ({ ...r, in: `${home}/Masaüstü/Matematik` })), more: false }
     case 'files.new': tree[path]?.push(row('Yeni klasör', null, 0)); return 'Yeni klasör'
     case 'files.size': return 18_400_000
+    case 'files.text': return { path, text: 'Pazartesi\n- Kesirlerde toplama\n- Problem çözme', stamp: '1', system: !path.startsWith('/home') }
+    case 'files.write': return { stamp: '2' }
+    case 'files.new-file': tree[path]?.push(row('Yeni metin.txt', 0, 0)); return 'Yeni metin.txt'
+    case 'files.rights': return { mode: 0o644, owner: 'ogretmen', group: 'ogretmen', folder: !path.includes('.'), people: [{ user: 'ogretmen', name: 'Öğretmen' }, { user: 'ogrenci', name: 'Öğrenci' }, { user: 'root', name: 'Sistem (root)' }] }
+    case 'files.set-rights': return null
+    case 'files.pack': case 'files.unpack': return 'Matematik.zip'
     case 'trash.list': return [{ bin: '/b', id: '1', name: 'Eski Sunu.pptx', from: `${home}/Masaüstü`, when: '2026-12-18T11:20:00', folder: false, size: 2_400_000 }, { bin: '/b', id: '2', name: 'Taslaklar', from: `${home}/Belgeler`, when: '2026-12-11T09:05:00', folder: true, size: null }]
     case 'programs.list': return programs.map((name) => ({ id: name === 'Xournal++' ? 'xournalpp.desktop' : name === 'Google Chrome' ? 'google-chrome.desktop' : `${name}.desktop`, name, file: `/usr/share/applications/${name}.desktop`, package: name }))
     case 'packages.store': return ['Audacity:Ses düzenleme', 'GeoGebra:Matematik', 'GIMP:Grafik', 'Inkscape:Grafik', 'Kdenlive:Video düzenleme', 'Scratch:Eğitim', 'Stellarium:Gökbilim', 'VLC:Oynatıcı'].map((o) => ({ package: (o.split(':')[0] ?? '').toLowerCase(), name: o.split(':')[0], kind: o.split(':')[1], installed: /GIMP|VLC/.test(o) }))

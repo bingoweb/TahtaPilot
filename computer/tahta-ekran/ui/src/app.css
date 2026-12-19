@@ -321,6 +321,11 @@ input[type='radio'] { width: 17px; height: 17px; margin: 0; flex: none; }
 .y-dialog h2 { padding: 16px 20px 0; font: 600 17px/1.4 var(--tp-mono); }
 .y-dialog__body { padding: 10px 20px 20px; }
 .y-dialog ul { max-height: 190px; margin-top: 10px; padding: 8px 12px; overflow: auto; border: 1px solid var(--tp-line); border-radius: var(--tp-radius-small); font-size: 14.5px; overflow-wrap: anywhere; }
+.y-edit { width: min(1000px, 94vw); }
+.y-edit__text { display: block; width: 100%; height: min(62vh, 640px); padding: 12px; resize: none; border: 1px solid var(--tp-line-strong); border-radius: var(--tp-radius-small); background: var(--tp-panel-head); color: var(--tp-ink); font: 14px/1.6 var(--tp-mono); tab-size: 4; white-space: pre; overflow: auto; }
+.y-edit__path { flex: 1; align-self: center; min-width: 0; overflow-wrap: anywhere; font-size: 13.5px; }
+.y-rights { display: grid; gap: 12px; }
+.y-rights > label:not(.y-switch) { display: grid; grid-template-columns: 1fr 1.2fr; align-items: center; gap: 12px; }
 .y-dialog__foot { display: flex; justify-content: flex-end; gap: 8px; padding: 12px 20px; background: var(--tp-panel-head); border-top: 1px solid var(--tp-line); }
 
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }

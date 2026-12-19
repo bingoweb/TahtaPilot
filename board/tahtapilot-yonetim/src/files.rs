@@ -25,7 +25,7 @@ use serde_json::{Value, json};
 
 use crate::{
     board::{Answer, Board, Failure, as_user, desktop, session},
-    trash,
+    contents, trash,
 };
 
 /// More than this nobody reads, and the tunnel would carry it for long.
@@ -91,6 +91,9 @@ pub fn answer(board: &impl Board, what: &str, with: &Value) -> Answer {
             let total = said.lines().find_map(|l| l.strip_suffix("\ttotal"));
             Ok(json!(total.and_then(|n| n.parse::<u64>().ok())))
         }
+        "rights" | "set-rights" | "text" | "write" | "new-file" | "pack" | "unpack" => {
+            contents::answer(board, what, with)
+        }
         "find" => {
             let text = with["text"].as_str().unwrap_or_default();
             let until = Instant::now() + SEARCH_TIME;
@@ -101,7 +104,7 @@ pub fn answer(board: &impl Board, what: &str, with: &Value) -> Answer {
 }
 
 /// A whole path without `..`.
-fn path(with: &Value, key: &str) -> Result<PathBuf, Failure> {
+pub fn path(with: &Value, key: &str) -> Result<PathBuf, Failure> {
     let text = with[key].as_str().unwrap_or_default();
     checked(text).ok_or_else(|| Failure::wrong(key))
 }
@@ -111,7 +114,7 @@ fn checked(text: &str) -> Option<PathBuf> {
     (text.starts_with('/') && !text.contains('\0') && !up).then(|| PathBuf::from(text))
 }
 
-fn paths(with: &Value) -> Result<Vec<PathBuf>, Failure> {
+pub fn paths(with: &Value) -> Result<Vec<PathBuf>, Failure> {
     let all = with["paths"].as_array().into_iter().flatten();
     let all: Option<Vec<PathBuf>> = all.map(|p| checked(p.as_str()?)).collect();
     all.filter(|all| !all.is_empty())
@@ -119,7 +122,7 @@ fn paths(with: &Value) -> Result<Vec<PathBuf>, Failure> {
 }
 
 /// One part of a path.
-fn name(with: &Value) -> Result<&str, Failure> {
+pub fn name(with: &Value) -> Result<&str, Failure> {
     let name = with["name"].as_str().unwrap_or_default().trim();
     let wrong = name.is_empty()
         || name.len() > 255
@@ -147,7 +150,7 @@ fn each(with: &Value, work: impl Fn(&Path) -> Result<(), Failure>) -> Answer {
     Ok(json!({ "done": done, "failed": failed }))
 }
 
-fn file_name(path: &Path) -> String {
+pub fn file_name(path: &Path) -> String {
     let name = path.file_name().map(|n| n.to_string_lossy().into_owned());
     name.unwrap_or_else(|| "/".to_owned())
 }
@@ -239,13 +242,13 @@ fn read_drives(mounts: &str) -> Vec<PathBuf> {
 
 /// A folder as it really is, kept open: somebody at the board may put a link
 /// to another one in its place meanwhile, and this is done as root.
-struct Held {
-    dir: OwnedFd,
-    at: PathBuf,
+pub struct Held {
+    pub dir: OwnedFd,
+    pub at: PathBuf,
 }
 
 impl Held {
-    fn open(dir: &Path) -> Result<Self, Failure> {
+    pub fn open(dir: &Path) -> Result<Self, Failure> {
         let at = dir
             .canonicalize()
             .map_err(|e| Failure::io(&e, dir.display()))?;
@@ -256,14 +259,14 @@ impl Held {
     }
 
     /// To something in it, for the programs that are started here as well.
-    fn way(&self, name: &str) -> PathBuf {
+    pub fn way(&self, name: &str) -> PathBuf {
         let (me, dir) = (std::process::id(), self.dir.as_raw_fd());
         PathBuf::from(format!("/proc/{me}/fd/{dir}/{name}"))
     }
 
     /// The dashboard has asked before a change in the system's folders. It
     /// knows them by what the list said, which may have been another folder.
-    fn expected(&self, with: &Value) -> Result<(), Failure> {
+    pub fn expected(&self, with: &Value) -> Result<(), Failure> {
         if is_system(&self.at) && with["system"] != true {
             return Err(Failure::new("degisti", self.at.display().to_string()));
         }
@@ -272,7 +275,7 @@ impl Held {
 }
 
 /// The folder a thing is in, and its name there.
-fn held(path: &Path) -> Result<(Held, String), Failure> {
+pub fn held(path: &Path) -> Result<(Held, String), Failure> {
     let (Some(dir), Some(name)) = (path.parent(), path.file_name()) else {
         return Err(Failure::new("korunan", path.display().to_string()));
     };
@@ -339,13 +342,13 @@ fn title(entry: &str) -> Option<&str> {
 }
 
 /// Outside the places people keep things in.
-fn is_system(path: &Path) -> bool {
+pub fn is_system(path: &Path) -> bool {
     let own = ["/home", "/media", "/mnt", "/tmp", "/srv"];
     !own.iter().any(|own| path.starts_with(own))
 }
 
 /// Neither the board's main folders, nor somebody's home, nor a whole drive.
-fn movable(path: &Path) -> Result<(), Failure> {
+pub fn movable(path: &Path) -> Result<(), Failure> {
     let home = |h: &Home| {
         let at = Path::new(&h.path);
         at.starts_with(path) || at.canonicalize().is_ok_and(|at| at.starts_with(path))
@@ -360,7 +363,7 @@ fn movable(path: &Path) -> Result<(), Failure> {
 }
 
 /// What is new in a folder belongs to whom the folder does.
-fn own(path: &Path, dir: &Held) -> Result<(), Failure> {
+pub fn own(path: &Path, dir: &Held) -> Result<(), Failure> {
     let failed = |e: io::Error| Failure::io(&e, dir.at.display());
     let to = fs::metadata(dir.way("")).map_err(failed)?;
     match lchown(path, Some(to.uid()), Some(to.gid())) {
@@ -399,7 +402,7 @@ fn is_folder(path: &Path) -> bool {
     fs::symlink_metadata(path).is_ok_and(|m| m.is_dir())
 }
 
-fn remove(path: &Path) -> io::Result<()> {
+pub fn remove(path: &Path) -> io::Result<()> {
     if is_folder(path) {
         fs::remove_dir_all(path)
     } else {
@@ -448,7 +451,7 @@ fn carry(
 
 /// A new empty folder in this one that only root can write into: whoever owns
 /// this one could put a link where a copy is about to be written.
-fn own_room(to: &Held) -> Result<(Held, String), Failure> {
+pub fn own_room(to: &Held) -> Result<(Held, String), Failure> {
     let failed = |e: io::Error| Failure::io(&e, to.at.display());
     let name = loop {
         let count = COPIES.fetch_add(1, Ordering::Relaxed);
@@ -481,7 +484,7 @@ fn own_room(to: &Held) -> Result<(Held, String), Failure> {
 }
 
 /// Gives a thing a name nothing else has there.
-fn settle(from: &Path, to: &Held, name: &str) -> io::Result<PathBuf> {
+pub fn settle(from: &Path, to: &Held, name: &str) -> io::Result<PathBuf> {
     loop {
         let at = free(&to.way(""), name).map_err(|_| io::ErrorKind::AlreadyExists)?;
         match put(from, &at) {
@@ -509,7 +512,7 @@ fn copy(board: &impl Board, from: &Path, to: &Path) -> Result<(), Failure> {
 }
 
 /// Gives a moved or copied thing, with all in it, to the folder's owner.
-fn owned(board: &impl Board, path: &Path, dir: &Held) -> Result<(), Failure> {
+pub fn owned(board: &impl Board, path: &Path, dir: &Held) -> Result<(), Failure> {
     let to = fs::metadata(dir.way("")).map_err(|e| Failure::io(&e, dir.at.display()))?;
     let owner = format!("{}:{}", to.uid(), to.gid());
     let target = path.to_str().ok_or_else(|| Failure::wrong("paths"))?;

@@ -6,6 +6,8 @@ import { refusal } from './text.ts'
 
 export const join = (folder: string, name: string) => (folder === '/' ? `/${name}` : `${folder}/${name}`)
 export const pathOf = (row: Row, folder: string) => join(row.in ?? folder, row.name)
+/** What the board can unpack. */
+export const isArchive = (name: string) => /\.(zip|7z|tar|tgz|txz|tbz2|tzst|gz|xz|tar\.(bz2|zst|lzma))$/i.test(name)
 export const called = (row: Row) => row.title ?? row.name
 export const nameOf = (path: string) => path.slice(path.lastIndexOf('/') + 1)
 
