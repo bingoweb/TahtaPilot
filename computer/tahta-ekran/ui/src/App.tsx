@@ -1,13 +1,17 @@
-// The list of pages, the page, and what is said over it.
+// The list of areas, the command line, the page, and what is said over it.
 import type { ComponentChildren } from 'preact'
-import { useEffect, useErrorBoundary, useLayoutEffect, useRef, useState } from 'preact/hooks'
+import { useEffect, useErrorBoundary, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { Icon } from '@tahtapilot/assets/preact'
 import type { IconName } from '@tahtapilot/assets'
 import { ask, listen, tell, type Trace } from './bridge.ts'
+import { problems as wrong } from './health.ts'
+import { AREAS, areaOf, HereContext, type Here, type PageName, type Shown } from './pages.ts'
+import { Palette } from './Palette.tsx'
 import { Button, QuestionDialog, State } from './parts.tsx'
-import { attempt, loadTasks, unsay, useBoard, useConnected } from './state.ts'
-import { percent, refusal } from './text.ts'
-import type { Job, Strip } from './types.ts'
+import { ShowDialog } from './ShowDialog.tsx'
+import { attempt, loadTasks, unsay, useAsk, useBoard, useConnected, watched } from './state.ts'
+import { percent, refusal, size } from './text.ts'
+import type { Disk, Health as Facts, Job, Strip, Updates as Waits } from './types.ts'
 import { Devices } from './pages/Devices.tsx'
 import { Disks } from './pages/Disks.tsx'
 import { Files } from './pages/Files.tsx'
@@ -30,43 +34,15 @@ import { Updates } from './pages/Updates.tsx'
 import { Users } from './pages/Users.tsx'
 import { Wall } from './pages/Wall.tsx'
 
-export type PageName = 'overview' | 'screen' | 'files' | 'programs' | 'updates' | 'tasks' | 'settings' | 'look' | 'power' | 'network' | 'startup' | 'users' | 'devices' | 'health' | 'wall' | 'disks' | 'system' | 'terminal' | 'processes' | 'services' | 'timers' | 'logs'
-type Entry = [PageName, string, IconName]
-const GROUPS: [string, Entry[]][] = [
-  ['Tahta', [
-    ['overview', 'Genel bakış', 'genel-bakis'],
-    ['screen', 'Canlı ekran', 'tahta'],
-    ['files', 'Dosyalar', 'klasor'],
-    ['programs', 'Programlar', 'programlar'],
-    ['updates', 'Güncellemeler', 'guncelleme'],
-  ]],
-  ['Ayarlar', [
-    ['tasks', 'Otomatik görevler', 'gorev'],
-    ['settings', 'Ses ve ekran', 'ayarlar'],
-    ['look', 'Görünüm', 'gorsel'],
-    ['network', 'Ağ', 'baglanti'],
-    ['devices', 'Yazıcı ve Bluetooth', 'yazici'],
-    ['users', 'Kullanıcılar', 'kullanici'],
-    ['startup', 'Açılış programları', 'acilis'],
-    ['power', 'Kilit ve güç', 'guc'],
-    ['system', 'Sistem ve saat', 'bilgi'],
-  ]],
-  ['Sistem', [
-    ['health', 'Sağlık ve donanım', 'saglik'],
-    ['wall', 'Güvenlik duvarı', 'kalkan'],
-    ['disks', 'Depolama', 'disk'],
-    ['terminal', 'Terminal', 'terminal'],
-    ['processes', 'İşlemler', 'islemler'],
-    ['services', 'Hizmetler', 'hizmet'],
-    ['timers', 'Zamanlanmış görevler', 'gecmis'],
-    ['logs', 'Günlükler', 'gunluk'],
-  ]],
-]
-
 export function App() {
   const [page, setPage] = useState<PageName>('overview')
   const last = useRef<PageName>('overview')
+  /** Where each area was left. */
+  const left = useRef(new Map<string, PageName>())
   const [unit, setUnit] = useState('')
+  const [asking, setAsking] = useState(false)
+  const [shown, setShown] = useState<Shown | null>(null)
+  const [typed, setTyped] = useState({ command: '', turn: 0 })
   // Opened at the first visit, and then left open.
   const terminal = useRef(false)
   terminal.current ||= page === 'terminal'
@@ -74,6 +50,8 @@ export function App() {
   // Before the paint: the window puts the live picture where the page was.
   useLayoutEffect(() => {
     if (page !== 'screen') last.current = page
+    const area = areaOf(page)
+    if (area) left.current.set(area.label, page)
     tell('page', { screen: page === 'screen', look: page === 'overview' || page === 'settings' })
   }, [page])
   useEffect(
@@ -91,12 +69,21 @@ export function App() {
     const keys = (e: KeyboardEvent) => {
       if (e.key === 'F11') tell('full')
       else if (e.key === 'F12') setPage((now) => (now === 'screen' ? last.current : 'screen'))
+      // In the terminal it is the program's: nano cuts a line with it.
+      else if (e.ctrlKey && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'k' && !(e.target as Element).closest('.xterm')) {
+        // Not over a question that waits for its answer.
+        if (!document.querySelector('dialog[open]')) {
+          // Beside the live screen there is only the list to be seen.
+          setPage((now) => (now === 'screen' ? last.current : now))
+          setAsking(true)
+        }
+      }
       // It would load the page anew; the pages have their own.
       else if (e.key !== 'F5') return
       e.preventDefault()
     }
     const menu = (e: MouseEvent) => {
-      if (!(e.target as Element).closest('input, pre')) e.preventDefault()
+      if (!(e.target as Element).closest('input, textarea, pre')) e.preventDefault()
     }
     addEventListener('keydown', keys)
     addEventListener('contextmenu', menu)
@@ -105,12 +92,21 @@ export function App() {
       removeEventListener('contextmenu', menu)
     }
   }, [])
+  const here = useMemo((): Here => ({
+    page,
+    go: setPage,
+    show: setShown,
+    type: (command) => {
+      setTyped((now) => ({ command, turn: now.turn + 1 }))
+      setPage('terminal')
+    },
+  }), [page])
   const logs = (of: string) => {
     setUnit(of)
     setPage('logs')
   }
   const pages: Record<PageName, ComponentChildren> = {
-    overview: <Overview go={setPage} />,
+    overview: <Overview />,
     screen: null,
     files: <Files />,
     programs: <Programs />,
@@ -134,45 +130,86 @@ export function App() {
     logs: <Logs unit={unit} forget={() => setUnit('')} />,
   }
   return (
-    <div className="y-app">
-      <aside className="y-side">
-        <div className="y-brand">
-          <span className="y-brand__mark"><Icon name="tahta" size={22} /></span>
-          <span><strong>TahtaPilot</strong><small>Tahta yönetimi</small></span>
-        </div>
-        <nav aria-label="Sayfalar">
-          {GROUPS.map(([group, entries]) => (
-            <div key={group} role="group" aria-label={group}>
-              <h2 aria-hidden>{group}</h2>
-              {entries.map(([name, label, icon]) => (
-                <button key={name} type="button" aria-current={page === name ? 'page' : undefined} onClick={() => setPage(name)}>
-                  <Icon name={icon} size={19} />
-                  {label}
-                </button>
-              ))}
+    <HereContext.Provider value={here}>
+      <div className="y-app">
+        <aside className="y-side">
+          <nav aria-label="Bölümler">
+            {AREAS.map(({ label, icon, pages: [first, ...rest] }) => (
+              <button key={label} type="button" aria-current={page === first || rest.includes(page) ? 'page' : undefined} onClick={() => setPage(left.current.get(label) ?? first)}>
+                <Icon name={icon} size={22} />
+                {label}
+                {label === 'Bakım' && <Warnings />}
+                {label === 'Programlar' && <Waiting />}
+              </button>
+            ))}
+          </nav>
+          <Connection />
+        </aside>
+        <main className="y-main">
+          <Prompt open={() => setAsking(true)} />
+          <Guard key={page}>{pages[page]}</Guard>
+          {terminal.current && (
+            <div className={page === 'terminal' ? 'y-hold' : 'y-hold y-hold--away'}>
+              <Guard><Terminal shown={page === 'terminal'} typed={typed} /></Guard>
             </div>
-          ))}
-        </nav>
-        <Connection />
-      </aside>
-      <main className="y-main">
-        <Guard key={page}>{pages[page]}</Guard>
-        {terminal.current && (
-          <div className={page === 'terminal' ? 'y-hold' : 'y-hold y-hold--away'}>
-            <Guard><Terminal shown={page === 'terminal'} /></Guard>
-          </div>
-        )}
-        <Messages />
-        <LastAsked />
-      </main>
-      <QuestionDialog />
-    </div>
+          )}
+          <Messages />
+          <Foot />
+        </main>
+        {asking && <Palette close={() => setAsking(false)} />}
+        {shown && <ShowDialog first={shown} close={() => setShown(null)} />}
+        <QuestionDialog />
+        <Watch />
+      </div>
+    </HereContext.Provider>
+  )
+}
+
+function Mark({ count, what, bad = false }: { count: number | undefined; what: string; bad?: boolean | undefined }) {
+  if (!count) return null
+  return <span className={bad ? 'y-mark is-red' : 'y-mark'} title={`${count} ${what}`}>{count > 99 ? '99+' : count}<span className="y-unseen"> {what}</span></span>
+}
+function Warnings() {
+  const problems = useBoard((s) => s.problems)
+  return <Mark count={problems?.length} what="uyarı" bad={problems?.[0]?.bad} />
+}
+function Waiting() {
+  return <Mark count={useBoard((s) => s.waiting)} what="güncelleme bekliyor" />
+}
+
+/** Asks what stands beside every page. It draws nothing, so no page is drawn with each answer. */
+function Watch() {
+  const { data } = useAsk<Facts>('health.get', {}, { every: 120_000 })
+  const disks = useAsk<Disk[]>('disks.get', {}, { every: 300_000 })
+  const status = useBoard((s) => s.status)
+  // Asked anew when a job is over: it may have brought the updates.
+  const busy = useBoard((s) => !!s.status?.job && s.status.job.state !== 'done' && s.status.job.state !== 'failed')
+  const updates = useAsk<Waits>('packages.updates', {}, { every: 1_800_000, skip: busy })
+  const waiting = updates.data?.waiting.length
+  // An older board never says it.
+  const problems = data && status && (disks.data ?? disks.error) ? wrong(data, status, disks.data).filter((p) => !p.past) : undefined
+  const now = JSON.stringify([problems, waiting])
+  useEffect(() => watched({ problems, waiting }), [now])
+  return null
+}
+
+/** Looks like the line it opens. */
+function Prompt({ open }: { open: () => void }) {
+  const desktop = useBoard((s) => s.status?.desktop)
+  const about = { open: 'oturumu açık', locked: 'ekran kilitli', out: 'oturum kapalı' }
+  return (
+    <button type="button" className="y-prompt" onClick={open} aria-keyshortcuts="Control+K">
+      <b aria-hidden>tahta:~#</b>
+      <span>Sayfa, ayar, program ya da komut arayın</span>
+      <kbd>Ctrl K</kbd>
+      {desktop && <small>{desktop.user && `${desktop.user}, `}{about[desktop.state]}</small>}
+    </button>
   )
 }
 
 /** One page that cannot be drawn does not take the others with it. */
 function Guard({ children }: { children: ComponentChildren }) {
-  const [broken, again] = useErrorBoundary()
+  const [broken, again] = useErrorBoundary((error) => console.error(error))
   if (!broken) return <>{children}</>
   return (
     <div className="y-fill">
@@ -184,37 +221,44 @@ function Guard({ children }: { children: ComponentChildren }) {
 }
 
 function Connection() {
-  const pc = useBoard((s) => s.pc)
-  const desktop = useBoard((s) => s.status?.desktop)
-  const tone = pc.down === null ? 'on' : pc.down ? 'off' : 'wait'
-  const about = { open: 'Oturum açık', locked: 'Ekran kilitli', out: 'Oturum kapalı' }
+  const down = useBoard((s) => s.pc.down)
+  const tone = down === null ? 'on' : down ? 'off' : 'wait'
   return (
-    <div className={`y-link-state is-${tone}`} role="status">
-      <strong><i />{{ on: 'Tahtaya bağlı', off: 'Bağlantı yok', wait: 'Bağlanıyor' }[tone]}</strong>
-      {tone === 'on' && desktop && <span>{about[desktop.state]}{desktop.user && `: ${desktop.user}`}</span>}
-      {tone === 'off' && (
-        <>
-          <span>{pc.down}</span>
-          <button type="button" onClick={() => tell('retry')}>Yeniden dene</button>
-        </>
-      )}
+    <div className={`y-link-state is-${tone}`} role="status" title={down ?? ''}>
+      <strong><i />{{ on: 'Bağlı', off: 'Bağlı değil', wait: 'Bağlanıyor' }[tone]}</strong>
+      {tone === 'off' && <button type="button" onClick={() => tell('retry')}>Dene</button>}
     </div>
   )
 }
 
-/** For those who want to see what a button really asks of the board. */
-function LastAsked() {
+/** What a button really asked of the board, and how the board is meanwhile. */
+function Foot() {
   const [last, setLast] = useState<Trace & { at: string }>()
+  const status = useBoard((s) => s.status)
+  const load = useBoard((s) => s.load.at(-1)?.load)
+  const speed = useBoard((s) => s.speed)
   useEffect(
     () => listen((what, data) => {
       if (what === 'trace') setLast({ ...(data as Trace), at: new Date().toLocaleTimeString('tr-TR') })
     }),
     [],
   )
+  const used = status?.memory[0] ? 1 - status.memory[1] / status.memory[0] : undefined
+  const high = (part: number | undefined, most: number) => (part !== undefined && part >= most ? 'is-no' : '')
   return (
     <div className="y-trace" aria-hidden>
-      <b>tahta:~#</b>
-      {last && <><span>{last.what}</span><span className={last.error && 'is-no'}>{last.error || 'tamam'}</span><span>{last.took} ms</span><span>{last.at}</span></>}
+      <div>
+        {last && <><b>{last.what}</b><span className={last.error && 'is-no'}>{last.error || 'tamam'}</span><span>{last.took} ms</span><span>{last.at}</span></>}
+      </div>
+      {status && (
+        <div>
+          {load !== undefined && <span className={high(load, 0.95)}>işlemci {percent(load)}</span>}
+          {used !== undefined && <span className={high(used, 0.95)}>bellek {percent(used)}</span>}
+          {status.heat != null && <span className={high(status.heat, 80)}>{status.heat} °C</span>}
+          {speed && <span>↓ {size(speed[0])}/sn</span>}
+          {speed && <span>↑ {size(speed[1])}/sn</span>}
+        </div>
+      )}
     </div>
   )
 }
@@ -223,8 +267,10 @@ function Messages() {
   const strip = useBoard((s) => s.pc.strip)
   const job = useBoard((s) => s.status?.job)
   const notice = useBoard((s) => s.notice)
+  const down = useBoard((s) => s.pc.down)
   return (
     <div className="y-messages" aria-live="polite">
+      {down && <Message tone="failed" text={down}><Button onClick={() => tell('retry')}>Yeniden dene</Button></Message>}
       {notice && (
         <Message tone={notice.tone} text={notice.text}>
           {notice.tone === 'failed' && <Button onClick={unsay}>Kapat</Button>}

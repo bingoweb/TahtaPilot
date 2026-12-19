@@ -8,7 +8,7 @@ use crate::{
 
 /// The dashboard's list of pages, which stays beside the picture; the same
 /// number is in `ui/src/app.css`.
-pub const PAGES: f32 = 232.0;
+pub const PAGES: f32 = 92.0;
 
 /// Where everything goes in the window.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -186,22 +186,22 @@ mod tests {
         let at = Layout::new(SIZE, 1.0, true, false).bar;
         bar.draw(&mut p, at, ("Bağlı", GREEN));
         // Nothing of it is drawn over the dashboard.
-        assert!(px.chunks(SIZE.0).all(|l| l[..232].iter().all(|p| *p == 0)));
+        assert!(px.chunks(SIZE.0).all(|l| l[..92].iter().all(|p| *p == 0)));
         bar.drawn.iter().map(|d| d.1).collect()
     }
 
     #[test]
     fn the_picture_gets_what_is_left() {
         let l = Layout::new(SIZE, 1.0, true, false);
-        assert_eq!((l.picture.x, l.picture.y), (232, 48));
-        assert_eq!((l.picture.w, l.picture.h), (1068, 852));
-        assert_eq!((l.pages.w, l.pages.h), (232, 900));
+        assert_eq!((l.picture.x, l.picture.y), (92, 48));
+        assert_eq!((l.picture.w, l.picture.h), (1208, 852));
+        assert_eq!((l.pages.w, l.pages.h), (92, 900));
         for pages in [true, false] {
             let l = Layout::new(SIZE, 2.0, pages, true);
             assert_eq!((l.picture.w, l.picture.h, l.pages.w), (1300, 900, 0));
         }
         // Too small for anything.
-        let l = Layout::new((100, 20), 1.0, true, false);
+        let l = Layout::new((80, 20), 1.0, true, false);
         assert_eq!((l.picture.w, l.picture.h), (0, 0));
     }
 

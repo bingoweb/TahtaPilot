@@ -19,6 +19,8 @@ Görmek için: `packages/assets/gallery.html`. Kurallar: `docs/VISUAL.md`.
 | `kopya` | Kopyaladığını gönder | Gönder sayfasındaki yeşil kare |
 | `kullanici` | Kullanıcı hesabı | Yönetim ekranı menüsü |
 | `bilgi` | Tahta bilgisi | Yönetim ekranı menüsü |
+| `mesaj` | Tahtada mesaj göster | Yönetim ekranı, genel bakış ve komut satırı |
+| `dunya` | Tahtada web sayfası aç | Yönetim ekranı, genel bakış ve komut satırı |
 | `yazici` | Yazıcı | Yönetim ekranı menüsü |
 | `pdf` / `gorsel` / `video` / `ses` | İçerik türü | Geçmiş listesi, son gönderilenler |
 | `sonraki` / `onceki` | Sayfa | Kumanda (içerik açıkken) |

@@ -42,17 +42,20 @@ Ardından `tahta-ekran` komutu ya da masaüstüne konan kısayolu pencereyi aça
 
 ## Yönetim ekranı
 
-Pencerenin solunda sayfaların listesi durur (ADR 0025). Bilgiler üç saniyede bir yenilenir; bağlantı koparsa liste bunu yazar ve program kendiliğinden yeniden bağlanır.
+Pencerenin solunda dokuz bölüm durur; bir bölümün sayfaları üstte sekme olarak görünür (ADR 0025). Bilgiler üç saniyede bir yenilenir; bağlantı koparsa pencere bunu yazar ve program kendiliğinden yeniden bağlanır. Pencerenin altındaki satırda işlemci, bellek, sıcaklık ve ağ hızı her sayfada görünür.
 
-- **Genel bakış:** tahtanın ekranı küçük bir canlı görüntü olarak, işlemci, bellek, disk, sıcaklık, ağ hızı ve açık pencereler. "Kapat" programdan kapanmasını ister; yanıt vermeyen program için "Zorla kapat" vardır ve onay ister.
+- **Komut satırı:** üstteki satıra tıklayınca ya da Ctrl+K ile açılır. Sayfalar, ayarlar, işler ve tahtadaki programlar adıyla bulunur. "eba.gov.tr" gibi bir adres tahtada açılır, başka bir yazı tahtada mesaj olarak gösterilebilir, `>` ile başlayan yazı terminale yazılır ve Enter'a siz basınca çalışır.
+- **Genel bakış:** tahtanın ekranı küçük bir canlı görüntü olarak; dosya gönderme, mesaj gösterme, web sayfası açma, görüntü alma ve kilitleme düğmeleri; işlemci, bellek, disk, sıcaklık, ağ hızı, ses, parlaklık, gece ışığı, sıradaki görevler ve açık pencereler. Bir sorun varsa en üstte yazar. "Kapat" programdan kapanmasını ister; yanıt vermeyen program için "Zorla kapat" vardır ve onay ister.
+- **Tahtada göster:** yazılan mesaj tahtanın sağ üst köşesinde Pardus bildirimi olarak çıkar, istenirse kapatılana kadar kalır. Web sayfası tahtanın varsayılan tarayıcısında açılır. Ekran kilitliyken ikisi de yapılmaz.
+- **Görüntü al:** tahtanın o andaki ekranını bilgisayarın Resimler klasöründeki "Tahta görüntüleri" klasörüne kaydeder.
 - **Canlı ekran:** tahtanın ekranı, fare ve klavyeyle. F12 bu sayfa ile son kullanılan sayfa arasında geçer.
 - **Dosyalar:** tahtadaki klasörler, USB bellekler ve çöp kutusu. Çift tıklamak klasörü açar, dosyayı tahtanın ekranında açar. Bilgisayardan bırakılan dosyalar açık olan klasöre gider. Silinen dosya tahtanın çöp kutusuna taşınır; kalıcı silme yalnız orada ve onayla yapılır. Sistem klasörlerindeki her değişiklik ayrıca sorulur.
-- **Programlar:** tahtadaki bütün programlar, Türkçe adlarıyla. "Kaldır" önce birlikte nelerin gideceğini gösterir; masaüstünü, ağı ya da TahtaPilot'u götürecek bir kaldırma yapılmaz. "Yeni program kur" Pardus Yazılım Merkezi'nin bu tahtaya kurulabilen programlarını gösterir; en çok kullanılanlar üsttedir. Kurulum, pencere kapatılsa ya da bağlantı kopsa da tahtada sürer.
+- **Kur ve kaldır:** tahtadaki bütün programlar, Türkçe adlarıyla. "Kaldır" önce birlikte nelerin gideceğini gösterir; masaüstünü, ağı ya da TahtaPilot'u götürecek bir kaldırma yapılmaz. "Yeni program kur" Pardus Yazılım Merkezi'nin bu tahtaya kurulabilen programlarını gösterir; en çok kullanılanlar üsttedir. Kurulum, pencere kapatılsa ya da bağlantı kopsa da tahtada sürer.
 - **Güncellemeler:** bekleyen Pardus güncellemeleri ve TahtaPilot'un sürümü. TahtaPilot kendiliğinden güncellenir.
 - **Otomatik görevler:** gece temizliği ve sabah hazırlığı (ADR 0024).
 - **Ses ve ekran:** hoparlörler, mikrofonlar, parlaklık, karşıtlık, gece ışığı, yazı boyutu, çözünürlük ve öğelerin boyutu (ADR 0027). Yeni görüntü 20 saniye içinde onaylanmazsa tahta öncekine kendiliğinden döner.
 - **Kilit ve güç:** ekranı kilitleme ve kilidi açma, yeniden başlatma, kapatma, açılışta otomatik giriş (ADR 0028), hesap değiştirme, akşam kapanması ve işlemcinin çalışma biçimi. Yeniden başlatma ve kapatma onay ister; kapanan tahta buradan açılamaz.
-- **Ağ:** kartlar, kayıtlı bağlantılar, kablosuz ağlar, sabit adres ve DNS (ADR 0030). Bağlantıyı kesebilecek değişiklik 90 saniye içinde onaylanmazsa ya da tahta yeni ayarla sunucusuna ulaşamazsa önceki ayara kendiliğinden dönülür.
+- **Bağlantılar:** kartlar, kayıtlı bağlantılar, kablosuz ağlar, sabit adres ve DNS (ADR 0030). Bağlantıyı kesebilecek değişiklik 90 saniye içinde onaylanmazsa ya da tahta yeni ayarla sunucusuna ulaşamazsa önceki ayara kendiliğinden dönülür. "Bağlantı denetimi" yerel ağı, site adlarını, interneti, TahtaPilot sunucusunu ve indirme hızını sırayla dener.
 - **Yazıcı ve Bluetooth:** yazıcıların durumu, varsayılan yazıcı, adresle yazıcı ekleme, bekleyen yazdırmalar; kablosuz hoparlör, kulaklık, fare ve klavye eşleştirme.
 - **Kullanıcılar:** hesap açma, parola, görünen ad, yönetici yetkisi, kapatma ve silme (ADR 0031). Son yönetici hesabı korunur.
 - **Açılış programları:** her hesapta oturum açılınca başlayanlar.

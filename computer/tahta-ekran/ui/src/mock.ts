@@ -1,6 +1,6 @@
 // A board that is made up, for looking at the pages in a browser. Not in the program.
 import { receive } from './bridge.ts'
-import type { Bluetooth, BoardSettings, Device, Disk, Gate, Health, LogLine, Looks, Network, Opens, Person, Pc, Printers, Process, Row, Service, Settings, Source, Status, System, Timer, Wall } from './types.ts'
+import type { Bluetooth, BoardSettings, Checked, Device, Disk, Gate, Health, LogLine, Looks, Network, Opens, Person, Pc, Printers, Process, Row, Service, Settings, Source, Status, System, Timer, Wall } from './types.ts'
 
 const home = '/home/ogretmen'
 const day = (ago: number, hour = 10) => Math.floor(new Date(2026, 11, 19 - ago, hour, 24).getTime() / 1000)
@@ -250,6 +250,11 @@ function answer(what: string, given: Record<string, unknown>): unknown {
     case 'power.profile': if (board.profile) board.profile.now = given['name'] as string; return null
     case 'screen.text': case 'screen.night': case 'screen.try': case 'screen.keep': case 'screen.back': return setScreen(what.slice(7), given)
     case 'net.get': return network
+    case 'net.check': return {
+      gateway: { at: '192.168.1.1', ms: 1.2 }, names: { ok: true, ms: 4 }, page: { ok: true, code: 302, ms: 58 }, speed: 2_572_045,
+      servers: [{ host: 'tahtapilot.example', ok: false, ms: null }, { host: 'edge.example', ok: true, ms: 367 }, { host: 'yedek.example', ok: true, ms: 330 }],
+    } satisfies Checked
+    case 'pc.shot': return 'Tahta görüntüsü 2026-12-20 00.38.12.jpg'
     case 'net.scan': return [{ name: 'Okul', signal: 82, security: 'WPA2', used: false }, { name: 'Öğretmenler Odası', signal: 61, security: 'WPA2 WPA3', used: false }, { name: 'Misafir', signal: 40, security: '', used: false }]
     case 'net.up': case 'net.down': case 'net.set': case 'net.join': network.trial = { left: 88, ready: true }; return { seconds: 88 }
     case 'net.keep': case 'net.back': network.trial = null; return null

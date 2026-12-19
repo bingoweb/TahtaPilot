@@ -4,7 +4,7 @@
 
 use std::{
     collections::HashMap,
-    path::PathBuf,
+    path::{Path, PathBuf},
     rc::Rc,
     sync::Arc,
     time::{Duration, Instant},
@@ -34,6 +34,7 @@ use crate::{
     files::{self, Files},
     keys,
     link::{Event, Link, State},
+    log,
     paint::{AMBER, Drawn, Fonts, GREEN, PAGE, Painter, Panel, RED, Strip, Tone, u},
     record::{self, Record},
     rfb::{Cursor, Out, Rect},
@@ -786,6 +787,17 @@ impl Open {
             "sound" => self.toggle_sound(),
             "video" => self.toggle_video(),
             "record" => self.toggle_record(),
+            "shot" => {
+                let said = match self.link.canvas().shot() {
+                    Some(jpeg) if self.live() => save_shot(&files::pictures(), &jpeg),
+                    _ => Err("goruntu-yok"),
+                };
+                let id = &message["id"];
+                self.tell(&match said {
+                    Ok(name) => json!({ "id": id, "ok": name }),
+                    Err(why) => json!({ "id": id, "error": why, "detail": "" }),
+                });
+            }
             "retry" => {
                 if matches!(self.state, State::Lost { .. }) {
                     self.link.retry_now();
@@ -1411,6 +1423,30 @@ fn streams(app: &App, link: &Link) -> (Feed, Feed, Record) {
     (sound, video, record)
 }
 
+/// Keeps a picture of the board's screen; returns the file's name.
+fn save_shot(into: &Path, jpeg: &[u8]) -> Result<String, &'static str> {
+    let name = chrono::Local::now().format("Tahta görüntüsü %Y-%m-%d %H.%M.%S");
+    let saved = std::fs::create_dir_all(into)
+        .and_then(|()| record::take_name(into, &name.to_string(), "jpg"))
+        .and_then(|path| {
+            std::fs::write(&path, jpeg).inspect_err(|_| {
+                let _ = std::fs::remove_file(&path);
+            })?;
+            Ok(path)
+        });
+    match saved {
+        Ok(path) => Ok(path
+            .file_name()
+            .unwrap_or_default()
+            .to_string_lossy()
+            .into_owned()),
+        Err(e) => {
+            log::write(&format!("picture not saved: {e}"));
+            Err("goruntu-yazilamadi")
+        }
+    }
+}
+
 #[derive(Debug, PartialEq, Eq)]
 enum Handover {
     /// The board has it already.
@@ -1528,6 +1564,22 @@ mod tests {
         assert_eq!(first_size((3840, 2160), (348, 72)), (2268, 1152));
         assert_eq!(first_size((1920, 1080), (0, 0)), (1632, 918));
         assert_eq!(first_size((1080, 1920), (0, 0)), (972, 546));
+    }
+
+    #[test]
+    fn a_picture_never_takes_the_place_of_another() {
+        let into = std::env::temp_dir().join(format!("tp-resim-{}", std::process::id()));
+        let names: Vec<String> = (0..3).map(|_| save_shot(&into, b"x").unwrap()).collect();
+        assert_eq!(std::fs::read_dir(&into).unwrap().count(), 3, "{names:?}");
+        assert!(
+            names[0].starts_with("Tahta görüntüsü 2")
+                && Path::new(&names[0]).extension().is_some_and(|e| e == "jpg")
+        );
+        std::fs::remove_dir_all(&into).unwrap();
+        // A file stands where the folder would be.
+        std::fs::write(&into, b"").unwrap();
+        assert_eq!(save_shot(&into, b"x"), Err("goruntu-yazilamadi"));
+        std::fs::remove_file(&into).unwrap();
     }
 
     #[test]

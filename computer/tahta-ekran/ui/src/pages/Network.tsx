@@ -5,8 +5,8 @@ import { Icon } from '@tahtapilot/assets/preact'
 import { ask, Refused } from '../bridge.ts'
 import { Button, Page, Panel, State, Switch, Tabs, Waiting } from '../parts.tsx'
 import { attempt, confirm, say, useAsk } from '../state.ts'
-import { why } from '../text.ts'
-import type { Card, Network as Net, Saved, Wireless } from '../types.ts'
+import { size, why } from '../text.ts'
+import type { Card, Checked, Network as Net, Saved, Wireless } from '../types.ts'
 
 const STATES: Record<string, [string, string]> = {
   connected: ['Bağlı', 'is-green'], connecting: ['Bağlanıyor', 'is-amber'], disconnected: ['Bağlı değil', ''], unavailable: ['Kablo takılı değil', ''],
@@ -96,14 +96,15 @@ export function Network() {
     again()
   }
 
-  if (!data) return <Page title="Ağ"><Waiting error={error} again={again} /></Page>
+  if (!data) return <Page title="Bağlantılar"><Waiting error={error} again={again} /></Page>
   const own = data.saved.find((s) => s.uuid === edited)
   const stopped = busy || data.trial !== null
   return (
-    <Page title="Ağ" note="Tahtanın kablolu ve kablosuz bağlantıları" actions={<Button icon="guncelleme" onClick={again}>Yenile</Button>}>
+    <Page title="Bağlantılar" note="Tahtanın kablolu ve kablosuz bağlantıları" actions={<Button icon="guncelleme" onClick={again}>Yenile</Button>}>
       {data.trial !== null && <Kept seconds={data.trial.left} ready={data.trial.ready && !ending} end={(keep) => void end(keep)} />}
       <div className="y-two">
         <div className="y-stack">
+          <Check />
           {data.devices.map((d) => <Device key={d.device} of={d} edit={stopped || !d.uuid ? undefined : () => setEdited(d.uuid ?? '')} cut={stopped || d.kind !== 'wifi' || d.state !== 'connected' ? undefined : () => void change('net.down', { device: d.device }, 'Kablosuz bağlantı kesilsin mi?')} />)}
         </div>
         <div className="y-stack">
@@ -207,6 +208,39 @@ function Address({ of, close, save }: { of: Saved; close: () => void; save: (giv
         {field('DNS sunucuları', dns, setDns, method === 'auto' ? 'Boşsa ağın verdikleri' : '192.168.1.1, 8.8.8.8')}
         <div className="y-set"><span /><div><Button type="submit" kind="main">{of.active ? 'Dene' : 'Kaydet'}</Button></div></div>
       </form>
+    </Panel>
+  )
+}
+
+/** Each step of the way out, in words. */
+function steps({ gateway, names, page, servers, speed }: Checked): [string, string, 'is-green' | 'is-amber' | 'is-red'][] {
+  const ms = (n: number | null) => (n === null ? 'ulaşılamıyor' : n < 1 ? '1 ms altında' : `${Math.round(n)} ms`)
+  const open = servers.filter((s) => s.ok)
+  return [
+    ['Yerel ağ', gateway ? (gateway.ms === null ? `${gateway.at} yanıt vermiyor` : `${gateway.at}, ${ms(gateway.ms)}`) : 'Ağ geçidi yok', gateway ? (gateway.ms === null ? 'is-amber' : 'is-green') : 'is-red'],
+    ['Adlar (DNS)', names.ok ? `Çözülüyor, ${ms(names.ms)}` : 'Site adları çözülemiyor', names.ok ? 'is-green' : 'is-red'],
+    ['İnternet', page.ok ? `Açık, ${ms(page.ms)}` : 'Sayfalar açılmıyor', page.ok ? 'is-green' : 'is-red'],
+    // One of them is enough; a school's filter may hold back another.
+    ['TahtaPilot sunucusu', open.length ? `Ulaşılıyor${open.length < servers.length ? `, ${servers.length} yoldan ${open.length} tanesi açık` : ''}` : 'Ulaşılamıyor; telefon ve uzaktan kontrol çalışmaz', open.length ? 'is-green' : 'is-red'],
+    ['İndirme hızı', speed === null ? 'Ölçülemedi' : `${size(speed)}/sn`, speed === null ? 'is-amber' : 'is-green'],
+  ]
+}
+
+function Check() {
+  const [got, setGot] = useState<Checked>()
+  const [busy, setBusy] = useState(false)
+  const run = async () => {
+    setBusy(true)
+    setGot(await attempt(ask<Checked>('net.check')))
+    setBusy(false)
+  }
+  return (
+    <Panel title="Bağlantı denetimi" side={<Button icon={busy ? 'yukleniyor' : 'guncelleme'} disabled={busy} onClick={() => void run()}>{busy ? 'Denetleniyor' : got ? 'Yeniden denetle' : 'Denetle'}</Button>}>
+      {!got ? <p className="y-note y-note--last">{busy ? 'Ağ, internet ve hız sırayla deneniyor.' : 'İnternet yavaşsa ya da açılmıyorsa sorunun nerede olduğunu gösterir.'}</p> : (
+        <ul className="y-steps">
+          {steps(got).map(([name, text, look]) => <li key={name} className={look}><i /><span>{name}</span><strong>{text}</strong></li>)}
+        </ul>
+      )}
     </Panel>
   )
 }

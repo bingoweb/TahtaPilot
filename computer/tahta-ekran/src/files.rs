@@ -391,6 +391,11 @@ pub fn recordings() -> PathBuf {
     folder("My Video", "Videos").join("Tahta kayıtları")
 }
 
+/// Where the pictures of the board's screen go, in the user's own pictures.
+pub fn pictures() -> PathBuf {
+    folder("My Pictures", "Pictures").join("Tahta görüntüleri")
+}
+
 fn folder(key: &str, usual: &str) -> PathBuf {
     let home = std::env::home_dir().unwrap_or_else(std::env::temp_dir);
     moved(&home, key).unwrap_or_else(|| home.join(usual))

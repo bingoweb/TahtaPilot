@@ -3,6 +3,7 @@ import type { ButtonHTMLAttributes, ComponentChildren } from 'preact'
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
 import { Icon } from '@tahtapilot/assets/preact'
 import type { IconName } from '@tahtapilot/assets'
+import { areaOf, PAGES, useHere } from './pages.ts'
 import { useBoard } from './state.ts'
 
 type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & { icon?: IconName; kind?: 'main' | 'quiet' | 'danger' | 'plain' }
@@ -16,16 +17,35 @@ export function Button({ icon, kind = 'quiet', className, children, ...rest }: B
   )
 }
 
+/** Where you are, with the pages beside it; below it what the page is and what it does. */
+export function Head({ title, note, actions }: { title: string; note?: ComponentChildren; actions?: ComponentChildren }) {
+  const { page, go } = useHere()
+  const area = areaOf(page)
+  const beside = area?.pages ?? []
+  return (
+    <header className="y-head">
+      {beside.length < 2 ? <h1>{title}</h1> : (
+        <nav className="y-paths" aria-label="Bu bölümün sayfaları">
+          <b aria-hidden>~/{area?.label}/</b>
+          {beside.map((name) => name === page
+            ? <h1 key={name} aria-current="page">{title}</h1>
+            : <button key={name} type="button" onClick={() => go(name)}>{PAGES[name].title}</button>)}
+        </nav>
+      )}
+      {(note ?? actions) && (
+        <div className="y-head__line">
+          <p>{note}</p>
+          {actions && <div className="y-head__actions">{actions}</div>}
+        </div>
+      )}
+    </header>
+  )
+}
+
 export function Page({ title, note, actions, children }: { title: string; note?: ComponentChildren; actions?: ComponentChildren; children: ComponentChildren }) {
   return (
     <>
-      <header className="y-head">
-        <div>
-          <h1>{title}</h1>
-          {note && <p>{note}</p>}
-        </div>
-        {actions && <div className="y-head__actions">{actions}</div>}
-      </header>
+      <Head title={title} note={note} actions={actions} />
       <div className="y-body">{children}</div>
     </>
   )

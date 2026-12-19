@@ -50,7 +50,7 @@ export function Look() {
         )}>
           {!opens ? nobody : (
             <>
-              <div className="y-pictures" role="group" aria-label="Duvar kâğıtları">
+              <div className="y-thumbs" role="group" aria-label="Duvar kâğıtları">
                 {[...(own ? [wallpaper] : []), ...data.pictures].map((path) => (
                   <Picture key={path} path={path} now={path === wallpaper} off={busy} choose={() => void set('wallpaper', { path }, 'Duvar kâğıdı değişti.')} />
                 ))}
@@ -116,9 +116,9 @@ function Picture({ path, now, off, choose }: { path: string; now: boolean; off: 
     return () => watch.disconnect()
   }, [path, picture])
   return (
-    <button ref={button} type="button" className="y-picture" aria-pressed={now} aria-label={path.slice(path.lastIndexOf('/') + 1)} disabled={off} onClick={() => !now && choose()}>
+    <button ref={button} type="button" className="y-thumb" aria-pressed={now} aria-label={path.slice(path.lastIndexOf('/') + 1)} disabled={off} onClick={() => !now && choose()}>
       {picture ? <img src={picture} alt="" /> : <Icon name="gorsel" size={24} />}
-      {now && <span className="y-picture__now"><Icon name="onay" size={16} /></span>}
+      {now && <span className="y-thumb__now"><Icon name="onay" size={16} /></span>}
     </button>
   )
 }

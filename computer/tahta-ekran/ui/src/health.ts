@@ -43,6 +43,6 @@ export function problems(health: Health, status: Status | null, disks: Disk[] = 
   }
   const cut = health.boots.filter((b) => !b.now && !b.end && b.to !== null && now / 1000 - b.to < WEEK).length
   if (cut) all.push({ bad: false, past: true, title: 'Tahta düzgün kapatılmadan durdu', text: `Son yedi günde ${cut} kez. Elektrik kesilmiş, fişi çekilmiş ya da tahta donmuş olabilir.` })
-  if (health.start && total(health.start) > 90_000) all.push({ bad: false, title: 'Tahta yavaş açılıyor', text: 'Açılışı uzatanlar aşağıda.' })
+  if (health.start && total(health.start) > 90_000) all.push({ bad: false, title: 'Tahta yavaş açılıyor', text: 'Açılışı uzatanlar “Sağlık ve donanım” sayfasında yazar.' })
   return all.toSorted((a, b) => Number(b.bad) - Number(a.bad))
 }

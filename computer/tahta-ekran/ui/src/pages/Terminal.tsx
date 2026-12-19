@@ -4,7 +4,7 @@ import { FitAddon } from '@xterm/addon-fit'
 import { Terminal as Screen } from '@xterm/xterm'
 import '@xterm/xterm/css/xterm.css'
 import { ask, listen, push } from '../bridge.ts'
-import { Button } from '../parts.tsx'
+import { Button, Head } from '../parts.tsx'
 import { useConnected } from '../state.ts'
 import { why } from '../text.ts'
 
@@ -46,11 +46,13 @@ function look(): Open {
   return { screen, fit }
 }
 
-export function Terminal({ shown }: { shown: boolean }) {
+/** `typed`: a command from the line over the pages, once for each `turn`. */
+export function Terminal({ shown, typed }: { shown: boolean; typed: { command: string; turn: number } }) {
   const box = useRef<HTMLDivElement>(null)
   const open = useRef<Open>(undefined)
   const id = useRef(0)
   const alive = useRef(false)
+  const waits = useRef('')
   const connected = useConnected()
   const [ready, setReady] = useState(false)
   const [ended, setEnded] = useState('')
@@ -134,10 +136,18 @@ export function Terminal({ shown }: { shown: boolean }) {
         alive.current = true
         // It may have been made larger meanwhile.
         push('term.size', { id: now, cols: screen.cols, rows: screen.rows })
+        if (waits.current) write(waits.current)
+        waits.current = ''
       },
       (error: unknown) => id.current === now && setEnded(why(error)),
     )
   }, [ready, connected, turn])
+
+  useEffect(() => {
+    if (!typed.turn) return
+    if (alive.current) write(typed.command)
+    else waits.current = typed.command
+  }, [typed])
 
   useEffect(() => {
     if (shown && ready) open.current?.screen.focus()
@@ -150,18 +160,16 @@ export function Terminal({ shown }: { shown: boolean }) {
   }
   return (
     <div className="y-terminal">
-      <header className="y-head">
-        <div>
-          <h1>Terminal</h1>
-          <p>Tahtanın komut satırı, tam yetkiyle. Kopyalamak için seçip Ctrl+C, yapıştırmak için Ctrl+V.</p>
-        </div>
-        <div className="y-head__actions">
+      <Head
+        title="Terminal"
+        note="Tahtanın komut satırı, tam yetkiyle. Kopyalamak için seçip Ctrl+C, yapıştırmak için Ctrl+V."
+        actions={
           <Button icon="sifirla" onClick={() => {
             if (alive.current) push('term.close', { id: id.current })
             setTurn((n) => n + 1)
           }}>Yeniden başlat</Button>
-        </div>
-      </header>
+        }
+      />
       <div className="y-terminal__ready">
         <span>Hazır komutlar:</span>
         {READY.map(([label, command]) => (

@@ -1,6 +1,7 @@
 // What the board and the window last said, for every page.
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
 import { ask, forget, listen, tell } from './bridge.ts'
+import type { Problem } from './health.ts'
 import { why } from './text.ts'
 import type { Pc, Program, Status, Tasks } from './types.ts'
 
@@ -25,6 +26,9 @@ type State = {
   tasks: Tasks | null
   /** Names by desktop entry and by package. */
   names: Record<string, string>
+  /** What is wrong now, and how many updates wait; undefined until the board has said it. */
+  problems: Problem[] | undefined
+  waiting: number | undefined
   notice: Notice | null
   question: Question | null
 }
@@ -34,7 +38,7 @@ const NOTHING: Pc = {
   link: 'connecting', why: '', down: '', strip: null, sound: false, smooth: false, recording: null, held: false, seen: false,
 }
 let state: State = {
-  pc: NOTHING, status: null, load: [], speed: null, tasks: null, names: {}, notice: null, question: null,
+  pc: NOTHING, status: null, load: [], speed: null, tasks: null, names: {}, problems: undefined, waiting: undefined, notice: null, question: null,
 }
 let statusAt = 0
 const changed = new Set<() => void>()
@@ -102,6 +106,10 @@ export function start(): void {
 
 export async function loadTasks(): Promise<void> {
   set({ tasks: await ask<Tasks>('tasks.get', {}, false) })
+}
+
+export function watched(part: Pick<State, 'problems' | 'waiting'>): void {
+  set(part)
 }
 
 export function learn(names: Record<string, string>): void {

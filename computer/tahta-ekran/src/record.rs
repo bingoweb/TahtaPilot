@@ -607,7 +607,7 @@ impl Tape {
             let _ = fs::remove_file(&part);
             return result.map(|_| Saved::Empty);
         };
-        let path = take_name(into, &name(self.id))?;
+        let path = take_name(into, &name(self.id), "mp4")?;
         fs::rename(&part, &path).inspect_err(|_| {
             let _ = fs::remove_file(&path);
         })?;
@@ -634,14 +634,14 @@ fn name(id: u64) -> String {
 
 /// Takes a free name with an empty file, so that no other window gets the
 /// same one and nothing is ever overwritten.
-fn take_name(into: &Path, name: &str) -> io::Result<PathBuf> {
-    let mut path = into.join(format!("{name}.mp4"));
+pub fn take_name(into: &Path, name: &str, kind: &str) -> io::Result<PathBuf> {
+    let mut path = into.join(format!("{name}.{kind}"));
     for n in 2.. {
         match File::create_new(&path) {
             Err(e) if e.kind() == io::ErrorKind::AlreadyExists => {}
             made => return made.map(|_| path),
         }
-        path = into.join(format!("{name} ({n}).mp4"));
+        path = into.join(format!("{name} ({n}).{kind}"));
     }
     Err(io::ErrorKind::AlreadyExists.into())
 }
@@ -776,7 +776,7 @@ mod tests {
         assert!(left_behind(&work).is_empty());
         assert_eq!(fs::read_dir(&into).unwrap().count(), 1);
         // The next one in the same minute.
-        let next = take_name(&into, &name(id)).unwrap();
+        let next = take_name(&into, &name(id), "mp4").unwrap();
         assert!(next.to_string_lossy().ends_with(" (2).mp4"));
     }
 

@@ -68,7 +68,7 @@ export function Programs() {
   const now = tab === 'here' ? here : store
   const count = tab === 'here' ? programs.length : offers.length
   return (
-    <Page title="Programlar" note="Tahtadaki programları açın, kaldırın ya da yenisini kurun" actions={<Search value={filter} onChange={setFilter} label="Program ara" />}>
+    <Page title="Kur ve kaldır" note="Tahtadaki programları açın, kaldırın ya da yenisini kurun" actions={<Search value={filter} onChange={setFilter} label="Program ara" />}>
       <div className="y-bar">
         <Tabs now={tab} choose={setTab} tabs={[['here', 'Tahtadaki programlar'], ['store', 'Yeni program kur']]} />
         {now.data && <span className="y-muted">{count} program</span>}

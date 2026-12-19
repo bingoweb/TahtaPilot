@@ -166,6 +166,8 @@
 - [x] **5.38 Health and hardware** — (Claude, 2026-12-19; same wish as 5.31) Page "Sağlık ve donanım": what is wrong now and where to act on it, temperatures, how long the last start took and what held it up, the last ten times the board was on and how each ended, memory modules, USB devices. "Genel bakış" shows the number of warnings.
 - [x] **5.39 Firewall** — (Claude, 2026-12-19; same wish as 5.31) ADR 0033. Page "Güvenlik duvarı": what listens on the board and who reaches it, one switch for the firewall, ports let in one by one. Every change goes back after 45 s unless the dashboard keeps it. Off until the owner switches it on.
 - [x] **5.40 Looks, default programs, fonts** — (Claude, 2026-12-20; same wish as 5.31) Page "Görünüm": wallpaper of the account that is logged in, what opens each kind of file, fonts that were added. "Dosyalar" makes a picture the wallpaper and installs a font file.
+- [x] **5.41 Message, web page, connection check** — (Claude, 2026-12-20; user: "Radikal yönetimi geliştirmeye devam et") The board shows a message as Pardus's own notification and opens an address in its browser; `net.check` tries the way to the internet step by step.
+- [x] **5.42 The dashboard's new frame** — (Claude, 2026-12-20; user: "arayüzünü de eklenen her yeni özelliğe göre evrimleştir, ui/ux dengesi bakımından radikal dokunuşlar yap") Nine areas instead of a list of 22 pages, the pages of an area as tabs, Ctrl+K finds everything, "Genel bakış" is the control room, the board's numbers at the foot of every page, a picture of the board's screen kept on the computer. The picture's head on "Genel bakış", broken since 5.40, is right again. Rules in DESIGN.md §9.
 - [x] **D143 Zip warning** — (Claude, 2026-12-19) Found in the 5.37 trials: a file that changed while it was packed was told as a broken archive. Ships as the first three-part release.
 - [x] **D142 Three-part version numbers** — (Claude, 2026-12-19; user: "sürüm numaraları çok hızlı ilerliyor, 3 aşamalı olmalı") ADR 0032. `0.48.2`: each release adds one to the last number. 0.481 is the last old number and teaches the board's updater the new kind; the board and the VPS updater were moved first, D143 carries the first new number.
 - [x] **5.19 The rest of the server to Rust** — (Claude, 2026-12-18; user's card answer: "Sunucuyu Rust'a taşı") Three pieces (ADR 0023 point 10). (a) The phone app, `/lab`, `/paylas`, security headers and the update mirror, in `server/tahtapilot-sunucu` (`pages.rs`, `mirror.rs`): live on 0.361. (b) Board, phone, lab, transfer and database routes together, then their Go code and the Go halves of (a) go: live on 0.362, one server on 8080. (c) VPS updater, `tp-release`, `tp-lab` in Rust; Go is out of CI, the gate and the repository: live on 0.363, the Rust updater runs on the VPS.
@@ -328,6 +330,12 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-12-20 — [C] 5.41 and 5.42, message, web page, connection check, new frame (Claude)
+
+- Tried on the board: a message with Turkish letters and `<b>` in it came out as it was written; the check found the gateway, names, the internet and two of the three servers (the first is held back by the school network's filter, which is no fault) and 2.57 MB/s. `file://` is refused.
+- 5.40 gave its wallpaper tiles the class `y-picture`, which the panel on "Genel bakış" already had: its head was drawn as a tile. The tiles are `y-thumb` now.
+- A page that cannot be drawn writes why to the console; before, the guard kept it to itself.
 
 ### 2026-12-20 — [C] 5.40, looks, default programs, fonts (Claude)
 

@@ -1,0 +1,46 @@
+import { describe, expect, it } from 'vitest'
+import { address, find, places, plain } from './commands.ts'
+import { AREAS, PAGES } from './pages.ts'
+
+const all = places(() => undefined)
+const first = (typed: string) => find(all, typed)[0]?.title
+
+describe('finding by name', () => {
+  it('knows every page, and every page is in one area', () => {
+    const listed = AREAS.flatMap((a) => a.pages)
+    expect(listed.toSorted()).toEqual(Object.keys(PAGES).toSorted())
+    for (const page of listed) expect(first(PAGES[page].title)).toBe(PAGES[page].title)
+  })
+
+  it('finds what people call it, without Turkish letters too', () => {
+    expect(first('wifi')).toBe('Kablosuz ağa bağlan')
+    expect(first('sifre')).toBe('Parola değiştir')
+    expect(first('parlaklik')).toBe('Parlaklık')
+    expect(first('ISIK')).toBe('Gece ışığı')
+    expect(first('usb cikar')).toBe('USB belleği çıkar')
+    expect(find(all, 'qqq')).toEqual([])
+  })
+
+  it('opens the page the thing is on', () => {
+    let page = ''
+    find(places((p) => { page = p }), 'duvar kagidi')[0]?.run()
+    expect(page).toBe('look')
+  })
+})
+
+it('takes nothing into the terminal that would run there', () => {
+  expect(plain(' df -h\u000f\u001b\r\u0003 ')).toBe('df -h')
+})
+
+describe('an address', () => {
+  it('is made whole', () => {
+    expect(address(' eba.gov.tr ')).toBe('https://eba.gov.tr')
+    expect(address('http://a.com/b?c=d')).toBe('http://a.com/b?c=d')
+    expect(address('192.168.1.1')).toBe('https://192.168.1.1')
+    expect(address('öğretmen.com')).toBe('https://öğretmen.com')
+  })
+
+  it('is not every word', () => {
+    for (const no of ['', 'ses', 'ders.pdf', 'iki kelime.com', '.com', 'file:///etc/passwd', 'a.', '12.5', 'ders.odt', 'ogretmen@okul.com']) expect(address(no), no).toBeNull()
+  })
+})

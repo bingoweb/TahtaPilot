@@ -182,6 +182,15 @@ impl Canvas {
         }
     }
 
+    /// The whole picture as it came, as a JPEG to be kept.
+    pub fn shot(&self) -> Option<Vec<u8>> {
+        let (px, w, h) = {
+            let frame = lock(&self.shared.frame);
+            (frame.px.clone(), frame.w, frame.h)
+        };
+        jpeg(&px, (w, h), 93)
+    }
+
     /// The whole picture as a small JPEG.
     pub fn look(&self) -> Option<Vec<u8>> {
         let (w, h) = LOOK;
@@ -201,19 +210,7 @@ impl Canvas {
             Scaler::new(place).draw(&frame, all, place, &mut small, w);
             (small, place.at)
         };
-        let rgb: Vec<u8> = small
-            .iter()
-            .flat_map(|p| {
-                let [_, r, g, b] = p.to_be_bytes();
-                [r, g, b]
-            })
-            .collect();
-        let (w, h) = (u16::try_from(at.w).ok()?, u16::try_from(at.h).ok()?);
-        let mut jpeg = Vec::new();
-        jpeg_encoder::Encoder::new(&mut jpeg, 80)
-            .encode(&rgb, w, h, jpeg_encoder::ColorType::Rgb)
-            .ok()?;
-        Some(jpeg)
+        jpeg(&small, (at.w, at.h), 80)
     }
 
     /// Takes over the lines that changed. Returns whether the window has to
@@ -601,6 +598,22 @@ pub fn reason(error: Option<&io::Error>, all: &str) -> Option<&'static str> {
         return None;
     };
     Some(text)
+}
+
+fn jpeg(px: &[u32], (w, h): (usize, usize), quality: u8) -> Option<Vec<u8>> {
+    let rgb: Vec<u8> = px
+        .iter()
+        .flat_map(|p| {
+            let [_, r, g, b] = p.to_be_bytes();
+            [r, g, b]
+        })
+        .collect();
+    let (w, h) = (u16::try_from(w).ok()?, u16::try_from(h).ok()?);
+    let mut jpeg = Vec::new();
+    jpeg_encoder::Encoder::new(&mut jpeg, quality)
+        .encode(&rgb, w, h, jpeg_encoder::ColorType::Rgb)
+        .ok()?;
+    Some(jpeg)
 }
 
 #[cfg(test)]

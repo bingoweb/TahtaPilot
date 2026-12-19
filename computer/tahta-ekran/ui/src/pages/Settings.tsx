@@ -116,7 +116,7 @@ function Light({ part, label, value }: { part: PanelPart; label: string; value: 
 }
 
 /** A slider whose last place is what the board gets, however fast it moves. */
-function Level({ label, value, min = 0, disabled = false, send }: { label: string; value: number; min?: number; disabled?: boolean; send: (level: number) => Promise<unknown> }) {
+export function Level({ label, value, min = 0, disabled = false, send }: { label: string; value: number; min?: number; disabled?: boolean; send: (level: number) => Promise<unknown> }) {
   const [at, setAt] = useState(value)
   const next = useRef<number | null>(null)
   const busy = useRef(false)

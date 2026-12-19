@@ -175,6 +175,15 @@ export type Network = {
   /** Seconds until the board goes back to what it was; `ready` once the change is through. */
   trial: { left: number; ready: boolean } | null
 }
+/** The way to the internet, step by step; `ms` null where nothing answered. */
+export type Checked = {
+  gateway: { at: string; ms: number | null } | null
+  names: { ok: boolean; ms: number }
+  page: { ok: boolean; code: number; ms: number | null }
+  servers: { host: string; ok: boolean; ms: number | null }[]
+  /** Bytes in a second. */
+  speed: number | null
+}
 export type Wireless = { name: string; signal: number; security: string; used: boolean }
 
 export type Part = {
