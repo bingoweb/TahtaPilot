@@ -17,6 +17,8 @@ mod contents;
 #[cfg(unix)]
 mod disks;
 #[cfg(unix)]
+mod events;
+#[cfg(unix)]
 mod files;
 #[cfg(unix)]
 mod health;
@@ -38,6 +40,8 @@ mod printers;
 mod processes;
 #[cfg(unix)]
 mod requests;
+#[cfg(unix)]
+mod scenes;
 #[cfg(unix)]
 mod screen;
 #[cfg(unix)]

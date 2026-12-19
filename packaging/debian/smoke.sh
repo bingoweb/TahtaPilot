@@ -277,11 +277,13 @@ mkdir -p /etc/tahtapilot
 # So do the rules of the browsers (ADR 0034).
 mkdir -p /etc/firefox/policies /etc/opt/chrome/policies/managed
 printf '%s\n' '{' '  "firefox": true' '}' > /etc/tahtapilot/tarayici.json
+echo '[]' > /etc/tahtapilot/senaryolar.json
 : > /etc/firefox/policies/policies.json
 : > /etc/opt/chrome/policies/managed/tahtapilot.json
 dpkg --remove tahtapilot
 test ! -e /etc/tahtapilot/duvar.nft
 test ! -e /etc/tahtapilot/tarayici.json
+test ! -e /etc/tahtapilot/senaryolar.json
 test ! -e /etc/firefox/policies/policies.json
 test ! -e /etc/opt/chrome/policies/managed/tahtapilot.json
 

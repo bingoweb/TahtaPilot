@@ -1,6 +1,6 @@
 // A board that is made up, for looking at the pages in a browser. Not in the program.
 import { receive } from './bridge.ts'
-import type { Bluetooth, BoardSettings, Checked, Device, Disk, Gate, Health, LogLine, Looks, Network, Opens, Person, Pc, Printers, Process, Row, Service, Settings, Source, Status, System, Timer, Wall, Web } from './types.ts'
+import type { Bluetooth, BoardSettings, Checked, Device, Disk, Gate, Happened, Health, LogLine, Looks, Network, Opens, Person, Pc, Printers, Process, Row, Scene, Service, Settings, Source, Status, System, Timer, Wall, Web } from './types.ts'
 
 const home = '/home/ogretmen'
 const day = (ago: number, hour = 10) => Math.floor(new Date(2026, 11, 19 - ago, hour, 24).getTime() / 1000)
@@ -14,6 +14,23 @@ const tree: Record<string, Row[]> = {
   ],
   [`${home}/Masaüstü/Matematik`]: [row('Geometri.pdf', 1_240_000, 2), row('Problem Çözme.docx', 44_000, 6)],
   [`${home}/Belgeler`]: [], '/home': [row('ogretmen', null, 0)], '/': [row('etc', null, 12), row('home', null, 90), row('usr', null, 12)], '/etc': [row('hosts', 220, 90)],
+}
+let scenes: Scene[] = [
+  { name: 'Derse başla', steps: [{ do: 'unlock' }, { do: 'close' }, { do: 'volume', level: 40 }, { do: 'brightness', level: 100 }, { do: 'program', id: 'xournalpp.desktop' }, { do: 'page', address: 'https://www.eba.gov.tr' }] },
+  { name: 'Sınav', steps: [{ do: 'close' }, { do: 'mute' }, { do: 'message', text: 'Sınav başladı. Başarılar!', stays: true }] },
+]
+/** A school day: on from 07.40 to 16.10, with a power cut at noon. */
+function happened(from: number, to: number): Happened {
+  const at = (h: number, m: number) => from + h * 3600 + m * 60
+  const now = Date.now() / 1000
+  const rows: Happened['rows'] = [
+    { at: at(7, 41), kind: 'login', name: 'ogretmen' }, { at: at(8, 32), kind: 'plugged', name: 'DataTraveler 3.0' }, { at: at(9, 12), kind: 'unplugged', name: 'DataTraveler 3.0' },
+    { at: at(9, 40), kind: 'remote', name: 'show.message', ended: 'tamam' }, { at: at(9, 41), kind: 'remote', name: 'sound.set', ended: 'tamam', count: 4 }, { at: at(10, 5), kind: 'offline', until: at(10, 7) },
+    { at: at(10, 50), kind: 'failed', name: 'cups.service', count: 3 }, { at: at(11, 20), kind: 'killed', name: 'chrome' }, { at: at(12, 31), kind: 'login', name: 'ogretmen' },
+    { at: at(13, 15), kind: 'remote', name: 'files.copy', ended: 'dolu' }, { at: at(16, 10), kind: 'button' },
+  ]
+  const on: Happened['on'] = [{ from: at(12, 30), to: at(16, 10), now: false, end: 'off' }, { from: at(7, 40), to: at(12, 4), now: false, end: null }]
+  return { rows: rows.filter((r) => r.at < now).toReversed(), on: to > now ? on.map((b) => ({ ...b, to: Math.min(b.to ?? now, now) })).filter((b) => (b.from ?? 0) < now) : on, more: false }
 }
 let settings: Settings = {
   clean: { on: true, at: '02:00', days: 'all' },
@@ -275,6 +292,11 @@ function answer(what: string, given: Record<string, unknown>): unknown {
       return null
     case 'look.font-add': return 'Andika'
     case 'look.font-remove': look.fonts = look.fonts.filter((f) => f.file !== given['file']); return null
+    case 'scene.get': return scenes
+    case 'scene.set': scenes = given['scenes'] as Scene[]; return null
+    case 'scene.now': return [{ do: 'close' }, { do: 'volume', level: 40 }, { do: 'brightness', level: 97 }, { do: 'program', id: 'google-chrome.desktop' }]
+    case 'scene.run': return { done: 2, failed: given['name'] === 'Sınav' ? [{ step: 0, error: 'acik-kaldi', detail: 'LibreOffice Writer' }] : [] }
+    case 'events.get': return happened(given['from'] as number, given['to'] as number)
     case 'web.get': return structuredClone(web)
     case 'web.set':
       web.rules = given as Web['rules']

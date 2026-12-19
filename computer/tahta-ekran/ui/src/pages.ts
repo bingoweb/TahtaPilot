@@ -4,7 +4,7 @@ import { createContext } from 'preact'
 import { useContext } from 'preact/hooks'
 import type { IconName } from '@tahtapilot/assets'
 
-export type PageName = 'overview' | 'screen' | 'files' | 'programs' | 'updates' | 'tasks' | 'settings' | 'look' | 'power' | 'network' | 'startup' | 'users' | 'devices' | 'health' | 'web' | 'wall' | 'disks' | 'system' | 'terminal' | 'processes' | 'services' | 'timers' | 'logs'
+export type PageName = 'overview' | 'screen' | 'files' | 'programs' | 'updates' | 'scenes' | 'tasks' | 'settings' | 'look' | 'power' | 'network' | 'startup' | 'users' | 'devices' | 'health' | 'events' | 'web' | 'wall' | 'disks' | 'system' | 'terminal' | 'processes' | 'services' | 'timers' | 'logs'
 export const PAGES: Record<PageName, { title: string; icon: IconName }> = {
   overview: { title: 'Genel bakış', icon: 'genel-bakis' },
   screen: { title: 'Canlı ekran', icon: 'tahta' },
@@ -12,6 +12,7 @@ export const PAGES: Record<PageName, { title: string; icon: IconName }> = {
   programs: { title: 'Kur ve kaldır', icon: 'programlar' },
   startup: { title: 'Açılış programları', icon: 'acilis' },
   updates: { title: 'Güncellemeler', icon: 'guncelleme' },
+  scenes: { title: 'Senaryolar', icon: 'devam' },
   tasks: { title: 'Otomatik görevler', icon: 'gorev' },
   timers: { title: 'Zamanlanmış görevler', icon: 'gecmis' },
   settings: { title: 'Ses ve ekran', icon: 'ayarlar' },
@@ -24,6 +25,7 @@ export const PAGES: Record<PageName, { title: string; icon: IconName }> = {
   web: { title: 'Tarayıcılar', icon: 'dunya' },
   wall: { title: 'Güvenlik duvarı', icon: 'kalkan' },
   health: { title: 'Sağlık ve donanım', icon: 'saglik' },
+  events: { title: 'Olaylar', icon: 'gecmis' },
   disks: { title: 'Depolama', icon: 'disk' },
   processes: { title: 'İşlemler', icon: 'islemler' },
   services: { title: 'Hizmetler', icon: 'hizmet' },
@@ -37,10 +39,10 @@ export const AREAS: Area[] = [
   { label: 'Canlı ekran', icon: 'tahta', pages: ['screen'] },
   { label: 'Dosyalar', icon: 'klasor', pages: ['files'] },
   { label: 'Programlar', icon: 'programlar', pages: ['programs', 'updates', 'startup'] },
-  { label: 'Görevler', icon: 'gorev', pages: ['tasks', 'timers'] },
+  { label: 'Görevler', icon: 'gorev', pages: ['scenes', 'tasks', 'timers'] },
   { label: 'Ayarlar', icon: 'ayarlar', pages: ['settings', 'look', 'devices', 'users', 'power', 'system'] },
   { label: 'Ağ', icon: 'baglanti', pages: ['network', 'web', 'wall'] },
-  { label: 'Bakım', icon: 'saglik', pages: ['health', 'disks', 'processes', 'services', 'logs'] },
+  { label: 'Bakım', icon: 'saglik', pages: ['health', 'events', 'disks', 'processes', 'services', 'logs'] },
   { label: 'Terminal', icon: 'terminal', pages: ['terminal'] },
 ]
 export const areaOf = (page: PageName) => AREAS.find((a) => a.pages.includes(page))

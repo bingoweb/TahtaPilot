@@ -7,12 +7,15 @@ import { address, find, places, plain, type Command } from './commands.ts'
 import { useHere } from './pages.ts'
 import { lock, restart, shot, unlock } from './power.ts'
 import { attempt, useAsk, useBoard } from './state.ts'
-import type { Program } from './types.ts'
+import { run as runScene } from './scenes.ts'
+import type { Program, Scene } from './types.ts'
 
 export function Palette({ close }: { close: () => void }) {
   const { go, show, type } = useHere()
   const desktop = useBoard((s) => s.status?.desktop.state)
   const programs = useAsk<Program[]>('programs.list')
+  const scenes = useAsk<Scene[]>('scene.get')
+  const names = useBoard((s) => s.names)
   const [typed, setTyped] = useState('')
   const [at, setAt] = useState(0)
   const dialog = useRef<HTMLDialogElement>(null)
@@ -30,9 +33,10 @@ export function Palette({ close }: { close: () => void }) {
     { title: 'Ekran görüntüsünü kaydet', about: 'Bilgisayarın Resimler klasörüne', icon: 'kamera', words: 'fotoğraf', run: shot },
     { title: 'Tahtayı yeniden başlat', about: 'Önce onay sorulur', icon: 'sifirla', words: 'restart', run: () => void restart() },
     { title: 'Temizliği şimdi yap', about: 'Gereksiz dosyalar silinir', icon: 'cop', words: 'yer aç', run: () => void attempt(ask('tasks.run', { name: 'clean' }), 'Temizlik başladı.') },
+    ...(scenes.data ?? []).map((s): Command => ({ title: s.name, about: 'Senaryoyu çalıştır', icon: 'devam', words: 'senaryo', run: () => void runScene(s, names) })),
     ...places(go),
     ...(programs.data ?? []).map((p): Command => ({ title: p.name, about: 'Programı tahtada aç', icon: 'pencere', words: 'aç başlat', run: () => void attempt(ask('programs.open', { id: p.id }), `“${p.name}” tahtada açılıyor.`) })),
-  ], [desktop, programs.data, go, show])
+  ], [desktop, programs.data, scenes.data, names, go, show])
 
   const command = typed.startsWith('>') ? plain(typed.slice(1)) : null
   const page = address(typed)

@@ -119,9 +119,7 @@ pub fn answer(board: &impl Board, trial: &Trial, what: &str, with: &Value) -> An
             let on = with["on"].as_bool().ok_or_else(|| Failure::wrong("on"))?;
             let warmth = with["warmth"].as_u64().filter(|w| WARMTH.contains(w));
             let warmth = warmth.ok_or_else(|| Failure::wrong("warmth"))?;
-            let (on, warmth) = (if on { "True" } else { "False" }, warmth.to_string());
-            as_user(board, &session, &["sh", "-c", NIGHT_SET, "sh", on, &warmth])?;
-            Ok(Value::Null)
+            set_night(board, &session, on, &warmth.to_string())
         }
         _ => Err(Failure::new("bilinmiyor", what)),
     }
@@ -164,6 +162,19 @@ const NIGHT_GET: &str = "command -v redshift >/dev/null || exit 1; \
 const NIGHT_SET: &str = "d=\"$(getent passwd \"$(id -u)\" | cut -d: -f6)/.config/pardus/pardus-night-light\"; \
     mkdir -p \"$d\" && printf '[Main]\\nstatus = %s\\ntemp = %s\\nautostart = True\\n\\n' \"$1\" \"$2\" > \"$d/settings.ini\" || exit 1; \
     if [ \"$1\" = True ]; then exec redshift -P -O \"$2\"; else exec redshift -x; fi";
+
+/// On or off, as warm as it was.
+pub fn night(board: &impl Board, session: &Session, on: bool) -> Answer {
+    let was = as_user(board, session, &["sh", "-c", NIGHT_GET])?;
+    let warmth = night_now(&was)["warmth"].to_string();
+    set_night(board, session, on, &warmth)
+}
+
+fn set_night(board: &impl Board, session: &Session, on: bool, warmth: &str) -> Answer {
+    let on = if on { "True" } else { "False" };
+    let command = ["sh", "-c", NIGHT_SET, "sh", on, warmth];
+    as_user(board, session, &command).map(|_| Value::Null)
+}
 
 fn night_now(file: &str) -> Value {
     let value = |key: &str| {

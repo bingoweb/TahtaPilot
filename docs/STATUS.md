@@ -169,6 +169,7 @@
 - [x] **5.41 Message, web page, connection check** — (Claude, 2026-12-20; user: "Radikal yönetimi geliştirmeye devam et") The board shows a message as Pardus's own notification and opens an address in its browser; `net.check` tries the way to the internet step by step.
 - [x] **5.42 The dashboard's new frame** — (Claude, 2026-12-20; user: "arayüzünü de eklenen her yeni özelliğe göre evrimleştir, ui/ux dengesi bakımından radikal dokunuşlar yap") Nine areas instead of a list of 22 pages, the pages of an area as tabs, Ctrl+K finds everything, "Genel bakış" is the control room, the board's numbers at the foot of every page, a picture of the board's screen kept on the computer. The picture's head on "Genel bakış", broken since 5.40, is right again. Rules in DESIGN.md §9.
 - [x] **5.43 Browsers** — (Claude, 2026-12-20; user: "devam et" on 5.41's wish) ADR 0034. Page "Tarayıcılar" under "Ağ": sites that stay closed, the page a browser begins with, bookmarks, cleaning when it closes, no private windows, Google's safe search; Chrome, Chromium and Firefox, every account. Nothing is switched on by itself.
+- [x] **5.44 Scenes and events** — (Claude, 2026-12-20; user: "geliştirmeye devam edelim") ADR 0035, 0036. Page "Senaryolar": several things the board does one after another with one press, kept and run on the board. Page "Olaylar": the day's line of time from the board's journal; every change from the dashboard leaves its name there, never what came with it. Both on "Genel bakış", scenes in Ctrl+K.
 - [x] **D143 Zip warning** — (Claude, 2026-12-19) Found in the 5.37 trials: a file that changed while it was packed was told as a broken archive. Ships as the first three-part release.
 - [x] **D142 Three-part version numbers** — (Claude, 2026-12-19; user: "sürüm numaraları çok hızlı ilerliyor, 3 aşamalı olmalı") ADR 0032. `0.48.2`: each release adds one to the last number. 0.481 is the last old number and teaches the board's updater the new kind; the board and the VPS updater were moved first, D143 carries the first new number.
 - [x] **5.19 The rest of the server to Rust** — (Claude, 2026-12-18; user's card answer: "Sunucuyu Rust'a taşı") Three pieces (ADR 0023 point 10). (a) The phone app, `/lab`, `/paylas`, security headers and the update mirror, in `server/tahtapilot-sunucu` (`pages.rs`, `mirror.rs`): live on 0.361. (b) Board, phone, lab, transfer and database routes together, then their Go code and the Go halves of (a) go: live on 0.362, one server on 8080. (c) VPS updater, `tp-release`, `tp-lab` in Rust; Go is out of CI, the gate and the repository: live on 0.363, the Rust updater runs on the VPS.
@@ -331,6 +332,12 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-12-20 — [C] 5.44, scenes and events (Claude)
+
+- Tried on the board and put back: a scene of eight steps ran to its end, the one program that is not there was told and kept no other step; a second run meanwhile was refused; the windows closed again. No scene was left on the board.
+- The independent review found six things before the commit, all mended: a copy that failed was marked as done, any account could write events in another's name, a second computer could overwrite a scene it had not seen among them.
+- The journal of two days is searched in under a second. `CONNECTED_SITE` is the board's normal state behind the school's network, so it counts as connected.
 
 ### 2026-12-20 — [C] 5.43, browsers (Claude)
 

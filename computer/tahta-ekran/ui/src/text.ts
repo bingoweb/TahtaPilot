@@ -60,6 +60,7 @@ export function duration(ms: number): string {
 /** The names ETAP gives its three accounts say more than what is in them. */
 const ACCOUNTS: Record<string, string> = { etapadmin: 'Yönetici', ogretmen: 'Öğretmen', ogrenci: 'Öğrenci' }
 export const account = (of: Account) => ACCOUNTS[of.user] ?? of.name
+export const userName = (user: string) => ACCOUNTS[user] ?? `“${user}”`
 
 /** For searching: small letters without the Turkish marks, so that "muzik" finds "Müzik". */
 export function fold(text: string): string {
@@ -164,12 +165,16 @@ const REFUSALS: Record<string, string> = {
   'hesap-var': 'Bu ad tahtada zaten kullanılıyor. Başka bir hesap adı yazın.',
   'hesap-parola': 'Parola 6 ile 128 karakter arasında olmalıdır.',
   'hesap-gorunen': 'Görünen ad boş olamaz; iki nokta, virgül ve eşittir işareti içeremez.',
+  'senaryo-suruyor': 'Tahtada bir senaryo çalışıyor. Bitince yeniden deneyin.',
+  'senaryo-adi': 'Bu adda bir senaryo zaten var. Başka bir ad yazın.',
+  'senaryo-degisti': 'Senaryolar bu arada değişmiş; üzerine yazılmadı. Yeni liste alındı, yeniden deneyin.',
+  'acik-kaldi': 'Kaydedilmemiş çalışma olabileceği için açık kalan var.',
   mesgul: 'Önceki işlem sürüyor. Yarım dakika sonra yeniden deneyin.',
   baglanti: 'Tahtaya bağlı değilsiniz.',
-  kesildi: 'Bağlantı kesildi. Tahtada başlamış bir dosya işlemi orada tamamlanır.',
+  kesildi: 'Bağlantı kesildi. Tahtada başlamış bir dosya işlemi ya da senaryo orada tamamlanır.',
 }
 /** The board's own words help only with these. */
-const WITH_DETAIL = new Set(['olmadi', 'program'])
+const WITH_DETAIL = new Set(['olmadi', 'program', 'acik-kaldi'])
 
 export function refusal(code: string, detail = ''): string {
   const text = REFUSALS[code] ?? 'İşlem tamamlanamadı.'

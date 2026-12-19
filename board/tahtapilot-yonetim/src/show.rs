@@ -8,14 +8,20 @@ use crate::board::{Answer, Board, Failure, Session, as_user, desktop, session};
 /// As much as a notification shows without cutting it.
 const LONGEST: usize = 300;
 
+/// What can be shown, without the space around it.
+pub fn message(text: &str) -> Result<&str, Failure> {
+    let text = text.trim();
+    let wrong = |c: char| c.is_control() && c != '\n';
+    if text.is_empty() || text.chars().count() > LONGEST || text.contains(wrong) {
+        return Err(Failure::wrong("text"));
+    }
+    Ok(text)
+}
+
 pub fn answer(board: &impl Board, what: &str, with: &Value) -> Answer {
     match what {
         "message" => {
-            let text = with["text"].as_str().map_or_default(str::trim);
-            let wrong = |c: char| c.is_control() && c != '\n';
-            if text.is_empty() || text.chars().count() > LONGEST || text.contains(wrong) {
-                return Err(Failure::wrong("text"));
-            }
+            let text = message(with["text"].as_str().unwrap_or_default())?;
             let session = seen(board)?;
             // One that is critical stays until somebody closes it.
             let how = if with["stays"] == true {

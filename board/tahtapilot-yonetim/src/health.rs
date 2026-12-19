@@ -23,7 +23,7 @@ pub fn answer(board: &impl Board, sys: &Path, what: &str, with: &Value) -> Answe
             "failed": failed(board)?,
             "heat": heat(sys),
             "start": start(board),
-            "boots": boots(board),
+            "boots": boots(board, BOOTS),
             "killed": killed(board),
             "memory": memory(&soon(board, "dmidecode", &["--type", "17"])),
             "usb": usb(sys),
@@ -155,7 +155,7 @@ fn lines(said: &str) -> Vec<Value> {
 
 /// The last times it was on, the newest first. `end`: `off`, `again`, or
 /// nothing when the journal breaks off: the power went, or it hung.
-fn boots(board: &impl Board) -> Vec<Value> {
+pub fn boots(board: &impl Board, most: usize) -> Vec<Value> {
     let args = ["--list-boots", "--no-pager", "--output=json"];
     let said = soon(board, "journalctl", &args);
     let all: Vec<Value> = serde_json::from_str(&said).unwrap_or_default();
@@ -176,7 +176,7 @@ fn boots(board: &impl Board) -> Vec<Value> {
         })
         .collect();
     let seconds = |v: &Value| v.as_u64().map(|t| t / 1_000_000);
-    let rows = all.iter().rev().take(BOOTS).map(|b| {
+    let rows = all.iter().rev().take(most).map(|b| {
         json!({
             "from": seconds(&b["first_entry"]),
             "to": seconds(&b["last_entry"]),
@@ -363,7 +363,7 @@ mod tests {
             {"_BOOT_ID":"c","MESSAGE":"System is rebooting."}"#;
         let board = Fake::default().on("--list-boots", &[all]).on(ENDS, &[ends]);
         assert_eq!(
-            boots(&board),
+            boots(&board, BOOTS),
             [
                 json!({"from": 7, "to": 8, "now": true, "end": null}),
                 json!({"from": 5, "to": 6, "now": false, "end": "again"}),

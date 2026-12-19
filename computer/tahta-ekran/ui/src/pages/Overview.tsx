@@ -12,6 +12,8 @@ import { attempt, confirm, useAsk, useBoard, type Sample } from '../state.ts'
 import { coming } from '../tasks.ts'
 import { percent, since, size } from '../text.ts'
 import type { BoardSettings, OpenWindow, Status } from '../types.ts'
+import { Recent } from './Events.tsx'
+import { SceneButtons } from './Scenes.tsx'
 import { Level } from './Settings.tsx'
 
 export function Overview() {
@@ -23,12 +25,14 @@ export function Overview() {
       <div className="y-overview">
         <div className="y-stack">
           <Picture desktop={status?.desktop.state} />
+          <SceneButtons />
           <Windows desktop={status?.desktop} />
         </div>
         <div className="y-stack">
           {status ? <Health status={status} problems={problems} /> : <Panel title="Sistem"><Waiting error="" again={() => tell('retry')} /></Panel>}
           <Quick />
           <Next />
+          <Recent />
         </div>
       </div>
     </Page>

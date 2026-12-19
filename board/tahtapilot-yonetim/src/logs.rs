@@ -7,8 +7,8 @@ use crate::board::{Answer, Board, Failure};
 
 const PAGE: usize = 200;
 /// The last line when the time was up: what was found until then is not all.
-const TOO_LONG: &str = "uzun";
-const RUN: &str =
+pub const TOO_LONG: &str = "uzun";
+pub const RUN: &str =
     "timeout 20 journalctl \"$@\"; s=$?; [ $s != 124 ] || { echo; echo uzun; exit 0; }; exit $s";
 
 /// `with`: `unit`, `level` (0–7), `find`, `boot` (0 is this one, -1 the one

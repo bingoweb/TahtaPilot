@@ -14,6 +14,7 @@ import { percent, refusal, size } from './text.ts'
 import type { Disk, Health as Facts, Job, Strip, Updates as Waits } from './types.ts'
 import { Devices } from './pages/Devices.tsx'
 import { Disks } from './pages/Disks.tsx'
+import { Events } from './pages/Events.tsx'
 import { Files } from './pages/Files.tsx'
 import { Health } from './pages/Health.tsx'
 import { Logs } from './pages/Logs.tsx'
@@ -23,6 +24,7 @@ import { Overview } from './pages/Overview.tsx'
 import { Power } from './pages/Power.tsx'
 import { Processes } from './pages/Processes.tsx'
 import { Programs } from './pages/Programs.tsx'
+import { Scenes } from './pages/Scenes.tsx'
 import { Services } from './pages/Services.tsx'
 import { Settings } from './pages/Settings.tsx'
 import { Startup } from './pages/Startup.tsx'
@@ -112,6 +114,7 @@ export function App() {
     files: <Files />,
     programs: <Programs />,
     updates: <Updates />,
+    scenes: <Scenes />,
     tasks: <Tasks />,
     settings: <Settings />,
     look: <Look />,
@@ -121,6 +124,7 @@ export function App() {
     users: <Users />,
     devices: <Devices />,
     health: <Health go={setPage} logs={logs} />,
+    events: <Events />,
     wall: <Wall />,
     web: <Web />,
     disks: <Disks />,

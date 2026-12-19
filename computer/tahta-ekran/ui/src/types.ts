@@ -264,3 +264,33 @@ export type Health = {
   memory: { size: string | null; kind: string | null; speed: string | null; maker: string | null }[]
   usb: { name: string; maker: string | null }[]
 }
+
+/** One thing a scene does; the board knows only these (scenes.rs). */
+export type Step =
+  | { do: 'unlock' | 'close' | 'mute' | 'lock' }
+  | { do: 'volume' | 'brightness'; level: number }
+  | { do: 'night'; on: boolean }
+  | { do: 'program'; id: string }
+  | { do: 'page'; address: string }
+  | { do: 'file'; path: string }
+  | { do: 'message'; text: string; stays: boolean }
+  | { do: 'wait'; seconds: number }
+export type Scene = { name: string; steps: Step[] }
+/** `step` counts from 0. */
+export type Ran = { done: number; failed: { step: number; error: string; detail: string }[] }
+
+/** What the board's journal tells of a time; everything in seconds (events.rs). */
+export type Happened = {
+  rows: {
+    at: number
+    kind: 'login' | 'logout' | 'plugged' | 'unplugged' | 'offline' | 'failed' | 'killed' | 'button' | 'remote'
+    name?: string | null
+    /** The network was back. */
+    until?: number
+    /** How a change from here ended: "tamam" or why not. */
+    ended?: string
+    count?: number
+  }[]
+  on: Health['boots']
+  more: boolean
+}

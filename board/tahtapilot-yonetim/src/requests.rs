@@ -15,9 +15,9 @@ use serde_json::{Value, json};
 use crate::{
     bluetooth,
     board::{Answer, Board, Failure, Real, desktop, greeters, session},
-    check, disks, files, health, login, logs, look, net, packages, panel, printers, processes,
-    screen, services, show, sound, sources, startup, status, system, term, timers, trash, users,
-    wall, web,
+    check, disks, events, files, health, login, logs, look, net, packages, panel, printers,
+    processes, scenes, screen, services, show, sound, sources, startup, status, system, term,
+    timers, trash, users, wall, web,
 };
 
 /// Until the connection is gone. A change that was begun is finished first;
@@ -43,7 +43,11 @@ pub fn serve() {
         let tell = sender.clone();
         // One slow answer, a folder's size for one, holds up no other.
         let changes = must_finish(&asked);
-        let work = thread::spawn(move || say(&reply(&Real, &asked, &tell)));
+        let work = thread::spawn(move || {
+            let said = reply(&Real, &asked, &tell);
+            events::mark(&asked, &said);
+            say(&said);
+        });
         if changes {
             changing.retain(|w: &thread::JoinHandle<()>| !w.is_finished());
             changing.push(work);
@@ -83,6 +87,7 @@ fn must_finish(asked: &Value) -> bool {
                 | ("disks", "eject" | "format")
                 | ("packages", "install-file")
                 | ("sources" | "web", "set")
+                | ("scene", "set" | "run")
                 | ("printers", "add")
                 | ("bluetooth", "pair")
                 | ("system", "name" | "clock" | "language" | "keyboard")
@@ -118,6 +123,8 @@ fn reply(board: &impl Board, asked: &Value, changed: &Sender<()>) -> Value {
         "health.get",
         "wall.get",
         "web.get",
+        "events.",
+        "scene.get",
         "look.",
     ]
     .iter()
@@ -135,7 +142,7 @@ fn answered(asked: &Value, answer: Answer) -> Value {
     }
 }
 
-fn answer(board: &impl Board, what: &str, with: &Value) -> Answer {
+pub fn answer(board: &impl Board, what: &str, with: &Value) -> Answer {
     if let Some((part, what)) = what.split_once('.') {
         match part {
             "files" => return files::answer(board, what, with),
@@ -155,6 +162,8 @@ fn answer(board: &impl Board, what: &str, with: &Value) -> Answer {
             "printers" => return printers::answer(board, Path::new(printers::LOCK), what, with),
             "bluetooth" => return bluetooth::answer(board, what, with),
             "system" => return system::answer(board, &system::Places::real(), what, with),
+            "events" => return events::answer(board, what, with),
+            "scene" => return scenes::answer(board, &scenes::Places::real(), what, with),
             "startup" => {
                 return startup::answer(board, &startup::Places::real(), what, with);
             }
@@ -225,20 +234,18 @@ fn answer(board: &impl Board, what: &str, with: &Value) -> Answer {
             desktop(board, &session(board)?, &format!("({ask}, true)"))
         }
         "power.unlock" => unlock(board),
-        "power.restart" | "power.off" => {
-            // Never in the middle of an installation.
-            if !packages::all_idle(board) {
-                return Err(Failure::new("kurulum", ""));
-            }
-            let verb = if what == "power.off" {
-                "poweroff"
-            } else {
-                "reboot"
-            };
-            board.run("systemctl", &[verb]).map(|_| Value::Null)
-        }
+        "power.restart" => power(board, "reboot"),
+        "power.off" => power(board, "poweroff"),
         _ => Err(Failure::new("bilinmiyor", what)),
     }
+}
+
+/// Never in the middle of an installation.
+fn power(board: &impl Board, verb: &str) -> Answer {
+    if !packages::all_idle(board) {
+        return Err(Failure::new("kurulum", ""));
+    }
+    board.run("systemctl", &[verb]).map(|_| Value::Null)
 }
 
 /// Everything the settings page shows; what the board cannot say is missing.
@@ -319,6 +326,8 @@ mod tests {
                 "{what}"
             );
         }
+        assert!(must_finish(&json!({"do": "scene.run"})));
+        assert!(must_finish(&json!({"do": "scene.set"})));
         assert!(!must_finish(&json!({"do": "files.text"})));
     }
 
