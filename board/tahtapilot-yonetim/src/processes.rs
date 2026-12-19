@@ -217,7 +217,8 @@ mod tests {
     fn one_is_shown_slowed_and_ended() {
         let mut child = Command::new("sleep").arg("300").spawn().unwrap();
         let row = find(child.id()).unwrap();
-        assert_eq!(row["user"], "root");
+        let own = Command::new("id").arg("-un").output().unwrap().stdout;
+        assert_eq!(row["user"], String::from_utf8(own).unwrap().trim());
         let with = |nice: i32| json!({"pid": row["pid"], "start": row["start"], "nice": nice});
         real("nice", &with(10)).unwrap();
         let row = find(child.id()).unwrap();

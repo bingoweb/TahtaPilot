@@ -33,6 +33,8 @@ use crate::board::{Answer, Failure};
 /// Ctrl+C still stops one that writes without an end.
 const AHEAD: usize = 256 * 1024;
 const MOST: usize = 8;
+/// Where the shell starts; the tests may be run by anybody.
+const HOME: &str = if cfg!(test) { "/tmp" } else { "/root" };
 /// For what the shell still said at its end.
 const LAST_WORDS: Duration = Duration::from_millis(500);
 /// For a shell that was told to end.
@@ -241,8 +243,8 @@ fn start(window: Winsize) -> std::io::Result<(File, Child)> {
         .args(["--ctty", "--wait", "bash", "-l"])
         .env("TERM", "xterm-256color")
         .env("LANG", "tr_TR.UTF-8")
-        .env("HOME", "/root")
-        .current_dir("/root")
+        .env("HOME", HOME)
+        .current_dir(HOME)
         .stdin(Stdio::from(inside.try_clone()?))
         .stdout(Stdio::from(inside.try_clone()?))
         .stderr(Stdio::from(inside))
