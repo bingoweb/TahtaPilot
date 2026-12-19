@@ -64,6 +64,8 @@ mod trash;
 mod users;
 #[cfg(unix)]
 mod wall;
+#[cfg(unix)]
+mod web;
 
 use std::process::ExitCode;
 

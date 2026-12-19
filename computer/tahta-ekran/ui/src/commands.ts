@@ -41,6 +41,11 @@ const THINGS: [PageName, string, string?][] = [
   ['network', 'Kablosuz ağa bağlan', 'wifi wi-fi internet parola'],
   ['network', 'Bağlantıyı denetle', 'internet yok yavaş hız testi ping'],
   ['network', 'IP adresi ve DNS', 'sabit adres ağ geçidi'],
+  ['web', 'Site kapat', 'engelle yasakla aç oyun sosyal ağ internet filtre'],
+  ['web', 'Açılış sayfası', 'ana sayfa chrome firefox'],
+  ['web', 'Yer imleri', 'sık kullanılanlar favori bağlantı'],
+  ['web', 'Geçmişi ve açık hesapları sil', 'çerez gizlilik gizli pencere'],
+  ['web', 'Güvenli arama', 'google çocuk'],
   ['wall', 'Açık kapılar', 'port bağlantı noktası firewall'],
   ['updates', 'Bekleyen güncellemeler', 'pardus sürüm yükselt'],
   ['updates', 'Kurulum geçmişi', 'ne kuruldu'],
@@ -111,4 +116,11 @@ export function address(typed: string): string | null {
   const host = URL.parse(whole)?.hostname ?? ''
   if (/^\d+(\.\d+){3}$/.test(host)) return /^(https?:\/\/)?\d+(\.\d+){3}/i.test(text) ? whole : null
   return /^[^.].*\.\p{L}{2,}$/u.test(host) ? whole : null
+}
+
+/** The name of the site an address belongs to, as the browsers write it; what is under it belongs to it. */
+export function site(typed: string): string | null {
+  const whole = address(typed)
+  const host = (whole && URL.parse(whole)?.hostname) ?? ''
+  return host.replace(/^www\.(?=.+\.)/, '') || null
 }

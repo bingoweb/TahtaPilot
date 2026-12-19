@@ -425,5 +425,12 @@ input[type='radio'] { width: 17px; height: 17px; margin: 0; flex: none; }
 .y-room strong { font-family: var(--tp-mono); font-size: .93em; font-weight: 600; }
 .y-room i { position: absolute; inset: auto auto 0 0; height: 2px; background: var(--tp-accent); }
 
+/* Browsers */
+.y-web__add { display: flex; flex-wrap: wrap; gap: 8px; padding: 14px 16px; }
+.y-web__add .y-field { flex: 1; min-width: 130px; }
+.y-web__add p { flex-basis: 100%; font-size: 14px; }
+.y-web__groups { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 16px 14px; border-bottom: 1px solid var(--tp-line); }
+.y-web__add + .y-rows, .y-web__add + .y-note { border-top: 1px solid var(--tp-line); }
+
 /* Accounts */
 .y-wrong { flex-basis: 100%; font-style: normal; font-size: 14px; color: var(--tp-red); }

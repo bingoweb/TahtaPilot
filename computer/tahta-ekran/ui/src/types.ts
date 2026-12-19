@@ -235,6 +235,10 @@ export type Bluetooth = { stopped: boolean; card: boolean; on: boolean; devices:
 export type Gate = { port: number; kind: 'tcp' | 'udp'; programs: string[]; far: boolean; open: boolean; needed: boolean }
 /** `dropped`: packets since the rules were laid. */
 export type Wall = { on: boolean; trial: boolean; dropped: number | null; rows: Gate[] }
+/** What every account's browser is told; `blocked`: names of sites, `open`: no private windows. */
+export type WebRules = { blocked: string[]; home: string | null; marks: { name: string; address: string }[]; open: boolean; forget: boolean; safe: boolean }
+/** `kisit`: Pardus's own restrictions are on. */
+export type Web = { browsers: string[]; kisit: boolean; rules: WebRules }
 /** The wallpaper and the programs belong to `user`, who is logged in; the fonts to everybody. */
 export type Looks = {
   user: string | null

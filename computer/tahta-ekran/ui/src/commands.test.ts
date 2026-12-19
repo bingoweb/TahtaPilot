@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { address, find, places, plain } from './commands.ts'
+import { address, find, places, plain, site } from './commands.ts'
 import { AREAS, PAGES } from './pages.ts'
 
 const all = places(() => undefined)
@@ -43,4 +43,11 @@ describe('an address', () => {
   it('is not every word', () => {
     for (const no of ['', 'ses', 'ders.pdf', 'iki kelime.com', '.com', 'file:///etc/passwd', 'a.', '12.5', 'ders.odt', 'ogretmen@okul.com']) expect(address(no), no).toBeNull()
   })
+})
+
+it('finds the site an address belongs to', () => {
+  expect(site('https://www.Oyun.com/bolum?x=1')).toBe('oyun.com')
+  expect(site('ders.oyun.com')).toBe('ders.oyun.com')
+  expect(site('öğretmen.com')).toBe('xn--retmen-vxa24a.com')
+  expect(site('oyun')).toBeNull()
 })

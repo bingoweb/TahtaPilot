@@ -33,6 +33,7 @@ import { Timers } from './pages/Timers.tsx'
 import { Updates } from './pages/Updates.tsx'
 import { Users } from './pages/Users.tsx'
 import { Wall } from './pages/Wall.tsx'
+import { Web } from './pages/Web.tsx'
 
 export function App() {
   const [page, setPage] = useState<PageName>('overview')
@@ -121,6 +122,7 @@ export function App() {
     devices: <Devices />,
     health: <Health go={setPage} logs={logs} />,
     wall: <Wall />,
+    web: <Web />,
     disks: <Disks />,
     system: <System />,
     terminal: null,

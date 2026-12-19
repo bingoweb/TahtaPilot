@@ -29,6 +29,10 @@ if [ "$1" = remove ]; then
   [ ! -d /run/systemd/system ] || systemctl disable --now tahtapilot-duvar.service 2>/dev/null || true
   rm -f /etc/tahtapilot/duvar.nft
   nft delete table inet tahtapilot 2>/dev/null || true
+  # Nor could anyone open a closed site again (ADR 0034). Firefox's file is
+  # ours only when our own file says so.
+  if grep -qs '"firefox": true' /etc/tahtapilot/tarayici.json; then rm -f /etc/firefox/policies/policies.json; fi
+  rm -f /etc/opt/chrome/policies/managed/tahtapilot.json /etc/chromium/policies/managed/tahtapilot.json /etc/tahtapilot/tarayici.json
   # Without it nobody could turn the automatic login off again (ADR 0028).
   rm -f /etc/lightdm/lightdm.conf.d/90-tahtapilot.conf /etc/lightdm/lightdm.conf.d/91-tahtapilot-bir-kez.conf /run/tahtapilot-giris.conf
 fi

@@ -56,6 +56,7 @@ Pencerenin solunda dokuz bölüm durur; bir bölümün sayfaları üstte sekme o
 - **Ses ve ekran:** hoparlörler, mikrofonlar, parlaklık, karşıtlık, gece ışığı, yazı boyutu, çözünürlük ve öğelerin boyutu (ADR 0027). Yeni görüntü 20 saniye içinde onaylanmazsa tahta öncekine kendiliğinden döner.
 - **Kilit ve güç:** ekranı kilitleme ve kilidi açma, yeniden başlatma, kapatma, açılışta otomatik giriş (ADR 0028), hesap değiştirme, akşam kapanması ve işlemcinin çalışma biçimi. Yeniden başlatma ve kapatma onay ister; kapanan tahta buradan açılamaz.
 - **Bağlantılar:** kartlar, kayıtlı bağlantılar, kablosuz ağlar, sabit adres ve DNS (ADR 0030). Bağlantıyı kesebilecek değişiklik 90 saniye içinde onaylanmazsa ya da tahta yeni ayarla sunucusuna ulaşamazsa önceki ayara kendiliğinden dönülür. "Bağlantı denetimi" yerel ağı, site adlarını, interneti, TahtaPilot sunucusunu ve indirme hızını sırayla dener.
+- **Tarayıcılar:** Chrome ve Firefox'ta açılmayacak siteler, açılış sayfası, hazır yer imleri, kapanınca temizlik, gizli pencere ve güvenli arama (ADR 0034). Bütün hesaplarda geçerlidir.
 - **Yazıcı ve Bluetooth:** yazıcıların durumu, varsayılan yazıcı, adresle yazıcı ekleme, bekleyen yazdırmalar; kablosuz hoparlör, kulaklık, fare ve klavye eşleştirme.
 - **Kullanıcılar:** hesap açma, parola, görünen ad, yönetici yetkisi, kapatma ve silme (ADR 0031). Son yönetici hesabı korunur.
 - **Açılış programları:** her hesapta oturum açılınca başlayanlar.

@@ -17,7 +17,7 @@ use crate::{
     board::{Answer, Board, Failure, Real, desktop, greeters, session},
     check, disks, files, health, login, logs, look, net, packages, panel, printers, processes,
     screen, services, show, sound, sources, startup, status, system, term, timers, trash, users,
-    wall,
+    wall, web,
 };
 
 /// Until the connection is gone. A change that was begun is finished first;
@@ -82,7 +82,7 @@ fn must_finish(asked: &Value) -> bool {
                 | ("wall", "set" | "keep")
                 | ("disks", "eject" | "format")
                 | ("packages", "install-file")
-                | ("sources", "set")
+                | ("sources" | "web", "set")
                 | ("printers", "add")
                 | ("bluetooth", "pair")
                 | ("system", "name" | "clock" | "language" | "keyboard")
@@ -117,6 +117,7 @@ fn reply(board: &impl Board, asked: &Value, changed: &Sender<()>) -> Value {
         "disks.",
         "health.get",
         "wall.get",
+        "web.get",
         "look.",
     ]
     .iter()
@@ -147,6 +148,7 @@ fn answer(board: &impl Board, what: &str, with: &Value) -> Answer {
             }
             "net" => return net::answer(board, &net::Places::real(), what, with),
             "look" => return look::answer(board, &look::Places::real(), what, with),
+            "web" => return web::answer(&web::Places::real(), what, with),
             "wall" => return wall::answer(board, &wall::Places::real(), what, with),
             "disks" => return disks::answer(board, what, with),
             "health" => return health::answer(board, Path::new(health::SYS), what, with),

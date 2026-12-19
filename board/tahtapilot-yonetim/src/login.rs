@@ -151,6 +151,15 @@ fn auto(file: &str) -> Option<&str> {
 
 /// Whole or not at all, also on a full disk; `None` takes it away.
 pub fn write(file: &Path, text: Option<&str>) -> Result<(), Failure> {
+    // Not a name that lightdm or X reads.
+    let mut new = file.as_os_str().to_owned();
+    new.push(".yeni");
+    write_by(Path::new(&new), file, text)
+}
+
+/// The same, for a folder in which every name is read: `new` is elsewhere on
+/// the same disk.
+pub fn write_by(new: &Path, file: &Path, text: Option<&str>) -> Result<(), Failure> {
     let failed = |e: &std::io::Error| Failure::io(e, file.display());
     let Some(text) = text else {
         return match fs::remove_file(file) {
@@ -161,14 +170,11 @@ pub fn write(file: &Path, text: Option<&str>) -> Result<(), Failure> {
     if let Some(folder) = file.parent() {
         fs::create_dir_all(folder).map_err(|e| failed(&e))?;
     }
-    // Not a name that lightdm or X reads.
-    let mut new = file.as_os_str().to_owned();
-    new.push(".yeni");
-    fs::File::create(&new)
+    fs::File::create(new)
         .and_then(|mut f| f.write_all(text.as_bytes()).and_then(|()| f.sync_all()))
-        .and_then(|()| fs::rename(&new, file))
+        .and_then(|()| fs::rename(new, file))
         .map_err(|e| {
-            let _ = fs::remove_file(&new);
+            let _ = fs::remove_file(new);
             failed(&e)
         })
 }

@@ -1,6 +1,6 @@
 // A board that is made up, for looking at the pages in a browser. Not in the program.
 import { receive } from './bridge.ts'
-import type { Bluetooth, BoardSettings, Checked, Device, Disk, Gate, Health, LogLine, Looks, Network, Opens, Person, Pc, Printers, Process, Row, Service, Settings, Source, Status, System, Timer, Wall } from './types.ts'
+import type { Bluetooth, BoardSettings, Checked, Device, Disk, Gate, Health, LogLine, Looks, Network, Opens, Person, Pc, Printers, Process, Row, Service, Settings, Source, Status, System, Timer, Wall, Web } from './types.ts'
 
 const home = '/home/ogretmen'
 const day = (ago: number, hour = 10) => Math.floor(new Date(2026, 11, 19 - ago, hour, 24).getTime() / 1000)
@@ -158,6 +158,10 @@ const wall: Wall = {
   on: false, trial: false, dropped: null,
   rows: [gate(22, 'tcp', ['sshd'], false), gate(53, 'tcp', ['dotnet'], true), gate(53, 'udp', ['dotnet'], true), gate(631, 'tcp', ['cupsd'], false), gate(5353, 'udp', ['avahi-daemon'], true), gate(5380, 'tcp', ['dotnet'], true), gate(8080, 'tcp', ['docker-proxy'], true)],
 }
+const web: Web = {
+  browsers: ['Google Chrome', 'Firefox'], kisit: false,
+  rules: { blocked: ['oyun.com'], home: null, marks: [{ name: 'EBA', address: 'https://www.eba.gov.tr' }], open: false, forget: false, safe: true },
+}
 const look: Looks = {
   user: 'ogretmen', silent: false, wallpaper: '/usr/share/backgrounds/eba.webp', style: 'zoom',
   pictures: ['eba', ...Array.from({ length: 23 }, (_, i) => `pardus-${i}`)].map((n) => `/usr/share/backgrounds/${n}.webp`),
@@ -271,6 +275,10 @@ function answer(what: string, given: Record<string, unknown>): unknown {
       return null
     case 'look.font-add': return 'Andika'
     case 'look.font-remove': look.fonts = look.fonts.filter((f) => f.file !== given['file']); return null
+    case 'web.get': return structuredClone(web)
+    case 'web.set':
+      web.rules = given as Web['rules']
+      return null
     case 'wall.get': return wall
     case 'wall.set':
       wall.on = given['on'] === true

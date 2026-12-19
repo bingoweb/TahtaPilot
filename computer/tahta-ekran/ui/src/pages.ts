@@ -4,7 +4,7 @@ import { createContext } from 'preact'
 import { useContext } from 'preact/hooks'
 import type { IconName } from '@tahtapilot/assets'
 
-export type PageName = 'overview' | 'screen' | 'files' | 'programs' | 'updates' | 'tasks' | 'settings' | 'look' | 'power' | 'network' | 'startup' | 'users' | 'devices' | 'health' | 'wall' | 'disks' | 'system' | 'terminal' | 'processes' | 'services' | 'timers' | 'logs'
+export type PageName = 'overview' | 'screen' | 'files' | 'programs' | 'updates' | 'tasks' | 'settings' | 'look' | 'power' | 'network' | 'startup' | 'users' | 'devices' | 'health' | 'web' | 'wall' | 'disks' | 'system' | 'terminal' | 'processes' | 'services' | 'timers' | 'logs'
 export const PAGES: Record<PageName, { title: string; icon: IconName }> = {
   overview: { title: 'Genel bakış', icon: 'genel-bakis' },
   screen: { title: 'Canlı ekran', icon: 'tahta' },
@@ -21,6 +21,7 @@ export const PAGES: Record<PageName, { title: string; icon: IconName }> = {
   users: { title: 'Kullanıcılar', icon: 'kullanici' },
   system: { title: 'Sistem ve saat', icon: 'bilgi' },
   network: { title: 'Bağlantılar', icon: 'baglanti' },
+  web: { title: 'Tarayıcılar', icon: 'dunya' },
   wall: { title: 'Güvenlik duvarı', icon: 'kalkan' },
   health: { title: 'Sağlık ve donanım', icon: 'saglik' },
   disks: { title: 'Depolama', icon: 'disk' },
@@ -38,7 +39,7 @@ export const AREAS: Area[] = [
   { label: 'Programlar', icon: 'programlar', pages: ['programs', 'updates', 'startup'] },
   { label: 'Görevler', icon: 'gorev', pages: ['tasks', 'timers'] },
   { label: 'Ayarlar', icon: 'ayarlar', pages: ['settings', 'look', 'devices', 'users', 'power', 'system'] },
-  { label: 'Ağ', icon: 'baglanti', pages: ['network', 'wall'] },
+  { label: 'Ağ', icon: 'baglanti', pages: ['network', 'web', 'wall'] },
   { label: 'Bakım', icon: 'saglik', pages: ['health', 'disks', 'processes', 'services', 'logs'] },
   { label: 'Terminal', icon: 'terminal', pages: ['terminal'] },
 ]

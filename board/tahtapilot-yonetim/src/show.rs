@@ -58,7 +58,7 @@ fn plain(text: &str) -> String {
 }
 
 /// Only pages: a `file:` address, for one, would open anything.
-fn address(text: &str) -> Result<&str, Failure> {
+pub fn address(text: &str) -> Result<&str, Failure> {
     let lower = text.to_ascii_lowercase();
     let rest = ["https://", "http://"]
         .iter()
