@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./preact": "./src/preact.tsx",
     "./react": "./src/react.tsx",
     "./animations.css": "./animations/index.css",
     "./icons/*": "./icons/*",
@@ -17,6 +18,7 @@
   },
   "devDependencies": {
     "@types/react": "^19.3.3",
+    "preact": "^11.3.0",
     "react": "^19.3.1"
   }
 }

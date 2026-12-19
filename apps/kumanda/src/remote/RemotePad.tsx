@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState } from 'preact/hooks'
 import type { BoardStateV2 } from '@tahtapilot/protocol'
 import { strings } from '@tahtapilot/theme'
 import { ActionIcon, Confirm, type Send } from './ui.tsx'

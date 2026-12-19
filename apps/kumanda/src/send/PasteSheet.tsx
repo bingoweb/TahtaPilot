@@ -1,5 +1,7 @@
-import { useEffect, useRef, type ClipboardEvent } from 'react'
+import type { TargetedClipboardEvent } from 'preact'
+import { useRef } from 'preact/hooks'
 import { strings } from '@tahtapilot/theme'
+import { useBeforePaint } from '../motion.ts'
 import { copiedFromPaste, type Copied } from './clipboard.ts'
 
 export function PasteSheet({ onCopied, onClose }: {
@@ -8,13 +10,13 @@ export function PasteSheet({ onCopied, onClose }: {
 }) {
   const field = useRef<HTMLDivElement>(null)
 
-  useEffect(() => {
+  useBeforePaint(() => {
     field.current?.focus()
   }, [])
 
-  function paste(event: ClipboardEvent<HTMLDivElement>) {
+  function paste(event: TargetedClipboardEvent<HTMLDivElement>) {
     event.preventDefault()
-    onCopied(copiedFromPaste(event.clipboardData))
+    if (event.clipboardData) onCopied(copiedFromPaste(event.clipboardData))
   }
 
   return (
@@ -22,7 +24,7 @@ export function PasteSheet({ onCopied, onClose }: {
       <div className="k-sheet__body k-paste-sheet">
         <span className="k-field-label">{strings.send.pasteTitle}</span>
         <div ref={field} className="k-field k-paste-field" contentEditable role="textbox" aria-multiline="true"
-          aria-label={strings.send.pasteTitle} data-hint={strings.send.pasteHint} suppressContentEditableWarning
+          aria-label={strings.send.pasteTitle} data-hint={strings.send.pasteHint}
           onPaste={paste} onBeforeInput={(event) => event.preventDefault()}
           onInput={(event) => { event.currentTarget.textContent = '' }} />
       </div>

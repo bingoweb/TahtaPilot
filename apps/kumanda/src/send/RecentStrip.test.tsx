@@ -1,12 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { isValidElement, type ReactElement, type ReactNode } from 'react'
+import { isValidElement, type VNode, type ComponentChildren } from 'preact'
 import type { BoardLink } from '../link/BoardLink.ts'
 import type { BagItem } from './bag.ts'
 import { RecentStrip } from './RecentStrip.tsx'
 
 const hooks = vi.hoisted(() => ({ values: [] as unknown[], index: 0 }))
-vi.mock('react', async (importOriginal) => {
-  const original = await importOriginal<typeof import('react')>()
+vi.mock('preact/hooks', async (importOriginal) => {
+  const original = await importOriginal<typeof import('preact/hooks')>()
   return {
     ...original,
     useState<T>(initial: T) {
@@ -21,8 +21,8 @@ vi.mock('react', async (importOriginal) => {
   }
 })
 
-type Element = ReactElement<{ children?: ReactNode; [key: string]: unknown }>
-function elements(node: ReactNode): Element[] {
+type Element = VNode<{ children?: ComponentChildren; [key: string]: unknown }>
+function elements(node: ComponentChildren): Element[] {
   if (Array.isArray(node)) return node.flatMap(elements)
   if (!isValidElement(node)) return []
   const element = node as Element
@@ -44,7 +44,7 @@ function strip(props: Parameters<typeof RecentStrip>[0]) {
   hooks.index = 0
   return RecentStrip(props)
 }
-function buttons(tree: ReactNode) {
+function buttons(tree: ComponentChildren) {
   return elements(tree).filter((element) =>
     element.type === 'button' && element.props.className === 'k-recent__item tp-press')
 }

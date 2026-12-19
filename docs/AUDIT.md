@@ -73,7 +73,7 @@ Her değişen dosyada, öncelik sırasıyla:
 
 1. **Güvenlik:** imza doğrulama atlanabiliyor mu? Replay? Saat farkı? Lease başka cihaza geçebiliyor mu? Peer-cred kontrolü yarışla aşılabiliyor mu? Yol geçişi (`../`) kasada? Boyut sınırları akış sırasında mı sayılıyor? MIME + uzantı birlikte mi?
 2. **Veri kaybı / tutarlılık:** niyet kaybı veya çift uygulama; cursor kaydı; atomik yazma; yeniden bağlanmada yeniden gönderim aynı `id` ile mi; `rev` boşluğunda `sync`.
-3. **Eşzamanlılık:** paylaşılan durumda kilit; goroutine sızıntısı; kapatılmayan bağlantı/zamanlayıcı; React effect temizliği; StrictMode çift çalıştırma.
+3. **Eşzamanlılık:** paylaşılan durumda kilit; goroutine sızıntısı; kapatılmayan bağlantı/zamanlayıcı; Preact ve React effect temizliği.
 4. **Hata yönetimi:** yutulmuş hatalar; `ok:false` iken UI başarı gösteriyor mu; zaman aşımı olmayan ağ çağrısı.
 5. **Sınır durumları:** 0, negatif, çok büyük değerler; boş liste; Unicode (Türkçe karakter); saat dilimi; tahta saati ile telefon saati farkı.
 6. **Platform:** Windows'ta geçen ama Linux'ta (ETAP) kırılacak kod; yol ayırıcı; dosya izinleri; X11 varsayımları.

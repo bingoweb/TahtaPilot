@@ -7,7 +7,8 @@ export function normalizeUrl(text: string): URL | null {
   try {
     const url = new URL(value)
     if ((url.protocol !== 'http:' && url.protocol !== 'https:') ||
-      !url.hostname || url.href.length > 2048) return null
+      // Chrome turns a space in the host into %20 instead of refusing it.
+      !url.hostname || url.hostname.includes('%') || url.href.length > 2048) return null
     return url
   } catch {
     return null

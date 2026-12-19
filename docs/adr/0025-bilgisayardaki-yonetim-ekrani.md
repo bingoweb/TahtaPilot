@@ -2,6 +2,7 @@
 
 - Tarih: 2026-12-19
 - Durum: kabul edildi (kullanıcı kartları, 2026-12-19)
+- Değiştiren: ADR 0026 (madde 2: sayfalar Rust'a geçecek)
 - Tamamladığı: ADR 0023 (tünel ve uzak masaüstü), ADR 0024 (zamanlanmış görevler)
 
 ## Bağlam

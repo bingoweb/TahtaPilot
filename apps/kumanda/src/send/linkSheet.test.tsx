@@ -1,14 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { isValidElement, type ReactElement, type ReactNode } from 'react'
+import { isValidElement, type VNode, type ComponentChildren } from 'preact'
 import { strings } from '@tahtapilot/theme'
+import { focusOnMount } from '../motion.ts'
 import { LinkSheet } from './LinkSheet.tsx'
 import { SendPanel } from './Send.tsx'
 import type { BoardLink } from '../link/BoardLink.ts'
 
 // Exercise the real component element trees and handlers without a browser test dependency.
 const hooks = vi.hoisted(() => ({ slots: [] as unknown[], index: 0 }))
-vi.mock('react', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('react')>()
+vi.mock('preact/hooks', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('preact/hooks')>()
   return {
     ...actual,
     useState<S>(initial: S | (() => S)) {
@@ -30,22 +31,22 @@ vi.mock('react', async (importOriginal) => {
   }
 })
 
-type Element = ReactElement<{ children?: ReactNode; [name: string]: unknown }>
+type Element = VNode<{ children?: ComponentChildren; [name: string]: unknown }>
 
-function allElements(node: ReactNode): Element[] {
+function allElements(node: ComponentChildren): Element[] {
   if (Array.isArray(node)) return node.flatMap(allElements)
   if (!isValidElement(node)) return []
   const element = node as Element
   return [element, ...allElements(element.props.children)]
 }
 
-function findElement(node: ReactNode, type: string): Element {
+function findElement(node: ComponentChildren, type: string): Element {
   const found = allElements(node).find((element) => element.type === type)
   if (!found) throw new Error('Missing ' + type)
   return found
 }
 
-function rerenderSheet(props: Parameters<typeof LinkSheet>[0]): ReactNode {
+function rerenderSheet(props: Parameters<typeof LinkSheet>[0]): ComponentChildren {
   hooks.index = 0
   return LinkSheet(props)
 }
@@ -55,10 +56,11 @@ describe('web address sheet', () => {
 
   it('focuses the address field on open', () => {
     const tree = rerenderSheet({ onClose: vi.fn(), onSend: vi.fn() })
-    const input = findElement(tree, 'input').props
-    expect(input).toMatchObject({
-      type: 'text', inputMode: 'url', autoFocus: true, enterKeyHint: 'go',
-      autoCapitalize: 'off', autoCorrect: 'off', spellCheck: false,
+    const input = findElement(tree, 'input')
+    expect(input.ref).toBe(focusOnMount)
+    expect(input.props).toMatchObject({
+      type: 'text', inputMode: 'url', enterKeyHint: 'go',
+      autoCapitalize: 'off', autoCorrect: 'off', spellcheck: false,
       placeholder: 'örnek: eba.gov.tr', className: 'k-field',
     })
     const actions = allElements(tree).find((element) =>
@@ -82,7 +84,7 @@ describe('web address sheet', () => {
       hooks.index = 0
       return SendPanel(props)
     }
-    const actions = (tree: ReactNode) => allElements(tree).find((element) =>
+    const actions = (tree: ComponentChildren) => allElements(tree).find((element) =>
       element.type === 'div' && element.props.className === 'k-tiles')
     let tree = renderPanel()
     let buttons = allElements(actions(tree)).filter((element) => element.type === 'button')

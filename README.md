@@ -21,7 +21,7 @@
 | `board/tahtapilotd` | Tahta hizmeti (systemd) | Rust |
 | `board/tahtapilot-masaustu` | Masaüstü ajanı (öğretmen oturumu) | Rust |
 | `board/tahtapilot-update` | Tahta güncelleyicisi | Rust |
-| `apps/kumanda` | Öğretmen telefonu (PWA) | React + Vite |
+| `apps/kumanda` | Öğretmen telefonu (PWA) | Preact + Vite |
 | `packages/*` | Ortak protokol, görsel bileşenler, tema | TypeScript |
 | `contracts/` | Protokolün tek kaynağı | JSON Schema |
 

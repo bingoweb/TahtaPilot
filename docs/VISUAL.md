@@ -20,7 +20,7 @@ Ajanların görevi bu varlıkları **doğru yerde kullanmaktır**, yenisini çiz
 | Renk | Yalnız `currentColor`. Sabit renk (hex) yasak. |
 | Dolgu | `fill="none"`; küçük nokta vurguları `fill="currentColor"` olabilir |
 | Boyut | Telefonda 24 px, tahtada en az 40 px (`docs/UX.md`) |
-| Kullanım | Yalnız `<Icon name="..." />` (`@tahtapilot/assets/react`). `<img src>` ile ikon kullanılmaz. |
+| Kullanım | Yalnız `<Icon name="..." />` (telefonda `@tahtapilot/assets/preact`). `<img src>` ile ikon kullanılmaz. |
 
 Adlandırma Türkçe ve kebab-case: `sayac`, `arti-dakika`, `cevrimdisi`.
 

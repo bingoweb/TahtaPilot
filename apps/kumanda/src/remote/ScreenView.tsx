@@ -1,10 +1,10 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'preact/hooks'
 import type { BoardStateV2 } from '@tahtapilot/protocol'
-import { Icon } from '@tahtapilot/assets/react'
+import { Icon } from '@tahtapilot/assets/preact'
 import { strings } from '@tahtapilot/theme'
 import type { BoardLink, ScreenFrame } from '../link/BoardLink.ts'
 import type { Send } from './ui.tsx'
-import { fadeIn } from '../motion.ts'
+import { fadeIn, useBeforePaint } from '../motion.ts'
 
 /** `screen.view {live: true}` lasts this long on the board (ADR 0020 §7). */
 export const LIVE_MS = 60_000
@@ -26,7 +26,7 @@ export function ScreenView({ link, state, send, now, canAsk }: {
   const picture = useRef<HTMLImageElement>(null)
 
   useEffect(() => link.subscribeFrames(setFrame), [link])
-  useEffect(() => { if (frame) fadeIn(picture.current) }, [frame?.url])
+  useBeforePaint(() => { if (frame) fadeIn(picture.current) }, [frame?.url])
 
   // One fresh look when the tab opens (each action brings its own frame).
   useEffect(() => {

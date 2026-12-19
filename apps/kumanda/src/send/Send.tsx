@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import type { ComponentChildren } from 'preact'
+import { useEffect, useRef, useState } from 'preact/hooks'
 import type { BoardStateV2, PhoneIntentV2 } from '@tahtapilot/protocol'
-import { Icon } from '@tahtapilot/assets/react'
+import { Icon } from '@tahtapilot/assets/preact'
 import type { IconName } from '@tahtapilot/assets'
 import { strings } from '@tahtapilot/theme'
 import { StateMark } from '../StateMark.tsx'
@@ -18,7 +19,7 @@ import { PasteSheet } from './PasteSheet.tsx'
 import { readCopied, type Copied } from './clipboard.ts'
 import { SendingSheet, type SheetFile } from './SendingSheet.tsx'
 import type { Shared } from './shareInbox.ts'
-import { confirmOnScreen, openSheet } from '../motion.ts'
+import { confirmOnScreen, openSheet, useBeforePaint } from '../motion.ts'
 
 const PICKER_ACCEPT = '.pdf,.docx,.doc,.odt,.rtf,.txt,.pptx,.ppt,.ppsx,.odp,.xlsx,.xls,.ods,.jpg,.jpeg,.png,.webp,.gif,.heic,.heif,.mp4,.webm,.mov,.mp3,.m4a,.wav,.ogg,application/pdf,image/*,video/mp4,video/webm,video/quicktime,audio/*'
 
@@ -55,7 +56,7 @@ export function SendPanel({ link, state, status, send, onSent, activeMaterialId,
   open?: boolean
   onOpenChange?: (open: boolean) => void
   /** Shown under the tiles: the recently sent files. */
-  children?: ReactNode
+  children?: ComponentChildren
 }) {
   const filePicker = useRef<HTMLInputElement>(null)
   const cameraPicker = useRef<HTMLInputElement>(null)
@@ -128,7 +129,7 @@ export function SendPanel({ link, state, status, send, onSent, activeMaterialId,
     if (phase === 'opened') confirmOnScreen()
   }, [phase])
 
-  useEffect(() => {
+  useBeforePaint(() => {
     if (!open) return
     openSheet(sheet.current)
     sheet.current?.querySelector<HTMLElement>('[data-tile]')?.focus()
@@ -409,7 +410,7 @@ export function SendPanel({ link, state, status, send, onSent, activeMaterialId,
     <div className="k-send">
       <div className="k-send__float">
         {latestBatch.length >= 2 && batchIndex >= 0 && (
-          <div className="k-send-batch-nav">
+          <div key="nav" className="k-send-batch-nav">
             <button className="k-round tp-press"
               disabled={batchIndex === 0 || navigating} aria-label={strings.content.prevFile}
               onClick={() => void moveBatch(-1)}><Icon name="onceki" size={24} /></button>
@@ -420,18 +421,18 @@ export function SendPanel({ link, state, status, send, onSent, activeMaterialId,
               onClick={() => void moveBatch(1)}><Icon name="sonraki" size={24} /></button>
           </div>
         )}
-        {error && <p className="k-error" role="alert"><Icon name="uyari" size={20} />{error}</p>}
+        {error && <p key="error" className="k-error" role="alert"><Icon name="uyari" size={20} />{error}</p>}
         {retryFile && error === strings.send.failedNetwork && (
           <button className="tp-btn tp-press"
             onClick={() => void transmit(retryFile.prepared, retryFile.displayName)}>{strings.send.retry}</button>
         )}
         {sheetFile && phase !== 'idle' && (
-          <div className="k-send__card">
+          <div key="card" className="k-send__card">
             <SendingSheet file={sheetFile} phase={phase === 'retrying' ? 'uploading' : phase} progress={progress} />
           </div>
         )}
         {statusText && (
-          <div className={`k-send-status${phase === 'opened' && !batchLimit ? ' k-send-status--opened'
+          <div key="status" className={`k-send-status${phase === 'opened' && !batchLimit ? ' k-send-status--opened'
             : incoming?.status === 'failed' ? ' k-send-status--failed' : ''}`} role="status">
             <span>{phase === 'opened' && !batchLimit && <Icon name="onay" size={22} className="tp-check-draw" />}{statusText}</span>
             {(phase === 'uploading') && (
@@ -442,12 +443,12 @@ export function SendPanel({ link, state, status, send, onSent, activeMaterialId,
           </div>
         )}
         {batchSummary && batchSummary.failedNames.length > 0 && (
-          <p className="k-error" role="status">{strings.send.batchFailed(batchSummary.failedNames.join(', '))}</p>
+          <p key="failed" className="k-error" role="status">{strings.send.batchFailed(batchSummary.failedNames.join(', '))}</p>
         )}
       </div>
 
       {shared?.kind === 'files' && shared.files[0] && (
-        <div className="k-sheet k-sheet--ask" role="dialog" aria-modal="true" aria-label={strings.share.confirmTitle}>
+        <div key="shared" className="k-sheet k-sheet--ask" role="dialog" aria-modal="true" aria-label={strings.share.confirmTitle}>
           <div className={`k-send-file${shared.files.length > 1 ? ' k-send-file--stack' : ''}`}>
             <Icon name={sharedFileIcon(shared.files[0].name)} size={26} />
             <strong>{shared.files[0].name}</strong>
@@ -466,7 +467,7 @@ export function SendPanel({ link, state, status, send, onSent, activeMaterialId,
         </div>
       )}
       {pending && (
-        <div className="k-sheet k-sheet--ask" role="dialog" aria-modal="true" aria-label={strings.send.confirm}>
+        <div key="data" className="k-sheet k-sheet--ask" role="dialog" aria-modal="true" aria-label={strings.send.confirm}>
           <div className="k-send-file">
             <span className={'k-badge k-badge--' + pending.prepared.media}>{pending.prepared.ext.toUpperCase()}</span>
             <strong>{pending.displayName}</strong>
@@ -487,7 +488,7 @@ export function SendPanel({ link, state, status, send, onSent, activeMaterialId,
         </div>
       )}
       {batchConfirmation && (
-        <div className="k-sheet k-sheet--ask" role="dialog" aria-modal="true" aria-label={strings.send.confirm}>
+        <div key="batch-data" className="k-sheet k-sheet--ask" role="dialog" aria-modal="true" aria-label={strings.send.confirm}>
           <p className="k-sheet__question">{strings.send.dataConfirm(batchConfirmation.mb)}</p>
           <div className="k-sheet-actions">
             <button className="tp-btn tp-press" onClick={() => {
@@ -513,12 +514,12 @@ export function SendPanel({ link, state, status, send, onSent, activeMaterialId,
         event.currentTarget.value = ''
         if (chosen) void choose(chosen, true)
       }} />
-      {(open || linkOpen || pasteOpen) && <div className="k-sheet-backdrop" aria-hidden="true" onClick={() => {
+      {(open || linkOpen || pasteOpen) && <div key="backdrop" className="k-sheet-backdrop" aria-hidden="true" onClick={() => {
         if (linkOpen || pasteOpen) return
         closeSheet()
       }} />}
       {open && !linkOpen && !pasteOpen && (
-        <div ref={sheet} className="k-sheet" role="dialog" aria-modal="true" aria-label={strings.send.sheetTitle}>
+        <div key="sheet" ref={sheet} className="k-sheet" role="dialog" aria-modal="true" aria-label={strings.send.sheetTitle}>
           <div className="k-sheet__head">
             <h2>{strings.send.sheetTitle}</h2>
             <button className="k-round tp-press" aria-label={strings.send.close} onClick={closeSheet}>

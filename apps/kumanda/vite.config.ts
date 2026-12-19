@@ -1,10 +1,9 @@
-import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 import { fileURLToPath } from 'node:url'
 
 // Production build is served by server/tahtapilot-sunucu from TP_WEB_DIR (Faz 1).
 export default defineConfig({
-  plugins: [react()],
+  oxc: { jsx: { runtime: 'automatic', importSource: 'preact' } },
   server: { port: 5173, strictPort: true },
   build: {
     target: 'es2022',

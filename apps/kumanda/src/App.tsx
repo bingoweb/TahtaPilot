@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'preact/hooks'
 import type { BoardStateV2, PhoneIntentV2 } from '@tahtapilot/protocol'
-import { Icon } from '@tahtapilot/assets/react'
+import { Icon } from '@tahtapilot/assets/preact'
 import { Credit, SchoolMark, useNow } from '@tahtapilot/scenes'
 import type { IconName } from '@tahtapilot/assets'
 import { strings, type ThemePack } from '@tahtapilot/theme'
@@ -19,7 +19,7 @@ import { PowerCountdown, SystemTab } from './remote/SystemTab.tsx'
 import { WindowsTab } from './remote/WindowsTab.tsx'
 import type { Send } from './remote/ui.tsx'
 import { StateMark } from './StateMark.tsx'
-import { useReveal } from './motion.ts'
+import { useBeforePaint, useReveal } from './motion.ts'
 
 type Tab = 'board' | 'windows' | 'system' | 'bag'
 type StandbyReason = 'replaced' | 'ended' | 'released' | null
@@ -65,7 +65,7 @@ export function App({ link, theme, shareLaunch = false, shareAt }: { link: Board
   const now = useNow(250, link.clockOffsetMs())
   useReveal(body, [tab])
   const sheetWasOpen = useRef(false)
-  useEffect(() => {
+  useBeforePaint(() => {
     // Focus goes back to the send button when the sheet closes, not to the page's start.
     if (sheetWasOpen.current && !sendOpen) sendButton.current?.focus()
     sheetWasOpen.current = sendOpen
@@ -243,8 +243,8 @@ export function App({ link, theme, shareLaunch = false, shareAt }: { link: Board
               setTab('board')
             }} />
           )}
-          {error && <p className="k-error" role="alert"><Icon name="uyari" size={22} />{error}</p>}
-          {shareMissing && <p className="k-error" role="status">{strings.share.noFile}</p>}
+          {error && <p key="error" className="k-error" role="alert"><Icon name="uyari" size={22} />{error}</p>}
+          {shareMissing && <p key="share" className="k-error" role="status">{strings.share.noFile}</p>}
         </section>
 
         <SendPanel link={link} state={state} status={status} send={send}

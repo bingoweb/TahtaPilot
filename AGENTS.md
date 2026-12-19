@@ -270,11 +270,11 @@ Bu listede olmayan bir dil, çatı veya runtime bağımlılığı ekleme. Gereki
 
 **TypeScript** (pnpm workspace)
 - Paket yöneticisi **yalnız pnpm**. `npm`, `npx`, `yarn` kullanma; `package-lock.json` üretme.
-- React + Vite + TypeScript `strict`. Test: Vitest.
+- Telefon ve laboratuvar sayfası: Preact + Vite + TypeScript `strict`, `preact/compat` yok (ADR 0026). React yalnız `computer/tahta-ekran/ui` içindedir, Rust'a geçene kadar. Test: Vitest.
 - UI kütüphanesi (MUI, Chakra, Tailwind vb.) **yok**. Stil: CSS dosyaları + `packages/theme` CSS değişkenleri.
 - Durum yönetimi kütüphanesi (Redux, Zustand vb.) **yok**. Tahtanın durumu tahtadadır (`tahtapilotd`); telefon gelen anlık görüntüyü ve yamaları uygular.
-- İzinli çalışma zamanı paketleri: `react`, `react-dom`, `@fontsource-variable/ibm-plex-sans` (5.3.1), `@fontsource-variable/playpen-sans` (5.3.0) (ADR 0022; `docs/DESIGN.md` §3).
-- İzinli geliştirme paketleri: `typescript`, `vite`, `@vitejs/plugin-react`, `vitest`, `@types/*`, `ajv` (yalnız `scripts/validate-contracts.mjs`), `wrangler` (yalnız `infra/edge-forwarder`).
+- İzinli çalışma zamanı paketleri: `preact`, `react` ve `react-dom` (yalnız `computer/tahta-ekran/ui`), `@fontsource-variable/ibm-plex-sans` (5.3.1), `@fontsource-variable/playpen-sans` (5.3.0) (ADR 0022; `docs/DESIGN.md` §3).
+- İzinli geliştirme paketleri: `typescript`, `vite`, `@vitejs/plugin-react` (yalnız `computer/tahta-ekran/ui`), `vitest`, `preact-render-to-string`, `@types/*`, `ajv` (yalnız `scripts/validate-contracts.mjs`), `wrangler` (yalnız `infra/edge-forwarder`).
 - İkon kütüphanesi ve animasyon kütüphanesi **yok** (D10, ADR 0022).
 
 **Rust**
@@ -318,7 +318,7 @@ docs/                    Mimari, protokol, güvenlik, UX, yol haritası, durum, 
 
 **Bağımlılık yönü (ihlal yasak):**
 - `packages/scenes` → `protocol`, `theme`, `assets`; ağ katmanını import edemez.
-- `packages/assets` → hiçbir pakete bağımlı değildir (React yalnız `./react` girişinde).
+- `packages/assets` → hiçbir pakete bağımlı değildir (Preact yalnız `./preact`, React yalnız `./react` girişinde).
 - `apps/*` → tüm `packages/*`. Bir uygulama diğer uygulamayı import edemez.
 - `board/` `server/` koduna bağlanmaz; ortak olan `contracts/` ve `board/crates/`'tir.
 

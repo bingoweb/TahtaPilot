@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { isValidElement, type ReactElement, type ReactNode } from 'react'
+import { isValidElement, type VNode, type ComponentChildren } from 'preact'
 import { defaultTheme, strings } from '@tahtapilot/theme'
+import { focusOnMount } from '../motion.ts'
 import { Pairing } from './Pairing.tsx'
 import { redeem } from './pairingApi.ts'
 
@@ -12,8 +13,8 @@ const hooks = vi.hoisted(() => ({
   effects: [] as Array<() => void>,
 }))
 
-vi.mock('react', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('react')>()
+vi.mock('preact/hooks', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('preact/hooks')>()
   return {
     ...actual,
     useState: (initial: unknown) => {
@@ -44,9 +45,9 @@ vi.mock('../link/deviceKey.ts', () => ({
   deviceKey: vi.fn(async () => ({ key: 'test' })),
 }))
 
-type Element =ReactElement<{ children?: ReactNode; [key: string]: unknown }>
+type Element =VNode<{ children?: ComponentChildren; [key: string]: unknown }>
 
-function elements(node: ReactNode): Element[] {
+function elements(node: ComponentChildren): Element[] {
   if (Array.isArray(node)) return node.flatMap(elements)
   if (!isValidElement(node)) return []
   const element = node as Element
@@ -119,8 +120,8 @@ describe('pairing name suggestions', () => {
   })
 
   it('a name of spaces cannot be sent', () => {
-    const onChange = nameInput(screen()).props.onChange as (event: { target: { value: string } }) => void
-    onChange({ target: { value: '   ' } })
+    const onInput = nameInput(screen()).props.onInput as (event: { currentTarget: { value: string } }) => void
+    onInput({ currentTarget: { value: '   ' } })
     const connect = screen().find((node) =>
       node.type === 'button' && node.props.children === strings.pairing.connect)
     expect(connect?.props.disabled).toBe(true)
@@ -128,16 +129,33 @@ describe('pairing name suggestions', () => {
 
   it('name is trimmed before it is sent', async () => {
     vi.mocked(redeem).mockReturnValue(new Promise(() => {}))
-    const onChange = nameInput(screen()).props.onChange as (event: { target: { value: string } }) => void
-    onChange({ target: { value: '   ' } })
+    const onInput = nameInput(screen()).props.onInput as (event: { currentTarget: { value: string } }) => void
+    onInput({ currentTarget: { value: '   ' } })
     const blank = screen().find((node) => node.type === 'form')
     ;(blank?.props.onSubmit as (event: { preventDefault: () => void }) => void)({ preventDefault: () => {} })
     expect(redeem).not.toHaveBeenCalled()
-    onChange({ target: { value: '  Ayşe ' } })
+    onInput({ currentTarget: { value: '  Ayşe ' } })
     const form = screen().find((node) => node.type === 'form')
     ;(form?.props.onSubmit as (event: { preventDefault: () => void }) => void)({ preventDefault: () => {} })
     await vi.waitFor(() => expect(redeem).toHaveBeenCalled())
     expect(redeem).toHaveBeenCalledWith(expect.anything(), 'Ayşe', expect.anything())
+  })
+
+  it('the code field keeps four digits and nothing else', () => {
+    screen()
+    hooks.states[0] = 'code'
+    const field = () => screen().find((node) => node.type === 'input' && node.props.name === 'code')
+    const type = (value: string) => {
+      const currentTarget = { value }
+      ;(field()?.props.onInput as (event: { currentTarget: { value: string } }) => void)({ currentTarget })
+      return currentTarget.value
+    }
+    expect(field()?.ref).toBe(focusOnMount)
+    expect(type('a')).toBe('')
+    expect(type('12b3')).toBe('123')
+    // A fifth digit leaves the state as it was: the field itself must drop it.
+    expect(type('12345')).toBe('1234')
+    expect(field()?.props.value).toBe('1234')
   })
 
   it('placeholder shown when empty', () => {

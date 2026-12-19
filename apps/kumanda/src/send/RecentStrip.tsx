@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { Icon } from '@tahtapilot/assets/react'
+import { useState } from 'preact/hooks'
+import { Icon } from '@tahtapilot/assets/preact'
 import type { IconName } from '@tahtapilot/assets'
 import { strings } from '@tahtapilot/theme'
 import type { BoardLink } from '../link/BoardLink.ts'

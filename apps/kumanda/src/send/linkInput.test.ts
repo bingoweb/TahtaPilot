@@ -1,7 +1,15 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { firstHttpUrl, normalizeUrl } from './linkInput.ts'
 
+afterEach(() => { vi.unstubAllGlobals() })
+
 describe('phone web address input', () => {
+  it('refuses a space in the host also where the browser writes it as %20', () => {
+    // Chrome does; Node's URL refuses the address by itself.
+    vi.stubGlobal('URL', class { protocol = 'https:'; hostname = 'bozuk%20adres'; href = 'https://bozuk%20adres/' })
+    expect(normalizeUrl('bozuk adres')).toBeNull()
+  })
+
   it('adds https when missing', () => {
     expect(normalizeUrl('  eba.gov.tr/kurs  ')?.href).toBe('https://eba.gov.tr/kurs')
     expect(normalizeUrl('http://example.org')?.protocol).toBe('http:')

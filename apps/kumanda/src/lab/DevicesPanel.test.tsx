@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
-import { renderToStaticMarkup } from 'react-dom/server'
-import { isValidElement, type ReactElement, type ReactNode } from 'react'
+import { renderToStaticMarkup } from 'preact-render-to-string'
+import { isValidElement, type VNode, type ComponentChildren } from 'preact'
 import { strings } from '@tahtapilot/theme'
 import { DevicesPanel } from './DevicesPanel.tsx'
 import type { LabDevice } from './labApi.ts'
@@ -10,8 +10,8 @@ const devices: LabDevice[] = [
   { id: 'old', name: 'Old phone', approvedAt: 1750000000, revokedAt: 1760000000, holdsLease: false },
 ]
 
-type Element = ReactElement<{ children?: ReactNode; onClick?: () => void }>
-function elements(node: ReactNode): Element[] {
+type Element = VNode<{ children?: ComponentChildren; onClick?: () => void }>
+function elements(node: ComponentChildren): Element[] {
   if (Array.isArray(node)) return node.flatMap(elements)
   if (!isValidElement(node)) return []
   const element = node as Element

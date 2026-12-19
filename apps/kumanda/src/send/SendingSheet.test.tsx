@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { isValidElement, type ReactElement, type ReactNode } from 'react'
+import { isValidElement, type VNode, type ComponentChildren } from 'preact'
 import type { BoardStateV2 } from '@tahtapilot/protocol'
 import { strings } from '@tahtapilot/theme'
 import type { BoardLink } from '../link/BoardLink.ts'
@@ -18,8 +18,8 @@ vi.mock('./upload.ts', async (importOriginal) => ({
 vi.mock('./wakeLock.ts', () => ({ keepAwake: vi.fn(async () => () => {}) }))
 
 const hooks = vi.hoisted(() => ({ values: [] as unknown[], index: 0 }))
-vi.mock('react', async (importOriginal) => {
-  const original = await importOriginal<typeof import('react')>()
+vi.mock('preact/hooks', async (importOriginal) => {
+  const original = await importOriginal<typeof import('preact/hooks')>()
   return {
     ...original,
     useState<T>(initial: T) {
@@ -52,8 +52,8 @@ vi.mock('react', async (importOriginal) => {
   }
 })
 
-type Element = ReactElement<{ children?: ReactNode; [key: string]: unknown }>
-function elements(node: ReactNode): Element[] {
+type Element = VNode<{ children?: ComponentChildren; [key: string]: unknown }>
+function elements(node: ComponentChildren): Element[] {
   if (Array.isArray(node)) return node.flatMap(elements)
   if (!isValidElement(node)) return []
   const element = node as Element
@@ -69,7 +69,7 @@ function panel(next = props) {
   hooks.index = 0
   return SendPanel(next)
 }
-function sheet(tree: ReactNode) {
+function sheet(tree: ComponentChildren) {
   return elements(tree).find((element) => element.type === SendingSheet)
 }
 
@@ -177,7 +177,7 @@ describe('sending notebook sheet', () => {
     hooks.values[7] = { name: 'Hayvanlar.png', ext: 'png', media: 'image' }
     const component = sheet(panel())
     expect(component).toBeDefined()
-    const rendered = SendingSheet(component?.props as Parameters<typeof SendingSheet>[0])
+    const rendered = SendingSheet(component?.props as unknown as Parameters<typeof SendingSheet>[0])
     const root = elements(rendered)[0]
     expect(root?.props.className).toBe('k-sending')
     expect(root?.props['data-phase']).toBe('uploading')
@@ -199,7 +199,7 @@ describe('sending notebook sheet', () => {
     panel(opened)
     const current = sheet(panel(opened))
     expect(current).toBeDefined()
-    expect(elements(SendingSheet(current?.props as Parameters<typeof SendingSheet>[0]))[0]
+    expect(elements(SendingSheet(current?.props as unknown as Parameters<typeof SendingSheet>[0]))[0]
       ?.props.className).toContain('is-sent')
     vi.advanceTimersByTime(899)
     expect(sheet(panel(opened))).toBeDefined()

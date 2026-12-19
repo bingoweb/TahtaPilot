@@ -1,7 +1,8 @@
-import { useEffect, useState, type CSSProperties, type ReactNode } from 'react'
+import type { ComponentChildren } from 'preact'
+import { useEffect, useState } from 'preact/hooks'
 import type { BoardStateV2 } from '@tahtapilot/protocol'
 import { MAX_SET_VOLUME } from '@tahtapilot/protocol'
-import { Icon } from '@tahtapilot/assets/react'
+import { Icon } from '@tahtapilot/assets/preact'
 import { strings } from '@tahtapilot/theme'
 import { ActionIcon, Confirm, type Send } from './ui.tsx'
 import { secondsUntil } from './remote.ts'
@@ -16,7 +17,7 @@ export function SystemTab({ state, pending, send, confirmed, now, children }: {
   send: Send
   confirmed: ReadonlySet<string>
   now: number
-  children?: ReactNode
+  children?: ComponentChildren
 }) {
   const s = strings.system
   const audio = state?.audio ?? null
@@ -47,9 +48,9 @@ export function SystemTab({ state, pending, send, confirmed, now, children }: {
                 onClick={() => setVolume(volume + STEP)}>+</button>
             </div>
             <input className="k-volume__range" type="range" min={0} max={MAX_SET_VOLUME} step={5} value={volume}
-              style={{ '--k-fill': `${(volume / MAX_SET_VOLUME) * 100}%` } as CSSProperties}
+              style={{ '--k-fill': `${(volume / MAX_SET_VOLUME) * 100}%` }}
               aria-label={s.volumeLabel}
-              onChange={(event) => setDragging(Number(event.currentTarget.value))}
+              onInput={(event) => setDragging(Number(event.currentTarget.value))}
               onPointerUp={(event) => setVolume(Number(event.currentTarget.value))}
               onKeyUp={(event) => setVolume(Number(event.currentTarget.value))}
               onPointerCancel={() => setDragging(null)} />

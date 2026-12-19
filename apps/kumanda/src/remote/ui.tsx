@@ -1,7 +1,8 @@
-import { useEffect, useRef } from 'react'
+import { useRef } from 'preact/hooks'
 import type { PhoneIntentV2 } from '@tahtapilot/protocol'
 import type { IconName } from '@tahtapilot/assets'
-import { Icon } from '@tahtapilot/assets/react'
+import { Icon } from '@tahtapilot/assets/preact'
+import { useBeforePaint } from '../motion.ts'
 
 /** Sends one intent; `action` names the button that gets the confirming tick. */
 export type Send = (action: string, type: PhoneIntentV2, args?: Record<string, unknown>) => Promise<void>
@@ -11,8 +12,8 @@ export function ActionIcon({ name, done, size = 24 }: { name: IconName; done: bo
   if (!done) return <Icon name={name} size={size} />
   return (
     <svg className="k-tick" width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">
-      <path d="M5 13 L10 18 L20 5" pathLength={1} fill="none" stroke="currentColor" strokeWidth={3.2}
-        strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M5 13 L10 18 L20 5" pathLength={1} fill="none" stroke="currentColor" stroke-width={3.2}
+        stroke-linecap="round" stroke-linejoin="round" />
     </svg>
   )
 }
@@ -30,7 +31,7 @@ export function Confirm({ title, body, yes, no, onYes, onNo }: {
   onNo: () => void
 }) {
   const dialog = useRef<HTMLDialogElement>(null)
-  useEffect(() => {
+  useBeforePaint(() => {
     const element = dialog.current
     const before = document.activeElement
     if (element && !element.open) element.showModal()
@@ -50,7 +51,7 @@ export function Confirm({ title, body, yes, no, onYes, onNo }: {
       {body && <p>{body}</p>}
       <div className="k-confirm__row">
         <button className="tp-btn tp-btn--danger tp-press" onClick={onYes}>{yes}</button>
-        <button className="tp-btn tp-btn--quiet tp-press" autoFocus onClick={onNo}>{no}</button>
+        <button className="tp-btn tp-btn--quiet tp-press" autofocus onClick={onNo}>{no}</button>
       </div>
     </dialog>
   )

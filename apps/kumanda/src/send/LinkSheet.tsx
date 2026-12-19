@@ -1,6 +1,8 @@
-import { useState, type FormEvent } from 'react'
-import { Icon } from '@tahtapilot/assets/react'
+import type { TargetedSubmitEvent } from 'preact'
+import { useState } from 'preact/hooks'
+import { Icon } from '@tahtapilot/assets/preact'
 import { strings } from '@tahtapilot/theme'
+import { focusOnMount } from '../motion.ts'
 import { normalizeUrl } from './linkInput.ts'
 
 export function LinkSheet({ onClose, onSend, initialUrl = '' }: {
@@ -13,7 +15,7 @@ export function LinkSheet({ onClose, onSend, initialUrl = '' }: {
   const [invalid, setInvalid] = useState(false)
   const [sending, setSending] = useState(false)
 
-  function prepare(event: FormEvent<HTMLFormElement>) {
+  function prepare(event: TargetedSubmitEvent<HTMLFormElement>) {
     event.preventDefault()
     const url = normalizeUrl(text)
     if (!url) {
@@ -68,10 +70,10 @@ export function LinkSheet({ onClose, onSend, initialUrl = '' }: {
         <form className="k-sheet__body" onSubmit={prepare}>
           <label className="k-field-label" htmlFor="tp-web-address">
             {strings.link.label}
-            <input id="tp-web-address" type="text" inputMode="url" autoFocus enterKeyHint="go"
-              autoCapitalize="off" autoCorrect="off" spellCheck={false}
+            <input id="tp-web-address" type="text" inputMode="url" ref={focusOnMount} enterKeyHint="go"
+              autoCapitalize="off" autoCorrect="off" spellcheck={false}
               placeholder={strings.link.placeholder} className="k-field" value={text}
-              onChange={(event) => { setText(event.target.value); setInvalid(false) }} />
+              onInput={(event) => { setText(event.currentTarget.value); setInvalid(false) }} />
           </label>
           {invalid && <p className="k-error" role="alert">{strings.link.invalid}</p>}
           <div className="k-sheet-actions">

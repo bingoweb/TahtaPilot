@@ -13,7 +13,7 @@ export function Credit({ width }: { width: number }) {
       </span>
       <svg className="tp-credit__swash" viewBox="0 0 200 14" preserveAspectRatio="none" aria-hidden="true">
         <path d="M3 10 C 38 3, 80 13, 118 7 S 168 3, 197 9" pathLength={1} fill="none" stroke="var(--tp-navy)"
-          strokeWidth={1.5} strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+          stroke-width={1.5} stroke-linecap="round" vector-effect="non-scaling-stroke" />
       </svg>
     </figure>
   )

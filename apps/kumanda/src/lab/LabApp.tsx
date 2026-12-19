@@ -1,4 +1,5 @@
-import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
+import { Fragment } from 'preact'
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { PHONE_INTENTS_V2 } from '@tahtapilot/protocol'
 import { strings } from '@tahtapilot/theme'
 import { LabApi, LabApiError, selftestNames, storedLabToken } from './labApi.ts'
@@ -255,7 +256,7 @@ export function LabApp() {
           <p className="lab-key__title">{strings.lab.title}</p>
           <label htmlFor="lab-token">{strings.lab.tokenLabel}</label>
           <input id="lab-token" type="password" autoComplete="off" value={tokenEntry}
-            onChange={(event) => setTokenEntry(event.currentTarget.value)} />
+            onInput={(event) => setTokenEntry(event.currentTarget.value)} />
           <button type="submit">{strings.lab.tokenSave}</button>
           {tokenWrong && <p role="alert">{strings.lab.tokenWrong}</p>}
         </form>
@@ -324,7 +325,7 @@ export function LabApp() {
               </label>
               <label className="lab-row__wide">
                 {strings.lab.intentArgs}
-                <input value={argsText} spellCheck={false} onChange={(event) => setArgsText(event.currentTarget.value)} />
+                <input value={argsText} spellcheck={false} onInput={(event) => setArgsText(event.currentTarget.value)} />
               </label>
               <button type="button" disabled={busy} onClick={sendIntent}>{strings.lab.intent}</button>
             </div>

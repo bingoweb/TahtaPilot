@@ -5,8 +5,8 @@ import '@tahtapilot/assets/animations.css'
 import '@tahtapilot/scenes/scenes.css'
 import './app.css'
 
-import { StrictMode, useEffect, useState } from 'react'
-import { createRoot } from 'react-dom/client'
+import { useEffect, useState } from 'preact/hooks'
+import { render } from 'preact'
 import { applyTheme, themeById } from '@tahtapilot/theme'
 import { App } from './App.tsx'
 import type { BoardLink } from './link/BoardLink.ts'
@@ -55,11 +55,9 @@ function Root() {
 
 const root = document.getElementById('root')
 if (!root) throw new Error('#root missing')
-createRoot(root).render(
-  <StrictMode>
-    <Root />
-  </StrictMode>,
-)
+render(<Root />, root)
+// iPhone Safari shows a button as pressed (:active) only where the page listens for touches.
+root.addEventListener('touchstart', () => {}, { passive: true })
 
 if ('serviceWorker' in navigator) {
   void navigator.serviceWorker.register('/sw.js').catch(() => {})

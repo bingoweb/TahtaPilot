@@ -6,7 +6,7 @@
  Öğretmen telefonu            Bulut (okul dışı)                    Tahta (Pardus ETAP 23)
 ┌──────────────────┐   WSS   ┌──────────────────────────┐  long-poll ┌──────────────────────────┐
 │ apps/kumanda     │────────▶│ server/tahtapilot-sunucu  │◀───────────│ board/tahtapilotd         │
-│ React PWA        │         │ Rust + SQLite (VPS)       │  (dışa)    │ Rust, systemd, yetkisiz   │
+│ Preact PWA       │         │ Rust + SQLite (VPS)       │  (dışa)    │ Rust, systemd, yetkisiz   │
 │ cihaz anahtarı   │         │ kayıt · davet · lease ·   │            │ kimlik · taşıma · kasa    │
 └──────────────────┘         │ kuyruk · yönlendirme      │            └────────────┬─────────────┘
    (mobil veri)              └──────────────────────────┘    (MEB ağı)            │ Unix soket

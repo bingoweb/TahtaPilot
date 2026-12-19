@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { isValidElement, type ReactElement, type ReactNode } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
+import { isValidElement, type VNode, type ComponentChildren } from 'preact'
+import { renderToStaticMarkup } from 'preact-render-to-string'
 import type { BoardStateV2, ProgramKind } from '@tahtapilot/protocol'
 import { LAUNCHABLE_APPS, MAX_SET_VOLUME, PROGRAM_KINDS } from '@tahtapilot/protocol'
 import { defaultTheme, strings } from '@tahtapilot/theme'
@@ -15,8 +15,8 @@ import { Confirm } from './ui.tsx'
 // Components are called as functions here: effects do not run and local
 // state starts at its initial value, or at the next value queued in `forced`.
 const forced = vi.hoisted(() => ({ values: [] as unknown[] }))
-vi.mock('react', async (importOriginal) => {
-  const original = await importOriginal<typeof import('react')>()
+vi.mock('preact/hooks', async (importOriginal) => {
+  const original = await importOriginal<typeof import('preact/hooks')>()
   return {
     ...original,
     useState: <T,>(initial: T | (() => T)) => [
@@ -29,22 +29,22 @@ vi.mock('react', async (importOriginal) => {
 })
 beforeEach(() => { forced.values = [] })
 /** The confirm sheet in a tree. */
-function confirmIn(tree: ReactNode) {
+function confirmIn(tree: ComponentChildren) {
   return elements(tree).find((el) => el.type === Confirm)?.props as Parameters<typeof Confirm>[0] | undefined
 }
 
-type Element = ReactElement<{ children?: ReactNode; [key: string]: unknown }>
+type Element = VNode<{ children?: ComponentChildren; [key: string]: unknown }>
 /** Walks the tree, calling function components (no hooks after the top) so their output is visible. */
-function elements(node: ReactNode): Element[] {
+function elements(node: ComponentChildren): Element[] {
   if (Array.isArray(node)) return node.flatMap(elements)
   if (!isValidElement(node)) return []
   const element = node as Element
   return [element, ...elements(element.props.children)]
 }
-function text(node: ReactNode): string {
+function text(node: ComponentChildren): string {
   return renderToStaticMarkup(<>{node}</>).replaceAll(/<[^>]+>/g, ' ').replaceAll(/\s+/g, ' ')
 }
-function button(tree: ReactNode, label: string): Element | undefined {
+function button(tree: ComponentChildren, label: string): Element | undefined {
   return elements(tree).find((el) => el.type === 'button' &&
     (el.props['aria-label'] === label || text(el.props.children).trim() === label))
 }
@@ -194,7 +194,7 @@ describe('SystemTab', () => {
   it('disables power when the board does not allow it', () => {
     const state = { ...base, power: { canPowerOff: false, canReboot: false, pending: null } }
     const html = renderToStaticMarkup(<SystemTab state={state} pending={null} send={vi.fn()} confirmed={new Set()} now={0} />)
-    expect(html.match(/disabled=""/g)?.length).toBeGreaterThanOrEqual(2)
+    expect(html.match(/<button[^>]* disabled[ >]/g)?.length).toBeGreaterThanOrEqual(2)
     expect(html).toContain(strings.system.notAllowed)
   })
 
@@ -249,5 +249,13 @@ describe('App tabs', () => {
       expect(tabs[index]).toContain(`aria-label="${name}"`)
       expect(tabs[index]).toContain(`aria-selected="${index === 0}"`)
     }
+  })
+})
+
+describe('the question before something that cannot be taken back', () => {
+  it('opens with the focus on the button that gives it up', () => {
+    const html = renderToStaticMarkup(<Confirm title="?" yes="Evet" no="Vazgeç" onYes={() => {}} onNo={() => {}} />)
+    expect(html).toMatch(/<button[^>]* autofocus[^>]*>Vazgeç</)
+    expect(html.match(/autofocus/g)).toHaveLength(1)
   })
 })

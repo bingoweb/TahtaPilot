@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { renderToStaticMarkup } from 'react-dom/server'
+import { renderToStaticMarkup } from 'preact-render-to-string'
 import { strings, type ThemePack } from '@tahtapilot/theme'
 import { Credit } from './Credit.tsx'
 import { SchoolMark } from './SchoolMark.tsx'
