@@ -282,7 +282,11 @@ fn pack(board: &impl Board, with: &Value) -> Answer {
         Some((&from.way(""), "/oda", "/ic")),
         &args,
     )
-    .map_err(archive)
+    .map_err(|e| match archive(e) {
+        // Nothing is broken: a file went away or cannot be read.
+        e if e.code == "arsiv-bozuk" => Failure::new("sikismadi", e.detail),
+        e => e,
+    })
     .and_then(|()| owned(board, &half, &to))
     .and_then(|()| settle(&half, &to, &format!("{stem}.zip")).map_err(|e| Failure::io(&e, stem)));
     let _ = fs::remove_file(&half);
@@ -595,5 +599,8 @@ mod tests {
         let no = answer(&board, "pack", &json!({"paths": [at("a.txt")]})).unwrap_err();
         assert_eq!((no.code, left()), ("dolu", 3));
         assert_eq!(board.called("/oda/y.zip ./a.txt"), 1);
+        let board = Fake::default().on("zip", &["!zip warning: could not open for reading: a.txt"]);
+        let no = answer(&board, "pack", &json!({"paths": [at("a.txt")]})).unwrap_err();
+        assert_eq!((no.code, left()), ("sikismadi", 3));
     }
 }

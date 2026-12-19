@@ -97,6 +97,7 @@ const REFUSALS: Record<string, string> = {
   'arsiv-parolali': 'Arşiv parolalı; buradan açılamıyor. Tahtada arşiv yöneticisiyle açın.',
   'arsiv-araci': 'Arşiv işlenemedi: tahtadaki arşiv araçları eksik ya da çalışmıyor.',
   'arsiv-turu': 'Bu arşiv, tahtada açılamayan bir yöntemle sıkıştırılmış.',
+  'sikismadi': 'Sıkıştırılamadı: dosyalardan biri bu sırada değişmiş ya da okunamıyor olabilir. Yeniden deneyin.',
   'arsiv-bos': 'Arşivin içi boş.',
   'gorev-sayfasi': 'Bu görev “Otomatik görevler” sayfasından ayarlanır.',
   'kaynak-degisti': 'Depo listesi bu arada değişmiş. Sayfayı yenileyip yeniden deneyin.',
