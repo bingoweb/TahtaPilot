@@ -25,6 +25,8 @@ function findModernTara() {
 const modernTara = findModernTara()
 const modernReport = join(root, 'var', 'modern-tara.json')
 const inCi = process.env.GITHUB_ACTIONS === 'true'
+// The scan before every push (docs/AUDIT.md 1a) is on wherever the gate runs.
+if (!inCi) spawnSync('git', ['config', 'core.hooksPath', '.githooks'], { cwd: root })
 // Bundled C (SQLite, aws-lc) in server/: a global MinGW `CC` on a Windows
 // development machine builds objects the MSVC linker cannot use, so those
 // steps run without it and the cc crate finds MSVC itself.

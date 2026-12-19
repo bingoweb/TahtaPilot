@@ -33,8 +33,8 @@
 ## Komutlar
 
 ```sh
-pnpm install          # gönderim öncesi taramayı da açar (.githooks)
-pnpm check            # her şeyi doğrular (bitti tanımı)
+pnpm install
+pnpm check            # her şeyi doğrular (bitti tanımı), gönderim öncesi taramayı açar
 pnpm check --fast     # hızlı tur: clippy yok
 
 pnpm dev:server       # sunucu, 127.0.0.1:8080

@@ -6,7 +6,6 @@
   "engines": { "node": ">=26.15.0" },
   "packageManager": "pnpm@12.29.0",
   "scripts": {
-    "prepare": "git config core.hooksPath .githooks || exit 0",
     "check": "node scripts/check.mjs",
     "contracts:validate": "node scripts/validate-contracts.mjs",
     "guards": "node scripts/guards.mjs",
