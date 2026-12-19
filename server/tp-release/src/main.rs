@@ -31,10 +31,12 @@ enum Command {
         /// The last published version, or "none"
         #[arg(long)]
         last: String,
-        /// The commit message: "Sürüm: A.BBB" and "Card:" lines decide
+        /// The commit message: a "Sürüm: A.B.C" line names the version
         #[arg(long)]
         message_file: PathBuf,
     },
+    /// Reads tags, one on each line, and prints those of releases, the newest first
+    Newest,
     /// Writes manifest.json and its signature (key in `TP_RELEASE_SIGNING_KEY`)
     Sign {
         #[arg(long)]
@@ -77,6 +79,12 @@ fn run(command: Command) -> Result<(), String> {
         Command::Keygen { out } => println!("{}", sign::keygen(&out)?),
         Command::NextVersion { last, message_file } => {
             println!("{}", version::next(&last, &read(&message_file)?)?);
+        }
+        Command::Newest => {
+            let tags = std::io::read_to_string(std::io::stdin()).map_err(|e| e.to_string())?;
+            for tag in version::newest(&tags) {
+                println!("{tag}");
+            }
         }
         Command::Sign {
             deb,

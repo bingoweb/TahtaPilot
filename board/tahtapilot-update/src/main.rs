@@ -35,11 +35,6 @@ fn allowed(name: &str, args: &[&str]) -> bool {
     }
 }
 
-/// A repair or a rollback, which may use the rescue time.
-fn rescue(name: &str, args: &[&str]) -> bool {
-    name == "dpkg" || args.contains(&"--allow-downgrades")
-}
-
 struct ExecRunner {
     deadline: Instant,
 }
@@ -49,12 +44,12 @@ impl Runner for ExecRunner {
         if !allowed(name, args) {
             return Err("unsupported update command".to_owned());
         }
-        let limit = if rescue(name, args) {
-            self.deadline + RESCUE
-        } else {
-            self.deadline
-        };
-        exec(name, args, limit)
+        exec(name, args, self.deadline)
+    }
+
+    fn repair(&self, name: &str, args: &[&str]) -> Result<String, String> {
+        let deadline = self.deadline + RESCUE;
+        Self { deadline }.run(name, args)
     }
 }
 
@@ -381,12 +376,19 @@ mod tests {
         );
         assert!(allowed("dpkg", &["--configure", "-a"]));
         assert!(allowed("apt-get", &["update"]));
-        assert!(rescue("dpkg", &["--configure", "-a"]));
-        assert!(rescue(
-            "apt-get",
-            &["--allow-downgrades", "install", "x.deb"]
-        ));
-        assert!(!rescue("apt-get", &["update"]));
+    }
+
+    #[test]
+    fn only_a_repair_has_time_after_the_round() {
+        let late = ExecRunner {
+            deadline: Instant::now(),
+        };
+        let install = ["install", "--allow-downgrades", "x.deb"];
+        let up = |e: String| e == "round time is up";
+        assert!(late.run("apt-get", &install).is_err_and(up));
+        // It is started: what it says depends on the machine.
+        let repaired = late.repair("dpkg-query", &["--version"]);
+        assert!(!repaired.is_err_and(up));
     }
 
     #[test]

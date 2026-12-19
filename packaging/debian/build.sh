@@ -16,8 +16,8 @@ tp_output=/out
 
 export TP_VERSION="${TP_VERSION:-0.0.0-dev}"
 export TP_COMMIT="${TP_COMMIT:-0000000000000000000000000000000000000000}"
-if [[ "$TP_VERSION" != 0.0.0-dev && ! "$TP_VERSION" =~ ^[0-9]+\.[0-9]{3}$ ]]; then
-  printf '%s\n' 'TP_VERSION must be A.BBB or the default 0.0.0-dev.' >&2
+if [[ "$TP_VERSION" != 0.0.0-dev && ! "$TP_VERSION" =~ ^[0-9]+\.([0-9]{3}|[0-9]+\.[0-9]+)$ ]]; then
+  printf '%s\n' 'TP_VERSION must be A.B.C or the default 0.0.0-dev.' >&2
   exit 1
 fi
 

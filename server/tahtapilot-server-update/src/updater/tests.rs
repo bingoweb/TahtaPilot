@@ -346,6 +346,24 @@ fn only_the_signed_files_are_installed() {
 }
 
 #[test]
+fn releases_with_three_numbers_follow_the_old_ones() {
+    let f = Fixture::new();
+    for version in ["0.479", "0.480", "0.481"] {
+        fs::create_dir(f.dir.path().join("releases").join(version)).unwrap();
+    }
+    for now in [&f.vps.current, &f.vps.running] {
+        *now.borrow_mut() = Some("0.481".to_owned());
+    }
+    f.publish("0.48.2");
+    assert_eq!(f.round(), Ok(Outcome::Installed("0.48.2".to_owned())));
+    assert_eq!(f.releases(), ["0.48.2", "0.480", "0.481"]);
+    f.vps.breaks("0.48.10");
+    f.publish("0.48.10");
+    assert!(f.round().unwrap_err().contains("0.48.2 is back"));
+    assert_eq!(f.now_on(), "0.48.2");
+}
+
+#[test]
 fn the_newest_three_releases_are_kept() {
     let f = Fixture::new();
     for version in ["0.009", "0.020", "0.021"] {

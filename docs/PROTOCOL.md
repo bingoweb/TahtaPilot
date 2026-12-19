@@ -114,7 +114,7 @@ Tahta hizmeti çalışan en iyi taşıyıcıyı seçer; WSS koparsa long-poll'a 
 ### 7.1a Signed release wake-up (1.17b)
 
 - GitHub sends `POST /v1/update/hook`. The endpoint is disabled with HTTP 404 unless `TP_UPDATE_HOOK_SECRET` is configured (minimum 32 characters). The raw body is limited to 1 MiB. `X-Hub-Signature-256` must be `sha256=` followed by exactly 64 lowercase hex digits and contain the HMAC-SHA256 of the unmodified body; mismatches return 401 `{"error":"bad_signature"}`. The per-IP limit is 30 requests per minute (429 after the limit).
-- A verified `X-GitHub-Event: ping` returns 204 without waking boards. For `release`, only actions `published`, `released` or `edited` with a `release.tag_name` matching `^v\d+\.\d{3}$` trigger a wake-up. All other events, actions and tags return 204 without a signal. Unrecognized JSON fields are ignored. The log contains event, action and tag only, never the secret, raw body or signature.
+- A verified `X-GitHub-Event: ping` returns 204 without waking boards. For `release`, only actions `published`, `released` or `edited` with a `release.tag_name` that is `v` and a release number (`v0.48.2`; up to 0.481 `v0.480`) trigger a wake-up. All other events, actions and tags return 204 without a signal. Unrecognized JSON fields are ignored. The log contains event, action and tag only, never the secret, raw body or signature.
 - Each valid release advances an in-memory atomic `updateSignal` to `max(previous + 1, current Unix milliseconds)` and wakes every held board long-poll. The signal is never written to the database. The signed 200 poll response remains `{"cursor":N,"envelopes":[],"update":<int64>}` (field omitted while zero); signature verification covers `update` along with the rest of the response.
 - After verifying the server's response signature, the daemon compares a nonzero `update` value with `/run/tahtapilot/update-now`. Only a changed decimal value is atomically written (0644). Write errors are logged at most once per value and do not interrupt long-poll. The systemd `tahtapilot-update.path` starts the signed updater (1.17). No URL, command, package or manifest from the webhook is trusted; the updater checks the signed manifest independently. The 1.17 two-minute timer remains the fallback.
 
@@ -122,9 +122,9 @@ Tahta hizmeti çalışan en iyi taşıyıcıyı seçer; WSS koparsa long-poll'a 
 
 Answered by the Rust server since 5.19a (ADR 0023 point 10).
 
-- `GET /v1/update/{file}` is unsigned and read-only. The only allowed names are `manifest.json`, `manifest.json.sig`, and `tahtapilot_A.BBB_amd64.deb` with a numeric major version and exactly three digits after the dot. All other names return 404.
+- `GET /v1/update/{file}` is unsigned and read-only. The only allowed names are `manifest.json`, `manifest.json.sig`, and `tahtapilot_A.B.C_amd64.deb` with a release number (up to 0.481: `A.BBB`). All other names return 404.
 - The server reads raw manifest and signature bytes from `https://github.com/<TP_UPDATE_REPO>/releases/latest/download/`. Both are cached in memory for 30 seconds; a GitHub webhook that the server has accepted empties the cache.
-- A Debian package is fetched from `https://github.com/<TP_UPDATE_REPO>/releases/download/vA.BBB/tahtapilot_A.BBB_amd64.deb` and cached as-is in the `update-cache` directory beside the server's `TP_DB` file. At most three packages remain cached. Byte ranges are answered, including 206 responses.
+- A Debian package is fetched from `https://github.com/<TP_UPDATE_REPO>/releases/download/vA.B.C/tahtapilot_A.B.C_amd64.deb` and cached as-is in the `update-cache` directory beside the server's `TP_DB` file. At most three packages remain cached. Byte ranges are answered, including 206 responses.
 - This mirror does not verify or alter signatures, manifests or packages: the board's 1.17 updater always verifies the Ed25519 signature and SHA-256. A separate per-IP limit allows 600 requests per minute (all boards of a school share one address); subsequent requests receive 429 and `Retry-After: 60`.
 
 ### 7.1c Signed board self-test report (1.19)

@@ -226,8 +226,9 @@ jobs:
         run: |
           set -euo pipefail
           tags=$(gh release list --repo bingoweb/tahtapilot-releases --limit 100 --json tagName)
-          last=$(printf '%s\n' "$tags" | jq -r '.[].tagName' |
-            awk '/^v[0-9]+\.[0-9]{3}$/ { print substr($0, 2) }' | sort -V | tail -n 1)
+          newest=$(jq -r '.[].tagName' <<< "$tags" | tp-release newest)
+          last=${newest%%$'\n'*}
+          last=${last#v}
           [[ -z "$last" ]] && last=none
           git log -1 --format=%B "$GITHUB_SHA" > "$RUNNER_TEMP/tp-commit-message.txt"
           next=$(tp-release next-version --last "$last" --message-file "$RUNNER_TEMP/tp-commit-message.txt")
@@ -418,7 +419,7 @@ jobs:
               echo "::warning::release list failed for $repo"
               continue
             }
-            old=$(grep -E '^v[0-9]+\.[0-9]{3}$' <<< "$tags" | sort -rV | tail -n +6 || true)
+            old=$(tp-release newest <<< "$tags" | tail -n +6 || true)
             while IFS= read -r tag; do
               [[ -n "$tag" ]] || continue
               gh release delete "$tag" --repo "$repo" --yes --cleanup-tag || echo "::warning::could not delete $tag in $repo"
@@ -470,7 +471,7 @@ jobs:
           published=$(TZ=Europe/Istanbul date +%F)
           if release_json=$(gh release view --repo bingoweb/tahtapilot-releases --json tagName,publishedAt 2>/dev/null); then
             tag=$(jq -r '.tagName' <<< "$release_json")
-            if [[ ! "$tag" =~ ^v[0-9]+\.[0-9]{3}$ ]]; then
+            if [[ -z "$(tp-release newest <<< "$tag")" ]]; then
               echo "Invalid latest release tag" >&2
               exit 1
             fi

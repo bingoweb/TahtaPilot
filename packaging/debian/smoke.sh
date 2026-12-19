@@ -53,7 +53,7 @@ if [[ -n "$tp_previous" ]]; then
   apt-get -o Acquire::Retries=3 install -y "$tp_previous"
   test "$(dpkg-query -W -f='${Version}' tahtapilot)" = "$(dpkg-deb -f "$tp_previous" Version)"
   apt-get -o Acquire::Retries=3 -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold \
-    -y install "$tp_deb" < /dev/null
+    -y install --allow-downgrades "$tp_deb" < /dev/null
   test -z "$(find /etc /usr/share/applications -name '*.dpkg-*' 2>/dev/null)"
   test ! -e /usr/share/applications/tahtapilot-sahne.desktop
 else

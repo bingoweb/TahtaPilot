@@ -136,7 +136,7 @@ impl Updater<'_> {
             return self.write_system_status(&at, "low-disk", 0);
         }
         self.runner
-            .run("dpkg", &["--configure", "-a"])
+            .repair("dpkg", &["--configure", "-a"])
             .map_err(|e| fail(e, 0))?;
         self.runner
             .run("apt-get", &[&APT_WAIT[..], &["update"]].concat())

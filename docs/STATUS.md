@@ -162,6 +162,7 @@
 - [x] **5.34 System, clock, language, name** — (Claude, 2026-12-19; same wish as 5.31) Page "Sistem ve saat": what the board is, its name, its clock and time zone, language and keyboard layout.
 - [x] **5.35 Printers and Bluetooth** — (Claude, 2026-12-19; same wish as 5.31) Page "Yazıcı ve Bluetooth": printers with their state, the default one, adding by address, what waits; Bluetooth on and off, finding, pairing, connecting.
 - [x] **5.36 Package files, sources, timers** — (Claude, 2026-12-19; same wish as 5.31) A `.deb` on the board is looked into and installed from "Dosyalar"; "Güncellemeler" has the history and the sources; new page "Zamanlanmış görevler".
+- [~] **D142 Three-part version numbers** — (Claude, 2026-12-19; user: "sürüm numaraları çok hızlı ilerliyor, 3 aşamalı olmalı") ADR 0032. `0.48.2`: each release adds one to the last number. 0.481 is the last old number and teaches the board's updater the new kind; **the first three-part release (one after the last, by a `Sürüm:` line) waits for the board on 0.481 and for the VPS updater, replaced with the user's go-ahead.**
 - [x] **5.19 The rest of the server to Rust** — (Claude, 2026-12-18; user's card answer: "Sunucuyu Rust'a taşı") Three pieces (ADR 0023 point 10). (a) The phone app, `/lab`, `/paylas`, security headers and the update mirror, in `server/tahtapilot-sunucu` (`pages.rs`, `mirror.rs`): live on 0.361. (b) Board, phone, lab, transfer and database routes together, then their Go code and the Go halves of (a) go: live on 0.362, one server on 8080. (c) VPS updater, `tp-release`, `tp-lab` in Rust; Go is out of CI, the gate and the repository: live on 0.363, the Rust updater runs on the VPS.
 - [x] **5.20 Detailed release notes** — (Claude, 2026-12-18; user: "her sürümde sürüm notunun geniş ve detaylı açıklaması eklenmeli") Each product change adds `docs/surum-notlari/<ID>.md`; `scripts/release-notes.mjs` collects the notes added since the newest release and refuses a product change without one, or with one that says nothing. The release page's table names the notes and links to them. The old `Sürüm notu:` commit line and the "Küçük düzeltmeler ve iyileştirmeler." fallback are gone.
 - [x] **5.13 end of the Rust move** — (Claude, 2026-12-17, user: "rust'a geçiş tamamen bitti mi, go kalıntıları temizlendi mi, optimize edildi mi") Field faults fixed, each with a red test first: after an update the agent ran outside the user's session, so power off and reboot were refused (`postinst` now starts it in the user's systemd manager); the slideshow keys; "Kapat" reached a program behind the focused window; VLC's first-run question; a dead line held the board's facts back for up to 130 s; the QR on the screen never refreshed and did not open again after its window was closed by hand. Screen captures go through 128-row strips: the agent's peak fell from 94.7 to 26.6 MB on the 3840×2160 board. Leftovers removed: model-1 schemas, fixtures and types, lab `press`/`reload`, Go's board identity path, `tools/etap-docker`, Tauri and Go-board wording in the documents.
@@ -322,6 +323,13 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-12-19 — [C] D142, three-part version numbers (Claude)
+
+- Every installed updater checks the number's form itself, so the new kind could not simply be released: the board and the server would have refused the manifest and stayed where they were. The form is now read in one place (`tp_protocol::release`), also by the mirror, the hook and the board's report, which had copies of their own.
+- `0.481` is read as `0.48.1`, so old and new numbers are in one order. For Debian 0.48.2 is older than 0.481; the updater tells apt that this is meant.
+- CI sorted the tags with `sort -V`, which would have put 0.481 after 0.48.2 and deleted the new releases as the oldest; `tp-release newest` does it now.
+- The review found that `--allow-downgrades` was also how the updater knew a rollback and gave it 15 minutes more: every install would have used up the time kept for repair. A repair is now asked for by name.
 
 ### 2026-12-19 — [C] 5.36, package files, sources, timers (Claude)
 

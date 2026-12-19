@@ -30,6 +30,7 @@ type Hook = Box<dyn Fn()>;
 #[derive(Default)]
 pub struct FakeRunner {
     calls: RefCell<Vec<String>>,
+    repairs: RefCell<Vec<String>>,
     replies: RefCell<Vec<(String, Result<String, String>)>>,
     hooks: RefCell<Vec<(String, Hook)>>,
 }
@@ -50,12 +51,23 @@ impl FakeRunner {
             .push((part.to_owned(), Box::new(hook)));
     }
 
+    /// Those that were given the time after the round.
+    pub fn repairs(&self) -> Vec<String> {
+        self.repairs.borrow().clone()
+    }
+
     pub fn calls(&self) -> Vec<String> {
         self.calls.borrow().clone()
     }
 }
 
 impl Runner for FakeRunner {
+    fn repair(&self, name: &str, args: &[&str]) -> Result<String, String> {
+        let line = format!("{name} {}", args.join(" "));
+        self.repairs.borrow_mut().push(line);
+        self.run(name, args)
+    }
+
     fn run(&self, name: &str, args: &[&str]) -> Result<String, String> {
         let line = std::iter::once(name)
             .chain(args.iter().copied())
@@ -337,6 +349,39 @@ fn installs_a_newer_release_even_during_a_lesson() {
     // The installed release is kept for a rollback, next to the new one.
     assert!(f.paths.cache.join("tahtapilot_0.250_amd64.deb").is_file());
     assert!(f.paths.cache.join("tahtapilot_0.251_amd64.deb").is_file());
+}
+
+#[test]
+fn the_first_release_with_three_numbers_follows_the_last_old_one() {
+    let f = Fixture::new();
+    f.runner.reply("-f=${Version} tahtapilot", Ok("0.481"));
+    f.publish("0.481", b"old package", false);
+    f.publish("0.48.2", b"new package", true);
+    f.service_reports("0.48.2");
+    f.updater().round().expect("round");
+    assert_eq!(f.state().last_result, "installed");
+    let installs = f.installs();
+    assert!(installs[0].contains("--allow-downgrades"), "{installs:?}");
+    assert!(installs[0].ends_with("tahtapilot_0.48.2_amd64.deb"));
+    assert!(f.paths.cache.join("tahtapilot_0.481_amd64.deb").is_file());
+    assert_eq!(f.runner.repairs(), Vec::<String>::new());
+}
+
+#[test]
+fn a_bad_release_with_three_numbers_goes_back_to_the_old_one() {
+    let f = Fixture::new();
+    f.runner.reply("-f=${Version} tahtapilot", Ok("0.481"));
+    f.publish("0.481", b"old package", false);
+    f.publish("0.48.2", b"new package", true);
+    assert!(f.updater().round().is_err());
+    let state = f.state();
+    assert_eq!(
+        (&*state.last_result, &*state.failed_version),
+        ("rollback", "0.48.2")
+    );
+    let repairs = f.runner.repairs();
+    assert_eq!(repairs.len(), 1, "{repairs:?}");
+    assert!(repairs[0].ends_with("tahtapilot_0.481_amd64.deb"));
 }
 
 #[test]

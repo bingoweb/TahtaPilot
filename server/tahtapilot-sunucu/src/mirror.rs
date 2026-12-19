@@ -260,14 +260,12 @@ async fn whole(package: &Path) -> bool {
         .is_ok_and(|m| m.is_file() && (1..=MAX_PACKAGE).contains(&m.len()))
 }
 
-/// `0.360` in `tahtapilot_0.360_amd64.deb`; nothing else is a package.
+/// `0.48.2` in `tahtapilot_0.48.2_amd64.deb`; nothing else is a package.
 fn package_version(name: &str) -> Option<&str> {
     let version = name
         .strip_prefix("tahtapilot_")?
         .strip_suffix("_amd64.deb")?;
-    let (major, minor) = version.split_once('.')?;
-    let digits = |s: &str| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit());
-    (digits(major) && digits(minor) && minor.len() == 3).then_some(version)
+    tp_protocol::release::is_release(version).then_some(version)
 }
 
 #[cfg(test)]
@@ -280,6 +278,10 @@ mod tests {
         assert_eq!(
             package_version("tahtapilot_12.345_amd64.deb"),
             Some("12.345")
+        );
+        assert_eq!(
+            package_version("tahtapilot_0.48.2_amd64.deb"),
+            Some("0.48.2")
         );
         for name in [
             "index.html",

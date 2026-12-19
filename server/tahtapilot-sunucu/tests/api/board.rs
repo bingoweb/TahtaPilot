@@ -333,7 +333,7 @@ async fn a_self_test_can_be_asked_for_and_is_kept() {
     let asked = board.poll(0).await["selftest"].as_i64().unwrap();
     assert!(asked > 1_700_000_000);
 
-    let report = json!({
+    let mut report = json!({
         "version": "0.361", "commit": "a".repeat(40), "at": 1,
         "checks": [{ "name": "clock", "state": "passed" },
                    { "name": "office", "state": "failed", "detail": "ses yok" }],
@@ -353,8 +353,10 @@ async fn a_self_test_can_be_asked_for_and_is_kept() {
         let answer = board.post("report", &wrong).await;
         assert_eq!(answer.refusal(), refused(400, "bad_request"), "{wrong}");
     }
+    report["version"] = json!("0.48.2");
+    assert_eq!(board.post("report", &report).await.status, 204);
     let boards = server.lab(Method::GET, "boards", "").await.json();
-    assert_eq!(boards[0]["version"], "0.361");
+    assert_eq!(boards[0]["version"], "0.48.2");
     assert_eq!(boards[0]["selftest"]["failed"], json!(["office"]));
 }
 

@@ -34,11 +34,8 @@ struct Release {
 impl News {
     fn is_release(&self) -> bool {
         let tag = self.release.tag_name.strip_prefix('v');
-        let digits = |s: &str| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit());
         ["published", "released", "edited"].contains(&self.action.as_str())
-            && tag
-                .and_then(|v| v.split_once('.'))
-                .is_some_and(|(a, b)| digits(a) && digits(b) && b.len() == 3)
+            && tag.is_some_and(tp_protocol::release::is_release)
     }
 }
 
@@ -120,6 +117,7 @@ mod tests {
         };
         assert!(news("published", "v0.361").is_release());
         assert!(news("edited", "v12.000").is_release());
+        assert!(news("published", "v0.48.2").is_release());
         for (action, tag) in [
             ("deleted", "v0.361"),
             ("published", "0.361"),

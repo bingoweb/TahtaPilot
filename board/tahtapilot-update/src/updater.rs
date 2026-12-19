@@ -32,6 +32,11 @@ pub trait Runner {
     /// # Errors
     /// The command failed or is not allowed; the message carries its output.
     fn run(&self, name: &str, args: &[&str]) -> Result<String, String>;
+    /// A repair or a rollback: it has time of its own after the round's.
+    ///
+    /// # Errors
+    /// As `run`.
+    fn repair(&self, name: &str, args: &[&str]) -> Result<String, String>;
 }
 
 /// An HTTP response about to be read.
@@ -365,7 +370,8 @@ impl Updater<'_> {
         let args = [
             &APT_WAIT[..],
             &APT_CONF[..],
-            &["-y", "install", &package_arg],
+            // For Debian 0.48.2 is older than 0.481; what is newer was decided above.
+            &["-y", "install", "--allow-downgrades", &package_arg],
         ]
         .concat();
         if let Err(e) = self.runner.run("apt-get", &args) {
@@ -385,7 +391,7 @@ impl Updater<'_> {
             }
             state.failed_version.clone_from(&m.version);
             "install-rollback".clone_into(&mut state.last_result);
-            let configure = self.runner.run("dpkg", &["--configure", "-a"]).err();
+            let configure = self.runner.repair("dpkg", &["--configure", "-a"]).err();
             let rollback = self.rollback(installed).err();
             return Err(join([Some(e), configure, rollback]));
         }
@@ -420,7 +426,7 @@ impl Updater<'_> {
             &["-y", "--allow-downgrades", "install", &previous],
         ]
         .concat();
-        self.runner.run("apt-get", &args).map(drop)
+        self.runner.repair("apt-get", &args).map(drop)
     }
 
     /// Keeps the installed release's package for a rollback, from a source

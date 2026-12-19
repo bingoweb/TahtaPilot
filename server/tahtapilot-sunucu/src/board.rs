@@ -388,10 +388,8 @@ impl Report {
     ];
 
     fn valid(&self) -> bool {
-        let digits = |s: &str| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit());
-        let version = self.version.split_once('.');
         let hex = |b: u8| b.is_ascii_digit() || (b'a'..=b'f').contains(&b);
-        version.is_some_and(|(a, b)| digits(a) && digits(b) && b.len() == 3)
+        tp_protocol::release::is_release(&self.version)
             && self.commit.len() == 40
             && self.commit.bytes().all(hex)
             && (1..=Self::CHECKS.len()).contains(&self.checks.len())
