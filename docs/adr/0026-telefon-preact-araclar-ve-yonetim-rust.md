@@ -1,7 +1,7 @@
 # ADR 0026: Telefon Preact'e, araçlar ve yönetim ekranı Rust'a geçer
 
 - Tarih: 2026-12-19
-- Durum: kabul edildi (kullanıcı kartları, 2026-12-19)
+- Durum: kabul edildi (kullanıcı kartları, 2026-12-19). Aynı gün sahibi mimarinin güncel kaynaklarla yeniden araştırılmasını istedi: 3. madde beklemede, 1. madde araştırmanın sonucuna göre değişebilir.
 - Değiştirdiği: ADR 0025 madde 2 (yönetim ekranının React ile çizilmesi), AGENTS.md §3 izin listesi
 
 ## Bağlam
