@@ -1,0 +1,8 @@
+# The management screen is shown only by WebView2 on Windows, which updates
+# itself and has every one of these features; "widely available" asks for
+# Firefox and Safari too, and this page never runs there.
+[[waiver]]
+rule = "plugin/use-baseline"
+stack = "css"
+paths = ["computer/tahta-ekran/ui/**/*.css"]
+reason = "shown only in WebView2 (Chromium, updates itself); the other browsers do not matter here"

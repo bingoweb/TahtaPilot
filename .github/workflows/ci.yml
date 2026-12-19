@@ -114,7 +114,7 @@ jobs:
       # repository and stop on old findings; it checks pushed lines only.
       - name: Modern constructs on changed lines
         if: github.event_name == 'push'
-        uses: bingoweb/modern-tara@ce38f35a584da790d23ce709e82c3de96d8814f2 # v0.10.0
+        uses: bingoweb/modern-tara@2da76b39f8f7e348f249ce42af1d7272aa00cac6 # v0.11.0
 
       - name: Full gate (scripts/check.mjs)
         run: node scripts/check.mjs

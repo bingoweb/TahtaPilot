@@ -312,6 +312,12 @@
 
 ## Günlük
 
+### 2026-12-19 — Modern scan before every push (Claude)
+
+- User asked why `modern-tara` warnings appear on GitHub. The 5.25 gate had shown the same nine findings (`var/kapi-5.25.log`) and passed them, because `--gate` stops only on high-confidence `modern` ones.
+- Fixed: `kept` in `files.ts` uses `Set#intersection` (the screen's own tsconfig lib is ES2025; the phone stays at ES2024). The eight CSS "not widely available" findings are waived in `modern-tara.toml`: the page runs only in WebView2.
+- `.githooks/pre-push` scans the pushed range and stops on every finding; `pnpm install` switches it on. CI's scan moved to v0.11.0, the version installed here. Rule: `docs/AUDIT.md` 1a, AGENTS.md MODERN CODE 5.
+
 ### 2026-12-19 — [C] 5.25, management screen, first piece (Claude)
 
 - The window is one management screen (ADR 0025): pages in React inside WebView2, the live picture still drawn by the window itself; on the board `tahtapilot-yonetim`, started by `ssh tahta`, answers in JSON lines. The old side panel and its `board.sh` are gone.

@@ -1,0 +1,38 @@
+#!/bin/sh
+# Scans what is about to be pushed for old constructs, the same lines CI scans,
+# and stops the push on every finding CI would show, warnings included.
+# `pnpm install` switches it on (core.hooksPath). Rule: docs/AUDIT.md.
+none=0000000000000000000000000000000000000000
+passed="$(git rev-parse --git-dir)/modern-tara-passed"
+
+tara=${MODERN_TARA:-modern-tara}
+if ! command -v "$tara" >/dev/null 2>&1; then
+  tara="$LOCALAPPDATA/Programs/modern-tara/modern-tara.exe"
+  if ! command -v "$tara" >/dev/null 2>&1; then
+    echo "Gönderim durdu: modern-tara bulunamadı, değişen satırlar taranamadı." >&2
+    exit 1
+  fi
+fi
+
+while read -r _ local remote_ref remote; do
+  case $remote_ref in refs/heads/*) ;; *) continue ;; esac
+  [ "$local" = "$none" ] && continue
+  # A branch the remote does not have yet: what it adds to main.
+  [ "$remote" = "$none" ] && remote=$(git merge-base refs/remotes/origin/main "$local" || git merge-base refs/remotes/github/main "$local")
+  if ! git cat-file -e "$remote^{commit}" 2>/dev/null; then
+    echo "Gönderim durdu: uzaktaki son commit burada yok. Önce git fetch çalıştırın." >&2
+    exit 1
+  fi
+  # Three dots: after an amend or a rebase, everything since the common commit, as CI does.
+  # The second remote gets the same commits; they are not scanned twice.
+  grep -qxF "$remote...$local" "$passed" 2>/dev/null && continue
+
+  found=$("$tara" scan --range "$remote...$local" --gate --format github </dev/null)
+  code=$?
+  if [ -n "$found" ] || [ "$code" -ne 0 ]; then
+    [ -n "$found" ] && printf '%s\n' "$found" >&2
+    echo "Gönderim durdu: modernlik taraması temiz değil (çıkış $code). Bulguları düzeltin, sonra yeniden gönderin." >&2
+    exit 1
+  fi
+  echo "$remote...$local" >"$passed"
+done

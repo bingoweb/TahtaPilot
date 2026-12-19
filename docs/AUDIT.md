@@ -26,6 +26,14 @@ Kullanıcı belli aralıklarla projeyi **dış denetçiye** (Claude) kontrol ett
 3. `node scripts/audit.mjs` → otomatik ön rapor (`var/audit/`).
 4. Kapı yeniden çalıştırılmaz (kullanıcı kuralı 2026-11-27: aynı iş iki kez yapılmaz): ajanın her kart için Günlük'e yazdığı kapı sonucu ve her commit'in GitHub CI'ı okunur (`gh run list --repo bingoweb/TahtaPilot --limit 10`, kırmızıda `gh run view <id> --log-failed`). Kapı yalnız bir sürümün kanıtı olarak yeniden çalışır. Denetçi komutları **kullanıcı oturumunda** çalıştırır (AGENTS.md §6.17); SYSTEM ile çalıştırılan `pnpm`/`git` sonuçları yanıltıcıdır.
 
+## 1a. Gönderimden önce modernlik taraması (kullanıcı, 2026-12-19)
+
+- Her `git push` öncesinde `.githooks/pre-push` gönderilecek commit'lerin değişen satırlarını CI ile aynı aralıkta `modern-tara` ile tarar. **Her bulgu gönderimi durdurur**, CI'da yalnız uyarı olarak görünenler de (`needs-newer`, `baseline`, düşük güvenli). Tarama yapılamazsa da gönderim durur.
+- Bulgu önce düzeltilir. Yalnız gerçekten geçerli olmayan bir bulgu `modern-tara.toml` içinde dosya yolu ve gerekçesiyle istisna yazılır; istisnayı Claude yazar, denetim gerekçesine bakar.
+- Kanca `pnpm install` ile açılır (`git config core.hooksPath` → `.githooks`). `git push --no-verify` kullanılmaz.
+- Kancanın `modern-tara` sürümü ile `ci.yml` içindeki sürüm aynı tutulur. Windows'taki tarama yalnız Linux'ta derlenen Rust satırlarını görmez; onları CI yakalar.
+- Denetimde: son CI çalışmalarının "Annotations" bölümünde `modern-tara` uyarısı var mı? Varsa kanca atlanmış ya da kaçırmıştır; bulgu yazılır.
+
 ## 1b. Kart yazmadan önce yetki kontrolü (Claude, 2026-12-15, P-44/P-45 dersi)
 
 Claude yeni bir kartı veya bir öneri kararını yazmadan önce kartın her adımını uygulayıcı ajanın gerçekten kullanabileceği araçlarla eşler. Eşlenemeyen adım ajan kartına girmez; Claude'un `[C]` kartına ya da kullanıcı kuyruğuna gider.

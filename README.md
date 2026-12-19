@@ -33,7 +33,7 @@
 ## Komutlar
 
 ```sh
-pnpm install
+pnpm install          # gönderim öncesi taramayı da açar (.githooks)
 pnpm check            # her şeyi doğrular (bitti tanımı)
 pnpm check --fast     # hızlı tur: clippy yok
 

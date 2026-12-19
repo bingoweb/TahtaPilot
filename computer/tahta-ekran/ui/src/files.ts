@@ -102,10 +102,10 @@ export function choose(all: string[], now: Choice, key: string, how: { add?: boo
 /** What is not there any more is not chosen either. */
 export function kept(now: Choice, all: string[]): Choice {
   const there = new Set(all)
-  const chosen = [...now.chosen].filter((k) => there.has(k))
+  const chosen = now.chosen.intersection(there)
   const alive = (k: string | null) => (k !== null && there.has(k) ? k : null)
-  if (chosen.length === now.chosen.size && alive(now.focus) === now.focus && alive(now.anchor) === now.anchor) return now
-  return { chosen: new Set(chosen), anchor: alive(now.anchor), focus: alive(now.focus) }
+  if (chosen.size === now.chosen.size && alive(now.focus) === now.focus && alive(now.anchor) === now.anchor) return now
+  return { chosen, anchor: alive(now.anchor), focus: alive(now.focus) }
 }
 
 /** How it went, when not all of it did. */
