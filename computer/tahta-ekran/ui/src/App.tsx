@@ -8,19 +8,22 @@ import { Button, QuestionDialog, State } from './parts.tsx'
 import { attempt, loadTasks, unsay, useBoard, useConnected } from './state.ts'
 import { percent, refusal } from './text.ts'
 import type { Job, Strip } from './types.ts'
+import { Disks } from './pages/Disks.tsx'
 import { Files } from './pages/Files.tsx'
 import { Logs } from './pages/Logs.tsx'
+import { Network } from './pages/Network.tsx'
 import { Overview } from './pages/Overview.tsx'
 import { Power } from './pages/Power.tsx'
 import { Processes } from './pages/Processes.tsx'
 import { Programs } from './pages/Programs.tsx'
 import { Services } from './pages/Services.tsx'
 import { Settings } from './pages/Settings.tsx'
+import { Startup } from './pages/Startup.tsx'
 import { Tasks } from './pages/Tasks.tsx'
 import { Terminal } from './pages/Terminal.tsx'
 import { Updates } from './pages/Updates.tsx'
 
-export type PageName = 'overview' | 'screen' | 'files' | 'programs' | 'updates' | 'tasks' | 'settings' | 'power' | 'terminal' | 'processes' | 'services' | 'logs'
+export type PageName = 'overview' | 'screen' | 'files' | 'programs' | 'updates' | 'tasks' | 'settings' | 'power' | 'network' | 'startup' | 'disks' | 'terminal' | 'processes' | 'services' | 'logs'
 type Entry = [PageName, string, IconName]
 const GROUPS: [string, Entry[]][] = [
   ['Tahta', [
@@ -33,9 +36,12 @@ const GROUPS: [string, Entry[]][] = [
   ['Ayarlar', [
     ['tasks', 'Otomatik görevler', 'gorev'],
     ['settings', 'Ses ve ekran', 'ayarlar'],
+    ['network', 'Ağ', 'baglanti'],
+    ['startup', 'Açılış programları', 'acilis'],
     ['power', 'Kilit ve güç', 'guc'],
   ]],
   ['Sistem', [
+    ['disks', 'Depolama', 'disk'],
     ['terminal', 'Terminal', 'terminal'],
     ['processes', 'İşlemler', 'islemler'],
     ['services', 'Hizmetler', 'hizmet'],
@@ -94,6 +100,9 @@ export function App() {
     tasks: <Tasks />,
     settings: <Settings />,
     power: <Power />,
+    network: <Network />,
+    startup: <Startup />,
+    disks: <Disks />,
     terminal: null,
     processes: <Processes />,
     services: <Services logs={(of) => {

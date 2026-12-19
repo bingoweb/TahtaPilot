@@ -5,7 +5,8 @@ import { Button, Page, Panel, Switch } from '../parts.tsx'
 import { lock, restart, unlock } from '../power.ts'
 import { attempt, confirm, loadTasks, useAsk, useBoard, useConnected } from '../state.ts'
 import { switchedOff } from '../tasks.ts'
-import type { Account, BoardSettings, Clean, Login } from '../types.ts'
+import { account } from '../text.ts'
+import type { BoardSettings, Clean, Login } from '../types.ts'
 import { When } from './Tasks.tsx'
 
 export function Power() {
@@ -50,10 +51,6 @@ export function Power() {
     </Page>
   )
 }
-
-/** The names ETAP gives its three accounts say more than what is in them. */
-const ACCOUNTS: Record<string, string> = { etapadmin: 'Yönetici', ogretmen: 'Öğretmen', ogrenci: 'Öğrenci' }
-const account = (of: Account) => ACCOUNTS[of.user] ?? of.name
 
 function Logins() {
   const { data, again } = useAsk<Login>('login.get')

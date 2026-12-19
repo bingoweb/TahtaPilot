@@ -14,7 +14,8 @@ use serde_json::{Value, json};
 
 use crate::{
     board::{Answer, Board, Failure, Real, desktop, greeters, session},
-    files, login, logs, packages, panel, processes, screen, services, sound, status, term, trash,
+    disks, files, login, logs, net, packages, panel, processes, screen, services, sound, startup,
+    status, term, trash,
 };
 
 /// Until the connection is gone. A change that was begun is finished first;
@@ -60,6 +61,8 @@ fn must_finish(asked: &Value) -> bool {
             ("files", "new" | "rename" | "move" | "copy" | "trash")
                 | ("trash", "restore" | "delete")
                 | ("login", "set" | "now")
+                | ("net", "up" | "down" | "set" | "join" | "keep" | "back")
+                | ("disks", "eject" | "format")
         )
     )
 }
@@ -74,9 +77,16 @@ fn reply(board: &impl Board, asked: &Value, changed: &Sender<()>) -> Value {
     let what = asked["do"].as_str().unwrap_or_default();
     let answer = answer(board, what, &asked["with"]);
     // These are asked again and again while their page is open.
-    if !["files.", "proc.", "logs.", "services.list"]
-        .iter()
-        .any(|w| what.starts_with(w))
+    if ![
+        "files.",
+        "proc.",
+        "logs.",
+        "services.list",
+        "net.",
+        "disks.",
+    ]
+    .iter()
+    .any(|w| what.starts_with(w))
     {
         let _ = changed.send(());
     }
@@ -91,29 +101,23 @@ fn answered(asked: &Value, answer: Answer) -> Value {
 }
 
 fn answer(board: &impl Board, what: &str, with: &Value) -> Answer {
-    if let Some(what) = what.strip_prefix("files.") {
-        return files::answer(board, what, with);
-    }
-    if let Some(what) = what.strip_prefix("trash.") {
-        return trash::answer(board, what, with);
-    }
-    if let Some(what) = what.strip_prefix("packages.") {
-        return packages::answer(board, what, with);
-    }
-    if let Some(what) = what.strip_prefix("login.") {
-        return login::answer(board, &login::Places::real(), what, with);
-    }
-    if let Some(what) = what.strip_prefix("proc.") {
-        return processes::answer(Path::new(processes::PROC), what, with);
-    }
-    if let Some(what) = what.strip_prefix("services.") {
-        return services::answer(board, what, with);
-    }
-    if let Some(what) = what.strip_prefix("sound.") {
-        return sound::answer(board, what, with);
-    }
-    if let Some(what) = what.strip_prefix("screen.") {
-        return screen::answer(board, &screen::TRIAL, what, with);
+    if let Some((part, what)) = what.split_once('.') {
+        match part {
+            "files" => return files::answer(board, what, with),
+            "trash" => return trash::answer(board, what, with),
+            "packages" => return packages::answer(board, what, with),
+            "login" => return login::answer(board, &login::Places::real(), what, with),
+            "net" => return net::answer(board, &net::Places::real(), what, with),
+            "disks" => return disks::answer(board, what, with),
+            "startup" => {
+                return startup::answer(board, &startup::Places::real(), what, with);
+            }
+            "proc" => return processes::answer(Path::new(processes::PROC), what, with),
+            "services" => return services::answer(board, what, with),
+            "sound" => return sound::answer(board, what, with),
+            "screen" => return screen::answer(board, &screen::TRIAL, what, with),
+            _ => {}
+        }
     }
     let window = || with["id"].as_u64().ok_or_else(|| Failure::wrong("id"));
     match what {

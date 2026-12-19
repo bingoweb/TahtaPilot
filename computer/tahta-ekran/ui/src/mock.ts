@@ -1,6 +1,6 @@
 // A board that is made up, for looking at the pages in a browser. Not in the program.
 import { receive } from './bridge.ts'
-import type { BoardSettings, Device, LogLine, Pc, Process, Row, Service, Settings, Status } from './types.ts'
+import type { BoardSettings, Device, Disk, LogLine, Network, Opens, Pc, Process, Row, Service, Settings, Status } from './types.ts'
 
 const home = '/home/ogretmen'
 const day = (ago: number, hour = 10) => Math.floor(new Date(2026, 11, 19 - ago, hour, 24).getTime() / 1000)
@@ -108,6 +108,36 @@ const line = (n: number, at: number): LogLine => ({
   text: n % 17 === 0 ? 'ahenk.service: Main process exited, code=exited, status=1/FAILURE' : n % 11 === 0 ? 'device (wlp0s20f3): supplicant interface state: disconnected -> scanning' : `Started session-${n}.scope - Session ${n} of User ogretmen.`,
 })
 
+const network: Network = {
+  trial: null, wifi: true,
+  devices: [
+    { device: 'enx00e04c360131', kind: 'ethernet', state: 'connected', uuid: 'a', address: ['192.168.1.187/24'], gateway: '192.168.1.1', dns: ['192.168.1.1', '8.8.8.8'], hardware: '00:E0:4C:00:00:01', name: 'RTL8152 Fast Ethernet Adapter' },
+    { device: 'wlp0s20f3', kind: 'wifi', state: 'disconnected', uuid: null, address: [], gateway: null, dns: [], hardware: '62:B9:77:00:00:02', name: 'Alder Lake-P PCH CNVi WiFi' },
+    { device: 'enp1s0', kind: 'ethernet', state: 'unavailable', uuid: null, address: [], gateway: null, dns: [], hardware: 'A4:17:91:00:00:03', name: 'RTL8111 PCI Express Gigabit Ethernet Controller' },
+  ],
+  saved: [
+    { uuid: 'a', name: 'Kablolu bağlantı 2', kind: 'ethernet', auto: true, active: true, method: 'auto', address: '', gateway: '', dns: ['192.168.1.1', '8.8.8.8'] },
+    { uuid: 'b', name: 'Kablolu bağlantı 1', kind: 'ethernet', auto: true, active: false, method: 'auto', address: '', gateway: '', dns: [] },
+    { uuid: 'c', name: 'Okul Kablosuz', kind: 'wifi', auto: false, active: false, method: 'manual', address: '10.0.4.20/24', gateway: '10.0.4.1', dns: [] },
+  ],
+}
+const disks: Disk[] = [
+  {
+    path: '/dev/nvme0n1', size: 1_024_209_543_168, name: 'KT1D0TM28P3PA', serial: 'Q', usb: false, loose: false, fixed: false, health: { well: true, heat: 54, hours: 2358, worn: 0, errors: 0 },
+    parts: [
+      { path: '/dev/nvme0n1p1', size: 98_566_144, kind: 'vfat', name: null, uuid: '1', at: '/boot/efi', used: 286_720, free: 98_068_480, room: 98_355_200 },
+      { path: '/dev/nvme0n1p2', size: 991_895_559_680, kind: 'ext4', name: null, uuid: '2', at: '/', used: 61_739_802_624, free: 865_222_643_712, room: 975_173_664_768 },
+      { path: '/dev/nvme0n1p3', size: 32_214_351_872, kind: 'vfat', name: null, uuid: '3', at: null, used: null, free: null, room: null },
+    ],
+  },
+  { path: '/dev/sda', size: 15_500_000_000, name: 'DataTraveler 3.0', serial: 'S', usb: true, loose: true, fixed: false, health: null, parts: [{ path: '/dev/sda1', size: 15_499_000_000, kind: 'vfat', name: 'DERS', uuid: 'A', at: '/media/ogretmen/DERS', used: 13_900_000_000, free: 1_500_000_000, room: 15_490_000_000 }] },
+]
+const opens: Opens[] = ([
+  ['tr.org.pardus.eta-help-autostart', 'ETA Yardım', 'Etkileşimli tahta yardımı', true, false, false], ['tr.org.pardus.update-autostart', 'Pardus Güncelleyici', 'Güncellemeleri denetler', true, false, false],
+  ['blueman', 'Blueman Uygulaması', 'Blueman Bluetooth Yöneticisi', true, true, false], ['print-applet', 'Baskı Sırası Uygulaması', 'Yazdırma işleri için sistem tepsisi simgesi', false, true, false],
+  ['touchegg', 'Touchégg', 'Çok parmaklı dokunma hareketleri', true, true, true],
+] as const).map(([id, name, about, on, system, part]) => ({ id: `${id}.desktop`, name, about, command: id, on, system, part }))
+
 const say = (id: unknown, text: string) => receive({ tell: 'term', data: { id, text: btoa(String.fromCharCode(...new TextEncoder().encode(text))) } })
 const PROMPT = '\u001b[1;32mroot@tahta\u001b[0m:\u001b[1;34m~\u001b[0m# '
 function term(what: string, given: Record<string, unknown>): void {
@@ -130,7 +160,7 @@ function answer(what: string, given: Record<string, unknown>): unknown {
     case 'files.new': tree[path]?.push(row('Yeni klasör', null, 0)); return 'Yeni klasör'
     case 'files.size': return 18_400_000
     case 'trash.list': return [{ bin: '/b', id: '1', name: 'Eski Sunu.pptx', from: `${home}/Masaüstü`, when: '2026-12-18T11:20:00', folder: false, size: 2_400_000 }, { bin: '/b', id: '2', name: 'Taslaklar', from: `${home}/Belgeler`, when: '2026-12-11T09:05:00', folder: true, size: null }]
-    case 'programs.list': return programs.map((name) => ({ id: name === 'Xournal++' ? 'xournalpp.desktop' : name === 'Google Chrome' ? 'google-chrome.desktop' : `${name}.desktop`, name, file: '', package: name }))
+    case 'programs.list': return programs.map((name) => ({ id: name === 'Xournal++' ? 'xournalpp.desktop' : name === 'Google Chrome' ? 'google-chrome.desktop' : `${name}.desktop`, name, file: `/usr/share/applications/${name}.desktop`, package: name }))
     case 'packages.store': return ['Audacity:Ses düzenleme', 'GeoGebra:Matematik', 'GIMP:Grafik', 'Inkscape:Grafik', 'Kdenlive:Video düzenleme', 'Scratch:Eğitim', 'Stellarium:Gökbilim', 'VLC:Oynatıcı'].map((o) => ({ package: (o.split(':')[0] ?? '').toLowerCase(), name: o.split(':')[0], kind: o.split(':')[1], installed: /GIMP|VLC/.test(o) }))
     case 'packages.plan': return { goes: [given['package'], 'ortak-dosyalar'], system: null }
     case 'packages.updates': return { version: '0.372', waiting: [{ name: 'firefox-esr', old: '140.5.0', new: '140.6.0' }, { name: 'libssl3', old: '3.5.4-1', new: '3.5.4-2' }], checked: day(0, 7), restart: false }
@@ -152,6 +182,19 @@ function answer(what: string, given: Record<string, unknown>): unknown {
     case 'panel.set': if (board.panel) Object.assign(board.panel, { [given['part'] as string]: given['level'] }); return given['level']
     case 'power.profile': if (board.profile) board.profile.now = given['name'] as string; return null
     case 'screen.text': case 'screen.night': case 'screen.try': case 'screen.keep': case 'screen.back': return setScreen(what.slice(7), given)
+    case 'net.get': return network
+    case 'net.scan': return [{ name: 'Okul', signal: 82, security: 'WPA2', used: false }, { name: 'Öğretmenler Odası', signal: 61, security: 'WPA2 WPA3', used: false }, { name: 'Misafir', signal: 40, security: '', used: false }]
+    case 'net.up': case 'net.down': case 'net.set': case 'net.join': network.trial = { left: 88, ready: true }; return { seconds: 88 }
+    case 'net.keep': case 'net.back': network.trial = null; return null
+    case 'net.wifi': network.wifi = given['on'] as boolean; return null
+    case 'net.forget': network.saved = network.saved.filter((s) => s.uuid !== given['uuid']); return null
+    case 'net.auto': for (const s of network.saved) if (s.uuid === given['uuid']) s.auto = given['on'] as boolean; return null
+    case 'disks.get': return disks
+    case 'disks.eject': disks.splice(1, 1); return null
+    case 'disks.usage': return path === '/' ? { total: 61_700_000_000, rows: [['opt', 24.3], ['home', 14.8], ['usr', 8.2], ['var', 7.1], ['swapfile', 4]].map(([n, gb]) => ({ path: `/${n}`, size: Number(gb) * 1e9, folder: n !== 'swapfile' })) } : { total: 14_800_000_000, rows: ['ogretmen', 'etapadmin', 'ogrenci'].map((n, i) => ({ path: `${path}/${n}`, size: 9e9 / (i + 1), folder: true })) }
+    case 'startup.get': return opens
+    case 'startup.set': for (const o of opens) if (o.id === given['id']) o.on = given['on'] as boolean; return null
+    case 'startup.remove': opens.splice(opens.findIndex((o) => o.id === given['id']), 1); return null
     case 'login.get': return { auto, users: [{ user: 'etapadmin', name: 'ETAP Yönetici', admin: true }, { user: 'ogretmen', name: 'Öğretmen', admin: false }, { user: 'ogrenci', name: 'Öğrenci', admin: false }] }
     case 'login.set': auto = given['user'] as string | null; return null
     case 'power.lock': locked = true; return null

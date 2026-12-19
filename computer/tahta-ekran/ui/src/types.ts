@@ -140,3 +140,40 @@ export type Service = {
 
 export type LogLine = { cursor: string; at: number | null; level: number; who: string | null; unit: string | null; text: string }
 export type LogPage = { rows: LogLine[]; more: boolean; tail?: string | null }
+
+export type Card = {
+  device: string; kind: 'ethernet' | 'wifi'; state: string; uuid: string | null
+  address: string[]; gateway: string | null; dns: string[]; hardware: string | null; name: string | null
+}
+export type Saved = {
+  uuid: string; name: string; kind: 'ethernet' | 'wifi'; auto: boolean; active: boolean
+  method: string; address: string; gateway: string; dns: string[]
+}
+export type Network = {
+  devices: Card[]; saved: Saved[]; wifi: boolean
+  /** Seconds until the board goes back to what it was; `ready` once the change is through. */
+  trial: { left: number; ready: boolean } | null
+}
+export type Wireless = { name: string; signal: number; security: string; used: boolean }
+
+export type Part = {
+  path: string; size: number; kind: string | null; name: string | null; uuid: string | null; at: string | null
+  used: number | null; free: number | null; room: number | null
+}
+export type Disk = {
+  path: string; size: number; name: string | null; serial: string | null; usb: boolean
+  /** Can be taken out: nothing of the board is on it. */
+  loose: boolean
+  /** Can only be read. */
+  fixed: boolean
+  parts: Part[]
+  health: { well: boolean; heat: number | null; hours: number | null; worn: number | null; errors: number | null } | null
+}
+export type Usage = { total: number; rows: { path: string; size: number; folder: boolean }[] }
+
+export type Opens = {
+  id: string; name: string | null; about: string | null; command: string | null; on: boolean
+  /** Put there for every account. */
+  system: boolean
+  part: boolean
+}

@@ -43,6 +43,7 @@ Görmek için: `packages/assets/gallery.html`. Kurallar: `docs/VISUAL.md`.
 | `islemler` | Çalışan işlemler | Yönetim ekranı menüsü |
 | `hizmet` | Hizmetler | Yönetim ekranı menüsü |
 | `gunluk` | Günlükler | Yönetim ekranı menüsü |
+| `acilis` | Açılış programları | Yönetim ekranı menüsü |
 | `arama` | Ara | Yönetim ekranı, arama alanları |
 | `indir` | Bilgisayara indir | Yönetim ekranı, dosyalar |
 | `cop` | Çöp kutusu | Yönetim ekranı, dosyalar |

@@ -1,5 +1,6 @@
 // Numbers, dates and refusals as sentences.
 import { Refused } from './bridge.ts'
+import type { Account } from './types.ts'
 
 const number = new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 1 })
 const day = new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' })
@@ -48,6 +49,10 @@ export function since(seconds: number): string {
   return `${text}${text.endsWith('saat') ? 'tir' : text.endsWith('gün') ? 'dür' : 'dır'}`
 }
 
+/** The names ETAP gives its three accounts say more than what is in them. */
+const ACCOUNTS: Record<string, string> = { etapadmin: 'Yönetici', ogretmen: 'Öğretmen', ogrenci: 'Öğrenci' }
+export const account = (of: Account) => ACCOUNTS[of.user] ?? of.name
+
 /** For searching: small letters without the Turkish marks, so that "muzik" finds "Müzik". */
 export function fold(text: string): string {
   return text.toLocaleLowerCase('tr-TR').normalize('NFD').replaceAll(/\p{M}/gu, '').replaceAll('ı', 'i')
@@ -84,9 +89,22 @@ const REFUSALS: Record<string, string> = {
   'ekran-cok': 'Tahtaya birden çok ekran bağlı. Görüntü ayarı tahtanın başından yapılır.',
   'ekran-yanitsiz': 'Ekran yanıt vermedi. Biraz sonra yeniden deneyin.',
   giris: 'Tahta bu ayarı kabul etmedi; önceki ayar duruyor.',
-  gerekli: 'Tahta ya da bu bağlantı buna ihtiyaç duyuyor; buradan durdurulamaz.',
+  gerekli: 'Tahta ya da bu bağlantı buna ihtiyaç duyuyor; buradan durdurulamaz ve silinemez.',
   'uzun-surdu': 'Kayıtlarda arama çok uzun sürdü. Zamanı ya da önemi daraltıp yeniden deneyin.',
   'terminal-cok': 'Çok sayıda terminal açık. Birini kapatıp yeniden deneyin.',
+  adres: 'Adreslerden biri doğru değil. IP adresi “192.168.1.50/24” biçiminde yazılır; ağ geçidi aynı ağda olmalı, sabit adreste DNS boş bırakılmamalıdır.',
+  'ag-parola': 'Ağın parolası 8 ile 63 karakter arasında olmalıdır.',
+  'ag-turu': 'Bu ağ kullanıcı adıyla giriş istiyor; buradan bağlanılamıyor.',
+  'ag-denemesi': 'Bir ağ ayarı zaten deneniyor. Önce onu onaylayın ya da geri alın.',
+  'ag-suruyor': 'Yeni ağ ayarı daha uygulanıyor. Birkaç saniye sonra yeniden deneyin.',
+  'ag-ulasmaz': 'Tahta yeni ayarla sunucusuna ulaşamıyor; ayar kalıcı yapılmadı. DNS ve ağ geçidi adreslerini denetleyin.',
+  'ag-yazilmadi': 'Yeni ayar şu anda çalışıyor ama kalıcı olarak yazılamadı. Tahta yeniden başlarsa eski ayarına döner.',
+  'ag-donmedi': 'Ağ kartlarından biri önceki ayarına dönemedi. Kayıtlı bağlantılardan birini yeniden kurun.',
+  'ag-geri-dondu': 'Süre dolduğu için tahta önceki ağ ayarına döndü.',
+  'degisti-disk': 'Bellek bu arada değişmiş. Sayfayı yenileyip yeniden deneyin.',
+  'olcum-uzun': 'Bu klasörü ölçmek çok uzun sürdü. İçindeki daha küçük bir klasörü açın.',
+  kullanimda: 'Şu anda kullanılıyor. Önce onu kullanan programı ya da bağlantıyı kapatın.',
+  'disk-adi': 'Belleğin adı en çok 11 karakter olabilir; Türkçe harf ve işaret içeremez.',
   mesgul: 'Önceki işlem sürüyor. Yarım dakika sonra yeniden deneyin.',
   baglanti: 'Tahtaya bağlı değilsiniz.',
   kesildi: 'Bağlantı kesildi. Tahtada başlamış bir dosya işlemi orada tamamlanır.',

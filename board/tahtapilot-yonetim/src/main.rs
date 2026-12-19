@@ -9,11 +9,15 @@
 #[cfg(unix)]
 mod board;
 #[cfg(unix)]
+mod disks;
+#[cfg(unix)]
 mod files;
 #[cfg(unix)]
 mod login;
 #[cfg(unix)]
 mod logs;
+#[cfg(unix)]
+mod net;
 #[cfg(unix)]
 mod packages;
 #[cfg(unix)]
@@ -28,6 +32,8 @@ mod screen;
 mod services;
 #[cfg(unix)]
 mod sound;
+#[cfg(unix)]
+mod startup;
 #[cfg(unix)]
 mod status;
 #[cfg(unix)]

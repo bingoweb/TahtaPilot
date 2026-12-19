@@ -52,6 +52,9 @@ Pencerenin solunda sayfaların listesi durur (ADR 0025). Bilgiler üç saniyede 
 - **Otomatik görevler:** gece temizliği ve sabah hazırlığı (ADR 0024).
 - **Ses ve ekran:** hoparlörler, mikrofonlar, parlaklık, karşıtlık, gece ışığı, yazı boyutu, çözünürlük ve öğelerin boyutu (ADR 0027). Yeni görüntü 20 saniye içinde onaylanmazsa tahta öncekine kendiliğinden döner.
 - **Kilit ve güç:** ekranı kilitleme ve kilidi açma, yeniden başlatma, kapatma, açılışta otomatik giriş (ADR 0028), hesap değiştirme, akşam kapanması ve işlemcinin çalışma biçimi. Yeniden başlatma ve kapatma onay ister; kapanan tahta buradan açılamaz.
+- **Ağ:** kartlar, kayıtlı bağlantılar, kablosuz ağlar, sabit adres ve DNS (ADR 0030). Bağlantıyı kesebilecek değişiklik 90 saniye içinde onaylanmazsa ya da tahta yeni ayarla sunucusuna ulaşamazsa önceki ayara kendiliğinden dönülür.
+- **Açılış programları:** her hesapta oturum açılınca başlayanlar.
+- **Depolama:** disklerin doluluğu ve sağlığı, yer kaplayan klasörler, USB belleği çıkarma ve biçimlendirme. Tahtanın kendi diski biçimlendirilemez.
 - **Terminal, İşlemler, Hizmetler, Günlükler** (ADR 0029): tahtanın `root` komut satırı, çalışanlar ve yükleri, hizmetleri başlatma ve durdurma, sistem kayıtlarını canlı izleme. Tahtayla bağlantıyı taşıyanlar sayfalardan durdurulamaz; terminalde böyle bir koruma yoktur.
 
 Dosya listesinde bilinen tuşlar çalışır: Ctrl+C, Ctrl+X, Ctrl+V, Ctrl+A, F2, F5, Delete, Enter, Backspace. Aramada büyük küçük harf ve Türkçe harf ayrımı yoktur: "muzik" yazınca "Müzik" bulunur.
