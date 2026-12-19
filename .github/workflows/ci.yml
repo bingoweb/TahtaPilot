@@ -5,12 +5,16 @@ name: ci
 on:
   push:
     branches: [main]
+    # The private repository has 2,000 free minutes a month. A push of only
+    # Markdown starts nothing: no step of the gate reads it. The release page
+    # and the release notes do count (a corrected note alone makes a release).
+    # The last pattern that matches a file decides.
+    paths:
+      - "**"
+      - "!**/*.md"
+      - "docs/release-page/**"
+      - "docs/surum-notlari/**"
   workflow_dispatch:
-
-concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: false
-  queue: max
 
 permissions:
   contents: read
@@ -19,8 +23,23 @@ jobs:
   gate:
     runs-on: ubuntu-24.04
     timeout-minutes: 40
+    # Only the newest push is checked to the end. Nothing is lost with the one
+    # it replaces: the scan starts from the last green run, the release from
+    # the newest release. A release under way is never cancelled (its own group).
+    concurrency:
+      group: gate-${{ github.event_name }}-${{ github.ref }}
+      # An old run started again waits; it must not stop the newest push.
+      cancel-in-progress: ${{ github.run_attempt == 1 }}
+    permissions:
+      contents: read
+      actions: read
     env:
       RUST_TOOLCHAIN: 1.100.1
+      # Every run starts on a fresh machine: what these leave out was only
+      # compiled, stored and downloaded again, never used. The tests and
+      # checks are the same.
+      CARGO_INCREMENTAL: 0
+      CARGO_PROFILE_DEV_DEBUG: 0
     # Caches: the setup actions and actions/cache save only when the whole job
     # succeeds (post-if: success()), so a red streak used to lose every cache
     # and each run downloaded everything again. Downloads (pnpm store,
@@ -109,14 +128,37 @@ jobs:
             server/target
             computer/tahta-ekran/target
             tools/tp-arac/target
-          key: cargo-target-ubuntu-24.04-rust-${{ env.RUST_TOOLCHAIN }}-${{ hashFiles('board/Cargo.lock', 'infra/fly-edge/Cargo.lock', 'server/Cargo.lock', 'computer/tahta-ekran/Cargo.lock', 'tools/tp-arac/Cargo.lock') }}
-          restore-keys: cargo-target-ubuntu-24.04-rust-${{ env.RUST_TOOLCHAIN }}-
+          key: cargo-target-small-ubuntu-24.04-rust-${{ env.RUST_TOOLCHAIN }}-${{ hashFiles('board/Cargo.lock', 'infra/fly-edge/Cargo.lock', 'server/Cargo.lock', 'computer/tahta-ekran/Cargo.lock', 'tools/tp-arac/Cargo.lock') }}
+          restore-keys: cargo-target-small-ubuntu-24.04-rust-${{ env.RUST_TOOLCHAIN }}-
 
       # A manual run has no pushed range, so the scan would cover the whole
       # repository and stop on old findings; it checks pushed lines only.
+      # From the last green run on, so the lines of a cancelled or red run are
+      # scanned with the next push.
+      - name: Choose the lines to scan
+        id: scan
+        if: github.event_name == 'push'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+          green=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?branch=$GITHUB_REF_NAME&event=push&status=success&per_page=1" --jq '.workflow_runs[0].head_sha // empty') || {
+            echo "::warning::the last green run is not known; scanning this push only"
+            green=
+          }
+          # An old run started again is behind the last green one: its own push then.
+          if [[ -n "$green" && "$green" != "$GITHUB_SHA" ]] && git merge-base --is-ancestor "$green" "$GITHUB_SHA"; then
+            BEFORE="$green"
+          fi
+          echo "range=$BEFORE...$GITHUB_SHA" | tee -a "$GITHUB_OUTPUT"
+
       - name: Modern constructs on changed lines
         if: github.event_name == 'push'
         uses: bingoweb/modern-tara@2da76b39f8f7e348f249ce42af1d7272aa00cac6 # v0.11.0
+        with:
+          range: ${{ steps.scan.outputs.range }}
 
       - name: Full gate (cargo arac check)
         run: cargo arac check
@@ -178,7 +220,7 @@ jobs:
           chmod +x "$RUNNER_TEMP/release-tools/tp-release" "$RUNNER_TEMP/release-tools/tp-arac"
           echo "$RUNNER_TEMP/release-tools" >> "$GITHUB_PATH"
 
-      - name: Check changed files and commit type
+      - name: Check changed files
         id: scope
         shell: bash
         env:
@@ -186,19 +228,15 @@ jobs:
           AFTER: ${{ github.sha }}
         run: |
           set -euo pipefail
-          trailer=$(git log -1 --format=%B "$AFTER" | sed '/^[[:space:]]*$/d' | tail -n 1)
-          if [[ "$trailer" =~ ^Card:[[:space:]]P-[0-9]+$ ]]; then
-            echo "publish=false" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
           # From the newest release on, not from the last push: a push that was
-          # refused or failed goes out, and is told, with the next one.
+          # refused, cancelled or failed goes out, and is told, with the next one.
           released=$(curl -fsSL --retry 3 https://github.com/bingoweb/tahtapilot-releases/releases/latest/download/manifest.json | jq -er .commit || true)
           if [[ -n "$released" ]] && git cat-file -e "$released^{commit}" 2>/dev/null; then
             BEFORE="$released"
           else
             echo "::warning::the newest release's commit is not known; comparing with the last push"
           fi
+          echo "since=$BEFORE" >> "$GITHUB_OUTPUT"
           # Refuses a product change that brings no detailed note.
           tp-arac notes plan "$BEFORE" "$AFTER" "$RUNNER_TEMP/notes.json" >> "$GITHUB_OUTPUT"
 
@@ -223,6 +261,7 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.TP_RELEASES_TOKEN }}
+          SINCE: ${{ steps.scope.outputs.since }}
         run: |
           set -euo pipefail
           tags=$(gh release list --repo bingoweb/tahtapilot-releases --limit 100 --json tagName)
@@ -230,7 +269,9 @@ jobs:
           last=${newest%%$'\n'*}
           last=${last#v}
           [[ -z "$last" ]] && last=none
-          git log -1 --format=%B "$GITHUB_SHA" > "$RUNNER_TEMP/tp-commit-message.txt"
+          # The newest version named since the last release, also by a commit
+          # whose own run was cancelled.
+          { git log --format=%B "$SINCE..$GITHUB_SHA" | grep -E -m1 '^Sürüm: [0-9]+[.][0-9]+[.][0-9]+$' || true; } > "$RUNNER_TEMP/tp-commit-message.txt"
           next=$(tp-release next-version --last "$last" --message-file "$RUNNER_TEMP/tp-commit-message.txt")
           echo "value=$next" >> "$GITHUB_OUTPUT"
 
@@ -425,17 +466,11 @@ jobs:
               gh release delete "$tag" --repo "$repo" --yes --cleanup-tag || echo "::warning::could not delete $tag in $repo"
             done <<< "$old"
           done
-  release-page:
-    name: Public release page
-    needs: release
-    if: github.event_name == 'push'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
+      # In this job and not in one of its own: every job is billed as at least a
+      # whole minute, and this takes seconds. Runs without a new release too.
       - name: Check release page credentials
-        id: credentials
+        id: page
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.TP_RELEASES_TOKEN }}
@@ -447,21 +482,8 @@ jobs:
             echo "enabled=true" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Fetch the release tools
-        if: steps.credentials.outputs.enabled == 'true'
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: release-tools
-          path: ${{ runner.temp }}/release-tools
-
-      - name: Put the release tools on the path
-        if: steps.credentials.outputs.enabled == 'true'
-        run: |
-          chmod +x "$RUNNER_TEMP/release-tools/tp-release"
-          echo "$RUNNER_TEMP/release-tools" >> "$GITHUB_PATH"
-
       - name: Render and publish the public page
-        if: steps.credentials.outputs.enabled == 'true'
+        if: steps.page.outputs.enabled == 'true'
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.TP_RELEASES_TOKEN }}

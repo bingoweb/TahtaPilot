@@ -28,7 +28,7 @@ ADR 0009 güncellemeyi tasarladı (imzalı manifest, boştayken kurulum (ADR 001
 | `Card: <faz>.<adım>` (özellik kartı) | `BBB` bir üst onluğa (yeni özellik) | 0.014 → 0.020 |
 | `Sürüm: A.BBB` satırı (yalnız Claude) | Doğrudan o sürüm (ör. okul teslimi `1.000`) | 0.093 → 1.000 |
 
-Yalnız `docs/`, `*.md` ya da öneri commit'i (`Card: P-<n>`) yayın üretmez. `BBB` 999'u aşarsa `A` bir artar.
+Yalnız `docs/` ya da `*.md` değiştiren gönderim (öneri commit'i de böyledir) yayın üretmez; ürün değişip değişmediğine yalnız dosyalar bakılarak karar verilir (2026-12-20). `BBB` 999'u aşarsa `A` bir artar.
 
 **3. Sürekli yayın.** `main`'e gelen her push için GitHub Actions şunları yapar:
 - tam kapıyı (`scripts/check.mjs`) ve Go yarış testlerini çalıştırır;
