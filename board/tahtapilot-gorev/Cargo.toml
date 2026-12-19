@@ -1,0 +1,20 @@
+[package]
+name = "tahtapilot-gorev"
+description = "TahtaPilot scheduled tasks on the board: cleaning at night, ready for lessons in the morning"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[dependencies]
+tp-signing = { path = "../crates/tp-signing" }
+jiff = { workspace = true, features = ["tz-system", "tzdb-zoneinfo"] }
+serde.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[lints]
+workspace = true

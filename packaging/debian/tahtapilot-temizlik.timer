@@ -1,0 +1,11 @@
+[Unit]
+Description=TahtaPilot cleaning of old logs and caches, schedule
+
+# Off until the board's owner turns it on (ADR 0024); the owner's time is in
+# /etc/systemd/system/tahtapilot-temizlik.timer.d.
+[Timer]
+OnCalendar=*-*-* 02:00:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,12 @@
+[Unit]
+Description=TahtaPilot board made ready before the first lesson, schedule
+
+# Off until the board's owner turns it on (ADR 0024); the owner's time is in
+# /etc/systemd/system/tahtapilot-hazirlik.timer.d.
+[Timer]
+OnCalendar=Mon..Fri *-*-* 08:15:00
+# A board switched on a little later; the program checks the time itself.
+OnBootSec=1min
+
+[Install]
+WantedBy=timers.target

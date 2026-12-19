@@ -1,0 +1,10 @@
+[Unit]
+Description=TahtaPilot board made ready before the first lesson
+
+[Service]
+Type=oneshot
+ExecStart=/opt/tahtapilot/bin/tahtapilot-gorev prepare
+Nice=19
+IOSchedulingClass=idle
+# It waits for a login until two hours after its time.
+TimeoutStartSec=3h

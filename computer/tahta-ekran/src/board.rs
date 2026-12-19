@@ -15,7 +15,7 @@ use std::{
 };
 
 use base64::{Engine as _, engine::general_purpose::STANDARD};
-use serde_json::Value;
+use serde_json::{Value, json};
 
 use crate::{
     link::{self, Said, lock},
@@ -47,6 +47,98 @@ pub enum Report {
     /// What removing the first package would remove.
     Plan(String, Vec<String>),
     Job(Job),
+    /// The scheduled tasks; `None` from a board whose package has none yet.
+    Tasks(Option<Tasks>),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Task {
+    Clean,
+    Prepare,
+}
+
+impl Task {
+    /// Its name on the board.
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Clean => "clean",
+            Self::Prepare => "prepare",
+        }
+    }
+}
+
+/// When a task runs.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Plan {
+    pub on: bool,
+    /// Minutes after midnight.
+    pub at: u16,
+    pub weekdays: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TaskSettings {
+    pub clean: Plan,
+    pub prepare: Plan,
+    /// Percent; nothing leaves it as it is.
+    pub volume: Option<u8>,
+    /// Ids of the programs to open.
+    pub programs: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Tasks {
+    pub settings: TaskSettings,
+    pub running: Vec<String>,
+    /// What came of them the last time, as the board wrote it down.
+    pub cleaned: Value,
+    pub prepared: Value,
+}
+
+impl TaskSettings {
+    fn read(all: &Value) -> Option<Self> {
+        let plan = |of: &Value| {
+            let (hour, minute) = of["at"].as_str()?.split_once(':')?;
+            Some(Plan {
+                on: of["on"].as_bool()?,
+                at: hour.parse::<u16>().ok()? * 60 + minute.parse::<u16>().ok()?,
+                weekdays: of["days"] == "weekdays",
+            })
+        };
+        let prepare = &all["prepare"];
+        Some(Self {
+            clean: plan(&all["clean"])?,
+            prepare: plan(prepare)?,
+            volume: prepare["volume"].as_u64().and_then(|v| v.try_into().ok()),
+            programs: prepare["programs"].as_array()?.iter().map(text).collect(),
+        })
+    }
+
+    /// The command that gives them to the board.
+    pub fn command(&self) -> String {
+        let plan = |p: Plan| {
+            json!({
+                "on": p.on,
+                "at": format!("{:02}:{:02}", p.at / 60, p.at % 60),
+                "days": if p.weekdays { "weekdays" } else { "all" },
+            })
+        };
+        let mut prepare = plan(self.prepare);
+        prepare["volume"] = json!(self.volume);
+        prepare["programs"] = json!(self.programs);
+        let all = json!({ "clean": plan(self.clean), "prepare": prepare });
+        format!("gorevayar {}", encode(&all.to_string()))
+    }
+}
+
+fn tasks(all: &str) -> Option<Tasks> {
+    let mut all: Value = serde_json::from_str(all).ok()?;
+    Some(Tasks {
+        settings: TaskSettings::read(&all["settings"])?,
+        running: all["running"].as_array()?.iter().map(text).collect(),
+        cleaned: all["clean"].take(),
+        prepared: all["prepare"].take(),
+    })
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
@@ -232,6 +324,8 @@ fn read(line: &str) -> Option<Report> {
             Report::Plan(lines.next()?, lines.collect())
         }
         "is" => Report::Job(job(&all)?),
+        "gorev" if all.trim().is_empty() => Report::Tasks(None),
+        "gorev" => Report::Tasks(Some(tasks(&all)?)),
         _ => return None,
     })
 }
@@ -266,7 +360,7 @@ fn stats(all: &str) -> Stats {
 }
 
 /// `19 12 01.30` in words.
-fn date(text: &str) -> String {
+pub fn date(text: &str) -> String {
     const MONTHS: [&str; 12] = [
         "Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim",
         "Kasım", "Aralık",
@@ -565,6 +659,31 @@ mod tests {
             assert_eq!(read(bad), None, "{bad}");
         }
         assert_eq!(line("acik", "(false, 'ReferenceError')"), None);
+    }
+
+    #[test]
+    fn the_tasks_go_there_and_back() {
+        // As the board's own program said them, 2026-12-19.
+        let said = r#"{"clean":null,"prepare":{"asked":false,"at":1797666226,"closed":1,"errors":[],"left":["Yazı"],"missing":[],"opened":1,"result":"done","when":"19 12 10.43"},"running":["clean"],"settings":{"changed":7,"clean":{"at":"02:00","days":"all","on":false},"prepare":{"at":"08:15","days":"weekdays","on":true,"programs":["a b.desktop"],"volume":35}}}"#;
+        let Some(Report::Tasks(Some(tasks))) = line("gorev", said) else {
+            panic!()
+        };
+        let s = &tasks.settings;
+        assert_eq!((s.prepare.at, s.volume), (8 * 60 + 15, Some(35)));
+        assert!(s.prepare.weekdays && !s.clean.weekdays);
+        assert_eq!(tasks.running, ["clean"]);
+        let command = s.command();
+        let sent = command.strip_prefix("gorevayar ").unwrap();
+        assert!(!sent.contains(' '));
+        let sent: Value = serde_json::from_slice(&decode(sent).unwrap()).unwrap();
+        assert_eq!(TaskSettings::read(&sent).as_ref(), Some(s));
+        // Nothing the board would not know.
+        assert_eq!(
+            sent["clean"],
+            json!({"at": "02:00", "days": "all", "on": false})
+        );
+        assert_eq!(sent.as_object().unwrap().len(), 2);
+        assert_eq!(line("gorev", ""), Some(Report::Tasks(None)));
     }
 
     #[test]

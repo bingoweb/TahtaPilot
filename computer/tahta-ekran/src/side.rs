@@ -6,9 +6,12 @@ use std::{
     time::{Duration, Instant},
 };
 
+use serde_json::Value;
+
 use crate::{
     board::{
-        At, Desktop, Job, News, Offer, Program, Report, Session, Stats, Tell, Updates, Win, Work,
+        At, Desktop, Job, News, Offer, Plan, Program, Report, Session, Stats, Task, TaskSettings,
+        Tasks, Tell, Updates, Win, Work, date,
     },
     paint::{
         AMBER, FIELD, GREEN, HEAD, INK, Kind, LINE, MUTED, NAVY, NAVY_DARK, NAVY_SOFT, PAGE, PANEL,
@@ -21,6 +24,10 @@ const WIDTH: f32 = 380.0;
 const PAD: f32 = 16.0;
 /// A window that is still there this long after it was asked to close.
 const STUCK_AFTER: Duration = Duration::from_secs(5);
+/// Settings the board has not taken on by then were not saved.
+const SAVED_WITHIN: Duration = Duration::from_secs(15);
+/// As many programs as the board opens in the morning.
+const MOST_PROGRAMS: usize = 10;
 /// Removing one of these takes the board's desktop, network or this very
 /// connection away.
 const SYSTEM: [&str; 14] = [
@@ -82,6 +89,20 @@ pub enum Tab {
     General,
     Programs,
     Get,
+    Tasks,
+}
+
+/// A change to the scheduled tasks.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Change {
+    OnOff(Task),
+    /// Minutes to add to the time.
+    Time(Task, i32),
+    Days(Task),
+    Louder,
+    Quieter,
+    /// Opens this program in the morning, or no longer.
+    Program(String),
 }
 
 /// What a click does.
@@ -113,6 +134,14 @@ pub enum Do {
     Seen,
     /// The catalogue did not come.
     Again,
+    Change(Change),
+    Save,
+    /// Takes the changes back.
+    Undo,
+    /// Shows the programs to choose one for the morning, or no longer.
+    Pick,
+    Run(Task),
+    AskPrepare,
 }
 
 /// Whose the end of a click was.
@@ -135,6 +164,7 @@ enum Ask {
     },
     Restart,
     Off,
+    Prepare,
 }
 
 #[derive(Default)]
@@ -144,6 +174,24 @@ enum Offers {
     Asked,
     Missing,
     Here(Vec<Offer>),
+}
+
+#[derive(Default)]
+enum Scheduled {
+    #[default]
+    Unknown,
+    /// The board's package is older than the scheduled tasks.
+    Old,
+    Here(Tasks),
+}
+
+impl Scheduled {
+    const fn here(&self) -> Option<&Tasks> {
+        match self {
+            Self::Here(tasks) => Some(tasks),
+            _ => None,
+        }
+    }
 }
 
 /// What else of the board is on here.
@@ -171,6 +219,11 @@ pub struct Side {
     packages: HashMap<String, bool>,
     updates: Option<Updates>,
     job: Option<Job>,
+    tasks: Scheduled,
+    /// The settings as changed here, until the board has them.
+    draft: Option<TaskSettings>,
+    saving: Option<Instant>,
+    picking: bool,
     /// What a person calls the packages installed and removed here.
     names: HashMap<String, String>,
 
@@ -205,6 +258,10 @@ impl Side {
             packages: HashMap::new(),
             updates: None,
             job: None,
+            tasks: Scheduled::Unknown,
+            draft: None,
+            saving: None,
+            picking: false,
             names: HashMap::new(),
             tab: Tab::General,
             ask: None,
@@ -283,6 +340,8 @@ impl Side {
                 // The next connection knows nothing of what this one fetched.
                 self.offers = Offers::Unasked;
                 self.packages.clear();
+                self.tasks = Scheduled::Unknown;
+                self.saving = None;
             }
             News::Report(report) => {
                 let answer = self.learn(report);
@@ -341,6 +400,14 @@ impl Side {
                     *plan = Some(all);
                 }
             }
+            Report::Tasks(tasks) => {
+                let has = tasks.as_ref().map(|t| &t.settings);
+                if self.draft.as_ref() == has {
+                    self.draft = None;
+                    self.saving = None;
+                }
+                self.tasks = tasks.map_or(Scheduled::Old, Scheduled::Here);
+            }
             Report::Job(job) => {
                 let over = matches!(job.at, At::Done | At::Failed(_));
                 self.job = Some(job);
@@ -371,7 +438,8 @@ impl Side {
             // The window's own.
             Do::Panel | Do::FullScreen | Do::Sound | Do::Video => {}
             Do::Tab(tab) => {
-                self.focus = tab != Tab::General;
+                self.focus = matches!(tab, Tab::Programs | Tab::Get);
+                self.picking = false;
                 if self.tab != tab {
                     self.tab = tab;
                     self.scroll = 0;
@@ -415,22 +483,7 @@ impl Side {
             Do::AskRestart => self.ask = Some(Ask::Restart),
             Do::AskOff => self.ask = Some(Ask::Off),
             Do::No => self.ask = None,
-            Do::Yes => {
-                return Some(match self.ask.take()? {
-                    Ask::Remove { package, name, .. } => {
-                        self.names.insert(package.clone(), name);
-                        let command = format!("kaldir {package}");
-                        self.job = Some(Job {
-                            work: Work::Remove,
-                            package,
-                            at: At::Starting,
-                        });
-                        command
-                    }
-                    Ask::Restart => "yeniden".to_owned(),
-                    Ask::Off => "kapan".to_owned(),
-                });
-            }
+            Do::Yes => return self.yes(),
             Do::Lock => return Some("kilitle".to_owned()),
             Do::Unlock => return Some("kilitac".to_owned()),
             Do::Upgrade => {
@@ -447,8 +500,83 @@ impl Side {
                 self.offers = Offers::Unasked;
                 return self.catalogue();
             }
+            Do::Change(change) => self.change(change),
+            Do::Save => {
+                self.saving = Some(Instant::now());
+                return self.draft.as_ref().map(TaskSettings::command);
+            }
+            Do::Undo => {
+                self.draft = None;
+                self.saving = None;
+            }
+            Do::Pick => {
+                self.picking = !self.picking;
+                self.focus = self.picking;
+                self.search.clear();
+                self.scroll = 0;
+            }
+            Do::AskPrepare => self.ask = Some(Ask::Prepare),
+            Do::Run(task) => {
+                if let Scheduled::Here(tasks) = &mut self.tasks {
+                    // Until the board says so itself.
+                    tasks.running.push(task.name().to_owned());
+                }
+                return Some(format!("gorev {}", task.name()));
+            }
         }
         None
+    }
+
+    /// Does what was asked.
+    fn yes(&mut self) -> Option<String> {
+        Some(match self.ask.take()? {
+            Ask::Remove { package, name, .. } => {
+                self.names.insert(package.clone(), name);
+                let command = format!("kaldir {package}");
+                self.job = Some(Job {
+                    work: Work::Remove,
+                    package,
+                    at: At::Starting,
+                });
+                command
+            }
+            Ask::Restart => "yeniden".to_owned(),
+            Ask::Off => "kapan".to_owned(),
+            Ask::Prepare => return self.act(Do::Run(Task::Prepare)),
+        })
+    }
+
+    fn change(&mut self, change: Change) {
+        let Some(tasks) = self.tasks.here() else {
+            return;
+        };
+        let mut new = self.draft.take().unwrap_or_else(|| tasks.settings.clone());
+        let plan = |s: &mut TaskSettings, task, f: &dyn Fn(&mut Plan)| match task {
+            Task::Clean => f(&mut s.clean),
+            Task::Prepare => f(&mut s.prepare),
+        };
+        match change {
+            Change::OnOff(task) => plan(&mut new, task, &|p| p.on = !p.on),
+            Change::Days(task) => plan(&mut new, task, &|p| p.weekdays = !p.weekdays),
+            Change::Time(task, by) => plan(&mut new, task, &|p| {
+                let at = (i32::from(p.at) + by).rem_euclid(24 * 60);
+                p.at = at.try_into().unwrap_or(p.at);
+            }),
+            Change::Louder => new.volume = Some(new.volume.map_or(5, |v| (v + 5).min(100))),
+            // Below the quietest it is left as it is.
+            Change::Quieter => new.volume = new.volume.and_then(|v| v.checked_sub(5)),
+            Change::Program(id) => {
+                let before = new.programs.len();
+                new.programs.retain(|p| *p != id);
+                if new.programs.len() == before && before < MOST_PROGRAMS {
+                    new.programs.push(id);
+                }
+                self.picking = false;
+                self.focus = false;
+            }
+        }
+        self.saving = None;
+        self.draft = (new != tasks.settings).then_some(new);
     }
 
     fn at(&self, (x, y): (usize, usize)) -> Option<&Do> {
@@ -604,19 +732,24 @@ impl Side {
         } else {
             pen.asked();
             pen.job();
-            if self.tab != Tab::General {
+            if matches!(self.tab, Tab::Programs | Tab::Get) || self.picking {
                 pen.field();
             }
-            let top = pen.y.min(at.y + at.h);
-            pen.p.lines = top..at.y + at.h;
+            let top = pen.y;
+            let under = pen.unsaved(at.y + at.h);
+            let top = top.min(under);
+            pen.y = top;
+            pen.p.lines = top..under;
             pen.p.lift = self.scroll;
             match self.tab {
                 Tab::General => pen.general(),
                 Tab::Programs => pen.programs(),
                 Tab::Get => pen.offers(),
+                Tab::Tasks if self.picking => pen.pick(),
+                Tab::Tasks => pen.tasks(),
             }
             pen.y += pen.p.s(PAD);
-            let (shown, long) = (at.y + at.h - top, pen.y.saturating_sub(top));
+            let (shown, long) = (under - top, pen.y.saturating_sub(top));
             pen.p.lift = 0;
             pen.scrolled(top, shown, long);
             pen.edge();
@@ -633,6 +766,14 @@ impl Side {
     fn finds(&self, name: &str, more: &str) -> bool {
         let wanted = fold(self.search.trim());
         fold(name).contains(&wanted) || fold(more).contains(&wanted)
+    }
+}
+
+impl Side {
+    /// What a person calls the program with this id.
+    fn program<'a>(&'a self, id: &'a str) -> &'a str {
+        let known = self.programs.iter().find(|p| p.id == id);
+        known.map_or_else(|| id.trim_suffix(".desktop"), |p| p.name.as_str())
     }
 }
 
@@ -768,6 +909,7 @@ impl Pen<'_, '_, '_> {
             ("Genel", Tab::General),
             ("Programlar", Tab::Programs),
             ("Program kur", Tab::Get),
+            ("Görevler", Tab::Tasks),
         ];
         let mut x = self.at.x;
         for (i, (label, tab)) in tabs.into_iter().enumerate() {
@@ -901,6 +1043,13 @@ impl Pen<'_, '_, '_> {
                  kaybolur.",
                 None,
                 vec![no("Vazgeç"), yes("Tahtayı kapat")],
+            ),
+            Ask::Prepare => self.notice(
+                AMBER,
+                "Sabah hazırlığı şimdi yapılsın mı? Tahtadaki açık pencereler kapatılır; \
+                 kapanırken kaydetmeyi soran program açık kalır.",
+                None,
+                vec![no("Vazgeç"), yes("Şimdi hazırla")],
             ),
         }
     }
@@ -1214,6 +1363,173 @@ impl Pen<'_, '_, '_> {
         }
     }
 
+    /// The changes the board does not have yet, at the panel's foot: over the
+    /// list they would push a button away from under the pointer. Returns
+    /// where it begins.
+    fn unsaved(&mut self, bottom: usize) -> usize {
+        if self.side.draft.is_none() || self.side.tab != Tab::Tasks {
+            return bottom;
+        }
+        let save = |label| {
+            vec![
+                (label, Kind::Main, Do::Save),
+                ("Vazgeç", Kind::Quiet, Do::Undo),
+            ]
+        };
+        let (colour, text, buttons) = match self.side.saving {
+            None => (AMBER, "Değişiklikler kaydedilmedi.", save("Kaydet")),
+            Some(since) if since.elapsed() < SAVED_WITHIN => {
+                (NAVY, "Değişiklikler tahtaya kaydediliyor.", vec![])
+            }
+            Some(_) => {
+                let text = "Değişiklikler tahtaya kaydedilemedi.";
+                (RED, text, save("Yeniden dene"))
+            }
+        };
+        let h = self.p.s(if buttons.is_empty() { 44.0 } else { 86.0 });
+        let top = bottom.saturating_sub(h).max(self.y);
+        self.y = top;
+        self.notice(colour, text, None, buttons);
+        self.rule(top);
+        top.min(bottom)
+    }
+
+    fn tasks(&mut self) {
+        let side = self.side;
+        let tasks = match &side.tasks {
+            Scheduled::Here(tasks) => tasks,
+            Scheduled::Old => {
+                return self.empty(
+                    "Tahtadaki TahtaPilot sürümünde otomatik görevler henüz yok. Yeni sürüm \
+                     tahtaya kendiliğinden kurulur.",
+                );
+            }
+            Scheduled::Unknown => return self.empty("Görevler tahtadan alınıyor."),
+        };
+        let now = side.draft.as_ref().unwrap_or(&tasks.settings);
+
+        self.title("GECE TEMİZLİĞİ");
+        self.gap(10.0);
+        let text = "30 günden eski sistem günlükleri, tarayıcıların ve öteki bilinen programların \
+                    30 gündür kullanılmayan önbelleği ve indirilmiş kurulum paketleri silinir. \
+                    Belgelere, İndirilenler klasörüne ve çöp kutusuna dokunulmaz.";
+        self.text(text, SMALL_TEXT);
+        self.gap(4.0);
+        self.plan(Task::Clean, now.clean, 15);
+        self.last(tasks, Task::Clean, &cleaned(&tasks.cleaned));
+
+        self.title("SABAH HAZIRLIĞI");
+        self.gap(10.0);
+        let text = "Açık kalan pencereler kapatılır, ses ayarlanır ve seçtiğiniz programlar \
+                    açılır. Kapanırken kaydetmeyi soran program açık kalır. Telefon bağlıysa, ses \
+                    çalıyorsa ya da son 10 dakikada tahtaya dokunulduysa hiçbir şey yapılmaz.";
+        self.text(text, SMALL_TEXT);
+        self.gap(4.0);
+        self.plan(Task::Prepare, now.prepare, 5);
+        let volume = now
+            .volume
+            .map_or_else(|| "Değiştirilmez".to_owned(), |v| format!("%{v}"));
+        self.steps("Ses düzeyi", &volume, Change::Quieter, Change::Louder);
+        for id in &now.programs {
+            let drop = Do::Change(Change::Program(id.clone()));
+            let buttons = vec![("Çıkar", Kind::Quiet, drop)];
+            self.row(side.program(id), "Sabah açılır", buttons, "");
+        }
+        if now.programs.len() < MOST_PROGRAMS {
+            let more = if now.programs.is_empty() {
+                "Seçilmedi"
+            } else {
+                ""
+            };
+            let add = vec![("Program ekle", Kind::Quiet, Do::Pick)];
+            self.row("Açılacak programlar", more, add, "");
+        }
+        self.last(tasks, Task::Prepare, &prepared(side, &tasks.prepared));
+    }
+
+    /// On or off, when and on which days.
+    fn plan(&mut self, task: Task, plan: Plan, step: i32) {
+        let (state, label, kind) = if plan.on {
+            ("Açık", "Kapat", Kind::Quiet)
+        } else {
+            ("Kapalı", "Aç", Kind::Main)
+        };
+        let turn = vec![(label, kind, Do::Change(Change::OnOff(task)))];
+        self.row("Durum", state, turn, "");
+        let at = format!("{:02}.{:02}", plan.at / 60, plan.at % 60);
+        let time = |by| Change::Time(task, by);
+        self.steps("Saat", &at, time(-step), time(step));
+        let days = if plan.weekdays {
+            "Hafta içi"
+        } else {
+            "Her gün"
+        };
+        let other = Do::Change(Change::Days(task));
+        self.row("Günler", days, vec![("Değiştir", Kind::Quiet, other)], "");
+    }
+
+    fn steps(&mut self, name: &str, value: &str, less: Change, more: Change) {
+        let buttons = vec![
+            ("+", Kind::Quiet, Do::Change(more)),
+            ("–", Kind::Quiet, Do::Change(less)),
+        ];
+        self.row(name, value, buttons, "");
+    }
+
+    /// What came of a task, and the button that runs it at once.
+    fn last(&mut self, tasks: &Tasks, task: Task, text: &str) {
+        self.gap(12.0);
+        if tasks.running.iter().any(|t| t == task.name()) {
+            self.text("Şu anda çalışıyor.", NAME);
+        } else {
+            self.text(text, SMALL_TEXT);
+            self.gap(8.0);
+            if self.side.draft.is_some() {
+                // It would run with the settings the board has.
+                self.gap(6.0);
+                self.text("Değişiklikler kaydedilince çalıştırılabilir.", SMALL_TEXT);
+                self.gap(6.0);
+            } else {
+                let (label, what) = match task {
+                    Task::Clean => ("Şimdi temizle", Do::Run(task)),
+                    Task::Prepare => ("Şimdi hazırla", Do::AskPrepare),
+                };
+                self.buttons(vec![(label, Kind::Quiet, what)]);
+            }
+        }
+        self.gap(12.0);
+    }
+
+    /// The programs to choose one for the morning from.
+    fn pick(&mut self) {
+        let side = self.side;
+        self.gap(12.0);
+        self.text("Sabah açılacak programı seçin.", BODY);
+        self.gap(8.0);
+        self.buttons(vec![("Vazgeç", Kind::Quiet, Do::Pick)]);
+        self.gap(12.0);
+        self.rule(self.y - self.p.s(1.0).max(1));
+        let saved = side.tasks.here().map(|t| &t.settings);
+        let chosen = side.draft.as_ref().or(saved);
+        let is_chosen = |id: &String| chosen.is_some_and(|s| s.programs.contains(id));
+        let mut found = side
+            .programs
+            .iter()
+            .filter(|p| side.finds(&p.name, "") && !is_chosen(&p.id))
+            .peekable();
+        if found.peek().is_none() {
+            return self.empty(if side.programs.is_empty() {
+                "Programların listesi, tahtada oturum açıkken ve ekran kilitli değilken alınır."
+            } else {
+                "Bu adla kurulu bir program yok."
+            });
+        }
+        for program in found {
+            let add = Do::Change(Change::Program(program.id.clone()));
+            self.row(&program.name, "", vec![("Seç", Kind::Quiet, add)], "");
+        }
+    }
+
     fn offers(&mut self) {
         let side = self.side;
         let offers = match &side.offers {
@@ -1242,6 +1558,69 @@ impl Pen<'_, '_, '_> {
             self.row(&offer.name, &offer.kind, buttons, note);
         }
     }
+}
+
+/// When a task ran last; nothing when it never did.
+fn when(of: &Value) -> Option<String> {
+    let when = date(of["when"].as_str()?);
+    Some(if of["asked"] == true {
+        format!("Son çalışma: {when}, elle.")
+    } else {
+        format!("Son çalışma: {when}.")
+    })
+}
+
+fn cleaned(of: &Value) -> String {
+    let Some(when) = when(of) else {
+        return "Henüz çalışmadı.".to_owned();
+    };
+    let bytes = ["logs", "caches", "packages"].map(|part| of[part].as_u64().unwrap_or(0));
+    let freed = match bytes.iter().sum::<u64>() >> 20 {
+        0 => "Silinecek gereksiz dosya yoktu.".to_owned(),
+        mb @ 1..1024 => format!("{mb} MB yer açıldı."),
+        mb => format!("{},{} GB yer açıldı.", mb >> 10, (mb % 1024) * 10 / 1024),
+    };
+    let not = if of["result"] == "failed" {
+        " Bir bölümü tamamlanamadı; sonraki çalışmada yeniden denenecek."
+    } else {
+        ""
+    };
+    format!("{when} {freed}{not}")
+}
+
+fn prepared(side: &Side, of: &Value) -> String {
+    let Some(when) = when(of) else {
+        return "Henüz çalışmadı.".to_owned();
+    };
+    let list = |part: &str| -> Vec<&str> {
+        let all = of[part].as_array().into_iter().flatten();
+        all.filter_map(Value::as_str).collect()
+    };
+    let done = match of["result"].as_str() {
+        Some("in-use") => {
+            return format!("{when} Tahta kullanımda olduğu için hiçbir şey yapılmadı.");
+        }
+        Some("no-session") => {
+            return format!("{when} Tahtada oturum açılmadığı için hiçbir şey yapılmadı.");
+        }
+        Some("off") => return format!("{when} Beklerken kapatıldığı için yapılmadı."),
+        Some("done") => format!(
+            "{when} {} pencere kapatıldı, {} program hazır.",
+            of["closed"].as_u64().unwrap_or(0),
+            of["opened"].as_u64().unwrap_or(0)
+        ),
+        _ => format!("{when} Tamamlanamadı."),
+    };
+    let left = match list("left").as_slice() {
+        [] => String::new(),
+        left => format!(" Açık kalan: {}.", left.join(", ")),
+    };
+    let missing: Vec<&str> = list("missing").iter().map(|id| side.program(id)).collect();
+    let missing = match missing.as_slice() {
+        [] => String::new(),
+        missing => format!(" Tahtada bulunamayan: {}.", missing.join(", ")),
+    };
+    format!("{done}{left}{missing}")
 }
 
 fn is_system(package: &str) -> bool {
@@ -1422,6 +1801,116 @@ mod tests {
         assert!(acts(&mut side).contains(&Do::KillWindow(7)));
         side.learn(Report::Desktop(Desktop::Open(vec![])));
         assert!(side.closing.is_empty());
+    }
+
+    fn tasks() -> Tasks {
+        let plan = |at, weekdays| Plan {
+            on: true,
+            at,
+            weekdays,
+        };
+        Tasks {
+            settings: TaskSettings {
+                clean: plan(120, false),
+                prepare: plan(495, true),
+                volume: Some(5),
+                programs: vec!["Öykü.desktop".into()],
+            },
+            running: Vec::new(),
+            cleaned: Value::Null,
+            prepared: Value::Null,
+        }
+    }
+
+    #[test]
+    fn the_tasks_are_changed_and_then_saved() {
+        let mut side = side();
+        side.act(Do::Tab(Tab::Tasks));
+        assert!(!side.typing());
+        draw(&mut side);
+        side.learn(Report::Tasks(None));
+        let none = acts(&mut side);
+        assert!(!none.iter().any(|a| matches!(a, Do::Change(_))));
+        side.learn(Report::Tasks(Some(tasks())));
+        assert!(acts(&mut side).contains(&Do::Run(Task::Clean)));
+
+        side.act(Do::Change(Change::Time(Task::Clean, -135)));
+        side.act(Do::Change(Change::OnOff(Task::Clean)));
+        side.act(Do::Change(Change::Days(Task::Prepare)));
+        side.act(Do::Change(Change::Quieter));
+        side.act(Do::Change(Change::Quieter));
+        side.act(Do::Change(Change::Program("Öykü.desktop".into())));
+        side.act(Do::Pick);
+        assert!(side.typing());
+        let vlc = Do::Change(Change::Program("VLC ortam oynatıcısı.desktop".into()));
+        assert!(acts(&mut side).contains(&vlc));
+        side.act(vlc);
+        assert!(!side.typing());
+        let now = side.draft.clone().unwrap();
+        assert_eq!((now.clean.at, now.clean.on), (23 * 60 + 45, false));
+        assert_eq!((now.volume, now.prepare.weekdays), (None, false));
+        assert_eq!(now.programs, ["VLC ortam oynatıcısı.desktop"]);
+
+        // Nothing moves from under the pointer with the first change.
+        let place = |side: &mut Side| {
+            draw(side);
+            let days = Do::Change(Change::Days(Task::Prepare));
+            side.hot.iter().find(|(_, w)| *w == days).unwrap().0
+        };
+        let before = place(&mut side);
+        let changed = side.draft.take();
+        assert_eq!(place(&mut side).y, before.y);
+        side.draft = changed;
+
+        // A report of the old ones does not take the changes away.
+        side.learn(Report::Tasks(Some(tasks())));
+        let shown = acts(&mut side);
+        assert!(shown.contains(&Do::Save) && !shown.contains(&Do::Run(Task::Clean)));
+        assert_eq!(side.act(Do::Save), Some(now.command()));
+        assert!(!acts(&mut side).contains(&Do::Save));
+        side.saving = Instant::now().checked_sub(SAVED_WITHIN);
+        assert!(acts(&mut side).contains(&Do::Save), "it did not arrive");
+        let mut taken = tasks();
+        taken.settings = now;
+        side.learn(Report::Tasks(Some(taken)));
+        assert!(side.draft.is_none());
+        // Back to what the board has: nothing to save.
+        side.act(Do::Change(Change::Louder));
+        side.act(Do::Change(Change::Quieter));
+        side.act(Do::Change(Change::Quieter));
+        assert!(side.draft.is_none());
+    }
+
+    #[test]
+    fn the_morning_is_tried_only_after_a_yes() {
+        let mut side = side();
+        side.learn(Report::Tasks(Some(tasks())));
+        side.act(Do::Tab(Tab::Tasks));
+        side.wheel(-1.0e6);
+        assert!(acts(&mut side).contains(&Do::AskPrepare));
+        assert_eq!(side.act(Do::AskPrepare), None);
+        assert_eq!(side.act(Do::Yes).unwrap(), "gorev prepare");
+        assert!(!acts(&mut side).contains(&Do::AskPrepare), "it runs");
+        assert_eq!(side.act(Do::Run(Task::Clean)).unwrap(), "gorev clean");
+    }
+
+    #[test]
+    fn what_came_of_the_tasks_is_told() {
+        let side = side();
+        assert_eq!(cleaned(&Value::Null), "Henüz çalışmadı.");
+        let of = serde_json::json!({"when": "19 12 02.00", "asked": false, "result": "done",
+            "logs": 1_500_u64 << 20, "caches": 100 << 20, "packages": 0});
+        assert_eq!(
+            cleaned(&of),
+            "Son çalışma: 19 Aralık, 02.00. 1,5 GB yer açıldı."
+        );
+        let of = serde_json::json!({"when": "19 12 08.15", "asked": true, "result": "done",
+            "closed": 2, "opened": 1, "left": ["Yazı"], "missing": ["yok.desktop"]});
+        assert_eq!(
+            prepared(&side, &of),
+            "Son çalışma: 19 Aralık, 08.15, elle. 2 pencere kapatıldı, 1 program hazır. \
+             Açık kalan: Yazı. Tahtada bulunamayan: yok."
+        );
     }
 
     #[test]
@@ -1618,8 +2107,9 @@ mod tests {
     fn tiny_windows_and_every_state_are_drawn() {
         let fonts = Fonts::load().unwrap();
         for size in [(1, 1), (90, 60), (400, 300), (2000, 1500)] {
-            for tab in [Tab::General, Tab::Programs, Tab::Get] {
+            for tab in [Tab::General, Tab::Programs, Tab::Get, Tab::Tasks] {
                 let mut side = side();
+                side.learn(Report::Tasks(Some(tasks())));
                 side.act(Do::Tab(tab));
                 side.act(Do::AskOff);
                 side.act(Do::Upgrade);

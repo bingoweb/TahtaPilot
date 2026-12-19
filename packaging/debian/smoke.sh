@@ -74,12 +74,13 @@ done
 test -z "$(dpkg-deb -f "$tp_deb" Depends | grep -Ei 'webkit|gstreamer|libreoffice' || true)"
 
 for tp_exe in /opt/tahtapilot/bin/tahtapilotd /opt/tahtapilot/bin/tahtapilot-update \
-  /usr/bin/tahtapilot-masaustu; do
+  /opt/tahtapilot/bin/tahtapilot-gorev /usr/bin/tahtapilot-masaustu; do
   test -f "$tp_exe"
   test "$(stat -c %a "$tp_exe")" = 755
 done
 # The Rust service and agent run on this system's libraries.
-for tp_exe in /opt/tahtapilot/bin/tahtapilotd /usr/bin/tahtapilot-masaustu /opt/tahtapilot/bin/tahtapilot-update; do
+for tp_exe in /opt/tahtapilot/bin/tahtapilotd /usr/bin/tahtapilot-masaustu /opt/tahtapilot/bin/tahtapilot-update \
+  /opt/tahtapilot/bin/tahtapilot-gorev; do
   ! ldd "$tp_exe" | grep -q 'not found'
 done
 # 5.9b: the Go fallback updater and its units are gone.
@@ -101,7 +102,8 @@ test "$(/usr/bin/tahtapilot-masaustu --version)" = "tahtapilot-masaustu $TP_VERS
 for tp_unit in tahtapilotd.service tahtapilot-update.service \
   tahtapilot-update.timer tahtapilot-update.path \
   tahtapilot-system-update.service tahtapilot-system-update.timer \
-  tahtapilot-root.socket tahtapilot-root@.service tahtapilot-vnc.socket tahtapilot-vnc@.service; do
+  tahtapilot-root.socket tahtapilot-root@.service tahtapilot-vnc.socket tahtapilot-vnc@.service \
+  tahtapilot-temizlik.service tahtapilot-temizlik.timer tahtapilot-hazirlik.service tahtapilot-hazirlik.timer; do
   test -f "/lib/systemd/system/$tp_unit"
   test "$(stat -c %a "/lib/systemd/system/$tp_unit")" = 644
 done
@@ -148,7 +150,17 @@ systemd-analyze verify \
   /lib/systemd/system/tahtapilot-system-update.timer \
   /lib/systemd/system/tahtapilot-root.socket \
   /lib/systemd/system/tahtapilot-vnc.socket \
-  /lib/systemd/system/tahtapilot-vnc@.service
+  /lib/systemd/system/tahtapilot-vnc@.service \
+  /lib/systemd/system/tahtapilot-temizlik.service \
+  /lib/systemd/system/tahtapilot-temizlik.timer \
+  /lib/systemd/system/tahtapilot-hazirlik.service \
+  /lib/systemd/system/tahtapilot-hazirlik.timer
+# The scheduled tasks stay off until the owner turns them on.
+test -z "$(find /etc/systemd/system -name 'tahtapilot-temizlik*' -o -name 'tahtapilot-hazirlik*')"
+/opt/tahtapilot/bin/tahtapilot-gorev status | python3 -c '
+import json, sys
+s = json.load(sys.stdin)["settings"]
+assert not s["clean"]["on"] and not s["prepare"]["on"], s'
 grep -qx 'SocketGroup=tahtapilot' /lib/systemd/system/tahtapilot-root.socket
 grep -qx 'SocketMode=0660' /lib/systemd/system/tahtapilot-root.socket
 # The remote desktop is reachable by root alone, through SSH, never a port;

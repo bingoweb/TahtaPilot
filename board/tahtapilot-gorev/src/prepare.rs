@@ -1,0 +1,382 @@
+//! The board before the first lesson: the windows of the day before closed,
+//! the sound at its level, the chosen programs open. Somebody at the board
+//! is never interrupted, and a program that asks about unsaved work keeps its
+//! window (owner's decision 2026-12-19).
+
+use std::{collections::BTreeSet, time::Duration};
+
+use serde_json::{Value, json};
+
+use crate::{Board, settings::Prepare};
+
+/// Nobody has touched the board for this long.
+const QUIET: Duration = Duration::from_mins(10);
+/// Windows of a session younger than this are today's.
+const FRESH: Duration = Duration::from_mins(10);
+/// A desktop needs a while after the login.
+const SETTLED: Duration = Duration::from_secs(40);
+const ASK_EVERY: Duration = Duration::from_secs(15);
+/// How long programs may take to close.
+const CLOSE_TRIES: usize = 10;
+
+struct Session {
+    user: String,
+    id: String,
+    age: Duration,
+}
+
+/// `wait` is how long a login is waited for; nothing when the owner asked,
+/// who is told at once.
+pub fn run(board: &impl Board, what: impl Fn() -> Prepare, wait: Option<Duration>) -> Value {
+    let asked = wait.is_none();
+    let mut waited = Duration::ZERO;
+    let session = loop {
+        let found = session(board);
+        if found.as_ref().is_some_and(|s| asked || s.age >= SETTLED) {
+            break found;
+        }
+        if wait.is_none_or(|wait| waited >= wait) {
+            break None;
+        }
+        board.sleep(ASK_EVERY);
+        waited += ASK_EVERY;
+    };
+    let Some(session) = session else {
+        return json!({ "result": "no-session" });
+    };
+    let what = what();
+    if !asked && !what.on {
+        return json!({ "result": "off" });
+    }
+    if !asked && (phone_in_use(board) || playing(board, &session)) {
+        return json!({ "result": "in-use" });
+    }
+    match prepare(board, &what, asked, &session) {
+        Ok(done) => done,
+        Err(e) => json!({ "result": "failed", "errors": [e] }),
+    }
+}
+
+fn prepare(
+    board: &impl Board,
+    what: &Prepare,
+    asked: bool,
+    session: &Session,
+) -> Result<Value, String> {
+    let fresh = session.age < FRESH;
+    if !asked && !fresh {
+        let idle = desktop(
+            board,
+            session,
+            "imports.gi.Meta.IdleMonitor.get_core().get_idletime()",
+        )?;
+        let idle = Duration::from_millis(idle.as_u64().ok_or("no idle time")?);
+        if idle < QUIET {
+            return Ok(json!({ "result": "in-use" }));
+        }
+    }
+    let mut errors = Vec::new();
+    let (mut closed, mut left) = (0, Vec::new());
+    if asked || !fresh {
+        let open = names(&desktop(board, session, CLOSE)?);
+        left.clone_from(&open);
+        for _ in 0..CLOSE_TRIES {
+            if left.is_empty() {
+                break;
+            }
+            board.sleep(Duration::from_secs(1));
+            left = names(&desktop(board, session, WINDOWS)?);
+        }
+        closed = open.len().saturating_sub(left.len());
+    }
+    if let Some(volume) = what.volume {
+        let level = format!("{volume}%");
+        for args in [
+            ["set-sink-mute", "@DEFAULT_SINK@", "0"],
+            ["set-sink-volume", "@DEFAULT_SINK@", &level],
+        ] {
+            if let Err(e) = as_user(board, session, &[&["pactl"][..], &args].concat()) {
+                errors.push(e);
+            }
+        }
+    }
+    let mut missing = Vec::new();
+    if !what.programs.is_empty() {
+        let script = OPEN.replace("IDS", &json!(what.programs).to_string());
+        missing = names(&desktop(board, session, &script)?);
+    }
+    let left: BTreeSet<String> = left.into_iter().collect();
+    Ok(json!({
+        "result": if errors.is_empty() { "done" } else { "failed" },
+        "closed": closed,
+        "left": left,
+        "opened": what.programs.len() - missing.len(),
+        "missing": missing,
+        "errors": errors,
+    }))
+}
+
+/// The same windows as in the panel, without this project's own.
+const WINDOWS: &str = "wins.map(name)";
+const CLOSE: &str = "wins.map(w => { const n = name(w); w.delete(now); return n; })";
+/// A program whose window stayed open is not opened twice. Answers with the
+/// ones the board does not have.
+const OPEN: &str = "IDS.filter(id => { const a = C.AppSystem.get_default().lookup_app(id); \
+    if (a && !a.get_windows().length) a.open_new_window(-1); return !a; })";
+
+/// Asks Cinnamon itself.
+fn desktop(board: &impl Board, session: &Session, ask: &str) -> Result<Value, String> {
+    let script = format!(
+        "(() => {{ const C = imports.gi.Cinnamon, now = global.get_current_time(), \
+         name = w => {{ const a = C.WindowTracker.get_default().get_window_app(w); \
+         return a ? a.get_name() : w.get_wm_class() || ''; }}, \
+         wins = global.get_window_actors().map(a => a.meta_window) \
+         .filter(w => !w.is_skip_taskbar() && [0, 3, 4].includes(w.get_window_type()) \
+         && !/tahtapilot/i.test(w.get_wm_class() || '')); \
+         return encodeURIComponent(JSON.stringify({ask})).replace(/'/g, '%27'); }})()"
+    );
+    // A JSON string is a GVariant string too.
+    let script = json!(script).to_string();
+    let out = as_user(
+        board,
+        session,
+        &[
+            "timeout",
+            "20",
+            "gdbus",
+            "call",
+            "--session",
+            "--dest",
+            "org.Cinnamon",
+            "--object-path",
+            "/org/Cinnamon",
+            "--method",
+            "org.Cinnamon.Eval",
+            &script,
+        ],
+    )?;
+    answer(&out).ok_or_else(|| {
+        let out: String = out.chars().take(200).collect();
+        format!("the desktop said {out}")
+    })
+}
+
+/// Reads `(true, '"%5B%5D"')`.
+fn answer(out: &str) -> Option<Value> {
+    let text = out
+        .strip_prefix("(true, '\"")?
+        .strip_suffix("\"')")?
+        .as_bytes();
+    let mut raw = Vec::with_capacity(text.len());
+    let mut at = 0;
+    while let Some(&b) = text.get(at) {
+        if b == b'%' {
+            let hex = std::str::from_utf8(text.get(at + 1..at + 3)?).ok()?;
+            raw.push(u8::from_str_radix(hex, 16).ok()?);
+            at += 3;
+        } else {
+            raw.push(b);
+            at += 1;
+        }
+    }
+    serde_json::from_slice(&raw).ok()
+}
+
+fn names(list: &Value) -> Vec<String> {
+    let all = list.as_array().into_iter().flatten();
+    all.filter_map(|n| n.as_str().map(str::to_owned)).collect()
+}
+
+fn as_user(board: &impl Board, session: &Session, command: &[&str]) -> Result<String, String> {
+    let run = format!("XDG_RUNTIME_DIR=/run/user/{}", session.id);
+    let bus = format!(
+        "DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/{}/bus",
+        session.id
+    );
+    let args = ["-u", &session.user, "--", "env", &run, &bus];
+    board.run("runuser", &[&args[..], command].concat())
+}
+
+/// Something is heard from the board: a film nobody has to touch.
+fn playing(board: &impl Board, session: &Session) -> bool {
+    as_user(board, session, &["pactl", "list", "short", "sinks"])
+        .is_ok_and(|sinks| sinks.contains("RUNNING"))
+}
+
+/// Whoever is logged in at the screen, also while it is locked: then the
+/// login screen is the active one.
+fn session(board: &impl Board) -> Option<Session> {
+    let show = |args: &[&str]| board.run("loginctl", args).ok();
+    let seat = |what| show(&["show-seat", "seat0", "-p", what, "--value"]);
+    let all = format!("{} {}", seat("ActiveSession")?, seat("Sessions")?);
+    for id in all.split_whitespace() {
+        let Some(about) = show(&["show-session", id]) else {
+            continue;
+        };
+        let value = |key: &str| {
+            about
+                .lines()
+                .find_map(|l| l.strip_prefix(key)?.strip_prefix('='))
+                .unwrap_or_default()
+        };
+        if value("Class") != "user" || value("Type") != "x11" {
+            continue;
+        }
+        let since = Duration::from_micros(value("TimestampMonotonic").parse().ok()?);
+        let up = board.run("cat", &["/proc/uptime"]).ok()?;
+        let up = Duration::try_from_secs_f64(up.split_whitespace().next()?.parse().ok()?).ok()?;
+        return Some(Session {
+            user: value("Name").to_owned(),
+            id: value("User").to_owned(),
+            age: up.saturating_sub(since),
+        });
+    }
+    None
+}
+
+/// A phone controls the board: the service's own word, as the updater asks.
+fn phone_in_use(board: &impl Board) -> bool {
+    let read = |args: &[&str]| board.run(args[0], &args[1..]).unwrap_or_default();
+    let status: Value =
+        serde_json::from_str(&read(&["cat", "/run/tahtapilot/status.json"])).unwrap_or_default();
+    let now: i64 = read(&["date", "+%s"]).parse().unwrap_or(0);
+    status["inUse"] == true && now - status["at"].as_i64().unwrap_or(0) <= 120
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{settings::Settings, tests::Fake};
+
+    const TIME: Option<Duration> = Some(Duration::from_mins(30));
+    const IDLE: &str = "get_idletime";
+    const ABOUT: &str = "Id=7
+User=1000
+Name=etapadmin
+TimestampMonotonic=60000000
+Type=x11
+Class=user";
+
+    fn what() -> Prepare {
+        Prepare {
+            on: true,
+            volume: Some(40),
+            programs: vec!["a.desktop".to_owned(), "yok.desktop".to_owned()],
+            ..Settings::default().prepare
+        }
+    }
+
+    /// A board on since yesterday.
+    fn board() -> Fake {
+        Fake::default()
+            .on("ActiveSession", &["c3"])
+            .on("show-seat", &["c3 7"])
+            .on("show-session c3", &["Class=greeter\nType=x11"])
+            .on("show-session 7", &[ABOUT])
+            .on("date", &["1000"])
+    }
+
+    fn said(value: &Value) -> String {
+        let text = value.to_string().replace('%', "%25");
+        let text = text.replace('"', "%22").replace('Ç', "%C3%87");
+        format!("(true, '\"{text}\"')")
+    }
+
+    #[test]
+    fn yesterday_is_closed_and_today_opened() {
+        let board = board()
+            .on("/proc/uptime", &["90000.10 1.0"])
+            .on(IDLE, &[&said(&json!(3_600_000))])
+            .on("w.delete", &[&said(&json!(["Çizim", "Yazı", "Yazı"]))])
+            .on(
+                "wins.map(name)",
+                &[&said(&json!(["Yazı", "Yazı"])), &said(&json!(["Yazı"]))],
+            )
+            .on("open_new_window", &[&said(&json!(["yok.desktop"]))]);
+        let done = run(&board, what, TIME);
+        assert_eq!(done["result"], "done");
+        assert_eq!(done["closed"], 2);
+        assert_eq!(done["left"], json!(["Yazı"]));
+        assert_eq!(done["opened"], 1);
+        assert_eq!(done["missing"], json!(["yok.desktop"]));
+        assert_eq!(board.called("pactl set-sink-volume @DEFAULT_SINK@ 40%"), 1);
+        // Never by force.
+        assert_eq!(board.called("kill"), 0);
+    }
+
+    #[test]
+    fn somebody_at_the_board_is_left_alone() {
+        let busy = board()
+            .on("/proc/uptime", &["90000.10 1.0"])
+            .on(IDLE, &[&said(&json!(5000))]);
+        assert_eq!(run(&busy, what, TIME)["result"], "in-use");
+        assert_eq!(busy.called("delete") + busy.called("pactl set"), 0);
+
+        let status = r#"{"at":990,"inUse":true}"#;
+        let phone = board()
+            .on("/proc/uptime", &["90000.10 1.0"])
+            .on("status.json", &[status]);
+        assert_eq!(run(&phone, what, TIME)["result"], "in-use");
+        assert_eq!(phone.called("delete") + phone.called("pactl set"), 0);
+
+        let film = board()
+            .on("/proc/uptime", &["90000.10 1.0"])
+            .on("short sinks", &["42 alsa_output.usb PipeWire RUNNING"]);
+        assert_eq!(run(&film, what, TIME)["result"], "in-use");
+        assert_eq!(film.called("gdbus"), 0);
+    }
+
+    #[test]
+    fn the_session_on_the_screen_is_meant() {
+        // Another teacher's session waits behind it.
+        let board = Fake::default()
+            .on("ActiveSession", &["9"])
+            .on("show-seat", &["7 9"])
+            .on("show-session 7", &[ABOUT])
+            .on("show-session 9", &[&ABOUT.replace("etapadmin", "ogretmen")])
+            .on("/proc/uptime", &["90000.10 1.0"]);
+        assert_eq!(session(&board).unwrap().user, "ogretmen");
+    }
+
+    #[test]
+    fn turned_off_while_it_waited() {
+        let board = board().on("/proc/uptime", &["90000.10 1.0"]);
+        let off = || Prepare {
+            on: false,
+            ..what()
+        };
+        assert_eq!(run(&board, off, TIME)["result"], "off");
+        assert_eq!(board.called("delete") + board.called("pactl"), 0);
+    }
+
+    #[test]
+    fn a_board_just_switched_on_keeps_its_windows() {
+        // Logged in a minute after the start; the desktop settles first.
+        let board = board()
+            .on("/proc/uptime", &["70.0 1.0", "85.0 1.0", "101.0 1.0"])
+            .on("open_new_window", &[&said(&json!([]))]);
+        let done = run(&board, what, TIME);
+        assert_eq!((&done["closed"], &done["opened"]), (&json!(0), &json!(2)));
+        assert_eq!(board.called("delete") + board.called(IDLE), 0);
+        assert_eq!(*board.slept.borrow(), 2 * ASK_EVERY);
+    }
+
+    #[test]
+    fn nobody_logs_in() {
+        let board = Fake::default().on("show-seat", &["c1"]);
+        assert_eq!(run(&board, what, TIME)["result"], "no-session");
+        assert_eq!(*board.slept.borrow(), TIME.unwrap());
+        assert_eq!(run(&board, what, None)["result"], "no-session");
+        assert_eq!(*board.slept.borrow(), TIME.unwrap());
+    }
+
+    #[test]
+    fn a_desktop_that_does_not_answer_is_a_failure() {
+        let board = board()
+            .on("/proc/uptime", &["90000.10 1.0"])
+            .on("gdbus", &["(false, 'x')"]);
+        let done = run(&board, what, None);
+        assert_eq!(done["result"], "failed");
+        assert_eq!(answer("(true, '\"%5\"')"), None);
+    }
+}

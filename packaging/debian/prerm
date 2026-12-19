@@ -19,4 +19,11 @@ if [ -d /run/systemd/system ]; then
     remove | deconfigure) systemctl disable --now tahtapilot-root.socket tahtapilot-vnc.socket 2>/dev/null || true ;;
   esac
 fi
+
+# The owner's scheduled tasks (ADR 0024) go with the package: a board that
+# gets it again begins with both switched off, as it says.
+if [ "$1" = remove ]; then
+  [ ! -d /run/systemd/system ] || systemctl disable --now tahtapilot-temizlik.timer tahtapilot-hazirlik.timer 2>/dev/null || true
+  rm -rf /var/lib/tahtapilot-gorev /etc/systemd/system/tahtapilot-temizlik.timer.d /etc/systemd/system/tahtapilot-hazirlik.timer.d
+fi
 exit 0

@@ -9,6 +9,7 @@
 D=/run/tahtapilot-is      # the running or last installation
 T=/run/tahtapilot-depo.$$ # Pardus' catalogue of programs
 CATALOGUE=https://apps.pardus.org.tr/api/v3/apps/
+TASKS=/opt/tahtapilot/bin/tahtapilot-gorev
 APT="apt-get -q -y -o DPkg::Lock::Timeout=600 -o Acquire::Retries=3 -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold -o APT::Status-Fd=1"
 
 say() { printf '%s\t%s\n' "$1" "$(base64 -w0)"; }
@@ -80,6 +81,9 @@ quick() {
       fi
     } | say is
   fi
+  # Empty while the board's package is older than the scheduled tasks.
+  t=$($TASKS status)
+  [ "$t" = "$tasks" ] || { tasks=$t && echo "$t" | say gorev; }
   [ -n "$listed" ] || [ -z "$open" ] || programs
   if [ -e $T ] && [ ! -e $T.adlar ]; then
     { gunzip -c $T 2>/dev/null || cat $T; } | grep -o '"[a-z0-9][a-z0-9.+-]*": {"desktop"' | cut -d'"' -f2 >$T.adlar
@@ -160,6 +164,12 @@ act() {
       # The desktop learns of new programs a moment later.
       again=2
       ;;
+    gorevayar) printf '%b' "${2//%/\\x}" | $TASKS set ;;
+    gorev)
+      # Told again in any case: it may be over, or never have begun.
+      tasks=-
+      systemd-run -q --collect --unit="tahtapilot-gorev-$2" $TASKS "$2" --now
+      ;;
     depo)
       (
         curl -sf -m 60 -o $T.y "$CATALOGUE" && rm -f $T.adlar && mv $T.y $T || : >$T.yok
@@ -174,7 +184,7 @@ main() {
   exec 3<&0 </dev/null 2>/dev/null
   trap 'rm -f $T $T.*' EXIT
   local h what arg got n=0
-  again=0 listed= heat=/sys/class/thermal/thermal_zone0/temp
+  again=0 listed= tasks=- heat=/sys/class/thermal/thermal_zone0/temp
   for h in /sys/class/hwmon/hwmon*; do
     case $(<"$h/name") in coretemp | k10temp) heat=$h/temp1_input ;; esac
   done

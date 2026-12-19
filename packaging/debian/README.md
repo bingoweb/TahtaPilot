@@ -1,6 +1,6 @@
 # Debian package for Pardus ETAP 23
 
-Step 1.13 produces a single `tahtapilot_A.BBB_amd64.deb` (or `tahtapilot_0.0.0-dev_amd64.deb` without a release version). Since Faz 5.7 the package holds the Rust board service (`/opt/tahtapilot/bin/tahtapilotd`), the Rust desktop agent (`/usr/bin/tahtapilot-masaustu`) with its autostart entry and three menu shortcuts, the Rust signed-release updater, the root helper of the lab, the systemd units, the release public key and build metadata. It no longer carries the Tauri shell, WebKitGTK, GStreamer, pdf.js, LibreOffice dependencies or self-test media; `apt` adds only small command-line tools the agent calls (`gio`, `pactl`, `xdg-mime`, `pkill`), and, as a recommendation, `x11vnc` for the remote desktop that the owner reaches through SSH (ADR 0023).
+Step 1.13 produces a single `tahtapilot_A.BBB_amd64.deb` (or `tahtapilot_0.0.0-dev_amd64.deb` without a release version). Since Faz 5.7 the package holds the Rust board service (`/opt/tahtapilot/bin/tahtapilotd`), the Rust desktop agent (`/usr/bin/tahtapilot-masaustu`) with its autostart entry and three menu shortcuts, the Rust signed-release updater, the root helper of the lab, the scheduled tasks (`tahtapilot-gorev`, ADR 0024), the systemd units, the release public key and build metadata. It no longer carries the Tauri shell, WebKitGTK, GStreamer, pdf.js, LibreOffice dependencies or self-test media; `apt` adds only small command-line tools the agent calls (`gio`, `pactl`, `xdg-mime`, `pkill`), and, as a recommendation, `x11vnc` for the remote desktop that the owner reaches through SSH (ADR 0023).
 
 ## Build
 
@@ -23,6 +23,8 @@ The public enrollment value (`TP_ACTIVATION_CODE=open`) and release public key a
 Run `packaging/debian/smoke.sh` inside a **fresh** `pardus/yirmiuc:23.5` Docker container, mounting `dist/packages` at `/pkg` and passing the same `TP_VERSION` and `TP_COMMIT` used for the build. Test both default `0.0.0-dev` and release `0.023`. The script adds the ETAP repository and, only inside the clean test container, replaces the original Pardus mirror with the official `ulakbimdepo2.pardus.org.tr` mirror (Claude's P-13 decision). It checks dependency installation, installed `dpkg` version, binary permissions and libraries, both Rust version lines, the autostart and menu entries, systemd unit validity, packaged server key, JSON metadata, and unattended reinstall after the default `board.env` changes. Successful output ends in `SMOKE OK`.
 
 The installed package stores default settings at `/usr/lib/tahtapilot/board.env`. An optional `/etc/tahtapilot/board.env` may override them but is never shipped. `postinst` reloads systemd, enables and restarts the daemon, enables the update timer and path unit, the lab's root socket and the remote desktop socket. It never makes network requests. The daemon runs as the `tahtapilot` system user with its `StateDirectory` and IPC peer checks.
+
+The timers of the scheduled tasks (`tahtapilot-temizlik.timer`, `tahtapilot-hazirlik.timer`) are installed but not enabled: `tahtapilot-gorev set` enables them when the owner turns a task on, and an upgrade keeps that choice.
 
 The real ETAP board installation and automatic enrollment remain a field acceptance check. The teacher installs the single `.deb` by opening it in the Pardus Package Installer; no terminal steps or setup fields are required.
 

@@ -38,10 +38,11 @@ Panel görüntünün sağında açılır, görüntü yanına sığacak kadar kü
 - **Tahta:** ekranı kilitleme, yeniden başlatma ve kapatma. Son ikisi onay ister. Kapatılan tahta buradan açılamaz. Tahta kilitliyken görüntü karanlıktır; "Kilidi aç" oturumu parola sormadan geri getirir.
 - **Programlar:** tahtadaki bütün programlar, Türkçe adlarıyla. "Aç" programı tahtanın ekranında açar. "Kaldır" önce birlikte nelerin gideceğini gösterir; masaüstünü, ağı ya da TahtaPilot'u götürecek bir kaldırma yapılmaz.
 - **Program kur:** Pardus Yazılım Merkezi'nin listesinden, bu tahtaya kurulabilen programlar; en çok kullanılanlar üsttedir. Kurulum, panel kapatılsa ya da bağlantı kopsa da tahtada sürer ve panel yeniden açılınca kaldığı yerden gösterilir.
+- **Görevler:** tahtanın kendiliğinden yaptığı iki iş, gece temizliği ve sabah hazırlığı (ADR 0024). Her birinin saati, günleri ve son sonucu burada durur; hazırlık için ses düzeyi ve açılacak programlar da seçilir. Değişiklikler "Kaydet" ile tahtaya gider. "Şimdi temizle" ve "Şimdi hazırla" beklemeden çalıştırır.
 
 Aramada büyük küçük harf ve Türkçe harf ayrımı yoktur: "muzik" yazınca "Müzik" bulunur. Arama kutusu seçiliyken klavye panelindir; görüntüye tıklayınca yeniden tahtanın olur.
 
-Tahtaya bunun için bir şey kurulmaz. Panel açılınca `src/board.sh` SSH'den gönderilir ve panel kapanana kadar tahtada çalışır.
+Panel açılınca `src/board.sh` SSH'den gönderilir ve panel kapanana kadar tahtada çalışır; tahtada bir şey bırakmaz. Yalnız "Görevler" bölümü tahtadaki TahtaPilot paketinin `tahtapilot-gorev` programını kullanır, çünkü görevler bilgisayar kapalıyken de çalışır.
 
 ## Deneme
 

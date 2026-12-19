@@ -1,0 +1,9 @@
+[Unit]
+Description=TahtaPilot cleaning of old logs and caches
+
+[Service]
+Type=oneshot
+ExecStart=/opt/tahtapilot/bin/tahtapilot-gorev clean
+Nice=19
+IOSchedulingClass=idle
+TimeoutStartSec=1h
