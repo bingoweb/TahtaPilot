@@ -122,10 +122,10 @@ export function Tabs<T extends string>({ tabs, now, choose }: { tabs: [T, string
   )
 }
 
-export function Switch({ on, label, onChange }: { on: boolean; label: string; onChange: (on: boolean) => void }) {
+export function Switch({ on, label, disabled = false, onChange }: { on: boolean; label: string; disabled?: boolean; onChange: (on: boolean) => void }) {
   return (
     <label className="y-switch">
-      <input type="checkbox" role="switch" checked={on} onChange={(e) => onChange(e.currentTarget.checked)} />
+      <input type="checkbox" role="switch" checked={on} disabled={disabled} onChange={(e) => onChange(e.currentTarget.checked)} />
       <span aria-hidden />
       {label}
     </label>

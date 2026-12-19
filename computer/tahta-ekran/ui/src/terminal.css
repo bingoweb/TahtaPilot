@@ -24,6 +24,11 @@
   --tp-amber: #E8B44C;
   --tp-amber-soft: #33290F;
 
+  /* Only for what programs colour in the terminal. */
+  --tp-blue: #7FB2FF;
+  --tp-violet: #D7A0F0;
+  --tp-cyan: #6FD6D6;
+
   --tp-radius: 3px;
   --tp-radius-small: 2px;
   --tp-shadow: none;

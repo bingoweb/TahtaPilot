@@ -13,17 +13,25 @@ mod files;
 #[cfg(unix)]
 mod login;
 #[cfg(unix)]
+mod logs;
+#[cfg(unix)]
 mod packages;
 #[cfg(unix)]
 mod panel;
+#[cfg(unix)]
+mod processes;
 #[cfg(unix)]
 mod requests;
 #[cfg(unix)]
 mod screen;
 #[cfg(unix)]
+mod services;
+#[cfg(unix)]
 mod sound;
 #[cfg(unix)]
 mod status;
+#[cfg(unix)]
+mod term;
 #[cfg(unix)]
 mod trash;
 

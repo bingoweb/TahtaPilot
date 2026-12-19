@@ -88,8 +88,9 @@ The owner's decision of 2026-12-19 gives this screen a look of its own, "bir tı
 
 - **Colour**: dark green-black panels, one phosphor-green accent for what can be pressed and what is well, amber for waiting, red for danger and failure.
 - **Type**: IBM Plex Mono for page titles, panel titles, numbers, paths and everything the board itself says; sentences, buttons and labels stay in IBM Plex Sans. The page title reads `~/Dosyalar` and is followed by a cursor, the only thing that blinks (not with "reduce motion"). Words stay plain Turkish; no English jargon for the look's sake.
+- **System pages** (ADR 0029): the terminal fills the page and stays open behind the others; ready commands are only written there, Enter is the user's. Processes are 40 px table rows, acted on with the buttons above after one is chosen. Log lines carry their level as a word too, not only as a colour.
 - **Last request** (`y-trace`): one line at the foot shows what the last button really asked of the board, how it ended and how long it took. Hidden from screen readers; results are still told in messages.
-- **Page list** (`y-side`): 232 px, the darkest surface; the open page is green on soft green with a green left rule; the connection's state stands at the foot, in words. The same width is `PAGES` in `src/bar.rs`, because the live screen is drawn beside it.
+- **Page list** (`y-side`): 232 px, the darkest surface, in three groups (Tahta, Ayarlar, Sistem), 38 px rows; the open page is green on soft green with a green left rule; the connection's state stands at the foot, in words. The same width is `PAGES` in `src/bar.rs`, because the live screen is drawn beside it.
 - **Page head** (`y-head`): a strip with the title, one muted line and the page's actions on the right; one filled button at most.
 - **Panels** (`y-panel`): title strips in normal case, 15 px / 600. Rows are at least 60 px, file rows 40 px; buttons 38 px (mouse, not touch).
 - **Files** (`y-files`): places on the left, the way to the folder and the search over the tools, the list, the preview on the right (hidden under 1240 px).

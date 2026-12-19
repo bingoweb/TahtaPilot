@@ -39,6 +39,10 @@ Görmek için: `packages/assets/gallery.html`. Kurallar: `docs/VISUAL.md`.
 | `programlar` | Programlar | Yönetim ekranı menüsü |
 | `guncelleme` | Güncelleme | Yönetim ekranı menüsü, yenile düğmesi |
 | `gorev` | Otomatik görev | Yönetim ekranı menüsü |
+| `terminal` | Terminal | Yönetim ekranı menüsü |
+| `islemler` | Çalışan işlemler | Yönetim ekranı menüsü |
+| `hizmet` | Hizmetler | Yönetim ekranı menüsü |
+| `gunluk` | Günlükler | Yönetim ekranı menüsü |
 | `arama` | Ara | Yönetim ekranı, arama alanları |
 | `indir` | Bilgisayara indir | Yönetim ekranı, dosyalar |
 | `cop` | Çöp kutusu | Yönetim ekranı, dosyalar |

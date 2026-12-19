@@ -119,3 +119,24 @@ export type Updates = {
   checked: number | null
   restart: boolean
 }
+
+export type Process = {
+  pid: number; parent: number; name: string; command: string; user: string; state: string
+  /** Ticks of the processor, until now. */
+  used: number
+  memory: number; nice: number; start: number
+  /** The kernel's own. */
+  system: boolean
+}
+export type Processes = { total: number; rows: Process[] }
+
+export type Service = {
+  name: string; about: string; sub: string
+  active: 'active' | 'inactive' | 'failed' | 'activating' | 'deactivating' | 'reloading'
+  start: string
+  /** The board or the connection needs it. */
+  kept: boolean
+}
+
+export type LogLine = { cursor: string; at: number | null; level: number; who: string | null; unit: string | null; text: string }
+export type LogPage = { rows: LogLine[]; more: boolean; tail?: string | null }

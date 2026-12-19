@@ -1,6 +1,6 @@
 // A board that is made up, for looking at the pages in a browser. Not in the program.
 import { receive } from './bridge.ts'
-import type { BoardSettings, Device, Pc, Row, Settings, Status } from './types.ts'
+import type { BoardSettings, Device, LogLine, Pc, Process, Row, Service, Settings, Status } from './types.ts'
 
 const home = '/home/ogretmen'
 const day = (ago: number, hour = 10) => Math.floor(new Date(2026, 11, 19 - ago, hour, 24).getTime() / 1000)
@@ -91,6 +91,31 @@ function status(): Status {
   }
 }
 
+const running: Process[] = [
+  ['systemd', '/sbin/init', 'root', 12], ['Xorg', '/usr/lib/xorg/Xorg :0 -seat seat0 -auth /var/run/lightdm/root/:0', 'root', 168], ['cinnamon', 'cinnamon --replace', 'ogretmen', 412],
+  ['chrome', '/opt/google/chrome/chrome --type=renderer --lang=tr --enable-features=Uzun,Bir,Liste', 'ogretmen', 640], ['soffice.bin', '/usr/lib/libreoffice/program/soffice.bin --impress Kesirler Sunusu.pptx', 'ogretmen', 388],
+  ['tahtapilotd', '/opt/tahtapilot/bin/tahtapilotd', 'tahtapilot', 9], ['kworker/0:1', '', 'root', 0], ['cupsd', '/usr/sbin/cupsd -l', 'root', 14],
+].map(([name, command, user, mb], i) => ({ pid: i ? 400 + i * 317 : 1, parent: 1, name: name as string, command: command as string, user: user as string, state: 'S', used: 1000, memory: Number(mb) * 1_048_576, nice: 0, start: 100 + i, system: !command }))
+let used = 10_000
+const services: Service[] = [
+  ['cups', 'CUPS Yazdırma', 'active', 'running', 'enabled'], ['ssh', 'OpenBSD Secure Shell server', 'active', 'running', 'enabled'], ['lightdm', 'Light Display Manager', 'active', 'running', 'enabled'],
+  ['ahenk', 'Starts Ahenk at system startup', 'failed', 'failed', 'enabled'], ['bluetooth', 'Bluetooth service', 'active', 'running', 'enabled'], ['alsa-restore', 'Save/Restore Sound Card State', 'active', 'exited', 'static'],
+  ['nfs-blkmap', 'pNFS block layout mapping daemon', 'inactive', 'dead', 'disabled'],
+].map(([name, about, active, sub, start]) => ({ name: `${name}.service`, about: about as string, active: active as Service['active'], sub: sub as string, start: start as string, kept: name === 'ssh' }))
+let lines = 500
+const line = (n: number, at: number): LogLine => ({
+  cursor: `c${n}`, at, level: n % 17 === 0 ? 3 : n % 11 === 0 ? 4 : 6, who: ['systemd', 'NetworkManager', 'cinnamon-session', 'kernel'][n % 4] ?? '', unit: 'x.service',
+  text: n % 17 === 0 ? 'ahenk.service: Main process exited, code=exited, status=1/FAILURE' : n % 11 === 0 ? 'device (wlp0s20f3): supplicant interface state: disconnected -> scanning' : `Started session-${n}.scope - Session ${n} of User ogretmen.`,
+})
+
+const say = (id: unknown, text: string) => receive({ tell: 'term', data: { id, text: btoa(String.fromCharCode(...new TextEncoder().encode(text))) } })
+const PROMPT = '\u001b[1;32mroot@tahta\u001b[0m:\u001b[1;34m~\u001b[0m# '
+function term(what: string, given: Record<string, unknown>): void {
+  const text = given['text'] as string
+  if (what === 'term.open') setTimeout(() => say(given['id'], PROMPT), 200)
+  else if (what === 'term.write') say(given['id'], text === '\r' ? `\r\nDosyasistemi   Boy  Dolu   Boş Kull%\r\n/dev/nvme0n1p2 909G  103G  760G   12%\r\n${PROMPT}` : text.replace('\u0015', `\r\u001b[K${PROMPT}`))
+}
+
 function answer(what: string, given: Record<string, unknown>): unknown {
   const path = given['path'] as string
   switch (what) {
@@ -112,6 +137,17 @@ function answer(what: string, given: Record<string, unknown>): unknown {
     case 'tasks.get': return { settings, running: [], clean: { result: 'done', when: '19 12 02.00', asked: false, logs: 210_000_000, caches: 480_000_000, packages: 90_000_000 }, prepare: { result: 'done', when: '18 12 08.10', asked: false, closed: 3, opened: 2, left: [], missing: [] } }
     case 'tasks.set': settings = given["settings"] as Settings; return null
     case 'settings.get': return board
+    case 'proc.list': used += 4800; for (const [i, p] of running.entries()) p.used += Math.round((i * 37 + used / 100) % 190); return { total: used, rows: running }
+    case 'proc.end': running.splice(running.findIndex((p) => p.pid === given['pid']), 1); return null
+    case 'services.list': return services
+    case 'services.show': return { text: `● ${given['name'] as string} - Örnek hizmet\n     Loaded: loaded (/lib/systemd/system/${given['name'] as string}; enabled; preset: enabled)\n     Active: active (running) since Sat 2026-12-19 08:56:12 +03; 8h ago\n   Main PID: 716` }
+    case 'services.start': case 'services.stop': { const s = services.find((one) => one.name === given['name']); if (s) { s.active = what.endsWith('stop') ? 'inactive' : 'active'; s.sub = what.endsWith('stop') ? 'dead' : 'running' } return null }
+    case 'logs.read': {
+      const at = (n: number) => Date.now() - (lines - n) * 61_000
+      if (given['after']) { lines += 1; return { rows: [line(lines, Date.now())], more: false } }
+      const from = given['before'] ? Number((given['before'] as string).slice(1)) - 1 : lines
+      return { rows: Array.from({ length: 60 }, (_, i) => line(from - i, at(from - i))), more: from > 200 }
+    }
     case 'sound.set': return setSound(given)
     case 'panel.set': if (board.panel) Object.assign(board.panel, { [given['part'] as string]: given['level'] }); return given['level']
     case 'power.profile': if (board.profile) board.profile.now = given['name'] as string; return null
@@ -137,6 +173,7 @@ export function install(): void {
         for (let i = 0; i < 40; i++) receive({ tell: 'status', data: status() })
         setInterval(() => receive({ tell: 'status', data: status() }), 3000)
       }
+      if (asked.do.startsWith('term.')) term(asked.do, asked.with)
       if (asked.id !== undefined) setTimeout(() => receive({ ...(asked.id ? { id: asked.id } : {}), ok: structuredClone(answer(asked.do, asked.with)) }), 120)
     },
   }

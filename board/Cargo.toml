@@ -22,7 +22,7 @@ serde = { version = "1.0.230", features = ["derive"] }
 serde_json = { version = "1.0.157", features = ["float_roundtrip", "raw_value"] }
 sha2 = "0.11.3"
 reqwest = { version = "0.13.5", default-features = false }
-rustix = { version = "1.1.6", features = ["fs", "process"] }
+rustix = { version = "1.1.6", features = ["event", "fs", "param", "process", "pty", "termios"] }
 rustls = { version = "0.23.49", default-features = false, features = ["ring", "std", "tls12"] }
 tempfile = "3.27.0"
 tracing = "0.1.45"

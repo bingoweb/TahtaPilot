@@ -9,28 +9,47 @@ import { attempt, loadTasks, unsay, useBoard, useConnected } from './state.ts'
 import { percent, refusal } from './text.ts'
 import type { Job, Strip } from './types.ts'
 import { Files } from './pages/Files.tsx'
+import { Logs } from './pages/Logs.tsx'
 import { Overview } from './pages/Overview.tsx'
 import { Power } from './pages/Power.tsx'
+import { Processes } from './pages/Processes.tsx'
 import { Programs } from './pages/Programs.tsx'
+import { Services } from './pages/Services.tsx'
 import { Settings } from './pages/Settings.tsx'
 import { Tasks } from './pages/Tasks.tsx'
+import { Terminal } from './pages/Terminal.tsx'
 import { Updates } from './pages/Updates.tsx'
 
-export type PageName = 'overview' | 'screen' | 'files' | 'programs' | 'updates' | 'tasks' | 'settings' | 'power'
-const PAGES: [PageName, string, IconName][] = [
-  ['overview', 'Genel bakış', 'genel-bakis'],
-  ['screen', 'Canlı ekran', 'tahta'],
-  ['files', 'Dosyalar', 'klasor'],
-  ['programs', 'Programlar', 'programlar'],
-  ['updates', 'Güncellemeler', 'guncelleme'],
-  ['tasks', 'Otomatik görevler', 'gorev'],
-  ['settings', 'Ses ve ekran', 'ayarlar'],
-  ['power', 'Kilit ve güç', 'guc'],
+export type PageName = 'overview' | 'screen' | 'files' | 'programs' | 'updates' | 'tasks' | 'settings' | 'power' | 'terminal' | 'processes' | 'services' | 'logs'
+type Entry = [PageName, string, IconName]
+const GROUPS: [string, Entry[]][] = [
+  ['Tahta', [
+    ['overview', 'Genel bakış', 'genel-bakis'],
+    ['screen', 'Canlı ekran', 'tahta'],
+    ['files', 'Dosyalar', 'klasor'],
+    ['programs', 'Programlar', 'programlar'],
+    ['updates', 'Güncellemeler', 'guncelleme'],
+  ]],
+  ['Ayarlar', [
+    ['tasks', 'Otomatik görevler', 'gorev'],
+    ['settings', 'Ses ve ekran', 'ayarlar'],
+    ['power', 'Kilit ve güç', 'guc'],
+  ]],
+  ['Sistem', [
+    ['terminal', 'Terminal', 'terminal'],
+    ['processes', 'İşlemler', 'islemler'],
+    ['services', 'Hizmetler', 'hizmet'],
+    ['logs', 'Günlükler', 'gunluk'],
+  ]],
 ]
 
 export function App() {
   const [page, setPage] = useState<PageName>('overview')
   const last = useRef<PageName>('overview')
+  const [unit, setUnit] = useState('')
+  // Opened at the first visit, and then left open.
+  const terminal = useRef(false)
+  terminal.current ||= page === 'terminal'
   const connected = useConnected()
   // Before the paint: the window puts the live picture where the page was.
   useLayoutEffect(() => {
@@ -75,6 +94,13 @@ export function App() {
     tasks: <Tasks />,
     settings: <Settings />,
     power: <Power />,
+    terminal: null,
+    processes: <Processes />,
+    services: <Services logs={(of) => {
+      setUnit(of)
+      setPage('logs')
+    }} />,
+    logs: <Logs unit={unit} forget={() => setUnit('')} />,
   }
   return (
     <div className="y-app">
@@ -84,17 +110,27 @@ export function App() {
           <span><strong>TahtaPilot</strong><small>Tahta yönetimi</small></span>
         </div>
         <nav aria-label="Sayfalar">
-          {PAGES.map(([name, label, icon]) => (
-            <button key={name} type="button" aria-current={page === name ? 'page' : undefined} onClick={() => setPage(name)}>
-              <Icon name={icon} size={20} />
-              {label}
-            </button>
+          {GROUPS.map(([group, entries]) => (
+            <div key={group} role="group" aria-label={group}>
+              <h2 aria-hidden>{group}</h2>
+              {entries.map(([name, label, icon]) => (
+                <button key={name} type="button" aria-current={page === name ? 'page' : undefined} onClick={() => setPage(name)}>
+                  <Icon name={icon} size={19} />
+                  {label}
+                </button>
+              ))}
+            </div>
           ))}
         </nav>
         <Connection />
       </aside>
       <main className="y-main">
         <Guard key={page}>{pages[page]}</Guard>
+        {terminal.current && (
+          <div className={page === 'terminal' ? 'y-hold' : 'y-hold y-hold--away'}>
+            <Guard><Terminal shown={page === 'terminal'} /></Guard>
+          </div>
+        )}
         <Messages />
         <LastAsked />
       </main>

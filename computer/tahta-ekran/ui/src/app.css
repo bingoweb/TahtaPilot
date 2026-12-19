@@ -2,9 +2,10 @@
    A terminal one can read: dark panels, one green accent, the board's own words in a fixed-width face.
    Prefix y-. Values only from --tp-* tokens (terminal.css). */
 
-*, *::before, *::after { box-sizing: border-box; }
+*, *::before, *::after { box-sizing: border-box; font-variant-ligatures: none; }
+[hidden] { display: none !important; }
 html, body, #root { height: 100%; }
-html { color-scheme: dark; scrollbar-color: var(--tp-line-strong) transparent; font-variant-ligatures: none; accent-color: var(--tp-accent); }
+html { color-scheme: dark; scrollbar-color: var(--tp-line-strong) transparent; accent-color: var(--tp-accent); }
 body { margin: 0; overflow: hidden; font: 400 15px/1.45 var(--tp-font); color: var(--tp-ink); background: var(--tp-page); user-select: none; cursor: default; }
 button, input, select { font: inherit; color: inherit; }
 button:not(:disabled), select, label { cursor: pointer; }
@@ -23,8 +24,10 @@ ul, ol { list-style: none; }
 .y-brand strong, .y-brand small { display: block; line-height: 1.3; }
 .y-brand strong { font: 600 17px/1.3 var(--tp-mono); }
 .y-brand small { font-size: 13px; color: var(--tp-ink-muted); }
-.y-side nav { flex: 1; display: grid; align-content: start; gap: 2px; padding: 12px 0; }
-.y-side nav button { display: flex; align-items: center; gap: 12px; height: 44px; padding: 0 16px 0 13px; border: 0; border-inline-start: 3px solid transparent; background: none; color: var(--tp-ink-muted); text-align: start; font-weight: 500; }
+.y-side nav { flex: 1; padding: 4px 0 12px; }
+.y-side nav h2 { padding: 12px 16px 5px; font: 600 12.5px/1.4 var(--tp-mono); color: var(--tp-ink-muted); }
+.y-side nav h2::before { content: '# '; color: var(--tp-accent); }
+.y-side nav button { display: flex; align-items: center; gap: 12px; width: 100%; height: 38px; padding: 0 16px 0 13px; border: 0; border-inline-start: 3px solid transparent; background: none; color: var(--tp-ink-muted); text-align: start; font-weight: 500; }
 .y-side nav button:hover { color: var(--tp-ink); background: var(--tp-panel); }
 .y-side nav button[aria-current] { color: var(--tp-accent); font-weight: 600; background: var(--tp-accent-soft); border-inline-start-color: var(--tp-accent); }
 .y-side :focus-visible { outline-offset: -3px; }
@@ -75,6 +78,7 @@ ul, ol { list-style: none; }
 .y-count { min-width: 26px; padding: 1px 7px; border-radius: var(--tp-radius-small); background: var(--tp-accent-soft); color: var(--tp-accent); font-size: 13.5px; font-weight: 600; text-align: center; font-variant-numeric: tabular-nums; }
 .y-tag { display: inline-flex; align-items: center; gap: 6px; padding: 2px 9px; border: 1px solid currentColor; border-radius: var(--tp-radius-small); font-size: 13.5px; font-weight: 600; white-space: nowrap; }
 .y-tag.is-green { color: var(--tp-green); background: var(--tp-green-soft); }
+.y-tag.is-red { color: var(--tp-red); background: var(--tp-red-soft); }
 .y-tag.is-amber { color: var(--tp-amber); background: var(--tp-amber-soft); }
 .y-link { padding: 0; border: 0; background: none; color: var(--tp-accent); text-decoration: underline; text-underline-offset: 3px; text-align: start; }
 .y-field { height: 36px; padding: 0 10px; border: 1px solid var(--tp-line-strong); border-radius: var(--tp-radius-small); background: var(--tp-panel); }
@@ -249,6 +253,52 @@ input[type='radio'] { width: 17px; height: 17px; margin: 0; flex: none; }
 .y-dialog__picture { display: grid; place-items: center; aspect-ratio: 16 / 9; margin-bottom: 12px; border: 1px solid var(--tp-line); background: var(--tp-panel-head); }
 .y-dialog__picture img { width: 100%; height: 100%; object-fit: contain; }
 .y-left { font-variant-numeric: tabular-nums; }
+
+/* ---------- System ---------- */
+.y-inline { display: inline-flex; align-items: center; gap: 8px; margin-inline-start: 8px; font-size: 14.5px; color: var(--tp-ink-muted); }
+.y-inline select { color: var(--tp-ink); }
+.y-switch:has(:disabled) { cursor: default; color: var(--tp-ink-muted); }
+.y-switch input:disabled + span { opacity: .55; }
+.y-hold { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+/* Still laid out: letters that come meanwhile could not be measured otherwise. */
+.y-hold--away { position: absolute; inset: 0 0 28px; visibility: hidden; }
+.y-terminal { flex: 1; min-height: 0; display: flex; flex-direction: column; background: var(--tp-side); }
+.y-terminal__ready { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; flex: none; padding: 8px 24px; border-bottom: 1px solid var(--tp-line); font-size: 14px; color: var(--tp-ink-muted); background: var(--tp-panel); }
+.y-ready { height: 30px; padding: 0 10px; border: 1px solid var(--tp-line); border-radius: var(--tp-radius-small); background: none; color: var(--tp-accent); }
+.y-ready:hover { background: var(--tp-accent-soft); }
+.y-terminal__box { flex: 1; min-height: 0; margin: 10px 8px 6px 24px; overflow: hidden; }
+.y-terminal .xterm { height: 100%; }
+.y-terminal .xterm .xterm-viewport { background: none; scrollbar-width: none; }
+.y-terminal .y-warning { justify-content: space-between; border-top: 1px solid var(--tp-line); }
+.y-table thead button { padding: 0; border: 0; background: none; font-weight: 600; }
+.y-table thead button:hover { color: var(--tp-accent); }
+.y-processes { table-layout: fixed; }
+.y-processes th:nth-child(2) { width: 130px; }
+.y-processes th:nth-child(3), .y-processes th:nth-child(4), .y-processes th:nth-child(5) { width: 104px; text-align: end; }
+.y-processes td:nth-child(n + 3) { text-align: end; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.y-processes td { padding-block: 0; }
+.y-processes tbody tr { height: 40px; cursor: pointer; }
+.y-processes tbody tr:hover { background: var(--tp-panel-head); }
+.y-processes tbody tr[aria-selected='true'] { background: var(--tp-accent-soft); }
+.y-processes td button { display: flex; align-items: baseline; gap: 12px; width: 100%; height: 39px; line-height: 39px; padding: 0; border: 0; background: none; text-align: start; white-space: nowrap; overflow: hidden; }
+.y-processes td button:focus-visible { outline-offset: -2px; }
+.y-processes td strong { font-weight: 600; }
+.y-processes td small { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--tp-ink-muted); }
+.y-service { flex-wrap: wrap; }
+.y-service .y-rows__text strong { font-family: var(--tp-mono); font-size: 14.5px; }
+.y-service__start { width: 168px; font-size: 14.5px; }
+.y-service .y-acts { justify-content: flex-end; width: 318px; }
+.y-service__more { flex-basis: 100%; display: grid; justify-items: start; gap: 10px; padding-bottom: 6px; }
+.y-service__more pre { justify-self: stretch; max-height: 320px; margin: 0; padding: 12px; overflow: auto; border: 1px solid var(--tp-line); background: var(--tp-side); font: 13px/1.55 var(--tp-mono); user-select: text; cursor: text; }
+.y-log { padding: 6px 0; font: 13px/1.55 var(--tp-mono); user-select: text; cursor: text; }
+.y-log li { display: grid; grid-template-columns: 124px 170px minmax(0, 1fr); gap: 14px; padding: 2px 16px; content-visibility: auto; contain-intrinsic-size: auto 24px; }
+.y-log li:hover { background: var(--tp-panel-head); }
+.y-log time { color: var(--tp-ink-muted); font-variant-numeric: tabular-nums; }
+.y-log b { overflow: hidden; font-weight: 400; color: var(--tp-accent); text-overflow: ellipsis; white-space: nowrap; }
+.y-log span { white-space: pre-wrap; overflow-wrap: anywhere; }
+.y-log em { margin-inline-end: 8px; font-style: normal; font-weight: 600; }
+.y-log .is-red span { color: var(--tp-red); }
+.y-log .is-amber span { color: var(--tp-amber); }
 
 /* ---------- Over the page ---------- */
 /* What was last asked of the board, as it was asked. */

@@ -2,7 +2,11 @@
 
 use std::{
     io::{BufRead as _, Write as _},
-    sync::mpsc::{self, Sender},
+    path::Path,
+    sync::{
+        Arc,
+        mpsc::{self, Sender},
+    },
     thread,
 };
 
@@ -10,7 +14,7 @@ use serde_json::{Value, json};
 
 use crate::{
     board::{Answer, Board, Failure, Real, desktop, greeters, session},
-    files, login, packages, panel, screen, sound, status, trash,
+    files, login, logs, packages, panel, processes, screen, services, sound, status, term, trash,
 };
 
 /// Until the connection is gone. A change that was begun is finished first;
@@ -19,10 +23,20 @@ pub fn serve() {
     let (sender, changes) = mpsc::channel();
     thread::spawn(move || status::tell(&Real, &changes, &say));
     let mut changing = Vec::new();
+    let terminals = Arc::new(term::Terminals::default());
     for line in std::io::stdin().lock().lines().map_while(Result::ok) {
         let Ok(asked) = serde_json::from_str::<Value>(&line) else {
             continue;
         };
+        // What is typed stays in its order, and mostly wants no answer.
+        let typed = asked["do"].as_str().and_then(|w| w.strip_prefix("term."));
+        if let Some(what) = typed {
+            let answer = terminals.answer(what, &asked["with"], say);
+            if asked["id"].is_u64() {
+                say(&answered(&asked, answer));
+            }
+            continue;
+        }
         let tell = sender.clone();
         // One slow answer, a folder's size for one, holds up no other.
         let changes = must_finish(&asked);
@@ -59,9 +73,17 @@ fn say(value: &Value) {
 fn reply(board: &impl Board, asked: &Value, changed: &Sender<()>) -> Value {
     let what = asked["do"].as_str().unwrap_or_default();
     let answer = answer(board, what, &asked["with"]);
-    if !what.starts_with("files.") {
+    // These are asked again and again while their page is open.
+    if !["files.", "proc.", "logs.", "services.list"]
+        .iter()
+        .any(|w| what.starts_with(w))
+    {
         let _ = changed.send(());
     }
+    answered(asked, answer)
+}
+
+fn answered(asked: &Value, answer: Answer) -> Value {
     match answer {
         Ok(value) => json!({ "id": asked["id"], "ok": value }),
         Err(e) => json!({ "id": asked["id"], "error": e.code, "detail": e.detail }),
@@ -80,6 +102,12 @@ fn answer(board: &impl Board, what: &str, with: &Value) -> Answer {
     }
     if let Some(what) = what.strip_prefix("login.") {
         return login::answer(board, &login::Places::real(), what, with);
+    }
+    if let Some(what) = what.strip_prefix("proc.") {
+        return processes::answer(Path::new(processes::PROC), what, with);
+    }
+    if let Some(what) = what.strip_prefix("services.") {
+        return services::answer(board, what, with);
     }
     if let Some(what) = what.strip_prefix("sound.") {
         return sound::answer(board, what, with);
@@ -122,6 +150,7 @@ fn answer(board: &impl Board, what: &str, with: &Value) -> Answer {
             let args = ["-q", "--collect", &unit, status::TASKS, name, "--now"];
             board.run("systemd-run", &args).map(|_| Value::Null)
         }
+        "logs.read" => logs::read(board, with),
         "settings.get" => Ok(settings(board)),
         "panel.set" => panel::set(board, with),
         "power.profile" => {

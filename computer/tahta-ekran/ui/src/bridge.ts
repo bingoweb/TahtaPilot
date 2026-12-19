@@ -27,6 +27,11 @@ export function ask<T = null>(what: string, given: object = {}, pressed = true):
   })
 }
 
+/** Sends the board something that wants no answer. */
+export function push(what: string, given: object): void {
+  post({ do: what, with: given })
+}
+
 /** Tells the window something; there is no answer. */
 export function tell(what: string, given: object = {}): void {
   post({ do: `pc.${what}`, with: given })

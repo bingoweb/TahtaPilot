@@ -3,6 +3,8 @@ import { Refused } from './bridge.ts'
 
 const number = new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 1 })
 const day = new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' })
+const exact = new Intl.DateTimeFormat('tr-TR', { hour: '2-digit', minute: '2-digit', second: '2-digit' })
+const short = new Intl.DateTimeFormat('tr-TR', { day: '2-digit', month: '2-digit' })
 const clock = new Intl.DateTimeFormat('tr-TR', { hour: '2-digit', minute: '2-digit' })
 
 export function size(bytes: number | null | undefined): string {
@@ -28,6 +30,13 @@ export function date(of: Date, now = new Date()): string {
   if (days === 0) return `Bugün ${time}`
   if (days === 1) return `Dün ${time}`
   return `${day.format(of)} ${time}`
+}
+
+/** To the second, with the day when it is not today. */
+export function moment(of: Date, now = new Date()): string {
+  if (Number.isNaN(of.getTime())) return ''
+  const time = exact.format(of)
+  return of.toDateString() === now.toDateString() ? time : `${short.format(of)} ${time}`
 }
 
 /** "4 saat 15 dakikadır": for how long already. */
@@ -75,6 +84,9 @@ const REFUSALS: Record<string, string> = {
   'ekran-cok': 'Tahtaya birden çok ekran bağlı. Görüntü ayarı tahtanın başından yapılır.',
   'ekran-yanitsiz': 'Ekran yanıt vermedi. Biraz sonra yeniden deneyin.',
   giris: 'Tahta bu ayarı kabul etmedi; önceki ayar duruyor.',
+  gerekli: 'Tahta ya da bu bağlantı buna ihtiyaç duyuyor; buradan durdurulamaz.',
+  'uzun-surdu': 'Kayıtlarda arama çok uzun sürdü. Zamanı ya da önemi daraltıp yeniden deneyin.',
+  'terminal-cok': 'Çok sayıda terminal açık. Birini kapatıp yeniden deneyin.',
   mesgul: 'Önceki işlem sürüyor. Yarım dakika sonra yeniden deneyin.',
   baglanti: 'Tahtaya bağlı değilsiniz.',
   kesildi: 'Bağlantı kesildi. Tahtada başlamış bir dosya işlemi orada tamamlanır.',
