@@ -318,6 +318,7 @@
 - The sound's connection was cut once after 18 s; the cause was not found, the viewer reconnected by itself.
 - Review before the commit (fix first, eight findings): seven fixed. The gate would have failed on Ubuntu (unused code there; a Linux lint on this computer then found one more); the delay was measured against the quickest picture ever, so drifting clocks would have thinned the picture after an hour; a closed video could still draw over the sharp picture; a full request could get lost; the sound now starts only where the sound server is PipeWire. Tried again on the board afterwards.
 - Known limit: if the board's resolution is raised while the video plays, only the old part of the screen shows until the button is pressed twice.
+- Seen once, cause not found: at 04:01 the installed viewer, just started, showed the panel clock at 03:49, so the board's desktop had not repainted since the full-screen test film of 03:49. At 04:02 it painted again, perhaps woken by a question to Cinnamon. Neither the film alone nor the viewer alone brought it back; the window and the board's own picture agreed afterwards.
 - Not tried: the step down to a lower rate on a really slow line (unit tests only), and listening by ear.
 
 ### 2026-12-19 — [C] D141, a sent document is not held up by LibreOffice's recovery window (Claude)
