@@ -5,7 +5,7 @@ import { parseEnvelopeText } from './envelope.ts'
 import { MATERIAL_EXTENSIONS } from './materials.ts'
 import { ACTIONS, LAUNCHABLE_APPS, MAX_MATERIAL_BYTES, PHONE_INTENTS_V2, PROGRAM_KINDS, SYSTEM_ONLY_V2, checkIntentV2, checkStateV2 } from './v2.ts'
 
-// Same files as board/crates/tp-protocol (Rust) and scripts/validate-contracts.mjs (ajv).
+// Same files as board/crates/tp-protocol (Rust) and tools/tp-arac (JSON Schema).
 const root = join(import.meta.dirname, '..', '..', '..', 'contracts', 'fixtures', 'v2')
 
 function load(dir: 'valid' | 'invalid') {

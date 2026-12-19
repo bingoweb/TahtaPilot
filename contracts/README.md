@@ -16,8 +16,8 @@
 
 - TS: `packages/protocol/src/fixtures.test.ts` her iki dizini okur.
 - Rust (tahta ve sunucu): `board/crates/tp-protocol` zarf ve kayıt örneklerini, `board/crates/tp-signing` imza vektörlerini ve kimlik dosyasını okur.
-- Model 2: `board/crates/tp-protocol/src/v2.rs` (Rust) ve `packages/protocol/src/v2.ts` (TS) `fixtures/v2` dizinlerini okur; ajv niyet `args`ını da tipinin şemasına karşı doğrular.
-- Şema: `pnpm contracts:validate` (`scripts/validate-contracts.mjs`) fixture'ları şemaya karşı doğrular.
+- Model 2: `board/crates/tp-protocol/src/v2.rs` (Rust) ve `packages/protocol/src/v2.ts` (TS) `fixtures/v2` dizinlerini okur; `cargo arac contracts` niyet `args`ını da tipinin şemasına karşı doğrular.
+- Şema: `cargo arac contracts` (`tools/tp-arac/src/contracts.rs`) fixture'ları şemaya karşı doğrular.
 
 Hepsi `pnpm check` içindedir. Bir fixture'ı geçirmek için validator'ı gevşetmek yasaktır; ya fixture yanlıştır ya şema, karar `docs/PROTOCOL.md`'ye göre verilir.
 

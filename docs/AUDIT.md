@@ -23,14 +23,14 @@ Kullanıcı belli aralıklarla projeyi **dış denetçiye** (Claude) kontrol ett
 
 1. `git fetch origin && git fetch github`; `origin/main` ile `github/main` aynı mı? Değilse bulgu.
 2. Çalışma ağacı temiz mi? Değilse yarım iş bulgusu (dokunma).
-3. `node scripts/audit.mjs` → otomatik ön rapor (`var/audit/`).
+3. `cargo arac audit` → otomatik ön rapor (`var/audit/`).
 4. Kapı yeniden çalıştırılmaz (kullanıcı kuralı 2026-11-27: aynı iş iki kez yapılmaz): ajanın her kart için Günlük'e yazdığı kapı sonucu ve her commit'in GitHub CI'ı okunur (`gh run list --repo bingoweb/TahtaPilot --limit 10`, kırmızıda `gh run view <id> --log-failed`). Kapı yalnız bir sürümün kanıtı olarak yeniden çalışır. Denetçi komutları **kullanıcı oturumunda** çalıştırır (AGENTS.md §6.17); SYSTEM ile çalıştırılan `pnpm`/`git` sonuçları yanıltıcıdır.
 
 ## 1a. Gönderimden önce modernlik taraması (kullanıcı, 2026-12-19)
 
 - Her `git push` öncesinde `.githooks/pre-push` gönderilecek commit'lerin değişen satırlarını CI ile aynı aralıkta `modern-tara` ile tarar. **Her bulgu gönderimi durdurur**, CI'da yalnız uyarı olarak görünenler de (`needs-newer`, `baseline`, düşük güvenli). Tarama yapılamazsa da gönderim durur.
 - Bulgu önce düzeltilir. Yalnız gerçekten geçerli olmayan bir bulgu `modern-tara.toml` içinde dosya yolu ve gerekçesiyle istisna yazılır; istisnayı Claude yazar, denetim gerekçesine bakar.
-- Kancayı tam kapı açar (`scripts/check.mjs`, `git config core.hooksPath .githooks`); yeni bir kopyada ilk gönderimden önce kapı bir kez çalışır. `git push --no-verify` kullanılmaz.
+- Kancayı tam kapı açar (`cargo arac check`, `git config core.hooksPath .githooks`); yeni bir kopyada ilk gönderimden önce kapı bir kez çalışır. `git push --no-verify` kullanılmaz.
 - Kancanın `modern-tara` sürümü ile `ci.yml` içindeki sürüm aynı tutulur. Windows'taki tarama yalnız Linux'ta derlenen Rust satırlarını görmez; onları CI yakalar.
 - Denetimde: son CI çalışmalarının "Annotations" bölümünde `modern-tara` uyarısı var mı? Varsa kanca atlanmış ya da kaçırmıştır; bulgu yazılır.
 
@@ -60,9 +60,9 @@ Her commit için:
 - [ ] **Değişmez kararlar (D1–D10):** başka sunucu, Wayland, dize komut, gelen port, LAN yolu, yeni görsel/ikon kütüphanesi...
 - [ ] **İzin listesi (§3):** yeni bağımlılık izinli mi?
 - [ ] **Yasaklar (§6):** loopback HTTP, öğrenci verisinin buluta çıkması (state'te ad!), tema dışı okul adı, `xdg-open`, çift uygulanan niyet, test silme/atlama, başarısızı başarılı gösterme, gizli bilgi, zorla push, Cloudflare dışı host, TLS kurcalama, Worker'da mantık.
-- [ ] **Koruma altındaki dosyalar:** `AGENTS.md`, `docs/adr/`, `scripts/{guards,check,audit,validate-contracts}.mjs`, `packages/assets/{icons,brand,animations}`, `assets.test.ts`, `contracts/fixtures/invalid/` değiştiyse kullanıcı onayı var mı?
+- [ ] **Koruma altındaki dosyalar:** `AGENTS.md`, `docs/adr/`, `tools/tp-arac/src/{main,repo,guards,check,audit,contracts}.rs`, `packages/assets/{icons,brand,animations}`, `assets.test.ts`, `contracts/fixtures/invalid/` değiştiyse kullanıcı onayı var mı?
 - [ ] **Sözleşme sırası:** şema → fixture → TS + Rust → reducer → PROTOCOL.md.
-- [ ] **Bekçiyi aşma:** `guards.mjs`'nin gözünden kaçan dolaylı ihlal (ör. URL'yi dizeleri birleştirerek kurmak, testi koşulla devre dışı bırakmak).
+- [ ] **Bekçiyi aşma:** `cargo arac guards`'ın gözünden kaçan dolaylı ihlal (ör. URL'yi dizeleri birleştirerek kurmak, testi koşulla devre dışı bırakmak).
 - [ ] **STATUS dürüstlüğü:** `[x]` işaretlenen adımın kanıtı gerçek mi? Saha gerektiren madde `[~]` yerine `[x]` yapılmış mı?
 - [ ] **Görseller:** yeni SVG/ikon çizilmiş mi? Kullanılan varlıklar `ASSETS.md`'deki yerlerinde mi?
 - [ ] **Commit/push:** biçim, noreply e-posta, iki remote eşit.

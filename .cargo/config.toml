@@ -1,0 +1,3 @@
+# The repository's own tools, from its root: `cargo arac check` (ADR 0026).
+[alias]
+arac = ["run", "--quiet", "--locked", "--manifest-path", "tools/tp-arac/Cargo.toml", "--"]

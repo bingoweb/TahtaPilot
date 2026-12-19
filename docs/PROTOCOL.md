@@ -203,7 +203,7 @@ Laboratuvar yeni bir bağlantı açmaz; tahtanın imzalı long-poll'unu kullanı
 
 ## 12. Durum modeli 2: Pardus yönetimi (ADR 0020, Faz 5)
 
-Rust tahta hizmeti zarfı değiştirmez (`"v": 1`); niyet tipleri ve durum gövdesi değişir. Şema `contracts/schema/v2/`, örnekler `contracts/fixtures/v2/` altındadır. ajv (`scripts/validate-contracts.mjs`), Rust (`board/crates/tp-protocol/src/v2.rs`) ve TypeScript (`packages/protocol/src/v2.ts`) aynı örneklerle sınanır.
+Rust tahta hizmeti zarfı değiştirmez (`"v": 1`); niyet tipleri ve durum gövdesi değişir. Şema `contracts/schema/v2/`, örnekler `contracts/fixtures/v2/` altındadır. `cargo arac contracts` (`tools/tp-arac/src/contracts.rs`), Rust (`board/crates/tp-protocol/src/v2.rs`) ve TypeScript (`packages/protocol/src/v2.ts`) aynı örneklerle sınanır.
 
 **Durum** (her alan her zaman bulunur, yoksa `null`): `model: 2`, `rev`, `controller`, `incoming` (`downloading` ya da `failed` + `reason`: download/checksum/unsupported/open), `open` (`materialId`, `kind`), `focus` (`window`, `kind`, `fullscreen`), `windows` (en çok 30: `id`, `kind`, `app`, `minimized`), `media` (`status`, isteğe bağlı `positionMs`, `lengthMs`), `audio` (`volume` 0–150, `muted`), `screen` (`seq` ≥ 1, `at` ms, `live`), `power` (`canPowerOff`, `canReboot`, `pending: {action: off|reboot, at}`). Program türü (`kind`): pdf, slides, document, sheet, image, media, browser, other. Pencere kimliği 1–8 küçük hex hanedir. Pencere başlığı, dosya adı ve yolu durumda hiç bulunmaz.
 

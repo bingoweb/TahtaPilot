@@ -1,0 +1,33 @@
+<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TahtaPilot varlıkları</title><style>
+@@tokens@@
+@@animations@@
+*{box-sizing:border-box}
+body{margin:0;background:var(--tp-page);color:var(--tp-ink);font:15px/1.5 system-ui,sans-serif;padding:32px 16px 64px}
+main{max-width:1080px;margin:0 auto}
+h1{font-size:24px;font-weight:600;margin:0 0 4px}h2{font-size:13px;margin:36px 0 12px;color:var(--tp-navy-dark);letter-spacing:.05em;text-transform:uppercase}
+p.lead{color:var(--tp-ink-muted);margin:0 0 8px}
+.bar button{font:inherit;font-weight:600;color:var(--tp-on-navy);background:var(--tp-navy);border:0;border-radius:4px;padding:8px 16px;cursor:pointer}
+.grid-s,.grid-i,.grid-d{display:grid;gap:10px}
+.grid-s{grid-template-columns:repeat(auto-fill,minmax(130px,1fr))}.grid-i{grid-template-columns:repeat(auto-fill,minmax(110px,1fr))}.grid-d{grid-template-columns:repeat(auto-fill,minmax(220px,1fr))}
+.g-swatch,.g-icon,.g-demo{margin:0;border-radius:6px;background:var(--tp-panel);border:1px solid var(--tp-line)}
+.g-swatch{padding:8px}.g-swatch div{height:64px;border-radius:4px;border:1px solid var(--tp-line)}
+.g-icon{padding:16px 8px 10px;text-align:center;color:var(--tp-navy)}.g-icon svg{width:32px;height:32px}
+.g-swatch figcaption,.g-icon figcaption{font-size:12px;color:var(--tp-ink-muted);margin-top:6px}
+.g-demo div{display:grid;place-items:center;height:130px}
+.g-demo figcaption{padding:10px 12px;border-top:1px solid var(--tp-line);display:flex;justify-content:space-between;gap:8px;font-size:13px}
+.g-demo code{color:var(--tp-ink-muted);font-size:11px}
+.d-btn{font:inherit;font-weight:600;min-height:48px;padding:0 28px;border:0;border-radius:4px;background:var(--tp-navy);color:var(--tp-on-navy);cursor:pointer}
+.d-spin,.d-check{display:inline-flex;width:48px;height:48px;color:var(--tp-navy)}.d-spin svg,.d-check svg{width:100%;height:100%}.d-check{color:var(--tp-green)}
+.d-chip{padding:10px 16px;border-radius:4px;border:1px solid var(--tp-green);background:var(--tp-green-soft);color:var(--tp-green);font-weight:600}
+</style></head><body><main>
+<h1>TahtaPilot varlıkları</h1>
+<p class="lead">Resmî palet, ikonlar ve ortak hareket sınıfları. Kurallar: docs/VISUAL.md, docs/DESIGN.md · Katalog: packages/assets/ASSETS.md</p>
+<div class="bar"><button onclick="replay()">Hareketleri yeniden oynat</button></div>
+<h2>Palet (@@inks@@)</h2><div class="grid-s">@@swatches@@</div>
+<h2>Hareket (4)</h2><div class="grid-d" id="demos">@@demos@@</div>
+<h2>İkonlar (@@count@@)</h2><div class="grid-i">@@icons@@</div>
+</main>
+<script>
+function replay(){const d=document.getElementById('demos');d.innerHTML=d.innerHTML}
+</script></body></html>

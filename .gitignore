@@ -11,6 +11,7 @@ var/
 
 # Rust
 board/target/
+tools/tp-arac/target/
 /server-update/
 
 # Pictures of the board (tp-lab)

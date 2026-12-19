@@ -78,7 +78,7 @@ jobs:
             ~/.cargo/registry/index
             ~/.cargo/registry/cache
             ~/.cargo/git/db
-          key: cargo-registry-${{ runner.os }}-${{ hashFiles('board/Cargo.lock', 'infra/fly-edge/Cargo.lock', 'server/Cargo.lock', 'computer/tahta-ekran/Cargo.lock') }}
+          key: cargo-registry-${{ runner.os }}-${{ hashFiles('board/Cargo.lock', 'infra/fly-edge/Cargo.lock', 'server/Cargo.lock', 'computer/tahta-ekran/Cargo.lock', 'tools/tp-arac/Cargo.lock') }}
           restore-keys: cargo-registry-${{ runner.os }}-
 
       - name: Download crates
@@ -87,6 +87,7 @@ jobs:
           cargo fetch --locked --target "$(rustc --print host-tuple)" --manifest-path infra/fly-edge/Cargo.toml
           cargo fetch --locked --target "$(rustc --print host-tuple)" --manifest-path server/Cargo.toml
           cargo fetch --locked --target "$(rustc --print host-tuple)" --manifest-path computer/tahta-ekran/Cargo.toml
+          cargo fetch --locked --target "$(rustc --print host-tuple)" --manifest-path tools/tp-arac/Cargo.toml
 
       - name: Save the Cargo registry
         if: steps.cargo-registry-cache.outputs.cache-hit != 'true'
@@ -107,7 +108,8 @@ jobs:
             infra/fly-edge/target
             server/target
             computer/tahta-ekran/target
-          key: cargo-target-ubuntu-24.04-rust-${{ env.RUST_TOOLCHAIN }}-${{ hashFiles('board/Cargo.lock', 'infra/fly-edge/Cargo.lock', 'server/Cargo.lock', 'computer/tahta-ekran/Cargo.lock') }}
+            tools/tp-arac/target
+          key: cargo-target-ubuntu-24.04-rust-${{ env.RUST_TOOLCHAIN }}-${{ hashFiles('board/Cargo.lock', 'infra/fly-edge/Cargo.lock', 'server/Cargo.lock', 'computer/tahta-ekran/Cargo.lock', 'tools/tp-arac/Cargo.lock') }}
           restore-keys: cargo-target-ubuntu-24.04-rust-${{ env.RUST_TOOLCHAIN }}-
 
       # A manual run has no pushed range, so the scan would cover the whole
@@ -116,20 +118,24 @@ jobs:
         if: github.event_name == 'push'
         uses: bingoweb/modern-tara@2da76b39f8f7e348f249ce42af1d7272aa00cac6 # v0.11.0
 
-      - name: Full gate (scripts/check.mjs)
-        run: node scripts/check.mjs
+      - name: Full gate (cargo arac check)
+        run: cargo arac check
 
-      # The jobs below number, sign and announce the release with it.
-      - name: Build the release tool
+      # The jobs below decide on, number, sign and announce the release with them.
+      - name: Build the release tools
         run: |
           cargo build --locked --manifest-path server/Cargo.toml -p tp-release
+          cargo build --locked --manifest-path tools/tp-arac/Cargo.toml
           strip -o "$RUNNER_TEMP/tp-release" server/target/debug/tp-release
+          strip -o "$RUNNER_TEMP/tp-arac" tools/tp-arac/target/debug/tp-arac
 
-      - name: Hand the release tool on
+      - name: Hand the release tools on
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: tp-release
-          path: ${{ runner.temp }}/tp-release
+          name: release-tools
+          path: |
+            ${{ runner.temp }}/tp-release
+            ${{ runner.temp }}/tp-arac
           if-no-files-found: error
           overwrite: true
           retention-days: 3
@@ -143,6 +149,7 @@ jobs:
             infra/fly-edge/target
             server/target
             computer/tahta-ekran/target
+            tools/tp-arac/target
           key: ${{ steps.cargo-target-cache.outputs.cache-primary-key }}
 
   release:
@@ -159,6 +166,17 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+
+      - name: Fetch the release tools
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-tools
+          path: ${{ runner.temp }}/release-tools
+
+      - name: Put the release tools on the path
+        run: |
+          chmod +x "$RUNNER_TEMP/release-tools/tp-release" "$RUNNER_TEMP/release-tools/tp-arac"
+          echo "$RUNNER_TEMP/release-tools" >> "$GITHUB_PATH"
 
       - name: Check changed files and commit type
         id: scope
@@ -182,7 +200,7 @@ jobs:
             echo "::warning::the newest release's commit is not known; comparing with the last push"
           fi
           # Refuses a product change that brings no detailed note.
-          node scripts/release-notes.mjs plan "$BEFORE" "$AFTER" "$RUNNER_TEMP/notes.json" >> "$GITHUB_OUTPUT"
+          tp-arac notes plan "$BEFORE" "$AFTER" "$RUNNER_TEMP/notes.json" >> "$GITHUB_OUTPUT"
 
       - name: Check release credentials
         id: credentials
@@ -198,19 +216,6 @@ jobs:
           else
             echo "enabled=true" >> "$GITHUB_OUTPUT"
           fi
-
-      - name: Fetch the release tool
-        if: steps.credentials.outputs.enabled == 'true'
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: tp-release
-          path: ${{ runner.temp }}/tp-release
-
-      - name: Put the release tool on the path
-        if: steps.credentials.outputs.enabled == 'true'
-        run: |
-          chmod +x "$RUNNER_TEMP/tp-release/tp-release"
-          echo "$RUNNER_TEMP/tp-release" >> "$GITHUB_PATH"
 
       - name: Choose next release version
         id: version
@@ -344,7 +349,7 @@ jobs:
         shell: bash
         env:
           TP_VERSION: ${{ steps.version.outputs.value }}
-        run: node scripts/release-notes.mjs render "$TP_VERSION" "$GITHUB_SHA" "$RUNNER_TEMP/notes.json" > dist/packages/release-notes.md
+        run: tp-arac notes render "$TP_VERSION" "$GITHUB_SHA" "$RUNNER_TEMP/notes.json" > dist/packages/release-notes.md
 
       - name: Publish signed release
         if: steps.credentials.outputs.enabled == 'true'
@@ -441,18 +446,18 @@ jobs:
             echo "enabled=true" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Fetch the release tool
+      - name: Fetch the release tools
         if: steps.credentials.outputs.enabled == 'true'
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: tp-release
-          path: ${{ runner.temp }}/tp-release
+          name: release-tools
+          path: ${{ runner.temp }}/release-tools
 
-      - name: Put the release tool on the path
+      - name: Put the release tools on the path
         if: steps.credentials.outputs.enabled == 'true'
         run: |
-          chmod +x "$RUNNER_TEMP/tp-release/tp-release"
-          echo "$RUNNER_TEMP/tp-release" >> "$GITHUB_PATH"
+          chmod +x "$RUNNER_TEMP/release-tools/tp-release"
+          echo "$RUNNER_TEMP/release-tools" >> "$GITHUB_PATH"
 
       - name: Render and publish the public page
         if: steps.credentials.outputs.enabled == 'true'

@@ -6,14 +6,14 @@
   "engines": { "node": ">=26.15.0" },
   "packageManager": "pnpm@12.29.0",
   "scripts": {
-    "check": "node scripts/check.mjs",
-    "contracts:validate": "node scripts/validate-contracts.mjs",
-    "guards": "node scripts/guards.mjs",
+    "check": "cargo arac check",
+    "contracts:validate": "cargo arac contracts",
+    "guards": "cargo arac guards",
     "typecheck": "pnpm -r --if-present typecheck",
     "test": "pnpm -r --if-present test",
     "dev:server": "cargo run --manifest-path server/Cargo.toml -p tahtapilot-sunucu",
     "dev:kumanda": "pnpm --filter @tahtapilot/kumanda dev",
-    "audit": "node scripts/audit.mjs"
+    "audit": "cargo arac audit"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",

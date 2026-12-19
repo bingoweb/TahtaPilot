@@ -17,6 +17,11 @@ Tahta ve sunucu tamamen Rust'tır. TypeScript üç yerde kalmıştı: öğretmen
    - Dokunuşun hemen yapması gerekenler (odak, panelin kayması, soru penceresi) `useBeforePaint` ile yapılır. Preact sıradan bir `useEffect`'i ekran çizildikten sonra çalıştırır; React dokunuşta çizimden önce çalıştırıyordu.
    - Birbirinin yerine geçen koşullu öğelere `key` verilir.
 2. **Geliştirme ve yayın betikleri Rust'a geçer.** Eski ve yeni araç aynı girdide aynı çıktıyı verene kadar eski betik silinmez.
+   - Hepsi tek programdır: `tools/tp-arac`, kendi Cargo çalışma alanında; kökten `cargo arac <komut>` ile çalışır. Yayın işi, kapının derlediği aynı dosyayı kullanır.
+   - Crate'leri: `regex`, `fancy-regex` (ileri ve geri bakan denetim kalıpları), `jsonschema` (ajv'nin yerine), `serde_json`, `base64`, `jiff` (rapor tarihi), testte `tempfile`.
+   - Tam kontrolün birbirinden bağımsız adımları aynı anda çalışır; CI'ın küçük makinesinde Cargo derlemeleri sıraya girer.
+   - Kökteki `package.json` tek başına sürüm çıkarmaz: derlemeye giren her şeyi `pnpm-lock.yaml` taşır.
+   - `packaging/debian/server-key.mjs` ve `packages/assets/scripts/build-gallery.mjs` ürün yolundadır; yerlerine geçen komutlar hazırdır, dosyalar sıradaki ürün sürümüyle kalkar ki yalnız bunun için tahtalara sürüm gitmesin.
 3. **Bilgisayardaki yönetim ekranı Leptos ile Rust'a geçer,** görünüşü değişmez. En sona bırakıldı: ekranın yeni sayfaları sürerken taşınmaz. O güne kadar React yalnız `computer/tahta-ekran/ui` içindedir.
 
 ## Ölçüm (üretim derlemesi, gzip)
