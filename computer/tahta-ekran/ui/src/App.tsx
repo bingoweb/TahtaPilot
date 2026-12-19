@@ -19,12 +19,13 @@ import { Programs } from './pages/Programs.tsx'
 import { Services } from './pages/Services.tsx'
 import { Settings } from './pages/Settings.tsx'
 import { Startup } from './pages/Startup.tsx'
+import { System } from './pages/System.tsx'
 import { Tasks } from './pages/Tasks.tsx'
 import { Terminal } from './pages/Terminal.tsx'
 import { Updates } from './pages/Updates.tsx'
 import { Users } from './pages/Users.tsx'
 
-export type PageName = 'overview' | 'screen' | 'files' | 'programs' | 'updates' | 'tasks' | 'settings' | 'power' | 'network' | 'startup' | 'users' | 'disks' | 'terminal' | 'processes' | 'services' | 'logs'
+export type PageName = 'overview' | 'screen' | 'files' | 'programs' | 'updates' | 'tasks' | 'settings' | 'power' | 'network' | 'startup' | 'users' | 'disks' | 'system' | 'terminal' | 'processes' | 'services' | 'logs'
 type Entry = [PageName, string, IconName]
 const GROUPS: [string, Entry[]][] = [
   ['Tahta', [
@@ -41,6 +42,7 @@ const GROUPS: [string, Entry[]][] = [
     ['users', 'Kullanıcılar', 'kullanici'],
     ['startup', 'Açılış programları', 'acilis'],
     ['power', 'Kilit ve güç', 'guc'],
+    ['system', 'Sistem ve saat', 'bilgi'],
   ]],
   ['Sistem', [
     ['disks', 'Depolama', 'disk'],
@@ -106,6 +108,7 @@ export function App() {
     startup: <Startup />,
     users: <Users />,
     disks: <Disks />,
+    system: <System />,
     terminal: null,
     processes: <Processes />,
     services: <Services logs={(of) => {

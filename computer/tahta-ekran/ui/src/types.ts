@@ -179,3 +179,13 @@ export type Opens = {
   system: boolean
   part: boolean
 }
+
+/** `now` in seconds; `synced`: an answer came from the internet's clocks. */
+export type Clock = { zone: string | null; auto: boolean; synced: boolean; now: number }
+export type System = {
+  name: string; maker: string | null; model: string | null; serial: string | null; firmware: string | null
+  system: string | null; kernel: string | null; processor: string | null; cores: number | null; graphics: string | null
+  clock: Clock; zones: string[]; language: string | null; languages: string[]
+  /** In use, or chosen for the next start while nobody is logged in; null when it is none of ours. */
+  keyboard: string | null
+}

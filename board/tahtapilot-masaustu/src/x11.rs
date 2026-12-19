@@ -4,7 +4,6 @@
 //! read.
 
 use std::collections::HashMap;
-use std::sync::Mutex;
 
 use x11rb::connection::Connection;
 use x11rb::protocol::Event;
@@ -54,7 +53,6 @@ pub struct X11 {
     conn: RustConnection,
     root: Window,
     atoms: Atoms,
-    keys: Mutex<HashMap<u32, Keycode>>,
 }
 
 impl X11 {
@@ -66,12 +64,7 @@ impl X11 {
         let (conn, screen) = x11rb::connect(None).map_err(err)?;
         let root = conn.setup().roots[screen].root;
         let atoms = Atoms::new(&conn).map_err(err)?.reply().map_err(err)?;
-        Ok(Self {
-            conn,
-            root,
-            atoms,
-            keys: Mutex::default(),
-        })
+        Ok(Self { conn, root, atoms })
     }
 
     fn atoms_of(&self, window: Window, property: Atom) -> Vec<u32> {
@@ -125,11 +118,9 @@ impl X11 {
         self.conn.flush().map_err(err)
     }
 
+    /// Asked each time: the layout can be changed meanwhile.
     fn keycode(&self, keysym: u32) -> Result<Keycode, String> {
-        let mut keys = self.keys.lock().expect("key map lock");
-        if keys.is_empty() || !keys.contains_key(&keysym) {
-            *keys = self.keyboard().map_err(err)?;
-        }
+        let keys = self.keyboard().map_err(err)?;
         keys.get(&keysym)
             .copied()
             .ok_or_else(|| format!("no key for keysym {keysym:#x}"))

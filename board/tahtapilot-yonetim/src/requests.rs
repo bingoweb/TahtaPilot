@@ -15,7 +15,7 @@ use serde_json::{Value, json};
 use crate::{
     board::{Answer, Board, Failure, Real, desktop, greeters, session},
     disks, files, login, logs, net, packages, panel, processes, screen, services, sound, startup,
-    status, term, trash, users,
+    status, system, term, trash, users,
 };
 
 /// Until the connection is gone. A change that was begun is finished first;
@@ -63,6 +63,7 @@ fn must_finish(asked: &Value) -> bool {
                 | ("login", "set" | "now")
                 | ("net", "up" | "down" | "set" | "join" | "keep" | "back")
                 | ("disks", "eject" | "format")
+                | ("system", "name" | "clock" | "language" | "keyboard")
                 | (
                     "users",
                     "new" | "password" | "name" | "admin" | "lock" | "delete"
@@ -86,6 +87,7 @@ fn reply(board: &impl Board, asked: &Value, changed: &Sender<()>) -> Value {
         "proc.",
         "logs.",
         "services.list",
+        "system.get",
         "net.",
         "disks.",
     ]
@@ -114,6 +116,7 @@ fn answer(board: &impl Board, what: &str, with: &Value) -> Answer {
             "users" => return users::answer(board, &login::Places::real(), what, with),
             "net" => return net::answer(board, &net::Places::real(), what, with),
             "disks" => return disks::answer(board, what, with),
+            "system" => return system::answer(board, &system::Places::real(), what, with),
             "startup" => {
                 return startup::answer(board, &startup::Places::real(), what, with);
             }

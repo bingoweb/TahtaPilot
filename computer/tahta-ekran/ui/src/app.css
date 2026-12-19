@@ -139,6 +139,8 @@ ul, ol { list-style: none; }
 .y-load__cross { stroke: var(--tp-line-strong); }
 .y-load small { display: block; margin-top: 4px; font-size: 13px; color: var(--tp-ink-muted); font-variant-numeric: tabular-nums; }
 .y-facts { border-top: 1px solid var(--tp-line); padding-top: 10px; display: grid; gap: 6px; }
+.y-facts--first { border-top: 0; padding-top: 0; }
+.y-clock { font-family: var(--tp-mono); font-variant-numeric: tabular-nums; }
 .y-facts div { display: flex; justify-content: space-between; }
 .y-facts dt { color: var(--tp-ink-muted); }
 .y-facts dd { font-weight: 600; font-variant-numeric: tabular-nums; }

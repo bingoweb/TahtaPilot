@@ -37,6 +37,8 @@ mod startup;
 #[cfg(unix)]
 mod status;
 #[cfg(unix)]
+mod system;
+#[cfg(unix)]
 mod term;
 #[cfg(unix)]
 mod trash;

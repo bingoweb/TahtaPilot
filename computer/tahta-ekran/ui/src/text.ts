@@ -108,6 +108,8 @@ const REFUSALS: Record<string, string> = {
   'son-yonetici': 'Tahtayı yönetebilen başka açık hesap yok. Önce başka bir hesabı yönetici yapın.',
   'acilis-hesabi': 'Tahta açılınca bu hesaba kendiliğinden giriliyor. Önce “Kilit ve güç” sayfasında açılış hesabını değiştirin.',
   'oturumu-acik': 'Bu hesabın tahtada açık oturumu ya da çalışan programı var. Önce oturumu kapatın.',
+  'tahta-adi': 'Ad küçük İngilizce harf, rakam ve tireden oluşur; yalnız rakam olamaz, tireyle başlayıp bitemez.',
+  'saat-dogru': 'Tahtanın saati internetten ayarlanıyor ve doğru. Elle değiştirilmedi.',
   'hesap-kapali': 'Bu hesap kapalı. Önce “Kullanıcılar” sayfasında yeniden açın.',
   'hesap-parolasiz': 'Bu hesabın parolası yok. Açmadan önce parola belirleyin.',
   'eski-klasor': 'Tahtada bu adda silinmiş bir hesabın dosyaları duruyor. Başka bir hesap adı yazın.',

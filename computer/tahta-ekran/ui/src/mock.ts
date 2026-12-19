@@ -1,6 +1,6 @@
 // A board that is made up, for looking at the pages in a browser. Not in the program.
 import { receive } from './bridge.ts'
-import type { BoardSettings, Device, Disk, LogLine, Network, Opens, Person, Pc, Process, Row, Service, Settings, Status } from './types.ts'
+import type { BoardSettings, Device, Disk, LogLine, Network, Opens, Person, Pc, Process, Row, Service, Settings, Status, System } from './types.ts'
 
 const home = '/home/ogretmen'
 const day = (ago: number, hour = 10) => Math.floor(new Date(2026, 11, 19 - ago, hour, 24).getTime() / 1000)
@@ -108,6 +108,12 @@ const line = (n: number, at: number): LogLine => ({
   text: n % 17 === 0 ? 'ahenk.service: Main process exited, code=exited, status=1/FAILURE' : n % 11 === 0 ? 'device (wlp0s20f3): supplicant interface state: disconnected -> scanning' : `Started session-${n}.scope - Session ${n} of User ogretmen.`,
 })
 
+const system: System = {
+  name: 'etap', maker: 'Decenta', model: 'S24-RPLP-OPSC28-C', serial: 'ASB20250600004', firmware: '103', system: 'Pardus ETAP GNU/Linux 23 (yirmiuc)', kernel: '6.12.118',
+  processor: '12th Gen Intel(R) Core(TM) i5-12500H', cores: 16, graphics: 'Alder Lake-P Integrated Graphics Controller',
+  clock: { zone: 'Europe/Istanbul', auto: true, synced: true, now: 0 }, zones: ['Asia/Baku', 'Europe/Istanbul', 'Europe/London'],
+  language: 'tr_TR.UTF-8', languages: ['tr_TR.UTF-8', 'en_US.UTF-8'], keyboard: 'tr',
+}
 const people: Person[] = [
   { user: 'etapadmin', name: 'Etap Yetkili', admin: true, locked: false, bare: false, since: 20233, here: true },
   { user: 'ogretmen', name: 'Öğretmen', admin: false, locked: false, bare: false, since: 20233, here: false },
@@ -201,6 +207,11 @@ function answer(what: string, given: Record<string, unknown>): unknown {
     case 'startup.get': return opens
     case 'startup.set': for (const o of opens) if (o.id === given['id']) o.on = given['on'] as boolean; return null
     case 'startup.remove': opens.splice(opens.findIndex((o) => o.id === given['id']), 1); return null
+    case 'system.get': system.clock.now = Math.floor(Date.now() / 1000); return system
+    case 'system.auto': system.clock.auto = given['on'] as boolean; system.clock.synced = system.clock.auto; return null
+    case 'system.clock': return null
+    case 'system.zone': system.clock.zone = String(given['zone']); return null
+    case 'system.name': case 'system.language': case 'system.keyboard': Object.assign(system, given); return what === 'system.keyboard' ? true : null
     case 'users.get': return people
     case 'users.new': people.push({ user: String(given['user']), name: String(given['name']), admin: given['admin'] === true, locked: false, bare: false, since: 20233, here: false }); return null
     case 'users.delete': people.splice(people.findIndex((p) => p.user === given['user']), 1); return null

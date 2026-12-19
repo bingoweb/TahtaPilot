@@ -159,6 +159,7 @@
 - [x] **5.31 Terminal, processes, services, logs** — (Claude, 2026-12-19; user: "hala çok sığ ve gerçek bir tam yönetim değil") ADR 0029: a real root shell in the window over the same connection, what runs and how busy it is, services with starting, stopping and start-up, the journal live with filters. What carries the connection cannot be stopped from a page. The page list has three groups.
 - [x] **5.32 Network, storage, start-up programs** — (Claude, 2026-12-19; same wish as 5.31) ADR 0030. Every change that may cut the way to the board is tried behind NetworkManager's own checkpoint and goes back after 90 s unless it is kept from the page. Disks with health and what takes the room; sticks are taken out safely or formatted. What opens at login, for each account. **[~] Taking out and formatting a real stick: none was in the board.**
 - [x] **5.33 Accounts** — (Claude, 2026-12-19; same wish as 5.31) ADR 0031. Passwords, names, rights, new accounts, closing and deleting; the board always keeps one open account that may manage it.
+- [x] **5.34 System, clock, language, name** — (Claude, 2026-12-19; same wish as 5.31) Page "Sistem ve saat": what the board is, its name, its clock and time zone, language and keyboard layout.
 - [x] **5.19 The rest of the server to Rust** — (Claude, 2026-12-18; user's card answer: "Sunucuyu Rust'a taşı") Three pieces (ADR 0023 point 10). (a) The phone app, `/lab`, `/paylas`, security headers and the update mirror, in `server/tahtapilot-sunucu` (`pages.rs`, `mirror.rs`): live on 0.361. (b) Board, phone, lab, transfer and database routes together, then their Go code and the Go halves of (a) go: live on 0.362, one server on 8080. (c) VPS updater, `tp-release`, `tp-lab` in Rust; Go is out of CI, the gate and the repository: live on 0.363, the Rust updater runs on the VPS.
 - [x] **5.20 Detailed release notes** — (Claude, 2026-12-18; user: "her sürümde sürüm notunun geniş ve detaylı açıklaması eklenmeli") Each product change adds `docs/surum-notlari/<ID>.md`; `scripts/release-notes.mjs` collects the notes added since the newest release and refuses a product change without one, or with one that says nothing. The release page's table names the notes and links to them. The old `Sürüm notu:` commit line and the "Küçük düzeltmeler ve iyileştirmeler." fallback are gone.
 - [x] **5.13 end of the Rust move** — (Claude, 2026-12-17, user: "rust'a geçiş tamamen bitti mi, go kalıntıları temizlendi mi, optimize edildi mi") Field faults fixed, each with a red test first: after an update the agent ran outside the user's session, so power off and reboot were refused (`postinst` now starts it in the user's systemd manager); the slideshow keys; "Kapat" reached a program behind the focused window; VLC's first-run question; a dead line held the board's facts back for up to 130 s; the QR on the screen never refreshed and did not open again after its window was closed by hand. Screen captures go through 128-row strips: the agent's peak fell from 94.7 to 26.6 MB on the 3840×2160 board. Leftovers removed: model-1 schemas, fixtures and types, lab `press`/`reload`, Go's board identity path, `tools/etap-docker`, Tauri and Go-board wording in the documents.
@@ -319,6 +320,12 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-12-19 — [C] 5.34, system, clock, language, name (Claude)
+
+- Tried on the board and put back: another name (hostname, `/etc/hosts`, programs on the open desktop still open: X lets the account in, not the name), another time zone, all three keyboards, English and back. `/etc/hosts`, `/etc/hostname` and `/etc/default/locale` were as before.
+- A clock far from the truth would end the tunnel's TLS, so this computer's time is only given to a board whose clock is not kept by the internet. Giving it was not tried on the board: its clock is right, and it refused.
+- The keyboard: `/etc/default/keyboard` says `us`, ETAP's `10-keyboard.conf` says `tr` and wins. Ours is `90-tahtapilot-klavye.conf`, read last.
 
 ### 2026-12-19 — [C] 5.33, accounts (Claude)
 
