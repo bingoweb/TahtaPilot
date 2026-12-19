@@ -97,7 +97,8 @@ if [ "$1" = "configure" ]; then
     systemctl enable tahtapilotd.service || true
     systemctl restart tahtapilotd.service || true
     systemctl enable --now tahtapilot-update.timer || true
-    systemctl enable --now tahtapilot-system-update.timer || true
+    # Only at the first installation: it may be switched off from the dashboard.
+    [ -n "${2:-}" ] || systemctl enable --now tahtapilot-system-update.timer || true
     systemctl enable --now tahtapilot-update.path || true
     # Root commands for the owner's lab (decision 2026-12-17).
     systemctl enable --now tahtapilot-root.socket || true

@@ -16,7 +16,7 @@ use crate::{
     bluetooth,
     board::{Answer, Board, Failure, Real, desktop, greeters, session},
     disks, files, login, logs, net, packages, panel, printers, processes, screen, services, sound,
-    startup, status, system, term, trash, users,
+    sources, startup, status, system, term, timers, trash, users,
 };
 
 /// Until the connection is gone. A change that was begun is finished first;
@@ -64,6 +64,8 @@ fn must_finish(asked: &Value) -> bool {
                 | ("login", "set" | "now")
                 | ("net", "up" | "down" | "set" | "join" | "keep" | "back")
                 | ("disks", "eject" | "format")
+                | ("packages", "install-file")
+                | ("sources", "set")
                 | ("printers", "add")
                 | ("bluetooth", "pair")
                 | ("system", "name" | "clock" | "language" | "keyboard")
@@ -90,6 +92,7 @@ fn reply(board: &impl Board, asked: &Value, changed: &Sender<()>) -> Value {
         "proc.",
         "logs.",
         "services.list",
+        "timers.list",
         "system.get",
         "printers.get",
         "bluetooth.get",
@@ -129,6 +132,8 @@ fn answer(board: &impl Board, what: &str, with: &Value) -> Answer {
             }
             "proc" => return processes::answer(Path::new(processes::PROC), what, with),
             "services" => return services::answer(board, what, with),
+            "sources" => return sources::answer(board, Path::new(sources::APT), what, with),
+            "timers" => return timers::answer(board, what, with),
             "sound" => return sound::answer(board, what, with),
             "screen" => return screen::answer(board, &screen::TRIAL, what, with),
             _ => {}

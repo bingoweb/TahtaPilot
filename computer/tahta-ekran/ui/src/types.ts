@@ -2,7 +2,7 @@
 
 export type OpenWindow = { id: number; program: string; title: string }
 export type Job = {
-  work: 'install' | 'remove' | 'upgrade'
+  work: 'install' | 'remove' | 'upgrade' | 'refresh'
   package: string
   state: 'starting' | 'downloading' | 'installing' | 'done' | 'failed'
   part?: number | null
@@ -120,6 +120,22 @@ export type Updates = {
   waiting: { name: string; old: string; new: string }[]
   checked: number | null
   restart: boolean
+}
+
+/** A package file, and what installing it would do. */
+export type PackageFile = {
+  package: string; version: string; about: string; from: string; size: number | null
+  old: string | null; older: boolean; brings: string[]; goes: string[]
+}
+export type Past = {
+  when: string; by: string | null; failed: boolean
+  did: { what: 'install' | 'upgrade' | 'downgrade' | 'again' | 'remove'; packages: { name: string; version: string }[] }[]
+}
+export type Source = { file: string; text: string; on: boolean; at: string; suite: string; areas: string }
+/** `next` and `last` in seconds; `does`: the service it starts; `task`: it belongs to "Otomatik görevler". */
+export type Timer = {
+  name: string; about: string | null; start: string | null; on: boolean; kept: boolean; task: boolean
+  next: number | null; last: number | null; does: string | null
 }
 
 export type Process = {

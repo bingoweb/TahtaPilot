@@ -1,6 +1,6 @@
 // A board that is made up, for looking at the pages in a browser. Not in the program.
 import { receive } from './bridge.ts'
-import type { Bluetooth, BoardSettings, Device, Disk, LogLine, Network, Opens, Person, Pc, Printers, Process, Row, Service, Settings, Status, System } from './types.ts'
+import type { Bluetooth, BoardSettings, Device, Disk, LogLine, Network, Opens, Person, Pc, Printers, Process, Row, Service, Settings, Source, Status, System, Timer } from './types.ts'
 
 const home = '/home/ogretmen'
 const day = (ago: number, hour = 10) => Math.floor(new Date(2026, 11, 19 - ago, hour, 24).getTime() / 1000)
@@ -97,6 +97,8 @@ const running: Process[] = [
   ['tahtapilotd', '/opt/tahtapilot/bin/tahtapilotd', 'tahtapilot', 9], ['kworker/0:1', '', 'root', 0], ['cupsd', '/usr/sbin/cupsd -l', 'root', 14],
 ].map(([name, command, user, mb], i) => ({ pid: i ? 400 + i * 317 : 1, parent: 1, name: name as string, command: command as string, user: user as string, state: 'S', used: 1000, memory: Number(mb) * 1_048_576, nice: 0, start: 100 + i, system: !command }))
 let used = 10_000
+const sources: Source[] = [['etap', 'yirmiuc'], ['pardus', 'yirmiuc'], ['pardus', 'yirmiuc-deb'], ['guvenlik', 'yirmiuc-deb']].map(([at, suite]) => ({ file: '/etc/apt/sources.list', text: `${at} ${suite}`, on: true, at: `http://depo.etap.org.tr/${at}`, suite: suite as string, areas: 'main contrib non-free non-free-firmware' }))
+const timers: Timer[] = ['tahtapilot-update', 'apt-daily', 'fstrim', 'logrotate', 'systemd-tmpfiles-clean', 'ornek-gorev'].map((name, i) => ({ name: `${name}.timer`, about: 'Example of another timer', start: i === 4 ? 'static' : i === 5 ? 'disabled' : 'enabled', on: i < 5, kept: i === 0, task: i === 3, next: i < 5 ? day(0, 22) : null, last: i < 4 ? day(0, 7) : null, does: `${name}.service` }))
 const services: Service[] = [
   ['cups', 'CUPS Yazdırma', 'active', 'running', 'enabled'], ['ssh', 'OpenBSD Secure Shell server', 'active', 'running', 'enabled'], ['lightdm', 'Light Display Manager', 'active', 'running', 'enabled'],
   ['ahenk', 'Starts Ahenk at system startup', 'failed', 'failed', 'enabled'], ['bluetooth', 'Bluetooth service', 'active', 'running', 'enabled'], ['alsa-restore', 'Save/Restore Sound Card State', 'active', 'exited', 'static'],
@@ -189,6 +191,18 @@ function answer(what: string, given: Record<string, unknown>): unknown {
     case 'settings.get': return board
     case 'proc.list': used += 4800; for (const [i, p] of running.entries()) p.used += Math.round((i * 37 + used / 100) % 190); return { total: used, rows: running }
     case 'proc.end': running.splice(running.findIndex((p) => p.pid === given['pid']), 1); return null
+    case 'packages.refresh': case 'packages.install-file': return null
+    case 'packages.file': return { package: 'ornek', version: '2.0', about: 'Örnek program', from: 'Biri', size: 84_000_000, old: null, older: false, brings: ['libornek1'], goes: [] }
+    case 'packages.history': return [
+      { when: '2026-12-19 20:39:25', by: null, failed: false, did: [{ what: 'upgrade', packages: [{ name: 'tahtapilot', version: '0.450 → 0.460' }] }] },
+      { when: '2026-12-18 10:12:02', by: null, failed: false, did: [{ what: 'install', packages: ['gimp', 'gimp-data', 'libgimp2.0', 'libbabl', 'libgegl', 'libmypaint'].map((name) => ({ name, version: '2.10' })) }, { what: 'remove', packages: [{ name: 'eski-paket', version: '1.4' }] }] },
+      { when: '2026-11-02 09:43:08', by: 'etapadmin', failed: true, did: [{ what: 'install', packages: [{ name: 'tahtapilot', version: '0.170' }] }] },
+    ]
+    case 'sources.list': return sources
+    case 'sources.set': { const s = sources.find((one) => one.text === given['text']); if (s) s.on = given['on'] as boolean; return null }
+    case 'timers.list': return timers
+    case 'timers.run': return null
+    case 'timers.set': { const t = timers.find((one) => one.name === given['name']); if (t) { t.on = given['on'] as boolean; t.start = t.on ? 'enabled' : 'disabled' } return null }
     case 'services.list': return services
     case 'services.show': return { text: `● ${given['name'] as string} - Örnek hizmet\n     Loaded: loaded (/lib/systemd/system/${given['name'] as string}; enabled; preset: enabled)\n     Active: active (running) since Sat 2026-12-19 08:56:12 +03; 8h ago\n   Main PID: 716` }
     case 'services.start': case 'services.stop': { const s = services.find((one) => one.name === given['name']); if (s) { s.active = what.endsWith('stop') ? 'inactive' : 'active'; s.sub = what.endsWith('stop') ? 'dead' : 'running' } return null }

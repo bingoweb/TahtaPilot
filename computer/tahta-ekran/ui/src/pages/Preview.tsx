@@ -3,6 +3,7 @@ import { useEffect, useState } from 'preact/hooks'
 import { Icon } from '@tahtapilot/assets/preact'
 import { ask } from '../bridge.ts'
 import { called, kind } from '../files.ts'
+import { install, isPackage } from '../package.ts'
 import { Button } from '../parts.tsx'
 import { attempt, useAsk } from '../state.ts'
 import { date, size } from '../text.ts'
@@ -53,7 +54,8 @@ export function Preview({ row, path, open, download }: Props) {
         {row.changed > 0 && <div><dt>Değiştirilme</dt><dd>{date(new Date(row.changed * 1000))}</dd></div>}
       </dl>
       <div className="y-preview__acts">
-        <Button kind="main" icon={row.folder ? 'klasor' : 'tahta'} onClick={() => open(row)}>{row.folder ? 'Klasörü aç' : 'Tahtada aç'}</Button>
+        {!row.folder && isPackage(row.name) && <Button kind="main" icon="programlar" onClick={() => void install(path)}>Tahtaya kur</Button>}
+        <Button kind={!row.folder && isPackage(row.name) ? 'quiet' : 'main'} icon={row.folder ? 'klasor' : 'tahta'} onClick={() => open(row)}>{row.folder ? 'Klasörü aç' : 'Tahtada aç'}</Button>
         <Button icon="indir" onClick={download}>Bilgisayara indir</Button>
       </div>
     </aside>

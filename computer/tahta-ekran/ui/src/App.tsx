@@ -23,10 +23,11 @@ import { Startup } from './pages/Startup.tsx'
 import { System } from './pages/System.tsx'
 import { Tasks } from './pages/Tasks.tsx'
 import { Terminal } from './pages/Terminal.tsx'
+import { Timers } from './pages/Timers.tsx'
 import { Updates } from './pages/Updates.tsx'
 import { Users } from './pages/Users.tsx'
 
-export type PageName = 'overview' | 'screen' | 'files' | 'programs' | 'updates' | 'tasks' | 'settings' | 'power' | 'network' | 'startup' | 'users' | 'devices' | 'disks' | 'system' | 'terminal' | 'processes' | 'services' | 'logs'
+export type PageName = 'overview' | 'screen' | 'files' | 'programs' | 'updates' | 'tasks' | 'settings' | 'power' | 'network' | 'startup' | 'users' | 'devices' | 'disks' | 'system' | 'terminal' | 'processes' | 'services' | 'timers' | 'logs'
 type Entry = [PageName, string, IconName]
 const GROUPS: [string, Entry[]][] = [
   ['Tahta', [
@@ -51,6 +52,7 @@ const GROUPS: [string, Entry[]][] = [
     ['terminal', 'Terminal', 'terminal'],
     ['processes', 'İşlemler', 'islemler'],
     ['services', 'Hizmetler', 'hizmet'],
+    ['timers', 'Zamanlanmış görevler', 'gecmis'],
     ['logs', 'Günlükler', 'gunluk'],
   ]],
 ]
@@ -118,6 +120,7 @@ export function App() {
       setUnit(of)
       setPage('logs')
     }} />,
+    timers: <Timers go={setPage} />,
     logs: <Logs unit={unit} forget={() => setUnit('')} />,
   }
   return (
@@ -249,10 +252,11 @@ function JobMessage({ job }: { job: Job }) {
     install: ['kuruluyor', 'kuruldu', 'kurulamadı'],
     remove: ['kaldırılıyor', 'kaldırıldı', 'kaldırılamadı'],
     upgrade: ['güncelleniyor', 'güncellendi', 'güncellenemedi'],
+    refresh: ['yenileniyor', 'yenilendi', 'yenilenemedi'],
   }[job.work] as [string, string, string]
-  const what = job.work === 'upgrade' ? 'Pardus' : `“${names[job.package] ?? job.package}”`
+  const what = job.work === 'upgrade' ? 'Pardus' : job.work === 'refresh' ? 'Güncelleme listesi' : `“${names[job.package] ?? job.package}”`
   if (job.state === 'done' || job.state === 'failed') {
-    const text = job.state === 'done' ? `${what} ${then}.` : `${what} ${not}. ${refusal(job.why ?? 'olmadi')}`
+    const text = job.state === 'done' ? `${what} ${then}.` : `${what} ${not}. ${refusal(job.work === 'refresh' && job.why !== 'kurulum' && job.why !== 'dolu' ? 'depo-biri' : job.why ?? 'olmadi')}`
     return <Message tone={job.state} text={text}><Button onClick={() => void attempt(ask('packages.seen'))}>Tamam</Button></Message>
   }
   const how = job.part == null ? 'hazırlanıyor' : `${job.state === 'downloading' ? 'indiriliyor, ' : ''}${percent(job.part)}`

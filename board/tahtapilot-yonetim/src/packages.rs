@@ -3,8 +3,10 @@
 
 use std::{
     collections::{BTreeMap, HashMap},
-    fs,
+    fs::{self, File},
+    io,
     path::Path,
+    time::{Duration, SystemTime},
 };
 
 use serde_json::{Value, json};
@@ -71,6 +73,41 @@ pub fn answer(board: &impl Board, what: &str, with: &Value) -> Answer {
                 return Err(Failure::new("sistem", part));
             }
             start(board, "remove", p, &format!("{APT} remove {p}"))
+        }
+        "file" => {
+            let file = package_file(with)?;
+            Ok(look(board, file)?)
+        }
+        "install-file" => {
+            let file = package_file(with)?;
+            if !idle(board) {
+                return Err(Failure::new("kurulum", ""));
+            }
+            // A copy: what is looked into is what gets installed.
+            let copy = copy(file)?;
+            let begun = look(board, &copy).and_then(|about| {
+                // Only what was shown and agreed to.
+                if ["package", "version", "goes"]
+                    .iter()
+                    .any(|p| about[p] != with[p])
+                {
+                    return Err(Failure::new("paket-degisti", file));
+                }
+                let name = about["package"].as_str().unwrap_or_default();
+                start(board, "install", name, &script(&copy, &about["goes"]))
+            });
+            if begun.is_err() {
+                let _ = fs::remove_file(&copy);
+            }
+            begun
+        }
+        "refresh" => {
+            let script = format!("{APT} -o APT::Update::Error-Mode=any update");
+            start(board, "refresh", "", &script)
+        }
+        "history" => {
+            let log = "/var/log/apt/history.log";
+            Ok(history(&board.said("zcat", &["-f", &format!("{log}.1.gz"), log])).into())
         }
         "updates" => updates(board),
         "upgrade" => {
@@ -226,6 +263,174 @@ fn waiting(said: &str) -> Vec<Value> {
         .collect()
 }
 
+fn package_file(with: &Value) -> Result<&str, Failure> {
+    let path = with["path"].as_str().filter(|p| p.starts_with('/'));
+    let path = path.ok_or_else(|| Failure::wrong("path"))?;
+    let about = fs::metadata(path).map_err(|e| Failure::io(&e, path))?;
+    let is = about.is_file() && path.strip_suffix(".deb").is_some();
+    is.then_some(path)
+        .ok_or_else(|| Failure::new("paket-bozuk", path))
+}
+
+/// apt decides anew when it really installs: when nothing was to go, it may then
+/// take nothing away. `name-` removes what was agreed to.
+fn script(file: &str, goes: &Value) -> String {
+    let goes: Vec<String> = goes
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|g| {
+            g.as_str()
+                .filter(|g| is_package(g))
+                .map(|g| format!(" {g}-"))
+        })
+        .collect();
+    let install = if goes.is_empty() {
+        let one = format!("{APT} --allow-downgrades --no-remove install {file}");
+        format!("{one} || {{ {APT} update && {one}; }}")
+    } else {
+        format!("{APT} --allow-downgrades install {file}{}", goes.concat())
+    };
+    format!("{install}; c=$?; rm -f {file}; (exit $c)")
+}
+
+/// Its name has nothing that the shell would read.
+fn copy(from: &str) -> Result<String, Failure> {
+    // What a power cut left behind.
+    for old in fs::read_dir("/var/tmp").into_iter().flatten().flatten() {
+        let name = old.file_name().to_string_lossy().into_owned();
+        let age = old
+            .metadata()
+            .and_then(|m| m.modified())
+            .ok()
+            .and_then(|t| t.elapsed().ok());
+        let ours = name
+            .strip_prefix("tahtapilot-")
+            .and_then(|n| n.strip_suffix(".deb"));
+        let ours = ours.is_some_and(|n| n.bytes().all(|b| b.is_ascii_digit()));
+        if ours && age.is_some_and(|a| a > Duration::from_hours(24)) {
+            let _ = fs::remove_file(old.path());
+        }
+    }
+    let now = SystemTime::now().duration_since(SystemTime::UNIX_EPOCH);
+    let to = format!(
+        "/var/tmp/tahtapilot-{}.deb",
+        now.unwrap_or_default().as_nanos()
+    );
+    let copied =
+        File::open(from).and_then(|mut from| io::copy(&mut from, &mut File::create_new(&to)?));
+    copied.map_err(|e| {
+        let _ = fs::remove_file(&to);
+        Failure::io(&e, from)
+    })?;
+    Ok(to)
+}
+
+/// What a package file is, and what installing it would bring and take away.
+fn look(board: &impl Board, file: &str) -> Answer {
+    let bad = || Failure::new("paket-bozuk", file);
+    let fields = [
+        "Package",
+        "Version",
+        "Architecture",
+        "Installed-Size",
+        "Maintainer",
+        "Description",
+    ];
+    let said = board.run("dpkg-deb", &[&["-f", file], &fields[..]].concat());
+    let said = said.map_err(|_| bad())?;
+    let field = |name: &str| {
+        let of = said
+            .lines()
+            .find_map(|l| l.strip_prefix(name)?.strip_prefix(": "));
+        of.unwrap_or_default().trim()
+    };
+    let name = field("Package");
+    if !is_package(name) {
+        return Err(bad());
+    }
+    // It keeps itself new, and only with what is signed for it.
+    if name == "tahtapilot" {
+        return Err(Failure::new("paket-bizim", name));
+    }
+    let own = board.run("dpkg", &["--print-architecture"])?;
+    if ![own.as_str(), "all"].contains(&field("Architecture")) {
+        return Err(Failure::new("paket-mimari", field("Architecture")));
+    }
+    let plan = board.run("apt-get", &["-s", "--allow-downgrades", "install", file]);
+    let plan = plan.map_err(|e| Failure::new("gereksinim", e.detail))?;
+    let names = |what: &str| -> Vec<String> {
+        let of = plan
+            .lines()
+            .filter_map(|l| l.strip_prefix(what)?.split(' ').next());
+        of.filter(|n| *n != name).map(str::to_owned).collect()
+    };
+    let goes = names("Remv ");
+    if let Some(part) = goes.iter().find(|p| is_system(p)) {
+        return Err(Failure::new("paket-sistem", part));
+    }
+    let version = field("Version");
+    // One that was removed may have left its settings, and its version.
+    let old = board.run(
+        "dpkg-query",
+        &["-W", "-f", "${db:Status-Status} ${Version}", name],
+    );
+    let old = old
+        .ok()
+        .and_then(|o| Some(o.strip_prefix("installed ")?.to_owned()));
+    let older = old.as_deref().is_some_and(|o| {
+        let args = ["--compare-versions", o, "gt", version];
+        board.run("dpkg", &args).is_ok()
+    });
+    Ok(json!({
+        "package": name, "version": version, "about": field("Description"), "from": field("Maintainer"),
+        "size": field("Installed-Size").parse::<u64>().ok().map(|k| k * 1024),
+        "old": old, "older": older, "brings": names("Inst "), "goes": goes,
+    }))
+}
+
+/// apt's own diary, the newest first.
+fn history(said: &str) -> Vec<Value> {
+    let one = |part: &str| {
+        let field = |name: &str| {
+            part.lines()
+                .find_map(|l| l.strip_prefix(name)?.strip_prefix(": "))
+        };
+        let packages = |list: &str| -> Vec<Value> {
+            let one = |p: &str| {
+                let (name, rest) = p.split_once(" (")?;
+                let name = name.split(':').next();
+                let rest = rest.trim_end_matches(')').trim_end_matches(", automatic");
+                Some(json!({ "name": name, "version": rest.replace(", ", " → ") }))
+            };
+            list.split("), ").filter_map(one).collect()
+        };
+        let kinds = [
+            ("Install", "install"),
+            ("Upgrade", "upgrade"),
+            ("Downgrade", "downgrade"),
+            ("Reinstall", "again"),
+            ("Remove", "remove"),
+            ("Purge", "remove"),
+        ];
+        let did: Vec<Value> = kinds
+            .iter()
+            .filter_map(|(name, what)| {
+                Some(json!({ "what": what, "packages": packages(field(name)?) }))
+            })
+            .collect();
+        let when = field("Start-Date")?.replace("  ", " ");
+        (!did.is_empty()).then(|| {
+            json!({
+                "when": when, "did": did, "failed": field("Error").is_some(),
+                "by": field("Requested-By").and_then(|b| b.split(' ').next()),
+            })
+        })
+    };
+    let parts: Vec<&str> = said.split("\n\n").collect();
+    parts.into_iter().rev().filter_map(one).take(100).collect()
+}
+
 /// Nothing is being installed. Any other word, or none, may be systemd
 /// updating itself.
 pub fn idle(board: &impl Board) -> bool {
@@ -352,6 +557,116 @@ fn why(said: &str) -> &'static str {
 mod tests {
     use super::*;
     use crate::board::tests::Fake;
+
+    const DEB: &str = "Package: ornek\nVersion: 2.0\nArchitecture: amd64\nInstalled-Size: 11784\n\
+        Maintainer: Biri <x@y>\nDescription: Örnek program\n Uzun: anlatım\n";
+
+    #[test]
+    fn a_package_file_is_looked_into_first() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("Örnek program.deb");
+        fs::write(&file, "x").unwrap();
+        let path = file.to_str().unwrap();
+        let plan = "Inst libx (1 P [amd64])\nInst ornek [2.5] (2.0 P)\nRemv eski [1]\n";
+        let made = |deb: &str, plan: &str| {
+            Fake::default()
+                .on("dpkg-deb", &[deb])
+                .on("--print-architecture", &["amd64"])
+                .on("is-active", &["inactive"])
+                .on("-s --allow-downgrades install", &[plan])
+                .on("dpkg-query", &["installed 2.5"])
+        };
+        let said = answer(&made(DEB, plan), "file", &json!({ "path": path })).unwrap();
+        assert_eq!(
+            said,
+            json!({
+                "package": "ornek", "version": "2.0", "about": "Örnek program", "from": "Biri <x@y>",
+                "size": 11784 * 1024, "old": "2.5", "older": true, "brings": ["libx"], "goes": ["eski"],
+            })
+        );
+        for (deb, plan, code) in [
+            ("!not a Debian archive", "", "paket-bozuk"),
+            (&DEB.replace("ornek", "-x"), "", "paket-bozuk"),
+            (&DEB.replace("amd64", "arm64"), "", "paket-mimari"),
+            (&DEB.replace("ornek", "tahtapilot"), "", "paket-bizim"),
+            (DEB, "!E: Unable to correct problems", "gereksinim"),
+            (DEB, "Remv cinnamon [1]", "paket-sistem"),
+        ] {
+            let board = made(deb, plan);
+            let no = answer(&board, "install-file", &json!({ "path": path })).unwrap_err();
+            assert_eq!(no.code, code);
+            assert_eq!(board.called("systemd-run"), 0);
+        }
+        let one = |version: &str| json!({"path": path, "package": "ornek", "version": version, "goes": ["eski"]});
+        let board = made(DEB, plan);
+        let no = answer(&board, "install-file", &one("1.0")).unwrap_err();
+        assert_eq!((no.code, board.called("systemd-run")), ("paket-degisti", 0));
+        let left = fs::read_dir("/var/tmp").unwrap().flatten();
+        let left = left.filter(|f| f.file_name().to_string_lossy().starts_with("tahtapilot-"));
+        assert_eq!(left.count(), 0);
+        for bad in [
+            "-x.deb",
+            "/yok/a.deb",
+            "/etc/passwd",
+            dir.path().to_str().unwrap(),
+        ] {
+            let board = Fake::default();
+            assert!(
+                answer(&board, "file", &json!({ "path": bad })).is_err(),
+                "{bad}"
+            );
+            assert_eq!(board.called(""), 0);
+        }
+    }
+
+    #[test]
+    fn apt_takes_nothing_away_that_was_not_shown() {
+        let plain = script("/var/tmp/a.deb", &json!([]));
+        assert_eq!(
+            plain.matches("--no-remove install /var/tmp/a.deb").count(),
+            2
+        );
+        assert!(plain.ends_with("; c=$?; rm -f /var/tmp/a.deb; (exit $c)"));
+        let goes = script("/var/tmp/a.deb", &json!(["eski", "b;reboot"]));
+        assert!(goes.contains("install /var/tmp/a.deb eski-; c=$?"));
+        assert!(!goes.contains("update") && !goes.contains("reboot"));
+    }
+
+    #[test]
+    fn a_removed_program_is_not_called_installed() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("a.deb");
+        fs::write(&file, "x").unwrap();
+        let board = Fake::default()
+            .on("dpkg-deb", &[DEB])
+            .on("--print-architecture", &["amd64"])
+            .on("dpkg-query", &["config-files 2.5"]);
+        let said = answer(&board, "file", &json!({ "path": file })).unwrap();
+        assert_eq!(
+            (&said["old"], &said["older"]),
+            (&Value::Null, &json!(false))
+        );
+    }
+
+    #[test]
+    fn what_was_installed_before() {
+        let said = "\nStart-Date: 2026-11-02  09:43:08\nCommandline: apt install /x.deb\nRequested-By: etapadmin (1000)\n\
+            Install: a:amd64 (1.0), b:amd64 (2, automatic)\nError: Sub-process\nEnd-Date: 2026-11-02  09:43:09\n\n\
+            Start-Date: 2026-12-19  20:39:25\nUpgrade: tahtapilot:amd64 (0.450, 0.460)\nRemove: c:amd64 (3)\nEnd-Date: x\n\n\
+            Start-Date: 2026-12-19  20:40:00\nEnd-Date: x\n";
+        assert_eq!(
+            history(said),
+            [
+                json!({"when": "2026-12-19 20:39:25", "by": null, "failed": false, "did": [
+                    {"what": "upgrade", "packages": [{"name": "tahtapilot", "version": "0.450 → 0.460"}]},
+                    {"what": "remove", "packages": [{"name": "c", "version": "3"}]},
+                ]}),
+                json!({"when": "2026-11-02 09:43:08", "by": "etapadmin", "failed": true, "did": [
+                    {"what": "install", "packages": [{"name": "a", "version": "1.0"}, {"name": "b", "version": "2"}]},
+                ]}),
+            ]
+        );
+    }
 
     #[test]
     fn nothing_from_outside_becomes_a_command() {

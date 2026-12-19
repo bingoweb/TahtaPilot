@@ -37,6 +37,8 @@ mod services;
 #[cfg(unix)]
 mod sound;
 #[cfg(unix)]
+mod sources;
+#[cfg(unix)]
 mod startup;
 #[cfg(unix)]
 mod status;
@@ -44,6 +46,8 @@ mod status;
 mod system;
 #[cfg(unix)]
 mod term;
+#[cfg(unix)]
+mod timers;
 #[cfg(unix)]
 mod trash;
 #[cfg(unix)]

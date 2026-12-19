@@ -8,6 +8,7 @@ import { Button, Search, State, Waiting } from '../parts.tsx'
 import { attempt, confirm, say, useAsk, useBoard, useConnected } from '../state.ts'
 import { date, quoted, size } from '../text.ts'
 import type { Done, Found, Listing, Places, Row } from '../types.ts'
+import { install, isPackage } from '../package.ts'
 import { Preview } from './Preview.tsx'
 import { Trash } from './Trash.tsx'
 
@@ -295,6 +296,7 @@ function Folder({ at, places, go, back, forward }: FolderProps) {
       ]
     : [
         { label: only?.folder ? 'Aç' : 'Tahtada aç', icon: only?.folder ? 'klasor' : 'tahta', act: () => only && open(only), off: !only },
+        ...(only && !only.folder && isPackage(only.name) ? [{ label: 'Tahtaya kur', icon: 'programlar' as const, act: () => void (paths[0] && install(paths[0])) }] : []),
         { label: 'Bilgisayara indir', icon: 'indir', act: download },
         { label: 'Kopyala', icon: 'kopya', act: () => take(false) },
         { label: 'Kes', icon: 'sonraki', act: () => take(true) },

@@ -25,7 +25,8 @@ pub const KEPT: [&str; 12] = [
 ];
 /// Starting one of these switches the board off, puts it to sleep or leaves it
 /// without its desktop; "Kilit ve güç" does it, after asking.
-const ENDS: [&str; 13] = [
+const ENDS: [&str; 14] = [
+    "tahtapilot-kapanma",
     "systemd-poweroff",
     "systemd-halt",
     "systemd-reboot",
@@ -53,6 +54,15 @@ pub fn answer(board: &impl Board, what: &str, with: &Value) -> Answer {
             let args = ["status", "--no-pager", "--full", "--lines=40", "--", name];
             // It ends with a failure for one that is stopped.
             Ok(json!({ "text": board.said("systemctl", &args) }))
+        }
+        // The work of a timer may take long, and goes on by itself.
+        "begin" => {
+            if ends(name) {
+                return Err(Failure::new("gerekli", name));
+            }
+            allowed(board, "start", name)?;
+            let args = ["start", "--no-block", "--", name];
+            board.run("systemctl", &args).map(|_| Value::Null)
         }
         "start" | "stop" | "restart" | "enable" | "disable" => {
             let stops = matches!(what, "stop" | "disable");
@@ -219,6 +229,7 @@ mod tests {
         let off = "Id=systemd-poweroff.service\nSuccessAction=poweroff-force\nConflicts=";
         for (name, said) in [
             ("systemd-poweroff.service", ""),
+            ("tahtapilot-kapanma.service", ""),
             ("systemd-suspend.service", ""),
             ("rescue.service", ""),
             // Under another name, or one that was not thought of.

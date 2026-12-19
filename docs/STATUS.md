@@ -161,6 +161,7 @@
 - [x] **5.33 Accounts** — (Claude, 2026-12-19; same wish as 5.31) ADR 0031. Passwords, names, rights, new accounts, closing and deleting; the board always keeps one open account that may manage it.
 - [x] **5.34 System, clock, language, name** — (Claude, 2026-12-19; same wish as 5.31) Page "Sistem ve saat": what the board is, its name, its clock and time zone, language and keyboard layout.
 - [x] **5.35 Printers and Bluetooth** — (Claude, 2026-12-19; same wish as 5.31) Page "Yazıcı ve Bluetooth": printers with their state, the default one, adding by address, what waits; Bluetooth on and off, finding, pairing, connecting.
+- [x] **5.36 Package files, sources, timers** — (Claude, 2026-12-19; same wish as 5.31) A `.deb` on the board is looked into and installed from "Dosyalar"; "Güncellemeler" has the history and the sources; new page "Zamanlanmış görevler".
 - [x] **5.19 The rest of the server to Rust** — (Claude, 2026-12-18; user's card answer: "Sunucuyu Rust'a taşı") Three pieces (ADR 0023 point 10). (a) The phone app, `/lab`, `/paylas`, security headers and the update mirror, in `server/tahtapilot-sunucu` (`pages.rs`, `mirror.rs`): live on 0.361. (b) Board, phone, lab, transfer and database routes together, then their Go code and the Go halves of (a) go: live on 0.362, one server on 8080. (c) VPS updater, `tp-release`, `tp-lab` in Rust; Go is out of CI, the gate and the repository: live on 0.363, the Rust updater runs on the VPS.
 - [x] **5.20 Detailed release notes** — (Claude, 2026-12-18; user: "her sürümde sürüm notunun geniş ve detaylı açıklaması eklenmeli") Each product change adds `docs/surum-notlari/<ID>.md`; `scripts/release-notes.mjs` collects the notes added since the newest release and refuses a product change without one, or with one that says nothing. The release page's table names the notes and links to them. The old `Sürüm notu:` commit line and the "Küçük düzeltmeler ve iyileştirmeler." fallback are gone.
 - [x] **5.13 end of the Rust move** — (Claude, 2026-12-17, user: "rust'a geçiş tamamen bitti mi, go kalıntıları temizlendi mi, optimize edildi mi") Field faults fixed, each with a red test first: after an update the agent ran outside the user's session, so power off and reboot were refused (`postinst` now starts it in the user's systemd manager); the slideshow keys; "Kapat" reached a program behind the focused window; VLC's first-run question; a dead line held the board's facts back for up to 130 s; the QR on the screen never refreshed and did not open again after its window was closed by hand. Screen captures go through 128-row strips: the agent's peak fell from 94.7 to 26.6 MB on the 3840×2160 board. Leftovers removed: model-1 schemas, fixtures and types, lab `press`/`reload`, Go's board identity path, `tools/etap-docker`, Tauri and Go-board wording in the documents.
@@ -321,6 +322,14 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-12-19 — [C] 5.36, package files, sources, timers (Claude)
+
+- Tried in a Debian 12 container with the real apt and stand-ins for systemd: a package whose file name holds shell characters installed, an older one over it, a broken one, one for another processor and one with a missing dependency refused, a source switched off and on (the file byte for byte as before). On the board itself nothing was installed and no source or timer was switched: **not tried there**.
+- `tahtapilot-kapanma` switches the board off, so neither "Şimdi yap" nor "Hizmetler" starts it.
+- What is installed is a copy made before the look into it, and only when its name, version and removals are the ones agreed to; when nothing was to be removed, apt may remove nothing either (`--no-remove`).
+- The review said "fix first": a source that is dead, unsigned or badly written would have stopped apt and with it TahtaPilot's own updates. One that is switched on is now tried alone first, and the file stays as it was when it fails; all three were tried in the container.
+- `postinst` enables `tahtapilot-system-update.timer` only at the first installation, so switching it off lasts.
 
 ### 2026-12-19 — [C] 5.35, printers and Bluetooth (Claude)
 
