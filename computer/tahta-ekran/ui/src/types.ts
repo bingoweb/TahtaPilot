@@ -221,3 +221,18 @@ export type Printers = { printers: Printer[]; jobs: PrintJob[] }
 export type Wirelessly = { id: string; name: string; kind: string | null; paired: boolean; connected: boolean; battery: number | null }
 /** `stopped`: its service does not run, so nothing is known. */
 export type Bluetooth = { stopped: boolean; card: boolean; on: boolean; devices: Wirelessly[] }
+
+export type Health = {
+  failed: { name: string; about: string | null }[]
+  /** `most`: where the chip switches itself off; in °C. */
+  heat: { chip: string | null; now: number; most: number | null }[]
+  /** The last start in milliseconds; null while it goes on. */
+  start: { firmware: number; loader: number; kernel: number; system: number; slow: { name: string; ms: number }[] } | null
+  /** In seconds, the newest first; without an `end` the power went or it hung. */
+  boots: { from: number | null; to: number | null; now: boolean; end: 'off' | 'again' | null }[]
+  /** Programs that were ended in the last week because the memory was full. */
+  killed: { name: string; when: number }[]
+  /** An empty place has no size. */
+  memory: { size: string | null; kind: string | null; speed: string | null; maker: string | null }[]
+  usb: { name: string; maker: string | null }[]
+}

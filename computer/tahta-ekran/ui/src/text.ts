@@ -49,6 +49,14 @@ export function since(seconds: number): string {
   return `${text}${text.endsWith('saat') ? 'tir' : text.endsWith('gün') ? 'dür' : 'dır'}`
 }
 
+/** "1 dk 6 sn", "9,6 sn": how long something took. */
+export function duration(ms: number): string {
+  const seconds = ms / 1000
+  if (seconds < 59.95) return `${number.format(seconds)} sn`
+  const whole = Math.round(seconds)
+  return [`${Math.floor(whole / 60)} dk`, whole % 60 && `${whole % 60} sn`].filter(Boolean).join(' ')
+}
+
 /** The names ETAP gives its three accounts say more than what is in them. */
 const ACCOUNTS: Record<string, string> = { etapadmin: 'Yönetici', ogretmen: 'Öğretmen', ogrenci: 'Öğrenci' }
 export const account = (of: Account) => ACCOUNTS[of.user] ?? of.name

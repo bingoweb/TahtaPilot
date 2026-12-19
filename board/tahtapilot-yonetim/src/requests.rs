@@ -15,8 +15,8 @@ use serde_json::{Value, json};
 use crate::{
     bluetooth,
     board::{Answer, Board, Failure, Real, desktop, greeters, session},
-    disks, files, login, logs, net, packages, panel, printers, processes, screen, services, sound,
-    sources, startup, status, system, term, timers, trash, users,
+    disks, files, health, login, logs, net, packages, panel, printers, processes, screen, services,
+    sound, sources, startup, status, system, term, timers, trash, users,
 };
 
 /// Until the connection is gone. A change that was begun is finished first;
@@ -109,6 +109,7 @@ fn reply(board: &impl Board, asked: &Value, changed: &Sender<()>) -> Value {
         "bluetooth.get",
         "net.",
         "disks.",
+        "health.get",
     ]
     .iter()
     .any(|w| what.starts_with(w))
@@ -135,6 +136,7 @@ fn answer(board: &impl Board, what: &str, with: &Value) -> Answer {
             "users" => return users::answer(board, &login::Places::real(), what, with),
             "net" => return net::answer(board, &net::Places::real(), what, with),
             "disks" => return disks::answer(board, what, with),
+            "health" => return health::answer(board, Path::new(health::SYS), what, with),
             "printers" => return printers::answer(board, Path::new(printers::LOCK), what, with),
             "bluetooth" => return bluetooth::answer(board, what, with),
             "system" => return system::answer(board, &system::Places::real(), what, with),
@@ -301,6 +303,16 @@ mod tests {
             );
         }
         assert!(!must_finish(&json!({"do": "files.text"})));
+    }
+
+    #[test]
+    fn what_is_asked_again_and_again_hurries_no_status() {
+        let (tell, told) = mpsc::channel();
+        let ask = |what: &str| reply(&Fake::default(), &json!({ "do": what }), &tell);
+        ask("health.get");
+        assert!(told.try_recv().is_err());
+        ask("health.clear");
+        assert!(told.try_recv().is_ok());
     }
 
     #[test]

@@ -45,6 +45,7 @@ Görmek için: `packages/assets/gallery.html`. Kurallar: `docs/VISUAL.md`.
 | `terminal` | Terminal | Yönetim ekranı menüsü |
 | `islemler` | Çalışan işlemler | Yönetim ekranı menüsü |
 | `hizmet` | Hizmetler | Yönetim ekranı menüsü |
+| `saglik` | Sağlık ve donanım | Yönetim ekranı menüsü |
 | `gunluk` | Günlükler | Yönetim ekranı menüsü |
 | `acilis` | Açılış programları | Yönetim ekranı menüsü |
 | `arama` | Ara | Yönetim ekranı, arama alanları |

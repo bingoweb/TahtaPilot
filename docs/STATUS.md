@@ -163,6 +163,7 @@
 - [x] **5.35 Printers and Bluetooth** — (Claude, 2026-12-19; same wish as 5.31) Page "Yazıcı ve Bluetooth": printers with their state, the default one, adding by address, what waits; Bluetooth on and off, finding, pairing, connecting.
 - [x] **5.36 Package files, sources, timers** — (Claude, 2026-12-19; same wish as 5.31) A `.deb` on the board is looked into and installed from "Dosyalar"; "Güncellemeler" has the history and the sources; new page "Zamanlanmış görevler".
 - [x] **5.37 Texts, archives, file rights** — (Claude, 2026-12-19; same wish as 5.31) In "Dosyalar": texts edited in place, zip packing, unpacking zip, 7z and tar, owner and rights, also for all in a folder. Tried on the board in a folder of its own on 0.482. **[~] Not tried on a real stick.**
+- [x] **5.38 Health and hardware** — (Claude, 2026-12-19; same wish as 5.31) Page "Sağlık ve donanım": what is wrong now and where to act on it, temperatures, how long the last start took and what held it up, the last ten times the board was on and how each ended, memory modules, USB devices. "Genel bakış" shows the number of warnings.
 - [x] **D143 Zip warning** — (Claude, 2026-12-19) Found in the 5.37 trials: a file that changed while it was packed was told as a broken archive. Ships as the first three-part release.
 - [x] **D142 Three-part version numbers** — (Claude, 2026-12-19; user: "sürüm numaraları çok hızlı ilerliyor, 3 aşamalı olmalı") ADR 0032. `0.48.2`: each release adds one to the last number. 0.481 is the last old number and teaches the board's updater the new kind; the board and the VPS updater were moved first, D143 carries the first new number.
 - [x] **5.19 The rest of the server to Rust** — (Claude, 2026-12-18; user's card answer: "Sunucuyu Rust'a taşı") Three pieces (ADR 0023 point 10). (a) The phone app, `/lab`, `/paylas`, security headers and the update mirror, in `server/tahtapilot-sunucu` (`pages.rs`, `mirror.rs`): live on 0.361. (b) Board, phone, lab, transfer and database routes together, then their Go code and the Go halves of (a) go: live on 0.362, one server on 8080. (c) VPS updater, `tp-release`, `tp-lab` in Rust; Go is out of CI, the gate and the repository: live on 0.363, the Rust updater runs on the VPS.
@@ -325,6 +326,13 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-12-19 — [C] 5.38, health and hardware (Claude)
+
+- A start that has no "System is powering down / rebooting" of logind (`MESSAGE_ID 98268866…`) ended by a power cut or a hang. The board's last fourteen all have it.
+- Tried on the board with the new program in a folder of its own (gone again): 30 s start, 6.3 s of it `NetworkManager-wait-online`; nothing failed, no program ended for want of memory. "Uyarıyı kaldır" (`systemctl reset-failed`) had nothing to clear there: only its tests ran.
+- The board's program builds on Windows for `x86_64-unknown-linux-musl` with `CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_LINKER=rust-lld`: its tests run on the board over `ssh` without Docker. `/run` there is `noexec`.
+- Next pieces: firewall and open ports, then default programs, fonts and the wallpaper.
 
 ### 2026-12-19 — [C] 5.37, texts, archives, file rights (Claude)
 

@@ -1,6 +1,6 @@
 // A board that is made up, for looking at the pages in a browser. Not in the program.
 import { receive } from './bridge.ts'
-import type { Bluetooth, BoardSettings, Device, Disk, LogLine, Network, Opens, Person, Pc, Printers, Process, Row, Service, Settings, Source, Status, System, Timer } from './types.ts'
+import type { Bluetooth, BoardSettings, Device, Disk, Health, LogLine, Network, Opens, Person, Pc, Printers, Process, Row, Service, Settings, Source, Status, System, Timer } from './types.ts'
 
 const home = '/home/ogretmen'
 const day = (ago: number, hour = 10) => Math.floor(new Date(2026, 11, 19 - ago, hour, 24).getTime() / 1000)
@@ -124,6 +124,16 @@ const system: System = {
   clock: { zone: 'Europe/Istanbul', auto: true, synced: true, now: 0 }, zones: ['Asia/Baku', 'Europe/Istanbul', 'Europe/London'],
   language: 'tr_TR.UTF-8', languages: ['tr_TR.UTF-8', 'en_US.UTF-8'], keyboard: 'tr',
 }
+const ago = (hours: number) => Math.floor(Date.now() / 1000 - hours * 3600)
+const health: Health = {
+  failed: [{ name: 'ahenk.service', about: 'Starts Ahenk at system startup' }],
+  heat: [{ chip: 'acpitz', now: 27, most: null }, { chip: 'coretemp', now: 51, most: 100 }],
+  start: { firmware: 9556, loader: 8479, kernel: 2638, system: 9320, slow: [['NetworkManager-wait-online', 6286], ['tahtapilot-update', 888], ['systemd-journal-flush', 868], ['docker', 810]].map(([n, ms]) => ({ name: `${n}.service`, ms: Number(ms) })) },
+  boots: [{ from: ago(4), to: ago(0), now: true, end: null }, { from: ago(30), to: ago(4.1), now: false, end: 'again' }, { from: ago(55), to: ago(31), now: false, end: null }, { from: ago(80), to: ago(56), now: false, end: 'off' }],
+  killed: [],
+  memory: [{ size: '32 GB', kind: 'DDR4', speed: '3200 MT/s', maker: 'Kimtigo Semiconductor (HK) Limited' }, { size: null, kind: null, speed: null, maker: null }],
+  usb: [{ name: 'S30A65N-CM-A1-40P_40_0x1447', maker: 'TOUCH_MODE Device' }, { name: 'Dell AC511 USB SoundBar', maker: 'Dell' }, { name: 'USB 10/100 LAN', maker: 'Realtek' }, { name: 'USB Receiver', maker: 'Logitech' }],
+}
 const people: Person[] = [
   { user: 'etapadmin', name: 'Etap Yetkili', admin: true, locked: false, bare: false, since: 20233, here: true },
   { user: 'ogretmen', name: 'Öğretmen', admin: false, locked: false, bare: false, since: 20233, here: false },
@@ -229,6 +239,8 @@ function answer(what: string, given: Record<string, unknown>): unknown {
     case 'net.wifi': network.wifi = given['on'] as boolean; return null
     case 'net.forget': network.saved = network.saved.filter((s) => s.uuid !== given['uuid']); return null
     case 'net.auto': for (const s of network.saved) if (s.uuid === given['uuid']) s.auto = given['on'] as boolean; return null
+    case 'health.get': return health
+    case 'health.clear': health.failed = health.failed.filter((f) => f.name !== given['name']); return null
     case 'disks.get': return disks
     case 'disks.eject': disks.splice(1, 1); return null
     case 'disks.usage': return path === '/' ? { total: 61_700_000_000, rows: [['opt', 24.3], ['home', 14.8], ['usr', 8.2], ['var', 7.1], ['swapfile', 4]].map(([n, gb]) => ({ path: `/${n}`, size: Number(gb) * 1e9, folder: n !== 'swapfile' })) } : { total: 14_800_000_000, rows: ['ogretmen', 'etapadmin', 'ogrenci'].map((n, i) => ({ path: `${path}/${n}`, size: 9e9 / (i + 1), folder: true })) }

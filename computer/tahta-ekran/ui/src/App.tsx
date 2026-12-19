@@ -11,6 +11,7 @@ import type { Job, Strip } from './types.ts'
 import { Devices } from './pages/Devices.tsx'
 import { Disks } from './pages/Disks.tsx'
 import { Files } from './pages/Files.tsx'
+import { Health } from './pages/Health.tsx'
 import { Logs } from './pages/Logs.tsx'
 import { Network } from './pages/Network.tsx'
 import { Overview } from './pages/Overview.tsx'
@@ -27,7 +28,7 @@ import { Timers } from './pages/Timers.tsx'
 import { Updates } from './pages/Updates.tsx'
 import { Users } from './pages/Users.tsx'
 
-export type PageName = 'overview' | 'screen' | 'files' | 'programs' | 'updates' | 'tasks' | 'settings' | 'power' | 'network' | 'startup' | 'users' | 'devices' | 'disks' | 'system' | 'terminal' | 'processes' | 'services' | 'timers' | 'logs'
+export type PageName = 'overview' | 'screen' | 'files' | 'programs' | 'updates' | 'tasks' | 'settings' | 'power' | 'network' | 'startup' | 'users' | 'devices' | 'health' | 'disks' | 'system' | 'terminal' | 'processes' | 'services' | 'timers' | 'logs'
 type Entry = [PageName, string, IconName]
 const GROUPS: [string, Entry[]][] = [
   ['Tahta', [
@@ -48,6 +49,7 @@ const GROUPS: [string, Entry[]][] = [
     ['system', 'Sistem ve saat', 'bilgi'],
   ]],
   ['Sistem', [
+    ['health', 'Sağlık ve donanım', 'saglik'],
     ['disks', 'Depolama', 'disk'],
     ['terminal', 'Terminal', 'terminal'],
     ['processes', 'İşlemler', 'islemler'],
@@ -99,6 +101,10 @@ export function App() {
       removeEventListener('contextmenu', menu)
     }
   }, [])
+  const logs = (of: string) => {
+    setUnit(of)
+    setPage('logs')
+  }
   const pages: Record<PageName, ComponentChildren> = {
     overview: <Overview go={setPage} />,
     screen: null,
@@ -112,14 +118,12 @@ export function App() {
     startup: <Startup />,
     users: <Users />,
     devices: <Devices />,
+    health: <Health go={setPage} logs={logs} />,
     disks: <Disks />,
     system: <System />,
     terminal: null,
     processes: <Processes />,
-    services: <Services logs={(of) => {
-      setUnit(of)
-      setPage('logs')
-    }} />,
+    services: <Services logs={logs} />,
     timers: <Timers go={setPage} />,
     logs: <Logs unit={unit} forget={() => setUnit('')} />,
   }

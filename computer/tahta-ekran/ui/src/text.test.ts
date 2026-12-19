@@ -1,10 +1,11 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import { cleaned, prepared } from './tasks.ts'
-import { date, refusal, since, size } from './text.ts'
+import { date, duration, refusal, since, size } from './text.ts'
 
 it('writes sizes, times and dates in Turkish', () => {
   expect([0, 900, 1536, 5_000_000, 3 * 2 ** 30].map(size)).toEqual(['0 bayt', '900 bayt', '1,5 KB', '4,8 MB', '3 GB'])
   expect([30, 3600, 15_300, 180_000].map(since)).toEqual(['0 dakikadır', '1 saattir', '4 saat 15 dakikadır', '2 gün 2 saattir'])
+  expect([0, 888, 9556, 59_960, 66_286, 120_000].map(duration)).toEqual(['0 sn', '0,9 sn', '9,6 sn', '1 dk', '1 dk 6 sn', '2 dk'])
   const now = new Date(2026, 11, 19, 9, 0)
   expect(date(new Date(2026, 11, 19, 8, 5), now)).toBe('Bugün 08.05')
   expect(date(new Date(2026, 11, 18, 23, 59), now)).toBe('Dün 23.59')

@@ -4,10 +4,11 @@ import { useState } from 'preact/hooks'
 import { Icon } from '@tahtapilot/assets/preact'
 import { ask, tell } from '../bridge.ts'
 import { Button, LivePicture, Meter, Page, Panel, State, Waiting } from '../parts.tsx'
+import { problems } from '../health.ts'
 import { lock, unlock } from '../power.ts'
-import { attempt, confirm, useBoard, type Sample } from '../state.ts'
+import { attempt, confirm, useAsk, useBoard, type Sample } from '../state.ts'
 import { percent, since, size } from '../text.ts'
-import type { OpenWindow, Status } from '../types.ts'
+import type { Disk, Health as Facts, OpenWindow, Status } from '../types.ts'
 import type { PageName } from '../App.tsx'
 
 export function Overview({ go }: { go: (page: PageName) => void }) {
@@ -30,7 +31,7 @@ export function Overview({ go }: { go: (page: PageName) => void }) {
     >
       <div className="y-overview">
         <Picture open={() => go('screen')} />
-        {status ? <Health status={status} /> : <Panel title="Sistem"><Waiting error="" again={() => tell('retry')} /></Panel>}
+        {status ? <Health status={status} go={() => go('health')} /> : <Panel title="Sistem"><Waiting error="" again={() => tell('retry')} /></Panel>}
         <Windows desktop={status?.desktop} />
       </div>
     </Page>
@@ -48,14 +49,18 @@ function Picture({ open }: { open: () => void }) {
   )
 }
 
-function Health({ status }: { status: Status }) {
+function Health({ status, go }: { status: Status; go: () => void }) {
+  // An older board does not say; then there is no mark.
+  const { data } = useAsk<Facts>('health.get', {}, { every: 60_000 })
+  const disks = useAsk<Disk[]>('disks.get', {}, { every: 300_000 })
+  const all = data && (disks.data ?? disks.error) && problems(data, status, disks.data).filter((p) => !p.past)
   const load = useBoard((s) => s.load)
   const speed = useBoard((s) => s.speed)
   const [whole, free] = status.memory
   const now = load.at(-1)?.load
   const hot = status.heat != null && status.heat >= 80
   return (
-    <Panel title="Sistem" className="y-health">
+    <Panel title="Sistem" className="y-health" side={all && <button type="button" className={`y-tag y-tag--go ${!all.length ? 'is-green' : all[0]?.bad ? 'is-red' : 'is-amber'}`} onClick={go}>{all.length ? `${all.length} uyarı` : 'Sorun yok'}</button>}>
       <div className="y-health__load">
         <div className="y-meter__text"><span>İşlemci</span><strong>{now === undefined ? 'Ölçülüyor' : percent(now)}</strong></div>
         <Load samples={load} />

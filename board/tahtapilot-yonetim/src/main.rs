@@ -17,6 +17,8 @@ mod disks;
 #[cfg(unix)]
 mod files;
 #[cfg(unix)]
+mod health;
+#[cfg(unix)]
 mod login;
 #[cfg(unix)]
 mod logs;

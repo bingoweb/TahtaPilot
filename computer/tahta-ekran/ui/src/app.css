@@ -342,6 +342,10 @@ input[type='radio'] { width: 17px; height: 17px; margin: 0; flex: none; }
 .y-join .y-field { flex: 1; min-width: 150px; }
 .y-piece { display: grid; gap: 8px; }
 .y-piece + .y-piece, .y-piece + .y-facts { padding-top: 12px; border-top: 1px solid var(--tp-line); }
+.y-facts--names dt { font-family: var(--tp-mono); font-size: 14px; min-width: 0; overflow-wrap: anywhere; }
+.y-rows > .y-problem.is-red > .tp-icon { color: var(--tp-red); }
+.y-rows > .y-problem.is-amber > .tp-icon { color: var(--tp-amber); }
+.y-tag--go { padding-block: 5px; cursor: pointer; font-family: inherit; }
 .y-crumbs--panel { flex-wrap: wrap; padding: 6px 10px; border-bottom: 1px solid var(--tp-line); }
 .y-room button { position: relative; display: flex; align-items: center; gap: 10px; width: 100%; min-height: 40px; padding: 0 16px; border: 0; border-radius: 0; background: none; color: inherit; text-align: start; }
 .y-room button:not(:disabled):hover { background: var(--tp-accent-soft); }
