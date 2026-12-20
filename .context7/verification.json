@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-12-20T19:40:36Z",
-  "scope": "D144: Prune expired pairings, invites and ended leases",
+  "verifiedAtUtc": "2026-12-20T21:14:05Z",
+  "scope": "D145: Retain and refresh update mirror manifest pairs",
   "libraries": [],
-  "noLookup": "D144: Card prescribes no lookup; existing server SQL and APIs are reused.",
+  "noLookup": "D145: Card prescribes no lookup; existing reqwest and Tokio APIs are reused.",
   "vendorSources": []
 }

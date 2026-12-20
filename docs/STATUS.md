@@ -112,7 +112,7 @@
 - [x] **H1** — (Claude, user request 2026-11-12) Slim board handle (28 × 120, 60 % opacity at rest), hidden while another app is full screen (Rust X11 read-only watcher, ADR 0016) and for 15 min via "Tutamacı 15 dakika gizle". **[~] Field 2026-12-14 (lab shots): the collapsed handle is about 200 × 195 px on the board → [C] H1.1; full-screen hiding not yet checked.**
 - [x] **D146** — Package: restore sockets and desktop agents after interrupted package operations. **[~] CI package smoke pending after the next push (Claude).**
 - [x] **D144** — Server: expired pairings, invites and ended leases are pruned with active leases and devices retained; boundary and phone-return tests and full gate passed.
-- [ ] **D145** — Server: the update mirror keeps its last pair when GitHub does not answer.
+- [x] **D145** — Server: the update mirror retains the last pair, refreshes without blocking other boards and retries release changes; integration tests and full gate passed.
 - [ ] **5.63** — Boards: new boards can be told apart (model, serial number, address, code on the screen).
 - [ ] **5.64** — Boards: a board can leave the list, and the list has an order.
 - [ ] **5.51** — Panel: dialogs, menus, the search list and messages in the machine's look, measured.
@@ -340,6 +340,12 @@
 - **Sürekli açık tahta (kullanıcı, 2026-12-14):** sınıf tahtası artık hep açıktır; Claude saha denetimlerini laboratuvardan her an yapar ve hafta içi her sabah dersten önce otomatik bir laboratuvar denetimi çalışır. Aynı gün kapsam genişledi: Faz 3 yeniden açıldı, Faz 4 başladı, ölçüm/sağlık ve yeni özellik kartları gelecek (ROADMAP "Kapsam").
 
 ## Günlük
+
+### 2026-12-21 — D145, resilient update mirror
+
+- Retained the last manifest and signature while a detached, single refresh runs; failures are logged and retried after the freshness interval. Manifest comparison prevents mixed release pairs and news during refresh is retained.
+- Red: an upstream 503 returned 502 despite a cached pair. Green: 15 site integration tests and 3 mirror unit tests passed, covering failure, retry interval, changing releases, slow refresh, cancellation and intervening news.
+- Full gate ended "Hepsi geçti."; modern scan reported zero findings. Local commit only; CI and real deployment remain for publication.
 
 ### 2026-12-20 — D144, expired server records
 

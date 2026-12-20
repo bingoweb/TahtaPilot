@@ -5,7 +5,7 @@
 use std::{
     path::{Path, PathBuf},
     sync::{
-        Arc,
+        Arc, Mutex,
         atomic::{AtomicU64, Ordering},
     },
     time::{Duration, Instant, SystemTime},
@@ -40,11 +40,13 @@ const PER_MINUTE: u32 = 600;
 
 type Failure = Box<dyn std::error::Error + Send + Sync>;
 
+#[derive(Clone)]
 struct Latest {
     manifest: Bytes,
     signature: Bytes,
     until: Instant,
     generation: u64,
+    failed: bool,
 }
 
 pub struct Mirror {
@@ -53,7 +55,8 @@ pub struct Mirror {
     releases: String,
     dir: PathBuf,
     fresh: Duration,
-    latest: tokio::sync::Mutex<Option<Latest>>,
+    latest: Mutex<Option<Latest>>,
+    refreshing: Arc<tokio::sync::Mutex<()>>,
     /// One package download at a time; manifests do not wait for it.
     downloading: tokio::sync::Mutex<()>,
     /// Grows with every release that GitHub has told of.
@@ -84,7 +87,8 @@ impl Mirror {
             releases,
             dir,
             fresh: FRESH,
-            latest: tokio::sync::Mutex::new(None),
+            latest: Mutex::new(None),
+            refreshing: Arc::new(tokio::sync::Mutex::new(())),
             downloading: tokio::sync::Mutex::new(()),
             generation: AtomicU64::new(0),
             limiter: Limiter::new(PER_MINUTE),
@@ -117,32 +121,96 @@ impl Mirror {
         r
     }
 
-    async fn newest(&self, name: &str) -> Result<Response<Body>, Failure> {
-        let mut latest = self.latest.lock().await;
-        // Read before GitHub is asked: news that comes meanwhile asks again.
-        let generation = self.generation.load(Ordering::Relaxed);
-        let kept = latest
-            .take()
-            .filter(|l| l.generation == generation && Instant::now() < l.until);
-        let l = match kept {
-            Some(kept) => kept,
-            None => Latest {
-                manifest: self.small(MANIFEST, MAX_MANIFEST).await?,
-                signature: self.small(SIGNATURE, MAX_SIGNATURE).await?,
-                until: Instant::now() + self.fresh,
-                generation,
-            },
+    async fn newest(self: &Arc<Self>, name: &str) -> Result<Response<Body>, Failure> {
+        let kept = self.latest.lock().expect("latest lock").clone();
+        if let Some(l) = &kept
+            && self.is_fresh(l)
+        {
+            return Ok(Self::latest_response(l, name));
+        }
+        let guard = if let Some(l) = &kept {
+            match Arc::clone(&self.refreshing).try_lock_owned() {
+                Ok(guard) => guard,
+                Err(_) => return Ok(Self::latest_response(l, name)),
+            }
+        } else {
+            Arc::clone(&self.refreshing).lock_owned().await
         };
+        let current = self.latest.lock().expect("latest lock").clone();
+        if let Some(l) = &current
+            && self.is_fresh(l)
+        {
+            return Ok(Self::latest_response(l, name));
+        }
+        let mirror = Arc::clone(self);
+        let mut task = tokio::spawn(async move {
+            let _guard = guard;
+            let generation = mirror.generation.load(Ordering::Relaxed);
+            let result = tokio::time::timeout(MANIFEST_LIMIT, mirror.download_pair()).await;
+            match result {
+                Ok(Ok((manifest, signature))) => {
+                    *mirror.latest.lock().expect("latest lock") = Some(Latest {
+                        manifest,
+                        signature,
+                        until: Instant::now() + mirror.fresh,
+                        generation,
+                        failed: false,
+                    });
+                    Ok(())
+                }
+                failure => {
+                    let message = match failure {
+                        Ok(Err(e)) => e.to_string(),
+                        Err(e) => e.to_string(),
+                        Ok(Ok(_)) => unreachable!(),
+                    };
+                    eprintln!("update mirror refresh: {message}");
+                    if let Some(l) = mirror.latest.lock().expect("latest lock").as_mut() {
+                        l.until = Instant::now() + mirror.fresh;
+                        l.failed = true;
+                    }
+                    Err(message)
+                }
+            }
+        });
+        if current.is_some() {
+            let _ = tokio::time::timeout(Duration::from_secs(5), &mut task).await;
+        } else {
+            task.await??;
+        }
+        let latest = self.latest.lock().expect("latest lock").clone();
+        match latest {
+            Some(l) => Ok(Self::latest_response(&l, name)),
+            None => Err("update unavailable".into()),
+        }
+    }
+
+    fn is_fresh(&self, latest: &Latest) -> bool {
+        Instant::now() < latest.until
+            && (latest.failed || latest.generation == self.generation.load(Ordering::Relaxed))
+    }
+
+    async fn download_pair(&self) -> Result<(Bytes, Bytes), Failure> {
+        for _ in 0..3 {
+            let manifest = self.small(MANIFEST, MAX_MANIFEST).await?;
+            let signature = self.small(SIGNATURE, MAX_SIGNATURE).await?;
+            if manifest == self.small(MANIFEST, MAX_MANIFEST).await? {
+                return Ok((manifest, signature));
+            }
+        }
+        Err("release changed during download".into())
+    }
+
+    fn latest_response(l: &Latest, name: &str) -> Response<Body> {
         let (body, kind) = if name == SIGNATURE {
             (l.signature.clone(), "text/plain; charset=utf-8")
         } else {
             (l.manifest.clone(), "application/json")
         };
-        *latest = Some(l);
         let mut r = http::bytes(StatusCode::OK, body);
         r.headers_mut()
             .insert(header::CONTENT_TYPE, HeaderValue::from_static(kind));
-        Ok(r)
+        r
     }
 
     async fn small(&self, name: &str, max: usize) -> Result<Bytes, Failure> {
@@ -297,6 +365,45 @@ mod tests {
         }
     }
 
+    #[tokio::test]
+    async fn failed_refresh_waits_for_fresh_period_even_after_news() {
+        use std::sync::atomic::AtomicBool;
+        use tokio::io::AsyncReadExt as _;
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = format!("http://{}", listener.local_addr().unwrap());
+        let fail = Arc::new(AtomicBool::new(false));
+        let failing = Arc::clone(&fail);
+        let asked = Arc::new(AtomicU64::new(0));
+        let count = Arc::clone(&asked);
+        tokio::spawn(async move {
+            loop {
+                let (mut s, _) = listener.accept().await.unwrap();
+                count.fetch_add(1, Ordering::Relaxed);
+                let _ = s.read(&mut [0; 4096]).await;
+                let answer: &[u8] = if failing.load(Ordering::Relaxed) {
+                    b"HTTP/1.1 503 Error\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+                } else {
+                    b"HTTP/1.1 200 OK\r\nContent-Length: 1\r\nConnection: close\r\n\r\nx"
+                };
+                let _ = s.write_all(answer).await;
+            }
+        });
+        let mut mirror = Mirror::new(address, PathBuf::new()).unwrap();
+        mirror.fresh = Duration::from_millis(200);
+        let mirror = Arc::new(mirror);
+        mirror.newest(MANIFEST).await.unwrap();
+        fail.store(true, Ordering::Relaxed);
+        mirror.outdated();
+        mirror.newest(MANIFEST).await.unwrap();
+        assert_eq!(asked.load(Ordering::Relaxed), 4);
+        mirror.outdated();
+        mirror.newest(MANIFEST).await.unwrap();
+        assert_eq!(asked.load(Ordering::Relaxed), 4);
+        tokio::time::sleep(Duration::from_millis(250)).await;
+        mirror.newest(MANIFEST).await.unwrap();
+        assert_eq!(asked.load(Ordering::Relaxed), 5);
+    }
+
     /// The manifest is asked for again after a while, not only after news.
     #[tokio::test]
     async fn the_manifest_gets_old() {
@@ -317,10 +424,10 @@ mod tests {
                     .await;
             }
         });
-        let mut mirror = Mirror::new(address, PathBuf::new()).unwrap();
-        for (fresh, want) in [(FRESH, 2), (Duration::ZERO, 4)] {
+        for (fresh, want) in [(FRESH, 3), (Duration::ZERO, 6)] {
+            let mut mirror = Mirror::new(address.clone(), PathBuf::new()).unwrap();
             mirror.fresh = fresh;
-            *mirror.latest.lock().await = None;
+            let mirror = Arc::new(mirror);
             asked.store(0, Ordering::Relaxed);
             for _ in 0..2 {
                 mirror.newest(MANIFEST).await.unwrap();

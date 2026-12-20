@@ -2099,6 +2099,7 @@ The user's rule (2026-11-22): modern means the newest stable release of each lan
 - **Don't:** write the pair to disk; change the addresses, the limits or the package downloads; trust the pair more than before.
 - **Acceptance:** tests with the fake GitHub: fails after one success and the old pair is still given; a new release between the two downloads never gives a mixed pair; a GitHub that hangs holds up no board for longer than those 5 s when a pair is there, also the one that started the asking; a request that is given up in the middle leaves the failure recorded; news during the asking is not lost; the fake GitHub in `site.rs` learns to fail, to hang and to change its release. `the_manifest_gets_old` (`mirror.rs`) and `the_newest_manifest_is_kept_until_there_is_news` (`site.rs`) are adapted to two manifest requests per pair and keep their meaning. The waiting after a failure is tested in `mirror.rs`, where `fresh` can be set. Full gate. **Context7:** gerekmiyor (`reqwest` and `tokio` as already used in this file).
 - **Commit:** local `main` only, no push and no waiting for CI until the user says "yayınla" (AGENTS.md, CONTINUE PROTOCOL 9, Local mode).
+- **Kanıt:** 15 site integration and 3 mirror unit tests passed, including failure, changing releases, waiting, cancellation and news; full gate ended "Hepsi geçti." and modern scan reported zero findings.
 - **Release note (`docs/surum-notlari/D145.md`, exactly this):**
   ```
   # Güncelleme, kaynağa ulaşılamadığında da sürüyor
