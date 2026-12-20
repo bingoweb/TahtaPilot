@@ -34,6 +34,13 @@ const APPROVED: &str = "approved";
 const REJECTED: &str = "rejected";
 const EXPIRED: &str = "expired";
 
+pub fn prune(conn: &Connection, now: i64) -> rusqlite::Result<()> {
+    let cutoff = now - 7 * 86400;
+    conn.execute("DELETE FROM pairings WHERE created_at < ?1", [cutoff])?;
+    conn.execute("DELETE FROM invites WHERE expires_at < ?1", [cutoff])?;
+    Ok(())
+}
+
 /// The stored form of an invite: what a copy of the database shows cannot
 /// be redeemed.
 fn invite_id(token: &str) -> String {
@@ -340,6 +347,37 @@ fn close(app: &App, conn: &mut Connection, board: &str, pairing: &str, outcome: 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn prune_removes_only_pairings_and_invites_older_than_seven_days() {
+        let dir = tempfile::tempdir().unwrap();
+        let conn = crate::store::open(&dir.path().join("test.db")).unwrap();
+        conn.execute("INSERT INTO boards (id, public_key, name, enrolled_at) VALUES ('b', x'01', 'board', 0)", []).unwrap();
+        let now = 2_000_000_i64;
+        let cutoff = now - 7 * 86400;
+        for (id, at) in [("old", cutoff - 1), ("edge", cutoff), ("new", cutoff + 1)] {
+            conn.execute("INSERT INTO pairings (id, board_id, device_public_key, device_name, status, created_at) VALUES (?1, 'b', x'02', 'phone', 'approved', ?2)", (id, at)).unwrap();
+            for used in [false, true] {
+                let invite = format!("{id}-{used}");
+                conn.execute("INSERT INTO invites (id, board_id, expires_at, used_at) VALUES (?1, 'b', ?2, ?3)", (&invite, at, used.then_some(at))).unwrap();
+            }
+        }
+        prune(&conn, now).unwrap();
+        let pairs: i64 = conn
+            .query_row("SELECT count(*) FROM pairings", [], |r| r.get(0))
+            .unwrap();
+        let invites: i64 = conn
+            .query_row("SELECT count(*) FROM invites", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!((pairs, invites), (2, 4));
+        assert_eq!(
+            conn.query_row("SELECT count(*) FROM pairings WHERE id = 'old'", [], |r| {
+                r.get::<_, i64>(0)
+            })
+            .unwrap(),
+            0
+        );
+    }
 
     #[test]
     fn a_name_says_something() {

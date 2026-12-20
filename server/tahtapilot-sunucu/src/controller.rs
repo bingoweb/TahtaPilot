@@ -461,6 +461,11 @@ fn tell_nobody(app: &App, conn: &mut Connection, board: &str) {
     let _ = queue::tell(app, conn, board, "system.controller", &nobody);
 }
 
+pub fn prune(conn: &Connection, now: i64) -> rusqlite::Result<()> {
+    conn.execute("DELETE FROM leases WHERE ended_at < ?1", [now - 30 * 86400])?;
+    Ok(())
+}
+
 fn end_lease(
     app: &App,
     conn: &mut Connection,
@@ -751,6 +756,45 @@ pub fn show(app: &App, conn: &Connection, board: &str, picture: Bytes) -> rusqli
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn prune_keeps_running_and_recent_leases() {
+        let dir = tempfile::tempdir().unwrap();
+        let conn = crate::store::open(&dir.path().join("test.db")).unwrap();
+        conn.execute("INSERT INTO boards (id, public_key, name, enrolled_at) VALUES ('b', x'01', 'board', 0)", []).unwrap();
+        conn.execute("INSERT INTO devices (id, board_id, public_key, name, approved_at, revoked_at) VALUES ('d', 'b', x'02', 'phone', 0, 1)", []).unwrap();
+        let now = 5_000_000_i64;
+        let cutoff = now - 30 * 86400;
+        for (id, ended) in [
+            ("old", Some(cutoff - 1)),
+            ("edge", Some(cutoff)),
+            ("new", Some(cutoff + 1)),
+            ("running", None),
+        ] {
+            conn.execute("INSERT INTO leases (id, board_id, device_id, granted_at, last_heartbeat_at, ended_at) VALUES (?1, 'b', 'd', 0, 0, ?2)", (id, ended)).unwrap();
+        }
+        prune(&conn, now).unwrap();
+        assert_eq!(
+            conn.query_row("SELECT count(*) FROM leases", [], |r| r.get::<_, i64>(0))
+                .unwrap(),
+            3
+        );
+        assert_eq!(
+            conn.query_row(
+                "SELECT count(*) FROM leases WHERE id = 'running' AND ended_at IS NULL",
+                [],
+                |r| r.get::<_, i64>(0)
+            )
+            .unwrap(),
+            1
+        );
+        assert_eq!(
+            conn.query_row("SELECT count(*) FROM devices WHERE id = 'd'", [], |r| r
+                .get::<_, i64>(0))
+                .unwrap(),
+            1
+        );
+    }
 
     #[test]
     fn the_lease_is_the_servers_and_the_rest_is_untouched() {

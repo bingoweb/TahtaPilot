@@ -111,7 +111,7 @@
 - [–] **1.12w** — (Claude) Attention and timer scenes get the painted frame and tray of 2.4v (today a flat tray and grey smudges); also: the "Tahtaya geldi" sticker covers landscape slides for a few seconds, "Sayfa n / m" sits on the slide's corner, and the timer ruler shows 1–4 for a 60-second timer (field 2026-12-14). **Dropped by the user's decision of 2026-12-14 (ADR 0019: files open in Pardus programs, TahtaPilot draws no board screen, classroom tools leave the product); do not implement.**
 - [x] **H1** — (Claude, user request 2026-11-12) Slim board handle (28 × 120, 60 % opacity at rest), hidden while another app is full screen (Rust X11 read-only watcher, ADR 0016) and for 15 min via "Tutamacı 15 dakika gizle". **[~] Field 2026-12-14 (lab shots): the collapsed handle is about 200 × 195 px on the board → [C] H1.1; full-screen hiding not yet checked.**
 - [x] **D146** — Package: restore sockets and desktop agents after interrupted package operations. **[~] CI package smoke pending after the next push (Claude).**
-- [ ] **D144** — Server: pairings, codes and leases that are over leave the database.
+- [x] **D144** — Server: expired pairings, invites and ended leases are pruned with active leases and devices retained; boundary and phone-return tests and full gate passed.
 - [ ] **D145** — Server: the update mirror keeps its last pair when GitHub does not answer.
 - [ ] **5.63** — Boards: new boards can be told apart (model, serial number, address, code on the screen).
 - [ ] **5.64** — Boards: a board can leave the list, and the list has an order.
@@ -340,6 +340,11 @@
 - **Sürekli açık tahta (kullanıcı, 2026-12-14):** sınıf tahtası artık hep açıktır; Claude saha denetimlerini laboratuvardan her an yapar ve hafta içi her sabah dersten önce otomatik bir laboratuvar denetimi çalışır. Aynı gün kapsam genişledi: Faz 3 yeniden açıldı, Faz 4 başladı, ölçüm/sağlık ve yeni özellik kartları gelecek (ROADMAP "Kapsam").
 
 ## Günlük
+
+### 2026-12-20 — D144, expired server records
+
+- Hourly housekeeping removes pairings and invites older than seven days and ended leases older than thirty days; active leases and all devices remain.
+- Red: the two pruning tests failed to compile because the helpers did not exist. Green: both boundary tests and one phone-return integration test passed; full gate "Hepsi geçti.", modern scan zero findings.
 
 ### 2026-12-20 — D146, interrupted package recovery
 

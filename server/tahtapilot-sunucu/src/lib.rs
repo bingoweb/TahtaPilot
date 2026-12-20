@@ -255,6 +255,9 @@ async fn keep_house(app: Arc<App>) {
         if n.is_multiple_of(3600) {
             let sweep = |app: &App, conn: &mut Connection| {
                 field::prune(conn)?;
+                let now = unix_now();
+                pairing::prune(conn, now)?;
+                controller::prune(conn, now)?;
                 lab::sweep(app, conn)
             };
             let _ = app.db(sweep).await;

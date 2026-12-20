@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
   "verifiedAtUtc": "2026-12-20T19:40:36Z",
-  "scope": "D146: Recover remote management after aborted package operations",
+  "scope": "D144: Prune expired pairings, invites and ended leases",
   "libraries": [],
-  "noLookup": "D146: Card prescribes no lookup; Debian maintainer-script behavior is specified in the card.",
+  "noLookup": "D144: Card prescribes no lookup; existing server SQL and APIs are reused.",
   "vendorSources": []
 }

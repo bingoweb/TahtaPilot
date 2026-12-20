@@ -171,6 +171,16 @@ async fn control_ends_at_the_board_and_at_the_phone() {
 }
 
 #[tokio::test]
+async fn a_phone_still_hears_why_its_lease_ended_after_a_day() {
+    let server = Server::start().await;
+    let (_, _, mut socket) = class(&server).await;
+    server.sql("UPDATE leases SET ended_at = unixepoch() - 86400, end_reason = 'board' WHERE ended_at IS NULL");
+    socket.say(&json!({ "t": "ping" })).await;
+    assert_eq!(socket.hear().await, json!({ "t": "ended" }));
+    assert_eq!(socket.ended().await, 4410);
+}
+
+#[tokio::test]
 async fn a_phone_that_slept_gets_its_board_back() {
     let server = Server::start().await;
     let (board, _, mut socket) = class(&server).await;

@@ -2079,6 +2079,7 @@ The user's rule (2026-11-22): modern means the newest stable release of each lan
 - **Don't:** add a migration, an index or a setting; change what a phone is answered within those days; run `VACUUM`.
 - **Acceptance:** unit tests in `pairing.rs` and `controller.rs` on a database from `store::open` in a folder of its own, with one row of each kind on each side of its limit and a lease that is still running: exactly the old ones go. In `tests/api/phone.rs`, with `ended_at` moved by `server.sql` as a test there does: a phone that comes back a day after its lease ended still gets the reason. (Pruning runs only at the start and hourly, so this one guards the meaning; the unit tests carry the proof.) Full gate. **Context7:** gerekmiyor (SQL the server already uses).
 - **Commit:** local `main` only, no push and no waiting for CI until the user says "yayınla" (AGENTS.md, CONTINUE PROTOCOL 9, Local mode).
+- **Kanıt:** Two pruning boundary tests and one phone-return integration test passed; full gate ended "Hepsi geçti." and modern scan reported zero findings.
 - **Release note (`docs/surum-notlari/D144.md`, exactly this):**
   ```
   # Sunucu işi biten kayıtları kendiliğinden siliyor
