@@ -2,7 +2,7 @@
 // the board at once; only a new picture is asked about first.
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
 import { ask } from '../bridge.ts'
-import { Button, LivePicture, Page, Panel, Switch, Waiting } from '../parts.tsx'
+import { Slider, Button, LivePicture, Page, Panel, Switch, Waiting } from '../parts.tsx'
 import { attempt, confirm, say, useAsk } from '../state.ts'
 import { refusal } from '../text.ts'
 import type { BoardSettings, Device, PanelPart, Picture } from '../types.ts'
@@ -140,7 +140,7 @@ export function Level({ label, value, min = 0, disabled = false, send }: { label
   }
   return (
     <>
-      <input type="range" min={min} max={100} value={at} disabled={disabled} aria-label={label} aria-valuetext={`%${at}`} onInput={(e) => void move(Number(e.currentTarget.value))} />
+      <Slider min={min} value={at} disabled={disabled} label={label} text={`%${at}`} set={(to) => void move(to)} />
       <output className="y-level">%{at}</output>
     </>
   )

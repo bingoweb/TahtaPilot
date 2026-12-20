@@ -230,7 +230,7 @@ importers:
 
   computer/tahta-ekran/ui:
     dependencies:
-      '@fontsource-variable/ibm-plex-sans':
+      '@fontsource-variable/hanken-grotesk':
         specifier: 5.3.1
         version: 5.3.1
       '@fontsource/ibm-plex-mono':
@@ -506,6 +506,9 @@ packages:
     engines: {node: '>=18'}
     cpu: [x64]
     os: [win32]
+
+  '@fontsource-variable/hanken-grotesk@5.3.1':
+    resolution: {integrity: sha512-ySeVPck2WO9F12RQchVM102SIfKWVR7mnP0cMBMO9XN2hKduqluDJkZ3mCVKRcWP9YaZj4ZZ9gKNitzGc9izFA==}
 
   '@fontsource-variable/ibm-plex-sans@5.3.1':
     resolution: {integrity: sha512-q1+RXYULMId4Bi579nef8g5v1frmpfniMguOQrVzENha/xDrXlwP2WNl6hkZuNm0lLfHKHIaxVpZX85TKnaoyw==}
@@ -1610,6 +1613,8 @@ snapshots:
 
   '@esbuild/win32-x64@0.28.2':
     optional: true
+
+  '@fontsource-variable/hanken-grotesk@5.3.1': {}
 
   '@fontsource-variable/ibm-plex-sans@5.3.1': {}
 

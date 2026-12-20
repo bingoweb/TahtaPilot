@@ -11,9 +11,8 @@ use crate::rfb::Rect;
 pub const PAGE: u32 = 0x00DD_E4EC;
 const INK: u32 = 0x0015_212C;
 const PANEL: u32 = 0x00FF_FFFF;
-const LINE: u32 = 0x00D3_DBE4;
-/// Round a button that is not filled.
-const LINE_STRONG: u32 = 0x008A_98A7;
+const LINE: u32 = 0x00C6_D0DB;
+
 /// The title band and the hints, and what is written on them.
 const BAND: u32 = 0x000E_2E50;
 const ON_NAVY: u32 = 0x00FF_FFFF;
@@ -39,11 +38,11 @@ pub struct Fonts {
 }
 
 impl Fonts {
-    /// IBM Plex Sans, cut to the Turkish and Latin letters in use.
+    /// Hanken Grotesk, cut to the Turkish and Latin letters in use.
     pub fn load() -> Result<Self, ab_glyph::InvalidFont> {
         Ok(Self {
-            regular: FontRef::try_from_slice(include_bytes!("../assets/plex-400.ttf"))?,
-            semibold: FontRef::try_from_slice(include_bytes!("../assets/plex-600.ttf"))?,
+            regular: FontRef::try_from_slice(include_bytes!("../assets/hanken-400.ttf"))?,
+            semibold: FontRef::try_from_slice(include_bytes!("../assets/hanken-600.ttf"))?,
         })
     }
 
@@ -250,9 +249,9 @@ impl Painter<'_> {
     pub fn write(&mut self, text: &str, x: usize, y: usize, style: Style) {
         let face = self.fonts.get(style.weight);
         let font = face.as_scaled(PxScale::from(style.size * self.scale));
-        // Capital height of IBM Plex Sans: 0.698 em; ab_glyph scales by the
+        // Capital height of Hanken Grotesk: 0.697 em; ab_glyph scales by the
         // line height (1.3 em).
-        let baseline = (f(y) + style.size * self.scale / 1.3 * 0.698 / 2.0).round();
+        let baseline = (f(y) + style.size * self.scale / 1.3 * 0.697 / 2.0).round();
         let mut at = f(x);
         let mut previous = None;
         for c in text.chars() {
@@ -331,7 +330,7 @@ impl Painter<'_> {
         }
         let x = self.area.x + self.area.w.saturating_sub(w) / 2;
         let y = self.area.y + self.area.h.saturating_sub(h) / 2;
-        let radius = 6.0 * self.scale;
+        let radius = 16.0 * self.scale;
         let hair = self.s(1.0).max(1);
         self.fill(
             Rect {
@@ -389,14 +388,14 @@ impl Painter<'_> {
     }
 
     pub fn button(&mut self, label: &str, size: f32, r: Rect, kind: Kind, touch: Touch) {
-        let radius = 4.0 * self.scale;
+        let radius = 10.0 * self.scale;
         let colour = match (kind, touch) {
             (Kind::Danger, _) => RED,
             (_, Touch::None) => NAVY,
             _ => NAVY_LIT,
         };
         let edge = if kind != Kind::Main && touch == Touch::None {
-            LINE_STRONG
+            LINE
         } else {
             colour
         };
@@ -514,7 +513,7 @@ impl Painter<'_> {
             w,
             h,
         };
-        let radius = 6.0 * self.scale;
+        let radius = 16.0 * self.scale;
         let hair = self.s(1.0).max(1);
         let edge = Rect {
             x: at.x.saturating_sub(hair),
@@ -549,9 +548,9 @@ impl Painter<'_> {
 
         // Inside the rounded corners.
         let track = Rect {
-            x: at.x + self.s(6.0),
+            x: at.x + self.s(16.0),
             y: at.y + h - rule,
-            w: w.saturating_sub(2 * self.s(6.0)),
+            w: w.saturating_sub(2 * self.s(16.0)),
             h: rule,
         };
         let full = |p: &mut Self, colour| p.fill(track, (0.0, 0.0), colour);
@@ -614,18 +613,10 @@ impl Painter<'_> {
         self.hint(text);
     }
 
-    /// The title band and the rule under it.
+    /// The title band, down to the line that moves while something is awaited.
     pub fn band(&mut self, r: Rect, pad: usize, radius: f32, title: &str) {
-        self.fill(r, (radius, 0.0), BAND);
-        self.fill(
-            Rect {
-                y: r.y + r.h,
-                h: self.s(3.0),
-                ..r
-            },
-            (0.0, 0.0),
-            RED,
-        );
+        let h = r.h + self.s(3.0);
+        self.fill(Rect { h, ..r }, (radius, 0.0), BAND);
         self.write(
             "TahtaPilot · Uzak masaüstü",
             r.x + pad,
@@ -650,7 +641,7 @@ impl Painter<'_> {
         let dot = self.s(8.0);
         let side = self.s(10.0);
         let w = side + dot + self.s(8.0) + u(self.width(panel.chip, style)) + side;
-        let radius = 4.0 * self.scale;
+        let radius = f(h) / 2.0;
         self.fill(Rect { x, y, w, h }, (radius, radius), soft);
         self.fill(
             Rect {
@@ -695,7 +686,7 @@ impl Painter<'_> {
             w,
             h: self.s(44.0),
         };
-        let radius = 6.0 * self.scale;
+        let radius = 12.0 * self.scale;
         self.fill(r, (radius, radius), BAND);
         self.write(text, r.x + self.s(20.0), r.y + r.h / 2, style);
     }

@@ -240,7 +240,9 @@ function Watch() {
 /** The band: the line that finds everything, and who is at the board. */
 function Prompt({ open }: { open: () => void }) {
   const desktop = useBoard((s) => s.status?.desktop)
-  const about = { open: 'oturumu açık', locked: 'ekran kilitli', out: 'oturum kapalı' }
+  // Nobody is at the board while no one is signed in.
+  const who = desktop?.user ?? 'Tahta'
+  const about = { open: 'Oturumu açık', locked: 'Ekran kilitli', out: 'Oturum kapalı' }
   return (
     <div className="y-prompt">
       <button type="button" onClick={open} aria-keyshortcuts="Control+K">
@@ -248,7 +250,12 @@ function Prompt({ open }: { open: () => void }) {
         <span>Sayfa, ayar, program ya da komut arayın</span>
         <kbd>Ctrl K</kbd>
       </button>
-      {desktop && <p><Icon name="kullanici" size={17} />{desktop.user && `${desktop.user}, `}{about[desktop.state]}</p>}
+      {desktop && (
+        <p>
+          <span><strong>{who}</strong><small>{about[desktop.state]}</small></span>
+          <b aria-hidden>{who.charAt(0).toLocaleUpperCase('tr-TR')}</b>
+        </p>
+      )}
     </div>
   )
 }

@@ -171,3 +171,14 @@ export function QuestionDialog() {
     </dialog>
   )
 }
+
+/** A level that is set by dragging; `--part` draws the filled side. */
+export function Slider({ value, set, label, text, min = 0, max = 100, step, disabled }: { value: number; set: (to: number) => void; label: string; text?: string; min?: number; max?: number; step?: number; disabled?: boolean }) {
+  return (
+    <input
+      type="range" min={min} max={max} step={step} value={value} disabled={disabled} aria-label={label} aria-valuetext={text}
+      style={{ '--part': `${((value - min) / (max - min)) * 100}%` }}
+      onInput={(e) => set(Number(e.currentTarget.value))}
+    />
+  )
+}

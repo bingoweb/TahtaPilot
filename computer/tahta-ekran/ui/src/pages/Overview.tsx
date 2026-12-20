@@ -122,6 +122,7 @@ function Load({ samples }: { samples: Sample[] }) {
   return (
     <div className="y-load">
       <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" role="img" aria-label="İşlemcinin son üç dakikadaki yükü" onMouseMove={move} onMouseLeave={() => setOver(null)}>
+        <defs><linearGradient id="y-fade" x2="0" y2="1"><stop offset="0" stop-color="#A9CDF0" stop-opacity=".38" /><stop offset="1" stop-color="#A9CDF0" stop-opacity="0" /></linearGradient></defs>
         {newest && <path className="y-load__under" d={`${line}L${W} ${H}L${x(0)} ${H}Z`} />}
         <path d={line} />
         {at && over !== null && <path className="y-load__over" d={`M${x(over)} 0V${H}`} />}

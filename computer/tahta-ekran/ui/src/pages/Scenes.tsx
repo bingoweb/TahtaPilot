@@ -3,7 +3,7 @@ import { useEffect, useState } from 'preact/hooks'
 import { Icon } from '@tahtapilot/assets/preact'
 import { ask } from '../bridge.ts'
 import { useHere } from '../pages.ts'
-import { Button, Page, Panel, State, Switch, Waiting } from '../parts.tsx'
+import { Slider, Button, Page, Panel, State, Switch, Waiting } from '../parts.tsx'
 import { detail, free, KINDS, MOST, READY, ready, run, sentence } from '../scenes.ts'
 import { attempt, confirm, learnPrograms, useAsk, useBoard, useConnected } from '../state.ts'
 import type { Program, Scene, Step } from '../types.ts'
@@ -205,7 +205,7 @@ function Field({ step, programs, change }: { step: Step; programs: Program[]; ch
     case 'volume': case 'brightness':
       return (
         <>
-          <input type="range" min={step.do === 'volume' ? 0 : 5} max={100} step={5} aria-label={KINDS[step.do].label} value={step.level} onInput={(e) => change({ ...step, level: Number(e.currentTarget.value) })} />
+          <Slider min={step.do === 'volume' ? 0 : 5} step={5} label={KINDS[step.do].label} value={step.level} set={(level) => change({ ...step, level })} />
           <span className="y-level">%{step.level}</span>
         </>
       )
@@ -214,7 +214,7 @@ function Field({ step, programs, change }: { step: Step; programs: Program[]; ch
     case 'wait':
       return (
         <>
-          <input type="range" min={1} max={60} aria-label="Saniye" value={step.seconds} onInput={(e) => change({ ...step, seconds: Number(e.currentTarget.value) })} />
+          <Slider min={1} max={60} label="Saniye" value={step.seconds} set={(seconds) => change({ ...step, seconds })} />
           <span className="y-level">{step.seconds} sn</span>
         </>
       )

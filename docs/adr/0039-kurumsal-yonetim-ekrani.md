@@ -16,6 +16,19 @@
 4. **Süs yoktur.** Göz, damlalar, gotik harfler, harflere dönüşen görüntü ve komut satırı gibi yazılan yol kalktı. Ölçümler düz çubuk ve çizgi grafiktir. Bağlantı kopunca son görüntü grileşir ve "Son görüntü" yazar.
 5. `src/paint.rs` canlı ekranın üstündeki çubuğu, bağlantı panelini ve şeridi aynı renklerle çizer.
 
+## Ek: daha şık (aynı gün)
+
+İlk hâli kurumsal ama ağır bulundu ("genel olarak kurumsal ama çok daha şık olmalı"). Kimlik ve düzen aynı kaldı, işçilik değişti:
+
+- Üstteki lacivert bant ve kırmızı çizgi kalktı; arama kutusu sayfanın üstünde beyaz bir alan olarak durur.
+- Paneller çizgisiz ve gri başlık şeritsizdir; 16 px köşe ve lacivert tonlu yumuşak gölge taşır. Aralıklar genişledi.
+- Yazı tipi Hanken Grotesk oldu (SIL OFL); sayfa adları büyük ve ince yazılır. IBM Plex Mono yerinde kaldı.
+- Tek koyu yüzey tahtanın durumunu gösteren lacivert karttır.
+- Kaydırma çubukları, anahtarlar, sekmeler, menüler ve pencereler aynı dile göre yeniden çizildi.
+- `src/paint.rs` aynı yazı tipini ve köşeleri kullanır.
+
+Madde 1'deki "lacivert üst bant, kırmızı çizgi, gri başlık şeritleri" ve madde 2'deki IBM Plex Sans bu ekran için geçerli değildir.
+
 ## Sonuçlar
 
 - Iosevka ve Jacquard 24 çıktı.

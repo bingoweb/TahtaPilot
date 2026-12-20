@@ -1,9 +1,22 @@
 /* The management screen (docs/DESIGN.md §9, ADR 0039): the product's formal look (packages/theme/src/tokens.css)
    with what only a wide administration screen needs. src/paint.rs draws the live screen's bar in the same colours. */
 :root {
+  --tp-hover: #F4F7FA;
+  --tp-line: #E3E8EE;         /* between rows; a panel itself has no line, its shadow parts it */
+  --tp-edge: #C6D0DB;         /* round buttons and fields */
 
-  --tp-hover: #F2F5F8;
-  --tp-line: #D3DBE4;
+  --tp-radius: 16px;
+  --tp-radius-small: 10px;
+  --tp-shadow: 0 1px 2px rgb(14 46 80 / .05), 0 6px 20px -6px rgb(14 46 80 / .1);
+  --tp-shadow-key: 0 1px 2px rgb(14 46 80 / .07);
+  --tp-shadow-raised: 0 2px 6px rgb(14 46 80 / .08), 0 24px 60px -12px rgb(14 46 80 / .32);
+
+  /* The one deep surface: how the board is. */
+  --tp-deep: radial-gradient(120% 90% at 100% 0, #245A91 0, transparent 60%), linear-gradient(160deg, #163F69, #0B2542);
+  --tp-deep-line: rgb(255 255 255 / .14);
+  --tp-sky: #A9CDF0;          /* what is measured, on the deep surface */
+
+  --tp-font: 'Hanken Grotesk Variable', 'Noto Sans', 'DejaVu Sans', sans-serif;
   --tp-navy-lit: #1D5490;     /* a filled button under the pointer */
   --tp-track: #DDE4EC;        /* the empty part of what is measured or set */
 

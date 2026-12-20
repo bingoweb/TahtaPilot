@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'preact/hooks'
 import { Icon } from '@tahtapilot/assets/preact'
 import { ask } from '../bridge.ts'
-import { Button, Page, Panel, Switch, Waiting } from '../parts.tsx'
+import { Slider, Button, Page, Panel, Switch, Waiting } from '../parts.tsx'
 import { attempt, confirm, learnPrograms, loadTasks, useAsk, useBoard } from '../state.ts'
 import { cleaned, prepared } from '../tasks.ts'
 import type { Clean, Program, Settings } from '../types.ts'
@@ -72,7 +72,7 @@ export function Tasks() {
             <span>Ses düzeyi</span>
             <div>
               <Switch on={prepare.volume !== null} label={prepare.volume === null ? 'Değiştirilmez' : `%${prepare.volume}`} onChange={(on) => change({ prepare: { ...prepare, volume: on ? 50 : null } })} />
-              {prepare.volume !== null && <input type="range" min={0} max={100} step={5} value={prepare.volume} aria-label="Ses düzeyi" onInput={(e) => change({ prepare: { ...prepare, volume: Number(e.currentTarget.value) } })} />}
+              {prepare.volume !== null && <Slider step={5} value={prepare.volume} label="Ses düzeyi" set={(volume) => change({ prepare: { ...prepare, volume } })} />}
             </div>
           </div>
           <div className="y-set y-set--top">
