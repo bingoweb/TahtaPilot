@@ -31,7 +31,7 @@ TahtaPilot'a devam et
 
 ## Codex
 
-Kredin olduğunda zaman zaman kullanılır; ikisi aynı kuyruğa devam eder. Codex'e de yalnız `TahtaPilot'a devam et` yazılır. Codex aynı `AGENTS.md`'yi uygular (aynı EXECUTION MANDATE, öneriler, kanıt dosyaları, son satırda `Card:`), komutları kendi kabuğunda masaüstü kullanıcısı olarak çalıştırır. Başka bir klasörde açıksa `tahtapilot-devam` skill'i onu projeye yönlendirir.
+Kredin olduğunda zaman zaman kullanılır; ikisi aynı kuyruğa devam eder. Codex'e de yalnız `TahtaPilot'a devam et` yazılır. Codex aynı `AGENTS.md`'yi uygular (aynı EXECUTION MANDATE, öneriler, kanıt dosyaları, son satırda `Card:`), dosyaları ve komutları o da yalnız Talvora araçlarıyla işler (kullanıcı kararı, 2026-12-20). Başka bir klasörde açıksa `tahtapilot-devam` skill'i onu projeye yönlendirir.
 
 Aşağıdakiler yalnız özel durumlar içindir (ChatGPT'de de Codex'te de çalışır); olduğu gibi yapıştırılabilir.
 

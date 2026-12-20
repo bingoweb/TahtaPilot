@@ -9,6 +9,19 @@
 - **2026-12-20 — 5.62 (switching a board on from afar, user: "uzaktan wakeonlan ile tahtayı açma özelliği de ekleyelim").** Insert this line into "Ajan kuyruğu" directly after the `5.61` line:
   - `- [x] **5.62 Switching a board on from afar** — (Claude, 2026-12-20) ADR 0040. `wake.ready` and `wake.send` on the board (`board/tahtapilot-yonetim/src/wake.rs`), a udev rule and `ethtool` in the package, "Tahtayı aç" in the "Tahtalar" dialog (`BoardsDialog.tsx`, `src/wake.rs`). Cards, rule and packet tried on the classroom board while it was on. **[~] Waking a board that is really off: needs two boards on one network and the owner's word to switch one off.**`
 
+- **2026-12-20 — D146, D144, D145, 5.63, 5.64 (audit 2026-12-20-01; new boards are installed from 2026-12-21).** Insert these lines into "Ajan kuyruğu" directly after the `5.50` line, in this order:
+  - `- [ ] **D146** — Package: after a broken-off upgrade the live screen, the phone and the lab come back by themselves.`
+  - `- [ ] **D144** — Server: pairings, codes and leases that are over leave the database.`
+  - `- [ ] **D145** — Server: the update mirror keeps its last pair when GitHub does not answer.`
+  - `- [ ] **5.63** — Boards: new boards can be told apart (model, serial number, address, code on the screen).`
+  - `- [ ] **5.64** — Boards: a board can leave the list, and the list has an order.`
+- **2026-12-20 — 5.65–5.69 (managing all boards from one program).** Insert these lines into "Ajan kuyruğu" directly after the `5.60` line, in this order:
+  - `- [ ] **5.65** — Boards: one page that shows all of them.`
+  - `- [ ] **5.66** — Boards: a message, a page, a scene, locking and switching off on several boards.`
+  - `- [ ] **5.67** — Boards: files sent to several boards at once.`
+  - `- [ ] **5.68** — Boards: scenes, automatic tasks and browser rules copied to others.`
+  - `- [ ] **5.69** — Boards: programs and updates on several boards.`
+
 ## Uygulanan
 
 - **2026-11-03 — D100 (field self-test, user: blob URL, ChatGPT implements).** Insert this line into "Ajan kuyruğu" directly before the `D98` line:
