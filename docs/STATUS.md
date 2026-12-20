@@ -7,7 +7,7 @@
 - **Yön değişikliği (kullanıcı, 2026-12-14, ADR 0019):** dosyalar Pardus'un kendi programlarında açılır, telefon programları, masaüstünü ve sistemi yönetir; TahtaPilot tahtada ekran çizmez; tahta tarafı tamamen Rust'a geçer (ROADMAP Faz 5). Kuyrukta `[–]` olan kartlar düştü ya da bekletildi, yapılmaz.
 - **Aktif faz:** Faz 1 — Bağlantı ve içerik gönderimi, ilk okul teslimi (Kapı 0 geçti, 2026-10-27, `faz-0-tamam`; eski Faz 2 içerik kartları bu faza alındı, 2026-10-29)
 - **Uygulayıcı değişti (kullanıcı, 2026-12-15):** ChatGPT aboneliği bitti; kuyruktaki kartları sırayla Claude uygular, kartın kendi adımları ve kabul ölçütleriyle, doğrudan `main`'e commit ve iki uzağa push.
-- **Panelin tasarımı ChatGPT'de (kullanıcı, 2026-12-20):** bilgisayardaki "Tahta ekranı" programının görünüşünü ajan, sıradaki 5.46–5.53 kartlarıyla tasarlar ve kurar; kartları Claude yazar, öteki işler Claude'da kalır. Bu kartlar yerelde kaydedilir, "yayınla" denmeden gönderilmez (ROADMAP, "Panel cards — common rules").
+- **Panelin tasarımı ChatGPT'de (kullanıcı, 2026-12-20):** bilgisayardaki "Tahta ekranı" programının görünüşünü ajan, sıradaki 5.46–5.53 kartlarıyla tasarlar ve kurar; ardından 5.54–5.60 ile düğmelerin, verilerin ve hızın denetimini ve düzeltmesini de o yapar (ROADMAP, "Check cards — common rules"). Kartları Claude yazar; öteki işler Claude'da kalır. Bu kartlar yerelde kaydedilir, "yayınla" denmeden gönderilmez (ROADMAP, "Panel cards — common rules").
 - **Devam eden:** (yok)
 - **Faz 5 tamam:** tahtada yalnız Rust çalışıyor (hizmet, masaüstü ajanı, güncelleyici, laboratuvarın yönetici yardımcısı); sunucu, VPS güncelleyicisi, `tp-lab` ve `tp-release` de Rust'a geçti (5.19), Go depodan çıktı. 2026-12-17'de sahada baştan sona denendi (kayıt: 5.13).
 - **Saha teslim standardı:** Tek uygulama, gömülü test dosyaları/hedefler, test düğmeleri, otomatik ortam bilgisi ve tek rapor. Kullanıcıya terminal komutu, ayar alanı veya doldurulacak şablon verilmez; yeni saha testleri de aynı uygulamaya eklenir.
@@ -137,6 +137,13 @@
 - [ ] **5.51** — Panel: dialogs, menus, the search list and messages in the machine's look, measured.
 - [ ] **5.52** — Panel: names and values together on wide plates; a printer's keys at the right.
 - [ ] **5.53** — Panel: one walk over all 25 pages; what breaks a rule is mended.
+- [ ] **5.54** — Check: one list of requests for both sides, tested on both; only changes hurry a status.
+- [ ] **5.55** — Check: every button, switch and dialog pressed on the example data, with late and refused answers too.
+- [ ] **5.56** — Check: limits for hanging programs, no piled-up or overtaken answers, a lost connection.
+- [ ] **5.57** — Check: the board's values compared with a second reading (`cargo arac tahta dogru`).
+- [ ] **5.58** — Check: the board's answers measured and made faster (`cargo arac tahta hiz`).
+- [ ] **5.59** — Check: pages open at once and stay quick.
+- [ ] **5.60** — Check: the whole way with the real board (one run, after the user's yes), and a log without the tests' lines.
 - ⛔ **Kapı 1** — first school delivery (connection + content sending); the next phase does not start without the user's approval.
 
 ## Kullanıcı kuyruğu (ajan yapamaz; ajan hazırlar ve hatırlatır)

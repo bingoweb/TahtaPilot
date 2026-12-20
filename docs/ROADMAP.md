@@ -1993,6 +1993,99 @@ The user's rule (2026-11-22): modern means the newest stable release of each lan
   4. Delete the rules in `app.css`, `machine.css` and `panel.css` that nothing uses any more (search each class in `ui/src`), and make DESIGN §9 say what is there now.
 - **Acceptance:** the list is empty or handed over; the three sizes measured; the folder with the pictures named in the report, so that the user can look through them.
 
+### Check cards — common rules (5.54–5.60)
+- **Why these cards exist:** the user (2026-12-20): ChatGPT checks and mends whether the system works, whether the program's buttons do what they say, and whether what comes from the board is right and fast. **You do the checking and the mending**; Claude has only written down what to check, how, and a few leads. A lead is a place to look, not a proven fault: reproduce it first (red test or a measurement in the log), then mend it, then measure again.
+- **What the system is:** pages (`computer/tahta-ekran/ui/src`, `bridge.ts`, `state.ts`) → the window (`computer/tahta-ekran/src/app.rs`, `agent.rs`) → `ssh tahta` → the board's program (`board/tahtapilot-yonetim/src`, `requests.rs` first). One JSON line per question, the answer under the same number; `status` and `tasks` are told by the board itself.
+- **Files you may touch:** the folders above, `computer/tahta-ekran/panel/**`, `contracts/**`, `tools/tp-arac/**`, `docs/ROADMAP.md` (tick only), `docs/STATUS.md`, the release note. Never the look (cards 5.46–5.53), `server/`, `apps/`, or access rights on the board.
+- **How much is yours:** a fault whose mending is plain is mended in the same card. A change of what a button means, a new request with new rights, or anything that could lose data is a proposal.
+- **The real board (`ssh tahta`, as the signed-in user through `talvora_user_run`):** it stands in a classroom.
+  1. Allowed at any time: questions that change nothing (`*.get`, `*.list`, `logs.read`, `packages.updates`, `packages.history`) and read-only commands (`cat /proc/…`, `df`, `systemctl show`).
+  2. Allowed only in card 5.60, only what it lists.
+  3. **Never sent to the board:** power, lock and unlock, logging in or out, users and passwords, installing, removing or upgrading, formatting, ejecting, network, firewall, web rules, printers, ending processes, stopping services, closing windows, messages or pages on its screen. These are proven with `Fake` in the board's tests and with the example data.
+  4. An older board answers `bilinmiyor` to what it does not know yet. That is a difference of version, not a fault: compare with `dpkg-query -W tahtapilot`. Never install a build on the board.
+- **The board's program is Unix only:** on Windows its tests are skipped by the gate. Build them with `cargo test --locked -p tahtapilot-yonetim --target x86_64-unknown-linux-musl --no-run` in `board/` (environment `CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_LINKER=rust-lld`, without `CC`). Copy the test program to a new folder of its own on the board, run it there as before (STATUS log of 5.38; `/run` is `noexec`), and delete the folder before the message ends. Say in the report that it ran there, or that it did not.
+- **Commit:** one commit per card with its own `Card:` line, after `modern-tara` and the full gate. **Local `main` only; no push and no waiting for CI** until the user says "yayınla" (this replaces CONTINUE PROTOCOL 9 and 9b for these cards). Version 0.48.8 leaves on 2026-12-21 at 07:12 with what is on local `main` then: never commit anything half done. What the user notices goes into the release note of the version it leaves with.
+- **Every card's report** (Turkish, short): what was checked, how many, what was wrong, what was mended, what could not be checked and why. Never "works" without a test or a number. The details go into a STATUS log entry of at most 10 lines.
+- **Context7:** gerekmiyor unless a card makes you use an API the repository does not call yet.
+- **Release note:** `docs/surum-notlari/<card>.md`, only for a change the user notices.
+
+### Step 5.54 — Check: the program and the board speak of the same requests
+- **Read first:** "Check cards — common rules (5.54–5.60)" in this file, just above Step 5.54. They hold here.
+- **Why:** a button whose request the board does not know, or whose answer has another shape than the page expects, fails only when it is pressed. The example data hides it: `mock.ts` answers everything it does not know with `null`.
+- **Do:**
+  1. Write one list of all requests, `contracts/yonetim-istekler.json`: the name, an example of what is given, an example of the answer, and whether it changes something. Take it from the code of both sides, not from the example data. Names that are built from parts (`printers.${what}`, `users.${what}` and the like) are written out.
+  2. A test in `ui/src`: every request a page can send is on the list, and `mock.ts` answers each by name; a name it does not know is refused with `bilinmiyor`, as on the board.
+  3. A test in `requests.rs`: no request on the list is answered with `bilinmiyor` by a `Fake` board; every one that changes something and must not be left half done is in `must_finish`.
+  4. Compare the answers' shapes with `types.ts`, field by field, the ones that may be missing above all. Mend what differs.
+  5. **Lead:** `reply()` hurries a new status after every request that is not on a list of exceptions; questions such as `programs.list`, `packages.updates` and `users.get` are not on it, so opening a page makes the board work for nothing. Only a change should hurry it; `events.rs` already knows which requests only look (`LOOKS`).
+- **Acceptance:** the two tests fail when a name is taken off the list; the number of requests on each side in the report.
+
+### Step 5.55 — Check: every button does what it says
+- **Read first:** "Check cards — common rules (5.54–5.60)" in this file, just above Step 5.54. They hold here.
+- **Why:** the user: "uygulama düğmelerinin doğru çalıştığı".
+- **Do:**
+  1. Give `computer/tahta-ekran/panel/bak.mjs` a mode `bas`: on the example data it goes through all 25 pages, the rack, the search, the menus and the dialogs, presses every button, switch, slider and list, and notes for each the request that was sent and what the page showed after it. Questions ("Emin misiniz?") are answered once with "Vazgeç" (nothing may be sent) and once with yes.
+  2. Two more kinds of example, chosen in the address: every answer late by three seconds, and every answer refused.
+  3. Check for each control: it sends the right request with the right values once; a second quick press does not send it twice; while it waits it can be seen; when done the page shows the new state without being opened again; when refused the user reads a sentence he understands and the switch or slider goes back to what is true; with no connection it cannot be pressed or says why; it works with the keyboard (Tab, Enter, Space, Esc).
+  4. The buttons that belong to the window and not to the board too: small, large, close, full screen, sound, recording, picture, upload, download, and the strip over the live screen (`app.rs`, its tests).
+  5. Mend what fails. A control that does nothing at all is reported by name.
+- **Acceptance:** the table of controls (page, control, request, result) as a file in `var/panel/`, its totals in the report; no script error on any page; the mode stays in the repository and `panel/README.md` says how to run it, so that the design cards can use it too.
+
+### Step 5.56 — Check: no question stays without an answer
+- **Read first:** "Check cards — common rules (5.54–5.60)" in this file, just above Step 5.54. They hold here.
+- **Why:** a page that waits for ever looks broken, and a late answer can overwrite a newer one.
+- **Leads:**
+  1. `Real::start` in `board.rs` waits for a program without any limit: one that hangs (`nmcli`, `bluetoothctl`, `df` on a pulled-out disk) leaves its request open for ever, and in `status.rs` it stops all news from the board.
+  2. `useAsk` in `state.ts` asks again by the clock even when the last question has not been answered; slow answers pile up, and an older one may come after a newer one and win.
+  3. `ask()` in `bridge.ts` has no limit of its own.
+- **Do:**
+  1. Reproduce each with a test: a program that sleeps, an answer that comes late, two answers in the wrong order.
+  2. On the board: a limit for every program that is run, 20 s as a rule; the ones that may lawfully take longer (copying, packing, formatting, sizes of folders, `apt`, pairing, the network check) get their own, written beside the call. At the limit the program and its children are ended and the request is refused with a new code `gecikti`.
+  3. In the pages: never a second question while the first is open; an older answer never replaces a newer one; a limit a little above the board's for questions a page asks by itself; a sentence for `gecikti` in `text.ts`.
+  4. Lose the connection on purpose in the tests (the program at the other end of `TP_EKRAN_SHELL` ends): every open question is refused at once, nothing pressed meanwhile happens later, and the pages fill again by themselves when it is back.
+- **Acceptance:** the new tests red before and green after; a board whose `nmcli` hangs still tells its status every three seconds (test with `Fake` or a small script).
+
+### Step 5.57 — Check: what the board says is true
+- **Read first:** "Check cards — common rules (5.54–5.60)" in this file, just above Step 5.54. They hold here.
+- **Why:** the user: "tahtadan alınan verilerin ... doğru olup olmadığını".
+- **Do:**
+  1. A new command `cargo arac tahta dogru` in `tools/tp-arac` (Rust): it opens `ssh tahta` with the board's program, asks the questions that change nothing, reads the same facts in another way over a second `ssh`, and prints a table: value, the program's, the other's, difference, right or wrong.
+  2. At least: processor load over the same ten seconds, memory, disk, heat, time since the start, bytes sent and received, clock and time zone, volume and brightness, the number of programs, running and failed services, timers and their next time, processes with the most memory, network addresses, disks and their health, accounts, waiting updates, the events of today against `journalctl`.
+  3. Then the way to the eye: for each of these follow the value through `state.ts`, `text.ts` and the page. Units (GB as 1000 or 1024, said the same everywhere), rounding, a value of 0, a missing value (`null` is "bilinmiyor", never 0), dates around midnight, Turkish sorting.
+  4. **Lead:** the speeds of the network in `state.ts` `heard()` divide by the time at which the news **arrived**; the way through the tunnel is uneven, so the number jumps. Let the board say its own clock with each status and divide by that; an older board without it goes on as today.
+  5. After a change made from a page the shown value is the board's, not the wish: check sound, brightness, services, timers, scenes with `Fake`.
+- **Acceptance:** the table in the STATUS log with every line right, or the wrong ones mended and measured again; limits: heat 3 °C, load 10 points, memory 3 %, the rest equal.
+
+### Step 5.58 — Check: the board answers fast
+- **Read first:** "Check cards — common rules (5.54–5.60)" in this file, just above Step 5.54. They hold here.
+- **Why:** the user: "tahtadan alınan verilerin hızlı ... olup olmadığını".
+- **Do:**
+  1. `cargo arac tahta hiz`: every question that changes nothing five times, alone; then the six a start asks together (`settings.get`, `programs.list`, `health.get`, `disks.get`, `scene.get`, `packages.updates`); the time to connect; the rhythm of `status` over a minute. First the bare way there and back (a name the board does not know), and every time is given with and without it. Middle and worst value, size of the answer.
+  2. Where Claude's single run on 2026-12-20 stood, as a first hint only (milliseconds, the bare way of about 140 included): connecting 2000, `settings.get` 580, `packages.updates` 540, `services.list` 510, `timers.list` and `printers.get` 420, `proc.list` 400 (54 KB), `programs.list` 380; the rest 140–360.
+  3. Limits for the board's own work, without the way: 200 ms in the middle, 400 ms at worst; `status` at most every 3.2 s. What is over it is made faster: fewer programs started (one `systemctl show` for many units instead of one each), things that do not depend on each other at the same time, what never changes while the board is on read once. Never by showing an old value as a new one.
+  4. What the board spends on it: its program's processor use with "Genel bakış" open for a minute, under 2 % of one core.
+- **Acceptance:** the table before and after in the STATUS log. What stays over the limit is named with its reason. Until a release reaches the board the new times are measured with the new program in a folder of its own there, deleted afterwards, with questions that change nothing.
+
+### Step 5.59 — Check: pages open at once and stay quick
+- **Read first:** "Check cards — common rules (5.54–5.60)" in this file, just above Step 5.54. They hold here.
+- **Why:** every page asks anew when it is opened and shows "alınıyor" until the answer is there, also when it was open a moment ago.
+- **Do:**
+  1. Measure on the example with an answer late by 400 ms: the time from the press to the first picture and to the filled page, for all 25 pages, on the first and on the second visit.
+  2. `useAsk` keeps the last answer of each question while the connection stands: a page that was open before is filled at once and quietly brought up to date. A change made from a page forgets the answers it touches; losing the connection forgets them all. What can destroy something (ending a process, deleting, formatting) waits for the fresh answer.
+  3. The page in use is not slowed by the others: no question is asked for a page that is closed, none while the window is small or hidden except the status, and a list of 500 rows scrolls and filters without a stop longer than 50 ms.
+  4. The window itself: memory and processor after an hour on "Genel bakış" and after 200 changes of page do not grow (measure with a short run and the same changes of page).
+- **Acceptance:** second visit filled within 100 ms; no flash of old and new; numbers before and after in the STATUS log.
+
+### Step 5.60 — Check: the whole way with the real board, and a log that tells the truth
+- **Read first:** "Check cards — common rules (5.54–5.60)" in this file, just above Step 5.54. They hold here.
+- **Why:** the cards before prove the parts; this one proves the whole.
+- **Do:**
+  1. **The log first.** Lead: the tests of `computer/tahta-ekran` write into the user's own `%LOCALAPPDATA%\TahtaPilot\tahta-ekran.log` and push real faults out of it. Tests write elsewhere (red test first). Then the program notes there each request that was refused or took longer than 2 s: its name, the code, the time; never what was given with it, for that may be a password.
+  2. **`cargo arac tahta tur`**: changes that leave nothing behind, over the same way as the program, only when nobody uses the board (`status` says the desktop is locked or no window is open) and only after the user has said yes in the chat to this one run: setting the volume, the brightness and the power profile to the value they already have; in a new folder `/tmp/tahtapilot-deneme-<number>` creating, writing, reading, renaming, copying, packing, unpacking and measuring files; saving the scenes and the tasks exactly as they are. After each step the value is read again and compared. The folder is deleted at the end, also after a failure.
+  3. With the installed program: start, the first page filled, the live picture, the connection cut (end the program's own `ssh` by its process id) and back by itself. Read the log afterwards. Never move the user's mouse, never close his program.
+  4. Run `dogru` and `hiz` once more and put the three results together.
+- **Acceptance:** a short list for the user in Turkish: what was tried on the real board, what only on the example, what never and why. Everything found is mended or stands in STATUS under "Claude için bulgular".
+
 ### Adım 5.1 — Measure the classroom board's desktop through the lab (`probe`)
 - **Why (ADR 0019):** every later Faz 5 card depends on facts only the real ETAP 23 board knows: which program opens each file type, whether its notification server shows images, which D-Bus services and media players exist, whether the session user may power off without a password, PipeWire or PulseAudio, which EWMH hints the window manager supports, whether XTEST is present. The lab already reaches the board's desktop through the shell, which runs in the teacher's session; one read-only command gathers all of it so Claude can design the agent from measurements, not guesses.
 - **Read:** `internal/server/lab_api.go` (`validLabArgs`), `internal/server/lab_api_test.go` (`TestLabCommandValidation`), `internal/board/lab.go` (`execute`, the `"shot", "press", "reload"` case and `executeShell`), `apps/sahne/src-tauri/src/ipc.rs` (`handle_lab`, the `"shot" | "frame"` thread pattern and `state.result`), `apps/sahne/src-tauri/src/lab.rs` (how `x11rb` is used), `apps/sahne/src-tauri/src/main.rs` (module list), `cmd/tp-lab/main.go` (the `case "info", "selftest", "reload", …` command group and `printCommand`).
