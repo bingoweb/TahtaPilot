@@ -2114,6 +2114,7 @@ The user's rule (2026-11-22): modern means the newest stable release of each lan
 - **Don't:** change `prerm`, the updater or what `configure` does.
 - **Acceptance:** `smoke.sh` gets a check that needs no systemd of its own: the installed `postinst` is run with a stand-in `systemctl` that writes down its calls (first in `PATH`, with `/run/systemd/system` present only for this check), once with `abort-upgrade 9.9.9` and once with `configure`; the first starts exactly the two sockets and enables nothing. The package is built and tried only in CI; on Windows `sh -n` of both files with Git Bash is enough. Full gate. `[~] CI's package smoke test after the next push (Claude)`. **Context7:** gerekmiyor (dpkg's calls are in Debian Policy 6.5 and 6.6).
 - **Commit:** local `main` only, no push and no waiting for CI until the user says "yayınla" (AGENTS.md, CONTINUE PROTOCOL 9, Local mode).
+- **Kanıt:** Shell syntax and full gate passed; installed-package smoke and red/green execution remain pending in CI after the next push. The handler protects upgrades only once installed.
 - **Release note (`docs/surum-notlari/D146.md`, exactly this):**
   ```
   # Yarım kalan güncellemeden sonra uzaktan yönetim geri geliyor

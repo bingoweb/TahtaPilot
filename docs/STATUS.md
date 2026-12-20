@@ -110,7 +110,7 @@
 - [–] **H1.1** — (Claude) On the physical board the collapsed handle is a pale square of about 200 × 195 px at the right edge (y ≈ 594), not 28 × 120, and takes the clicks under it (field 2026-12-14); reproduce the window's minimum size in the ETAP 23 image and fix it. **Dropped by the user's decision of 2026-12-14 (ADR 0019: files open in Pardus programs, TahtaPilot draws no board screen, classroom tools leave the product); do not implement.**
 - [–] **1.12w** — (Claude) Attention and timer scenes get the painted frame and tray of 2.4v (today a flat tray and grey smudges); also: the "Tahtaya geldi" sticker covers landscape slides for a few seconds, "Sayfa n / m" sits on the slide's corner, and the timer ruler shows 1–4 for a 60-second timer (field 2026-12-14). **Dropped by the user's decision of 2026-12-14 (ADR 0019: files open in Pardus programs, TahtaPilot draws no board screen, classroom tools leave the product); do not implement.**
 - [x] **H1** — (Claude, user request 2026-11-12) Slim board handle (28 × 120, 60 % opacity at rest), hidden while another app is full screen (Rust X11 read-only watcher, ADR 0016) and for 15 min via "Tutamacı 15 dakika gizle". **[~] Field 2026-12-14 (lab shots): the collapsed handle is about 200 × 195 px on the board → [C] H1.1; full-screen hiding not yet checked.**
-- [ ] **D146** — Package: after a broken-off upgrade the live screen, the phone and the lab come back by themselves.
+- [x] **D146** — Package: restore sockets and desktop agents after interrupted package operations. **[~] CI package smoke pending after the next push (Claude).**
 - [ ] **D144** — Server: pairings, codes and leases that are over leave the database.
 - [ ] **D145** — Server: the update mirror keeps its last pair when GitHub does not answer.
 - [ ] **5.63** — Boards: new boards can be told apart (model, serial number, address, code on the screen).
@@ -133,6 +133,8 @@
 - ⛔ **Kapı 1** — first school delivery (connection + content sending); the next phase does not start without the user's approval.
 
 ## Kullanıcı kuyruğu (ajan yapamaz; ajan hazırlar ve hatırlatır)
+
+- [~] **D146 package CI** — Claude checks the package smoke test after the next push. The recovery handler only exists after this package is installed; a failed first upgrade from an older package still invokes the older handler.
 
 - [ ] **Cloudflare Web Analytics kapatılsın** (Claude, 2026-12-15) — Cloudflare, `tahtapilot.taylansoylu.tech` sayfalarına kendiliğinden bir ölçüm betiği (`beacon.min.js`) ekliyor; güvenlik başlığı bunu engelliyor, ama telefonda boşuna bir istek ve konsol hatası doğuyor ve öğretmen ziyaretlerini üçüncü tarafa saymak ürünün ilkesine aykırı. Cloudflare panelinde: alan adı → Analytics & Logs → Web Analytics → bu site için "Automatic setup"/RUM kapalı. Altyapı değişikliği olduğu için yalnız kullanıcı yapar.
 
@@ -338,6 +340,12 @@
 - **Sürekli açık tahta (kullanıcı, 2026-12-14):** sınıf tahtası artık hep açıktır; Claude saha denetimlerini laboratuvardan her an yapar ve hafta içi her sabah dersten önce otomatik bir laboratuvar denetimi çalışır. Aynı gün kapsam genişledi: Faz 3 yeniden açıldı, Faz 4 başladı, ölçüm/sağlık ve yeni özellik kartları gelecek (ROADMAP "Kapsam").
 
 ## Günlük
+
+### 2026-12-20 — D146, interrupted package recovery
+
+- The post-install handler restores the two sockets and desktop agents after aborted upgrades, removals and deconfigurations, without restarting the main service or restoring scheduled tasks.
+- Added installed-script smoke checks with a recorded systemctl and an empty session list; the container-only test has not run locally, so no red/green execution is claimed. Both scripts pass shell syntax checks; the full gate ends "Hepsi geçti." and its modern scan reports zero findings.
+- CI package smoke remains pending until the next push. Because dpkg calls the installed old postinst, the first upgrade from a version without this handler is not protected if unpacking fails.
 
 ### 2026-12-20 — Audit 2026-12-20-02: what could stop the agent (Claude)
 

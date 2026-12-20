@@ -61,6 +61,30 @@ else
   apt-get -o Acquire::Retries=3 install -y "$tp_deb"
 fi
 test "$(dpkg-query -W -f='${db:Status-Status}' tahta-pilot-sahne 2>/dev/null || true)" != installed
+# D146: exercise the installed maintainer script with a recorded systemctl.
+tp_stub=$(mktemp -d /tmp/tahtapilot-systemctl.XXXXXX)
+cat > "$tp_stub/systemctl" <<'EOF'
+#!/bin/sh
+printf '%s\n' "$*" >> "$TP_SYSTEMCTL_LOG"
+EOF
+cat > "$tp_stub/loginctl" <<'EOF'
+#!/bin/sh
+exit 0
+EOF
+chmod +x "$tp_stub/systemctl" "$tp_stub/loginctl"
+test ! -e /run/systemd/system
+mkdir -p /run/systemd/system
+export TP_SYSTEMCTL_LOG="$tp_stub/calls"
+PATH="$tp_stub:$PATH" /var/lib/dpkg/info/tahtapilot.postinst abort-upgrade 9.9.9
+printf '%s\n' 'daemon-reload' 'start tahtapilot-root.socket' 'start tahtapilot-vnc.socket' > "$tp_stub/expected"
+diff -u "$tp_stub/expected" "$TP_SYSTEMCTL_LOG"
+: > "$TP_SYSTEMCTL_LOG"
+PATH="$tp_stub:$PATH" /var/lib/dpkg/info/tahtapilot.postinst configure 9.9.9
+grep -Fxq 'enable --now tahtapilot-root.socket' "$TP_SYSTEMCTL_LOG"
+grep -Fxq 'enable --now tahtapilot-vnc.socket' "$TP_SYSTEMCTL_LOG"
+rmdir /run/systemd/system
+rm -rf "$tp_stub"
+unset TP_SYSTEMCTL_LOG
 # Faz 5.7: the old shell's binary went with the old field app; nothing ships it.
 test ! -e /usr/bin/tahtapilot-sahne
 

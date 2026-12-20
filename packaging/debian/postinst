@@ -110,5 +110,20 @@ if [ "$1" = "configure" ]; then
     systemctl try-reload-or-restart ssh.service || true
     tp_start_agents || true
   fi
+elif [ -d /run/systemd/system ]; then
+  case "$1" in
+    abort-upgrade)
+      systemctl daemon-reload || true
+      systemctl start tahtapilot-root.socket || true
+      systemctl start tahtapilot-vnc.socket || true
+      tp_start_agents || true
+      ;;
+    abort-remove | abort-deconfigure)
+      systemctl daemon-reload || true
+      systemctl enable --now tahtapilot-root.socket || true
+      systemctl enable --now tahtapilot-vnc.socket || true
+      tp_start_agents || true
+      ;;
+  esac
 fi
 exit 0
