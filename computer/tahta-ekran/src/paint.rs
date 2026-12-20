@@ -8,18 +8,23 @@ use ab_glyph::{Font as _, FontRef, PxScale, ScaleFont as _, point};
 
 use crate::rfb::Rect;
 
-pub const PAGE: u32 = 0x001A_1410;
-const INK: u32 = 0x00F6_EFE4;
-const PANEL: u32 = 0x0033_241A;
-const LINE: u32 = 0x000E_0A07;
+pub const PAGE: u32 = 0x0015_181B;
+const INK: u32 = 0x00E4_E8EC;
+const PANEL: u32 = 0x001E_2226;
+const LINE: u32 = 0x0007_090B;
 
 /// The title band and the hints, and what is written on them.
-const BAND: u32 = 0x0012_0D0A;
+const BAND: u32 = 0x000B_0D10;
 const ON_NAVY: u32 = 0x00FF_FFFF;
-const ON_NAVY_MUTED: u32 = 0x00D2_C4B2;
-const NAVY: u32 = 0x008A_5A1E;
-const NAVY_LIT: u32 = 0x00A8_7128;
-const NAVY_SOFT: u32 = 0x003C_2C21;
+const ON_NAVY_MUTED: u32 = 0x00B6_BFC8;
+const NAVY: u32 = 0x003F_6E9C;
+const NAVY_LIT: u32 = 0x004B_7FB2;
+/// A key of the panel: its matt cap, the light on its upper edge, and the word lit in it.
+const KEY: u32 = 0x003A_3E43;
+const KEY_OVER: u32 = 0x004A_4F55;
+const KEY_EDGE: u32 = 0x006A_7077;
+const LEGEND: u32 = 0x00DC_EBF9;
+const LEGEND_RED: u32 = 0x00FF_B4AA;
 pub const RED: u32 = 0x00DC_4C43;
 const RED_SOFT: u32 = 0x003A_2224;
 pub const GREEN: u32 = 0x005F_D59A;
@@ -388,37 +393,33 @@ impl Painter<'_> {
     }
 
     pub fn button(&mut self, label: &str, size: f32, r: Rect, kind: Kind, touch: Touch) {
-        let radius = 10.0 * self.scale;
-        let colour = match (kind, touch) {
-            (Kind::Danger, _) => RED,
-            (_, Touch::None) => NAVY,
-            _ => NAVY_LIT,
+        // The same key as on the panel beside it: a pill in a black bezel, lit from above;
+        // pressed, it takes less light.
+        let line = self.s(1.5).max(1);
+        let inset = |r: Rect, top: usize, rest: usize| Rect {
+            x: r.x + rest,
+            y: r.y + top,
+            w: r.w.saturating_sub(2 * rest),
+            h: r.h.saturating_sub(top + rest),
         };
-        let edge = if kind != Kind::Main && touch == Touch::None {
-            LINE
-        } else {
-            colour
+        let pill = |r: Rect| (f(r.h) / 2.0, f(r.h) / 2.0);
+        let (cap, ink) = match (kind, touch) {
+            (Kind::Main, Touch::Over) => (NAVY_LIT, ON_NAVY),
+            (Kind::Main, _) => (NAVY, ON_NAVY),
+            (Kind::Danger, Touch::Over) => (RED_SOFT, LEGEND_RED),
+            (Kind::Danger, _) => (KEY, LEGEND_RED),
+            (Kind::Quiet, Touch::Over) => (KEY_OVER, LEGEND),
+            (Kind::Quiet, _) => (KEY, LEGEND),
         };
-        self.fill(r, (radius, radius), edge);
-        let mut ink = ON_NAVY;
-        if kind != Kind::Main {
-            let line = self.s(1.0).max(1);
-            let inside = Rect {
-                x: r.x + line,
-                y: r.y + line,
-                w: r.w.saturating_sub(2 * line),
-                h: r.h.saturating_sub(2 * line),
-            };
-            let radius = (radius - f(line)).max(0.0);
-            let ground = match (kind, touch) {
-                (_, Touch::None) => PANEL,
-                (Kind::Danger, _) => RED_SOFT,
-                (_, Touch::Over) => NAVY_SOFT,
-                (_, Touch::Down) => PAGE,
-            };
-            self.fill(inside, (radius, radius), ground);
-            ink = colour;
-        }
+        let (cap, edge) = match touch {
+            Touch::Down => (mix(cap, PAGE, 0.45), LINE),
+            _ => (cap, mix(cap, KEY_EDGE, 0.7)),
+        };
+        self.fill(r, pill(r), LINE);
+        let rim = inset(r, line, line);
+        self.fill(rim, pill(rim), edge);
+        let face = inset(rim, self.s(1.0).max(1), 0);
+        self.fill(face, pill(face), cap);
         let style = Style::bold(size, ink);
         let free = r.w.saturating_sub(u(self.width(label, style)));
         self.write(label, r.x + free / 2, r.y + r.h / 2, style);
@@ -555,7 +556,7 @@ impl Painter<'_> {
         };
         let full = |p: &mut Self, colour| p.fill(track, (0.0, 0.0), colour);
         match strip.tone {
-            Tone::Plain => full(self, NAVY),
+            Tone::Plain => full(self, NAVY_LIT),
             Tone::Done => full(self, GREEN),
             Tone::Failed => full(self, RED),
             Tone::Busy(None) => match time {
@@ -794,7 +795,7 @@ mod tests {
             panic!("{drawn:?}")
         };
         let inside = |r: Rect| px[(r.y + r.h / 2) * W + r.x + 5];
-        assert_eq!((inside(main), inside(other)), (NAVY, PANEL));
+        assert_eq!((inside(main), inside(other)), (NAVY, KEY));
         assert!(other.x + other.w < at.x + at.w);
     }
 

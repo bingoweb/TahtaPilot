@@ -147,7 +147,7 @@ export async function install(): Promise<void> {
   const canvas = document.createElement('canvas')
   canvas.className = 'y-relief'
   canvas.setAttribute('aria-hidden', 'true')
-  const gl = canvas.getContext('webgl2', { alpha: false, antialias: false, powerPreference: 'high-performance' })
+  const gl = canvas.getContext('webgl2', { alpha: false, antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: true })
   if (!gl) return
   const scans = await Promise.all(SCANS.map(picture))
   const shapes = program(gl, SHAPE_VERTEX, SHAPE_FRAGMENT), light = program(gl, LIGHT_VERTEX, LIGHT_FRAGMENT)
@@ -198,7 +198,7 @@ export async function install(): Promise<void> {
     fit()
     const data = new Float32Array(parts.length * FLOATS)
     for (const [i, s] of parts.entries()) data.set([s.x, s.y, s.w, s.h, s.radius, s.bevel, s.height, s.scan, ...s.colour, s.rough, s.metal, s.coat, s.glow, s.tile, ...s.clip, s.anchorX, s.anchorY], i * FLOATS)
-    const now = `${width}x${height}:${data.join(',')}`
+    const now = `${innerWidth}x${innerHeight}x${devicePixelRatio}:${data.join(',')}`
     if (now === last) return
     last = now
     gl.bindVertexArray(layout)
@@ -236,12 +236,44 @@ export async function install(): Promise<void> {
 
   // The scene follows the page: whatever moves, appears or is pressed is laid out again on the next frame.
   let waiting = false, moving = false
+  // Letters above a scene shown straight from the card are drawn without ClearType: the scene lies on a layer of
+  // its own and Windows cannot know what colour is behind a letter. So once the scene has come to rest it is
+  // kept as a picture, the page takes that picture as its own ground and the live scene steps aside; the moment
+  // anything moves, the live scene is back.
+  const root = document.documentElement
+  let shown = '', kept = '', ground = ''
+  let resting: ReturnType<typeof setTimeout> | 0 = 0
+  // The scene a picture is being made of, and whether the card has taken the scene away.
+  let taking = '', lost = false
+  const rest = (): void => {
+    const now = taking = shown
+    canvas.toBlob((blob) => {
+      if (!blob || lost || now !== shown) return
+      const url = URL.createObjectURL(blob), image = new Image()
+      image.src = url
+      void image.decode().then(() => {
+        if (lost || now !== shown) return URL.revokeObjectURL(url)
+        root.style.background = `#15181B url(${url}) 0 0 / 100% 100% no-repeat`
+        if (ground) URL.revokeObjectURL(ground)
+        ground = url; kept = now
+        // The live scene leaves only after the picture under it has been painted, or the panel would blink.
+        requestAnimationFrame(() => requestAnimationFrame(() => { if (kept === shown) canvas.style.visibility = 'hidden' }))
+      }, () => URL.revokeObjectURL(url))
+    }, 'image/png')
+  }
   const tick = (): void => {
     waiting = false
+    if (lost) return
     const { parts, busy } = collect()
-    draw(parts)
+    const now = `${innerWidth}x${innerHeight}x${devicePixelRatio}:${JSON.stringify(parts)}`
     moving = busy
     if (busy) ask()
+    if (now === shown && (now === kept || now === taking || resting)) return
+    shown = now; taking = ''
+    draw(parts)
+    canvas.style.visibility = ''
+    clearTimeout(resting)
+    resting = busy ? 0 : setTimeout(() => { resting = 0; rest() }, 160)
   }
   const ask = (): void => {
     if (waiting) return
@@ -256,7 +288,12 @@ export async function install(): Promise<void> {
   // The card can take the scene away (a new driver, a wake from sleep): the drawn machine comes back until it returns.
   canvas.addEventListener('webglcontextlost', (e) => {
     e.preventDefault()
+    lost = true
+    clearTimeout(resting)
+    // Its place behind the page is said in the sheet that goes with it.
+    canvas.style.display = 'none'
     style.remove()
+    root.style.background = ''
     document.documentElement.classList.remove('is-real')
   })
   canvas.addEventListener('webglcontextrestored', () => globalThis.location.reload())

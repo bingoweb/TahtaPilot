@@ -62,6 +62,13 @@ Makine görünüşü CSS ile çizilmişti. Önce parçalar Blender'da çekilip r
 - Pencerenin Windows çerçevesi yoktur: küçült, büyüt ve kapat tuşları panelin sağ üstündedir; üst şerit ve okul plakası pencereyi taşır, kenarlar boyutlandırır.
 - Bedel: dokular ve görüntüler programa yaklaşık 0,6 MB ekler; WebGL 2 olmayan bir bilgisayarda çizilmiş mat makine görünüşü kalır.
 
+## Ek 5: kıvrımlar, kadranlar, okunurluk ve devir (aynı gün)
+
+- Köşeler yuvarlandı, tuşlar hap ya da daire biçimini aldı; kutu adları ve tuş yazıları arkadan aydınlatılır.
+- Bir sınıra göre ölçülen her şey (yük, doluluk, sıcaklık) yuvarlak kadranda okunur.
+- Yazılar ClearType ile çizilir: sahne durunca resim olarak sayfanın zeminine geçer, bir şey kıpırdayınca canlı sahne geri gelir. Bedeli, harflerin hareket sırasında kısa süre gri yumuşatmayla çizilmesidir.
+- Bu ekranın görünüşünü bundan sonra uygulayıcı ajan tasarlar (kart 5.46); verilmiş kararlar kartta yazılıdır.
+
 ## Sonuçlar
 
 - Iosevka ve Jacquard 24 çıktı.

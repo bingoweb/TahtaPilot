@@ -6,7 +6,7 @@ import type { IconName } from '@tahtapilot/assets'
 import { ask, tell } from '../bridge.ts'
 import type { Problem } from '../health.ts'
 import { useHere } from '../pages.ts'
-import { Readout, Button, Lamps, Lcd, LivePicture, Page, Panel, State, Switch, Waiting } from '../parts.tsx'
+import { Readout, Button, Gauge, Lcd, LivePicture, Page, Panel, State, Switch, Waiting, fullness } from '../parts.tsx'
 import { lock, shot, unlock } from '../power.ts'
 import { attempt, confirm, useAsk, useBoard, useConnected, type Sample } from '../state.ts'
 import { coming } from '../tasks.ts'
@@ -96,22 +96,19 @@ function Health({ status, problems }: { status: Status; problems: Problem[] | un
   const [down, up] = (speed ?? []).map((s) => size(s).split(' '))
   return (
     <Panel title="Sistem" className="y-health" side={problems && <button type="button" className={`y-tag y-tag--go ${tone}`} onClick={() => go('health')}>{problems.length ? `${problems.length} uyarı` : 'Sorun yok'}</button>}>
+      <div className="y-cluster">
+        <Gauge name="Bellek" inside value={String(Math.round(memory * 100))} unit="%" part={memory} tone={fullness(memory)} note={`${size(whole - free)} / ${size(whole)}`} />
+        <Gauge name="İşlemci" inside value={now === undefined ? '---' : String(Math.round(now * 100))} unit="%" part={now ?? 0} />
+        {status.disk && disk != null && <Gauge name="Disk" inside value={String(Math.round(disk * 100))} unit="%" part={disk} tone={fullness(disk)} note={`${size(status.disk[1])} boş`} />}
+      </div>
       <div className="y-glass">
-        <div className="y-glass__main">
-          <Dial name="İşlemci" value={now === undefined ? '---' : String(Math.round(now * 100))} digits={3} unit="%" large />
-          {status.up != null && <Dial name="Açık kalma" value={`${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`} digits={5} unit="sa:dk" />}
-        </div>
         <Load samples={load} />
-        <div className="y-glass__row">
-          <Dial name="Bellek" value={String(Math.round(memory * 100))} digits={3} unit="%" part={memory} note={`${size(whole - free)} / ${size(whole)}`} />
-          {status.disk && disk != null && <Dial name="Disk" value={String(Math.round(disk * 100))} digits={3} unit="%" part={disk} note={`${size(status.disk[1])} boş`} />}
-        </div>
-        <div className="y-glass__row y-glass__row--three">
+        <div className="y-glass__row y-glass__row--four">
           <Dial name="Sıcaklık" value={status.heat == null ? '--' : String(status.heat)} digits={3} unit="°C" warm={hot} />
           <Dial name="Gelen" value={down?.[0] ?? '---'} digits={4} unit={down ? `${down[1]}/sn` : ''} />
           <Dial name="Giden" value={up?.[0] ?? '---'} digits={4} unit={up ? `${up[1]}/sn` : ''} />
+          {status.up != null && <Dial name="Açık kalma" value={`${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`} digits={5} unit="sa:dk" />}
         </div>
-
       </div>
       {memory >= 0.85 && <p className="y-meter__warn"><Icon name="uyari" size={16} />Bellek dolmak üzere. Kullanılmayan pencereleri kapatın.</p>}
       {disk != null && disk >= 0.85 && <p className="y-meter__warn"><Icon name="uyari" size={16} />Diskte az yer kaldı. Gece temizliği yer açabilir.</p>}
@@ -120,15 +117,12 @@ function Health({ status, problems }: { status: Status; problems: Problem[] | un
   )
 }
 
-/** One reading on the glass: its name, the number in segments, the unit, and how full it is. */
-function Dial({ name, value, digits, unit, part, note, large, warm }: { name: string; value: string; digits: number; unit: string; part?: number; note?: string; large?: boolean; warm?: boolean }) {
-  const level = warm || (part ?? 0) >= 0.85 ? ' is-warm' : ''
+/** One reading on the glass: its name, the number in segments and the unit. */
+function Dial({ name, value, digits, unit, warm }: { name: string; value: string; digits: number; unit: string; warm?: boolean }) {
   return (
-    <div className={`y-dial${large ? ' y-dial--large' : ''}${level}`}>
+    <div className={`y-dial${warm ? ' is-warm' : ''}`}>
       <span className="y-dial__name">{name}</span>
       <span className="y-dial__value"><Lcd value={value} digits={digits} /><em>{unit}</em></span>
-      {part !== undefined && <Lamps part={part} label={name} text={note ?? `%${value}`} />}
-      {note && <small>{note}</small>}
     </div>
   )
 }

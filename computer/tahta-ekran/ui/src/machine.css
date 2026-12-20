@@ -148,8 +148,6 @@ input[type='range']::-webkit-slider-thumb { width: 14px; height: 26px; border: 1
 .y-glass, .y-readout, .y-trace > div + div { --tp-on-navy: #F3F7FB; --tp-on-navy-muted: #9FB0C2; background: var(--tp-glass); }
 .y-glass { border: 3px solid #07090B; box-shadow: 0 1px 0 rgb(255 255 255 / .08), inset 0 0 0 1px rgb(255 255 255 / .06), inset 0 12px 26px rgb(0 0 0 / .6); color: var(--tp-on-navy); }
 .y-readout { box-shadow: inset 0 0 0 1px rgb(255 255 255 / .07), inset 0 3px 6px rgb(0 0 0 / .6), 0 1px 0 rgb(255 255 255 / .07); border-radius: 5px; }
-.y-lamps { --on: var(--tp-navy); }
-.y-lamps .is-lit { box-shadow: 0 0 6px color-mix(in srgb, var(--on) 55%, transparent); }
 
 /* ---------- What floats ---------- */
 .y-menu, .y-palette, .y-dialog { background: linear-gradient(#2A3139, #20262D); }

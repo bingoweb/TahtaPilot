@@ -24,7 +24,18 @@ Hepsi CC0'dır (kamu malı).
 
 Tuşlar ve lambalar gerçek parçaların görüntüsüdür; sahne onları çizmez, sayfa görüntüyü tuşun ve lambanın yerine koyar.
 
-- `tus.webp`, `tus-mavi.webp`: siyah çerçevesinde mat bir tuş. Dokuz parçaya bölünerek her boya uyar. Mavi olan, aynı tuşun kapağının boyanmış hâlidir.
+- `tus.webp`: siyah çerçevesinde mat bir tuş. Dokuz parçaya bölünerek her boya uyar.
+- `tus-hap.webp`, `tus-hap-mavi.webp`: uçları yuvarlak tuş; yazılı düğmeler bunu kullanır. Mavi olan, aynı tuşun kapağının boyanmış hâlidir.
+- `tus-yuvarlak.webp`: daire tuş; pencere tuşları ve yalnız simgesi olan düğmeler.
 - `lamba-sonuk.webp`, `lamba-yesil.webp`, `lamba-sari.webp`, `lamba-kirmizi.webp`, `lamba-beyaz.webp`: siyah bilezikli panel lambası. Beyaz olan, kutunun kendi ışık rengine boyanır.
 
 Görüntüler bu iş için üretildi (düz macenta zemin üstünde, tam tepeden); başkasının fotoğrafı ya da modeli kullanılmadı. Kesmek için: `uv run --no-project --python 3.15 --with pillow --with numpy python kes.py <kabul edilen görüntülerin klasörü> ../ui/src/panel/doku`
+
+## Görmek ve ölçmek
+
+Örnek verili sunucu çalışırken (`pnpm --filter @tahtapilot/yonetim dev --port 5175`), depo kökünde:
+
+- `node computer/tahta-ekran/panel/bak.mjs kare <klasör> 1440 900 "Genel bakış"` sayfanın resmini kaydeder; sayfa yazılmazsa hepsini.
+- `node computer/tahta-ekran/panel/bak.mjs olc <klasör> 1440 900`, ardından `uv run --no-project --python 3.15 --with pillow --with numpy python computer/tahta-ekran/panel/olcum.py <klasör>` bütün sayfalardaki yazıların arkalarındaki zemine karşıtlığını ölçer; 4,5'in ve 12 pikselin altını yazar.
+
+`bak.mjs` bilgisayardaki Chrome'u ve `puppeteer-core`u kullanır; yerleri `CHROME` ve `PUPPETEER` değişkenleriyle değişir.

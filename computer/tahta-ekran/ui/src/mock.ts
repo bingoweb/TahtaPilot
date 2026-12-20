@@ -95,6 +95,9 @@ const cpu: [number, number] = [0, 0]
 const net: [number, number] = [0, 0]
 const pc: Pc = { link: 'live', why: '', down: null, strip: null, sound: false, smooth: false, recording: null, held: false, seen: true }
 
+/** With `?dolu` in the address the board is nearly full and hot, so that every warning can be seen. */
+const full = new URLSearchParams(globalThis.location.search).has('dolu')
+
 function status(): Status {
   const load = 0.22 + 0.14 * Math.sin(ticks / 4) + 0.08 * Math.sin(ticks * 1.7)
   ticks += 1
@@ -103,7 +106,7 @@ function status(): Status {
   net[0] += 420_000 + 200_000 * Math.sin(ticks)
   net[1] += 38_000
   return {
-    cpu: [...cpu], heat: 54, memory: [8_200_000_000, 4_900_000_000], disk: [118_000_000_000, 71_000_000_000], up: 15_300, net: [...net],
+    cpu: [...cpu], heat: full ? 86 : 54, memory: [8_200_000_000, full ? 900_000_000 : 4_900_000_000], disk: [118_000_000_000, full ? 3_000_000_000 : 71_000_000_000], up: 15_300, net: [...net],
     desktop: locked ? { state: 'locked', user: 'ogretmen' } : { state: 'open', user: 'ogretmen', windows }, job: null,
   }
 }
@@ -144,7 +147,7 @@ const system: System = {
 const ago = (hours: number) => Math.floor(Date.now() / 1000 - hours * 3600)
 const health: Health = {
   failed: [{ name: 'ahenk.service', about: 'Starts Ahenk at system startup' }],
-  heat: [{ chip: 'acpitz', now: 27, most: null }, { chip: 'coretemp', now: 51, most: 100 }],
+  heat: [{ chip: 'acpitz', now: 27, most: null }, { chip: 'coretemp', now: full ? 97 : 51, most: 100 }],
   start: { firmware: 9556, loader: 8479, kernel: 2638, system: 9320, slow: [['NetworkManager-wait-online', 6286], ['tahtapilot-update', 888], ['systemd-journal-flush', 868], ['docker', 810]].map(([n, ms]) => ({ name: `${n}.service`, ms: Number(ms) })) },
   boots: [{ from: ago(4), to: ago(0), now: true, end: null }, { from: ago(30), to: ago(4.1), now: false, end: 'again' }, { from: ago(55), to: ago(31), now: false, end: null }, { from: ago(80), to: ago(56), now: false, end: 'off' }],
   killed: [],
@@ -196,7 +199,7 @@ const disks: Disk[] = [
     path: '/dev/nvme0n1', size: 1_024_209_543_168, name: 'KT1D0TM28P3PA', serial: 'Q', usb: false, loose: false, fixed: false, health: { well: true, heat: 54, hours: 2358, worn: 0, errors: 0 },
     parts: [
       { path: '/dev/nvme0n1p1', size: 98_566_144, kind: 'vfat', name: null, uuid: '1', at: '/boot/efi', used: 286_720, free: 98_068_480, room: 98_355_200 },
-      { path: '/dev/nvme0n1p2', size: 991_895_559_680, kind: 'ext4', name: null, uuid: '2', at: '/', used: 61_739_802_624, free: 865_222_643_712, room: 975_173_664_768 },
+      { path: '/dev/nvme0n1p2', size: 991_895_559_680, kind: 'ext4', name: null, uuid: '2', at: '/', used: full ? 900_000_000_000 : 61_739_802_624, free: full ? 25_000_000_000 : 865_222_643_712, room: 975_173_664_768 },
       { path: '/dev/nvme0n1p3', size: 32_214_351_872, kind: 'vfat', name: null, uuid: '3', at: null, used: null, free: null, room: null },
     ],
   },

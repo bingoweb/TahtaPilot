@@ -24,18 +24,27 @@ def keyed(path: Path) -> Image.Image:
     return image.crop(image.getchannel("A").point(lambda a: 255 if a > 128 else 0).getbbox())
 
 
-def tinted(key: Image.Image, colour: tuple[float, float, float]) -> Image.Image:
-    """The same key with its cap in another colour: the bezel stays black, the light on the cap stays as shot."""
-    px = np.asarray(key).astype(np.float32) / 255
-    lum = px[..., :3].mean(axis=2)
-    # The cap is what lies inside the bezel and the gap round it: a rounded box, 44 px in from the edge.
-    box = Image.new("L", key.size, 0)
-    ImageDraw.Draw(box).rounded_rectangle((44, 44, key.width - 45, key.height - 45), radius=34, fill=255)
-    cap = (np.asarray(box.filter(ImageFilter.GaussianBlur(2))).astype(np.float32) / 255)[..., None]
-    middle = float(np.median(lum[key.height // 2, 200:-200]))
-    toned = np.clip(lum[..., None] / middle * np.array(colour, dtype=np.float32), 0, 1)
-    px[..., :3] = px[..., :3] * (1 - cap) + toned * cap
-    return Image.fromarray((px * 255).round().astype(np.uint8), "RGBA")
+def middle(key: Image.Image) -> float:
+    """How light the cap is at its centre."""
+    px = np.asarray(key.convert("RGB")).astype(np.float32)
+    h, w = px.shape[:2]
+    return float(px[h // 2 - h // 10 : h // 2 + h // 10, w // 2 - w // 10 : w // 2 + w // 10].mean())
+
+
+def shaped(path: Path, like: Image.Image, size: tuple[int, int], colour: tuple[float, float, float] | None = None) -> Image.Image:
+    """A key of another shape, brought to the tone of the first key so the two can sit side by side."""
+    key = keyed(path)
+    px = np.asarray(key).astype(np.float32)
+    px[..., :3] = np.clip(px[..., :3] * (middle(like) / middle(key)), 0, 255)
+    if colour:
+        lum = px[..., :3].mean(axis=2, keepdims=True) / 255
+        # The cap is what lies inside the bezel and the gap round it, 22 px in from the edge; those two stay black.
+        box = Image.new("L", key.size, 0)
+        ImageDraw.Draw(box).rounded_rectangle((22, 22, key.width - 23, key.height - 23), radius=key.height // 2 - 22, fill=255)
+        cap = (np.asarray(box.filter(ImageFilter.GaussianBlur(2))).astype(np.float32) / 255)[..., None]
+        toned = np.clip(lum / (middle(like) / 255) * np.array(colour, dtype=np.float32), 0, 1) * 255
+        px[..., :3] = px[..., :3] * (1 - cap) + toned * cap
+    return Image.fromarray(px.round().astype(np.uint8), "RGBA").resize(size, Image.Resampling.LANCZOS)
 
 
 def main() -> None:
@@ -45,8 +54,16 @@ def main() -> None:
     size = (width, round(key.height * width / key.width))
     small = key.resize(size, Image.Resampling.LANCZOS)
     small.save(out / "tus.webp", lossless=True)
-    tinted(key, (0.37, 0.49, 0.61)).resize(size, Image.Resampling.LANCZOS).save(out / "tus-mavi.webp", lossless=True)
     print("key", small.size)
+    pill, disc = source / "tus-hap.png", source / "tus-yuvarlak.png"
+    if pill.exists():
+        box = keyed(pill).size
+        size = (round(box[0] * 120 / box[1]), 120)
+        shaped(pill, key, size).save(out / "tus-hap.webp", lossless=True)
+        shaped(pill, key, size, (0.46, 0.60, 0.74)).save(out / "tus-hap-mavi.webp", lossless=True)
+        print("pill", size)
+    if disc.exists():
+        shaped(disc, key, (96, 96)).save(out / "tus-yuvarlak.webp", lossless=True)
     lamps = source / "lambalar.png"
     if lamps.exists():
         row = keyed(lamps)

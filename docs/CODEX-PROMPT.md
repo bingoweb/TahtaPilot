@@ -29,6 +29,12 @@ Sonra o projedeki sohbette yalnız şunu yaz:
 TahtaPilot'a devam et
 ```
 
+**Bilgisayardaki programın tasarımı (5.46, kullanıcı kararı 2026-12-20):** bu ekranın görünüşünü ajan kendisi tasarlar. Sohbete şu yazılır, arkasına istenen değişiklik eklenir:
+
+```
+TahtaPilot kart 5.46: "Tahta ekranı" panelinin tasarımını sen sürdürüyorsun, görünüş kararları bu kartın dosyalarında sana ait (AGENTS.md, PERMANENT PROMPT 9). Önce kartı ve docs/DESIGN.md §9 "Devices" maddesini oku. İsteğim: …
+```
+
 ## Codex
 
 Kredin olduğunda zaman zaman kullanılır; ikisi aynı kuyruğa devam eder. Codex'e de yalnız `TahtaPilot'a devam et` yazılır. Codex aynı `AGENTS.md`'yi uygular (aynı EXECUTION MANDATE, öneriler, kanıt dosyaları, son satırda `Card:`), komutları kendi kabuğunda masaüstü kullanıcısı olarak çalıştırır. Başka bir klasörde açıksa `tahtapilot-devam` skill'i onu projeye yönlendirir.

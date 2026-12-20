@@ -3,7 +3,7 @@ import { useState } from 'preact/hooks'
 import { Icon } from '@tahtapilot/assets/preact'
 import { ask } from '../bridge.ts'
 import { hot, problems, tooHot, total, type Problem } from '../health.ts'
-import { Lcd, Button, Page, Panel, State, Waiting } from '../parts.tsx'
+import { Gauge, Lcd, Button, Page, Panel, State, Waiting } from '../parts.tsx'
 import { attempt, useAsk, useBoard } from '../state.ts'
 import { date, duration } from '../text.ts'
 import type { Disk, Health as Facts } from '../types.ts'
@@ -83,13 +83,8 @@ function Heat({ of, disks }: { of: Facts['heat']; disks: Disk[] }) {
   return (
     <Panel title="Sıcaklıklar">
       {!rows.length ? <div className="y-card"><p className="y-muted">Tahta sıcaklık bildirmiyor.</p></div> : (
-        <div className="y-glass y-glass--dials">
-          {rows.map((r, i) => (
-            <div key={i} className={`y-dial${r.hot ? ' is-warm' : ''}`}>
-              <span className="y-dial__name">{r.name}</span>
-              <span className="y-dial__value"><Lcd value={String(Math.round(r.now))} digits={3} /><em>°C{r.hot && ', yüksek'}</em></span>
-            </div>
-          ))}
+        <div className="y-heat">
+          {rows.map((r, i) => <Gauge key={i} name={r.name} value={String(Math.round(r.now))} unit="°C" part={r.now / 100} tone={r.hot ? 'high' : undefined} note={r.name} state={r.hot ? 'yüksek' : undefined} />)}
         </div>
       )}
     </Panel>

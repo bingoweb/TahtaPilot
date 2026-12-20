@@ -94,16 +94,25 @@ export function collect(): { parts: Shape[], busy: boolean } {
   })
   // The nameplate: a matt black window let into the bay, the emblem and the name lit in it.
   each('.y-brand', (_, r) => {
-    add(box(r, 3), 2.6, METAL, { metal: 0.7, rough: 0.28, colour: [0.66, 0.69, 0.73], radius: 6, bevel: 1.6 })
-    plain(box(r, -1), 1.5, [0.014, 0.015, 0.017], { radius: 4, bevel: 1.1, rough: 0.6 })
+    add(box(r, 3), 2.6, METAL, { metal: 0.7, rough: 0.28, colour: [0.66, 0.69, 0.73], radius: 16, bevel: 1.8 })
+    plain(box(r, -1), 1.5, [0.014, 0.015, 0.017], { radius: 13, bevel: 1.1, rough: 0.6 })
   })
   // Plates of matt anodised aluminium, screwed down at the corners.
   each(PLATE, (e, r) => {
     // Each unit on the panel is its own device, as the pedals on a board are: its own body colour, its own light.
     const body = bodyOf(e.querySelector(':scope > .y-panel__head h2')?.textContent ?? '', e.dataset.kind)
     if (e.dataset.body !== body.name) e.dataset.body = body.name
-    add(box(r), 5, METAL, { radius: 4, bevel: 1.5, metal: 0.25, rough: 0.3, colour: body.colour, anchorX: r.left, anchorY: r.top })
-    if (r.width > 90 && r.height > 60) for (const x of [r.left + 9, r.right - 9]) for (const y of [r.top + 9, r.bottom - 9]) screw(x, y, 5)
+    // A device's case is pressed, not cut: its corners are round, and the screws sit inside the curve.
+    const corner = Math.min(16, r.height / 2)
+    add(box(r), 5, METAL, { radius: corner, bevel: 1.8, metal: 0.25, rough: 0.3, colour: body.colour, anchorX: r.left, anchorY: r.top })
+    if (r.width > 90 && r.height > 60) for (const x of [r.left + 12, r.right - 12]) for (const y of [r.top + 12, r.bottom - 12]) screw(x, y, 5)
+  })
+  each('.y-panel__head h2', (_, r, base) => plain(box(r), base - 2.2, [0.01, 0.011, 0.013], { radius: r.height / 2, bevel: 1.2, rough: 0.5 }))
+  // A dial of the cluster: a matt ring let into the case, the black face sunk inside it.
+  each('.y-gauge', (_, r, base) => {
+    const x = r.left + r.width / 2, y = r.top + r.height / 2, R = r.width / 2
+    add(disc(x, y, R + 4), base + 1.6, METAL, { metal: 0.6, rough: 0.3, colour: [0.3, 0.32, 0.35], radius: R + 4, bevel: 2.4 })
+    plain(disc(x, y, R), base - 2.8, [0.012, 0.013, 0.015], { radius: R, bevel: 2, rough: 0.35, coat: 0.25 })
   })
   each(WELL, (e, r, base) => plain(box(r), base - 2.4, [0.03, 0.033, 0.037], { radius: Math.max(round(e), 2), bevel: 1.3, rough: 0.7 }))
   each(GLASS, (e, r, base) => plain(box(r), base - 2.6, [0.012, 0.013, 0.015], { radius: Math.max(round(e), 2), bevel: 1.4, rough: 0.35, coat: 0.25 }))
@@ -116,17 +125,17 @@ export function collect(): { parts: Shape[], busy: boolean } {
     plain({ x: r.left + 2, y: y - 3, w: r.width - 4, h: 6 }, base - 2.6, [0.02, 0.018, 0.016], { radius: 3, bevel: 1.2 })
     plain({ x: r.left + 3, y: y - 1.5, w: Math.max(0, x - r.left - 3), h: 3 }, base - 2.2, lightOf(e), { glow: 0.8, radius: 1.5, bevel: 0.5 })
     const held = ease(e, 'held', e.matches(':active') ? 7.5 : 9)
-    add({ x: x - 8, y: y - 15, w: 16, h: 30 }, base + held, METAL, { metal: 0.5, rough: 0.3, colour: [0.62, 0.65, 0.69], radius: 2.5, bevel: 2.2, anchorX: x, anchorY: y })
+    add(disc(x, y, 11), base + held, METAL, { metal: 0.5, rough: 0.3, colour: [0.62, 0.65, 0.69], radius: 11, bevel: 3.2, anchorX: x, anchorY: y })
     plain({ x: x - 8, y: y - 0.75, w: 16, h: 1.5 }, base + held - 1.2, [0.05, 0.04, 0.03], { bevel: 0.6 })
   })
   // A rocker: a slot, green when on, and a metal cap thrown across it.
   each('.y-switch span', (e, r, base) => {
     const on = (e.previousElementSibling as HTMLInputElement | null)?.checked ?? false
     const at = ease(e, 'at', on ? 1 : 0, 0.3), cap = r.width * 0.5
-    plain(box(r), base - 2.6, [0.02, 0.018, 0.016], { radius: 3, bevel: 1.3 })
-    if (at > 0.02) plain({ x: r.left + 3, y: r.top + 3, w: (r.width - cap) * at, h: r.height - 6 }, base - 2.2, lightOf(e), { glow: 0.6 * at, radius: 2, bevel: 0.6 })
+    plain(box(r), base - 2.6, [0.02, 0.018, 0.016], { radius: r.height / 2, bevel: 1.3 })
+    if (at > 0.02) plain({ x: r.left + 3, y: r.top + 3, w: (r.width - cap) * at, h: r.height - 6 }, base - 2.2, lightOf(e), { glow: 0.6 * at, radius: (r.height - 6) / 2, bevel: 0.6 })
     const x = r.left + at * (r.width - cap)
-    add({ x, y: r.top - 2, w: cap, h: r.height + 4 }, base + 7, METAL, { metal: 0.5, rough: 0.3, colour: [0.62, 0.65, 0.69], radius: 2.5, bevel: 2, anchorX: r.left, anchorY: r.top })
+    add({ x, y: r.top - 2, w: cap, h: r.height + 4 }, base + 7, METAL, { metal: 0.5, rough: 0.3, colour: [0.62, 0.65, 0.69], radius: Math.min(cap, r.height + 4) / 2, bevel: 3, anchorX: r.left, anchorY: r.top })
     for (const dx of [-3.5, 0, 3.5]) plain({ x: x + cap / 2 + dx - 0.6, y: r.top + 2, w: 1.2, h: r.height - 4 }, base + 5.6, [0.05, 0.04, 0.03], { bevel: 0.5 })
   })
   // The knob that says who is signed in: a metal ring round a matt dome.

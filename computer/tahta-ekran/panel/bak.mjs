@@ -1,0 +1,91 @@
+// Looks at the management screen with its example data, in a Chrome nobody sees.
+//   node bak.mjs kare <folder> <width> <height> <page>...   one picture of each page
+//   node bak.mjs olc  <folder> <width> <height>             every page's words, where they stand and what is behind them
+// The example server must run: pnpm --filter @tahtapilot/yonetim dev --port 5175
+// With DOLU=1 in the environment the board is nearly full and hot, so that the warnings are seen.
+// `olc` reports pages that scroll sideways and script errors, and leaves the rest to olcum.py.
+import { mkdirSync, writeFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
+import { join } from 'node:path'
+
+const { DOLU, PUPPETEER = 'C:/Users/tayla/Kalem/ses/package.json', CHROME = 'C:/Program Files/Google/Chrome/Application/chrome.exe' } = process.env
+const puppeteer = createRequire(PUPPETEER)('puppeteer-core')
+const PAGES = ['Genel bakış', 'Canlı ekran', 'Dosyalar', 'Kur ve kaldır', 'Açılış programları', 'Güncellemeler', 'Senaryolar', 'Otomatik görevler', 'Zamanlanmış görevler', 'Ses ve ekran', 'Görünüm', 'Yazıcı ve Bluetooth', 'Kilit ve güç', 'Kullanıcılar', 'Sistem ve saat', 'Bağlantılar', 'Tarayıcılar', 'Güvenlik duvarı', 'Sağlık ve donanım', 'Olaylar', 'Depolama', 'İşlemler', 'Hizmetler', 'Günlükler', 'Terminal']
+const [what, folder, width, height, ...asked] = process.argv.slice(2)
+if (!['kare', 'olc'].includes(what) || !folder || !+width || !+height) throw new Error('node bak.mjs kare|olc <folder> <width> <height> [page]...')
+mkdirSync(folder, { recursive: true })
+const wait = (ms) => new Promise((done) => setTimeout(done, ms))
+
+/** Runs in the page: each piece of text that can be seen, with its place, colour and size. */
+function words() {
+  const canvas = document.createElement('canvas')
+  canvas.width = canvas.height = 1
+  const g = canvas.getContext('2d', { willReadFrequently: true })
+  const rgba = (colour) => {
+    g.clearRect(0, 0, 1, 1)
+    g.fillStyle = colour
+    g.fillRect(0, 0, 1, 1)
+    return [...g.getImageData(0, 0, 1, 1).data]
+  }
+  const out = [], walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
+  while (walk.nextNode()) {
+    const e = walk.currentNode.parentElement, text = walk.currentNode.textContent.trim()
+    if (!text || !e || e.closest('.y-lcd, .y-unseen, style, script, :disabled, option') || !e.checkVisibility()) continue
+    const range = document.createRange()
+    range.selectNodeContents(walk.currentNode)
+    const r = range.getBoundingClientRect()
+    if (r.width < 3 || r.height < 5) continue
+    const top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)
+    if (!top || !(e.contains(top) || top.contains(e))) continue
+    const s = getComputedStyle(e)
+    out.push({ text: text.slice(0, 40), x: r.x, y: r.y, w: r.width, h: r.height, colour: rgba(s.color), size: Number.parseFloat(s.fontSize), body: e.closest('[data-body]')?.dataset.body ?? '-', where: `${e.className || e.tagName} < ${e.parentElement?.className || e.parentElement?.tagName}` })
+  }
+  return out
+}
+
+async function visit(pages) {
+  const browser = await puppeteer.launch({ executablePath: CHROME, headless: true })
+  const seen = []
+  try {
+    const p = await browser.newPage()
+    await p.setViewport({ width: +width, height: +height, deviceScaleFactor: 1 })
+    p.on('pageerror', (e) => console.log('HATA', e.message))
+    await p.goto(`http://localhost:5175/${DOLU ? '?dolu' : ''}`)
+    await p.waitForSelector('.y-panel')
+    await wait(3000)
+    for (const name of pages) {
+      await p.keyboard.down('Control')
+      await p.keyboard.press('k')
+      await p.keyboard.up('Control')
+      await p.waitForSelector('.y-palette input', { timeout: 5000 })
+      await p.type('.y-palette input', name)
+      await wait(250)
+      await p.keyboard.press('Enter')
+      await wait(1300)
+      if (await p.evaluate(() => [...document.querySelectorAll('.y-body, .y-main, .y-side, .y-panel')].some((m) => m.scrollWidth > m.clientWidth + 1))) console.log('YATAY TAŞMA', name)
+      const shot = `${name.replaceAll(' ', '-')}.png`
+      if (what === 'kare') {
+        await p.screenshot({ path: join(folder, shot) })
+        console.log(join(folder, shot))
+        continue
+      }
+      const texts = await p.evaluate(words)
+      // The same page without its letters: the ground they really stand on.
+      const bare = await p.addStyleTag({ content: '*, *::placeholder { color: transparent !important; text-shadow: none !important; transition: none !important; }' })
+      await wait(400)
+      await p.screenshot({ path: join(folder, shot) })
+      await bare.evaluate((e) => e.remove())
+      await wait(150)
+      seen.push({ name, shot, texts })
+    }
+  } finally { await browser.close() }
+  return seen
+}
+
+if (what === 'kare') await visit(asked.length ? asked : PAGES)
+else {
+  const thirds = [0, 1, 2].map((n) => PAGES.filter((_, i) => i % 3 === n))
+  const all = (await Promise.all(thirds.map(visit))).flat()
+  writeFileSync(join(folder, 'yazilar.json'), JSON.stringify(all))
+  console.log(all.length, 'sayfa', all.reduce((n, page) => n + page.texts.length, 0), 'yazı')
+}

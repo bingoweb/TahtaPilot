@@ -7,7 +7,9 @@
 - **Yön değişikliği (kullanıcı, 2026-12-14, ADR 0019):** dosyalar Pardus'un kendi programlarında açılır, telefon programları, masaüstünü ve sistemi yönetir; TahtaPilot tahtada ekran çizmez; tahta tarafı tamamen Rust'a geçer (ROADMAP Faz 5). Kuyrukta `[–]` olan kartlar düştü ya da bekletildi, yapılmaz.
 - **Aktif faz:** Faz 1 — Bağlantı ve içerik gönderimi, ilk okul teslimi (Kapı 0 geçti, 2026-10-27, `faz-0-tamam`; eski Faz 2 içerik kartları bu faza alındı, 2026-10-29)
 - **Uygulayıcı değişti (kullanıcı, 2026-12-15):** ChatGPT aboneliği bitti; kuyruktaki kartları sırayla Claude uygular, kartın kendi adımları ve kabul ölçütleriyle, doğrudan `main`'e commit ve iki uzağa push.
-- **Devam eden:** Faz 5 tamam: tahtada yalnız Rust çalışıyor (hizmet, masaüstü ajanı, güncelleyici, laboratuvarın yönetici yardımcısı); sunucu, VPS güncelleyicisi, `tp-lab` ve `tp-release` de Rust'a geçti (5.19), Go depodan çıktı. 2026-12-17'de sahada baştan sona denendi (kayıt: 5.13).
+- **Panelin tasarımı ChatGPT'de (kullanıcı, 2026-12-20):** bilgisayardaki "Tahta ekranı" programının görünüşünü ajan, kart 5.46 ile kendisi tasarlar ve kurar; öteki işler Claude'da kalır. Bu kart yerelde kaydedilir, "yayınla" denmeden gönderilmez.
+- **Devam eden:** (yok)
+- **Faz 5 tamam:** tahtada yalnız Rust çalışıyor (hizmet, masaüstü ajanı, güncelleyici, laboratuvarın yönetici yardımcısı); sunucu, VPS güncelleyicisi, `tp-lab` ve `tp-release` de Rust'a geçti (5.19), Go depodan çıktı. 2026-12-17'de sahada baştan sona denendi (kayıt: 5.13).
 - **Saha teslim standardı:** Tek uygulama, gömülü test dosyaları/hedefler, test düğmeleri, otomatik ortam bilgisi ve tek rapor. Kullanıcıya terminal komutu, ayar alanı veya doldurulacak şablon verilmez; yeni saha testleri de aynı uygulamaya eklenir.
 
 ## Ajan kuyruğu (sırayla, ilk `[ ]` alınır)
@@ -127,6 +129,7 @@
 - [–] **H1.1** — (Claude) On the physical board the collapsed handle is a pale square of about 200 × 195 px at the right edge (y ≈ 594), not 28 × 120, and takes the clicks under it (field 2026-12-14); reproduce the window's minimum size in the ETAP 23 image and fix it. **Dropped by the user's decision of 2026-12-14 (ADR 0019: files open in Pardus programs, TahtaPilot draws no board screen, classroom tools leave the product); do not implement.**
 - [–] **1.12w** — (Claude) Attention and timer scenes get the painted frame and tray of 2.4v (today a flat tray and grey smudges); also: the "Tahtaya geldi" sticker covers landscape slides for a few seconds, "Sayfa n / m" sits on the slide's corner, and the timer ruler shows 1–4 for a 60-second timer (field 2026-12-14). **Dropped by the user's decision of 2026-12-14 (ADR 0019: files open in Pardus programs, TahtaPilot draws no board screen, classroom tools leave the product); do not implement.**
 - [x] **H1** — (Claude, user request 2026-11-12) Slim board handle (28 × 120, 60 % opacity at rest), hidden while another app is full screen (Rust X11 read-only watcher, ADR 0016) and for 15 min via "Tutamacı 15 dakika gizle". **[~] Field 2026-12-14 (lab shots): the collapsed handle is about 200 × 195 px on the board → [C] H1.1; full-screen hiding not yet checked.**
+- [ ] **5.46** — The panel's design goes on: the agent designs and builds the look of `computer/tahta-ekran` from the user's wishes (standing card, stays open until he says it is finished; local commits only, no push before "yayınla").
 - ⛔ **Kapı 1** — first school delivery (connection + content sending); the next phase does not start without the user's approval.
 
 ## Kullanıcı kuyruğu (ajan yapamaz; ajan hazırlar ve hatırlatır)
@@ -333,6 +336,14 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-12-20 — [C] 5.45, curves, dials, ClearType, and the hand-over to 5.46 (Claude)
+
+- Curved cases, pill and round keys, names and keys lit from behind, round dials for load, fullness and temperature. Words are drawn with ClearType again: the scene at rest becomes the page's own ground.
+- Measured over 25 pages with `panel/bak.mjs` and `panel/olcum.py`: 2067 texts at 1440 × 900, 1720 at 1080 × 640, median 7.74:1; what is left under 4.5:1 is hidden or cut off by the window. No page scrolls sideways.
+- An independent review before the commit found ten faults, all mended: round keys under words, warnings that could not be read on the silver case, "yüksek" cut off under a hot dial, dials without amber and red, a panel that stayed off the page after the graphics card was lost. The picture of the scene takes about 0.1 s to make and nothing switches while the page rests.
+- The bar, the window and the strip over the live screen (`src/paint.rs`) took the same grey keys; looked at as pictures, the bar in the real window too.
+- The user handed the design to ChatGPT; what he settled and what is left open stands in card 5.46. This state is committed, not installed.
 
 ### 2026-12-20 — [C] 5.45, the dashboard drawn anew (Claude)
 

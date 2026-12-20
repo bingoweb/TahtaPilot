@@ -99,15 +99,40 @@ export function LivePicture({ marked = false }: { marked?: boolean }) {
 }
 
 export function Meter({ label, part, value, warn }: { label: string; part: number; value: string; warn?: string }) {
-  const level = part >= 0.95 ? 'high' : part >= 0.85 ? 'near' : 'fine'
+  const level = fullness(part)
   return (
-    <div className={`y-meter y-meter--${level}`}>
+    <div className={`y-meter y-meter--${level ?? 'fine'}`}>
+      <Gauge name={label} value={String(Math.round(part * 100))} unit="%" part={part} tone={level} />
       <div className="y-meter__text">
         <span>{label}</span>
         <strong>{value}</strong>
+        {level && warn && <p className="y-meter__warn"><Icon name="uyari" size={16} />{warn}</p>}
       </div>
-      <Lamps part={part} label={label} text={value} />
-      {level !== 'fine' && warn && <p className="y-meter__warn"><Icon name="uyari" size={16} />{warn}</p>}
+    </div>
+  )
+}
+
+/** How near its limit something that fills up is: amber from 85 %, red from 95 %. */
+export const fullness = (part: number): 'near' | 'high' | undefined => part >= 0.95 ? 'high' : part >= 0.85 ? 'near' : undefined
+
+const TICKS = 31
+/** A round dial, as on a car's cluster: a ring of ticks that light up to the reading, the number in the middle.
+    `inside` prints the name on the face; `tone` lights the whole ring amber or red, `state` says why in a word. */
+export function Gauge({ name, value, unit, part, note, inside, tone, state }: { name: string; value: string; unit: string; part: number; note?: string; inside?: boolean; tone?: 'near' | 'high'; state?: string }) {
+  const at = Math.min(Math.max(part, 0), 1), lit = Math.round(at * TICKS)
+  return (
+    <div className={`y-gauge-box${tone ? ` is-${tone}` : ''}`}>
+      <div className="y-gauge" role="meter" aria-label={name} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(at * 100)} aria-valuetext={`${value} ${unit}${state ? `, ${state}` : ''}`}>
+        <svg viewBox="0 0 100 100" aria-hidden="true">
+          {Array.from({ length: TICKS }, (_, i) => (
+            <line key={i} x1="50" y1="7" x2="50" y2={i % 5 === 0 ? 16 : 13} transform={`rotate(${-135 + (270 * i) / (TICKS - 1)} 50 50)`} className={i < lit ? (i >= TICKS * 0.85 ? 'is-lit is-hot' : 'is-lit') : undefined} />
+          ))}
+        </svg>
+        <span className="y-gauge__value" aria-hidden="true"><Lcd value={value} digits={3} /><em>{unit}</em></span>
+        {inside && <span className="y-gauge__name" aria-hidden="true">{name}</span>}
+      </div>
+      {note && <small>{note}</small>}
+      {state && <strong className="y-gauge__state" aria-hidden="true">{state}</strong>}
     </div>
   )
 }
@@ -191,16 +216,6 @@ export function Lcd({ value, digits = 0 }: { value: string; digits?: number }) {
       <i aria-hidden>{shown.replaceAll(/[^.:]/g, '8')}</i>
       <b aria-hidden>{shown}</b>
       <span className="y-unseen">{value}</span>
-    </span>
-  )
-}
-
-/** A row of twenty lamps: how full something is. */
-export function Lamps({ part, label, text }: { part: number; label: string; text: string }) {
-  const lit = Math.max(part > 0 ? 1 : 0, Math.round(Math.min(1, part) * 20))
-  return (
-    <span className="y-lamps" role="meter" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(part * 100)} aria-valuetext={text}>
-      {Array.from({ length: 20 }, (_, i) => <i key={i} className={i < lit ? 'is-lit' : ''} />)}
     </span>
   )
 }

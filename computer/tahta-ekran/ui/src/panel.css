@@ -18,7 +18,7 @@
   --tp-navy-dark: #EEF1F4;
   --tp-navy-soft: #27313B;
   --tp-on-navy: #10161C;
-  --tp-red: #E5796F;
+  --tp-red: #F0897E;
   --tp-green: #6FBF95;
   --tp-amber: #D9A85A;
 
@@ -57,7 +57,6 @@ body { background: var(--tp-page); }
 .y-acts-row button:disabled::after { background: #0E1012; }
 .y-count { border: 0; box-shadow: var(--tp-shadow-well); color: var(--tp-ink-muted); }
 .y-lcd b { text-shadow: none; }
-.y-lamps .is-lit, .y-glass .y-lamps .is-lit { box-shadow: none; }
 
 /* ---------- Keys: a matt cap that stands two pixels proud and goes down when pressed ---------- */
 .y-button, .y-ready, .y-scene-buttons button, .y-acts-row button, .y-thumb, .y-link-state button, kbd { border: 1px solid #0B0D0F; background: var(--tp-key); box-shadow: var(--tp-shadow-key); }
@@ -125,9 +124,9 @@ input[type='range']::-webkit-slider-thumb { width: 12px; height: 24px; border: 1
 .y-brand, .is-live .y-brand { background: #0B0D10; box-shadow: var(--tp-shadow-well); }
 .y-brand img, .is-live .y-brand img { margin-inline-start: 0; filter: grayscale(1) invert(1) contrast(1.1) brightness(1.08); }
 .y-brand strong { font-weight: 600; letter-spacing: .01em; color: #DCE4EC; }
-.y-brand small { letter-spacing: .1em; text-transform: uppercase; font-size: 10.5px; color: #8793A0; }
+.y-brand small { letter-spacing: .08em; text-transform: uppercase; font-size: 12px; color: #C3CCD5; }
 /* Print on the lit scene: a hair of shadow below, as silk-screen ink has. */
-html.is-real .y-app { text-shadow: 0 1px 1px rgb(0 0 0 / .5); }
+html.is-real .y-app { text-shadow: 0 1px 0 rgb(0 0 0 / .55); }
 html.is-real :is(.y-glass, .y-readout, .y-trace, .y-terminal__box, .y-picture, dialog, .y-menu, .y-brand, .y-button--main) { text-shadow: none; }
 
 /* ---------- Keys, second pass: a cap seated in its own slot ---------- */
@@ -154,12 +153,12 @@ html.is-real :is(.y-glass, .y-readout, .y-trace, .y-terminal__box, .y-picture, d
 /* Under the lit scene a key is the image of a real one (panel/doku/tus.webp, cut in nine so it fits any size):
    a matt cap in its black bezel. The bezel lies outside the key's box, so the cap is exactly what is pressed. */
 html.is-real :is(.y-button:not(.y-button--plain), .y-acts-row button, .y-scene-buttons button, .y-link-state button, select.y-field, .y-tabs button[aria-selected='true'], .y-window button, .y-ready, .y-tree__area) { border: 0 solid transparent; border-radius: 6px; background: none; box-shadow: none; border-image: url('./panel/doku/tus.webp') 26 fill / 13px / 4px stretch; transition: filter 90ms, transform 60ms; }
-html.is-real .y-button--main { border-image-source: url('./panel/doku/tus-mavi.webp'); text-shadow: none; }
+html.is-real .y-button--main { text-shadow: none; }
 html.is-real :is(.y-button:not(.y-button--plain), .y-acts-row button, .y-scene-buttons button, .y-link-state button, select.y-field, .y-window button, .y-ready, .y-tree__area):hover:enabled { filter: brightness(1.22); }
 /* Pressed: the cap goes down into its bezel and takes less light. */
 html.is-real :is(.y-button:not(.y-button--plain), .y-acts-row button, .y-scene-buttons button, .y-link-state button, .y-window button, .y-ready, .y-tree__area):active:enabled { filter: brightness(.78); transform: translateY(1px); }
-html.is-real .y-tree__area:is([aria-current='page'], [aria-expanded='true']) { filter: brightness(.8); }
-html.is-real :is(.y-button, .y-ready):disabled { filter: brightness(.62) saturate(.5); color: #7B8590; }
+html.is-real .y-tree__area:is([aria-current='page'], [aria-expanded='true']) { filter: brightness(.92); }
+html.is-real :is(.y-button, .y-ready):disabled { filter: brightness(.8) saturate(.5); color: #A9B2BB; }
 html.is-real .y-tree > div { margin-block-end: 9px; }
 html.is-real .y-tree { padding: 10px 14px; }
 html.is-real .y-acts-row { gap: 12px; }
@@ -186,10 +185,93 @@ html.is-real [data-body='lacivert'] { --lit: #9FD2FF; }
 html.is-real [data-body='krem'] { --lit: #FF7A1F; }
 html.is-real [data-body='bordo'] { --lit: #FF4A33; }
 /* On a light body the lettering is printed dark. */
-html.is-real :is([data-body='gumus'], [data-body='krem']) { --tp-ink: #161B21; --tp-ink-muted: #3C4651; --tp-navy: #1D4F80; --tp-navy-lit: #153C63; --tp-line: rgb(0 0 0 / .22); --tp-red: #A3271F; --tp-green: #17683F; color: var(--tp-ink); text-shadow: 0 1px 0 rgb(255 255 255 / .3); }
+html.is-real :is([data-body='gumus'], [data-body='krem']) { --tp-ink: #101418; --tp-ink-muted: #2A323A; --tp-navy: #12395F; --tp-navy-lit: #153C63; --tp-line: rgb(0 0 0 / .22); --tp-red: #8A1A13; --tp-green: #0F5230; --tp-amber: #5F3A00; color: var(--tp-ink); text-shadow: 0 1px 0 rgb(255 255 255 / .3); }
 /* Inside a black window, on a key or on a tag the lettering is light again whatever the body. */
-:where(html.is-real [data-body]) :where(.y-glass, .y-readout, .y-trace, .y-terminal__box, .y-tag, .y-count, .y-button:not(.y-button--plain), .y-ready, .y-acts-row button, .y-scene-buttons button, select.y-field, input.y-field, .y-tabs, .y-lcd, .y-state__mark) { --tp-ink: #E4E8EC; --tp-ink-muted: #9AA4AE; --tp-navy: #8FB2D2; --tp-navy-lit: #A9C6E0; --tp-line: #2B3036; --tp-red: #E5796F; --tp-green: #6FBF95; color: var(--tp-ink); text-shadow: none; }
-html.is-real :is([data-body='zeytin'], [data-body='bordo'], [data-body='lacivert']) { --tp-ink-muted: #D3D9DF; --tp-navy: #C5DCF2; --tp-line: rgb(0 0 0 / .3); }
+:where(html.is-real [data-body]) :where(.y-glass, .y-readout, .y-trace, .y-terminal__box, .y-tag, .y-count, .y-button:not(.y-button--plain), .y-ready, .y-acts-row button, .y-scene-buttons button, select.y-field, input.y-field, .y-tabs, .y-lcd, .y-state__mark, .y-chip) { --tp-ink: #E4E8EC; --tp-ink-muted: #B6BFC8; --tp-amber: #E3B468; --tp-navy: #8FB2D2; --tp-navy-lit: #A9C6E0; --tp-line: #2B3036; --tp-red: #F0897E; --tp-green: #7CCBA1; color: var(--tp-ink); text-shadow: none; }
+html.is-real :is([data-body='zeytin'], [data-body='bordo'], [data-body='lacivert']) { --tp-ink: #F6F8FA; --tp-ink-muted: #E6EBEF; --tp-navy: #DCEBF9; --tp-line: rgb(0 0 0 / .3); color: var(--tp-ink); }
 html.is-real [data-body='grafit'] { --lit: #5FB0FF; }
 /* The lamps that only say "on" burn in the body's own light; the ones that warn keep green, amber and red. */
 html.is-real [data-body] .y-acts-row button:enabled::after, html.is-real [data-body] .y-tag:not(.is-green, .is-red, .is-amber)::before { background: radial-gradient(closest-side, var(--lit) 74%, transparent 76%), url('./panel/doku/lamba-beyaz.webp') center / contain no-repeat; background-blend-mode: multiply; filter: drop-shadow(0 0 3px color-mix(in srgb, var(--lit) 70%, transparent)); }
+
+/* ---------- Curves and lit legends ---------- */
+/* A machine is pressed and turned, not ruled: cases have round corners, windows and slots have round ends.
+   What says the name of a unit or of a key is a legend lit from behind, as on a car's instrument cluster:
+   the letters are the light, in the unit's own colour, with a little of it spilling round them. */
+html.is-real :is(.y-panel, .y-alert, .y-files, .y-health) { border-radius: 16px; }
+html.is-real .y-glass { border-radius: 18px; }
+html.is-real :is(.y-readout, .y-tag, .y-search input) { border-radius: 999px; }
+html.is-real .y-panel__head h2 { padding: 5px 16px 4px; border-radius: 999px; color: color-mix(in srgb, var(--lit) 52%, #fff); text-shadow: 0 0 8px color-mix(in srgb, var(--lit) 60%, transparent); }
+html.is-real .y-panel__head h2::before { content: none; }
+html.is-real .y-panel__head { padding-inline-start: 26px; }
+html.is-real :is(.y-button:not(.y-button--plain, .y-button--main, .y-button--danger), .y-acts-row button, .y-scene-buttons button, .y-link-state button, select.y-field, .y-ready, .y-tree__area):enabled { color: color-mix(in srgb, var(--lit) 40%, #fff); text-shadow: 0 0 7px color-mix(in srgb, var(--lit) 45%, transparent); }
+html.is-real :is(.y-button:not(.y-button--plain, .y-button--main, .y-button--danger), .y-acts-row button, .y-scene-buttons button, .y-ready, .y-tree__area):enabled .tp-icon { color: inherit; filter: drop-shadow(0 0 3px color-mix(in srgb, var(--lit) 80%, transparent)); }
+html.is-real #root .y-button--danger:enabled { color: #FFB4AA; text-shadow: 0 0 6px rgb(235 70 60 / .6); }
+/* Keys take the shape of what they do. A key that names an action is a pill; a key that is only a sign (close,
+   edit, delete) is round; the large pads under the picture stay square-shouldered, as pads are. */
+html.is-real #root :is(.y-button:not(.y-button--plain, .y-button--icon), .y-link-state button, select.y-field, .y-tabs button[aria-selected='true'], .y-ready, .y-scene-buttons button, .y-tree__area) { border-radius: 999px; border-image: url('./panel/doku/tus-hap.webp') 60 fill / auto / 4px stretch; }
+html.is-real #root .y-button.y-button--main:not(.y-button--icon) { border-image-source: url('./panel/doku/tus-hap-mavi.webp'); }
+html.is-real #root :is(.y-window button, .y-button--icon:not(.y-button--plain)) { border-radius: 50%; border-image-source: none; background: url('./panel/doku/tus-yuvarlak.webp') center / calc(100% + 6px) no-repeat; aspect-ratio: 1; }
+html.is-real #root .y-window button { width: 32px; height: 32px; padding: 0; }
+html.is-real :is(.y-button:not(.y-button--plain, .y-button--icon), select.y-field, .y-ready) { padding-inline: 18px; }
+html.is-real select.y-field { padding-inline-end: 34px; }
+
+/* ---------- The cluster ---------- */
+/* What is measured against a limit is read on a round dial, as in a car: ticks round the rim light up to the
+   reading in the unit's light, the last of them in red, and the number stands in the middle. */
+.y-cluster { display: grid; grid-template-columns: 1fr 1.42fr 1fr; align-items: end; gap: 10px; margin: 2px 14px 12px; }
+.y-gauge-box { display: grid; gap: 6px; justify-items: center; min-width: 0; container-type: inline-size; }
+.y-gauge-box small { font-size: 12px; line-height: 16px; font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--tp-ink-muted); }
+.y-gauge { position: relative; display: grid; place-items: center; width: 100%; aspect-ratio: 1; border-radius: 999px; background: #07090B; color: var(--tp-on-navy); --tp-ink: #E4E8EC; }
+.y-gauge svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.y-gauge line { stroke: #232A31; stroke-width: 2.2; stroke-linecap: round; }
+.y-gauge line.is-lit { stroke: var(--lit); filter: drop-shadow(0 0 1.5px var(--lit)); }
+.y-gauge line.is-hot { stroke: #FF4A33; filter: drop-shadow(0 0 1.5px #FF4A33); }
+.y-gauge__value { display: flex; align-items: baseline; gap: 2cqw; margin-top: -4cqw; text-shadow: none; }
+.y-gauge__value .y-lcd { font-size: 20cqw; }
+.y-gauge__value em { font-style: normal; font-size: max(12px, 10cqw); color: #9AA4AE; }
+.y-gauge__name { position: absolute; inset: auto 0 12cqw; text-align: center; font-size: max(12px, 8.5cqw); font-weight: 600; letter-spacing: .03em; text-transform: uppercase; color: color-mix(in srgb, var(--lit) 55%, #fff); text-shadow: 0 0 5px var(--lit); }
+.y-glass__row--four { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.y-glass__row--four .y-lcd { font-size: 20px; }
+.y-glass__row--four .y-dial__value { flex-direction: column; align-items: flex-start; gap: 5px; }
+.y-glass__row--four .y-dial__name { font-size: 12px; letter-spacing: .02em; }
+html.is-real .y-gauge { background: none; }
+.y-gauge-box.is-near { --lit: #FFA62B; }
+.y-gauge-box.is-high { --lit: #FF4A33; }
+.y-meter { display: grid; grid-template-columns: 76px minmax(0, 1fr); align-items: center; gap: 16px; }
+.y-meter .y-meter__text { display: grid; gap: 2px; margin: 0; }
+.y-heat { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 18px 22px; padding: 6px 22px 18px; }
+.y-heat .y-gauge-box { width: 112px; }
+.y-gauge__state { margin-top: -6px; font-size: 12.5px; line-height: 16px; color: var(--tp-red); }
+/* A warning under the cluster is printed on the case itself, so it takes the case's own amber. */
+html.is-real .y-health > .y-meter__warn { color: var(--tp-amber); font-weight: 600; }
+.y-heat .y-gauge-box small { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+
+/* ---------- Reading ---------- */
+/* Light letters on a dark, grained ground read thinner than they are, so plain text is set a step heavier and
+   the quiet grey a step lighter; the shadow under a letter is a hard hair, never a blur, so ClearType keeps
+   every stem on its pixel. Nothing is set under 12 px. */
+html.is-real body { font-weight: 450; font-optical-sizing: auto; text-rendering: optimizeLegibility; font-kerning: normal; }
+html.is-real { --tp-ink-muted: #B6BFC8; }
+html.is-real .y-gauge-box small, html.is-real .y-load small { font-size: 12.5px; }
+html.is-real :is(strong, b, .y-tree__area, .y-button) { font-weight: 600; }
+/* The cap of a fader is the scene's own (parcalar.ts); the page's drawn one keeps its place but not its edge. */
+html.is-real input[type='range']:not(:is(dialog, .y-menu) *)::-webkit-slider-thumb { border-color: transparent; }
+/* Beside the live screen the rack is narrow: its keys are upright pads with round shoulders, the sign above the
+   word, the lamp in the corner where it touches neither. */
+html.is-real #root .y-app.is-live .y-tree { padding: 10px 8px; }
+html.is-real #root .y-app.is-live .y-tree > div { margin-block-end: 10px; }
+html.is-real #root .y-app.is-live .y-tree__area { gap: 4px; height: 60px; padding: 5px 0 3px; border-radius: 16px; border-image: url('./panel/doku/tus-hap.webp') 59 fill / 20px / 4px stretch; font-size: 12px; line-height: 16px; letter-spacing: -.01em; white-space: nowrap; }
+html.is-real #root .y-app.is-live .y-tree__area::before { inset: 7px auto auto 7px; width: 10px; height: 10px; margin: 0; }
+html.is-real #root .y-app.is-live .y-mark { inset: 5px 5px auto auto; min-width: 18px; padding: 0 5px; line-height: 18px; font-size: 12px; }
+/* A low window: nine pads still fit above the connection lamp. */
+@media (height <= 800px) {
+  html.is-real #root .y-app.is-live .y-tree { padding-block: 6px; }
+  html.is-real #root .y-app.is-live .y-tree > div { margin-block-end: 7px; }
+  html.is-real #root .y-app.is-live .y-tree__area { gap: 1px; height: 45px; padding: 3px 0 2px; border-image-width: 16px; }
+  html.is-real #root .y-app.is-live .y-tree__area .tp-icon { width: 18px; height: 18px; }
+}
+/* In a narrow window the nameplate's second line stays one line, and the four readings stand two by two. */
+@media (width < 1240px) {
+  html.is-real .y-app:not(.is-live) .y-brand small { letter-spacing: 0; white-space: nowrap; }
+  .y-glass__row--four { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

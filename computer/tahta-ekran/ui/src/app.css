@@ -234,32 +234,18 @@ input[type='range']:disabled { opacity: .5; cursor: default; }
 .y-health .y-panel__head h2 { color: inherit; }
 .y-health > .y-meter__warn { margin: 0 20px 12px; color: var(--warm); }
 .y-glass { display: grid; gap: 12px; margin: 2px 12px 12px; padding: 16px 18px 14px; border-radius: 12px; background: linear-gradient(#061629, #0A2038); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .09), inset 0 10px 22px rgb(0 0 0 / .45), 0 1px 0 rgb(255 255 255 / .1); }
-.y-glass__main { display: flex; align-items: flex-end; justify-content: space-between; gap: 14px; }
 .y-glass__row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; padding-top: 12px; border-top: 1px solid rgb(255 255 255 / .08); }
-.y-glass__row--three { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
-.y-glass--dials { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 16px 12px; margin: 4px 12px 12px; }
-.y-glass__row--three .y-lcd { font-size: 24px; }
-.y-glass__row--three .y-dial__value { flex-direction: column; align-items: flex-start; gap: 6px; }
 .y-dial em { font-style: normal; font-size: 13px; color: var(--tp-on-navy-muted); }
 .y-dial { display: grid; gap: 7px; min-width: 0; }
 .y-dial__name { font-size: 12px; line-height: 16px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--tp-on-navy-muted); }
 .y-dial__value { display: flex; align-items: baseline; gap: 6px; white-space: nowrap; }
 .y-dial .y-lcd { font-size: 26px; }
-.y-dial--large .y-lcd { font-size: 50px; }
-.y-dial--large em { font-size: 18px; }
 .y-dial small { font-size: 13px; line-height: 18px; color: var(--tp-on-navy-muted); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .y-dial.is-warm { --lit: var(--warm); }
 .y-lcd { position: relative; display: inline-grid; font: 700 1em/1 'DSEG7 Classic', var(--tp-mono); }
 .y-lcd > :is(i, b) { grid-area: 1 / 1; font: inherit; }
 .y-lcd i { color: rgb(255 255 255 / .07); }
 .y-lcd b { color: var(--lit); text-shadow: 0 0 12px color-mix(in srgb, var(--lit) 45%, transparent); }
-.y-lamps { display: grid; grid-template-columns: repeat(20, 1fr); gap: 2px; height: 8px; --off: var(--tp-track); --on: var(--tp-navy); }
-.y-lamps i { border-radius: 1.5px; background: var(--off); }
-.y-lamps .is-lit { background: var(--on); }
-.y-glass .y-lamps { --off: rgb(255 255 255 / .09); --on: var(--lit); }
-.y-glass .y-lamps .is-lit { box-shadow: 0 0 6px color-mix(in srgb, var(--lit) 50%, transparent); }
-.y-meter--near .y-lamps { --on: var(--tp-amber); }
-.y-meter--high .y-lamps { --on: var(--tp-red); }
 .y-load svg { display: block; width: 100%; height: auto; }
 .y-load rect { fill: rgb(255 255 255 / .07); }
 .y-load .is-lit { fill: var(--lit); }
