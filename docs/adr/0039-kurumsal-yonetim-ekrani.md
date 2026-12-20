@@ -67,7 +67,7 @@ Makine görünüşü CSS ile çizilmişti. Önce parçalar Blender'da çekilip r
 - Köşeler yuvarlandı, tuşlar hap ya da daire biçimini aldı; kutu adları ve tuş yazıları arkadan aydınlatılır.
 - Bir sınıra göre ölçülen her şey (yük, doluluk, sıcaklık) yuvarlak kadranda okunur.
 - Yazılar ClearType ile çizilir: sahne durunca resim olarak sayfanın zeminine geçer, bir şey kıpırdayınca canlı sahne geri gelir. Bedeli, harflerin hareket sırasında kısa süre gri yumuşatmayla çizilmesidir.
-- Bu ekranın görünüşünü bundan sonra uygulayıcı ajan tasarlar (kart 5.46); verilmiş kararlar kartta yazılıdır.
+- Bu ekranın görünüşünü bundan sonra uygulayıcı ajan, Claude'un sıraya koyduğu kartlarla tasarlar (5.46–5.53); verilmiş kararlar ROADMAP'te "Panel cards — common rules" altında yazılıdır.
 
 ## Sonuçlar
 

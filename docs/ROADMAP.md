@@ -1882,30 +1882,116 @@ The user's rule (2026-11-22): modern means the newest stable release of each lan
 - **LibreOffice:** `versionrc` has `buildid=40(Build:2)` but no `ProductVersion` line on Debian, so `version` is `null`; when the version matters, read it from `soffice --version` in the card that needs it.
 - **Installed programs (`.desktop` names):** include ONLYOFFICE, LibreOffice, GIMP, Xournal++, Drawing, VLC, mpv, Celluloid, Firefox ESR, Chrome, Google Earth Pro, Pardus/ETA tools (`eta-keyboard`, `tr.org.pardus.pen`, `tr.org.pardus.eta-screen-cover`, `e-tahta`, `mikroskop-tahta`, `okuyorum`); the launcher list in 5.6 comes from this set.
 
-### Step 5.46 — The panel's design goes on (implementing agent designs)
-- **Why:** the user hands the look of the program "Tahta ekranı" (`computer/tahta-ekran`) to ChatGPT (2026-12-20: "şimdi yapılan değişiklikleri ve tasarıma devam etmek için chatgpt ye devret"). A **standing card**: it stays `[ ]` until the user says the design is finished. One message = one request of the user's, or the next line of "Left open" when he only says "devam et".
-- **Read:** `docs/DESIGN.md` §9, above all **Devices** and **Reading** (they replace the older bullets where they differ), `docs/adr/0039-*.md` Ek 4 and Ek 5, `computer/tahta-ekran/panel/README.md`.
-- **Files:** `computer/tahta-ekran/ui/src/**` (look and layout), `computer/tahta-ekran/ui/index.html`, `computer/tahta-ekran/src/paint.rs` and `src/bar.rs` (the native bar, window and strip over the live screen), `computer/tahta-ekran/panel/**`, `docs/DESIGN.md` §9, `docs/adr/0039-*.md`, the release note, `docs/STATUS.md`. Never `bridge.ts`, what a page asks of the board, or `board/`, `server/`, `apps/`, `packages/`: a look that needs new data is a proposal.
+### Panel cards — common rules (5.46–5.53)
+- **Why these cards exist:** the user handed the look of the computer program "Tahta ekranı" (`computer/tahta-ekran`) to ChatGPT (2026-12-20). The work is written as cards in the queue; **"TahtaPilot'a devam et" is all the user writes.** Take the first open card, finish it, stop. Never ask the user to paste a text or to repeat what a card says.
+- **How much is yours:** each card says what is wrong, what it must become and how it is measured. Within that, spacing, shades, depths and sizes are your own design decisions (AGENTS.md, PERMANENT PROMPT 9): decide and go on, no proposal for a matter of looks. If the user says in the chat that he wants something about this screen changed, do that first, in the same card's commit. A look that needs new data from the board is a proposal.
+- **Files you may touch:** `computer/tahta-ekran/ui/src/**` (look and layout), `computer/tahta-ekran/ui/index.html`, `computer/tahta-ekran/src/paint.rs` and `src/bar.rs`, `computer/tahta-ekran/panel/**`, `docs/DESIGN.md` §9, `docs/adr/0039-*.md`, the release note, `docs/STATUS.md`, `docs/ROADMAP.md` (tick only). Never `bridge.ts`, what a page asks of the board, or `board/`, `server/`, `apps/`, `packages/`.
+- **Read once per session:** `docs/DESIGN.md` §9 **Devices** and **Reading** (they replace the older bullets where they differ), `computer/tahta-ekran/panel/README.md`.
 - **How it is built:**
   1. Styles load in this order: `tokens.css`, `office.css`, `app.css`, `machine.css`, `panel.css`. Work in `panel.css`; its rules for the lit scene start with `html.is-real`. Key shapes need `html.is-real #root`, because `:is()` takes its heaviest selector's weight. The minifier empties `border-image: none`: write `border-image-source: none`.
   2. Relief is not CSS. `panel/sahne.ts` lights a WebGL 2 scene; `panel/parcalar.ts` `collect()` reads where the page lays out each part and gives it a height, a material and a corner. A new kind of raised or sunken part is added there. `panel/govde.ts` says which panel gets which body and light (tests: `govde.test.ts`).
   3. ClearType: 160 ms after the last change the scene is kept as a picture in the ground of `html` and the canvas hides. Letters over a live canvas, a `will-change`, an `opacity` or a `filter` layer are drawn grey. Never animate anything for ever on a page at rest.
   4. Keys and lamps are pictures of real parts, cut by `panel/kes.py`. Use the ones that are there (`tus*.webp`, `lamba-*.webp`); a new picture is asked of the user first.
 - **Settled by the user, not to be changed unless he asks:** a matt machine on real black leather, nothing shiny, no exaggeration; every panel its own device, body and light by what it is for; curves that fit the job; names of panels and words on keys lit from behind; what is measured against a limit on a round dial; no brass or yellow; a heading, plain text and a key never look alike; the nameplate dark, never white; the window without the system's frame, with its three keys; warning lamps green, amber, red, always with a word.
-- **Left open (in this order):**
-  1. At 1080 px wide, on "Genel bakış": in "Son olaylar" a long failure is squeezed into a few letters a line by the request's name beside it; in "Tahtada açık pencereler" the two stacked keys of a row touch.
-  2. Dialogs, menus, the search list and messages were never measured: open each, the same two limits as below.
-  3. On the oxblood bodies (security, power) the light of "on" is red and may be read as a warning: show the user two choices and let him pick.
 - **Look and measure after every change** (the agent sees no pictures through Talvora, so it measures, and the user looks):
   1. Start the example server detached with `talvora_user_process_start`: `pnpm --filter @tahtapilot/yonetim dev --port 5175` (environment `VITE_TP_THEME=sahin-sevin`). Stop it, by its process id, before the message ends.
   2. `node computer/tahta-ekran/panel/bak.mjs olc var/panel/1440 1440 900`, then `uv run --no-project --python 3.15 --with pillow --with numpy python computer/tahta-ekran/panel/olcum.py var/panel/1440`; the same with `var/panel/1080 1080 640`. Limits: no `YATAY TAŞMA`, no `HATA`, nothing under 12 px, nothing under 4.5:1. Known false readings: "Canlı ekranı aç" (hidden until pointed at), the last row of "Olaylar" and a number on a rack key cut off by the window's foot.
   3. `node computer/tahta-ekran/panel/bak.mjs kare var/panel/kare 1440 900 "<page>"` saves pictures. With `DOLU=1` in the environment both commands show a board that is nearly full and hot, so that the warnings are seen. Tell the user the folder, so that he can put one into the chat when a look at it is needed.
-- **Show it to the user in the real program:** `pnpm --filter @tahtapilot/yonetim build` first (the program carries `ui/dist` inside it), then `cargo install --locked --path computer/tahta-ekran` as a long command. If "Tahta ekranı" is open, ask him to close it; never end it yourself, never move his mouse.
-- **Commit and push:** one commit per finished request with `Card: 5.46`, after `modern-tara` and the full gate (`Hepsi geçti.`). **Commit to the local `main` only; do not push and do not wait for CI** until the user says "yayınla": every push is a release and the month's GitHub minutes are nearly spent. Version 0.48.8 leaves on 2026-12-21 at 07:12 with whatever is on local `main` then, so nothing half done is committed before it. After that release, changes a user sees go into a new release note `docs/surum-notlari/5.46.md`; before it, into `5.45.md`.
-- **Keep current in the same commit:** `docs/DESIGN.md` §9 **Devices** or **Reading** when a rule of the look changes, this card's "Left open", a STATUS log entry of at most 8 lines.
-- **Don't:** redesign from scratch unasked; change what pages do; lower a limit to pass; add a library, a font or a network address; touch the phone, the lab page or the board.
+- **Show it in the real program at the end of every card:** `pnpm --filter @tahtapilot/yonetim build` first (the program carries `ui/dist` inside it), then `cargo install --locked --path computer/tahta-ekran` as a long command. If "Tahta ekranı" is open the install cannot replace it: say so in the report and leave it; never end it yourself, never move the user's mouse.
+- **Commit:** one commit per card with its own `Card:` line, after `modern-tara` and the full gate (`Hepsi geçti.`). **Local `main` only; no push and no waiting for CI** until the user says "yayınla" (this replaces CONTINUE PROTOCOL 9 and 9b for these cards): every push is a release and the month's GitHub minutes are nearly spent. Version 0.48.8 leaves on 2026-12-21 at 07:12 with whatever is on local `main` then, so never commit anything half done. Before that release a change the user sees is written into `docs/surum-notlari/5.45.md`, after it into a new `docs/surum-notlari/5.46.md` that all these cards share.
+- **Keep current in the same commit:** `docs/DESIGN.md` §9 when a rule of the look changes; a STATUS log entry of at most 8 lines; the queue line.
+- **Don't:** redesign from scratch unasked; change what a page does; lower a limit to pass; add a library, a font, a picture or a network address; touch the phone, the lab page or the board.
 - **Context7:** gerekmiyor (no new library; every API in use is already called in the repository).
-- **Acceptance, per request:** the two measurements within the limits at both sizes, `pnpm --filter @tahtapilot/yonetim test`, the full gate, the installed program shown to the user.
+- **Acceptance of every card, besides its own:** both measurements within the limits at 1440 × 900 and 1080 × 640, also with `DOLU=1`; `pnpm --filter @tahtapilot/yonetim typecheck` and `test`; the full gate.
+
+### Step 5.46 — Panel: the first page in a narrow window, and a switch that says the wrong word
+- **Read first:** "Panel cards — common rules (5.46–5.53)" in this file, just above Step 5.46. They hold here.
+- **Why:** at 1080 px wide "Genel bakış" breaks in two places, and on "Zamanlanmış görevler" a switch that is off still says "Açık".
+- **Files:** `ui/src/panel.css`, `ui/src/pages/Timers.tsx` (under `computer/tahta-ekran/`).
+- **Do:**
+  1. **"Son olaylar"** (`Recent` in `pages/Events.tsx`, shown inside `.y-overview`): the request's name (`<code>`, for example `files.copy`) squeezes the sentence into a few letters a line. Inside `.y-overview` hide it at every width; on the page "Olaylar" it stays.
+  2. **"Tahtada açık pencereler"** (`.y-overview__below .y-rows > li`, `app.css:189`): where the row wraps, "Kapat" and "Zorla kapat" stand one over the other and touch. They go side by side on one line of their own, right-aligned, with at least 8 px between each other and to the line above.
+  3. **`Timers.tsx`:** the switch's label is the fixed word "Açık". It says "Açık" when on and "Kapalı" when off, as everywhere else.
+- **Acceptance:** `bak.mjs kare` of "Genel bakış" at 1080 × 640 and at 1080 × 1800, "Zamanlanmış görevler" at 1440 × 900. Measure in the page that no event's sentence on "Genel bakış" is taller than three lines and that no two keys of a window's row overlap.
+
+### Step 5.47 — Panel: keys that cannot be pressed stay readable
+- **Read first:** "Panel cards — common rules (5.46–5.53)" in this file, just above Step 5.46. They hold here.
+- **Why:** a disabled key is an unlit key, not an empty one. Today its words vanish: "Kapat", "Ayarla" and "Ekle" on "Tarayıcılar" (blue on blue), the list "Hafif" beside "Gece ışığı", the priority list on "İşlemler". The measurement skips them, so nobody was told.
+- **Files:** `ui/src/panel.css`, `panel/bak.mjs`, `panel/olcum.py`, `panel/README.md`.
+- **Do:**
+  1. **Measure them first (red):** in `bak.mjs` `words()` take `:disabled` out of the skipped list and mark such a text `off: true`; in `olcum.py` report those separately, with the limit 3:1. Run it and keep the list in the log. The words of a list (`select`) are drawn by the list itself; make sure the closed list's shown value is measured (`option` stays skipped).
+  2. **The look:** the light behind the letters is off and the cap is darker than a live key, in the same shape. Letters in a plain grey, no glow, no text shadow in the body's colour. A disabled main key takes the grey cap (`tus-hap.webp`), not the blue one. The sign on the key follows the letters.
+  3. **How:** replace the `filter` at `panel.css:161` by colours. A filter makes a layer of its own and takes ClearType from the words.
+  4. Switches and sliders that are disabled (`app.css:153, 401, 402`) follow the same idea: the same part, unlit.
+- **Acceptance:** no disabled word under 3:1 on any page at both sizes; a disabled key is told from a live one at a glance (its letters at least 1.5 times darker in contrast than the live key beside it); no `filter` or `opacity` left on a disabled key.
+
+### Step 5.48 — Panel: the last square parts get their curve
+- **Read first:** "Panel cards — common rules (5.46–5.53)" in this file, just above Step 5.46. They hold here.
+- **Why:** the user: "her şey çok kare ve dikdörtgen, yapılan işe göre bazı kıvrımlar olmalı ... unutma bu aslında bir makine". Cases, keys and dials are done; these are still ruled boxes.
+- **Files:** `ui/src/panel.css`, `ui/src/panel/parcalar.ts`, `ui/src/pages/Files.tsx` and `Events.tsx` (class names only), `docs/DESIGN.md` §9 Devices.
+- **Know:** `parcalar.ts` cuts every sunken part (`WELL`, `GLASS`) with the corner the sheet gives it (`border-top-left-radius`), so a curve in CSS is enough for those. A part that is not in one of these lists has no depth until it is added.
+- **Do:**
+  1. **Tabs** (`.y-tabs`): the slot is as round as the pill that stands in it.
+  2. **Text fields** (`input.y-field`, for example the board's name, a site's address): the same round slot as the search fields. Fields of several lines (`textarea`, the editor) keep a gentle corner of 10–12 px.
+  3. **Times** (`input[type=time].y-field`, "Otomatik görevler", "Kilit ve güç"): a small round window like `.y-readout`, its digits in the body's light, the clock sign readable.
+  4. **Chosen programs** (`.y-chip`, "Açılacak programlar"): small round plates with a round "×".
+  5. **The page in view in the open area of the rack** (`.y-tree li button[aria-current]`): a round slot, like the ends of the key above it.
+  6. **"Dosyalar":** the two keys back and forward (`.y-way .y-button`) become round keys (`tus-yuvarlak.webp`), the one that cannot be used unlit (5.47).
+  7. **The day on "Olaylar"** (`.y-strip__day`): today a flat box. It becomes a long sunken glass with round ends: the hours the board was on as a lit green line, the marks as lit ticks in their own colour, the hours under it as on a tape counter. What it says and how a click works stay the same.
+- **Don't:** round the large pads under the live picture or the cells of a table; they are pads and tables on purpose.
+- **Acceptance:** pictures of "Olaylar", "Dosyalar", "Otomatik görevler", "Tarayıcılar", "Sistem ve saat", "Güncellemeler"; a digit or a letter is nowhere cut by a curve (measure each text's box against its field's box minus the corner).
+
+### Step 5.49 — Panel: every list gets a device of its own
+- **Read first:** "Panel cards — common rules (5.46–5.53)" in this file, just above Step 5.46. They hold here.
+- **Why:** the user: "renkleri kutunun anlamına göre dağıt ... bütün sayfalara yay". Pages with titled panels have coloured devices; pages that are one long list are all the same nameless graphite plate.
+- **Files:** `ui/src/pages/{Programs,Startup,Updates,Timers,Processes,Services,Logs}.tsx`, `ui/src/panel.css`, `docs/DESIGN.md` §9 Devices.
+- **Know:** `parcalar.ts` gives a panel the body named in `data-kind`, or else the one its title belongs to (`panel/govde.ts`). These pages build `<section className="y-panel">` by hand, with neither.
+- **Do:**
+  1. Give each of these sections its body: "Zamanlanmış görevler" `krem` (timed work); "İşlemler", "Hizmetler" and "Günlükler" `gumus` (measuring and facts); "Güncellemeler" (`Updates.tsx:74`) `bordo`, like the panel beside it. "Kur ve kaldır", "Açılış programları" and "Dosyalar" stay `grafit`: the calm body for long lists of things.
+  2. Each gets a lit name plate like every other device (`.y-panel__head h2`) with the number of rows beside it (`.y-count`): "Programlar", "Açılışta başlayanlar", "Zamanlanmış görevler", "İşlemler", "Hizmetler", "Kayıtlar". Where the page already shows the number above the panel, it moves into the plate and is not said twice. Where the panel's head already holds controls ("Açılış programları"), the plate stands before them.
+  3. On the light bodies check every colour that carries a meaning: the source names and the words "uyarı" and "hata" in "Günlükler", a hot processor value in "İşlemler", the chosen row, the row under the pointer.
+- **Acceptance:** pictures of the seven pages; the measurement finds nothing under 4.5:1 on them, the chosen row included (choose one before measuring "İşlemler").
+
+### Step 5.50 — Panel: "on" is never red
+- **Read first:** "Panel cards — common rules (5.46–5.53)" in this file, just above Step 5.46. They hold here.
+- **Why:** on the oxblood bodies (security, power, privacy) a switch that is on burns in the body's own red, as "Güvenli arama hep açık" on "Tarayıcılar" does. Red means trouble everywhere else on this panel, so a protection that works looks like a fault.
+- **Files:** `ui/src/panel/govde.ts`, `ui/src/panel/govde.test.ts`, `ui/src/panel/parcalar.ts`, `ui/src/panel.css`, `docs/DESIGN.md` §9 Devices.
+- **Decision (Claude):** the name plate and the keys of this body keep their red light, the user likes it. What shows that something is **on** (the switch's slot, a slider's lit part, the lamp that only says "on") is green on this body, the same green as the olive body's light. The other five bodies do not change.
+- **Do:** test first: `BODIES` gets an optional light for "on", and a small function returns it or the body's own light; `govde.test.ts` covers oxblood (green) and one other body (its own). `parcalar.ts` uses it for the switch and the slider instead of `lightOf`; `panel.css` uses a second custom property for the lamps beside `--lit`.
+- **Acceptance:** pictures of "Tarayıcılar", "Güvenlik duvarı" (switch turned on in the example), "Kilit ve güç"; no red light on anything that is on and well.
+
+### Step 5.51 — Panel: dialogs, menus, the search list and messages belong to the machine
+- **Read first:** "Panel cards — common rules (5.46–5.53)" in this file, just above Step 5.46. They hold here.
+- **Why:** these lie over the panel and were left out of the scene (`ABOVE` in `parcalar.ts`), so they still look like flat windows of an office program, and they were never measured.
+- **Files:** `ui/src/panel.css`, `panel/bak.mjs`, `panel/olcum.py`, `panel/README.md`, `docs/DESIGN.md` §9 Devices.
+- **Do:**
+  1. **A way to see them:** `node panel/bak.mjs pencere <folder> <width> <height>` opens each of these on the example, takes a picture and collects its words like `olc` (the measurement then covers them): a plain question ("Yeniden başlat" on "Kilit ve güç"), a dangerous question with a list (deleting files on "Dosyalar"), the message for the board ("Mesaj göster" on "Genel bakış"), the rights of a file, a text file under edit, the new picture's countdown on "Ses ve ekran" if the example reaches it, the menu of a file (right click), an open list (`select`), the search with and without text, and a message at the foot: running, done and failed.
+  2. **The look, in CSS only** (they stand above the canvas): the same graphite case with round corners, a lit name in a dark slot as on every device, the same keys (they use `tus*.webp` already), slots for fields. The dangerous answer keeps its red letters. The ground behind is darkened, never blurred: a blur is slow and takes ClearType.
+  3. **Menus, open lists and the search list:** a dark plate with round corners; the chosen row is a lit round slot; the sign and the words in one line of sight.
+  4. **Messages:** a lamp at the left in green, amber or red instead of the coloured edge, always with the word that is there now.
+- **Don't:** change a word, an order of keys, what Esc or Enter does, or which key has the focus first.
+- **Acceptance:** every one of them measured at both sizes: nothing under 12 px or 4.5:1, nothing cut by the window's edge at 1080 × 640; the focus ring can be seen on every key and row.
+
+### Step 5.52 — Panel: names and values stand together on wide plates
+- **Read first:** "Panel cards — common rules (5.46–5.53)" in this file, just above Step 5.46. They hold here.
+- **Why:** on "Sistem ve saat" the name stands at the far left and its value at the far right of a plate 1100 px wide; the eye loses the line between. On "Yazıcı ve Bluetooth" a printer's keys stand under its name at the left while every other list has them at the right.
+- **Files:** `ui/src/panel.css`, `ui/src/app.css`, `ui/src/pages/{System,Devices}.tsx` (markup of the look only).
+- **Do:**
+  1. **Facts** (`.y-facts`): when its plate is wider than 720 px the facts stand in two columns, each name beside its own value, with a thin line between rows; narrower, as today. Use a container query on the plate, not the window's width. A long value (the processor's name) wraps inside its column and is never cut.
+  2. **Printers** (`.y-saved` in `Devices.tsx`): name and state at the left, keys at the right on the same line when there is room; otherwise on a line of their own, right-aligned. The tag "Varsayılan" stands beside the printer's name, not among the keys. Check the same class on "Bağlantılar" (saved connections) and keep both alike.
+  3. The last row of a plate never touches its lower edge or a screw ("Sistem ve saat", "Olaylar", "Zamanlanmış görevler"): the same space below as at the sides.
+- **Acceptance:** pictures of "Sistem ve saat", "Yazıcı ve Bluetooth", "Bağlantılar", "Sağlık ve donanım" at both sizes.
+
+### Step 5.53 — Panel: one walk over all pages
+- **Read first:** "Panel cards — common rules (5.46–5.53)" in this file, just above Step 5.46. They hold here.
+- **Why:** after seven cards the panel must read as one machine.
+- **Files:** the common rules' files.
+- **Do:**
+  1. `bak.mjs kare` and `olc` over all 25 pages at 1440 × 900, 1080 × 640 and 1920 × 1080, once as usual and once with `DOLU=1`.
+  2. From the measurement and the sheets list what breaks a rule of "Panel cards — common rules" or of DESIGN §9 Devices and Reading: a part without depth, a square part that is not a pad or a table, a colour without its meaning, two keys of the same kind with different heights, spaces that differ between two plates of one kind, anything that touches or is cut. Write the list into the STATUS log, worst first.
+  3. Mend all of it. What needs the board's data or a decision of the user goes into "Claude için bulgular" in STATUS instead.
+  4. Delete the rules in `app.css`, `machine.css` and `panel.css` that nothing uses any more (search each class in `ui/src`), and make DESIGN §9 say what is there now.
+- **Acceptance:** the list is empty or handed over; the three sizes measured; the folder with the pictures named in the report, so that the user can look through them.
 
 ### Adım 5.1 — Measure the classroom board's desktop through the lab (`probe`)
 - **Why (ADR 0019):** every later Faz 5 card depends on facts only the real ETAP 23 board knows: which program opens each file type, whether its notification server shows images, which D-Bus services and media players exist, whether the session user may power off without a password, PipeWire or PulseAudio, which EWMH hints the window manager supports, whether XTEST is present. The lab already reaches the board's desktop through the shell, which runs in the teacher's session; one read-only command gathers all of it so Claude can design the agent from measurements, not guesses.
