@@ -278,7 +278,11 @@ function answer(what: string, given: Record<string, unknown>): unknown {
       gateway: { at: '192.168.1.1', ms: 1.2 }, names: { ok: true, ms: 4 }, page: { ok: true, code: 302, ms: 58 }, speed: 2_572_045,
       servers: [{ host: 'tahtapilot.example', ok: false, ms: null }, { host: 'edge.example', ok: true, ms: 367 }, { host: 'yedek.example', ok: true, ms: 330 }],
     } satisfies Checked
-    case 'pc.boards.find': return [{ id: 'a'.repeat(64), online: true, version: '0.48.8', seen: null }, { id: 'b'.repeat(64), online: false, version: '0.48.8', seen: 1_797_700_000 }, { id: 'c1d2e3f4'.repeat(8), online: true, version: '0.48.8', seen: null }, { id: 'd5'.repeat(32), online: false, version: '0.48.7', seen: 1_797_700_000 }]
+    case 'pc.boards.find': return [{ id: 'a'.repeat(64), online: true, version: '0.48.8', seen: null }, { id: 'b'.repeat(64), online: false, version: '0.48.8', seen: 1_797_700_000 }, { id: 'c1d2e3f4'.repeat(8), online: true, version: '0.48.8', seen: null }, { id: 'e6'.repeat(32), online: true, version: '0.48.8', seen: null }, { id: 'd5'.repeat(32), online: false, version: '0.48.7', seen: 1_797_700_000 }]
+    case 'pc.boards.who': return String(given['id']).startsWith('c')
+      ? { model: 'ETAP 23', serial: 'ETAP-01', address: '192.0.2.11' }
+      : { model: 'ETAP 24', serial: 'ETAP-02', address: '192.0.2.12' }
+    case 'pc.boards.show': return null
     case 'pc.boards.add': case 'pc.boards.name': {
       const { id, name } = given as { id: string; name: string }
       pc.boards = pc.boards.some((b) => b.id === id) ? pc.boards.map((b) => (b.id === id ? { ...b, name } : b)) : [...pc.boards, { id, name }]

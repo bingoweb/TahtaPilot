@@ -182,6 +182,8 @@ const REFUSALS: Record<string, string> = {
   'tahta-ekleniyor': 'Şu anda başka bir tahta ekleniyor. O bitince yeniden deneyin.',
   'tahta-acik': 'Tahtanın uzaktan giriş hizmeti sınıf ağına açık görünüyor; güvenlik için eklenmedi.',
   'tahta-hazir': 'Tahta hazırlanamadı. Açık ve internete bağlı olduğuna bakıp yeniden deneyin.',
+  'tahta-sorulamadi': 'Tahta şu anda yanıt vermiyor. Biraz sonra yeniden deneyin.',
+  gecikti: 'Tahta zamanında yanıt vermedi. Biraz sonra yeniden deneyin.',
   'uyandir-bilinmiyor': 'Bu tahtanın ağ kartı bilgisi henüz yok. Tahta açıkken bu programla bir kez bağlanınca kendiliğinden kaydedilir.',
   'uyandir-suruyor': 'Bu tahtaya açılma isteği zaten gönderildi; yanıtı bekleniyor.',
   'uyandir-kimse': 'Okulda ona seslenebilecek açık başka tahta yok. Aynı ağdaki tahtalardan en az biri açık olmalı.',

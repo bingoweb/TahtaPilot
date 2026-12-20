@@ -72,6 +72,21 @@ async function visit(pages) {
     await p.waitForSelector('.y-panel')
     await wait(3000)
     for (const name of pages) {
+      if (name === 'Tahtalar') {
+        await p.click('.y-now button')
+        await p.waitForSelector('dialog.y-boards[open]')
+        await wait(1500)
+        const shot = join(folder, 'Tahtalar.png')
+        const texts = what === 'olc' ? await p.evaluate(words) : []
+        const bare = what === 'olc' ? await p.addStyleTag({ content: '*, *::placeholder { color: transparent !important; text-shadow: none !important; transition: none !important; }' }) : null
+        if (bare) await wait(400)
+        await p.screenshot({ path: shot })
+        if (bare) await bare.evaluate((e) => e.remove())
+        if (what === 'olc') seen.push({ name, shot: 'Tahtalar.png', texts })
+        console.log(shot)
+        await p.click('dialog.y-boards .y-dialog__foot button')
+        continue
+      }
       await p.keyboard.down('Control')
       await p.keyboard.press('k')
       await p.keyboard.up('Control')
@@ -102,7 +117,8 @@ async function visit(pages) {
 
 if (what === 'kare') await visit(asked.length ? asked : PAGES)
 else {
-  const thirds = [0, 1, 2].map((n) => PAGES.filter((_, i) => i % 3 === n))
+  const pages = asked.length ? asked : [...PAGES, 'Tahtalar']
+  const thirds = [0, 1, 2].map((n) => pages.filter((_, i) => i % 3 === n))
   const all = (await Promise.all(thirds.map(visit))).flat()
   writeFileSync(join(folder, 'yazilar.json'), JSON.stringify(all))
   console.log(all.length, 'sayfa', all.reduce((n, page) => n + page.texts.length, 0), 'yazı')

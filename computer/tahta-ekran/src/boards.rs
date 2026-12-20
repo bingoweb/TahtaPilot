@@ -26,6 +26,8 @@ const LONGEST_NAME: usize = 40;
 /// What a board needs before this computer can manage it. `@KEY@` is the
 /// computer's public key. Each `TP:` line is read by `prepared`.
 const PREPARE: &str = include_str!("prepare.sh");
+const WHO: &str = include_str!("who.sh");
+const SHOW: &str = include_str!("show.sh");
 /// The most the board allows.
 const PREPARE_SECONDS: &str = "300";
 /// How often a board that is still installing is asked.
@@ -368,6 +370,76 @@ impl Adding {
     }
 }
 
+fn ask_board(boards: &Boards, id: &str, script: &str) -> Result<String, Refused> {
+    ask_board_with(boards, id, script, run)
+}
+
+fn ask_board_with(
+    boards: &Boards,
+    id: &str,
+    script: &str,
+    runner: impl FnOnce(&str, &[&str]) -> Result<Output, Refused>,
+) -> Result<String, Refused> {
+    let refused = || ("tahta-sorulamadi", String::new());
+    if !is_id(id) {
+        return Err(refused());
+    }
+    let script = script.replace('\r', "").replace("@KOD@", &id[..8]);
+    if script.len() > 4096 {
+        return Err(refused());
+    }
+    let lab = tool(&boards.home, "tp-lab");
+    let out = runner(&lab, &["--board", id, "root", "--timeout", "30", &script])
+        .map_err(|_| refused())?;
+    if !out.status.success() {
+        return Err(refused());
+    }
+    Ok(String::from_utf8_lossy(&out.stdout).into_owned())
+}
+
+fn board_facts(said: &str) -> Value {
+    let mut facts = json!({ "model": null, "serial": null, "address": null });
+    for line in said.lines() {
+        if let Some((key, value)) = line.strip_prefix("TP:").and_then(|s| s.split_once(' ')) {
+            let value = value.trim();
+            if matches!(key, "model" | "serial" | "address")
+                && !value.is_empty()
+                && !value.eq_ignore_ascii_case("To be filled by O.E.M.")
+                && !value.eq_ignore_ascii_case("Default string")
+            {
+                facts[key] = json!(value);
+            }
+        }
+    }
+    facts
+}
+
+fn shown(said: &str, id: u64) -> Result<(), Refused> {
+    for line in said.lines() {
+        let Ok(value) = serde_json::from_str::<Value>(line) else {
+            continue;
+        };
+        if value["id"].as_u64() != Some(id) {
+            continue;
+        }
+        return match value["error"].as_str() {
+            None if value.get("ok").is_some() => Ok(()),
+            Some("oturum") => Err(("oturum", String::new())),
+            Some("ekran-kilitli") => Err(("ekran-kilitli", String::new())),
+            _ => Err(("tahta-sorulamadi", String::new())),
+        };
+    }
+    Err(("tahta-sorulamadi", String::new()))
+}
+
+pub fn who(boards: &Boards, id: &str) -> Result<Value, Refused> {
+    Ok(board_facts(&ask_board(boards, id, WHO)?))
+}
+
+pub fn show(boards: &Boards, id: &str) -> Result<(), Refused> {
+    shown(&ask_board(boards, id, SHOW)?, 1)
+}
+
 /// Makes an enrolled board ready for this computer and tries the way to it.
 /// Doing it again changes nothing that is right already.
 /// Returns the cards it can be called with while it is off.
@@ -466,6 +538,49 @@ fn with_host(before: &str, alias: &str, key: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn facts_ignore_missing_and_placeholder_values() {
+        assert_eq!(
+            board_facts("TP:model ETAP\nTP:serial 123\nTP:address 192.0.2.1\n"),
+            json!({ "model": "ETAP", "serial": "123", "address": "192.0.2.1" })
+        );
+        let facts =
+            board_facts("noise\nTP:model ETAP\nTP:serial Default string\nTP:address 192.0.2.1\n");
+        assert_eq!(
+            facts,
+            json!({ "model": "ETAP", "serial": null, "address": "192.0.2.1" })
+        );
+        assert_eq!(
+            board_facts("TP:model To be filled by O.E.M.\n"),
+            json!({ "model": null, "serial": null, "address": null })
+        );
+    }
+
+    #[test]
+    fn showing_picks_its_answer_and_keeps_refusals() {
+        assert!(shown("noise\n{\"id\":1,\"ok\":null}\n", 1).is_ok());
+        assert_eq!(
+            shown(
+                "{\"id\":2,\"ok\":null}\n{\"id\":1,\"error\":\"oturum\"}\n",
+                1
+            )
+            .unwrap_err()
+            .0,
+            "oturum"
+        );
+        assert_eq!(
+            shown("{\"id\":1,\"error\":\"ekran-kilitli\"}\n", 1)
+                .unwrap_err()
+                .0,
+            "ekran-kilitli"
+        );
+        assert_eq!(
+            shown("{\"id\":1,\"error\":\"other\"}\n", 1).unwrap_err().0,
+            "tahta-sorulamadi"
+        );
+        assert_eq!(shown("", 1).unwrap_err().0, "tahta-sorulamadi");
+    }
 
     const A: &str = "063a03a2853d8881eecd69e5e8a2f7cc863ba7eb1fd3242ecbdb6e83ee57d9c3";
     const B: &str = "163a03a2853d8881eecd69e5e8a2f7cc863ba7eb1fd3242ecbdb6e83ee57d9c3";
@@ -645,5 +760,30 @@ mod tests {
         // board/tahtapilot-root: MAX_CMD.
         assert!(PREPARE.len() + 100 < 4096);
         assert_eq!(PREPARE.matches("@KEY@").count(), 1);
+        assert!(WHO.replace('\r', "").len() <= 4096);
+        assert!(SHOW.replace('\r', "").replace("@KOD@", &A[..8]).len() <= 4096);
+        assert_eq!(SHOW.matches("@KOD@").count(), 1);
+    }
+
+    #[test]
+    fn invalid_board_id_is_rejected_before_running_a_tool() {
+        let home = Home::new("invalid-who");
+        let never = |_: &str, _: &[&str]| -> Result<Output, Refused> {
+            panic!("invalid board id must not start a program")
+        };
+        assert_eq!(
+            ask_board_with(&home.boards(), "invalid", WHO, never)
+                .unwrap_err()
+                .0,
+            "tahta-sorulamadi"
+        );
+        assert_eq!(
+            who(&home.boards(), "invalid").unwrap_err().0,
+            "tahta-sorulamadi"
+        );
+        assert_eq!(
+            show(&home.boards(), "invalid").unwrap_err().0,
+            "tahta-sorulamadi"
+        );
     }
 }

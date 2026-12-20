@@ -1988,6 +1988,7 @@ The user's rule (2026-11-22): modern means the newest stable release of each lan
   6. Order of the new boards: online first, then the last seen first.
 - **Don't:** change the board's package, the server, enrolment or the name a board enrols with; show anything on a screen without the button being pressed.
 - **Acceptance:** Rust tests: `who` reads whole, missing and placeholder lines; a wrong id starts no program; the answer is picked out of the lines the board tells besides it; a refusal keeps its code. Vitest (`boards.test.ts`): order of the rows, a row with and without facts. The example shows two new boards with different facts. `[~] which board is which, on the first new boards (Claude)`.
+- **Kanıt:** 14 board tests and 64 UI tests passed; fake agent exchange verified, two example boards measured at 1440 × 900 and 1080 × 640, full gate "Hepsi geçti."; real-board check remains pending.
 
 ### Step 5.64 — Boards: a board can leave the list, and the list has an order
 - **Read first:** "Board cards — common rules (5.63–5.69)" in this file, just above Step 5.63.

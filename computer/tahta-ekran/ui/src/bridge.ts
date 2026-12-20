@@ -19,10 +19,15 @@ export class Refused extends Error {
 }
 
 /** Asks the board for something; what a page asks by itself is not `pressed`. */
-export function ask<T = null>(what: string, given: object = {}, pressed = true): Promise<T> {
+export function ask<T = null>(what: string, given: object = {}, pressed = true, limit?: number): Promise<T> {
   const id = ++last
   return new Promise<T>((resolve, reject) => {
     waiting.set(id, { resolve, reject, what, from: performance.now(), pressed })
+    if (limit !== undefined) {
+      AbortSignal.timeout(limit).addEventListener('abort', () => {
+        if (waiting.delete(id)) reject(new Refused(what === 'pc.boards.who' || what === 'pc.boards.show' ? 'tahta-sorulamadi' : 'gecikti'))
+      }, { once: true })
+    }
     post({ id, do: what, with: given })
   })
 }

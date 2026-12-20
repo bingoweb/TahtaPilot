@@ -18,6 +18,8 @@
 .y-boards__list li + li { border-top: 1px solid var(--tp-line); }
 .y-boards__list li, .y-boards__list form { display: flex; align-items: center; gap: 12px; }
 .y-boards__list form { flex: 1; min-width: 0; }
+.y-boards__list form { flex-wrap: wrap; }
+.y-boards__list form p { flex-basis: 100%; }
 .y-boards__list .tp-icon { flex: none; }
 .y-boards__list p { flex: 1; min-width: 0; }
 .y-boards__list :is(strong, small) { display: block; overflow: hidden; text-overflow: ellipsis; }

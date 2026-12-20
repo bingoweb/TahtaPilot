@@ -570,6 +570,22 @@ impl App {
                     let _ = proxy.send_event(News::Found(answer));
                 });
             }
+            "pc.boards.who" | "pc.boards.show" => {
+                let (boards, proxy) = (self.boards.clone(), self.proxy.clone());
+                let show = message["do"] == "pc.boards.show";
+                std::thread::spawn(move || {
+                    let result = if show {
+                        boards::show(&boards, &board).map(|()| Value::Null)
+                    } else {
+                        boards::who(&boards, &board)
+                    };
+                    let answer = match result {
+                        Ok(value) => json!({ "id": id, "ok": value }),
+                        Err(why) => refused(&id, why),
+                    };
+                    let _ = proxy.send_event(News::Found(answer));
+                });
+            }
             "pc.boards.wake" => {
                 let Some(open) = &mut self.open else { return };
                 if open.waking.contains(&board) {

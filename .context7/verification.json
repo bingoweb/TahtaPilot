@@ -1,8 +1,10 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-12-20T21:14:05Z",
-  "scope": "D145: Retain and refresh update mirror manifest pairs",
-  "libraries": [],
-  "noLookup": "D145: Card prescribes no lookup; existing reqwest and Tokio APIs are reused.",
+  "verifiedAtUtc": "2026-12-20T21:28:44Z",
+  "scope": "5.63: New board facts, ordering and request timeouts",
+  "libraries": [
+    { "libraryId": "/mdn/content", "verified": "2026-12-20 5.63: AbortSignal.timeout returns a signal that aborts after a specified time. (query: \"AbortSignal.timeout static method behavior and abort event in current Web API\")" },
+    { "libraryId": "/mdn/content", "verified": "2026-12-20 5.63: toSorted returns a new sorted array without changing the original. (query: \"JavaScript Array.prototype.toSorted returns a new sorted array without mutating the original\")" }
+  ],
   "vendorSources": []
 }

@@ -113,7 +113,7 @@
 - [x] **D146** — Package: restore sockets and desktop agents after interrupted package operations. **[~] CI package smoke pending after the next push (Claude).**
 - [x] **D144** — Server: expired pairings, invites and ended leases are pruned with active leases and devices retained; boundary and phone-return tests and full gate passed.
 - [x] **D145** — Server: the update mirror retains the last pair, refreshes without blocking other boards and retries release changes; integration tests and full gate passed.
-- [ ] **5.63** — Boards: new boards can be told apart (model, serial number, address, code on the screen).
+- [x] **5.63** — New boards show available model, serial and address; their code can be shown on request. Tests and full gate passed. **[~] First new boards field check pending (Claude).**
 - [ ] **5.64** — Boards: a board can leave the list, and the list has an order.
 - [ ] **5.51** — Panel: dialogs, menus, the search list and messages in the machine's look, measured.
 - [ ] **5.52** — Panel: names and values together on wide plates; a printer's keys at the right.
@@ -133,6 +133,8 @@
 - ⛔ **Kapı 1** — first school delivery (connection + content sending); the next phase does not start without the user's approval.
 
 ## Kullanıcı kuyruğu (ajan yapamaz; ajan hazırlar ve hatırlatır)
+
+- [~] **5.63 new boards field** — On the first new boards, Claude checks that the displayed code, model, serial number and address identify the correct classroom board. No real board was contacted by the agent.
 
 - [~] **D146 package CI** — Claude checks the package smoke test after the next push. The recovery handler only exists after this package is installed; a failed first upgrade from an older package still invokes the older handler.
 
@@ -340,6 +342,13 @@
 - **Sürekli açık tahta (kullanıcı, 2026-12-14):** sınıf tahtası artık hep açıktır; Claude saha denetimlerini laboratuvardan her an yapar ve hafta içi her sabah dersten önce otomatik bir laboratuvar denetimi çalışır. Aynı gün kapsam genişledi: Faz 3 yeniden açıldı, Faz 4 başladı, ölçüm/sağlık ve yeni özellik kartları gelecek (ROADMAP "Kapsam").
 
 ## Günlük
+
+### 2026-12-21 — 5.63, identify new boards
+
+- New online rows request model, serial and IPv4 once per dialog, and show the code on the board only when pressed. Stand-in agent verified the FIFO answer exchange; two different example boards, invalid-id/no-process and refusal handling covered.
+- Red: Vitest could not find boards.ts and Rust could not find the new parsers. Green: 64 UI tests, 14 board tests, typecheck, shell syntax, full gate "Hepsi geçti." and zero modern findings; local executable installed.
+- Dialog contrast: 1440 × 900 and 1080 × 640, no enabled text below 4.5:1 or disabled below 3:1, no text below 12 px. Full 26-page normal/DOLU measurements match known clipped/hidden readings; captures var/panel/kare/5.63 and var/panel/kare/5.63-1080.
+- Chosen details: new row facts above the controls, wrapping controls; 100 s who/show, 120 s find, 270 s wake, 20 s rename; timeout text is the existing 5.56 card text. New Turkish text: "Seri no:", "Adres:", release note. Context7 /mdn/content verified AbortSignal.timeout and toSorted.
 
 ### 2026-12-21 — D145, resilient update mirror
 

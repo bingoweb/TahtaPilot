@@ -98,6 +98,7 @@ export type Pc = {
 export type BoardName = { id: string; name: string; wakes?: boolean; usb?: boolean }
 /** Known to the server, managed from here or not; `seen` in seconds. */
 export type NewBoard = { id: string; online: boolean; version: string; seen: number | null }
+export type BoardFacts = { model: string | null; serial: string | null; address: string | null }
 
 export type Row = {
   name: string
