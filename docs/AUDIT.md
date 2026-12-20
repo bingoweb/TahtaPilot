@@ -49,7 +49,7 @@ Claude yeni bir kartı veya bir öneri kararını yazmadan önce kartın her ad�
 
 Her commit için:
 
-- [ ] **Tasarım ve görünüş (AGENTS.md 9–10c):** görünen her öğe kart, tema belirteçleri veya `ASSETS.md`'den mi; "Doldurulan boşluklar" yalnız küçük hizalama/boşluk mu; görsel kartlar `[~] görsel kontrol bekliyor (Claude)` olarak mı kapandı?
+- [ ] **Tasarım ve görünüş (AGENTS.md 9–10c):** görünen her öğe kart, tema belirteçleri veya `ASSETS.md`'den mi; "Doldurulan boşluklar" yalnız küçük hizalama/boşluk mu; görsel kartlar `[~] visual check pending (Claude)` olarak mı kapandı?
 - [ ] **Uygulama yetkisi (AGENTS.md EXECUTION MANDATE):** "Tam uygulama" bloğu birebir mi (yalnız boşluk farkı)? Kartta yazmayan gözlemlenebilir bir şey (HTTP kodu, alan, hata, log, zaman aşımı, dosya biçimi, dışa açık ad, bağımlılık) eklenmiş mi? Günlük'teki "Doldurulan boşluklar" kural 6b sınırında mı? Belirsizlikte öneri yerine kendi seçimi yapılmış mı?
 - [ ] **Sahiplik (kural 11–12):** ajan kart metnini, `Karar (Claude)` satırını, yönetişim bölümlerini, ADR'yi veya bu dosyayı değiştirmiş mi; kendi önerisini kapatmış veya `[?]`'i açmış mı; kullanıcının sohbetteki kart dışı isteğini uygulamış mı?
 - [ ] **Commit sözleşmesi:** son satır tam bir kez `Card: <ID>`; STATUS commit'te; kart başına tek commit; kanıt dosyası (`.context7/verification.json`) gerçekten bakılmış kaynakları mı anlatıyor (uydurma kanıt KRİTİK)?
@@ -95,7 +95,7 @@ Sonuç: TEMİZ | DÜZELTME GEREKLİ | DURDUR (kritik)
 ## 4a. Öneriler, görsel kontroller ve devir
 
 1. **Öneriler:** `docs/PROPOSALS.md` → "Açık" altındaki her öneriye "Karar (Claude, <tarih>): …" yaz; gerekirse kartı düzelt; öneriyi "Kararlaştırılan"a taşı; kartı `[?]` → `[ ]` yap. Karar kart metnine işlenir; ajan karar metnini birebir uygular.
-2. **`[~] görsel kontrol bekliyor (Claude)`** kartlarını kontrol et: geçerse `[x]`, geçmezse `D<n>` kartı.
+2. **`[~] visual check pending (Claude)`** kartlarını kontrol et: geçerse `[x]`, geçmezse `D<n>` kartı.
 2b. **Tasarım geliştirmeleri (kullanıcı kararı, 2026-11-01: "her denetimde kozmetik iyileştirme ve tasarım geliştirmeleri için de denetim yap"):** her denetimde, kısa olsa bile, gerçek ekranları (telefon 320/390 px, tahta) açıp yalnız hataları değil daha iyi olabilecek her şeyi ara: hiyerarşi, boşluk ritmi, durum ekranları, anlamlı hareket, geri bildirim. Yalnız görünüşe dair olanları Claude `[C]`/`…v` kartıyla kendisi yapar; mantık gerektirenler ajan kartı olur; ekranın davranışını değiştirenler için önce kullanıcıya sorulur.
 3. **Devir:** kabul edilen her bulgu ROADMAP'te "Denetim <tarih> — D<n>: …" başlıklı tam kart olur (Neden/Dosyalar/Yap/Yapma/Tam uygulama/Kabul) ve STATUS "Ajan kuyruğu"nun **en üstüne** girer. Ajan kart ortasındaysa (çalışma ağacı kirli veya "Devam eden" dolu) STATUS'a dokunma: kuyruk satırlarını `docs/QUEUE-ADDITIONS.md` → "Bekleyen"e yaz. Commit: `docs: denetim <tarih>`.
 4. Kullanıcıya Türkçe özet ve tek cümle: ChatGPT'de "TahtaPilot'a devam et" demesi yeterli.

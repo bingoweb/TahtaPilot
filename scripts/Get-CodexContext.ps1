@@ -3,7 +3,7 @@
 #   pwsh -NoProfile -File scripts/Get-CodexContext.ps1 [-Card 1.4]
 # The brief is capped at 60 000 characters and cut from the END, so the most
 # important parts come first (D84): card, open proposals, pending queue
-# additions, then a compact STATUS (finished [x] lines are left out).
+# additions, then a compact STATUS (finished [x] and dropped [–] lines and the user's queue are left out).
 param([string]$Card)
 
 $ErrorActionPreference = 'Stop'
@@ -33,9 +33,15 @@ function Get-Block([string[]]$lines, [string]$start, [string]$stop) {
 $status = Read-Lines 'docs/STATUS.md'
 $head = New-Object System.Collections.Generic.List[string]
 $done = 0
+$users = $false
 foreach ($line in $status) {
     if ($line -match '^## Günlük') { break }
-    if ($line -match '^- \[x\] ') { $done++; continue }
+    if ($line -match '^## ') {
+        $users = $line -match '^## Kullanıcı kuyruğu'
+        if ($users) { $head.Add($line); $head.Add('(not needed for a card; read it in docs/STATUS.md when the agent queue is empty)'); continue }
+    }
+    if ($users) { continue }
+    if ($line -match '^- \[(x|\u2013)\] ') { $done++; continue }
     $head.Add($line)
 }
 $newestLog = Get-Block $status '^### ' '^(### |## )'
@@ -66,7 +72,7 @@ Write-Output '===== docs/PROPOSALS.md — open ====='
 $proposals | ForEach-Object { Write-Output $_ }
 Write-Output '===== docs/QUEUE-ADDITIONS.md — pending ====='
 $additions | ForEach-Object { Write-Output $_ }
-Write-Output ("===== docs/STATUS.md (up to Günlük; {0} finished [x] lines omitted) =====" -f $done)
+Write-Output ("===== docs/STATUS.md (up to Günlük; {0} finished or dropped lines omitted) =====" -f $done)
 $head | ForEach-Object { Write-Output $_ }
 Write-Output '===== newest Günlük entry ====='
 $newestLog | ForEach-Object { Write-Output $_ }

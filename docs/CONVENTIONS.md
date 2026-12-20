@@ -3,7 +3,7 @@
 ## Genel
 - Küçük, odaklı dosyalar. 400 satırı geçen dosya bölünmeli.
 - Yorum "neden"i anlatır, "ne"yi değil.
-- Kodda yorum, tanımlayıcı, log: İngilizce. Kullanıcı metni: Türkçe ve yalnız `packages/theme/src/strings.ts`.
+- Kodda yorum, tanımlayıcı, log: İngilizce. Kullanıcı metni: Türkçe; telefonda yalnız `packages/theme/src/strings.ts`, bilgisayar programında `computer/tahta-ekran/ui/src/text.ts` ve kendi sayfaları.
 
 ## TypeScript
 - Bağımlılıklar `pnpm-workspace.yaml` içindeki `packageImportMethod: copy` ile kurulur. Windows'ta SYSTEM hesabının pnpm deposundan gelen hard link'ler yalnız SYSTEM / Administrators erişimi taşıyabilir; kopyalama proje klasörünün izinlerini korur. pnpm 11 ve sonrası bu ayarı `.npmrc` dosyasından okumaz ([pnpm ayarları](https://pnpm.io/settings)).

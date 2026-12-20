@@ -1,16 +1,15 @@
 # Kuyruk eklemeleri (Claude → ajan)
 
-> Ajan `docs/STATUS.md` üzerinde çalışıyor olabilirken Claude yeni kartları buraya ekler. Ajan sıradaki öğeyi seçmeden önce bunları AGENTS.md → QUEUE ADDITIONS'a göre uygular: her kuyruk satırını belirtilen yere birebir ekler, girdiyi tarihiyle "Uygulanan"a taşır ve iki dosyayı sonraki kartın commit'ine katar. Satırların metni değiştirilmez.
+> Ajan `docs/STATUS.md` üzerinde çalışıyor olabilirken Claude yeni kartları buraya ekler. Ajan sıradaki öğeyi seçmeden önce bunları AGENTS.md → QUEUE ADDITIONS'a göre uygular: her kuyruk satırını belirtilen yere birebir ekler, girdiyi tarihiyle "Uygulanan"a taşır ve iki dosyayı sonraki kartın commit'ine katar. Satırların metni değiştirilmez. Adı verilen satır o kuyrukta yoksa dosyadaki yerine (öteki kuyruk) konur; o da yoksa kuyruğun sonuna, ⛔ satırının üstüne eklenir.
 
 ## Bekleyen
 
-- **2026-12-20 — 5.61 (several boards, user: "kurulu tüm tahtaları aynı tahta ekran uygulamasından yöneteceğim").** Insert this line into "Ajan kuyruğu" directly after the `5.45` line:
-  - `- [x] **5.61 Several boards** — (Claude, 2026-12-20) ADR 0023 point 15. "Tahtalar" dialog in the computer program (`BoardsDialog.tsx`, `boards.css`, `src/boards.rs`, `src/prepare.sh`): switch, rename, add a newly installed board; the window starts anew for another board. Tried on the classroom board by its id. **[~] Installing the packages on a board that has none of them: first new boards, 2026-12-21.**`
-- **2026-12-20 — 5.62 (switching a board on from afar, user: "uzaktan wakeonlan ile tahtayı açma özelliği de ekleyelim").** Insert this line into "Ajan kuyruğu" directly after the `5.61` line:
-  - `- [x] **5.62 Switching a board on from afar** — (Claude, 2026-12-20) ADR 0040. `wake.ready` and `wake.send` on the board (`board/tahtapilot-yonetim/src/wake.rs`), a udev rule and `ethtool` in the package, "Tahtayı aç" in the "Tahtalar" dialog (`BoardsDialog.tsx`, `src/wake.rs`). Cards, rule and packet tried on the classroom board while it was on. **[~] Waking a board that is really off: needs two boards on one network and the owner's word to switch one off.**`
-
 ## Uygulanan
 
+- **2026-12-20 — 5.61 (several boards, user: "kurulu tüm tahtaları aynı tahta ekran uygulamasından yöneteceğim").** Insert this line into "Kullanıcı kuyruğu" directly after the `5.45` line:
+  - `- [x] **5.61 Several boards** — (Claude, 2026-12-20) ADR 0023 point 15. "Tahtalar" dialog in the computer program (`BoardsDialog.tsx`, `boards.css`, `src/boards.rs`, `src/prepare.sh`): switch, rename, add a newly installed board; the window starts anew for another board. Tried on the classroom board by its id. **[~] Installing the packages on a board that has none of them: first new boards, 2026-12-21.**`
+- **2026-12-20 — 5.62 (switching a board on from afar, user: "uzaktan wakeonlan ile tahtayı açma özelliği de ekleyelim").** Insert this line into "Kullanıcı kuyruğu" directly after the `5.61` line:
+  - `- [x] **5.62 Switching a board on from afar** — (Claude, 2026-12-20) ADR 0040. `wake.ready` and `wake.send` on the board (`board/tahtapilot-yonetim/src/wake.rs`), a udev rule and `ethtool` in the package, "Tahtayı aç" in the "Tahtalar" dialog (`BoardsDialog.tsx`, `src/wake.rs`). Cards, rule and packet tried on the classroom board while it was on. **[~] Waking a board that is really off: needs two boards on one network and the owner's word to switch one off.**`
 - **2026-12-20 — D146, D144, D145, 5.63, 5.64 (audit 2026-12-20-01; new boards are installed from 2026-12-21).** Insert these lines into "Ajan kuyruğu" directly after the `5.50` line, in this order:
   - `- [ ] **D146** — Package: after a broken-off upgrade the live screen, the phone and the lab come back by themselves.`
   - `- [ ] **D144** — Server: pairings, codes and leases that are over leave the database.`
