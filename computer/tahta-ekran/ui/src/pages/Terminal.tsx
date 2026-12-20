@@ -26,7 +26,7 @@ const bytes = (text: string) => Uint8Array.from(atob(text), (c) => c.charCodeAt(
 function look(): Open {
   const css = getComputedStyle(document.documentElement)
   const colour = (name: string) => css.getPropertyValue(`--tp-${name}`).trim()
-  const [ink, muted, green, amber, red] = [colour('ink'), colour('ink-muted'), colour('accent'), colour('amber'), colour('red')]
+  const [ink, muted, green, amber, red] = [colour('ink'), colour('ink-muted'), colour('green'), colour('amber'), colour('red')]
   const screen = new Screen({
     fontFamily: colour('mono'),
     fontSize: 16,
@@ -34,10 +34,10 @@ function look(): Open {
     cursorBlink: !matchMedia('(prefers-reduced-motion: reduce)').matches,
     scrollback: 5000,
     theme: {
-      background: colour('side'), foreground: ink, cursor: green, cursorAccent: colour('side'),
-      selectionBackground: green, selectionForeground: colour('on-accent'),
+      background: colour('side'), foreground: ink, cursor: colour('lit'), cursorAccent: colour('side'),
+      selectionBackground: colour('blood'), selectionForeground: colour('on-accent'),
       black: colour('line'), brightBlack: muted, white: ink, brightWhite: ink,
-      red, brightRed: red, green, brightGreen: colour('accent-lit'), yellow: amber, brightYellow: amber,
+      red, brightRed: red, green, brightGreen: green, yellow: amber, brightYellow: amber,
       blue: colour('blue'), brightBlue: colour('blue'), magenta: colour('violet'), brightMagenta: colour('violet'), cyan: colour('cyan'), brightCyan: colour('cyan'),
     },
   })

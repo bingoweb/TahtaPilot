@@ -17,6 +17,19 @@ export function letters(points: Uint8ClampedArray, columns: number): string[] {
   return Array.from({ length: light.length / columns }, (_, row) => light.slice(row * columns, (row + 1) * columns).map(mark).join(''))
 }
 
+/** The letters of an old picture run: here and there one is drawn out downwards, longer the lower it began. */
+export function run(lines: string[]): string[] {
+  const rows = lines.map((line) => [...line])
+  const columns = rows[0]?.length ?? 0
+  for (let column = 2; column < columns; column += 3 + (column * 7) % 5) {
+    const from = (column * 31) % Math.max(1, rows.length - 4)
+    const mark = rows[from]?.[column] ?? ' '
+    if (mark === ' ') continue
+    for (const row of rows.slice(from, from + 4 + (column * 13) % 11)) row[column] = mark
+  }
+  return rows.map((row) => row.join(''))
+}
+
 /** What lies over the picture: nothing, its letters on their way out, or its letters to stay. */
 export type Cover = 'none' | 'going' | 'old'
 
@@ -27,7 +40,7 @@ export function nextCover({ live, drawn, still }: { live: boolean; drawn: boolea
 }
 
 /** Draws it where `object-fit: contain` puts the picture itself; false when there is nothing to draw on. */
-export function drawLetters(canvas: HTMLCanvasElement, picture: HTMLImageElement): boolean {
+export function drawLetters(canvas: HTMLCanvasElement, picture: HTMLImageElement, old: boolean): boolean {
   const { clientWidth: w, clientHeight: h } = canvas
   const { naturalWidth, naturalHeight } = picture
   const pen = canvas.getContext('2d')
@@ -39,7 +52,8 @@ export function drawLetters(canvas: HTMLCanvasElement, picture: HTMLImageElement
   const small = new OffscreenCanvas(columns, rows).getContext('2d')
   if (!small) return false
   small.drawImage(picture, 0, 0, columns, rows)
-  const lines = letters(small.getImageData(0, 0, columns, rows).data, columns)
+  const drawn = letters(small.getImageData(0, 0, columns, rows).data, columns)
+  const lines = old ? run(drawn) : drawn
   const css = getComputedStyle(canvas)
   canvas.width = w * devicePixelRatio
   canvas.height = h * devicePixelRatio

@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { letters, nextCover } from './letters.ts'
+import { letters, nextCover, run } from './letters.ts'
 
 const points = (...lights: number[]) => new Uint8ClampedArray(lights.flatMap((l) => [l, l, l, 255]))
 
@@ -21,4 +21,12 @@ test('letters never stay over a live picture', () => {
   expect([cover(true, true, false), cover(false, true, false)]).toEqual(['going', 'old'])
   expect([cover(true, true, true), cover(false, true, true)]).toEqual(['none', 'old'])
   expect([cover(true, false, false), cover(false, false, false)]).toEqual(['none', 'none'])
+})
+
+test('an old picture runs, and keeps its size', () => {
+  const lines = Array.from({ length: 12 }, (_, i) => '.:-=+*#%'[i % 8]?.repeat(40) ?? '')
+  const ran = run(lines)
+  expect(ran).not.toEqual(lines)
+  expect(ran.map((line) => line.length)).toEqual(lines.map((line) => line.length))
+  expect(run([])).toEqual([])
 })

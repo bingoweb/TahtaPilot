@@ -6,6 +6,7 @@ import type { IconName } from '@tahtapilot/assets'
 import { ask, listen, tell, type Trace } from './bridge.ts'
 import { problems as wrong } from './health.ts'
 import { AREAS, areaOf, HereContext, PAGES, pathOf, type Area, type Here, type PageName, type Shown } from './pages.ts'
+import { Eye } from './Eye.tsx'
 import { Palette } from './Palette.tsx'
 import { Button, QuestionDialog, State } from './parts.tsx'
 import { ShowDialog } from './ShowDialog.tsx'
@@ -146,6 +147,7 @@ export function App() {
         <aside className="y-side">
           <div className="y-brand" aria-hidden>tahta</div>
           <Tree page={page} enter={enter} go={setPage} />
+          <Eye />
           <Connection />
         </aside>
         <main className="y-main">

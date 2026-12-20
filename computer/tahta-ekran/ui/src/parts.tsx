@@ -89,13 +89,13 @@ export function LivePicture({ lettered = false }: { lettered?: boolean }) {
   const canvas = useRef<HTMLCanvasElement>(null)
   useLayoutEffect(() => {
     if (!lettered || !loaded) return
-    const drawn = !!picture.current && !!canvas.current && drawLetters(canvas.current, picture.current)
+    const drawn = !!picture.current && !!canvas.current && drawLetters(canvas.current, picture.current, !live)
     setCover(nextCover({ live, drawn, still: matchMedia('(prefers-reduced-motion: reduce)').matches }))
   }, [lettered, loaded, live, failed])
   useEffect(() => {
     const [on, of] = [canvas.current, picture.current]
     if (cover !== 'old' || !on || !of) return
-    const watch = new ResizeObserver(() => drawLetters(on, of))
+    const watch = new ResizeObserver(() => drawLetters(on, of, true))
     watch.observe(on)
     return () => watch.disconnect()
   }, [cover])

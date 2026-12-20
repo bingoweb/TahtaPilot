@@ -8,22 +8,26 @@ use ab_glyph::{Font as _, FontRef, PxScale, ScaleFont as _, point};
 
 use crate::rfb::Rect;
 
-pub const PAGE: u32 = 0x0025_0B1B;
-const INK: u32 = 0x00F6_EBF1;
-const PANEL: u32 = 0x0036_1529;
-const KEY: u32 = 0x004D_213C;
-const LINE: u32 = 0x0062_3852;
-const LINE_STRONG: u32 = 0x00A4_7A93;
-const ACCENT: u32 = 0x009B_F461;
-const ACCENT_LIT: u32 = 0x00C3_FF9C;
-/// The lower edge of a green key.
-const ACCENT_EDGE: u32 = 0x0069_9A42;
-const ON_ACCENT: u32 = 0x0014_210A;
-pub const RED: u32 = 0x00FA_7F91;
-const RED_SOFT: u32 = 0x0050_2233;
-pub const GREEN: u32 = ACCENT;
-pub const AMBER: u32 = 0x00F7_CC4B;
-const AMBER_SOFT: u32 = 0x004B_2E24;
+pub const PAGE: u32 = 0x0000_0000;
+const INK: u32 = 0x00E9_DFC9;
+const PANEL: u32 = 0x0017_080B;
+const KEY: u32 = 0x002A_0D12;
+const LINE: u32 = 0x0052_1C23;
+const LINE_STRONG: u32 = 0x0097_615F;
+/// Blood: what a button, a hint and a progress line fill with.
+const ACCENT: u32 = 0x00A8_0F1C;
+const ACCENT_LIT: u32 = 0x00C0_1726;
+/// The lower edge of a key filled with it.
+const ACCENT_EDGE: u32 = 0x005E_0A12;
+const ON_ACCENT: u32 = 0x00F5_ECD9;
+/// The same as letters on black.
+const LIT: u32 = 0x00F4_434A;
+pub const RED: u32 = 0x00FF_5147;
+const RED_SOFT: u32 = 0x003A_0C0E;
+const ON_RED: u32 = 0x0014_0306;
+pub const GREEN: u32 = 0x008F_A862;
+pub const AMBER: u32 = 0x00D8_C27A;
+const AMBER_SOFT: u32 = 0x002E_2614;
 
 /// The line height of Iosevka and the height of its capitals, in em;
 /// `ab_glyph` scales by the line height.
@@ -90,7 +94,7 @@ pub const SMALL: f32 = 14.0;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Kind {
-    /// Green: what is most likely wanted.
+    /// Filled: what is most likely wanted.
     Main,
     Quiet,
     Danger,
@@ -400,7 +404,7 @@ impl Painter<'_> {
         };
         let line = self.s(1.0).max(1);
         self.frame(frame, line, LINE_STRONG);
-        let style = Style::bold(LARGE, ACCENT);
+        let style = Style::bold(LARGE, LIT);
         let name = Rect {
             x: r.x + self.s(24.0),
             w: u(self.width(title, style)) + 2 * self.s(8.0),
@@ -421,9 +425,9 @@ impl Painter<'_> {
             (Kind::Main, Touch::None) => (ACCENT, ACCENT_EDGE, ON_ACCENT),
             (Kind::Main, _) => (ACCENT_LIT, ACCENT_EDGE, ON_ACCENT),
             (Kind::Quiet, Touch::None) => (KEY, LINE, INK),
-            (Kind::Quiet, _) => (ACCENT, ACCENT_LIT, ON_ACCENT),
+            (Kind::Quiet, _) => (ACCENT, ACCENT_EDGE, ON_ACCENT),
             (Kind::Danger, Touch::None) => (KEY, LINE, RED),
-            (Kind::Danger, _) => (RED, RED, ON_ACCENT),
+            (Kind::Danger, _) => (RED, RED, ON_RED),
         };
         self.fill(r, ground);
         // A key that is held down has no lower edge left.
@@ -436,9 +440,32 @@ impl Painter<'_> {
             };
             self.fill(edge_at, edge);
         }
+        // Every button stands on a panel.
+        self.bite(r, self.s(6.0), PANEL);
         let style = Style::bold(size, ink);
         let free = r.w.saturating_sub(u(self.width(label, style)));
         self.write(label, r.x + free / 2, r.y + r.h / 2, style);
+    }
+
+    /// Takes a quarter of a circle out of each corner of `r`.
+    fn bite(&mut self, r: Rect, radius: usize, under: u32) {
+        let reach = radius.min(r.w / 2).min(r.h / 2);
+        for (dx, dy) in (0..reach).flat_map(|dy| (0..reach).map(move |dx| (dx, dy))) {
+            let far = (f(dx) + 0.5).hypot(f(dy) + 0.5);
+            let cover = (f(reach) - far + 0.5).clamp(0.0, 1.0);
+            let (right, foot) = (r.x + r.w - 1 - dx, r.y + r.h - 1 - dy);
+            for (x, y) in [
+                (r.x + dx, r.y + dy),
+                (right, r.y + dy),
+                (r.x + dx, foot),
+                (right, foot),
+            ] {
+                if x < self.w && y < self.h {
+                    let px = &mut self.px[y * self.w + x];
+                    *px = mix(*px, under, cover);
+                }
+            }
+        }
     }
 
     /// How high the toolbar is, in logical pixels.
@@ -622,7 +649,7 @@ impl Painter<'_> {
         self.write(panel.chip, x + side + dot + self.s(8.0), y + h / 2, style);
     }
 
-    /// A row of blocks, the green ones where `lit` says so of the distance
+    /// A row of blocks, the red ones where `lit` says so of the distance
     /// from the row's start.
     fn blocks(&mut self, track: Rect, lit: impl Fn(usize) -> bool) {
         let step = self.s(8.0).max(2);
@@ -715,6 +742,26 @@ mod tests {
         }
         for (x, y) in [(9, 20), (50, 20), (30, 30), (30, 9)] {
             assert_eq!(at(x, y), PAGE, "{x},{y}");
+        }
+    }
+
+    #[test]
+    fn a_buttons_corners_are_bitten_out() {
+        let r = Rect {
+            x: 10,
+            y: 10,
+            w: 80,
+            h: 40,
+        };
+        let (px, ()) = paint(1.0, |p| {
+            p.button("", LARGE, r, Kind::Main, Touch::Down);
+        });
+        let at = |x: usize, y: usize| px[y * W + x];
+        for (x, y) in [(10, 10), (89, 10), (10, 49), (89, 49)] {
+            assert_eq!(at(x, y), PANEL, "{x},{y}");
+        }
+        for (x, y) in [(17, 10), (10, 17), (82, 49), (89, 42)] {
+            assert_eq!(at(x, y), ACCENT_LIT, "{x},{y}");
         }
     }
 

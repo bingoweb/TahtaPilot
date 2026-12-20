@@ -230,9 +230,9 @@ importers:
 
   computer/tahta-ekran/ui:
     dependencies:
-      '@fontsource/departure-mono':
-        specifier: 5.2.2
-        version: 5.2.2
+      '@fontsource/jacquard-24':
+        specifier: 5.3.1
+        version: 5.3.1
       '@tahtapilot/assets':
         specifier: workspace:*
         version: link:../../../packages/assets
@@ -507,8 +507,8 @@ packages:
   '@fontsource-variable/ibm-plex-sans@5.3.1':
     resolution: {integrity: sha512-q1+RXYULMId4Bi579nef8g5v1frmpfniMguOQrVzENha/xDrXlwP2WNl6hkZuNm0lLfHKHIaxVpZX85TKnaoyw==}
 
-  '@fontsource/departure-mono@5.2.2':
-    resolution: {integrity: sha512-P0rjcBES8Z8PoARaNOaIEc68ReTV+7Ed7qOOhrA0zlKLuVlRONzLKxV0Q1zjS+TjJXSON+OQtOBoEmKYbS/e7g==}
+  '@fontsource/jacquard-24@5.3.1':
+    resolution: {integrity: sha512-hXSn00wV8t1VZhkXlNKu8hnDNIn2q4XWVy2YTAI4iXbWnmzImXV+LHW3ZYSXVT4D64dl4vXldBT1SWKxNGRqWA==}
 
   '@img/colour@1.1.0':
     resolution: {integrity: sha512-Td76q7j57o/tLVdgS746cYARfSyxk8iEfRxewL9h4OMzYhbW4TAcppl0mT4eyqXddh6L/jwoM75mo7ixa/pCeQ==}
@@ -1610,7 +1610,7 @@ snapshots:
 
   '@fontsource-variable/ibm-plex-sans@5.3.1': {}
 
-  '@fontsource/departure-mono@5.2.2': {}
+  '@fontsource/jacquard-24@5.3.1': {}
 
   '@img/colour@1.1.0': {}
 

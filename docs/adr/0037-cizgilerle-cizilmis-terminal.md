@@ -1,7 +1,7 @@
 # ADR 0037: Yönetim ekranı çizgilerle çizilmiş bir terminaldir
 
 - Tarih: 2026-12-20
-- Durum: kabul edildi (sahibin isteği: arayüzün radikal olarak yeniden tasarlanması)
+- Durum: kabul edildi (sahibin isteği: arayüzün radikal olarak yeniden tasarlanması); renkleri ve başlık yazısını ADR 0038 değiştirdi
 - Değiştirdiği: ADR 0025 (yönetim ekranı) içindeki görünüş ve sekmeler; davranış ve sayfalar aynı kaldı
 
 ## Bağlam

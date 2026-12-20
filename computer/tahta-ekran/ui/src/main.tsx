@@ -1,5 +1,5 @@
 import { render } from 'preact'
-import '@fontsource/departure-mono/400.css'
+import '@fontsource/jacquard-24/400.css'
 import '@tahtapilot/theme/tokens.css'
 import './terminal.css'
 import '@tahtapilot/assets/animations.css'
