@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-12-20T16:32:47Z",
-  "scope": "5.49: Smooth key edges, list device bodies and visual measurements",
+  "verifiedAtUtc": "2026-12-20T19:40:36Z",
+  "scope": "5.50: Oxblood device on-state lights and visual measurements",
   "libraries": [],
-  "noLookup": "5.49: Panel common rules require no lookup; existing DOM, CSS and WebGL scene APIs only.",
+  "noLookup": "5.50: Panel common rules require no lookup; existing DOM, CSS and WebGL scene APIs only.",
   "vendorSources": []
 }

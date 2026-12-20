@@ -133,7 +133,12 @@
 - [x] **5.47** — Panel: keys that cannot be pressed stay readable, and are measured.
 - [x] **5.48** — Panel: tabs, fields, times, chips, the rack's inner pages, the keys of "Dosyalar" and the day on "Olaylar" get their curve; user-requested restrained word key corners. Corner and contrast measurements, full gate and local install passed.
 - [x] **5.49** — Panel: list devices and lit name plates; user-reported key edge aliasing reduced without replacing the photographed key. Contrast, full gate and local installation passed.
-- [ ] **5.50** — Panel: what is on is never lit red (oxblood bodies).
+- [x] **5.50** — Panel: healthy on-state lights are olive green on oxblood bodies; red name plates and keys remain. Example firewall and safe-search switch measurements, full gate and local installation passed.
+- [ ] **D146** — Package: after a broken-off upgrade the live screen, the phone and the lab come back by themselves.
+- [ ] **D144** — Server: pairings, codes and leases that are over leave the database.
+- [ ] **D145** — Server: the update mirror keeps its last pair when GitHub does not answer.
+- [ ] **5.63** — Boards: new boards can be told apart (model, serial number, address, code on the screen).
+- [ ] **5.64** — Boards: a board can leave the list, and the list has an order.
 - [ ] **5.51** — Panel: dialogs, menus, the search list and messages in the machine's look, measured.
 - [ ] **5.52** — Panel: names and values together on wide plates; a printer's keys at the right.
 - [ ] **5.53** — Panel: one walk over all 25 pages; what breaks a rule is mended.
@@ -144,6 +149,11 @@
 - [ ] **5.58** — Check: the board's answers measured and made faster (`cargo arac tahta hiz`).
 - [ ] **5.59** — Check: pages open at once and stay quick.
 - [ ] **5.60** — Check: the whole way with the real board (one run, after the user's yes), and a log without the tests' lines.
+- [ ] **5.65** — Boards: one page that shows all of them.
+- [ ] **5.66** — Boards: a message, a page, a scene, locking and switching off on several boards.
+- [ ] **5.67** — Boards: files sent to several boards at once.
+- [ ] **5.68** — Boards: scenes, automatic tasks and browser rules copied to others.
+- [ ] **5.69** — Boards: programs and updates on several boards.
 - ⛔ **Kapı 1** — first school delivery (connection + content sending); the next phase does not start without the user's approval.
 
 ## Kullanıcı kuyruğu (ajan yapamaz; ajan hazırlar ve hatırlatır)
@@ -331,6 +341,8 @@
 
 ## Claude için bulgular
 
+- docs/QUEUE-ADDITIONS.md:7 — The 5.61 and 5.62 additions name the agent queue after 5.45, but 5.45 is in the user queue (STATUS line 190 before these additions). Left both pending for the placement decision.
+- computer/tahta-ekran/ui: production build warns that the main minified JS chunk is 589.67 kB (above 500 kB); build passed, no unrelated changes made.
 - AGENTS.md:1 — User decision (2026-12-20): make Talvora mandatory for all TahtaPilot work, including Codex sessions. Please align the governance and bootstrap instructions.
 
 > Ajan kart dışında fark ettiği şeyleri buraya tek satırla yazar (dosya:satır + ne gördü); düzeltmez (AGENTS.md EXECUTION MANDATE kural 2). Claude denetimde işler ve siler.
@@ -357,6 +369,14 @@
 
 ## Günlük
 
+
+### 2026-12-20 — 5.50, green on states on oxblood devices
+
+- Continued the existing card changes: oxblood on-state lights match the olive body, while body name plates, keys and warning colours remain unchanged; the other five bodies retain their own light.
+- 25 pages at 1440 × 900 and 1080 × 640, normal/DOLU: no horizontal overflow, script errors or sub-12 px text; 60 disabled readings min 3.21:1. The low readings exactly match 5.49's previously investigated clipped/hidden text, with no new low reading.
+- Example firewall switched on: 334 green, 0 red pixels in the slot; safe search: 338 green, 0 red pixels. Captures: var/panel/kare/5.50 (including Güvenlik-duvarı-açık.png); measurements: var/panel/5.50. No physical board request.
+- Management typecheck, 62 tests (9 files), build, modern scan zero findings and full gate ("Hepsi geçti.") passed. Desktop executable installed locally.
+- Applied pending queue additions D146/D144/D145 and 5.63–5.69; 5.61/5.62 placement is reported above.
 
 ### 2026-12-20 — 5.49, list devices and smooth key edges
 

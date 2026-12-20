@@ -190,15 +190,15 @@ html.is-real [data-body='gumus'] { --lit: #2E9BFF; }
 html.is-real [data-body='zeytin'] { --lit: #6BEA3C; }
 html.is-real [data-body='lacivert'] { --lit: #9FD2FF; }
 html.is-real [data-body='krem'] { --lit: #FF7A1F; }
-html.is-real [data-body='bordo'] { --lit: #FF4A33; }
+html.is-real [data-body='bordo'] { --lit: #FF4A33; --lit-on: #6BEA3C; }
 /* On a light body the lettering is printed dark. */
 html.is-real :is([data-body='gumus'], [data-body='krem']) { --tp-ink: #101418; --tp-ink-muted: #2A323A; --tp-navy: #12395F; --tp-navy-lit: #153C63; --tp-line: rgb(0 0 0 / .22); --tp-red: #8A1A13; --tp-green: #0F5230; --tp-amber: #5F3A00; color: var(--tp-ink); text-shadow: 0 1px 0 rgb(255 255 255 / .3); }
 /* Inside a black window, on a key or on a tag the lettering is light again whatever the body. */
 :where(html.is-real [data-body]) :where(.y-glass, .y-readout, .y-trace, .y-terminal__box, .y-tag, .y-count, .y-button:not(.y-button--plain), .y-ready, .y-acts-row button, .y-scene-buttons button, select.y-field, input.y-field, .y-tabs, .y-lcd, .y-state__mark, .y-chip) { --tp-ink: #E4E8EC; --tp-ink-muted: #B6BFC8; --tp-amber: #E3B468; --tp-navy: #8FB2D2; --tp-navy-lit: #A9C6E0; --tp-line: #2B3036; --tp-red: #F0897E; --tp-green: #7CCBA1; color: var(--tp-ink); text-shadow: none; }
 html.is-real :is([data-body='zeytin'], [data-body='bordo'], [data-body='lacivert']) { --tp-ink: #F6F8FA; --tp-ink-muted: #E6EBEF; --tp-navy: #DCEBF9; --tp-line: rgb(0 0 0 / .3); color: var(--tp-ink); }
 html.is-real [data-body='grafit'] { --lit: #5FB0FF; }
-/* The lamps that only say "on" burn in the body's own light; the ones that warn keep green, amber and red. */
-html.is-real [data-body] .y-acts-row button:enabled::after, html.is-real [data-body] .y-tag:not(.is-green, .is-red, .is-amber)::before { background: radial-gradient(closest-side, var(--lit) 74%, transparent 76%), url('./panel/doku/lamba-beyaz.webp') center / contain no-repeat; background-blend-mode: multiply; filter: drop-shadow(0 0 3px color-mix(in srgb, var(--lit) 70%, transparent)); }
+/* On lamps use the body light except on oxblood; warning lamps retain their explicit colours. */
+html.is-real [data-body] .y-acts-row button:enabled::after, html.is-real [data-body] .y-tag:not(.is-green, .is-red, .is-amber)::before { background: radial-gradient(closest-side, var(--lit-on, var(--lit)) 74%, transparent 76%), url('./panel/doku/lamba-beyaz.webp') center / contain no-repeat; background-blend-mode: multiply; filter: drop-shadow(0 0 3px color-mix(in srgb, var(--lit-on, var(--lit)) 70%, transparent)); }
 
 /* ---------- Curves and lit legends ---------- */
 /* A machine is pressed and turned, not ruled: cases have round corners, windows and slots have round ends.

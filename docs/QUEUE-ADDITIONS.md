@@ -9,6 +9,8 @@
 - **2026-12-20 — 5.62 (switching a board on from afar, user: "uzaktan wakeonlan ile tahtayı açma özelliği de ekleyelim").** Insert this line into "Ajan kuyruğu" directly after the `5.61` line:
   - `- [x] **5.62 Switching a board on from afar** — (Claude, 2026-12-20) ADR 0040. `wake.ready` and `wake.send` on the board (`board/tahtapilot-yonetim/src/wake.rs`), a udev rule and `ethtool` in the package, "Tahtayı aç" in the "Tahtalar" dialog (`BoardsDialog.tsx`, `src/wake.rs`). Cards, rule and packet tried on the classroom board while it was on. **[~] Waking a board that is really off: needs two boards on one network and the owner's word to switch one off.**`
 
+## Uygulanan
+
 - **2026-12-20 — D146, D144, D145, 5.63, 5.64 (audit 2026-12-20-01; new boards are installed from 2026-12-21).** Insert these lines into "Ajan kuyruğu" directly after the `5.50` line, in this order:
   - `- [ ] **D146** — Package: after a broken-off upgrade the live screen, the phone and the lab come back by themselves.`
   - `- [ ] **D144** — Server: pairings, codes and leases that are over leave the database.`
@@ -21,8 +23,6 @@
   - `- [ ] **5.67** — Boards: files sent to several boards at once.`
   - `- [ ] **5.68** — Boards: scenes, automatic tasks and browser rules copied to others.`
   - `- [ ] **5.69** — Boards: programs and updates on several boards.`
-
-## Uygulanan
 
 - **2026-11-03 — D100 (field self-test, user: blob URL, ChatGPT implements).** Insert this line into "Ajan kuyruğu" directly before the `D98` line:
   - `- [ ] **D100** — Video and audio play on the board from a blob URL (WebKitGTK cannot play the asset: scheme; reproduced in the ETAP image); the package depends on gstreamer1.0-tools for the media self-test (classroom board 0.190: media and stage failed).`

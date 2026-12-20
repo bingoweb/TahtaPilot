@@ -1962,7 +1962,8 @@ The user's rule (2026-11-22): modern means the newest stable release of each lan
 - **Files:** `ui/src/panel/govde.ts`, `ui/src/panel/govde.test.ts`, `ui/src/panel/parcalar.ts`, `ui/src/panel.css`, `docs/DESIGN.md` §9 Devices.
 - **Decision (Claude):** the name plate and the keys of this body keep their red light, the user likes it. What shows that something is **on** (the switch's slot, a slider's lit part, the lamp that only says "on") is green on this body, the same green as the olive body's light. The other five bodies do not change.
 - **Do:** test first: `BODIES` gets an optional light for "on", and a small function returns it or the body's own light; `govde.test.ts` covers oxblood (green) and one other body (its own). `parcalar.ts` uses it for the switch and the slider instead of `lightOf`; `panel.css` uses a second custom property for the lamps beside `--lit`.
-- **Acceptance:** pictures of "Tarayıcılar", "Güvenlik duvarı" (switch turned on in the example), "Kilit ve güç"; no red light on anything that is on and well.
+- [x] **Acceptance:** pictures of "Tarayıcılar", "Güvenlik duvarı" (switch turned on in the example), "Kilit ve güç"; no red light on anything that is on and well.
+- **Kanıt:** Example firewall 334 green / 0 red pixels; safe search 338 / 0. Captures: var/panel/kare/5.50; 100 page states at both sizes and normal/DOLU match the 5.49 clipped/hidden readings with no new low contrast. 62 management tests, modern scan zero findings and full gate passed.
 
 ### Step 5.51 — Panel: dialogs, menus, the search list and messages belong to the machine
 - **Read first:** "Panel cards — common rules (5.46–5.53)" in this file, just above Step 5.46. They hold here.
