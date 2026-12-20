@@ -21,8 +21,8 @@
   --tp-track: #DDE4EC;        /* the empty part of what is measured or set */
 
   /* The terminal keeps a dark ground: programs choose their colours for one. */
-  --tp-term: #0F1E2E;
-  --tp-term-line: #2B4058;
+  --tp-term: #080B0E;
+  --tp-term-line: #303842;
   --tp-term-ink: #E4ECF4;
   --tp-term-muted: #9DB0C4;
   --tp-term-green: #7CCB9C;

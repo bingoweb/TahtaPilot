@@ -38,6 +38,17 @@ Madde 1'deki "lacivert üst bant, kırmızı çizgi, gri başlık şeritleri" ve
 - Ayarlanan düzeyler ve görev saatleri küçük camlarda durur; her sayfanın altındaki durum satırı da böyle bir camdır.
 - Dijital yazı yalnız rakamlar içindir. Adlar, birimler ve cümleler Hanken Grotesk kalır; ekran okuyucu düz sayıyı okur.
 
+## Ek 3: makine paneli (aynı gün)
+
+Gösterge paneli beğenildi, ardından bütün arayüzün bir program gibi değil bir makine gibi görünmesi istendi: uçak kokpiti, miksaj masası, otomobil ön göğsü.
+
+- Zemin koyu, fırçalanmış metal bir gövdedir; bölümler bu gövdeye oturan modül plakalarıdır.
+- Dokunulan her şey kabarık, okunan her şey gömülüdür: basınca çöken tuşlar, oluklu sürgüler, yeşil yanan anahtarlar, lambalı etiketler.
+- Açık sayfanın tuşunda sarı bir lamba yanar.
+- Okulun logosu beyaz zeminini korur: iki vidayla tutturulmuş beyaz bir plakadadır.
+- Canlı ekranın yerel çubuğu da aynı koyu gövdeye geçti.
+- Yerleşim, sayfalar ve metinler değişmedi; görünüş tek dosyadadır (`machine.css`).
+
 ## Sonuçlar
 
 - Iosevka ve Jacquard 24 çıktı.

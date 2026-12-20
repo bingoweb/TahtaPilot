@@ -8,6 +8,7 @@ import '@tahtapilot/theme/tokens.css'
 import './office.css'
 import '@tahtapilot/assets/animations.css'
 import './app.css'
+import './machine.css'
 import { App } from './App.tsx'
 import { start } from './state.ts'
 

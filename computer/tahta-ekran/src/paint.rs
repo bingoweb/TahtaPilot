@@ -8,23 +8,23 @@ use ab_glyph::{Font as _, FontRef, PxScale, ScaleFont as _, point};
 
 use crate::rfb::Rect;
 
-pub const PAGE: u32 = 0x00DD_E4EC;
-const INK: u32 = 0x0015_212C;
-const PANEL: u32 = 0x00FF_FFFF;
-const LINE: u32 = 0x00C6_D0DB;
+pub const PAGE: u32 = 0x0014_181D;
+const INK: u32 = 0x00E9_EEF3;
+const PANEL: u32 = 0x002A_3139;
+const LINE: u32 = 0x000B_0E11;
 
 /// The title band and the hints, and what is written on them.
-const BAND: u32 = 0x000E_2E50;
+const BAND: u32 = 0x000F_1216;
 const ON_NAVY: u32 = 0x00FF_FFFF;
-const ON_NAVY_MUTED: u32 = 0x00C9_D6E4;
-const NAVY: u32 = 0x0014_3F6B;
-const NAVY_LIT: u32 = 0x001D_5490;
-const NAVY_SOFT: u32 = 0x00E6_EDF5;
-pub const RED: u32 = 0x00A3_302E;
-const RED_SOFT: u32 = 0x00F8_E9E8;
-pub const GREEN: u32 = 0x0011_653F;
-pub const AMBER: u32 = 0x0083_5400;
-const AMBER_SOFT: u32 = 0x00FB_F1DC;
+const ON_NAVY_MUTED: u32 = 0x00A3_AEBA;
+const NAVY: u32 = 0x001F_5FA6;
+const NAVY_LIT: u32 = 0x002A_74C4;
+const NAVY_SOFT: u32 = 0x0034_3D47;
+pub const RED: u32 = 0x00DC_4C43;
+const RED_SOFT: u32 = 0x003A_2224;
+pub const GREEN: u32 = 0x005F_D59A;
+pub const AMBER: u32 = 0x00FF_B648;
+const AMBER_SOFT: u32 = 0x003A_2E18;
 
 #[derive(Clone, Copy)]
 enum Weight {

@@ -1,0 +1,159 @@
+/* The management screen as a machine's control panel (docs/DESIGN.md §9 "Machine", ADR 0039 ek 3): a graphite chassis,
+   module plates, keys that travel, faders, rocker switches and lamps. Loaded after app.css; it re-skins, the layout
+   stays there. Everything a hand would touch looks raised, everything that is read looks inset. */
+:root {
+  --tp-page: #14181D;          /* the chassis */
+  --tp-panel: #20262D;         /* a module's plate */
+  --tp-panel-head: #1A1F25;
+  --tp-hover: #2A313A;
+  --tp-line: #303842;
+  --tp-edge: #0B0E11;          /* the dark seam round keys and wells */
+  --tp-line-strong: #5A6675;
+  --tp-track: #0E1216;         /* a groove or a well */
+
+  --tp-ink: #E9EEF3;
+  --tp-ink-muted: #A3AEBA;
+  --tp-navy: #8CC8FF;          /* what is lit: chosen, linked, measured */
+  --tp-navy-lit: #B5DBFF;
+  --tp-navy-dark: #F3F7FB;     /* names of pages and modules */
+  --tp-navy-soft: #2A3643;
+  --tp-on-navy: #0C1218;       /* a legend on a lit key */
+  --tp-red: #FF7A6E;
+  --tp-red-soft: #3A2224;
+  --tp-green: #5FD59A;
+  --tp-green-soft: #1D3329;
+  --tp-amber: #FFB648;
+  --tp-amber-soft: #3A2E18;
+
+  --tp-radius: 10px;
+  --tp-radius-small: 7px;
+  --tp-shadow: inset 0 1px 0 rgb(255 255 255 / .07), 0 2px 0 #0A0C0F, 0 12px 26px -12px #000;
+  --tp-shadow-key: inset 0 1px 0 rgb(255 255 255 / .14), 0 2px 0 #0A0C0F, 0 3px 6px rgb(0 0 0 / .4);
+  --tp-shadow-well: inset 0 2px 5px rgb(0 0 0 / .6), 0 1px 0 rgb(255 255 255 / .06);
+  --tp-shadow-raised: inset 0 1px 0 rgb(255 255 255 / .08), 0 0 0 1px #0A0C0F, 0 30px 70px -10px #000;
+  --tp-scrim: rgb(5 7 9 / .66);
+  --tp-key: linear-gradient(#3A434E, #2A3139);
+  --tp-key-over: linear-gradient(#444E5A, #303841);
+  --tp-metal: linear-gradient(#DDE3EA, #8F9AA7);
+  --tp-glass: linear-gradient(#05090E, #0A1119);
+  --lit: #D9ECFF;
+}
+html { color-scheme: dark; }
+/* Brushed metal: hairlines too faint to read as a pattern. */
+body { background: repeating-linear-gradient(90deg, rgb(255 255 255 / .014) 0 1px, transparent 1px 3px), linear-gradient(#191E24, var(--tp-page) 420px); }
+::selection { background: var(--tp-navy); color: var(--tp-on-navy); }
+
+/* ---------- The rack at the left ---------- */
+.y-side { background: linear-gradient(90deg, #0F1216, #14181D); box-shadow: inset -1px 0 0 #07090B, 1px 0 0 rgb(255 255 255 / .05); }
+/* The school's nameplate: the logo is drawn for white, so the plate is white enamel, held by two screws. */
+.y-brand { height: auto; min-height: 84px; margin: 14px 14px 6px; padding: 10px 14px; border-radius: 8px; background: radial-gradient(circle at 9px 50%, #7C8794 0 1.2px, #C9D0D8 1.6px 3.2px, transparent 3.6px), radial-gradient(circle at calc(100% - 9px) 50%, #7C8794 0 1.2px, #C9D0D8 1.6px 3.2px, transparent 3.6px), linear-gradient(#FFFFFF, #E7EBEF); box-shadow: inset 0 0 0 1px #FFFFFF, 0 2px 0 #07090B, 0 6px 14px rgb(0 0 0 / .5); }
+.y-brand img { width: 56px; margin-inline-start: 6px; }
+.y-brand strong { color: #0E2E50; }
+.y-brand small { color: #46525F; }
+.is-live .y-brand { height: 64px; margin: 8px 8px 4px; padding: 0; background: linear-gradient(#FFFFFF, #E7EBEF); }
+.is-live .y-brand img { width: 50px; margin: 0; }
+
+/* Mode keys with a lamp each: the lit one is the page in view. */
+.y-tree button { border-radius: 7px; }
+.y-tree__area { padding-inline-start: 26px; }
+.y-tree__area::before { content: ''; position: absolute; inset: 50% auto auto 10px; width: 6px; height: 6px; margin-top: -3px; border-radius: 50%; background: #2B323B; box-shadow: inset 0 1px 1px rgb(0 0 0 / .6); }
+.y-tree button:hover:not([aria-current='page']) { background: var(--tp-hover); }
+.y-tree [aria-current='page'] { background: var(--tp-track); box-shadow: var(--tp-shadow-well); color: var(--tp-navy-dark); }
+.y-tree__area:is([aria-current='page'], [aria-expanded='true'])::before { background: var(--tp-amber); box-shadow: 0 0 8px var(--tp-amber); }
+.y-tree__area[aria-expanded='true'] { color: var(--tp-navy-dark); }
+.y-tree__area:is([aria-current='page'], [aria-expanded='true']) .tp-icon { color: var(--tp-navy); }
+.y-tree ul { border-color: var(--tp-line); }
+.y-tree li button[aria-current='page'] { background: var(--tp-track); box-shadow: var(--tp-shadow-well); color: var(--tp-navy); }
+.is-live .y-tree__area { padding-inline-start: 0; }
+.is-live .y-tree__area::before { inset: 6px auto auto 8px; margin: 0; }
+.y-mark { color: #14181D; box-shadow: 0 0 8px color-mix(in srgb, currentColor 0%, var(--tp-amber) 45%); }
+.y-mark.is-red { box-shadow: 0 0 8px color-mix(in srgb, var(--tp-red) 55%, transparent); }
+.y-link-state { border-top: 1px solid #07090B; box-shadow: inset 0 1px 0 rgb(255 255 255 / .05); }
+.y-link-state i { box-shadow: 0 0 8px currentColor; }
+.y-link-state button { background: var(--tp-key); border-color: var(--tp-edge); box-shadow: var(--tp-shadow-key); color: var(--tp-ink); }
+
+/* ---------- The top rail ---------- */
+.y-prompt button { background: var(--tp-track); box-shadow: var(--tp-shadow-well); border-radius: 8px; }
+.y-prompt button:hover { box-shadow: var(--tp-shadow-well), 0 0 0 1px var(--tp-line-strong); }
+.y-prompt p b { background: var(--tp-metal); color: #14181D; box-shadow: inset 0 1px 0 #FFFFFF, 0 2px 0 #07090B; }
+kbd { border-color: var(--tp-edge); background: var(--tp-key); box-shadow: inset 0 1px 0 rgb(255 255 255 / .12), 0 1px 0 #07090B; color: var(--tp-ink); }
+.y-head h1 { font-weight: 300; letter-spacing: -.01em; }
+
+/* ---------- Modules ---------- */
+.y-panel, .y-alert, .y-files { border: 1px solid #0A0C0F; background: linear-gradient(#262D35, #1E242B); }
+/* A module's name is engraved: small capitals behind a lit mark. */
+.y-panel__head h2 { display: flex; align-items: center; gap: 10px; font-size: 12.5px; line-height: 18px; font-weight: 600; letter-spacing: .13em; text-transform: uppercase; color: var(--tp-ink-muted); }
+.y-panel__head h2::before { content: ''; flex: none; width: 3px; height: 12px; border-radius: 1px; background: var(--tp-navy); box-shadow: 0 0 6px var(--tp-navy); }
+.y-dialog h2 { text-transform: none; }
+.y-count { background: var(--tp-track); box-shadow: var(--tp-shadow-well); color: var(--tp-navy); }
+/* A tag is a lamp with its word. */
+.y-tag { background: var(--tp-track); box-shadow: var(--tp-shadow-well); border-radius: 6px; color: var(--tp-ink-muted); }
+.y-tag::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; box-shadow: 0 0 7px currentColor; }
+.y-tag:is(.is-green, .is-red, .is-amber) { background: var(--tp-track); }
+.y-tag .tp-icon { display: none !important; }
+.y-alert .tp-icon { box-shadow: 0 0 0 1px #0A0C0F, 0 0 16px color-mix(in srgb, currentColor 45%, transparent); }
+
+/* ---------- Keys ---------- */
+.y-button, .y-ready, .y-scene-buttons button, .y-acts-row button, .y-thumb { border: 1px solid var(--tp-edge); background: var(--tp-key); box-shadow: var(--tp-shadow-key); color: var(--tp-ink); transition: transform 60ms, box-shadow 60ms, background-color var(--tp-motion); }
+.y-button:hover:enabled, .y-ready:hover:enabled, .y-scene-buttons button:hover:enabled, .y-acts-row button:hover:enabled { border-color: var(--tp-edge); background: var(--tp-key-over); color: var(--tp-navy-dark); }
+/* A key travels two pixels and loses its shadow. */
+:is(.y-button, .y-ready, .y-scene-buttons button, .y-acts-row button, .y-link-state button):active:enabled { transform: translateY(2px); box-shadow: inset 0 2px 4px rgb(0 0 0 / .5); }
+.y-button .tp-icon { color: var(--tp-navy); }
+.y-button--main { border-color: #0A0C0F; background: linear-gradient(#B4DCFF, #6FB2EE) border-box; box-shadow: inset 0 1px 0 rgb(255 255 255 / .6), 0 2px 0 #0A0C0F, 0 0 18px rgb(120 185 255 / .35); color: var(--tp-on-navy); }
+.y-button--main .tp-icon { color: inherit; }
+.y-button--main:hover:enabled { background: linear-gradient(#CDE8FF, #86C0F4) border-box; color: var(--tp-on-navy); }
+.y-button--plain { border-color: transparent; background: none; box-shadow: none; color: var(--tp-navy); }
+.y-button--plain:hover:enabled { border-color: transparent; background: var(--tp-hover); }
+.y-button--danger { color: var(--tp-red); }
+.y-button--danger .tp-icon { color: inherit; }
+.y-button--danger:hover:enabled { border-color: var(--tp-edge); background: linear-gradient(#5A2B2C, #40201F); color: #FFD9D5; box-shadow: var(--tp-shadow-key), 0 0 14px rgb(255 110 96 / .3); }
+.y-button:disabled, .y-ready:disabled { border-color: var(--tp-edge); background: #1B2026; box-shadow: inset 0 1px 0 rgb(255 255 255 / .04); color: #5A6675; }
+.y-button:disabled .tp-icon { color: inherit; }
+
+/* The five things done most: square keys, each with its lamp. */
+.y-acts-row { gap: 10px; padding: 14px 12px 12px; }
+.y-acts-row button { position: relative; padding: 14px 4px 10px; border-radius: 8px; }
+.y-acts-row button::after { content: ''; position: absolute; inset: 7px 8px auto auto; width: 5px; height: 5px; border-radius: 50%; background: var(--tp-green); box-shadow: 0 0 6px var(--tp-green); }
+.y-acts-row button:disabled::after { background: #2B323B; box-shadow: none; }
+.y-acts-row .tp-icon { padding: 0; border-radius: 0; background: none; color: var(--tp-navy); }
+.y-acts-row button:hover:enabled .tp-icon { background: none; color: var(--tp-navy-lit); }
+.y-acts-row button:disabled, .y-acts-row button:disabled .tp-icon { color: #5A6675; }
+.y-scene-buttons button { border-radius: 8px; }
+.y-scene-buttons .tp-icon { background: var(--tp-track); box-shadow: var(--tp-shadow-well); color: var(--tp-green); }
+
+/* A bank of keys where one stays down. */
+.y-tabs { background: var(--tp-track); box-shadow: var(--tp-shadow-well); border-radius: 8px; }
+.y-tabs button { border-radius: 6px; }
+.y-tabs button[aria-selected='true'] { background: var(--tp-key); box-shadow: var(--tp-shadow-key), inset 0 -2px 0 var(--tp-navy); color: var(--tp-navy-dark); }
+
+/* ---------- Wells: what is typed or chosen sits below the plate ---------- */
+.y-field, .y-search input, .y-edit__text, .y-show__text { border-color: var(--tp-edge); background: var(--tp-track); box-shadow: var(--tp-shadow-well); color: var(--tp-ink); }
+.y-field:hover:enabled, .y-search input:hover { border-color: var(--tp-line-strong); }
+select.y-field { background: var(--tp-key); box-shadow: var(--tp-shadow-key); }
+.y-initial { background: var(--tp-track); box-shadow: var(--tp-shadow-well); color: var(--tp-navy); }
+.y-picture { border: 3px solid #07090B; border-radius: 8px; background: #000; box-shadow: 0 1px 0 rgb(255 255 255 / .08), inset 0 0 0 1px rgb(255 255 255 / .06); }
+
+/* A rocker: the cap slides in a slot, and the slot glows green under it when it is on. */
+.y-switch span { width: 46px; height: 24px; border-radius: 5px; background: var(--tp-track); box-shadow: var(--tp-shadow-well), inset 0 0 0 1px #07090B; }
+.y-switch span::after { inset: 2px auto 2px 2px; width: 21px; border-radius: 3px; background: linear-gradient(90deg, transparent 44%, #5A6675 44% 56%, transparent 56%), var(--tp-metal); box-shadow: inset 0 1px 0 #FFFFFF, 0 1px 2px #000; }
+.y-switch input:checked + span { background: linear-gradient(90deg, #1E8F5E, #0E1216 62%); box-shadow: var(--tp-shadow-well), inset 0 0 0 1px #07090B, 0 0 10px rgb(95 213 154 / .35); }
+.y-switch input:checked + span::after { transform: translateX(21px); }
+
+/* A fader: a groove with marks, lit up to the cap. */
+input[type='range'] { height: 28px; border-radius: 0; background: linear-gradient(90deg, var(--tp-navy) var(--part), #07090B 0) center / 100% 4px no-repeat, repeating-linear-gradient(90deg, #47525F 0 1px, transparent 1px 10%) 0 100% / calc(100% - 1px) 5px no-repeat, repeating-linear-gradient(90deg, #47525F 0 1px, transparent 1px 10%) 0 0 / calc(100% - 1px) 5px no-repeat; }
+input[type='range']::-webkit-slider-thumb { width: 14px; height: 26px; border: 1px solid #07090B; border-radius: 3px; background: linear-gradient(transparent 46%, #14181D 46% 54%, transparent 54%), var(--tp-metal); box-shadow: inset 0 1px 0 #FFFFFF, 0 2px 4px #000; }
+
+/* ---------- The instrument ---------- */
+.y-health { --tp-on-navy: #F3F7FB; --tp-on-navy-muted: #9FB0C2; background: linear-gradient(#262D35, #1E242B); box-shadow: var(--tp-shadow); }
+.y-glass, .y-readout, .y-trace > div + div { --tp-on-navy: #F3F7FB; --tp-on-navy-muted: #9FB0C2; background: var(--tp-glass); }
+.y-glass { border: 3px solid #07090B; box-shadow: 0 1px 0 rgb(255 255 255 / .08), inset 0 0 0 1px rgb(255 255 255 / .06), inset 0 12px 26px rgb(0 0 0 / .6); color: var(--tp-on-navy); }
+.y-readout { box-shadow: inset 0 0 0 1px rgb(255 255 255 / .07), inset 0 3px 6px rgb(0 0 0 / .6), 0 1px 0 rgb(255 255 255 / .07); border-radius: 5px; }
+.y-lamps { --on: var(--tp-navy); }
+.y-lamps .is-lit { box-shadow: 0 0 6px color-mix(in srgb, var(--on) 55%, transparent); }
+
+/* ---------- What floats ---------- */
+.y-menu, .y-palette, .y-dialog { background: linear-gradient(#2A3139, #20262D); }
+.y-palette__foot { background: var(--tp-panel-head); }
+.y-thumb { background: var(--tp-track); }
+.y-thumb__now, .y-picture .y-picture__go { background: var(--tp-navy); color: var(--tp-on-navy); }
+.y-picture .y-picture__old { color: #14181D; }
