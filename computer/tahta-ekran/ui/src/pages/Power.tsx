@@ -15,7 +15,8 @@ export function Power() {
   const connected = useConnected()
   const usb = useBoard((s) => s.pc.boards.find((b) => b.id === s.pc.board.id)?.usb)
   const off = async () => {
-    const yes = await confirm({ title: 'Tahta kapatılsın mı?', text: (usb ? 'Bu tahtanın ağı USB dönüştürücüden geliyor; kapanınca büyük olasılıkla yalnız kendi düğmesinden açılır.' : 'Kapanan tahtayı açmak için düğmesine basmak gerekebilir: “Tahtalar” penceresindeki “Tahtayı aç”, yalnız aynı ağda açık başka bir tahta varsa çalışır.') + ' Açık programlar kapanır, kaydedilmemiş çalışmalar kaybolur.', yes: 'Tahtayı kapat', danger: true })
+    const back = usb ? 'Bu tahtanın ağı USB dönüştürücüden geliyor; kapanınca büyük olasılıkla yalnız kendi düğmesinden açılır.' : 'Kapanan tahtayı açmak için düğmesine basmak gerekebilir: “Tahtalar” penceresindeki “Tahtayı aç”, yalnız aynı ağda açık başka bir tahta varsa çalışır.'
+    const yes = await confirm({ title: 'Tahta kapatılsın mı?', text: `${back} Açık programlar kapanır, kaydedilmemiş çalışmalar kaybolur.`, yes: 'Tahtayı kapat', danger: true })
     if (yes) await attempt(ask('power.off'), 'Tahta kapatılıyor.')
   }
   const now = { open: 'Oturum açık, ekran kilitli değil.', locked: 'Ekran şu anda kilitli.', out: 'Tahtada açık oturum yok.' }
