@@ -58,6 +58,7 @@ Makine görünüşü CSS ile çizilmişti. Önce parçalar Blender'da çekilip r
 - Işık sol üstteki bir pencereden gelir; parçaların birbirine düşürdüğü gölge, köşelerin kararması ve ahşabın cilasındaki yansıma her karede hesaplanır.
 - Tuş basılınca gerçekten alçalır, anahtarın başlığı kayar, sürgünün başlığı eli izler.
 - Yazılar, rakamlar ve simgeler sayfada kalır; kutular onların yerinden ölçüldüğü için tam oturur.
+- Panelin yazı tipi Barlow'dur (`@fontsource/barlow`, SIL OFL): gösterge ve şalter panolarındaki baskıya benzer. Başlık ahşaba kazınır, satır yazısı düz baskıdır, yalnızca tuşlar koyu ve kabarıktır; üçü birbirine benzemez.
 - Pencerenin Windows çerçevesi yoktur: küçült, büyüt ve kapat tuşları panelin sağ üstündedir; üst şerit ve okul plakası pencereyi taşır, kenarlar boyutlandırır.
 - Bedel: dokular programa yaklaşık 1,4 MB ekler; WebGL 2 olmayan bir bilgisayarda çizilmiş makine görünüşü kalır.
 

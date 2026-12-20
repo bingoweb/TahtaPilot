@@ -111,14 +111,9 @@ export function collect(): { parts: Shape[], busy: boolean } {
     add(box(r), 5, WOOD, { radius: 4, bevel: 1.5, coat: 1, rough: -0.06, colour: [0.5, 0.44, 0.4], anchorX: r.left - sheet * 173, anchorY: r.top - sheet * 291 })
     if (r.width > 90 && r.height > 60) for (const x of [r.left + 9, r.right - 9]) for (const y of [r.top + 9, r.bottom - 9]) screw(x, y, 5)
   })
-  // Labels are black engraved plates, as on a switchboard: a module's name pinned at both ends,
-  // and one beside each row for what the row is about.
-  const label = (r: DOMRect, base: number): void => plain(box(r), base + 1, [0.05, 0.048, 0.05], { radius: 2.5, bevel: 1, rough: 0.3, coat: 0.3 })
-  each('.y-panel__head h2', (_, r, base) => {
-    label(r, base)
-    for (const x of [r.left + 5, r.right - 5]) add(disc(x, r.top + r.height / 2, 1.4), base + 1.8, METAL, { radius: 1.4, bevel: 1.1, metal: 1 })
-  })
-  each('.y-rows__text', (_, r, base) => label(r, base))
+  // A module's name is cut into the wood itself, over an inlaid metal line; a key is dark and stands up.
+  // What a row says is plain print on the wood, so the three never look alike.
+  each('.y-panel__head', (_, r, base) => add({ x: r.left + 20, y: r.bottom - 2, w: r.width - 40, h: 1.6 }, base + 0.5, METAL, { metal: 1, bevel: 0.7, radius: 0.8 }))
   // What is only read (an address, a name) is on a black engraved plate let into the wood.
   each('.y-facts', (_, r, base) => plain(box(r), base - 1.5, [0.028, 0.027, 0.03], { radius: 3, bevel: 1.1, rough: 0.34, coat: 0.25 }))
   each(WELL, (e, r, base) => plain(box(r), base - 2.4, [0.035, 0.03, 0.027], { radius: Math.max(round(e), 2), bevel: 1.3, rough: 0.6 }))

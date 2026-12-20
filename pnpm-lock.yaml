@@ -233,6 +233,9 @@ importers:
       '@fontsource-variable/hanken-grotesk':
         specifier: 5.3.1
         version: 5.3.1
+      '@fontsource/barlow':
+        specifier: 5.3.1
+        version: 5.3.1
       '@fontsource/ibm-plex-mono':
         specifier: 5.3.1
         version: 5.3.1
@@ -515,6 +518,9 @@ packages:
 
   '@fontsource-variable/ibm-plex-sans@5.3.1':
     resolution: {integrity: sha512-q1+RXYULMId4Bi579nef8g5v1frmpfniMguOQrVzENha/xDrXlwP2WNl6hkZuNm0lLfHKHIaxVpZX85TKnaoyw==}
+
+  '@fontsource/barlow@5.3.1':
+    resolution: {integrity: sha512-DCT5hgbBgsoRyDKOyUfEppybRNfS8VNpyUSt6VhHmkqR1ZcFu4Iq+XJmXY+tnBnnRSDuACs0makE/TT04WMoaA==}
 
   '@fontsource/ibm-plex-mono@5.3.1':
     resolution: {integrity: sha512-Y8C3OK9OHlrPB1qiUnDBifrvI8sey52qhoXKep3A5ab/MuUtYNPgTQFlq2D48Ld/lqdtAkQwO0wUQbCcOXkOZQ==}
@@ -1624,6 +1630,8 @@ snapshots:
   '@fontsource-variable/hanken-grotesk@5.3.1': {}
 
   '@fontsource-variable/ibm-plex-sans@5.3.1': {}
+
+  '@fontsource/barlow@5.3.1': {}
 
   '@fontsource/ibm-plex-mono@5.3.1': {}
 
