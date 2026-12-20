@@ -35,6 +35,22 @@ Kredin olduğunda zaman zaman kullanılır; ikisi aynı kuyruğa devam eder. Cod
 
 Aşağıdakiler yalnız özel durumlar içindir (ChatGPT'de de Codex'te de çalışır); olduğu gibi yapıştırılabilir.
 
+## GitHub Copilot (VS Code ya da Copilot CLI)
+
+Copilot Pro ile kartlar bilgisayardaki VS Code'da da yürütülebilir. Copilot depodaki `.github/copilot-instructions.md` dosyasını kendiliğinden okur; bu dosya onu `AGENTS.md`'ye yönlendirir. Talvora gerekmez, Copilot kendi terminalini ve dosya araçlarını kullanır.
+
+**Bir kerelik:** VS Code'da TahtaPilot klasörünü aç, Copilot Chat'i **Agent** kipine al. Sohbette `/` yazınca `devam` görünmüyorsa VS Code'u ve Copilot Chat eklentisini güncelle.
+
+**Kullanım:** sohbet kutusuna yalnız şunu yaz:
+
+```
+/devam
+```
+
+Bu, ChatGPT'deki "TahtaPilot'a devam et" ile aynıdır: kuyruktaki ilk açık kartı yapar, bir commit atar, Türkçe rapor verir. Commit etmeden önce değişikliklere bir göz attırmak için `/incele` yaz; dosyaya dokunmaz, yalnız bulguları söyler.
+
+**GitHub dakikalarını harcamamak için:** GitHub sitesindeki Copilot kod incelemesini ve Copilot bulut ajanını (bir işi GitHub'a "Copilot'a ata" diye vermek) kullanma. İkisi de GitHub Actions dakikası harcar, bulut ajanı da çekme isteğiyle çalışır; bu depo doğrudan `main`'e işler. VS Code'daki ve CLI'daki Copilot yalnız Copilot kotasını kullanır, Actions dakikası harcamaz.
+
 ## Belirli bir kart
 
 ```

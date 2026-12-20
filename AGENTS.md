@@ -45,9 +45,10 @@ The stored bootstrap prompt for ChatGPT is `docs/CODEX-PROMPT.md` → "ChatGPT +
 
 These rules bind **every implementing agent** that changes this repository, identically:
 - **ChatGPT** in a chat that uses the **Talvora** connector (the user's **main** agent), and
-- **Codex** (desktop/CLI) with the same **Talvora** connector — used sometimes, when the user has Codex credits.
+- **Codex** (desktop/CLI) with the same **Talvora** connector — used sometimes, when the user has Codex credits, and
+- **GitHub Copilot** (user decision 2026-12-21, Copilot Pro) in VS Code agent mode or the Copilot CLI on the user's machine, with its own tools as the "GitHub Copilot" table below says.
 
-Both may work on the same queue on different days. Never assume the previous card was done by the same agent: always start from `docs/STATUS.md` and git, never from chat memory. The commit trailer is `Card: <ID>` (§8).
+All of them may work on the same queue on different days. Never assume the previous card was done by the same agent: always start from `docs/STATUS.md` and git, never from chat memory. The commit trailer is `Card: <ID>` (§8).
 
 **Talvora — mandatory mechanics for ChatGPT and Codex alike** (user decision 2026-12-20: every work on TahtaPilot goes through Talvora, Codex sessions included). If the Talvora connector is missing in a session, change nothing and tell the user in one line to connect it:
 
@@ -75,6 +76,20 @@ Both may work on the same queue on different days. Never assume the previous car
 | Report to the user | Turkish, short (protocol step 10). |
 
 ChatGPT must never use `talvora_codex_*` or `talvora_claude_*` in this repository — not for card work and not to "notify Claude".
+
+**GitHub Copilot — its own mechanics** (user decision 2026-12-21). Copilot runs on the user's machine and has no Talvora; it is the one exception to "every work goes through Talvora". Every rule of this file binds it as it binds ChatGPT; only the tools differ. The Talvora table does not apply to Copilot, this one does:
+
+| Protocol need | Copilot uses |
+|---|---|
+| Start of every session | Read this file, then run `pwsh -NoProfile -File scripts/Get-CodexContext.ps1` in the repository root (STATUS head, current card, open proposals). |
+| Sync (protocol step 2) | `git fetch origin`, then `git pull --ff-only origin main`. If it cannot fast-forward → stop and ask. |
+| Reading and editing | The editor's own file tools; read narrow windows of large files. Never PowerShell or shell redirection to write repository files. |
+| Tests, fast and full gate | The terminal, with the same commands as the Talvora rows (`cargo arac check --fast`, `cargo arac check`, `pnpm exec vitest run <path>`, `env -u CC cargo test --locked --manifest-path <board or server>/Cargo.toml -p <package>` in Git Bash). No 120-second limit: wait for the command itself. |
+| Commit / push | `git add -- <path1> <path2> …` (every path by name, `docs/STATUS.md` included, never `add -A`/`add .`), then `git commit -m "<subject>" -m "<body>" -m "Card: <ID>"` — §8, last line exactly once, never `--amend`. Push (`git push origin main`, then `git push github main`) only as CONTINUE PROTOCOL 9 allows; the `.githooks/pre-push` scan must pass, never `--no-verify`. |
+| GitHub CI of a push | `C:\Users\tayla\.claude\hooks\ci-bekle\bin\ci-bekle.exe --repo-dir . --commit <sha> --require-step "Full gate (cargo arac check)" --log var/agent/ci.log` in the terminal, waiting for its last line `EXIT:<code>` (CONTINUE PROTOCOL 9b). |
+| Copilot cloud agent, Copilot code review on github.com | **Not used.** Both run on GitHub Actions and spend the private repository's monthly minutes, and the cloud agent works through pull requests while this repository commits straight to `main`. Never add `.github/workflows/copilot-setup-steps.yml`. A review before a commit is the local prompt `/incele` (`.github/prompts/incele.prompt.md`). |
+
+Copilot reads `.github/copilot-instructions.md`, which only points here; it never adds a rule.
 
 ## EXECUTION MANDATE — the agent implements, Claude decides (binding, highest priority)
 
@@ -411,7 +426,7 @@ Bir iş ancak şunların hepsi doğruysa bitmiştir:
 
 ## 11. Uygulayıcı ajanlar (ChatGPT + Talvora, Codex)
 
-Bu repo **ChatGPT (Talvora bağlantısıyla)** ve zaman zaman **OpenAI Codex** (o da Talvora bağlantısıyla) ile geliştirilir; Claude kararları verir, kartları yazar ve denetler (PERMANENT USER-APPROVED AGENT PROMPT). Bağlayıcı kurallar yukarıdaki İngilizce bölümlerdedir; burada yalnız iki ajana ortak hatırlatmalar var:
+Bu repo **ChatGPT (Talvora bağlantısıyla)** ve zaman zaman **OpenAI Codex** (o da Talvora bağlantısıyla) ile geliştirilir; Claude kararları verir, kartları yazar ve denetler (PERMANENT USER-APPROVED AGENT PROMPT). Kullanıcının makinesinde VS Code ya da Copilot CLI ile çalışan **GitHub Copilot** da aynı kurallarla kart alabilir (2026-12-21; araçları WHO MUST FOLLOW THESE RULES'taki "GitHub Copilot" tablosunda). Bağlayıcı kurallar yukarıdaki İngilizce bölümlerdedir; burada yalnız bütün ajanlara ortak hatırlatmalar var:
 
 1. **Bir mesaj = bir kart.** Kart `docs/STATUS.md` → "Ajan kuyruğu"ndaki ilk `[ ]`; ayrıntısı `docs/ROADMAP.md`'de o adımın bölümü. İki kartı birleştirme.
 2. **Döngü içinde** hızlı kapı (`cargo arac check --fast`); kartı bitirmeden önce tam kapı. Son satır "Hepsi geçti." değilse kart bitmemiştir.
