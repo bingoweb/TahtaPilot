@@ -4,6 +4,7 @@ import { useEffect, useErrorBoundary, useLayoutEffect, useMemo, useRef, useState
 import { Icon } from '@tahtapilot/assets/preact'
 import type { IconName } from '@tahtapilot/assets'
 import { themeById } from '@tahtapilot/theme'
+import { BoardsDialog } from './BoardsDialog.tsx'
 import { ask, listen, tell, type Trace } from './bridge.ts'
 import { problems as wrong } from './health.ts'
 import { AREAS, areaOf, HereContext, PAGES, type Area, type Here, type PageName, type Shown } from './pages.ts'
@@ -48,6 +49,7 @@ export function App() {
   const [unit, setUnit] = useState('')
   const [asking, setAsking] = useState(false)
   const [shown, setShown] = useState<Shown | null>(null)
+  const [choosing, setChoosing] = useState(false)
   const [typed, setTyped] = useState({ command: '', turn: 0 })
   // Opened at the first visit, and then left open.
   const terminal = useRef(false)
@@ -107,6 +109,7 @@ export function App() {
     page,
     go: setPage,
     show: setShown,
+    boards: () => setChoosing(true),
     type: (command) => {
       setTyped((now) => ({ command, turn: now.turn + 1 }))
       setPage('terminal')
@@ -152,6 +155,7 @@ export function App() {
             <p><strong>{school.schoolName}</strong><small>Tahta yönetimi</small></p>
           </div>
           <Tree page={page} enter={enter} go={setPage} />
+          <Now change={() => setChoosing(true)} />
           <Connection />
         </aside>
         <main className="y-main">
@@ -168,6 +172,7 @@ export function App() {
         <Frame />
         {asking && <Palette close={() => setAsking(false)} />}
         {shown && <ShowDialog first={shown} close={() => setShown(null)} />}
+        {choosing && <BoardsDialog close={() => setChoosing(false)} />}
         <QuestionDialog />
         <Watch />
       </div>
@@ -300,6 +305,17 @@ function Guard({ children }: { children: ComponentChildren }) {
       <State icon="uyari" title="Bu sayfa gösterilemedi">
         <Button onClick={again}>Yeniden dene</Button>
       </State>
+    </div>
+  )
+}
+
+/** Which board everything here is done to. */
+function Now({ change }: { change: () => void }) {
+  const name = useBoard((s) => s.pc.board.name)
+  return (
+    <div className="y-now">
+      <p><small>Yönetilen tahta</small><strong title={name}>{name}</strong></p>
+      <Button icon="tahta" onClick={change} aria-label="Tahta değiştir ya da ekle" title="Tahta değiştir ya da ekle" />
     </div>
   )
 }

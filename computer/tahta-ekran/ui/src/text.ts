@@ -171,6 +171,18 @@ const REFUSALS: Record<string, string> = {
   'acik-kaldi': 'Kaydedilmemiş çalışma olabileceği için açık kalan var.',
   mesgul: 'Önceki işlem sürüyor. Yarım dakika sonra yeniden deneyin.',
   baglanti: 'Tahtaya bağlı değilsiniz.',
+  'tahta-sunucu': 'Tahtaların listesi alınamadı. Bilgisayarın internet bağlantısına bakıp yeniden arayın.',
+  'tahta-arac': 'Bu bilgisayarda tahta eklemek için gereken bir program eksik.',
+  'tahta-anahtar': 'Bu bilgisayarın tahta anahtarı bulunamadı; tahta eklenemiyor.',
+  'tahta-ad': 'Ad 1 ile 40 karakter arasında olmalıdır.',
+  'tahta-yaz': 'Tahtaların listesi bilgisayara kaydedilemedi.',
+  'tahta-eski': 'Bu tahtadaki TahtaPilot eski. Tahta kendini güncelledikten sonra yeniden deneyin.',
+  'tahta-paket': 'Gerekli programlar tahtaya kurulamadı. Tahtanın interneti yavaş ya da başka bir kurulum sürüyor olabilir; birkaç dakika sonra yeniden deneyin.',
+  'tahta-kuruluyor': 'Gerekli programlar tahtaya hâlâ kuruluyor. Birkaç dakika sonra yeniden ekleyin; kurulum kaldığı yerden sürer.',
+  'tahta-ekleniyor': 'Şu anda başka bir tahta ekleniyor. O bitince yeniden deneyin.',
+  'tahta-acik': 'Tahtanın uzaktan giriş hizmeti sınıf ağına açık görünüyor; güvenlik için eklenmedi.',
+  'tahta-hazir': 'Tahta hazırlanamadı. Açık ve internete bağlı olduğuna bakıp yeniden deneyin.',
+  'tahta-ulasma': 'Tahta hazırlandı ama bağlantı kurulamadı. Biraz sonra yeniden deneyin.',
   kesildi: 'Bağlantı kesildi. Tahtada başlamış bir dosya işlemi ya da senaryo orada tamamlanır.',
 }
 /** The board's own words help only with these. */

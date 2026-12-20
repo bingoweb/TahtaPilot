@@ -42,11 +42,14 @@ export function listen(listener: (tell: string, data: unknown) => void): () => v
   return () => listeners.delete(listener)
 }
 
-/** The connection is gone, and with it every answer on its way. */
+/** The connection is gone, and with it every answer of the board's on its way. */
 export function forget(): void {
-  const all = [...waiting.values()]
-  waiting.clear()
-  for (const one of all) one.reject(new Refused('kesildi'))
+  // The window itself still answers.
+  const all = [...waiting].filter(([, one]) => !one.what.startsWith('pc.'))
+  for (const [id, one] of all) {
+    waiting.delete(id)
+    one.reject(new Refused('kesildi'))
+  }
 }
 
 export function receive(message: Message): void {

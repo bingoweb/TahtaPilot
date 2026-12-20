@@ -93,7 +93,7 @@ let windows = [
 let ticks = 0
 const cpu: [number, number] = [0, 0]
 const net: [number, number] = [0, 0]
-const pc: Pc = { link: 'live', why: '', down: null, strip: null, sound: false, smooth: false, recording: null, held: false, seen: true }
+const pc: Pc = { link: 'live', why: '', down: null, strip: null, sound: false, smooth: false, recording: null, held: false, seen: true, board: { id: 'a'.repeat(64), name: 'Benim tahtam' }, boards: [{ id: 'a'.repeat(64), name: 'Benim tahtam' }, { id: 'b'.repeat(64), name: '3-B sınıfı' }], adding: '' }
 
 /** With `?dolu` in the address the board is nearly full and hot, so that every warning can be seen. */
 const full = new URLSearchParams(globalThis.location.search).has('dolu')
@@ -278,6 +278,14 @@ function answer(what: string, given: Record<string, unknown>): unknown {
       gateway: { at: '192.168.1.1', ms: 1.2 }, names: { ok: true, ms: 4 }, page: { ok: true, code: 302, ms: 58 }, speed: 2_572_045,
       servers: [{ host: 'tahtapilot.example', ok: false, ms: null }, { host: 'edge.example', ok: true, ms: 367 }, { host: 'yedek.example', ok: true, ms: 330 }],
     } satisfies Checked
+    case 'pc.boards.find': return [{ id: 'c1d2e3f4'.repeat(8), online: true, version: '0.48.8', seen: null }, { id: 'd5'.repeat(32), online: false, version: '0.48.7', seen: 1_797_700_000 }]
+    case 'pc.boards.add': case 'pc.boards.name': {
+      const { id, name } = given as { id: string; name: string }
+      pc.boards = pc.boards.some((b) => b.id === id) ? pc.boards.map((b) => (b.id === id ? { id, name } : b)) : [...pc.boards, { id, name }]
+      if (pc.board.id === id) pc.board = { id, name }
+      receive({ tell: 'pc', data: { ...pc } })
+      return null
+    }
     case 'pc.shot': return 'Tahta görüntüsü 2026-12-20 00.38.12.jpg'
     case 'net.scan': return [{ name: 'Okul', signal: 82, security: 'WPA2', used: false }, { name: 'Öğretmenler Odası', signal: 61, security: 'WPA2 WPA3', used: false }, { name: 'Misafir', signal: 40, security: '', used: false }]
     case 'net.up': case 'net.down': case 'net.set': case 'net.join': network.trial = { left: 88, ready: true }; return { seconds: 88 }

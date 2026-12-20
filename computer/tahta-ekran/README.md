@@ -23,6 +23,13 @@ Ardından `tahta-ekran` komutu ya da masaüstüne konan kısayolu pencereyi aça
 - Bağlantının neden koptuğu `%LOCALAPPDATA%\TahtaPilot\tahta-ekran.log` dosyasına yazılır.
 - Windows tuşu, Alt+Tab ve Alt+F4 bilgisayarda kalır.
 
+## Birden çok tahta
+
+- Sol altta yönetilen tahtanın adı yazar. Yanındaki düğme "Tahtalar" penceresini açar: başka bir tahtaya geçilir, ad değiştirilir, yeni tahta eklenir. Tahtalar Ctrl+K aramasında da adlarıyla bulunur.
+- Bir tahtaya TahtaPilot kurulunca tahta "Yeni tahtalar" altında görünür. Ad yazıp "Ekle"ye basmak yeter; uzaktan yönetim için gereken programlar tahtaya kendiliğinden kurulur. Tahtaların adı başta aynı olduğu için tahtaları tek tek kurup eklemek karışıklığı önler.
+- Her pencere tek bir tahta içindir. Program açılırken listedeki ilk tahtayı açar; `tahta-ekran --board <kimlik>` başka bir tahtayı ayrı pencerede açar.
+- Liste `%USERPROFILE%\.tahtapilot\tahtalar.json` dosyasındadır (ADR 0023, madde 15).
+
 ## Ses ve akıcı görüntü
 
 - **"Sesi aç"** tahtada çalan sesi bilgisayarda da çalar. Tahtanın kendi sesi değişmez. Yalnız tahtanın çaldığı ses gelir, mikrofonu hiçbir zaman dinlenmez. Ses, ağın dalgalanmasına karşı yaklaşık 0,3 saniye biriktirilerek çalınır.

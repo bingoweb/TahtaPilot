@@ -36,6 +36,7 @@ type State = {
 const KEPT = 60
 const NOTHING: Pc = {
   link: 'connecting', why: '', down: '', strip: null, sound: false, smooth: false, recording: null, held: false, seen: false,
+  board: { id: '', name: '' }, boards: [], adding: '',
 }
 let state: State = {
   pc: NOTHING, status: null, load: [], speed: null, tasks: null, names: {}, problems: undefined, waiting: undefined, notice: null, question: null,

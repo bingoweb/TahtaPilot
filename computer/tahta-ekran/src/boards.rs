@@ -1,0 +1,536 @@
+//! The boards this computer manages: their list, which one this window is for,
+//! and how a board that has just enrolled is made ready (ADR 0023, point 15).
+//!
+//! The list is `%USERPROFILE%\.tahtapilot\tahtalar.json`, one
+//! `{"id", "name"}` for each board. The entry with a `host` is reached by that
+//! name from `~/.ssh/config`, as `ssh tahta` is; every other one by its id
+//! through `tp-tunel`, with nothing written into that file.
+
+use std::{
+    fs, io,
+    path::{Path, PathBuf},
+    process::{Command, Output, Stdio},
+    time::Instant,
+};
+
+use serde_json::{Value, json};
+
+use crate::{
+    files::{LEAVE, WARNED_TIME},
+    log,
+    paint::{Strip, Tone},
+};
+
+const LONGEST_NAME: usize = 40;
+/// What a board needs before this computer can manage it. `@KEY@` is the
+/// computer's public key. Each `TP:` line is read by `prepared`.
+const PREPARE: &str = include_str!("prepare.sh");
+/// The most the board allows.
+const PREPARE_SECONDS: &str = "300";
+/// How often a board that is still installing is asked.
+const PREPARE_TIMES: u8 = 5;
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Board {
+    /// 64 hexadecimal digits; empty only for a `host` whose id is not known.
+    pub id: String,
+    pub name: String,
+    /// Its name in `~/.ssh/config`.
+    pub host: Option<String>,
+}
+
+impl Board {
+    fn read(from: &Value) -> Option<Self> {
+        let text = |key: &str| from[key].as_str().unwrap_or_default().to_owned();
+        let host = Some(text("host")).filter(|h| is_host(h));
+        let id = text("id");
+        if !(is_id(&id) || host.is_some() && id.is_empty()) {
+            return None;
+        }
+        let name = name(&text("name"))?;
+        Some(Self { id, name, host })
+    }
+
+    fn written(&self) -> Value {
+        let mut out = json!({ "id": self.id, "name": self.name });
+        if let Some(host) = &self.host {
+            out["host"] = json!(host);
+        }
+        out
+    }
+
+    /// How `ssh` finds it, after its other options.
+    pub fn target(&self, home: &Path) -> Vec<String> {
+        if let Some(host) = &self.host {
+            return vec![host.clone()];
+        }
+        let at = |inside: &str| slashes(&home.join(inside));
+        let (key, known) = (at(".ssh/tahta_ed25519"), at(".ssh/known_hosts_tahtalar"));
+        vec![
+            "-F".into(),
+            "none".into(),
+            format!(r#"-oProxyCommand="{}" {}"#, tool(home, "tp-tunel"), self.id),
+            format!(r#"-oIdentityFile="{key}""#),
+            "-oIdentitiesOnly=yes".into(),
+            format!(r#"-oUserKnownHostsFile="{known}""#),
+            "-oStrictHostKeyChecking=yes".into(),
+            format!("root@{}", alias(&self.id)),
+        ]
+    }
+}
+
+/// The name its host key is kept under.
+fn alias(id: &str) -> String {
+    format!("tahta-{id}")
+}
+
+pub fn is_id(text: &str) -> bool {
+    text.len() == 64 && text.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
+}
+
+/// It becomes an argument of `ssh`: never an option.
+fn is_host(text: &str) -> bool {
+    let plain = |b: u8| b.is_ascii_alphanumeric() || b"-_.".contains(&b);
+    !text.is_empty() && !text.starts_with('-') && text.bytes().all(plain)
+}
+
+/// What a person typed as a board's name, or `None`.
+pub fn name(typed: &str) -> Option<String> {
+    let words: Vec<&str> = typed.split_whitespace().collect();
+    let name = words.join(" ");
+    let fits = (1..=LONGEST_NAME).contains(&name.chars().count());
+    (fits && !name.chars().any(char::is_control)).then_some(name)
+}
+
+/// A backslash would be read as an escape in an option of `ssh`.
+fn slashes(path: &Path) -> String {
+    path.display().to_string().replace('\\', "/")
+}
+
+/// One of the project's own programs, as `cargo install` leaves it.
+fn tool(home: &Path, name: &str) -> String {
+    let path = home.join(".cargo/bin").join(name);
+    let path = path.with_extension(std::env::consts::EXE_EXTENSION);
+    if path.is_file() {
+        slashes(&path)
+    } else {
+        name.to_owned()
+    }
+}
+
+/// The boards, and where they are kept.
+#[derive(Debug, Clone)]
+pub struct Boards {
+    home: PathBuf,
+    pub all: Vec<Board>,
+}
+
+impl Boards {
+    pub fn load() -> Self {
+        let home = std::env::home_dir().unwrap_or_default();
+        Self::load_from(home.clone()).unwrap_or_else(|e| {
+            log::write(&format!("the list of boards: {e}"));
+            Self {
+                home,
+                all: vec![first()],
+            }
+        })
+    }
+
+    /// Fails on a list that is there and cannot be read: it must not be
+    /// written over.
+    fn load_from(home: PathBuf) -> io::Result<Self> {
+        let mut all: Vec<Board> = match fs::read_to_string(file(&home)) {
+            Ok(text) => serde_json::from_str::<Vec<Value>>(&text)?
+                .iter()
+                .map(|v| {
+                    Board::read(v).ok_or_else(|| io::Error::other(format!("not a board: {v}")))
+                })
+                .collect::<io::Result<_>>()?,
+            Err(e) if e.kind() == io::ErrorKind::NotFound => Vec::new(),
+            Err(e) => return Err(e),
+        };
+        if all.is_empty() {
+            all.push(first());
+        }
+        Ok(Self { home, all })
+    }
+
+    /// The board with this id, the first one only when none is asked for:
+    /// nobody may manage another board than the one they chose.
+    pub fn choose(&self, id: Option<&str>) -> Option<Board> {
+        let wanted = |b: &&Board| id.is_none_or(|id| b.id == id);
+        self.all.iter().find(wanted).cloned()
+    }
+
+    pub fn home(&self) -> &Path {
+        &self.home
+    }
+
+    /// As the page is told.
+    pub fn told(&self) -> Value {
+        self.all
+            .iter()
+            .map(|b| json!({ "id": b.id, "name": b.name }))
+            .collect()
+    }
+
+    /// Gives a board its name, a new one after the others.
+    pub fn put(&mut self, id: &str, name: &str) -> io::Result<()> {
+        // Another window may have changed the list meanwhile.
+        let mut now = Self::load_from(self.home.clone())?;
+        if let Some(known) = now.all.iter_mut().find(|b| b.id == id) {
+            name.clone_into(&mut known.name);
+        } else {
+            now.all.push(Board {
+                id: id.to_owned(),
+                name: name.to_owned(),
+                host: None,
+            });
+        }
+        let list: Value = now.all.iter().map(Board::written).collect();
+        replace(&file(&self.home), &format!("{list:#}\n"))?;
+        *self = now;
+        Ok(())
+    }
+}
+
+/// What this program knew before there was a list.
+fn first() -> Board {
+    Board {
+        id: String::new(),
+        name: "Tahta".into(),
+        host: Some("tahta".into()),
+    }
+}
+
+fn file(home: &Path) -> PathBuf {
+    home.join(".tahtapilot").join("tahtalar.json")
+}
+
+/// Never leaves half a file.
+fn replace(path: &Path, text: &str) -> io::Result<()> {
+    path.parent().map_or(Ok(()), fs::create_dir_all)?;
+    let new = path.with_extension(format!("{}.yeni", std::process::id()));
+    fs::write(&new, text)?;
+    fs::rename(&new, path).inspect_err(|_| {
+        let _ = fs::remove_file(&new);
+    })
+}
+
+/// Why something with a board could not be done; the page has the sentence.
+pub type Refused = (&'static str, String);
+
+fn run(program: &str, args: &[&str]) -> Result<Output, Refused> {
+    let mut c = Command::new(program);
+    c.args(args).stdin(Stdio::null());
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt as _;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        c.creation_flags(CREATE_NO_WINDOW);
+    }
+    c.output().map_err(|e| {
+        log::write(&format!("{program}: {e}"));
+        ("tahta-arac", String::new())
+    })
+}
+
+/// The boards the server knows and this computer does not manage yet.
+pub fn found(boards: &Boards) -> Result<Value, Refused> {
+    let out = run(&tool(&boards.home, "tp-lab"), &["--json", "boards"])?;
+    if !out.status.success() {
+        log::write(&format!("boards: {}", String::from_utf8_lossy(&out.stderr)));
+        return Err(("tahta-sunucu", String::new()));
+    }
+    unknown(&out.stdout, boards).ok_or(("tahta-sunucu", String::new()))
+}
+
+fn unknown(said: &[u8], boards: &Boards) -> Option<Value> {
+    let all = serde_json::from_slice::<Vec<Value>>(said).ok()?;
+    let new = all.iter().filter_map(|b| {
+        let id = b["board"].as_str().filter(|id| is_id(id))?;
+        let known = boards.all.iter().any(|known| known.id == id);
+        (!known).then(|| {
+            json!({
+                "id": id,
+                "online": b["online"].as_bool().unwrap_or(false),
+                "version": b["version"].as_str().unwrap_or_default(),
+                "seen": b["lastSeenAt"].as_i64(),
+            })
+        })
+    });
+    Some(new.collect())
+}
+
+/// A board that is being made ready. Closing the window would end that, so the
+/// first time it only warns.
+pub struct Adding {
+    pub id: String,
+    warned: Option<Instant>,
+}
+
+impl Adding {
+    pub const fn new(id: String) -> Self {
+        Self { id, warned: None }
+    }
+
+    pub fn may_close(&mut self) -> bool {
+        let warned = self.warned.is_some();
+        self.warned
+            .get_or_insert_with(|| Instant::now() + WARNED_TIME);
+        warned
+    }
+
+    pub const fn until(&self) -> Option<Instant> {
+        self.warned
+    }
+
+    pub fn expire(&mut self, now: Instant) {
+        self.warned = self.warned.filter(|until| *until > now);
+    }
+
+    pub fn strip(&self) -> Option<Strip> {
+        self.warned.map(|_| Strip {
+            text: format!("Yeni tahta hazırlanıyor. Yarıda bırakıp {LEAVE}."),
+            tone: Tone::Failed,
+            buttons: &[],
+        })
+    }
+}
+
+/// Makes an enrolled board ready for this computer and tries the way to it.
+/// Doing it again changes nothing that is right already.
+pub fn prepare(boards: &Boards, id: &str, ssh: &[String]) -> Result<(), Refused> {
+    if !is_id(id) {
+        return Err(("tahta-hazir", String::new()));
+    }
+    let home = &boards.home;
+    let key = fs::read_to_string(home.join(".ssh/tahta_ed25519.pub")).unwrap_or_default();
+    let key = public_key(&key).ok_or(("tahta-anahtar", String::new()))?;
+    let script = PREPARE.replace('\r', "").replace("@KEY@", &key);
+    let lab = tool(home, "tp-lab");
+    let args = ["--board", id, "root", "--timeout", PREPARE_SECONDS, &script];
+    let mut times = 1;
+    let host_key = loop {
+        let out = run(&lab, &args)?;
+        let said = String::from_utf8_lossy(&out.stdout);
+        match prepared(&said) {
+            Ok(key) => break key,
+            Err((INSTALLING, _)) if times < PREPARE_TIMES => times += 1,
+            Err(why) => {
+                let errors = String::from_utf8_lossy(&out.stderr);
+                log::write(&format!("board {id:.8} not ready: {said}{errors}"));
+                return Err(why);
+            }
+        }
+    };
+    let unwritten = |e: io::Error| ("tahta-yaz", e.to_string());
+    let known = home.join(".ssh/known_hosts_tahtalar");
+    let before = match fs::read_to_string(&known) {
+        Err(e) if e.kind() == io::ErrorKind::NotFound => String::new(),
+        read => read.map_err(unwritten)?,
+    };
+    replace(&known, &with_host(&before, &alias(id), &host_key)).map_err(unwritten)?;
+    let board = Board {
+        id: id.to_owned(),
+        name: String::new(),
+        host: None,
+    };
+    let (program, options) = ssh.split_first().ok_or(("tahta-arac", String::new()))?;
+    let target = board.target(home);
+    let mut args: Vec<&str> = options.iter().chain(&target).map(String::as_str).collect();
+    args.push("true");
+    let out = run(program, &args)?;
+    if out.status.success() {
+        return Ok(());
+    }
+    let errors = String::from_utf8_lossy(&out.stderr);
+    log::write(&format!("board {id:.8} not reached: {errors}"));
+    Err(("tahta-ulasma", String::new()))
+}
+
+/// `ssh-ed25519 AAAA…` of a line, without its comment.
+fn public_key(line: &str) -> Option<String> {
+    let mut words = line.split_whitespace();
+    let (kind, key) = (words.next()?, words.next()?);
+    let plain = |b: u8| b.is_ascii_alphanumeric() || b"+/=".contains(&b);
+    (kind == "ssh-ed25519" && key.starts_with("AAAA") && key.bytes().all(plain))
+        .then(|| format!("{kind} {key}"))
+}
+
+const INSTALLING: &str = "tahta-kuruluyor";
+
+/// The board's own host key, or why it is not ready.
+fn prepared(said: &str) -> Result<String, Refused> {
+    for line in said.lines() {
+        let why = match line.strip_prefix("TP:").and_then(|l| l.split_once(' ')) {
+            Some(("anahtar", key)) => {
+                return public_key(key).ok_or(("tahta-hazir", String::new()));
+            }
+            Some(("eksik", "surum")) => "tahta-eski",
+            Some(("eksik", "paket")) => "tahta-paket",
+            Some(("eksik", "acik")) => "tahta-acik",
+            Some(("eksik", "suruyor")) => INSTALLING,
+            _ => continue,
+        };
+        return Err((why, String::new()));
+    }
+    Err(("tahta-hazir", String::new()))
+}
+
+/// The file of known hosts with this one's key, in place of an older one.
+fn with_host(before: &str, alias: &str, key: &str) -> String {
+    let mut out: String = before
+        .lines()
+        .filter(|l| !l.is_empty() && l.split(' ').next() != Some(alias))
+        .flat_map(|l| [l, "\n"])
+        .collect();
+    out.extend([alias, " ", key, "\n"]);
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const A: &str = "063a03a2853d8881eecd69e5e8a2f7cc863ba7eb1fd3242ecbdb6e83ee57d9c3";
+    const B: &str = "163a03a2853d8881eecd69e5e8a2f7cc863ba7eb1fd3242ecbdb6e83ee57d9c3";
+
+    struct Home(PathBuf);
+
+    impl Home {
+        fn new(name: &str) -> Self {
+            let name = format!("tp-tahtalar-{name}-{}", std::process::id());
+            let at = std::env::temp_dir().join(name);
+            let _ = fs::remove_dir_all(&at);
+            fs::create_dir_all(&at).unwrap();
+            Self(at)
+        }
+
+        fn boards(&self) -> Boards {
+            Boards::load_from(self.0.clone()).unwrap()
+        }
+    }
+
+    impl Drop for Home {
+        fn drop(&mut self) {
+            let _ = fs::remove_dir_all(&self.0);
+        }
+    }
+
+    #[test]
+    fn without_a_list_there_is_the_one_board() {
+        let home = Home::new("yok");
+        let boards = home.boards();
+        assert_eq!(boards.choose(None).unwrap().target(&home.0), ["tahta"]);
+        assert_eq!(boards.choose(Some(A)), None);
+    }
+
+    #[test]
+    fn the_list_keeps_names_and_order() {
+        let home = Home::new("liste");
+        let list = json!([{ "id": A, "name": "3-A", "host": "tahta" }]);
+        replace(&file(&home.0), &list.to_string()).unwrap();
+        let mut boards = home.boards();
+        // What another window added in between stays.
+        home.boards().put(B, "3-B").unwrap();
+        boards.put(A, "Benim sınıfım").unwrap();
+        let again = home.boards();
+        assert_eq!(again.all, boards.all);
+        let names: Vec<_> = again.all.iter().map(|b| b.name.as_str()).collect();
+        assert_eq!(names, ["Benim sınıfım", "3-B"]);
+        assert_eq!(again.choose(None).unwrap().target(&home.0), ["tahta"]);
+        assert_eq!(again.choose(Some(&A.replace('0', "f"))), None);
+        let target = again.choose(Some(B)).unwrap().target(&home.0);
+        let tunnel = |a: &String| a.starts_with("-oProxyCommand=") && a.ends_with(B);
+        assert!(target.iter().any(tunnel));
+        assert!(target.contains(&"-oStrictHostKeyChecking=yes".to_owned()));
+        assert_eq!(target.last().unwrap(), &format!("root@tahta-{B}"));
+    }
+
+    #[test]
+    fn a_list_that_cannot_be_read_is_not_written_over() {
+        let home = Home::new("bozuk");
+        let mut boards = home.boards();
+        let odd = json!([{ "id": A, "name": "3-A" }, { "id": B, "name": "" }]).to_string();
+        for text in ["[{", &odd] {
+            replace(&file(&home.0), text).unwrap();
+            assert!(boards.put(A, "3-C").is_err());
+            assert_eq!(fs::read_to_string(file(&home.0)).unwrap(), text);
+        }
+    }
+
+    #[test]
+    fn closing_warns_once_while_a_board_is_added() {
+        let mut adding = Adding::new(B.into());
+        assert!(adding.strip().is_none() && !adding.may_close());
+        assert!(adding.strip().unwrap().text.ends_with("yeniden kapatın."));
+        assert!(adding.may_close());
+        adding.expire(Instant::now() + WARNED_TIME);
+        assert!(adding.strip().is_none() && !adding.may_close());
+    }
+
+    #[test]
+    fn nothing_odd_comes_out_of_the_list() {
+        let read = |v: Value| Board::read(&v);
+        assert!(read(json!({ "id": "x; reboot", "name": "3-A" })).is_none());
+        assert!(read(json!({ "id": "", "name": "3-A", "host": "-oProxyCommand=x" })).is_none());
+        assert!(read(json!({ "id": A, "name": " \n " })).is_none());
+        assert!(read(json!({ "id": A, "name": "3-A" })).is_some());
+        assert_eq!(name("  3-A \t sınıfı\n").as_deref(), Some("3-A sınıfı"));
+        assert_eq!(name(&"ş".repeat(40)).map(|n| n.chars().count()), Some(40));
+        assert_eq!(name(&"ş".repeat(41)), None);
+    }
+
+    #[test]
+    fn only_new_boards_are_offered() {
+        let boards = Boards {
+            home: PathBuf::new(),
+            all: vec![Board {
+                id: A.into(),
+                name: "3-A".into(),
+                host: None,
+            }],
+        };
+        let said = json!([
+            { "board": A, "online": true, "version": "0.48.7" },
+            { "board": B, "online": true, "version": "0.48.7", "lastSeenAt": 5 },
+            { "board": "kısa", "online": true },
+        ]);
+        let new = unknown(said.to_string().as_bytes(), &boards).unwrap();
+        let only = json!([{ "id": B, "online": true, "version": "0.48.7", "seen": 5 }]);
+        assert_eq!(new, only);
+        assert!(unknown(b"<html>", &boards).is_none());
+    }
+
+    #[test]
+    fn the_board_says_whether_it_is_ready() {
+        let key = "ssh-ed25519 AAAAC3Nza+/=";
+        let said = format!("Setting up\nTP:anahtar {key} root@etap\n");
+        assert_eq!(prepared(&said).unwrap(), key);
+        let why = |said: &str| prepared(said).unwrap_err().0;
+        assert_eq!(why("TP:eksik surum\n"), "tahta-eski");
+        assert_eq!(why("TP:eksik paket\n"), "tahta-paket");
+        assert_eq!(why("TP:eksik acik\n"), "tahta-acik");
+        assert_eq!(why("TP:eksik suruyor\n"), INSTALLING);
+        assert_eq!(why("TP:anahtar x\n"), "tahta-hazir");
+        assert_eq!(why(""), "tahta-hazir");
+        assert_eq!(public_key("ssh-ed25519 AAAA'; reboot '"), None);
+    }
+
+    #[test]
+    fn a_board_has_one_host_key() {
+        let one = with_host("", "tahta-a", "k1");
+        let two = with_host(&one, "tahta-ab", "k2");
+        let three = with_host(&two, "tahta-a", "k3");
+        assert_eq!(three, "tahta-ab k2\ntahta-a k3\n");
+    }
+
+    #[test]
+    fn the_script_fits_what_the_board_takes() {
+        // board/tahtapilot-root: MAX_CMD.
+        assert!(PREPARE.len() + 100 < 4096);
+        assert_eq!(PREPARE.matches("@KEY@").count(), 1);
+    }
+}

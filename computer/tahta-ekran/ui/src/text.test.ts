@@ -31,11 +31,14 @@ it('answers come to who asked, and a lost connection ends the waiting', async ()
   vi.stubGlobal('ipc', { postMessage: (text: string) => sent.push(JSON.parse(text) as { id: number }) })
   vi.resetModules()
   const { ask, forget, receive } = await import('./bridge.ts')
-  const [first, second, third] = [ask('a'), ask('b'), ask('c')]
+  const [first, second, third, own] = [ask('a'), ask('b'), ask('c'), ask('pc.boards.add')]
   receive({ id: sent[1]?.id ?? 0, ok: 'iki' })
   receive({ id: sent[0]?.id ?? 0, error: 'yok', detail: 'x' })
   forget()
   expect(await second).toBe('iki')
   await expect(first).rejects.toMatchObject({ code: 'yok', detail: 'x' })
   await expect(third).rejects.toMatchObject({ code: 'kesildi' })
+  // The window itself still answers.
+  receive({ id: sent[3]?.id ?? 0, ok: 'hazır' })
+  expect(await own).toBe('hazır')
 })

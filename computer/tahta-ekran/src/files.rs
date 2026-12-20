@@ -20,7 +20,9 @@ use crate::{
 const OFFER_TIME: Duration = Duration::from_secs(60);
 const ARRIVED_TIME: Duration = Duration::from_secs(8);
 const FAILED_TIME: Duration = Duration::from_secs(20);
-const WARNED_TIME: Duration = Duration::from_secs(6);
+/// How every warning before the window closes ends.
+pub const LEAVE: &str = "çıkmak için pencereyi yeniden kapatın";
+pub const WARNED_TIME: Duration = Duration::from_secs(6);
 /// The window is hidden by then; removing many files takes a while.
 const END_LIMIT: Duration = Duration::from_secs(10);
 /// The speed of the first seconds says nothing yet.
@@ -159,6 +161,17 @@ impl Files {
         matches!(self.show, Show::Running { .. })
     }
 
+    /// Its row says that closing the window ends it.
+    pub const fn warns(&self) -> bool {
+        matches!(
+            self.show,
+            Show::Running {
+                warned: Some(_),
+                ..
+            }
+        )
+    }
+
     /// Whether closing the window can go on; the first time it would end a
     /// transfer it only warns.
     pub fn may_close(&mut self) -> bool {
@@ -257,8 +270,7 @@ impl Files {
             Show::Running {
                 warned: Some(_), ..
             } => Strip {
-                text: "Aktarım sürüyor. İptal edip çıkmak için pencereyi yeniden kapatın."
-                    .to_owned(),
+                text: format!("Aktarım sürüyor. İptal edip {LEAVE}."),
                 tone: Tone::Failed,
                 buttons: &[],
             },

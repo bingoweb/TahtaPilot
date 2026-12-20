@@ -85,7 +85,16 @@ export type Pc = {
   /** Files are held over the window. */
   held: boolean
   seen: boolean
+  /** The board this window is for, and all of them. */
+  board: BoardName
+  boards: BoardName[]
+  /** The id of one that is being made ready. */
+  adding: string
 }
+
+export type BoardName = { id: string; name: string }
+/** Known to the server, not yet managed from here; `seen` in seconds. */
+export type NewBoard = { id: string; online: boolean; version: string; seen: number | null }
 
 export type Row = {
   name: string

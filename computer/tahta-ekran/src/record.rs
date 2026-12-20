@@ -19,7 +19,7 @@ use std::{
 
 use crate::{
     feed::{self, End, Feed, Source, Words},
-    files,
+    files::{self, LEAVE, WARNED_TIME},
     link::lock,
     log,
     mp4::{self, Sound},
@@ -66,7 +66,6 @@ fi"#;
 const END_LIMIT: Duration = Duration::from_secs(10);
 const SAVED_TIME: Duration = Duration::from_secs(20);
 const FAILED_TIME: Duration = Duration::from_secs(30);
-const WARNED_TIME: Duration = Duration::from_secs(6);
 
 /// News of a recording.
 pub enum Step {
@@ -431,8 +430,7 @@ impl Record {
         match &self.show {
             Show::Nothing => None,
             Show::Running(take) if take.warned.is_some() => Some(Strip {
-                text: "Kayıt sürüyor. Kaydı bitirip çıkmak için pencereyi yeniden kapatın."
-                    .to_owned(),
+                text: format!("Kayıt sürüyor. Kaydı bitirip {LEAVE}."),
                 tone: Tone::Failed,
                 buttons: &[],
             }),

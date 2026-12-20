@@ -40,6 +40,11 @@ Kart cevapları (2026-12-17): uzaktan erişim WebSocket içinden gerçek SSH ola
     - Tahtada tek bir `ffmpeg` ekranı ve 13. maddedeki yolla alınan sesi birlikte paketler (H.264 ve AAC). Pencere kayıt sürerken bu akışı gösterir; böylece tünelden ikinci bir görüntü geçmez.
     - Gelen akış bilgisayarda olduğu gibi diske yazılır, her bağlantı ayrı bir parçadır. Kayıt bitince parçalar yeniden sıkıştırılmadan tek bir MP4 dosyası olur (`mp4.rs`). Program yarıda kapanırsa parçalar sonraki açılışta birleştirilir.
     - Yeni crate'ler: `chrono` (dosya adındaki yerel saat) ve `keepawake` (kayıt sürerken bilgisayarın uyumaması).
+15. Birden çok tahta (2026-12-20, sahibin kararı: "kurulu tüm tahtaları aynı tahta ekran uygulamasından yöneteceğim"). Bir pencere bir tahta içindir; başka bir tahtaya geçilince program yeniden başlar ve öncekinden hiçbir şey taşımaz.
+    - Tahtaların listesi bilgisayarda `%USERPROFILE%\.tahtapilot\tahtalar.json` dosyasındadır. Program her açılışta listedeki ilk tahtayı açar. `Host tahta` kaydı ilk tahta için aynen kalır; ötekilere tam kimlikleriyle, `~/.ssh/config` dosyasına bir şey yazılmadan `tp-tunel` üzerinden ulaşılır.
+    - Yeni tahta "Tahtalar" penceresinden eklenir: sunucunun bildiği ama listede olmayan tahtalar orada görünür. "Ekle", laboratuvarın imzalı yolundan `prepare.sh` betiğini çalıştırır; eksik paketler (`openssh-server`, `x11vnc`, `ffmpeg`) ETAP deposundan kurulur, bilgisayarın anahtarı eklenir. SSH yalnız tahtanın içini dinlemiyorsa anahtar eklenmez.
+    - Tahtanın ana makine anahtarı da aynı yoldan gelir ve `~/.ssh/known_hosts_tahtalar` dosyasına yazılır; sonraki her bağlantı onunla doğrulanır.
+    - `openssh-server` pakete bilerek yine girmedi (madde 7): yalnız sahibinin eklediği tahtaya kurulur.
 
 ## Sonuçlar
 

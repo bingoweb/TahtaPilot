@@ -11,7 +11,9 @@ import { run as runScene } from './scenes.ts'
 import type { Program, Scene } from './types.ts'
 
 export function Palette({ close }: { close: () => void }) {
-  const { go, show, type } = useHere()
+  const { go, show, type, boards } = useHere()
+  const now = useBoard((s) => s.pc.board.id)
+  const others = useBoard((s) => s.pc.boards)
   const desktop = useBoard((s) => s.status?.desktop.state)
   const programs = useAsk<Program[]>('programs.list')
   const scenes = useAsk<Scene[]>('scene.get')
@@ -35,8 +37,10 @@ export function Palette({ close }: { close: () => void }) {
     { title: 'Temizliği şimdi yap', about: 'Gereksiz dosyalar silinir', icon: 'cop', words: 'yer aç', run: () => void attempt(ask('tasks.run', { name: 'clean' }), 'Temizlik başladı.') },
     ...(scenes.data ?? []).map((s): Command => ({ title: s.name, about: 'Senaryoyu çalıştır', icon: 'devam', words: 'senaryo', run: () => void runScene(s, names) })),
     ...places(go),
+    { title: 'Tahta değiştir ya da ekle', about: 'Yönettiğiniz tahtalar', icon: 'tahta', words: 'başka sınıf yeni tahta listesi', run: boards },
+    ...others.filter((b) => b.id !== now).map((b): Command => ({ title: b.name, about: 'Bu tahtaya geç', icon: 'tahta', words: 'tahta sınıf', run: () => tell('boards.open', { id: b.id }) })),
     ...(programs.data ?? []).map((p): Command => ({ title: p.name, about: 'Programı tahtada aç', icon: 'pencere', words: 'aç başlat', run: () => void attempt(ask('programs.open', { id: p.id }), `“${p.name}” tahtada açılıyor.`) })),
-  ], [desktop, programs.data, scenes.data, names, go, show])
+  ], [desktop, programs.data, scenes.data, names, go, show, boards, now, others])
 
   const command = typed.startsWith('>') ? plain(typed.slice(1)) : null
   const page = address(typed)
@@ -48,8 +52,8 @@ export function Palette({ close }: { close: () => void }) {
         ...find(all, typed),
         ...(text.length > 2 && !page ? [{ title: `“${text}”`, about: 'Tahtada mesaj olarak göster', icon: 'mesaj', run: () => show({ what: 'message', text }) } satisfies Command] : []),
       ]
-  const now = Math.min(at, found.length - 1)
-  useLayoutEffect(() => document.getElementById(`found-${now}`)?.scrollIntoView({ block: 'nearest' }), [now])
+  const chosen = Math.min(at, found.length - 1)
+  useLayoutEffect(() => document.getElementById(`found-${chosen}`)?.scrollIntoView({ block: 'nearest' }), [chosen])
   const run = (one: Command | undefined) => {
     if (!one) return
     // First closed: what it opens may be a dialog too.
@@ -58,10 +62,10 @@ export function Palette({ close }: { close: () => void }) {
   }
   const keyDown = (e: KeyboardEvent) => {
     const step = { ArrowDown: 1, ArrowUp: -1 }[e.key]
-    if (step) setAt((now + step + found.length) % Math.max(1, found.length))
+    if (step) setAt((chosen + step + found.length) % Math.max(1, found.length))
     // Held down, it would also answer the dialog that opens.
     else if (e.key === 'Enter') {
-      if (!e.repeat) run(found[now])
+      if (!e.repeat) run(found[chosen])
     }
     else return
     e.preventDefault()
@@ -71,14 +75,14 @@ export function Palette({ close }: { close: () => void }) {
       <label className="y-palette__line">
         <Icon name="arama" size={19} />
         <input
-          autofocus role="combobox" aria-expanded aria-controls="found" aria-activedescendant={now >= 0 ? `found-${now}` : undefined}
+          autofocus role="combobox" aria-expanded aria-controls="found" aria-activedescendant={chosen >= 0 ? `found-${chosen}` : undefined}
           value={typed} placeholder="Ne yapmak istiyorsunuz?" aria-label="Ne yapmak istiyorsunuz?" spellcheck={false} autocomplete="off"
           onInput={(e) => { setTyped(e.currentTarget.value); setAt(0) }} onKeyDown={keyDown}
         />
       </label>
       <ul id="found" role="listbox" aria-label="Bulunanlar">
         {found.map((c, i) => (
-          <li key={`${c.about} ${c.title}`} id={`found-${i}`} role="option" aria-selected={i === now} onMouseMove={() => i !== now && setAt(i)} onClick={() => run(c)}>
+          <li key={`${c.about} ${c.title}`} id={`found-${i}`} role="option" aria-selected={i === chosen} onMouseMove={() => i !== chosen && setAt(i)} onClick={() => run(c)}>
             <Icon name={c.icon} size={18} />
             <strong>{c.title}</strong>
             <small>{c.about}</small>

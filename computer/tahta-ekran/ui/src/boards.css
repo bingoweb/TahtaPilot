@@ -1,0 +1,30 @@
+/* Which board the window is for, and the dialog that changes it. */
+.y-now { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 14px 0 26px; }
+.y-now p { min-width: 0; }
+.y-now small { display: block; font-size: 12px; line-height: 16px; color: var(--tp-ink-muted); }
+.y-now strong { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; font-size: 15px; line-height: 20px; }
+.y-now .y-button { flex: none; }
+/* Beside the live screen there is room for the name alone. */
+.is-live .y-now { padding: 8px 4px 0; justify-content: center; text-align: center; }
+.is-live .y-now :is(small, .y-button) { display: none; }
+.is-live .y-now strong { font-size: 13px; line-height: 18px; }
+@media (height <= 700px) {
+  .is-live .y-link-state { min-height: 34px; padding: 4px; }
+}
+
+.y-dialog.y-boards { width: min(640px, 90vw); }
+#root .y-boards__list { max-height: 240px; margin: 8px 0 0; padding: 0; list-style: none; }
+.y-boards__list li { padding: 10px 12px; }
+.y-boards__list li + li { border-top: 1px solid var(--tp-line); }
+.y-boards__list li, .y-boards__list form { display: flex; align-items: center; gap: 12px; }
+.y-boards__list form { flex: 1; min-width: 0; }
+.y-boards__list .tp-icon { flex: none; }
+.y-boards__list p { flex: 1; min-width: 0; }
+.y-boards__list :is(strong, small) { display: block; overflow: hidden; text-overflow: ellipsis; }
+.y-boards__list strong { font-weight: 600; }
+.y-boards__list small { font-size: 13px; line-height: 18px; color: var(--tp-ink-muted); }
+.y-boards__list .y-field { flex: 1; min-width: 0; }
+.y-boards__list .y-button { flex: none; }
+.y-boards__new { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 22px; }
+.y-boards__new h3 { font-weight: 600; font-size: 16px; line-height: 22px; }
+.y-boards .y-dialog__body > p { margin-top: 10px; }

@@ -29,10 +29,11 @@ use winit::{
 use crate::{
     agent::{self, Agent},
     bar::{Bar, Do, Layout, PAGES, Recording, Release},
+    boards::{self, Adding, Board, Boards},
     carry::{self, Step},
     desk::{Desk, Look, Said},
     feed::{self, Feed},
-    files::{self, Files},
+    files::{self, Files, LEAVE},
     keys,
     link::{Event, Link, State},
     log,
@@ -45,6 +46,8 @@ use crate::{
 };
 
 const TITLE: &str = "TahtaPilot · Tahta yönetimi";
+/// Instead of `LEAVE` when another board is wanted.
+const SWITCH: &str = "öbür tahtaya geçmek için pencereyi kapatın";
 const HINT: &str = "Tam ekrandan çıkmak için F11’e basın.";
 const DROP_HINT: &str = "Bıraktığınız dosya tahtanın masaüstüne gönderilir.";
 const HINT_TIME: Duration = Duration::from_secs(4);
@@ -74,13 +77,28 @@ pub enum News {
     Video(u64, feed::State),
     /// Of the recording with this number.
     Record(u64, record::Step),
+    /// The boards that were found, or why not.
+    Found(Value),
+    /// A board is ready, with its name, or why it is not.
+    Added(Value, Option<(String, String)>),
 }
 
-pub fn run(command: Vec<String>, shell: Vec<String>) -> Result<(), Failure> {
+/// Returns the board the window is wanted for next.
+pub fn run(
+    command: Vec<String>,
+    shell: Vec<String>,
+    ssh: Vec<String>,
+    boards: Boards,
+    board: Board,
+) -> Result<Option<Board>, Failure> {
     let event_loop = EventLoop::<News>::with_user_event().build()?;
     let mut app = App {
         command,
         shell,
+        ssh,
+        boards,
+        board,
+        next: None,
         proxy: event_loop.create_proxy(),
         fonts: Fonts::load()?,
         clipboard: Clipboard::new().ok(),
@@ -88,12 +106,18 @@ pub fn run(command: Vec<String>, shell: Vec<String>) -> Result<(), Failure> {
         failed: None,
     };
     event_loop.run_app(&mut app)?;
-    app.failed.map_or(Ok(()), Err)
+    app.failed.map_or(Ok(app.next), Err)
 }
 
 struct App {
     command: Vec<String>,
     shell: Vec<String>,
+    /// `ssh` and its options, for a board that is being made ready.
+    ssh: Vec<String>,
+    boards: Boards,
+    board: Board,
+    /// Wanted once this window has closed.
+    next: Option<Board>,
     proxy: EventLoopProxy<News>,
     fonts: Fonts,
     clipboard: Option<Clipboard>,
@@ -197,6 +221,13 @@ struct Open {
     /// Waiting for the answer.
     unasked: Vec<PathBuf>,
     told: Told,
+    /// The boards and this window's, as the page is told.
+    boards: Value,
+    /// One that is being made ready.
+    adding: Option<Adding>,
+    /// What closing the window leads to, as its warnings end: `LEAVE`, or
+    /// `SWITCH` while another board is wanted.
+    leave: &'static str,
     bar: Bar,
     /// The scaled picture without anything over it, and what is around it.
     canvas: Vec<u32>,
@@ -258,8 +289,25 @@ impl ApplicationHandler<News> for App {
         {
             return self.window_event(event_loop, id, WindowEvent::CloseRequested);
         }
+        if let News::Desk(Said::Message(text)) = &news
+            && let Some(message) = about_boards(text)
+        {
+            return self.boards_asked(event_loop, &message);
+        }
+        let news = match news {
+            News::Found(answer) => return self.boards_answer(answer, None),
+            News::Added(answer, named) => {
+                if let Some(open) = &mut self.open {
+                    open.adding = None;
+                    open.strip_changed();
+                }
+                return self.boards_answer(answer, named);
+            }
+            other => other,
+        };
         let Some(open) = &mut self.open else { return };
         let event = match news {
+            News::Found(_) | News::Added(..) => return,
             News::Link(event) => event,
             News::Files(number, step) => {
                 open.files.step(number, step);
@@ -326,7 +374,7 @@ impl ApplicationHandler<News> for App {
         let Some(open) = &mut self.open else { return };
         match event {
             // Both are asked, so one more try is enough.
-            WindowEvent::CloseRequested if !(open.files.may_close() & open.record.may_close()) => {
+            WindowEvent::CloseRequested if !open.may_close() => {
                 open.strip_changed();
             }
             WindowEvent::CloseRequested => {
@@ -424,8 +472,15 @@ impl ApplicationHandler<News> for App {
             open.hint_until = open.hint_until.filter(|t| *t > now);
             open.files.expire(now);
             open.record.expire(now);
+            if let Some(adding) = &mut open.adding {
+                adding.expire(now);
+            }
             open.show_recording();
             open.strip_changed();
+        }
+        if open.leave == SWITCH && !open.warns() && !event_loop.exiting() {
+            open.leave = LEAVE;
+            self.next = None;
         }
         if open.told.old {
             open.sync();
@@ -447,7 +502,9 @@ impl ApplicationHandler<News> for App {
                     || open.record.waiting());
             // The dashboard moves its own.
             let line = (moves && open.page == Page::Screen).then(|| now + ANIMATE_EVERY);
-            open.wake = [own, line, open.files.until(), open.record.until()]
+            let adding = open.adding.as_ref().and_then(Adding::until);
+            let (files, record) = (open.files.until(), open.record.until());
+            open.wake = [own, line, files, record, adding]
                 .into_iter()
                 .flatten()
                 .min();
@@ -456,9 +513,108 @@ impl ApplicationHandler<News> for App {
     }
 }
 
+impl App {
+    fn boards_told(&self) -> Value {
+        let now = json!({ "id": self.board.id, "name": self.board.name });
+        json!({ "now": now, "all": self.boards.told() })
+    }
+
+    /// The page wants another board, or something done with their list.
+    fn boards_asked(&mut self, event_loop: &ActiveEventLoop, message: &Value) {
+        let (id, with) = (message["id"].clone(), &message["with"]);
+        let board = with["id"].as_str().unwrap_or_default().to_owned();
+        let name = boards::name(with["name"].as_str().unwrap_or_default());
+        let unnamed = || refused(&id, ("tahta-ad", String::new()));
+        match message["do"].as_str().unwrap_or_default() {
+            "pc.boards.open" => self.open_next(event_loop, &board),
+            "pc.boards.name" => {
+                let known = self.boards.all.iter().any(|b| b.id == board);
+                match name {
+                    Some(name) if known => {
+                        let done = json!({ "id": id, "ok": null });
+                        self.boards_answer(done, Some((board, name)));
+                    }
+                    _ => self.boards_answer(unnamed(), None),
+                }
+            }
+            "pc.boards.find" => {
+                let (boards, proxy) = (self.boards.clone(), self.proxy.clone());
+                std::thread::spawn(move || {
+                    let answer = match boards::found(&boards) {
+                        Ok(found) => json!({ "id": id, "ok": found }),
+                        Err(why) => refused(&id, why),
+                    };
+                    let _ = proxy.send_event(News::Found(answer));
+                });
+            }
+            "pc.boards.add" => {
+                let Some(name) = name else {
+                    return self.boards_answer(unnamed(), None);
+                };
+                let Some(open) = &mut self.open else { return };
+                if open.adding.is_some() {
+                    let busy = refused(&id, ("tahta-ekleniyor", String::new()));
+                    return self.boards_answer(busy, None);
+                }
+                open.adding = Some(Adding::new(board.clone()));
+                open.told.old = true;
+                let (boards, proxy) = (self.boards.clone(), self.proxy.clone());
+                let ssh = self.ssh.clone();
+                std::thread::spawn(move || {
+                    let (answer, named) = match boards::prepare(&boards, &board, &ssh) {
+                        Ok(()) => (json!({ "id": id, "ok": null }), Some((board, name))),
+                        Err(why) => (refused(&id, why), None),
+                    };
+                    let _ = proxy.send_event(News::Added(answer, named));
+                });
+            }
+            _ => {}
+        }
+    }
+
+    /// Closes this window as its own key would; `main` opens the next one.
+    fn open_next(&mut self, event_loop: &ActiveEventLoop, board: &str) {
+        let wanted = self.boards.all.iter().find(|b| b.id == board);
+        let wanted = wanted.filter(|b| b.id != self.board.id).cloned();
+        let window = self.open.as_ref().map(|open| open.window.id());
+        if let (Some(wanted), Some(window)) = (wanted, window) {
+            self.next = Some(wanted);
+            self.window_event(event_loop, window, WindowEvent::CloseRequested);
+            // Something that would be lost may hold it open; the warning's
+            // answer is then the next closing.
+            if let Some(open) = self.open.as_mut().filter(|_| !event_loop.exiting()) {
+                open.leave = SWITCH;
+                open.strip_changed();
+            }
+        }
+    }
+
+    /// Writes a name down, if there is one, and answers the page.
+    fn boards_answer(&mut self, mut answer: Value, named: Option<(String, String)>) {
+        if let Some((board, name)) = named {
+            if let Err(e) = self.boards.put(&board, &name) {
+                log::write(&format!("the list of boards: {e}"));
+                answer = refused(&answer["id"], ("tahta-yaz", e.to_string()));
+            } else if board == self.board.id {
+                self.board.name = name;
+            }
+        }
+        let told = self.boards_told();
+        let Some(open) = &mut self.open else { return };
+        open.window.set_title(&title(&self.board.name));
+        open.boards = told;
+        open.sync();
+        open.tell(&answer);
+    }
+}
+
+fn refused(id: &Value, (why, detail): boards::Refused) -> Value {
+    json!({ "id": id, "error": why, "detail": detail })
+}
+
 impl Open {
     fn new(event_loop: &ActiveEventLoop, app: &App) -> Result<Self, Failure> {
-        let window = Rc::new(event_loop.create_window(attributes(event_loop))?);
+        let window = Rc::new(event_loop.create_window(attributes(event_loop, &app.board.name))?);
         let context = Context::new(Rc::clone(&window))?;
         let surface = Surface::new(&context, Rc::clone(&window))?;
         let proxy = app.proxy.clone();
@@ -510,6 +666,9 @@ impl Open {
             folder: None,
             unasked: Vec::new(),
             told: Told::default(),
+            boards: app.boards_told(),
+            adding: None,
+            leave: LEAVE,
             proxy: app.proxy.clone(),
             bar: Bar::default(),
             canvas: Vec::new(),
@@ -682,7 +841,9 @@ impl Open {
     fn strip(&mut self) -> Option<Strip> {
         // An offer can wait, files on their way are shown.
         let first = self.record.warns() || !self.files.busy();
+        let adding = self.adding.as_ref().and_then(Adding::strip);
         let strips = [
+            (Of::Files, adding),
             (Of::Record, self.record.strip().filter(|_| first)),
             (Of::Files, self.files.strip()),
             (Of::Record, self.record.strip()),
@@ -692,7 +853,23 @@ impl Open {
         let found = strips.into_iter().find_map(|(of, s)| Some((of, s?)));
         let (of, strip) = found.unzip();
         self.strip_of = of.unwrap_or(Of::Files);
-        strip
+        let leave = self.leave;
+        strip.map(|s| Strip {
+            text: s.text.replace(LEAVE, leave),
+            ..s
+        })
+    }
+
+    /// Whether the window can close; what would be lost warns first.
+    fn may_close(&mut self) -> bool {
+        self.files.may_close()
+            & self.record.may_close()
+            & self.adding.as_mut().is_none_or(Adding::may_close)
+    }
+
+    fn warns(&self) -> bool {
+        let adding = self.adding.as_ref().and_then(Adding::until);
+        self.files.warns() || self.record.warns() || adding.is_some()
     }
 
     fn press_strip(&mut self, i: usize) {
@@ -745,6 +922,9 @@ impl Open {
                 "recording": recording,
                 "held": self.hovered,
                 "seen": self.seen,
+                "board": self.boards["now"],
+                "boards": self.boards["all"],
+                "adding": self.adding.as_ref().map_or("", |a| &a.id),
             },
         });
         let now = now.to_string();
@@ -1439,6 +1619,13 @@ fn closes(message: &str) -> bool {
     serde_json::from_str::<Value>(message).is_ok_and(|m| m["do"] == "pc.close")
 }
 
+/// A message about the list of boards: it is the program's, not the window's.
+fn about_boards(message: &str) -> Option<Value> {
+    let message: Value = serde_json::from_str(message).ok()?;
+    let ours = message["do"].as_str()?.starts_with("pc.boards.");
+    ours.then_some(message)
+}
+
 /// An edge as the page names it.
 fn edge_named(name: &str) -> Option<ResizeDirection> {
     Some(match name {
@@ -1464,10 +1651,15 @@ fn grip(edge: ResizeDirection) -> CursorIcon {
     }
 }
 
+/// The taskbar tells two boards' windows apart by it.
+fn title(board: &str) -> String {
+    format!("{board} · {TITLE}")
+}
+
 /// The first window: in the middle of the screen, as large as is useful.
-fn attributes(event_loop: &ActiveEventLoop) -> WindowAttributes {
+fn attributes(event_loop: &ActiveEventLoop, board: &str) -> WindowAttributes {
     let mut attributes = Window::default_attributes()
-        .with_title(TITLE)
+        .with_title(title(board))
         // The window is a machine's panel: it carries its own keys and edges.
         .with_decorations(false)
         // A trial must not take the keyboard from whoever is typing.
@@ -1714,6 +1906,13 @@ mod tests {
         // A file may be called so.
         assert!(!closes(r#"{"do":"files.rename","with":{"to":"pc.close"}}"#));
         assert!(!closes("pc.close"));
+    }
+
+    #[test]
+    fn the_boards_are_the_programs_own_matter() {
+        assert!(about_boards(r#"{"id":1,"do":"pc.boards.find","with":{}}"#).is_some());
+        assert!(about_boards(r#"{"do":"files.list","with":{"path":"pc.boards.find"}}"#).is_none());
+        assert!(about_boards("pc.boards.find").is_none());
     }
 
     #[test]

@@ -53,8 +53,10 @@ export type Here = {
   page: PageName
   go: (page: PageName) => void
   show: (shown: Shown) => void
+  /** Opens the list of boards. */
+  boards: () => void
   /** Written into the terminal; Enter is the user's. */
   type: (command: string) => void
 }
-export const HereContext = createContext<Here>({ page: 'overview', go: () => undefined, show: () => undefined, type: () => undefined })
+export const HereContext = createContext<Here>({ page: 'overview', go: () => undefined, show: () => undefined, boards: () => undefined, type: () => undefined })
 export const useHere = () => useContext(HereContext)
