@@ -24,7 +24,7 @@ const REMOTE: Record<string, string> = {
   'screen.try': 'görüntü ayarı denemesi', 'screen.keep': 'görüntü ayarı', 'screen.back': 'önceki görüntüye dönüş',
   'window.close': 'pencere kapatma', 'window.kill': 'pencereyi zorla kapatma', 'programs.open': 'program açma',
   'packages.install': 'program kurma', 'packages.install-file': 'dosyadan program kurma', 'packages.remove': 'program kaldırma', 'packages.upgrade': 'güncelleme', 'packages.refresh': 'güncelleme listesini yenileme',
-  'power.lock': 'ekranı kilitleme', 'power.unlock': 'kilidi açma', 'power.restart': 'yeniden başlatma', 'power.off': 'kapatma', 'power.profile': 'çalışma biçimi',
+  'power.lock': 'ekranı kilitleme', 'wake.send': 'başka bir tahtayı açma isteği', 'power.unlock': 'kilidi açma', 'power.restart': 'yeniden başlatma', 'power.off': 'kapatma', 'power.profile': 'çalışma biçimi',
   'files.new': 'yeni klasör', 'files.new-file': 'yeni dosya', 'files.pack': 'sıkıştırma', 'files.unpack': 'arşivden çıkarma', 'files.set-rights': 'dosya izinlerini değiştirme',
   'trash.restore': 'çöp kutusundan geri getirme', 'trash.delete': 'çöp kutusundan silme',
   'files.trash': 'çöp kutusuna taşıma', 'files.open': 'dosya açma', 'files.copy': 'kopyalama', 'files.move': 'taşıma', 'files.rename': 'yeniden adlandırma', 'files.write': 'dosya düzenleme',

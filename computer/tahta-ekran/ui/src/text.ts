@@ -182,6 +182,11 @@ const REFUSALS: Record<string, string> = {
   'tahta-ekleniyor': 'Şu anda başka bir tahta ekleniyor. O bitince yeniden deneyin.',
   'tahta-acik': 'Tahtanın uzaktan giriş hizmeti sınıf ağına açık görünüyor; güvenlik için eklenmedi.',
   'tahta-hazir': 'Tahta hazırlanamadı. Açık ve internete bağlı olduğuna bakıp yeniden deneyin.',
+  'uyandir-bilinmiyor': 'Bu tahtanın ağ kartı bilgisi henüz yok. Tahta açıkken bu programla bir kez bağlanınca kendiliğinden kaydedilir.',
+  'uyandir-suruyor': 'Bu tahtaya açılma isteği zaten gönderildi; yanıtı bekleniyor.',
+  'uyandir-kimse': 'Okulda ona seslenebilecek açık başka tahta yok. Aynı ağdaki tahtalardan en az biri açık olmalı.',
+  'uyandir-gonderilmedi': 'Açık olan tahtalar isteği gönderemedi. Onlar güncellenmemiş olabilir; biraz sonra yeniden deneyin.',
+  'uyandir-gelmedi': 'İstek gönderildi ama tahta bağlanmadı. Elektriği kesik, ağ kablosu çıkık ya da USB dönüştürücüye takılı, başka bir ağda ya da uzaktan açılma ayarı kapalı olabilir; tahtayı kendi düğmesinden açın.',
   'tahta-ulasma': 'Tahta hazırlandı ama bağlantı kurulamadı. Biraz sonra yeniden deneyin.',
   kesildi: 'Bağlantı kesildi. Tahtada başlamış bir dosya işlemi ya da senaryo orada tamamlanır.',
 }

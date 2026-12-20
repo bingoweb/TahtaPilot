@@ -35,6 +35,7 @@ mod sound;
 mod tight;
 mod video;
 mod view;
+mod wake;
 
 use std::process::ExitCode;
 

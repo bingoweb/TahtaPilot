@@ -19,6 +19,7 @@ use crate::{
     files::{LEAVE, WARNED_TIME},
     log,
     paint::{Strip, Tone},
+    wake::{self, Card},
 };
 
 const LONGEST_NAME: usize = 40;
@@ -37,6 +38,8 @@ pub struct Board {
     pub name: String,
     /// Its name in `~/.ssh/config`.
     pub host: Option<String>,
+    /// What it hears a call with while it is off; empty until it has told.
+    pub cards: Vec<Card>,
 }
 
 impl Board {
@@ -48,13 +51,22 @@ impl Board {
             return None;
         }
         let name = name(&text("name"))?;
-        Some(Self { id, name, host })
+        let cards = wake::cards(&from["cards"]);
+        Some(Self {
+            id,
+            name,
+            host,
+            cards,
+        })
     }
 
     fn written(&self) -> Value {
         let mut out = json!({ "id": self.id, "name": self.name });
         if let Some(host) = &self.host {
             out["host"] = json!(host);
+        }
+        if !self.cards.is_empty() {
+            out["cards"] = self.cards.iter().map(Card::written).collect();
         }
         out
     }
@@ -163,6 +175,17 @@ impl Boards {
         self.all.iter().find(wanted).cloned()
     }
 
+    /// As it is written now: another window may have added to it.
+    pub fn again(&self) -> Self {
+        Self::load_from(self.home.clone()).unwrap_or_else(|_| self.clone())
+    }
+
+    #[cfg(test)]
+    pub fn of(all: Vec<Board>) -> Self {
+        let home = PathBuf::new();
+        Self { home, all }
+    }
+
     pub fn home(&self) -> &Path {
         &self.home
     }
@@ -171,13 +194,18 @@ impl Boards {
     pub fn told(&self) -> Value {
         self.all
             .iter()
-            .map(|b| json!({ "id": b.id, "name": b.name }))
+            .map(|b| {
+                let mut used = b.cards.iter().filter(|c| c.cable).peekable();
+                let usb = used.peek().is_some() && used.all(|c| c.usb);
+                json!({ "id": b.id, "name": b.name, "wakes": !b.cards.is_empty(), "usb": usb })
+            })
             .collect()
     }
 
     /// Gives a board its name, a new one after the others.
     pub fn put(&mut self, id: &str, name: &str) -> io::Result<()> {
         // Another window may have changed the list meanwhile.
+        let _alone = self.alone()?;
         let mut now = Self::load_from(self.home.clone())?;
         if let Some(known) = now.all.iter_mut().find(|b| b.id == id) {
             name.clone_into(&mut known.name);
@@ -186,8 +214,41 @@ impl Boards {
                 id: id.to_owned(),
                 name: name.to_owned(),
                 host: None,
+                cards: Vec::new(),
             });
         }
+        self.write(now)
+    }
+
+    /// Writes down what a known board can be called with. An empty answer
+    /// takes nothing away: it may only lack a program for the moment.
+    pub fn keep_cards(&mut self, id: &str, cards: Vec<Card>) -> io::Result<()> {
+        if cards.is_empty() {
+            return Ok(());
+        }
+        let _alone = self.alone()?;
+        let mut now = Self::load_from(self.home.clone())?;
+        match now.all.iter_mut().find(|b| b.id == id && is_id(id)) {
+            Some(known) if known.cards != cards => known.cards = cards,
+            _ => {
+                *self = now;
+                return Ok(());
+            }
+        }
+        self.write(now)
+    }
+
+    /// Between reading the list and writing it no other window may write its
+    /// own. Held until it is dropped; a window that crashes lets go too.
+    fn alone(&self) -> io::Result<fs::File> {
+        let path = file(&self.home).with_extension("kilit");
+        path.parent().map_or(Ok(()), fs::create_dir_all)?;
+        let lock = fs::File::create(path)?;
+        lock.lock()?;
+        Ok(lock)
+    }
+
+    fn write(&mut self, now: Self) -> io::Result<()> {
         let list: Value = now.all.iter().map(Board::written).collect();
         replace(&file(&self.home), &format!("{list:#}\n"))?;
         *self = now;
@@ -201,6 +262,7 @@ fn first() -> Board {
         id: String::new(),
         name: "Tahta".into(),
         host: Some("tahta".into()),
+        cards: Vec::new(),
     }
 }
 
@@ -236,31 +298,38 @@ fn run(program: &str, args: &[&str]) -> Result<Output, Refused> {
     })
 }
 
-/// The boards the server knows and this computer does not manage yet.
+/// The boards the server knows, the managed ones too.
 pub fn found(boards: &Boards) -> Result<Value, Refused> {
     let out = run(&tool(&boards.home, "tp-lab"), &["--json", "boards"])?;
     if !out.status.success() {
         log::write(&format!("boards: {}", String::from_utf8_lossy(&out.stderr)));
         return Err(("tahta-sunucu", String::new()));
     }
-    unknown(&out.stdout, boards).ok_or(("tahta-sunucu", String::new()))
+    told(&out.stdout).ok_or(("tahta-sunucu", String::new()))
 }
 
-fn unknown(said: &[u8], boards: &Boards) -> Option<Value> {
+/// The ids of those that are on and connected.
+pub fn online(boards: &Boards) -> Result<Vec<String>, Refused> {
+    let found = found(boards)?;
+    let all = found.as_array().into_iter().flatten();
+    let on = all.filter(|b| b["online"] == true);
+    Ok(on
+        .filter_map(|b| b["id"].as_str().map(str::to_owned))
+        .collect())
+}
+
+fn told(said: &[u8]) -> Option<Value> {
     let all = serde_json::from_slice::<Vec<Value>>(said).ok()?;
-    let new = all.iter().filter_map(|b| {
+    let ids = all.iter().filter_map(|b| {
         let id = b["board"].as_str().filter(|id| is_id(id))?;
-        let known = boards.all.iter().any(|known| known.id == id);
-        (!known).then(|| {
-            json!({
-                "id": id,
-                "online": b["online"].as_bool().unwrap_or(false),
-                "version": b["version"].as_str().unwrap_or_default(),
-                "seen": b["lastSeenAt"].as_i64(),
-            })
-        })
+        Some(json!({
+            "id": id,
+            "online": b["online"].as_bool().unwrap_or(false),
+            "version": b["version"].as_str().unwrap_or_default(),
+            "seen": b["lastSeenAt"].as_i64(),
+        }))
     });
-    Some(new.collect())
+    Some(ids.collect())
 }
 
 /// A board that is being made ready. Closing the window would end that, so the
@@ -301,7 +370,8 @@ impl Adding {
 
 /// Makes an enrolled board ready for this computer and tries the way to it.
 /// Doing it again changes nothing that is right already.
-pub fn prepare(boards: &Boards, id: &str, ssh: &[String]) -> Result<(), Refused> {
+/// Returns the cards it can be called with while it is off.
+pub fn prepare(boards: &Boards, id: &str, ssh: &[String]) -> Result<Vec<Card>, Refused> {
     if !is_id(id) {
         return Err(("tahta-hazir", String::new()));
     }
@@ -336,6 +406,7 @@ pub fn prepare(boards: &Boards, id: &str, ssh: &[String]) -> Result<(), Refused>
         id: id.to_owned(),
         name: String::new(),
         host: None,
+        cards: Vec::new(),
     };
     let (program, options) = ssh.split_first().ok_or(("tahta-arac", String::new()))?;
     let target = board.target(home);
@@ -343,7 +414,9 @@ pub fn prepare(boards: &Boards, id: &str, ssh: &[String]) -> Result<(), Refused>
     args.push("true");
     let out = run(program, &args)?;
     if out.status.success() {
-        return Ok(());
+        // It is ready without them too: an older board does not know them.
+        let cards = wake::ask(ssh, &board, boards, "wake.ready", &Value::Null);
+        return Ok(wake::cards(&cards.unwrap_or_default()));
     }
     let errors = String::from_utf8_lossy(&out.stderr);
     log::write(&format!("board {id:.8} not reached: {errors}"));
@@ -450,6 +523,20 @@ mod tests {
     }
 
     #[test]
+    fn two_windows_lose_no_board() {
+        let home = Home::new("iki");
+        std::thread::scope(|all| {
+            for n in 0..8 {
+                let mut boards = home.boards();
+                let id = format!("{n}{}", &A[1..]);
+                all.spawn(move || boards.put(&id, "3-A").unwrap());
+            }
+        });
+        // And the one that is there without a list.
+        assert_eq!(home.boards().all.len(), 9);
+    }
+
+    #[test]
     fn a_list_that_cannot_be_read_is_not_written_over() {
         let home = Home::new("bozuk");
         let mut boards = home.boards();
@@ -484,24 +571,50 @@ mod tests {
     }
 
     #[test]
-    fn only_new_boards_are_offered() {
-        let boards = Boards {
-            home: PathBuf::new(),
-            all: vec![Board {
-                id: A.into(),
-                name: "3-A".into(),
-                host: None,
-            }],
-        };
+    fn the_servers_boards_are_read() {
         let said = json!([
-            { "board": A, "online": true, "version": "0.48.7" },
+            { "board": A, "online": false, "version": "0.48.7" },
             { "board": B, "online": true, "version": "0.48.7", "lastSeenAt": 5 },
             { "board": "kısa", "online": true },
         ]);
-        let new = unknown(said.to_string().as_bytes(), &boards).unwrap();
-        let only = json!([{ "id": B, "online": true, "version": "0.48.7", "seen": 5 }]);
-        assert_eq!(new, only);
-        assert!(unknown(b"<html>", &boards).is_none());
+        let all = json!([
+            { "id": A, "online": false, "version": "0.48.7", "seen": null },
+            { "id": B, "online": true, "version": "0.48.7", "seen": 5 },
+        ]);
+        assert_eq!(told(said.to_string().as_bytes()), Some(all));
+        assert!(told(b"<html>").is_none());
+    }
+
+    #[test]
+    fn a_boards_cards_stay_with_it() {
+        let home = Home::new("kart");
+        let mut boards = home.boards();
+        let card = |mac: &str, cable, usb| Card {
+            mac: mac.into(),
+            cable,
+            usb,
+        };
+        boards.put(B, "3-B").unwrap();
+        let cards = vec![
+            card("a4:17:91:37:d2:ed", false, false),
+            card("00:e0:4c:36:01:31", true, true),
+        ];
+        boards.keep_cards(B, cards.clone()).unwrap();
+        boards.keep_cards(B, Vec::new()).unwrap();
+        boards.put(B, "3-C").unwrap();
+        // One that is not in the list does not get into it.
+        boards.keep_cards(A, cards.clone()).unwrap();
+        let again = home.boards();
+        assert_eq!(again.all.len(), 2);
+        assert_eq!(again.choose(Some(B)).unwrap().cards, cards);
+        let told = again.told();
+        assert_eq!(told[0]["wakes"], false);
+        let known = json!({ "id": B, "name": "3-C", "wakes": true, "usb": true });
+        assert_eq!(told[1], known);
+        boards
+            .keep_cards(B, vec![card("a4:17:91:37:d2:ed", true, false)])
+            .unwrap();
+        assert_eq!(boards.told()[1]["usb"], false);
     }
 
     #[test]

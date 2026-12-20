@@ -90,10 +90,13 @@ export type Pc = {
   boards: BoardName[]
   /** The id of one that is being made ready. */
   adding: string
+  /** The ids of those that are being switched on. */
+  waking: string[]
 }
 
-export type BoardName = { id: string; name: string }
-/** Known to the server, not yet managed from here; `seen` in seconds. */
+/** `wakes`: it can be called while it is off; `usb`: its network comes over a USB adapter. */
+export type BoardName = { id: string; name: string; wakes?: boolean; usb?: boolean }
+/** Known to the server, managed from here or not; `seen` in seconds. */
 export type NewBoard = { id: string; online: boolean; version: string; seen: number | null }
 
 export type Row = {

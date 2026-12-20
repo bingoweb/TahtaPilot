@@ -19,7 +19,7 @@ use crate::{
     log,
 };
 
-const PROGRAM: &str = "exec /opt/tahtapilot/bin/tahtapilot-yonetim";
+pub const PROGRAM: &str = "exec /opt/tahtapilot/bin/tahtapilot-yonetim";
 const AGAIN_AFTER: Duration = Duration::from_secs(5);
 
 #[derive(Debug, Clone, PartialEq, Eq)]

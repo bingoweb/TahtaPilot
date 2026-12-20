@@ -29,9 +29,9 @@ const WANTED: &str = "--grep=session\\): session (opened|closed) for user|Networ
 
 /// What only looks. Everything else leaves a mark: one forgotten here costs a
 /// line too many, never one too few.
-const LOOKS: [&str; 19] = [
+const LOOKS: [&str; 20] = [
     "get", "list", "read", "find", "size", "places", "text", "rights", "show", "plan", "file",
-    "updates", "history", "store", "scan", "check", "usage", "small", "seen",
+    "updates", "history", "store", "scan", "check", "usage", "small", "seen", "ready",
 ];
 /// Words of both kinds.
 const CHANGES: [&str; 1] = ["screen.text"];

@@ -13,8 +13,9 @@ export function Power() {
   const state = useBoard((s) => s.status?.desktop.state)
   const busy = useBoard((s) => ['starting', 'downloading', 'installing'].includes(s.status?.job?.state ?? ''))
   const connected = useConnected()
+  const usb = useBoard((s) => s.pc.boards.find((b) => b.id === s.pc.board.id)?.usb)
   const off = async () => {
-    const yes = await confirm({ title: 'Tahta kapatılsın mı?', text: 'Kapanan tahta buradan açılamaz; açmak için tahtanın düğmesine basmak gerekir. Açık programlar kapanır, kaydedilmemiş çalışmalar kaybolur.', yes: 'Tahtayı kapat', danger: true })
+    const yes = await confirm({ title: 'Tahta kapatılsın mı?', text: (usb ? 'Bu tahtanın ağı USB dönüştürücüden geliyor; kapanınca büyük olasılıkla yalnız kendi düğmesinden açılır.' : 'Kapanan tahtayı açmak için düğmesine basmak gerekebilir: “Tahtalar” penceresindeki “Tahtayı aç”, yalnız aynı ağda açık başka bir tahta varsa çalışır.') + ' Açık programlar kapanır, kaydedilmemiş çalışmalar kaybolur.', yes: 'Tahtayı kapat', danger: true })
     if (yes) await attempt(ask('power.off'), 'Tahta kapatılıyor.')
   }
   const now = { open: 'Oturum açık, ekran kilitli değil.', locked: 'Ekran şu anda kilitli.', out: 'Tahtada açık oturum yok.' }
@@ -38,7 +39,7 @@ export function Power() {
               <Button icon="sifirla" disabled={!connected || busy} onClick={() => void restart()}>Yeniden başlat</Button>
             </li>
             <li>
-              <span className="y-rows__text"><strong>Kapat</strong><small>Tahta yeniden ancak kendi düğmesinden açılır.</small></span>
+              <span className="y-rows__text"><strong>Kapat</strong><small>Tahta kendi düğmesinden, destekliyorsa “Tahtalar” penceresinden açılır.</small></span>
               <Button kind="danger" icon="guc" disabled={!connected || busy} onClick={() => void off()}>Tahtayı kapat</Button>
             </li>
           </ul>
@@ -119,7 +120,7 @@ function Evening() {
   }
   return (
     <Panel title="Akşam kapanması" side={<Switch on={off.on} label={off.on ? 'Açık' : 'Kapalı'} onChange={(on) => setDraft({ ...off, on })} />}>
-      <p className="y-note">Tahta seçtiğiniz saatte kendiliğinden kapanır. Kullanımdaysa, ses çalıyorsa ya da kurulum sürüyorsa en çok iki saat bekler. Bir dakika önce ekranda uyarı çıkar; ekrana dokunmak kapanmayı erteler. Kapanan tahta buradan açılamaz; gece temizliği ve güncellemeler tahta açılınca yapılır.</p>
+      <p className="y-note">Tahta seçtiğiniz saatte kendiliğinden kapanır. Kullanımdaysa, ses çalıyorsa ya da kurulum sürüyorsa en çok iki saat bekler. Bir dakika önce ekranda uyarı çıkar; ekrana dokunmak kapanmayı erteler. Kapanan tahtayı açmak için düğmesine basmak gerekebilir; gece temizliği ve güncellemeler tahta açılınca yapılır.</p>
       <When plan={off} onChange={(part) => setDraft({ ...off, ...part })} />
       <div className="y-last">
         <p>{tasks.running.includes('off') ? 'Şu anda kapanmak için bekliyor.' : switchedOff(tasks.off)}</p>

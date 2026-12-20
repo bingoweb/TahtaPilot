@@ -67,6 +67,8 @@ mod trash;
 #[cfg(unix)]
 mod users;
 #[cfg(unix)]
+mod wake;
+#[cfg(unix)]
 mod wall;
 #[cfg(unix)]
 mod web;

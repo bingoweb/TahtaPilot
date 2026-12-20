@@ -6,6 +6,8 @@
 
 - **2026-12-20 — 5.61 (several boards, user: "kurulu tüm tahtaları aynı tahta ekran uygulamasından yöneteceğim").** Insert this line into "Ajan kuyruğu" directly after the `5.45` line:
   - `- [x] **5.61 Several boards** — (Claude, 2026-12-20) ADR 0023 point 15. "Tahtalar" dialog in the computer program (`BoardsDialog.tsx`, `boards.css`, `src/boards.rs`, `src/prepare.sh`): switch, rename, add a newly installed board; the window starts anew for another board. Tried on the classroom board by its id. **[~] Installing the packages on a board that has none of them: first new boards, 2026-12-21.**`
+- **2026-12-20 — 5.62 (switching a board on from afar, user: "uzaktan wakeonlan ile tahtayı açma özelliği de ekleyelim").** Insert this line into "Ajan kuyruğu" directly after the `5.61` line:
+  - `- [x] **5.62 Switching a board on from afar** — (Claude, 2026-12-20) ADR 0040. `wake.ready` and `wake.send` on the board (`board/tahtapilot-yonetim/src/wake.rs`), a udev rule and `ethtool` in the package, "Tahtayı aç" in the "Tahtalar" dialog (`BoardsDialog.tsx`, `src/wake.rs`). Cards, rule and packet tried on the classroom board while it was on. **[~] Waking a board that is really off: needs two boards on one network and the owner's word to switch one off.**`
 
 ## Uygulanan
 

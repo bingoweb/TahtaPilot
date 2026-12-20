@@ -17,7 +17,7 @@ use crate::{
     board::{Answer, Board, Failure, Real, desktop, greeters, session},
     check, disks, events, files, health, login, logs, look, net, packages, panel, printers,
     processes, scenes, screen, services, show, sound, sources, startup, status, system, term,
-    timers, trash, users, wall, web,
+    timers, trash, users, wake, wall, web,
 };
 
 /// Until the connection is gone. A change that was begun is finished first;
@@ -121,6 +121,7 @@ fn reply(board: &impl Board, asked: &Value, changed: &Sender<()>) -> Value {
         "net.",
         "disks.",
         "health.get",
+        "wake.",
         "wall.get",
         "web.get",
         "events.",
@@ -156,6 +157,7 @@ pub fn answer(board: &impl Board, what: &str, with: &Value) -> Answer {
             "net" => return net::answer(board, &net::Places::real(), what, with),
             "look" => return look::answer(board, &look::Places::real(), what, with),
             "web" => return web::answer(&web::Places::real(), what, with),
+            "wake" => return wake::answer(board, Path::new(health::SYS), what, with),
             "wall" => return wall::answer(board, &wall::Places::real(), what, with),
             "disks" => return disks::answer(board, what, with),
             "health" => return health::answer(board, Path::new(health::SYS), what, with),

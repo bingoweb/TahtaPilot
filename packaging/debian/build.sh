@@ -99,6 +99,8 @@ done
 install -D -m 644 packaging/debian/sshd-tahtapilot.conf "$tp_root/etc/ssh/sshd_config.d/tahtapilot.conf"
 # No needrestart window over a lesson after an automatic install.
 install -D -m 644 packaging/debian/needrestart-tahtapilot.conf "$tp_root/etc/needrestart/conf.d/tahtapilot.conf"
+# The network cards listen for the packet that switches the board on.
+install -D -m 644 packaging/debian/tahtapilot-uyandirma.rules "$tp_root/lib/udev/rules.d/90-tahtapilot-uyandirma.rules"
 tp_arac server-key "$tp_root/usr/lib/tahtapilot/board.env"
 chmod 644 "$tp_root/usr/lib/tahtapilot/board.env"
 install -m 644 packaging/debian/release-key.pub "$tp_root/usr/share/tahtapilot/release-key.pub"
@@ -130,7 +132,7 @@ Architecture: amd64
 Maintainer: Taylan, Arya, Melinda
 Installed-Size: $tp_size
 Depends: adduser, procps, libglib2.0-bin, pulseaudio-utils, xdg-utils
-Recommends: x11vnc, bubblewrap (>= 0.8.0-2+deb12u1), nftables, p7zip-full, xz-utils, zip, zstd
+Recommends: x11vnc, bubblewrap (>= 0.8.0-2+deb12u1), etherwake, ethtool, nftables, p7zip-full, xz-utils, zip, zstd
 Conflicts: tahta-pilot-sahne
 Replaces: tahta-pilot-sahne
 Section: education

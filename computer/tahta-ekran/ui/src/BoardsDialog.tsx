@@ -19,9 +19,10 @@ export function BoardsDialog({ close }: { close: () => void }) {
   const [looking, setLooking] = useState(false)
   // The window knows it: it goes on when this dialog is closed.
   const adding = useBoard((s) => s.pc.adding)
-  const look = async () => {
+  const look = async (pressed = true) => {
     setLooking(true)
-    setError('')
+    // By itself it takes no one's message away.
+    if (pressed) setError('')
     try {
       setFound(await ask<NewBoard[]>('pc.boards.find', {}, false))
     } catch (e) {
@@ -46,14 +47,38 @@ export function BoardsDialog({ close }: { close: () => void }) {
     dialog.current?.close()
     tell('boards.open', { id })
   }
+  const waking = useBoard((s) => s.pc.waking)
+  const wake = async ({ id, name }: BoardName) => {
+    setError('')
+    try {
+      await ask('pc.boards.wake', { id })
+      say(`“${name}” açıldı.`)
+    } catch (e) {
+      if (dialog.current) setError(`“${name}” açılamadı. ${why(e)}`)
+      else say(`“${name}” açılamadı. ${why(e)}`, 'failed')
+    }
+  }
+  // Also when another opening of this dialog asked for it.
+  const called = useRef(waking.length)
+  useEffect(() => {
+    if (waking.length < called.current) void look(false)
+    called.current = waking.length
+  }, [waking.length])
+  const asleep = boards.filter((b) => waking.includes(b.id))
   const fresh = found?.filter((f) => !boards.some((b) => b.id === f.id))
   return (
     <dialog ref={dialog} className="y-dialog y-boards" aria-labelledby="boards" onClose={close}>
       <h2 id="boards">Tahtalar</h2>
       <div className="y-dialog__body">
         <ul className="y-boards__list">
-          {boards.map((b) => <Known key={b.id} board={b} now={b.id === now} busy={adding !== ''} open={() => open(b.id)} failed={setError} />)}
+          {boards.map((b) => <Known key={b.id} board={b} now={b.id === now} online={found?.find((f) => f.id === b.id)?.online} waking={waking.includes(b.id)} busy={adding !== ''} open={() => open(b.id)} wake={() => void wake(b)} failed={setError} />)}
         </ul>
+        {asleep.length > 0 && (
+          <p className="y-muted" role="status">
+            Açılma isteği gönderiliyor. Tahtanın açılıp bağlanması birkaç dakika sürebilir; bu kutuyu kapatabilirsiniz.
+            {asleep.some((b) => b.usb) && ' Ağ kablosu USB dönüştürücüye takılı tahta kapalıyken uyanmayabilir.'}
+          </p>
+        )}
         <div className="y-boards__new">
           <h3>Yeni tahtalar</h3>
           <Button icon="guncelleme" disabled={looking || adding !== ''} onClick={() => void look()}>{looking ? 'Aranıyor' : 'Yeniden ara'}</Button>
@@ -74,7 +99,7 @@ export function BoardsDialog({ close }: { close: () => void }) {
   )
 }
 
-function Known({ board, now, busy, open, failed }: { board: BoardName; now: boolean; busy: boolean; open: () => void; failed: (why: string) => void }) {
+function Known({ board, now, online, waking, busy, open, wake, failed }: { board: BoardName; now: boolean; online: boolean | undefined; waking: boolean; busy: boolean; open: () => void; wake: () => void; failed: (why: string) => void }) {
   const [typed, setTyped] = useState<string | null>(null)
   const field = useRef<HTMLInputElement>(null)
   useLayoutEffect(() => field.current?.select(), [typed === null])
@@ -100,10 +125,12 @@ function Known({ board, now, busy, open, failed }: { board: BoardName; now: bool
       </li>
     )
   }
+  const about = [now && 'Bu pencerenin tahtası', online === true && 'Çevrimiçi', online === false && 'Kapalı ya da internete bağlı değil', online === false && !board.wakes && 'Uzaktan açılması için kayıtlı ağ kartı yok'].filter(Boolean).join(' · ')
   return (
     <li>
       <Icon name="tahta" size={20} />
-      <p><strong>{board.name}</strong>{now && <small>Bu pencerede açık</small>}</p>
+      <p><strong>{board.name}</strong>{about && <small>{about}</small>}</p>
+      {board.wakes && (online === false || waking) && <Button icon="guc" disabled={waking} onClick={wake}>{waking ? 'Açılıyor' : 'Tahtayı aç'}</Button>}
       <Button icon="duzenle" aria-label={`${board.name}: adını değiştir`} title="Adını değiştir" onClick={() => setTyped(board.name)} />
       {!now && <Button kind="main" disabled={busy} onClick={open}>Bu tahtaya geç</Button>}
     </li>

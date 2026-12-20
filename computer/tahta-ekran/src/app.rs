@@ -43,6 +43,7 @@ use crate::{
     sound::{self, Sound},
     video::{self, Video},
     view::{Place, Scaler},
+    wake::{self, Card},
 };
 
 const TITLE: &str = "TahtaPilot · Tahta yönetimi";
@@ -77,10 +78,12 @@ pub enum News {
     Video(u64, feed::State),
     /// Of the recording with this number.
     Record(u64, record::Step),
-    /// The boards that were found, or why not.
+    /// The answer to something about the list of boards.
     Found(Value),
-    /// A board is ready, with its name, or why it is not.
-    Added(Value, Option<(String, String)>),
+    /// A board has been called, and came or not.
+    Woken(String, Value),
+    /// A board is ready, with its name and cards, or why it is not.
+    Added(Value, Option<(String, String, Vec<Card>)>),
 }
 
 /// Returns the board the window is wanted for next.
@@ -225,6 +228,8 @@ struct Open {
     boards: Value,
     /// One that is being made ready.
     adding: Option<Adding>,
+    /// The ids of those that are being called.
+    waking: Vec<String>,
     /// What closing the window leads to, as its warnings end: `LEAVE`, or
     /// `SWITCH` while another board is wanted.
     leave: &'static str,
@@ -294,20 +299,38 @@ impl ApplicationHandler<News> for App {
         {
             return self.boards_asked(event_loop, &message);
         }
+        if let News::Agent(agent::News::Line(line)) = &news
+            && let Some(cards) = wake::answered(line)
+        {
+            return self.keep_cards(&self.board.id.clone(), cards);
+        }
         let news = match news {
             News::Found(answer) => return self.boards_answer(answer, None),
+            News::Woken(board, answer) => {
+                if let Some(open) = &mut self.open {
+                    open.waking.retain(|b| *b != board);
+                }
+                return self.boards_answer(answer, None);
+            }
             News::Added(answer, named) => {
                 if let Some(open) = &mut self.open {
                     open.adding = None;
                     open.strip_changed();
                 }
-                return self.boards_answer(answer, named);
+                let (named, cards) = named.map_or((None, None), |(board, name, cards)| {
+                    (Some((board.clone(), name)), Some((board, cards)))
+                });
+                self.boards_answer(answer, named);
+                if let Some((board, cards)) = cards {
+                    self.keep_cards(&board, cards);
+                }
+                return;
             }
             other => other,
         };
         let Some(open) = &mut self.open else { return };
         let event = match news {
-            News::Found(_) | News::Added(..) => return,
+            News::Found(_) | News::Woken(..) | News::Added(..) => return,
             News::Link(event) => event,
             News::Files(number, step) => {
                 open.files.step(number, step);
@@ -547,6 +570,24 @@ impl App {
                     let _ = proxy.send_event(News::Found(answer));
                 });
             }
+            "pc.boards.wake" => {
+                let Some(open) = &mut self.open else { return };
+                if open.waking.contains(&board) {
+                    let busy = refused(&id, ("uyandir-suruyor", String::new()));
+                    return self.boards_answer(busy, None);
+                }
+                open.waking.push(board.clone());
+                open.strip_changed();
+                let (boards, proxy) = (self.boards.clone(), self.proxy.clone());
+                let ssh = self.ssh.clone();
+                std::thread::spawn(move || {
+                    let answer = match wake::wake(&boards, &board, &ssh) {
+                        Ok(()) => json!({ "id": id, "ok": null }),
+                        Err(why) => refused(&id, why),
+                    };
+                    let _ = proxy.send_event(News::Woken(board, answer));
+                });
+            }
             "pc.boards.add" => {
                 let Some(name) = name else {
                     return self.boards_answer(unnamed(), None);
@@ -562,7 +603,10 @@ impl App {
                 let ssh = self.ssh.clone();
                 std::thread::spawn(move || {
                     let (answer, named) = match boards::prepare(&boards, &board, &ssh) {
-                        Ok(()) => (json!({ "id": id, "ok": null }), Some((board, name))),
+                        Ok(cards) => {
+                            let done = json!({ "id": id, "ok": null });
+                            (done, Some((board, name, cards)))
+                        }
                         Err(why) => (refused(&id, why), None),
                     };
                     let _ = proxy.send_event(News::Added(answer, named));
@@ -586,6 +630,22 @@ impl App {
                 open.leave = SWITCH;
                 open.strip_changed();
             }
+        }
+    }
+
+    /// What a board can be switched on with, for when it is off.
+    fn keep_cards(&mut self, board: &str, cards: Vec<Card>) {
+        // In a trial the one that answers is not the board.
+        if std::env::var_os("TP_EKRAN_SHELL").is_some() {
+            return;
+        }
+        if let Err(e) = self.boards.keep_cards(board, cards) {
+            log::write(&format!("the list of boards: {e}"));
+        }
+        let told = self.boards_told();
+        if let Some(open) = &mut self.open {
+            open.boards = told;
+            open.sync();
         }
     }
 
@@ -668,6 +728,7 @@ impl Open {
             told: Told::default(),
             boards: app.boards_told(),
             adding: None,
+            waking: Vec::new(),
             leave: LEAVE,
             proxy: app.proxy.clone(),
             bar: Bar::default(),
@@ -924,6 +985,7 @@ impl Open {
                 "seen": self.seen,
                 "board": self.boards["now"],
                 "boards": self.boards["all"],
+                "waking": self.waking,
                 "adding": self.adding.as_ref().map_or("", |a| &a.id),
             },
         });
@@ -938,6 +1000,9 @@ impl Open {
         match news {
             agent::News::Line(line) => {
                 if self.down.take().is_some() {
+                    if let Some(agent) = &self.agent {
+                        agent.send(wake::question());
+                    }
                     self.sync();
                 }
                 if let Some(desk) = &self.desk {

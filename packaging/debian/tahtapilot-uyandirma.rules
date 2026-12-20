@@ -1,0 +1,4 @@
+# Wired cards listen for the magic packet while the board is off (ADR 0040).
+# The kernel forgets it at every start. A card that cannot do it only leaves a
+# line in the journal.
+ACTION=="add", SUBSYSTEM=="net", SUBSYSTEMS=="pci|usb", ATTR{type}=="1", ENV{DEVTYPE}!="wlan", RUN+="/usr/sbin/ethtool -s $name wol g"
