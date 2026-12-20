@@ -8,18 +8,18 @@ use ab_glyph::{Font as _, FontRef, PxScale, ScaleFont as _, point};
 
 use crate::rfb::Rect;
 
-pub const PAGE: u32 = 0x0014_181D;
-const INK: u32 = 0x00E9_EEF3;
-const PANEL: u32 = 0x002A_3139;
-const LINE: u32 = 0x000B_0E11;
+pub const PAGE: u32 = 0x001A_1410;
+const INK: u32 = 0x00F6_EFE4;
+const PANEL: u32 = 0x0033_241A;
+const LINE: u32 = 0x000E_0A07;
 
 /// The title band and the hints, and what is written on them.
-const BAND: u32 = 0x000F_1216;
+const BAND: u32 = 0x0012_0D0A;
 const ON_NAVY: u32 = 0x00FF_FFFF;
-const ON_NAVY_MUTED: u32 = 0x00A3_AEBA;
-const NAVY: u32 = 0x001F_5FA6;
-const NAVY_LIT: u32 = 0x002A_74C4;
-const NAVY_SOFT: u32 = 0x0034_3D47;
+const ON_NAVY_MUTED: u32 = 0x00D2_C4B2;
+const NAVY: u32 = 0x008A_5A1E;
+const NAVY_LIT: u32 = 0x00A8_7128;
+const NAVY_SOFT: u32 = 0x003C_2C21;
 pub const RED: u32 = 0x00DC_4C43;
 const RED_SOFT: u32 = 0x003A_2224;
 pub const GREEN: u32 = 0x005F_D59A;

@@ -21,7 +21,8 @@ use winit::{
     keyboard::{Key, KeyCode, ModifiersState, NamedKey, PhysicalKey},
     platform::modifier_supplement::KeyEventExtModifierSupplement as _,
     window::{
-        Cursor as Shape, CursorIcon, CustomCursor, Fullscreen, Window, WindowAttributes, WindowId,
+        Cursor as Shape, CursorIcon, CustomCursor, Fullscreen, ResizeDirection, Window,
+        WindowAttributes, WindowId,
     },
 };
 
@@ -249,6 +250,14 @@ impl ApplicationHandler<News> for App {
     }
 
     fn user_event(&mut self, event_loop: &ActiveEventLoop, news: News) {
+        // The window has no frame of the system's: its own key closes it, the
+        // same way the system's would.
+        if let News::Desk(Said::Message(text)) = &news
+            && closes(text)
+            && let Some(id) = self.open.as_ref().map(|open| open.window.id())
+        {
+            return self.window_event(event_loop, id, WindowEvent::CloseRequested);
+        }
         let Some(open) = &mut self.open else { return };
         let event = match news {
             News::Link(event) => event,
@@ -357,8 +366,16 @@ impl ApplicationHandler<News> for App {
             } => open.key(&event, &mut self.clipboard),
             WindowEvent::CursorMoved { position, .. } => {
                 open.pointer = position;
-                open.point(false);
-                open.hover();
+                if let Some(edge) = open.edge() {
+                    let shape: Shape = grip(edge).into();
+                    if shape != open.shape {
+                        open.window.set_cursor(shape.clone());
+                        open.shape = shape;
+                    }
+                } else {
+                    open.point(false);
+                    open.hover();
+                }
             }
             WindowEvent::CursorLeft { .. } => {
                 // The last place on the board stays: a button may still have
@@ -369,7 +386,15 @@ impl ApplicationHandler<News> for App {
                 }
             }
             WindowEvent::MouseInput { state, button, .. } => {
-                open.click(button, state == ElementState::Pressed);
+                let down = state == ElementState::Pressed;
+                if down
+                    && button == MouseButton::Left
+                    && let Some(edge) = open.edge()
+                {
+                    let _ = open.window.drag_resize_window(edge);
+                } else {
+                    open.click(button, down);
+                }
             }
             WindowEvent::MouseWheel { delta, .. } => open.scroll(delta),
             WindowEvent::HoveredFile(_) | WindowEvent::HoveredFileCancelled => {
@@ -586,8 +611,9 @@ impl Open {
                 State::Connecting | State::Receiving => ("Bağlanıyor", AMBER),
                 State::Lost { .. } => ("Bağlantı yok", RED),
             };
+            let large = self.window.is_maximized();
             let mut painter = Painter::new(&mut self.canvas, size, fonts, scale);
-            self.bar.draw(&mut painter, layout.bar, state);
+            self.bar.draw(&mut painter, layout.bar, state, large);
         }
         let strip = self.strip();
         self.surface.resize(w, h)?;
@@ -781,6 +807,24 @@ impl Open {
                 let paths = std::mem::take(&mut self.unasked);
                 if yes("go") && !paths.is_empty() {
                     self.files.send(paths, self.folder_path());
+                }
+            }
+            // What the system's frame did before the window lost it.
+            "drag" => {
+                if self.window.fullscreen().is_none() {
+                    let _ = self.window.drag_window();
+                }
+            }
+            "resize" => {
+                let free = self.window.fullscreen().is_none() && !self.window.is_maximized();
+                if let Some(edge) = with["edge"].as_str().and_then(edge_named).filter(|_| free) {
+                    let _ = self.window.drag_resize_window(edge);
+                }
+            }
+            "small" => self.window.set_minimized(true),
+            "large" => {
+                if self.window.fullscreen().is_none() {
+                    self.window.set_maximized(!self.window.is_maximized());
                 }
             }
             "full" => self.toggle_fullscreen(),
@@ -994,6 +1038,13 @@ impl Open {
         }
         if down {
             match around.filter(|_| self.buttons == 0) {
+                // The toolbar is the window's title bar too: its bare part moves the window.
+                Some(at) if self.bar.bare(at) => {
+                    self.bar.leave();
+                    if self.window.fullscreen().is_none() {
+                        let _ = self.window.drag_window();
+                    }
+                }
                 Some(at) => self.bar.press(at),
                 None => self.bar.leave(),
             }
@@ -1006,6 +1057,13 @@ impl Open {
             Release::Do(Do::Video) => self.toggle_video(),
             Release::Do(Do::Record) => self.toggle_record(),
             Release::Do(Do::FullScreen) => self.toggle_fullscreen(),
+            Release::Do(Do::Small) => self.window.set_minimized(true),
+            Release::Do(Do::Large) => self.window.set_maximized(!self.window.is_maximized()),
+            Release::Do(Do::Close) => {
+                let _ = self.proxy.send_event(News::Desk(Said::Message(
+                    json!({ "do": "pc.close" }).to_string(),
+                )));
+            }
             Release::Nothing => {}
         }
         self.strip_changed();
@@ -1095,6 +1153,20 @@ impl Open {
                 });
             }
         }
+    }
+
+    /// The window's edge under the pointer where the window paints itself:
+    /// without the system's frame this is where it is sized.
+    fn edge(&self) -> Option<ResizeDirection> {
+        if self.window.fullscreen().is_some() || self.window.is_maximized() {
+            return None;
+        }
+        let size = self.window.inner_size();
+        edge_at(
+            (self.pointer.x, self.pointer.y),
+            (f64::from(size.width), f64::from(size.height)),
+            6.0 * self.window.scale_factor(),
+        )
     }
 
     fn outside(&self) -> bool {
@@ -1345,10 +1417,59 @@ impl Open {
     }
 }
 
+/// The edge or corner within `near` of the window's border, if any.
+fn edge_at(at: (f64, f64), size: (f64, f64), near: f64) -> Option<ResizeDirection> {
+    let (west, east) = (at.0 < near, at.0 >= size.0 - near);
+    let (north, south) = (at.1 < near, at.1 >= size.1 - near);
+    Some(match (north, south, west, east) {
+        (true, _, true, _) => ResizeDirection::NorthWest,
+        (true, _, _, true) => ResizeDirection::NorthEast,
+        (_, true, true, _) => ResizeDirection::SouthWest,
+        (_, true, _, true) => ResizeDirection::SouthEast,
+        (true, ..) => ResizeDirection::North,
+        (_, true, ..) => ResizeDirection::South,
+        (_, _, true, _) => ResizeDirection::West,
+        (_, _, _, true) => ResizeDirection::East,
+        _ => return None,
+    })
+}
+
+/// The page's own key, or the toolbar's, asks the window to close.
+fn closes(message: &str) -> bool {
+    serde_json::from_str::<Value>(message).is_ok_and(|m| m["do"] == "pc.close")
+}
+
+/// An edge as the page names it.
+fn edge_named(name: &str) -> Option<ResizeDirection> {
+    Some(match name {
+        "n" => ResizeDirection::North,
+        "s" => ResizeDirection::South,
+        "e" => ResizeDirection::East,
+        "w" => ResizeDirection::West,
+        "ne" => ResizeDirection::NorthEast,
+        "nw" => ResizeDirection::NorthWest,
+        "se" => ResizeDirection::SouthEast,
+        "sw" => ResizeDirection::SouthWest,
+        _ => return None,
+    })
+}
+
+/// The pointer that says which way an edge pulls.
+fn grip(edge: ResizeDirection) -> CursorIcon {
+    match edge {
+        ResizeDirection::North | ResizeDirection::South => CursorIcon::NsResize,
+        ResizeDirection::East | ResizeDirection::West => CursorIcon::EwResize,
+        ResizeDirection::NorthWest | ResizeDirection::SouthEast => CursorIcon::NwseResize,
+        ResizeDirection::NorthEast | ResizeDirection::SouthWest => CursorIcon::NeswResize,
+    }
+}
+
 /// The first window: in the middle of the screen, as large as is useful.
 fn attributes(event_loop: &ActiveEventLoop) -> WindowAttributes {
     let mut attributes = Window::default_attributes()
         .with_title(TITLE)
+        // The window is a machine's panel: it carries its own keys and edges.
+        .with_decorations(false)
         // A trial must not take the keyboard from whoever is typing.
         .with_active(std::env::var_os("TP_EKRAN_QUIET").is_none())
         .with_min_inner_size(LogicalSize::new(1080, 640));
@@ -1374,8 +1495,13 @@ fn attributes(event_loop: &ActiveEventLoop) -> WindowAttributes {
     }
     #[cfg(windows)]
     {
-        use winit::{platform::windows::IconExtWindows as _, window::Icon};
-        attributes = attributes.with_window_icon(Icon::from_resource(1, None).ok());
+        use winit::{
+            platform::windows::{IconExtWindows as _, WindowAttributesExtWindows as _},
+            window::Icon,
+        };
+        attributes = attributes
+            .with_window_icon(Icon::from_resource(1, None).ok())
+            .with_undecorated_shadow(true);
     }
     attributes
 }
@@ -1564,6 +1690,48 @@ mod tests {
         assert_eq!(first_size((3840, 2160), (348, 72)), (2268, 1152));
         assert_eq!(first_size((1920, 1080), (0, 0)), (1632, 918));
         assert_eq!(first_size((1080, 1920), (0, 0)), (972, 546));
+    }
+
+    #[test]
+    fn the_window_is_sized_from_its_edges_only() {
+        let size = (1000.0, 600.0);
+        let at = |x, y| edge_at((x, y), size, 6.0);
+        assert_eq!(at(500.0, 300.0), None);
+        assert_eq!(at(6.0, 300.0), None);
+        assert_eq!(at(5.9, 300.0), Some(ResizeDirection::West));
+        assert_eq!(at(994.0, 300.0), Some(ResizeDirection::East));
+        assert_eq!(at(500.0, 0.0), Some(ResizeDirection::North));
+        assert_eq!(at(500.0, 599.0), Some(ResizeDirection::South));
+        assert_eq!(at(2.0, 2.0), Some(ResizeDirection::NorthWest));
+        assert_eq!(at(998.0, 2.0), Some(ResizeDirection::NorthEast));
+        assert_eq!(at(2.0, 598.0), Some(ResizeDirection::SouthWest));
+        assert_eq!(at(998.0, 598.0), Some(ResizeDirection::SouthEast));
+    }
+
+    #[test]
+    fn only_its_own_key_closes_the_window() {
+        assert!(closes(r#"{"do":"pc.close","with":{}}"#));
+        // A file may be called so.
+        assert!(!closes(r#"{"do":"files.rename","with":{"to":"pc.close"}}"#));
+        assert!(!closes("pc.close"));
+    }
+
+    #[test]
+    fn the_page_names_each_edge() {
+        for (name, edge) in [
+            ("n", ResizeDirection::North),
+            ("s", ResizeDirection::South),
+            ("e", ResizeDirection::East),
+            ("w", ResizeDirection::West),
+            ("ne", ResizeDirection::NorthEast),
+            ("nw", ResizeDirection::NorthWest),
+            ("se", ResizeDirection::SouthEast),
+            ("sw", ResizeDirection::SouthWest),
+        ] {
+            assert_eq!(edge_named(name), Some(edge));
+        }
+        assert_eq!(edge_named("up"), None);
+        assert_eq!(edge_named(""), None);
     }
 
     #[test]

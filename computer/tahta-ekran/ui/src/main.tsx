@@ -9,7 +9,9 @@ import './office.css'
 import '@tahtapilot/assets/animations.css'
 import './app.css'
 import './machine.css'
+import './panel.css'
 import { App } from './App.tsx'
+import { install } from './panel/sahne.ts'
 import { start } from './state.ts'
 
 // In a browser there is no window around the page: a board that is made up.
@@ -19,3 +21,4 @@ start()
 const root = document.getElementById('root')
 if (!root) throw new Error('no root')
 render(<App />, root)
+void install()

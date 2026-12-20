@@ -54,6 +54,10 @@ pub enum Do {
     Video,
     /// Starts or ends the recording.
     Record,
+    /// What the system's frame did: the page beside the picture is too narrow for these keys.
+    Small,
+    Large,
+    Close,
 }
 
 /// Whose the end of a click was.
@@ -96,6 +100,11 @@ impl Bar {
         all.find(|(r, _)| inside(r)).map(|(_, what)| *what)
     }
 
+    /// No button is here.
+    pub fn bare(&self, pointer: (usize, usize)) -> bool {
+        self.at(pointer).is_none()
+    }
+
     /// The pointer is here, or not on the toolbar; true on a button.
     pub fn hover(&mut self, pointer: Option<(usize, usize)>) -> bool {
         let over = pointer.and_then(|p| self.at(p));
@@ -126,13 +135,20 @@ impl Bar {
         Release::Nothing
     }
 
-    pub fn draw(&mut self, p: &mut Painter, at: Rect, (state, colour): (&str, u32)) {
+    /// `large`: the window fills the screen.
+    pub fn draw(&mut self, p: &mut Painter, at: Rect, (state, colour): (&str, u32), large: bool) {
         self.dirty = false;
         self.drawn.clear();
         if at.h == 0 {
             return;
         }
-        let mut buttons = vec![("Tam ekran", Kind::Quiet, Do::FullScreen)];
+        let large = if large { "Eski boyut" } else { "Büyüt" };
+        let mut buttons = vec![
+            ("Kapat", Kind::Quiet, Do::Close),
+            (large, Kind::Quiet, Do::Large),
+            ("Küçült", Kind::Quiet, Do::Small),
+            ("Tam ekran", Kind::Quiet, Do::FullScreen),
+        ];
         // The recording brings the smooth picture with it.
         if self.recording == Recording::Off {
             let label = if self.video {
@@ -184,7 +200,7 @@ mod tests {
         let mut px = vec![0; SIZE.0 * SIZE.1];
         let mut p = Painter::new(&mut px, SIZE, &fonts, 1.0);
         let at = Layout::new(SIZE, 1.0, true, false).bar;
-        bar.draw(&mut p, at, ("Bağlı", GREEN));
+        bar.draw(&mut p, at, ("Bağlı", GREEN), false);
         // Nothing of it is drawn over the dashboard.
         assert!(px.chunks(SIZE.0).all(|l| l[..92].iter().all(|p| *p == 0)));
         bar.drawn.iter().map(|d| d.1).collect()
@@ -210,6 +226,12 @@ mod tests {
         let mut bar = Bar::default();
         let shown = drawn(&mut bar);
         assert!(shown.contains(&Do::Record) && shown.contains(&Do::Video));
+        // The window's own keys are at the far right, as a frame's would be.
+        assert_eq!(shown[..3], [Do::Close, Do::Large, Do::Small]);
+        let (close, _) = bar.drawn[0];
+        assert!(
+            !bar.bare((close.x + 1, close.y + 1)) && bar.bare((close.x + close.w + 2, close.y))
+        );
         bar.recording = Recording::On(5);
         let shown = drawn(&mut bar);
         assert!(shown.contains(&Do::Record) && !shown.contains(&Do::Video));

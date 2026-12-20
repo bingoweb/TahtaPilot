@@ -147,7 +147,7 @@ export function App() {
     <HereContext.Provider value={here}>
       <div className={page === 'screen' ? 'y-app is-live' : 'y-app'}>
         <aside className="y-side">
-          <div className="y-brand">
+          <div className="y-brand" onMouseDown={hold}>
             {school.logoUrl && <img src={school.logoUrl} alt="" />}
             <p><strong>{school.schoolName}</strong><small>Tahta yönetimi</small></p>
           </div>
@@ -165,6 +165,7 @@ export function App() {
           <Messages />
           <Foot />
         </main>
+        <Frame />
         {asking && <Palette close={() => setAsking(false)} />}
         {shown && <ShowDialog first={shown} close={() => setShown(null)} />}
         <QuestionDialog />
@@ -237,6 +238,36 @@ function Watch() {
   return null
 }
 
+/** Takes the window by where it was pressed, as its title bar would. */
+function hold(e: MouseEvent) {
+  // The second press of a double click enlarges it: once the window is being moved no click comes back.
+  if (e.button === 0 && !(e.target as Element).closest('button, input, a')) tell(e.detail === 2 ? 'large' : 'drag')
+}
+
+/** What the system's frame gave: the three keys of a window and edges that size it. */
+function Frame() {
+  const edges = ['n', 's', 'e', 'w', 'ne', 'nw', 'se', 'sw']
+  // A window that fills the screen has no edge to be sized from.
+  const [large, setLarge] = useState(false)
+  useEffect(() => {
+    const look = () => setLarge(innerWidth >= screen.availWidth && innerHeight >= screen.availHeight)
+    look()
+    addEventListener('resize', look)
+    return () => removeEventListener('resize', look)
+  }, [])
+  const name = large ? 'Eski boyutuna getir' : 'Büyüt'
+  return (
+    <>
+      <div className="y-window" role="group" aria-label="Pencere">
+        <button type="button" className="y-window__small" aria-label="Küçült" title="Küçült" onClick={() => tell('small')} />
+        <button type="button" className="y-window__large" aria-label={name} title={name} onClick={() => tell('large')} />
+        <button type="button" className="y-window__close" aria-label="Kapat" title="Kapat" onClick={() => tell('close')} />
+      </div>
+      {!large && edges.map((edge) => <div key={edge} className={`y-edge y-edge--${edge}`} onPointerDown={(e) => e.button === 0 && tell('resize', { edge })} />)}
+    </>
+  )
+}
+
 /** The band: the line that finds everything, and who is at the board. */
 function Prompt({ open }: { open: () => void }) {
   const desktop = useBoard((s) => s.status?.desktop)
@@ -244,7 +275,7 @@ function Prompt({ open }: { open: () => void }) {
   const who = desktop?.user ?? 'Tahta'
   const about = { open: 'Oturumu açık', locked: 'Ekran kilitli', out: 'Oturum kapalı' }
   return (
-    <div className="y-prompt">
+    <div className="y-prompt" onMouseDown={hold}>
       <button type="button" onClick={open} aria-keyshortcuts="Control+K">
         <Icon name="arama" size={17} />
         <span>Sayfa, ayar, program ya da komut arayın</span>

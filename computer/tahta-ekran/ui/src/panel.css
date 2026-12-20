@@ -1,0 +1,81 @@
+/* The panel as a real scene (panel/sahne.ts): walnut plates, leather body, bakelite keys, lit while the program runs.
+   This file keeps what stays the page's: the colours of the words, the window's own keys and edges, and the few
+   surfaces that lie above the scene (a dialog, a menu). Loaded last. */
+:root {
+  --tp-page: #1A1410;
+  --tp-panel: #33241A;
+  --tp-panel-head: #2A1D15;
+  --tp-hover: #3C2C21;
+  --tp-line: rgb(255 236 210 / .12);
+  --tp-edge: #0E0A07;
+  --tp-line-strong: #7A6654;
+  --tp-track: #0F0C0A;
+  --tp-ink: #F6EFE4;
+  --tp-ink-muted: #D8CBBA;
+  --tp-navy: #F2C078;
+  --tp-navy-lit: #FFD9A0;
+  --tp-navy-dark: #FBF5EA;
+  --tp-navy-soft: #4A3521;
+  --tp-on-navy: #1F1408;
+  --tp-key: linear-gradient(#3A3530, #26221F);
+  --tp-key-over: linear-gradient(#464039, #2E2925);
+  --lit: #FFE9C8;
+}
+body { background: #1A1410; }
+
+/* Words printed on wood and leather: a hair of shadow below, as silk-screen ink has. */
+html.is-real .y-app { text-shadow: 0 1px 1px rgb(0 0 0 / .55); }
+html.is-real :is(.y-glass, .y-readout, .y-trace, .y-terminal__box, .y-picture, dialog, .y-menu) { text-shadow: none; }
+html.is-real .y-brand, html.is-real .y-button--main:enabled { text-shadow: none; }
+.y-brand strong { color: #2B1D12; }
+.y-brand small { color: #5C4A3A; }
+.y-prompt p b { color: #F6EFE4; }
+
+/* What lies above the scene is of the same wood. */
+dialog:is(.y-dialog, .y-palette), .y-menu { background: linear-gradient(rgb(18 9 4 / .5), rgb(18 9 4 / .62)), url('./panel/doku/ceviz-renk.webp') 0 0 / 860px; box-shadow: 0 0 0 1px #0E0A07, inset 0 1px 0 rgb(255 236 210 / .14), 0 30px 70px -10px #000; }
+
+/* The window carries its own frame: three keys at the top right, and edges that size it. */
+.y-prompt { padding-inline-end: 150px; }
+.y-window { position: fixed; inset: 14px 16px auto auto; z-index: 30; display: flex; gap: 8px; }
+.y-window button { position: relative; width: 34px; height: 30px; padding: 0; border: 0; border-radius: 5px; background: var(--tp-key); color: var(--tp-ink-muted); }
+.y-window button:hover { color: var(--tp-navy-dark); }
+.y-window button::before, .y-window button::after { content: ''; position: absolute; inset: 50% auto auto 50%; background: currentColor; }
+.y-window__small::before { width: 10px; height: 1.5px; margin: 3px 0 0 -5px; }
+.y-window__large::before { width: 9px; height: 8px; margin: -4.5px 0 0 -5px; border: 1.5px solid currentColor; background: none; }
+.y-window__close::before, .y-window__close::after { width: 12px; height: 1.5px; margin: -1px 0 0 -6px; transform: rotate(45deg); }
+.y-window__close::after { transform: rotate(-45deg); }
+.y-window__close:hover { color: var(--tp-red); }
+.y-edge { position: fixed; z-index: 40; }
+.y-edge--n { inset: 0 10px auto; height: 5px; cursor: ns-resize; }
+.y-edge--s { inset: auto 10px 0; height: 5px; cursor: ns-resize; }
+.y-edge--e { inset: 10px 0 10px auto; width: 5px; cursor: ew-resize; }
+.y-edge--w { inset: 10px auto 10px 0; width: 5px; cursor: ew-resize; }
+.y-edge--ne { inset: 0 0 auto auto; width: 10px; height: 10px; cursor: nesw-resize; }
+.y-edge--nw { inset: 0 auto auto 0; width: 10px; height: 10px; cursor: nwse-resize; }
+.y-edge--se { inset: auto 0 0 auto; width: 10px; height: 10px; cursor: nwse-resize; }
+.y-edge--sw { inset: auto auto 0 0; width: 10px; height: 10px; cursor: nesw-resize; }
+input[type='range'] { cursor: grab; }
+input[type='range']:active { cursor: grabbing; }
+
+/* The rack at the left is a bank of keys: each area's name is engraved in capitals, the open one stays down
+   and its lamp burns. The pages of an area hang below it as a list of labels. */
+.y-tree { padding: 10px 12px; }
+.y-tree > div { margin-block-end: 6px; }
+.y-tree__area { gap: 11px; height: 40px; padding-inline: 30px 10px; font-size: 12px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: #E9DFCD; }
+.y-tree__area .tp-icon { width: 17px; height: 17px; color: #B9AB96; }
+.y-tree__area:is([aria-current='page'], [aria-expanded='true']) { color: var(--tp-navy-lit); }
+.y-tree__area:is([aria-current='page'], [aria-expanded='true']) .tp-icon { color: var(--tp-navy); }
+.y-tree__area kbd { font-size: 10px; letter-spacing: .04em; color: #B9AB96; }
+.y-tree ul { margin: 6px 0 10px 13px; padding-inline-start: 16px; border-inline-start: 1px solid rgb(255 236 210 / .14); }
+.y-tree li button { height: 30px; padding: 0 10px; font-size: 13.5px; letter-spacing: .01em; color: #CFC2AF; }
+.y-tree li button:hover { color: var(--tp-ink); }
+.y-tree li button[aria-current='page'] { color: var(--tp-navy-lit); font-weight: 600; }
+.is-live .y-tree > div { margin-block-end: 4px; }
+.is-live .y-tree__area { height: 54px; padding-inline: 0; font-size: 9.5px; letter-spacing: .06em; }
+@media (height < 760px) { .y-app:not(.is-live) .y-tree__area { height: 32px; } .y-tree > div { margin-block-end: 4px; } }
+
+/* Beside the live screen the page is only the rack: the window's keys are on the toolbar there, and the
+   rack's right side is the middle of the window. */
+.is-live .y-window, .is-live :is(.y-edge--e, .y-edge--ne, .y-edge--se) { display: none; }
+/* The edge that sizes the window leaves the scroll bar free. */
+.y-body { margin-inline-end: 5px; }

@@ -49,6 +49,18 @@ Gösterge paneli beğenildi, ardından bütün arayüzün bir program gibi deği
 - Canlı ekranın yerel çubuğu da aynı koyu gövdeye geçti.
 - Yerleşim, sayfalar ve metinler değişmedi; görünüş tek dosyadadır (`machine.css`).
 
+## Ek 4: Gerçek panel: canlı sahne, ahşap ve deri, çerçevesiz pencere (aynı gün)
+
+Makine görünüşü CSS ile çizilmişti. Önce parçalar Blender'da çekilip resim olarak giydirildi; resimler pencereyle birlikte esnediği için yapay durdu ve yazılar kutulara tam oturmadı. İstenen, her şeyi gerçek olan bir paneldi.
+
+- Panel, program çalışırken hesaplanan bir sahnedir (WebGL 2, ek kütüphane yok). Sayfadaki her parçanın yeri ölçülür; parça o yerde, kendi yüksekliğinde ve kendi malzemesinden kurulur.
+- Malzemeler gerçek taramalardır (ambientCG ve Poly Haven, CC0): ceviz kaplama, kahverengi ve siyah deri, fırçalanmış metal, bakalit. Gerçek boyutlarında döşenir, esnemez.
+- Işık sol üstteki bir pencereden gelir; parçaların birbirine düşürdüğü gölge, köşelerin kararması ve ahşabın cilasındaki yansıma her karede hesaplanır.
+- Tuş basılınca gerçekten alçalır, anahtarın başlığı kayar, sürgünün başlığı eli izler.
+- Yazılar, rakamlar ve simgeler sayfada kalır; kutular onların yerinden ölçüldüğü için tam oturur.
+- Pencerenin Windows çerçevesi yoktur: küçült, büyüt ve kapat tuşları panelin sağ üstündedir; üst şerit ve okul plakası pencereyi taşır, kenarlar boyutlandırır.
+- Bedel: dokular programa yaklaşık 1,4 MB ekler; WebGL 2 olmayan bir bilgisayarda çizilmiş makine görünüşü kalır.
+
 ## Sonuçlar
 
 - Iosevka ve Jacquard 24 çıktı.
