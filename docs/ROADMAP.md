@@ -1912,7 +1912,8 @@ The user's rule (2026-11-22): modern means the newest stable release of each lan
   1. **"Son olaylar"** (`Recent` in `pages/Events.tsx`, shown inside `.y-overview`): the request's name (`<code>`, for example `files.copy`) squeezes the sentence into a few letters a line. Inside `.y-overview` hide it at every width; on the page "Olaylar" it stays.
   2. **"Tahtada açık pencereler"** (`.y-overview__below .y-rows > li`, `app.css:189`): where the row wraps, "Kapat" and "Zorla kapat" stand one over the other and touch. They go side by side on one line of their own, right-aligned, with at least 8 px between each other and to the line above.
   3. **`Timers.tsx`:** the switch's label is the fixed word "Açık". It says "Açık" when on and "Kapalı" when off, as everywhere else.
-- **Acceptance:** `bak.mjs kare` of "Genel bakış" at 1080 × 640 and at 1080 × 1800, "Zamanlanmış görevler" at 1440 × 900. Measure in the page that no event's sentence on "Genel bakış" is taller than three lines and that no two keys of a window's row overlap.
+- [x] **Acceptance:** `bak.mjs kare` of "Genel bakış" at 1080 × 640 and at 1080 × 1800, "Zamanlanmış görevler" at 1440 × 900. Measure in the page that no event's sentence on "Genel bakış" is taller than three lines and that no two keys of a window's row overlap.
+- **Kanıt:** At 1080 × 640 and 1080 × 1800 the longest event takes three lines. Window keys share a row with 14 px between them and 10 px above. All four timer labels match at 1440 × 900.
 
 ### Step 5.47 — Panel: keys that cannot be pressed stay readable
 - **Read first:** "Panel cards — common rules (5.46–5.53)" in this file, just above Step 5.46. They hold here.

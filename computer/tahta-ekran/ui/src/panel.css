@@ -118,6 +118,14 @@ input[type='range']::-webkit-slider-thumb { width: 12px; height: 24px; border: 1
 /* The edge that sizes the window leaves the scroll bar free. */
 .y-body { margin-inline-end: 5px; }
 
+html.is-real .y-overview .y-events code { display: none; }
+html.is-real .y-overview .y-events li { grid-template-columns: 70px 18px minmax(0, 1fr); }
+html.is-real .y-overview__below .y-rows { container-type: inline-size; }
+@container (width < 520px) {
+  html.is-real .y-overview__below .y-rows > li { gap: 10px 14px; }
+  html.is-real .y-overview__below .y-rows__text { flex-basis: calc(100% - 34px); }
+}
+
 /* ---------- The nameplate: a matt black window, the emblem and the name lit in it ---------- */
 /* The logo is drawn for white paper. In the window it is shown as light on black, the way a legend is lit from
    behind on a machine: one tone, no white ground. */

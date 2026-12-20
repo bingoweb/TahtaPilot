@@ -129,7 +129,7 @@
 - [–] **H1.1** — (Claude) On the physical board the collapsed handle is a pale square of about 200 × 195 px at the right edge (y ≈ 594), not 28 × 120, and takes the clicks under it (field 2026-12-14); reproduce the window's minimum size in the ETAP 23 image and fix it. **Dropped by the user's decision of 2026-12-14 (ADR 0019: files open in Pardus programs, TahtaPilot draws no board screen, classroom tools leave the product); do not implement.**
 - [–] **1.12w** — (Claude) Attention and timer scenes get the painted frame and tray of 2.4v (today a flat tray and grey smudges); also: the "Tahtaya geldi" sticker covers landscape slides for a few seconds, "Sayfa n / m" sits on the slide's corner, and the timer ruler shows 1–4 for a 60-second timer (field 2026-12-14). **Dropped by the user's decision of 2026-12-14 (ADR 0019: files open in Pardus programs, TahtaPilot draws no board screen, classroom tools leave the product); do not implement.**
 - [x] **H1** — (Claude, user request 2026-11-12) Slim board handle (28 × 120, 60 % opacity at rest), hidden while another app is full screen (Rust X11 read-only watcher, ADR 0016) and for 15 min via "Tutamacı 15 dakika gizle". **[~] Field 2026-12-14 (lab shots): the collapsed handle is about 200 × 195 px on the board → [C] H1.1; full-screen hiding not yet checked.**
-- [ ] **5.46** — Panel: "Genel bakış" in a narrow window; the switch on "Zamanlanmış görevler" says "Kapalı" when off.
+- [x] **5.46** — Panel: "Genel bakış" in a narrow window; the switch on "Zamanlanmış görevler" says "Kapalı" when off.
 - [ ] **5.47** — Panel: keys that cannot be pressed stay readable, and are measured.
 - [ ] **5.48** — Panel: tabs, fields, times, chips, the rack's inner pages, the keys of "Dosyalar" and the day on "Olaylar" get their curve.
 - [ ] **5.49** — Panel: the list pages get a body by their meaning and a lit name plate.
@@ -331,10 +331,14 @@
 
 ## Claude için bulgular
 
+- AGENTS.md:1 — User decision (2026-12-20): make Talvora mandatory for all TahtaPilot work, including Codex sessions. Please align the governance and bootstrap instructions.
+
 > Ajan kart dışında fark ettiği şeyleri buraya tek satırla yazar (dosya:satır + ne gördü); düzeltmez (AGENTS.md EXECUTION MANDATE kural 2). Claude denetimde işler ve siler.
 
 
 ## Sabit bilgiler (kullanıcıdan)
+
+- **User decision (2026-12-20):** Always use the Talvora connector for TahtaPilot. If unavailable, report it and do not switch to a local shell or Talvora Admin.
 
 - Okul: ilkokul; **her öğretmenin kendi tahtası var**, tahtalar paylaşılmaz (ADR 0005).
 - Tahtalar: Pardus ETAP 23, **MEB sertifikalı internet**; birçok site engelli, **Cloudflare erişilebilir** (ADR 0006).
@@ -350,6 +354,12 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-12-20 — 5.46, overview and scheduled tasks
+
+- Before: a six-line event, stacked keys and an off switch labelled on. After: three lines at most, keys 14 px apart with 10 px above, all four labels correct. The events page retains request names.
+- Captures: var/panel/kare/5.46. Checked 25 pages at 1440 × 900 and 1080 × 640, normal and DOLU. No horizontal overflow, script errors or text below 12 px. Low readings were hidden or clipped, including the memory row under the footer (1.47:1, then 6.79:1 when scrolled into view).
+- Management typecheck, 56 tests and build passed. Desktop executable installed locally.
 
 ### 2026-12-20 — [C] 5.45, curves, dials, ClearType, and the hand-over to 5.46 (Claude)
 

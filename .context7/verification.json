@@ -1,12 +1,8 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-12-15T18:50:39Z",
-  "scope": "P-46: proposal only — M9 whole-repository scan versus dropped M7 scope",
-  "libraries": [
-    {
-      "libraryId": "/golang/go/go1_25_2",
-      "verified": "2026-12-15 P-46: integer range produces 0 through n-1 and is supported since Go 1.22 (query: \"Go range over integer n introduced in Go 1.22, iteration values and equivalence to three-clause loops for modernizing legacy Go tests\"). Official Go 1.26 release notes confirm go fix applies modernizers intended to preserve behavior."
-    }
-  ],
-  "vendorSources": ["https://go.dev/doc/go1.26"]
+  "verifiedAtUtc": "2026-12-20T15:44:55Z",
+  "scope": "5.46: Overview layout and timer switch label",
+  "libraries": [],
+  "noLookup": "5.46: Panel common rules require no lookup. Existing CSS layout and Switch APIs only.",
+  "vendorSources": []
 }

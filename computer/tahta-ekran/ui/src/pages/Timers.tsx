@@ -67,7 +67,7 @@ export function Timers({ go }: { go: (page: 'tasks' | 'updates') => void }) {
                   <small>{[t.on && t.next && `Sıradaki: ${time(t.next)}`, t.last && `Son: ${time(t.last)}`].filter(Boolean).join(', ')}</small>
                 </span>
                 {t.task ? <span className="y-muted">{t.start === 'enabled' ? 'Açık' : 'Kapalı'}</span> : t.start === 'enabled' || t.start === 'disabled'
-                  ? <Switch on={t.start === 'enabled'} label="Açık" disabled={t.kept || busy === t.name} onChange={(on) => void turn(t, on)} />
+                  ? <Switch on={t.start === 'enabled'} label={t.start === 'enabled' ? 'Açık' : 'Kapalı'} disabled={t.kept || busy === t.name} onChange={(on) => void turn(t, on)} />
                   : <span className="y-muted">{t.on ? 'Hep açık' : 'Kapalı'}</span>}
                 {t.task ? <Button onClick={() => go('tasks')}>Otomatik görevler</Button>
                 : t.name === UPDATE ? <Button onClick={() => go('updates')}>Güncellemeler</Button>
