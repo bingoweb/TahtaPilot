@@ -3,7 +3,7 @@ import { useEffect, useState } from 'preact/hooks'
 import { Icon } from '@tahtapilot/assets/preact'
 import { ask } from '../bridge.ts'
 import { useHere } from '../pages.ts'
-import { Slider, Button, Page, Panel, State, Switch, Waiting } from '../parts.tsx'
+import { Readout, Slider, Button, Page, Panel, State, Switch, Waiting } from '../parts.tsx'
 import { detail, free, KINDS, MOST, READY, ready, run, sentence } from '../scenes.ts'
 import { attempt, confirm, learnPrograms, useAsk, useBoard, useConnected } from '../state.ts'
 import type { Program, Scene, Step } from '../types.ts'
@@ -206,7 +206,7 @@ function Field({ step, programs, change }: { step: Step; programs: Program[]; ch
       return (
         <>
           <Slider min={step.do === 'volume' ? 0 : 5} step={5} label={KINDS[step.do].label} value={step.level} set={(level) => change({ ...step, level })} />
-          <span className="y-level">%{step.level}</span>
+          <span className="y-level"><Readout value={step.level} digits={3} before="%" /></span>
         </>
       )
     case 'night':
@@ -215,7 +215,7 @@ function Field({ step, programs, change }: { step: Step; programs: Program[]; ch
       return (
         <>
           <Slider min={1} max={60} label="Saniye" value={step.seconds} set={(seconds) => change({ ...step, seconds })} />
-          <span className="y-level">{step.seconds} sn</span>
+          <span className="y-level"><Readout value={step.seconds} digits={2} after="sn" /></span>
         </>
       )
     default: return null

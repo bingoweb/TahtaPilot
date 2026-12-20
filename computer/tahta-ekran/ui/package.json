@@ -16,6 +16,7 @@
     "@tahtapilot/theme": "workspace:*",
     "@xterm/addon-fit": "0.11.0",
     "@xterm/xterm": "6.0.0",
+    "dseg": "0.46.0",
     "preact": "^11.3.0"
   }
 }

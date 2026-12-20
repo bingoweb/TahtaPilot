@@ -105,9 +105,7 @@ export function Meter({ label, part, value, warn }: { label: string; part: numbe
         <span>{label}</span>
         <strong>{value}</strong>
       </div>
-      <div className="y-meter__bar" role="meter" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(part * 100)} aria-valuetext={value}>
-        <span style={{ width: `${Math.min(1, part) * 100}%` }} />
-      </div>
+      <Lamps part={part} label={label} text={value} />
       {level !== 'fine' && warn && <p className="y-meter__warn"><Icon name="uyari" size={16} />{warn}</p>}
     </div>
   )
@@ -180,5 +178,39 @@ export function Slider({ value, set, label, text, min = 0, max = 100, step, disa
       style={{ '--part': `${((value - min) / (max - min)) * 100}%` }}
       onInput={(e) => set(Number(e.currentTarget.value))}
     />
+  )
+}
+
+/** A number on a seven-segment display. The unlit segments show faintly behind it, as on a real one; `digits` keeps
+    its width while the number changes. A decimal comma is a point there. */
+export function Lcd({ value, digits = 0 }: { value: string; digits?: number }) {
+  const shown = value.replace(',', '.').padStart(digits, '!')
+  return (
+    <span className="y-lcd">
+      <i aria-hidden>{shown.replaceAll(/[^.:]/g, '8')}</i>
+      <b aria-hidden>{shown}</b>
+      <span className="y-unseen">{value}</span>
+    </span>
+  )
+}
+
+/** A row of twenty lamps: how full something is. */
+export function Lamps({ part, label, text }: { part: number; label: string; text: string }) {
+  const lit = Math.max(part > 0 ? 1 : 0, Math.round(Math.min(1, part) * 20))
+  return (
+    <span className="y-lamps" role="meter" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(part * 100)} aria-valuetext={text}>
+      {Array.from({ length: 20 }, (_, i) => <i key={i} className={i < lit ? 'is-lit' : ''} />)}
+    </span>
+  )
+}
+
+/** A small glass with one number in segments: a level that is set, or a time of day. */
+export function Readout({ value, digits, before, after, title }: { value: string | number; digits?: number; before?: string; after?: string; title?: string }) {
+  return (
+    <span className="y-readout" title={title}>
+      {before && <em>{before}</em>}
+      <Lcd value={String(value)} digits={digits} />
+      {after && <em>{after}</em>}
+    </span>
   )
 }

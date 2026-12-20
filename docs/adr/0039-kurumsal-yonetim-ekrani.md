@@ -29,6 +29,15 @@
 
 Madde 1'deki "lacivert üst bant, kırmızı çizgi, gri başlık şeritleri" ve madde 2'deki IBM Plex Sans bu ekran için geçerli değildir.
 
+## Ek 2: gösterge paneli (aynı gün)
+
+Şık hâli modern bulundu ama daha iddialı, "çok gelişmiş bir panel" havası istendi; dijital ekran gibi duran yerlerde gerçek dijital yazı olacaktı, abartısız.
+
+- Tahtanın ölçtükleri bir gösterge camında okunur: rakamlar yedi parçalı yazıyla (DSEG7 Classic, SIL OFL), sönük parçalar arkada hafifçe görünür.
+- Doluluklar yirmi lambalı çubuklarla, işlemcinin son üç dakikası lamba matrisiyle gösterilir.
+- Ayarlanan düzeyler ve görev saatleri küçük camlarda durur; her sayfanın altındaki durum satırı da böyle bir camdır.
+- Dijital yazı yalnız rakamlar içindir. Adlar, birimler ve cümleler Hanken Grotesk kalır; ekran okuyucu düz sayıyı okur.
+
 ## Sonuçlar
 
 - Iosevka ve Jacquard 24 çıktı.

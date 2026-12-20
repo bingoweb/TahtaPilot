@@ -6,7 +6,7 @@ import type { IconName } from '@tahtapilot/assets'
 import { ask, tell } from '../bridge.ts'
 import type { Problem } from '../health.ts'
 import { useHere } from '../pages.ts'
-import { Button, LivePicture, Meter, Page, Panel, State, Switch, Waiting } from '../parts.tsx'
+import { Readout, Button, Lamps, Lcd, LivePicture, Page, Panel, State, Switch, Waiting } from '../parts.tsx'
 import { lock, shot, unlock } from '../power.ts'
 import { attempt, confirm, useAsk, useBoard, useConnected, type Sample } from '../state.ts'
 import { coming } from '../tasks.ts'
@@ -88,44 +88,75 @@ function Health({ status, problems }: { status: Status; problems: Problem[] | un
   const speed = useBoard((s) => s.speed)
   const [whole, free] = status.memory
   const now = load.at(-1)?.load
+  const memory = whole ? 1 - free / whole : 0
+  const disk = status.disk && 1 - status.disk[1] / status.disk[0]
   const hot = status.heat != null && status.heat >= 80
   const tone = !problems?.length ? 'is-green' : problems[0]?.bad ? 'is-red' : 'is-amber'
+  const minutes = Math.floor((status.up ?? 0) / 60)
+  const [down, up] = (speed ?? []).map((s) => size(s).split(' '))
   return (
     <Panel title="Sistem" className="y-health" side={problems && <button type="button" className={`y-tag y-tag--go ${tone}`} onClick={() => go('health')}>{problems.length ? `${problems.length} uyarı` : 'Sorun yok'}</button>}>
-      <div className="y-health__load">
-        <div><span>İşlemci</span><strong className={now === undefined ? 'is-words' : ''}>{now === undefined ? 'Ölçülüyor' : percent(now)}</strong></div>
+      <div className="y-glass">
+        <div className="y-glass__main">
+          <Dial name="İşlemci" value={now === undefined ? '---' : String(Math.round(now * 100))} digits={3} unit="%" large />
+          {status.up != null && <Dial name="Açık kalma" value={`${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`} digits={5} unit="sa:dk" />}
+        </div>
         <Load samples={load} />
+        <div className="y-glass__row">
+          <Dial name="Bellek" value={String(Math.round(memory * 100))} digits={3} unit="%" part={memory} note={`${size(whole - free)} / ${size(whole)}`} />
+          {status.disk && disk != null && <Dial name="Disk" value={String(Math.round(disk * 100))} digits={3} unit="%" part={disk} note={`${size(status.disk[1])} boş`} />}
+        </div>
+        <div className="y-glass__row y-glass__row--three">
+          <Dial name="Sıcaklık" value={status.heat == null ? '--' : String(status.heat)} digits={3} unit="°C" warm={hot} />
+          <Dial name="Gelen" value={down?.[0] ?? '---'} digits={4} unit={down ? `${down[1]}/sn` : ''} />
+          <Dial name="Giden" value={up?.[0] ?? '---'} digits={4} unit={up ? `${up[1]}/sn` : ''} />
+        </div>
+
       </div>
-      <Meter label="Bellek" part={whole ? 1 - free / whole : 0} value={`${size(whole - free)} / ${size(whole)}`} warn="Bellek dolmak üzere. Kullanılmayan pencereleri kapatın." />
-      {status.disk && <Meter label="Disk" part={1 - status.disk[1] / status.disk[0]} value={`${size(status.disk[1])} boş`} warn="Diskte az yer kaldı. Gece temizliği yer açabilir." />}
-      <dl className="y-facts">
-        <div className={hot ? 'is-hot' : ''}><dt>Sıcaklık</dt><dd>{status.heat == null ? 'Ölçülemiyor' : `${status.heat} °C`}{hot && ', yüksek'}</dd></div>
-        <div><dt>Ağ, gelen / giden</dt><dd>{speed ? `${size(speed[0])}/sn, ${size(speed[1])}/sn` : 'Ölçülüyor'}</dd></div>
-      </dl>
+      {memory >= 0.85 && <p className="y-meter__warn"><Icon name="uyari" size={16} />Bellek dolmak üzere. Kullanılmayan pencereleri kapatın.</p>}
+      {disk != null && disk >= 0.85 && <p className="y-meter__warn"><Icon name="uyari" size={16} />Diskte az yer kaldı. Gece temizliği yer açabilir.</p>}
+      {hot && <p className="y-meter__warn"><Icon name="uyari" size={16} />Tahta çok ısındı.</p>}
     </Panel>
   )
 }
 
-/** The last three minutes, a point every three seconds, from 0 to 100 percent. */
-const [W, H] = [360, 64]
+/** One reading on the glass: its name, the number in segments, the unit, and how full it is. */
+function Dial({ name, value, digits, unit, part, note, large, warm }: { name: string; value: string; digits: number; unit: string; part?: number; note?: string; large?: boolean; warm?: boolean }) {
+  const level = warm || (part ?? 0) >= 0.85 ? ' is-warm' : ''
+  return (
+    <div className={`y-dial${large ? ' y-dial--large' : ''}${level}`}>
+      <span className="y-dial__name">{name}</span>
+      <span className="y-dial__value"><Lcd value={value} digits={digits} /><em>{unit}</em></span>
+      {part !== undefined && <Lamps part={part} label={name} text={note ?? `%${value}`} />}
+      {note && <small>{note}</small>}
+    </div>
+  )
+}
+
+/** The last three minutes on a field of lamps: a column every three seconds, eight lamps from 0 to 100 percent. */
+const [COLUMNS, ROWS] = [60, 8]
 function Load({ samples }: { samples: Sample[] }) {
   const [over, setOver] = useState<number | null>(null)
-  const x = (i: number) => W - (samples.length - 1 - i) * (W / 59)
-  const line = samples.map((s, i) => `${i ? 'L' : 'M'}${x(i)} ${H - s.load * H}`).join('')
+  const first = COLUMNS - samples.length
   const move = (e: TargetedMouseEvent<SVGSVGElement>) => {
     const box = e.currentTarget.getBoundingClientRect()
-    const i = samples.length - 1 - Math.round((1 - (e.clientX - box.left) / box.width) * 59)
+    const i = Math.floor(((e.clientX - box.left) / box.width) * COLUMNS) - first
     setOver(i >= 0 && i < samples.length ? i : null)
   }
   const at = over === null ? undefined : samples[over]
   const newest = samples.at(-1)
   return (
     <div className="y-load">
-      <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" role="img" aria-label="İşlemcinin son üç dakikadaki yükü" onMouseMove={move} onMouseLeave={() => setOver(null)}>
-        <defs><linearGradient id="y-fade" x2="0" y2="1"><stop offset="0" stop-color="#A9CDF0" stop-opacity=".38" /><stop offset="1" stop-color="#A9CDF0" stop-opacity="0" /></linearGradient></defs>
-        {newest && <path className="y-load__under" d={`${line}L${W} ${H}L${x(0)} ${H}Z`} />}
-        <path d={line} />
-        {at && over !== null && <path className="y-load__over" d={`M${x(over)} 0V${H}`} />}
+      <svg viewBox={`0 0 ${COLUMNS * 6} ${ROWS * 6}`} role="img" aria-label="İşlemcinin son üç dakikadaki yükü" onMouseMove={move} onMouseLeave={() => setOver(null)}>
+        {Array.from({ length: COLUMNS }, (_, c) => {
+          const sample = samples[c - first]
+          const lit = sample ? Math.max(1, Math.round(sample.load * ROWS)) : 0
+          return (
+            <g key={c} className={c - first === over ? 'is-over' : ''}>
+              {Array.from({ length: ROWS }, (_, r) => <rect key={r} x={c * 6 + 1} y={(ROWS - 1 - r) * 6 + 1} width="4" height="4" rx="1" className={r < lit ? 'is-lit' : ''} />)}
+            </g>
+          )
+        })}
       </svg>
       <small>{at && newest ? `${Math.round((newest.at - at.at) / 1000)} sn önce ${percent(at.load)}` : 'Son 3 dakika'}</small>
     </div>
@@ -185,7 +216,7 @@ function Next() {
     <Panel title="Sıradaki görevler" side={<button type="button" className="y-link" onClick={() => go('tasks')}>Ayarla</button>}>
       {!all.length ? <p className="y-note y-note--last">Kendiliğinden çalışacak görev yok.</p> : (
         <ul className="y-next">
-          {all.map((t) => <li key={t.name}><time>{t.at}</time><strong>{t.name}</strong><span>{t.day}</span></li>)}
+          {all.map((t) => <li key={t.name}><time><Readout value={t.at} /></time><strong>{t.name}</strong><span>{t.day}</span></li>)}
         </ul>
       )}
     </Panel>

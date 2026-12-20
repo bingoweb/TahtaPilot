@@ -76,4 +76,4 @@ Sayfalar `ui/` klasöründedir ve derlenince programın içine girer. Tahtada `t
 
 Sayfalara tahta olmadan bakmak için `pnpm --filter @tahtapilot/yonetim dev` örnek verilerle çalışır.
 
-Yazı tipleri Hanken Grotesk (`assets/Hanken-Grotesk-OFL.txt`) ve IBM Plex Mono’dur; ikisi de SIL Open Font License ile dağıtılır.
+Yazı tipleri Hanken Grotesk (`assets/Hanken-Grotesk-OFL.txt`) ve IBM Plex Mono’dur; göstergelerdeki rakamlar DSEG7 Classic ile yazılır. Üçü de SIL Open Font License ile dağıtılır.

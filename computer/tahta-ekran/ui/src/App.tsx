@@ -8,7 +8,7 @@ import { ask, listen, tell, type Trace } from './bridge.ts'
 import { problems as wrong } from './health.ts'
 import { AREAS, areaOf, HereContext, PAGES, type Area, type Here, type PageName, type Shown } from './pages.ts'
 import { Palette } from './Palette.tsx'
-import { Button, QuestionDialog, State } from './parts.tsx'
+import { Button, Lcd, QuestionDialog, State } from './parts.tsx'
 import { ShowDialog } from './ShowDialog.tsx'
 import { attempt, loadTasks, unsay, useAsk, useBoard, useConnected, watched } from './state.ts'
 import { percent, refusal, size } from './text.ts'
@@ -305,11 +305,11 @@ function Foot() {
       </div>
       {status && (
         <div>
-          {load !== undefined && <span className={high(load, 0.95)}>İşlemci {percent(load)}</span>}
-          {used !== undefined && <span className={high(used, 0.95)}>Bellek {percent(used)}</span>}
-          {status.heat != null && <span className={high(status.heat, 80)}>{status.heat} °C</span>}
-          {speed && <span>↓ {size(speed[0])}/sn</span>}
-          {speed && <span>↑ {size(speed[1])}/sn</span>}
+          {load !== undefined && <span className={high(load, 0.95)}>İşlemci <Lcd value={String(Math.round(load * 100))} digits={3} /> %</span>}
+          {used !== undefined && <span className={high(used, 0.95)}>Bellek <Lcd value={String(Math.round(used * 100))} digits={3} /> %</span>}
+          {status.heat != null && <span className={high(status.heat, 80)}>Sıcaklık <Lcd value={String(status.heat)} digits={3} /> °C</span>}
+          {speed && <span>↓ <Lcd value={size(speed[0]).split(' ')[0] ?? ''} digits={4} /> {size(speed[0]).split(' ')[1]}/sn</span>}
+          {speed && <span>↑ <Lcd value={size(speed[1]).split(' ')[0] ?? ''} digits={4} /> {size(speed[1]).split(' ')[1]}/sn</span>}
         </div>
       )}
     </div>

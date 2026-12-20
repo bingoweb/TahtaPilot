@@ -215,7 +215,7 @@ input[type='range']:disabled { opacity: .5; cursor: default; }
 
 .y-acts-row button:disabled, .y-acts-row button:disabled .tp-icon { color: var(--tp-line-strong); }
 .y-next { padding: 0 20px 10px; }
-.y-next li { display: grid; grid-template-columns: 60px 1fr auto; align-items: baseline; padding: 9px 0; }
+.y-next li { display: grid; grid-template-columns: 82px 1fr auto; align-items: center; padding: 8px 0; }
 .y-next li + li { border-top: 1px solid var(--tp-line); }
 .y-next time { font-weight: 600; color: var(--tp-navy); }
 .y-next strong { font-weight: 400; }
@@ -229,37 +229,49 @@ input[type='range']:disabled { opacity: .5; cursor: default; }
 .y-steps .is-green { color: var(--tp-green); }
 .y-steps .is-amber { color: var(--tp-amber); }
 .y-steps .is-red, .y-steps .is-red strong { color: var(--tp-red); }
-.y-health > :not(.y-panel__head) { margin: 10px 20px 16px; }
-.y-health > .y-health__load { margin-top: 0; }
-.y-health__load { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: end; gap: 20px; }
-.y-health__load > div:first-child { display: grid; gap: 2px; min-width: 92px; }
-.y-health__load > div:first-child span { display: block; color: var(--tp-on-navy-muted); }
-.y-health__load > div:first-child strong { font-weight: 300; font-size: 54px; line-height: 58px; letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
-.y-health__load > div:first-child strong.is-words { font-size: 22px; letter-spacing: 0; }
+/* The one deep panel: an instrument with a glass. Numbers are in segments, levels in lamps (DESIGN §9, "Instrument"). */
+.y-health { --lit: #D9ECFF; --warm: #FFC58A; background: var(--tp-deep); color: var(--tp-on-navy); box-shadow: 0 14px 34px -12px rgb(11 37 66 / .6); }
+.y-health .y-panel__head h2 { color: inherit; }
+.y-health > .y-meter__warn { margin: 0 20px 12px; color: var(--warm); }
+.y-glass { display: grid; gap: 12px; margin: 2px 12px 12px; padding: 16px 18px 14px; border-radius: 12px; background: linear-gradient(#061629, #0A2038); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .09), inset 0 10px 22px rgb(0 0 0 / .45), 0 1px 0 rgb(255 255 255 / .1); }
+.y-glass__main { display: flex; align-items: flex-end; justify-content: space-between; gap: 14px; }
+.y-glass__row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; padding-top: 12px; border-top: 1px solid rgb(255 255 255 / .08); }
+.y-glass__row--three { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.y-glass--dials { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 16px 12px; margin: 4px 12px 12px; }
+.y-glass__row--three .y-lcd { font-size: 24px; }
+.y-glass__row--three .y-dial__value { flex-direction: column; align-items: flex-start; gap: 6px; }
+.y-dial em { font-style: normal; font-size: 13px; color: var(--tp-on-navy-muted); }
+.y-dial { display: grid; gap: 7px; min-width: 0; }
+.y-dial__name { font-size: 12px; line-height: 16px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--tp-on-navy-muted); }
+.y-dial__value { display: flex; align-items: baseline; gap: 6px; white-space: nowrap; }
+.y-dial .y-lcd { font-size: 26px; }
+.y-dial--large .y-lcd { font-size: 50px; }
+.y-dial--large em { font-size: 18px; }
+.y-dial small { font-size: 13px; line-height: 18px; color: var(--tp-on-navy-muted); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.y-dial.is-warm { --lit: var(--warm); }
+.y-lcd { position: relative; display: inline-grid; font: 700 1em/1 'DSEG7 Classic', var(--tp-mono); }
+.y-lcd > :is(i, b) { grid-area: 1 / 1; font: inherit; }
+.y-lcd i { color: rgb(255 255 255 / .07); }
+.y-lcd b { color: var(--lit); text-shadow: 0 0 12px color-mix(in srgb, var(--lit) 45%, transparent); }
+.y-lamps { display: grid; grid-template-columns: repeat(20, 1fr); gap: 2px; height: 8px; --off: var(--tp-track); --on: var(--tp-navy); }
+.y-lamps i { border-radius: 1.5px; background: var(--off); }
+.y-lamps .is-lit { background: var(--on); }
+.y-glass .y-lamps { --off: rgb(255 255 255 / .09); --on: var(--lit); }
+.y-glass .y-lamps .is-lit { box-shadow: 0 0 6px color-mix(in srgb, var(--lit) 50%, transparent); }
+.y-meter--near .y-lamps { --on: var(--tp-amber); }
+.y-meter--high .y-lamps { --on: var(--tp-red); }
+.y-load svg { display: block; width: 100%; height: auto; }
+.y-load rect { fill: rgb(255 255 255 / .07); }
+.y-load .is-lit { fill: var(--lit); }
+.y-load .is-over rect { fill: rgb(255 255 255 / .2); }
+.y-load .is-over .is-lit { fill: #FFFFFF; }
+.y-load small { display: block; margin-top: 4px; font-size: 12px; line-height: 16px; text-align: end; color: var(--tp-on-navy-muted); font-variant-numeric: tabular-nums; }
 .y-meter__text { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 5px; }
 .y-meter__text span { color: var(--tp-ink-muted); }
 .y-meter__text strong { font-weight: 600; }
-.y-meter__bar { height: 5px; border-radius: 3px; background: var(--tp-track); overflow: hidden; }
-.y-meter__bar span { display: block; height: 100%; background: var(--tp-navy); transition: width 400ms var(--tp-ease-out); }
-.y-meter--near .y-meter__bar span { background: var(--tp-amber); }
-.y-meter--high .y-meter__bar span { background: var(--tp-red); }
 .y-meter__warn { display: flex; align-items: center; gap: 8px; margin-top: 4px; color: var(--tp-amber); }
 .y-meter--high .y-meter__warn { color: var(--tp-red); }
 
-/* The one deep panel: how the board is, read from across the room. */
-.y-health { --warm: #FFC58A; background: var(--tp-deep); color: var(--tp-on-navy); box-shadow: 0 14px 34px -12px rgb(11 37 66 / .6); }
-.y-health .y-panel__head h2 { color: inherit; }
-.y-health :is(.y-meter__text span, .y-facts dt, .y-health__load span) { color: var(--tp-on-navy-muted); }
-.y-health .y-meter__bar { background: var(--tp-deep-line); }
-.y-health .y-meter:not(.y-meter--near, .y-meter--high) .y-meter__bar span { background: var(--tp-sky); }
-.y-health .y-facts { border-color: var(--tp-deep-line); }
-.y-health :is(.y-meter__warn, .y-facts .is-hot dd) { color: var(--warm); }
-.y-health :is(.y-meter--near, .y-meter--high) .y-meter__bar span { background: var(--warm); }
-.y-load svg { display: block; width: 100%; height: 72px; overflow: visible; }
-.y-load path { vector-effect: non-scaling-stroke; fill: none; stroke: var(--tp-sky); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
-.y-load .y-load__under { fill: url(#y-fade); stroke: none; }
-.y-load .y-load__over { stroke: var(--tp-on-navy-muted); stroke-width: 1; }
-.y-load small { display: block; margin-top: 4px; font-size: 13px; line-height: 18px; text-align: end; color: var(--tp-on-navy-muted); font-variant-numeric: tabular-nums; }
 .y-facts { border-top: 1px solid var(--tp-line); padding-top: 8px; display: grid; gap: 4px; }
 .y-facts--first { border-top: 0; padding-top: 0; }
 .y-facts div { display: flex; justify-content: space-between; gap: 16px; }
@@ -380,6 +392,9 @@ input[type='range']:disabled { opacity: .5; cursor: default; }
 .y-set small { grid-column: 2; margin-top: -8px; padding-bottom: 6px; font-size: 14px; color: var(--tp-ink-muted); }
 .y-set:last-child { border-bottom: 0; }
 .y-level { min-width: 44px; text-align: end; font-weight: 600; }
+.y-readout { display: inline-flex; align-items: baseline; gap: 4px; padding: 7px 9px 6px; border-radius: 8px; background: linear-gradient(#061629, #0A2038); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .08), inset 0 3px 6px rgb(0 0 0 / .45), var(--tp-shadow-key); vertical-align: middle; white-space: nowrap; }
+.y-readout .y-lcd { font-size: 16px; }
+.y-readout em { font-style: normal; font: 600 12px/1 var(--tp-font); color: var(--tp-on-navy-muted); }
 .y-devices > li { padding: 10px 20px 12px; }
 .y-devices > li + li { border-top: 1px solid var(--tp-line); }
 .y-devices + .y-set { border-top: 1px solid var(--tp-line); margin: 0; padding-inline: 20px; }
@@ -442,11 +457,13 @@ input[type='range']:disabled { opacity: .5; cursor: default; }
 
 /* ---------- Over the page ---------- */
 /* What was last asked of the board, as it was asked; beside it, how the board is. */
-.y-trace { flex: none; display: flex; justify-content: space-between; gap: 24px; height: 34px; padding: 6px 32px; overflow: hidden; font-size: 13px; line-height: 20px; font-variant-numeric: tabular-nums; color: var(--tp-ink-muted); white-space: nowrap; user-select: text; }
+.y-trace { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 24px; height: 44px; padding: 0 32px 10px; overflow: hidden; font-size: 13px; line-height: 20px; font-variant-numeric: tabular-nums; color: var(--tp-ink-muted); white-space: nowrap; user-select: text; }
 .y-trace > div { display: flex; gap: 12px; }
-.y-trace > div + div { gap: 12px 24px; }
-.y-trace b { font-weight: 600; color: var(--tp-navy); }
+.y-trace > div + div { gap: 18px; align-items: baseline; padding: 7px 14px 6px; border-radius: 9px; background: linear-gradient(#061629, #0A2038); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .08), inset 0 3px 6px rgb(0 0 0 / .45); color: var(--tp-on-navy-muted); font-size: 12px; line-height: 14px; }
+.y-trace .y-lcd { font-size: 14px; margin-inline: 3px 1px; }
+.y-trace > div:first-child b { font-weight: 600; color: var(--tp-navy); }
 .y-trace .is-no { color: var(--tp-red); }
+.y-trace > div + div .is-no { --lit: #FFC58A; color: #FFC58A; }
 .y-messages { flex: none; background: var(--tp-panel); }
 .y-message { position: relative; display: flex; align-items: center; gap: 12px; min-height: 54px; padding: 8px 24px; border-top: 1px solid var(--tp-line); box-shadow: inset 4px 0 var(--tp-navy); }
 .y-message p { flex: 1; min-width: 0; overflow-wrap: anywhere; }

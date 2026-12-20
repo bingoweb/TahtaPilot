@@ -14,7 +14,7 @@
   /* The one deep surface: how the board is. */
   --tp-deep: radial-gradient(120% 90% at 100% 0, #245A91 0, transparent 60%), linear-gradient(160deg, #163F69, #0B2542);
   --tp-deep-line: rgb(255 255 255 / .14);
-  --tp-sky: #A9CDF0;          /* what is measured, on the deep surface */
+  --lit: #D9ECFF;             /* a lit segment or lamp on a glass */
 
   --tp-font: 'Hanken Grotesk Variable', 'Noto Sans', 'DejaVu Sans', sans-serif;
   --tp-navy-lit: #1D5490;     /* a filled button under the pointer */
@@ -35,3 +35,6 @@
   /* Only for what the board itself writes: logs, commands, paths, texts under edit. */
   --tp-mono: 'IBM Plex Mono', Consolas, monospace;
 }
+
+/* Seven segments, for the numbers on the instrument's glass (DSEG, SIL OFL). */
+@font-face { font-family: 'DSEG7 Classic'; font-weight: 700; font-display: block; src: url('../node_modules/dseg/fonts/DSEG7-Classic/DSEG7Classic-Bold.woff2') format('woff2'); }

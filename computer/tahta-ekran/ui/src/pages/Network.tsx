@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'preact/hooks'
 import { Icon } from '@tahtapilot/assets/preact'
 import { ask, Refused } from '../bridge.ts'
-import { Button, Page, Panel, State, Switch, Tabs, Waiting } from '../parts.tsx'
+import { Readout, Button, Page, Panel, State, Switch, Tabs, Waiting } from '../parts.tsx'
 import { attempt, confirm, say, useAsk } from '../state.ts'
 import { size, why } from '../text.ts'
 import type { Card, Checked, Network as Net, Saved, Wireless } from '../types.ts'
@@ -283,7 +283,7 @@ function Around({ wifi, busy, turn, join }: { wifi: boolean; busy: boolean; turn
             {data.map((w) => (
               <li key={w.name} className="y-service">
                 <span className="y-rows__text"><strong>{w.name}</strong><small>{w.security ? w.security : 'Parolasız, herkese açık'}</small></span>
-                <span className="y-level" title="Sinyal gücü">%{w.signal}</span>
+                <span className="y-level"><Readout value={w.signal} digits={3} before="%" title="Sinyal gücü" /></span>
                 {w.used ? <span className="y-tag is-green">Bağlı</span> : chosen !== w.name && <Button disabled={busy} onClick={() => choose(w.name)}>Bağlan</Button>}
                 {chosen === w.name && form(w.security)}
               </li>
