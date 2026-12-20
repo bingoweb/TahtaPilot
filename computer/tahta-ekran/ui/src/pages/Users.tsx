@@ -53,7 +53,7 @@ function One({ of, open, toggle, act, again }: { of: Person; open: boolean; togg
     if (yes) await act('delete', { user, files }, `“${name}” hesabı silindi.`)
   }
   return (
-    <Panel title={name} side={(
+    <Panel title={name} body="bordo" side={(
       <span className="y-acts">
         {of.here && <span className="y-tag is-green">Oturumu açık</span>}
         {of.admin && <span className="y-tag">Yönetici</span>}

@@ -54,13 +54,13 @@ Gösterge paneli beğenildi, ardından bütün arayüzün bir program gibi deği
 Makine görünüşü CSS ile çizilmişti. Önce parçalar Blender'da çekilip resim olarak giydirildi; resimler pencereyle birlikte esnediği için yapay durdu ve yazılar kutulara tam oturmadı. İstenen, her şeyi gerçek olan bir paneldi.
 
 - Panel, program çalışırken hesaplanan bir sahnedir (WebGL 2, ek kütüphane yok). Sayfadaki her parçanın yeri ölçülür; parça o yerde, kendi yüksekliğinde ve kendi malzemesinden kurulur.
-- Malzemeler gerçek taramalardır (ambientCG ve Poly Haven, CC0): ceviz kaplama, kahverengi ve siyah deri, fırçalanmış metal, bakalit. Gerçek boyutlarında döşenir, esnemez.
-- Işık sol üstteki bir pencereden gelir; parçaların birbirine düşürdüğü gölge, köşelerin kararması ve ahşabın cilasındaki yansıma her karede hesaplanır.
-- Tuş basılınca gerçekten alçalır, anahtarın başlığı kayar, sürgünün başlığı eli izler.
+- Zemin gerçek siyah deri, kutuların gövdesi fırçalanmış metal taramasıdır (ambientCG, CC0); gerçek boyutlarında döşenir, esnemez. Tuşlar ve lambalar gerçek parçaların bu iş için üretilmiş görüntüleridir.
+- Işık sol üstteki bir pencereden gelir; parçaların birbirine düşürdüğü gölge ve köşelerin kararması her karede hesaplanır. Yüzeyler mattır.
+- Tuş basılınca kararır ve içeri iner, anahtarın başlığı kayar, sürgünün başlığı eli izler.
 - Yazılar, rakamlar ve simgeler sayfada kalır; kutular onların yerinden ölçüldüğü için tam oturur.
-- Panelin yazı tipi Barlow'dur (`@fontsource/barlow`, SIL OFL): gösterge ve şalter panolarındaki baskıya benzer. Başlık ahşaba kazınır, satır yazısı düz baskıdır, yalnızca tuşlar koyu ve kabarıktır; üçü birbirine benzemez.
+- Gitar amfisi yazılımlarından alınan düzen: her kutu ayrı bir cihazdır, kendi gövde rengi ve kendi ışık rengi vardır. Renk kutunun işine göre seçilir: ölçüm ve bilgi gümüş gövdede mavi ışık, ses ve görüntü zeytin yeşilinde yeşil, ağ lacivertte buz mavisi, zamanlanan işler kremde turuncu, güvenlik ve güç bordoda kırmızı, kalanlar grafit. Gösterge rakamları, sürgünün yanan kısmı, anahtarın açık tarafı ve “açık” lambaları bu ışıkta yanar. Tuşlar, yazı ve siyah gösterge pencereleri her kutuda aynıdır; bütünlüğü bunlar sağlar. Uyarı lambaları yeşil, sarı ve kırmızı kalır. Açık gövdede yazı koyu, koyu gövdede açık basılır. Yazı tipi Hanken Grotesk'tir.
 - Pencerenin Windows çerçevesi yoktur: küçült, büyüt ve kapat tuşları panelin sağ üstündedir; üst şerit ve okul plakası pencereyi taşır, kenarlar boyutlandırır.
-- Bedel: dokular programa yaklaşık 1,4 MB ekler; WebGL 2 olmayan bir bilgisayarda çizilmiş makine görünüşü kalır.
+- Bedel: dokular ve görüntüler programa yaklaşık 0,6 MB ekler; WebGL 2 olmayan bir bilgisayarda çizilmiş mat makine görünüşü kalır.
 
 ## Sonuçlar
 

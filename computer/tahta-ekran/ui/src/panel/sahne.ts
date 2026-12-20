@@ -1,20 +1,14 @@
 // The panel is a real scene, lit while the program runs. Every part the page lays out (a plate, a key, a well,
 // a fader) becomes a raised or sunk shape of a scanned material; a second pass lights the relief: a window at
-// the upper left, shadows the parts throw on each other, lacquer on the wood, grain in the leather.
+// the upper left, shadows the parts throw on each other, the brushing of the metal, grain in the leather.
 // The page keeps the words, digits and icons, and lies on top.
-import bakelite from './doku/bakalit-renk.webp'
-import bakeliteFace from './doku/bakalit-yuzey.webp'
-import walnut from './doku/ceviz-renk.webp'
-import walnutFace from './doku/ceviz-yuzey.webp'
-import leather from './doku/deri-renk.webp'
-import leatherFace from './doku/deri-yuzey.webp'
 import metal from './doku/metal-renk.webp'
 import metalFace from './doku/metal-yuzey.webp'
 import blackLeather from './doku/siyah-deri-renk.webp'
 import blackLeatherFace from './doku/siyah-deri-yuzey.webp'
 import { type Shape, collect, HIDDEN } from './parcalar.ts'
 
-const SCANS = [walnut, walnutFace, leather, leatherFace, blackLeather, blackLeatherFace, metal, metalFace, bakelite, bakeliteFace]
+const SCANS = [blackLeather, blackLeatherFace, metal, metalFace]
 const FLOATS = 22
 
 const SHAPE_VERTEX = `#version 300 es
@@ -81,8 +75,8 @@ vec3 room(vec3 r, float rough) {
   float soft = mix(0.03, 0.55, rough);
   float w = smoothstep(0.80 - soft, 0.94 + soft * 0.1, dot(r, window));
   float bars = mix(1.0, 0.72 + 0.28 * smoothstep(0.0, 0.03, abs(fract(r.x * 5.0 + 0.5) - 0.5) - 0.04), 1.0 - rough);
-  vec3 wall = mix(vec3(0.030, 0.026, 0.022), vec3(0.13, 0.12, 0.11), smoothstep(-0.4, 0.9, r.y));
-  return wall + vec3(1.0, 0.96, 0.9) * w * bars * mix(2.1, 0.55, rough);
+  vec3 wall = mix(vec3(0.024, 0.026, 0.029), vec3(0.11, 0.115, 0.125), smoothstep(-0.4, 0.9, r.y));
+  return wall + vec3(0.95, 0.97, 1.0) * w * bars * mix(2.1, 0.55, rough);
 }
 float ggx(float nh, float a) { float a2 = a * a; float d = nh * nh * (a2 - 1.0) + 1.0; return a2 / (3.14159 * d * d); }
 void main() {
@@ -116,8 +110,8 @@ void main() {
   vec3 f0 = mix(vec3(0.04), base, metal);
   vec3 fres = f0 + (1.0 - f0) * pow(1.0 - nv, 5.0);
   vec3 spec = fres * (room(reflect(-v, n), rough) * open * mix(0.5, 1.0, 1.0 - shade * 0.7) + 2.2 * ggx(max(dot(n, half_), 0.0), rough * rough) * nl * 0.25);
-  vec3 body = base * (1.0 - metal) * (vec3(0.36, 0.34, 0.32) * open + vec3(1.9, 1.8, 1.66) * nl);
-  // Lacquer: a second, smooth skin over the wood that mirrors the window.
+  vec3 body = base * (1.0 - metal) * (vec3(0.33, 0.34, 0.36) * open + vec3(1.74, 1.78, 1.84) * nl);
+  // A clear coat: a second, smooth skin over a part that mirrors the window (unused by the matt panel).
   float sheen = coat * (0.04 + 0.96 * pow(1.0 - max(dot(shape, v), 0.0), 5.0));
   vec3 lacquer = sheen * (room(reflect(-v, shape), 0.06) * open * mix(0.45, 1.0, 1.0 - shade) + 1.5 * ggx(max(dot(shape, half_), 0.0), 0.012) * nl * 0.02);
   vec3 sum = (body + spec) * (1.0 - sheen) + lacquer + base * glow * 4.0;

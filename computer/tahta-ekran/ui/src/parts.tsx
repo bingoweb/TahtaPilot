@@ -38,9 +38,10 @@ export function Page({ title, note, actions, children }: { title: string; note?:
   )
 }
 
-export function Panel({ title, side, children, className }: { title: string; side?: ComponentChildren; children: ComponentChildren; className?: string }) {
+/** `body` names the panel's device body when its title is something a person typed (see panel/govde.ts). */
+export function Panel({ title, side, children, className, body }: { title: string; side?: ComponentChildren; children: ComponentChildren; className?: string; body?: string }) {
   return (
-    <section className={['y-panel', className].filter(Boolean).join(' ')}>
+    <section className={['y-panel', className].filter(Boolean).join(' ')} data-kind={body}>
       <div className="y-panel__head">
         <h2>{title}</h2>
         {side}

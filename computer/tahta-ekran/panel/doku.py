@@ -11,11 +11,8 @@ out.mkdir(parents=True, exist_ok=True)
 SIZE = 1024
 # ad: (klasör, renk, normal, pürüz, boya)
 SETS = {
-    "ceviz": ("smoked_walnut_veneer", "Diffuse.jpg", "nor_gl.jpg", "Rough.jpg", "#9A6A46"),
-    "deri": ("acg/Leather030", "*_Color.jpg", "*_NormalGL.jpg", "*_Roughness.jpg", "#C4B2A2"),
     "siyah-deri": ("acg/Leather026", "*_Color.jpg", "*_NormalGL.jpg", "*_Roughness.jpg", "#FFFFFF"),
     "metal": ("acg/Metal009", "*_Color.jpg", "*_NormalGL.jpg", "*_Roughness.jpg", "#FFFFFF"),
-    "bakalit": ("acg/Plastic012A", "*_Color.jpg", "*_NormalGL.jpg", "*_Roughness.jpg", "#FFF4E6"),
 }
 total = 0
 for name, (folder, colour, normal, rough, tint) in SETS.items():

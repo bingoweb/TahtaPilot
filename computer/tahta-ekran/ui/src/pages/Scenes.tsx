@@ -71,7 +71,7 @@ export function Scenes() {
         {all.length > 0 && (
           <div className="y-scenes">
             {all.map((scene) => (
-              <Panel key={scene.name} title={scene.name} className="y-scene" side={(
+              <Panel key={scene.name} title={scene.name} body="krem" className="y-scene" side={(
                 <div className="y-acts">
                   <Button kind="plain" icon="duzenle" disabled={busy} aria-label={`“${scene.name}” senaryosunu düzenle`} title="Düzenle" onClick={() => setDraft({ of: scene.name, scene })} />
                   <Button kind="plain" icon="cop" disabled={busy} aria-label={`“${scene.name}” senaryosunu sil`} title="Sil" onClick={() => void remove(scene)} />

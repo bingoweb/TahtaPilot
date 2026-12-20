@@ -6,9 +6,8 @@ Yönetim ekranının paneli program çalışırken kurulan bir sahnedir (`ui/src
 
 Node ve `uv` gerekir. Komutlar bu klasörde çalışır; indirilenler `indir/` altına gelir ve depoya girmez.
 
-1. `uv run --no-project --python 3.15 --with pillow python acg.py Leather030 Leather026 Metal009 Plastic012A`
-2. `node indir.mjs doku smoked_walnut_veneer 2k`
-3. `uv run --no-project --python 3.15 --with pillow python doku.py ../ui/src/panel/doku`
+1. `uv run --no-project --python 3.15 --with pillow python acg.py Leather026 Metal009`
+2. `uv run --no-project --python 3.15 --with pillow python doku.py ../ui/src/panel/doku`
 
 Her malzemeden iki karo çıkar: `<ad>-renk.webp` (renk) ve `<ad>-yuzey.webp` (kabartı ve pürüz).
 
@@ -18,8 +17,14 @@ Hepsi CC0'dır (kamu malı).
 
 | Tarama | Kaynak | Nerede |
 |---|---|---|
-| smoked_walnut_veneer (ceviz kaplama) | Poly Haven | plakalar, açılır pencereler |
-| Leather030 (kahverengi deri) | ambientCG | gövde |
-| Leather026 (siyah deri) | ambientCG | sol raf |
-| Metal009 (fırçalanmış metal) | ambientCG | sürgü ve anahtar başlıkları, vidalar, çerçeveler |
-| Plastic012A (siyah plastik) | ambientCG | tuşlar |
+| Leather026 (siyah deri) | ambientCG | gövde ve sol raf |
+| Metal009 (fırçalanmış metal) | ambientCG | renkli kutu gövdeleri, sürgü ve anahtar başlıkları, vidalar, okul plakasının çerçevesi |
+
+## Tuş ve lambalar
+
+Tuşlar ve lambalar gerçek parçaların görüntüsüdür; sahne onları çizmez, sayfa görüntüyü tuşun ve lambanın yerine koyar.
+
+- `tus.webp`, `tus-mavi.webp`: siyah çerçevesinde mat bir tuş. Dokuz parçaya bölünerek her boya uyar. Mavi olan, aynı tuşun kapağının boyanmış hâlidir.
+- `lamba-sonuk.webp`, `lamba-yesil.webp`, `lamba-sari.webp`, `lamba-kirmizi.webp`, `lamba-beyaz.webp`: siyah bilezikli panel lambası. Beyaz olan, kutunun kendi ışık rengine boyanır.
+
+Görüntüler bu iş için üretildi (düz macenta zemin üstünde, tam tepeden); başkasının fotoğrafı ya da modeli kullanılmadı. Kesmek için: `uv run --no-project --python 3.15 --with pillow --with numpy python kes.py <kabul edilen görüntülerin klasörü> ../ui/src/panel/doku`

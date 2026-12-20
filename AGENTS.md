@@ -273,7 +273,7 @@ Bu listede olmayan bir dil, çatı veya runtime bağımlılığı ekleme. Gereki
 - Telefon ve laboratuvar sayfası ile bilgisayardaki yönetim ekranı (`computer/tahta-ekran/ui`): Preact + Vite + TypeScript `strict`, `preact/compat` yok (ADR 0026). React yok. Test: Vitest.
 - UI kütüphanesi (MUI, Chakra, Tailwind vb.) **yok**. Stil: CSS dosyaları + `packages/theme` CSS değişkenleri.
 - Durum yönetimi kütüphanesi (Redux, Zustand vb.) **yok**. Tahtanın durumu tahtadadır (`tahtapilotd`); telefon gelen anlık görüntüyü ve yamaları uygular.
-- İzinli çalışma zamanı paketleri: `preact`, `@fontsource-variable/ibm-plex-sans` (5.3.1), `@fontsource-variable/hanken-grotesk` (5.3.1, yalnız yönetim ekranı; ADR 0039), `dseg` (0.46.0, yalnız yönetim ekranının rakamları; ADR 0039), `@fontsource/barlow` (5.3.1, yalnız yönetim ekranının panel yazısı; ADR 0039), `@fontsource-variable/playpen-sans` (5.3.0) (ADR 0022; `docs/DESIGN.md` §3).
+- İzinli çalışma zamanı paketleri: `preact`, `@fontsource-variable/ibm-plex-sans` (5.3.1), `@fontsource-variable/hanken-grotesk` (5.3.1, yalnız yönetim ekranı; ADR 0039), `dseg` (0.46.0, yalnız yönetim ekranının rakamları; ADR 0039), `@fontsource-variable/playpen-sans` (5.3.0) (ADR 0022; `docs/DESIGN.md` §3).
 - İzinli geliştirme paketleri: `typescript`, `vite`, `vitest`, `preact-render-to-string`, `@types/*`, `wrangler` (yalnız `infra/edge-forwarder`).
 - İkon kütüphanesi ve animasyon kütüphanesi **yok** (D10, ADR 0022).
 
