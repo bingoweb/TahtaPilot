@@ -131,7 +131,7 @@
 - [x] **H1** — (Claude, user request 2026-11-12) Slim board handle (28 × 120, 60 % opacity at rest), hidden while another app is full screen (Rust X11 read-only watcher, ADR 0016) and for 15 min via "Tutamacı 15 dakika gizle". **[~] Field 2026-12-14 (lab shots): the collapsed handle is about 200 × 195 px on the board → [C] H1.1; full-screen hiding not yet checked.**
 - [x] **5.46** — Panel: "Genel bakış" in a narrow window; the switch on "Zamanlanmış görevler" says "Kapalı" when off.
 - [x] **5.47** — Panel: keys that cannot be pressed stay readable, and are measured.
-- [ ] **5.48** — Panel: tabs, fields, times, chips, the rack's inner pages, the keys of "Dosyalar" and the day on "Olaylar" get their curve.
+- [x] **5.48** — Panel: tabs, fields, times, chips, the rack's inner pages, the keys of "Dosyalar" and the day on "Olaylar" get their curve; user-requested restrained word key corners. Corner and contrast measurements, full gate and local install passed.
 - [ ] **5.49** — Panel: the list pages get a body by their meaning and a lit name plate.
 - [ ] **5.50** — Panel: what is on is never lit red (oxblood bodies).
 - [ ] **5.51** — Panel: dialogs, menus, the search list and messages in the machine's look, measured.
@@ -339,6 +339,7 @@
 ## Sabit bilgiler (kullanıcıdan)
 
 - **User decision (2026-12-20):** Always use the Talvora connector for TahtaPilot. If unavailable, report it and do not switch to a local shell or Talvora Admin.
+- **User decision (2026-12-20):** "düğmelerin kenarları çok fazla oval, daha köşeli istiyorum". Word keys use restrained corners instead of a pill shape; sign-only keys remain round (DESIGN §9, Devices).
 
 - Okul: ilkokul; **her öğretmenin kendi tahtası var**, tahtalar paylaşılmaz (ADR 0005).
 - Tahtalar: Pardus ETAP 23, **MEB sertifikalı internet**; birçok site engelli, **Cloudflare erişilebilir** (ADR 0006).
@@ -354,6 +355,15 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+
+### 2026-12-20 — 5.48, remaining curves and restrained key corners
+
+- User decision: "düğmelerin kenarları çok fazla oval, daha köşeli istiyorum"; word keys changed from 999 px pill corners to 8 px corners with 10 px image slices. Sign-only keys and the live rack pads retain their purpose-specific shapes.
+- Tabs, text and time slots, program chips, inner rack pages, file history arrows and the event tape use their specified shapes and relief. No board requests or page behaviour changed.
+- Red: 6–8 px field/slot corners, 999 px word keys; narrow scheduled-task label exceeded its slot. Green: 3,272 text boxes across 100 page states, no corner intersections after reducing the narrow rack indent.
+- Normal and DOLU at 1440 × 900 and 1080 × 640: no horizontal overflow, script errors or text under 12 px; enabled low readings are the known clipped/hidden words. Disabled: 60 readings, min 3.22:1; 30 paired enabled/unlit measurements, min ratio 1.58. Captures: var/panel/kare/5.48.
+- Management typecheck, 56 tests (9 files), production build, modern scan zero findings and 23-step full gate ("Hepsi geçti."). Desktop executable installed locally.
 
 ### 2026-12-20 — 5.47, unlit controls
 

@@ -1941,7 +1941,8 @@ The user's rule (2026-11-22): modern means the newest stable release of each lan
   6. **"Dosyalar":** the two keys back and forward (`.y-way .y-button`) become round keys (`tus-yuvarlak.webp`), the one that cannot be used unlit (5.47).
   7. **The day on "Olaylar"** (`.y-strip__day`): today a flat box. It becomes a long sunken glass with round ends: the hours the board was on as a lit green line, the marks as lit ticks in their own colour, the hours under it as on a tape counter. What it says and how a click works stay the same.
 - **Don't:** round the large pads under the live picture or the cells of a table; they are pads and tables on purpose.
-- **Acceptance:** pictures of "Olaylar", "Dosyalar", "Otomatik görevler", "Tarayıcılar", "Sistem ve saat", "Güncellemeler"; a digit or a letter is nowhere cut by a curve (measure each text's box against its field's box minus the corner).
+- [x] **Acceptance:** pictures of "Olaylar", "Dosyalar", "Otomatik görevler", "Tarayıcılar", "Sistem ve saat", "Güncellemeler"; a digit or a letter is nowhere cut by a curve (measure each text's box against its field's box minus the corner).
+- **Kanıt:** 3,272 text boxes measured against the rounded controls across all 25 pages, both sizes and normal/DOLU, no corner intersections. 60 disabled-word readings, minimum 3.22:1; 30 paired readings, minimum enabled/unlit ratio 1.58. Captures in var/panel/kare/5.48; modern scan and full gate passed.
 
 ### Step 5.49 — Panel: every list gets a device of its own
 - **Read first:** "Panel cards — common rules (5.46–5.53)" in this file, just above Step 5.46. They hold here.

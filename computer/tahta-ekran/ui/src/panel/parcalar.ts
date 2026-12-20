@@ -17,8 +17,8 @@ const TILE = [420, 300]
 
 const lightOf = (e: Element): [number, number, number] => BODIES.find((b) => b.name === e.closest<HTMLElement>('[data-body]')?.dataset.body)?.light ?? BODIES[0]!.light
 const PLATE = '.y-panel, .y-alert, .y-files, .y-health'
-const WELL = '.y-prompt > button, .y-tree li [aria-current="page"], input.y-field, textarea.y-field, .y-search input, .y-count, .y-tag, .y-tabs, .y-scene-buttons .tp-icon, .y-alert > .tp-icon, kbd'
-const GLASS = '.y-glass, .y-readout, .y-trace > div + div, .y-terminal__box'
+const WELL = '.y-prompt > button, .y-tree li [aria-current="page"], input.y-field:not([type="time"]), textarea.y-field, .y-edit__text, .y-search input, .y-count, .y-tag, .y-tabs, .y-scene-buttons .tp-icon, .y-alert > .tp-icon, kbd'
+const GLASS = '.y-glass, .y-readout, .y-trace > div + div, .y-terminal__box, input[type="time"].y-field, .y-strip__day'
 const SCROLLS = '.y-body, .y-tree, .y-places, .y-list, .y-preview, .y-thumbs'
 const ABOVE = 'dialog, .y-menu'
 

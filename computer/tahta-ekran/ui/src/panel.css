@@ -213,14 +213,56 @@ html.is-real .y-panel__head { padding-inline-start: 26px; }
 html.is-real :is(.y-button:not(.y-button--plain, .y-button--main, .y-button--danger), .y-acts-row button, .y-scene-buttons button, .y-link-state button, select.y-field, .y-ready, .y-tree__area):enabled { color: color-mix(in srgb, var(--lit) 40%, #fff); text-shadow: 0 0 7px color-mix(in srgb, var(--lit) 45%, transparent); }
 html.is-real :is(.y-button:not(.y-button--plain, .y-button--main, .y-button--danger), .y-acts-row button, .y-scene-buttons button, .y-ready, .y-tree__area):enabled .tp-icon { color: inherit; filter: drop-shadow(0 0 3px color-mix(in srgb, var(--lit) 80%, transparent)); }
 html.is-real #root .y-button--danger:enabled { color: #FFB4AA; text-shadow: 0 0 6px rgb(235 70 60 / .6); }
-/* Keys take the shape of what they do. A key that names an action is a pill; a key that is only a sign (close,
-   edit, delete) is round; the large pads under the picture stay square-shouldered, as pads are. */
-html.is-real #root :is(.y-button:not(.y-button--plain, .y-button--icon), .y-link-state button, select.y-field, .y-tabs button[aria-selected='true'], .y-ready, .y-scene-buttons button, .y-tree__area) { border-radius: 999px; border-image: url('./panel/doku/tus-hap.webp') 60 fill / auto / 4px stretch; }
+/* Word keys have restrained corners, per the owner's request. Sign-only keys remain round;
+   the large pads under the picture stay square-shouldered, as pads are. */
+html.is-real #root :is(.y-button:not(.y-button--plain, .y-button--icon), .y-link-state button, select.y-field, .y-tabs button[aria-selected='true'], .y-ready, .y-scene-buttons button, .y-tree__area) { border-radius: 8px; border-image: url('./panel/doku/tus-hap.webp') 59 fill / 10px / 4px stretch; }
 html.is-real #root .y-button.y-button--main:not(.y-button--icon) { border-image-source: url('./panel/doku/tus-hap-mavi.webp'); }
-html.is-real #root :is(.y-window button, .y-button--icon:not(.y-button--plain)) { border-radius: 50%; border-image-source: none; background: url('./panel/doku/tus-yuvarlak.webp') center / calc(100% + 6px) no-repeat; aspect-ratio: 1; }
+html.is-real #root :is(.y-window button, .y-button--icon:not(.y-button--plain), .y-way .y-way__direction) { border-radius: 50%; border-image-source: none; background: url('./panel/doku/tus-yuvarlak.webp') center / calc(100% + 6px) no-repeat; aspect-ratio: 1; }
 html.is-real #root .y-window button { width: 32px; height: 32px; padding: 0; }
 html.is-real :is(.y-button:not(.y-button--plain, .y-button--icon), select.y-field, .y-ready) { padding-inline: 18px; }
 html.is-real select.y-field { padding-inline-end: 34px; }
+
+/* Slots and windows are sunk into the case, not painted on the surface. */
+html.is-real .y-tabs { border-radius: 12px; }
+html.is-real .y-tabs button { border-radius: 8px; }
+html.is-real input.y-field { border-radius: 999px; }
+html.is-real :is(textarea.y-field, .y-edit__text) { border-radius: 11px; }
+html.is-real input[type='time'].y-field {
+  color-scheme: dark;
+  color: color-mix(in srgb, var(--lit, #8FB2D2) 55%, #fff);
+  font-variant-numeric: tabular-nums;
+}
+html.is-real .y-tree li button[aria-current='page'] { border-radius: 12px; }
+html.is-real .y-chip {
+  border: 0;
+  border-radius: 999px;
+  background: var(--tp-track);
+  box-shadow: var(--tp-shadow-well);
+}
+html.is-real #root .y-chip button {
+  border-radius: 50%;
+  background: url('./panel/doku/tus-yuvarlak.webp') center / calc(100% + 6px) no-repeat;
+  color: #E4E8EC;
+}
+html.is-real #root .y-way .y-way__direction:enabled { color: #E4E8EC; }
+html.is-real #root .y-way .y-way__direction:disabled { color: #909090; }
+
+/* The daily tape is a glass window. Lit marks retain their severity and position. */
+html.is-real .y-strip__day { border-radius: 999px; }
+html.is-real .y-strip__on {
+  inset-block: 50% auto;
+  height: 3px;
+  border: 0;
+  border-radius: 2px;
+  background: #7CCBA1;
+  box-shadow: 0 0 5px #7CCBA1;
+}
+html.is-real .y-strip__mark { bottom: 7px; border-radius: 2px; background: #8FB2D2; box-shadow: 0 0 5px #8FB2D2; }
+html.is-real .y-strip__mark.is-amber { background: #E3B468; box-shadow: 0 0 5px #E3B468; }
+html.is-real .y-strip__mark.is-red { background: #F0897E; box-shadow: 0 0 5px #F0897E; }
+html.is-real .y-strip__mark.is-near { outline: 1px solid #E4E8EC; }
+html.is-real .y-strip__cross { background: #B6BFC8; }
+html.is-real .y-strip__hours { font-family: var(--tp-mono); font-variant-numeric: tabular-nums; }
 
 /* Disabled controls retain their shape, with a darker cap and unlit legends. */
 html.is-real #root :is(button, select, input.y-field):disabled {
@@ -247,7 +289,7 @@ html.is-real #root :is(.y-button:not(.y-button--plain, .y-button--icon), .y-link
   z-index: -1;
   pointer-events: none;
 }
-html.is-real #root .y-button--icon:not(.y-button--plain):disabled {
+html.is-real #root :is(.y-button--icon:not(.y-button--plain), .y-way .y-way__direction):disabled {
   background-image: linear-gradient(rgb(0 0 0 / .15), rgb(0 0 0 / .15)), url('./panel/doku/tus-yuvarlak.webp');
 }
 html.is-real #root button:disabled .tp-icon { color: inherit; filter: none; }
@@ -321,5 +363,7 @@ html.is-real #root .y-app.is-live .y-mark { inset: 5px 5px auto auto; min-width:
 /* In a narrow window the nameplate's second line stays one line, and the four readings stand two by two. */
 @media (width < 1240px) {
   html.is-real .y-app:not(.is-live) .y-brand small { letter-spacing: 0; white-space: nowrap; }
+  html.is-real .y-tree ul { margin-inline-start: 14px; padding-inline-start: 8px; }
+  html.is-real .y-tree li button { padding-inline: 7px; }
   .y-glass__row--four { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

@@ -344,8 +344,8 @@ function Folder({ at, places, go, back, forward }: FolderProps) {
   return (
     <div className="y-folder" onKeyDown={keyDown}>
       <div className="y-way">
-        <Button icon="onceki" kind="plain" title="Geri" aria-label="Geri" disabled={!back} onClick={back} />
-        <Button icon="sonraki" kind="plain" title="İleri" aria-label="İleri" disabled={!forward} onClick={forward} />
+        <Button icon="onceki" kind="plain" className="y-way__direction" title="Geri" aria-label="Geri" disabled={!back} onClick={back} />
+        <Button icon="sonraki" kind="plain" className="y-way__direction" title="İleri" aria-label="İleri" disabled={!forward} onClick={forward} />
         <Button icon="yukari" kind="plain" title="Üst klasör" aria-label="Üst klasör" disabled={at === '/'} onClick={() => go(parent(at) ?? '/')} />
         <ol className="y-crumbs" aria-label="Bulunduğunuz klasör">
           {way.map((c, i) => (
