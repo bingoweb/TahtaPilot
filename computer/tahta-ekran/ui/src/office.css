@@ -1,0 +1,24 @@
+/* The management screen (docs/DESIGN.md §9, ADR 0039): the product's formal look (packages/theme/src/tokens.css)
+   with what only a wide administration screen needs. src/paint.rs draws the live screen's bar in the same colours. */
+:root {
+
+  --tp-hover: #F2F5F8;
+  --tp-line: #D3DBE4;
+  --tp-navy-lit: #1D5490;     /* a filled button under the pointer */
+  --tp-track: #DDE4EC;        /* the empty part of what is measured or set */
+
+  /* The terminal keeps a dark ground: programs choose their colours for one. */
+  --tp-term: #0F1E2E;
+  --tp-term-line: #2B4058;
+  --tp-term-ink: #E4ECF4;
+  --tp-term-muted: #9DB0C4;
+  --tp-term-green: #7CCB9C;
+  --tp-term-amber: #E5BC6A;
+  --tp-term-red: #F2938F;
+  --tp-term-blue: #86B7EE;
+  --tp-term-violet: #C6A6E6;
+  --tp-term-cyan: #7CCBD0;
+
+  /* Only for what the board itself writes: logs, commands, paths, texts under edit. */
+  --tp-mono: 'IBM Plex Mono', Consolas, monospace;
+}

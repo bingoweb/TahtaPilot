@@ -95,7 +95,7 @@ function Strip({ of, all, from, to, near, reach }: { of: Happened; all: Event[];
         {over !== null && <i className="y-strip__cross" style={{ left: `${part(over) * 100}%` }} />}
       </div>
       <div className="y-strip__hours">{[0, 3, 6, 9, 12, 15, 18, 21, 24].map((h) => <span key={h}>{String(h).padStart(2, '0')}</span>)}</div>
-      <p>{over === null ? 'Açık renkli yerlerde tahta açıktı. Bir işarete basınca o olaya gidilir.' : said ? `${clock.format(said.at * 1000)}  ${said.text}` : clock.format(over * 1000)}</p>
+      <p>{over === null ? 'Yeşil yerlerde tahta açıktı. Bir işarete basınca o olaya gidilir.' : said ? `${clock.format(said.at * 1000)}  ${said.text}` : clock.format(over * 1000)}</p>
     </section>
   )
 }

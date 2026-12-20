@@ -73,6 +73,7 @@ mod view {
                 Some("js") => "text/javascript; charset=utf-8",
                 Some("css") => "text/css; charset=utf-8",
                 Some("svg") => "image/svg+xml",
+                Some("webp") => "image/webp",
                 Some("woff2") => "font/woff2",
                 _ => "application/octet-stream",
             };
@@ -97,7 +98,7 @@ mod view {
             let mut context = WebContext::new(store());
             let dropped = tell.clone();
             let view = WebViewBuilder::new_with_web_context(&mut context)
-                .with_background_color((0x00, 0x00, 0x00, 0xFF))
+                .with_background_color((0xDD, 0xE4, 0xEC, 0xFF))
                 .with_custom_protocol("tahta".to_owned(), move |_, asked: Request<Vec<u8>>| {
                     file(asked.uri().path(), &look)
                 })

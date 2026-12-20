@@ -1,7 +1,7 @@
 # ADR 0038: Yönetim ekranı mahzendeki bir terminaldir
 
 - Tarih: 2026-12-20
-- Durum: kabul edildi (sahibin isteği: "tamamen hacker felsefesi ve gotik ürkütücü bir arayüz")
+- Durum: yerini ADR 0039 aldı (sahibin isteği: "tamamen hacker felsefesi ve gotik ürkütücü bir arayüz")
 - Değiştirdiği: ADR 0037'nin 2. maddesi (renkler), 3. maddesindeki başlık yazısı ve düz köşeler; çizgiler, ağaç gezinti ve Iosevka kaldı
 
 ## Bağlam

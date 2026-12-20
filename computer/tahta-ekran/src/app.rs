@@ -604,7 +604,7 @@ impl Open {
             if self.seen {
                 painter.fade();
             } else {
-                painter.fill(layout.picture, PAGE);
+                painter.fill(layout.picture, (0.0, 0.0), PAGE);
             }
             let note;
             let panel = match &self.state {

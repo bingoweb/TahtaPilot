@@ -3,10 +3,10 @@ import type { ComponentChildren } from 'preact'
 import { useEffect, useErrorBoundary, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { Icon } from '@tahtapilot/assets/preact'
 import type { IconName } from '@tahtapilot/assets'
+import { themeById } from '@tahtapilot/theme'
 import { ask, listen, tell, type Trace } from './bridge.ts'
 import { problems as wrong } from './health.ts'
-import { AREAS, areaOf, HereContext, PAGES, pathOf, type Area, type Here, type PageName, type Shown } from './pages.ts'
-import { Eye } from './Eye.tsx'
+import { AREAS, areaOf, HereContext, PAGES, type Area, type Here, type PageName, type Shown } from './pages.ts'
 import { Palette } from './Palette.tsx'
 import { Button, QuestionDialog, State } from './parts.tsx'
 import { ShowDialog } from './ShowDialog.tsx'
@@ -37,6 +37,8 @@ import { Updates } from './pages/Updates.tsx'
 import { Users } from './pages/Users.tsx'
 import { Wall } from './pages/Wall.tsx'
 import { Web } from './pages/Web.tsx'
+
+const school = themeById(import.meta.env['VITE_TP_THEME'] as string | undefined)
 
 export function App() {
   const [page, setPage] = useState<PageName>('overview')
@@ -145,13 +147,15 @@ export function App() {
     <HereContext.Provider value={here}>
       <div className={page === 'screen' ? 'y-app is-live' : 'y-app'}>
         <aside className="y-side">
-          <div className="y-brand" aria-hidden>tahta</div>
+          <div className="y-brand">
+            {school.logoUrl && <img src={school.logoUrl} alt="" />}
+            <p><strong>{school.schoolName}</strong><small>Tahta yönetimi</small></p>
+          </div>
           <Tree page={page} enter={enter} go={setPage} />
-          <Eye />
           <Connection />
         </aside>
         <main className="y-main">
-          <Prompt page={page} open={() => setAsking(true)} />
+          <Prompt open={() => setAsking(true)} />
           <Guard key={page}>{pages[page]}</Guard>
           {terminal.current && (
             <div className={page === 'terminal' ? 'y-hold' : 'y-hold y-hold--away'}>
@@ -170,7 +174,7 @@ export function App() {
   )
 }
 
-/** The nine areas, and under the open one its pages, as a listing of folders draws them. */
+/** The nine areas, and under the open one its pages. */
 function Tree({ page, enter, go }: { page: PageName; enter: (area: Area) => void; go: (page: PageName) => void }) {
   const open = areaOf(page)
   return (
@@ -233,17 +237,19 @@ function Watch() {
   return null
 }
 
-/** Where you are, and the line it opens. */
-function Prompt({ page, open }: { page: PageName; open: () => void }) {
+/** The band: the line that finds everything, and who is at the board. */
+function Prompt({ open }: { open: () => void }) {
   const desktop = useBoard((s) => s.status?.desktop)
   const about = { open: 'oturumu açık', locked: 'ekran kilitli', out: 'oturum kapalı' }
   return (
-    <button type="button" className="y-prompt" onClick={open} aria-keyshortcuts="Control+K">
-      <b aria-hidden>{pathOf(page)}</b>
-      <span>Sayfa, ayar, program ya da komut arayın</span>
-      <kbd>Ctrl K</kbd>
-      {desktop && <small>{desktop.user && `${desktop.user}, `}{about[desktop.state]}</small>}
-    </button>
+    <div className="y-prompt">
+      <button type="button" onClick={open} aria-keyshortcuts="Control+K">
+        <Icon name="arama" size={17} />
+        <span>Sayfa, ayar, program ya da komut arayın</span>
+        <kbd>Ctrl K</kbd>
+      </button>
+      {desktop && <p><Icon name="kullanici" size={17} />{desktop.user && `${desktop.user}, `}{about[desktop.state]}</p>}
+    </div>
   )
 }
 
@@ -288,12 +294,12 @@ function Foot() {
   return (
     <div className="y-trace" aria-hidden>
       <div>
-        {last && <><b>{last.what}</b><span className={last.error && 'is-no'}>{last.error || 'tamam'}</span><span>{last.took} ms</span><span>{last.at}</span></>}
+        {last && <><span>Son işlem: {last.at}</span><b>{last.what}</b><span className={last.error && 'is-no'}>{last.error || 'tamamlandı'}</span><span>{last.took} ms</span></>}
       </div>
       {status && (
         <div>
-          {load !== undefined && <span className={high(load, 0.95)}>işlemci {percent(load)}</span>}
-          {used !== undefined && <span className={high(used, 0.95)}>bellek {percent(used)}</span>}
+          {load !== undefined && <span className={high(load, 0.95)}>İşlemci {percent(load)}</span>}
+          {used !== undefined && <span className={high(used, 0.95)}>Bellek {percent(used)}</span>}
           {status.heat != null && <span className={high(status.heat, 80)}>{status.heat} °C</span>}
           {speed && <span>↓ {size(speed[0])}/sn</span>}
           {speed && <span>↑ {size(speed[1])}/sn</span>}

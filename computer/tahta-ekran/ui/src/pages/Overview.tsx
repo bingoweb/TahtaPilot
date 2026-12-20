@@ -70,7 +70,7 @@ function Picture({ desktop }: { desktop: Status['desktop']['state'] | undefined 
   return (
     <Panel title="Tahtanın ekranı" side={<span className={`y-tag ${live ? 'is-green' : connected ? 'is-amber' : 'is-red'}`}>{live ? 'Canlı' : connected ? 'Bekleniyor' : 'Bağlı değil'}</span>}>
       <button type="button" className="y-picture" onClick={() => go('screen')} aria-label="Canlı ekranı aç">
-        <LivePicture lettered />
+        <LivePicture marked />
         <span className="y-picture__go"><Icon name="tam-ekran" size={18} />Canlı ekranı aç</span>
       </button>
       <div className="y-acts-row">
@@ -106,16 +106,15 @@ function Health({ status, problems }: { status: Status; problems: Problem[] | un
   )
 }
 
-/** Sixty columns of lamps, five wide with one dark between them. */
+/** The last three minutes, a point every three seconds, from 0 to 100 percent. */
 const [W, H] = [360, 64]
 function Load({ samples }: { samples: Sample[] }) {
   const [over, setOver] = useState<number | null>(null)
-  const x = (i: number) => W - (samples.length - i) * 6
-  /** Whole lamps, and never none: it was measured. */
-  const bar = (s: Sample, i: number) => `M${x(i)} ${H}h5v${-Math.max(1, Math.round(s.load * 16)) * 4}h-5Z`
+  const x = (i: number) => W - (samples.length - 1 - i) * (W / 59)
+  const line = samples.map((s, i) => `${i ? 'L' : 'M'}${x(i)} ${H - s.load * H}`).join('')
   const move = (e: TargetedMouseEvent<SVGSVGElement>) => {
     const box = e.currentTarget.getBoundingClientRect()
-    const i = samples.length - Math.ceil((1 - (e.clientX - box.left) / box.width) * 60)
+    const i = samples.length - 1 - Math.round((1 - (e.clientX - box.left) / box.width) * 59)
     setOver(i >= 0 && i < samples.length ? i : null)
   }
   const at = over === null ? undefined : samples[over]
@@ -123,9 +122,9 @@ function Load({ samples }: { samples: Sample[] }) {
   return (
     <div className="y-load">
       <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" role="img" aria-label="İşlemcinin son üç dakikadaki yükü" onMouseMove={move} onMouseLeave={() => setOver(null)}>
-        <path className="y-load__none" d={Array.from({ length: 60 }, (_, i) => `M${i * 6} 0h5v${H}h-5Z`).join('')} />
-        <path className="y-load__bars" d={samples.map(bar).join('')} />
-        {at && over !== null && <path className="y-load__over" d={bar(at, over)} />}
+        {newest && <path className="y-load__under" d={`${line}L${W} ${H}L${x(0)} ${H}Z`} />}
+        <path d={line} />
+        {at && over !== null && <path className="y-load__over" d={`M${x(over)} 0V${H}`} />}
       </svg>
       <small>{at && newest ? `${Math.round((newest.at - at.at) / 1000)} sn önce ${percent(at.load)}` : 'Son 3 dakika'}</small>
     </div>

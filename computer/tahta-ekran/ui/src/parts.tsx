@@ -3,7 +3,6 @@ import type { ButtonHTMLAttributes, ComponentChildren } from 'preact'
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
 import { Icon } from '@tahtapilot/assets/preact'
 import type { IconName } from '@tahtapilot/assets'
-import { drawLetters, nextCover, type Cover } from './letters.ts'
 import { useBoard } from './state.ts'
 
 type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & { icon?: IconName; kind?: 'main' | 'quiet' | 'danger' | 'plain' }
@@ -76,39 +75,23 @@ export function Waiting({ error, again, text = 'Tahtadan alınıyor' }: { error:
   return <State icon="yukleniyor" title={text} />
 }
 
-/** What is on the board's screen, a new picture every two seconds. With `lettered` the first one comes
-    out of its letters, and the last one goes back to them when the connection is gone: it is old then. */
-export function LivePicture({ lettered = false }: { lettered?: boolean }) {
+/** What is on the board's screen, a new picture every two seconds. With `marked` the last one says
+    that it is old once the connection is gone. */
+export function LivePicture({ marked = false }: { marked?: boolean }) {
   const seen = useBoard((s) => s.pc.seen)
   const live = useBoard((s) => s.pc.link === 'live')
   const [turn, setTurn] = useState(0)
   const [failed, setFailed] = useState(false)
-  const [loaded, setLoaded] = useState(false)
-  const [cover, setCover] = useState<Cover>('none')
-  const picture = useRef<HTMLImageElement>(null)
-  const canvas = useRef<HTMLCanvasElement>(null)
-  useLayoutEffect(() => {
-    if (!lettered || !loaded) return
-    const drawn = !!picture.current && !!canvas.current && drawLetters(canvas.current, picture.current, !live)
-    setCover(nextCover({ live, drawn, still: matchMedia('(prefers-reduced-motion: reduce)').matches }))
-  }, [lettered, loaded, live, failed])
-  useEffect(() => {
-    const [on, of] = [canvas.current, picture.current]
-    if (cover !== 'old' || !on || !of) return
-    const watch = new ResizeObserver(() => drawLetters(on, of, true))
-    watch.observe(on)
-    return () => watch.disconnect()
-  }, [cover])
   useEffect(() => {
     if (!live) return
     const timer = setInterval(() => setTurn((n) => n + 1), 2000)
     return () => clearInterval(timer)
   }, [live])
+  const old = marked && !live
   return (
     <>
-      {seen && <img ref={picture} src={`/ekran.jpg?n=${turn}`} alt={live ? 'Tahtada şu anda görünenler' : 'Tahtada en son görünenler'} hidden={failed} onLoad={() => { setFailed(false); setLoaded(true) }} onError={() => setFailed(true)} />}
-      {seen && lettered && !failed && <canvas ref={canvas} aria-hidden className={cover === 'going' ? 'is-going' : ''} style={cover === 'none' ? { visibility: 'hidden' } : {}} onAnimationEnd={() => setCover('none')} />}
-      {seen && lettered && !failed && cover === 'old' && <span className="y-picture__old">Son görüntü</span>}
+      {seen && <img className={old ? 'is-old' : ''} src={`/ekran.jpg?n=${turn}`} alt={live ? 'Tahtada şu anda görünenler' : 'Tahtada en son görünenler'} hidden={failed} onLoad={() => setFailed(false)} onError={() => setFailed(true)} />}
+      {seen && !failed && old && <span className="y-picture__old">Son görüntü</span>}
       {(!seen || failed) && <State icon="tahta" title="Görüntü bekleniyor" />}
     </>
   )
