@@ -151,7 +151,7 @@ async function picture(url: string): Promise<ImageBitmap> {
 /** Puts the scene behind the page. Without WebGL 2 the page keeps its drawn look. */
 export async function install(): Promise<void> {
   const canvas = document.createElement('canvas')
-  canvas.className = 'y-scene'
+  canvas.className = 'y-relief'
   canvas.setAttribute('aria-hidden', 'true')
   const gl = canvas.getContext('webgl2', { alpha: false, antialias: false, powerPreference: 'high-performance' })
   if (!gl) return

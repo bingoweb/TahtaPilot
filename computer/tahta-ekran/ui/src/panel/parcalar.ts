@@ -19,7 +19,7 @@ const KEY = '.y-button:not(.y-button--plain, .y-button--main), .y-acts-row butto
 const MAIN_KEY = '.y-button--main'
 const WELL = '.y-prompt > button, .y-tree li [aria-current="page"], input.y-field, textarea.y-field, .y-search input, .y-count, .y-tag, .y-tabs, .y-scene-buttons .tp-icon, .y-alert > .tp-icon, kbd'
 const GLASS = '.y-glass, .y-readout, .y-trace > div + div, .y-terminal__box'
-const LAMP = '.y-tree__area, .y-acts-row button, .y-tag, .y-link-state i, .y-panel__head h2'
+const LAMP = '.y-tree__area, .y-acts-row button, .y-tag, .y-link-state i'
 const SCROLLS = '.y-body, .y-tree, .y-places, .y-list, .y-preview, .y-thumbs'
 const ABOVE = 'dialog, .y-menu'
 
@@ -30,7 +30,7 @@ html.is-real :is(.y-tree__area, .y-tag, .y-panel__head h2)::before, html.is-real
 html.is-real .y-link-state i { background: none !important; box-shadow: none !important; }
 html.is-real input[type='range']:not(:is(${ABOVE}) *) { background: none !important; }
 html.is-real input[type='range']:not(:is(${ABOVE}) *)::-webkit-slider-thumb { background: none !important; box-shadow: none !important; }
-.y-scene { position: fixed; inset: 0; z-index: 0; width: 100%; height: 100%; pointer-events: none; }
+.y-relief { position: fixed; inset: 0; z-index: 0; width: 100%; height: 100%; pointer-events: none; }
 html.is-real .y-app { position: relative; z-index: 1; }
 `
 
@@ -111,6 +111,13 @@ export function collect(): { parts: Shape[], busy: boolean } {
     add(box(r), 5, WOOD, { radius: 4, bevel: 1.5, coat: 1, rough: -0.06, colour: [0.5, 0.44, 0.4], anchorX: r.left - sheet * 173, anchorY: r.top - sheet * 291 })
     if (r.width > 90 && r.height > 60) for (const x of [r.left + 9, r.right - 9]) for (const y of [r.top + 9, r.bottom - 9]) screw(x, y, 5)
   })
+  // A module's name is engraved in a small brass plate, pinned at both ends.
+  each('.y-panel__head h2', (_, r, base) => {
+    add(box(r), base + 1.2, METAL, { metal: 0.35, radius: 2.5, bevel: 1, colour: [1.5, 1.1, 0.5], rough: 0.25, anchorX: r.left * 3, anchorY: r.top * 7 })
+    for (const x of [r.left + 5, r.right - 5]) plain(disc(x, r.top + r.height / 2, 1.3), base + 1.9, [0.5, 0.36, 0.16], { radius: 1.3, bevel: 1.1, metal: 1 })
+  })
+  // What is only read (an address, a name) is on a black engraved plate let into the wood.
+  each('.y-facts', (_, r, base) => plain(box(r), base - 1.5, [0.028, 0.027, 0.03], { radius: 3, bevel: 1.1, rough: 0.34, coat: 0.25 }))
   each(WELL, (e, r, base) => plain(box(r), base - 2.4, [0.035, 0.03, 0.027], { radius: Math.max(round(e), 2), bevel: 1.3, rough: 0.6 }))
   each(GLASS, (e, r, base) => plain(box(r), base - 2.6, [0.012, 0.013, 0.015], { radius: Math.max(round(e), 2), bevel: 1.4, rough: 0.05, coat: 1 }))
   each('.y-picture', (_, r, base) => plain(box(r, 5), base - 2.6, [0.012, 0.012, 0.012], { radius: 5, bevel: 1.4, rough: 0.3 }))
@@ -164,7 +171,6 @@ export function collect(): { parts: Shape[], busy: boolean } {
   each(LAMP, (e, r, base) => {
     const has = (name: string): boolean => e.classList.contains(name)
     let x = r.left + r.width / 2, y = r.top + r.height / 2, colour = 'green'
-    if (e.matches('h2')) return plain({ x: r.left, y: y - 7, w: 3, h: 14 }, base + 0.8, [1, 0.62, 0.16], { glow: 0.5, radius: 1.5, bevel: 0.8 })
     if (e.matches('.y-tree__area')) { x = r.left + 13; colour = e.matches('[aria-current="page"], [aria-expanded="true"]') ? 'amber' : 'off' }
     else if (e.matches('.y-acts-row button')) { x = r.right - 10.5; y = r.top + 9.5; colour = (e as HTMLButtonElement).disabled ? 'off' : 'green' }
     else if (e.matches('.y-tag')) { x = r.left + 14; colour = has('is-green') ? 'green' : has('is-red') ? 'red' : has('is-amber') ? 'amber' : 'white' }
