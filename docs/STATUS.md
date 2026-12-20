@@ -130,7 +130,7 @@
 - [–] **1.12w** — (Claude) Attention and timer scenes get the painted frame and tray of 2.4v (today a flat tray and grey smudges); also: the "Tahtaya geldi" sticker covers landscape slides for a few seconds, "Sayfa n / m" sits on the slide's corner, and the timer ruler shows 1–4 for a 60-second timer (field 2026-12-14). **Dropped by the user's decision of 2026-12-14 (ADR 0019: files open in Pardus programs, TahtaPilot draws no board screen, classroom tools leave the product); do not implement.**
 - [x] **H1** — (Claude, user request 2026-11-12) Slim board handle (28 × 120, 60 % opacity at rest), hidden while another app is full screen (Rust X11 read-only watcher, ADR 0016) and for 15 min via "Tutamacı 15 dakika gizle". **[~] Field 2026-12-14 (lab shots): the collapsed handle is about 200 × 195 px on the board → [C] H1.1; full-screen hiding not yet checked.**
 - [x] **5.46** — Panel: "Genel bakış" in a narrow window; the switch on "Zamanlanmış görevler" says "Kapalı" when off.
-- [ ] **5.47** — Panel: keys that cannot be pressed stay readable, and are measured.
+- [x] **5.47** — Panel: keys that cannot be pressed stay readable, and are measured.
 - [ ] **5.48** — Panel: tabs, fields, times, chips, the rack's inner pages, the keys of "Dosyalar" and the day on "Olaylar" get their curve.
 - [ ] **5.49** — Panel: the list pages get a body by their meaning and a lit name plate.
 - [ ] **5.50** — Panel: what is on is never lit red (oxblood bodies).
@@ -354,6 +354,14 @@
 - workers.dev adresi: Talvora kayıtlarında çalışan bir TahtaPilot yedeği doğrulanmadı; 0.3 açık.
 
 ## Günlük
+
+### 2026-12-20 — 5.47, unlit controls
+
+- Red 1440: Ses ve ekran / Hafif 1.21, İşlemler / Olağan 1.22, Tarayıcılar / Ekle 1.69, Ayarla and Kapat 1.71. Red 1080: Olağan 1.22, Kapat and Ayarla 1.71. Measurements include selected values and disabled switch labels.
+- Green, 25 pages at each of 1440 × 900 and 1080 × 640 in normal and DOLU: 19 + 11 + 19 + 11 disabled words, none below 3:1, minimum 3.09:1. No horizontal overflow, script error or text below 12 px; enabled low readings are known hidden/clipped words (including the memory row verified in 5.46).
+- Paired DOM-only measurements on example data: all 19 wide and 11 narrow words have enabled/unlit contrast ratios of at least 1.56; computed filter none and opacity 1 on the sampled disabled controls. Captures: var/panel/kare/5.47; measurement data: var/panel/5.47.
+- Supporting change in panel/parcalar.ts: real WebGL rocker and fader retain their positions, grey caps and no glow when disabled (CSS alone cannot extinguish them).
+- Modern scan: 0 findings (existing WebView2 picker-icon waiver); typecheck, 56 management tests and build passed. Desktop executable installed locally.
 
 ### 2026-12-20 — 5.46, overview and scheduled tasks
 

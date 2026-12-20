@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-12-20T15:44:55Z",
-  "scope": "5.46: Overview layout and timer switch label",
+  "verifiedAtUtc": "2026-12-20T16:01:32Z",
+  "scope": "5.47: Unlit controls and visual contrast measurements",
   "libraries": [],
-  "noLookup": "5.46: Panel common rules require no lookup. Existing CSS layout and Switch APIs only.",
+  "noLookup": "5.47: Panel common rules require no lookup; existing DOM, canvas, CSS and WebGL scene APIs only.",
   "vendorSources": []
 }

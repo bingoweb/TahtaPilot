@@ -1924,7 +1924,8 @@ The user's rule (2026-11-22): modern means the newest stable release of each lan
   2. **The look:** the light behind the letters is off and the cap is darker than a live key, in the same shape. Letters in a plain grey, no glow, no text shadow in the body's colour. A disabled main key takes the grey cap (`tus-hap.webp`), not the blue one. The sign on the key follows the letters.
   3. **How:** replace the `filter` at `panel.css:161` by colours. A filter makes a layer of its own and takes ClearType from the words.
   4. Switches and sliders that are disabled (`app.css:153, 401, 402`) follow the same idea: the same part, unlit.
-- **Acceptance:** no disabled word under 3:1 on any page at both sizes; a disabled key is told from a live one at a glance (its letters at least 1.5 times darker in contrast than the live key beside it); no `filter` or `opacity` left on a disabled key.
+- [x] **Acceptance:** no disabled word under 3:1 on any page at both sizes; a disabled key is told from a live one at a glance (its letters at least 1.5 times darker in contrast than the live key beside it); no `filter` or `opacity` left on a disabled key.
+- **Kanıt:** 60 disabled-word readings across both sizes and normal/DOLU: minimum 3.09:1, zero below 3:1. Paired enabled/unlit measurements at both sizes: minimum ratio 1.56. Computed filter none and opacity 1 on sampled controls.
 
 ### Step 5.48 — Panel: the last square parts get their curve
 - **Read first:** "Panel cards — common rules (5.46–5.53)" in this file, just above Step 5.46. They hold here.

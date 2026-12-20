@@ -123,19 +123,20 @@ export function collect(): { parts: Shape[], busy: boolean } {
     const part = (Number(input.value) - Number(input.min)) / ((Number(input.max) - Number(input.min)) || 1)
     const y = r.top + r.height / 2, x = r.left + 9 + part * (r.width - 18)
     plain({ x: r.left + 2, y: y - 3, w: r.width - 4, h: 6 }, base - 2.6, [0.02, 0.018, 0.016], { radius: 3, bevel: 1.2 })
-    plain({ x: r.left + 3, y: y - 1.5, w: Math.max(0, x - r.left - 3), h: 3 }, base - 2.2, lightOf(e), { glow: 0.8, radius: 1.5, bevel: 0.5 })
+    plain({ x: r.left + 3, y: y - 1.5, w: Math.max(0, x - r.left - 3), h: 3 }, base - 2.2, input.disabled ? [0.12, 0.12, 0.12] : lightOf(e), { glow: input.disabled ? 0 : 0.8, radius: 1.5, bevel: 0.5 })
     const held = ease(e, 'held', e.matches(':active') ? 7.5 : 9)
-    add(disc(x, y, 11), base + held, METAL, { metal: 0.5, rough: 0.3, colour: [0.62, 0.65, 0.69], radius: 11, bevel: 3.2, anchorX: x, anchorY: y })
+    add(disc(x, y, 11), base + held, METAL, { metal: 0.5, rough: 0.3, colour: input.disabled ? [0.24, 0.24, 0.24] : [0.62, 0.65, 0.69], radius: 11, bevel: 3.2, anchorX: x, anchorY: y })
     plain({ x: x - 8, y: y - 0.75, w: 16, h: 1.5 }, base + held - 1.2, [0.05, 0.04, 0.03], { bevel: 0.6 })
   })
   // A rocker: a slot, green when on, and a metal cap thrown across it.
   each('.y-switch span', (e, r, base) => {
-    const on = (e.previousElementSibling as HTMLInputElement | null)?.checked ?? false
+    const input = e.previousElementSibling as HTMLInputElement | null
+    const on = input?.checked ?? false
     const at = ease(e, 'at', on ? 1 : 0, 0.3), cap = r.width * 0.5
     plain(box(r), base - 2.6, [0.02, 0.018, 0.016], { radius: r.height / 2, bevel: 1.3 })
-    if (at > 0.02) plain({ x: r.left + 3, y: r.top + 3, w: (r.width - cap) * at, h: r.height - 6 }, base - 2.2, lightOf(e), { glow: 0.6 * at, radius: (r.height - 6) / 2, bevel: 0.6 })
+    if (at > 0.02) plain({ x: r.left + 3, y: r.top + 3, w: (r.width - cap) * at, h: r.height - 6 }, base - 2.2, input?.disabled ? [0.12, 0.12, 0.12] : lightOf(e), { glow: input?.disabled ? 0 : 0.6 * at, radius: (r.height - 6) / 2, bevel: 0.6 })
     const x = r.left + at * (r.width - cap)
-    add({ x, y: r.top - 2, w: cap, h: r.height + 4 }, base + 7, METAL, { metal: 0.5, rough: 0.3, colour: [0.62, 0.65, 0.69], radius: Math.min(cap, r.height + 4) / 2, bevel: 3, anchorX: r.left, anchorY: r.top })
+    add({ x, y: r.top - 2, w: cap, h: r.height + 4 }, base + 7, METAL, { metal: 0.5, rough: 0.3, colour: input?.disabled ? [0.24, 0.24, 0.24] : [0.62, 0.65, 0.69], radius: Math.min(cap, r.height + 4) / 2, bevel: 3, anchorX: r.left, anchorY: r.top })
     for (const dx of [-3.5, 0, 3.5]) plain({ x: x + cap / 2 + dx - 0.6, y: r.top + 2, w: 1.2, h: r.height - 4 }, base + 5.6, [0.05, 0.04, 0.03], { bevel: 0.5 })
   })
   // The knob that says who is signed in: a metal ring round a matt dome.

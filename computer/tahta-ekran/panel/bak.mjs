@@ -27,18 +27,36 @@ function words() {
     g.fillRect(0, 0, 1, 1)
     return [...g.getImageData(0, 0, 1, 1).data]
   }
-  const out = [], walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
+  const out = []
+  const save = (e, text, r) => {
+    if (r.width < 3 || r.height < 5) return
+    const top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)
+    if (!top || !(e.contains(top) || top.contains(e))) return
+    const s = getComputedStyle(e)
+    const off = Boolean(e.closest(':disabled, label:has(input:disabled)'))
+    out.push({ text: text.slice(0, 40), x: r.x, y: r.y, w: r.width, h: r.height, colour: rgba(s.color), size: Number.parseFloat(s.fontSize), off, body: e.closest('[data-body]')?.dataset.body ?? '-', where: `${e.className || e.tagName} < ${e.parentElement?.className || e.parentElement?.tagName}` })
+  }
+  const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
   while (walk.nextNode()) {
     const e = walk.currentNode.parentElement, text = walk.currentNode.textContent.trim()
-    if (!text || !e || e.closest('.y-lcd, .y-unseen, style, script, :disabled, option') || !e.checkVisibility()) continue
+    if (!text || !e || e.closest('.y-lcd, .y-unseen, style, script, option') || !e.checkVisibility()) continue
     const range = document.createRange()
     range.selectNodeContents(walk.currentNode)
-    const r = range.getBoundingClientRect()
-    if (r.width < 3 || r.height < 5) continue
-    const top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)
-    if (!top || !(e.contains(top) || top.contains(e))) continue
+    save(e, text, range.getBoundingClientRect())
+  }
+  // The closed select paints its selected option without a visible DOM text node.
+  for (const e of document.querySelectorAll('select')) {
+    const text = e.selectedOptions[0]?.textContent.trim()
+    if (!text || !e.checkVisibility()) continue
     const s = getComputedStyle(e)
-    out.push({ text: text.slice(0, 40), x: r.x, y: r.y, w: r.width, h: r.height, colour: rgba(s.color), size: Number.parseFloat(s.fontSize), body: e.closest('[data-body]')?.dataset.body ?? '-', where: `${e.className || e.tagName} < ${e.parentElement?.className || e.parentElement?.tagName}` })
+    const r = e.getBoundingClientRect()
+    const left = Number.parseFloat(s.paddingLeft) + Number.parseFloat(s.borderLeftWidth)
+    const right = Number.parseFloat(s.paddingRight) + Number.parseFloat(s.borderRightWidth)
+    g.font = `${s.fontWeight} ${s.fontSize} ${s.fontFamily}`
+    const metrics = g.measureText(text)
+    const h = metrics.fontBoundingBoxAscent + metrics.fontBoundingBoxDescent
+    const w = Math.min(metrics.width, r.width - left - right)
+    save(e, text, { x: r.x + left, y: r.y + (r.height - h) / 2, width: w, height: h })
   }
   return out
 }

@@ -166,7 +166,6 @@ html.is-real :is(.y-button:not(.y-button--plain), .y-acts-row button, .y-scene-b
 /* Pressed: the cap goes down into its bezel and takes less light. */
 html.is-real :is(.y-button:not(.y-button--plain), .y-acts-row button, .y-scene-buttons button, .y-link-state button, .y-window button, .y-ready, .y-tree__area):active:enabled { filter: brightness(.78); transform: translateY(1px); }
 html.is-real .y-tree__area:is([aria-current='page'], [aria-expanded='true']) { filter: brightness(.92); }
-html.is-real :is(.y-button, .y-ready):disabled { filter: brightness(.8) saturate(.5); color: #A9B2BB; }
 html.is-real .y-tree > div { margin-block-end: 9px; }
 html.is-real .y-tree { padding: 10px 14px; }
 html.is-real .y-acts-row { gap: 12px; }
@@ -222,6 +221,47 @@ html.is-real #root :is(.y-window button, .y-button--icon:not(.y-button--plain)) 
 html.is-real #root .y-window button { width: 32px; height: 32px; padding: 0; }
 html.is-real :is(.y-button:not(.y-button--plain, .y-button--icon), select.y-field, .y-ready) { padding-inline: 18px; }
 html.is-real select.y-field { padding-inline-end: 34px; }
+
+/* Disabled controls retain their shape, with a darker cap and unlit legends. */
+html.is-real #root :is(button, select, input.y-field):disabled {
+  color: #909090;
+  filter: none;
+  opacity: 1;
+  text-shadow: none;
+  cursor: default;
+}
+html.is-real #root :is(.y-button:not(.y-button--plain, .y-button--icon), .y-link-state button, select.y-field, .y-ready, .y-scene-buttons button):disabled {
+  border-image-source: url('./panel/doku/tus-hap.webp');
+}
+html.is-real #root select.y-field:disabled { color: #969696; }
+html.is-real #root :is(.y-button:not(.y-button--plain, .y-button--icon), .y-link-state button, select.y-field, .y-ready, .y-scene-buttons button, .y-acts-row button):disabled {
+  position: relative;
+  isolation: isolate;
+}
+html.is-real #root :is(.y-button:not(.y-button--plain, .y-button--icon), .y-link-state button, select.y-field, .y-ready, .y-scene-buttons button, .y-acts-row button):disabled::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: rgb(0 0 0 / .15);
+  z-index: -1;
+  pointer-events: none;
+}
+html.is-real #root .y-button--icon:not(.y-button--plain):disabled {
+  background-image: linear-gradient(rgb(0 0 0 / .15), rgb(0 0 0 / .15)), url('./panel/doku/tus-yuvarlak.webp');
+}
+html.is-real #root button:disabled .tp-icon { color: inherit; filter: none; }
+html.is-real #root select.y-field:disabled::picker-icon { border-color: currentColor; }
+html.is-real #root .y-switch:has(input:disabled) { color: #969696; text-shadow: none; }
+html.is-real #root :is([data-body='gumus'], [data-body='krem']) :is(.y-switch:has(input:disabled), .y-button--plain:disabled, .y-room button:disabled) { color: #5A5A5A; }
+html.is-real #root .y-switch input:disabled + span { opacity: 1; background: var(--tp-track); box-shadow: var(--tp-shadow-well); }
+html.is-real #root .y-switch input:disabled + span::after { background: #696d71; box-shadow: 0 0 0 1px #0B0D0F; }
+html.is-real #root input[type='range']:disabled {
+  opacity: 1;
+  cursor: default;
+  --tp-navy: #505050;
+}
+html.is-real #root input[type='range']:disabled::-webkit-slider-thumb { background: #696d71; box-shadow: none; }
 
 /* ---------- The cluster ---------- */
 /* What is measured against a limit is read on a round dial, as in a car: ticks round the rim light up to the

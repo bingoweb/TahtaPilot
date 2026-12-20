@@ -36,6 +36,6 @@ Görüntüler bu iş için üretildi (düz macenta zemin üstünde, tam tepeden)
 Örnek verili sunucu çalışırken (`pnpm --filter @tahtapilot/yonetim dev --port 5175`), depo kökünde:
 
 - `node computer/tahta-ekran/panel/bak.mjs kare <klasör> 1440 900 "Genel bakış"` sayfanın resmini kaydeder; sayfa yazılmazsa hepsini.
-- `node computer/tahta-ekran/panel/bak.mjs olc <klasör> 1440 900`, ardından `uv run --no-project --python 3.15 --with pillow --with numpy python computer/tahta-ekran/panel/olcum.py <klasör>` bütün sayfalardaki yazıların arkalarındaki zemine karşıtlığını ölçer; 4,5'in ve 12 pikselin altını yazar.
+- `node computer/tahta-ekran/panel/bak.mjs olc <klasör> 1440 900`, ardından `uv run --no-project --python 3.15 --with pillow --with numpy python computer/tahta-ekran/panel/olcum.py <klasör>` bütün sayfalardaki yazıların arkalarındaki zemine karşıtlığını ölçer; etkin metinlerde 4,5:1'in, devre dışı kontrollerde 3:1'in ve tüm yazılarda 12 pikselin altını ayrı ayrı yazar. Kapalı açılır listenin seçili değeri ve devre dışı anahtarın etiketi de ölçülür.
 
 `bak.mjs` bilgisayardaki Chrome'u ve `puppeteer-core`u kullanır; yerleri `CHROME` ve `PUPPETEER` değişkenleriyle değişir.
