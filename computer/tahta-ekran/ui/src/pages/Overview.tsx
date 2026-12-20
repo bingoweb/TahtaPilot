@@ -8,7 +8,7 @@ import type { Problem } from '../health.ts'
 import { useHere } from '../pages.ts'
 import { Button, LivePicture, Meter, Page, Panel, State, Switch, Waiting } from '../parts.tsx'
 import { lock, shot, unlock } from '../power.ts'
-import { attempt, confirm, useAsk, useBoard, type Sample } from '../state.ts'
+import { attempt, confirm, useAsk, useBoard, useConnected, type Sample } from '../state.ts'
 import { coming } from '../tasks.ts'
 import { percent, since, size } from '../text.ts'
 import type { BoardSettings, OpenWindow, Status } from '../types.ts'
@@ -25,8 +25,10 @@ export function Overview() {
       <div className="y-overview">
         <div className="y-stack">
           <Picture desktop={status?.desktop.state} />
-          <SceneButtons />
-          <Windows desktop={status?.desktop} />
+          <div className="y-overview__below">
+            <SceneButtons />
+            <Windows desktop={status?.desktop} />
+          </div>
         </div>
         <div className="y-stack">
           {status ? <Health status={status} problems={problems} /> : <Panel title="Sistem"><Waiting error="" again={() => tell('retry')} /></Panel>}
@@ -56,18 +58,19 @@ function Alerts({ all }: { all: Problem[] }) {
 function Picture({ desktop }: { desktop: Status['desktop']['state'] | undefined }) {
   const { go, show } = useHere()
   const live = useBoard((s) => s.pc.link === 'live')
+  const connected = useConnected()
   const open = desktop === 'open'
   const acts: [string, IconName, () => void, boolean?][] = [
-    ['Dosya gönder', 'gonder', () => tell('upload', { folders: false })],
+    ['Dosya gönder', 'gonder', () => tell('upload', { folders: false }), !connected],
     ['Mesaj göster', 'mesaj', () => show({ what: 'message', text: '' }), !open],
     ['Web sayfası aç', 'dunya', () => show({ what: 'page', text: '' }), !open],
     ['Görüntü al', 'kamera', () => void shot(), !live],
     desktop === 'locked' ? ['Kilidi aç', 'kilit', unlock] : ['Ekranı kilitle', 'kilit', lock, !open],
   ]
   return (
-    <Panel title="Tahtanın ekranı" side={<span className={`y-tag ${live ? 'is-green' : 'is-amber'}`}>{live ? 'Canlı' : 'Bekleniyor'}</span>}>
+    <Panel title="Tahtanın ekranı" side={<span className={`y-tag ${live ? 'is-green' : connected ? 'is-amber' : 'is-red'}`}>{live ? 'Canlı' : connected ? 'Bekleniyor' : 'Bağlı değil'}</span>}>
       <button type="button" className="y-picture" onClick={() => go('screen')} aria-label="Canlı ekranı aç">
-        <LivePicture />
+        <LivePicture lettered />
         <span className="y-picture__go"><Icon name="tam-ekran" size={18} />Canlı ekranı aç</span>
       </button>
       <div className="y-acts-row">
@@ -90,7 +93,7 @@ function Health({ status, problems }: { status: Status; problems: Problem[] | un
   return (
     <Panel title="Sistem" className="y-health" side={problems && <button type="button" className={`y-tag y-tag--go ${tone}`} onClick={() => go('health')}>{problems.length ? `${problems.length} uyarı` : 'Sorun yok'}</button>}>
       <div className="y-health__load">
-        <div className="y-meter__text"><span>İşlemci</span><strong>{now === undefined ? 'Ölçülüyor' : percent(now)}</strong></div>
+        <div><span>İşlemci</span><strong className={now === undefined ? 'is-words' : ''}>{now === undefined ? 'Ölçülüyor' : percent(now)}</strong></div>
         <Load samples={load} />
       </div>
       <Meter label="Bellek" part={whole ? 1 - free / whole : 0} value={`${size(whole - free)} / ${size(whole)}`} warn="Bellek dolmak üzere. Kullanılmayan pencereleri kapatın." />
@@ -103,15 +106,16 @@ function Health({ status, problems }: { status: Status; problems: Problem[] | un
   )
 }
 
-const [W, H] = [300, 56]
+/** Sixty columns of lamps, five wide with one dark between them. */
+const [W, H] = [360, 64]
 function Load({ samples }: { samples: Sample[] }) {
   const [over, setOver] = useState<number | null>(null)
-  const x = (i: number) => W - (samples.length - 1 - i) * (W / 59)
-  const y = (load: number) => H - 1 - load * (H - 3)
-  const line = samples.map((s, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)} ${y(s.load).toFixed(1)}`).join('')
+  const x = (i: number) => W - (samples.length - i) * 6
+  /** Whole lamps, and never none: it was measured. */
+  const bar = (s: Sample, i: number) => `M${x(i)} ${H}h5v${-Math.max(1, Math.round(s.load * 16)) * 4}h-5Z`
   const move = (e: TargetedMouseEvent<SVGSVGElement>) => {
     const box = e.currentTarget.getBoundingClientRect()
-    const i = Math.round(samples.length - 1 - (1 - (e.clientX - box.left) / box.width) * 59)
+    const i = samples.length - Math.ceil((1 - (e.clientX - box.left) / box.width) * 60)
     setOver(i >= 0 && i < samples.length ? i : null)
   }
   const at = over === null ? undefined : samples[over]
@@ -119,10 +123,9 @@ function Load({ samples }: { samples: Sample[] }) {
   return (
     <div className="y-load">
       <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" role="img" aria-label="İşlemcinin son üç dakikadaki yükü" onMouseMove={move} onMouseLeave={() => setOver(null)}>
-        <path className="y-load__base" d={`M0 ${H - 0.5}H${W}`} />
-        {samples.length > 1 && <path className="y-load__area" d={`${line}L${W} ${H}L${x(0).toFixed(1)} ${H}Z`} />}
-        <path className="y-load__line" d={line} />
-        {over !== null && <path className="y-load__cross" d={`M${x(over)} 0V${H}`} />}
+        <path className="y-load__none" d={Array.from({ length: 60 }, (_, i) => `M${i * 6} 0h5v${H}h-5Z`).join('')} />
+        <path className="y-load__bars" d={samples.map(bar).join('')} />
+        {at && over !== null && <path className="y-load__over" d={bar(at, over)} />}
       </svg>
       <small>{at && newest ? `${Math.round((newest.at - at.at) / 1000)} sn önce ${percent(at.load)}` : 'Son 3 dakika'}</small>
     </div>
@@ -133,6 +136,7 @@ function Load({ samples }: { samples: Sample[] }) {
 function Quick() {
   const { go } = useHere()
   const { data, error, again } = useAsk<BoardSettings>('settings.get')
+  const connected = useConnected()
   const speaker = data?.sound?.outputs?.find((d) => d.main)
   const night = data?.screen?.night
   const set = async (what: string, given: object) => {
@@ -142,7 +146,7 @@ function Quick() {
   return (
     <Panel title="Hızlı ayarlar" side={<button type="button" className="y-link" onClick={() => go('settings')}>Hepsi</button>}>
       {!data ? <Waiting error={error} again={again} text="Ayarlar okunuyor" /> : (
-        <>
+        <div inert={!connected}>
           {speaker && (
             <div className="y-set">
               <span>Ses</span>
@@ -165,7 +169,7 @@ function Quick() {
             </div>
           )}
           {!speaker && !data.panel && !night && <p className="y-note y-note--last">Ses ve ekran ayarları, tahtada oturum açılınca görünür.</p>}
-        </>
+        </div>
       )}
     </Panel>
   )
@@ -207,7 +211,7 @@ function Windows({ desktop }: { desktop: Status['desktop'] | undefined }) {
               <Icon name="pencere" size={20} />
               <span className="y-rows__text"><strong>{w.program || w.title}</strong>{w.program && w.title !== w.program && <small>{w.title}</small>}</span>
               <Button onClick={() => void attempt(ask('window.close', { id: w.id }))}>Kapat</Button>
-              <Button kind="plain" onClick={() => void kill(w)}>Zorla kapat</Button>
+              <Button kind="danger" onClick={() => void kill(w)}>Zorla kapat</Button>
             </li>
           ))}
         </ul>

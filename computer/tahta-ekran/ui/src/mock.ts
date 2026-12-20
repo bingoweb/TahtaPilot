@@ -352,14 +352,14 @@ function answer(what: string, given: Record<string, unknown>): unknown {
 export function install(): void {
   const host = globalThis as unknown as { ipc: { postMessage: (text: string) => void }; mock: (part: Partial<Pc>) => void }
   // For trying states by hand: mock({ down: 'Tahta yanıt vermiyor.' })
-  host.mock = (part) => receive({ tell: 'pc', data: Object.assign(pc, part) })
+  host.mock = (part) => receive({ tell: 'pc', data: { ...Object.assign(pc, part) } })
   host.ipc = {
     postMessage: (text) => {
       const asked = JSON.parse(text) as { id?: number; do: string; with: Record<string, unknown> }
       if (asked.do === 'pc.ready') {
-        receive({ tell: 'pc', data: pc })
+        receive({ tell: 'pc', data: { ...pc } })
         for (let i = 0; i < 40; i++) receive({ tell: 'status', data: status() })
-        setInterval(() => receive({ tell: 'status', data: status() }), 3000)
+        setInterval(() => { if (pc.down === null) receive({ tell: 'status', data: status() }) }, 3000)
       }
       if (asked.do.startsWith('term.')) term(asked.do, asked.with)
       if (asked.id !== undefined) setTimeout(() => receive({ ...(asked.id ? { id: asked.id } : {}), ok: structuredClone(answer(asked.do, asked.with)) }), 120)

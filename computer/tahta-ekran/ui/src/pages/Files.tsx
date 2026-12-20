@@ -234,7 +234,7 @@ function Folder({ at, places, go, back, forward }: FolderProps) {
     const what = quoted(chosen.map(called))
     const yes = system
       ? await sure('Silmek', 'Yine de sil', { first: `${what} tahtanın çöp kutusuna taşınacak. ` })
-      : await confirm({ title: 'Çöp kutusuna taşınsın mı?', text: `${what} tahtanın çöp kutusuna taşınır; oradan geri konabilir.`, yes: 'Sil', danger: true })
+      : await confirm({ title: 'Çöp kutusuna taşınsın mı?', text: `${what} tahtanın çöp kutusuna taşınır; oradan geri konabilir.`, yes: 'Çöp kutusuna taşı', danger: true })
     if (!yes) return
     finish(await attempt(ask<Done>('files.trash', { paths, system })), `${what} çöp kutusuna taşındı.`)
   }
@@ -366,11 +366,11 @@ function Folder({ at, places, go, back, forward }: FolderProps) {
       </div>
       <div className="y-tools" role="toolbar" aria-label="Dosya işlemleri">
         <Button kind="main" icon="gonder" onClick={() => void upload(false)}>Dosya gönder</Button>
-        <Button icon="klasor" onClick={() => void create()}>Yeni klasör</Button>
+        <Button icon="klasor" title="Yeni klasör" aria-label="Yeni klasör" onClick={() => void create()}><span className="y-wide">Yeni klasör</span></Button>
         <Button icon="kopya" disabled={!clip} onClick={() => void paste()}>Yapıştır</Button>
         <span className="y-tools__gap" />
-        <Button icon="indir" disabled={none} onClick={download}>İndir</Button>
-        <Button icon="kopya" disabled={none} title="Kopyala" aria-label="Kopyala" onClick={() => take(false)}><span className="y-wide">Kopyala</span></Button>
+        <Button icon="indir" disabled={none} title="İndir" aria-label="İndir" onClick={download}><span className="y-wide">İndir</span></Button>
+        <Button icon="kopya" disabled={none} onClick={() => take(false)}>Kopyala</Button>
         <Button icon="duzenle" disabled={!only} title="Yeniden adlandır" aria-label="Yeniden adlandır" onClick={() => setRenaming(paths[0] ?? null)} />
         <Button icon="cop" kind="danger" disabled={none} title="Sil" aria-label="Sil" onClick={() => void remove()} />
       </div>

@@ -50,7 +50,7 @@ export function Events() {
           <Strip of={data} all={shown} from={from} to={to} near={near} reach={reach} />
           <Panel title={busy ? 'Okunuyor' : `${shown.length} olay`} side={<Tabs now={group} choose={(g) => { setGroup(g); setNear('') }} tabs={GROUPS} />}>
             {!shown.length ? (
-              <State icon="gecmis" title={group === 'all' ? 'Bu güne ait kayıt yok' : 'Bu türde bir olay yok'} text={group === 'all' ? 'Tahta o gün kapalıymış ya da eski kayıtlar silinmiş.' : 'Öteki türlere ya da başka bir güne bakın.'} />
+              <State icon="gecmis" title={group === 'all' ? (ago ? 'Bu güne ait kayıt yok' : 'Bugün henüz kayıt yok') : 'Bu türde bir olay yok'} text={group === 'all' ? (ago ? 'Tahta o gün kapalıymış ya da eski kayıtlar silinmiş.' : 'Bugün kaydedilen bir olay olunca burada görünür.') : 'Öteki türlere ya da başka bir güne bakın.'} />
             ) : (
               <ol className="y-events">
                 {shown.map((e, i) => <Line key={keyOf(e)} id={`event-${i}`} of={e} near={keyOf(e) === near} />)}

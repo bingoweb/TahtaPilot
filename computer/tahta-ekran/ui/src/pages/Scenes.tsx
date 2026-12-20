@@ -5,7 +5,7 @@ import { ask } from '../bridge.ts'
 import { useHere } from '../pages.ts'
 import { Button, Page, Panel, State, Switch, Waiting } from '../parts.tsx'
 import { detail, free, KINDS, MOST, READY, ready, run, sentence } from '../scenes.ts'
-import { attempt, confirm, learnPrograms, useAsk, useBoard } from '../state.ts'
+import { attempt, confirm, learnPrograms, useAsk, useBoard, useConnected } from '../state.ts'
 import type { Program, Scene, Step } from '../types.ts'
 
 /** `of`: the name of the one that is changed; null for a new one. */
@@ -88,7 +88,7 @@ export function Scenes() {
             <ul className="y-rows">
               {offered.map((scene) => (
                 <li key={scene.name}>
-                  <Icon name="devam" size={20} />
+                  <Icon name="gorev" size={20} />
                   <span className="y-rows__text"><strong>{scene.name}</strong><small>{scene.steps.map((s) => sentence(s, names)).join(', ')}</small></span>
                   <Button disabled={busy} aria-label={`“${scene.name}” senaryosunu ekle`} onClick={() => void set([...all, scene], `“${scene.name}” eklendi.`)}>Ekle</Button>
                 </li>
@@ -228,6 +228,7 @@ export function SceneButtons() {
   const { data } = useAsk<Scene[]>('scene.get')
   const names = useBoard((s) => s.names)
   const running = useBoard((s) => s.notice?.tone === 'busy')
+  const connected = useConnected()
   // An older board has none.
   if (!data) return null
   return (
@@ -235,7 +236,7 @@ export function SceneButtons() {
       {!data.length ? <p className="y-note y-note--last">Derse başlarken ya da sınavda yapılanları tek düğmede toplayabilirsiniz.</p> : (
         <div className="y-scene-buttons">
           {data.map((scene) => (
-            <button key={scene.name} type="button" disabled={running || !scene.steps.length} title={scene.steps.map((s) => sentence(s, names)).join(', ')} onClick={() => void run(scene, names)}>
+            <button key={scene.name} type="button" disabled={running || !connected || !scene.steps.length} title={scene.steps.map((s) => sentence(s, names)).join(', ')} onClick={() => void run(scene, names)}>
               <Icon name="devam" size={18} />{scene.name}
             </button>
           ))}

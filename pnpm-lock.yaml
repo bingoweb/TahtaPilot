@@ -230,12 +230,9 @@ importers:
 
   computer/tahta-ekran/ui:
     dependencies:
-      '@fontsource-variable/ibm-plex-sans':
-        specifier: 5.3.1
-        version: 5.3.1
-      '@fontsource/ibm-plex-mono':
-        specifier: 5.3.1
-        version: 5.3.1
+      '@fontsource/departure-mono':
+        specifier: 5.2.2
+        version: 5.2.2
       '@tahtapilot/assets':
         specifier: workspace:*
         version: link:../../../packages/assets
@@ -510,8 +507,8 @@ packages:
   '@fontsource-variable/ibm-plex-sans@5.3.1':
     resolution: {integrity: sha512-q1+RXYULMId4Bi579nef8g5v1frmpfniMguOQrVzENha/xDrXlwP2WNl6hkZuNm0lLfHKHIaxVpZX85TKnaoyw==}
 
-  '@fontsource/ibm-plex-mono@5.3.1':
-    resolution: {integrity: sha512-Y8C3OK9OHlrPB1qiUnDBifrvI8sey52qhoXKep3A5ab/MuUtYNPgTQFlq2D48Ld/lqdtAkQwO0wUQbCcOXkOZQ==}
+  '@fontsource/departure-mono@5.2.2':
+    resolution: {integrity: sha512-P0rjcBES8Z8PoARaNOaIEc68ReTV+7Ed7qOOhrA0zlKLuVlRONzLKxV0Q1zjS+TjJXSON+OQtOBoEmKYbS/e7g==}
 
   '@img/colour@1.1.0':
     resolution: {integrity: sha512-Td76q7j57o/tLVdgS746cYARfSyxk8iEfRxewL9h4OMzYhbW4TAcppl0mT4eyqXddh6L/jwoM75mo7ixa/pCeQ==}
@@ -1613,7 +1610,7 @@ snapshots:
 
   '@fontsource-variable/ibm-plex-sans@5.3.1': {}
 
-  '@fontsource/ibm-plex-mono@5.3.1': {}
+  '@fontsource/departure-mono@5.2.2': {}
 
   '@img/colour@1.1.0': {}
 

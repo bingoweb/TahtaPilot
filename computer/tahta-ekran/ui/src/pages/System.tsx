@@ -122,7 +122,7 @@ function Time({ clock, zones, set, again }: { clock: Clock; zones: string[]; set
   }
   return (
     <Panel title="Saat" side={<span className={`y-tag ${right ? 'is-green' : 'is-amber'}`}>{right ? 'Doğru' : clock.auto ? 'İnternetle eşitlenmedi' : 'Elle'}</span>}>
-      <div className="y-set"><span>Şu anda</span><div className="y-clock">{shown}</div>{minutes > 0 && <small>Bu bilgisayardan {minutes} dakika {off > 0 ? 'ileri' : 'geri'}.</small>}</div>
+      <div className="y-set"><span>Şu anda</span><div>{shown}</div>{minutes > 0 && <small>Bu bilgisayardan {minutes} dakika {off > 0 ? 'ileri' : 'geri'}.</small>}</div>
       <div className="y-set"><span>Ayarlama</span><div><Switch on={clock.auto} label="İnternetten kendiliğinden ayarlansın" onChange={(on) => void auto(on)} /></div></div>
       {!right && (
         <div className="y-set">

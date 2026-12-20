@@ -39,7 +39,7 @@ export function detail(step: Step, names: Record<string, string>): string {
     case 'file': return step.path.slice(step.path.lastIndexOf('/') + 1)
     case 'message': return `“${step.text}”`
     case 'volume': case 'brightness': return `%${step.level}`
-    case 'night': return step.on ? 'açılır' : 'kapatılır'
+    case 'night': return step.on ? 'açık' : 'kapalı'
     case 'wait': return `${step.seconds} sn`
     default: return ''
   }

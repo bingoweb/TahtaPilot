@@ -1,5 +1,5 @@
-// Every page and where it stands: nine areas in the list, the rest as paths
-// in the head of their page (docs/DESIGN.md §9).
+// Every page and where it stands: nine areas, each with its pages under it
+// (docs/DESIGN.md §9).
 import { createContext } from 'preact'
 import { useContext } from 'preact/hooks'
 import type { IconName } from '@tahtapilot/assets'
@@ -46,6 +46,13 @@ export const AREAS: Area[] = [
   { label: 'Terminal', icon: 'terminal', pages: ['terminal'] },
 ]
 export const areaOf = (page: PageName) => AREAS.find((a) => a.pages.includes(page))
+
+/** Where a page is, as the board's own command line would write it. */
+export function pathOf(page: PageName): string {
+  const area = areaOf(page)
+  const way = page === 'overview' || !area ? [] : area.pages.length > 1 ? [area.label, PAGES[page].title] : [PAGES[page].title]
+  return `tahta:${['~', ...way.map((name) => name.toLocaleLowerCase('tr-TR').replaceAll(' ', '-'))].join('/')}#`
+}
 
 /** What is put on the board's screen for those in the room. */
 export type Shown = { what: 'message' | 'page'; text: string }

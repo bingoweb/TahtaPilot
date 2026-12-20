@@ -42,10 +42,10 @@ Ardından `tahta-ekran` komutu ya da masaüstüne konan kısayolu pencereyi aça
 
 ## Yönetim ekranı
 
-Pencerenin solunda dokuz bölüm durur; bir bölümün sayfaları üstte sekme olarak görünür (ADR 0025). Bilgiler üç saniyede bir yenilenir; bağlantı koparsa pencere bunu yazar ve program kendiliğinden yeniden bağlanır. Pencerenin altındaki satırda işlemci, bellek, sıcaklık ve ağ hızı her sayfada görünür.
+Pencerenin solunda dokuz bölüm durur; açık bölümün sayfaları altında ağaç gibi açılır (ADR 0025, 0037). Alt+1 ile Alt+9 arasındaki tuşlar bölümlere geçirir. Bilgiler üç saniyede bir yenilenir; bağlantı koparsa pencere bunu yazar ve program kendiliğinden yeniden bağlanır. Pencerenin altındaki satırda işlemci, bellek, sıcaklık ve ağ hızı her sayfada görünür.
 
 - **Komut satırı:** üstteki satıra tıklayınca ya da Ctrl+K ile açılır. Sayfalar, ayarlar, işler ve tahtadaki programlar adıyla bulunur. "eba.gov.tr" gibi bir adres tahtada açılır, başka bir yazı tahtada mesaj olarak gösterilebilir, `>` ile başlayan yazı terminale yazılır ve Enter'a siz basınca çalışır.
-- **Genel bakış:** tahtanın ekranı küçük bir canlı görüntü olarak; dosya gönderme, mesaj gösterme, web sayfası açma, görüntü alma ve kilitleme düğmeleri; işlemci, bellek, disk, sıcaklık, ağ hızı, ses, parlaklık, gece ışığı, sıradaki görevler ve açık pencereler. Bir sorun varsa en üstte yazar. "Kapat" programdan kapanmasını ister; yanıt vermeyen program için "Zorla kapat" vardır ve onay ister.
+- **Genel bakış:** tahtanın ekranı küçük bir canlı görüntü olarak (bağlantı kopunca harflere döner ve "Son görüntü" yazar); dosya gönderme, mesaj gösterme, web sayfası açma, görüntü alma ve kilitleme düğmeleri; işlemci, bellek, disk, sıcaklık, ağ hızı, ses, parlaklık, gece ışığı, sıradaki görevler ve açık pencereler. Bir sorun varsa en üstte yazar. "Kapat" programdan kapanmasını ister; yanıt vermeyen program için "Zorla kapat" vardır ve onay ister.
 - **Tahtada göster:** yazılan mesaj tahtanın sağ üst köşesinde Pardus bildirimi olarak çıkar, istenirse kapatılana kadar kalır. Web sayfası tahtanın varsayılan tarayıcısında açılır. Ekran kilitliyken ikisi de yapılmaz.
 - **Görüntü al:** tahtanın o andaki ekranını bilgisayarın Resimler klasöründeki "Tahta görüntüleri" klasörüne kaydeder.
 - **Canlı ekran:** tahtanın ekranı, fare ve klavyeyle. F12 bu sayfa ile son kullanılan sayfa arasında geçer.
@@ -76,4 +76,4 @@ Sayfalar `ui/` klasöründedir ve derlenince programın içine girer. Tahtada `t
 
 Sayfalara tahta olmadan bakmak için `pnpm --filter @tahtapilot/yonetim dev` örnek verilerle çalışır.
 
-Yazı tipi IBM Plex Sans'tır (`assets/IBM-Plex-Sans-OFL.txt`).
+Yazı tipleri Iosevka (`assets/Iosevka-OFL.txt`) ve Departure Mono'dur; ikisi de SIL Open Font License ile dağıtılır.

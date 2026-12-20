@@ -4,14 +4,14 @@ import { useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { Icon } from '@tahtapilot/assets/preact'
 import { ask, tell } from './bridge.ts'
 import { address, find, places, plain, type Command } from './commands.ts'
-import { useHere } from './pages.ts'
+import { pathOf, useHere } from './pages.ts'
 import { lock, restart, shot, unlock } from './power.ts'
 import { attempt, useAsk, useBoard } from './state.ts'
 import { run as runScene } from './scenes.ts'
 import type { Program, Scene } from './types.ts'
 
 export function Palette({ close }: { close: () => void }) {
-  const { go, show, type } = useHere()
+  const { page: from, go, show, type } = useHere()
   const desktop = useBoard((s) => s.status?.desktop.state)
   const programs = useAsk<Program[]>('programs.list')
   const scenes = useAsk<Scene[]>('scene.get')
@@ -69,7 +69,7 @@ export function Palette({ close }: { close: () => void }) {
   return (
     <dialog ref={dialog} className="y-palette" aria-label="Ara ya da komut ver" onClose={close} onMouseDown={(e) => e.target === dialog.current && dialog.current?.close()}>
       <label className="y-palette__line">
-        <b aria-hidden>tahta:~#</b>
+        <b aria-hidden>{pathOf(from)}</b>
         <input
           autofocus role="combobox" aria-expanded aria-controls="found" aria-activedescendant={now >= 0 ? `found-${now}` : undefined}
           value={typed} placeholder="Ne yapmak istiyorsunuz?" aria-label="Ne yapmak istiyorsunuz?" spellcheck={false} autocomplete="off"

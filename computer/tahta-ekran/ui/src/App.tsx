@@ -5,7 +5,7 @@ import { Icon } from '@tahtapilot/assets/preact'
 import type { IconName } from '@tahtapilot/assets'
 import { ask, listen, tell, type Trace } from './bridge.ts'
 import { problems as wrong } from './health.ts'
-import { AREAS, areaOf, HereContext, type Here, type PageName, type Shown } from './pages.ts'
+import { AREAS, areaOf, HereContext, PAGES, pathOf, type Area, type Here, type PageName, type Shown } from './pages.ts'
 import { Palette } from './Palette.tsx'
 import { Button, QuestionDialog, State } from './parts.tsx'
 import { ShowDialog } from './ShowDialog.tsx'
@@ -68,8 +68,10 @@ export function App() {
     // An older board has no tasks; its page says so.
     if (connected) loadTasks().catch(() => undefined)
   }, [connected])
+  const enter = ({ label, pages: [first] }: Area) => setPage(left.current.get(label) ?? first)
   useEffect(() => {
     const keys = (e: KeyboardEvent) => {
+      const area = e.altKey && !e.ctrlKey && !e.shiftKey ? AREAS[Number(/^Digit([1-9])$/.exec(e.code)?.[1]) - 1] : undefined
       if (e.key === 'F11') tell('full')
       else if (e.key === 'F12') setPage((now) => (now === 'screen' ? last.current : 'screen'))
       // In the terminal it is the program's: nano cuts a line with it.
@@ -80,6 +82,9 @@ export function App() {
           setPage((now) => (now === 'screen' ? last.current : now))
           setAsking(true)
         }
+      }
+      else if (area && !(e.target as Element).closest('.xterm')) {
+        if (!document.querySelector('dialog[open]')) enter(area)
       }
       // It would load the page anew; the pages have their own.
       else if (e.key !== 'F5') return
@@ -137,22 +142,14 @@ export function App() {
   }
   return (
     <HereContext.Provider value={here}>
-      <div className="y-app">
+      <div className={page === 'screen' ? 'y-app is-live' : 'y-app'}>
         <aside className="y-side">
-          <nav aria-label="Bölümler">
-            {AREAS.map(({ label, icon, pages: [first, ...rest] }) => (
-              <button key={label} type="button" aria-current={page === first || rest.includes(page) ? 'page' : undefined} onClick={() => setPage(left.current.get(label) ?? first)}>
-                <Icon name={icon} size={22} />
-                {label}
-                {label === 'Bakım' && <Warnings />}
-                {label === 'Programlar' && <Waiting />}
-              </button>
-            ))}
-          </nav>
+          <div className="y-brand" aria-hidden>tahta</div>
+          <Tree page={page} enter={enter} go={setPage} />
           <Connection />
         </aside>
         <main className="y-main">
-          <Prompt open={() => setAsking(true)} />
+          <Prompt page={page} open={() => setAsking(true)} />
           <Guard key={page}>{pages[page]}</Guard>
           {terminal.current && (
             <div className={page === 'terminal' ? 'y-hold' : 'y-hold y-hold--away'}>
@@ -168,6 +165,41 @@ export function App() {
         <Watch />
       </div>
     </HereContext.Provider>
+  )
+}
+
+/** The nine areas, and under the open one its pages, as a listing of folders draws them. */
+function Tree({ page, enter, go }: { page: PageName; enter: (area: Area) => void; go: (page: PageName) => void }) {
+  const open = areaOf(page)
+  return (
+    <nav className="y-tree" aria-label="Bölümler">
+      {AREAS.map((area, i) => {
+        const { label, icon, pages } = area
+        const many = pages.length > 1
+        // Beside the live screen only the areas are to be seen.
+        return (
+          <div key={label}>
+            <button
+              type="button" className="y-tree__area" aria-keyshortcuts={`Alt+${i + 1}`}
+              aria-current={area === open && !many ? 'page' : undefined} aria-expanded={many ? area === open : undefined} onClick={() => enter(area)}
+            >
+              <Icon name={icon} size={20} />
+              {label}
+              {label === 'Bakım' && <Warnings />}
+              {label === 'Programlar' && <Waiting />}
+              <kbd aria-hidden>Alt {i + 1}</kbd>
+            </button>
+            {many && area === open && (
+              <ul>
+                {pages.map((name) => (
+                  <li key={name}><button type="button" aria-current={name === page ? 'page' : undefined} onClick={() => go(name)}>{PAGES[name].title}</button></li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )
+      })}
+    </nav>
   )
 }
 
@@ -199,13 +231,13 @@ function Watch() {
   return null
 }
 
-/** Looks like the line it opens. */
-function Prompt({ open }: { open: () => void }) {
+/** Where you are, and the line it opens. */
+function Prompt({ page, open }: { page: PageName; open: () => void }) {
   const desktop = useBoard((s) => s.status?.desktop)
   const about = { open: 'oturumu açık', locked: 'ekran kilitli', out: 'oturum kapalı' }
   return (
     <button type="button" className="y-prompt" onClick={open} aria-keyshortcuts="Control+K">
-      <b aria-hidden>tahta:~#</b>
+      <b aria-hidden>{pathOf(page)}</b>
       <span>Sayfa, ayar, program ya da komut arayın</span>
       <kbd>Ctrl K</kbd>
       {desktop && <small>{desktop.user && `${desktop.user}, `}{about[desktop.state]}</small>}

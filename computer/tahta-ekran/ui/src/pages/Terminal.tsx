@@ -29,7 +29,7 @@ function look(): Open {
   const [ink, muted, green, amber, red] = [colour('ink'), colour('ink-muted'), colour('accent'), colour('amber'), colour('red')]
   const screen = new Screen({
     fontFamily: colour('mono'),
-    fontSize: 14.5,
+    fontSize: 16,
     lineHeight: 1.25,
     cursorBlink: !matchMedia('(prefers-reduced-motion: reduce)').matches,
     scrollback: 5000,
@@ -97,7 +97,7 @@ export function Terminal({ shown, typed }: { shown: boolean; typed: { command: s
     })
     const sized = new ResizeObserver(() => box.current?.offsetWidth && fit.fit())
     // Its letters are measured once, when it is opened.
-    void document.fonts.load(`14.5px ${getComputedStyle(document.documentElement).getPropertyValue('--tp-mono')}`).finally(() => {
+    void document.fonts.load(`16px ${getComputedStyle(document.documentElement).getPropertyValue('--tp-mono')}`).finally(() => {
       if (!here || !box.current) return
       screen.open(box.current)
       fit.fit()

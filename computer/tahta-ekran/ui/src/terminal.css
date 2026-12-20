@@ -1,40 +1,49 @@
-/* The management screen's own look (docs/DESIGN.md §9, owner's decision 2026-12-19): a terminal.
-   Measured with Kalem renk.py (gate GEÇTİ); green and amber are those of old phosphor screens.
-   Text is at least 5.2:1 on every surface here. src/paint.rs draws the live screen's bar in the same colours. */
+/* The management screen's own look (docs/DESIGN.md §9, ADR 0037): an aubergine terminal, drawn with lines.
+   Measured with Kalem renk.py (gate GEÇTİ): the ground of a Linux terminal window, the green of its phosphor.
+   Text is at least 4.5:1 on every surface here. src/paint.rs draws the live screen's bar in the same colours. */
+@font-face { font-family: 'Iosevka'; font-weight: 400; src: url('./fonts/iosevka-400.woff2') format('woff2'); }
+@font-face { font-family: 'Iosevka'; font-weight: 600; src: url('./fonts/iosevka-600.woff2') format('woff2'); }
+
 :root {
-  --tp-page: #0D1410;
-  --tp-panel: #131C17;
-  --tp-panel-head: #19241E;
-  --tp-side: #090E0B;
-  --tp-line: #26352C;
-  --tp-line-strong: #5E7869;
+  --tp-page: #250B1B;
+  --tp-panel: #361529;        /* what lies over the page: fields, menus, dialogs, a row under the pointer */
+  --tp-panel-head: #2E1022;
+  --tp-side: #170610;
+  --tp-key: #4D213C;          /* a button, like a key */
+  --tp-line: #623852;
+  --tp-line-strong: #A47A93;
 
-  --tp-ink: #D6E6DB;
-  --tp-ink-muted: #8FA898;
+  --tp-ink: #F6EBF1;
+  --tp-ink-muted: #CAAEBD;
 
-  --tp-accent: #6BE38F;
-  --tp-accent-lit: #8CF0AA;   /* a filled button under the pointer */
-  --tp-accent-soft: #1C3426;
-  --tp-on-accent: #07120B;
+  /* Green is what can be pressed, what is chosen and what is well. --tp-lit is the same, and stays so in a chosen row. */
+  --tp-lit: #9BF461;
+  --tp-accent: var(--tp-lit);
+  --tp-accent-lit: #C3FF9C;
+  --tp-accent-soft: #433230;
+  --tp-on-accent: #14210A;
 
-  --tp-red: #FF8577;
-  --tp-red-soft: #3A1E1B;
-  --tp-green: var(--tp-accent);
-  --tp-green-soft: #17321F;
-  --tp-amber: #E8B44C;
-  --tp-amber-soft: #33290F;
+  --tp-red: #FA7F91;
+  --tp-red-soft: #502233;
+  --tp-green: var(--tp-lit);
+  --tp-green-soft: var(--tp-accent-soft);
+  --tp-amber: #F7CC4B;
+  --tp-amber-soft: #4B2E24;
 
   /* Only for what programs colour in the terminal. */
-  --tp-blue: #7FB2FF;
-  --tp-violet: #D7A0F0;
-  --tp-cyan: #6FD6D6;
+  --tp-blue: #8DB8FF;
+  --tp-violet: #E3A6F5;
+  --tp-cyan: #7ADBD3;
 
-  --tp-radius: 3px;
-  --tp-radius-small: 2px;
+  --tp-radius: 0;
+  --tp-radius-small: 0;
   --tp-shadow: none;
-  --tp-shadow-raised: 0 16px 40px rgb(0 0 0 / .6);
-  --tp-scrim: rgb(4 8 6 / .72);
+  --tp-shadow-raised: 8px 8px 0 rgb(12 2 8 / .7);
+  --tp-scrim: rgb(16 3 11 / .74);
 
-  /* Names, numbers and everything the board itself says. Sentences stay in --tp-font. */
-  --tp-mono: 'IBM Plex Mono', Consolas, monospace;
+  /* One fixed-width face for everything: at 16px a letter is 8px wide, at 14px 7px, so that all stands on one grid. */
+  --tp-mono: 'Iosevka', Consolas, monospace;
+  --tp-font: var(--tp-mono);
+  /* Letters made of dots, whole only at 11, 22, 33 and 44px: the page's name and the large numbers. */
+  --tp-dots: 'Departure Mono', var(--tp-mono);
 }
