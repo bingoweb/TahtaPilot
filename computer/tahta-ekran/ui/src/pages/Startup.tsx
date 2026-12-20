@@ -29,13 +29,16 @@ function Of({ user }: { user: string }) {
     await attempt(ask(`startup.${what}`, { user, ...given }), done)
     again()
   }
-  if (!data) return <section className="y-panel"><Waiting error={error} again={again} /></section>
+  if (!data) return <section className="y-panel y-list-device" data-kind="grafit"><div className="y-panel__head y-list-head"><h2>Açılışta başlayanlar</h2></div><Waiting error={error} again={again} /></section>
   const rows = data.filter((r) => parts || !r.part)
   return (
-    <section className="y-panel">
-      <div className="y-panel__head">
-        <Add has={data} add={(p) => set('add', { id: p.id }, `“${p.name}” artık oturum açılınca başlar.`)} />
-        <Switch on={parts} label="Masaüstünün parçalarını da göster" onChange={setParts} />
+    <section className="y-panel y-list-device" data-kind="grafit">
+      <div className="y-panel__head y-list-head">
+        <h2>Açılışta başlayanlar</h2><span className="y-count">{rows.length}</span>
+        <div className="y-acts y-list-head__actions">
+          <Add has={data} add={(p) => set('add', { id: p.id }, `“${p.name}” artık oturum açılınca başlar.`)} />
+          <Switch on={parts} label="Masaüstünün parçalarını da göster" onChange={setParts} />
+        </div>
       </div>
       {!rows.length ? <State icon="programlar" title="Kendiliğinden başlayan program yok" /> : (
         <ul className="y-rows">

@@ -71,9 +71,9 @@ export function Programs() {
     <Page title="Kur ve kaldır" note="Tahtadaki programları açın, kaldırın ya da yenisini kurun" actions={<Search value={filter} onChange={setFilter} label="Program ara" />}>
       <div className="y-bar">
         <Tabs now={tab} choose={setTab} tabs={[['here', 'Tahtadaki programlar'], ['store', 'Yeni program kur']]} />
-        {now.data && <span className="y-muted">{count} program</span>}
       </div>
-      <section className="y-panel">
+      <section className="y-panel y-list-device" data-kind="grafit">
+        <div className="y-panel__head y-list-head"><h2>Programlar</h2>{now.data && <span className="y-count">{count}</span>}</div>
         {!now.data ? <Waiting error={now.error} again={now.again} text={tab === 'here' ? 'Programlar alınıyor' : 'Pardus deposu açılıyor'} />
         : !count ? <State icon="arama" title="Eşleşen program yok" />
         : tab === 'here' ? (

@@ -210,13 +210,45 @@ html.is-real :is(.y-readout, .y-tag, .y-search input) { border-radius: 999px; }
 html.is-real .y-panel__head h2 { padding: 5px 16px 4px; border-radius: 999px; color: color-mix(in srgb, var(--lit) 52%, #fff); text-shadow: 0 0 8px color-mix(in srgb, var(--lit) 60%, transparent); }
 html.is-real .y-panel__head h2::before { content: none; }
 html.is-real .y-panel__head { padding-inline-start: 26px; }
+
+/* The count belongs to the name plate, not a second bar above the list. */
+.y-list-head { justify-content: flex-start; flex-wrap: wrap; gap: 6px 10px; }
+.y-list-head__actions { margin-inline-start: auto; flex-wrap: wrap; }
+html.is-real .y-list-device[data-body='gumus'] {
+  --tp-hover: #D6DDE5;
+  --tp-navy-soft: #C6D6E5;
+  --tp-red: #791711;
+}
+html.is-real .y-list-device[data-body='gumus'] .y-processes tbody tr[aria-selected='true']:hover { background: var(--tp-navy-soft); }
+html.is-real .y-list-device[data-body='gumus'] .y-service__more pre { background: #D6DDE5; color: var(--tp-ink); }
 html.is-real :is(.y-button:not(.y-button--plain, .y-button--main, .y-button--danger), .y-acts-row button, .y-scene-buttons button, .y-link-state button, select.y-field, .y-ready, .y-tree__area):enabled { color: color-mix(in srgb, var(--lit) 40%, #fff); text-shadow: 0 0 7px color-mix(in srgb, var(--lit) 45%, transparent); }
 html.is-real :is(.y-button:not(.y-button--plain, .y-button--main, .y-button--danger), .y-acts-row button, .y-scene-buttons button, .y-ready, .y-tree__area):enabled .tp-icon { color: inherit; filter: drop-shadow(0 0 3px color-mix(in srgb, var(--lit) 80%, transparent)); }
 html.is-real #root .y-button--danger:enabled { color: #FFB4AA; text-shadow: 0 0 6px rgb(235 70 60 / .6); }
 /* Word keys have restrained corners, per the owner's request. Sign-only keys remain round;
    the large pads under the picture stay square-shouldered, as pads are. */
-html.is-real #root :is(.y-button:not(.y-button--plain, .y-button--icon), .y-link-state button, select.y-field, .y-tabs button[aria-selected='true'], .y-ready, .y-scene-buttons button, .y-tree__area) { border-radius: 8px; border-image: url('./panel/doku/tus-hap.webp') 59 fill / 10px / 4px stretch; }
-html.is-real #root .y-button.y-button--main:not(.y-button--icon) { border-image-source: url('./panel/doku/tus-hap-mavi.webp'); }
+html.is-real #root :is(.y-button:not(.y-button--plain, .y-button--icon), .y-link-state button, select.y-field, .y-tabs button[aria-selected='true'], .y-ready, .y-scene-buttons button, .y-tree__area) {
+  --key-image: url('./panel/doku/tus-hap.webp');
+  --key-edge: 10px;
+  --key-slice-width: 11px;
+  position: relative;
+  isolation: isolate;
+  border-radius: 8px;
+  border-image-source: none;
+  background: none;
+}
+/* Only the photograph is clipped, not the lettering. A full middle strip of the photo stays intact;
+   the antialiased bezel covers the keyed outer fringe without stretching a two-pixel strip. */
+html.is-real #root :is(.y-button:not(.y-button--plain, .y-button--icon), .y-link-state button, select.y-field, .y-tabs button[aria-selected='true'], .y-ready, .y-scene-buttons button, .y-tree__area)::after {
+  content: '';
+  position: absolute;
+  inset: -4px;
+  z-index: -2;
+  pointer-events: none;
+  background: #0B0D0F;
+  border-image: var(--key-image) 44 59 fill / var(--key-slice-width) / 0 stretch;
+  clip-path: inset(0 round var(--key-edge));
+}
+html.is-real #root .y-button.y-button--main:not(.y-button--icon) { --key-image: url('./panel/doku/tus-hap-mavi.webp'); }
 html.is-real #root :is(.y-window button, .y-button--icon:not(.y-button--plain), .y-way .y-way__direction) { border-radius: 50%; border-image-source: none; background: url('./panel/doku/tus-yuvarlak.webp') center / calc(100% + 6px) no-repeat; aspect-ratio: 1; }
 html.is-real #root .y-window button { width: 32px; height: 32px; padding: 0; }
 html.is-real :is(.y-button:not(.y-button--plain, .y-button--icon), select.y-field, .y-ready) { padding-inline: 18px; }
@@ -273,7 +305,7 @@ html.is-real #root :is(button, select, input.y-field):disabled {
   cursor: default;
 }
 html.is-real #root :is(.y-button:not(.y-button--plain, .y-button--icon), .y-link-state button, select.y-field, .y-ready, .y-scene-buttons button):disabled {
-  border-image-source: url('./panel/doku/tus-hap.webp');
+  --key-image: url('./panel/doku/tus-hap.webp');
 }
 html.is-real #root select.y-field:disabled { color: #969696; }
 html.is-real #root :is(.y-button:not(.y-button--plain, .y-button--icon), .y-link-state button, select.y-field, .y-ready, .y-scene-buttons button, .y-acts-row button):disabled {
@@ -296,6 +328,7 @@ html.is-real #root button:disabled .tp-icon { color: inherit; filter: none; }
 html.is-real #root select.y-field:disabled::picker-icon { border-color: currentColor; }
 html.is-real #root .y-switch:has(input:disabled) { color: #969696; text-shadow: none; }
 html.is-real #root :is([data-body='gumus'], [data-body='krem']) :is(.y-switch:has(input:disabled), .y-button--plain:disabled, .y-room button:disabled) { color: #5A5A5A; }
+html.is-real #root [data-body='krem'] .y-switch:has(input:disabled) { color: #505050; }
 html.is-real #root .y-switch input:disabled + span { opacity: 1; background: var(--tp-track); box-shadow: var(--tp-shadow-well); }
 html.is-real #root .y-switch input:disabled + span::after { background: #696d71; box-shadow: 0 0 0 1px #0B0D0F; }
 html.is-real #root input[type='range']:disabled {
@@ -350,14 +383,14 @@ html.is-real input[type='range']:not(:is(dialog, .y-menu) *)::-webkit-slider-thu
    word, the lamp in the corner where it touches neither. */
 html.is-real #root .y-app.is-live .y-tree { padding: 10px 8px; }
 html.is-real #root .y-app.is-live .y-tree > div { margin-block-end: 10px; }
-html.is-real #root .y-app.is-live .y-tree__area { gap: 4px; height: 60px; padding: 5px 0 3px; border-radius: 16px; border-image: url('./panel/doku/tus-hap.webp') 59 fill / 20px / 4px stretch; font-size: 12px; line-height: 16px; letter-spacing: -.01em; white-space: nowrap; }
+html.is-real #root .y-app.is-live .y-tree__area { gap: 4px; height: 60px; padding: 5px 0 3px; border-radius: 16px; --key-edge: 18px; --key-slice-width: 20px; font-size: 12px; line-height: 16px; letter-spacing: -.01em; white-space: nowrap; }
 html.is-real #root .y-app.is-live .y-tree__area::before { inset: 7px auto auto 7px; width: 10px; height: 10px; margin: 0; }
 html.is-real #root .y-app.is-live .y-mark { inset: 5px 5px auto auto; min-width: 18px; padding: 0 5px; line-height: 18px; font-size: 12px; }
 /* A low window: nine pads still fit above the connection lamp. */
 @media (height <= 800px) {
   html.is-real #root .y-app.is-live .y-tree { padding-block: 6px; }
   html.is-real #root .y-app.is-live .y-tree > div { margin-block-end: 7px; }
-  html.is-real #root .y-app.is-live .y-tree__area { gap: 1px; height: 45px; padding: 3px 0 2px; border-image-width: 16px; }
+  html.is-real #root .y-app.is-live .y-tree__area { gap: 1px; height: 45px; padding: 3px 0 2px; --key-slice-width: 16px; }
   html.is-real #root .y-app.is-live .y-tree__area .tp-icon { width: 18px; height: 18px; }
 }
 /* In a narrow window the nameplate's second line stays one line, and the four readings stand two by two. */

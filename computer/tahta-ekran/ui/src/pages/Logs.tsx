@@ -119,7 +119,8 @@ export function Logs({ unit, forget }: { unit: string; forget: () => void }) {
         </div>
         {grows && <Switch on={live} onChange={setLive} label="Canlı izle" />}
       </div>
-      <section className="y-panel">
+      <section className="y-panel y-list-device" data-kind="gumus">
+        <div className="y-panel__head y-list-head"><h2>Kayıtlar</h2>{rows && <span className="y-count">{rows.length}</span>}</div>
         {!rows ? <Waiting error={error} again={() => setTurn((n) => n + 1)} text="Kayıtlar alınıyor" />
         : !rows.length ? <State icon="arama" title="Eşleşen kayıt yok" />
         : (

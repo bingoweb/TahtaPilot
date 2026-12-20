@@ -71,7 +71,8 @@ function History() {
   if (!data) return <Waiting error={error} again={again} text="Geçmiş alınıyor" />
   if (!data.length) return <State icon="gecmis" title="Henüz bir kurulum yok" />
   return (
-    <section className="y-panel">
+    <section className="y-panel y-list-device" data-kind="bordo">
+      <div className="y-panel__head y-list-head"><h2>Geçmiş</h2><span className="y-count">{data.reduce((n, p) => n + p.did.length, 0)}</span></div>
       <table className="y-table">
         <thead><tr><th>Zaman</th><th>İşlem</th><th>Paketler</th></tr></thead>
         <tbody>

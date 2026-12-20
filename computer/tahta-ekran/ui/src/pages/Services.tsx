@@ -49,9 +49,9 @@ export function Services({ logs }: { logs: (unit: string) => void }) {
     <Page title="Hizmetler" note="Tahtanın arka planında çalışanlar" actions={<Search value={filter} onChange={setFilter} label="Hizmet ara" />}>
       <div className="y-bar">
         <Tabs now={tab} choose={setTab} tabs={[['on', 'Çalışanlar'], ['failed', failed ? `Sorunlu (${failed})` : 'Sorunlu'], ['all', 'Hepsi']]} />
-        {data && <span className="y-muted">{rows.length} hizmet</span>}
       </div>
-      <section className="y-panel">
+      <section className="y-panel y-list-device" data-kind="gumus">
+        <div className="y-panel__head y-list-head"><h2>Hizmetler</h2>{data && <span className="y-count">{rows.length}</span>}</div>
         {!data ? <Waiting error={error} again={again} text="Hizmetler alınıyor" />
         : !rows.length ? <State icon={tab === 'failed' && !wanted ? 'onay' : 'arama'} title={tab === 'failed' && !wanted ? 'Sorunlu hizmet yok' : 'Eşleşen hizmet yok'} />
         : (

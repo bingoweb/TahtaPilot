@@ -132,7 +132,7 @@
 - [x] **5.46** — Panel: "Genel bakış" in a narrow window; the switch on "Zamanlanmış görevler" says "Kapalı" when off.
 - [x] **5.47** — Panel: keys that cannot be pressed stay readable, and are measured.
 - [x] **5.48** — Panel: tabs, fields, times, chips, the rack's inner pages, the keys of "Dosyalar" and the day on "Olaylar" get their curve; user-requested restrained word key corners. Corner and contrast measurements, full gate and local install passed.
-- [ ] **5.49** — Panel: the list pages get a body by their meaning and a lit name plate.
+- [x] **5.49** — Panel: list devices and lit name plates; user-reported key edge aliasing reduced without replacing the photographed key. Contrast, full gate and local installation passed.
 - [ ] **5.50** — Panel: what is on is never lit red (oxblood bodies).
 - [ ] **5.51** — Panel: dialogs, menus, the search list and messages in the machine's look, measured.
 - [ ] **5.52** — Panel: names and values together on wide plates; a printer's keys at the right.
@@ -340,6 +340,7 @@
 
 - **User decision (2026-12-20):** Always use the Talvora connector for TahtaPilot. If unavailable, report it and do not switch to a local shell or Talvora Admin.
 - **User decision (2026-12-20):** "düğmelerin kenarları çok fazla oval, daha köşeli istiyorum". Word keys use restrained corners instead of a pill shape; sign-only keys remain round (DESIGN §9, Devices).
+- **User decision (2026-12-20):** "düğmelerin kenarlarında pikselleşme oluyor ve bu gerçek düğme görünümünü bozuyor". Keep the photographed key surface and restrained corners; draw the bezel with a smooth antialiased outline (DESIGN §9, Key edges and list plates).
 
 - Okul: ilkokul; **her öğretmenin kendi tahtası var**, tahtalar paylaşılmaz (ADR 0005).
 - Tahtalar: Pardus ETAP 23, **MEB sertifikalı internet**; birçok site engelli, **Cloudflare erişilebilir** (ADR 0006).
@@ -356,6 +357,14 @@
 
 ## Günlük
 
+
+### 2026-12-20 — 5.49, list devices and smooth key edges
+
+- Owner reported pixelated key edges. Red: 59/59 of the 120 px source left a 2 px middle strip; green: 44/44 leaves 32 px, with the photograph clipped on a separate antialiased bezel. Outer silhouette mean absolute error at 100% scale: grey 0.0857 → 0.0409, blue 0.1508 → 0.0450; at 125% grey 0.0718 → 0.0417, blue 0.1213 → 0.0584; at 150% grey 0.0830 → 0.0676, blue 0.1454 → 0.0946. Existing pictures and 8 px key corners retained.
+- Cream timers, silver processes/services/journal and oxblood update history now have lit titles/counts; programs/startup stay graphite; page requests unchanged. Red disabled cream label 2.87:1 and hovered error text 4.45:1, both corrected.
+- 25 pages in both sizes and normal/DOLU: no horizontal overflow, script errors or text under 12 px; 60 disabled readings min 3.21:1, 30 paired readings min enabled/unlit ratio 1.58. The clipped journal/timer rows were scrolled into view: 1,615 fully visible enabled readings in the interactive checks, none below 4.5:1, including selected/hovered different rows, DOM-only 99% CPU sample, warnings/errors and history.
+- Captures: var/panel/kare/5.49; comparison and interactive measurements: var/panel/5.49/edges and var/panel/5.49/interactive-*.
+- Management typecheck, 56 tests (9 files), build, modern scan zero findings and full gate ("Hepsi geçti.") passed. Desktop executable installed locally.
 
 ### 2026-12-20 — 5.48, remaining curves and restrained key corners
 

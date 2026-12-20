@@ -76,7 +76,8 @@ export function Processes() {
         </div>
         <Switch on={system} onChange={setSystem} label="Çekirdeğin işlerini de göster" />
       </div>
-      <section className="y-panel">
+      <section className="y-panel y-list-device" data-kind="gumus">
+        <div className="y-panel__head y-list-head"><h2>İşlemler</h2>{data && <span className="y-count">{rows.length}</span>}</div>
         {!data ? <Waiting error={error} again={again} text="İşlemler alınıyor" />
         : !rows.length ? <State icon="arama" title="Eşleşen işlem yok" />
         : (

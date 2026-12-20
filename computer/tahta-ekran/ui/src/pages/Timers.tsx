@@ -54,7 +54,8 @@ export function Timers({ go }: { go: (page: 'tasks' | 'updates') => void }) {
   }
   return (
     <Page title="Zamanlanmış görevler" note="Tahtanın zamanı gelince kendiliğinden yaptıkları" actions={<Search value={filter} onChange={setFilter} label="Görev ara" />}>
-      <section className="y-panel">
+      <section className="y-panel y-list-device" data-kind="krem">
+        <div className="y-panel__head y-list-head"><h2>Zamanlanmış görevler</h2>{data && <span className="y-count">{rows.length}</span>}</div>
         {!data ? <Waiting error={error} again={again} text="Görevler alınıyor" />
         : !rows.length ? <State icon="arama" title="Eşleşen görev yok" />
         : (

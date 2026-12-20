@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-12-20T16:13:37Z",
-  "scope": "5.48: Remaining panel curves and restrained word key corners",
+  "verifiedAtUtc": "2026-12-20T16:32:47Z",
+  "scope": "5.49: Smooth key edges, list device bodies and visual measurements",
   "libraries": [],
-  "noLookup": "5.48: Panel common rules require no lookup; existing DOM, canvas, CSS and WebGL scene APIs only.",
+  "noLookup": "5.49: Panel common rules require no lookup; existing DOM, CSS and WebGL scene APIs only.",
   "vendorSources": []
 }
