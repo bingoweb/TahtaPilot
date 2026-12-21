@@ -98,6 +98,35 @@ pub fn run(root: &Path) -> Done {
             }
         }
     }
+    let report = jsonschema::options()
+        .with_draft(Draft::Draft202012)
+        .build(&load(root, "contracts/schema/board-report.schema.json")?)
+        .map_err(|e| Failure::new(format!("şema: {e}")))?;
+    let cases: Vec<Value> =
+        serde_json::from_str(&repo::read(root, "contracts/fixtures/board-report.json")?)
+            .map_err(|e| Failure::new(format!("board-report.json: {e}")))?;
+    for case in cases {
+        let valid = case["valid"].as_bool().unwrap_or(false);
+        let error = wrong(&report, &case["value"]);
+        if error.is_none() != valid {
+            let error = error.unwrap_or_else(|| "şema bunu kabul etti".into());
+            let name = case["name"].as_str().unwrap_or("?");
+            problems.push(format!("board-report/{name}: {error}"));
+        }
+    }
+    let packaged = repo::read(root, "packaging/server-pubkey.txt")?;
+    let key = packaged
+        .lines()
+        .map(str::trim)
+        .find(|line| !line.is_empty() && !line.starts_with('#'))
+        .unwrap_or_default();
+    let config = repo::read(root, "board/tahtapilotd/src/config.rs")?;
+    if !config.contains(&format!("PACKAGED_SERVER_KEY: &str = \"{key}\";")) {
+        problems.push(
+            "board/tahtapilotd/src/config.rs: PACKAGED_SERVER_KEY differs from packaging/server-pubkey.txt"
+                .into(),
+        );
+    }
     if !problems.is_empty() {
         return Err(Failure::new(problems.join("\n")));
     }

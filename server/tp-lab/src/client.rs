@@ -264,6 +264,11 @@ impl Lab {
         self.get("/v1/lab/boards")
     }
 
+    /// Windows boards' startup failure reports, as the server wrote them.
+    pub fn reports(&self) -> Done<Vec<u8>> {
+        self.get("/v1/lab/board-reports")
+    }
+
     /// The board `wanted` names (full id or its first eight characters), or
     /// the online one seen last.
     pub fn choose(&self, wanted: Option<&str>) -> Done<Board> {

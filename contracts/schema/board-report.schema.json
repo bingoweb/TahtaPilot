@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "board-report.schema.json",
+  "title": "Windows board startup failure report (POST /v1/board-report)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["platform", "version", "stage", "code", "settingsFile", "identityFile", "receiptFile", "packagedDefaults"],
+  "properties": {
+    "platform": { "const": "windows" },
+    "version": { "type": "string", "pattern": "^(dev|[0-9]+\\.[0-9]+\\.[0-9]+)$" },
+    "stage": { "enum": ["state-folder", "log-file", "settings", "runtime", "enrollment", "service-loop"] },
+    "code": { "enum": ["unsafe-state-folder", "state-folder-io", "log-file-unwritable", "invalid-settings", "runtime-start", "enrollment-rejected", "enrollment-retry", "service-loop-failed"] },
+    "settingsFile": { "type": "boolean" },
+    "identityFile": { "type": "boolean" },
+    "receiptFile": { "type": "boolean" },
+    "packagedDefaults": { "type": "boolean" }
+  }
+}

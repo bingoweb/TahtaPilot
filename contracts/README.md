@@ -5,6 +5,7 @@
 | `schema/envelope.schema.json` | Tüm zarf türleri (intent, ack, state, sync, pointer) |
 | `schema/enrollment.schema.json` | HTTP tahta kayıt isteği ve yanıtı (zarf değildir) |
 | `fixtures/enrollment.json` | Kayıt sözleşmesinin Rust ve TS ortak kabul/ret örnekleri |
+| `schema/board-report.schema.json`, `fixtures/board-report.json` | Windows tahtanın açılış hata bildirimi (`POST /v1/board-report`, ADR 0043); ortak Rust ve TS kabul/ret örnekleri |
 | `fixtures/valid/*.json` | Geçerli olması **zorunlu** zarf örnekleri |
 | `fixtures/invalid/*.json` | Reddedilmesi **zorunlu** zarf örnekleri |
 | `fixtures/signing/vectors.json` | İstek imzası ve sunucu yanıt imzası için sabit tohumlu vektörler; tahta ve sunucu aynı crate ile doğrular |

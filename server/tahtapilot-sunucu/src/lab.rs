@@ -468,6 +468,9 @@ pub async fn route(app: &Arc<App>, req: &mut Request<Incoming>, rest: &[&str]) -
     let method = req.method().clone();
     match (&method, rest) {
         (&Method::GET, ["boards"]) => boards(app).await,
+        (&Method::GET, ["board-reports"]) => {
+            Ok(http::json(StatusCode::OK, &app.reports.list(unix_ms())))
+        }
         (&Method::GET, ["boards", board, "devices"]) => devices(app, board).await,
         (&Method::DELETE, ["boards", board, "devices", device]) => forget(app, board, device).await,
         (&Method::POST, ["boards", board, "commands"]) => command(app, req, board).await,

@@ -38,6 +38,8 @@ struct Cli {
 enum Command {
     /// Lists the boards
     Boards,
+    /// Windows boards' startup failure reports
+    Reports,
     /// The board's version, system and tools
     Info,
     /// Runs the board's self-test
@@ -153,6 +155,16 @@ fn execute(lab: &Lab, cli: Cli, out: &mut dyn Write) -> Done<u8> {
         }
         return Ok(0);
     }
+    if matches!(cli.command, Command::Reports) {
+        let raw = lab.reports()?;
+        if as_json {
+            line_raw(out, &raw);
+            return Ok(0);
+        }
+        let entries: Vec<ReportEntry> = parse(&raw)?;
+        print_reports(out, &entries);
+        return Ok(0);
+    }
     let board = lab.choose(cli.board.as_deref())?;
     let id = board.id.as_str();
     let mut tell = |kind: &str, args: Value| {
@@ -160,7 +172,7 @@ fn execute(lab: &Lab, cli: Cli, out: &mut dyn Write) -> Done<u8> {
             .map(|answer| print_answer(out, &answer, as_json))
     };
     match cli.command {
-        Command::Boards => {}
+        Command::Boards | Command::Reports => {}
         Command::Info => tell("info", json!({}))?,
         Command::Selftest => tell("selftest", json!({}))?,
         Command::Probe => tell("probe", json!({}))?,
@@ -206,6 +218,54 @@ fn execute(lab: &Lab, cli: Cli, out: &mut dyn Write) -> Done<u8> {
         }
     }
     Ok(0)
+}
+
+fn print_reports(out: &mut dyn Write, entries: &[ReportEntry]) {
+    if entries.is_empty() {
+        line(out, "Rapor yok.");
+        return;
+    }
+    for entry in entries {
+        let at = Timestamp::from_millisecond(entry.received_at).unwrap_or_default();
+        let report = &entry.report;
+        line(
+            out,
+            &format!(
+                "{} {} {}/{} settingsFile={} identityFile={} receiptFile={} packagedDefaults={}",
+                local(at, "%d.%m.%Y %H:%M:%S"),
+                report.version,
+                report.stage,
+                report.code,
+                report.settings_file,
+                report.identity_file,
+                report.receipt_file,
+                report.packaged_defaults,
+            ),
+        );
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct ReportEntry {
+    received_at: i64,
+    report: ReportBody,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "the report contract fixes four presence flags"
+)]
+struct ReportBody {
+    version: String,
+    stage: String,
+    code: String,
+    settings_file: bool,
+    identity_file: bool,
+    receipt_file: bool,
+    packaged_defaults: bool,
 }
 
 fn print_answer(out: &mut dyn Write, answer: &Answer, as_json: bool) {

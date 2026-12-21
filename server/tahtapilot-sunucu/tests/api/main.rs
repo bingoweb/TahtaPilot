@@ -4,6 +4,7 @@
 //! `TP_TEST_SERVER=<program>` runs the same tests against another build.
 
 mod board;
+mod diagnostic;
 mod lab;
 mod pairing;
 mod phone;

@@ -23,6 +23,7 @@ mod mirror;
 mod pages;
 mod pairing;
 mod queue;
+mod report;
 mod spool;
 mod store;
 mod tunnel;
@@ -70,6 +71,7 @@ struct Limits {
     pair: Limiter,
     confirm: Limiter,
     hook: Limiter,
+    report: Limiter,
 }
 
 struct App {
@@ -88,6 +90,9 @@ struct App {
     phones: controller::Phones,
     spool: spool::Spool,
     field: field::Field,
+    reports: report::Reports,
+    /// At most this many report requests are read at once.
+    report_slots: Arc<tokio::sync::Semaphore>,
     lab: lab::Lab,
     hub: tunnel::Hub,
     mirror: Arc<mirror::Mirror>,
@@ -117,6 +122,7 @@ impl App {
                 pair: Limiter::new(5),
                 confirm: Limiter::new(5),
                 hook: Limiter::new(30),
+                report: Limiter::new(10),
             },
             update_signal: AtomicI64::new(0),
             stopping: watch::Sender::new(false),
@@ -126,6 +132,8 @@ impl App {
             phones: controller::Phones::default(),
             spool: spool::Spool::open(config.spool.clone())?,
             field: field::Field::default(),
+            reports: report::Reports::default(),
+            report_slots: Arc::new(tokio::sync::Semaphore::new(8)),
             lab: lab::Lab::default(),
             hub: tunnel::Hub::default(),
             mirror: Arc::new(mirror),
@@ -286,6 +294,7 @@ async fn answer(app: &Arc<App>, req: &mut Request<Incoming>) -> Reply {
     match (&method, parts.as_slice()) {
         (_, ["healthz"]) => Ok(health()),
         (_, ["v1", "board", rest @ ..]) => board::route(app, req, rest).await,
+        (&Method::POST, ["v1", "board-report"]) => report::accept(app, req).await,
         (_, ["v1", "lab", rest @ ..]) => lab::route(app, req, rest).await,
         (_, ["v2", "tunnel", rest @ ..]) => tunnel::handle(app, req, rest).await,
         (&Method::POST, ["v1", "pair", "redeem"]) => pairing::redeem(app, req).await,

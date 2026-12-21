@@ -1,0 +1,12 @@
+[
+  {"name":"windows dev settings failure","valid":true,"value":{"platform":"windows","version":"dev","stage":"settings","code":"invalid-settings","settingsFile":true,"identityFile":false,"receiptFile":false,"packagedDefaults":false}},
+  {"name":"release enrollment failure with defaults","valid":true,"value":{"platform":"windows","version":"0.48.22","stage":"enrollment","code":"enrollment-retry","settingsFile":false,"identityFile":true,"receiptFile":false,"packagedDefaults":true}},
+  {"name":"extra message field","valid":false,"value":{"platform":"windows","version":"dev","stage":"settings","code":"invalid-settings","settingsFile":true,"identityFile":false,"receiptFile":false,"packagedDefaults":false,"message":"secret path"}},
+  {"name":"unknown code","valid":false,"value":{"platform":"windows","version":"dev","stage":"settings","code":"arbitrary","settingsFile":true,"identityFile":false,"receiptFile":false,"packagedDefaults":false}},
+  {"name":"unknown stage","valid":false,"value":{"platform":"windows","version":"dev","stage":"startup","code":"invalid-settings","settingsFile":true,"identityFile":false,"receiptFile":false,"packagedDefaults":false}},
+  {"name":"other platform","valid":false,"value":{"platform":"linux","version":"dev","stage":"settings","code":"invalid-settings","settingsFile":true,"identityFile":false,"receiptFile":false,"packagedDefaults":false}},
+  {"name":"version is free text","valid":false,"value":{"platform":"windows","version":"username","stage":"settings","code":"invalid-settings","settingsFile":true,"identityFile":false,"receiptFile":false,"packagedDefaults":false}},
+  {"name":"two-part version","valid":false,"value":{"platform":"windows","version":"0.48","stage":"settings","code":"invalid-settings","settingsFile":true,"identityFile":false,"receiptFile":false,"packagedDefaults":false}},
+  {"name":"flag is text","valid":false,"value":{"platform":"windows","version":"dev","stage":"settings","code":"invalid-settings","settingsFile":"private","identityFile":false,"receiptFile":false,"packagedDefaults":false}},
+  {"name":"missing flag","valid":false,"value":{"platform":"windows","version":"dev","stage":"settings","code":"invalid-settings","settingsFile":true,"identityFile":false,"receiptFile":false}}
+]

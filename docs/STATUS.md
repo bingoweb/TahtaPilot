@@ -14,7 +14,7 @@
 
 ## Ajan kuyruğu (sırayla, ilk `[ ]` alınır)
 
-- [ ] **W.10b** — USER PRIORITY: Windows enrollment recovery and automatic diagnostic evidence, before other application work; no manual board commands.
+- [~] **W.10b** — USER PRIORITY: Windows enrollment recovery and automatic diagnostic evidence, before other application work; no manual board commands. Missing or unreadable default board.env falls back to the packaged three URLs and server key without touching files; startup failures send one fixed-code report (ADR 0043), read with `tp-lab reports`; 104 Windows board tests, 4 server report tests, 22 tp-lab tests, 11 TS contract tests, full gate `Hepsi geçti.`, modern-tara zero findings. **[~] Field pending: a real Windows board's registration, regular polls and reports.**
 
 - [~] **W.10a** — Missing Windows system-proxy feature enabled; Windows/Linux feature graph checks, 100 Windows board tests and full gate green. Actual LocalSystem/MEB connectivity remains field pending with W.10.
 
@@ -152,6 +152,7 @@
 
 - [ ] **W.10a field:** observe a Windows board's registration after automatic update; enabling the library's system-proxy feature is not proof of actual LocalSystem proxy/PAC/WinHTTP or school-certificate behavior. No manual board command is requested.
 - [ ] **W.11 field checks:** observe the real Windows 11 automatic update, scheduled tasks, 45-second service health and existing-child ACLs after delivery. No manual board command is requested; do not claim these checks passed from fixture tests.
+- [ ] **W.10b field:** after the release reaches the installed Windows boards, observe a real board's registration and regular polls in `tp-lab boards` and any startup report in `tp-lab reports`. Counters and fixture tests are not proof of the school connection; no board command is requested.
 
 - [~] **5.63 new boards field** — On the first new boards, Claude checks that the displayed code, model, serial number and address identify the correct classroom board. No real board was contacted by the agent.
 
@@ -370,6 +371,16 @@
 - **Sürekli açık tahta (kullanıcı, 2026-12-14):** sınıf tahtası artık hep açıktır; Claude saha denetimlerini laboratuvardan her an yapar ve hafta içi her sabah dersten önce otomatik bir laboratuvar denetimi çalışır. Aynı gün kapsam genişledi: Faz 3 yeniden açıldı, Faz 4 başladı, ölçüm/sağlık ve yeni özellik kartları gelecek (ROADMAP "Kapsam").
 
 ## Günlük
+
+### 2026-12-21 — W.10b, Windows enrollment recovery and startup reports (agent takeover)
+
+- Windows missing/unreadable default board.env now falls back to the packaged three production URLs and the packaged server key without writing or replacing any file; explicit TP_ENV_FILE, a blank supplied URL and malformed supplied values stay errors; the Linux path is unchanged.
+- Startup failures send one fixed stage/code report with file-presence booleans and packagedDefaults, best effort to the three production addresses (2 s each, once per code per process, off in tests and TP_DEV=1); no raw message, path, key or identity is sent.
+- ADR 0043: POST /v1/board-report (untrusted, 1024-byte cap, 5 s read deadline, 10/client/min independent limiter, 8 concurrent, 256 reports and 24 h in memory, never touches boards); GET /v1/lab/board-reports behind lab auth; `tp-lab reports` reads them.
+- Red then green: Windows config recovery fixture, winsvc pre-existing child ACL test, four server API tests (untrusted, validation/privacy/size, independent rate limit, lab-disabled 404) and a tp-lab reports test; shared Rust/TS contract fixtures, schema validation and the packaged-key literal guard in `cargo arac contracts`.
+- Tests green: 104 Windows board tests, 27 tp-protocol, 4 server report API, 22 tp-lab, 11 TS report contract; full gate `Hepsi geçti.`, modern-tara zero findings. The Windows key literal in config.rs is guarded equal to packaging/server-pubkey.txt; modern-tara could not compile the cross-folder include_str.
+- Self-review: no UI change; reports carry only fixed codes and presence flags; Turkish release note claims no field success; TLS, signatures, ACL guards, endpoints and Linux path unchanged; no secret, service or infrastructure change.
+- Not claimed: a real Windows board's registration or regular polls (field pending); no service was installed and no infrastructure was changed.
 
 ### 2026-12-21 — P-48, Windows connection priority and delivery verification
 

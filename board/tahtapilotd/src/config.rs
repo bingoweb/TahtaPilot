@@ -159,6 +159,13 @@ fn env_file_path() -> Option<PathBuf> {
 /// A settings file: no file is no settings, a file that cannot be read is an
 /// error naming it (a file saved as UTF-16 or in a Turkish code page would
 /// otherwise lose every setting without a word).
+#[cfg_attr(
+    all(windows, not(test)),
+    expect(
+        dead_code,
+        reason = "Windows boards read settings through windows_settings"
+    )
+)]
 fn read_env_file(
     path: &std::path::Path,
 ) -> Result<std::collections::HashMap<String, String>, String> {
@@ -174,11 +181,103 @@ fn read_env_file(
     }
 }
 
+/// The production server list packaged into a Windows board (the installer
+/// writes the same addresses into Pardus `board.env`).
+#[cfg(windows)]
+const PACKAGED_SERVER_URLS: &str = "https://tahtapilot.taylansoylu.tech,https://tahtapilot-edge.taylansoylu.workers.dev,https://tahtapilot-edge.fly.dev";
+/// The packaged server public key: the same key string as
+/// `packaging/server-pubkey.txt` (`cargo arac contracts` refuses a difference).
+#[cfg(windows)]
+const PACKAGED_SERVER_KEY: &str = "O6d-XVF9RVqmG-Uro1eOxQRCIJSUipuqMCsTUjHZjjs";
+
+#[cfg(windows)]
+fn packaged_key() -> String {
+    PACKAGED_SERVER_KEY
+        .lines()
+        .map(str::trim)
+        .find(|line| !line.is_empty() && !line.starts_with('#'))
+        .unwrap_or_default()
+        .to_owned()
+}
+
+#[cfg(windows)]
+fn packaged_defaults() -> std::collections::HashMap<String, String> {
+    let mut values = std::collections::HashMap::new();
+    values.insert("TP_SERVER_URLS".to_owned(), PACKAGED_SERVER_URLS.to_owned());
+    values.insert("TP_SERVER_PUBKEY".to_owned(), packaged_key());
+    values
+}
+
+/// Whether the settings came from the packaged defaults because the default
+/// `board.env` was missing or unreadable (read by [`environment`]).
+#[cfg(windows)]
+static RECOVERED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Whether [`environment`] had to use the packaged server list and key.
+#[cfg(windows)]
+#[must_use]
+pub fn settings_recovered() -> bool {
+    RECOVERED.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+/// The settings for a Windows board: an explicit `TP_ENV_FILE` must be
+/// readable, while a missing or unreadable default `board.env` falls back to
+/// the packaged server list and key without writing or replacing any file.
+/// A key or address that is present but malformed is left to [`Config::load`];
+/// a supplied but blank `TP_SERVER_URLS` is an error.
+///
+/// # Errors
+/// An explicit or readable settings file that cannot be read, or a supplied
+/// but blank `TP_SERVER_URLS`.
+#[cfg(windows)]
+pub(crate) fn windows_settings(
+    path: &std::path::Path,
+    explicit: bool,
+) -> Result<(std::collections::HashMap<String, String>, bool), String> {
+    let (mut values, recovered) = match std::fs::read_to_string(path) {
+        Ok(text) => (parse_env_file(&text), false),
+        Err(e) if explicit => {
+            return Err(format!(
+                "settings file {}: {e} (save it as UTF-8)",
+                path.display()
+            ));
+        }
+        Err(_) => (packaged_defaults(), true),
+    };
+    if values
+        .get("TP_SERVER_URLS")
+        .is_some_and(|v| v.trim().is_empty())
+    {
+        return Err("TP_SERVER_URLS must not be empty".to_owned());
+    }
+    for (key, fallback) in [
+        ("TP_SERVER_URLS", PACKAGED_SERVER_URLS.to_owned()),
+        ("TP_SERVER_PUBKEY", packaged_key()),
+    ] {
+        values.entry(key.to_owned()).or_insert(fallback);
+    }
+    Ok((values, recovered))
+}
+
 /// The process environment, then the settings file; the environment wins.
 ///
 /// # Errors
 /// A settings file that exists and cannot be read.
 pub fn environment() -> Result<impl Fn(&str) -> Option<String>, String> {
+    #[cfg(windows)]
+    let file = {
+        if std::env::var("TP_SERVER_URLS").is_ok_and(|v| v.trim().is_empty()) {
+            return Err("TP_SERVER_URLS must not be empty".to_owned());
+        }
+        let explicit = std::env::var_os("TP_ENV_FILE").is_some_and(|p| !p.is_empty());
+        let (values, recovered) = match env_file_path() {
+            Some(path) => windows_settings(&path, explicit)?,
+            None => (packaged_defaults(), true),
+        };
+        RECOVERED.store(recovered, std::sync::atomic::Ordering::Relaxed);
+        values
+    };
+    #[cfg(not(windows))]
     let file = match env_file_path() {
         Some(path) => read_env_file(&path)?,
         None => std::collections::HashMap::default(),
@@ -310,6 +409,35 @@ mod tests {
         } else {
             assert_eq!(cfg.state_dir, PathBuf::from("var").join("board"));
         }
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn windows_defaults_recover_without_changing_existing_files() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("board.env");
+        let identity = dir.path().join("identity.json");
+        std::fs::write(&identity, b"existing identity").unwrap();
+        let (values, recovered) = windows_settings(&file, false).unwrap();
+        assert!(recovered);
+        let cfg = Config::load(|k| values.get(k).cloned()).unwrap();
+        assert_eq!(cfg.server_urls.len(), 3);
+        assert_eq!(cfg.server_key_text, packaged_key());
+        assert!(!file.exists());
+        assert!(windows_settings(&file, true).is_err());
+        let broken = b"\xff\xfeT\x00P\x00";
+        std::fs::write(&file, broken).unwrap();
+        assert!(windows_settings(&file, false).unwrap().1);
+        assert!(windows_settings(&file, true).is_err());
+        assert_eq!(std::fs::read(&file).unwrap(), broken);
+        assert_eq!(std::fs::read(&identity).unwrap(), b"existing identity");
+        std::fs::write(&file, "TP_SERVER_PUBKEY=invalid\nTP_BOARD_NAME=Fixture\n").unwrap();
+        let (values, recovered) = windows_settings(&file, false).unwrap();
+        assert!(!recovered);
+        assert_eq!(values["TP_BOARD_NAME"], "Fixture");
+        assert!(Config::load(|k| values.get(k).cloned()).is_err());
+        std::fs::write(&file, "TP_SERVER_URLS=\n").unwrap();
+        assert!(windows_settings(&file, false).is_err());
     }
 
     #[test]

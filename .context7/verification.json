@@ -1,12 +1,13 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-12-21T15:57:54Z",
-  "scope": "W.10a: Windows-only reqwest system proxy support",
+  "verifiedAtUtc": "2026-12-21T18:40:00Z",
+  "scope": "W.10b: Windows settings recovery and startup report channel",
   "libraries": [],
-  "noLookup": "W.10a: reqwest 0.13.5 and Cargo target-dependency APIs are not mapped; system-proxy feature and automatic system proxy behavior verified on official package docs, Windows-only dependencies verified in Cargo's official reference.",
+  "noLookup": "W.10b: reqwest, tokio and serde are not in the Context7 map; facts checked on the official docs pages: serde deny_unknown_fields and rename_all, reqwest ClientBuilder timeout, tokio Semaphore try_acquire_owned and current-thread runtime Builder.",
   "vendorSources": [
-    "https://docs.rs/crate/reqwest/0.13.5/features",
+    "https://serde.rs/container-attrs.html",
     "https://docs.rs/reqwest/0.13.5/reqwest/struct.ClientBuilder.html",
-    "https://doc.rust-lang.org/cargo/reference/specifying-dependencies.html#platform-specific-dependencies"
+    "https://docs.rs/tokio/1.54.2/tokio/sync/struct.Semaphore.html",
+    "https://docs.rs/tokio/1.54.2/tokio/runtime/struct.Builder.html"
   ]
 }

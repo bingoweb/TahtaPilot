@@ -9,6 +9,7 @@ mod board;
 mod enrollment;
 mod envelope;
 pub mod release;
+mod report;
 pub mod servers;
 pub mod v2;
 
@@ -22,6 +23,10 @@ pub use enrollment::{
 };
 pub use envelope::{
     Envelope, ErrorCode, Invalid, Kind, MAX_ENVELOPE_BYTES, PatchOp, VERSION, decode,
+};
+pub use report::{
+    BOARD_REPORT_CODES, BOARD_REPORT_PLATFORMS, BOARD_REPORT_STAGES, BoardReport,
+    MAX_BOARD_REPORT_BYTES, decode_board_report, validate_board_report,
 };
 
 /// Lowercase hex of `bytes`, as Go's `hex.EncodeToString`.

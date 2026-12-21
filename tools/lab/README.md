@@ -12,6 +12,7 @@ Araç bir kez `cargo install --locked --path server/tp-lab` ile kurulur (Windows
 
 ```powershell
 tp-lab boards
+tp-lab reports
 tp-lab --board 12345678 info
 tp-lab --board 12345678 logs --lines 200
 tp-lab --board 12345678 journal --lines 200

@@ -6,6 +6,8 @@
 mod agent;
 mod config;
 mod daemon;
+#[cfg(windows)]
+mod diagnose;
 mod endpoints;
 mod enroll;
 mod lab;

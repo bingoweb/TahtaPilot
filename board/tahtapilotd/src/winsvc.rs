@@ -463,7 +463,7 @@ fn append_note(path: &Path, stage: &str, message: &str) {
 /// has no console, and its own folder may be the very trouble), and the
 /// Windows event log (source `TahtaPilot`, Application). Every part is best
 /// effort: a failure to report must not hide the failure.
-pub fn note_failure(stage: &str, message: &str) {
+fn record_failure(stage: &str, message: &str) {
     tracing::error!(stage, "{message}");
     append_note(
         &std::env::temp_dir().join("tahtapilot-hizmet.log"),
@@ -473,6 +473,18 @@ pub fn note_failure(stage: &str, message: &str) {
     let _ = Command::new(system32("eventcreate.exe"))
         .args(event_args(stage, message))
         .output();
+}
+
+pub fn note_failure(stage: &str, message: &str) {
+    record_failure(stage, message);
+    crate::diagnose::from_note(stage, message);
+}
+
+/// As [`note_failure`], with the fixed report stage and code named by the
+/// caller instead of classified from the message (enrolment retries).
+pub fn note_failure_code(stage: crate::diagnose::Stage, code: &'static str, message: &str) {
+    record_failure(stage.as_str(), message);
+    crate::diagnose::report(stage, code);
 }
 
 /// Runs the board until the service manager asks it to stop. Every failure
@@ -563,6 +575,25 @@ mod tests {
         done.expect("restricted");
         done_again.expect("restricted again");
         assert_eq!(who.unwrap(), [SYSTEM_SID, ADMINISTRATORS_SID]);
+    }
+
+    #[test]
+    fn a_preexisting_child_is_restricted_with_the_folder() {
+        let parent = tempfile::tempdir().expect("dir");
+        let dir = parent.path().join("TahtaPilot");
+        std::fs::create_dir(&dir).unwrap();
+        let child = dir.join("guncelle.log");
+        std::fs::write(&child, b"old line\n").unwrap();
+        let done = secure_dir(&dir, &[&me(), ADMINISTRATORS_SID]);
+        let who = who_may(&dir);
+        // A non-elevated test account is no longer the system or an
+        // administrator: the locked child cannot be opened by it.
+        let refused = std::fs::read(&child).is_err();
+        release(&dir);
+        done.expect("restricted");
+        assert_eq!(who.unwrap(), [SYSTEM_SID, ADMINISTRATORS_SID]);
+        assert!(refused);
+        assert_eq!(std::fs::read(&child).unwrap(), b"old line\n");
     }
 
     #[test]

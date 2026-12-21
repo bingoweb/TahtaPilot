@@ -240,6 +240,32 @@ fn root_ends_like_its_command() {
 }
 
 #[test]
+fn startup_reports_are_listed() {
+    let f = FakeLab::new(|r| match r.line.as_str() {
+        "GET /v1/lab/board-reports" => reply(
+            200,
+            &json!([
+                {"receivedAt": 1_766_330_000_000_i64, "trusted": false, "report": {
+                    "platform": "windows", "version": "0.48.22", "stage": "enrollment",
+                    "code": "enrollment-retry", "settingsFile": false, "identityFile": true,
+                    "receiptFile": false, "packagedDefaults": true}}
+            ]),
+        ),
+        _ => (404, Vec::new()),
+    });
+    let (done, text) = f.run(&["reports"]);
+    assert_eq!(done.unwrap(), 0);
+    assert!(
+        text.contains("0.48.22 enrollment/enrollment-retry"),
+        "{text}"
+    );
+    assert!(text.contains("packagedDefaults=true"), "{text}");
+    let (done, raw) = f.run(&["reports", "--json"]);
+    assert_eq!(done.unwrap(), 0);
+    assert!(raw.contains("\"trusted\":false"), "{raw}");
+}
+
+#[test]
 fn answers_are_printed_for_reading() {
     let f = FakeLab::new(|r| match r.line.as_str() {
         "GET /v1/lab/boards" => boards(),
