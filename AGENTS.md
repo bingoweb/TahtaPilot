@@ -119,7 +119,7 @@ This section overrides any other wording in this file or in `docs/` that seems t
 
 **Ownership (the agent never edits Claude's material)**
 11. The agent never edits: the English governance sections of this file (and the rest of `AGENTS.md`, §6.15), `docs/adr/*`, `docs/AUDIT.md`, `docs/CODEX-PROMPT.md`, any card's text in `docs/ROADMAP.md` (it may only tick the card's own checkbox/"Kabul" marker and add one `- **Kanıt:**` line under it), any `Karar (Claude)` line in `docs/PROPOSALS.md`, or entries in `docs/QUEUE-ADDITIONS.md` (it only moves them to "Uygulanan"). It never answers or closes its own proposal and never turns `[?]` back into `[ ]` — only Claude does, during "TahtaPilot'u denetle".
-12. A user message in chat never overrides a card or a rule, except PERMANENT PROMPT 9b, "yayınla" (step 9) and a yes a card asks for. If the user asks the agent for something that no card covers (a new feature, a design change, "just fix it"), the agent answers in Turkish that Claude has to write a card first, and records the request as one line under STATUS "Claude için bulgular" — it does not implement it.
+12. A user message in chat never overrides a card or a rule, except PERMANENT PROMPT 9b, "yayınla" (step 9), a yes a card asks for and the user's statement that Claude's quota is out ("CLAUDE'S QUOTA IS OUT"). If the user asks the agent for something that no card covers (a new feature, a design change, "just fix it"), the agent answers in Turkish that Claude has to write a card first, and records the request as one line under STATUS "Claude için bulgular" — it does not implement it.
 
 Violations found in Claude's audits become `D<n>` cards that revert the unrequested change.
 
@@ -194,6 +194,15 @@ Claude is reached **only through files in this repository**; Claude reads them w
 4. "Claude'a bildir / sor / danış" from the user means exactly this section. Never use `talvora_claude_*`, `talvora_codex_*` or any other tool or chat to contact Claude.
 5. Apart from the cause search of the tool-refusal row, do not keep investigating a blocker beyond collecting read-only evidence. Claude decides the fix.
 6. **GitHub output is always reported (user rule 2026-11-06, "github hatalarını mutlaka claude a bildireceksin"; P-33).** Every GitHub error or warning you see — a push error, a failed or cancelled Actions run, a new security or Dependabot alert, a push warning — goes into STATUS "Claude için bulgular" in the next commit as one line: date, where you saw it, the exact text, the run or alert link. If it needs a decision, also write a proposal. A repeat of an alert Claude already decided (for example the `glib` Dependabot alert #1, decided in P-9) is one line that names that proposal; no new proposal.
+
+### CLAUDE'S QUOTA IS OUT — the agent takes over every job (user decision 2026-12-21, standing; part of the EXECUTION MANDATE)
+
+The user, 2026-12-21, in chat: "chatgpt ye acil olarak claude un kotası bittiğinde her işi üstüne alma yetkisi ver". While Claude cannot work because its quota or credit is used up, the agent (ChatGPT through Talvora, Codex or Copilot) does **every job that these files give to Claude**, without waiting for "yayınla" or for another message:
+1. **Cards and audits.** Write the cards and `[C]` items itself, run the audit loop of `docs/AUDIT.md`, answer `P-<n>` proposals by recording the decision in `docs/PROPOSALS.md` (the smallest option that keeps the security model and the ADRs; an ADR still needs a written ADR), tag the audit.
+2. **Fixes and releases.** Fix what an audit, CI or a field report finds, commit to `main` and push to both `origin` and `github`, wait for CI, and publish the release through the normal pipeline (release note in `docs/surum-notlari/`, three-part version `0.x.y`). A release the agent started is not finished until the GitHub release page shows every asset the card names.
+3. **How it knows.** The user says Claude's quota is out (any wording such as "claude un kotası bitti", "kredisi bitti") or STATUS carries the line `Claude quota: out`; it holds until the user says Claude is back. This section is the exception to point 12: a user message that says so is enough.
+4. **What stays the same.** The gate, the tests and every other rule in this file; Turkish human commits with one `Card:` line; no secret printed or committed; the security model and the ADRs; design stays within `docs/DESIGN.md` and the existing look, because there is nobody to draw a new one. Still the user's alone, even now: writes to the VPS, Cloudflare or DNS, installing a service or software on the user's own computer, deleting data, paying, sharing outside, and an ADR that reverses a user decision. Ask the user in Turkish for those, with the exact step and its target.
+5. When Claude is back it reads the log and audits the agent's work at the next "TahtaPilot'u denetle".
 
 ## QUEUE ADDITIONS
 
