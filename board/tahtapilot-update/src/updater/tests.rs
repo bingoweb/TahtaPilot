@@ -438,6 +438,135 @@ fn rolls_back_when_the_new_service_does_not_report() {
     );
 }
 
+fn failed_rollback_fixture() -> Fixture {
+    let f = Fixture::new();
+    f.publish("0.250", b"old", false);
+    f.publish("0.251", b"new", true);
+    f.runner.reply("--allow-downgrades install", Err("locked"));
+    assert!(f.updater().round().is_err());
+    assert_eq!(f.state().last_result, "rollback");
+    assert_eq!(f.state().rollback_to, "0.250");
+    f.runner.reply("-f=${Version} tahtapilot", Ok("0.251"));
+    f
+}
+
+#[test]
+fn failed_rollback_is_retried_before_requesting_a_manifest() {
+    let f = failed_rollback_fixture();
+    f.runner.reply("--allow-downgrades install", Ok(""));
+    let requests = f.http.opened().len();
+    let repairs = f.runner.repairs().len();
+    f.updater().round().expect("retry");
+    assert_eq!(f.state().last_result, "rollback-retried");
+    assert_eq!(f.state().rollback_to, "");
+    assert_eq!(f.http.opened().len(), requests);
+    let calls = f.runner.repairs();
+    assert_eq!(calls[repairs], "dpkg --configure -a");
+    assert_eq!(calls.len(), repairs + 2);
+    assert!(calls[repairs + 1].contains("--allow-downgrades install"));
+    assert!(calls[repairs + 1].ends_with("tahtapilot_0.250_amd64.deb"));
+}
+
+#[test]
+fn failed_rollback_keeps_its_target_and_joins_errors() {
+    for version in ["0.250", "0.251"] {
+        let f = failed_rollback_fixture();
+        f.publish(version, b"release", true);
+        f.runner
+            .reply("dpkg --configure -a", Err("configure failed"));
+        let err = f.updater().round().expect_err("retry failed");
+        assert!(
+            err.contains("locked") && err.contains("configure failed"),
+            "{err}"
+        );
+        assert_eq!(f.state().last_result, "rollback-failed");
+        assert_eq!(f.state().rollback_to, "0.250");
+    }
+    let f = failed_rollback_fixture();
+    f.http.remove(&format!("{GITHUB}/latest/manifest.json"));
+    f.http.remove(&format!("{MIRROR}/manifest.json"));
+    let err = f.updater().round().expect_err("retry and release failed");
+    assert!(err.contains("locked") && err.contains("manifest"), "{err}");
+    assert_eq!(f.state().last_result, "manifest-failed");
+}
+
+#[test]
+fn a_newer_release_rescues_a_missing_rollback_package() {
+    let f = failed_rollback_fixture();
+    std::fs::remove_file(f.updater().cached("0.250")).expect("remove");
+    f.publish("0.252", b"rescue", true);
+    f.service_reports("0.252");
+    f.updater().round().expect("rescue");
+    assert_eq!(f.state().last_result, "installed");
+    assert_eq!(f.state().rollback_to, "");
+    assert!(
+        f.installs()
+            .last()
+            .expect("install")
+            .ends_with("tahtapilot_0.252_amd64.deb")
+    );
+}
+
+#[test]
+fn another_bad_release_keeps_the_original_rollback_target() {
+    let f = failed_rollback_fixture();
+    f.publish("0.252", b"bad again", true);
+    assert!(f.updater().round().is_err());
+    assert_eq!(f.state().rollback_to, "0.250");
+    assert_eq!(f.state().failed_version, "0.252");
+    assert_eq!(f.state().last_result, "rollback");
+    assert!(
+        f.runner
+            .repairs()
+            .last()
+            .expect("rollback")
+            .ends_with("tahtapilot_0.250_amd64.deb")
+    );
+}
+
+#[test]
+fn an_untouched_half_installed_release_keeps_the_owed_rollback() {
+    for (error, result) in [
+        ("install failed", "install-failed"),
+        ("held by process 7 (synaptic)", "dpkg-busy:synaptic"),
+    ] {
+        let f = failed_rollback_fixture();
+        f.publish("0.252", b"rescue", true);
+        f.runner.reply("-y install", Err(error));
+        f.runner.reply("${db:Status-Abbrev}", Ok("iF |0.251"));
+        assert!(f.updater().round().is_err());
+        assert_eq!(f.state().failed_version, "0.251");
+        assert_eq!(f.state().rollback_to, "0.250");
+        assert_eq!(f.state().last_result, result);
+    }
+}
+
+#[test]
+fn a_different_installed_version_clears_the_owed_rollback() {
+    let f = failed_rollback_fixture();
+    f.runner.reply("-f=${Version} tahtapilot", Ok("0.253"));
+    let repairs = f.runner.repairs().len();
+    f.updater().round().expect("ordinary round");
+    assert_eq!(f.state().rollback_to, "");
+    assert_eq!(f.state().last_result, "failed-version-skipped");
+    assert_eq!(f.runner.repairs().len(), repairs);
+}
+
+#[test]
+fn an_immediate_rollback_leaves_no_owed_target() {
+    for install_fails in [false, true] {
+        let f = Fixture::new();
+        f.publish("0.250", b"old", false);
+        f.publish("0.251", b"new", true);
+        if install_fails {
+            f.runner.reply("-y install", Err("postinst failed"));
+            f.runner.reply("${db:Status-Abbrev}", Ok("iF |0.251"));
+        }
+        assert!(f.updater().round().is_err());
+        assert_eq!(f.state().rollback_to, "");
+    }
+}
+
 #[test]
 fn rolls_back_when_the_service_is_not_active() {
     let f = Fixture::new();
@@ -667,14 +796,14 @@ fn recovers_from_a_damaged_state_file() {
 }
 
 #[test]
-fn state_file_matches_go() {
+fn state_file_fields() {
     let state = State {
         last_result: "installed".to_owned(),
         ..State::default()
     };
     assert_eq!(
         serde_json::to_string(&state).expect("json"),
-        r#"{"lastCheck":"","lastResult":"installed","installedVersion":"","failedVersion":"","lastDepsUpgrade":""}"#
+        r#"{"lastCheck":"","lastResult":"installed","installedVersion":"","failedVersion":"","lastDepsUpgrade":"","rollbackTo":""}"#
     );
     assert_eq!(
         rfc3339(UNIX_EPOCH + Duration::from_millis(1_800_000_000_500)),

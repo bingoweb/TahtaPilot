@@ -93,8 +93,7 @@ impl Paths {
     }
 }
 
-/// The last round, and a release that must never be tried again; the same
-/// file and fields as Go's, so either updater can take over.
+/// The last round, a release that must never be tried again, and an owed rollback.
 #[derive(Debug, Default, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct State {
@@ -103,6 +102,7 @@ pub struct State {
     pub installed_version: String,
     pub failed_version: String,
     pub last_deps_upgrade: String,
+    pub rollback_to: String,
 }
 
 pub struct Updater<'a> {
@@ -248,7 +248,38 @@ impl Updater<'_> {
             }
         };
         state.installed_version.clone_from(&installed);
+        let retry = if state.rollback_to.is_empty() {
+            None
+        } else if installed == state.failed_version {
+            let configure = self.runner.repair("dpkg", &["--configure", "-a"]).err();
+            match self.rollback(&state.rollback_to) {
+                Ok(()) => {
+                    state.rollback_to = String::new();
+                    "rollback-retried".clone_into(&mut state.last_result);
+                    return self.save_state(&state);
+                }
+                Err(e) => Some(join([configure, Some(e)])),
+            }
+        } else {
+            state.rollback_to = String::new();
+            None
+        };
         let work = self.check_release(&key, &installed, &mut state);
+        let work = if let Some(retry) = retry {
+            if matches!(
+                state.last_result.as_str(),
+                "failed-version-skipped" | "up-to-date"
+            ) {
+                "rollback-failed".clone_into(&mut state.last_result);
+            }
+            if state.last_result == "installed" {
+                Ok(())
+            } else {
+                Err(join([Some(retry), work.err()]))
+            }
+        } else {
+            work
+        };
         tracing::info!(
             result = %state.last_result,
             installed = %state.installed_version,
@@ -351,6 +382,11 @@ impl Updater<'_> {
         state: &mut State,
     ) -> Result<(), String> {
         self.cache_previous(key, installed);
+        let back = if !state.rollback_to.is_empty() && self.cached(&state.rollback_to).is_file() {
+            state.rollback_to.clone()
+        } else {
+            installed.to_owned()
+        };
         let package = match self.download_with_fallback(key, m, source) {
             Ok(p) => p,
             Err(e) => {
@@ -379,7 +415,13 @@ impl Updater<'_> {
                 "dpkg-query",
                 &["-W", "-f=${db:Status-Abbrev}|${Version}", "tahtapilot"],
             );
-            if status.as_deref() == Ok(&format!("ii |{installed}")) {
+            if status.as_deref() == Ok(&format!("ii |{installed}"))
+                || (!state.rollback_to.is_empty()
+                    && status.as_deref().is_ok_and(|s| {
+                        s.split_once('|')
+                            .is_some_and(|(_, version)| version == installed)
+                    }))
+            {
                 // apt stopped before it touched the old package: try again later.
                 state.last_result = match lock_holder(&e) {
                     // A package manager left open on the board (Synaptic):
@@ -392,17 +434,28 @@ impl Updater<'_> {
             state.failed_version.clone_from(&m.version);
             "install-rollback".clone_into(&mut state.last_result);
             let configure = self.runner.repair("dpkg", &["--configure", "-a"]).err();
-            let rollback = self.rollback(installed).err();
+            let rollback = self.rollback(&back).err();
+            state.rollback_to = if rollback.is_some() {
+                back
+            } else {
+                String::new()
+            };
             return Err(join([Some(e), configure, rollback]));
         }
         if let Err(e) = self.check_health(&m.version, started) {
             state.failed_version.clone_from(&m.version);
             "rollback".clone_into(&mut state.last_result);
             let _ = fs::remove_file(&package);
-            let rollback = self.rollback(installed).err();
+            let rollback = self.rollback(&back).err();
+            state.rollback_to = if rollback.is_some() {
+                back
+            } else {
+                String::new()
+            };
             return Err(join([Some(format!("health check: {e}")), rollback]));
         }
         state.installed_version.clone_from(&m.version);
+        state.rollback_to = String::new();
         "installed".clone_into(&mut state.last_result);
         self.prune();
         Ok(())

@@ -110,7 +110,7 @@
 - [–] **1.12w** — (Claude) Attention and timer scenes get the painted frame and tray of 2.4v (today a flat tray and grey smudges); also: the "Tahtaya geldi" sticker covers landscape slides for a few seconds, "Sayfa n / m" sits on the slide's corner, and the timer ruler shows 1–4 for a 60-second timer (field 2026-12-14). **Dropped by the user's decision of 2026-12-14 (ADR 0019: files open in Pardus programs, TahtaPilot draws no board screen, classroom tools leave the product); do not implement.**
 - [x] **H1** — (Claude, user request 2026-11-12) Slim board handle (28 × 120, 60 % opacity at rest), hidden while another app is full screen (Rust X11 read-only watcher, ADR 0016) and for 15 min via "Tutamacı 15 dakika gizle". **[~] Field 2026-12-14 (lab shots): the collapsed handle is about 200 × 195 px on the board → [C] H1.1; full-screen hiding not yet checked.**
 - [x] **5.63** — New boards show available model, serial and address; their code can be shown on request. Tests and full gate passed. **[~] First new boards field check pending (Claude).**
-- [ ] **D147** — Updater: a rollback that failed is tried again in the next rounds. (P-46 is answered.)
+- [x] **D147** — Updater: failed rollbacks are retried, preserving the original target while newer releases can rescue the board. Red/green tests and full gate passed.
 - [ ] **D149** — Boards dialog: a board that did not answer is asked again, the foot stays in sight, facts on one line.
 - [ ] **5.64** — Boards: a board can leave the list, and the list has an order.
 - [ ] **5.51** — Panel: dialogs, menus, the search list and messages in the machine's look, measured.
@@ -341,6 +341,15 @@
 - **Sürekli açık tahta (kullanıcı, 2026-12-14):** sınıf tahtası artık hep açıktır; Claude saha denetimlerini laboratuvardan her an yapar ve hafta içi her sabah dersten önce otomatik bir laboratuvar denetimi çalışır. Aynı gün kapsam genişledi: Faz 3 yeniden açıldı, Faz 4 başladı, ölçüm/sağlık ve yeni özellik kartları gelecek (ROADMAP "Kapsam").
 
 ## Günlük
+
+### 2026-12-21 — D147, retry an owed rollback
+
+- Added defaulted `rollbackTo` state; retry repairs dpkg first, saves the result, and skips manifest requests on success. Failed retries still check for a newer release.
+- Install and health failures retain the original cached target; untouched half-installed packages keep both failed version and rollback target.
+- Red: missing `rollback_to` (E0609). Green: all 39 updater tests, including seven new regression tests covering acceptance (a)–(e), error joining and missing-cache rescue.
+- Full gate: `Hepsi geçti.`; modern-tara: zero findings. Clippy requested value-showing empty-string assertions; applied.
+- Baseline CI 50733213743 passed (3 min 19 s). Updater Linux check is push CI, per P-46; no musl build.
+- Supporting file: refreshed `.context7/verification.json`; no lookup required by the card. Release note copied verbatim.
 
 ### 2026-12-21 — [C] D150, the installation test runs before a release (Claude)
 

@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-12-21T04:25:29Z",
-  "scope": "P-46: Linux cross-compiler blocker report",
+  "verifiedAtUtc": "2026-12-21T05:19:32Z",
+  "scope": "D147: retry an owed rollback",
   "libraries": [],
-  "noLookup": "P-46: proposal and queue documentation only; no product code or API changes.",
+  "noLookup": "D147: existing serde defaults and runner APIs only; the card explicitly requires no Context7 lookup.",
   "vendorSources": []
 }
