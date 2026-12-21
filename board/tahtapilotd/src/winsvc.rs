@@ -199,6 +199,20 @@ fn secure_dir(dir: &Path, owners: &[&str]) -> Result<(), String> {
         }
         Err(e) => return Err(format!("state folder {}: {e}", dir.display())),
     }
+    // A folder an elevated process makes can carry an explicit entry for that account (the token's
+    // default permissions); a reset drops every explicit entry, so only the two grants below remain.
+    let reset = Command::new(system32("icacls.exe"))
+        .arg(dir)
+        .args(["/reset", "/T", "/C", "/Q"])
+        .output()
+        .map_err(|e| format!("icacls: {e}"))?;
+    if !reset.status.success() {
+        return Err(format!(
+            "icacls could not reset {}: {}",
+            dir.display(),
+            String::from_utf8_lossy(&reset.stdout).trim()
+        ));
+    }
     let out = Command::new(system32("icacls.exe"))
         .arg(dir)
         .args(["/inheritance:r", "/T", "/C", "/Q", "/grant:r"])
