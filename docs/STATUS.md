@@ -14,6 +14,8 @@
 
 ## Ajan kuyruğu (sırayla, ilk `[ ]` alınır)
 
+- [~] **W.10a** — Missing Windows system-proxy feature enabled; Windows/Linux feature graph checks, 100 Windows board tests and full gate green. Actual LocalSystem/MEB connectivity remains field pending with W.10.
+
 - ✅ **Kapı 0** — 2026-10-27 kullanıcı onayladı; Faz 1 açık.
 - [x] **1.15** — Okul logosu ve geliştirici imzası: tema derleme anında, `SchoolMark`, `Credit` (kullanıcı isteği 2026-10-29). **[~] görsel kontrol bekliyor (Claude)**.
 - [x] **D14** — Corrected exactly three Turkish field-app strings; all checks passed. **[~] Visual check pending (Claude).**
@@ -146,6 +148,7 @@
 
 ## Kullanıcı kuyruğu (ajan yapamaz; ajan hazırlar ve hatırlatır)
 
+- [ ] **W.10a field:** observe a Windows board's registration after automatic update; enabling the library's system-proxy feature is not proof of actual LocalSystem proxy/PAC/WinHTTP or school-certificate behavior. No manual board command is requested.
 - [ ] **W.11 field checks:** observe the real Windows 11 automatic update, scheduled tasks, 45-second service health and existing-child ACLs after delivery. No manual board command is requested; do not claim these checks passed from fixture tests.
 
 - [~] **5.63 new boards field** — On the first new boards, Claude checks that the displayed code, model, serial number and address identify the correct classroom board. No real board was contacted by the agent.
@@ -361,6 +364,16 @@
 - **Sürekli açık tahta (kullanıcı, 2026-12-14):** sınıf tahtası artık hep açıktır; Claude saha denetimlerini laboratuvardan her an yapar ve hafta içi her sabah dersten önce otomatik bir laboratuvar denetimi çalışır. Aynı gün kapsam genişledi: Faz 3 yeniden açıldı, Faz 4 başladı, ölçüm/sağlık ve yeni özellik kartları gelecek (ROADMAP "Kapsam").
 
 ## Günlük
+
+### 2026-12-21 — W.10a, user-priority Windows system proxy
+
+- During W.11 the user prioritized missing Windows access methods. URLs and endpoint code matched, but the lower-level reqwest system-proxy feature was absent. Added this separate urgent card under active takeover.
+- Red: Windows cargo tree lacked system-proxy (exit 1). Green: Windows graph contains it; Linux graph does not. Only cfg(windows) adds the feature; source/TLS/endpoint code unchanged.
+- All 100 Windows board tests passed, including endpoint selection, redirect refusal and certificate/key-related existing tests; full gate Hepsi geçti.; modern-tara zero findings.
+- ADR 0042 approves six optional transitive packages; Cargo generated the lock additions, existing versions not upgraded. No proxy, certificate store, credentials, service or infrastructure was changed on this computer.
+- W.11 CI 50838936560 green (11 min 6 s); v0.48.20 contains the Windows exe/script and both sha256 assets. At 16:03 UTC their counters were 0 (uploaded 16:02); v0.48.19 exe/script each 1, v0.48.18 exe 1/script 0. Counts do not prove automatic installation; no new Windows registration in the board list.
+- Self-review: no UI change; defaults retained except Windows system-proxy support; Turkish note explains the fix without claiming the field cause; security checks and Pardus path unchanged.
+- Context7 map candidates: reqwest 0.13.5, Cargo 1.100 (official vendor docs used); evidence refreshed. Actual LocalSystem/MEB outcome remains field pending.
 
 ### 2026-12-21 — W.11, Windows update recovery (agent takeover)
 

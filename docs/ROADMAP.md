@@ -1990,6 +1990,15 @@ The user's rule (2026-11-22): modern means the newest stable release of each lan
 - **Acceptance:** Rust tests: `who` reads whole, missing and placeholder lines; a wrong id starts no program; the answer is picked out of the lines the board tells besides it; a refusal keeps its code. Vitest (`boards.test.ts`): order of the rows, a row with and without facts. The example shows two new boards with different facts. `[~] which board is which, on the first new boards (Claude)`.
 - **Kanıt:** 14 board tests and 64 UI tests passed; fake agent exchange verified, two example boards measured at 1440 × 900 and 1080 × 640, full gate "Hepsi geçti."; real-board check remains pending.
 
+### Step W.10a — Windows system proxy feature missing from the HTTP client
+- **Trigger:** the user's new priority during W.11: if Windows lacks Pardus's network access mechanisms, fix that first. The three URLs already match, but the compiled Windows reqwest feature graph lacks system-proxy. Agent takeover is active.
+- **Read:** ADR 0042, board/tahtapilotd/Cargo.toml, board/tahtapilotd/src/net.rs and endpoints.rs, reqwest 0.13.5 official feature documentation.
+- **Files:** board/tahtapilotd/Cargo.toml, board/Cargo.lock (Cargo-generated only), docs/adr/0042-windows-sistem-proxy.md, docs/surum-notlari/W10a.md, docs/STATUS.md, this card and .context7/verification.json.
+- **Method:** add reqwest's system-proxy feature under the existing cfg(windows) dependencies only; keep the existing non-Linux TLS and stream features, and the Linux table byte for byte. Let Cargo resolve only needed optional dependencies without upgrading the existing packages; inspect the lock diff. Do not change proxies, certificate stores, credentials, endpoints, TLS checks, signature checks or server code.
+- **Acceptance:** [x] red feature-graph check (system-proxy absent), then Windows graph contains system-proxy while the Linux graph does not; existing Windows board tests and full gate green; modern scan clean; push and await CI, verify the Windows exe/script and their hashes in the matching release. Actual LocalSystem proxy/PAC/WinHTTP discovery and MEB connectivity remain field pending, not asserted from compilation.
+- **Kanıt:** red feature-graph check failed as expected; Windows graph now includes system-proxy while Linux does not, all 100 Windows board tests and full gate passed, modern scan zero findings. Actual school-network acceptance remains pending.
+- **Release note:** describe following Windows system connection settings, keeping alternate addresses; do not claim the school registration cause was proved or that every Windows registration problem is cured.
+
 ### Step W.11 — Windows installer logging and recovery of a stopped service
 - **Ownership:** agent takeover, user "Evet, işleri devral.", 2026-12-21; AGENTS.md "CLAUDE'S QUOTA IS OUT". This supplies the method missing from the existing queue entry.
 - **Read:** the W.11 queue entry; packaging/windows/tahtapilot-windows.ps1; board/tahtapilotd/src/winsvc.rs secure_dir and its existing ACL tests.

@@ -1,13 +1,12 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-12-21T15:48:29Z",
-  "scope": "W.11: Windows installer recovery and endpoint parity",
+  "verifiedAtUtc": "2026-12-21T15:57:54Z",
+  "scope": "W.10a: Windows-only reqwest system proxy support",
   "libraries": [],
-  "noLookup": "W.11: PowerShell 5.1 is not in the Context7 map; Add-Content error handling, script exit status and process-only execution policy checked on Microsoft's official pages. Existing Rust endpoint APIs only.",
+  "noLookup": "W.10a: reqwest 0.13.5 and Cargo target-dependency APIs are not mapped; system-proxy feature and automatic system proxy behavior verified on official package docs, Windows-only dependencies verified in Cargo's official reference.",
   "vendorSources": [
-    "https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.management/add-content?view=powershell-5.1",
-    "https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_scripts?view=powershell-5.1",
-    "https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_execution_policies?view=powershell-5.1",
-    "https://support.microsoft.com/en-us/windows/security/threat-malware-protection/smart-app-control-frequently-asked-questions"
+    "https://docs.rs/crate/reqwest/0.13.5/features",
+    "https://docs.rs/reqwest/0.13.5/reqwest/struct.ClientBuilder.html",
+    "https://doc.rust-lang.org/cargo/reference/specifying-dependencies.html#platform-specific-dependencies"
   ]
 }
