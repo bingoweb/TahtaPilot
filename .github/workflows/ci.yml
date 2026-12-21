@@ -199,6 +199,9 @@ jobs:
     if: github.event_name == 'push'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
+    outputs:
+      # Empty when no release was made.
+      version: ${{ steps.published.outputs.value }}
     concurrency:
       group: release
       queue: max
@@ -511,6 +514,14 @@ jobs:
             fi
           done
 
+      - name: Name the published version
+        id: published
+        if: steps.credentials.outputs.enabled == 'true'
+        shell: bash
+        env:
+          TP_VERSION: ${{ steps.version.outputs.value }}
+        run: echo "value=$TP_VERSION" >> "$GITHUB_OUTPUT"
+
       - name: Keep the newest five releases
         if: steps.credentials.outputs.enabled == 'true'
         shell: bash
@@ -592,3 +603,62 @@ jobs:
             -c user.email="6751394+bingoweb@users.noreply.github.com" \
             commit -m "Sayfa güncellendi" -m "Kaynak: ${GITHUB_SHA:0:7}"
           git -C "$target" push origin HEAD
+
+  # The Windows board package (ADR 0041, W.9): built and attached to the release the
+  # job above has just made, so Windows boards find the new version on GitHub by
+  # themselves. Runs only when a release was made.
+  windows:
+    name: Windows board package
+    needs: release
+    if: github.event_name == 'push' && needs.release.outputs.version != ''
+    runs-on: windows-2025
+    timeout-minutes: 45
+    env:
+      RUST_TOOLCHAIN: 1.100.1
+      TP_VERSION: ${{ needs.release.outputs.version }}
+      TP_COMMIT: ${{ github.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Rust toolchain
+        shell: pwsh
+        run: |
+          rustup toolchain install $env:RUST_TOOLCHAIN --profile minimal
+          rustup default $env:RUST_TOOLCHAIN
+
+      # Reported, not blocking yet: the Windows tests were first run on a developer machine.
+      - name: Test the board service
+        continue-on-error: true
+        shell: pwsh
+        working-directory: board
+        run: cargo test --locked -p tahtapilotd
+
+      - name: Build the board service
+        shell: pwsh
+        working-directory: board
+        run: cargo build --locked --release -p tahtapilotd
+
+      - name: Attach the package to the release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.TP_RELEASES_TOKEN }}
+        run: |
+          $out = Join-Path $env:RUNNER_TEMP 'windows-package'
+          New-Item -ItemType Directory -Force $out | Out-Null
+          Copy-Item board\target\release\tahtapilotd.exe "$out\tahtapilot-windows_x64.exe"
+          Copy-Item packaging\windows\tahtapilot-windows.ps1 "$out\tahtapilot-windows.ps1"
+          foreach ($name in 'tahtapilot-windows_x64.exe', 'tahtapilot-windows.ps1') {
+            $hash = (Get-FileHash -Algorithm SHA256 "$out\$name").Hash.ToLower()
+            [IO.File]::WriteAllText("$out\$name.sha256", "$hash  $name`n")
+          }
+          $reported = (& "$out\tahtapilot-windows_x64.exe" --version)
+          if (-not $reported.StartsWith("$env:TP_VERSION ")) { throw "The package reports '$reported', not $env:TP_VERSION." }
+          for ($attempt = 1; $attempt -le 3; $attempt++) {
+            gh release upload "v$env:TP_VERSION" `
+              "$out\tahtapilot-windows_x64.exe" "$out\tahtapilot-windows_x64.exe.sha256" `
+              "$out\tahtapilot-windows.ps1" "$out\tahtapilot-windows.ps1.sha256" `
+              --repo bingoweb/tahtapilot-releases --clobber
+            if ($LASTEXITCODE -eq 0) { exit 0 }
+            Start-Sleep -Seconds 20
+          }
+          throw 'The Windows package could not be attached to the release.'
