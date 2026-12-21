@@ -17,6 +17,33 @@ use crate::status::VERSION;
 use crate::transport::{LongPoll, retry_delay, unix_ms};
 
 pub const BUILD_PATH: &str = "/usr/share/tahtapilot/build.json";
+
+/// Where the release facts are read from: the package's file on Pardus, a
+/// file in the state folder on a Windows board (the service writes it, see
+/// `winsvc`; the installer will add the commit).
+#[must_use]
+pub fn build_path(state_dir: &Path) -> PathBuf {
+    if cfg!(windows) {
+        state_dir.join("build.json")
+    } else {
+        PathBuf::from(BUILD_PATH)
+    }
+}
+
+/// A Windows board has no package to carry `build.json`: the service leaves
+/// one for this version unless one for it is there already (the installer
+/// puts the commit in).
+#[cfg(windows)]
+pub fn ensure_build_file(state_dir: &Path) {
+    let path = build_path(state_dir);
+    if build(&path).is_ok_and(|(version, _)| version == VERSION) {
+        return;
+    }
+    let text = format!(r#"{{"version":"{VERSION}","commit":""}}"#);
+    if let Err(e) = std::fs::write(&path, text) {
+        tracing::warn!(err = %e, "write build file");
+    }
+}
 pub const SYSTEM_STATUS_PATH: &str = "/var/lib/tahtapilot-update/system.json";
 const SERVER_WAIT: Duration = Duration::from_mins(2);
 const AGENT_WAIT: Duration = Duration::from_mins(3);

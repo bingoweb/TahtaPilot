@@ -19,11 +19,18 @@ mod status;
 mod transport;
 mod tunnel;
 mod vault;
+#[cfg(windows)]
+mod winroot;
+#[cfg(windows)]
+mod winsvc;
 
 use std::process::ExitCode;
+use std::sync::Arc;
 
 fn main() -> ExitCode {
-    if std::env::args_os().nth(1).is_some_and(|a| a == "--version") {
+    let mut args = std::env::args_os().skip(1);
+    let first = args.next();
+    if first.as_deref().is_some_and(|a| a == "--version") {
         // The same line as Go's: the package build reads the codename from it.
         println!(
             "{} ({})",
@@ -32,38 +39,33 @@ fn main() -> ExitCode {
         );
         return ExitCode::SUCCESS;
     }
-    let ring = std::sync::Arc::new(logring::Ring::default());
-    {
-        use tracing_subscriber::layer::SubscriberExt as _;
-        use tracing_subscriber::util::SubscriberInitExt as _;
-        tracing_subscriber::registry()
-            .with(
-                tracing_subscriber::fmt::layer()
-                    .with_ansi(false)
-                    .with_target(false)
-                    .with_writer(std::io::stderr),
-            )
-            .with(logring::RingLayer(ring.clone()))
-            // As Go and the old default: INFO and above, no library chatter.
-            .with(tracing_subscriber::filter::LevelFilter::INFO)
-            .init();
+    // `tahtapilotd service run|install|uninstall`: the Windows board (ADR 0041).
+    #[cfg(windows)]
+    if first.as_deref().is_some_and(|a| a == "service") {
+        let what = args.next();
+        return winsvc::command(what.as_deref().and_then(std::ffi::OsStr::to_str));
     }
-    let cfg = match config::Config::load(|k| std::env::var(k).ok()) {
+    let ring = Arc::new(logring::Ring::default());
+    init_logging(&ring, None);
+    let cfg = match config::environment().and_then(config::Config::load) {
         Ok(cfg) => cfg,
         Err(e) => {
             tracing::error!("{e}");
             return ExitCode::from(2);
         }
     };
-    let runtime = match tokio::runtime::Builder::new_current_thread()
-        .enable_all()
-        .build()
+    // A console run on a Windows board keeps the board's key as private as
+    // the service does; a development run (TP_DEV=1) keeps its own folder.
+    #[cfg(windows)]
+    if !cfg.dev
+        && let Err(e) = winsvc::secure_state_dir(&cfg.state_dir)
     {
+        tracing::error!("{e}");
+        return ExitCode::from(3);
+    }
+    let runtime = match runtime() {
         Ok(rt) => rt,
-        Err(e) => {
-            tracing::error!(err = %e, "start runtime");
-            return ExitCode::FAILURE;
-        }
+        Err(code) => return code,
     };
     match runtime.block_on(daemon::run(cfg, ring)) {
         Ok(()) => ExitCode::SUCCESS,
@@ -72,4 +74,37 @@ fn main() -> ExitCode {
             ExitCode::FAILURE
         }
     }
+}
+
+/// Logs go to the ring (the lab's `logs`) and to `file`, else to stderr
+/// (journald on Pardus).
+fn init_logging(ring: &Arc<logring::Ring>, file: Option<Box<dyn std::io::Write + Send>>) {
+    use tracing_subscriber::fmt::writer::BoxMakeWriter;
+    use tracing_subscriber::layer::SubscriberExt as _;
+    use tracing_subscriber::util::SubscriberInitExt as _;
+    let writer = match file {
+        Some(file) => BoxMakeWriter::new(std::sync::Mutex::new(file)),
+        None => BoxMakeWriter::new(std::io::stderr),
+    };
+    tracing_subscriber::registry()
+        .with(
+            tracing_subscriber::fmt::layer()
+                .with_ansi(false)
+                .with_target(false)
+                .with_writer(writer),
+        )
+        .with(logring::RingLayer(ring.clone()))
+        // As Go and the old default: INFO and above, no library chatter.
+        .with(tracing_subscriber::filter::LevelFilter::INFO)
+        .init();
+}
+
+fn runtime() -> Result<tokio::runtime::Runtime, ExitCode> {
+    tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .map_err(|e| {
+            tracing::error!(err = %e, "start runtime");
+            ExitCode::FAILURE
+        })
 }

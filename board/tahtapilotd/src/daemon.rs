@@ -16,7 +16,7 @@ use crate::endpoints::Endpoints;
 use crate::enroll::{EnrollError, Enrolled, board_id, enroll};
 use crate::lab::{Lab, Wiring};
 use crate::logring::Ring;
-use crate::selftest::{self, BUILD_PATH, Env, SYSTEM_STATUS_PATH};
+use crate::selftest::{self, Env, SYSTEM_STATUS_PATH};
 use crate::service::{Input, Service, Watchers, send_events};
 use crate::status::{
     STATUS_PATH, UPDATE_SIGNAL_PATH, UpdateSignal, load_controller, run_path, run_status,
@@ -35,10 +35,27 @@ const LAB_REPLIES: usize = 128;
 /// # Errors
 /// A configuration problem that a restart cannot fix.
 pub async fn run(cfg: Config, ring: Arc<Ring>) -> Result<(), String> {
+    run_until(cfg, ring, shutdown()).await
+}
+
+/// Runs until `stop` is ready: the Windows service manager's stop request.
+///
+/// # Errors
+/// A configuration problem that a restart cannot fix.
+pub async fn run_until(
+    cfg: Config,
+    ring: Arc<Ring>,
+    stop: impl std::future::Future<Output = ()>,
+) -> Result<(), String> {
+    #[cfg(windows)]
+    {
+        selftest::ensure_build_file(&cfg.state_dir);
+        crate::winroot::set_script_dir(&cfg.state_dir);
+    }
     let endpoints = Arc::new(Endpoints::new(cfg.server_urls.clone()));
     tokio::select! {
         r = serve(&cfg, endpoints, ring) => r,
-        () = shutdown() => {
+        () = stop => {
             tracing::info!("board service stopping");
             Ok(())
         }
@@ -81,7 +98,7 @@ async fn serve(cfg: &Config, endpoints: Arc<Endpoints>, ring: Arc<Ring>) -> Resu
     let (inputs, inputs_rx) = mpsc::channel(64);
     let (agent, agent_rx) = mpsc::channel(64);
     tokio::spawn(send_events(carrier.clone(), events_rx));
-    tokio::spawn(crate::tunnel::run(carrier.clone(), crate::tunnel::SSH));
+    tokio::spawn(crate::tunnel::run(carrier.clone(), cfg.ssh));
     #[cfg(unix)]
     tokio::spawn(crate::agent::accept(listener, cfg.dev, agent));
     #[cfg(not(unix))]
@@ -138,7 +155,7 @@ fn start_side_tasks(
         selftest: lab_selftests,
         ask: inputs.clone(),
         state_dir: cfg.state_dir.clone(),
-        build_path: PathBuf::from(BUILD_PATH),
+        build_path: selftest::build_path(&cfg.state_dir),
     });
     tokio::spawn(lab.run(lab_commands_rx, lab_replies_rx));
     tokio::spawn(run_status(
@@ -149,7 +166,7 @@ fn start_side_tasks(
     tokio::spawn(selftest::run(
         Env {
             state_dir: cfg.state_dir.clone(),
-            build_path: PathBuf::from(BUILD_PATH),
+            build_path: selftest::build_path(&cfg.state_dir),
             system_path: PathBuf::from(SYSTEM_STATUS_PATH),
             server: server_seen,
             agent: agent_seen,

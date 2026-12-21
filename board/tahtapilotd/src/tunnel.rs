@@ -9,7 +9,7 @@
 //! server's signature, or one seen before, is dropped.
 
 use std::collections::HashMap;
-use std::net::{Ipv4Addr, SocketAddr};
+use std::net::SocketAddr;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -35,8 +35,6 @@ use crate::daemon::sample;
 use crate::net;
 use crate::transport::{LongPoll, backoff};
 
-/// The board's own SSH server (it listens on loopback only).
-pub const SSH: SocketAddr = SocketAddr::new(std::net::IpAddr::V4(Ipv4Addr::LOCALHOST), 22);
 /// Pings keep every hop busy: the MEB network drops a WebSocket idle 10 minutes.
 const PING_EVERY: Duration = Duration::from_secs(25);
 /// A control connection silent this long is dead.

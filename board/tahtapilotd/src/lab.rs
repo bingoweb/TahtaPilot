@@ -612,7 +612,7 @@ async fn journal(id: &str, lines: usize) -> Answer {
 }
 
 /// The helper's longest run (`tahtapilot-root` `MAX_SECONDS`).
-const ROOT_MAX_SECONDS: u64 = 300;
+pub(crate) const ROOT_MAX_SECONDS: u64 = 300;
 /// Where `tahtapilot-root.socket` listens (packaging/debian).
 const ROOT_SOCKET: &str = "/run/tahtapilot-root.sock";
 
@@ -671,10 +671,10 @@ async fn root_call(socket: &std::path::Path, request: String) -> std::io::Result
     Ok(out)
 }
 
-#[cfg(not(unix))]
-#[expect(clippy::unused_async, reason = "the Unix version awaits the socket")]
-async fn root_call(_: &std::path::Path, _: String) -> std::io::Result<Vec<u8>> {
-    Err(std::io::ErrorKind::NotFound.into())
+/// A Windows board has no helper: the service is `LocalSystem` already.
+#[cfg(windows)]
+async fn root_call(_: &std::path::Path, request: String) -> std::io::Result<Vec<u8>> {
+    crate::winroot::run(&request).await
 }
 
 /// `{lines}` cut from the oldest line until the answer fits [`LINES_MAX`];

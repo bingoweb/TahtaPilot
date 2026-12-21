@@ -2,6 +2,7 @@
 //! The systemd unit and `/etc/tahtapilot/board.env` set the same variables
 //! for the Go and the Rust service.
 
+use std::net::SocketAddr;
 use std::path::PathBuf;
 
 use ed25519_dalek::VerifyingKey;
@@ -30,6 +31,45 @@ pub struct Config {
     /// `TP_DEV=1`: relaxed IPC peer policy and status files in the state
     /// directory, local development only.
     pub dev: bool,
+    /// `TP_SSH_ADDR`: the board's own SSH server, on loopback only. Pardus
+    /// keeps 22; a Windows board's server is the one inside its service
+    /// (ADR 0041), which must not meet an SSH server the school installed.
+    pub ssh: SocketAddr,
+}
+
+/// Where the tunnel's bytes go unless `TP_SSH_ADDR` says otherwise.
+const DEFAULT_SSH: &str = "127.0.0.1:22";
+
+/// `TP_SSH_ADDR`: a loopback address with a port. Anything else would let
+/// the tunnel carry the server's bytes to another machine.
+///
+/// # Errors
+/// A message naming the variable when the value is not such an address.
+pub fn parse_ssh_addr(value: &str) -> Result<SocketAddr, String> {
+    value
+        .trim()
+        .parse::<SocketAddr>()
+        .ok()
+        .filter(|a| a.ip().is_loopback() && a.port() != 0)
+        .ok_or_else(|| "TP_SSH_ADDR must be a loopback address with a port, as 127.0.0.1:22".into())
+}
+
+/// The state folder when nothing names one: `C:\ProgramData\TahtaPilot` on a
+/// Windows board (only the system and administrators may read it, see
+/// `winsvc`), `var/board` for development.
+fn default_state_dir(get: &impl Fn(&str) -> Option<String>) -> String {
+    if cfg!(windows)
+        && let Some(data) = get("ProgramData").filter(|d| !d.trim().is_empty())
+    {
+        return PathBuf::from(data.trim())
+            .join("TahtaPilot")
+            .to_string_lossy()
+            .into_owned();
+    }
+    PathBuf::from("var")
+        .join("board")
+        .to_string_lossy()
+        .into_owned()
 }
 
 impl Config {
@@ -49,11 +89,9 @@ impl Config {
         let server_key = parse_server_key(&server_key_text)?;
         let state_dir = value_or(
             "TP_STATE_DIR",
-            &value_or(
-                "STATE_DIRECTORY",
-                &PathBuf::from("var").join("board").to_string_lossy(),
-            ),
+            &value_or("STATE_DIRECTORY", &default_state_dir(&get)),
         );
+        let ssh = parse_ssh_addr(&value_or("TP_SSH_ADDR", DEFAULT_SSH))?;
         let default_socket = if cfg!(target_os = "linux") {
             tp_protocol::agent::SOCKET_PATH.to_owned()
         } else {
@@ -71,8 +109,81 @@ impl Config {
             server_key_text,
             board_name: value_or("TP_BOARD_NAME", "Akıllı Tahta"),
             dev: get("TP_DEV").as_deref() == Some("1"),
+            ssh,
         })
     }
+}
+
+/// `KEY=VALUE` lines as `board.env` has them (systemd reads the same file on
+/// Pardus): `#` starts a comment line, one pair of quotes around a value is
+/// dropped, a line without `=` is ignored.
+#[must_use]
+pub fn parse_env_file(text: &str) -> std::collections::HashMap<String, String> {
+    text.lines()
+        .filter_map(|line| {
+            let line = line.trim().trim_start_matches('\u{feff}');
+            if line.starts_with('#') {
+                return None;
+            }
+            let (key, value) = line.split_once('=')?;
+            let (key, value) = (key.trim(), value.trim());
+            let value = ['"', '\'']
+                .iter()
+                .find_map(|q| value.strip_prefix(*q)?.strip_suffix(*q))
+                .unwrap_or(value);
+            (!key.is_empty()).then(|| (key.to_owned(), value.to_owned()))
+        })
+        .collect()
+}
+
+/// The Windows board's folder for settings, state and the log
+/// (`ProgramData` + `TahtaPilot`). `None` elsewhere.
+#[must_use]
+pub fn windows_folder() -> Option<PathBuf> {
+    if !cfg!(windows) {
+        return None;
+    }
+    let data = std::env::var_os("ProgramData").filter(|d| !d.is_empty())?;
+    Some(PathBuf::from(data).join("TahtaPilot"))
+}
+
+/// The service's settings file: `TP_ENV_FILE`, else `board.env` in the
+/// Windows folder. On Pardus systemd supplies the environment itself.
+fn env_file_path() -> Option<PathBuf> {
+    if let Some(path) = std::env::var_os("TP_ENV_FILE").filter(|p| !p.is_empty()) {
+        return Some(path.into());
+    }
+    windows_folder().map(|dir| dir.join("board.env"))
+}
+
+/// A settings file: no file is no settings, a file that cannot be read is an
+/// error naming it (a file saved as UTF-16 or in a Turkish code page would
+/// otherwise lose every setting without a word).
+fn read_env_file(
+    path: &std::path::Path,
+) -> Result<std::collections::HashMap<String, String>, String> {
+    match std::fs::read_to_string(path) {
+        Ok(text) => Ok(parse_env_file(&text)),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+            Ok(std::collections::HashMap::default())
+        }
+        Err(e) => Err(format!(
+            "settings file {}: {e} (save it as UTF-8)",
+            path.display()
+        )),
+    }
+}
+
+/// The process environment, then the settings file; the environment wins.
+///
+/// # Errors
+/// A settings file that exists and cannot be read.
+pub fn environment() -> Result<impl Fn(&str) -> Option<String>, String> {
+    let file = match env_file_path() {
+        Some(path) => read_env_file(&path)?,
+        None => std::collections::HashMap::default(),
+    };
+    Ok(move |key: &str| std::env::var(key).ok().or_else(|| file.get(key).cloned()))
 }
 
 /// The packaged Ed25519 key: canonical unpadded base64url of 32 bytes. There
@@ -127,6 +238,78 @@ mod tests {
             endpoint_url(&urls[0], "/healthz"),
             "https://tahta.example.org/healthz"
         );
+    }
+
+    #[test]
+    fn the_tunnel_reaches_only_a_loopback_ssh_server() {
+        let with = |value: &'static str| {
+            Config::load(move |k: &str| match k {
+                "TP_SERVER_PUBKEY" => Some(KEY.to_owned()),
+                "TP_SSH_ADDR" => Some(value.to_owned()),
+                _ => None,
+            })
+        };
+        assert_eq!(with("127.0.0.1:22").unwrap().ssh.port(), 22);
+        assert_eq!(with(" 127.0.0.1:2222 ").unwrap().ssh.port(), 2222);
+        assert_eq!(with("[::1]:2222").unwrap().ssh.port(), 2222);
+        for bad in [
+            "0.0.0.0:22",
+            "192.168.1.5:22",
+            "10.0.0.1:22",
+            "127.0.0.1",
+            "127.0.0.1:0",
+            "localhost:22",
+            "tahta.example.org:22",
+        ] {
+            let err = with(bad).unwrap_err();
+            assert!(err.contains("TP_SSH_ADDR"), "{bad}: {err}");
+        }
+        // Not set: the Pardus default.
+        let cfg = Config::load(|k: &str| (k == "TP_SERVER_PUBKEY").then(|| KEY.to_owned()));
+        assert_eq!(cfg.unwrap().ssh, "127.0.0.1:22".parse().unwrap());
+    }
+
+    #[test]
+    fn the_settings_file_reads_like_systemds() {
+        let text = "\u{feff}# the board\nTP_SERVER_URLS=https://tahta.example.org\n \
+            TP_BOARD_NAME = \"Sınıf 5-A\" \nTP_ACTIVATION_CODE='kod'\nnot a pair\n=empty\nTP_DEV=\n";
+        let pairs = parse_env_file(text);
+        assert_eq!(pairs["TP_SERVER_URLS"], "https://tahta.example.org");
+        assert_eq!(pairs["TP_BOARD_NAME"], "Sınıf 5-A");
+        assert_eq!(pairs["TP_ACTIVATION_CODE"], "kod");
+        assert_eq!(pairs["TP_DEV"], "");
+        assert_eq!(pairs.len(), 4, "{pairs:?}");
+    }
+
+    #[test]
+    fn a_settings_file_that_cannot_be_read_is_named_not_ignored() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("board.env");
+        assert!(
+            read_env_file(&file).unwrap().is_empty(),
+            "no file, no settings"
+        );
+        // UTF-16 with a byte order mark, as `>` writes it in Windows PowerShell.
+        std::fs::write(&file, b"\xff\xfeT\x00P\x00").unwrap();
+        let err = read_env_file(&file).unwrap_err();
+        assert!(err.contains("board.env") && err.contains("UTF-8"), "{err}");
+        std::fs::write(&file, "TP_DEV=1\n").unwrap();
+        assert_eq!(read_env_file(&file).unwrap()["TP_DEV"], "1");
+    }
+
+    #[test]
+    fn a_windows_board_keeps_its_state_under_program_data() {
+        let cfg = Config::load(|k: &str| match k {
+            "TP_SERVER_PUBKEY" => Some(KEY.to_owned()),
+            "ProgramData" => Some(r"C:\ProgramData".to_owned()),
+            _ => None,
+        })
+        .unwrap();
+        if cfg!(windows) {
+            assert_eq!(cfg.state_dir, PathBuf::from(r"C:\ProgramData\TahtaPilot"));
+        } else {
+            assert_eq!(cfg.state_dir, PathBuf::from("var").join("board"));
+        }
     }
 
     #[test]

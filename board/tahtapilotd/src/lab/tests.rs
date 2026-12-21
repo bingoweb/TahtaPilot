@@ -455,8 +455,19 @@ fn long_lines_are_cut_from_the_oldest() {
 async fn root_without_the_helper_or_a_command() {
     let dir = tempfile::tempdir().expect("dir");
     let missing = dir.path().join("none.sock");
-    let a = root("r1", &json!({ "cmd": "id", "timeoutS": 5 }), &missing).await;
-    assert_eq!(a.error, "unsupported");
+    // Pardus: no helper installed. Windows has none to ask: it runs the command.
+    let a = root(
+        "r1",
+        &json!({ "cmd": "Write-Output tamam", "timeoutS": 30 }),
+        &missing,
+    )
+    .await;
+    if cfg!(windows) {
+        assert_eq!(a.error, "", "{a:?}");
+        assert_eq!(a.data.unwrap()["stdout"].as_str().unwrap().trim(), "tamam");
+    } else {
+        assert_eq!(a.error, "unsupported");
+    }
     let a = root("r2", &json!({ "timeoutS": 5 }), &missing).await;
     assert_eq!(a.error, "bad_args");
 }

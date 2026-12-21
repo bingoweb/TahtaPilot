@@ -1,0 +1,525 @@
+//! The board service on a Windows board (ADR 0041): the Windows service
+//! wrapper around the same loop Pardus runs under systemd.
+//!
+//! `tahtapilotd service install` registers it (automatic start, `LocalSystem`,
+//! restarted when it fails) and starts it; `service uninstall` removes it;
+//! `service run` is what the service manager starts. The folder
+//! `C:\ProgramData\TahtaPilot` holds the board's private key and the settings,
+//! so before a byte is written there it must belong to the system or the
+//! administrators and be open to nobody else.
+
+use std::ffi::OsString;
+use std::io::Write;
+use std::os::windows::fs::MetadataExt as _;
+use std::path::{Path, PathBuf};
+use std::process::{Command, ExitCode};
+use std::sync::Arc;
+use std::time::Duration;
+
+use tokio::sync::Notify;
+use windows_service::service::{
+    ServiceAccess, ServiceAction, ServiceActionType, ServiceControl, ServiceControlAccept,
+    ServiceErrorControl, ServiceExitCode, ServiceFailureActions, ServiceFailureResetPeriod,
+    ServiceInfo, ServiceStartType, ServiceState, ServiceStatus, ServiceType,
+};
+use windows_service::service_control_handler::{self, ServiceControlHandlerResult};
+use windows_service::service_manager::{ServiceManager, ServiceManagerAccess};
+use windows_service::{define_windows_service, service_dispatcher};
+
+use crate::config::{Config, environment, windows_folder};
+use crate::logring::Ring;
+use crate::winroot::system32;
+
+/// The name `sc` and the service manager know it by.
+const NAME: &str = "TahtaPilot";
+const DISPLAY_NAME: &str = "TahtaPilot tahta hizmeti";
+const DESCRIPTION: &str = "Tahtayı TahtaPilot sunucusuna bağlar; bilgisayardaki Tahta ekranı bu hizmet üzerinden tahtayı yönetir.";
+/// The log is cut at this size, while the service runs too: the old one is
+/// kept once as `.old`.
+const LOG_LIMIT: u64 = 5 << 20;
+/// The SIDs, not the names: the names change with the system's language.
+const SYSTEM_SID: &str = "S-1-5-18";
+const ADMINISTRATORS_SID: &str = "S-1-5-32-544";
+/// `FILE_ATTRIBUTE_REPARSE_POINT`: a junction or a link.
+const REPARSE_POINT: u32 = 0x400;
+
+/// What a failed start reports as the service's own exit code, so the event
+/// log says more than "file not found".
+#[derive(Clone, Copy)]
+enum Failure {
+    /// The settings or the state folder cannot be used; the log says why.
+    Setup = 1,
+    /// The service loop ended with an error; the log says why.
+    Loop = 2,
+}
+
+/// What `tahtapilotd service <what>` does.
+pub fn command(what: Option<&str>) -> ExitCode {
+    let result = match what {
+        Some("run") => return run_as_service(),
+        Some("install") => install(),
+        Some("uninstall") => uninstall(),
+        _ => Err("usage: tahtapilotd service run|install|uninstall".to_owned()),
+    };
+    match result {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(e) => {
+            eprintln!("{e}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+fn manager(access: ServiceManagerAccess) -> Result<ServiceManager, String> {
+    ServiceManager::local_computer(None::<&str>, access)
+        .map_err(|e| format!("service manager (administrator rights are needed): {e}"))
+}
+
+/// Installs or brings up to date, and starts. Everything that can be refused
+/// is checked first, so a failed install leaves nothing half done; a second
+/// one repairs the first.
+fn install() -> Result<(), String> {
+    let exe = std::env::current_exe().map_err(|e| format!("own path: {e}"))?;
+    let cfg = Config::load(environment()?)?;
+    secure_state_dir(&cfg.state_dir)?;
+    if let Some(folder) = windows_folder() {
+        secure_state_dir(&folder)?;
+    }
+    let info = ServiceInfo {
+        name: NAME.into(),
+        display_name: DISPLAY_NAME.into(),
+        service_type: ServiceType::OWN_PROCESS,
+        start_type: ServiceStartType::AutoStart,
+        error_control: ServiceErrorControl::Normal,
+        executable_path: exe,
+        launch_arguments: vec!["service".into(), "run".into()],
+        dependencies: Vec::new(),
+        // LocalSystem: the lab's root commands and the management program run
+        // as the board's owner (decision 2026-12-17).
+        account_name: None,
+        account_password: None,
+    };
+    let manager = manager(ServiceManagerAccess::CONNECT | ServiceManagerAccess::CREATE_SERVICE)?;
+    let access = ServiceAccess::CHANGE_CONFIG | ServiceAccess::START | ServiceAccess::QUERY_STATUS;
+    let service = if let Ok(service) = manager.open_service(NAME, access) {
+        service
+            .change_config(&info)
+            .map_err(|e| format!("change service: {e}"))?;
+        service
+    } else {
+        manager
+            .create_service(&info, access)
+            .map_err(|e| format!("create service: {e}"))?
+    };
+    service
+        .set_description(DESCRIPTION)
+        .map_err(|e| format!("set description: {e}"))?;
+    // A crash or a stop from outside is answered with a start after five
+    // seconds, three times; a day without a failure starts the count again.
+    let restart = ServiceAction {
+        action_type: ServiceActionType::Restart,
+        delay: Duration::from_secs(5),
+    };
+    service
+        .update_failure_actions(ServiceFailureActions {
+            reset_period: ServiceFailureResetPeriod::After(Duration::from_hours(24)),
+            reboot_msg: None,
+            command: None,
+            actions: Some(vec![restart.clone(), restart.clone(), restart]),
+        })
+        .map_err(|e| format!("failure actions: {e}"))?;
+    service
+        .set_failure_actions_on_non_crash_failures(true)
+        .map_err(|e| format!("failure actions: {e}"))?;
+    if service
+        .query_status()
+        .is_ok_and(|s| s.current_state == ServiceState::Stopped)
+    {
+        service
+            .start::<&str>(&[])
+            .map_err(|e| format!("start service: {e}"))?;
+    }
+    println!("{NAME}: installed and started");
+    Ok(())
+}
+
+fn uninstall() -> Result<(), String> {
+    let manager = manager(ServiceManagerAccess::CONNECT)?;
+    let access = ServiceAccess::STOP | ServiceAccess::DELETE | ServiceAccess::QUERY_STATUS;
+    let service = manager
+        .open_service(NAME, access)
+        .map_err(|e| format!("open service: {e}"))?;
+    if service
+        .query_status()
+        .is_ok_and(|s| s.current_state != ServiceState::Stopped)
+    {
+        // Already stopping is fine; delete marks it for removal either way.
+        let _ = service.stop();
+    }
+    service
+        .delete()
+        .map_err(|e| format!("delete service: {e}"))?;
+    println!("{NAME}: removed (the state folder is kept)");
+    Ok(())
+}
+
+/// The folder is used only if it is the system's or the administrators':
+/// anyone else who made it first would keep the right to read and change its
+/// permissions, and with them the board's key.
+pub fn secure_state_dir(dir: &Path) -> Result<(), String> {
+    secure_dir(dir, &[SYSTEM_SID, ADMINISTRATORS_SID])
+}
+
+/// `secure_state_dir` for a list of owners that may be trusted.
+fn secure_dir(dir: &Path, owners: &[&str]) -> Result<(), String> {
+    match std::fs::symlink_metadata(dir) {
+        Ok(meta) => {
+            if meta.file_attributes() & REPARSE_POINT != 0 || !meta.is_dir() {
+                return Err(format!(
+                    "{} is a link or not a folder: remove it and start again",
+                    dir.display()
+                ));
+            }
+            let owner = powershell(&format!(
+                "(Get-Acl -LiteralPath {}).GetOwner([Security.Principal.SecurityIdentifier]).Value",
+                quoted(dir)
+            ))?;
+            if !owners.contains(&owner.as_str()) {
+                return Err(format!(
+                    "{} belongs to {owner}, not to the system or the administrators: \
+                     remove it so that the installer can make it",
+                    dir.display()
+                ));
+            }
+        }
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+            // Made here, so it is ours; no key is written before the next step.
+            std::fs::create_dir_all(dir)
+                .map_err(|e| format!("state folder {}: {e}", dir.display()))?;
+        }
+        Err(e) => return Err(format!("state folder {}: {e}", dir.display())),
+    }
+    let out = Command::new(system32("icacls.exe"))
+        .arg(dir)
+        .args(["/inheritance:r", "/T", "/C", "/Q", "/grant:r"])
+        .arg(format!("*{SYSTEM_SID}:(OI)(CI)F"))
+        .arg(format!("*{ADMINISTRATORS_SID}:(OI)(CI)F"))
+        .output()
+        .map_err(|e| format!("icacls: {e}"))?;
+    if !out.status.success() {
+        return Err(format!(
+            "icacls could not restrict {}: {}",
+            dir.display(),
+            String::from_utf8_lossy(&out.stdout).trim()
+        ));
+    }
+    // What is left is what was asked for, or nothing starts.
+    let who = who_may(dir)?;
+    if who == [SYSTEM_SID, ADMINISTRATORS_SID] {
+        Ok(())
+    } else {
+        Err(format!(
+            "{} is still open to {}: remove it so that the installer can make it",
+            dir.display(),
+            who.join(", ")
+        ))
+    }
+}
+
+/// The SIDs in a folder's permissions, sorted.
+fn who_may(dir: &Path) -> Result<Vec<String>, String> {
+    let all = powershell(&format!(
+        "(Get-Acl -LiteralPath {}).Access | ForEach-Object {{ \
+         $_.IdentityReference.Translate([Security.Principal.SecurityIdentifier]).Value }} \
+         | Sort-Object -Unique",
+        quoted(dir)
+    ))?;
+    Ok(all
+        .lines()
+        .map(|l| l.trim().to_owned())
+        .filter(|l| !l.is_empty())
+        .collect())
+}
+
+/// A path as a PowerShell string.
+fn quoted(path: &Path) -> String {
+    format!("'{}'", path.display().to_string().replace('\'', "''"))
+}
+
+fn powershell(script: &str) -> Result<String, String> {
+    let out = Command::new(system32(r"WindowsPowerShell\v1.0\powershell.exe"))
+        .args([
+            "-NoLogo",
+            "-NoProfile",
+            "-NonInteractive",
+            "-Command",
+            script,
+        ])
+        .output()
+        .map_err(|e| format!("PowerShell: {e}"))?;
+    if out.status.success() {
+        Ok(String::from_utf8_lossy(&out.stdout).trim().to_owned())
+    } else {
+        Err(format!(
+            "PowerShell: {}",
+            String::from_utf8_lossy(&out.stderr).trim()
+        ))
+    }
+}
+
+/// A log file that is cut while the service runs: when the next line would
+/// pass the limit the file becomes `.old` (the one before it is lost) and a
+/// new one starts.
+struct RotatingLog {
+    path: PathBuf,
+    file: std::fs::File,
+    written: u64,
+    limit: u64,
+}
+
+impl RotatingLog {
+    fn open(path: PathBuf, limit: u64) -> std::io::Result<Self> {
+        let file = std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(&path)?;
+        let written = file.metadata()?.len();
+        Ok(Self {
+            path,
+            file,
+            written,
+            limit,
+        })
+    }
+
+    fn rotate(&mut self) -> std::io::Result<()> {
+        let mut old = self.path.clone().into_os_string();
+        old.push(".old");
+        // The open handle must not hold the file when it is renamed.
+        self.file = std::fs::File::open("NUL")?;
+        let _ = std::fs::rename(&self.path, old);
+        self.file = std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(&self.path)?;
+        self.written = 0;
+        Ok(())
+    }
+}
+
+impl Write for RotatingLog {
+    fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+        if self.written > 0 && self.written + buf.len() as u64 > self.limit {
+            self.rotate()?;
+        }
+        let n = self.file.write(buf)?;
+        self.written += n as u64;
+        Ok(n)
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        self.file.flush()
+    }
+}
+
+fn run_as_service() -> ExitCode {
+    match service_dispatcher::start(NAME, ffi_service_main) {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(e) => {
+            eprintln!(
+                "tahtapilotd service run is for the service manager ({e}); \
+                 run `tahtapilotd` itself to try the board in a console"
+            );
+            ExitCode::FAILURE
+        }
+    }
+}
+
+define_windows_service!(ffi_service_main, service_main);
+
+fn service_main(_arguments: Vec<OsString>) {
+    let stop = Arc::new(Notify::new());
+    let handler_stop = stop.clone();
+    let Ok(status) = service_control_handler::register(NAME, move |control| match control {
+        ServiceControl::Stop | ServiceControl::Shutdown => {
+            handler_stop.notify_one();
+            ServiceControlHandlerResult::NoError
+        }
+        ServiceControl::Interrogate => ServiceControlHandlerResult::NoError,
+        _ => ServiceControlHandlerResult::NotImplemented,
+    }) else {
+        return;
+    };
+    let report = |state: ServiceState, exit: ServiceExitCode, hint: Duration| {
+        let accepted = if state == ServiceState::Running {
+            ServiceControlAccept::STOP | ServiceControlAccept::SHUTDOWN
+        } else {
+            ServiceControlAccept::empty()
+        };
+        let _ = status.set_service_status(ServiceStatus {
+            service_type: ServiceType::OWN_PROCESS,
+            current_state: state,
+            controls_accepted: accepted,
+            exit_code: exit,
+            checkpoint: 0,
+            wait_hint: hint,
+            process_id: None,
+        });
+    };
+    report(
+        ServiceState::StartPending,
+        ServiceExitCode::Win32(0),
+        Duration::from_secs(30),
+    );
+    let exit = match serve(&stop, || {
+        report(
+            ServiceState::Running,
+            ServiceExitCode::Win32(0),
+            Duration::ZERO,
+        );
+    }) {
+        Ok(()) => ServiceExitCode::Win32(0),
+        Err(failure) => ServiceExitCode::ServiceSpecific(failure as u32),
+    };
+    report(ServiceState::Stopped, exit, Duration::ZERO);
+}
+
+/// Runs the board until the service manager asks it to stop. Every failure
+/// is written to `tahtapilot.log` in the Windows folder first: a service has
+/// no console, and the event log only learns a number.
+fn serve(stop: &Arc<Notify>, running: impl FnOnce()) -> Result<(), Failure> {
+    let ring = Arc::new(Ring::default());
+    // The log lives in the fixed folder, so that a wrong setting still has a
+    // place to say what is wrong.
+    let folder = windows_folder().ok_or(Failure::Setup)?;
+    secure_state_dir(&folder).map_err(|e| {
+        eprintln!("{e}");
+        Failure::Setup
+    })?;
+    let log = RotatingLog::open(folder.join("tahtapilot.log"), LOG_LIMIT).map_err(|e| {
+        eprintln!("log file: {e}");
+        Failure::Setup
+    })?;
+    crate::init_logging(&ring, Some(Box::new(log)));
+    let cfg = environment()
+        .and_then(Config::load)
+        .map_err(|e| {
+            tracing::error!("{e}");
+        })
+        .map_err(|()| Failure::Setup)?;
+    secure_state_dir(&cfg.state_dir).map_err(|e| {
+        tracing::error!("{e}");
+        Failure::Setup
+    })?;
+    let runtime = crate::runtime().map_err(|_| Failure::Loop)?;
+    running();
+    let stop = stop.clone();
+    runtime
+        .block_on(crate::daemon::run_until(cfg, ring, async move {
+            stop.notified().await;
+        }))
+        .map_err(|e| {
+            tracing::error!("{e}");
+            Failure::Loop
+        })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The current user's SID, as the tests run as a user and own what they make.
+    fn me() -> String {
+        powershell("[Security.Principal.WindowsIdentity]::GetCurrent().User.Value").unwrap()
+    }
+
+    /// Gives a folder back to its owner so that it can be deleted.
+    fn release(dir: &Path) {
+        let _ = Command::new(system32("icacls.exe"))
+            .arg(dir)
+            .args(["/reset", "/T", "/C", "/Q"])
+            .output();
+    }
+
+    #[test]
+    fn the_state_folder_is_for_the_system_and_administrators_only() {
+        let parent = tempfile::tempdir().expect("dir");
+        let dir = parent.path().join("TahtaPilot");
+        // Made by this test, so its owner is this user: trusted for the test only.
+        std::fs::create_dir(&dir).unwrap();
+        let done = secure_dir(&dir, &[&me(), ADMINISTRATORS_SID]);
+        let done_again = secure_dir(&dir, &[&me(), ADMINISTRATORS_SID]);
+        let who = who_may(&dir);
+        release(&dir);
+        done.expect("restricted");
+        done_again.expect("restricted again");
+        assert_eq!(who.unwrap(), [SYSTEM_SID, ADMINISTRATORS_SID]);
+    }
+
+    #[test]
+    fn a_folder_made_first_by_someone_else_is_refused() {
+        let parent = tempfile::tempdir().expect("dir");
+        let dir = parent.path().join("TahtaPilot");
+        std::fs::create_dir(&dir).unwrap();
+        // Whoever made it is not among the trusted owners (a build machine's
+        // administrator would be, so the list is the test's own).
+        let err = secure_dir(&dir, &["S-1-5-1"]).unwrap_err();
+        assert!(err.contains("belongs to"), "{err}");
+        // Nothing was changed on the way to refusing.
+        assert!(who_may(&dir).unwrap().len() > 2);
+    }
+
+    #[test]
+    fn a_missing_folder_is_made_and_restricted() {
+        let parent = tempfile::tempdir().expect("dir");
+        let dir = parent.path().join("a").join("TahtaPilot");
+        let done = secure_dir(&dir, &[&me(), ADMINISTRATORS_SID]);
+        let who = who_may(&dir);
+        release(&parent.path().join("a"));
+        done.expect("made and restricted");
+        assert_eq!(who.unwrap(), [SYSTEM_SID, ADMINISTRATORS_SID]);
+    }
+
+    #[test]
+    fn a_junction_in_place_of_the_folder_is_refused() {
+        let parent = tempfile::tempdir().expect("dir");
+        let target = parent.path().join("elsewhere");
+        std::fs::create_dir(&target).unwrap();
+        let link = parent.path().join("TahtaPilot");
+        let made = Command::new(system32("cmd.exe"))
+            .arg("/c")
+            .arg("mklink")
+            .arg("/J")
+            .arg(&link)
+            .arg(&target)
+            .output()
+            .expect("cmd runs");
+        assert!(made.status.success(), "{made:?}");
+        let err = secure_dir(&link, &[&me(), ADMINISTRATORS_SID]).unwrap_err();
+        assert!(err.contains("link"), "{err}");
+        // The target was not touched.
+        assert!(who_may(&target).unwrap().len() > 2);
+    }
+
+    #[test]
+    fn the_log_is_cut_while_it_runs() {
+        let dir = tempfile::tempdir().expect("dir");
+        let path = dir.path().join("tahtapilot.log");
+        let mut log = RotatingLog::open(path.clone(), 100).expect("opens");
+        for n in 0..20 {
+            writeln!(log, "satır {n:02} {}", "x".repeat(20)).unwrap();
+        }
+        log.flush().unwrap();
+        assert!(dir.path().join("tahtapilot.log.old").is_file());
+        let now = std::fs::metadata(&path).unwrap().len();
+        assert!((1..=100).contains(&now), "{now}");
+        // The newest line is in the new file.
+        assert!(std::fs::read_to_string(&path).unwrap().contains("satır 19"));
+    }
+
+    #[test]
+    fn only_the_service_manager_may_start_it() {
+        assert_ne!(command(Some("bogus")), ExitCode::SUCCESS);
+        assert_ne!(command(None), ExitCode::SUCCESS);
+    }
+}

@@ -274,6 +274,7 @@ mod tests {
             server_key_text: key,
             board_name: "Sınıf 3-A".into(),
             dev: false,
+            ssh: "127.0.0.1:22".parse().unwrap(),
         }
     }
 
