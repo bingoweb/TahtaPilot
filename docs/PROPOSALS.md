@@ -24,6 +24,15 @@
 
 ## Kararlaştırılan
 
+### P-48 — Windows connection priority after W.10a delivery
+- Date: 2026-12-21, HEAD b644ba5.
+- User instruction: "windows güncellemesi otomatik kuruluyor ise önceliğimiz uygulamanın server a bağlanmasını sağlayacak düzeltme güncellemeleri olmalı".
+- Ordering question: W.10a repairs a missing build feature, but the two existing registered identities still exclude the new Windows installs. v0.48.20's four Windows assets rose from 0 to 1 download each; that does not establish installation or enrollment. The remaining queue otherwise moves to W.12 and then other application work.
+- Options: (1) put Windows startup/enrollment recovery and automatic diagnostic evidence first as W.10b; (2) first harden W.12's delivery tests, then return to connection recovery.
+- Decision (agent takeover, 2026-12-21): option 1, following the user's explicit priority. Claude quota is out and the user authorized takeover ("Evet, işleri devral."). W.10b is written in ROADMAP and is the first open queue entry; no manual board commands, weakened verification or claims of successful installation based on counters.
+- Delivery evidence: W.10a CI 50841523429 green (11 min 15 s), all four Windows files in v0.48.21, matching source b644ba5. Field connectivity remains open.
+- Administrative note: the first planning-commit attempt used AUDIT and was refused twice: "WorkContract: A commit for card AUDIT already exists after the newest audit tag." No audit tag or gate was changed. This distinct, recorded ordering decision is committed as P-48 under AGENTS.md §8's answered-proposal rule.
+
 ### P-47 — W.10 — Urgent queue entry has no implementation card
 - Date: 2026-12-21, HEAD d77f282.
 - Queue text: "Find the cause, fix it with a test that fails first, and make every failure of serve() and of enrolment name its reason in tahtapilot.log and in the Windows Event Log (source TahtaPilot)" (docs/STATUS.md:114).

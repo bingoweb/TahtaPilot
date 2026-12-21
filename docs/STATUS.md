@@ -14,6 +14,8 @@
 
 ## Ajan kuyruğu (sırayla, ilk `[ ]` alınır)
 
+- [ ] **W.10b** — USER PRIORITY: Windows enrollment recovery and automatic diagnostic evidence, before other application work; no manual board commands.
+
 - [~] **W.10a** — Missing Windows system-proxy feature enabled; Windows/Linux feature graph checks, 100 Windows board tests and full gate green. Actual LocalSystem/MEB connectivity remains field pending with W.10.
 
 - ✅ **Kapı 0** — 2026-10-27 kullanıcı onayladı; Faz 1 açık.
@@ -341,9 +343,13 @@
 
 ## Claude için bulgular
 
+- 2026-12-21, local full gate during P-48 docs: server API step failed once (captured output was truncated); isolated API rerun passed 47/47 and the full rerun ended Hepsi geçti. No server code changed and no check was weakened; exact first test name unavailable.
+
 > Ajan kart dışında fark ettiği şeyleri buraya tek satırla yazar (dosya:satır + ne gördü); düzeltmez (AGENTS.md EXECUTION MANDATE kural 2). Claude denetimde işler ve siler.
 
 ## Sabit bilgiler (kullanıcıdan)
+
+- **User priority (2026-12-21, later in this chat):** "windows güncellemesi otomatik kuruluyor ise önceliğimiz uygulamanın server a bağlanmasını sağlayacak düzeltme güncellemeleri olmalı". Next work is W.10b: connection repairs and automatic evidence before other application work; download counters alone do not establish successful installation.
 
 - **User priority (2026-12-21, this chat):** "bu aradapardus da tahtapilot meb interneti kısıtı nedeniyle server a farklı bir yöntem ile erişiyor acaba windows uygulamasında bu yöntemler yok da ondan dolayı meb kısıtına takılıp erişemiyor olabilir mi.. eğer böyleyse il güncellem bu olmalı". Checked first: the three packaged addresses and the shared endpoint selector already match; school-network/proxy/certificate behavior is still unverified.
 
@@ -364,6 +370,17 @@
 - **Sürekli açık tahta (kullanıcı, 2026-12-14):** sınıf tahtası artık hep açıktır; Claude saha denetimlerini laboratuvardan her an yapar ve hafta içi her sabah dersten önce otomatik bir laboratuvar denetimi çalışır. Aynı gün kapsam genişledi: Faz 3 yeniden açıldı, Faz 4 başladı, ölçüm/sağlık ve yeni özellik kartları gelecek (ROADMAP "Kapsam").
 
 ## Günlük
+
+### 2026-12-21 — P-48, Windows connection priority and delivery verification
+
+- Recorded the user's latest instruction: connection-fixing updates come first if automatic installation works. W.10b is the first open card; other application work waits behind it.
+- W.10a CI 50841523429 green (11 min 15 s); v0.48.21 body names b644ba5 and the proxy fix. All four Windows assets present: exe (2,987,008 bytes), script and both sha256 files.
+- GitHub API at 16:16 UTC: v0.48.20 exe/script and both hashes each rose from 0 to 1 download; no agent asset download was made. This supports automatic checking, but does not establish who downloaded or whether installation succeeded. Newly uploaded v0.48.21 counters all 0.
+- Read-only tp-lab boards still lists the same two identities; no new Windows registration. The online board reports 0.48.21; Windows field connectivity is not claimed.
+- W.10b specifies startup recovery and privacy-bounded automatic diagnostic evidence; no manual board commands, proxy/trust-store edits or guessed credentials.
+- Full gate after the priority docs: Hepsi geçti.; modern-tara zero findings. Documentation-only commit; no new CI or product release required.
+- Ordering decision recorded as P-48 under active takeover. Reusing AUDIT was refused by WorkContract; no tag or gate was changed.
+- One local API-suite failure during final doc verification; isolated 47/47 and subsequent full gate green. Exact first failing test was lost to bounded output; recorded under findings without attributing a cause or changing tests.
 
 ### 2026-12-21 — W.10a, user-priority Windows system proxy
 
