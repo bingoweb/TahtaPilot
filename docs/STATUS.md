@@ -134,7 +134,7 @@
 
 - [~] **5.63 new boards field** — On the first new boards, Claude checks that the displayed code, model, serial number and address identify the correct classroom board. No real board was contacted by the agent.
 
-- [ ] **D150 The installation test before a release** — (Claude) `smoke.sh` is run by no CI step; it is to run before a package is published (ROADMAP D150). Waits for the user's word on what happens when the Pardus mirrors do not answer.
+- [x] **D150 The installation test before a release** — (Claude, 2026-12-21) The release job installs the package in a clean Pardus, on its own and over the newest release, before it signs and publishes it. The user's word: when the package servers do not answer, the release goes out with a warning.
 
 - [ ] **Cloudflare Web Analytics kapatılsın** (Claude, 2026-12-15) — Cloudflare, `tahtapilot.taylansoylu.tech` sayfalarına kendiliğinden bir ölçüm betiği (`beacon.min.js`) ekliyor; güvenlik başlığı bunu engelliyor, ama telefonda boşuna bir istek ve konsol hatası doğuyor ve öğretmen ziyaretlerini üçüncü tarafa saymak ürünün ilkesine aykırı. Cloudflare panelinde: alan adı → Analytics & Logs → Web Analytics → bu site için "Automatic setup"/RUM kapalı. Altyapı değişikliği olduğu için yalnız kullanıcı yapar.
 
@@ -341,6 +341,15 @@
 - **Sürekli açık tahta (kullanıcı, 2026-12-14):** sınıf tahtası artık hep açıktır; Claude saha denetimlerini laboratuvardan her an yapar ve hafta içi her sabah dersten önce otomatik bir laboratuvar denetimi çalışır. Aynı gün kapsam genişledi: Faz 3 yeniden açıldı, Faz 4 başladı, ölçüm/sağlık ve yeni özellik kartları gelecek (ROADMAP "Kapsam").
 
 ## Günlük
+
+### 2026-12-21 — [C] D150, the installation test runs before a release (Claude)
+
+- `ci.yml`: "Installation test in a clean Pardus" stands before the signing step. Two containers run side by side: a new board, and an upgrade from the newest release. A fault stops the release.
+- `smoke.sh` fetches everything it installs first. Servers that do not answer end it with 75, which CI turns into a warning (the user, 2026-12-21); after that no failure can be blamed on them. An image or a newest release that cannot be fetched, or a newest release that does not install (76), is a warning as well.
+- Run by hand with 0.48.9: a new board and 0.48.8 → 0.48.9 both end in `SMOKE OK` (2 min 15 s side by side), without a network 75, with a wrong commit 1. The step's own text, run with a stand-in `docker`, lets 0, 75 and 76 through and stops at 1, 124 and 137. D146's installed test ran for the first time in them and passed.
+- The step itself runs with the next product push. `notes.rs` no longer counts `smoke.sh` as product: it checks the package and is not in it, so this commit makes no release.
+- The check for missing libraries (`! ldd … | grep -q`) could never fail under `set -e`; it can now. An earlier `SMOKE OK` did not prove the libraries.
+- Independent review: fix first, seven findings mended (this commit would have turned the release job red; a broken release would have stopped its own repair); second round: accept.
 
 ### 2026-12-21 — Audit 2026-12-21-01 (Claude)
 

@@ -33,6 +33,8 @@ fn is_product(path: &str) -> bool {
             "server/tp-tunel/",
             "server/tp-lab/",
             "server/tp-release/",
+            // The installation test: it checks the package, it is not in it.
+            "packaging/debian/smoke.sh",
         ]);
     !aside
         && (inside(&[
@@ -284,6 +286,7 @@ mod tests {
     fn only_what_reaches_the_board_the_server_or_the_phone_is_the_product() {
         for p in [
             "board/tahtapilotd/src/main.rs",
+            "packaging/debian/postinst",
             "server/Cargo.lock",
             "server/tahtapilot-server-update/src/main.rs",
             "apps/kumanda/src/a.tsx",
@@ -294,6 +297,7 @@ mod tests {
         for p in [
             "docs/STATUS.md",
             "package.json",
+            "packaging/debian/smoke.sh",
             "server/tp-release/src/page.rs",
             "server/tp-lab/Cargo.toml",
             "tools/tp-arac/src/main.rs",

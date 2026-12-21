@@ -335,6 +335,70 @@ jobs:
           path: ${{ runner.temp }}/tp-build-cache
           key: ${{ steps.deb-cache.outputs.cache-primary-key }}
 
+      # Installed as on a new board and over the newest release (D150). A package
+      # that fails is not published. When the package servers do not answer there
+      # is no test, and the release goes out with a warning (the user, 2026-12-21);
+      # the image and the newest release are fetched from outside too and count
+      # the same. A newest release that does not install must not stop its repair.
+      - name: Installation test in a clean Pardus
+        if: steps.credentials.outputs.enabled == 'true'
+        shell: bash
+        env:
+          TP_VERSION: ${{ steps.version.outputs.value }}
+          TP_IMAGE: pardus/yirmiuc:23.5@sha256:dfad46a9edc6e9f60ef18a8cb18af0fe89831bbfea794afc9de48c8c05623439
+        run: |
+          set -euo pipefail
+          pulled=false
+          for attempt in 1 2 3; do
+            if timeout 180 docker pull --quiet "$TP_IMAGE"; then pulled=true; break; fi
+            sleep 10
+          done
+          if [[ "$pulled" != true ]]; then
+            echo "::warning::$TP_VERSION is published without the installation test: the Pardus image could not be fetched"
+            exit 0
+          fi
+          deb="tahtapilot_${TP_VERSION}_amd64.deb"
+          work="$RUNNER_TEMP/smoke"
+          mkdir -p "$work/new" "$work/over/old"
+          cp "dist/packages/$deb" "$work/new/"
+          cp "dist/packages/$deb" "$work/over/"
+          releases=https://github.com/bingoweb/tahtapilot-releases/releases/latest/download
+          runs=(new)
+          if old=$(curl -fsSL --retry 3 --max-time 60 "$releases/manifest.json" | jq -er .deb) &&
+            curl -fsSL --retry 3 --max-time 180 -o "$work/over/old/$old" "$releases/$old"; then
+            runs+=(over)
+          else
+            echo "::warning::$TP_VERSION: the upgrade is not tested, the newest release could not be fetched"
+          fi
+          smoke() {
+            timeout --kill-after=30 1500 docker run --rm --init \
+              -e TP_VERSION="$TP_VERSION" -e TP_COMMIT="$GITHUB_SHA" \
+              -v "$work/$1:/pkg:ro" -v "$GITHUB_WORKSPACE/packaging/debian/smoke.sh:/smoke.sh:ro" \
+              "$TP_IMAGE" bash /smoke.sh > "$work/$1.log" 2>&1
+          }
+          declare -A pids
+          for run in "${runs[@]}"; do
+            smoke "$run" & pids[$run]=$!
+          done
+          failed=false
+          for run in "${runs[@]}"; do
+            code=0
+            wait "${pids[$run]}" || code=$?
+            echo "::group::$run (exit $code)"
+            cat "$work/$run.log"
+            echo "::endgroup::"
+            case "$code" in
+              0) ;;
+              75) echo "::warning::$TP_VERSION is published without the installation test ($run): the package servers could not be used, see the log" ;;
+              76) echo "::warning::$TP_VERSION: the upgrade is not tested, the newest release itself does not install" ;;
+              *)
+                echo "::error::the installation test failed ($run, exit $code); nothing is published"
+                failed=true
+                ;;
+            esac
+          done
+          [[ "$failed" == false ]]
+
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         if: steps.credentials.outputs.enabled == 'true'
 

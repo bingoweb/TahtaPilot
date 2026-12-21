@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 # Verify one package in a clean pardus/yirmiuc:23.5 container.
+# Exit 75: the Pardus or ETAP servers could not be used, so nothing was tested (D150).
+# Exit 76: the earlier release in /pkg/old does not install, so no upgrade was tested.
 set -euo pipefail
 
 source /etc/os-release
@@ -21,7 +23,41 @@ tp_deb="./tahtapilot_${TP_VERSION}_amd64.deb"
 sed -i 's|http://depo.pardus.org.tr|https://ulakbimdepo2.pardus.org.tr|g' /etc/apt/sources.list
 printf '%s\n' 'deb http://depo.etap.org.tr/etap yirmiuc main contrib non-free non-free-firmware' \
   > /etc/apt/sources.list.d/tahtapilot-etap.list
-apt-get update
+
+# Everything the test installs is fetched here, so that a server that does not
+# answer (75) is never taken for a fault of the package, nor the other way round.
+tp_unreachable() {
+  printf '%s\n' 'SMOKE SKIPPED: the package servers could not be used.' >&2
+  exit 75
+}
+tp_previous_broken() {
+  printf '%s\n' 'SMOKE SKIPPED: the earlier release does not install.' >&2
+  exit 76
+}
+# One deadline for every download, well inside the limit CI puts on the run.
+tp_deadline=$((SECONDS + 900))
+tp_in_time() {
+  local left=$((tp_deadline - SECONDS))
+  timeout "$((left > 0 ? left : 1))" "$@"
+}
+rm -f /etc/apt/apt.conf.d/docker-clean
+printf '%s\n' 'APT::Keep-Downloaded-Packages "true";' 'Acquire::Retries "3";' \
+  'Acquire::http::Timeout "30";' 'Acquire::https::Timeout "30";' > /etc/apt/apt.conf.d/90-smoke
+tp_in_time apt-get -o APT::Update::Error-Mode=any update || tp_unreachable
+tp_fetch() {
+  # What cannot be resolved is a fault; what cannot be downloaded is the server's.
+  apt-get -s install "$@"
+  tp_in_time apt-get -y --download-only install "$@" || tp_unreachable
+}
+# One release per run, so the log names the upgrade path it tested.
+test "$(find /pkg/old -maxdepth 1 -name 'tahtapilot_*_amd64.deb' 2>/dev/null | wc -l)" -le 1
+tp_previous=$(find /pkg/old -maxdepth 1 -name 'tahtapilot_*_amd64.deb' 2>/dev/null || true)
+if [[ -n "$tp_previous" ]]; then
+  apt-get -s install "$tp_previous" || tp_previous_broken
+  tp_fetch "$tp_previous"
+fi
+tp_fetch "$tp_deb"
+tp_fetch --no-install-recommends python3 systemd
 
 test "$(dpkg-deb -f "$tp_deb" Package)" = tahtapilot
 # Every directory the package names is world-readable (./ included: it is /).
@@ -46,12 +82,9 @@ rm -rf "$tp_old"
 # With an earlier release in /pkg/old (a Tauri-built one, or since 5.9b one
 # with the Go fallback updater), upgrade from it the way the updater does
 # (it keeps changed conffiles).
-# One release per run, so the log names the upgrade path it tested.
-test "$(find /pkg/old -maxdepth 1 -name 'tahtapilot_*_amd64.deb' 2>/dev/null | wc -l)" -le 1
-tp_previous=$(find /pkg/old -maxdepth 1 -name 'tahtapilot_*_amd64.deb' 2>/dev/null || true)
 if [[ -n "$tp_previous" ]]; then
   printf 'Upgrading from %s\n' "$(dpkg-deb -f "$tp_previous" Version)"
-  apt-get -o Acquire::Retries=3 install -y "$tp_previous"
+  apt-get -o Acquire::Retries=3 install -y "$tp_previous" || tp_previous_broken
   test "$(dpkg-query -W -f='${Version}' tahtapilot)" = "$(dpkg-deb -f "$tp_previous" Version)"
   apt-get -o Acquire::Retries=3 -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold \
     -y install --allow-downgrades "$tp_deb" < /dev/null
@@ -106,7 +139,7 @@ done
 # The Rust service and agent run on this system's libraries.
 for tp_exe in /opt/tahtapilot/bin/tahtapilotd /usr/bin/tahtapilot-masaustu /opt/tahtapilot/bin/tahtapilot-update \
   /opt/tahtapilot/bin/tahtapilot-gorev /opt/tahtapilot/bin/tahtapilot-yonetim; do
-  ! ldd "$tp_exe" | grep -q 'not found'
+  test -z "$(ldd "$tp_exe" | grep 'not found' || true)"
 done
 # 5.9b: the Go fallback updater and its units are gone.
 test ! -e /opt/tahtapilot/bin/tahtapilot-update-go
