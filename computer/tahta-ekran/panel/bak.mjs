@@ -76,14 +76,29 @@ async function visit(pages) {
         await p.click('.y-now button')
         await p.waitForSelector('dialog.y-boards[open]')
         await wait(1500)
-        const shot = join(folder, 'Tahtalar.png')
-        const texts = what === 'olc' ? await p.evaluate(words) : []
-        const bare = what === 'olc' ? await p.addStyleTag({ content: '*, *::placeholder { color: transparent !important; text-shadow: none !important; transition: none !important; }' }) : null
-        if (bare) await wait(400)
-        await p.screenshot({ path: shot })
-        if (bare) await bare.evaluate((e) => e.remove())
-        if (what === 'olc') seen.push({ name, shot: 'Tahtalar.png', texts })
-        console.log(shot)
+        for (const shown of [false, true]) {
+          if (shown) {
+            await p.evaluate(() => [...document.querySelectorAll('dialog.y-boards button')].find((b) => b.textContent.trim() === 'Ekranda göster').click())
+            await p.waitForFunction(() => [...document.querySelectorAll('dialog.y-boards [role="status"]')].some((e) => e.textContent.includes('kodu tahtanın ekranında gösterildi.')))
+            await wait(400)
+          }
+          const bounds = await p.evaluate(() => ({
+            button: document.querySelector('dialog.y-boards .y-dialog__foot button').getBoundingClientRect().bottom,
+            dialog: document.querySelector('dialog.y-boards').getBoundingClientRect().bottom,
+            window: window.innerHeight,
+          }))
+          if (bounds.button > bounds.dialog || bounds.button > bounds.window) console.log('HATA', 'Tahtalar', bounds)
+          console.log('Tahtalar', shown ? 'kod' : 'liste', bounds)
+          const file = shown ? 'Tahtalar-kod.png' : 'Tahtalar.png'
+          const shot = join(folder, file)
+          const texts = what === 'olc' ? await p.evaluate(words) : []
+          const bare = what === 'olc' ? await p.addStyleTag({ content: '*, *::placeholder { color: transparent !important; text-shadow: none !important; transition: none !important; }' }) : null
+          if (bare) await wait(400)
+          await p.screenshot({ path: shot })
+          if (bare) await bare.evaluate((e) => e.remove())
+          if (what === 'olc') seen.push({ name: shown ? 'Tahtalar-kod' : name, shot: file, texts })
+          console.log(shot)
+        }
         await p.click('dialog.y-boards .y-dialog__foot button')
         continue
       }

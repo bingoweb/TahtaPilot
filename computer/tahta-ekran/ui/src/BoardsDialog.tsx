@@ -3,7 +3,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
 import { Icon } from '@tahtapilot/assets/preact'
 import { ask, tell } from './bridge.ts'
-import { boardFacts, orderNewBoards } from './boards.ts'
+import { boardFacts, boardsToAsk, orderNewBoards } from './boards.ts'
 import { Button } from './parts.tsx'
 import { say, useBoard } from './state.ts'
 import { date, why } from './text.ts'
@@ -15,21 +15,34 @@ export function BoardsDialog({ close }: { close: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null)
   const now = useBoard((s) => s.pc.board.id)
   const boards = useBoard((s) => s.pc.boards)
+  const known = useRef(boards)
+  known.current = boards
   const [found, setFound] = useState<NewBoard[]>()
-  const [error, setError] = useState('')
+  const [error, setErrorState] = useState('')
   const [looking, setLooking] = useState(false)
   const [facts, setFacts] = useState<Record<string, BoardFacts>>({})
   const [showing, setShowing] = useState<string[]>([])
-  const [shown, setShown] = useState(false)
+  const [shown, setShown] = useState('')
   const asked = useRef(new Set<string>())
+  const setError = (message: string) => {
+    setErrorState(message)
+    if (message) setShown('')
+  }
   // The window knows it: it goes on when this dialog is closed.
   const adding = useBoard((s) => s.pc.adding)
   const look = async (pressed = true) => {
     setLooking(true)
     // By itself it takes no one's message away.
-    if (pressed) setError('')
+    if (pressed) { setError(''); setShown('') }
     try {
-      setFound(await ask<NewBoard[]>('pc.boards.find', {}, false, 120_000))
+      const list = await ask<NewBoard[]>('pc.boards.find', {}, false, 120_000)
+      setFound(list)
+      for (const board of boardsToAsk(list, known.current.map((b) => b.id), asked.current)) {
+        asked.current.add(board.id)
+        void ask<BoardFacts>('pc.boards.who', { id: board.id }, false, 100_000)
+          .then((value) => setFacts((old) => ({ ...old, [board.id]: value })))
+          .catch(() => { asked.current.delete(board.id) })
+      }
     } catch (e) {
       setError(why(e))
     }
@@ -47,22 +60,13 @@ export function BoardsDialog({ close }: { close: () => void }) {
   }
   useLayoutEffect(() => dialog.current?.showModal(), [])
   useEffect(() => void look(), [])
-  useEffect(() => {
-    for (const board of found ?? []) {
-      if (!board.online || boards.some((b) => b.id === board.id) || asked.current.has(board.id)) continue
-      asked.current.add(board.id)
-      void ask<BoardFacts>('pc.boards.who', { id: board.id }, false, 100_000)
-        .then((value) => setFacts((old) => ({ ...old, [board.id]: value })))
-        .catch(() => {})
-    }
-  }, [found, boards])
   const show = async (id: string) => {
     setError('')
-    setShown(false)
+    setShown('')
     setShowing((old) => [...old, id])
     try {
       await ask('pc.boards.show', { id }, true, 100_000)
-      setShown(true)
+      setShown(id.slice(0, 8))
     } catch (e) {
       setError(why(e))
     } finally {
@@ -116,7 +120,7 @@ export function BoardsDialog({ close }: { close: () => void }) {
             {fresh.map((f) => <Fresh key={f.id} board={f} facts={facts[f.id]} showing={showing.includes(f.id)} show={() => void show(f.id)} adding={adding === f.id} busy={adding !== ''} add={(name) => void add(f.id, name)} />)}
           </ul>
         )}
-        {shown && <p role="status">Kod tahtanın ekranında gösterildi.</p>}
+        {shown && <p role="status">{shown} kodu tahtanın ekranında gösterildi.</p>}
         {adding && <p className="y-muted" role="status">Tahta hazırlanıyor. Gerekli programlar indiği için birkaç dakika sürebilir. Bu kutuyu kapatabilirsiniz; program açık kalsın.</p>}
         {error && <p className="y-wrong" role="alert">{error}</p>}
       </div>
@@ -171,7 +175,7 @@ function Fresh({ board, facts, showing, show, adding, busy, add }: { board: NewB
   return (
     <li>
       <form onSubmit={(e) => { e.preventDefault(); if (name.trim() && board.online && !busy) add(name.trim()) }}>
-        <p><strong>{board.id.slice(0, 8)}</strong><small>{seen}{board.version && `, sürüm ${board.version}`}</small>{facts && boardFacts(facts).map((fact) => <small key={fact}>{fact}</small>)}</p>
+        <p><strong>{board.id.slice(0, 8)}</strong><small>{seen}{board.version && `, sürüm ${board.version}`}</small>{facts && <small className="y-boards__facts">{boardFacts(facts).join(' · ')}</small>}</p>
         {board.online && <Button icon="mesaj" disabled={showing} onClick={show}>{showing ? 'Gösteriliyor' : 'Ekranda göster'}</Button>}
         <input className="y-field" value={name} maxLength={LONGEST_BOARD} disabled={!board.online || busy} placeholder="Örneğin: 3-B sınıfı" aria-label="Tahtaya verilecek ad" spellcheck={false} autocomplete="off" onInput={(e) => setName(e.currentTarget.value)} />
         <Button type="submit" kind="main" disabled={!name.trim() || !board.online || busy}>{adding ? 'Ekleniyor' : 'Ekle'}</Button>

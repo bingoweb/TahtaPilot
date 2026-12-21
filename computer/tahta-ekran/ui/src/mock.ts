@@ -3,6 +3,7 @@ import { receive } from './bridge.ts'
 import type { Bluetooth, BoardSettings, Checked, Device, Disk, Gate, Happened, Health, LogLine, Looks, Network, Opens, Person, Pc, Printers, Process, Row, Scene, Service, Settings, Source, Status, System, Timer, Wall, Web } from './types.ts'
 
 const home = '/home/ogretmen'
+let silentBoardAsked = false
 const day = (ago: number, hour = 10) => Math.floor(new Date(2026, 11, 19 - ago, hour, 24).getTime() / 1000)
 const row = (name: string, bytes: number | null, ago: number): Row => ({ name, folder: bytes === null, size: bytes, changed: day(ago, 8 + (ago % 8)), link: false })
 const tree: Record<string, Row[]> = {
@@ -383,7 +384,12 @@ export function install(): void {
         host.mock({ waking: [asked.with['id'] as string] })
         setTimeout(() => host.mock({ waking: [] }), wait)
       }
-      if (asked.id !== undefined) setTimeout(() => receive({ ...(asked.id ? { id: asked.id } : {}), ok: structuredClone(answer(asked.do, asked.with)) }), wait)
+      if (asked.id !== undefined) setTimeout(() => {
+        if (asked.do === 'pc.boards.who' && String(asked.with['id']).startsWith('e6') && !silentBoardAsked) {
+          silentBoardAsked = true
+          receive({ id: asked.id, error: 'tahta-sorulamadi' })
+        } else receive({ ...(asked.id ? { id: asked.id } : {}), ok: structuredClone(answer(asked.do, asked.with)) })
+      }, wait)
     },
   }
 }

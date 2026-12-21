@@ -1,7 +1,16 @@
 import { describe, expect, it } from 'vitest'
-import { boardFacts, orderNewBoards } from './boards.ts'
+import { boardFacts, boardsToAsk, orderNewBoards } from './boards.ts'
 
 describe('new boards', () => {
+  it('asks a failed board on the next list, but never an answered, known or offline board', () => {
+    const found = ['failed', 'answered', 'known', 'offline'].map((id) => ({ id, online: id !== 'offline', version: '', seen: null }))
+    const asked = new Set(['failed', 'answered'])
+    expect(boardsToAsk(found, ['known'], asked)).toEqual([])
+    asked.delete('failed')
+    expect(boardsToAsk(found, ['known'], asked).map((board) => board.id)).toEqual(['failed'])
+    expect([...asked]).toEqual(['answered'])
+  })
+
   it('orders online boards first and most recently seen first', () => {
     const boards = [
       { id: 'offline', online: false, version: '', seen: 30 },

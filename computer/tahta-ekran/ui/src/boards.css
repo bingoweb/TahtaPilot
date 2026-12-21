@@ -13,6 +13,9 @@
 }
 
 .y-dialog.y-boards { width: min(640px, 90vw); }
+.y-dialog.y-boards[open] { display: flex; flex-direction: column; }
+.y-boards > :is(h2, .y-dialog__foot) { flex: none; }
+.y-boards > .y-dialog__body { min-height: 0; overflow-y: auto; }
 #root .y-boards__list { max-height: 240px; margin: 8px 0 0; padding: 0; list-style: none; }
 .y-boards__list li { padding: 10px 12px; }
 .y-boards__list li + li { border-top: 1px solid var(--tp-line); }
@@ -25,6 +28,7 @@
 .y-boards__list :is(strong, small) { display: block; overflow: hidden; text-overflow: ellipsis; }
 .y-boards__list strong { font-weight: 600; }
 .y-boards__list small { font-size: 13px; line-height: 18px; color: var(--tp-ink-muted); }
+.y-boards__list .y-boards__facts { overflow: visible; overflow-wrap: anywhere; }
 .y-boards__list .y-field { flex: 1; min-width: 0; }
 .y-boards__list .y-button { flex: none; }
 .y-boards__new { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 22px; }

@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-12-21T05:19:32Z",
-  "scope": "D147: retry an owed rollback",
+  "verifiedAtUtc": "2026-12-21T14:53:32Z",
+  "scope": "D149: boards dialog retry, scrolling and timeout cleanup",
   "libraries": [],
-  "noLookup": "D147: existing serde defaults and runner APIs only; the card explicitly requires no Context7 lookup.",
+  "noLookup": "D149: existing Preact hooks, bridge requests, CSS and shell trap APIs only; the card explicitly requires no Context7 lookup.",
   "vendorSources": []
 }

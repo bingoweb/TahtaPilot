@@ -2,6 +2,7 @@
 timeout 15 sh -c '
   d=$(mktemp -d) || exit 1
   trap '"'"'rm -rf "$d"'"'"' EXIT
+  trap "exit 1" TERM
   mkfifo "$d/in" "$d/out" || exit 1
   /opt/tahtapilot/bin/tahtapilot-yonetim <"$d/in" >"$d/out" &
   pid=$!
