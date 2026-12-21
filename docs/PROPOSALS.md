@@ -22,6 +22,16 @@
 
 ## Açık
 
+### P-47 — W.10 — Urgent queue entry has no implementation card
+- Date: 2026-12-21, HEAD d77f282.
+- Queue text: "Find the cause, fix it with a test that fails first, and make every failure of serve() and of enrolment name its reason in tahtapilot.log and in the Windows Event Log (source TahtaPilot)" (docs/STATUS.md:114).
+- Problem: no W.10 section exists in docs/ROADMAP.md. The exact context command, scripts/Get-CodexContext.ps1 -Card W.10, returns "Card section not found in docs/ROADMAP.md: write a proposal (AGENTS.md rule 7)." A bounded search for W\.10 or its title found no match. The queue describes suspects, but has no permitted-file list, method-level repair, acceptance procedure or exact release note. W.10 is outside PERMANENT PROMPT 9; choosing those would exceed the implementing agent's mandate. The default context incorrectly selects 5.64 despite W.10 being the first open queue entry.
+- Options:
+  1. Write W.10 in ROADMAP with read/files/method/acceptance/release-note sections, a permitted reproduction path that does not install a service without the user's yes, and the logging method/API to use. Reopen W.10 after deciding this proposal.
+  2. Assign diagnosis and any already reproduced, tested repair to a Claude-owned item; give the agent method-level cards for the remaining work.
+- Blocks other cards: W.10 only; W.11 and W.12 are next but likewise appear only as queue entries in the current context. No other card was started in this message.
+- Partial work: none; no product files, services, ACLs or live boards changed.
+
 ## Kararlaştırılan
 
 ### P-46 — D147 — Linux musl cross-compiler missing for the updater
