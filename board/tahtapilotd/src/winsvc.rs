@@ -8,6 +8,7 @@
 //! so before a byte is written there it must belong to the system or the
 //! administrators and be open to nobody else.
 
+use std::cell::Cell;
 use std::ffi::OsString;
 use std::io::Write;
 use std::os::windows::fs::MetadataExt as _;
@@ -364,8 +365,10 @@ fn service_main(_arguments: Vec<OsString>) {
         ServiceControl::Interrogate => ServiceControlHandlerResult::NoError,
         _ => ServiceControlHandlerResult::NotImplemented,
     }) else {
+        note_failure("service control handler", "the service manager refused it");
         return;
     };
+    let checkpoint = Cell::new(0_u32);
     let report = |state: ServiceState, exit: ServiceExitCode, hint: Duration| {
         let accepted = if state == ServiceState::Running {
             ServiceControlAccept::STOP | ServiceControlAccept::SHUTDOWN
@@ -377,7 +380,11 @@ fn service_main(_arguments: Vec<OsString>) {
             current_state: state,
             controls_accepted: accepted,
             exit_code: exit,
-            checkpoint: 0,
+            checkpoint: if state == ServiceState::StartPending {
+                checkpoint.get()
+            } else {
+                0
+            },
             wait_hint: hint,
             process_id: None,
         });
@@ -385,9 +392,20 @@ fn service_main(_arguments: Vec<OsString>) {
     report(
         ServiceState::StartPending,
         ServiceExitCode::Win32(0),
-        Duration::from_secs(30),
+        START_HINT,
     );
-    let exit = match serve(&stop, || {
+    // Securing the folder starts PowerShell and `icacls` several times, which
+    // on a slow machine can pass the manager's patience; each step says it is
+    // still working.
+    let progress = || {
+        checkpoint.set(checkpoint.get() + 1);
+        report(
+            ServiceState::StartPending,
+            ServiceExitCode::Win32(0),
+            START_HINT,
+        );
+    };
+    let exit = match serve(&stop, &progress, || {
         report(
             ServiceState::Running,
             ServiceExitCode::Win32(0),
@@ -400,34 +418,109 @@ fn service_main(_arguments: Vec<OsString>) {
     report(ServiceState::Stopped, exit, Duration::ZERO);
 }
 
+/// How long the manager may wait for the next sign of life while starting.
+const START_HINT: Duration = Duration::from_secs(30);
+/// The event log text is cut at this many characters.
+const EVENT_LIMIT: usize = 900;
+
+/// The arguments of `eventcreate.exe` for an error of source `TahtaPilot` in
+/// the Application log (id 100 for every failure: the text says which).
+fn event_args(stage: &str, message: &str) -> Vec<OsString> {
+    let text: String = format!("{stage}: {message}")
+        .chars()
+        .map(|c| if c.is_control() { ' ' } else { c })
+        .take(EVENT_LIMIT)
+        .collect();
+    let mut args: Vec<OsString> = Vec::new();
+    for part in ["/T", "ERROR", "/ID", "100", "/L", "APPLICATION"] {
+        args.push(part.into());
+    }
+    args.extend(["/SO".into(), NAME.into(), "/D".into(), text.into()]);
+    args
+}
+
+/// Adds one line, `time stage: message`, to a file that nothing else owns:
+/// the place a failure goes when the board's own log cannot be opened yet.
+fn append_note(path: &Path, stage: &str, message: &str) {
+    let seconds = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs());
+    let one_line: String = message
+        .chars()
+        .map(|c| if c.is_control() { ' ' } else { c })
+        .collect();
+    if let Ok(mut file) = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(path)
+    {
+        let _ = writeln!(file, "{seconds} {stage}: {one_line}");
+    }
+}
+
+/// Names a failure everywhere it can be read: the board's log (once it is
+/// open), `tahtapilot-hizmet.log` in the system's temporary folder (a service
+/// has no console, and its own folder may be the very trouble), and the
+/// Windows event log (source `TahtaPilot`, Application). Every part is best
+/// effort: a failure to report must not hide the failure.
+pub fn note_failure(stage: &str, message: &str) {
+    tracing::error!(stage, "{message}");
+    append_note(
+        &std::env::temp_dir().join("tahtapilot-hizmet.log"),
+        stage,
+        message,
+    );
+    let _ = Command::new(system32("eventcreate.exe"))
+        .args(event_args(stage, message))
+        .output();
+}
+
 /// Runs the board until the service manager asks it to stop. Every failure
-/// is written to `tahtapilot.log` in the Windows folder first: a service has
-/// no console, and the event log only learns a number.
-fn serve(stop: &Arc<Notify>, running: impl FnOnce()) -> Result<(), Failure> {
+/// is named by [`note_failure`]: the event log would only learn a number.
+fn serve(stop: &Arc<Notify>, progress: &dyn Fn(), running: impl FnOnce()) -> Result<(), Failure> {
     let ring = Arc::new(Ring::default());
     // The log lives in the fixed folder, so that a wrong setting still has a
     // place to say what is wrong.
-    let folder = windows_folder().ok_or(Failure::Setup)?;
+    let Some(folder) = windows_folder() else {
+        note_failure("state folder", "the ProgramData variable is not set");
+        return Err(Failure::Setup);
+    };
+    progress();
     secure_state_dir(&folder).map_err(|e| {
-        eprintln!("{e}");
+        note_failure("state folder", &e);
         Failure::Setup
     })?;
+    progress();
     let log = RotatingLog::open(folder.join("tahtapilot.log"), LOG_LIMIT).map_err(|e| {
-        eprintln!("log file: {e}");
+        note_failure("log file", &format!("{}: {e}", folder.display()));
         Failure::Setup
     })?;
     crate::init_logging(&ring, Some(Box::new(log)));
-    let cfg = environment()
-        .and_then(Config::load)
-        .map_err(|e| {
-            tracing::error!("{e}");
-        })
-        .map_err(|()| Failure::Setup)?;
-    secure_state_dir(&cfg.state_dir).map_err(|e| {
-        tracing::error!("{e}");
+    tracing::info!(
+        version = crate::status::VERSION,
+        folder = %folder.display(),
+        "board service starting"
+    );
+    let cfg = environment().and_then(Config::load).map_err(|e| {
+        note_failure("settings", &e);
         Failure::Setup
     })?;
-    let runtime = crate::runtime().map_err(|_| Failure::Loop)?;
+    tracing::info!(
+        servers = cfg.server_urls.len(),
+        state_dir = %cfg.state_dir.display(),
+        "board settings read"
+    );
+    if cfg.state_dir != folder {
+        secure_state_dir(&cfg.state_dir).map_err(|e| {
+            note_failure("state folder", &e);
+            Failure::Setup
+        })?;
+    }
+    progress();
+    let runtime = crate::runtime().map_err(|_| {
+        note_failure("runtime", "the asynchronous runtime did not start");
+        Failure::Loop
+    })?;
     running();
     let stop = stop.clone();
     runtime
@@ -435,7 +528,7 @@ fn serve(stop: &Arc<Notify>, running: impl FnOnce()) -> Result<(), Failure> {
             stop.notified().await;
         }))
         .map_err(|e| {
-            tracing::error!("{e}");
+            note_failure("service loop", &e);
             Failure::Loop
         })
 }
@@ -531,6 +624,48 @@ mod tests {
         assert!((1..=100).contains(&now), "{now}");
         // The newest line is in the new file.
         assert!(std::fs::read_to_string(&path).unwrap().contains("satır 19"));
+    }
+
+    #[test]
+    fn a_failure_is_named_in_the_fallback_log() {
+        let dir = tempfile::tempdir().expect("dir");
+        let path = dir.path().join("tahtapilot-hizmet.log");
+        append_note(
+            &path,
+            "state folder",
+            "the folder is still open to S-1-5-11",
+        );
+        append_note(&path, "settings", "TP_SERVER_PUBKEY must be a key");
+        // One line per failure, even when the message has several.
+        append_note(&path, "x", "one\ntwo");
+        let text = std::fs::read_to_string(&path).unwrap();
+        let lines: Vec<_> = text.lines().collect();
+        assert_eq!(lines.len(), 3, "{text}");
+        assert!(
+            lines[0].contains("state folder") && lines[0].contains("S-1-5-11"),
+            "{text}"
+        );
+        assert!(lines[1].contains("settings"), "{text}");
+        assert!(lines[2].contains("one two"), "{text}");
+    }
+
+    #[test]
+    fn the_event_log_entry_names_the_source_and_the_stage_and_is_cut_short() {
+        let args = event_args("settings", &"é".repeat(5000));
+        let text: Vec<String> = args
+            .iter()
+            .map(|a| a.to_string_lossy().into_owned())
+            .collect();
+        for expected in ["/SO", "TahtaPilot", "/L", "APPLICATION", "/T", "ERROR"] {
+            assert!(text.iter().any(|a| a == expected), "{expected}: {text:?}");
+        }
+        let body = text.last().unwrap();
+        assert!(body.starts_with("settings: "), "{body}");
+        assert!(
+            body.chars().count() <= EVENT_LIMIT,
+            "{}",
+            body.chars().count()
+        );
     }
 
     #[test]

@@ -151,6 +151,32 @@ function Ortam-Dosyasi {
   [IO.File]::WriteAllLines($dosya, $satirlar, (New-Object Text.UTF8Encoding($false)))
 }
 
+function Kaydi-Dogrula {
+  # Hizmet kurulduktan sonra tahtanin sunucuya kaydolup kaydolmadigini bekler; olmazsa nedenini ekrana yazar.
+  $gunlukDosyasi = Join-Path $Veri 'tahtapilot.log'
+  $bitis = (Get-Date).AddSeconds(150)
+  $kayit = $false
+  while ((Get-Date) -lt $bitis) {
+    $satirlar = if (Test-Path -LiteralPath $gunlukDosyasi) { @(Get-Content -LiteralPath $gunlukDosyasi -Tail 200 -ErrorAction SilentlyContinue) } else { @() }
+    if ($satirlar -match 'board enrollment ready') { $kayit = $true; break }
+    Start-Sleep -Seconds 3
+  }
+  if ($kayit) { Yaz 'Tahta sunucuya kaydoldu.'; return $true }
+  Yaz 'Tahta henuz sunucuya kaydolmadi. Asagidaki satirlari gelistiriciye iletin:'
+  $h = Get-Service -Name $Hizmet -ErrorAction SilentlyContinue
+  Yaz ("Hizmet durumu: {0}" -f $(if ($h) { $h.Status } else { 'yok' }))
+  if (Test-Path -LiteralPath $gunlukDosyasi) {
+    Get-Content -LiteralPath $gunlukDosyasi -Tail 15 -ErrorAction SilentlyContinue | ForEach-Object { Yaz "tahtapilot.log: $_" }
+  } else { Yaz 'tahtapilot.log yok (hizmet gunluk dosyasini bile acamadi).' }
+  $acil = Join-Path $env:windir 'Temp\tahtapilot-hizmet.log'
+  if (Test-Path -LiteralPath $acil) { Get-Content -LiteralPath $acil -Tail 10 | ForEach-Object { Yaz "tahtapilot-hizmet.log: $_" } }
+  try {
+    Get-WinEvent -FilterHashtable @{ LogName = 'Application'; ProviderName = 'TahtaPilot' } -MaxEvents 5 -ErrorAction Stop |
+      ForEach-Object { Yaz ("Olay gunlugu: {0}" -f ($_.Message -replace '\s+', ' ')) }
+  } catch { }
+  return $false
+}
+
 if ($Kur) {
   if (-not $Deneme -and -not (Yonetici-Mi)) {
     $arg = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$PSCommandPath`"", '-Kur')
@@ -173,8 +199,9 @@ if ($Kur) {
   if ($LASTEXITCODE -ne 0) { throw "Hizmet kurulamadi (cikis kodu $LASTEXITCODE). $Gunluk dosyasina bakin." }
   Remove-Item -LiteralPath $paket.Yol -Force -ErrorAction SilentlyContinue
   Kontrol-Gorevi
-  Yaz "TahtaPilot $($paket.Surum) kuruldu; her 6 saatte bir kendiliginden guncellenir. Tahta birkac dakika icinde Tahta ekraninin Yeni tahtalar bolumunde gorunur."
-  exit 0
+  Yaz "TahtaPilot $($paket.Surum) kuruldu; her 6 saatte bir kendiliginden guncellenir."
+  if (Kaydi-Dogrula) { Yaz 'Tahta, Tahta ekraninin Yeni tahtalar bolumunde gorunur.'; exit 0 }
+  exit 1
 }
 
 if ($Kaldir) {

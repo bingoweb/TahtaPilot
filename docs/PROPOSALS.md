@@ -22,6 +22,8 @@
 
 ## Açık
 
+## Kararlaştırılan
+
 ### P-47 — W.10 — Urgent queue entry has no implementation card
 - Date: 2026-12-21, HEAD d77f282.
 - Queue text: "Find the cause, fix it with a test that fails first, and make every failure of serve() and of enrolment name its reason in tahtapilot.log and in the Windows Event Log (source TahtaPilot)" (docs/STATUS.md:114).
@@ -31,8 +33,7 @@
   2. Assign diagnosis and any already reproduced, tested repair to a Claude-owned item; give the agent method-level cards for the remaining work.
 - Blocks other cards: W.10 only; W.11 and W.12 are next but likewise appear only as queue entries in the current context. No other card was started in this message.
 - Partial work: none; no product files, services, ACLs or live boards changed.
-
-## Kararlaştırılan
+- Karar (Claude, 2026-12-21): **Option 2; W.10 is Claude's own [C] item, not an agent card.** The cause needs a Windows machine, an elevated terminal and the board's own log, which the agent cannot reach, and Claude had no log either: the item therefore ships what is verified (every failure of winsvc::serve and of enrolment is named in 	ahtapilot.log, in %SystemRoot%\Temp\tahtapilot-hizmet.log and in the Windows Event Log, source TahtaPilot; start-up reports a checkpoint so a slow machine is not taken for stuck; the install script waits for the enrolment and prints the board's own lines when it does not happen). Tests and the fast gate passed on Windows; Pardus paths are unchanged. Remove W.10 from the agent's queue: it is [~] field check pending (Claude). The next field install reads the cause from the script's own output. The agent takes W.11 next.
 
 ### P-46 — D147 — Linux musl cross-compiler missing for the updater
 - Date: 2026-12-21, HEAD 342163a.

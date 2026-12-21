@@ -271,11 +271,18 @@ async fn enroll_until_ready(
             }
             Err(e @ EnrollError::Rejected(_)) => {
                 tracing::error!(err = %e, "board enrollment rejected; correct activation configuration and restart");
+                #[cfg(windows)]
+                crate::winsvc::note_failure("enrolment", &e.to_string());
                 return Ok(None);
             }
             Err(EnrollError::Retry(e)) => {
                 let delay = backoff(attempt, Duration::from_mins(1), sample());
                 tracing::warn!(err = %e, delay_ms = delay.as_millis(), "board enrollment retry scheduled");
+                // The third failure in a row and the twentieth are named in the event log too.
+                #[cfg(windows)]
+                if matches!(attempt, 2 | 19) {
+                    crate::winsvc::note_failure("enrolment", &e);
+                }
                 attempt = attempt.saturating_add(1);
                 tokio::time::sleep(delay).await;
             }
