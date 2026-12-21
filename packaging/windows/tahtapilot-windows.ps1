@@ -44,7 +44,7 @@ $SunucuAnahtari = 'O6d-XVF9RVqmG-Uro1eOxQRCIJSUipuqMCsTUjHZjjs'
 
 function Yaz([string]$Metin) {
   $satir = '{0:yyyy-MM-dd HH:mm:ss} {1}' -f (Get-Date), $Metin
-  Write-Output $satir
+  Write-Host $satir
   if (Test-Path $Veri) { Add-Content -LiteralPath $Gunluk -Value $satir -Encoding UTF8 }
 }
 
