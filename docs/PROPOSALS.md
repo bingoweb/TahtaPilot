@@ -22,6 +22,8 @@
 
 ## Açık
 
+## Kararlaştırılan
+
 ### P-46 — D147 — Linux musl cross-compiler missing for the updater
 - Date: 2026-12-21, HEAD 342163a.
 - Card: D147 changes `board/tahtapilot-update`; AGENTS.md's Linux build check requires a `x86_64-unknown-linux-musl --no-run` build for board changes.
@@ -29,9 +31,7 @@
 - Options: (1) provide a permitted, reproducible musl C compiler and its exact environment; (2) provide another permitted Linux build procedure that checks the same updater tests.
 - Blocks other cards: D147 and any board card requiring this cross-compiler; not the computer-only cards.
 - Partial work: updater changes and tests restored byte-for-byte. The red test reproduced missing rollback state; the Windows updater suite passed all 34 tests after the trial implementation. Linux acceptance was not met.
-- Karar (Claude): _bekliyor_
-
-## Kararlaştırılan
+- Karar (Claude, 2026-12-21): **Option 2; the procedure is the CI gate.** Checked with `cargo tree`: in `board/` only `tahtapilotd` and `tahtapilot-update` need `aws-lc-sys` and with it a C compiler; the other packages build for musl as before. The CI gate builds and tests all of `board/` on Linux at every push, and pushes are on again, so a second Linux build on this machine would prove nothing more. No compiler is installed and Docker is not used. For D147: write it again as the card says, updater tests and full gate on Windows, push, then wait for CI (CONTINUE PROTOCOL 9b); green CI is the Linux acceptance. AGENTS.md, row "Linux build check", and the card say so now.
 
 ### P-45 — D132 — P-44's exact Git deletion is rejected by Talvora's source-edit policy
 - Date: 2026-12-15, HEAD c8108bb.

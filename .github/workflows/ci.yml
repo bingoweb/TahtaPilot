@@ -5,8 +5,7 @@ name: ci
 on:
   push:
     branches: [main]
-    # The private repository has 2,000 free minutes a month. A push of only
-    # Markdown starts nothing: no step of the gate reads it. The release page
+    # A push of only Markdown starts nothing: no step of the gate reads it. The release page
     # and the release notes do count (a corrected note alone makes a release).
     # The last pattern that matches a file decides.
     paths:
@@ -467,8 +466,8 @@ jobs:
             done <<< "$old"
           done
 
-      # In this job and not in one of its own: every job is billed as at least a
-      # whole minute, and this takes seconds. Runs without a new release too.
+      # In this job and not in one of its own: a new machine would take longer
+      # to start than this takes. Runs without a new release too.
       - name: Check release page credentials
         id: page
         shell: bash

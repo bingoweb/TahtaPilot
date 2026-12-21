@@ -6,7 +6,7 @@
 
 - **Yön değişikliği (kullanıcı, 2026-12-14, ADR 0019):** dosyalar Pardus'un kendi programlarında açılır, telefon programları, masaüstünü ve sistemi yönetir; TahtaPilot tahtada ekran çizmez; tahta tarafı tamamen Rust'a geçer (ROADMAP Faz 5). Kuyrukta `[–]` olan kartlar düştü ya da bekletildi, yapılmaz.
 - **Aktif faz:** Faz 1 — Bağlantı ve içerik gönderimi, ilk okul teslimi (Kapı 0 geçti, 2026-10-27, `faz-0-tamam`; eski Faz 2 içerik kartları bu faza alındı, 2026-10-29)
-- **Agents (user, 2026-12-20):** ChatGPT (through Talvora, main) and sometimes Codex take the open cards of "Ajan kuyruğu" in their order, whatever phase a card's number names: D146, D144, D145, then the computer program's cards 5.51–5.60 and 5.63–5.69, whose look, wording and mending are the agent's own (AGENTS.md, PERMANENT PROMPT 9). Claude writes cards, ships `[C]` items and audits. Since 2026-12-21 GitHub Copilot (VS Code agent mode or the Copilot CLI, its own tools: AGENTS.md "GitHub Copilot" table) may take the same cards under the same rules. The ⛔ Kapı 1 line closes only what stands below it.
+- **Agents (user, 2026-12-20):** ChatGPT (through Talvora, main) and sometimes Codex take the open cards of "Ajan kuyruğu" in their order, whatever phase a card's number names: D147, D149, then the computer program's cards 5.64, 5.51–5.60 and 5.65–5.69, whose look, wording and mending are the agent's own (AGENTS.md, PERMANENT PROMPT 9). Claude writes cards, ships `[C]` items and audits. Since 2026-12-21 GitHub Copilot (VS Code agent mode or the Copilot CLI, its own tools: AGENTS.md "GitHub Copilot" table) may take the same cards under the same rules. The ⛔ Kapı 1 line closes only what stands below it.
 - **Devam eden:** (yok)
 - **Faz 5 tamam:** tahtada yalnız Rust çalışıyor (hizmet, masaüstü ajanı, güncelleyici, laboratuvarın yönetici yardımcısı); sunucu, VPS güncelleyicisi, `tp-lab` ve `tp-release` de Rust'a geçti (5.19), Go depodan çıktı. 2026-12-17'de sahada baştan sona denendi (kayıt: 5.13).
 - **Saha teslim standardı:** Tek uygulama, gömülü test dosyaları/hedefler, test düğmeleri, otomatik ortam bilgisi ve tek rapor. Kullanıcıya terminal komutu, ayar alanı veya doldurulacak şablon verilmez; yeni saha testleri de aynı uygulamaya eklenir.
@@ -109,11 +109,9 @@
 - [–] **H1.1** — (Claude) On the physical board the collapsed handle is a pale square of about 200 × 195 px at the right edge (y ≈ 594), not 28 × 120, and takes the clicks under it (field 2026-12-14); reproduce the window's minimum size in the ETAP 23 image and fix it. **Dropped by the user's decision of 2026-12-14 (ADR 0019: files open in Pardus programs, TahtaPilot draws no board screen, classroom tools leave the product); do not implement.**
 - [–] **1.12w** — (Claude) Attention and timer scenes get the painted frame and tray of 2.4v (today a flat tray and grey smudges); also: the "Tahtaya geldi" sticker covers landscape slides for a few seconds, "Sayfa n / m" sits on the slide's corner, and the timer ruler shows 1–4 for a 60-second timer (field 2026-12-14). **Dropped by the user's decision of 2026-12-14 (ADR 0019: files open in Pardus programs, TahtaPilot draws no board screen, classroom tools leave the product); do not implement.**
 - [x] **H1** — (Claude, user request 2026-11-12) Slim board handle (28 × 120, 60 % opacity at rest), hidden while another app is full screen (Rust X11 read-only watcher, ADR 0016) and for 15 min via "Tutamacı 15 dakika gizle". **[~] Field 2026-12-14 (lab shots): the collapsed handle is about 200 × 195 px on the board → [C] H1.1; full-screen hiding not yet checked.**
-- [x] **D146** — Package: restore sockets and desktop agents after interrupted package operations. **[~] CI package smoke pending after the next push (Claude).**
-- [x] **D144** — Server: expired pairings, invites and ended leases are pruned with active leases and devices retained; boundary and phone-return tests and full gate passed.
-- [x] **D145** — Server: the update mirror retains the last pair, refreshes without blocking other boards and retries release changes; integration tests and full gate passed.
 - [x] **5.63** — New boards show available model, serial and address; their code can be shown on request. Tests and full gate passed. **[~] First new boards field check pending (Claude).**
-- [?] **D147** — Updater: a rollback that failed is tried again in the next rounds. Claude bekleniyor: P-46.
+- [ ] **D147** — Updater: a rollback that failed is tried again in the next rounds. (P-46 is answered.)
+- [ ] **D149** — Boards dialog: a board that did not answer is asked again, the foot stays in sight, facts on one line.
 - [ ] **5.64** — Boards: a board can leave the list, and the list has an order.
 - [ ] **5.51** — Panel: dialogs, menus, the search list and messages in the machine's look, measured.
 - [ ] **5.52** — Panel: names and values together on wide plates; a printer's keys at the right.
@@ -136,7 +134,7 @@
 
 - [~] **5.63 new boards field** — On the first new boards, Claude checks that the displayed code, model, serial number and address identify the correct classroom board. No real board was contacted by the agent.
 
-- [~] **D146 package CI** — Claude checks the package smoke test after the next push. The recovery handler only exists after this package is installed; a failed first upgrade from an older package still invokes the older handler.
+- [ ] **D150 The installation test before a release** — (Claude) `smoke.sh` is run by no CI step; it is to run before a package is published (ROADMAP D150). Waits for the user's word on what happens when the Pardus mirrors do not answer.
 
 - [ ] **Cloudflare Web Analytics kapatılsın** (Claude, 2026-12-15) — Cloudflare, `tahtapilot.taylansoylu.tech` sayfalarına kendiliğinden bir ölçüm betiği (`beacon.min.js`) ekliyor; güvenlik başlığı bunu engelliyor, ama telefonda boşuna bir istek ve konsol hatası doğuyor ve öğretmen ziyaretlerini üçüncü tarafa saymak ürünün ilkesine aykırı. Cloudflare panelinde: alan adı → Analytics & Logs → Web Analytics → bu site için "Automatic setup"/RUM kapalı. Altyapı değişikliği olduğu için yalnız kullanıcı yapar.
 
@@ -343,6 +341,15 @@
 - **Sürekli açık tahta (kullanıcı, 2026-12-14):** sınıf tahtası artık hep açıktır; Claude saha denetimlerini laboratuvardan her an yapar ve hafta içi her sabah dersten önce otomatik bir laboratuvar denetimi çalışır. Aynı gün kapsam genişledi: Faz 3 yeniden açıldı, Faz 4 başladı, ölçüm/sağlık ve yeni özellik kartları gelecek (ROADMAP "Kapsam").
 
 ## Günlük
+
+### 2026-12-21 — Audit 2026-12-21-01 (Claude)
+
+- Range `audit/2026-12-20-02..7140a92`: D144, D145, D146, 5.63, the Copilot files, D147/D148 cards, P-46. Read line by line; no critical finding, nothing outside the cards' files. Modern scan 0 findings; CI 50683218253 and 50728195719 green without annotations; 0.48.9 published and on the classroom board, its self-test without a failure; no open alert.
+- D144 and D145 reviewed against their cards: no finding. D146: `postinst` run with stand-in `systemctl` and `loginctl`; the three abort calls do exactly what the card says. Its installed test never ran, because no CI step starts `smoke.sh` → D150.
+- 5.63 → D149: a board that did not answer is never asked again; the dialog's foot can be pushed out of a small window; three lines of facts per board.
+- P-46 answered: CI is the Linux check of the two packages that need a C compiler. D147 is open again, its text mended: as written, a board whose old package is missing would never have asked for a newer release again.
+- Mended: the board, check and panel cards still said "local main only, no push" though local mode ended on 2026-12-21; reasons that named the private repository's minutes.
+- Closing review by an independent reader: accept after fixes; its five findings are mended above.
 
 ### 2026-12-21 — 5.63, identify new boards
 
