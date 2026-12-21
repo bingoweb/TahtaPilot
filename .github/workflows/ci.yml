@@ -626,9 +626,8 @@ jobs:
           rustup toolchain install $env:RUST_TOOLCHAIN --profile minimal
           rustup default $env:RUST_TOOLCHAIN
 
-      # Reported, not blocking yet: the Windows tests were first run on a developer machine.
+      # Blocking since W.12: green on the windows-2025 runner in run 50877199342.
       - name: Test the board service
-        continue-on-error: true
         shell: pwsh
         working-directory: board
         run: cargo test --locked -p tahtapilotd

@@ -1,13 +1,8 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-12-21T18:40:00Z",
-  "scope": "W.10b: Windows settings recovery and startup report channel",
+  "verifiedAtUtc": "2026-12-21T19:42:00Z",
+  "scope": "W.12: Windows test step blocking in CI",
   "libraries": [],
-  "noLookup": "W.10b: reqwest, tokio and serde are not in the Context7 map; facts checked on the official docs pages: serde deny_unknown_fields and rename_all, reqwest ClientBuilder timeout, tokio Semaphore try_acquire_owned and current-thread runtime Builder.",
-  "vendorSources": [
-    "https://serde.rs/container-attrs.html",
-    "https://docs.rs/reqwest/0.13.5/reqwest/struct.ClientBuilder.html",
-    "https://docs.rs/tokio/1.54.2/tokio/sync/struct.Semaphore.html",
-    "https://docs.rs/tokio/1.54.2/tokio/runtime/struct.Builder.html"
-  ]
+  "noLookup": "W.12: GitHub Actions workflow YAML only; no library API used or looked up; the job and its steps already exist in the repository.",
+  "vendorSources": []
 }
