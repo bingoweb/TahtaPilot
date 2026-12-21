@@ -201,6 +201,8 @@ async fn command(request: &Request) -> Value {
         Err(e) => return refused(&format!("script file: {e}")),
     };
     let mut child = match Command::new(system32(r"WindowsPowerShell\v1.0\powershell.exe"))
+        // A parent PowerShell 7 hands down its module path, which Windows PowerShell 5.1 cannot load.
+        .env_remove("PSModulePath")
         .args([
             "-NoLogo",
             "-NoProfile",
