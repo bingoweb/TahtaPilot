@@ -46,7 +46,8 @@ $SunucuAnahtari = 'O6d-XVF9RVqmG-Uro1eOxQRCIJSUipuqMCsTUjHZjjs'
 function Yaz([string]$Metin) {
   $satir = '{0:yyyy-MM-dd HH:mm:ss} {1}' -f (Get-Date), $Metin
   Write-Host $satir
-  if (Test-Path $Veri) { Add-Content -LiteralPath $Gunluk -Value $satir -Encoding UTF8 }
+  # Gunluk yazilamazsa (izin, kilit) kurulum ya da guncelleme bu yuzden durmaz.
+  try { if (Test-Path $Veri) { Add-Content -LiteralPath $Gunluk -Value $satir -Encoding UTF8 -ErrorAction Stop } } catch { }
 }
 
 function Yonetici-Mi {
