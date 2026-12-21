@@ -1,0 +1,4 @@
+# Windows boards need no Visual C++ redistributable: the C runtime is linked into the program
+# (a fresh school board has no vcruntime140.dll).
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]
