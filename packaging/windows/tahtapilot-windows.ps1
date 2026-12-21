@@ -39,7 +39,7 @@ $Exe = Join-Path $Klasor 'tahtapilotd.exe'
 $Betik = Join-Path $Klasor 'tahtapilot-windows.ps1'
 $Veri = Join-Path $env:ProgramData 'TahtaPilot'
 $Is = Join-Path $Veri 'guncelle'
-$Gunluk = Join-Path $Veri 'guncelle.log'
+$Gunluk = if ($Kur) { Join-Path $env:TEMP 'tahtapilot-kur.log' } else { Join-Path $Veri 'guncelle.log' }
 $SunucuAdresleri = 'https://tahtapilot.taylansoylu.tech,https://tahtapilot-edge.taylansoylu.workers.dev,https://tahtapilot-edge.fly.dev'
 $SunucuAnahtari = 'O6d-XVF9RVqmG-Uro1eOxQRCIJSUipuqMCsTUjHZjjs'
 
@@ -47,7 +47,7 @@ function Yaz([string]$Metin) {
   $satir = '{0:yyyy-MM-dd HH:mm:ss} {1}' -f (Get-Date), $Metin
   Write-Host $satir
   # Gunluk yazilamazsa (izin, kilit) kurulum ya da guncelleme bu yuzden durmaz.
-  try { if (Test-Path $Veri) { Add-Content -LiteralPath $Gunluk -Value $satir -Encoding UTF8 -ErrorAction Stop } } catch { }
+  try { Add-Content -LiteralPath $Gunluk -Value $satir -Encoding UTF8 -ErrorAction Stop } catch { }
 }
 
 function Yonetici-Mi {
@@ -197,6 +197,7 @@ if ($Kur) {
   Ortam-Dosyasi
   & $Exe service install
   if ($LASTEXITCODE -ne 0) { throw "Hizmet kurulamadi (cikis kodu $LASTEXITCODE). $Gunluk dosyasina bakin." }
+  $Gunluk = Join-Path $Veri 'guncelle.log'
   Remove-Item -LiteralPath $paket.Yol -Force -ErrorAction SilentlyContinue
   Kontrol-Gorevi
   Yaz "TahtaPilot $($paket.Surum) kuruldu; her 6 saatte bir kendiliginden guncellenir."
@@ -229,6 +230,12 @@ if ($Guncelle) {
         Copy-Item -LiteralPath $paket.Betik -Destination $Betik -Force
         Remove-Item -LiteralPath $paket.Betik -Force
         Kontrol-Gorevi
+      }
+      $h = Get-Service -Name $Hizmet -ErrorAction SilentlyContinue
+      if ($h -and $h.Status -eq 'Stopped' -and -not $Deneme) {
+        Ortam-Dosyasi
+        Start-Service -Name $Hizmet
+        Yaz 'Güncel hizmet yeniden başlatıldı.'
       }
       Yaz "Zaten guncel ($($paket.Surum))."
       exit 0
@@ -268,6 +275,7 @@ if ($Uygula) {
     Copy-Item -LiteralPath $Exe -Destination $eski -Force
     Copy-Item -LiteralPath $Yeni -Destination $Exe -Force
     Copy-Item -LiteralPath $PSCommandPath -Destination $Betik -Force
+    Ortam-Dosyasi
     Start-Service -Name $Hizmet
     Start-Sleep -Seconds 45
     $h = Get-Service -Name $Hizmet
@@ -279,7 +287,10 @@ if ($Uygula) {
     Kontrol-Gorevi
   } catch {
     Yaz "Guncelleme basarisiz: $($_.Exception.Message) Eski surum geri konuyor."
-    if ($yeniOzet) { Add-Content -LiteralPath (Join-Path $Veri 'guncelle-kotu.txt') -Value $yeniOzet }
+    if ($yeniOzet) {
+      try { Add-Content -LiteralPath (Join-Path $Veri 'guncelle-kotu.txt') -Value $yeniOzet -ErrorAction Stop }
+      catch { Yaz "Başarısız paketin özeti kaydedilemedi: $($_.Exception.Message)" }
+    }
     Hizmeti-Durdur
     if (Test-Path -LiteralPath $eski) { Copy-Item -LiteralPath $eski -Destination $Exe -Force }
     Start-Service -Name $Hizmet -ErrorAction SilentlyContinue
