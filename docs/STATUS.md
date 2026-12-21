@@ -342,6 +342,11 @@
 
 ## Günlük
 
+### 2026-12-21 — [C] second board (d5ce6615, "Ali Öğretmen"), preparation unit name
+
+- The owner joined a teacher's board; 0.48.10, online, self-test clean, live view and the state/probe channels work. Its OpenSSH was missing, and the computer's preparation script (`computer/tahta-ekran/src/prepare.sh`) failed on it: its transient unit was called `tahtapilot-hazirlik`, the name of the package's own morning-preparation unit (5.23), so `systemd-run` refused. Renamed the transient unit to `tahtapilot-kurulum`; ran the fixed script on the board: OpenSSH installed (loopback only), key in, `ssh` through the tunnel answers in 2.4 s. Added to `~/.tahtapilot/tahtalar.json` as "Ali Öğretmen".
+- The installed `tahta-ekran.exe` still carries the old script (`include_str!`); "Ekle" in "Tahtalar" fails the same way for the next new board until it is rebuilt and installed.
+
 ### 2026-12-21 — D147, retry an owed rollback
 
 - Added defaulted `rollbackTo` state; retry repairs dpkg first, saves the result, and skips manifest requests on success. Failed retries still check for a newer release.

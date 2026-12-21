@@ -12,7 +12,9 @@ missing() {
     [ "$(dpkg-query -W -f='${db:Status-Status}' "$p" 2>/dev/null)" = installed ] || printf ' %s' "$p"
   done
 }
-unit=tahtapilot-hazirlik
+# Not `tahtapilot-hazirlik`: the package ships a unit of that name (the morning
+# preparation, card 5.23), and systemd refuses a transient unit with its name.
+unit=tahtapilot-kurulum
 log=/run/$unit.log
 working() { systemctl is-active --quiet $unit.service; }
 need=$(missing)
