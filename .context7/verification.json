@@ -1,10 +1,8 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-12-20T21:28:44Z",
-  "scope": "5.63: New board facts, ordering and request timeouts",
-  "libraries": [
-    { "libraryId": "/mdn/content", "verified": "2026-12-20 5.63: AbortSignal.timeout returns a signal that aborts after a specified time. (query: \"AbortSignal.timeout static method behavior and abort event in current Web API\")" },
-    { "libraryId": "/mdn/content", "verified": "2026-12-20 5.63: toSorted returns a new sorted array without changing the original. (query: \"JavaScript Array.prototype.toSorted returns a new sorted array without mutating the original\")" }
-  ],
+  "verifiedAtUtc": "2026-12-21T04:25:29Z",
+  "scope": "P-46: Linux cross-compiler blocker report",
+  "libraries": [],
+  "noLookup": "P-46: proposal and queue documentation only; no product code or API changes.",
   "vendorSources": []
 }

@@ -4,12 +4,12 @@
 
 ## Bekleyen
 
+## Uygulanan
+
 - **2026-12-21 — D147 (review of 2026-12-21: a failed rollback is never tried again).** Insert this line into "Ajan kuyruğu" directly before the `5.64` line:
   - `- [ ] **D147** — Updater: a rollback that failed is tried again in the next rounds.`
 - **2026-12-21 — D148 (review of 2026-12-21: fallback entries and rate limits; Claude measures).** Insert this line into "Kullanıcı kuyruğu" directly after the `5.62` line:
   - `- [ ] **D148 Fallback entries and rate limits** — (Claude) measure which client address the server sees through Fly.io and the Worker; a repair card follows only if they share one bucket (ROADMAP D148).`
-
-## Uygulanan
 
 - **2026-12-20 — 5.61 (several boards, user: "kurulu tüm tahtaları aynı tahta ekran uygulamasından yöneteceğim").** Insert this line into "Kullanıcı kuyruğu" directly after the `5.45` line:
   - `- [x] **5.61 Several boards** — (Claude, 2026-12-20) ADR 0023 point 15. "Tahtalar" dialog in the computer program (`BoardsDialog.tsx`, `boards.css`, `src/boards.rs`, `src/prepare.sh`): switch, rename, add a newly installed board; the window starts anew for another board. Tried on the classroom board by its id. **[~] Installing the packages on a board that has none of them: first new boards, 2026-12-21.**`

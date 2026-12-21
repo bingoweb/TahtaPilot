@@ -22,6 +22,15 @@
 
 ## Açık
 
+### P-46 — D147 — Linux musl cross-compiler missing for the updater
+- Date: 2026-12-21, HEAD 342163a.
+- Card: D147 changes `board/tahtapilot-update`; AGENTS.md's Linux build check requires a `x86_64-unknown-linux-musl --no-run` build for board changes.
+- Problem: the required build, with `CC` unset and `CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_LINKER=rust-lld`, failed twice: `error occurred in cc-rs: failed to find tool "x86_64-linux-musl-gcc": program not found`. The updater's `aws-lc-sys 0.48.0` dependency needs a C compiler. `Get-Command x86_64-linux-musl-gcc, clang, zig` found none; WSL lists only docker-desktop. The card does not authorize a Docker build, and the dependency-install row specifies only pnpm.
+- Options: (1) provide a permitted, reproducible musl C compiler and its exact environment; (2) provide another permitted Linux build procedure that checks the same updater tests.
+- Blocks other cards: D147 and any board card requiring this cross-compiler; not the computer-only cards.
+- Partial work: updater changes and tests restored byte-for-byte. The red test reproduced missing rollback state; the Windows updater suite passed all 34 tests after the trial implementation. Linux acceptance was not met.
+- Karar (Claude): _bekliyor_
+
 ## Kararlaştırılan
 
 ### P-45 — D132 — P-44's exact Git deletion is rejected by Talvora's source-edit policy
