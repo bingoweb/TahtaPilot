@@ -1,0 +1,26 @@
+# ADR 0045 — Windows tahtada canlı ekran: oturum yardımcısı ve adlandırılmış boru
+
+- Tarih: 2026-12-22
+- Durum: Kabul edildi (Claude, W.4, kullanıcı isteği: "ne canlı ekran görebiliyorum ne bir şey"); bağımsız incelemenin üç engeli giderildi.
+- Dayandığı: ADR 0041 (Windows tahtalar, madde 6), ADR 0044 (SSH bellek içinde), AGENTS.md 6.1 ve 6.2
+
+## Sorun
+
+Windows tahta Tahta ekranı programında listeye ekleniyordu (ADR 0044) ama pencerede canlı ekran açılmıyordu. Program ekranı `ssh … nc -N -U /run/tahtapilot-vnc.sock` ile Pardus'taki x11vnc'den alır; Windows tahtada bunun karşılığı yoktu. Windows hizmeti 0. oturumda çalışır, kullanıcının masaüstünü göremez ve ona tuş basamaz.
+
+## Karar
+
+1. **Her kullanıcı oturumunda bir yardımcı.** Aynı program `screen-helper` ile kullanıcının kendi oturumunda çalışır. Ekranı kütüphaneyle yakalar (`xcap`, birincil ekran), fare ve tuşları `enigo` ile (`SendInput`) basar. Böylece projede `unsafe` kod yazılmaz (`unsafe_code = forbid` korunur). Karakterler (Türkçe harfler, €, ₺, AltGr'lı simgeler) Unicode olarak yazılır; Ctrl, Alt ya da Windows tuşu basılıyken tuşun kendisi gönderilir ki kısayollar çalışsın. Bağlantı kopunca basılı kalan tuş ve fare düğmeleri bırakılır.
+2. **Yardımcı programın kendi kopyasından çalışır.** Hizmet her açılışında kendi exe'sini yanına `tahtapilot-ekran.exe` olarak kopyalar (önce eski yardımcıları durdurur), `TahtaPilotEkran` zamanlanmış görevini (kullanıcılar grubu, oturum açılışında, sınırlı yetki, normal öncelik, `conhost --headless` ile pencere açmadan) kaydeder ve bir kez başlatır. Böylece güncelleme `tahtapilotd.exe`'nin üzerine yazarken hiçbir yardımcı o dosyayı tutmaz ve güncelleme sağlık denetimi yalnız hizmetin sürecine bakar. Bir oturumda tek yardımcı olur: profilindeki `ekran.lock` dosyasının kilidini tutan odur, ikincisi kilidi alamayıp kapanır. Kaldırırken betik görevi, çalışan yardımcıları ve kopyayı siler.
+3. **Boru, port değil.** Yardımcı `\\.\pipe\tahtapilot-ekran-<32 onaltılık rastgele>` adlı bir adlandırılmış boru açar (`first_pipe_instance`, uzak istemcileri reddeder; aynı anda en çok dört bağlantı; el sıkışma 10 saniyede bitmezse bağlantı atılır). Hizmet (SYSTEM) yardımcıyı **dosyaya değil sürece** bakarak seçer: ekranın başındaki (konsol) kullanıcıyı yönetim deposundan (`Win32_ComputerSystem.UserName`, ardından `Win32_UserAccount` ile SID'i; Windows Home'da `query.exe` yoktur ve programlama arayüzü çağrısı `unsafe` ister) bulur; program yolu hizmetin kendi kopyası, komut satırı `screen-helper` ve çalıştığı hesap o SID olan süreci arar. Başka bir hesabın süreci o kullanıcı gibi çalışamayacağı için seçilemez; kurulum klasörü dışından çalıştırılan kopya da seçilmez. Boru adını o sürecin kendi `LOCALAPPDATA` ortam değişkenindeki `TahtaPilot\ekran.pipe` dosyasından (en çok 512 bayt) okur, yolun bir sürücü yolu olduğunu (ağ paylaşımı ya da aygıt değil) ve dosyadaki süreç numarasının o sürecinki olduğunu doğrular; liste ve okuma 20 saniye ile sınırlıdır. AltGr tuşu basılmaz: istemci karakteri zaten üretmiştir. Hiçbir TCP/UDP ya da loopback dinleyici yoktur (AGENTS.md 6.1, 6.2). Konsol oturumu aynı kullanıcının kendi kötü amaçlı kodunun bulunduğu oturumsa bu zaten o kullanıcının kendi ekranıdır.
+4. **Boruda RFB 3.8.** Sunucu `rfbserver.rs` içindedir: güvenlik türü yok (kilit SSH anahtarıdır, yol borudur), tek piksel biçimi, küçük değişiklikler Raw, büyükler Tight/JPEG (4 MiB'ı aşan JPEG Raw gider), ekran boyutu değişimi `DesktopSize` ile bildirilir. Değişiklik 64 piksellik karelerle bulunur ve yalnız değişen kutu gönderilir; ekran durağansa hiçbir şey gönderilmez. Yakalama, karşılaştırma, JPEG ve girdi çalışma zamanının kendi iş parçacığında değil `spawn_blocking` ile yapılır. İşaretçiyi yakalama göstermediği için küçük bir ok görüntüye çizilir.
+5. **SSH tarafı.** `winssh`, `nc -N -U /run/tahtapilot-vnc.sock` komutunu tanır ve SSH kanalını boruya bağlar. İki uçtan biri bitince ikisi de kapanır (yardımcı boru kapanınca tuşları bırakır). Yardımcı yoksa ya da ekran görülemiyorsa (kilitli, bağlantısı kesik oturum) çıkış 1 ve "ekran yardımcısı çalışmıyor" iletisi verilir; program bunu "Tahtada uzak masaüstü hizmeti çalışmıyor" olarak gösterir.
+6. **Yeni bağımlılıklar** yalnız Windows'ta: `xcap` (yakalama), `enigo` (girdi), `jpeg-encoder` (yalnız Rust JPEG), `xkeysym` (X11 tuş adından karakter).
+
+## Sonuçlar
+
+- Bilgisayardaki program değişmez: aynı komutu gönderir, aynı RFB'yi okur.
+- Sınırlar: kilit ekranı, oturum açma ekranı ve UAC istemi başka masaüstüdür, görülmez; bağlantısı kesik kullanıcı oturumu görülmez; panoya metin aktarımı, ses (WASAPI) ve H.264 yoktur (sonraki sürümler); ölçek %100 dışında girdi ve görüntü hizası, çok ekranlı bilgisayarlar (yalnız birincil ekran gösterilir) ve hızlı kullanıcı değiştirme gerçek tahtada ölçülmelidir.
+- Kısmi sürümden geri dönülürse (W.4 öncesi bir sürüme) kopya ve görev kalır, görev her oturum açılışında kullanılmayan bir yardımcı başlatır; kaldırma betiği görevi, yardımcıları ve kopyayı siler.
+- Ekran görülemiyorsa (kilitli oturum) yardımcı afişi göndermeden önce ilk görüntüyü almayı dener ve başarısız olursa bağlantıyı kapatır; hizmet bunu "ekran yardımcısı çalışmıyor" olarak bildirir.
+- Oturum yardımcısı, ADR 0041'in belirttiği gibi en kırılgan parçadır; saha doğrulaması ister.

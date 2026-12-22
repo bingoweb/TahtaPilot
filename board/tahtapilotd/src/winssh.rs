@@ -22,9 +22,9 @@ use russh::keys::ssh_key::private::Ed25519Keypair;
 use russh::keys::ssh_key::{Algorithm, HashAlg, LineEnding, PrivateKey, PublicKey};
 use russh::server::{Auth, Config, Handler, Msg, PublicKeyOffer, Session, VerifiedPublicKey};
 use russh::{Channel, ChannelId, MethodKind, MethodSet};
-use tokio::io::{AsyncRead, AsyncWrite, DuplexStream};
+use tokio::io::{AsyncRead, AsyncWrite, AsyncWriteExt as _, DuplexStream};
 
-use crate::winmgmt;
+use crate::{winmgmt, winscreen};
 
 /// The server's private key, in the state folder.
 const HOST_KEY: &str = "ssh_host_ed25519_key";
@@ -48,6 +48,9 @@ enum Program {
     Nothing,
     /// The dashboard's `exec /opt/tahtapilot/bin/tahtapilot-yonetim`.
     Management,
+    /// The computer program's `nc -N -U /run/tahtapilot-vnc.sock`: the
+    /// picture of the screen (W.4), from the helper in a user's session.
+    Screen,
     /// A program only Pardus has.
     Unknown(String),
 }
@@ -60,6 +63,7 @@ impl Program {
         match text {
             "true" => Self::Nothing,
             "/opt/tahtapilot/bin/tahtapilot-yonetim" | "tahtapilot-yonetim" => Self::Management,
+            "nc -N -U /run/tahtapilot-vnc.sock" => Self::Screen,
             other => Self::Unknown(other.chars().take(60).collect()),
         }
     }
@@ -79,6 +83,13 @@ impl Inside {
     /// Makes the host key the first time and publishes its public half.
     pub fn new(dir: PathBuf) -> io::Result<Self> {
         let config = Arc::new(configuration(&dir)?);
+        // The helper that shows the screen runs in the users' sessions; this
+        // sees to its logon task whenever the service starts. A test makes
+        // no task on the developer's computer.
+        #[cfg(not(test))]
+        if let Ok(runtime) = tokio::runtime::Handle::try_current() {
+            runtime.spawn(winscreen::keep_helper());
+        }
         Ok(Self { config, dir })
     }
 
@@ -293,6 +304,42 @@ impl Handler for Client {
                 let handle = session.handle();
                 tokio::spawn(async move {
                     let code = winmgmt::serve(opened.into_stream()).await;
+                    let _ = handle.exit_status_request(channel, code).await;
+                    let _ = handle.eof(channel).await;
+                    let _ = handle.close(channel).await;
+                });
+                Ok(())
+            }
+            Program::Screen => {
+                let Some(opened) = self.channels.remove(&channel) else {
+                    return Self::refuse(session, channel);
+                };
+                session.channel_success(channel)?;
+                let handle = session.handle();
+                tokio::spawn(async move {
+                    let code = match winscreen::connect().await {
+                        Ok((pipe, banner)) => {
+                            let stream = opened.into_stream();
+                            let (mut from_ssh, mut to_ssh) = tokio::io::split(stream);
+                            let (mut from_pipe, mut to_pipe) = tokio::io::split(pipe);
+                            if to_ssh.write_all(&banner).await.is_ok() {
+                                // Either end going ends both: the helper must
+                                // see the pipe close to let the keys up.
+                                tokio::select! {
+                                    _ = tokio::io::copy(&mut from_ssh, &mut to_pipe) => {}
+                                    _ = tokio::io::copy(&mut from_pipe, &mut to_ssh) => {}
+                                }
+                            }
+                            0
+                        }
+                        Err(e) => {
+                            tracing::info!(err = %e, "no screen to show");
+                            // The program names this file in its own words.
+                            let said = "/run/tahtapilot-vnc.sock: ekran yardımcısı çalışmıyor\n";
+                            let _ = handle.extended_data(channel, 1, said).await;
+                            1
+                        }
+                    };
                     let _ = handle.exit_status_request(channel, code).await;
                     let _ = handle.eof(channel).await;
                     let _ = handle.close(channel).await;

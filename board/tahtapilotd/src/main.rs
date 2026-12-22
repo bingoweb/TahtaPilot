@@ -13,6 +13,8 @@ mod enroll;
 mod lab;
 mod logring;
 mod net;
+#[cfg(windows)]
+mod rfbserver;
 mod selftest;
 mod service;
 mod session;
@@ -26,6 +28,8 @@ mod winmgmt;
 #[cfg(windows)]
 mod winroot;
 #[cfg(windows)]
+mod winscreen;
+#[cfg(windows)]
 mod winssh;
 #[cfg(windows)]
 mod winsvc;
@@ -36,6 +40,11 @@ use std::sync::Arc;
 fn main() -> ExitCode {
     let mut args = std::env::args_os().skip(1);
     let first = args.next();
+    // `tahtapilotd screen-helper`: the screen's helper, in a user's session (W.4).
+    #[cfg(windows)]
+    if first.as_deref().is_some_and(|a| a == "screen-helper") {
+        return winscreen::helper();
+    }
     if first.as_deref().is_some_and(|a| a == "--version") {
         // The same line as Go's: the package build reads the codename from it.
         println!(

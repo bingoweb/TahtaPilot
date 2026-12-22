@@ -147,6 +147,16 @@ function Hizmeti-Durdur {
   }
 }
 
+function Ekran-Yardimcilarini-Kaldir {
+  # Ekran yardimcilari programin kendi kopyasindan (tahtapilot-ekran.exe) calisir; hizmet her acilista bu kopyayi yeniler.
+  # Kaldirirken calisanlar durdurulur ve kopya silinir.
+  Get-Process -Name 'tahtapilot-ekran' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+  Start-Sleep -Seconds 1
+  foreach ($ad in 'tahtapilot-ekran.exe', 'tahtapilot-ekran.new') {
+    Remove-Item -LiteralPath (Join-Path (Split-Path -Parent $Exe) $ad) -Force -ErrorAction SilentlyContinue
+  }
+}
+
 function Ortam-Dosyasi {
   New-Item -ItemType Directory -Force -Path $Veri | Out-Null
   $dosya = Join-Path $Veri 'board.env'
@@ -218,10 +228,11 @@ if ($Kur) {
 
 if ($Kaldir) {
   if (-not (Yonetici-Mi)) { throw 'Yonetici olarak calistirin.' }
-  foreach ($ad in 'TahtaPilotOtomatikGuncelleme', 'TahtaPilotGuncelle') {
+  foreach ($ad in 'TahtaPilotOtomatikGuncelleme', 'TahtaPilotGuncelle', 'TahtaPilotEkran') {
     Unregister-ScheduledTask -TaskName $ad -Confirm:$false -ErrorAction SilentlyContinue
   }
   if (Test-Path $Exe) { & $Exe service uninstall }
+  Ekran-Yardimcilarini-Kaldir
   Yaz 'Hizmet kaldirildi; klasorler ve board.env yerinde birakildi.'
   exit 0
 }
