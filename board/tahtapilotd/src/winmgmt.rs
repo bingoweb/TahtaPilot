@@ -62,10 +62,12 @@ fn answer(line: &str) -> Option<Value> {
         return None;
     }
     let asked: Value = serde_json::from_str(line).ok()?;
-    // What is typed into a terminal wants no answer unless it has an id.
-    asked["id"]
-        .is_u64()
-        .then(|| json!({ "id": asked["id"], "error": "desteklenmiyor", "detail": asked["do"] }))
+    // What is typed into a terminal wants no answer unless it has an id: the
+    // dashboard numbers its requests, the computer program names its own
+    // ("pc-uyandirma") and waits a minute for the answer to that name.
+    let id = &asked["id"];
+    (id.is_u64() || id.is_string())
+        .then(|| json!({ "id": id, "error": "desteklenmiyor", "detail": asked["do"] }))
 }
 
 /// What `sysinfo` keeps between two readings. A part it cannot make is
@@ -158,6 +160,13 @@ mod tests {
         assert_eq!(said["id"], 7);
         assert_eq!(said["error"], "desteklenmiyor");
         assert_eq!(said["detail"], "files.list");
+    }
+
+    #[test]
+    fn the_computer_programs_named_request_is_answered_too() {
+        let said = answer(r#"{"id":"pc-uyandirma","do":"wake.ready","with":{}}"#).unwrap();
+        assert_eq!(said["id"], "pc-uyandirma");
+        assert_eq!(said["error"], "desteklenmiyor");
     }
 
     #[test]
