@@ -19,6 +19,8 @@ yazan satır, gerçek bir Windows tahtada henüz elle denenmemiştir.
 - Kullanıcı işlemleri (ekleme, parola, ad, yöneticilik, kapatma, silme) ve
   yazıcı işlemleri (varsayılan, duraklatma, deneme sayfası, iptal) (0.52.0;
   tahtada denenmedi).
+- Güvenlik duvarını açma, kapatma ve tek tek kapılar; onaylanmayan değişiklik
+  kendiliğinden geri dönüyor (0.53.0; tahtada denenmedi).
 - Saklanan cevap hemen söyleniyor, arkada yenileniyor.
 - Yapılamayan işlerin sayfa ve düğmeleri yönetim ekranında gösterilmiyor.
 - Bluetooth aygıtının o anda bağlı olup olmadığı henüz öğrenilemiyor.
@@ -40,4 +42,3 @@ yazan satır, gerçek bir Windows tahtada henüz elle denenmemiştir.
 6. Görünüm (duvar kâğıdı) ve tarayıcı kuralları (site kapatma).
 7. Program kurma ve kaldırma, güncellemeler (winget).
 8. Pano ve dosya adlarında Türkçe harfler; dosya sıkıştırma ve izinler.
-9. Güvenlik duvarını değiştirme.

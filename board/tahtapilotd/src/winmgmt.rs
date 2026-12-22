@@ -27,7 +27,9 @@ pub(crate) mod shell;
 pub(crate) mod tasks;
 mod term;
 mod trash;
+mod trial;
 mod users;
+pub(crate) mod wall;
 
 /// How often the board tells its state by itself, as `tahtapilot-yonetim`.
 const EVERY: Duration = Duration::from_secs(3);
@@ -99,7 +101,7 @@ const PAGES: [&str; 22] = [
 
 /// The requests of the dashboard's buttons this board answers: the program
 /// shows no button for another.
-const CAN: [&str; 80] = [
+const CAN: [&str; 82] = [
     "proc.list",
     "proc.end",
     "proc.nice",
@@ -161,6 +163,8 @@ const CAN: [&str; 80] = [
     "printers.get",
     "bluetooth.get",
     "wall.get",
+    "wall.set",
+    "wall.keep",
     "net.get",
     "net.scan",
     "timers.list",
@@ -386,7 +390,13 @@ async fn answer(shared: &Shared, what: &str, with: &Value) -> Answer {
         "printers" if matches!(verb, "main" | "pause" | "resume" | "test" | "cancel") => {
             printers::answer(verb, with).await
         }
-        "users" | "login" | "printers" | "bluetooth" | "wall" | "timers"
+        "wall" if matches!(verb, "set" | "keep") => wall::answer(verb, with).await,
+        "wall" if verb == "get" => {
+            let mut said = more::answer(part, verb).await?;
+            said["trial"] = json!(wall::waiting().await);
+            Ok(said)
+        }
+        "users" | "login" | "printers" | "bluetooth" | "timers"
             if verb == "get" || verb == "list" =>
         {
             more::answer(part, verb).await

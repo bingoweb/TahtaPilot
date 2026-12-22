@@ -156,11 +156,12 @@ foreach ($bit in 1, 2, 4) {
 }
 $policy = 'HKLM:\SYSTEM\CurrentControlSet\Services\SharedAccess\Parameters\FirewallPolicy'
 $allow = @()
+$deny = @()
 $rules = Get-ItemProperty -Path (Join-Path $policy 'FirewallRules') -ErrorAction SilentlyContinue
 if ($rules) {
   foreach ($p in $rules.PSObject.Properties) {
     $t = [string]$p.Value
-    if ($t -notlike 'v2*' -or $t -notmatch '\|Action=Allow\|' -or $t -notmatch '\|Active=TRUE\|' -or $t -notmatch '\|Dir=In\|') { continue }
+    if ($t -notlike 'v2*' -or $t -notmatch '\|Action=(Allow|Block)\|' -or $t -notmatch '\|Active=TRUE\|' -or $t -notmatch '\|Dir=In\|') { continue }
     # A rule of an app from the store holds for that app alone.
     if ($t -match '\|(LUOwn|LUAuth|PFN)=') { continue }
     $profiles = @([regex]::Matches($t, '\|Profile=([^|]+)') | ForEach-Object { $_.Groups[1].Value })
@@ -170,13 +171,23 @@ if ($rules) {
     if ($t -match '\|App=([^|]+)\|') { $app = [Environment]::ExpandEnvironmentVariables($Matches[1]) }
     if ($t -match '\|Svc=([^|]+)\|') { $service = $Matches[1] }
     if ($t -match '\|Protocol=(\d+)\|') { $proto = [int]$Matches[1] }
-    $allow += @{ ports = $ports; app = $app; service = $service; proto = $proto }
+    $rule = @{ ports = $ports; app = $app; service = $service; proto = $proto }
+    if ($t -match '\|Action=Block\|') { $deny += $rule } else { $allow += $rule }
   }
 }
 $hosted = @{}
 foreach ($s in Get-CimInstance Win32_Service -Filter 'ProcessId>0' -Property Name,ProcessId) { $hosted[[int]$s.ProcessId] += @($s.Name) }
 $names = @{}
 Get-Process | ForEach-Object { $names[[int]$_.Id] = @{ name = $_.ProcessName; path = $(try { $_.Path } catch { $null }) } }
+# Whether a rule speaks of the listener in hand.
+$fits = {
+  param($a)
+  if ($null -ne $a.proto -and $a.proto -ne 256 -and $a.proto -ne $proto) { return $false }
+  if ($a.ports.Count -gt 0 -and @($a.ports | Where-Object { $_ -eq '*' -or $_ -eq [string]$port -or ($_ -match '^(\d+)-(\d+)$' -and $port -ge [int]$Matches[1] -and $port -le [int]$Matches[2]) }).Count -eq 0) { return $false }
+  if ($null -ne $a.app -and -not (($a.app -eq 'System' -and $pid_ -eq 4) -or ($path -and $a.app -eq $path))) { return $false }
+  if ($null -ne $a.service -and -not (($a.service -eq '*' -and $hosted.ContainsKey($pid_)) -or ($hosted[$pid_] -contains $a.service))) { return $false }
+  return $true
+}
 $rows = @{}
 foreach ($line in (& netstat.exe -ano)) {
   $f = ($line.Trim() -split '\s+')
@@ -194,23 +205,23 @@ foreach ($line in (& netstat.exe -ano)) {
   $name = $(if ($proc) { $proc.name } else { 'sistem' })
   $key = ($kind + ':' + $port)
   if (-not $rows.ContainsKey($key)) {
-    $rows[$key] = @{ port = $port; kind = $kind; programs = @(); far = $false; open = $false; needed = $false }
+    $rows[$key] = @{ port = $port; kind = $kind; programs = @(); far = $false; open = $false; needed = $false; blocked = $false }
   }
   $row = $rows[$key]
   if ($row.programs -notcontains $name) { $row.programs += $name }
   if ($far) { $row.far = $true }
-  if ($name -like 'tahtapilot*') { $row.needed = $true }
+  # Without them the board gets no address.
+  if ($name -like 'tahtapilot*' -or ($kind -eq 'udp' -and ($port -eq 68 -or $port -eq 546))) { $row.needed = $true }
   if (-not $on) { $row.open = $true }
-  if ($row.open) { continue }
+  if (-not $on) { continue }
   $path = $(if ($proc) { $proc.path } else { $null })
-  foreach ($a in $allow) {
-    if ($null -ne $a.proto -and $a.proto -ne 256 -and $a.proto -ne $proto) { continue }
-    if ($a.ports.Count -gt 0 -and @($a.ports | Where-Object { $_ -eq '*' -or $_ -eq [string]$port -or ($_ -match '^(\d+)-(\d+)$' -and $port -ge [int]$Matches[1] -and $port -le [int]$Matches[2]) }).Count -eq 0) { continue }
-    if ($null -ne $a.app -and -not (($a.app -eq 'System' -and $pid_ -eq 4) -or ($path -and $a.app -eq $path))) { continue }
-    if ($null -ne $a.service -and -not (($a.service -eq '*' -and $hosted.ContainsKey($pid_)) -or ($hosted[$pid_] -contains $a.service))) { continue }
-    $row.open = $true
-    break
-  }
+  if (@($deny | Where-Object { & $fits $_ }).Count -gt 0) { $row.blocked = $true }
+  if (-not $row.open -and @($allow | Where-Object { & $fits $_ }).Count -gt 0) { $row.open = $true }
+}
+# A rule that blocks wins over every rule that lets in.
+foreach ($row in $rows.Values) {
+  if ($row.blocked) { $row.open = $false }
+  $row.Remove('blocked')
 }
 $list = @($rows.Values | Where-Object { $_.far } | Sort-Object { $_.port })
 ConvertTo-Json -InputObject @{ on = $on; trial = $false; dropped = $null; rows = $list } -Depth 6 -Compress

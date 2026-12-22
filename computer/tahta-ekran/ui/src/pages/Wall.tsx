@@ -31,7 +31,7 @@ export function Wall() {
       say(done)
     } catch (refused) {
       const cut = refused instanceof Refused && refused.code === 'kesildi'
-      say(cut ? 'Bağlantı kesildi. Onaylanmayan ayar 45 saniye içinde kendiliğinden geri alınır.' : why(refused), 'failed')
+      say(cut ? 'Bağlantı kesildi. Onaylanmayan ayar kısa süre sonra kendiliğinden geri alınır.' : why(refused), 'failed')
     }
     setBusy(false)
     again()
