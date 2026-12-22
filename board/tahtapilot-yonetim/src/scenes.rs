@@ -9,6 +9,7 @@ use std::{
 };
 
 use serde_json::{Value, json};
+use tp_plan::scenes::{self, Rules, STEPS, Wrong};
 
 use crate::{
     board::{Answer, Board, Failure, as_user, desktop, session},
@@ -16,11 +17,25 @@ use crate::{
     panel, requests, screen, show, sound,
 };
 
-const SCENES: usize = 24;
-const STEPS: usize = 20;
-const NAME: usize = 40;
-/// Seconds a scene may wait at one step.
-const WAIT: std::ops::RangeInclusive<u64> = 1..=60;
+/// Everything a Pardus board does in a step.
+const RULES: Rules = Rules {
+    steps: &[
+        "unlock",
+        "close",
+        "program",
+        "page",
+        "file",
+        "message",
+        "volume",
+        "mute",
+        "brightness",
+        "night",
+        "wait",
+        "lock",
+    ],
+    program: |id| id.contains(".desktop"),
+    file: |path| path.starts_with('/'),
+};
 /// Seconds the programs have to close.
 const CLOSE_TRIES: usize = 10;
 
@@ -89,63 +104,9 @@ fn kept(file: &Path) -> Result<Vec<Value>, Failure> {
 
 /// Only what is known, in its own words.
 fn read(with: &Value) -> Result<Vec<Value>, Failure> {
-    let wrong = || Failure::wrong("scenes");
-    let all = with["scenes"].as_array().filter(|a| a.len() <= SCENES);
-    let mut names: Vec<String> = Vec::new();
-    let one = |scene: &Value| {
-        let name = scene["name"].as_str().map_or_default(str::trim);
-        if name.is_empty() || name.chars().count() > NAME || name.contains(char::is_control) {
-            return Err(Failure::wrong("name"));
-        }
-        if names.iter().any(|n| n == name) {
-            return Err(Failure::new("senaryo-adi", name));
-        }
-        names.push(name.to_owned());
-        let steps = scene["steps"].as_array().filter(|s| s.len() <= STEPS);
-        let steps = steps.ok_or_else(wrong)?.iter().map(step);
-        let steps = steps.collect::<Result<Vec<Value>, Failure>>()?;
-        Ok(json!({ "name": name, "steps": steps }))
-    };
-    all.ok_or_else(wrong)?.iter().map(one).collect()
-}
-
-/// A step as it is kept, without what it does not know.
-fn step(of: &Value) -> Result<Value, Failure> {
-    let what = of["do"].as_str().unwrap_or_default();
-    let text = |key: &str| of[key].as_str().unwrap_or_default();
-    let number = |key: &str, range: std::ops::RangeInclusive<u64>| {
-        let number = of[key].as_u64().filter(|n| range.contains(n));
-        number.ok_or_else(|| Failure::wrong(key))
-    };
-    Ok(match what {
-        "unlock" | "close" | "mute" | "lock" => json!({ "do": what }),
-        "volume" => json!({ "do": what, "level": number("level", 0..=100)? }),
-        "brightness" => json!({ "do": what, "level": number("level", 5..=100)? }),
-        "wait" => json!({ "do": what, "seconds": number("seconds", WAIT)? }),
-        "night" => {
-            let on = of["on"].as_bool().ok_or_else(|| Failure::wrong("on"))?;
-            json!({ "do": what, "on": on })
-        }
-        "program" => {
-            let id = text("id");
-            if !id.contains(".desktop") || id.len() > 250 {
-                return Err(Failure::wrong("id"));
-            }
-            json!({ "do": what, "id": id })
-        }
-        "page" => json!({ "do": what, "address": show::address(text("address"))? }),
-        "file" => {
-            let path = text("path");
-            if !path.starts_with('/') || path.len() > 4000 || path.contains('\0') {
-                return Err(Failure::wrong("path"));
-            }
-            json!({ "do": what, "path": path })
-        }
-        "message" => {
-            let text = show::message(text("text"))?;
-            json!({ "do": what, "text": text, "stays": of["stays"] == true })
-        }
-        _ => return Err(Failure::wrong("do")),
+    scenes::read(with, &RULES).map_err(|wrong| match wrong {
+        Wrong::Part(part) => Failure::wrong(part),
+        Wrong::SameName(name) => Failure::new("senaryo-adi", name),
     })
 }
 
@@ -262,7 +223,7 @@ fn now(board: &impl Board) -> Answer {
     let programs = running.as_array().into_iter().flatten();
     let programs = programs.map(|id| json!({ "do": "program", "id": id }));
     // A window without a program of its own cannot be opened again.
-    steps.extend(programs.filter(|s| step(s).is_ok()));
+    steps.extend(programs.filter(|s| scenes::step(s, &RULES).is_ok()));
     steps.truncate(STEPS);
     Ok(json!(steps))
 }

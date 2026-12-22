@@ -48,16 +48,17 @@ pub async fn open(with: &Value) -> Answer {
     ask(json!({ "do": "open", "target": local.to_string_lossy() })).await
 }
 
+/// Only what the list of programs says: a relative path inside the Start
+/// menu, nothing up.
+pub fn menu_id(id: &str) -> bool {
+    !(id.is_empty() || id.contains("..") || id.contains(':') || id.starts_with(['/', '\\']))
+        && id.to_ascii_lowercase().ends_with(".lnk")
+}
+
 /// Starts a program of the Start menu (its shortcut's id the list gave).
 pub async fn program(with: &Value) -> Answer {
     let id = with["id"].as_str().unwrap_or_default();
-    // Only what the list says: a relative path inside the menu, nothing up.
-    let wrong = id.is_empty()
-        || id.contains("..")
-        || id.contains(':')
-        || id.starts_with(['/', '\\'])
-        || !id.to_ascii_lowercase().ends_with(".lnk");
-    if wrong {
+    if !menu_id(id) {
         return Err(Failure::new("yok", id));
     }
     let data = std::env::var_os("ProgramData").ok_or_else(|| Failure::new("yok", id))?;
@@ -67,7 +68,9 @@ pub async fn program(with: &Value) -> Answer {
         .join("Start Menu")
         .join("Programs")
         .join(id.replace('/', "\\"));
-    ask(json!({ "do": "open", "target": file.to_string_lossy(), "program": true })).await
+    let once = with["once"] == true;
+    let target = file.to_string_lossy();
+    ask(json!({ "do": "open", "target": target, "program": true, "once": once })).await
 }
 
 /// Words on the board's screen.

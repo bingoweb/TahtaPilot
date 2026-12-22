@@ -14,6 +14,9 @@ yazan satır, gerçek bir Windows tahtada henüz elle denenmemiştir.
   zamanlanmış görevler.
 - Genel bakış: mesaj gösterme, web sayfası açma, açık pencereleri kapatma,
   hoparlör denemesi (tahtada denenmedi).
+- Otomatik görevler (gece temizliği, sabah hazırlığı, akşam kapanması) ve
+  senaryolar (0.51.0; tahtada denenmedi).
+- Saklanan cevap hemen söyleniyor, arkada yenileniyor.
 - Yapılamayan işlerin sayfa ve düğmeleri yönetim ekranında gösterilmiyor.
 - Bluetooth aygıtının o anda bağlı olup olmadığı henüz öğrenilemiyor.
 
@@ -25,17 +28,14 @@ yazan satır, gerçek bir Windows tahtada henüz elle denenmemiştir.
 
 ## Sırada
 
-0. Saklanan cevabı hemen gösterip arkada yenileyerek bekleme süresini kaldırma.
-1. Otomatik görevler (gece temizliği, sabah hazırlığı, akşam kapanması) ve
-   senaryolar.
-2. Kullanıcı işlemleri: ekleme, parola, yönetici yetkisi, kilitleme, silme,
+1. Kullanıcı işlemleri: ekleme, parola, yönetici yetkisi, kilitleme, silme,
    otomatik oturum.
-3. Ağ işlemleri: ayar değiştirme (geri dönüşlü deneme ile), Wi-Fi bağlanma,
+2. Ağ işlemleri: ayar değiştirme (geri dönüşlü deneme ile), Wi-Fi bağlanma,
    bağlantı denetimi.
-4. Yazıcı ve Bluetooth işlemleri.
-5. Depolama: klasör boyutları, USB çıkarma.
-6. Açılıştakileri ekleme ve kaldırma; sistem adı, saat, dil.
-7. Görünüm (duvar kâğıdı) ve tarayıcı kuralları (site kapatma).
-8. Program kurma ve kaldırma, güncellemeler (winget).
-9. Pano ve dosya adlarında Türkçe harfler; dosya sıkıştırma ve izinler.
-10. Güvenlik duvarını değiştirme.
+3. Yazıcı ve Bluetooth işlemleri.
+4. Depolama: klasör boyutları, USB çıkarma.
+5. Açılıştakileri ekleme ve kaldırma; sistem adı, saat, dil.
+6. Görünüm (duvar kâğıdı) ve tarayıcı kuralları (site kapatma).
+7. Program kurma ve kaldırma, güncellemeler (winget).
+8. Pano ve dosya adlarında Türkçe harfler; dosya sıkıştırma ve izinler.
+9. Güvenlik duvarını değiştirme.

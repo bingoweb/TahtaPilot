@@ -2,7 +2,7 @@
 # Everything that runs on the board is in this workspace.
 [workspace]
 resolver = "3"
-members = ["crates/tp-protocol", "crates/tp-signing", "crates/tp-update", "tahtapilotd", "tahtapilot-masaustu", "tahtapilot-update", "tahtapilot-root", "tahtapilot-gorev", "tahtapilot-yonetim"]
+members = ["crates/tp-plan", "crates/tp-protocol", "crates/tp-signing", "crates/tp-update", "tahtapilotd", "tahtapilot-masaustu", "tahtapilot-update", "tahtapilot-root", "tahtapilot-gorev", "tahtapilot-yonetim"]
 
 [workspace.package]
 version = "0.0.0"
@@ -12,6 +12,7 @@ publish = false
 license = "UNLICENSED"
 
 [workspace.dependencies]
+tp-plan = { path = "crates/tp-plan" }
 tp-protocol = { path = "crates/tp-protocol" }
 base64 = "0.23.1"
 ed25519-dalek = { version = "3.0.0", default-features = false, features = ["fast", "signature", "zeroize"] }

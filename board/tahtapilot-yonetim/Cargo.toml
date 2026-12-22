@@ -16,6 +16,7 @@ base64.workspace = true
 i2cdev.workspace = true
 rustix.workspace = true
 serde_json.workspace = true
+tp-plan.workspace = true
 
 [target."cfg(unix)".dev-dependencies]
 tempfile.workspace = true

@@ -93,13 +93,16 @@ where
 pub async fn handle(request: &Value) -> Value {
     match request["do"].as_str().unwrap_or_default() {
         "lock" => lock().await,
-        "open" => open(request),
+        "open" => open(request).await,
         "profile" => profile(),
         "windows" => windows().await,
         "window.close" => window(request, false).await,
         "window.kill" => window(request, true).await,
         "message" => message(request),
         "sound.test" => sound_test().await,
+        "idle" => idle().await,
+        "close-all" => close_all().await,
+        "clean" => clean().await,
         "sound.get" => sound(-1, -1).await,
         "sound.set" => {
             let level = match request["level"].as_i64() {
@@ -195,11 +198,14 @@ fn target(request: &Value) -> Result<String, Value> {
     Ok(shown.trim_prefix(r"\\?\").to_owned())
 }
 
-fn open(request: &Value) -> Value {
+async fn open(request: &Value) -> Value {
     let what = match target(request) {
         Ok(what) => what,
         Err(refusal) => return refusal,
     };
+    if request["program"] == true && request["once"] == true && is_open(&what).await {
+        return json!({ "ok": null });
+    }
     let root = std::env::var_os("SystemRoot").unwrap_or_default();
     let started = tokio::process::Command::new(Path::new(&root).join("explorer.exe"))
         .arg(&what)
@@ -216,6 +222,30 @@ fn open(request: &Value) -> Value {
         Err(e) => refused("program", e.to_string()),
     }
 }
+
+/// Whether the program of a Start menu shortcut already has a window; that
+/// one is brought to the front. One started with words of its own is another
+/// thing each time.
+async fn is_open(shortcut: &str) -> bool {
+    let script = format!(
+        "$link = {}\n{RUNNING}",
+        crate::winmgmt::shell::quote(shortcut)
+    );
+    crate::winmgmt::shell::run(&script, Duration::from_secs(15))
+        .await
+        .is_ok_and(|said| said == "open")
+}
+
+const RUNNING: &str = r"
+$s = (New-Object -ComObject WScript.Shell).CreateShortcut($link)
+$t = $s.TargetPath
+if (-not $t -or $s.Arguments) { 'closed'; return }
+$p = Get-Process | Where-Object { $_.MainWindowHandle -ne 0 -and $_.Path -eq $t } | Select-Object -First 1
+if (-not $p) { 'closed'; return }
+Add-Type -AssemblyName Microsoft.VisualBasic
+try { [Microsoft.VisualBasic.Interaction]::AppActivate($p.Id) } catch { }
+'open'
+";
 
 /// A window of the desktop, as the page lists it.
 struct Seen {
@@ -314,7 +344,7 @@ fn message(request: &Value) -> Value {
     if text.is_empty() || text.chars().count() > 500 {
         return refused("istek", "text");
     }
-    let seconds = if request["stays"] == true { 0 } else { 20 };
+    let seconds = shown_for(request);
     let started = crate::winmgmt::shell::detached(
         &format!("$seconds = {seconds}\n{MESSAGE}"),
         &[("TAHTAPILOT_TEXT", text)],
@@ -322,6 +352,15 @@ fn message(request: &Value) -> Value {
     match started {
         Ok(()) => json!({ "ok": null }),
         Err(e) => refused(e.code, e.detail),
+    }
+}
+
+/// Seconds a message stays; nothing is until somebody closes it.
+fn shown_for(request: &Value) -> u64 {
+    match request["seconds"].as_u64() {
+        _ if request["stays"] == true => 0,
+        Some(s @ 1..=120) => s,
+        _ => 20,
     }
 }
 
@@ -425,12 +464,278 @@ if ($mute -ge 0) { [Audio]::Muted = ($mute -eq 1) }
 @{ level = [int][math]::Round([Audio]::Level * 100); muted = [Audio]::Muted } | ConvertTo-Json -Compress
 "#;
 
+/// How long nobody has touched this session, whether sound plays in it, and
+/// how long this helper has run, which is since the login.
+async fn idle() -> Value {
+    let age = tokio::task::spawn_blocking(session_age)
+        .await
+        .ok()
+        .flatten();
+    match crate::winmgmt::shell::json(IDLE, Duration::from_secs(20)).await {
+        Ok(mut state) => {
+            state["age"] = json!(age.unwrap_or(0));
+            json!({ "ok": state })
+        }
+        Err(e) => refused(e.code, e.detail),
+    }
+}
+
+/// How long this session's desktop has run: since the login. The helper's own
+/// age would begin anew with every update of the service.
+fn session_age() -> Option<u64> {
+    let own = sysinfo::Pid::from_u32(std::process::id());
+    let mut system = sysinfo::System::new().ok()?;
+    system.refresh_processes(sysinfo::ProcessesToUpdate::All, true);
+    let session = system.process(own)?.session_id()?;
+    system
+        .processes()
+        .values()
+        .filter(|p| p.session_id() == Some(session))
+        .filter(|p| p.name().eq_ignore_ascii_case("explorer.exe"))
+        .map(sysinfo::Process::run_time)
+        .max()
+}
+
+/// The last touch from the system, and the loudest moment of one second on
+/// the default loudspeaker; with no loudspeaker nothing plays.
+const IDLE: &str = r#"
+Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+[StructLayout(LayoutKind.Sequential)] public struct LASTINPUTINFO { public uint cbSize; public uint dwTime; }
+[Guid("C02216F6-8C67-4B5B-9D00-D008E73E0064"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+interface IAudioMeterInformation { int GetPeakValue(out float peak); }
+[Guid("D666063F-1587-4E43-81F1-B948E807363F"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+interface IMMDevice { int Activate(ref Guid id, int context, int parameters, out IAudioMeterInformation meter); }
+[Guid("A95664D2-9614-4F35-A746-DE8DB63617E6"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+interface IMMDeviceEnumerator { int f(); int GetDefaultAudioEndpoint(int flow, int role, out IMMDevice device); }
+[ComImport, Guid("BCDE0395-E52F-467C-8E3D-C4579291692E")] class MMDeviceEnumeratorObject { }
+public class Room {
+  [DllImport("user32.dll")] static extern bool GetLastInputInfo(ref LASTINPUTINFO info);
+  public static uint Idle() {
+    LASTINPUTINFO info = new LASTINPUTINFO();
+    info.cbSize = (uint)Marshal.SizeOf(info);
+    if (!GetLastInputInfo(ref info)) throw new Exception("GetLastInputInfo");
+    return unchecked((uint)Environment.TickCount - info.dwTime) / 1000;
+  }
+  public static float Peak() {
+    var enumerator = new MMDeviceEnumeratorObject() as IMMDeviceEnumerator;
+    IMMDevice device;
+    Marshal.ThrowExceptionForHR(enumerator.GetDefaultAudioEndpoint(0, 1, out device));
+    IAudioMeterInformation meter;
+    Guid id = typeof(IAudioMeterInformation).GUID;
+    Marshal.ThrowExceptionForHR(device.Activate(ref id, 23, 0, out meter));
+    float peak;
+    Marshal.ThrowExceptionForHR(meter.GetPeakValue(out peak));
+    return peak;
+  }
+}
+'@
+$peak = 0
+for ($n = 0; $n -lt 10; $n++) {
+  try { $peak = [math]::Max($peak, [Room]::Peak()) } catch { }
+  Start-Sleep -Milliseconds 100
+}
+@{ idle = [int64][Room]::Idle(); playing = [bool]($peak -gt 0.001) } | ConvertTo-Json -Compress
+"#;
+
+/// The script that presses the close button of those of these windows that
+/// the task bar shows, and says which they were: tool bars and the dialogs of
+/// a window stay, as on Pardus.
+fn close_script(ids: &[String]) -> String {
+    format!("$all = @({})\n{CLOSE_ALL}", ids.join(","))
+}
+
+const CLOSE_ALL: &str = r#"
+Add-Type -Namespace TahtaPilot -Name Taskbar -MemberDefinition @'
+[System.Runtime.InteropServices.DllImport("user32.dll")] public static extern bool PostMessage(System.IntPtr window, uint message, System.IntPtr w, System.IntPtr l);
+[System.Runtime.InteropServices.DllImport("user32.dll")] public static extern int GetWindowLong(System.IntPtr window, int index);
+[System.Runtime.InteropServices.DllImport("user32.dll")] public static extern System.IntPtr GetWindow(System.IntPtr window, uint command);
+'@
+$closed = @()
+foreach ($h in $all) {
+  $window = [IntPtr][int64]$h
+  $style = [TahtaPilot.Taskbar]::GetWindowLong($window, -20)
+  if ($style -band 0x80) { continue }
+  if ([TahtaPilot.Taskbar]::GetWindow($window, 4) -ne [IntPtr]::Zero -and -not ($style -band 0x40000)) { continue }
+  [void][TahtaPilot.Taskbar]::PostMessage($window, 0x10, [IntPtr]::Zero, [IntPtr]::Zero)
+  $closed += [int64]$h
+}
+ConvertTo-Json -InputObject @($closed) -Compress
+"#;
+
+/// Presses the close button of every window and waits a while; a program that
+/// asks about unsaved work keeps its window, and is named.
+async fn close_all() -> Value {
+    let all = tokio::task::spawn_blocking(seen).await.unwrap_or_default();
+    let listed: Vec<String> = all.iter().map(|w| w.id.to_string()).collect();
+    if listed.is_empty() {
+        return json!({ "ok": { "closed": 0, "left": [] } });
+    }
+    let script = close_script(&listed);
+    let asked = match crate::winmgmt::shell::json(&script, Duration::from_secs(12)).await {
+        Ok(said) => said,
+        Err(e) => return refused(e.code, e.detail),
+    };
+    let ids: Vec<String> = asked
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_u64)
+        .map(|id| id.to_string())
+        .collect();
+    let mut left = Vec::new();
+    for _ in 0..8 {
+        tokio::time::sleep(Duration::from_secs(1)).await;
+        let now = tokio::task::spawn_blocking(seen).await.unwrap_or_default();
+        left = now
+            .into_iter()
+            .filter(|w| ids.contains(&w.id.to_string()))
+            .collect();
+        if left.is_empty() {
+            break;
+        }
+    }
+    let closed = ids.len() - left.len();
+    let mut names: Vec<String> = left.into_iter().map(|w| w.program).collect();
+    names.sort();
+    names.dedup();
+    json!({ "ok": { "closed": closed, "left": names } })
+}
+
+/// The user's temporary folder and the browsers' caches, old files only. As
+/// the user: a link put there leads nowhere they could not go anyway.
+async fn clean() -> Value {
+    let done = tokio::task::spawn_blocking(|| {
+        let until = std::time::Instant::now() + Duration::from_secs(18);
+        sweep(cache_folders(), until)
+    })
+    .await;
+    match done {
+        Ok((freed, more)) => json!({ "ok": { "freed": freed, "more": more } }),
+        Err(e) => refused("program", e.to_string()),
+    }
+}
+
+fn cache_folders() -> Vec<PathBuf> {
+    let mut folders = vec![std::env::temp_dir()];
+    let Some(local) = std::env::var_os("LOCALAPPDATA").map(PathBuf::from) else {
+        return folders;
+    };
+    let inside = |of: PathBuf| {
+        std::fs::read_dir(of)
+            .into_iter()
+            .flatten()
+            .flatten()
+            .map(|e| e.path())
+    };
+    for browser in [r"Google\Chrome\User Data", r"Microsoft\Edge\User Data"] {
+        for profile in inside(local.join(browser)) {
+            folders.push(profile.join("Cache"));
+            folders.push(profile.join("Code Cache"));
+        }
+    }
+    for profile in inside(local.join(r"Mozilla\Firefox\Profiles")) {
+        folders.push(profile.join("cache2"));
+    }
+    folders
+}
+
+/// Removes old files under the folders until `until`; says the bytes freed
+/// and whether time ran out. Links are not followed.
+fn sweep(mut folders: Vec<PathBuf>, until: std::time::Instant) -> (u64, bool) {
+    use std::os::windows::fs::MetadataExt as _;
+    let now = std::time::SystemTime::now();
+    let mut freed = 0;
+    while let Some(folder) = folders.pop() {
+        for entry in std::fs::read_dir(folder).into_iter().flatten().flatten() {
+            if std::time::Instant::now() >= until {
+                return (freed, true);
+            }
+            let Ok(meta) = entry.metadata() else {
+                continue;
+            };
+            // The mark of a link or junction.
+            if meta.file_attributes() & crate::winmgmt::tasks::REPARSE != 0 {
+                continue;
+            }
+            if meta.is_dir() {
+                folders.push(entry.path());
+            } else if crate::winmgmt::tasks::is_old(&meta, now)
+                && std::fs::remove_file(entry.path()).is_ok()
+            {
+                freed += meta.len();
+            }
+        }
+    }
+    (freed, false)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
     fn target_of(request: &Value) -> Result<String, String> {
         target(request).map_err(|e| e["error"].as_str().unwrap_or_default().to_owned())
+    }
+
+    #[test]
+    fn a_message_stays_as_long_as_asked_within_bounds() {
+        assert_eq!(shown_for(&json!({})), 20);
+        assert_eq!(shown_for(&json!({ "seconds": 60 })), 60);
+        assert_eq!(shown_for(&json!({ "seconds": 3600 })), 20);
+        assert_eq!(shown_for(&json!({ "seconds": 60, "stays": true })), 0);
+    }
+
+    #[tokio::test]
+    async fn the_scripts_of_the_room_run() {
+        let said = crate::winmgmt::shell::json(IDLE, Duration::from_secs(60)).await;
+        let said = said.unwrap();
+        assert!(
+            said["idle"].is_u64() && said["playing"].is_boolean(),
+            "{said}"
+        );
+        // No window of that number: nothing is closed.
+        let none = crate::winmgmt::shell::json(&close_script(&[]), Duration::from_secs(60)).await;
+        assert_eq!(none.unwrap(), json!([]));
+        assert!(!is_open(r"C:\yok\yok.lnk").await);
+    }
+
+    #[test]
+    fn a_sweep_takes_old_files_and_does_not_follow_links() {
+        use std::os::windows::fs::FileTimesExt as _;
+        let dir = tempfile::tempdir().unwrap();
+        let ago = std::time::SystemTime::now() - Duration::from_hours(60 * 24);
+        let times = std::fs::FileTimes::new()
+            .set_created(ago)
+            .set_accessed(ago)
+            .set_modified(ago);
+        let file = |path: PathBuf| {
+            std::fs::write(&path, "12345").unwrap();
+            let open = std::fs::File::options().write(true).open(&path).unwrap();
+            open.set_times(times).unwrap();
+            path
+        };
+        let cache = dir.path().join("cache");
+        let outside = dir.path().join("outside");
+        std::fs::create_dir_all(cache.join("in")).unwrap();
+        std::fs::create_dir(&outside).unwrap();
+        let old = file(cache.join("in").join("old"));
+        let kept = file(outside.join("kept"));
+        let junction = std::process::Command::new("cmd")
+            .args(["/c", "mklink", "/J"])
+            .arg(cache.join("link"))
+            .arg(&outside)
+            .output()
+            .unwrap();
+        assert!(junction.status.success(), "{junction:?}");
+        let new = cache.join("new");
+        std::fs::write(&new, "x").unwrap();
+        let until = std::time::Instant::now() + Duration::from_secs(10);
+        assert_eq!(sweep(vec![cache.clone()], until), (5, false));
+        assert!(!old.exists() && new.exists() && kept.exists());
+        // Out of time: the rest is for the next round.
+        assert_eq!(sweep(vec![cache], std::time::Instant::now()), (0, true));
     }
 
     #[test]

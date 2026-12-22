@@ -21,11 +21,9 @@ pub async fn answer(part: &str, what: &str) -> Answer {
         ("timers", "list") => ("timers", 60, format!("{UNIX}\n{TIMERS}")),
         _ => return Err(Failure::new("desteklenmiyor", format!("{part}.{what}"))),
     };
-    cache::get(
-        key,
-        Duration::from_secs(seconds),
-        shell::json(&script, WITHIN),
-    )
+    cache::get(key, Duration::from_secs(seconds), async move {
+        shell::json(&script, WITHIN).await
+    })
     .await
 }
 

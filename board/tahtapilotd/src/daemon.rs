@@ -51,6 +51,7 @@ pub async fn run_until(
     {
         selftest::ensure_build_file(&cfg.state_dir);
         crate::winroot::set_script_dir(&cfg.state_dir);
+        crate::winmgmt::tasks::start(&cfg.state_dir);
     }
     let endpoints = Arc::new(Endpoints::new(cfg.server_urls.clone()));
     tokio::select! {

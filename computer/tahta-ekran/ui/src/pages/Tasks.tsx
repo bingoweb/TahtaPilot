@@ -12,6 +12,7 @@ const MOST = 8
 export function Tasks() {
   const tasks = useBoard((s) => s.tasks)
   const names = useBoard((s) => s.names)
+  const windows = useBoard((s) => s.status?.os === 'windows')
   const programs = useAsk<Program[]>('programs.list')
   const [draft, setDraft] = useState<Settings | null>(null)
   const [saving, setSaving] = useState(false)
@@ -61,12 +62,14 @@ export function Tasks() {
     >
       <div className="y-two">
         <Panel title="Gece temizliği" side={<Switch on={clean.on} label={clean.on ? 'Açık' : 'Kapalı'} onChange={(on) => change({ clean: { ...clean, on } })} />}>
-          <p className="y-note">30 günden eski sistem günlükleri, bilinen programların 30 gündür kullanılmayan önbelleği ve indirilmiş kurulum paketleri silinir. Belgelere, İndirilenler klasörüne ve çöp kutusuna dokunulmaz.</p>
+          <p className="y-note">{windows
+            ? 'Windows’un ve oturum açmış kullanıcının 30 gündür kullanılmayan geçici dosyaları ve tarayıcı önbellekleri silinir. Belgelere, İndirilenler klasörüne ve geri dönüşüm kutusuna dokunulmaz.'
+            : '30 günden eski sistem günlükleri, bilinen programların 30 gündür kullanılmayan önbelleği ve indirilmiş kurulum paketleri silinir. Belgelere, İndirilenler klasörüne ve çöp kutusuna dokunulmaz.'}</p>
           <When plan={clean} onChange={(part) => change({ clean: { ...clean, ...part } })} />
           {last('clean', cleaned(tasks.clean), 'Şimdi temizle')}
         </Panel>
         <Panel title="Sabah hazırlığı" side={<Switch on={prepare.on} label={prepare.on ? 'Açık' : 'Kapalı'} onChange={(on) => change({ prepare: { ...prepare, on } })} />}>
-          <p className="y-note">Açık kalan pencereler kapatılır, ses ayarlanır ve seçtiğiniz programlar açılır. Telefon bağlıysa, ses çalıyorsa ya da son 10 dakikada tahtaya dokunulduysa hiçbir şey yapılmaz.</p>
+          <p className="y-note">Açık kalan pencereler kapatılır, ses ayarlanır ve seçtiğiniz programlar açılır. {windows ? 'Ses çalıyorsa' : 'Telefon bağlıysa, ses çalıyorsa'} ya da son 10 dakikada tahtaya dokunulduysa hiçbir şey yapılmaz.</p>
           <When plan={prepare} onChange={(part) => change({ prepare: { ...prepare, ...part } })} />
           <div className="y-set">
             <span>Ses düzeyi</span>

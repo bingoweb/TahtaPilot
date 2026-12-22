@@ -22,6 +22,8 @@ export type Status = {
   net: [number, number]
   desktop: { state: 'open' | 'locked' | 'out'; user?: string; windows?: OpenWindow[] | null }
   job: Job | null
+  /** A Windows board says so; a Pardus one says nothing. */
+  os?: 'windows'
   /** The pages this board can fill; a board that says none has all of them. */
   pages?: string[]
   /** The requests it answers; a board that says none answers all of them. */

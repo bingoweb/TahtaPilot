@@ -6,8 +6,9 @@
 use std::{collections::BTreeSet, time::Duration};
 
 use serde_json::{Value, json};
+use tp_plan::tasks::Prepare;
 
-use crate::{Board, settings::Prepare};
+use crate::Board;
 
 /// Nobody has touched the board for this long.
 pub const QUIET: Duration = Duration::from_mins(10);
@@ -257,7 +258,8 @@ pub fn phone_in_use(board: &impl Board) -> Result<bool, String> {
 #[cfg(test)]
 pub mod tests {
     use super::*;
-    use crate::{settings::Settings, tests::Fake};
+    use crate::tests::Fake;
+    use tp_plan::tasks::Settings;
 
     const TIME: Option<Duration> = Some(Duration::from_mins(30));
     const IDLE: &str = "get_idletime";

@@ -84,7 +84,7 @@ pub async fn answer(what: &str, with: &Value) -> Answer {
     };
     let done = shell::run(&script, Duration::from_secs(90)).await;
     // What the list says is not true any more, whichever way it went.
-    cache::forget("services").await;
+    cache::forget("services");
     match done {
         Ok(_) => Ok(Value::Null),
         Err(e) if e.detail.contains("gerekli") => Err(Failure::new("gerekli", name)),

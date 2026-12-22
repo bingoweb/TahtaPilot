@@ -5,17 +5,9 @@ use serde_json::{Value, json};
 
 use crate::board::{Answer, Board, Failure, Session, as_user, desktop, session};
 
-/// As much as a notification shows without cutting it.
-const LONGEST: usize = 300;
-
 /// What can be shown, without the space around it.
 pub fn message(text: &str) -> Result<&str, Failure> {
-    let text = text.trim();
-    let wrong = |c: char| c.is_control() && c != '\n';
-    if text.is_empty() || text.chars().count() > LONGEST || text.contains(wrong) {
-        return Err(Failure::wrong("text"));
-    }
-    Ok(text)
+    tp_plan::scenes::message(text).ok_or_else(|| Failure::wrong("text"))
 }
 
 pub fn answer(board: &impl Board, what: &str, with: &Value) -> Answer {
@@ -63,18 +55,9 @@ fn plain(text: &str) -> String {
         .replace('>', "&gt;")
 }
 
-/// Only pages: a `file:` address, for one, would open anything.
+/// A web page's address the board may open.
 pub fn address(text: &str) -> Result<&str, Failure> {
-    let lower = text.to_ascii_lowercase();
-    let rest = ["https://", "http://"]
-        .iter()
-        .find_map(|start| lower.strip_prefix(start));
-    let host = rest.and_then(|r| r.split(['/', '?', '#']).next());
-    let wrong = |c: char| c.is_whitespace() || c.is_control();
-    if host.is_none_or(str::is_empty) || text.len() > 2000 || text.contains(wrong) {
-        return Err(Failure::wrong("address"));
-    }
-    Ok(text)
+    tp_plan::scenes::address(text).ok_or_else(|| Failure::wrong("address"))
 }
 
 /// Opens it in the board's default program. `uri` is an expression of the

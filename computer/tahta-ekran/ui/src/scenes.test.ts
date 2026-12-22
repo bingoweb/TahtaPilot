@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { detail, free, KINDS, missed, READY, ready } from './scenes.ts'
+import { detail, filePath, free, KINDS, missed, READY, ready, readyFor } from './scenes.ts'
 import type { Scene } from './types.ts'
 
 describe('a step', () => {
@@ -36,4 +36,18 @@ it('tells which step did not work, and why', () => {
   expect(missed(scene, { done: 2, failed: [] }, {})).toBeNull()
   const said = missed(scene, { done: 1, failed: [{ step: 0, error: 'acik-kaldi', detail: 'LibreOffice Writer' }] }, {})
   expect(said).toBe('“Sınav” çalıştı ama 1 adım yapılamadı. Açık pencereleri kapat: Kaydedilmemiş çalışma olabileceği için açık kalan var. (LibreOffice Writer)')
+})
+
+it('takes a path as Windows copies it', () => {
+  expect(filePath('"C:\\Users\\a\\Sunu.pptx"')).toBe('C:/Users/a/Sunu.pptx')
+  expect(filePath(' /home/a/b\\c ')).toBe('/home/a/b\\c')
+  expect(ready({ do: 'file', path: 'C:\\a.pdf' })).toEqual({ do: 'file', path: 'C:/a.pdf' })
+  expect(ready({ do: 'file', path: 'a.pdf' })).toBeNull()
+})
+
+it('offers only the steps the board does', () => {
+  const some = readyFor((request) => request === 'step.close' || request === 'step.mute')
+  expect(some.every((s) => s.steps.every((step) => step.do === 'close' || step.do === 'mute'))).toBe(true)
+  expect(readyFor(() => true)).toEqual(READY)
+  expect(readyFor(() => false)).toEqual([])
 })

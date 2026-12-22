@@ -19,9 +19,11 @@ mod info;
 mod more;
 mod power;
 mod procs;
+mod scenes;
 mod services;
 mod session;
 pub(crate) mod shell;
+pub(crate) mod tasks;
 mod term;
 mod trash;
 
@@ -68,12 +70,14 @@ pub type Answer = Result<Value, Failure>;
 
 /// The dashboard's pages this board can fill (W.8): the others would only say
 /// that they are not supported, so the program leaves them out.
-const PAGES: [&str; 20] = [
+const PAGES: [&str; 22] = [
     "overview",
     "screen",
     "files",
     "programs",
     "startup",
+    "scenes",
+    "tasks",
     "timers",
     "settings",
     "devices",
@@ -93,7 +97,7 @@ const PAGES: [&str; 20] = [
 
 /// The requests of the dashboard's buttons this board answers: the program
 /// shows no button for another.
-const CAN: [&str; 54] = [
+const CAN: [&str; 69] = [
     "proc.list",
     "proc.end",
     "proc.nice",
@@ -148,6 +152,22 @@ const CAN: [&str; 54] = [
     "net.scan",
     "timers.list",
     "term.open",
+    "tasks.get",
+    "tasks.set",
+    "tasks.run",
+    "scene.get",
+    "scene.set",
+    "scene.run",
+    // The kinds of step a scene may have here.
+    "step.close",
+    "step.program",
+    "step.page",
+    "step.file",
+    "step.message",
+    "step.volume",
+    "step.mute",
+    "step.wait",
+    "step.lock",
 ];
 
 /// What the requests share.
@@ -338,6 +358,10 @@ async fn answer(shared: &Shared, what: &str, with: &Value) -> Answer {
             info::answer(part, verb, with).await
         }
         "power" if matches!(verb, "restart" | "off") => power::answer(verb).await,
+        "tasks" if verb == "get" => tasks::status(),
+        "tasks" if verb == "set" => tasks::set(with),
+        "tasks" if verb == "run" => tasks::run_now(with),
+        "scene" => scenes::answer(verb, with).await,
         "users" | "login" | "printers" | "bluetooth" | "wall" | "timers"
             if verb == "get" || verb == "list" =>
         {
@@ -399,6 +423,7 @@ impl Probe {
             "up": System::uptime().ok(),
             "net": net,
             "desktop": unseen(),
+            "os": "windows",
             "pages": PAGES,
             "can": CAN.as_slice(),
             "job": null,

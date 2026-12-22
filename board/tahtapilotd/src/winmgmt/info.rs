@@ -27,7 +27,7 @@ pub async fn answer(part: &str, what: &str, with: &Value) -> Answer {
 }
 
 /// A page that Windows needs seconds to say, kept for `seconds`.
-async fn kept(key: &'static str, seconds: u64, script: &str) -> Answer {
+async fn kept(key: &'static str, seconds: u64, script: &'static str) -> Answer {
     cache::get(
         key,
         Duration::from_secs(seconds),

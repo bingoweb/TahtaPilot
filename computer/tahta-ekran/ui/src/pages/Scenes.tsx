@@ -4,8 +4,8 @@ import { Icon } from '@tahtapilot/assets/preact'
 import { ask } from '../bridge.ts'
 import { useHere } from '../pages.ts'
 import { Readout, Slider, Button, Page, Panel, State, Switch, Waiting } from '../parts.tsx'
-import { detail, free, KINDS, MOST, READY, ready, run, sentence } from '../scenes.ts'
-import { attempt, confirm, learnPrograms, useAsk, useBoard, useConnected } from '../state.ts'
+import { detail, free, KINDS, MOST, ready, readyFor, run, sentence } from '../scenes.ts'
+import { attempt, confirm, learnPrograms, useAsk, useBoard, useCan, useConnected } from '../state.ts'
 import type { Program, Scene, Step } from '../types.ts'
 
 /** `of`: the name of the one that is changed; null for a new one. */
@@ -19,6 +19,7 @@ export function Scenes() {
   const [draft, setDraft] = useState<Draft | null>(null)
   const [laid, setLaid] = useState<Scene[]>()
   const [busy, setBusy] = useState(false)
+  const can = useCan()
   useEffect(() => {
     if (programs.data) learnPrograms(programs.data)
   }, [programs.data])
@@ -54,14 +55,14 @@ export function Scenes() {
     const others = all.map((s) => s.name).filter((name) => name !== draft.of)
     return <Editor draft={draft} others={others} programs={programs.data ?? []} busy={busy} save={save} close={() => setDraft(null)} />
   }
-  const offered = READY.filter((r) => !all.some((s) => s.name === r.name))
+  const offered = readyFor(can).filter((r) => !all.some((s) => s.name === r.name))
   return (
     <Page
       title="Senaryolar"
       note="Birkaç işi tek düğmeyle, sırayla yaptırın"
       actions={(
         <>
-          <Button icon="kamera" disabled={busy || full} onClick={() => void now()}>Tahtanın şimdiki hâlinden oluştur</Button>
+          {can('scene.now') && <Button icon="kamera" disabled={busy || full} onClick={() => void now()}>Tahtanın şimdiki hâlinden oluştur</Button>}
           <Button kind="main" icon="duzenle" disabled={busy || full} onClick={() => setDraft({ of: null, scene: { name: '', steps: [] } })}>Yeni senaryo</Button>
         </>
       )}
@@ -116,6 +117,7 @@ function Editor({ draft, others, programs, busy, save, close }: EditorProps) {
   // Each with a number of its own, so that a moved one keeps its field.
   const [rows, setRows] = useState(() => draft.scene.steps.map((step, key) => ({ key, step })))
   const [next, setNext] = useState(rows.length)
+  const can = useCan()
   const steps = rows.flatMap((r) => ready(r.step) ?? [])
   const taken = others.includes(name.trim())
   const whole = steps.length === rows.length
@@ -167,7 +169,7 @@ function Editor({ draft, others, programs, busy, save, close }: EditorProps) {
           </ol>
           {rows.length < MOST.steps && (
             <div className="y-add-steps" role="group" aria-label="Adım ekle">
-              {Object.entries(KINDS).map(([kind, { label, icon }]) => (
+              {Object.entries(KINDS).filter(([kind]) => can(`step.${kind}`)).map(([kind, { label, icon }]) => (
                 <button key={kind} type="button" className="y-ready" onClick={() => add(kind as Step['do'])}><Icon name={icon} size={16} />{label}</button>
               ))}
             </div>
@@ -180,6 +182,7 @@ function Editor({ draft, others, programs, busy, save, close }: EditorProps) {
 }
 
 function Field({ step, programs, change }: { step: Step; programs: Program[]; change: (step: Step) => void }) {
+  const windows = useBoard((s) => s.status?.os === 'windows')
   switch (step.do) {
     case 'program': {
       const known = programs.some((p) => p.id === step.id)
@@ -194,7 +197,7 @@ function Field({ step, programs, change }: { step: Step; programs: Program[]; ch
     case 'page':
       return <input className="y-field" aria-label="Web adresi" placeholder="eba.gov.tr" spellcheck={false} value={step.address} onInput={(e) => change({ ...step, address: e.currentTarget.value })} />
     case 'file':
-      return <input className="y-field" aria-label="Dosyanın tahtadaki yeri" placeholder="/home/ogretmen/Masaüstü/Sunu.pptx" spellcheck={false} value={step.path} onInput={(e) => change({ ...step, path: e.currentTarget.value })} />
+      return <input className="y-field" aria-label="Dosyanın tahtadaki yeri" placeholder={windows ? 'C:/Users/ogretmen/Desktop/Sunu.pptx' : '/home/ogretmen/Masaüstü/Sunu.pptx'} spellcheck={false} value={step.path} onInput={(e) => change({ ...step, path: e.currentTarget.value })} />
     case 'message':
       return (
         <>

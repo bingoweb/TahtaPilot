@@ -24,7 +24,7 @@ use std::{
 use jiff::ZonedDateTime;
 use serde_json::{Value, json};
 
-use settings::Settings;
+use tp_plan::tasks::Settings;
 
 const HOME: &str = "/var/lib/tahtapilot-gorev";
 const USAGE: &str =
@@ -109,7 +109,7 @@ fn task(home: &Path, name: &str, asked: bool) -> Result<(), String> {
         Err(TryLockError::WouldBlock) => return Err(format!("{name} is running")),
         Err(TryLockError::Error(e)) => return Err(format!("{}: {e}", own.display())),
     }
-    let settings = Settings::read(home);
+    let settings = settings::read(home);
     let now = ZonedDateTime::now();
     let last = read(home, name)["at"].as_i64().unwrap_or(0);
     let left = settings.prepare_due(&now, last);
@@ -118,11 +118,11 @@ fn task(home: &Path, name: &str, asked: bool) -> Result<(), String> {
     } else if name == "prepare" && (asked || left.is_some()) {
         // Read again after the wait for a login: the owner may have changed
         // their mind.
-        let what = || Settings::read(home).prepare;
+        let what = || settings::read(home).prepare;
         prepare::run(&Real, what, left.filter(|_| !asked))
     } else if let Some(left) = settings.off_due(&now, last).filter(|_| name == "off") {
         // Another time or other days: the timer comes again for those.
-        off::run(&Real, || Settings::read(home).off == settings.off, left)
+        off::run(&Real, || settings::read(home).off == settings.off, left)
     } else {
         println!("{name}: not its time");
         return Ok(());
@@ -160,7 +160,7 @@ fn status(home: &Path) -> Value {
         })
         .collect();
     json!({
-        "settings": Settings::read(home),
+        "settings": settings::read(home),
         "running": running,
         "clean": read(home, "clean"),
         "prepare": read(home, "prepare"),
@@ -174,9 +174,9 @@ fn set(home: &Path) -> Result<(), String> {
         .take(64 << 10)
         .read_to_end(&mut raw)
         .map_err(|e| e.to_string())?;
-    let mut new = Settings::given(&raw, home)?;
+    let mut new: Settings = settings::given(&raw, home)?;
     new.changed = ZonedDateTime::now().timestamp().as_second();
-    new.apply(&Real, home, Path::new("/etc/systemd/system"))
+    settings::apply(&new, &Real, home, Path::new("/etc/systemd/system"))
 }
 
 #[cfg(test)]

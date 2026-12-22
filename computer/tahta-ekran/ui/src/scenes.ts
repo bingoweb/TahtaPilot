@@ -31,6 +31,20 @@ export const READY: Scene[] = [
   { name: 'Ders bitti', steps: [{ do: 'close' }, { do: 'mute' }, { do: 'lock' }] },
 ]
 
+/** The ready ones as far as the board can do their steps. */
+export function readyFor(can: (request: string) => boolean): Scene[] {
+  return READY.map((s) => ({ ...s, steps: s.steps.filter((step) => can(`step.${step.do}`)) })).filter((s) => s.steps.length > 0)
+}
+
+/** A file of the board: from its root, or from a drive on Windows. */
+const FILE = /^(\/|[A-Za-z]:\/)/
+
+/** As the board takes it: Windows copies a path in quotes and with `\`. */
+export function filePath(text: string): string {
+  const path = text.trim().replace(/^"(.*)"$/, '$1').trim()
+  return /^[A-Za-z]:\\/.test(path) ? path.replaceAll('\\', '/') : path
+}
+
 /** What a step is done with, or '' when its name says it all. */
 export function detail(step: Step, names: Record<string, string>): string {
   switch (step.do) {
@@ -55,7 +69,10 @@ export function ready(step: Step): Step | null {
       const whole = address(step.address)
       return whole ? { ...step, address: whole } : null
     }
-    case 'file': return step.path.trim().startsWith('/') ? { ...step, path: step.path.trim() } : null
+    case 'file': {
+      const path = filePath(step.path)
+      return FILE.test(path) ? { ...step, path } : null
+    }
     case 'message': {
       const text = step.text.replaceAll('\t', ' ').trim()
       return text && [...text].length <= MOST.message ? { ...step, text } : null
