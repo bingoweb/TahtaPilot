@@ -338,11 +338,15 @@ async fn shutdown() {
 /// has its own SSH server inside this service and no port for it (ADR 0044).
 fn start_tunnel(carrier: &Arc<LongPoll>, cfg: &Config) {
     #[cfg(windows)]
-    let target = match crate::winssh::Inside::new(cfg.state_dir.clone()) {
-        Ok(inside) => crate::tunnel::Target::Inside(inside),
-        Err(e) => {
-            tracing::error!(err = %e, "ssh server has no host key; no tunnel");
-            return;
+    let target = {
+        // There is no port to name here: `TP_SSH_ADDR` is for Pardus.
+        let _ = cfg.ssh;
+        match crate::winssh::Inside::new(cfg.state_dir.clone()) {
+            Ok(inside) => crate::tunnel::Target::Inside(inside),
+            Err(e) => {
+                tracing::error!(err = %e, "ssh server has no host key; no tunnel");
+                return;
+            }
         }
     };
     #[cfg(not(windows))]

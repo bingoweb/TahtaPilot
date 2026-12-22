@@ -9,6 +9,7 @@
 //! server's signature, or one seen before, is dropped.
 
 use std::collections::HashMap;
+#[cfg(any(not(windows), test))]
 use std::net::SocketAddr;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -25,6 +26,7 @@ use serde::Deserialize;
 use tokio::io::{
     AsyncRead, AsyncReadExt as _, AsyncWrite, AsyncWriteExt as _, ReadHalf, WriteHalf,
 };
+#[cfg(any(not(windows), test))]
 use tokio::net::TcpStream;
 use tokio_tungstenite::WebSocketStream;
 use tokio_tungstenite::tungstenite::Message;
@@ -61,29 +63,27 @@ impl<T: AsyncRead + AsyncWrite + Unpin + Send> Local for T {}
 /// Where an `open` is carried to.
 #[derive(Clone)]
 pub enum Target {
-    /// A server on this computer's loopback (OpenSSH on Pardus).
-    #[cfg_attr(
-        windows,
-        allow(
-            dead_code,
-            reason = "a Windows board has no SSH port, only tests use one"
-        )
-    )]
+    /// A server on this computer's loopback (OpenSSH on Pardus). A Windows
+    /// board has none: only its tests carry bytes to a port.
+    #[cfg(any(not(windows), test))]
     Port(SocketAddr),
     /// The server inside this service, reached through memory: no port.
     #[cfg(windows)]
     Inside(crate::winssh::Inside),
 }
 
-impl From<SocketAddr> for Target {
-    fn from(addr: SocketAddr) -> Self {
-        Self::Port(addr)
-    }
-}
-
 impl Target {
+    #[cfg_attr(
+        all(windows, not(test)),
+        expect(
+            clippy::unused_async,
+            clippy::unused_async_trait_impl,
+            reason = "only the in-memory target is left"
+        )
+    )]
     async fn connect(&self) -> Result<Box<dyn Local>, String> {
         match self {
+            #[cfg(any(not(windows), test))]
             Self::Port(addr) => {
                 let tcp = tokio::time::timeout(Duration::from_secs(5), TcpStream::connect(addr))
                     .await
@@ -117,8 +117,7 @@ fn pinger() -> tokio::time::Interval {
 }
 
 /// Keeps the control connection open for the life of the service.
-pub async fn run(carrier: Arc<LongPoll>, target: impl Into<Target>) {
-    let target = target.into();
+pub async fn run(carrier: Arc<LongPoll>, target: Target) {
     let client = net::upgrade_client();
     let mut attempt = 0u32;
     // Kept across reconnects: a captured `open` replayed on a new control

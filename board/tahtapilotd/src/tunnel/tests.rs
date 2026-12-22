@@ -160,7 +160,7 @@ async fn an_open_reaches_the_local_server() {
         dir.path().to_owned(),
     ));
     let target = upper_server().await;
-    tokio::spawn(run(carrier, target));
+    tokio::spawn(run(carrier, Target::Port(target)));
     let back = tokio::time::timeout(Duration::from_secs(10), got.recv())
         .await
         .expect("the stream answered")
