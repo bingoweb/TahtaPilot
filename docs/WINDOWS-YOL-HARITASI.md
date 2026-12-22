@@ -17,8 +17,15 @@ yazan satır, gerçek bir Windows tahtada henüz elle denenmemiştir.
 - Yapılamayan işlerin sayfa ve düğmeleri yönetim ekranında gösterilmiyor.
 - Bluetooth aygıtının o anda bağlı olup olmadığı henüz öğrenilemiyor.
 
+## Gerçek tahtada ölçüm (0.50.0, 2026-12-22)
+
+- Okuma sayfalarının hepsi cevap verdi. Mesaj, web sayfası, pencere kapatma
+  ve hoparlör denemesi tahtada denenmedi.
+- Bazı sayfaların ilk açılışı hâlâ 2–5 saniye (güvenlik duvarı ve görevler 5 sn).
+
 ## Sırada
 
+0. Saklanan cevabı hemen gösterip arkada yenileyerek bekleme süresini kaldırma.
 1. Otomatik görevler (gece temizliği, sabah hazırlığı, akşam kapanması) ve
    senaryolar.
 2. Kullanıcı işlemleri: ekleme, parola, yönetici yetkisi, kilitleme, silme,
