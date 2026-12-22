@@ -1,0 +1,44 @@
+//! Switching a Windows board off and starting it again (the page "Kilit ve
+//! güç"). Locking belongs to the person's own session: see the helper.
+
+use std::time::Duration;
+
+use serde_json::Value;
+
+use super::{Answer, Failure};
+
+/// A few seconds, so that the answer gets out before the board goes.
+const WAIT: &str = "3";
+
+pub async fn answer(what: &str) -> Answer {
+    let flag = match what {
+        "restart" => "/r",
+        "off" => "/s",
+        _ => return Err(Failure::new("bilinmiyor", what)),
+    };
+    let mut shutdown = tokio::process::Command::new("shutdown.exe");
+    // The programs that would not end are ended: a board that waits for a
+    // question nobody sees is not switched off.
+    shutdown.args([flag, "/f", "/t", WAIT]);
+    let out = tokio::time::timeout(Duration::from_secs(30), shutdown.output())
+        .await
+        .map_err(|_| Failure::new("gecikti", "shutdown"))?
+        .map_err(|e| Failure::new("olmadi", e.to_string()))?;
+    if out.status.success() {
+        return Ok(Value::Null);
+    }
+    let said = String::from_utf8_lossy(&out.stderr);
+    let last = said.lines().rev().find(|l| !l.trim().is_empty());
+    Err(Failure::new("olmadi", last.unwrap_or("shutdown").trim()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn only_restart_and_off_are_known() {
+        assert_eq!(answer("lock").await.unwrap_err().code, "bilinmiyor");
+        assert_eq!(answer("format").await.unwrap_err().code, "bilinmiyor");
+    }
+}

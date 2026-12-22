@@ -1,7 +1,5 @@
 use std::fs;
 
-use tokio::io::AsyncWriteExt as _;
-
 use super::*;
 
 fn unique(name: &str) -> PathBuf {

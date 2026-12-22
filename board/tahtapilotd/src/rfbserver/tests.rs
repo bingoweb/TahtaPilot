@@ -16,6 +16,7 @@ struct State {
     pixels: Vec<u32>,
     pointers: Vec<(u16, u16, u8)>,
     keys: Vec<(u32, bool)>,
+    clipboard: Option<String>,
 }
 
 impl Fake {
@@ -28,6 +29,7 @@ impl Fake {
                 pixels,
                 pointers: Vec::new(),
                 keys: Vec::new(),
+                clipboard: None,
             })),
         }
     }
@@ -55,6 +57,14 @@ impl Desktop for Fake {
 
     fn key(&mut self, symbol: u32, down: bool) {
         self.state.lock().unwrap().keys.push((symbol, down));
+    }
+
+    fn clipboard(&mut self) -> Option<String> {
+        self.state.lock().unwrap().clipboard.clone()
+    }
+
+    fn set_clipboard(&mut self, text: &str) {
+        self.state.lock().unwrap().clipboard = Some(text.to_owned());
     }
 }
 
@@ -202,7 +212,7 @@ async fn pointer_and_key_events_reach_the_desktop() {
         .write_all(&[4, 1, 0, 0, 0, 0, 0, 0x41, 4, 0, 0, 0, 0, 0, 0xFF, 0x0D])
         .await
         .unwrap();
-    // A clipboard text is read and set aside.
+    // A clipboard text goes to the desktop's clipboard.
     client
         .write_all(&[6, 0, 0, 0, 0, 0, 0, 2, b'h', b'i'])
         .await
@@ -214,9 +224,45 @@ async fn pointer_and_key_events_reach_the_desktop() {
         let s = fake.state.lock().unwrap();
         assert_eq!(s.pointers, [(12, 34, 0b101)]);
         assert_eq!(s.keys, [(0x41, true), (0xFF0D, false)]);
+        assert_eq!(s.clipboard.as_deref(), Some("hi"));
     }
     drop(client);
     serving.await.unwrap().unwrap();
+}
+
+#[tokio::test]
+async fn text_put_on_the_desktops_clipboard_reaches_the_client_once_as_latin_1() {
+    let (mut client, server) = tokio::io::duplex(1 << 20);
+    let fake = Fake::new(100, 50);
+    fake.state.lock().unwrap().clipboard = Some("eski".to_owned());
+    let serving = tokio::spawn(serve(server, fake.clone()));
+    connect(&mut client).await;
+    // What was there when the client came is not sent.
+    request(&mut client, false, 100, 50).await;
+    update(&mut client, 4).await;
+    fake.state.lock().unwrap().clipboard = Some("çay ş".to_owned());
+    let mut head = [0u8; 4];
+    tokio::time::timeout(Duration::from_secs(5), client.read_exact(&mut head))
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(head, [3, 0, 0, 0]);
+    let length = client.read_u32().await.unwrap() as usize;
+    let mut text = vec![0u8; length];
+    client.read_exact(&mut text).await.unwrap();
+    // ç is in Latin-1, ş is not.
+    assert_eq!(text, [0xE7, b'a', b'y', b' ', b'?']);
+    // The same text is not sent again.
+    let again = tokio::time::timeout(Duration::from_millis(1300), client.read_u8()).await;
+    assert!(again.is_err());
+    drop(client);
+    serving.await.unwrap().unwrap();
+}
+
+#[test]
+fn clipboard_text_is_cut_to_latin_1() {
+    assert_eq!(cut_text("a"), [3, 0, 0, 0, 0, 0, 0, 1, b'a']);
+    assert_eq!(cut_text("€")[8..], [b'?']);
 }
 
 #[tokio::test]
@@ -276,6 +322,98 @@ fn the_box_round_the_changed_squares_is_found() {
             height: 192
         })
     );
+}
+
+#[test]
+fn separate_changes_are_separate_rectangles_and_crowds_are_one_box() {
+    let before = vec![0u32; 640 * 400];
+    let frame = |paint: &[(usize, usize)]| {
+        let mut pixels = before.clone();
+        for (x, y) in paint {
+            pixels[y * 640 + x] = 1;
+        }
+        Frame {
+            w: 640,
+            h: 400,
+            pixels,
+        }
+    };
+    // A cursor at one corner and a clock at the other.
+    let two = changed_areas(&before, &frame(&[(3, 3), (630, 390)]));
+    assert_eq!(
+        two,
+        [
+            Area {
+                left: 0,
+                top: 0,
+                width: 64,
+                height: 64
+            },
+            Area {
+                left: 576,
+                top: 384,
+                width: 64,
+                height: 16
+            },
+        ]
+    );
+    // One change: one rectangle, the same as the box.
+    let one = changed_areas(&before, &frame(&[(70, 70)]));
+    assert_eq!(
+        one,
+        [Area {
+            left: 64,
+            top: 64,
+            width: 64,
+            height: 64
+        }]
+    );
+    // Nothing changed: nothing.
+    assert_eq!(changed_areas(&before, &frame(&[])), Vec::<Area>::new());
+    // A strip of squares along a row is one rectangle, two rows of it too.
+    let strip: Vec<(usize, usize)> = (0..640)
+        .step_by(64)
+        .flat_map(|x| [(x, 5), (x, 70)])
+        .collect();
+    assert_eq!(
+        changed_areas(&before, &frame(&strip)),
+        [Area {
+            left: 0,
+            top: 0,
+            width: 640,
+            height: 128
+        }]
+    );
+    // Every other square: more pieces than are worth it, one box.
+    let many: Vec<(usize, usize)> = (0..10)
+        .flat_map(|c| {
+            (0..7)
+                .filter(move |r| (r + c) % 2 == 0)
+                .map(move |r| (c * 64, r * 64))
+        })
+        .collect();
+    let all = changed_areas(&before, &frame(&many));
+    assert_eq!(all.len(), 1);
+}
+
+#[tokio::test]
+async fn two_distant_changes_go_as_two_rectangles_in_one_update() {
+    let (mut client, server) = tokio::io::duplex(1 << 20);
+    let fake = Fake::new(640, 400);
+    let serving = tokio::spawn(serve(server, fake.clone()));
+    connect(&mut client).await;
+    set_encodings(&mut client, &[RAW, DESKTOP_SIZE]).await;
+    request(&mut client, false, 640, 400).await;
+    update(&mut client, 4).await;
+    fake.paint(3, 3, 0x00FF_0000);
+    fake.paint(630, 390, 0x0000_FF00);
+    request(&mut client, true, 640, 400).await;
+    assert_eq!(
+        update(&mut client, 4).await,
+        [(0, 0, 64, 64, RAW), (576, 384, 64, 16, RAW)]
+    );
+    drop(client);
+    serving.await.unwrap().unwrap();
 }
 
 #[test]

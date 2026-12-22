@@ -30,7 +30,7 @@ use std::time::Duration;
 
 use enigo::{Axis, Button, Coordinate, Direction, Enigo, Key, Keyboard as _, Mouse as _, Settings};
 use sysinfo::{ProcessRefreshKind, ProcessesToUpdate, System, UpdateKind};
-use tokio::io::AsyncReadExt as _;
+use tokio::io::{AsyncBufReadExt as _, AsyncReadExt as _, AsyncWriteExt as _};
 use tokio::net::windows::named_pipe::{
     ClientOptions, NamedPipeClient, NamedPipeServer, ServerOptions,
 };
@@ -178,6 +178,14 @@ async fn listen(file: &Path) -> io::Result<()> {
     let name = format!("tahtapilot-ekran-{name}");
     let path = format!(r"\\.\pipe\{name}");
     let mut server = instance(&path, true, file).await?;
+    // The second pipe is made before the notice says where they are.
+    let control_path = format!("{path}-ctl");
+    match instance(&control_path, true, file).await {
+        Ok(control) => {
+            tokio::spawn(control_listen(control, control_path, file.to_owned()));
+        }
+        Err(e) => note(file, &format!("control pipe not made: {e}")),
+    }
     let notice = serde_json::json!({ "pipe": name, "pid": std::process::id() });
     let temporary = file.with_extension("new");
     std::fs::write(&temporary, notice.to_string())?;
@@ -204,6 +212,32 @@ async fn listen(file: &Path) -> io::Result<()> {
             if let Err(e) = rfbserver::serve(connected, screen).await {
                 note(&log, &format!("picture ended: {e}"));
             }
+            drop(seat);
+        });
+    }
+}
+
+/// The second pipe: one request line, one answer line (see `control`).
+async fn control_listen(mut server: NamedPipeServer, path: String, file: PathBuf) {
+    let seats = Arc::new(Semaphore::new(AT_ONCE));
+    loop {
+        if server.connect().await.is_err() {
+            let Ok(next) = instance(&path, false, &file).await else {
+                return note(&file, "control pipe ended");
+            };
+            server = next;
+            continue;
+        }
+        let Ok(next) = instance(&path, false, &file).await else {
+            return note(&file, "control pipe ended");
+        };
+        let connected = std::mem::replace(&mut server, next);
+        let Ok(seat) = seats.clone().try_acquire_owned() else {
+            drop(connected);
+            continue;
+        };
+        tokio::spawn(async move {
+            control::serve_one(connected).await;
             drop(seat);
         });
     }
@@ -334,6 +368,20 @@ impl Desktop for Screen {
             }
         }
         self.wheel = buttons & 0x18;
+    }
+
+    fn clipboard(&mut self) -> Option<String> {
+        arboard::Clipboard::new().ok()?.get_text().ok()
+    }
+
+    fn clipboard_stamp(&mut self) -> Option<u32> {
+        clipboard_win::seq_num().map(std::num::NonZeroU32::get)
+    }
+
+    fn set_clipboard(&mut self, text: &str) {
+        if let Ok(mut clipboard) = arboard::Clipboard::new() {
+            let _ = clipboard.set_text(text);
+        }
     }
 
     fn key(&mut self, symbol: u32, down: bool) {
@@ -649,21 +697,72 @@ async fn open(path: &str) -> io::Result<NamedPipeClient> {
     }
 }
 
-/// The helper of the user at the console: its pipe and the first bytes
-/// it said. A session that cannot be seen (locked, disconnected) answers
-/// nothing and the next helper is tried.
-pub async fn connect() -> io::Result<(NamedPipeClient, [u8; 12])> {
+/// The helpers of the user at the console, as their notices say.
+async fn notices() -> io::Result<Vec<Notice>> {
     let none = |what: &str| io::Error::new(io::ErrorKind::NotFound, what.to_owned());
     let program = helper_program().ok_or_else(|| none("no program"))?;
     let sid = console_user()
         .await
         .ok_or_else(|| none("no console user"))?;
     let listed = tokio::task::spawn_blocking(move || choose(&list(), &program, &sid));
-    let notices = tokio::time::timeout(Duration::from_secs(20), listed)
+    let found = tokio::time::timeout(Duration::from_secs(20), listed)
         .await
         .map_err(|_| io::Error::new(io::ErrorKind::TimedOut, "listing the helpers"))?
         .map_err(io::Error::other)?;
+    Ok(found)
+}
+
+/// The helper of the user at the console: its pipe and the first bytes
+/// it said. A session that cannot be seen (locked, disconnected) answers
+/// nothing and the next helper is tried.
+pub async fn connect() -> io::Result<(NamedPipeClient, [u8; 12])> {
+    let notices = notices().await?;
     connect_any(&notices).await
+}
+
+/// What the helper of the user at the console said to a request.
+pub enum Reply {
+    Done(serde_json::Value),
+    Refused { code: String, detail: String },
+}
+
+/// Asks the helper of the user at the console to do something in that
+/// user's session. `NotFound` means nobody is there to do it.
+pub async fn session(request: &serde_json::Value) -> io::Result<Reply> {
+    let notices = notices().await?;
+    let mut last = io::Error::new(io::ErrorKind::NotFound, "no helper");
+    for notice in &notices {
+        let path = format!(r"\\.\pipe\{}-ctl", notice.pipe);
+        match ask(&path, request).await {
+            Ok(reply) => return Ok(reply),
+            Err(e) => last = e,
+        }
+    }
+    Err(last)
+}
+
+async fn ask(path: &str, request: &serde_json::Value) -> io::Result<Reply> {
+    let mut client = open(path).await?;
+    let mut line = request.to_string();
+    line.push('\n');
+    client.write_all(line.as_bytes()).await?;
+    client.flush().await?;
+    let mut said = String::new();
+    tokio::time::timeout(
+        Duration::from_secs(40),
+        tokio::io::BufReader::new(client.take(control::LONGEST * 8)).read_line(&mut said),
+    )
+    .await
+    .map_err(|_| io::Error::new(io::ErrorKind::TimedOut, "helper silent"))??;
+    let said: serde_json::Value = serde_json::from_str(&said)
+        .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e.to_string()))?;
+    if let Some(code) = said["error"].as_str() {
+        return Ok(Reply::Refused {
+            code: code.to_owned(),
+            detail: said["detail"].as_str().unwrap_or_default().to_owned(),
+        });
+    }
+    Ok(Reply::Done(said["ok"].clone()))
 }
 
 async fn connect_any(notices: &[Notice]) -> io::Result<(NamedPipeClient, [u8; 12])> {
@@ -774,6 +873,8 @@ Start-ScheduledTask -TaskName '{TASK}'
         Err(_) => tracing::warn!("screen helper task timed out"),
     }
 }
+
+mod control;
 
 #[cfg(test)]
 mod tests;

@@ -21,6 +21,10 @@ const TIGHT: i32 = 7;
 const DESKTOP_SIZE: i32 = -223;
 /// `-32..=-23` ask for a JPEG quality of 0..=9.
 const QUALITY: std::ops::RangeInclusive<i32> = -32..=-23;
+/// How often the desktop's clipboard is looked at for a change.
+const CLIPBOARD_EVERY: Duration = Duration::from_millis(500);
+/// More separate changes than this go as one box.
+const MOST_PIECES: usize = 12;
 /// The pause between two looks at a screen that has not changed.
 const LOOK_EVERY: Duration = Duration::from_millis(50);
 /// A change is looked for in squares of this many pixels.
@@ -44,6 +48,17 @@ pub trait Desktop: Send + 'static {
     fn pointer(&mut self, x: u16, y: u16, buttons: u8);
     /// A key (an X11 keysym) went down or up.
     fn key(&mut self, symbol: u32, down: bool);
+    /// The text on the desktop's clipboard, if it holds text.
+    fn clipboard(&mut self) -> Option<String> {
+        None
+    }
+    /// A number that changes whenever the clipboard does, where the desktop
+    /// has one: the text is then read only when it changed.
+    fn clipboard_stamp(&mut self) -> Option<u32> {
+        None
+    }
+    /// Puts text on the desktop's clipboard.
+    fn set_clipboard(&mut self, _text: &str) {}
 }
 
 /// One look at the screen.
@@ -55,10 +70,25 @@ pub struct Frame {
 
 /// What a client asked, read apart from what is answered.
 enum Event {
-    Encodings { jpeg: u8, tight: bool, resize: bool },
-    Update { incremental: bool },
-    Pointer { x: u16, y: u16, buttons: u8 },
-    Key { symbol: u32, down: bool },
+    Encodings {
+        jpeg: u8,
+        tight: bool,
+        resize: bool,
+    },
+    Update {
+        incremental: bool,
+    },
+    Pointer {
+        x: u16,
+        y: u16,
+        buttons: u8,
+    },
+    Key {
+        symbol: u32,
+        down: bool,
+    },
+    /// The client's clipboard text (Latin-1 on the wire).
+    CutText(String),
 }
 
 fn bad(what: &str) -> io::Error {
@@ -240,7 +270,9 @@ async fn read_event<R: AsyncRead + Unpin>(from: &mut R) -> io::Result<Option<Eve
             }
             let mut text = vec![0u8; length];
             from.read_exact(&mut text).await?;
-            None
+            Some(Event::CutText(
+                text.iter().map(|b| char::from(*b)).collect(),
+            ))
         }
         _ => return Err(bad("unknown client message")),
     })
@@ -273,6 +305,11 @@ async fn run<W: AsyncWrite + Unpin, D: Desktop>(
     let mut seen = Some(first);
     let mut tick = tokio::time::interval(LOOK_EVERY);
     tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+    // What was on the clipboard when the client came is not news to it.
+    let mut known = with(desktop, Desktop::clipboard).await?;
+    let mut stamp = with(desktop, Desktop::clipboard_stamp).await?;
+    let mut clip = tokio::time::interval(CLIPBOARD_EVERY);
+    clip.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
     loop {
         tokio::select! {
             event = events.recv() => match event {
@@ -292,7 +329,24 @@ async fn run<W: AsyncWrite + Unpin, D: Desktop>(
                 Some(Ok(Event::Key { symbol, down })) => {
                     with(desktop, move |d| d.key(symbol, down)).await?;
                 }
+                Some(Ok(Event::CutText(text))) => {
+                    known = Some(text.clone());
+                    with(desktop, move |d| d.set_clipboard(&text)).await?;
+                }
             },
+            _ = clip.tick() => {
+                let now_stamp = with(desktop, Desktop::clipboard_stamp).await?;
+                if now_stamp.is_some() && now_stamp == stamp {
+                    continue;
+                }
+                stamp = now_stamp;
+                let now = with(desktop, Desktop::clipboard).await?;
+                if let Some(text) = now.filter(|t| known.as_ref() != Some(t) && !t.is_empty()) {
+                    known = Some(text.clone());
+                    to.write_all(&cut_text(&text)).await?;
+                    to.flush().await?;
+                }
+            }
             _ = tick.tick(), if now.waiting.is_some() => {
                 let frame = match seen.take() {
                     Some(frame) => frame,
@@ -304,6 +358,19 @@ async fn run<W: AsyncWrite + Unpin, D: Desktop>(
             }
         }
     }
+}
+
+/// A `ServerCutText` message: the text as Latin-1, what is not in it a `?`.
+fn cut_text(text: &str) -> Vec<u8> {
+    let bytes: Vec<u8> = text
+        .chars()
+        .take(CUT_TEXT_LIMIT)
+        .map(|c| u8::try_from(u32::from(c)).unwrap_or(b'?'))
+        .collect();
+    let mut message = vec![3, 0, 0, 0];
+    message.extend(u32::try_from(bytes.len()).unwrap_or(0).to_be_bytes());
+    message.extend(bytes);
+    message
 }
 
 /// Sends what changed since the client's last picture, if anything did.
@@ -348,17 +415,17 @@ fn build(
         width: w,
         height: h,
     };
-    let area = if resized || full {
+    let areas = if resized || full {
         if resized && !resize {
             return Err(bad("the screen changed size and the client cannot follow"));
         }
-        Some(whole)
+        vec![whole]
     } else {
-        changed(shown.map_or(&[], |s| &s.pixels), &frame)
+        changed_areas(shown.map_or(&[], |s| &s.pixels), &frame)
     };
-    let Some(area) = area else {
+    if areas.is_empty() {
         return Ok((None, frame));
-    };
+    }
     let mut body = Vec::new();
     let mut rects = 0u16;
     if resized {
@@ -371,10 +438,12 @@ fn build(
         header(&mut body, &size, DESKTOP_SIZE);
         rects += 1;
     }
-    let (encoding, data) = encode(&frame, &area, tight, level);
-    header(&mut body, &area, encoding);
-    body.extend(data);
-    rects += 1;
+    for area in &areas {
+        let (encoding, data) = encode(&frame, area, tight, level);
+        header(&mut body, area, encoding);
+        body.extend(data);
+        rects += 1;
+    }
     let mut message = vec![0, 0];
     message.extend(rects.to_be_bytes());
     message.extend(body);
@@ -397,30 +466,102 @@ fn header(to: &mut Vec<u8>, area: &Area, encoding: i32) {
     to.extend(encoding.to_be_bytes());
 }
 
-/// The box round the squares that are not as they were; none when nothing
-/// changed.
-fn changed(before: &[u32], now: &Frame) -> Option<Area> {
+/// Which squares of the screen are not as they were: how many columns and
+/// rows of squares there are, and for each whether it changed.
+fn dirty_tiles(before: &[u32], now: &Frame) -> (usize, usize, Vec<bool>) {
     let (w, h) = (usize::from(now.w), usize::from(now.h));
-    let (mut first, mut last) = ((usize::MAX, usize::MAX), (0, 0));
-    for top in (0..h).step_by(TILE) {
-        for left in (0..w).step_by(TILE) {
+    let (columns, rows) = (w.div_ceil(TILE), h.div_ceil(TILE));
+    let mut dirty = vec![false; columns * rows];
+    for (row, top) in (0..h).step_by(TILE).enumerate() {
+        for (column, left) in (0..w).step_by(TILE).enumerate() {
             let (across, down) = (TILE.min(w - left), TILE.min(h - top));
-            let same = (top..top + down).all(|row| {
-                let at = row * w + left;
+            let same = (top..top + down).all(|line| {
+                let at = line * w + left;
                 before.get(at..at + across) == now.pixels.get(at..at + across)
             });
-            if !same {
-                first = (first.0.min(left), first.1.min(top));
-                last = (last.0.max(left + across), last.1.max(top + down));
+            dirty[row * columns + column] = !same;
+        }
+    }
+    (columns, rows, dirty)
+}
+
+/// The box round the squares that are not as they were; none when nothing
+/// changed.
+#[cfg(test)]
+fn changed(before: &[u32], now: &Frame) -> Option<Area> {
+    let (columns, rows, dirty) = dirty_tiles(before, now);
+    bounding(now, columns, rows, &dirty)
+}
+
+fn bounding(now: &Frame, columns: usize, rows: usize, dirty: &[bool]) -> Option<Area> {
+    let (w, h) = (usize::from(now.w), usize::from(now.h));
+    let (mut first, mut last) = ((usize::MAX, usize::MAX), (0, 0));
+    for row in 0..rows {
+        for column in 0..columns {
+            if dirty[row * columns + column] {
+                first = (first.0.min(column), first.1.min(row));
+                last = (last.0.max(column + 1), last.1.max(row + 1));
             }
         }
     }
     (first.0 != usize::MAX).then(|| Area {
-        left: first.0,
-        top: first.1,
-        width: last.0 - first.0,
-        height: last.1 - first.1,
+        left: first.0 * TILE,
+        top: first.1 * TILE,
+        width: (last.0 * TILE).min(w) - first.0 * TILE,
+        height: (last.1 * TILE).min(h) - first.1 * TILE,
     })
+}
+
+/// The rectangles to send: one round each separate change, so that a cursor
+/// at one corner and a clock at the other are not a whole screen of JPEG.
+/// Where the pieces are many, or nearly fill their box, one box is cheaper.
+fn changed_areas(before: &[u32], now: &Frame) -> Vec<Area> {
+    let (w, h) = (usize::from(now.w), usize::from(now.h));
+    let (columns, rows, dirty) = dirty_tiles(before, now);
+    let Some(all) = bounding(now, columns, rows, &dirty) else {
+        return Vec::new();
+    };
+    // Runs of squares along each row, joined with the same run above.
+    let mut areas: Vec<Area> = Vec::new();
+    let mut open: Vec<(usize, usize, usize)> = Vec::new();
+    let close = |areas: &mut Vec<Area>, (from, to, top): (usize, usize, usize), bottom: usize| {
+        areas.push(Area {
+            left: from * TILE,
+            top: top * TILE,
+            width: (to * TILE).min(w) - from * TILE,
+            height: (bottom * TILE).min(h) - top * TILE,
+        });
+    };
+    for row in 0..rows {
+        let mut next = Vec::new();
+        let mut column = 0;
+        while column < columns {
+            if !dirty[row * columns + column] {
+                column += 1;
+                continue;
+            }
+            let from = column;
+            while column < columns && dirty[row * columns + column] {
+                column += 1;
+            }
+            match open.iter().position(|o| o.0 == from && o.1 == column) {
+                Some(at) => next.push(open.remove(at)),
+                None => next.push((from, column, row)),
+            }
+        }
+        for gone in open.drain(..) {
+            close(&mut areas, gone, row);
+        }
+        open = next;
+    }
+    for gone in open {
+        close(&mut areas, gone, rows);
+    }
+    let pieces: usize = areas.iter().map(|a| a.width * a.height).sum();
+    if areas.len() > MOST_PIECES || pieces * 10 >= all.width * all.height * 7 {
+        return vec![all];
+    }
+    areas
 }
 
 /// A length as Tight writes it: one to three bytes, seven bits each, the
