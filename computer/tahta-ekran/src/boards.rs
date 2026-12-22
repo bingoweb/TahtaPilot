@@ -28,6 +28,10 @@ const LONGEST_NAME: usize = 40;
 const PREPARE: &str = include_str!("prepare.sh");
 const WHO: &str = include_str!("who.sh");
 const SHOW: &str = include_str!("show.sh");
+/// The same three for a Windows board, whose lab `root` is PowerShell (ADR 0041).
+const PREPARE_WINDOWS: &str = include_str!("prepare.ps1");
+const WHO_WINDOWS: &str = include_str!("who.ps1");
+const SHOW_WINDOWS: &str = include_str!("show.ps1");
 /// The most the board allows.
 const PREPARE_SECONDS: &str = "300";
 /// How often a board that is still installing is asked.
@@ -432,12 +436,90 @@ fn shown(said: &str, id: u64) -> Result<(), Refused> {
     Err(("tahta-sorulamadi", String::new()))
 }
 
+/// What the board runs on: its lab `root` is a shell or PowerShell by that.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Platform {
+    Linux,
+    Windows,
+}
+
+impl Platform {
+    /// From the board's `info`. A board that does not say is a Pardus one,
+    /// unless it has no operating system name either: that is a Windows
+    /// board of the first release, which `info` could not describe yet.
+    fn read(info: &Value) -> Result<Self, Refused> {
+        match info["platform"].as_str() {
+            Some("windows") => Ok(Self::Windows),
+            Some(_) => Ok(Self::Linux),
+            None if info["os"].as_str().is_some_and(|os| !os.is_empty()) => Ok(Self::Linux),
+            None => Err(("tahta-eski", String::new())),
+        }
+    }
+
+    const fn who(self) -> &'static str {
+        match self {
+            Self::Linux => WHO,
+            Self::Windows => WHO_WINDOWS,
+        }
+    }
+
+    const fn show(self) -> &'static str {
+        match self {
+            Self::Linux => SHOW,
+            Self::Windows => SHOW_WINDOWS,
+        }
+    }
+
+    const fn prepare(self) -> &'static str {
+        match self {
+            Self::Linux => PREPARE,
+            Self::Windows => PREPARE_WINDOWS,
+        }
+    }
+}
+
+/// What each board turned out to be: that never changes, so the lab is
+/// asked once for it, not once for every question about the board.
+static PLATFORMS: std::sync::Mutex<Vec<(String, Platform)>> = std::sync::Mutex::new(Vec::new());
+
+fn platform(boards: &Boards, id: &str) -> Result<Platform, Refused> {
+    let known = |list: &[(String, Platform)]| list.iter().find(|(k, _)| k == id).map(|(_, p)| *p);
+    if let Some(found) = PLATFORMS.lock().ok().and_then(|list| known(&list)) {
+        return Ok(found);
+    }
+    let found = platform_with(boards, id, run)?;
+    if let Ok(mut list) = PLATFORMS.lock() {
+        list.push((id.to_owned(), found));
+    }
+    Ok(found)
+}
+
+fn platform_with(
+    boards: &Boards,
+    id: &str,
+    runner: impl FnOnce(&str, &[&str]) -> Result<Output, Refused>,
+) -> Result<Platform, Refused> {
+    let refused = || ("tahta-sorulamadi", String::new());
+    if !is_id(id) {
+        return Err(refused());
+    }
+    let lab = tool(&boards.home, "tp-lab");
+    let out = runner(&lab, &["--board", id, "info"]).map_err(|_| refused())?;
+    if !out.status.success() {
+        return Err(refused());
+    }
+    let info = serde_json::from_slice::<Value>(&out.stdout).map_err(|_| refused())?;
+    Platform::read(&info)
+}
+
 pub fn who(boards: &Boards, id: &str) -> Result<Value, Refused> {
-    Ok(board_facts(&ask_board(boards, id, WHO)?))
+    let script = platform(boards, id)?.who();
+    Ok(board_facts(&ask_board(boards, id, script)?))
 }
 
 pub fn show(boards: &Boards, id: &str) -> Result<(), Refused> {
-    shown(&ask_board(boards, id, SHOW)?, 1)
+    let script = platform(boards, id)?.show();
+    shown(&ask_board(boards, id, script)?, 1)
 }
 
 /// Makes an enrolled board ready for this computer and tries the way to it.
@@ -450,7 +532,11 @@ pub fn prepare(boards: &Boards, id: &str, ssh: &[String]) -> Result<Vec<Card>, R
     let home = &boards.home;
     let key = fs::read_to_string(home.join(".ssh/tahta_ed25519.pub")).unwrap_or_default();
     let key = public_key(&key).ok_or(("tahta-anahtar", String::new()))?;
-    let script = PREPARE.replace('\r', "").replace("@KEY@", &key);
+    // A Windows board takes PowerShell, a Pardus board the shell script.
+    let script = platform(boards, id)?
+        .prepare()
+        .replace('\r', "")
+        .replace("@KEY@", &key);
     let lab = tool(home, "tp-lab");
     let args = ["--board", id, "root", "--timeout", PREPARE_SECONDS, &script];
     let mut times = 1;
@@ -745,6 +831,68 @@ mod tests {
         assert_eq!(why("TP:anahtar x\n"), "tahta-hazir");
         assert_eq!(why(""), "tahta-hazir");
         assert_eq!(public_key("ssh-ed25519 AAAA'; reboot '"), None);
+    }
+
+    #[test]
+    fn a_board_says_what_it_runs_on() {
+        let read = |info: Value| Platform::read(&info);
+        assert_eq!(
+            read(json!({"platform": "windows", "os": ""})),
+            Ok(Platform::Windows)
+        );
+        assert_eq!(
+            read(json!({"platform": "linux", "os": "Pardus"})),
+            Ok(Platform::Linux)
+        );
+        // An older Pardus board does not say, but has its operating system's name.
+        assert_eq!(read(json!({"os": "Pardus 23.4"})), Ok(Platform::Linux));
+        // A Windows board of the first release has neither: it must update first.
+        assert_eq!(read(json!({"os": ""})).unwrap_err().0, "tahta-eski");
+        assert_eq!(read(json!({})).unwrap_err().0, "tahta-eski");
+    }
+
+    #[test]
+    fn a_windows_board_gets_powershell_and_a_pardus_board_the_shell() {
+        assert!(
+            Platform::Windows
+                .prepare()
+                .contains("$ErrorActionPreference")
+        );
+        assert!(
+            Platform::Linux
+                .prepare()
+                .starts_with("# Runs on a board as root")
+        );
+        assert!(Platform::Windows.who().contains("Win32_ComputerSystem"));
+        assert!(Platform::Linux.who().starts_with("#!/bin/sh"));
+        assert!(Platform::Windows.show().contains("msg.exe"));
+        for script in [PREPARE_WINDOWS, WHO_WINDOWS, SHOW_WINDOWS] {
+            // The lab's `root` takes 4096 bytes of text.
+            assert!(
+                script.replace('\r', "").len() + 100 < 4096,
+                "{}",
+                script.len()
+            );
+        }
+        assert_eq!(PREPARE_WINDOWS.matches("@KEY@").count(), 1);
+        assert_eq!(SHOW_WINDOWS.matches("@KOD@").count(), 1);
+    }
+
+    #[test]
+    fn what_a_windows_board_answers_is_read_like_a_pardus_one() {
+        let said = "TP:model OptiPlex 3080\nTP:serial ABC123\nTP:address 10.20.30.40\n";
+        let facts = board_facts(said);
+        assert_eq!(facts["model"], "OptiPlex 3080");
+        assert_eq!(facts["serial"], "ABC123");
+        assert_eq!(facts["address"], "10.20.30.40");
+        let key = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBaz0D4vqTKwvDrc8GMPS5PHDrr";
+        assert_eq!(prepared(&format!("TP:anahtar {key}\n")).unwrap(), key);
+        assert_eq!(prepared("TP:eksik surum\n").unwrap_err().0, "tahta-eski");
+        assert!(shown("{\"id\":1,\"ok\":true}\n", 1).is_ok());
+        assert_eq!(
+            shown("{\"id\":1,\"error\":\"yok\"}\n", 1).unwrap_err().0,
+            "tahta-sorulamadi"
+        );
     }
 
     #[test]

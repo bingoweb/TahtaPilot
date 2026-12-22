@@ -182,6 +182,11 @@ async fn local_commands_answer_without_the_agent() {
         .unwrap();
     assert_eq!(info["commit"], "abc123");
     assert_eq!(info["controlled"], true);
+    // The computer program picks its scripts by this.
+    assert_eq!(
+        info["platform"],
+        if cfg!(windows) { "windows" } else { "linux" }
+    );
     assert_eq!(info["shellConnected"], false);
     r.agent.send_replace(Some("0.300".into()));
     let info = r

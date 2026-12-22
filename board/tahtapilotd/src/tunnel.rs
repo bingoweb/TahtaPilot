@@ -22,9 +22,10 @@ use reqwest::header::{
 };
 use reqwest::{Client, StatusCode};
 use serde::Deserialize;
-use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
+use tokio::io::{
+    AsyncRead, AsyncReadExt as _, AsyncWrite, AsyncWriteExt as _, ReadHalf, WriteHalf,
+};
 use tokio::net::TcpStream;
-use tokio::net::tcp::{OwnedReadHalf, OwnedWriteHalf};
 use tokio_tungstenite::WebSocketStream;
 use tokio_tungstenite::tungstenite::Message;
 use tokio_tungstenite::tungstenite::handshake::derive_accept_key;
@@ -53,6 +54,50 @@ const CHUNK: usize = 64 * 1024;
 
 type Ws = WebSocketStream<reqwest::Upgraded>;
 
+/// Both directions of one local connection, however it was made.
+trait Local: AsyncRead + AsyncWrite + Unpin + Send {}
+impl<T: AsyncRead + AsyncWrite + Unpin + Send> Local for T {}
+
+/// Where an `open` is carried to.
+#[derive(Clone)]
+pub enum Target {
+    /// A server on this computer's loopback (OpenSSH on Pardus).
+    #[cfg_attr(
+        windows,
+        allow(
+            dead_code,
+            reason = "a Windows board has no SSH port, only tests use one"
+        )
+    )]
+    Port(SocketAddr),
+    /// The server inside this service, reached through memory: no port.
+    #[cfg(windows)]
+    Inside(crate::winssh::Inside),
+}
+
+impl From<SocketAddr> for Target {
+    fn from(addr: SocketAddr) -> Self {
+        Self::Port(addr)
+    }
+}
+
+impl Target {
+    async fn connect(&self) -> Result<Box<dyn Local>, String> {
+        match self {
+            Self::Port(addr) => {
+                let tcp = tokio::time::timeout(Duration::from_secs(5), TcpStream::connect(addr))
+                    .await
+                    .map_err(|_| "timed out".to_owned())?
+                    .map_err(|e| e.to_string())?;
+                let _ = tcp.set_nodelay(true);
+                Ok(Box::new(tcp))
+            }
+            #[cfg(windows)]
+            Self::Inside(inside) => Ok(Box::new(inside.connect())),
+        }
+    }
+}
+
 #[derive(Deserialize)]
 struct Open {
     t: String,
@@ -72,7 +117,8 @@ fn pinger() -> tokio::time::Interval {
 }
 
 /// Keeps the control connection open for the life of the service.
-pub async fn run(carrier: Arc<LongPoll>, target: SocketAddr) {
+pub async fn run(carrier: Arc<LongPoll>, target: impl Into<Target>) {
+    let target = target.into();
     let client = net::upgrade_client();
     let mut attempt = 0u32;
     // Kept across reconnects: a captured `open` replayed on a new control
@@ -80,7 +126,7 @@ pub async fn run(carrier: Arc<LongPoll>, target: SocketAddr) {
     let mut used: HashMap<String, Instant> = HashMap::new();
     loop {
         let started = Instant::now();
-        match control(&carrier, &client, target, &mut used).await {
+        match control(&carrier, &client, &target, &mut used).await {
             Ok(()) => tracing::info!("tunnel closed"),
             Err(e) => tracing::warn!(err = %e, "tunnel"),
         }
@@ -95,7 +141,7 @@ pub async fn run(carrier: Arc<LongPoll>, target: SocketAddr) {
 async fn control(
     carrier: &Arc<LongPoll>,
     client: &Client,
-    target: SocketAddr,
+    target: &Target,
     used: &mut HashMap<String, Instant>,
 ) -> Result<(), String> {
     let mut ws = connect(carrier, client, "/v2/tunnel/board").await?;
@@ -115,7 +161,7 @@ async fn control(
                             && !used.contains_key(&o.id) =>
                         {
                             used.insert(o.id.clone(), Instant::now());
-                            tokio::spawn(stream(carrier.clone(), client.clone(), o.id, target));
+                            tokio::spawn(stream(carrier.clone(), client.clone(), o.id, target.clone()));
                         }
                         _ => tracing::warn!("tunnel: unsigned, repeated or unknown message"),
                     }
@@ -180,20 +226,14 @@ async fn handshake(carrier: &LongPoll, client: &Client, path: &str) -> Result<Ws
 }
 
 /// One SSH connection: the local server's bytes in a WebSocket.
-async fn stream(carrier: Arc<LongPoll>, client: Client, id: String, target: SocketAddr) {
-    let local = match tokio::time::timeout(Duration::from_secs(5), TcpStream::connect(target)).await
-    {
-        Ok(Ok(s)) => s,
-        Ok(Err(e)) => {
+async fn stream(carrier: Arc<LongPoll>, client: Client, id: String, target: Target) {
+    let local = match target.connect().await {
+        Ok(s) => s,
+        Err(e) => {
             tracing::warn!(err = %e, "tunnel: local server");
             return;
         }
-        Err(_) => {
-            tracing::warn!("tunnel: local server timed out");
-            return;
-        }
     };
-    let _ = local.set_nodelay(true);
     let ws = match connect(&carrier, &client, &format!("/v2/tunnel/board/stream/{id}")).await {
         Ok(ws) => ws,
         Err(e) => {
@@ -208,8 +248,8 @@ async fn stream(carrier: Arc<LongPoll>, client: Client, id: String, target: Sock
 
 /// Each direction is its own pump, so a full send one way never stops the
 /// other way from draining (rsync and VS Code fill both at once).
-async fn splice(local: TcpStream, ws: Ws) {
-    let (mut read, mut write) = local.into_split();
+async fn splice(local: Box<dyn Local>, ws: Ws) {
+    let (mut read, mut write) = tokio::io::split(local);
     let (mut tx, mut rx) = ws.split();
     tokio::select! {
         () = up(&mut read, &mut tx) => {}
@@ -221,7 +261,7 @@ async fn splice(local: TcpStream, ws: Ws) {
 
 /// SSH to the server, with pings; a server that takes nothing for the
 /// silence limit is gone.
-async fn up(read: &mut OwnedReadHalf, tx: &mut SplitSink<Ws, Message>) {
+async fn up(read: &mut ReadHalf<Box<dyn Local>>, tx: &mut SplitSink<Ws, Message>) {
     let mut buf = vec![0u8; CHUNK];
     let mut ping = pinger();
     loop {
@@ -242,7 +282,7 @@ async fn up(read: &mut OwnedReadHalf, tx: &mut SplitSink<Ws, Message>) {
 }
 
 /// The server to SSH; the server pings every 25 s, so silence means it is gone.
-async fn down(rx: &mut SplitStream<Ws>, write: &mut OwnedWriteHalf) {
+async fn down(rx: &mut SplitStream<Ws>, write: &mut WriteHalf<Box<dyn Local>>) {
     loop {
         match tokio::time::timeout(SILENT_LIMIT, rx.next()).await {
             Ok(Some(Ok(Message::Binary(b)))) => {

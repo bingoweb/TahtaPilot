@@ -26,6 +26,8 @@ futures-util = { version = "0.3.34", default-features = false, features = ["sink
 reqwest = { workspace = true, features = ["system-proxy"] }
 windows-service = "0.8.1"
 win32job = "2.1.0"
+russh = { version = "0.66.2", default-features = false, features = ["ring"] }
+sysinfo = { version = "0.40.5", default-features = false, features = ["system", "disk", "network"] }
 
 [target.'cfg(unix)'.dependencies]
 rustix.workspace = true

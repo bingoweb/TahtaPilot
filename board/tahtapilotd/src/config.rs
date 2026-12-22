@@ -34,6 +34,10 @@ pub struct Config {
     /// `TP_SSH_ADDR`: the board's own SSH server, on loopback only. Pardus
     /// keeps 22; a Windows board's server is the one inside its service
     /// (ADR 0041), which must not meet an SSH server the school installed.
+    #[cfg_attr(
+        windows,
+        allow(dead_code, reason = "a Windows board has no SSH port to meet")
+    )]
     pub ssh: SocketAddr,
 }
 

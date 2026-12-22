@@ -484,6 +484,10 @@ impl Lab {
     async fn info(&self) -> Value {
         let mut data = Map::new();
         data.insert("version".into(), VERSION.into());
+        // What the computer program asks first: the lab's `root` is a shell
+        // here and PowerShell on a Windows board (ADR 0041).
+        let platform = if cfg!(windows) { "windows" } else { "linux" };
+        data.insert("platform".into(), platform.into());
         data.insert("uptimeS".into(), self.start.elapsed().as_secs().into());
         let (endpoint, last) = self.w.carrier.last_poll().unwrap_or(("", 0));
         data.insert("endpoint".into(), endpoint.into());

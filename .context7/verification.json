@@ -1,8 +1,11 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-12-21T19:42:00Z",
-  "scope": "W.12: Windows test step blocking in CI",
+  "verifiedAtUtc": "2026-12-22T15:20:00Z",
+  "scope": "W.2: Windows board SSH server inside the service, minimal management twin",
   "libraries": [],
-  "noLookup": "W.12: GitHub Actions workflow YAML only; no library API used or looked up; the job and its steps already exist in the repository.",
-  "vendorSources": []
+  "noLookup": "W.2: russh 0.66.2 and sysinfo 0.40.5 are not in the Context7 map (docs/CONTEXT7.md); their server Handler API, run_stream and the sysinfo constructors were read from the crates' own source in the cargo registry and exercised by tests (including the real Windows ssh.exe). Standard library and tokio APIs already used in the repository.",
+  "vendorSources": [
+    "https://docs.rs/russh/0.66.2/russh/server/index.html",
+    "https://docs.rs/sysinfo/0.40.5/sysinfo/"
+  ]
 }

@@ -22,7 +22,11 @@ mod transport;
 mod tunnel;
 mod vault;
 #[cfg(windows)]
+mod winmgmt;
+#[cfg(windows)]
 mod winroot;
+#[cfg(windows)]
+mod winssh;
 #[cfg(windows)]
 mod winsvc;
 
