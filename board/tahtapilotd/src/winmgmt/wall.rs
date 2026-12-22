@@ -29,6 +29,7 @@ static NOTHING: AtomicBool = AtomicBool::new(false);
 /// Where the way back is kept, and the servers that must stay reachable.
 pub(crate) fn start(state_dir: &std::path::Path, servers: &[Url]) {
     let _ = HOME.set((state_dir.to_owned(), servers.to_vec()));
+    trial::on_start(state_dir, NAME);
 }
 
 pub(super) async fn waiting() -> bool {
@@ -135,7 +136,7 @@ fn needed() -> String {
 
 /// Whether one of the servers answers a new connection, through the same
 /// proxy as the service's own.
-async fn reached(servers: &[Url]) -> bool {
+pub(super) async fn reached(servers: &[Url]) -> bool {
     let client = crate::net::client(Duration::from_secs(10));
     let any = async {
         for url in servers {

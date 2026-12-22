@@ -230,7 +230,7 @@ ConvertTo-Json -InputObject @{ on = $on; trial = $false; dropped = $null; rows =
 /// The network cards with what they hold, and the saved wireless networks.
 const NET: &str = r#"
 $configs = @{}
-foreach ($c in Get-CimInstance Win32_NetworkAdapterConfiguration -Property Index,IPAddress,DefaultIPGateway,DNSServerSearchOrder,DHCPEnabled) { $configs[[int]$c.Index] = $c }
+foreach ($c in Get-CimInstance Win32_NetworkAdapterConfiguration -Property Index,IPAddress,IPSubnet,DefaultIPGateway,DNSServerSearchOrder,DHCPEnabled) { $configs[[int]$c.Index] = $c }
 $wlan = [bool](Get-CimInstance Win32_Service -Filter "Name='WlanSvc'" -Property Name)
 $state = @{ 0 = 'disconnected'; 1 = 'connecting'; 2 = 'connected'; 3 = 'disconnected'; 4 = 'unavailable'; 5 = 'unavailable'; 6 = 'unavailable'; 7 = 'unavailable'; 8 = 'connecting'; 9 = 'connecting'; 10 = 'connecting'; 11 = 'unavailable'; 12 = 'connecting' }
 $devices = @(); $saved = @()
@@ -246,7 +246,7 @@ foreach ($a in Get-CimInstance Win32_NetworkAdapter -Filter 'PhysicalAdapter=Tru
     device = [string]$a.NetConnectionID
     kind = $kind
     state = $(if ($state.ContainsKey([int]$a.NetConnectionStatus)) { $state[[int]$a.NetConnectionStatus] } else { 'disconnected' })
-    uuid = [string]$a.GUID
+    uuid = $(if (-not $wifi -and $a.NetConnectionStatus -eq 2) { [string]$a.GUID } else { $null })
     address = $address
     gateway = $gateway
     dns = $dns
@@ -254,10 +254,20 @@ foreach ($a in Get-CimInstance Win32_NetworkAdapter -Filter 'PhysicalAdapter=Tru
     name = $(if ($wifi) { $null } else { [string]$a.NetConnectionID })
   }
   if (-not $wifi -and $a.NetConnectionStatus -eq 2 -and $c) {
+    # As the form takes them: the first address with its length, and only the
+    # name servers given by hand.
+    $first = ''
+    for ($n = 0; $n -lt @($c.IPAddress).Count -and -not $first; $n++) {
+      if ($c.IPAddress[$n] -match '^\d+\.\d+\.\d+\.\d+$') {
+        $ones = (([ipaddress]$c.IPSubnet[$n]).GetAddressBytes() | ForEach-Object { [Convert]::ToString($_, 2) }) -join ''
+        $first = $c.IPAddress[$n] + '/' + ($ones -replace '0', '').Length
+      }
+    }
+    $kept = Get-ItemProperty ('HKLM:\SYSTEM\CurrentControlSet\Services\Tcpip\Parameters\Interfaces\' + $a.GUID) -ErrorAction SilentlyContinue
     $saved += @{
       uuid = [string]$a.GUID; name = [string]$a.NetConnectionID; kind = 'ethernet'; auto = $true; active = $true
       method = $(if ($c.DHCPEnabled) { 'auto' } else { 'manual' })
-      address = ($address -join ', '); gateway = [string]$gateway; dns = $dns
+      address = $first; gateway = [string]$gateway; dns = @(([string]$kept.NameServer) -split '[ ,]+' | Where-Object { $_ })
     }
   }
 }
@@ -408,5 +418,33 @@ mod tests {
             answer("net", "set").await.unwrap_err().code,
             "desteklenmiyor"
         );
+    }
+
+    /// The script of the network page against a connected wired card, which
+    /// this PC may not have.
+    #[tokio::test]
+    async fn a_connected_wired_card_is_told_as_the_form_takes_it() {
+        let world = r"
+function Get-CimInstance {
+  param([Parameter(Position=0)]$ClassName, $Property, $Filter)
+  $all = switch ($ClassName) {
+    'Win32_NetworkAdapterConfiguration' { [pscustomobject]@{ Index = 1; IPAddress = @('10.0.0.5', 'fe80::1'); IPSubnet = @('255.255.254.0', '64'); DefaultIPGateway = @('10.0.0.1'); DNSServerSearchOrder = @('10.0.0.1'); DHCPEnabled = $true } }
+    'Win32_NetworkAdapter' { [pscustomobject]@{ Index = 1; Name = 'Kart'; NetConnectionID = 'Ethernet'; NetConnectionStatus = 2; GUID = '{8D3C2F10-1A2B-4C3D-9E8F-0123456789AB}'; AdapterType = 'Ethernet' } }
+  }
+  if ($Property) { $all | Select-Object -Property $Property } else { $all }
+}
+function Get-ItemProperty { [pscustomobject]@{ NameServer = '' } }
+";
+        let net = super::shell::json(
+            &format!("{world}{}", super::NET),
+            std::time::Duration::from_secs(60),
+        )
+        .await
+        .unwrap();
+        let saved = &net["saved"][0];
+        assert_eq!(saved["address"], "10.0.0.5/23", "{net}");
+        assert_eq!(saved["method"], "auto");
+        assert!(saved["dns"].as_array().is_some_and(Vec::is_empty), "{net}");
+        assert_eq!(net["devices"][0]["uuid"], saved["uuid"]);
     }
 }

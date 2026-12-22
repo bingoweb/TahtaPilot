@@ -4,15 +4,16 @@
 //! the connection. Who keeps and who takes back agree through one lock:
 //! whoever comes first decides.
 
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Mutex, PoisonError};
 use std::time::Duration;
 
 use super::{Failure, shell};
 
 const WITHIN: Duration = Duration::from_secs(90);
 /// Counts the changes, so that the timer of an old one leaves a new one be.
-static CHANGES: AtomicU64 = AtomicU64::new(0);
+static CHANGES: Mutex<BTreeMap<String, u64>> = Mutex::new(BTreeMap::new());
 
 fn file(dir: &Path, name: &str) -> PathBuf {
     dir.join("geri").join(format!("{name}.ps1"))
@@ -64,11 +65,11 @@ pub async fn lay(dir: &Path, name: &'static str, undo: &str, seconds: u32) -> Re
         let _ = std::fs::remove_file(&file);
         return Err(e);
     }
-    let change = next_change();
+    let change = next_change(name);
     let dir = dir.to_owned();
     tokio::spawn(async move {
         tokio::time::sleep(Duration::from_secs(u64::from(seconds) + 5)).await;
-        if newest(change)
+        if newest(name, change)
             && left_over(&dir, name)
             && let Err(e) = back(&dir, name).await
         {
@@ -78,13 +79,30 @@ pub async fn lay(dir: &Path, name: &'static str, undo: &str, seconds: u32) -> Re
     Ok(())
 }
 
-fn next_change() -> u64 {
-    CHANGES.fetch_add(1, Ordering::SeqCst) + 1
+fn next_change(name: &str) -> u64 {
+    let mut changes = CHANGES.lock().unwrap_or_else(PoisonError::into_inner);
+    let count = changes.entry(name.to_owned()).or_default();
+    *count += 1;
+    *count
 }
 
-/// Whether no other change was laid since.
-fn newest(change: u64) -> bool {
-    CHANGES.load(Ordering::SeqCst) == change
+/// Whether no other change of this trial was laid since.
+fn newest(name: &str, change: u64) -> bool {
+    let changes = CHANGES.lock().unwrap_or_else(PoisonError::into_inner);
+    changes.get(name) == Some(&change)
+}
+
+/// At the service's start: what it left waiting has lost its timer, and
+/// nobody will say yes to it any more.
+pub fn on_start(dir: &Path, name: &'static str) {
+    if left_over(dir, name) {
+        let dir = dir.to_owned();
+        tokio::spawn(async move {
+            if let Err(e) = back(&dir, name).await {
+                tracing::warn!(err = e.detail, "a left change not taken back");
+            }
+        });
+    }
 }
 
 /// Takes it back now.
@@ -208,10 +226,12 @@ mod tests {
 
     #[test]
     fn the_timer_of_an_older_change_leaves_a_newer_one_be() {
-        let first = next_change();
-        assert!(newest(first));
-        let second = next_change();
-        assert!(!newest(first) && newest(second));
+        let first = next_change("bir");
+        assert!(newest("bir", first));
+        let other = next_change("iki");
+        assert!(newest("bir", first) && newest("iki", other));
+        let second = next_change("bir");
+        assert!(!newest("bir", first) && newest("bir", second));
     }
 
     #[tokio::test]

@@ -17,6 +17,7 @@ mod cache;
 mod files;
 mod info;
 mod more;
+pub(crate) mod net;
 mod power;
 mod printers;
 mod procs;
@@ -101,7 +102,9 @@ const PAGES: [&str; 22] = [
 
 /// The requests of the dashboard's buttons this board answers: the program
 /// shows no button for another.
-const CAN: [&str; 82] = [
+// `net.set`, `net.keep` and `net.back` are answered but not offered until they
+// were tried on a real board: a wrong one can only be mended at the board.
+const CAN: [&str; 83] = [
     "proc.list",
     "proc.end",
     "proc.nice",
@@ -166,6 +169,7 @@ const CAN: [&str; 82] = [
     "wall.set",
     "wall.keep",
     "net.get",
+    "net.check",
     "net.scan",
     "timers.list",
     "term.open",
@@ -401,7 +405,13 @@ async fn answer(shared: &Shared, what: &str, with: &Value) -> Answer {
         {
             more::answer(part, verb).await
         }
-        "net" if matches!(verb, "get" | "scan") => more::answer(part, verb).await,
+        "net" if matches!(verb, "set" | "keep" | "back" | "check") => net::answer(verb, with).await,
+        "net" if verb == "get" => {
+            let mut said = more::answer(part, verb).await?;
+            said["trial"] = net::waiting().await;
+            Ok(said)
+        }
+        "net" if verb == "scan" => more::answer(part, verb).await,
         _ => Err(Failure::new("desteklenmiyor", what)),
     }
 }

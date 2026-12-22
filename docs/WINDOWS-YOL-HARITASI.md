@@ -21,6 +21,8 @@ yazan satır, gerçek bir Windows tahtada henüz elle denenmemiştir.
   tahtada denenmedi).
 - Güvenlik duvarını açma, kapatma ve tek tek kapılar; onaylanmayan değişiklik
   kendiliğinden geri dönüyor (0.53.0; tahtada denenmedi).
+- Bağlantı denetimi (0.54.0; tahtada denenmedi). Kablolu bağlantının adresini
+  değiştirme yazıldı ama gerçek tahtada denenene kadar sayfada görünmüyor.
 - Saklanan cevap hemen söyleniyor, arkada yenileniyor.
 - Yapılamayan işlerin sayfa ve düğmeleri yönetim ekranında gösterilmiyor.
 - Bluetooth aygıtının o anda bağlı olup olmadığı henüz öğrenilemiyor.
@@ -34,8 +36,7 @@ yazan satır, gerçek bir Windows tahtada henüz elle denenmemiştir.
 ## Sırada
 
 1. Açılış hesabı (otomatik oturum) seçimi ve oturumu kapatma.
-2. Ağ işlemleri: ayar değiştirme (geri dönüşlü deneme ile), Wi-Fi bağlanma,
-   bağlantı denetimi.
+2. Ağ işlemleri: adres değiştirmeyi tahtada deneyip açmak, Wi-Fi bağlanma.
 3. Yazıcı ekleme ve kaldırma; Bluetooth işlemleri.
 4. Depolama: klasör boyutları, USB çıkarma.
 5. Açılıştakileri ekleme ve kaldırma; sistem adı, saat, dil.
