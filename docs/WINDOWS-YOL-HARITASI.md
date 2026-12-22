@@ -16,6 +16,9 @@ yazan satır, gerçek bir Windows tahtada henüz elle denenmemiştir.
   hoparlör denemesi (tahtada denenmedi).
 - Otomatik görevler (gece temizliği, sabah hazırlığı, akşam kapanması) ve
   senaryolar (0.51.0; tahtada denenmedi).
+- Kullanıcı işlemleri (ekleme, parola, ad, yöneticilik, kapatma, silme) ve
+  yazıcı işlemleri (varsayılan, duraklatma, deneme sayfası, iptal) (0.52.0;
+  tahtada denenmedi).
 - Saklanan cevap hemen söyleniyor, arkada yenileniyor.
 - Yapılamayan işlerin sayfa ve düğmeleri yönetim ekranında gösterilmiyor.
 - Bluetooth aygıtının o anda bağlı olup olmadığı henüz öğrenilemiyor.
@@ -28,11 +31,10 @@ yazan satır, gerçek bir Windows tahtada henüz elle denenmemiştir.
 
 ## Sırada
 
-1. Kullanıcı işlemleri: ekleme, parola, yönetici yetkisi, kilitleme, silme,
-   otomatik oturum.
+1. Açılış hesabı (otomatik oturum) seçimi ve oturumu kapatma.
 2. Ağ işlemleri: ayar değiştirme (geri dönüşlü deneme ile), Wi-Fi bağlanma,
    bağlantı denetimi.
-3. Yazıcı ve Bluetooth işlemleri.
+3. Yazıcı ekleme ve kaldırma; Bluetooth işlemleri.
 4. Depolama: klasör boyutları, USB çıkarma.
 5. Açılıştakileri ekleme ve kaldırma; sistem adı, saat, dil.
 6. Görünüm (duvar kâğıdı) ve tarayıcı kuralları (site kapatma).

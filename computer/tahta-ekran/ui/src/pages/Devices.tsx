@@ -77,7 +77,7 @@ function One({ of, act }: { of: Printer; act: (what: string, given: object, done
         <Button onClick={async () => {
           if (await confirm({ title: 'Deneme sayfası yazdırılsın mı?', text: `“${name}” yazıcısından bir sayfa çıkar.`, yes: 'Yazdır' })) void act('test', { id }, 'Deneme sayfası yazıcıya gönderildi.')
         }}>Deneme sayfası</Button>
-        {!of.auto && <Button kind="danger" onClick={async () => {
+        {!of.auto && can('printers.delete') && <Button kind="danger" onClick={async () => {
           if (await confirm({ title: `“${name}” kaldırılsın mı?`, text: 'Bekleyen yazdırmaları da silinir.', yes: 'Kaldır', danger: true })) void act('delete', { id }, `“${name}” kaldırıldı.`)
         }}>Kaldır</Button>}
         </>)}

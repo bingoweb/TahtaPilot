@@ -2,7 +2,7 @@
 import { useState } from 'preact/hooks'
 import { ask } from '../bridge.ts'
 import { Button, Page, Panel, Switch, Waiting } from '../parts.tsx'
-import { attempt, confirm, useAsk, useCan } from '../state.ts'
+import { attempt, confirm, useAsk, useBoard, useCan } from '../state.ts'
 import { fold } from '../text.ts'
 import type { Person } from '../types.ts'
 
@@ -36,6 +36,7 @@ type Act = (what: string, given: object, done: string) => Promise<boolean>
 function One({ of, open, toggle, act, again }: { of: Person; open: boolean; toggle: () => void; act: Act; again: () => void }) {
   const { user, name } = of
   const can = useCan()
+  const windows = useBoard((s) => s.status?.os === 'windows')
   const admin = async (on: boolean) => {
     const yes = await confirm(on
       ? { title: `“${name}” yönetici olsun mu?`, text: 'Yönetici, kendi parolasıyla tahtada program kurabilir ve her ayarı değiştirebilir. Sonraki girişinde geçerli olur.', yes: 'Yönetici yap' }
@@ -51,7 +52,7 @@ function One({ of, open, toggle, act, again }: { of: Person; open: boolean; togg
   const remove = async (files: boolean) => {
     const yes = await confirm(files
       ? { title: `“${name}” dosyalarıyla birlikte silinsin mi?`, text: 'Hesabın masaüstü, belgeleri ve bütün dosyaları kalıcı olarak silinir, geri getirilemez.', yes: 'Hesabı ve dosyaları sil', danger: true }
-      : { title: `“${name}” silinsin mi?`, text: `Hesap geri getirilemez. Dosyaları tahtada /home/${user} klasöründe kalır.`, yes: 'Hesabı sil', danger: true })
+      : { title: `“${name}” silinsin mi?`, text: `Hesap geri getirilemez. Dosyaları tahtada ${windows ? `C:\\Users\\${user}` : `/home/${user}`} klasöründe kalır.`, yes: 'Hesabı sil', danger: true })
     if (yes) await act('delete', { user, files }, `“${name}” hesabı silindi.`)
   }
   return (
@@ -71,7 +72,11 @@ function One({ of, open, toggle, act, again }: { of: Person; open: boolean; togg
       </ul>
       {open && (
         <>
-          <Secret save={(password) => act('password', { user, password }, `“${name}” hesabının parolası değişti.`)} />
+          <Secret save={async (password) => {
+            // Windows loses what only the old password could open.
+            if (windows && !await confirm({ title: `“${name}” hesabının parolası değişsin mi?`, text: 'Bu hesapta kayıtlı tarayıcı parolaları, ağ parolaları ve şifrelenmiş dosyalar bir daha açılamaz.', yes: 'Parolayı değiştir', danger: true })) return false
+            return act('password', { user, password }, `“${name}” hesabının parolası değişti.`)
+          }} />
           <Name of={name} save={(next) => act('name', { user, name: next }, 'Görünen ad değişti.')} />
           <div className="y-set"><span>Yetki</span><div><Switch on={of.admin} label="Tahtayı yönetebilir" onChange={(on) => void admin(on)} /></div></div>
           <div className="y-set"><span>Giriş</span><div><Switch on={!of.locked} label={of.locked ? 'Bu hesapla girilemez' : 'Bu hesapla girilebilir'} onChange={(on) => void lock(!on)} /></div></div>
@@ -109,6 +114,7 @@ function Twice({ set }: { set: (password: string) => void }) {
 
 function Secret({ save }: { save: (password: string) => Promise<boolean> }) {
   const [password, setPassword] = useState('')
+  const windows = useBoard((s) => s.status?.os === 'windows')
   return (
     <form className="y-set" onSubmit={(e) => {
       e.preventDefault()
@@ -119,7 +125,7 @@ function Secret({ save }: { save: (password: string) => Promise<boolean> }) {
         <Twice set={setPassword} />
         <Button type="submit" kind="main" disabled={!password}>Parolayı değiştir</Button>
       </div>
-      <small>Hesapta kayıtlı parolalar varsa tahta ilk girişte bir kez eski parolayı sorabilir.</small>
+      {!windows && <small>Hesapta kayıtlı parolalar varsa tahta ilk girişte bir kez eski parolayı sorabilir.</small>}
     </form>
   )
 }
@@ -141,14 +147,16 @@ function Name({ of, save }: { of: string; save: (name: string) => Promise<boolea
 }
 
 /** `Ayşe Öğretmen` → `ayse-ogretmen` */
-const short = (name: string) => fold(name).replaceAll(/[^a-z0-9]+/g, '-').replaceAll(/^[^a-z]+|-+$/g, '').slice(0, 30)
+const short = (name: string, long: number) => fold(name).replaceAll(/[^a-z0-9]+/g, '-').replaceAll(/^[^a-z]+/g, '').slice(0, long).replace(/-+$/, '')
 
 function New({ close, save }: { close: () => void; save: (given: object, name: string) => Promise<boolean> }) {
   const [name, setName] = useState('')
   const [own, setOwn] = useState<string | null>(null)
   const [password, setPassword] = useState('')
   const [admin, setAdmin] = useState(false)
-  const user = own ?? short(name)
+  // Windows lets an account's name be shorter.
+  const long = useBoard((s) => s.status?.os === 'windows') ? 20 : 30
+  const user = own ?? short(name, long)
   return (
     <Panel title="Yeni hesap" side={<Button kind="plain" icon="kapat" aria-label="Kapat" onClick={close} />}>
       <form onSubmit={(e) => {
@@ -158,7 +166,7 @@ function New({ close, save }: { close: () => void; save: (given: object, name: s
         <div className="y-set"><span>Görünen ad</span><div><input className="y-field y-field--wide" value={name} maxLength={60} placeholder="Ayşe Öğretmen" aria-label="Görünen ad" onInput={(e) => setName(e.currentTarget.value)} /></div></div>
         <div className="y-set">
           <span>Hesap adı</span>
-          <div><input className="y-field y-field--wide" value={user} maxLength={30} spellcheck={false} aria-label="Hesap adı" onInput={(e) => setOwn(e.currentTarget.value)} /></div>
+          <div><input className="y-field y-field--wide" value={user} maxLength={long} spellcheck={false} aria-label="Hesap adı" onInput={(e) => setOwn(e.currentTarget.value)} /></div>
           <small>Küçük İngilizce harf, rakam ve tire. Sonradan değişmez.</small>
         </div>
         <div className="y-set"><span>Parola</span><div><Twice set={setPassword} /></div></div>

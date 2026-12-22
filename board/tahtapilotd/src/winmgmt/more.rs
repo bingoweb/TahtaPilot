@@ -1,7 +1,7 @@
 //! The pages that tell about what is around the board and who uses it:
 //! accounts, printers, Bluetooth, the firewall, the network and the
-//! scheduled tasks. They only read; changing any of them from afar can cut
-//! the board off, so those wait for a card of their own.
+//! scheduled tasks. They only read; what changes accounts and printers is in
+//! files of its own, and what could cut the board off is not offered yet.
 
 use std::time::Duration;
 
@@ -81,21 +81,31 @@ $why = @{ 3 = 'Kağıt az'; 4 = 'Kağıt bitti'; 5 = 'Toner az'; 6 = 'Toner bitt
 /// a module for seconds; the classes are asked directly.
 const PRINTERS: &str = r"
 $state = @{ 3 = 'idle'; 4 = 'printing'; 5 = 'printing'; 6 = 'paused'; 7 = 'paused' }
-$printers = @(Get-CimInstance Win32_Printer -Property Name,PrinterStatus,Default,PortName,WorkOffline,DetectedErrorState | ForEach-Object {
-  $s = $(if ($_.WorkOffline) { 'paused' } elseif ($state.ContainsKey([int]$_.PrinterStatus)) { $state[[int]$_.PrinterStatus] } else { 'unknown' })
+$mine = $null
+try {
+  $user = [string](Get-CimInstance Win32_ComputerSystem -Property UserName).UserName
+  if ($user) {
+    $sid = (New-Object System.Security.Principal.NTAccount $user).Translate([System.Security.Principal.SecurityIdentifier]).Value
+    $device = (Get-ItemProperty ('Registry::HKEY_USERS\' + $sid + '\Software\Microsoft\Windows NT\CurrentVersion\Windows')).Device
+    if ($device) { $mine = ($device -split ',')[0] }
+  }
+} catch { }
+$printers = @(Get-CimInstance Win32_Printer | ForEach-Object {
+  $held = ($_.WorkOffline -or $_.ExtendedPrinterStatus -eq 8 -or ($_.PrinterState -band 1))
+  $s = $(if ($held) { 'paused' } elseif ($state.ContainsKey([int]$_.PrinterStatus)) { $state[[int]$_.PrinterStatus] } else { 'unknown' })
   @{
     id = $_.Name
     name = $_.Name
     state = $s
     why = $(if ($_.DetectedErrorState -and $why.ContainsKey([int]$_.DetectedErrorState)) { $why[[int]$_.DetectedErrorState] } elseif ($_.WorkOffline) { 'Yazıcı çevrim dışı' } else { $null })
-    main = [bool]$_.Default
+    main = [bool]$(if ($mine) { $_.Name -eq $mine } else { $_.Default })
     auto = $false
     at = [string]$_.PortName
   }
 })
 $jobs = @(Get-CimInstance Win32_PrintJob -Property Name,JobId,Owner,Size,TimeSubmitted -ErrorAction SilentlyContinue | ForEach-Object {
   @{
-    id = [string]$_.JobId
+    id = [string]$_.Name
     printer = ($_.Name -replace ',\s*\d+$', '')
     user = [string]$_.Owner
     size = [int64]$_.Size
@@ -329,6 +339,15 @@ mod tests {
         let login = answer("login", "get").await.unwrap();
         assert!(login["users"].is_array());
         assert!(login.get("auto").is_some());
+    }
+
+    #[tokio::test]
+    async fn the_printers_have_the_pages_words() {
+        let said = answer("printers", "get").await.unwrap();
+        assert!(said["jobs"].is_array(), "{said}");
+        for p in said["printers"].as_array().unwrap() {
+            assert!(p["main"].is_boolean() && p["state"].is_string(), "{p}");
+        }
     }
 
     #[tokio::test]

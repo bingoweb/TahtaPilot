@@ -94,6 +94,7 @@ pub async fn handle(request: &Value) -> Value {
     match request["do"].as_str().unwrap_or_default() {
         "lock" => lock().await,
         "open" => open(request).await,
+        "printer.main" => default_printer(request).await,
         "profile" => profile(),
         "windows" => windows().await,
         "window.close" => window(request, false).await,
@@ -222,6 +223,24 @@ async fn open(request: &Value) -> Value {
         Err(e) => refused("program", e.to_string()),
     }
 }
+
+/// Makes a printer this user's default, and keeps Windows from choosing the
+/// last used one instead.
+async fn default_printer(request: &Value) -> Value {
+    let name = request["name"].as_str().unwrap_or_default();
+    let script = format!("$name = {}\n{DEFAULT}", crate::winmgmt::shell::quote(name));
+    match crate::winmgmt::shell::run(&script, Duration::from_secs(20)).await {
+        Ok(_) => json!({ "ok": null }),
+        Err(e) => refused(e.code, e.detail),
+    }
+}
+
+const DEFAULT: &str = r"
+if (-not (Get-CimInstance Win32_Printer | Where-Object { $_.Name -eq $name })) { throw 'TP:yok' }
+$key = 'HKCU:\Software\Microsoft\Windows NT\CurrentVersion\Windows'
+Set-ItemProperty $key -Name LegacyDefaultPrinterMode -Value 1 -Type DWord
+[void](New-Object -ComObject WScript.Network).SetDefaultPrinter($name)
+";
 
 /// Whether the program of a Start menu shortcut already has a window; that
 /// one is brought to the front. One started with words of its own is another
@@ -736,6 +755,12 @@ mod tests {
         assert!(!old.exists() && new.exists() && kept.exists());
         // Out of time: the rest is for the next round.
         assert_eq!(sweep(vec![cache], std::time::Instant::now()), (0, true));
+    }
+
+    #[tokio::test]
+    async fn a_printer_that_is_not_there_is_not_made_the_default() {
+        let said = default_printer(&json!({ "name": "tp-sinama-yok" })).await;
+        assert!(said.to_string().contains("TP:yok"), "{said}");
     }
 
     #[test]

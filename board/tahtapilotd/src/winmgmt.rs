@@ -18,6 +18,7 @@ mod files;
 mod info;
 mod more;
 mod power;
+mod printers;
 mod procs;
 mod scenes;
 mod services;
@@ -26,6 +27,7 @@ pub(crate) mod shell;
 pub(crate) mod tasks;
 mod term;
 mod trash;
+mod users;
 
 /// How often the board tells its state by itself, as `tahtapilot-yonetim`.
 const EVERY: Duration = Duration::from_secs(3);
@@ -97,7 +99,7 @@ const PAGES: [&str; 22] = [
 
 /// The requests of the dashboard's buttons this board answers: the program
 /// shows no button for another.
-const CAN: [&str; 69] = [
+const CAN: [&str; 80] = [
     "proc.list",
     "proc.end",
     "proc.nice",
@@ -144,6 +146,17 @@ const CAN: [&str; 69] = [
     "events.get",
     "logs.read",
     "users.get",
+    "users.new",
+    "users.password",
+    "users.name",
+    "users.admin",
+    "users.lock",
+    "users.delete",
+    "printers.main",
+    "printers.pause",
+    "printers.resume",
+    "printers.test",
+    "printers.cancel",
     "login.get",
     "printers.get",
     "bluetooth.get",
@@ -362,6 +375,17 @@ async fn answer(shared: &Shared, what: &str, with: &Value) -> Answer {
         "tasks" if verb == "set" => tasks::set(with),
         "tasks" if verb == "run" => tasks::run_now(with),
         "scene" => scenes::answer(verb, with).await,
+        "users"
+            if matches!(
+                verb,
+                "new" | "password" | "name" | "admin" | "lock" | "delete"
+            ) =>
+        {
+            users::answer(verb, with).await
+        }
+        "printers" if matches!(verb, "main" | "pause" | "resume" | "test" | "cancel") => {
+            printers::answer(verb, with).await
+        }
         "users" | "login" | "printers" | "bluetooth" | "wall" | "timers"
             if verb == "get" || verb == "list" =>
         {
@@ -533,7 +557,7 @@ mod tests {
                 );
                 let can = data["can"].as_array().unwrap();
                 assert!(can.iter().any(|v| v == "files.list"));
-                assert!(can.iter().all(|v| v != "users.new"));
+                assert!(can.iter().all(|v| v != "printers.add"));
                 // Somebody, or nobody: the test machine has no helper running.
                 assert!(matches!(
                     data["desktop"]["state"].as_str(),

@@ -65,6 +65,16 @@ pub fn detached(script: &str, values: &[(&str, &str)]) -> Result<(), Failure> {
 
 /// The script's output, trimmed; a failure says its last line.
 pub async fn run(script: &str, within: Duration) -> Result<String, Failure> {
+    run_with(script, &[], within).await
+}
+
+/// As `run`; what somebody wrote goes in `values`, as environment variables,
+/// never into the script.
+pub async fn run_with(
+    script: &str,
+    values: &[(&str, &str)],
+    within: Duration,
+) -> Result<String, Failure> {
     let child = tokio::process::Command::new(program())
         .args([
             "-NoProfile",
@@ -75,6 +85,7 @@ pub async fn run(script: &str, within: Duration) -> Result<String, Failure> {
             "Text",
         ])
         .args(["-EncodedCommand", &encode(script)])
+        .envs(values.iter().copied())
         .stdin(Stdio::null())
         .kill_on_drop(true)
         .output();
