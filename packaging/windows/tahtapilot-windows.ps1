@@ -128,6 +128,17 @@ function Kontrol-Gorevi {
   Register-ScheduledTask -TaskName 'TahtaPilotOtomatikGuncelleme' -Action $eylem -Trigger $tetik -Principal $kimlik -Settings $ayar | Out-Null
 }
 
+function Kopyala([string]$Kaynak, [string]$Hedef) {
+  # Hizmet durduktan hemen sonra virus tarayicisi ya da isletim sistemi dosyayi bir sure tutabilir: birkac kez denenir.
+  for ($deneme = 1; ; $deneme++) {
+    try { Copy-Item -LiteralPath $Kaynak -Destination $Hedef -Force; return }
+    catch {
+      if ($deneme -ge 10) { throw }
+      Start-Sleep -Seconds 3
+    }
+  }
+}
+
 function Hizmeti-Durdur {
   $h = Get-Service -Name $Hizmet -ErrorAction SilentlyContinue
   if ($h -and $h.Status -ne 'Stopped') {
@@ -272,9 +283,9 @@ if ($Uygula) {
     $yeniOzet = (Get-FileHash -Algorithm SHA256 -LiteralPath $Yeni).Hash.ToLowerInvariant()
     Yaz 'Hizmet durduruluyor.'
     Hizmeti-Durdur
-    Copy-Item -LiteralPath $Exe -Destination $eski -Force
-    Copy-Item -LiteralPath $Yeni -Destination $Exe -Force
-    Copy-Item -LiteralPath $PSCommandPath -Destination $Betik -Force
+    Kopyala $Exe $eski
+    Kopyala $Yeni $Exe
+    Kopyala $PSCommandPath $Betik
     Ortam-Dosyasi
     Start-Service -Name $Hizmet
     Start-Sleep -Seconds 45
@@ -292,7 +303,7 @@ if ($Uygula) {
       catch { Yaz "Başarısız paketin özeti kaydedilemedi: $($_.Exception.Message)" }
     }
     Hizmeti-Durdur
-    if (Test-Path -LiteralPath $eski) { Copy-Item -LiteralPath $eski -Destination $Exe -Force }
+    if (Test-Path -LiteralPath $eski) { try { Kopyala $eski $Exe } catch { Yaz "Eski surum geri konamadi: $($_.Exception.Message)" } }
     Start-Service -Name $Hizmet -ErrorAction SilentlyContinue
   }
   exit 0

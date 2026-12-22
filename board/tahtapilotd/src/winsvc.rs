@@ -48,8 +48,15 @@ const REPARSE_POINT: u32 = 0x400;
 /// log says more than "file not found".
 #[derive(Clone, Copy)]
 enum Failure {
-    /// The settings or the state folder cannot be used; the log says why.
-    Setup = 1,
+    MissingProgramData = 11,
+    FolderOwner = 12,
+    FolderAccess = 13,
+    LogFile = 14,
+    Settings = 15,
+    CustomFolder = 16,
+    PermissionQuery = 17,
+    ResetPermissions = 18,
+    GrantPermissions = 19,
     /// The service loop ended with an error; the log says why.
     Loop = 2,
 }
@@ -83,7 +90,9 @@ fn install() -> Result<(), String> {
     let exe = std::env::current_exe().map_err(|e| format!("own path: {e}"))?;
     let cfg = Config::load(environment()?)?;
     secure_state_dir(&cfg.state_dir)?;
-    if let Some(folder) = windows_folder() {
+    if let Some(folder) = windows_folder()
+        && folder != cfg.state_dir
+    {
         secure_state_dir(&folder)?;
     }
     let info = ServiceInfo {
@@ -164,6 +173,20 @@ fn uninstall() -> Result<(), String> {
     Ok(())
 }
 
+fn folder_failure(message: &str) -> Failure {
+    if message.contains("belongs to") || message.contains("link or not a folder") {
+        Failure::FolderOwner
+    } else if message.starts_with("PowerShell:") {
+        Failure::PermissionQuery
+    } else if message.starts_with("icacls could not reset") {
+        Failure::ResetPermissions
+    } else if message.starts_with("icacls could not restrict") {
+        Failure::GrantPermissions
+    } else {
+        Failure::FolderAccess
+    }
+}
+
 /// The folder is used only if it is the system's or the administrators':
 /// anyone else who made it first would keep the right to read and change its
 /// permissions, and with them the board's key.
@@ -200,11 +223,23 @@ fn secure_dir(dir: &Path, owners: &[&str]) -> Result<(), String> {
         }
         Err(e) => return Err(format!("state folder {}: {e}", dir.display())),
     }
+    // An installed service should not reopen permissions on every boot.
+    // Check all existing entries, including hidden files, before skipping repair.
+    if already_restricted(dir)? {
+        return Ok(());
+    }
+    let children = std::fs::read_dir(dir)
+        .and_then(|entries| {
+            entries
+                .map(|item| item.map(|e| e.path()))
+                .collect::<std::io::Result<Vec<_>>>()
+        })
+        .map_err(|e| format!("state folder {}: {e}", dir.display()))?;
     // A folder an elevated process makes can carry an explicit entry for that account (the token's
     // default permissions); a reset drops every explicit entry, so only the two grants below remain.
     let reset = Command::new(system32("icacls.exe"))
         .arg(dir)
-        .args(["/reset", "/T", "/C", "/Q"])
+        .args(["/reset", "/Q"])
         .output()
         .map_err(|e| format!("icacls: {e}"))?;
     if !reset.status.success() {
@@ -216,7 +251,7 @@ fn secure_dir(dir: &Path, owners: &[&str]) -> Result<(), String> {
     }
     let out = Command::new(system32("icacls.exe"))
         .arg(dir)
-        .args(["/inheritance:r", "/T", "/C", "/Q", "/grant:r"])
+        .args(["/inheritance:r", "/Q", "/grant:r"])
         .arg(format!("*{SYSTEM_SID}:(OI)(CI)F"))
         .arg(format!("*{ADMINISTRATORS_SID}:(OI)(CI)F"))
         .output()
@@ -227,6 +262,34 @@ fn secure_dir(dir: &Path, owners: &[&str]) -> Result<(), String> {
             dir.display(),
             String::from_utf8_lossy(&out.stdout).trim()
         ));
+    }
+    // OI/CI are directory flags. Applying inheritance:r recursively can
+    // leave existing files with an empty DACL even when icacls returns 0.
+    // Reset children only after the root grants are verified.
+    let who = who_may(dir)?;
+    if who != [SYSTEM_SID, ADMINISTRATORS_SID] {
+        return Err(format!(
+            "{} is still open to {}",
+            dir.display(),
+            who.join(", ")
+        ));
+    }
+    for child in children {
+        let mut command = Command::new(system32("icacls.exe"));
+        command.arg(&child).arg("/reset");
+        if child.is_dir() {
+            command.arg("/T");
+        }
+        let reset = command
+            .arg("/Q")
+            .output()
+            .map_err(|e| format!("icacls: {e}"))?;
+        if !reset.status.success() {
+            return Err(format!(
+                "icacls could not reset children of {}",
+                dir.display()
+            ));
+        }
     }
     // What is left is what was asked for, or nothing starts.
     let who = who_may(dir)?;
@@ -241,11 +304,42 @@ fn secure_dir(dir: &Path, owners: &[&str]) -> Result<(), String> {
     }
 }
 
+/// Read SIDs directly, without account-name lookups on a disconnected network.
+fn already_restricted(dir: &Path) -> Result<bool, String> {
+    let script = r"
+        $ErrorActionPreference='Stop'
+        $sid=[Security.Principal.SecurityIdentifier]
+        $trusted=@('S-1-5-18','S-1-5-32-544')
+        function Test-PrivateTree($item) {
+            if ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) {throw 'Reparse point'}
+            $acl=Get-Acl -LiteralPath $item.FullName
+            $ok=$trusted -contains $acl.GetOwner($sid).Value
+            $rules=$acl.GetAccessRules($true,$true,$sid)
+            if ($rules.Count -ne 2) {$ok=$false}
+            foreach ($id in $trusted) {
+                $r=@($rules | Where-Object {$_.IdentityReference.Value -eq $id})
+                if ($r.Count -ne 1 -or $r[0].AccessControlType -ne 'Allow' -or
+                    $r[0].FileSystemRights -ne 'FullControl' -or
+                    $r[0].PropagationFlags -ne 'None') {$ok=$false}
+                if ($item.PSIsContainer -and [int]$r[0].InheritanceFlags -ne 3) {$ok=$false}
+            }
+            if ($item.PSIsContainer) {
+                foreach ($child in (Get-ChildItem -LiteralPath $item.FullName -Force)) {
+                    if (!(Test-PrivateTree $child)) {$ok=$false}
+                }
+            }
+            return $ok
+        }
+        Test-PrivateTree (Get-Item -Force -LiteralPath __DIR__)
+    ";
+    Ok(powershell(&script.replace("__DIR__", &quoted(dir)))? == "True")
+}
+
 /// The SIDs in a folder's permissions, sorted.
 fn who_may(dir: &Path) -> Result<Vec<String>, String> {
     let all = powershell(&format!(
-        "(Get-Acl -LiteralPath {}).Access | ForEach-Object {{ \
-         $_.IdentityReference.Translate([Security.Principal.SecurityIdentifier]).Value }} \
+        "(Get-Acl -LiteralPath {}).GetAccessRules($true,$true,[Security.Principal.SecurityIdentifier]) | ForEach-Object {{ \
+         $_.IdentityReference.Value }} \
          | Sort-Object -Unique",
         quoted(dir)
     ))?;
@@ -495,17 +589,17 @@ fn serve(stop: &Arc<Notify>, progress: &dyn Fn(), running: impl FnOnce()) -> Res
     // place to say what is wrong.
     let Some(folder) = windows_folder() else {
         note_failure("state folder", "the ProgramData variable is not set");
-        return Err(Failure::Setup);
+        return Err(Failure::MissingProgramData);
     };
     progress();
     secure_state_dir(&folder).map_err(|e| {
         note_failure("state folder", &e);
-        Failure::Setup
+        folder_failure(&e)
     })?;
     progress();
     let log = RotatingLog::open(folder.join("tahtapilot.log"), LOG_LIMIT).map_err(|e| {
         note_failure("log file", &format!("{}: {e}", folder.display()));
-        Failure::Setup
+        Failure::LogFile
     })?;
     crate::init_logging(&ring, Some(Box::new(log)));
     tracing::info!(
@@ -515,7 +609,7 @@ fn serve(stop: &Arc<Notify>, progress: &dyn Fn(), running: impl FnOnce()) -> Res
     );
     let cfg = environment().and_then(Config::load).map_err(|e| {
         note_failure("settings", &e);
-        Failure::Setup
+        Failure::Settings
     })?;
     tracing::info!(
         servers = cfg.server_urls.len(),
@@ -525,7 +619,7 @@ fn serve(stop: &Arc<Notify>, progress: &dyn Fn(), running: impl FnOnce()) -> Res
     if cfg.state_dir != folder {
         secure_state_dir(&cfg.state_dir).map_err(|e| {
             note_failure("state folder", &e);
-            Failure::Setup
+            Failure::CustomFolder
         })?;
     }
     progress();
@@ -554,6 +648,10 @@ mod tests {
         powershell("[Security.Principal.WindowsIdentity]::GetCurrent().User.Value").unwrap()
     }
 
+    fn elevated() -> bool {
+        powershell("([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)").unwrap() == "True"
+    }
+
     /// Gives a folder back to its owner so that it can be deleted.
     fn release(dir: &Path) {
         let _ = Command::new(system32("icacls.exe"))
@@ -563,18 +661,78 @@ mod tests {
     }
 
     #[test]
+    fn folder_failures_have_distinct_service_codes() {
+        for (message, code) in [
+            ("x belongs to another account", 12),
+            ("x is a link or not a folder", 12),
+            ("state folder unavailable", 13),
+            ("PowerShell: failed", 17),
+            ("icacls could not reset folder", 18),
+            ("icacls could not restrict folder", 19),
+        ] {
+            assert_eq!(folder_failure(message) as u32, code);
+        }
+    }
+
+    #[test]
     fn the_state_folder_is_for_the_system_and_administrators_only() {
         let parent = tempfile::tempdir().expect("dir");
         let dir = parent.path().join("TahtaPilot");
         // Made by this test, so its owner is this user: trusted for the test only.
         std::fs::create_dir(&dir).unwrap();
         let done = secure_dir(&dir, &[&me(), ADMINISTRATORS_SID]);
+        let verified = already_restricted(&dir);
         let done_again = secure_dir(&dir, &[&me(), ADMINISTRATORS_SID]);
         let who = who_may(&dir);
         release(&dir);
         done.expect("restricted");
-        done_again.expect("restricted again");
+        if elevated() {
+            done_again.expect("restricted again");
+        } else {
+            assert!(done_again.unwrap_err().contains("PowerShell:"));
+        }
+        if [SYSTEM_SID, ADMINISTRATORS_SID].contains(&me().as_str()) {
+            assert!(verified.expect("read permissions"));
+        }
         assert_eq!(who.unwrap(), [SYSTEM_SID, ADMINISTRATORS_SID]);
+    }
+
+    #[test]
+    fn repairs_legacy_empty_file_acl_and_preserves_contents() {
+        let parent = tempfile::tempdir().unwrap();
+        let dir = parent.path().join("TahtaPilot");
+        std::fs::create_dir_all(dir.join("nested")).unwrap();
+        let files = ["board.env", "tahtapilot.log", "nested/receipt"];
+        for file in files {
+            std::fs::write(dir.join(file), b"keep").unwrap();
+        }
+        let legacy = Command::new(system32("icacls.exe"))
+            .arg(&dir)
+            .args(["/inheritance:r", "/T", "/C", "/Q", "/grant:r"])
+            .arg(format!("*{SYSTEM_SID}:(OI)(CI)F"))
+            .arg(format!("*{ADMINISTRATORS_SID}:(OI)(CI)F"))
+            .output()
+            .unwrap();
+        assert!(legacy.status.success());
+        let owner = me();
+        let fixed = secure_dir(&dir, &[&owner, ADMINISTRATORS_SID]);
+        let readable = files.map(|file| std::fs::read(dir.join(file)));
+        let verified = already_restricted(&dir);
+        release(&dir);
+        if elevated() {
+            fixed.expect("legacy repair");
+        } else {
+            assert!(fixed.unwrap_err().contains("PowerShell:"));
+        }
+        if owner == SYSTEM_SID {
+            assert!(verified.unwrap());
+            for data in readable {
+                assert_eq!(data.unwrap(), b"keep");
+            }
+        }
+        for file in files {
+            assert_eq!(std::fs::read(dir.join(file)).unwrap(), b"keep");
+        }
     }
 
     #[test]
@@ -586,13 +744,32 @@ mod tests {
         std::fs::write(&child, b"old line\n").unwrap();
         let done = secure_dir(&dir, &[&me(), ADMINISTRATORS_SID]);
         let who = who_may(&dir);
-        // A non-elevated test account is no longer the system or an
-        // administrator: the locked child cannot be opened by it.
-        let refused = std::fs::read(&child).is_err();
+        // Validate the actual file ACL, including under a SYSTEM test runner.
+        let file_acl = who_may(&child);
+        let read = std::fs::read(&child);
+        let current = me();
         release(&dir);
-        done.expect("restricted");
         assert_eq!(who.unwrap(), [SYSTEM_SID, ADMINISTRATORS_SID]);
-        assert!(refused);
+        let elevated = current == SYSTEM_SID
+            || powershell("([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)").unwrap() == "True";
+        if elevated {
+            done.expect("restricted");
+            assert_eq!(read.unwrap(), b"old line\n");
+        } else {
+            if let Err(error) = done {
+                assert!(
+                    error.starts_with("icacls could not reset children"),
+                    "{error}"
+                );
+            }
+            assert_eq!(
+                read.unwrap_err().kind(),
+                std::io::ErrorKind::PermissionDenied
+            );
+        }
+        if elevated {
+            assert_eq!(file_acl.unwrap(), [SYSTEM_SID, ADMINISTRATORS_SID]);
+        }
         assert_eq!(std::fs::read(&child).unwrap(), b"old line\n");
     }
 
@@ -601,12 +778,13 @@ mod tests {
         let parent = tempfile::tempdir().expect("dir");
         let dir = parent.path().join("TahtaPilot");
         std::fs::create_dir(&dir).unwrap();
+        let before = who_may(&dir).unwrap();
         // Whoever made it is not among the trusted owners (a build machine's
         // administrator would be, so the list is the test's own).
         let err = secure_dir(&dir, &["S-1-5-1"]).unwrap_err();
         assert!(err.contains("belongs to"), "{err}");
         // Nothing was changed on the way to refusing.
-        assert!(who_may(&dir).unwrap().len() > 2);
+        assert_eq!(who_may(&dir).unwrap(), before);
     }
 
     #[test]
@@ -625,6 +803,7 @@ mod tests {
         let parent = tempfile::tempdir().expect("dir");
         let target = parent.path().join("elsewhere");
         std::fs::create_dir(&target).unwrap();
+        let before = who_may(&target).unwrap();
         let link = parent.path().join("TahtaPilot");
         let made = Command::new(system32("cmd.exe"))
             .arg("/c")
@@ -638,7 +817,7 @@ mod tests {
         let err = secure_dir(&link, &[&me(), ADMINISTRATORS_SID]).unwrap_err();
         assert!(err.contains("link"), "{err}");
         // The target was not touched.
-        assert!(who_may(&target).unwrap().len() > 2);
+        assert_eq!(who_may(&target).unwrap(), before);
     }
 
     #[test]
