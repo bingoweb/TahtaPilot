@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useState } from 'preact/hooks'
 import { ask } from '../bridge.ts'
 import { Button, Page, Panel, Switch, Waiting } from '../parts.tsx'
-import { attempt, confirm, say, useAsk } from '../state.ts'
+import { attempt, confirm, say, useAsk, useCan } from '../state.ts'
 import { fold } from '../text.ts'
 import type { Clock, System as Facts } from '../types.ts'
 
@@ -11,6 +11,7 @@ const KEYBOARDS: Record<string, string> = { tr: 'Türkçe Q', 'tr-f': 'Türkçe 
 
 export function System() {
   const { data, error, again } = useAsk<Facts>('system.get', {}, { every: 10_000 })
+  const can = useCan()
   const set = async (what: string, given: object, done: string) => {
     await attempt(ask(`system.${what}`, given), done)
     again()
@@ -20,11 +21,13 @@ export function System() {
       {!data ? <Waiting error={error} again={again} /> : (
         <div className="y-narrow">
           <About of={data} />
-          <Panel title="Tahtanın adı">
-            <Name key={data.name} of={data.name} save={(name) => set('name', { name }, `Tahtanın adı “${name}” oldu.`)} />
-          </Panel>
+          {can('system.name') && (
+            <Panel title="Tahtanın adı">
+              <Name key={data.name} of={data.name} save={(name) => set('name', { name }, `Tahtanın adı “${name}” oldu.`)} />
+            </Panel>
+          )}
           <Time clock={data.clock} zones={data.zones} set={set} again={again} />
-          <Panel title="Dil ve klavye">
+          {can('system.language') && <Panel title="Dil ve klavye">
             <div className="y-set">
               <span>Dil</span>
               <div>
@@ -54,7 +57,7 @@ export function System() {
               </div>
               <small>Takılı klavyede hemen, sonradan takılanda tahta yeniden başlayınca geçerli olur.</small>
             </div>
-          </Panel>
+          </Panel>}
         </div>
       )}
     </Page>
@@ -105,6 +108,7 @@ function Name({ of, save }: { of: string; save: (name: string) => Promise<void> 
 }
 
 function Time({ clock, zones, set, again }: { clock: Clock; zones: string[]; set: (what: string, given: object, done: string) => Promise<void>; again: () => void }) {
+  const can = useCan()
   // How far it is from this computer's, from the moment it was said.
   const off = useMemo(() => clock.now * 1000 - Date.now(), [clock])
   const [now, setNow] = useState(Date.now)
@@ -123,22 +127,22 @@ function Time({ clock, zones, set, again }: { clock: Clock; zones: string[]; set
   return (
     <Panel title="Saat" side={<span className={`y-tag ${right ? 'is-green' : 'is-amber'}`}>{right ? 'Doğru' : clock.auto ? 'İnternetle eşitlenmedi' : 'Elle'}</span>}>
       <div className="y-set"><span>Şu anda</span><div>{shown}</div>{minutes > 0 && <small>Bu bilgisayardan {minutes} dakika {off > 0 ? 'ileri' : 'geri'}.</small>}</div>
-      <div className="y-set"><span>Ayarlama</span><div><Switch on={clock.auto} label="İnternetten kendiliğinden ayarlansın" onChange={(on) => void auto(on)} /></div></div>
-      {!right && (
+      {can('system.auto') && <div className="y-set"><span>Ayarlama</span><div><Switch on={clock.auto} label="İnternetten kendiliğinden ayarlansın" onChange={(on) => void auto(on)} /></div></div>}
+      {!right && can('system.clock') && (
         <div className="y-set">
           <span>Düzeltme</span>
           <div><Button onClick={() => void set('clock', { now: Math.round(Date.now() / 1000) }, 'Tahtanın saati bu bilgisayarınkiyle aynı.')}>Bu bilgisayarın saatini ver</Button></div>
           <small>Okulun ağı saat eşitlemeye izin vermiyorsa kullanın.</small>
         </div>
       )}
-      <div className="y-set">
+      {can('system.zone') && <div className="y-set">
         <span>Saat dilimi</span>
         <div>
           <select className="y-field y-field--wide" aria-label="Saat dilimi" value={clock.zone ?? ''} onChange={(e) => void set('zone', { zone: e.currentTarget.value }, 'Saat dilimi değişti.')}>
             {zones.map((z) => <option key={z} value={z}>{z === 'Europe/Istanbul' ? 'Türkiye (İstanbul)' : z.replaceAll('_', ' ')}</option>)}
           </select>
         </div>
-      </div>
+      </div>}
     </Panel>
   )
 }

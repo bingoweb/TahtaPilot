@@ -7,7 +7,7 @@ use std::time::Duration;
 
 use serde_json::Value;
 
-use super::{Answer, Failure, shell};
+use super::{Answer, Failure, cache, shell};
 
 const WITHIN: Duration = Duration::from_secs(40);
 /// A page of the log.
@@ -15,14 +15,49 @@ const PAGE: u64 = 200;
 
 pub async fn answer(part: &str, what: &str, with: &Value) -> Answer {
     match (part, what) {
-        ("system", "get") => shell::json(SYSTEM, WITHIN).await,
-        ("health", "get") => shell::json(HEALTH, WITHIN).await,
-        ("disks", "get") => shell::json(DISKS, WITHIN).await,
-        ("startup", "get") => shell::json(STARTUP, WITHIN).await,
-        ("programs", "list") => shell::json(PROGRAMS, WITHIN).await,
+        ("system", "get") => system().await,
+        ("health", "get") => kept("health", 20, HEALTH).await,
+        ("disks", "get") => kept("disks", 30, DISKS).await,
+        ("startup", "get") => kept("startup", 120, STARTUP).await,
+        ("programs", "list") => kept("programs", 300, PROGRAMS).await,
         ("events", "get") => events(with).await,
         ("logs", "read") => logs(with).await,
         _ => Err(Failure::new("desteklenmiyor", format!("{part}.{what}"))),
+    }
+}
+
+/// A page that Windows needs seconds to say, kept for `seconds`.
+async fn kept(key: &'static str, seconds: u64, script: &str) -> Answer {
+    cache::get(
+        key,
+        Duration::from_secs(seconds),
+        shell::json(script, WITHIN),
+    )
+    .await
+}
+
+/// The machine does not change, but its clock does: that is read fresh.
+async fn system() -> Answer {
+    let mut said = kept("system", 120, SYSTEM).await?;
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs());
+    if let Some(clock) = said.get_mut("clock") {
+        clock["now"] = Value::from(now);
+    }
+    Ok(said)
+}
+
+/// Asks what the pages ask first, so that the first page opens at once.
+pub async fn warm() {
+    for (part, what) in [
+        ("system", "get"),
+        ("health", "get"),
+        ("disks", "get"),
+        ("programs", "list"),
+        ("startup", "get"),
+    ] {
+        let _ = answer(part, what, &Value::Null).await;
     }
 }
 
@@ -169,10 +204,13 @@ const DISKS: &str = r"
 $boot = (Get-CimInstance Win32_OperatingSystem).SystemDrive
 $reliability = @{}
 try {
-  foreach ($d in Get-PhysicalDisk -ErrorAction Stop) {
-    $r = $d | Get-StorageReliabilityCounter -ErrorAction SilentlyContinue
+  # The storage namespace itself: the module's commands take seconds to load.
+  $counters = @{}
+  foreach ($c in Get-CimInstance -Namespace root/microsoft/windows/storage -ClassName MSFT_StorageReliabilityCounter -ErrorAction SilentlyContinue) { $counters[[string]$c.DeviceId] = $c }
+  foreach ($d in Get-CimInstance -Namespace root/microsoft/windows/storage -ClassName MSFT_PhysicalDisk -ErrorAction Stop) {
+    $r = $counters[[string]$d.DeviceId]
     $reliability[[string]$d.DeviceId] = @{
-      well = ($d.HealthStatus -eq 'Healthy')
+      well = ($d.HealthStatus -eq 0)
       heat = $(if ($r -and $r.Temperature) { [int]$r.Temperature } else { $null })
       hours = $(if ($r -and $null -ne $r.PowerOnHours) { [int]$r.PowerOnHours } else { $null })
       worn = $(if ($r -and $null -ne $r.Wear) { [int]$r.Wear } else { $null })
@@ -313,8 +351,10 @@ if ($after -gt 0) { $filter.StartTime = [DateTimeOffset]::FromUnixTimeMillisecon
 $ms = { param($t) [DateTimeOffset]::new($t.ToUniversalTime()).ToUnixTimeMilliseconds() }
 $found = @()
 $scanned = 0
+# A page without a text to find is quick to fill; looking for something reads far back.
+$max = $(if ($unit -or $find) { 4000 } else { 600 })
 try {
-  $events = Get-WinEvent -FilterHashtable $filter -MaxEvents 4000 -ErrorAction Stop
+  $events = Get-WinEvent -FilterHashtable $filter -MaxEvents $max -ErrorAction Stop
   $scanned = @($events).Count
   foreach ($e in $events) {
     $at = & $ms $e.TimeCreated
@@ -349,7 +389,7 @@ if ($after -gt 0) {
   $more = ($found.Count -ge $page)
 } else {
   # More than the scan looked at may be there when it was cut short.
-  $more = ($found.Count -gt $page -or ($found.Count -gt 0 -and $scanned -ge 4000))
+  $more = ($found.Count -gt $page -or ($found.Count -gt 0 -and $scanned -ge $max))
   $found = @($found | Select-Object -First $page)
 }
 @{ rows = $found; more = $more; tail = $null } | ConvertTo-Json -Depth 4 -Compress
@@ -396,6 +436,7 @@ mod tests {
         assert!(disks[0]["size"].as_u64().unwrap() > 1_000_000_000);
         assert!(disks[0]["parts"].is_array());
         assert_eq!(disks[0]["loose"], false);
+        assert!(disks[0].get("health").is_some());
     }
 
     #[tokio::test]

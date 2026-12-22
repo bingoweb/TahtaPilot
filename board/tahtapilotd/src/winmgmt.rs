@@ -4,6 +4,7 @@
 //! terminal, power. A verb that has no Windows twin says `desteklenmiyor`;
 //! nothing is hidden or made up.
 
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -12,8 +13,10 @@ use sysinfo::{Disks, MemoryRefreshKind, Networks, RefreshKind, System};
 use tokio::io::{AsyncBufReadExt as _, AsyncRead, AsyncWrite, AsyncWriteExt as _, BufReader};
 use tokio::sync::mpsc;
 
+mod cache;
 mod files;
 mod info;
+mod more;
 mod power;
 mod procs;
 mod services;
@@ -63,8 +66,96 @@ impl Failure {
 
 pub type Answer = Result<Value, Failure>;
 
+/// The dashboard's pages this board can fill (W.8): the others would only say
+/// that they are not supported, so the program leaves them out.
+const PAGES: [&str; 20] = [
+    "overview",
+    "screen",
+    "files",
+    "programs",
+    "startup",
+    "timers",
+    "settings",
+    "devices",
+    "users",
+    "power",
+    "system",
+    "network",
+    "wall",
+    "health",
+    "events",
+    "disks",
+    "processes",
+    "services",
+    "logs",
+    "terminal",
+];
+
+/// The requests of the dashboard's buttons this board answers: the program
+/// shows no button for another.
+const CAN: [&str; 54] = [
+    "proc.list",
+    "proc.end",
+    "proc.nice",
+    "services.list",
+    "services.show",
+    "services.start",
+    "services.stop",
+    "services.restart",
+    "services.enable",
+    "services.disable",
+    "files.places",
+    "files.list",
+    "files.new",
+    "files.new-file",
+    "files.rename",
+    "files.move",
+    "files.copy",
+    "files.trash",
+    "files.read",
+    "files.size",
+    "files.find",
+    "files.text",
+    "files.write",
+    "files.open",
+    "trash.list",
+    "trash.restore",
+    "trash.delete",
+    "programs.list",
+    "programs.open",
+    "settings.get",
+    "sound.set",
+    "sound.test",
+    "show.message",
+    "show.page",
+    "window.close",
+    "window.kill",
+    "power.lock",
+    "power.restart",
+    "power.off",
+    "system.get",
+    "health.get",
+    "disks.get",
+    "startup.get",
+    "events.get",
+    "logs.read",
+    "users.get",
+    "login.get",
+    "printers.get",
+    "bluetooth.get",
+    "wall.get",
+    "net.get",
+    "net.scan",
+    "timers.list",
+    "term.open",
+];
+
 /// What the requests share.
 struct Shared {
+    /// The desktop as it was last seen: who is at it and their windows.
+    desktop: Mutex<Value>,
+    /// The slow pages were already asked beforehand.
+    warmed: AtomicBool,
     procs: Arc<procs::Watch>,
     terms: Arc<term::Terminals>,
     session: session::Cache,
@@ -79,17 +170,44 @@ where
     let mut lines = BufReader::new(from).lines();
     let probe = Arc::new(Mutex::new(Probe::new()));
     let shared = Arc::new(Shared {
+        desktop: Mutex::new(unseen()),
+        warmed: AtomicBool::new(false),
         procs: Arc::new(procs::Watch::new()),
         terms: Arc::new(term::Terminals::new(term::Shell::powershell())),
         session: session::Cache::default(),
     });
+    // Looking at the desktop asks the helper; the status does not wait for it.
+    let watching = tokio::spawn(watch_desktop(Arc::clone(&shared)));
     // Answers and tells of every request come back through one place, so
     // that a slow one holds up no other.
     let (said, mut heard) = mpsc::channel::<Value>(256);
     let ended = run(&mut to, &mut lines, &probe, &shared, &said, &mut heard).await;
     // Nothing is left running for a connection that is gone.
+    watching.abort();
     shared.terms.close_all();
     ended
+}
+
+/// Before the first look: somebody may be there.
+fn unseen() -> Value {
+    json!({ "state": "open", "windows": null })
+}
+
+/// The pages Windows needs seconds for are asked before anyone opens them.
+async fn warm() {
+    info::warm().await;
+    more::warm().await;
+    let _ = services::answer("list", &Value::Null).await;
+}
+
+async fn watch_desktop(shared: Arc<Shared>) {
+    loop {
+        let seen = session::desktop().await;
+        if let Ok(mut held) = shared.desktop.lock() {
+            *held = seen;
+        }
+        tokio::time::sleep(EVERY * 2).await;
+    }
 }
 
 async fn run<W, R>(
@@ -108,7 +226,10 @@ where
     loop {
         tokio::select! {
             _ = tick.tick() => {
-                let status = status(probe).await;
+                let mut status = status(probe).await;
+                if let Ok(seen) = shared.desktop.lock() {
+                    status["desktop"] = seen.clone();
+                }
                 if say(to, &json!({ "tell": "status", "data": status })).await.is_err() {
                     return 0;
                 }
@@ -166,6 +287,11 @@ fn request(line: &str, shared: &Arc<Shared>, said: &mpsc::Sender<Value>) {
     if !wants {
         return;
     }
+    // The dashboard numbers its requests; the one-time question of the
+    // computer program does not read the pages.
+    if id.is_u64() && !shared.warmed.swap(true, Ordering::Relaxed) {
+        tokio::spawn(warm());
+    }
     let (shared, said) = (Arc::clone(shared), said.clone());
     tokio::spawn(async move {
         let answer = answer(&shared, &what, &asked["with"]).await;
@@ -197,6 +323,10 @@ async fn answer(shared: &Shared, what: &str, with: &Value) -> Answer {
         "programs" if verb == "open" => session::program(with).await,
         "settings" if verb == "get" => Ok(session::settings().await),
         "sound" if verb == "set" => session::sound(with).await,
+        "sound" if verb == "test" => session::sound_test(with).await,
+        "show" if verb == "message" => session::message(with).await,
+        "show" if verb == "page" => session::page(with).await,
+        "window" if matches!(verb, "close" | "kill") => session::window(verb, with).await,
         "power" if verb == "lock" => session::ask(json!({ "do": "lock" })).await,
         "trash" => {
             let (verb, with) = (verb.to_owned(), with.clone());
@@ -208,6 +338,12 @@ async fn answer(shared: &Shared, what: &str, with: &Value) -> Answer {
             info::answer(part, verb, with).await
         }
         "power" if matches!(verb, "restart" | "off") => power::answer(verb).await,
+        "users" | "login" | "printers" | "bluetooth" | "wall" | "timers"
+            if verb == "get" || verb == "list" =>
+        {
+            more::answer(part, verb).await
+        }
+        "net" if matches!(verb, "get" | "scan") => more::answer(part, verb).await,
         _ => Err(Failure::new("desteklenmiyor", what)),
     }
 }
@@ -262,7 +398,9 @@ impl Probe {
             "disk": system_disk(),
             "up": System::uptime().ok(),
             "net": net,
-            "desktop": { "state": "open", "windows": null },
+            "desktop": unseen(),
+            "pages": PAGES,
+            "can": CAN.as_slice(),
             "job": null,
         })
     }
@@ -298,6 +436,8 @@ mod tests {
 
     async fn ask(line: &str) -> Value {
         let shared = Arc::new(Shared {
+            desktop: Mutex::new(unseen()),
+            warmed: AtomicBool::new(false),
             procs: Arc::new(procs::Watch::new()),
             terms: Arc::new(term::Terminals::new(term::Shell::powershell())),
             session: session::Cache::default(),
@@ -312,10 +452,10 @@ mod tests {
 
     #[tokio::test]
     async fn a_request_with_no_twin_is_answered_that_it_is_not_supported() {
-        let said = ask(r#"{"id":7,"do":"bluetooth.get","with":{}}"#).await;
+        let said = ask(r#"{"id":7,"do":"web.get","with":{}}"#).await;
         assert_eq!(said["id"], 7);
         assert_eq!(said["error"], "desteklenmiyor");
-        assert_eq!(said["detail"], "bluetooth.get");
+        assert_eq!(said["detail"], "web.get");
     }
 
     #[tokio::test]
@@ -328,6 +468,8 @@ mod tests {
     #[tokio::test]
     async fn what_is_no_request_or_wants_no_answer_gets_none() {
         let shared = Arc::new(Shared {
+            desktop: Mutex::new(unseen()),
+            warmed: AtomicBool::new(false),
             procs: Arc::new(procs::Watch::new()),
             terms: Arc::new(term::Terminals::new(term::Shell::powershell())),
             session: session::Cache::default(),
@@ -357,7 +499,21 @@ mod tests {
                 let data = &value["data"];
                 assert!(data["memory"][0].as_u64().unwrap() > 0);
                 assert!(data["cpu"].is_array() && data["net"].is_array());
-                assert_eq!(data["desktop"]["state"], "open");
+                assert!(
+                    data["pages"]
+                        .as_array()
+                        .unwrap()
+                        .iter()
+                        .any(|p| p == "files")
+                );
+                let can = data["can"].as_array().unwrap();
+                assert!(can.iter().any(|v| v == "files.list"));
+                assert!(can.iter().all(|v| v != "users.new"));
+                // Somebody, or nobody: the test machine has no helper running.
+                assert!(matches!(
+                    data["desktop"]["state"].as_str(),
+                    Some("open" | "out")
+                ));
                 seen.0 = true;
             } else if value["id"] == 1 {
                 assert!(value["ok"]["rows"].as_array().unwrap().len() > 10);

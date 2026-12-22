@@ -2,7 +2,7 @@
 import { useState } from 'preact/hooks'
 import { ask } from '../bridge.ts'
 import { Button, Page, Panel, State, Switch, Waiting } from '../parts.tsx'
-import { attempt, confirm, useAsk } from '../state.ts'
+import { attempt, confirm, useAsk, useCan } from '../state.ts'
 import { date, size } from '../text.ts'
 import type { Bluetooth, Printer, Printers, Wirelessly } from '../types.ts'
 
@@ -23,6 +23,7 @@ const title = (id: string) => id.replaceAll('_', ' ').trim()
 function Printing() {
   const { data, error, again } = useAsk<Printers>('printers.get', {}, { every: 5000 })
   const [form, setForm] = useState(false)
+  const can = useCan()
   const act = async (what: string, given: object, done: string) => {
     const fine = (await attempt(ask(`printers.${what}`, given), done)) !== undefined
     again()
@@ -30,11 +31,11 @@ function Printing() {
   }
   return (
     <>
-      <Panel title="Yazıcılar" side={<Button icon={form ? 'kapat' : 'yazici'} onClick={() => setForm(!form)}>{form ? 'Kapat' : 'Yazıcı ekle'}</Button>}>
+      <Panel title="Yazıcılar" side={can('printers.add') ? <Button icon={form ? 'kapat' : 'yazici'} onClick={() => setForm(!form)}>{form ? 'Kapat' : 'Yazıcı ekle'}</Button> : null}>
         {form && <Add save={async (given) => {
           if (await act('add', given, `“${given.name}” eklendi.`)) setForm(false)
         }} />}
-        {!data ? <Waiting error={error} again={again} /> : !data.printers.length ? <State icon="yazici" title="Yazıcı yok" text="Okulun ağındaki yazıcılar kendiliğinden eklenir." /> : (
+        {!data ? <Waiting error={error} again={again} /> : !data.printers.length ? <State icon="yazici" title="Yazıcı yok" {...(can('printers.add') ? { text: 'Okulun ağındaki yazıcılar kendiliğinden eklenir.' } : {})} /> : (
           <ul className="y-rows">{data.printers.map((p) => <One key={p.id} of={p} act={act} />)}</ul>
         )}
       </Panel>
@@ -44,7 +45,7 @@ function Printing() {
             {data.jobs.map((j) => (
               <li key={j.id}>
                 <span className="y-rows__text"><strong>{data.printers.find((p) => p.id === j.printer)?.name ?? title(j.printer)}</strong><small>{[j.user, size(j.size), date(new Date(j.when))].filter(Boolean).join(', ')}</small></span>
-                <Button onClick={() => void act('cancel', { id: j.id }, 'Yazdırma iptal edildi.')}>İptal et</Button>
+                {can('printers.cancel') && <Button onClick={() => void act('cancel', { id: j.id }, 'Yazdırma iptal edildi.')}>İptal et</Button>}
               </li>
             ))}
           </ul>
@@ -56,6 +57,7 @@ function Printing() {
 
 function One({ of, act }: { of: Printer; act: (what: string, given: object, done: string) => Promise<boolean> }) {
   const { id } = of
+  const can = useCan()
   const name = of.name ?? title(id)
   // CUPS says why it stopped by itself, in its own words.
   const why = of.why && !/^(paused|printing|now printing)/i.test(of.why) ? of.why : ''
@@ -67,7 +69,8 @@ function One({ of, act }: { of: Printer; act: (what: string, given: object, done
         <small>{state}{of.auto ? ', ağdan kendiliğinden eklendi' : `, ${of.at.replace(/^\w+:\/\//, '').replace(/\/.*$/, '')}`}{why && ` (${why})`}</small>
       </span>
       <span className="y-acts">
-        {of.main ? <span className="y-tag is-green">Varsayılan</span> : <Button onClick={() => void act('main', { id }, `Varsayılan yazıcı “${name}” oldu.`)}>Varsayılan yap</Button>}
+        {of.main ? <span className="y-tag is-green">Varsayılan</span> : can('printers.main') && <Button onClick={() => void act('main', { id }, `Varsayılan yazıcı “${name}” oldu.`)}>Varsayılan yap</Button>}
+        {can('printers.pause') && (<>
         {of.state === 'paused'
           ? <Button icon="devam" onClick={() => void act('resume', { id }, `“${name}” yeniden çalışıyor.`)}>Sürdür</Button>
           : <Button icon="duraklat" onClick={() => void act('pause', { id }, `“${name}” duraklatıldı.`)}>Duraklat</Button>}
@@ -77,6 +80,7 @@ function One({ of, act }: { of: Printer; act: (what: string, given: object, done
         {!of.auto && <Button kind="danger" onClick={async () => {
           if (await confirm({ title: `“${name}” kaldırılsın mı?`, text: 'Bekleyen yazdırmaları da silinir.', yes: 'Kaldır', danger: true })) void act('delete', { id }, `“${name}” kaldırıldı.`)
         }}>Kaldır</Button>}
+        </>)}
       </span>
     </li>
   )
@@ -112,6 +116,7 @@ function Radio() {
   const { data, error, again } = useAsk<Bluetooth>('bluetooth.get', {}, { every: 10_000 })
   const [near, setNear] = useState<Wirelessly[] | null>(null)
   const [busy, setBusy] = useState('')
+  const can = useCan()
   const others = near?.filter((n) => !data?.devices.some((d) => d.id === n.id))
   const act = async (what: string, given: object, done: string, wait = what) => {
     setBusy(wait)
@@ -127,10 +132,10 @@ function Radio() {
     setBusy('')
   }
   if (!data) return <Panel title="Bluetooth"><Waiting error={error} again={again} /></Panel>
-  if (data.stopped) return <Panel title="Bluetooth"><State icon="uyari" title="Bluetooth hizmeti çalışmıyor" text="“Hizmetler” sayfasından bluetooth.service hizmetini başlatın." /></Panel>
+  if (data.stopped) return <Panel title="Bluetooth"><State icon="uyari" title="Bluetooth hizmeti çalışmıyor" text={can('bluetooth.power') ? '“Hizmetler” sayfasından bluetooth.service hizmetini başlatın.' : '“Hizmetler” sayfasından “Bluetooth Destek Hizmeti”ni (bthserv) başlatın.'} /></Panel>
   if (!data.card) return <Panel title="Bluetooth"><State icon="uyari" title="Tahtada Bluetooth yok" /></Panel>
   return (
-    <Panel title="Bluetooth" side={(
+    <Panel title="Bluetooth" side={!can('bluetooth.power') ? null : (
       <span className="y-acts">
         <Switch on={data.on} label={data.on ? 'Açık' : 'Kapalı'} disabled={busy !== ''} onChange={(on) => {
           setNear(null)
@@ -140,18 +145,18 @@ function Radio() {
       </span>
     )}>
       <ul className="y-rows">
-        {!data.devices.length && !others && <li><span className="y-rows__text"><strong>Eşleşmiş aygıt yok</strong><small>Hoparlörü, kulaklığı, fareyi ya da klavyeyi eşleştirme moduna alıp arayın.</small></span></li>}
+        {!data.devices.length && !others && <li><span className="y-rows__text"><strong>Eşleşmiş aygıt yok</strong>{can('bluetooth.pair') && <small>Hoparlörü, kulaklığı, fareyi ya da klavyeyi eşleştirme moduna alıp arayın.</small>}</span></li>}
         {data.devices.map((d) => (
           <li key={d.id}>
-            <span className="y-rows__text"><strong>{d.name}</strong><small>{[kind(d), d.connected ? 'bağlı' : 'bağlı değil', d.battery !== null && `pil %${d.battery}`, d.id].filter(Boolean).join(', ')}</small></span>
-            <span className="y-acts">
+            <span className="y-rows__text"><strong>{d.name}</strong><small>{[kind(d), d.connected !== null && (d.connected ? 'bağlı' : 'bağlı değil'), d.battery !== null && `pil %${d.battery}`, d.id].filter(Boolean).join(', ')}</small></span>
+            {can('bluetooth.connect') && <span className="y-acts">
               {d.connected
                 ? <Button disabled={busy !== ''} onClick={() => void act('disconnect', { id: d.id }, `“${d.name}” bağlantısı kesildi.`)}>Bağlantıyı kes</Button>
                 : <Button disabled={busy !== '' || !data.on} onClick={() => void act('connect', { id: d.id }, `“${d.name}” bağlandı.`, d.id)}>{busy === d.id ? 'Bağlanıyor' : 'Bağlan'}</Button>}
               <Button kind="danger" disabled={busy !== ''} onClick={async () => {
                 if (await confirm({ title: `“${d.name}” unutulsun mu?`, text: 'Yeniden kullanmak için eşleştirmek gerekir.', yes: 'Unut', danger: true })) void act('forget', { id: d.id }, `“${d.name}” unutuldu.`)
               }}>Unut</Button>
-            </span>
+            </span>}
           </li>
         ))}
         {others?.map((d) => (

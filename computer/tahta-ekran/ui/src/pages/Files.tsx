@@ -5,7 +5,7 @@ import type { IconName } from '@tahtapilot/assets'
 import { ask, listen, tell } from '../bridge.ts'
 import { NONE, called, choose, crumbs, isArchive, isFont, isPicture, join, kept, kind, nameOf, ownPlace, parent, pathOf, shortfall, shown, sorted, type Choice, type Order } from '../files.ts'
 import { Button, Search, State, Waiting } from '../parts.tsx'
-import { attempt, confirm, say, useAsk, useBoard, useConnected } from '../state.ts'
+import { attempt, confirm, say, useAsk, useBoard, useConnected, useCan } from '../state.ts'
 import { date, quoted, size } from '../text.ts'
 import type { Done, Found, Listing, Places, Row } from '../types.ts'
 import { install, isPackage } from '../package.ts'
@@ -117,6 +117,7 @@ function Folder({ at, places, go, back, forward }: FolderProps) {
   const [menu, setMenu] = useState<Menu | null>(null)
   const [editing, setEditing] = useState<string>()
   const [rights, setRights] = useState<string>()
+  const can = useCan()
   const [, redraw] = useState(0)
   const list = useRef<HTMLDivElement>(null)
   const found = useAsk<Found>('files.find', { path: at, text: sought }, { skip: !sought })
@@ -317,17 +318,17 @@ function Folder({ at, places, go, back, forward }: FolderProps) {
       ]
     : [
         { label: only?.folder ? 'Aç' : 'Tahtada aç', icon: only?.folder ? 'klasor' : 'tahta', act: () => only && open(only), off: !only },
-        ...(only && !only.folder && isPackage(only.name) ? [{ label: 'Tahtaya kur', icon: 'programlar' as const, act: () => void (paths[0] && install(paths[0])) }] : []),
-        ...(only && !only.folder && isPicture(only.name) ? [{ label: 'Duvar kâğıdı yap', icon: 'gorsel' as const, act: () => void attempt(ask('look.wallpaper', { path: paths[0] }), `“${called(only)}” duvar kâğıdı oldu.`) }] : []),
-        ...(only && !only.folder && isFont(only.name) ? [{ label: 'Yazı tipini kur', icon: 'duzenle' as const, act: () => void font(paths[0]) }] : []),
+        ...(only && !only.folder && isPackage(only.name) && can('packages.install') ? [{ label: 'Tahtaya kur', icon: 'programlar' as const, act: () => void (paths[0] && install(paths[0])) }] : []),
+        ...(only && !only.folder && isPicture(only.name) && can('look.wallpaper') ? [{ label: 'Duvar kâğıdı yap', icon: 'gorsel' as const, act: () => void attempt(ask('look.wallpaper', { path: paths[0] }), `“${called(only)}” duvar kâğıdı oldu.`) }] : []),
+        ...(only && !only.folder && isFont(only.name) && can('look.font-add') ? [{ label: 'Yazı tipini kur', icon: 'duzenle' as const, act: () => void font(paths[0]) }] : []),
         { label: 'Bilgisayara indir', icon: 'indir', act: download },
         { label: 'Kopyala', icon: 'kopya', act: () => take(false) },
         { label: 'Kes', icon: 'sonraki', act: () => take(true) },
         { label: 'Yeniden adlandır', icon: 'duzenle', act: () => setRenaming(paths[0] ?? null), off: !only },
         ...(only && !only.folder ? [{ label: 'Metni düzenle', icon: 'duzenle' as const, act: () => setEditing(paths[0]) }] : []),
-        ...(sought ? [] : [{ label: 'Zip olarak sıkıştır', icon: 'programlar' as const, act: () => void archive('pack') }]),
-        ...(only && !only.folder && !sought && isArchive(only.name) ? [{ label: 'Arşivi buraya aç', icon: 'klasor' as const, act: () => void archive('unpack') }] : []),
-        { label: 'İzinler ve sahibi', icon: 'kullanici', act: () => setRights(paths[0]), off: !only || only.link },
+        ...(sought || !can('files.pack') ? [] : [{ label: 'Zip olarak sıkıştır', icon: 'programlar' as const, act: () => void archive('pack') }]),
+        ...(only && !only.folder && !sought && isArchive(only.name) && can('files.unpack') ? [{ label: 'Arşivi buraya aç', icon: 'klasor' as const, act: () => void archive('unpack') }] : []),
+        ...(can('files.rights') ? [{ label: 'İzinler ve sahibi', icon: 'kullanici' as const, act: () => setRights(paths[0]), off: !only || only.link }] : []),
         { label: 'Sil', icon: 'cop', act: () => void remove(), danger: true },
       ]
   const heading = (by: Order['by'], label: string) => (

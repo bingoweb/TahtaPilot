@@ -4,7 +4,7 @@ import { useEffect, useState } from 'preact/hooks'
 import { Icon } from '@tahtapilot/assets/preact'
 import { ask, Refused } from '../bridge.ts'
 import { Readout, Button, Page, Panel, State, Switch, Tabs, Waiting } from '../parts.tsx'
-import { attempt, confirm, say, useAsk } from '../state.ts'
+import { attempt, confirm, say, useAsk, useCan } from '../state.ts'
 import { size, why } from '../text.ts'
 import type { Card, Checked, Network as Net, Saved, Wireless } from '../types.ts'
 
@@ -47,6 +47,7 @@ export function Network() {
   const [busy, setBusy] = useState(false)
   const [ending, setEnding] = useState(false)
   const [edited, setEdited] = useState('')
+  const can = useCan()
 
   const change = async (what: string, given: object, title: string): Promise<boolean> => {
     if (!(await confirm({ title, text: TRIAL, yes: 'Dene' }))) return false
@@ -104,8 +105,8 @@ export function Network() {
       {data.trial !== null && <Kept seconds={data.trial.left} ready={data.trial.ready && !ending} end={(keep) => void end(keep)} />}
       <div className="y-two">
         <div className="y-stack">
-          <Check />
-          {data.devices.map((d) => <Device key={d.device} of={d} edit={stopped || !d.uuid ? undefined : () => setEdited(d.uuid ?? '')} cut={stopped || d.kind !== 'wifi' || d.state !== 'connected' ? undefined : () => void change('net.down', { device: d.device }, 'Kablosuz bağlantı kesilsin mi?')} />)}
+          {can('net.check') && <Check />}
+          {data.devices.map((d) => <Device key={d.device} of={d} edit={stopped || !d.uuid || !can('net.set') ? undefined : () => setEdited(d.uuid ?? '')} cut={stopped || d.kind !== 'wifi' || d.state !== 'connected' || !can('net.down') ? undefined : () => void change('net.down', { device: d.device }, 'Kablosuz bağlantı kesilsin mi?')} />)}
         </div>
         <div className="y-stack">
           {own && <Address key={own.uuid} of={own} close={() => setEdited('')} save={async (given) => {
@@ -121,7 +122,7 @@ export function Network() {
                 <li key={s.uuid} className="y-saved">
                   <span className="y-rows__text"><strong>{s.name}</strong><small>{s.kind === 'wifi' ? 'Kablosuz' : 'Kablolu'}, {s.method === 'manual' ? `sabit adres ${s.address}` : 'adresi kendiliğinden alır'}</small></span>
                   {s.active ? <span className="y-tag is-green">Kullanılıyor</span>
-                  : (
+                  : can('net.up') && (
                     <div className="y-acts">
                       <Button disabled={stopped} onClick={() => void change('net.up', { uuid: s.uuid }, `“${s.name}” bağlantısı kullanılsın mı?`)}>Bağlan</Button>
                       <Button kind="plain" disabled={stopped} onClick={() => setEdited(s.uuid)}>Ayarla</Button>
@@ -131,7 +132,7 @@ export function Network() {
                       }}>Unut</Button>
                     </div>
                   )}
-                  <Switch on={s.auto} label="Kendiliğinden bağlan" disabled={stopped || (s.active && s.auto)} onChange={(on) => void simple('net.auto', { uuid: s.uuid, on }, on ? 'Tahta bu bağlantıyı kendiliğinden kurar.' : 'Tahta bu bağlantıyı kendiliğinden kurmaz.')} />
+                  {can('net.auto') && <Switch on={s.auto} label="Kendiliğinden bağlan" disabled={stopped || (s.active && s.auto)} onChange={(on) => void simple('net.auto', { uuid: s.uuid, on }, on ? 'Tahta bu bağlantıyı kendiliğinden kurar.' : 'Tahta bu bağlantıyı kendiliğinden kurmaz.')} />}
                 </li>
               ))}
             </ul>
@@ -252,6 +253,7 @@ function Around({ wifi, busy, turn, join }: { wifi: boolean; busy: boolean; turn
   const [chosen, setChosen] = useState<string | null>(null)
   const [name, setName] = useState('')
   const [password, setPassword] = useState('')
+  const can = useCan()
   const choose = (one: string | null) => {
     setChosen(one)
     setPassword('')
@@ -273,7 +275,7 @@ function Around({ wifi, busy, turn, join }: { wifi: boolean; busy: boolean; turn
     </form>
   )
   return (
-    <Panel title="Çevredeki kablosuz ağlar" side={<Switch on={wifi} label={wifi ? 'Açık' : 'Kapalı'} disabled={busy} onChange={turn} />}>
+    <Panel title="Çevredeki kablosuz ağlar" side={can('net.wifi') ? <Switch on={wifi} label={wifi ? 'Açık' : 'Kapalı'} disabled={busy} onChange={turn} /> : null}>
       {!wifi ? <p className="y-note y-note--last">Kablosuz ağ kapalı.</p>
       : !data ? <Waiting error={error} again={again} text="Ağlar aranıyor" />
       : (
@@ -284,12 +286,12 @@ function Around({ wifi, busy, turn, join }: { wifi: boolean; busy: boolean; turn
               <li key={w.name} className="y-service">
                 <span className="y-rows__text"><strong>{w.name}</strong><small>{w.security ? w.security : 'Parolasız, herkese açık'}</small></span>
                 <span className="y-level"><Readout value={w.signal} digits={3} before="%" title="Sinyal gücü" /></span>
-                {w.used ? <span className="y-tag is-green">Bağlı</span> : chosen !== w.name && <Button disabled={busy} onClick={() => choose(w.name)}>Bağlan</Button>}
+                {w.used ? <span className="y-tag is-green">Bağlı</span> : can('net.join') && chosen !== w.name && <Button disabled={busy} onClick={() => choose(w.name)}>Bağlan</Button>}
                 {chosen === w.name && form(w.security)}
               </li>
             ))}
             <li className="y-service">
-              {hidden ? form('') : <Button kind="plain" onClick={() => choose('')}>Adı görünmeyen bir ağ ekle</Button>}
+              {can('net.join') && (hidden ? form('') : <Button kind="plain" onClick={() => choose('')}>Adı görünmeyen bir ağ ekle</Button>)}
               <Button kind="plain" icon="guncelleme" disabled={looking} onClick={again}>Yeniden ara</Button>
             </li>
           </ul>

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { address, find, places, plain, site } from './commands.ts'
-import { AREAS, PAGES } from './pages.ts'
+import { AREAS, areasFor, PAGES } from './pages.ts'
 
 const all = places(() => undefined)
 const first = (typed: string) => find(all, typed)[0]?.title
@@ -10,6 +10,22 @@ describe('finding by name', () => {
     const listed = AREAS.flatMap((a) => a.pages)
     expect(listed.toSorted()).toEqual(Object.keys(PAGES).toSorted())
     for (const page of listed) expect(first(PAGES[page].title)).toBe(PAGES[page].title)
+  })
+
+  it('leaves out the pages a board does not have, and the areas left empty', () => {
+    const said = ['overview', 'files', 'timers']
+    expect(areasFor(said).map((a) => [a.label, a.pages])).toEqual([['Genel', ['overview']], ['Dosyalar', ['files']], ['Görevler', ['timers']]])
+    expect(areasFor(undefined)).toEqual(AREAS)
+    const titles = places(() => undefined, said).map((c) => c.title)
+    expect(titles).toContain(PAGES.files.title)
+    expect(titles).not.toContain(PAGES.web.title)
+    expect(titles).not.toContain('Gece temizliği')
+  })
+
+  it('offers no thing the board cannot do', () => {
+    const titles = places(() => undefined, undefined, (request) => request !== 'users.password').map((c) => c.title)
+    expect(titles).not.toContain('Parola değiştir')
+    expect(titles).toContain('Yeni hesap aç')
   })
 
   it('finds what people call it, without Turkish letters too', () => {

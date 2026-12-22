@@ -70,6 +70,57 @@ pub async fn program(with: &Value) -> Answer {
     ask(json!({ "do": "open", "target": file.to_string_lossy(), "program": true })).await
 }
 
+/// Words on the board's screen.
+pub async fn message(with: &Value) -> Answer {
+    let text = with["text"].as_str().unwrap_or_default();
+    if text.trim().is_empty() || text.chars().count() > 500 {
+        return Err(Failure::wrong("text"));
+    }
+    ask(json!({ "do": "message", "text": text, "stays": with["stays"] == true })).await
+}
+
+/// A web page in the board's browser.
+pub async fn page(with: &Value) -> Answer {
+    let address = with["address"].as_str().unwrap_or_default().trim();
+    if address.is_empty() {
+        return Err(Failure::wrong("address"));
+    }
+    let address = if address.contains("://") {
+        address.to_owned()
+    } else {
+        format!("https://{address}")
+    };
+    // The shell reads a comma as the start of another thing to open.
+    let address = address.replace(',', "%2C");
+    ask(json!({ "do": "open", "target": address })).await
+}
+
+/// Closes a window, or ends its program.
+pub async fn window(what: &str, with: &Value) -> Answer {
+    let Some(id) = with["id"].as_u64() else {
+        return Err(Failure::wrong("id"));
+    };
+    ask(json!({ "do": format!("window.{what}"), "id": id })).await
+}
+
+/// A short sound from the board's loudspeaker.
+pub async fn sound_test(with: &Value) -> Answer {
+    if with["kind"] != "output" || with["id"] != "varsayilan" {
+        return Err(Failure::wrong("id"));
+    }
+    ask(json!({ "do": "sound.test" })).await
+}
+
+/// What the status says of the desktop: whether somebody is at it, and the
+/// windows they have open.
+pub async fn desktop() -> Value {
+    match ask(json!({ "do": "windows" })).await {
+        Ok(windows) => json!({ "state": "open", "windows": windows }),
+        Err(e) if e.code == "oturum" => json!({ "state": "out", "windows": null }),
+        Err(_) => json!({ "state": "open", "windows": null }),
+    }
+}
+
 /// What the settings page shows of this board: the loudspeaker. The rest of
 /// the page's parts are not for a Windows board and are left out.
 pub async fn settings() -> Value {
@@ -173,6 +224,18 @@ mod tests {
         assert_eq!(wrong.unwrap_err().code, "istek");
         let other = sound(&json!({ "kind": "output", "id": "baska" })).await;
         assert_eq!(other.unwrap_err().code, "yok");
+    }
+
+    #[tokio::test]
+    async fn what_the_room_is_told_must_be_something() {
+        assert_eq!(
+            message(&json!({ "text": " " })).await.unwrap_err().code,
+            "istek"
+        );
+        assert_eq!(page(&json!({})).await.unwrap_err().code, "istek");
+        assert_eq!(window("close", &json!({})).await.unwrap_err().code, "istek");
+        let speaker = json!({ "kind": "output", "id": "x" });
+        assert_eq!(sound_test(&speaker).await.unwrap_err().code, "istek");
     }
 
     #[test]

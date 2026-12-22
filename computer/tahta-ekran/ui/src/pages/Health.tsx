@@ -4,7 +4,7 @@ import { Icon } from '@tahtapilot/assets/preact'
 import { ask } from '../bridge.ts'
 import { hot, problems, tooHot, total, type Problem } from '../health.ts'
 import { Gauge, Lcd, Button, Page, Panel, State, Waiting } from '../parts.tsx'
-import { attempt, useAsk, useBoard } from '../state.ts'
+import { attempt, useAsk, useBoard, useCan } from '../state.ts'
 import { date, duration } from '../text.ts'
 import type { Disk, Health as Facts } from '../types.ts'
 
@@ -42,6 +42,7 @@ export function Health({ go, logs }: Props) {
 
 function Problems({ all, disks, go, logs, again }: Props & { all: Problem[]; disks: 'asked' | 'known' | 'unknown'; again: () => void }) {
   const [busy, setBusy] = useState('')
+  const can = useCan()
   const clear = async (name: string) => {
     setBusy(name)
     await attempt(ask('health.clear', { name }), 'Uyarı kaldırıldı. Yeniden hata verirse burada görünür.')
@@ -64,7 +65,7 @@ function Problems({ all, disks, go, logs, again }: Props & { all: Problem[]; dis
                 {unit && (
                   <>
                     <Button onClick={() => logs(unit)}>Günlüğünü aç</Button>
-                    <Button kind="plain" disabled={busy === unit} onClick={() => void clear(unit)}>Uyarıyı kaldır</Button>
+                    {can('health.clear') && <Button kind="plain" disabled={busy === unit} onClick={() => void clear(unit)}>Uyarıyı kaldır</Button>}
                   </>
                 )}
               </li>

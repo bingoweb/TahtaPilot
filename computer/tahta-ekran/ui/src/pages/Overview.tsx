@@ -5,7 +5,7 @@ import { Icon } from '@tahtapilot/assets/preact'
 import type { IconName } from '@tahtapilot/assets'
 import { ask, tell } from '../bridge.ts'
 import type { Problem } from '../health.ts'
-import { useHere } from '../pages.ts'
+import { has, useHere } from '../pages.ts'
 import { Readout, Button, Gauge, Lcd, LivePicture, Page, Panel, State, Switch, Waiting, fullness } from '../parts.tsx'
 import { lock, shot, unlock } from '../power.ts'
 import { attempt, confirm, useAsk, useBoard, useConnected, type Sample } from '../state.ts'
@@ -19,6 +19,7 @@ import { Level } from './Settings.tsx'
 export function Overview() {
   const problems = useBoard((s) => s.problems)
   const status = useBoard((s) => s.status)
+  const said = status?.pages
   return (
     <Page title="Genel bakış" note={status?.up != null ? `Tahta ${since(status.up)} açık.` : 'Tahtanın durumu'}>
       {!!problems?.length && <Alerts all={problems} />}
@@ -26,14 +27,14 @@ export function Overview() {
         <div className="y-stack">
           <Picture desktop={status?.desktop.state} />
           <div className="y-overview__below">
-            <SceneButtons />
+            {has(said, 'scenes') && <SceneButtons />}
             <Windows desktop={status?.desktop} />
           </div>
         </div>
         <div className="y-stack">
           {status ? <Health status={status} problems={problems} /> : <Panel title="Sistem"><Waiting error="" again={() => tell('retry')} /></Panel>}
           <Quick />
-          <Next />
+          {has(said, 'tasks') && <Next />}
           <Recent />
         </div>
       </div>

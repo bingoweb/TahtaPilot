@@ -7,7 +7,7 @@ import { themeById } from '@tahtapilot/theme'
 import { BoardsDialog } from './BoardsDialog.tsx'
 import { ask, listen, tell, type Trace } from './bridge.ts'
 import { problems as wrong } from './health.ts'
-import { AREAS, areaOf, HereContext, PAGES, type Area, type Here, type PageName, type Shown } from './pages.ts'
+import { areaOf, areasFor, has, HereContext, PAGES, type Area, type Here, type PageName, type Shown } from './pages.ts'
 import { Palette } from './Palette.tsx'
 import { Button, Lcd, QuestionDialog, State } from './parts.tsx'
 import { ShowDialog } from './ShowDialog.tsx'
@@ -55,6 +55,13 @@ export function App() {
   const terminal = useRef(false)
   terminal.current ||= page === 'terminal'
   const connected = useConnected()
+  const said = useSaid()
+  const areas = useRef(areasFor(said))
+  areas.current = areasFor(said)
+  // Another board may not have the page that is open.
+  useEffect(() => {
+    if (!has(said, page)) setPage('overview')
+  }, [said, page])
   // Before the paint: the window puts the live picture where the page was.
   useLayoutEffect(() => {
     if (page !== 'screen') last.current = page
@@ -76,7 +83,7 @@ export function App() {
   const enter = ({ label, pages: [first] }: Area) => setPage(left.current.get(label) ?? first)
   useEffect(() => {
     const keys = (e: KeyboardEvent) => {
-      const area = e.altKey && !e.ctrlKey && !e.shiftKey ? AREAS[Number(/^Digit([1-9])$/.exec(e.code)?.[1]) - 1] : undefined
+      const area = e.altKey && !e.ctrlKey && !e.shiftKey ? areas.current[Number(/^Digit([1-9])$/.exec(e.code)?.[1]) - 1] : undefined
       if (e.key === 'F11') tell('full')
       else if (e.key === 'F12') setPage((now) => (now === 'screen' ? last.current : 'screen'))
       // In the terminal it is the program's: nano cuts a line with it.
@@ -180,12 +187,19 @@ export function App() {
   )
 }
 
+/** The pages the board said it has, the same list while it says the same. */
+function useSaid(): string[] | undefined {
+  const said = useBoard((s) => s.status?.pages?.join(' '))
+  return useMemo(() => said?.split(' '), [said])
+}
+
 /** The nine areas, and under the open one its pages. */
 function Tree({ page, enter, go }: { page: PageName; enter: (area: Area) => void; go: (page: PageName) => void }) {
   const open = areaOf(page)
+  const areas = areasFor(useSaid())
   return (
     <nav className="y-tree" aria-label="Bölümler">
-      {AREAS.map((area, i) => {
+      {areas.map((area, i) => {
         const { label, icon, pages } = area
         const many = pages.length > 1
         // Beside the live screen only the areas are to be seen.
@@ -193,7 +207,7 @@ function Tree({ page, enter, go }: { page: PageName; enter: (area: Area) => void
           <div key={label}>
             <button
               type="button" className="y-tree__area" aria-keyshortcuts={`Alt+${i + 1}`}
-              aria-current={area === open && !many ? 'page' : undefined} aria-expanded={many ? area === open : undefined} onClick={() => enter(area)}
+              aria-current={area.label === open?.label && !many ? 'page' : undefined} aria-expanded={many ? area.label === open?.label : undefined} onClick={() => enter(area)}
             >
               <Icon name={icon} size={20} />
               {label}
@@ -201,7 +215,7 @@ function Tree({ page, enter, go }: { page: PageName; enter: (area: Area) => void
               {label === 'Programlar' && <Waiting />}
               <kbd aria-hidden>Alt {i + 1}</kbd>
             </button>
-            {many && area === open && (
+            {many && area.label === open?.label && (
               <ul>
                 {pages.map((name) => (
                   <li key={name}><button type="button" aria-current={name === page ? 'page' : undefined} onClick={() => go(name)}>{PAGES[name].title}</button></li>
@@ -234,7 +248,7 @@ function Watch() {
   const status = useBoard((s) => s.status)
   // Asked anew when a job is over: it may have brought the updates.
   const busy = useBoard((s) => !!s.status?.job && s.status.job.state !== 'done' && s.status.job.state !== 'failed')
-  const updates = useAsk<Waits>('packages.updates', {}, { every: 1_800_000, skip: busy })
+  const updates = useAsk<Waits>('packages.updates', {}, { every: 1_800_000, skip: busy || !has(status?.pages, 'updates') })
   const waiting = updates.data?.waiting.length
   // An older board never says it.
   const problems = data && status && (disks.data ?? disks.error) ? wrong(data, status, disks.data).filter((p) => !p.past) : undefined

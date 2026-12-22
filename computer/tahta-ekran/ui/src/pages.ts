@@ -47,6 +47,17 @@ export const AREAS: Area[] = [
 ]
 export const areaOf = (page: PageName) => AREAS.find((a) => a.pages.includes(page))
 
+/** Whether the board has this page; `said` is what it told, absent on an older one. */
+export const has = (said: readonly string[] | undefined, page: PageName) => !said || said.includes(page)
+
+/** The areas with only the pages the board has. */
+export function areasFor(said: readonly string[] | undefined): Area[] {
+  return AREAS.flatMap((area) => {
+    const [first, ...rest] = area.pages.filter((page) => has(said, page))
+    return first ? [{ ...area, pages: [first, ...rest] as Area['pages'] }] : []
+  })
+}
+
 /** What is put on the board's screen for those in the room. */
 export type Shown = { what: 'message' | 'page'; text: string }
 export type Here = {

@@ -3,7 +3,7 @@ import { useState } from 'preact/hooks'
 import { ask } from '../bridge.ts'
 import { Button, Page, Panel, Switch } from '../parts.tsx'
 import { lock, restart, unlock } from '../power.ts'
-import { attempt, confirm, loadTasks, useAsk, useBoard, useConnected } from '../state.ts'
+import { attempt, confirm, loadTasks, useAsk, useBoard, useConnected, useCan } from '../state.ts'
 import { switchedOff } from '../tasks.ts'
 import { account } from '../text.ts'
 import type { BoardSettings, Clean, Login } from '../types.ts'
@@ -58,7 +58,8 @@ function Logins() {
   const { data, again } = useAsk<Login>('login.get')
   const now = useBoard((s) => s.status?.desktop)
   const [next, setNext] = useState('')
-  if (!data) return null
+  const can = useCan()
+  if (!data || !can('login.set')) return null
   const chosen = data.users.find((u) => u.user === next)
   const auto = data.users.find((u) => u.user === data.auto)
   const set = async (user: string) => {
@@ -109,7 +110,9 @@ function Evening() {
   const [draft, setDraft] = useState<Clean | null>(null)
   const [saving, setSaving] = useState(false)
   const saved = tasks?.settings.off
-  if (!tasks || !saved) return null
+  const can = useCan()
+  // The tasks may still be another board's.
+  if (!tasks || !saved || !can('tasks.set')) return null
   const off = draft ?? saved
   const save = async () => {
     setSaving(true)

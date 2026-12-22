@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { Icon } from '@tahtapilot/assets/preact'
 import { ask } from '../bridge.ts'
 import { Button, Page, Search, State, Tabs, Waiting } from '../parts.tsx'
-import { attempt, confirm, learn, learnPrograms, say, unsay, useAsk, useBoard } from '../state.ts'
+import { attempt, confirm, learn, learnPrograms, say, unsay, useAsk, useBoard, useCan } from '../state.ts'
 import { fold } from '../text.ts'
 import type { Offer, Plan, Program } from '../types.ts'
 
@@ -11,6 +11,7 @@ const names = new Intl.Collator('tr-TR')
 
 export function Programs() {
   const [tab, setTab] = useState<'here' | 'store'>('here')
+  const can = useCan()
   const [filter, setFilter] = useState('')
   const here = useAsk<Program[]>('programs.list')
   const store = useAsk<Offer[]>('packages.store', {}, { skip: tab !== 'store' })
@@ -68,10 +69,10 @@ export function Programs() {
   const now = tab === 'here' ? here : store
   const count = tab === 'here' ? programs.length : offers.length
   return (
-    <Page title="Kur ve kaldır" note="Tahtadaki programları açın, kaldırın ya da yenisini kurun" actions={<Search value={filter} onChange={setFilter} label="Program ara" />}>
-      <div className="y-bar">
+    <Page title="Kur ve kaldır" note={can('packages.store') ? 'Tahtadaki programları açın, kaldırın ya da yenisini kurun' : 'Tahtadaki programları açın'} actions={<Search value={filter} onChange={setFilter} label="Program ara" />}>
+      {can('packages.store') && <div className="y-bar">
         <Tabs now={tab} choose={setTab} tabs={[['here', 'Tahtadaki programlar'], ['store', 'Yeni program kur']]} />
-      </div>
+      </div>}
       <section className="y-panel y-list-device" data-kind="grafit">
         <div className="y-panel__head y-list-head"><h2>Programlar</h2>{now.data && <span className="y-count">{count}</span>}</div>
         {!now.data ? <Waiting error={now.error} again={now.again} text={tab === 'here' ? 'Programlar alınıyor' : 'Pardus deposu açılıyor'} />
@@ -83,7 +84,7 @@ export function Programs() {
                 <Initial name={p.name} />
                 <span className="y-rows__text"><strong>{p.name}</strong></span>
                 <Button disabled={!open} onClick={() => void attempt(ask('programs.open', { id: p.id }), `“${p.name}” tahtada açıldı.`)}>Tahtada aç</Button>
-                <Button kind="danger" disabled={!p.package || busy} onClick={() => void remove(p.package ?? '', p.name)}>Kaldır</Button>
+                {can('packages.remove') && <Button kind="danger" disabled={!p.package || busy} onClick={() => void remove(p.package ?? '', p.name)}>Kaldır</Button>}
               </li>
             ))}
           </ul>

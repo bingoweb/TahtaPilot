@@ -3,7 +3,7 @@ import { useState } from 'preact/hooks'
 import { Icon } from '@tahtapilot/assets/preact'
 import { ask } from '../bridge.ts'
 import { Button, Meter, Page, Panel, Waiting } from '../parts.tsx'
-import { attempt, confirm, say, useAsk } from '../state.ts'
+import { attempt, confirm, say, useAsk, useCan } from '../state.ts'
 import { size } from '../text.ts'
 import type { Disk, Part, Usage } from '../types.ts'
 
@@ -13,6 +13,7 @@ const PLACES: Record<string, string> = { '/': 'Sistem ve dosyalar', '/boot/efi':
 export function Disks() {
   const { data, error, again } = useAsk<Disk[]>('disks.get', {}, { every: 15_000 })
   const [open, setOpen] = useState('/')
+  const can = useCan()
   return (
     <Page title="Depolama" note="Diskler, USB bellekler ve yer kaplayanlar" actions={<Button icon="guncelleme" onClick={again}>Yenile</Button>}>
       {!data ? <Waiting error={error} again={again} /> : (
@@ -21,7 +22,7 @@ export function Disks() {
             {data.map((d) => <Of key={d.path} disk={d} again={again} look={setOpen} />)}
             {!data.some((d) => d.loose) && <p className="y-note y-note--first">Tahtaya takılan USB bellekler burada görünür.</p>}
           </div>
-          <Room at={open} go={setOpen} />
+          {can('disks.usage') && <Room at={open} go={setOpen} />}
         </div>
       )}
     </Page>
@@ -55,6 +56,7 @@ function Of({ disk, again, look }: { disk: Disk; again: () => void; look: (path:
 function Piece({ disk, part, again, look }: { disk: Disk; part: Part; again: () => void; look: (path: string) => void }) {
   const [form, setForm] = useState(false)
   const [busy, setBusy] = useState(false)
+  const can = useCan()
   const name = part.name ?? (part.at ? PLACES[part.at] : undefined) ?? (part.kind ? 'Adsız bölüm' : 'Biçimlendirilmemiş')
   const given = { path: part.path, uuid: part.uuid, serial: disk.serial }
   const act = async (what: string, more: object, wait: string, done: string) => {
@@ -71,8 +73,8 @@ function Piece({ disk, part, again, look }: { disk: Disk; part: Part; again: () 
         : <div className="y-meter__text"><span>{name}</span><strong>{size(part.size)}, kullanılmıyor</strong></div>}
       {(part.at !== null || disk.loose) && (
         <div className="y-acts">
-          {part.at && part.at !== '/boot/efi' && <Button kind="plain" icon="arama" onClick={() => look(part.at ?? '/')}>Yer kaplayanlar</Button>}
-          {disk.loose && (
+          {part.at && part.at !== '/boot/efi' && can('disks.usage') && <Button kind="plain" icon="arama" onClick={() => look(part.at ?? '/')}>Yer kaplayanlar</Button>}
+          {disk.loose && can('disks.eject') && (
             <>
               {part.at
                 ? <Button disabled={busy} onClick={() => void act('disks.eject', {}, 'Bellek çıkarılıyor.', 'Bellek artık güvenle çıkarılabilir.')}>Güvenle çıkar</Button>

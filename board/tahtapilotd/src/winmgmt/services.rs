@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use serde_json::{Value, json};
 
-use super::{Answer, Failure, shell};
+use super::{Answer, Failure, cache, shell};
 
 /// Without one of these the board is out of reach or Windows does not work:
 /// they may be started again, never stopped.
@@ -54,7 +54,7 @@ fn guard(word: &str) -> String {
 
 pub async fn answer(what: &str, with: &Value) -> Answer {
     if what == "list" {
-        return list().await;
+        return cache::get("services", Duration::from_secs(10), list()).await;
     }
     let name = name(with)?;
     let kept = is_kept(&name);
@@ -82,7 +82,10 @@ pub async fn answer(what: &str, with: &Value) -> Answer {
         ),
         _ => return Err(Failure::new("bilinmiyor", what)),
     };
-    match shell::run(&script, Duration::from_secs(90)).await {
+    let done = shell::run(&script, Duration::from_secs(90)).await;
+    // What the list says is not true any more, whichever way it went.
+    cache::forget("services").await;
+    match done {
         Ok(_) => Ok(Value::Null),
         Err(e) if e.detail.contains("gerekli") => Err(Failure::new("gerekli", name)),
         Err(e) => Err(e),
@@ -100,7 +103,7 @@ fn name(with: &Value) -> Result<String, Failure> {
 }
 
 async fn list() -> Answer {
-    let script = "@(Get-CimInstance Win32_Service | ForEach-Object { \
+    let script = "@(Get-CimInstance Win32_Service -Property Name,DisplayName,State,StartMode | ForEach-Object { \
         @{ name = $_.Name; about = $_.DisplayName; state = $_.State; mode = $_.StartMode } }) \
         | ConvertTo-Json -Compress";
     let all = shell::json(script, Duration::from_secs(60)).await?;

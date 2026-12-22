@@ -2,7 +2,7 @@
 import { useState } from 'preact/hooks'
 import { ask } from '../bridge.ts'
 import { Button, Page, Panel, Switch, Waiting } from '../parts.tsx'
-import { attempt, confirm, useAsk } from '../state.ts'
+import { attempt, confirm, useAsk, useCan } from '../state.ts'
 import { fold } from '../text.ts'
 import type { Person } from '../types.ts'
 
@@ -12,6 +12,7 @@ const day = (since: number) => new Date(since * 86_400_000).toLocaleDateString('
 export function Users() {
   const { data, error, again } = useAsk<Person[]>('users.get')
   const [open, setOpen] = useState('')
+  const can = useCan()
   const act = async (what: string, given: object, done: string) => {
     const fine = (await attempt(ask(`users.${what}`, given), done)) !== undefined
     if (fine) setOpen('')
@@ -19,7 +20,7 @@ export function Users() {
     return fine
   }
   return (
-    <Page title="Kullanıcılar" note="Tahtada oturum açabilen hesaplar" actions={<Button icon="kullanici" onClick={() => setOpen(open === '+' ? '' : '+')}>Yeni hesap</Button>}>
+    <Page title="Kullanıcılar" note="Tahtada oturum açabilen hesaplar" actions={can('users.new') ? <Button icon="kullanici" onClick={() => setOpen(open === '+' ? '' : '+')}>Yeni hesap</Button> : null}>
       {!data ? <Waiting error={error} again={again} /> : (
         <div className="y-narrow">
           {open === '+' && <New close={() => setOpen('')} save={(given, name) => act('new', given, `“${name}” hesabı açıldı.`)} />}
@@ -34,6 +35,7 @@ type Act = (what: string, given: object, done: string) => Promise<boolean>
 
 function One({ of, open, toggle, act, again }: { of: Person; open: boolean; toggle: () => void; act: Act; again: () => void }) {
   const { user, name } = of
+  const can = useCan()
   const admin = async (on: boolean) => {
     const yes = await confirm(on
       ? { title: `“${name}” yönetici olsun mu?`, text: 'Yönetici, kendi parolasıyla tahtada program kurabilir ve her ayarı değiştirebilir. Sonraki girişinde geçerli olur.', yes: 'Yönetici yap' }
@@ -63,8 +65,8 @@ function One({ of, open, toggle, act, again }: { of: Person; open: boolean; togg
     )}>
       <ul className="y-rows">
         <li>
-          <span className="y-rows__text"><strong>{user}</strong><small>{of.bare ? 'Bu hesabın parolası yok.' : of.since ? `Parola ${day(of.since)} tarihinde değişti.` : 'Parolası var.'}</small></span>
-          <Button icon={open ? 'kapat' : 'duzenle'} onClick={toggle}>{open ? 'Kapat' : 'Düzenle'}</Button>
+          <span className="y-rows__text"><strong>{user}</strong><small>{of.bare ? 'Bu hesabın parolası yok.' : of.since ? `Parola ${day(of.since)} tarihinde değişti.` : of.bare === false ? 'Parolası var.' : of.name}</small></span>
+          {can('users.password') && <Button icon={open ? 'kapat' : 'duzenle'} onClick={toggle}>{open ? 'Kapat' : 'Düzenle'}</Button>}
         </li>
       </ul>
       {open && (

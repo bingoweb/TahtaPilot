@@ -644,7 +644,27 @@ fn parse_sid(text: &str) -> Option<String> {
 /// The account of the user at the console (the one in front of the screen),
 /// as a SID. Windows Home has no `query.exe`, so this asks the management
 /// store; it needs no programming interface of its own.
-async fn console_user() -> Option<String> {
+async fn console_user(fresh: bool) -> Option<String> {
+    // Asking takes a second, so what only looks takes the last answer, also
+    // "nobody". What acts asks anew: the user may have been switched.
+    static KNOWN: std::sync::Mutex<Option<(std::time::Instant, Option<String>)>> =
+        std::sync::Mutex::new(None);
+    const AGE: Duration = Duration::from_secs(15);
+    if !fresh
+        && let Ok(known) = KNOWN.lock()
+        && let Some((at, sid)) = known.as_ref()
+        && at.elapsed() < AGE
+    {
+        return sid.clone();
+    }
+    let sid = ask_console_user().await;
+    if let Ok(mut known) = KNOWN.lock() {
+        *known = Some((std::time::Instant::now(), sid.clone()));
+    }
+    sid
+}
+
+async fn ask_console_user() -> Option<String> {
     const SCRIPT: &str = r#"$ErrorActionPreference = 'Stop'
 $u = (Get-CimInstance Win32_ComputerSystem).UserName
 if (-not $u) { exit 3 }
@@ -698,10 +718,10 @@ async fn open(path: &str) -> io::Result<NamedPipeClient> {
 }
 
 /// The helpers of the user at the console, as their notices say.
-async fn notices() -> io::Result<Vec<Notice>> {
+async fn notices(fresh: bool) -> io::Result<Vec<Notice>> {
     let none = |what: &str| io::Error::new(io::ErrorKind::NotFound, what.to_owned());
     let program = helper_program().ok_or_else(|| none("no program"))?;
-    let sid = console_user()
+    let sid = console_user(fresh)
         .await
         .ok_or_else(|| none("no console user"))?;
     let listed = tokio::task::spawn_blocking(move || choose(&list(), &program, &sid));
@@ -716,7 +736,7 @@ async fn notices() -> io::Result<Vec<Notice>> {
 /// it said. A session that cannot be seen (locked, disconnected) answers
 /// nothing and the next helper is tried.
 pub async fn connect() -> io::Result<(NamedPipeClient, [u8; 12])> {
-    let notices = notices().await?;
+    let notices = notices(true).await?;
     connect_any(&notices).await
 }
 
@@ -729,7 +749,8 @@ pub enum Reply {
 /// Asks the helper of the user at the console to do something in that
 /// user's session. `NotFound` means nobody is there to do it.
 pub async fn session(request: &serde_json::Value) -> io::Result<Reply> {
-    let notices = notices().await?;
+    let reading = matches!(request["do"].as_str(), Some("windows" | "sound.get"));
+    let notices = notices(!reading).await?;
     let mut last = io::Error::new(io::ErrorKind::NotFound, "no helper");
     for notice in &notices {
         let path = format!(r"\\.\pipe\{}-ctl", notice.pipe);

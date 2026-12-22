@@ -1,5 +1,5 @@
 // What the board and the window last said, for every page.
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useMemo } from 'preact/hooks'
 import { ask, forget, listen, tell } from './bridge.ts'
 import type { Problem } from './health.ts'
 import { why } from './text.ts'
@@ -155,6 +155,15 @@ export async function attempt<T>(work: Promise<T>, done?: string): Promise<T | u
     say(why(error), 'failed')
     return undefined
   }
+}
+
+/** Whether the board answers a request: the buttons of the others are left out. */
+export function useCan(): (request: string) => boolean {
+  const said = useBoard((s) => s.status?.can?.join(' '))
+  return useMemo(() => {
+    const known = said === undefined ? undefined : new Set(said.split(' '))
+    return (request: string) => !known || known.has(request)
+  }, [said])
 }
 
 export type Asked<T> = { data: T | undefined; error: string; busy: boolean; again: () => void }

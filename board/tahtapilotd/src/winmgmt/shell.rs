@@ -32,6 +32,37 @@ fn encode(script: &str) -> String {
     STANDARD.encode(utf16)
 }
 
+/// Starts a script that lives on by itself (a window on the desktop), with
+/// no console window. Text for it goes in `values`, as environment variables.
+pub fn detached(script: &str, values: &[(&str, &str)]) -> Result<(), Failure> {
+    let mut command = tokio::process::Command::new(program());
+    command
+        .args([
+            "-NoProfile",
+            "-NonInteractive",
+            "-ExecutionPolicy",
+            "Bypass",
+            "-Sta",
+            "-WindowStyle",
+            "Hidden",
+        ])
+        .args(["-EncodedCommand", &encode(script)])
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .creation_flags(0x0800_0000);
+    for (name, value) in values {
+        command.env(name, value);
+    }
+    let mut child = command
+        .spawn()
+        .map_err(|e| Failure::new("program", e.to_string()))?;
+    tokio::spawn(async move {
+        let _ = child.wait().await;
+    });
+    Ok(())
+}
+
 /// The script's output, trimmed; a failure says its last line.
 pub async fn run(script: &str, within: Duration) -> Result<String, Failure> {
     let child = tokio::process::Command::new(program())
@@ -110,6 +141,31 @@ pub fn quote(text: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn a_script_that_lives_on_gets_its_text_without_it_being_script() {
+        let dir = tempfile::tempdir().unwrap();
+        let out = dir.path().join("x.txt");
+        let words = "Ders 1: \u{2019}; Remove-Item x; \u{2019} ığşİ";
+        detached(
+            "[IO.File]::WriteAllText($env:TAHTAPILOT_OUT, $env:TAHTAPILOT_TEXT)",
+            &[
+                ("TAHTAPILOT_OUT", &out.to_string_lossy()),
+                ("TAHTAPILOT_TEXT", words),
+            ],
+        )
+        .unwrap();
+        for _ in 0..100 {
+            if std::fs::read_to_string(&out).is_ok_and(|t| t == words) {
+                return;
+            }
+            tokio::time::sleep(Duration::from_millis(100)).await;
+        }
+        panic!(
+            "the script did not write: {:?}",
+            std::fs::read_to_string(&out)
+        );
+    }
 
     #[tokio::test]
     async fn a_script_answers_in_utf8_and_a_failure_says_why() {

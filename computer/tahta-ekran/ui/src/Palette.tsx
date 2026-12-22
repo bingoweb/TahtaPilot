@@ -4,9 +4,9 @@ import { useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { Icon } from '@tahtapilot/assets/preact'
 import { ask, tell } from './bridge.ts'
 import { address, find, places, plain, type Command } from './commands.ts'
-import { useHere } from './pages.ts'
+import { has, useHere } from './pages.ts'
 import { lock, restart, shot, unlock } from './power.ts'
-import { attempt, useAsk, useBoard } from './state.ts'
+import { attempt, useAsk, useBoard, useCan } from './state.ts'
 import { run as runScene } from './scenes.ts'
 import type { Program, Scene } from './types.ts'
 
@@ -15,6 +15,8 @@ export function Palette({ close }: { close: () => void }) {
   const now = useBoard((s) => s.pc.board.id)
   const others = useBoard((s) => s.pc.boards)
   const desktop = useBoard((s) => s.status?.desktop.state)
+  const said = useBoard((s) => s.status?.pages?.join(' '))
+  const can = useCan()
   const programs = useAsk<Program[]>('programs.list')
   const scenes = useAsk<Scene[]>('scene.get')
   const names = useBoard((s) => s.names)
@@ -34,13 +36,13 @@ export function Palette({ close }: { close: () => void }) {
     { title: 'Tahtada web sayfası aç', about: 'Tahtanın tarayıcısında', icon: 'dunya', words: 'internet site adres', run: () => show({ what: 'page', text: '' }) },
     { title: 'Ekran görüntüsünü kaydet', about: 'Bilgisayarın Resimler klasörüne', icon: 'kamera', words: 'fotoğraf', run: shot },
     { title: 'Tahtayı yeniden başlat', about: 'Önce onay sorulur', icon: 'sifirla', words: 'restart', run: () => void restart() },
-    { title: 'Temizliği şimdi yap', about: 'Gereksiz dosyalar silinir', icon: 'cop', words: 'yer aç', run: () => void attempt(ask('tasks.run', { name: 'clean' }), 'Temizlik başladı.') },
+    ...(has(said?.split(' '), 'tasks') ? [{ title: 'Temizliği şimdi yap', about: 'Gereksiz dosyalar silinir', icon: 'cop', words: 'yer aç', run: () => void attempt(ask('tasks.run', { name: 'clean' }), 'Temizlik başladı.') } satisfies Command] : []),
     ...(scenes.data ?? []).map((s): Command => ({ title: s.name, about: 'Senaryoyu çalıştır', icon: 'devam', words: 'senaryo', run: () => void runScene(s, names) })),
-    ...places(go),
+    ...places(go, said?.split(' '), can),
     { title: 'Tahta değiştir ya da ekle', about: 'Yönettiğiniz tahtalar', icon: 'tahta', words: 'başka sınıf yeni tahta listesi', run: boards },
     ...others.filter((b) => b.id !== now).map((b): Command => ({ title: b.name, about: 'Bu tahtaya geç', icon: 'tahta', words: 'tahta sınıf', run: () => tell('boards.open', { id: b.id }) })),
     ...(programs.data ?? []).map((p): Command => ({ title: p.name, about: 'Programı tahtada aç', icon: 'pencere', words: 'aç başlat', run: () => void attempt(ask('programs.open', { id: p.id }), `“${p.name}” tahtada açılıyor.`) })),
-  ], [desktop, programs.data, scenes.data, names, go, show, boards, now, others])
+  ], [desktop, said, can, programs.data, scenes.data, names, go, show, boards, now, others])
 
   const command = typed.startsWith('>') ? plain(typed.slice(1)) : null
   const page = address(typed)

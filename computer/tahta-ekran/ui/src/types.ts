@@ -22,6 +22,10 @@ export type Status = {
   net: [number, number]
   desktop: { state: 'open' | 'locked' | 'out'; user?: string; windows?: OpenWindow[] | null }
   job: Job | null
+  /** The pages this board can fill; a board that says none has all of them. */
+  pages?: string[]
+  /** The requests it answers; a board that says none answers all of them. */
+  can?: string[]
 }
 
 export type Clean = { on: boolean; at: string; days: 'all' | 'weekdays' }
@@ -42,7 +46,7 @@ export type SwitchedOff = { result: string; when: string; asked: boolean }
 export type Tasks = { settings: Settings; running: string[]; clean: Cleaned | null; prepare: Prepared | null; off?: SwitchedOff | null }
 
 /** `bare`: without a password; `since`: the day its password is from, counted from 1970. */
-export type Account = { user: string; name: string; admin: boolean; locked: boolean; bare: boolean; since: number | null }
+export type Account = { user: string; name: string; admin: boolean; locked: boolean; bare: boolean | null; since: number | null }
 export type Person = Account & { here: boolean }
 /** `auto`: who is logged in by itself after the start. */
 export type Login = { auto: string | null; users: Account[] }
@@ -240,7 +244,8 @@ export type Printer = {
 export type PrintJob = { id: string; printer: string; user: string; size: number; when: string }
 export type Printers = { printers: Printer[]; jobs: PrintJob[] }
 
-export type Wirelessly = { id: string; name: string; kind: string | null; paired: boolean; connected: boolean; battery: number | null }
+/** `connected`: null when the board cannot tell. */
+export type Wirelessly = { id: string; name: string; kind: string | null; paired: boolean; connected: boolean | null; battery: number | null }
 /** `stopped`: its service does not run, so nothing is known. */
 export type Bluetooth = { stopped: boolean; card: boolean; on: boolean; devices: Wirelessly[] }
 

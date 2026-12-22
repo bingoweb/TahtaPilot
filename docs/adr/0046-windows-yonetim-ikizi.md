@@ -24,6 +24,7 @@ Windows tahta listede görünüyor ve ekranı canlı gösteriyordu (ADR 0044, 00
 
 ## Sonuçlar
 
-- Karşılığı olmayan sayfalar (kullanıcılar, ağ, güvenlik duvarı, yazıcılar, bluetooth, ekran görünümü, sahneler, otomatik görevler, zamanlayıcılar, paket kaynakları) `desteklenmiyor` demeye devam eder; sayfaların yeteneğe göre gizlenmesi W.8'dedir.
+- Karşılığı olmayan işlemler `desteklenmiyor` demeye devam eder; tahta durum bildirisinde `pages` ve `can` listelerini gönderir, yönetim ekranı listede olmayan sayfa ve düğmeyi göstermez (W.8). Kullanıcılar, yazıcılar, bluetooth, güvenlik duvarı, ağ ve zamanlanmış görevler sayfaları yalnız okur.
+- Yavaş sayfaların cevabı kısa süre saklanır (`winmgmt/cache.rs`); yönetim ekranının ilk isteğiyle arka planda önceden sorulur. Değiştiren bir istek ilgili saklanan cevabı siler; masaüstüne dokunan istekler konsol kullanıcısını her seferinde yeniden sorar.
 - Hizmet bir kök gibi çalışır (SYSTEM): dosyaları ve hizmetleri yönetmek, terminal açmak yetkilidir. Güvenlik sınırı SSH anahtarıdır; bu ADR'nin yeni yüzeyleri (boru, pano) kullanıcının kendi oturumundan ötesine çıkmaz.
 - Pano ve ses ölçeği, çok ekran, hızlı kullanıcı değiştirme ve kilitli ekran gibi durumlar gerçek tahtada ölçülmelidir.

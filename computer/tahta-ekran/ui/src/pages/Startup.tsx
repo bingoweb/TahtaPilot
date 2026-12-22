@@ -2,7 +2,7 @@
 import { useState } from 'preact/hooks'
 import { ask } from '../bridge.ts'
 import { Button, Page, State, Switch, Tabs, Waiting } from '../parts.tsx'
-import { attempt, confirm, useAsk } from '../state.ts'
+import { attempt, confirm, useAsk, useCan } from '../state.ts'
 import { account } from '../text.ts'
 import type { Login, Opens, Program } from '../types.ts'
 
@@ -10,8 +10,9 @@ export function Startup() {
   const { data: login, error, again } = useAsk<Login>('login.get')
   const [chosen, setChosen] = useState<string | null>(null)
   const user = chosen ?? login?.auto ?? login?.users[0]?.user ?? ''
+  const can = useCan()
   return (
-    <Page title="Açılış programları" note="Oturum açılınca kendiliğinden başlayanlar. Değişiklik, hesabın sonraki girişinde geçerli olur.">
+    <Page title="Açılış programları" note={can('startup.set') ? 'Oturum açılınca kendiliğinden başlayanlar. Değişiklik, hesabın sonraki girişinde geçerli olur.' : 'Oturum açılınca kendiliğinden başlayanlar.'}>
       {!login ? <Waiting error={error} again={again} /> : (
         <>
           <div className="y-bar"><Tabs now={user} choose={setChosen} tabs={login.users.map((u) => [u.user, account(u)])} /></div>
@@ -25,6 +26,7 @@ export function Startup() {
 function Of({ user }: { user: string }) {
   const { data, error, again } = useAsk<Opens[]>('startup.get', { user })
   const [parts, setParts] = useState(false)
+  const can = useCan()
   const set = async (what: string, given: object, done: string) => {
     await attempt(ask(`startup.${what}`, { user, ...given }), done)
     again()
@@ -36,7 +38,7 @@ function Of({ user }: { user: string }) {
       <div className="y-panel__head y-list-head">
         <h2>Açılışta başlayanlar</h2><span className="y-count">{rows.length}</span>
         <div className="y-acts y-list-head__actions">
-          <Add has={data} add={(p) => set('add', { id: p.id }, `“${p.name}” artık oturum açılınca başlar.`)} />
+          {can('startup.add') && <Add has={data} add={(p) => set('add', { id: p.id }, `“${p.name}” artık oturum açılınca başlar.`)} />}
           <Switch on={parts} label="Masaüstünün parçalarını da göster" onChange={setParts} />
         </div>
       </div>
@@ -47,15 +49,15 @@ function Of({ user }: { user: string }) {
             return (
               <li key={r.id}>
                 <span className="y-rows__text"><strong>{name}</strong><small title={r.command ?? ''}>{r.about ?? r.command}</small></span>
-                {!r.system && <Button kind="plain" onClick={async () => {
+                {!r.system && can('startup.remove') && <Button kind="plain" onClick={async () => {
                   const yes = await confirm({ title: `“${name}” listeden çıkarılsın mı?`, text: 'Program tahtada kalır, yalnız kendiliğinden başlamaz.', yes: 'Çıkar' })
                   if (yes) void set('remove', { id: r.id }, `“${name}” listeden çıkarıldı.`)
                 }}>Çıkar</Button>}
-                <Switch on={r.on} label={r.on ? 'Başlar' : 'Başlamaz'} onChange={async (on) => {
+                {!can('startup.set') ? <span className="y-muted">{r.on ? 'Başlar' : 'Başlamaz'}</span> : <Switch on={r.on} label={r.on ? 'Başlar' : 'Başlamaz'} onChange={async (on) => {
                   const yes = on || !r.part || await confirm({ title: `“${name}” başlamasın mı?`, text: 'Bu, masaüstünün bir parçasıdır. Kapatılınca tahtanın bir özelliği çalışmayabilir.', yes: 'Kapat', danger: true })
                   if (yes) void set('set', { id: r.id, on }, on ? `“${name}” artık oturum açılınca başlar.` : `“${name}” artık kendiliğinden başlamaz.`)
                   else again()
-                }} />
+                }} />}
               </li>
             )
           })}

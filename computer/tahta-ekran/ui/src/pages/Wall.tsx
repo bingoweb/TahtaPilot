@@ -2,7 +2,7 @@
 import { useState } from 'preact/hooks'
 import { Refused, ask } from '../bridge.ts'
 import { Button, Page, Panel, State, Switch, Waiting } from '../parts.tsx'
-import { confirm, say, useAsk } from '../state.ts'
+import { confirm, say, useAsk, useCan } from '../state.ts'
 import { why } from '../text.ts'
 import type { Gate, Wall as Facts } from '../types.ts'
 
@@ -19,6 +19,7 @@ const name = (g: Gate) => KNOWN[key(g)] ?? (g.programs.join(', ') || 'Şu anda �
 export function Wall() {
   const { data, error, again } = useAsk<Facts>('wall.get', {}, { every: 15_000 })
   const [busy, setBusy] = useState(false)
+  const can = useCan()
   const set = async (on: boolean, open: Gate[], done: string) => {
     setBusy(true)
     say('Güvenlik duvarı ayarlanıyor.', 'busy')
@@ -53,11 +54,13 @@ export function Wall() {
     <Page title="Güvenlik duvarı" note="Ağdaki başka aygıtların tahtada ulaşabildikleri" actions={<Button icon="guncelleme" onClick={again}>Yenile</Button>}>
       <div className="y-narrow">
         <Panel title="Koruma" side={<span className={`y-tag ${on ? 'is-green' : 'is-amber'}`}>{on ? 'Açık' : 'Kapalı'}</span>}>
-          <div className="y-set">
-            <span>Güvenlik duvarı</span>
-            <div><Switch on={on} label="Ağdan gelen bağlantıları engelle" disabled={stopped} onChange={(to) => void turn(to)} /></div>
-            <small>Yalnız dışarıdan başlatılan bağlantılar engellenir; tahtanın kendi açtıkları etkilenmez.</small>
-          </div>
+          {can('wall.set') ? (
+            <div className="y-set">
+              <span>Güvenlik duvarı</span>
+              <div><Switch on={on} label="Ağdan gelen bağlantıları engelle" disabled={stopped} onChange={(to) => void turn(to)} /></div>
+              <small>Yalnız dışarıdan başlatılan bağlantılar engellenir; tahtanın kendi açtıkları etkilenmez.</small>
+            </div>
+          ) : <p className="y-note y-note--last">{on ? 'Dışarıdan başlatılan bağlantılardan yalnız izin verilenler tahtaya ulaşır.' : 'Ağdaki aygıtlar tahtada açık olan bütün kapılara ulaşabilir.'}</p>}
           {on && data.dropped !== null && <div className="y-set"><span>Engellenen</span><div>{data.dropped.toLocaleString('tr-TR')} paket</div><small>Son ayardan ya da açılıştan bu yana.</small></div>}
         </Panel>
         <Panel title={on ? 'Kapılar ve izinler' : 'Ağa açık kapılar'} side={<span className="y-count">{reached.length} açık</span>}>
@@ -68,6 +71,7 @@ export function Wall() {
                   <Text of={g} />
                   {docker(g) ? <span className="y-muted">Docker yönetiyor, buradan kapanmaz</span>
                   : g.needed ? <span className="y-muted">Hep açık, tahtaya gerekli</span>
+                  : on && !can('wall.set') ? <span className="y-muted">{g.open ? 'Ağdan ulaşılır' : 'Engelli'}</span>
                   : on ? <Switch on={g.open} label="Ağdan ulaşılsın" disabled={stopped} onChange={(to) => void set(true, to ? [...open, g] : open.filter((o) => key(o) !== key(g)), `${g.port} numaralı kapı ağa ${to ? 'açıldı' : 'kapatıldı'}.`)} />
                   : <span className="y-tag is-amber">Herkes ulaşabilir</span>}
                 </li>

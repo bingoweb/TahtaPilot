@@ -1,6 +1,6 @@
 // Everything that can be reached by writing what it is called (Ctrl+K).
 import type { IconName } from '@tahtapilot/assets'
-import { AREAS, areaOf, PAGES, type PageName } from './pages.ts'
+import { areasFor, areaOf, has, PAGES, type PageName } from './pages.ts'
 import { fold } from './text.ts'
 
 export type Command = {
@@ -14,33 +14,34 @@ export type Command = {
 }
 
 /** What stands on a page, by the names people give it. */
-const THINGS: [PageName, string, string?][] = [
+/** The last: the request without which it cannot be done. */
+const THINGS: [PageName, string, string?, string?][] = [
   ['settings', 'Ses düzeyi', 'hoparlör sesi aç kıs kapat sessiz'],
-  ['settings', 'Mikrofon'],
-  ['settings', 'Parlaklık', 'ekran ışığı karşıtlık kontrast'],
-  ['settings', 'Gece ışığı', 'mavi ışık sarı göz'],
-  ['settings', 'Çözünürlük', 'görüntü 4k öğelerin boyutu ölçek'],
-  ['settings', 'Yazı boyutu', 'büyük harf'],
+  ['settings', 'Mikrofon', '', 'panel.set'],
+  ['settings', 'Parlaklık', 'ekran ışığı karşıtlık kontrast', 'panel.set'],
+  ['settings', 'Gece ışığı', 'mavi ışık sarı göz', 'panel.set'],
+  ['settings', 'Çözünürlük', 'görüntü 4k öğelerin boyutu ölçek', 'panel.set'],
+  ['settings', 'Yazı boyutu', 'büyük harf', 'panel.set'],
   ['look', 'Duvar kâğıdı', 'arka plan masaüstü resmi'],
   ['look', 'Varsayılan programlar', 'hangi programla açılsın pdf sunu'],
   ['look', 'Yazı tipleri', 'font dik temel abece'],
-  ['devices', 'Yazıcı ekle', 'baskı çıktı printer'],
+  ['devices', 'Yazıcı ekle', 'baskı çıktı printer', 'printers.add'],
   ['devices', 'Bekleyen yazdırmalar', 'baskı kuyruğu çıktı iptal'],
-  ['devices', 'Bluetooth aygıtı eşleştir', 'kulaklık hoparlör fare klavye kablosuz'],
-  ['users', 'Parola değiştir', 'şifre hesap'],
-  ['users', 'Yeni hesap aç', 'kullanıcı ekle öğretmen öğrenci'],
-  ['power', 'Otomatik giriş', 'açılışta parola sormasın oturum'],
-  ['power', 'Hesap değiştir', 'oturumu kapat çıkış'],
-  ['power', 'Akşam kapanması', 'kendiliğinden kapansın saat'],
-  ['power', 'Çalışma biçimi', 'güç tasarrufu yüksek başarım performans'],
+  ['devices', 'Bluetooth aygıtı eşleştir', 'kulaklık hoparlör fare klavye kablosuz', 'bluetooth.pair'],
+  ['users', 'Parola değiştir', 'şifre hesap', 'users.password'],
+  ['users', 'Yeni hesap aç', 'kullanıcı ekle öğretmen öğrenci', 'users.new'],
+  ['power', 'Otomatik giriş', 'açılışta parola sormasın oturum', 'login.set'],
+  ['power', 'Hesap değiştir', 'oturumu kapat çıkış', 'login.set'],
+  ['power', 'Akşam kapanması', 'kendiliğinden kapansın saat', 'tasks.set'],
+  ['power', 'Çalışma biçimi', 'güç tasarrufu yüksek başarım performans', 'power.profile'],
   ['power', 'Tahtayı kapat', 'güç kapatma'],
-  ['system', 'Saat ve saat dilimi', 'tarih'],
-  ['system', 'Dil ve klavye', 'türkçe ingilizce q f'],
-  ['system', 'Tahtanın adı', 'bilgisayar adı hostname'],
+  ['system', 'Saat ve saat dilimi', 'tarih', 'system.zone'],
+  ['system', 'Dil ve klavye', 'türkçe ingilizce q f', 'system.language'],
+  ['system', 'Tahtanın adı', 'bilgisayar adı hostname', 'system.name'],
   ['system', 'Seri numarası ve model', 'donanım işlemci'],
-  ['network', 'Kablosuz ağa bağlan', 'wifi wi-fi internet parola'],
-  ['network', 'Bağlantıyı denetle', 'internet yok yavaş hız testi ping'],
-  ['network', 'IP adresi ve DNS', 'sabit adres ağ geçidi'],
+  ['network', 'Kablosuz ağa bağlan', 'wifi wi-fi internet parola', 'net.join'],
+  ['network', 'Bağlantıyı denetle', 'internet yok yavaş hız testi ping', 'net.check'],
+  ['network', 'IP adresi ve DNS', 'sabit adres ağ geçidi', 'net.set'],
   ['web', 'Site kapat', 'engelle yasakla aç oyun sosyal ağ internet filtre'],
   ['web', 'Açılış sayfası', 'ana sayfa chrome firefox'],
   ['web', 'Yer imleri', 'sık kullanılanlar favori bağlantı'],
@@ -50,8 +51,8 @@ const THINGS: [PageName, string, string?][] = [
   ['updates', 'Bekleyen güncellemeler', 'pardus sürüm yükselt'],
   ['updates', 'Kurulum geçmişi', 'ne kuruldu'],
   ['updates', 'Depolar', 'paket kaynakları sources'],
-  ['programs', 'Yeni program kur', 'yükle indir mağaza'],
-  ['programs', 'Program kaldır', 'sil'],
+  ['programs', 'Yeni program kur', 'yükle indir mağaza', 'packages.store'],
+  ['programs', 'Program kaldır', 'sil', 'packages.remove'],
   ['scenes', 'Yeni senaryo', 'makro tek düğme derse başla sınav sunum'],
   ['tasks', 'Gece temizliği', 'gereksiz dosyalar'],
   ['tasks', 'Sabah hazırlığı', 'ders öncesi'],
@@ -67,13 +68,13 @@ const THINGS: [PageName, string, string?][] = [
   ['files', 'USB bellekteki dosyalar', 'flash'],
 ]
 
-export function places(go: (page: PageName) => void): Command[] {
-  const pages = AREAS.flatMap((a) => a.pages).map((page): Command => {
+export function places(go: (page: PageName) => void, said?: readonly string[], can: (request: string) => boolean = () => true): Command[] {
+  const pages = areasFor(said).flatMap((a) => a.pages).map((page): Command => {
     const area = areaOf(page)
     const about = area && area.pages.length > 1 ? `${area.label} sayfası` : 'Sayfa'
     return { title: PAGES[page].title, about, icon: PAGES[page].icon, words: area?.label ?? '', run: () => go(page) }
   })
-  const things = THINGS.map(([page, title, words = '']): Command => ({ title, about: PAGES[page].title, icon: PAGES[page].icon, words, run: () => go(page) }))
+  const things = THINGS.filter(([page, , , needs]) => has(said, page) && (!needs || can(needs))).map(([page, title, words = '']): Command => ({ title, about: PAGES[page].title, icon: PAGES[page].icon, words, run: () => go(page) }))
   return [...pages, ...things]
 }
 

@@ -95,6 +95,11 @@ pub async fn handle(request: &Value) -> Value {
         "lock" => lock().await,
         "open" => open(request),
         "profile" => profile(),
+        "windows" => windows().await,
+        "window.close" => window(request, false).await,
+        "window.kill" => window(request, true).await,
+        "message" => message(request),
+        "sound.test" => sound_test().await,
         "sound.get" => sound(-1, -1).await,
         "sound.set" => {
             let level = match request["level"].as_i64() {
@@ -209,6 +214,166 @@ fn open(request: &Value) -> Value {
             json!({ "ok": null })
         }
         Err(e) => refused("program", e.to_string()),
+    }
+}
+
+/// A window of the desktop, as the page lists it.
+struct Seen {
+    id: u32,
+    pid: u32,
+    program: String,
+    title: String,
+}
+
+fn seen() -> Vec<Seen> {
+    xcap::Window::all()
+        .unwrap_or_default()
+        .iter()
+        .filter_map(|w| {
+            let title = w.title().ok()?;
+            let program = w.app_name().unwrap_or_default();
+            if title.trim().is_empty() || program.to_lowercase().starts_with("tahtapilot") {
+                return None;
+            }
+            Some(Seen {
+                id: w.id().ok()?,
+                pid: w.pid().ok()?,
+                program,
+                title,
+            })
+        })
+        .collect()
+}
+
+async fn windows() -> Value {
+    let all = tokio::task::spawn_blocking(seen).await.unwrap_or_default();
+    let rows: Vec<Value> = all
+        .iter()
+        .map(|w| json!({ "id": w.id, "program": w.program, "title": w.title }))
+        .collect();
+    json!({ "ok": rows })
+}
+
+/// Whether a program is one that is never ended: the shell and this program.
+/// It is known by its file's name; what a window calls its program is in the
+/// system's language ("Windows Gezgini").
+fn kept(image: &str) -> bool {
+    let image = image.to_ascii_lowercase();
+    image == "explorer.exe" || image.starts_with("tahtapilot")
+}
+
+fn end(pid: u32) -> Value {
+    let pid = sysinfo::Pid::from_u32(pid);
+    let Ok(mut system) = sysinfo::System::new() else {
+        return refused("program", "işlemler okunamadı");
+    };
+    system.refresh_processes(sysinfo::ProcessesToUpdate::Some(&[pid]), true);
+    let Some(process) = system.process(pid) else {
+        return refused("yok", pid.to_string());
+    };
+    if kept(&process.name().to_string_lossy()) {
+        return refused("program", "Bu program kapatılamaz");
+    }
+    if process.kill() {
+        json!({ "ok": null })
+    } else {
+        refused("program", "kapatılamadı")
+    }
+}
+
+/// Asks a window to close, or ends its program. The window must be one the
+/// list has.
+async fn window(request: &Value, kill: bool) -> Value {
+    let Some(id) = request["id"].as_u64().and_then(|n| u32::try_from(n).ok()) else {
+        return refused("istek", "id");
+    };
+    let all = tokio::task::spawn_blocking(seen).await.unwrap_or_default();
+    let Some(found) = all.iter().find(|w| w.id == id) else {
+        return refused("yok", id.to_string());
+    };
+    if kill {
+        return end(found.pid);
+    }
+    let script = format!("$h = {id}\n{CLOSE}");
+    match crate::winmgmt::shell::run(&script, Duration::from_secs(20)).await {
+        Ok(_) => json!({ "ok": null }),
+        Err(e) => refused(e.code, e.detail),
+    }
+}
+
+/// Sends `WM_CLOSE` to one window, as its close button does.
+const CLOSE: &str = r#"
+Add-Type -Namespace TahtaPilot -Name Window -MemberDefinition '[System.Runtime.InteropServices.DllImport("user32.dll")] public static extern bool PostMessage(System.IntPtr window, uint message, System.IntPtr w, System.IntPtr l);'
+[void][TahtaPilot.Window]::PostMessage([IntPtr]$h, 0x10, [IntPtr]::Zero, [IntPtr]::Zero)
+"#;
+
+/// Shows words over everything else; without `stays` they go by themselves.
+/// The text goes in the environment, so it is never part of the script.
+fn message(request: &Value) -> Value {
+    let text = request["text"].as_str().unwrap_or_default().trim();
+    if text.is_empty() || text.chars().count() > 500 {
+        return refused("istek", "text");
+    }
+    let seconds = if request["stays"] == true { 0 } else { 20 };
+    let started = crate::winmgmt::shell::detached(
+        &format!("$seconds = {seconds}\n{MESSAGE}"),
+        &[("TAHTAPILOT_TEXT", text)],
+    );
+    match started {
+        Ok(()) => json!({ "ok": null }),
+        Err(e) => refused(e.code, e.detail),
+    }
+}
+
+const MESSAGE: &str = r"
+Add-Type -AssemblyName System.Windows.Forms
+Add-Type -AssemblyName System.Drawing
+[System.Windows.Forms.Application]::EnableVisualStyles()
+$screen = [System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea
+$form = New-Object System.Windows.Forms.Form
+$form.Text = 'Tahta mesajı'
+$form.FormBorderStyle = 'FixedDialog'
+$form.MaximizeBox = $false; $form.MinimizeBox = $false
+$form.StartPosition = 'CenterScreen'
+$form.TopMost = $true
+$form.BackColor = [System.Drawing.Color]::FromArgb(20, 36, 70)
+$form.Size = New-Object System.Drawing.Size([int]($screen.Width * 0.7), [int]($screen.Height * 0.6))
+$label = New-Object System.Windows.Forms.Label
+$label.Dock = 'Fill'; $label.TextAlign = 'MiddleCenter'; $label.UseMnemonic = $false
+$label.ForeColor = [System.Drawing.Color]::White
+$label.Padding = New-Object System.Windows.Forms.Padding(40, 20, 40, 20)
+$label.Text = $env:TAHTAPILOT_TEXT
+$button = New-Object System.Windows.Forms.Button
+$button.Text = 'Tamam'; $button.Dock = 'Bottom'; $button.Height = [int]($screen.Height * 0.08)
+$button.Font = New-Object System.Drawing.Font('Segoe UI', 18)
+$button.BackColor = [System.Drawing.Color]::White
+$button.Add_Click({ $form.Close() })
+$form.Controls.Add($label); $form.Controls.Add($button)
+# As large as all of the text still fits.
+$size = [single][math]::Max(24, $screen.Height / 22)
+$room = New-Object System.Drawing.Size(($form.ClientSize.Width - 80), [int]::MaxValue)
+$height = $form.ClientSize.Height - $button.Height - 40
+while ($true) {
+  $label.Font = New-Object System.Drawing.Font('Segoe UI', $size)
+  $need = [System.Windows.Forms.TextRenderer]::MeasureText($label.Text, $label.Font, $room, [System.Windows.Forms.TextFormatFlags]::WordBreak)
+  if ($size -le 14 -or ($need.Height -le $height -and $need.Width -le $room.Width)) { break }
+  $size = $size - 2
+}
+if ($seconds -gt 0) {
+  $timer = New-Object System.Windows.Forms.Timer
+  $timer.Interval = $seconds * 1000
+  $timer.Add_Tick({ $form.Close() })
+  $timer.Start()
+}
+[System.Windows.Forms.Application]::Run($form)
+";
+
+async fn sound_test() -> Value {
+    // A file of its own: a system sound is silent under the "no sounds" scheme.
+    let script = "(New-Object System.Media.SoundPlayer (Join-Path $env:SystemRoot 'Media\\tada.wav')).PlaySync()";
+    match crate::winmgmt::shell::run(script, Duration::from_secs(15)).await {
+        Ok(_) => json!({ "ok": null }),
+        Err(e) => refused(e.code, e.detail),
     }
 }
 
@@ -354,6 +519,32 @@ mod tests {
             "istek"
         );
         assert_eq!(handle(&json!({ "do": "open" })).await["error"], "istek");
+    }
+
+    #[test]
+    fn the_shell_and_this_program_are_never_ended() {
+        for image in ["explorer.exe", "Explorer.EXE", "tahtapilot-ekran.exe"] {
+            assert!(kept(image), "{image}");
+        }
+        assert!(!kept("chrome.exe"));
+    }
+
+    #[tokio::test]
+    async fn windows_and_messages_refuse_what_is_not_theirs() {
+        let listed = handle(&json!({ "do": "windows" })).await;
+        assert!(listed["ok"].is_array());
+        for what in ["window.close", "window.kill"] {
+            assert_eq!(handle(&json!({ "do": what })).await["error"], "istek");
+            let gone = handle(&json!({ "do": what, "id": 1 })).await;
+            assert_eq!(gone["error"], "yok", "{what}");
+        }
+        for text in ["", "  "] {
+            let said = handle(&json!({ "do": "message", "text": text })).await;
+            assert_eq!(said["error"], "istek");
+        }
+        let long = "a".repeat(501);
+        let said = handle(&json!({ "do": "message", "text": long })).await;
+        assert_eq!(said["error"], "istek");
     }
 
     #[tokio::test]
