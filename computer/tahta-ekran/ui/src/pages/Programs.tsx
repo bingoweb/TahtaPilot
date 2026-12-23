@@ -1,4 +1,5 @@
-// The board's programs: open, remove, install from Pardus' own store.
+// The board's programs: open, remove, install from Pardus' own store or,
+// on a Windows board, from Windows' program repository.
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { Icon } from '@tahtapilot/assets/preact'
 import { ask } from '../bridge.ts'
@@ -13,6 +14,7 @@ export function Programs() {
   const [tab, setTab] = useState<'here' | 'store'>('here')
   const can = useCan()
   const [filter, setFilter] = useState('')
+  const windows = useBoard((s) => s.status?.os === 'windows')
   const here = useAsk<Program[]>('programs.list')
   const store = useAsk<Offer[]>('packages.store', {}, { skip: tab !== 'store' })
   const job = useBoard((s) => s.status?.job)
@@ -63,7 +65,10 @@ export function Programs() {
     if (yes) await attempt(ask('packages.remove', { package: pack }))
   }
   const install = async (offer: Offer) => {
-    const yes = await confirm({ title: `“${offer.name}” kurulsun mu?`, text: 'Program Pardus deposundan indirilip tahtaya kurulur. Tahta bu sırada kullanılabilir.', yes: 'Kur' })
+    const text = windows
+      ? 'Program Windows’un program deposundan indirilip tahtaya kurulur; programın lisans koşulları kabul edilmiş olur. Tahta bu sırada kullanılabilir.'
+      : 'Program Pardus deposundan indirilip tahtaya kurulur. Tahta bu sırada kullanılabilir.'
+    const yes = await confirm({ title: `“${offer.name}” kurulsun mu?`, text, yes: 'Kur' })
     if (yes) await attempt(ask('packages.install', { package: offer.package }))
   }
   const now = tab === 'here' ? here : store
@@ -71,11 +76,11 @@ export function Programs() {
   return (
     <Page title="Kur ve kaldır" note={can('packages.store') ? 'Tahtadaki programları açın, kaldırın ya da yenisini kurun' : 'Tahtadaki programları açın'} actions={<Search value={filter} onChange={setFilter} label="Program ara" />}>
       {can('packages.store') && <div className="y-bar">
-        <Tabs now={tab} choose={setTab} tabs={[['here', 'Tahtadaki programlar'], ['store', 'Yeni program kur']]} />
+        <Tabs now={tab} choose={setTab} tabs={[['here', 'Tahtadaki programlar'], ['store', windows ? 'Program kur ya da kaldır' : 'Yeni program kur']]} />
       </div>}
       <section className="y-panel y-list-device" data-kind="grafit">
         <div className="y-panel__head y-list-head"><h2>Programlar</h2>{now.data && <span className="y-count">{count}</span>}</div>
-        {!now.data ? <Waiting error={now.error} again={now.again} text={tab === 'here' ? 'Programlar alınıyor' : 'Pardus deposu açılıyor'} />
+        {!now.data ? <Waiting error={now.error} again={now.again} text={tab === 'here' ? 'Programlar alınıyor' : windows ? 'Tahtadaki kurulu programlara bakılıyor' : 'Pardus deposu açılıyor'} />
         : !count ? <State icon="arama" title="Eşleşen program yok" />
         : tab === 'here' ? (
           <ul className="y-rows y-rows--long">
@@ -84,7 +89,8 @@ export function Programs() {
                 <Initial name={p.name} />
                 <span className="y-rows__text"><strong>{p.name}</strong></span>
                 <Button disabled={!open} onClick={() => void attempt(ask('programs.open', { id: p.id }), `“${p.name}” tahtada açıldı.`)}>Tahtada aç</Button>
-                {can('packages.remove') && <Button kind="danger" disabled={!p.package || busy} onClick={() => void remove(p.package ?? '', p.name)}>Kaldır</Button>}
+                {/* A Windows board does not say which package a menu entry came with. */}
+                {can('packages.remove') && !windows && <Button kind="danger" disabled={!p.package || busy} onClick={() => void remove(p.package ?? '', p.name)}>Kaldır</Button>}
               </li>
             ))}
           </ul>
@@ -97,6 +103,8 @@ export function Programs() {
                 {o.installed
                   ? <span className="y-tag is-green"><Icon name="onay" size={16} />Kurulu</span>
                   : <Button kind="main" disabled={busy} onClick={() => void install(o)}>Kur</Button>}
+                {/* A Windows board says what is installed here only, not per program. */}
+                {windows && o.installed && can('packages.remove') && <Button kind="danger" disabled={busy} onClick={() => void remove(o.package, o.name)}>Kaldır</Button>}
               </li>
             ))}
           </ul>

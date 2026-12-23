@@ -184,7 +184,7 @@ async fn keep(mut pipe: impl tokio::io::AsyncRead + Unpin) -> (Vec<u8>, bool) {
 /// process group's kill is on Pardus. `taskkill /T` misses children whose
 /// parent has already gone. The child joins a moment after it starts; what it
 /// starts in those microseconds is the one thing this does not reach.
-fn contain(child: &tokio::process::Child) -> Option<win32job::Job> {
+pub(crate) fn contain(child: &tokio::process::Child) -> Option<win32job::Job> {
     let job = win32job::Job::create().ok()?;
     let mut limits = job.query_extended_limit_info().ok()?;
     limits.limit_kill_on_job_close();

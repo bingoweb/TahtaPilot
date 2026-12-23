@@ -243,6 +243,8 @@ if ($Guncelle) {
     if ($Otomatik) { Start-Sleep -Seconds (Get-Random -Maximum 300) }   # okullar ayni anda GitHub'a yuklenmesin
     $calisan = Get-ScheduledTask -TaskName 'TahtaPilotGuncelle' -ErrorAction SilentlyContinue
     if ($calisan -and $calisan.State -eq 'Running') { Yaz 'Bir guncelleme zaten suruyor.'; exit 0 }
+    # Hizmet durursa surmekte olan program kurulumu yarida kalir.
+    if (-not $Deneme -and (Get-Process -Name 'winget' -ErrorAction SilentlyContinue)) { Yaz 'Bir program kurulumu ya da kaldirilmasi suruyor; guncelleme sonraya birakildi.'; exit 0 }
     $paket = Indir-Dogrula $Is
     $mevcut = (Get-FileHash -Algorithm SHA256 -LiteralPath $Exe).Hash.ToLowerInvariant()
     if ($mevcut -eq $paket.Ozet) {
@@ -287,6 +289,8 @@ if ($Guncelle) {
 
 if ($Uygula) {
   # Gorev Zamanlayici'dan SYSTEM olarak calisir: hizmeti durdurur, exe'yi degistirir, saglik denetler, gerekirse geri alir.
+  # Paket inerken bir program kurulumu baslamis olabilir; hizmet o bitmeden durdurulmaz.
+  if (Get-Process -Name 'winget' -ErrorAction SilentlyContinue) { Yaz 'Bir program kurulumu ya da kaldirilmasi suruyor; guncelleme sonraya birakildi.'; exit 0 }
   $eski = "$Exe.old"
   $yeniOzet = ''
   try {

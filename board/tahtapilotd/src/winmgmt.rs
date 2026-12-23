@@ -18,6 +18,7 @@ mod files;
 mod info;
 mod more;
 pub(crate) mod net;
+mod packages;
 mod power;
 mod printers;
 mod procs;
@@ -109,7 +110,12 @@ const PAGES: [&str; 22] = [
 /// shows no button for another.
 // `net.set`, `net.keep` and `net.back` are answered but not offered until they
 // were tried on a real board: a wrong one can only be mended at the board.
-const CAN: [&str; 83] = [
+const CAN: [&str; 88] = [
+    "packages.store",
+    "packages.plan",
+    "packages.install",
+    "packages.remove",
+    "packages.seen",
     "proc.list",
     "proc.end",
     "proc.nice",
@@ -396,6 +402,7 @@ async fn answer(shared: &Shared, what: &str, with: &Value) -> Answer {
         {
             users::answer(verb, with).await
         }
+        "packages" => packages::answer(verb, with).await,
         "printers" if matches!(verb, "main" | "pause" | "resume" | "test" | "cancel") => {
             printers::answer(verb, with).await
         }
@@ -475,7 +482,7 @@ impl Probe {
             "os": "windows",
             "pages": PAGES,
             "can": CAN.as_slice(),
-            "job": null,
+            "job": packages::job(),
         })
     }
 }

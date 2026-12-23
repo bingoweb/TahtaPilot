@@ -429,6 +429,9 @@ function JobMessage({ job }: { job: Job }) {
     const text = job.state === 'done' ? `${what} ${then}.` : `${what} ${not}. ${refusal(job.work === 'refresh' && job.why !== 'kurulum' && job.why !== 'dolu' ? 'depo-biri' : job.why ?? 'olmadi')}`
     return <Message tone={job.state} text={text}><Button onClick={() => void attempt(ask('packages.seen'))}>Tamam</Button></Message>
   }
-  const how = job.part == null ? 'hazırlanıyor' : `${job.state === 'downloading' ? 'indiriliyor, ' : ''}${percent(job.part)}`
-  return <Message tone="busy" text={`${what} ${now}: ${how}.`} part={job.part} />
+  // A Windows board tells no percentage, only what it is doing.
+  const how = job.part == null
+    ? { starting: ': hazırlanıyor', downloading: ': indiriliyor', installing: '' }[job.state]
+    : `: ${job.state === 'downloading' ? 'indiriliyor, ' : ''}${percent(job.part)}`
+  return <Message tone="busy" text={`${what} ${now}${how}.`} part={job.part} />
 }

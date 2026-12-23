@@ -318,7 +318,7 @@ function Folder({ at, places, go, back, forward }: FolderProps) {
       ]
     : [
         { label: only?.folder ? 'Aç' : 'Tahtada aç', icon: only?.folder ? 'klasor' : 'tahta', act: () => only && open(only), off: !only },
-        ...(only && !only.folder && isPackage(only.name) && can('packages.install') ? [{ label: 'Tahtaya kur', icon: 'programlar' as const, act: () => void (paths[0] && install(paths[0])) }] : []),
+        ...(only && !only.folder && isPackage(only.name) && can('packages.install-file') ? [{ label: 'Tahtaya kur', icon: 'programlar' as const, act: () => void (paths[0] && install(paths[0])) }] : []),
         ...(only && !only.folder && isPicture(only.name) && can('look.wallpaper') ? [{ label: 'Duvar kâğıdı yap', icon: 'gorsel' as const, act: () => void attempt(ask('look.wallpaper', { path: paths[0] }), `“${called(only)}” duvar kâğıdı oldu.`) }] : []),
         ...(only && !only.folder && isFont(only.name) && can('look.font-add') ? [{ label: 'Yazı tipini kur', icon: 'duzenle' as const, act: () => void font(paths[0]) }] : []),
         { label: 'Bilgisayara indir', icon: 'indir', act: download },

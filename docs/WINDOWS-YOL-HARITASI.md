@@ -9,7 +9,7 @@ yazan satır, gerçek bir Windows tahtada henüz elle denenmemiştir.
 - Canlı ekran, fare, klavye, iki yönlü pano (tahtadan gelen metinde Türkçe
   harfler 0.55.0 ile).
 - Sürükleyip bırakarak ve Dosyalar sayfasından dosya gönderme, bilgisayara
-  indirme (0.55.0; tahtada denenmedi).
+  indirme (0.55.0; 0.55.1 ile tahtada denendi).
 - Dosyalar, çöp kutusu, işlemler, hizmetler, terminal.
 - Sistem, sağlık, diskler, açılıştakiler, olaylar, günlükler, programları açma.
 - Ses düzeyi, kilit, yeniden başlatma ve kapatma.
@@ -26,6 +26,8 @@ yazan satır, gerçek bir Windows tahtada henüz elle denenmemiştir.
   kendiliğinden geri dönüyor (0.53.0; tahtada denenmedi).
 - Bağlantı denetimi (0.54.0; tahtada denenmedi). Kablolu bağlantının adresini
   değiştirme yazıldı ama gerçek tahtada denenene kadar sayfada görünmüyor.
+- Sabit bir listeden program kurma ve winget'in tanıdığı programları kaldırma
+  (0.56.0; tahtada denenmedi).
 - Saklanan cevap hemen söyleniyor, arkada yenileniyor.
 - Yapılamayan işlerin sayfa ve düğmeleri yönetim ekranında gösterilmiyor.
 - Bluetooth aygıtının o anda bağlı olup olmadığı henüz öğrenilemiyor.
@@ -44,5 +46,5 @@ yazan satır, gerçek bir Windows tahtada henüz elle denenmemiştir.
 4. Depolama: klasör boyutları, USB çıkarma.
 5. Açılıştakileri ekleme ve kaldırma; sistem adı, saat, dil.
 6. Görünüm (duvar kâğıdı) ve tarayıcı kuralları (site kapatma).
-7. Program kurma ve kaldırma, güncellemeler (winget).
+7. Programların güncellemeleri (winget).
 8. Dosya sıkıştırma ve izinler.

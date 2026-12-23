@@ -27,6 +27,7 @@ function Invoke-Case([string]$Name) {
     Starts = 0; Stops = 0; Tasks = @(); Sleeps = @()
     Unhealthy = $Name.StartsWith('rollback')
     DenyMarker = $Name -eq 'rollback-denied'
+    Winget = $Name.StartsWith('winget-')
     Root = $root
   }
   try {
@@ -65,6 +66,10 @@ function Invoke-Case([string]$Name) {
     function Stop-Service { param($Name, [switch]$Force) $global:tpW11FixtureState.Stops++; $global:tpW11FixtureState.Status = 'Stopped' }
     function Get-Process {
       param($Name, $ErrorAction)
+      if ($Name -eq 'winget') {
+        if ($global:tpW11FixtureState.Winget) { [pscustomobject]@{ Name = 'winget' } }
+        return
+      }
       if (-not $global:tpW11FixtureState.Unhealthy) { [pscustomobject]@{ StartTime = (Get-Date).AddSeconds(-50) } }
     }
     function Start-Sleep { param($Seconds) $global:tpW11FixtureState.Sleeps += $Seconds }
@@ -123,6 +128,11 @@ function Invoke-Case([string]$Name) {
       Yaz 'fixture installation'
       Assert-That (Test-Path -LiteralPath (Join-Path $env:TEMP 'tahtapilot-kur.log')) 'Installation must log to TEMP before the service secures its folder'
       Assert-That (-not (Test-Path -LiteralPath (Join-Path $data 'guncelle.log'))) 'Installation must not create the state log before service installation'
+    } elseif ($Name.StartsWith('winget-')) {
+      # A program is being installed: neither the check nor the replacement may stop the service.
+      if ($Name -eq 'winget-check') { & $fixture -Guncelle } else { & $fixture -Uygula -Yeni $new }
+      Assert-That ([IO.File]::ReadAllText($installed) -eq 'old program' -and $global:tpW11FixtureState.Stops -eq 0 -and $global:tpW11FixtureState.Tasks.Count -eq 0) 'An installation must not be cut by an update'
+      Assert-That (-not (Test-Path -LiteralPath (Join-Path $data 'guncelle-kotu.txt'))) 'A postponed update must not be remembered as bad'
     } elseif ($Name.StartsWith('apply-') -or $Name.StartsWith('rollback')) {
       & $fixture -Uygula -Yeni $new
       $expected = if ($Name.StartsWith('apply-')) { 'new program' } else { 'old program' }
@@ -179,9 +189,9 @@ function Invoke-Case([string]$Name) {
 }
 
 $failures = @()
-foreach ($name in 'endpoint-list', 'install-log', 'apply-success', 'apply-existing-settings', 'rollback-denied', 'rollback-recorded', 'current-stopped', 'current-running', 'current-dry-run', 'prepare-update', 'bad-hash') {
+foreach ($name in 'endpoint-list', 'install-log', 'apply-success', 'apply-existing-settings', 'rollback-denied', 'rollback-recorded', 'current-stopped', 'current-running', 'current-dry-run', 'prepare-update', 'bad-hash', 'winget-check', 'winget-apply') {
   try { Invoke-Case $name; Write-Output "PASS $name" } catch { $failures += $name; Write-Output "FAIL ${name}: $($_.Exception.Message)" }
 }
 if ($failures.Count) { throw "$($failures.Count) installer tests failed: $($failures -join ', ')" }
-Write-Output '11 installer tests passed.'
+Write-Output '13 installer tests passed.'
 

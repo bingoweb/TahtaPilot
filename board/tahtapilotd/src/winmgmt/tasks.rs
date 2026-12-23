@@ -277,7 +277,8 @@ fn no_desktop() -> bool {
 }
 
 /// An installation cut short leaves half a program: Windows Installer holds a
-/// lock of its own, and the board's update runs as a task.
+/// lock of its own, the board's update runs as a task, and a program being
+/// installed or removed from the computer has winget running.
 const INSTALLING: &str = r"
 $busy = $false
 try { [System.Threading.Mutex]::OpenExisting('Global\_MSIExecute').Dispose(); $busy = $true }
@@ -285,6 +286,7 @@ catch [System.Threading.WaitHandleCannotBeOpenedException] { }
 catch { $busy = $true }
 $update = Get-ScheduledTask -TaskName 'TahtaPilotGuncelle' -ErrorAction SilentlyContinue
 if ($update -and $update.State -eq 'Running') { $busy = $true }
+if (Get-Process -Name winget -ErrorAction SilentlyContinue) { $busy = $true }
 [string]$busy
 ";
 
@@ -451,8 +453,9 @@ async fn off(home: &Path, wait: Duration) -> Value {
         if free(&now) && !installing().await && warned(&now).await {
             tokio::time::sleep(WARNING).await;
             waited += WARNING;
-            // A touch in that minute is the answer.
-            if still() && free(&room().await) {
+            // A touch in that minute is the answer, and so is an
+            // installation that began in it.
+            if still() && free(&room().await) && !installing().await {
                 return json!({ "result": "done" });
             }
         }
