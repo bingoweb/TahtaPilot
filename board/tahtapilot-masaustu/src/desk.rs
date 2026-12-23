@@ -8,17 +8,24 @@ use crate::capture::{Jpeg, Purpose};
 use crate::kind::{self, Plan};
 use crate::poster::Picture;
 
+/// What a window is to the teacher.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum WindowRole {
+    /// `_NET_WM_WINDOW_TYPE` is normal or unset.
+    Program,
+    /// `_NET_WM_WINDOW_TYPE_DIALOG`: a program's question.
+    Dialog,
+    /// Another type, or marked `_NET_WM_STATE_SKIP_TASKBAR`.
+    Hidden,
+}
+
 /// One client window as X11 reports it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Client {
     pub id: u32,
     pub instance: String,
     pub class: String,
-    /// `_NET_WM_WINDOW_TYPE` is normal (or unset) and the window is not
-    /// marked `_NET_WM_STATE_SKIP_TASKBAR`.
-    pub listed: bool,
-    /// `_NET_WM_WINDOW_TYPE_DIALOG`: a question, not a program's window.
-    pub dialog: bool,
+    pub role: WindowRole,
     pub minimized: bool,
     pub fullscreen: bool,
     /// `_NET_WM_PID`: matches the window to its MPRIS player.
@@ -51,6 +58,10 @@ impl Client {
         }
     }
 
+    fn listed(&self) -> bool {
+        self.role != WindowRole::Hidden
+    }
+
     pub(crate) fn overlay(&self) -> bool {
         kind::is_overlay(&self.instance, &self.class)
     }
@@ -71,7 +82,7 @@ impl Desk {
     /// [`MAX_WINDOWS`]. Never titles.
     #[must_use]
     pub fn windows(&self) -> Vec<Window> {
-        let listed: Vec<&Client> = self.clients.iter().filter(|c| c.listed).collect();
+        let listed: Vec<&Client> = self.clients.iter().filter(|c| c.listed()).collect();
         let skip = listed.len().saturating_sub(MAX_WINDOWS);
         listed
             .into_iter()
@@ -88,7 +99,7 @@ impl Desk {
     /// The active window when it is a listed client.
     fn focused(&self) -> Option<&Client> {
         let id = self.active?;
-        self.clients.iter().find(|c| c.id == id && c.listed)
+        self.clients.iter().find(|c| c.id == id && c.listed())
     }
 
     /// The window the phone's keys go to: it shows the keys of the program
@@ -114,7 +125,7 @@ impl Desk {
         }
         self.clients
             .iter()
-            .filter(|c| c.listed && !c.minimized && !c.overlay())
+            .filter(|c| c.listed() && !c.minimized && !c.overlay())
             .max_by_key(|c| self.stack.iter().position(|id| *id == c.id))
             .or(Some(focused))
     }
@@ -123,7 +134,7 @@ impl Desk {
     /// the target when it is one, else the newest visible media window.
     #[must_use]
     pub fn media_pid(&self) -> Option<u32> {
-        let media = |c: &&Client| c.listed && c.kind() == ProgramKind::Media;
+        let media = |c: &&Client| c.listed() && c.kind() == ProgramKind::Media;
         self.target()
             .filter(media)
             .or_else(|| self.clients.iter().rev().find(|c| media(c) && !c.minimized))
@@ -133,12 +144,12 @@ impl Desk {
     /// A listed client by id: the phone may only touch these.
     #[must_use]
     pub fn listed(&self, id: u32) -> Option<&Client> {
-        self.clients.iter().find(|c| c.id == id && c.listed)
+        self.clients.iter().find(|c| c.id == id && c.listed())
     }
 
     #[must_use]
     pub fn has_kind(&self, kind: ProgramKind) -> bool {
-        self.clients.iter().any(|c| c.listed && c.kind() == kind)
+        self.clients.iter().any(|c| c.listed() && c.kind() == kind)
     }
 }
 
@@ -199,8 +210,11 @@ mod tests {
             id,
             instance: class.to_lowercase(),
             class: class.into(),
-            listed,
-            dialog: false,
+            role: if listed {
+                WindowRole::Program
+            } else {
+                WindowRole::Hidden
+            },
             minimized: false,
             fullscreen: false,
             pid: None,

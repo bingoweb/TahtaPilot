@@ -197,8 +197,7 @@ fn client(id: u32, class: &str) -> Client {
         id,
         instance: class.to_lowercase(),
         class: class.into(),
-        listed: true,
-        dialog: false,
+        role: WindowRole::Program,
         minimized: false,
         fullscreen: false,
         pid: Some(id + 1000),
@@ -459,7 +458,7 @@ async fn a_sent_file_fills_the_screen_and_comes_to_the_front() {
     push(&r, 0x3e, "Pardus-pen");
     push(&r, 0x3f, "Zenity");
     let last = |r: &Rig| r.screen.desk.lock().unwrap().clients.len() - 1;
-    r.screen.desk.lock().unwrap().clients[5].dialog = true;
+    r.screen.desk.lock().unwrap().clients[5].role = WindowRole::Dialog;
     assert_eq!(last(&r), 5);
     r.agent.report_desk().await;
     assert_eq!(

@@ -15,7 +15,7 @@ use x11rb::protocol::xtest::ConnectionExt as _;
 use x11rb::rust_connection::RustConnection;
 
 use crate::capture::{Jpeg, Purpose, Scaler};
-use crate::desk::{Client, Desk, Screen};
+use crate::desk::{Client, Desk, Screen, WindowRole};
 use crate::kind::strokes;
 use crate::pairing_window::PairingWindow;
 use crate::poster::Picture;
@@ -111,15 +111,20 @@ impl X11 {
         let class = parts.next().unwrap_or_default();
         let types = self.atoms_of(id, a._NET_WM_WINDOW_TYPE);
         let state = self.atoms_of(id, a._NET_WM_STATE);
-        let normal = types.is_empty()
-            || types.contains(&a._NET_WM_WINDOW_TYPE_NORMAL)
-            || types.contains(&a._NET_WM_WINDOW_TYPE_DIALOG);
+        let role = if state.contains(&a._NET_WM_STATE_SKIP_TASKBAR) {
+            WindowRole::Hidden
+        } else if types.is_empty() || types.contains(&a._NET_WM_WINDOW_TYPE_NORMAL) {
+            WindowRole::Program
+        } else if types.contains(&a._NET_WM_WINDOW_TYPE_DIALOG) {
+            WindowRole::Dialog
+        } else {
+            WindowRole::Hidden
+        };
         Client {
             id,
             instance,
             class,
-            dialog: types.contains(&a._NET_WM_WINDOW_TYPE_DIALOG),
-            listed: normal && !state.contains(&a._NET_WM_STATE_SKIP_TASKBAR),
+            role,
             minimized: state.contains(&a._NET_WM_STATE_HIDDEN),
             fullscreen: state.contains(&a._NET_WM_STATE_FULLSCREEN),
             pid: self.atoms_of(id, a._NET_WM_PID).first().copied(),

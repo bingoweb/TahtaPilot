@@ -18,7 +18,7 @@ use tp_protocol::v2::{
 
 use crate::bus::{Bus, BusEvent, Menu, NO_PLAYER, Note, clean};
 use crate::capture::{self, Purpose};
-use crate::desk::{Desk, Screen};
+use crate::desk::{Desk, Screen, WindowRole};
 use crate::kind::{self, Plan, sym};
 use crate::poster::{self, Page, Picture};
 use crate::programs::Programs;
@@ -969,8 +969,7 @@ impl<S: Screen, P: Programs, B: Bus> Agent<S, P, B> {
             return;
         };
         let window = desk.clients.iter().rfind(|c| {
-            c.listed
-                && !c.dialog
+            c.role == WindowRole::Program
                 && !c.overlay()
                 && !expected.before.contains(&c.id)
                 && expected.kind.is_none_or(|kind| c.kind() == kind)
