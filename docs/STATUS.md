@@ -159,6 +159,7 @@
 - [~] **5.63 new boards field** — On the first new boards, Claude checks that the displayed code, model, serial number and address identify the correct classroom board. No real board was contacted by the agent.
 
 - [x] **D150 The installation test before a release** — (Claude, 2026-12-21) The release job installs the package in a clean Pardus, on its own and over the newest release, before it signs and publishes it. The user's word: when the package servers do not answer, the release goes out with a warning.
+- [x] **D151 Pairing overhaul** — (Claude, 2026-12-23, user report: the code step times out or the board shows no code) ADR 0052: invite lives 5 minutes, the board draws its own QR and code window, the server learns the digits are shown, the phone survives drops and reloads and redeems on an already paired phone. **[~] Field check on a real board pending (Claude).**
 
 - [ ] **Cloudflare Web Analytics kapatılsın** (Claude, 2026-12-15) — Cloudflare, `tahtapilot.taylansoylu.tech` sayfalarına kendiliğinden bir ölçüm betiği (`beacon.min.js`) ekliyor; güvenlik başlığı bunu engelliyor, ama telefonda boşuna bir istek ve konsol hatası doğuyor ve öğretmen ziyaretlerini üçüncü tarafa saymak ürünün ilkesine aykırı. Cloudflare panelinde: alan adı → Analytics & Logs → Web Analytics → bu site için "Automatic setup"/RUM kapalı. Altyapı değişikliği olduğu için yalnız kullanıcı yapar.
 
@@ -373,6 +374,12 @@
 - **Sürekli açık tahta (kullanıcı, 2026-12-14):** sınıf tahtası artık hep açıktır; Claude saha denetimlerini laboratuvardan her an yapar ve hafta içi her sabah dersten önce otomatik bir laboratuvar denetimi çalışır. Aynı gün kapsam genişledi: Faz 3 yeniden açıldı, Faz 4 başladı, ölçüm/sağlık ve yeni özellik kartları gelecek (ROADMAP "Kapsam").
 
 ## Günlük
+
+### 2026-12-23 — [C] D151, pairing from QR to code rebuilt (Claude)
+
+- Causes: a 60 s invite that each new QR deleted; the QR in the board's image viewer and the code only in a corner notification; a code dropped when the agent was away; a poll that could hang 130 s; a phone that ended pairing on one network blip and ignored a new QR once paired.
+- hakem (Opus): 9 findings, all fixed (stale digits over a lesson, spare QR codes after pairing, stale window taps, reload on a paired phone, dropped bodies). Window flow driven under Xvfb at 1920×1080, 3840×2160 and 1366×768; Opus image inspection: no must-fix.
+- Windows boards have no desktop agent and so no QR pairing; unchanged.
 
 ### 2026-12-22 — W.2, Windows boards can be added from the computer program
 

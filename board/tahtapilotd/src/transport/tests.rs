@@ -144,14 +144,16 @@ async fn a_dead_line_holds_a_call_for_seconds_not_for_a_poll() {
     );
 }
 
-/// The server holds a poll for up to 110 s before it answers.
+/// The board asks the server to hold a poll for 25 s: a line silent well past
+/// that is dead, and what waits for the board must not wait behind it.
 #[tokio::test]
-async fn a_poll_outlives_the_servers_hold() {
+async fn a_poll_gives_up_on_a_dead_line_within_a_minute() {
     let dir = tempfile::tempdir().unwrap();
     let (poll, requests) = dead_line(dir.path()).await;
     let (took, answer) = silence(requests, async move { poll.receive().await.map(|_| ()) }).await;
     assert_matches!(answer, Err(TransportError::Network(_)));
-    assert!(took > Duration::from_secs(115), "{took:?}");
+    let margin = Duration::from_secs(35)..Duration::from_secs(60);
+    assert!(margin.contains(&took), "{took:?}");
 }
 
 /// The server answers events only after a slow phone has taken them.
@@ -200,7 +202,7 @@ async fn polls_signed_with_the_model_flag_and_keeps_the_cursor() {
     assert!(
         polls[0]
             .uri
-            .starts_with("/v1/board/poll?cursor=0&clock=1&lab=1&model=2&n="),
+            .starts_with("/v1/board/poll?cursor=0&clock=1&lab=1&model=2&wait=25&n="),
         "{}",
         polls[0].uri
     );

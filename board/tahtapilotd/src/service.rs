@@ -20,8 +20,8 @@ use tokio::io::AsyncWriteExt as _;
 use tokio::sync::{mpsc, watch};
 use tokio::time::Instant;
 use tp_protocol::v2::{
-    Controller, FailReason, Incoming, IncomingState, Intent, IntentError, OpenFile, ProgramKind,
-    Screen, parse_intent,
+    Approval, Controller, FailReason, Incoming, IncomingState, Intent, IntentError, OpenFile,
+    ProgramKind, Screen, parse_intent,
 };
 use tp_protocol::{Envelope, ErrorCode, Kind, MAX_EVENT_ENVELOPES, MAX_EVENTS_BODY, VERSION};
 
@@ -42,6 +42,8 @@ const MAX_FRAME_BYTES: usize = 200 * 1024;
 /// here too, a second later, so the phone never shows a live view that stopped.
 const LIVE_FOR: Duration = Duration::from_secs(61);
 const DOWNLOAD_ATTEMPTS: u32 = 6;
+/// The server gives up on a pairing after this; so does the board.
+const APPROVAL_FOR: Duration = Duration::from_mins(5);
 /// Board-side server calls (pairing rejection, lease end) try this often.
 const CALL_ATTEMPTS: u32 = 3;
 /// Events waiting while the server is away; beyond this the oldest acks go
@@ -92,6 +94,7 @@ enum Call {
     Forget,
     Release,
     Invite,
+    Shown,
 }
 
 /// What a `done` finishes.
@@ -118,12 +121,22 @@ struct Link {
     out: mpsc::Sender<ToAgent>,
 }
 
+/// The pairing whose digits the screen has to show: an agent that connects (or
+/// comes back) after they arrived gets them too.
+struct Waiting {
+    pairing_id: String,
+    id: String,
+    args: Value,
+    until: Instant,
+}
+
 pub struct Service {
     carrier: Arc<LongPoll>,
     vault: Arc<Vault>,
     board_name: String,
     owner: Owner,
     agent: Option<Link>,
+    approval: Option<Waiting>,
     pending: HashMap<String, Pending>,
     /// Recent intent ids with their ack once sent.
     seen: VecDeque<(String, Option<Value>)>,
@@ -138,7 +151,7 @@ pub struct Service {
     live_until: Option<Instant>,
     autos: u64,
     watchers: Watchers,
-    calls: Arc<[AtomicBool; 4]>,
+    calls: Arc<[AtomicBool; 5]>,
 }
 
 impl Service {
@@ -164,6 +177,7 @@ impl Service {
             board_name,
             owner,
             agent: None,
+            approval: None,
             pending: HashMap::new(),
             seen: VecDeque::new(),
             events,
@@ -225,6 +239,10 @@ impl Service {
             }
             Input::Lab(Ask { id, kind }) => self.tell(ToAgent::Lab { id, kind }),
             Input::Forgotten { conn, ok } => {
+                if ok {
+                    // The server rejected what was waiting.
+                    self.approval = None;
+                }
                 if self.agent.as_ref().is_some_and(|l| l.conn == conn) {
                     self.tell(if ok {
                         ToAgent::ForgetDone {}
@@ -326,7 +344,22 @@ impl Service {
                 }
                 self.notify(&id, &env.intent_type, args);
             }
-            Intent::SystemApproval(_) => self.notify(&id, &env.intent_type, args),
+            Intent::SystemApproval(approval) => {
+                match approval {
+                    Approval::Open { pairing_id, .. } => {
+                        self.approval = Some(Waiting {
+                            pairing_id,
+                            id: id.clone(),
+                            args: args.clone(),
+                            until: Instant::now() + APPROVAL_FOR,
+                        });
+                    }
+                    Approval::Close { pairing_id, .. } => {
+                        self.approval.take_if(|w| w.pairing_id == pairing_id);
+                    }
+                }
+                self.notify(&id, &env.intent_type, args);
+            }
             Intent::SystemIncoming(incoming) => self.start_download(incoming),
             Intent::LeaseEnd => self.ack_ok(&id).await,
             Intent::FileOpen { material_id } => {
@@ -464,6 +497,11 @@ impl Service {
                     enrolled: true,
                 };
                 self.tell(welcome);
+                if let Some(w) = &self.approval
+                    && w.until > Instant::now()
+                {
+                    self.notify(&w.id, "system.approval", w.args.clone());
+                }
             }
             AgentEvent::Closed { conn } => {
                 if self.agent.as_ref().is_some_and(|l| l.conn == conn) {
@@ -509,6 +547,7 @@ impl Service {
             } => self.done(&id, ok, error.as_deref(), kind).await,
             FromAgent::Frame { jpeg } => self.frame(&jpeg),
             FromAgent::PairReject { pairing_id } => self.pair_reject(&pairing_id),
+            FromAgent::PairShown { pairing_id } => self.pair_shown(&pairing_id),
             FromAgent::InviteRequest {} => self.invite(),
             FromAgent::ForgetRequest {} => self.forget(),
             FromAgent::ReleaseRequest {} => self.release(),
@@ -741,11 +780,13 @@ impl Service {
         }
     }
 
-    fn pair_reject(&self, pairing_id: &str) {
+    fn pair_reject(&mut self, pairing_id: &str) {
         if !valid_pairing_id(pairing_id) {
             tracing::warn!("agent pairing id malformed");
             return;
         }
+        // Rejected digits never come back to an agent that connects later.
+        self.approval.take_if(|w| w.pairing_id == pairing_id);
         let body = serde_json::json!({"pairingId": pairing_id, "accept": false})
             .to_string()
             .into_bytes();
@@ -757,6 +798,26 @@ impl Service {
                 Some(404 | 409) => tracing::info!("pairing already decided or gone"),
                 Some(status) => tracing::warn!(status, "pairing rejection refused"),
                 None => tracing::warn!("pairing rejection not delivered"),
+            }
+        });
+    }
+
+    /// The digits are on the screen: the server tells the waiting phone.
+    fn pair_shown(&self, pairing_id: &str) {
+        if !valid_pairing_id(pairing_id) {
+            tracing::warn!("agent pairing id malformed");
+            return;
+        }
+        let body = serde_json::json!({ "pairingId": pairing_id })
+            .to_string()
+            .into_bytes();
+        let carrier = self.carrier.clone();
+        self.spawn_one(Call::Shown, async move {
+            let path = "/v1/board/pairing/shown";
+            match call_with_retry(&carrier, path, Some((body, "application/json"))).await {
+                Some(204) => tracing::info!("pairing digits shown"),
+                Some(status) => tracing::warn!(status, "pairing shown refused"),
+                None => tracing::warn!("pairing shown not delivered"),
             }
         });
     }

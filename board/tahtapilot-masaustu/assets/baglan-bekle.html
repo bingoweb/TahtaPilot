@@ -1,0 +1,25 @@
+<!doctype html>
+<!-- What the white card of baglan-afis.png says while the invite is on its way (ADR 0052):
+     rendered once to baglan-bekle.png at 500x500 and put in the card's middle by src/poster.rs;
+     the QR later covers it. Render: see baglan-afis.html. -->
+<html lang="tr"><meta charset="utf-8">
+<style>
+/* Text on its own layer: greyscale edges, no coloured fringes on any panel. */
+html { will-change: transform; }
+@font-face { font-family: Plex; font-weight: 100 700;
+  src: url('../../../apps/kumanda/node_modules/@fontsource-variable/ibm-plex-sans/files/ibm-plex-sans-latin-ext-wght-normal.woff2') format('woff2'); unicode-range: U+0100-02BA, U+1E00-1EFF; }
+@font-face { font-family: Plex; font-weight: 100 700;
+  src: url('../../../apps/kumanda/node_modules/@fontsource-variable/ibm-plex-sans/files/ibm-plex-sans-latin-wght-normal.woff2') format('woff2'); unicode-range: U+0000-00FF, U+2018-201E; }
+* { box-sizing: border-box; margin: 0; }
+html, body { width: 500px; height: 500px; overflow: hidden; }
+body { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; padding: 0 30px; text-align: center; font-family: Plex, sans-serif; color: #15212C; background: #FFFFFF; }
+/* The corners of a QR code, waiting for the rest: nothing here may look like a stuck animation. */
+svg { width: 112px; height: 112px; fill: none; stroke: #C9D3DD; stroke-width: 10; }
+svg rect:first-child { stroke: #143F6B; }
+b { font-size: 40px; font-weight: 600; line-height: 1.2; }
+p { font-size: 26px; line-height: 1.4; color: #46525F; }
+</style>
+<svg viewBox="0 0 112 112"><rect x="5" y="5" width="38" height="38"/><rect x="69" y="5" width="38" height="38"/><rect x="5" y="69" width="38" height="38"/></svg>
+<b>Karekod hazırlanıyor</b>
+<p>Bir an bekleyin. İnternet yavaşsa biraz sürebilir.</p>
+</html>

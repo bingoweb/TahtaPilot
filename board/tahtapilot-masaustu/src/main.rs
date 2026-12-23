@@ -21,9 +21,10 @@ mod dbus;
 mod desk;
 mod kind;
 mod link;
+mod pairing_window;
+mod poster;
 mod probe;
 mod programs;
-mod qr;
 mod x11;
 
 use std::process::ExitCode;
@@ -118,7 +119,9 @@ async fn serve() -> Result<(), String> {
 
     use tokio::sync::{mpsc, watch};
 
-    let screen = Arc::new(x11::X11::connect()?);
+    let (events_tx, events_rx) = mpsc::channel(32);
+    let window = pairing_window::PairingWindow::start(events_tx.clone());
+    let screen = Arc::new(x11::X11::connect()?.with_pairing_window(window));
     let watcher = x11::X11::connect()?;
     let (desk_tx, desk_rx) = watch::channel(0u64);
     let (gone_tx, mut gone) = mpsc::channel::<String>(1);
@@ -145,7 +148,6 @@ async fn serve() -> Result<(), String> {
     if let Err(e) = session.settle_vlc() {
         tracing::warn!(err = %e, "VLC settings not written");
     }
-    let (events_tx, events_rx) = mpsc::channel(32);
     let (media_tx, media_rx) = watch::channel(0u64);
     let Ok(bus) = dbus::DBus::connect(events_tx, media_tx).await else {
         tracing::info!("another desktop agent already serves this session");

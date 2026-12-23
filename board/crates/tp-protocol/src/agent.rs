@@ -52,6 +52,12 @@ pub enum FromAgent {
         #[serde(rename = "pairingId")]
         pairing_id: String,
     },
+    /// The pairing's four digits are on the screen; the phone may say so.
+    #[serde(rename = "pair-shown")]
+    PairShown {
+        #[serde(rename = "pairingId")]
+        pairing_id: String,
+    },
     /// "Telefonla bağlan": the agent wants an invite to show as a QR.
     #[serde(rename = "invite-request")]
     InviteRequest {},

@@ -159,6 +159,11 @@ async fn a_question_waits_for_news() {
     let since = Instant::now();
     let news = board.poll(0).await;
     assert!(since.elapsed() >= HOLD, "{:?}", since.elapsed());
+    // A board may ask for a shorter hold.
+    let since = std::time::Instant::now();
+    let path = format!("poll?cursor={}&model=2&wait=1", server.queue_before(&board));
+    assert_eq!(board.call(hyper::Method::GET, &path, "").await.status, 200);
+    assert!(since.elapsed() < HOLD, "{:?}", since.elapsed());
     assert_eq!(news["cursor"], 0);
     assert_eq!(news["envelopes"], json!([]));
     assert!(news["serverTime"].as_i64().unwrap() > 1_700_000_000_000);
@@ -260,6 +265,8 @@ async fn a_question_is_asked_in_one_way() {
         "cursor=0&cursor=0&model=2",
         "cursor=0&model=2&lab=2",
         "cursor=0&model=2&clock=true",
+        "cursor=0&model=2&wait=0",
+        "cursor=0&model=2&wait=111",
     ] {
         let path = format!("poll?{query}");
         let answer = board.call(Method::GET, &path, "").await;

@@ -7,10 +7,23 @@ import { defaultTheme, strings, type ThemePack } from '@tahtapilot/theme'
 import { deviceKey } from '../link/deviceKey.ts'
 import { entryRoute } from './entry.ts'
 import { confirmCode, pairingStatus, redeem } from './pairingApi.ts'
+import { forgetPairing, hasBoard, keepPairing, keptPairing, lastName, rememberName } from './pairingMemory.ts'
 import { codeErrorKind, errorKind, errorView, stampDate, type ErrorKind } from './pairingView.ts'
 
 type Step = 'scan' | 'name' | 'waiting' | 'code' | 'done' | 'error'
 const p = strings.pairing
+/** A board that has not shown the digits by now is unlikely to. */
+const SHOWN_WITHIN = 15_000
+/** This many unanswered status checks in a row mean the phone is offline. */
+const OFFLINE_AFTER = 3
+
+/**
+ * A reload while the digits wait (the phone slept, the page was closed by
+ * mistake) goes back to them; a new QR code starts over.
+ */
+function resumable() {
+  return entryRoute(false, location.pathname) === 'redeem' ? null : keptPairing()
+}
 
 function Title({ text }: { text: string }) {
   return <h1 className="k-pair__title" data-reveal>{text}</h1>
@@ -64,14 +77,21 @@ export function Pairing({ theme, forgotten = false, onStart }: {
   forgotten?: boolean
   onStart: () => void
 }) {
-  const [step, setStep] = useState<Step>(() =>
-    entryRoute(false, location.pathname) === 'redeem' ? 'name' : 'scan')
-  const [name, setName] = useState('')
+  const [step, setStep] = useState<Step>(() => {
+    if (entryRoute(false, location.pathname) === 'redeem') return 'name'
+    const kept = resumable()
+    return kept ? (kept.code ? 'code' : 'waiting') : 'scan'
+  })
+  const [name, setName] = useState(() => resumable()?.name ?? lastName())
   const [busy, setBusy] = useState(false)
-  const [pairingId, setPairingId] = useState<string | null>(null)
+  const [pairingId, setPairingId] = useState<string | null>(() => resumable()?.pairingId ?? null)
+  const [shown, setShown] = useState(false)
+  const [late, setLate] = useState(false)
+  const [offline, setOffline] = useState(false)
   const [failure, setFailure] = useState<ErrorKind>('gone')
   const [code, setCode] = useState('')
   const [codeError, setCodeError] = useState<string | null>(null)
+  const [nameError, setNameError] = useState<string | null>(null)
   const connectButtonRef = useRef<HTMLButtonElement>(null)
   const focusAfterChoice = useRef(false)
   const body = useRef<HTMLElement>(null)
@@ -91,7 +111,14 @@ export function Pairing({ theme, forgotten = false, onStart }: {
     setName(value)
   }
 
+  function paired() {
+    forgetPairing()
+    localStorage.setItem('tp.paired', '1')
+    setStep('done')
+  }
+
   function fail(kind: ErrorKind) {
+    forgetPairing()
     history.replaceState(null, '', '/')
     setPairingId(null)
     setFailure(kind)
@@ -102,18 +129,27 @@ export function Pairing({ theme, forgotten = false, onStart }: {
     event.preventDefault()
     if (busy || step !== 'name' || name.trim().length === 0) return
     setBusy(true)
+    setNameError(null)
     try {
       const keys = await deviceKey()
       const invite = location.pathname.slice('/e/'.length)
       const result = await redeem(invite, name.trim(), keys)
+      // The invite is still good: stay here with it and try again.
+      if (result.kind === 'network' || result.kind === 'rate') {
+        setNameError(result.kind === 'rate' ? p.rateLimited : strings.connection.offlineHint)
+        return
+      }
       history.replaceState(null, '', '/')
       if (result.kind !== 'ok' || result.status === 'rejected' || result.status === 'expired') {
         fail(errorKind(result))
       } else if (result.status === 'approved') {
-        localStorage.setItem('tp.paired', '1')
-        setStep('done')
+        rememberName(name.trim())
+        paired()
       } else {
+        rememberName(name.trim())
+        keepPairing({ pairingId: result.pairingId, name: name.trim(), code: result.code === true })
         setPairingId(result.pairingId)
+        setShown(false)
         setStep(result.code ? 'code' : 'waiting')
       }
     } catch {
@@ -131,8 +167,7 @@ export function Pairing({ theme, forgotten = false, onStart }: {
     const result = await confirmCode(pairingId, code)
     setBusy(false)
     if (result.kind === 'approved') {
-      localStorage.setItem('tp.paired', '1')
-      setStep('done')
+      paired()
     } else if (result.kind === 'wrong') {
       setCode('')
       setCodeError(p.codeWrong(result.left))
@@ -150,22 +185,40 @@ export function Pairing({ theme, forgotten = false, onStart }: {
     if ((step !== 'waiting' && step !== 'code') || pairingId === null) return
     let active = true
     let polling = false
-    const timer = window.setInterval(() => {
+    let misses = 0
+    setLate(false)
+    setOffline(false)
+    const look = () => {
       if (polling) return
       polling = true
       void pairingStatus(pairingId).then((result) => {
         if (!active) return
+        // A dropped or slow line does not end the pairing: the next look may get through.
+        if (result.kind === 'network' || result.kind === 'rate') {
+          misses += 1
+          if (misses >= OFFLINE_AFTER) setOffline(true)
+          return
+        }
+        misses = 0
+        setOffline(false)
         if (result.kind !== 'ok' || result.status === 'rejected' || result.status === 'expired') {
           fail(errorKind(result))
         } else if (result.status === 'approved') {
-          localStorage.setItem('tp.paired', '1')
-          setStep('done')
+          paired()
+        } else if (result.shown) {
+          setShown(true)
         }
       }).finally(() => { polling = false })
-    }, 2000)
+    }
+    const timer = globalThis.setInterval(look, 2000)
+    const slow = globalThis.setTimeout(() => setLate(true), SHOWN_WITHIN)
+    // A phone that slept while the teacher walked to the board looks at once.
+    document.addEventListener('visibilitychange', look)
     return () => {
       active = false
-      window.clearInterval(timer)
+      globalThis.clearInterval(timer)
+      globalThis.clearTimeout(slow)
+      document.removeEventListener('visibilitychange', look)
     }
   }, [step, pairingId])
 
@@ -213,6 +266,7 @@ export function Pairing({ theme, forgotten = false, onStart }: {
                   <button className="k-suggest__chip tp-press" type="button" onClick={() => chooseName(p.suggestLesson)}>{p.suggestLesson}</button>
                 </div>
               </form>
+              {nameError && <p className="k-pair__note" role="alert"><Icon name="uyari" size={20} />{nameError}</p>}
               <Summary name={name} school={theme.id !== defaultTheme.id ? theme.schoolName : null} />
             </>
           )}
@@ -234,6 +288,16 @@ export function Pairing({ theme, forgotten = false, onStart }: {
             <>
               <Title text={p.codeTitle} />
               <p className="k-pair__text" data-reveal>{p.codeBody}</p>
+              {/* Where the digits are: said as it happens, so nobody stares at an empty board. */}
+              <p className={offline || (late && !shown) ? 'k-pair__note' : 'k-pair__action'} role="status">
+                {offline
+                  ? <><Icon name="uyari" size={20} />{strings.connection.offlineHint}</>
+                  : shown
+                    ? <><Icon name="onay" size={20} />{p.codeShown}</>
+                    : late
+                      ? <><Icon name="uyari" size={20} />{p.codeLate}</>
+                      : <><Icon name="yukleniyor" size={20} className="tp-spin" />{p.codeSending}</>}
+              </p>
               <form id="k-code-form" className="k-pair__form" onSubmit={(event) => { void sendCode(event) }} data-reveal>
                 <label className="k-code">
                   <span className="k-code__label">{p.codeLabel}</span>
@@ -294,8 +358,10 @@ export function Pairing({ theme, forgotten = false, onStart }: {
               onStart()
             }}>{p.start}</button>
           )}
-          {step === 'error' && (
-            <button key="error" className="tp-btn tp-press" type="button" onClick={() => setStep('scan')}>{p.retry}</button>
+          {/* A phone that already has a board goes back to it: its code did not work. */}
+          {step === 'error' && (hasBoard()
+            ? <button key="back" className="tp-btn tp-press" type="button" onClick={onStart}>{p.start}</button>
+            : <button key="error" className="tp-btn tp-press" type="button" onClick={() => { setCode(''); setCodeError(null); setStep('scan') }}>{p.retry}</button>
           )}
           {(step === 'scan' || step === 'done') && <div className="k-credit"><Credit width={150} /></div>}
         </footer>

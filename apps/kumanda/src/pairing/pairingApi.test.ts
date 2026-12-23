@@ -40,9 +40,33 @@ describe('redeem', () => {
     await expect(redeem(invite, 'Phone', keys)).resolves.toEqual({ kind })
   })
 
-  it('redeem maps network failure', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => { throw Error('offline') }))
-    await expect(redeem(invite, 'Phone', keys)).resolves.toEqual({ kind: 'network' })
+  it('redeem asks again after a lost answer, then says network', async () => {
+    vi.useFakeTimers()
+    const answers = [() => { throw Error('offline') }, () => mockResponse(503, { error: 'busy' }),
+      () => mockResponse(200, { pairingId: invite, status: 'pending_approval', confirm: 'code' })]
+    const fetcher = vi.fn(async () => answers[Math.min(fetcher.mock.calls.length - 1, 2)]!())
+    vi.stubGlobal('fetch', fetcher)
+    const late = redeem(invite, 'Phone', keys)
+    await vi.advanceTimersByTimeAsync(3000)
+    await expect(late).resolves.toEqual({ kind: 'ok', pairingId: invite, status: 'pending_approval', code: true })
+    expect(fetcher).toHaveBeenCalledTimes(3)
+
+    fetcher.mockImplementation(async () => { throw Error('offline') })
+    const lost = redeem(invite, 'Phone', keys)
+    await vi.advanceTimersByTimeAsync(3000)
+    await expect(lost).resolves.toEqual({ kind: 'network' })
+    expect(fetcher).toHaveBeenCalledTimes(6)
+    vi.useRealTimers()
+  })
+
+  it('a spent invite is not asked again, a body that breaks off is', async () => {
+    const busy = vi.fn(async () => mockResponse(503, { error: 'board_unavailable' }))
+    vi.stubGlobal('fetch', busy)
+    await expect(redeem(invite, 'Phone', keys)).resolves.toEqual({ kind: 'bad' })
+    expect(busy).toHaveBeenCalledTimes(1)
+
+    vi.stubGlobal('fetch', vi.fn(async () => ({ status: 200, json: async () => { throw Error('cut') } })))
+    await expect(pairingStatus(invite)).resolves.toEqual({ kind: 'network' })
   })
 
   it('redeem rejects unexpected reply shapes', async () => {
@@ -57,9 +81,14 @@ describe('status', () => {
       const fetcher = vi.fn(async () => mockResponse(200, { status }))
       vi.stubGlobal('fetch', fetcher)
       await expect(pairingStatus(invite)).resolves.toEqual({ kind: 'ok', pairingId: invite, status })
-      expect(fetcher).toHaveBeenCalledWith('/v1/pair/status/' + invite)
+      expect(fetcher).toHaveBeenCalledWith(`/v1/pair/status/${invite}`, { signal: expect.any(AbortSignal) })
     },
   )
+
+  it('status says when the board shows the digits', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => mockResponse(200, { status: 'pending_approval', shown: true })))
+    await expect(pairingStatus(invite)).resolves.toEqual({ kind: 'ok', pairingId: invite, status: 'pending_approval', shown: true })
+  })
 
   it('status maps unavailable and network failure', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => mockResponse(404, { error: 'not_found' })))

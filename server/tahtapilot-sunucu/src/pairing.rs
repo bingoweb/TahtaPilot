@@ -1,8 +1,11 @@
-//! A phone meets its board (docs/PROTOCOL.md §8, ADR 0020 §6): the board
-//! shows a QR code with an invite, the phone redeems it, the board shows four
-//! digits, the teacher types them on the phone.
+//! A phone meets its board (docs/PROTOCOL.md §8, ADR 0052): the board shows a
+//! QR code with an invite, the phone redeems it, the board shows four digits
+//! and says it did, the teacher types them on the phone.
 
-use std::sync::Arc;
+use std::{
+    collections::HashMap,
+    sync::{Arc, Mutex},
+};
 
 use base64::{Engine as _, engine::general_purpose::URL_SAFE_NO_PAD};
 use hyper::{
@@ -16,16 +19,17 @@ use sha2::{Digest as _, Sha256};
 
 use crate::{
     App,
-    auth::{Asker, signed},
+    auth::{Asker, done, signed},
     board::is_id,
     http::{self, Reply, bad_request, error, json as answer, not_found},
     queue, token, unix_now,
 };
 
-/// How long a QR code is good for (ADR 0005).
-const INVITE: i64 = 60;
+/// How long a QR code is good for: scanning it, opening the page and typing a
+/// name takes a teacher far longer than the 60 s of before (ADR 0052).
+const INVITE: i64 = 5 * 60;
 /// How long a phone waits for its four digits.
-const PAIRING: i64 = 5 * 60;
+pub(crate) const PAIRING: i64 = 5 * 60;
 const TRIES: i64 = 3;
 const BODY: usize = 4096;
 
@@ -55,15 +59,37 @@ fn status_at(status: &str, created: i64, now: i64) -> &str {
     }
 }
 
-/// `POST /v1/board/invite`: a new invite; the board's unused ones are gone.
+/// The pairings whose digits a board has said it shows. Memory is enough: a
+/// restarted server only stops saying "shown" about pairings in flight.
+#[derive(Default)]
+pub struct Shown(Mutex<HashMap<String, i64>>);
+
+impl Shown {
+    fn mark(&self, pairing: &str, now: i64) {
+        let mut shown = self.0.lock().expect("no holder panics");
+        shown.retain(|_, at| now - *at <= PAIRING);
+        shown.insert(pairing.to_owned(), now);
+    }
+
+    fn has(&self, pairing: &str) -> bool {
+        self.0
+            .lock()
+            .expect("no holder panics")
+            .contains_key(pairing)
+    }
+}
+
+/// `POST /v1/board/invite`: a new invite. One still running stays good: the
+/// teacher may be holding the phone to the earlier code.
 pub async fn invite(app: &Arc<App>, asker: &Asker) -> Reply {
     let asker = asker.clone();
     app.db(move |app, conn| {
         let token = token();
-        let expires = unix_now() + INVITE;
+        let now = unix_now();
+        let expires = now + INVITE;
         let tx = conn.transaction()?;
-        let sql = "DELETE FROM invites WHERE board_id = ?1 AND used_at IS NULL";
-        tx.execute(sql, [&asker.board])?;
+        let sql = "DELETE FROM invites WHERE board_id = ?1 AND used_at IS NULL AND expires_at < ?2";
+        tx.execute(sql, (&asker.board, now))?;
         tx.execute(
             "INSERT INTO invites (id, board_id, expires_at) VALUES (?1, ?2, ?3)",
             (invite_id(&token), &asker.board, expires),
@@ -148,11 +174,19 @@ pub async fn redeem(app: &Arc<App>, req: &mut Request<Incoming>) -> Reply {
             .query_row(sql, (now, invite_id(&wanted.invite)), |r| r.get(0))
             .optional()?;
         let Some(board) = board else {
-            return Ok(error(StatusCode::GONE, "invite_gone"));
+            // The phone's line may have dropped the answer: the same phone with
+            // the same invite gets its pairing again.
+            return Ok(match again(&tx, &wanted.invite, &key, now)? {
+                Some(redeemed) => answer(StatusCode::OK, &redeemed),
+                None => error(StatusCode::GONE, "invite_gone"),
+            });
         };
         let sql = "UPDATE devices SET approved_at = ?1
                    WHERE board_id = ?2 AND public_key = ?3 AND revoked_at IS NULL";
         let known = tx.execute(sql, (now, &board, &key))? > 0;
+        if known {
+            drop_spare_invites(&tx, &board)?;
+        }
         let code = (!known).then(new_code);
         let hash = code.as_ref().map(|code| code_hash(&pairing, code));
         let status = if known { APPROVED } else { PENDING };
@@ -171,10 +205,40 @@ pub async fn redeem(app: &Arc<App>, req: &mut Request<Incoming>) -> Reply {
                 return Ok(error(StatusCode::SERVICE_UNAVAILABLE, "board_unavailable"));
             }
             redeemed["confirm"] = "code".into();
+        } else {
+            // A known phone needs no digits; the board's QR can go.
+            close(app, conn, &board, &pairing, APPROVED);
         }
         Ok(answer(StatusCode::OK, &redeemed))
     })
     .await
+}
+
+/// What a repeated redeem gets: the pairing that this phone made with this
+/// invite while the invite still ran.
+fn again(
+    conn: &Connection,
+    invite: &str,
+    key: &[u8],
+    now: i64,
+) -> rusqlite::Result<Option<serde_json::Value>> {
+    let sql = "SELECT p.id, p.status, p.created_at, p.code_hash IS NOT NULL
+               FROM invites i JOIN pairings p
+               ON p.board_id = i.board_id AND p.created_at = i.used_at AND p.device_public_key = ?2
+               WHERE i.id = ?1 AND i.expires_at >= ?3 ORDER BY p.rowid DESC LIMIT 1";
+    let found: Option<(String, String, i64, bool)> = conn
+        .query_row(sql, (invite_id(invite), key, now), |r| {
+            Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?))
+        })
+        .optional()?;
+    Ok(found.map(|(pairing, status, created, coded)| {
+        let status = status_at(&status, created, now);
+        let mut redeemed = json!({ "pairingId": pairing, "status": status });
+        if coded {
+            redeemed["confirm"] = "code".into();
+        }
+        redeemed
+    }))
 }
 
 fn set_status(conn: &Connection, pairing: &str, status: &str) -> rusqlite::Result<usize> {
@@ -188,15 +252,42 @@ pub async fn status(app: &Arc<App>, pairing: &str) -> Reply {
         return Err(not_found());
     }
     let pairing = pairing.to_owned();
-    app.db(move |_, conn| {
+    app.db(move |app, conn| {
         let sql = "SELECT status, created_at FROM pairings WHERE id = ?1";
         let found: Option<(String, i64)> = conn
-            .query_row(sql, [pairing], |r| Ok((r.get(0)?, r.get(1)?)))
+            .query_row(sql, [&pairing], |r| Ok((r.get(0)?, r.get(1)?)))
             .optional()?;
         Ok(found.map_or_else(not_found, |(status, created)| {
             let status = status_at(&status, created, unix_now());
-            answer(StatusCode::OK, &json!({ "status": status }))
+            let shown = app.shown.has(&pairing);
+            answer(StatusCode::OK, &json!({ "status": status, "shown": shown }))
         }))
+    })
+    .await
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct Showing {
+    pairing_id: String,
+}
+
+/// `POST /v1/board/pairing/shown`: the digits are on the board's screen.
+pub async fn shown(app: &Arc<App>, asker: Asker, body: &Bytes) -> Reply {
+    let showing: Showing = serde_json::from_slice(body).map_err(|_| bad_request())?;
+    if !is_id(&showing.pairing_id) {
+        return Err(bad_request());
+    }
+    app.db(move |app, conn| {
+        let sql = "SELECT 1 FROM pairings WHERE id = ?1 AND board_id = ?2";
+        let found: Option<i64> = conn
+            .query_row(sql, (&showing.pairing_id, &asker.board), |r| r.get(0))
+            .optional()?;
+        if found.is_none() {
+            return Ok(not_found());
+        }
+        app.shown.mark(&showing.pairing_id, unix_now());
+        Ok(done(app, &asker))
     })
     .await
 }
@@ -330,11 +421,19 @@ pub async fn confirm(app: &Arc<App>, req: &mut Request<Incoming>) -> Reply {
             (token(), &w.board, &w.key, &w.name, now),
         )?;
         set_status(&tx, pairing, APPROVED)?;
+        drop_spare_invites(&tx, &w.board)?;
         tx.commit()?;
         close(app, conn, &w.board, pairing, APPROVED);
         Ok(answer(StatusCode::OK, &json!({ "status": APPROVED })))
     })
     .await
+}
+
+/// A phone is in: the other QR codes that were on the screen open nothing,
+/// so one photographed from the back of the class is of no use.
+fn drop_spare_invites(conn: &Connection, board: &str) -> rusqlite::Result<()> {
+    let sql = "DELETE FROM invites WHERE board_id = ?1 AND used_at IS NULL";
+    conn.execute(sql, [board]).map(drop)
 }
 
 /// Takes the digits off the board's screen; it also does so by itself after

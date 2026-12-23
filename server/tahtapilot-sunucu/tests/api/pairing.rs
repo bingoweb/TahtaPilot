@@ -111,16 +111,18 @@ async fn everything_has_its_time() {
     let board = server.enroll().await;
     let phone = Phone::new();
     let gone = refused(410, "invite_gone");
-    // A new QR code ends the one before, and each is good for one phone.
+    // A new QR code leaves the one before good: the camera may still be on it.
     let first = invite(&board).await;
     let second = invite(&board).await;
-    let answer = phone.redeem(&server, &first, "a").await;
+    assert_eq!(phone.redeem(&server, &first, "a").await.status, 200);
+    // Each is good for one phone.
+    let answer = Phone::new().redeem(&server, &first, "b").await;
     assert_eq!(answer.refusal(), gone);
+    // A teacher who is slow to type has five minutes, not one.
+    server.sql("UPDATE invites SET expires_at = expires_at - 240");
     assert_eq!(phone.redeem(&server, &second, "a").await.status, 200);
-    let answer = phone.redeem(&server, &second, "a").await;
-    assert_eq!(answer.refusal(), gone);
     let old = invite(&board).await;
-    server.sql("UPDATE invites SET expires_at = expires_at - 62");
+    server.sql("UPDATE invites SET expires_at = expires_at - 302");
     let answer = phone.redeem(&server, &old, "a").await;
     assert_eq!(answer.refusal(), gone);
 
@@ -129,6 +131,88 @@ async fn everything_has_its_time() {
     assert_eq!(status(&server, &pairing).await, "expired");
     let answer = confirm(&server, &pairing, &code).await;
     assert_eq!(answer.refusal(), refused(409, "expired"));
+}
+
+#[tokio::test]
+async fn digits_of_a_pairing_that_ran_out_never_reach_the_board() {
+    let server = Server::start().await;
+    let board = server.enroll().await;
+    server.empty(&board);
+    let token = invite(&board).await;
+    assert_eq!(
+        Phone::new().redeem(&server, &token, "Ayşe").await.status,
+        200
+    );
+    server.sql("UPDATE queue SET created_at = created_at - 302");
+    let (_, told) = board.catch_up(server.queue_before(&board)).await;
+    assert!(told.is_empty(), "{told:?}");
+}
+
+#[tokio::test]
+async fn once_a_phone_is_in_the_other_qr_codes_open_nothing() {
+    let server = Server::start().await;
+    let board = server.enroll().await;
+    let phone = Phone::new();
+    let spare = invite(&board).await;
+    let (pairing, code) = begin(&server, &board, &phone).await;
+    assert_eq!(confirm(&server, &pairing, &code).await.status, 200);
+    let answer = Phone::new().redeem(&server, &spare, "Ali").await;
+    assert_eq!(answer.refusal(), refused(410, "invite_gone"));
+    // The same for a phone the board already knows.
+    let spare = invite(&board).await;
+    let used = invite(&board).await;
+    assert_eq!(
+        phone.redeem(&server, &used, "Ayşe").await.json()["status"],
+        "approved"
+    );
+    let answer = Phone::new().redeem(&server, &spare, "Ali").await;
+    assert_eq!(answer.refusal(), refused(410, "invite_gone"));
+}
+
+#[tokio::test]
+async fn a_lost_answer_is_given_again_to_the_same_phone() {
+    let server = Server::start().await;
+    let board = server.enroll().await;
+    let phone = Phone::new();
+    server.empty(&board);
+    let token = invite(&board).await;
+    let first = phone.redeem(&server, &token, "Ayşe").await.json();
+    let again = phone.redeem(&server, &token, "Ayşe").await.json();
+    assert_eq!(again, first);
+    let (_, told) = board.catch_up(server.queue_before(&board)).await;
+    assert_eq!(told.len(), 1, "the board is asked once");
+    // Another phone gets nothing from a used code.
+    let other = Phone::new().redeem(&server, &token, "Ali").await;
+    assert_eq!(other.refusal(), refused(410, "invite_gone"));
+}
+
+#[tokio::test]
+async fn the_phone_learns_that_the_board_shows_the_digits() {
+    let server = Server::start().await;
+    let board = server.enroll().await;
+    let other = server.enroll().await;
+    let (pairing, _) = begin(&server, &board, &Phone::new()).await;
+    let status = format!("/v1/pair/status/{pairing}");
+    assert_eq!(server.get(&status).await.json()["shown"], false);
+    let body = json!({ "pairingId": pairing });
+    let answer = other.post("pairing/shown", &body).await;
+    assert_eq!(answer.refusal(), refused(404, "not_found"));
+    assert_eq!(board.post("pairing/shown", &body).await.status, 204);
+    assert_eq!(server.get(&status).await.json()["shown"], true);
+}
+
+#[tokio::test]
+async fn a_known_phone_takes_the_qr_off_the_board() {
+    let server = Server::start().await;
+    let board = server.enroll().await;
+    let phone = Phone::new();
+    phone.pair(&server, &board, "Ayşe").await;
+    server.empty(&board);
+    let token = invite(&board).await;
+    let redeemed = phone.redeem(&server, &token, "Ayşe").await.json();
+    let (_, told) = board.catch_up(server.queue_before(&board)).await;
+    let closed = json!({ "pairingId": redeemed["pairingId"], "outcome": "approved" });
+    assert_eq!(told.last().unwrap()["args"], closed);
 }
 
 #[tokio::test]

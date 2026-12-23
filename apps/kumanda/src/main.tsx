@@ -13,6 +13,7 @@ import type { BoardLink } from './link/BoardLink.ts'
 import { CloudLink } from './link/CloudLink.ts'
 import { Pairing } from './pairing/Pairing.tsx'
 import { entryRoute } from './pairing/entry.ts'
+import { keptPairing } from './pairing/pairingMemory.ts'
 
 const theme = themeById(import.meta.env.VITE_TP_THEME)
 const shareParam = new URLSearchParams(location.search).get('paylas')
@@ -29,11 +30,8 @@ async function createLink(): Promise<BoardLink> {
 
 applyTheme(document.documentElement, theme)
 const paired = localStorage.getItem('tp.paired') === '1'
-const route = entryRoute(paired, location.pathname)
-if (route === 'app' && entryRoute(false, location.pathname) === 'redeem') {
-  history.replaceState(null, '', '/')
-}
-const initialLink = route === 'app' ? await createLink() : null
+// A pairing that still waits for its digits comes before the app.
+const initialLink = entryRoute(paired, location.pathname) === 'app' && !keptPairing() ? await createLink() : null
 
 function Root() {
   const [link, setLink] = useState<BoardLink | null>(initialLink)

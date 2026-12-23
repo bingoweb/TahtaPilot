@@ -1,0 +1,36 @@
+<!doctype html>
+<!-- The pairing window's code page (ADR 0052): rendered once to baglan-kod.png at 1600x900.
+     src/poster.rs puts the digits of rakamlar.png into the four boxes (DIGIT_X, DIGIT_Y) and the
+     pairing window takes taps on the Reddet button (REJECT). Render: see baglan-afis.html. -->
+<html lang="tr"><meta charset="utf-8">
+<style>
+/* Text on its own layer: greyscale edges, no coloured fringes on any panel. */
+html { will-change: transform; }
+@font-face { font-family: Plex; font-weight: 100 700;
+  src: url('../../../apps/kumanda/node_modules/@fontsource-variable/ibm-plex-sans/files/ibm-plex-sans-latin-ext-wght-normal.woff2') format('woff2'); unicode-range: U+0100-02BA, U+1E00-1EFF; }
+@font-face { font-family: Plex; font-weight: 100 700;
+  src: url('../../../apps/kumanda/node_modules/@fontsource-variable/ibm-plex-sans/files/ibm-plex-sans-latin-wght-normal.woff2') format('woff2'); unicode-range: U+0000-00FF, U+2018-201E; }
+* { box-sizing: border-box; margin: 0; }
+html, body { width: 1600px; height: 900px; overflow: hidden; }
+body { position: relative; font-family: Plex, sans-serif; color: #15212C; background: #DDE4EC; }
+.top { position: absolute; left: 0; top: 0; right: 0; height: 104px; display: flex; align-items: center; gap: 20px; padding: 0 80px;
+  background: #0E2E50; color: #FFFFFF; border-bottom: 6px solid #A3302E; }
+.top b { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 6px; box-shadow: inset 0 0 0 2.5px #C9D6E4; font-size: 22px; font-weight: 700; letter-spacing: .04em; }
+.top span { font-size: 30px; font-weight: 600; }
+.top small { margin-left: auto; font-size: 22px; font-weight: 500; letter-spacing: .06em; text-transform: uppercase; color: #C9D6E4; }
+h1 { position: absolute; left: 0; right: 0; top: 150px; text-align: center; font-size: 64px; line-height: 1.15; font-weight: 600; }
+p.lead { position: absolute; left: 0; right: 0; top: 244px; text-align: center; font-size: 30px; color: #46525F; }
+.box { position: absolute; top: 320px; width: 240px; height: 320px; border-radius: 10px; background: #FFFFFF; box-shadow: 0 0 0 2px #C9D3DD, 0 10px 30px rgb(14 46 80 / .15); }
+.note { position: absolute; left: 0; right: 0; top: 684px; text-align: center; font-size: 28px; color: #46525F; }
+.reject { position: absolute; left: 650px; top: 752px; width: 300px; height: 88px; display: grid; place-items: center; border-radius: 8px; border: 3px solid #A3302E; background: #FFFFFF; color: #A3302E; font-size: 32px; font-weight: 600; }
+</style>
+<div class="top"><b>TP</b><span>TahtaPilot</span><small>Telefonla bağlantı</small></div>
+<h1>Bu kodu telefonunuza girin</h1>
+<p class="lead">Bir telefon bu tahtaya bağlanmak istiyor.</p>
+<div class="box" style="left:260px"></div>
+<div class="box" style="left:540px"></div>
+<div class="box" style="left:820px"></div>
+<div class="box" style="left:1100px"></div>
+<p class="note">Bu isteği siz göndermediyseniz “Reddet”e dokunun.</p>
+<div class="reject">Reddet</div>
+</html>

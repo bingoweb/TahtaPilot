@@ -36,7 +36,7 @@ struct Rig {
     events: mpsc::Receiver<Value>,
     inputs: mpsc::Receiver<Input>,
     lab: mpsc::Receiver<LabReply>,
-    _dir: tempfile::TempDir,
+    dir: tempfile::TempDir,
 }
 
 fn rig() -> Rig {
@@ -65,7 +65,7 @@ fn rig_with(saved: Option<Controller>) -> Rig {
         events,
         inputs,
         lab: lab_rx,
-        _dir: dir,
+        dir,
     }
 }
 
@@ -231,6 +231,99 @@ async fn refusals_and_system_intents() {
     r.service.envelope(sync).await;
     let snap = drain(&mut r.events);
     assert_eq!((snap.len(), snap[0]["kind"].as_str()), (1, Some("state")));
+}
+
+#[tokio::test]
+async fn the_digits_wait_for_an_agent_until_the_pairing_ends() {
+    let mut r = rig();
+    let pairing = "Qm9hcmRQYWlyaW5nMDAwMQ";
+    let open = format!(r#"{{"pairingId":"{pairing}","deviceName":"Ayşe","code":"0427"}}"#);
+    r.service
+        .envelope(intent("p", "system.approval", &open))
+        .await;
+    let mut agent = connect(&mut r).await;
+    assert_matches!(agent.recv().await, Some(ToAgent::Welcome { .. }));
+    let Some(ToAgent::Do { args, .. }) = agent.recv().await else {
+        panic!("the digits reach an agent that came later");
+    };
+    assert_eq!(args["code"], "0427");
+
+    let close = format!(r#"{{"pairingId":"{pairing}","outcome":"approved"}}"#);
+    r.service
+        .envelope(intent("q", "system.approval", &close))
+        .await;
+    assert_matches!(agent.recv().await, Some(ToAgent::Do { .. }));
+    let mut again = connect(&mut r).await;
+    assert_matches!(again.recv().await, Some(ToAgent::Welcome { .. }));
+    assert!(again.try_recv().is_err(), "a closed pairing is not shown");
+}
+
+#[tokio::test]
+async fn rejected_digits_do_not_come_back() {
+    let mut r = rig();
+    let pairing = "Qm9hcmRQYWlyaW5nMDAwMQ";
+    let open = format!(r#"{{"pairingId":"{pairing}","deviceName":"Ayşe","code":"0427"}}"#);
+    r.service
+        .envelope(intent("p", "system.approval", &open))
+        .await;
+    let mut agent = connect(&mut r).await;
+    agent.recv().await;
+    agent.recv().await;
+    r.service
+        .agent_message(FromAgent::PairReject {
+            pairing_id: pairing.into(),
+        })
+        .await;
+    let mut again = connect(&mut r).await;
+    assert_matches!(again.recv().await, Some(ToAgent::Welcome { .. }));
+    assert!(again.try_recv().is_err());
+}
+
+#[tokio::test]
+async fn shown_digits_are_told_to_the_server() {
+    use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
+
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let origin = format!("http://{}", listener.local_addr().unwrap());
+    let mut r = rig();
+    r.service.carrier = carrier(&origin, r.dir.path());
+    let mut agent = connect(&mut r).await;
+    agent.recv().await;
+    r.service
+        .agent_message(FromAgent::PairShown {
+            pairing_id: "Qm9hcmRQYWlyaW5nMDAwMQ".into(),
+        })
+        .await;
+    // The carrier asks /healthz first; the call comes after.
+    loop {
+        let accepted = tokio::time::timeout(Duration::from_secs(10), listener.accept());
+        let (mut line, _) = accepted.await.expect("no call came").unwrap();
+        let mut got = Vec::new();
+        let posted = loop {
+            let mut part = [0; 1024];
+            let n = line.read(&mut part).await.unwrap();
+            got.extend_from_slice(&part[..n]);
+            let text = String::from_utf8_lossy(&got);
+            if n == 0 || text.starts_with("GET ") && text.contains("\r\n\r\n") {
+                break false;
+            }
+            if text.contains("Qm9hcmRQYWlyaW5nMDAwMQ") {
+                break true;
+            }
+        };
+        let health = r#"{"ok":true,"product":"tahtapilot","version":"1"}"#;
+        let answer = if posted {
+            "HTTP/1.1 204 No Content\r\nConnection: close\r\n\r\n".to_owned()
+        } else {
+            let n = health.len();
+            format!("HTTP/1.1 200 OK\r\nContent-Length: {n}\r\nConnection: close\r\n\r\n{health}")
+        };
+        line.write_all(answer.as_bytes()).await.unwrap();
+        if posted {
+            assert!(got.starts_with(b"POST /v1/board/pairing/shown?"));
+            break;
+        }
+    }
 }
 
 #[tokio::test]

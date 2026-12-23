@@ -80,6 +80,10 @@ pub enum BusEvent {
         note: u32,
     },
     Menu(Menu),
+    /// The teacher closed the pairing window while it showed this drawing.
+    WindowClosed(u64),
+    /// "Reddet" on the pairing window's drawing of that number.
+    WindowReject(u64),
 }
 
 /// What logind lets this session do without asking for a password.

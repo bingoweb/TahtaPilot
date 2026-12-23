@@ -6,6 +6,7 @@ use tp_protocol::v2::{Action, Focus, MAX_WINDOWS, ProgramKind, Window, window_id
 
 use crate::capture::{Jpeg, Purpose};
 use crate::kind::{self, Plan};
+use crate::poster::Picture;
 
 /// One client window as X11 reports it.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -162,6 +163,16 @@ pub trait Screen: Send + Sync + 'static {
     /// # Errors
     /// A keysym with no key on this keyboard, or the X server failed.
     fn keys(&self, keysyms: &[u32]) -> Result<(), String>;
+    /// Opens the pairing window on `picture`, or changes its page, and brings
+    /// it to the front (ADR 0052).
+    ///
+    /// # Errors
+    /// It could not be drawn.
+    fn show_pairing(&self, picture: Picture) -> Result<u64, String>;
+    /// Brings the pairing window to the front, if it is up.
+    fn raise_pairing(&self);
+    /// Takes the pairing window away, if it is up.
+    fn close_pairing(&self);
     /// The whole screen as a JPEG for `purpose`.
     ///
     /// # Errors

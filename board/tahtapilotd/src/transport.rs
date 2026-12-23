@@ -23,8 +23,11 @@ use crate::config::endpoint_url;
 use crate::endpoints::Endpoints;
 use crate::net;
 
-/// Covers the longest server hold (`TP_POLL_HOLD` ≤ 110 s) plus transfer.
-pub const POLL_REQUEST_TIMEOUT: Duration = Duration::from_secs(130);
+/// How long the board asks the server to hold a poll (`wait=`).
+const POLL_WAIT: u64 = 25;
+/// The wait plus a slow line. A line that died under an open poll is given up
+/// on in under a minute, so a pairing's digits are not stuck behind it.
+pub const POLL_REQUEST_TIMEOUT: Duration = Duration::from_secs(POLL_WAIT + 20);
 /// Every other call is answered at once. A line that died under the open
 /// connection must not hold the board's facts back for a whole poll.
 const CALL_TIMEOUT: Duration = Duration::from_secs(15);
@@ -436,7 +439,9 @@ impl LongPoll {
             self.save_cursor(cursor).await?;
         }
         let started = Instant::now();
-        let path = format!("/v1/board/poll?cursor={cursor}&clock=1&lab=1&model={STATE_MODEL}");
+        let path = format!(
+            "/v1/board/poll?cursor={cursor}&clock=1&lab=1&model={STATE_MODEL}&wait={POLL_WAIT}"
+        );
         let call = Call {
             method: "GET",
             path: &path,

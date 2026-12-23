@@ -19,6 +19,12 @@ use crate::desk::Client;
 struct FakeScreen {
     desk: Mutex<Desk>,
     calls: Mutex<Vec<String>>,
+    /// What the pairing window showed and when it went.
+    window: Mutex<Vec<String>>,
+    /// The window cannot be drawn.
+    blind: Mutex<bool>,
+    /// The number of the last drawing.
+    drawing: Mutex<u64>,
 }
 
 impl FakeScreen {
@@ -46,6 +52,26 @@ impl Screen for FakeScreen {
     }
     fn toggle_fullscreen(&self, id: u32) -> Result<(), String> {
         self.call(format!("fullscreen {id}"))
+    }
+    fn show_pairing(&self, picture: Picture) -> Result<u64, String> {
+        if *self.blind.lock().unwrap() {
+            return Err("unsupported_visual".into());
+        }
+        let page = match picture.page {
+            Page::Preparing => "preparing".into(),
+            Page::Qr => "qr".into(),
+            Page::Code(d) => format!("code {}", String::from_utf8_lossy(&d)),
+        };
+        self.window.lock().unwrap().push(page);
+        let mut drawing = self.drawing.lock().unwrap();
+        *drawing += 1;
+        Ok(*drawing)
+    }
+    fn raise_pairing(&self) {
+        self.window.lock().unwrap().push("raised".into());
+    }
+    fn close_pairing(&self) {
+        self.window.lock().unwrap().push("closed".into());
     }
     fn keys(&self, keysyms: &[u32]) -> Result<(), String> {
         self.call(format!("keys {keysyms:x?}"))
@@ -107,11 +133,6 @@ impl Programs for FakePrograms {
     async fn lock(&self) -> Result<(), String> {
         self.call("lock".into());
         Ok(())
-    }
-    async fn save_qr(&self, png: Vec<u8>) -> Result<String, String> {
-        assert!(png.starts_with(b"\x89PNG"), "a PNG");
-        self.call("save qr".into());
-        Ok("/run/user/1000/tahtapilot/baglan.png".into())
     }
 }
 
@@ -571,7 +592,9 @@ async fn pairing_shows_the_code_and_reddet_rejects() {
         json!({"pairingId": pairing, "deviceName": "Ayşe <b>", "code": "4821"}),
     )
     .await;
+    assert_matches!(r.out.try_recv(), Ok(FromAgent::PairShown { pairing_id }) if pairing_id == pairing);
     assert!(r.out.try_recv().is_err(), "system notices get no answer");
+    assert_eq!(window(&r), ["code 4821"]);
     let note = r.bus.last_note();
     assert_eq!(
         note.body,
@@ -586,6 +609,7 @@ async fn pairing_shows_the_code_and_reddet_rejects() {
         .await;
     assert_matches!(r.out.recv().await, Some(FromAgent::PairReject { pairing_id }) if pairing_id == pairing);
     assert!(r.agent.notes.is_empty());
+    assert_eq!(window(&r), ["code 4821", "closed"]);
     // An approval closes that pairing's notification and says so.
     system(
         &mut r,
@@ -613,6 +637,7 @@ async fn pairing_shows_the_code_and_reddet_rejects() {
         r.bus.last_note().body,
         "‘Ali’ artık bu tahtayı yönetebilir."
     );
+    assert_eq!(window(&r), ["code 4821", "closed", "code 1111", "closed"]);
 }
 
 #[tokio::test]
@@ -697,41 +722,149 @@ async fn forgetting_asks_first() {
     assert!(r.out.try_recv().is_err());
 }
 
-#[tokio::test]
-async fn the_qr_opens_once_and_is_refreshed() {
-    let mut r = rig();
-    r.agent.on_event(BusEvent::Menu(Menu::Connect)).await;
-    assert_matches!(r.out.recv().await, Some(FromAgent::InviteRequest {}));
-    let invite = |n: u8| ToAgent::Invite {
+fn window(r: &Rig) -> Vec<String> {
+    r.screen.window.lock().unwrap().clone()
+}
+
+/// The number of what the window shows now.
+fn drawing(r: &Rig) -> u64 {
+    *r.screen.drawing.lock().unwrap()
+}
+
+fn invite(n: u8) -> ToAgent {
+    ToAgent::Invite {
         url: format!("https://tahtapilot.example/i/{n}"),
         expires_at: 1,
-    };
-    r.agent.handle(invite(1)).await;
-    r.agent.timers(Instant::now() + QR_REFRESH).await;
-    assert_matches!(r.out.recv().await, Some(FromAgent::InviteRequest {}));
-    r.agent.handle(invite(2)).await;
-    assert_eq!(
-        r.programs.calls.lock().unwrap().as_slice(),
-        [
-            "save qr",
-            "open /run/user/1000/tahtapilot/baglan.png",
-            "save qr"
-        ],
-        "the viewer opens once; the file is replaced"
-    );
-    r.agent.timers(Instant::now() + QR_FOR).await;
-    assert!(r.agent.qr.is_none());
-    r.agent.handle(invite(3)).await;
-    assert_eq!(
-        r.programs.calls.lock().unwrap().len(),
-        3,
-        "an unasked invite is dropped"
-    );
+    }
+}
+
+async fn connect_press(r: &mut Rig) {
     r.agent.on_event(BusEvent::Menu(Menu::Connect)).await;
-    r.out.recv().await;
+    assert_matches!(r.out.try_recv(), Ok(FromAgent::InviteRequest {}));
+}
+
+#[tokio::test]
+async fn the_window_opens_at_once_and_waits_for_its_code() {
+    let mut r = rig();
+    connect_press(&mut r).await;
+    assert_eq!(window(&r), ["preparing"]);
+    // No answer: it says so and asks again, until its time is up.
     r.agent.handle(ToAgent::InviteError {}).await;
-    assert!(r.agent.qr.is_none());
+    r.agent.timers(Instant::now() + INVITE_RETRY).await;
+    assert_matches!(r.out.try_recv(), Ok(FromAgent::InviteRequest {}));
+    r.agent.handle(invite(1)).await;
+    assert_eq!(window(&r), ["preparing", "qr"]);
+    // An error for a second code leaves the first one up.
+    connect_press(&mut r).await;
+    assert_eq!(window(&r).last().unwrap(), "raised");
+    r.agent.handle(ToAgent::InviteError {}).await;
+    r.agent.timers(Instant::now() + INVITE_PATIENCE).await;
+    assert_matches!(r.out.try_recv(), Ok(FromAgent::InviteRequest {}));
+    r.agent.timers(Instant::now() + QR_FOR).await;
+    assert_eq!(window(&r).last().unwrap(), "closed");
+    assert_eq!(r.bus.last_note().summary, "Bağlantı kodunun süresi doldu");
+    r.agent.handle(invite(2)).await;
+    assert_eq!(window(&r).len(), 4, "an unasked invite is dropped");
+}
+
+#[tokio::test]
+async fn a_code_that_never_comes_is_said_plainly() {
+    let mut r = rig();
+    connect_press(&mut r).await;
+    r.agent.handle(ToAgent::InviteError {}).await;
+    r.agent.timers(Instant::now() + QR_FOR).await;
+    assert_eq!(window(&r), ["preparing", "closed"]);
     assert_eq!(r.bus.last_note().summary, "Bağlantı kodu alınamadı");
+}
+
+#[tokio::test]
+async fn a_window_closed_by_hand_opens_again() {
+    let mut r = rig();
+    for _ in 0..2 {
+        connect_press(&mut r).await;
+        r.agent.handle(invite(1)).await;
+        let closed = BusEvent::WindowClosed(drawing(&r));
+        r.agent.on_event(closed).await;
+        r.agent.handle(invite(2)).await;
+    }
+    assert_eq!(window(&r), ["preparing", "qr", "preparing", "qr"]);
+    assert!(r.out.try_recv().is_err(), "closing rejects nothing");
+}
+
+#[tokio::test]
+async fn reddet_on_the_window_rejects_the_pairing() {
+    let mut r = rig();
+    let pairing = "P".repeat(22);
+    system(
+        &mut r,
+        "system.approval",
+        json!({"pairingId": pairing, "deviceName": "Ali", "code": "0427"}),
+    )
+    .await;
+    assert_matches!(r.out.try_recv(), Ok(FromAgent::PairShown { .. }));
+    let tapped = BusEvent::WindowReject(drawing(&r));
+    r.agent.on_event(tapped).await;
+    assert_matches!(r.out.try_recv(), Ok(FromAgent::PairReject { pairing_id }) if pairing_id == pairing);
+    assert_eq!(window(&r), ["code 0427", "closed"]);
+    assert!(r.agent.notes.is_empty());
+}
+
+#[tokio::test]
+async fn the_phone_hears_shown_only_when_the_code_is_up() {
+    let mut r = rig();
+    *r.screen.blind.lock().unwrap() = true;
+    *r.bus.mute.lock().unwrap() = true;
+    let args = json!({"pairingId": "P".repeat(22), "deviceName": "Ali", "code": "1111"});
+    system(&mut r, "system.approval", args.clone()).await;
+    assert!(r.out.try_recv().is_err(), "nobody saw it");
+    *r.bus.mute.lock().unwrap() = false;
+    system(&mut r, "system.approval", args).await;
+    assert_matches!(r.out.try_recv(), Ok(FromAgent::PairShown { .. }));
+}
+
+#[tokio::test]
+async fn a_known_phone_takes_the_qr() {
+    let mut r = rig();
+    connect_press(&mut r).await;
+    r.agent.handle(invite(1)).await;
+    // Another pairing's end leaves the QR alone.
+    let close = |outcome: &str| json!({"pairingId": "K".repeat(22), "outcome": outcome});
+    system(&mut r, "system.approval", close("expired")).await;
+    assert_eq!(window(&r), ["preparing", "qr"]);
+    system(&mut r, "system.approval", close("approved")).await;
+    assert_eq!(window(&r), ["preparing", "qr", "closed"]);
+    assert_eq!(
+        r.bus.last_note().body,
+        "Telefon artık bu tahtayı yönetebilir."
+    );
+}
+
+#[tokio::test]
+async fn what_was_done_to_an_older_page_is_ignored() {
+    let mut r = rig();
+    connect_press(&mut r).await;
+    r.agent.handle(invite(1)).await;
+    let old = drawing(&r);
+    let args = json!({"pairingId": "P".repeat(22), "deviceName": "Ali", "code": "1111"});
+    system(&mut r, "system.approval", args).await;
+    assert_matches!(r.out.try_recv(), Ok(FromAgent::PairShown { .. }));
+    // The QR was closed, or "Reddet" tapped, just before the digits came.
+    r.agent.on_event(BusEvent::WindowClosed(old)).await;
+    r.agent.on_event(BusEvent::WindowReject(old)).await;
+    assert!(r.out.try_recv().is_err());
+    let tapped = BusEvent::WindowReject(drawing(&r));
+    r.agent.on_event(tapped).await;
+    assert_matches!(r.out.try_recv(), Ok(FromAgent::PairReject { .. }));
+}
+
+#[tokio::test]
+async fn forgetting_the_phones_takes_the_digits_away() {
+    let mut r = rig();
+    let args = json!({"pairingId": "P".repeat(22), "deviceName": "Ali", "code": "1111"});
+    system(&mut r, "system.approval", args).await;
+    r.agent.handle(ToAgent::ForgetDone {}).await;
+    assert_eq!(window(&r), ["code 1111", "closed"]);
+    assert_eq!(r.agent.notes.len(), 0);
 }
 
 #[tokio::test]
@@ -970,70 +1103,4 @@ async fn a_lost_connection_stops_the_countdown() {
     let calls = r.bus.calls.lock().unwrap().clone();
     assert_eq!(calls.last().unwrap(), "close 1");
     assert!(!calls.iter().any(|c| c.starts_with("power")));
-}
-
-#[tokio::test]
-async fn a_qr_window_closed_by_hand_opens_again() {
-    let mut r = rig();
-    let opens = |r: &Rig| {
-        let calls = r.programs.calls.lock().unwrap();
-        calls.iter().filter(|c| c.starts_with("open ")).count()
-    };
-    for round in 1..=2 {
-        r.agent.on_event(BusEvent::Menu(Menu::Connect)).await;
-        r.agent
-            .handle(ToAgent::Invite {
-                url: "https://tahtapilot.example/i/1".into(),
-                expires_at: 1,
-            })
-            .await;
-        assert_eq!(opens(&r), round, "each press shows the code");
-        let viewer = client(0x50, "Ristretto");
-        r.screen.desk.lock().unwrap().clients.push(viewer);
-        r.agent.report_desk().await;
-        r.screen.desk.lock().unwrap().clients.pop();
-        r.agent.report_desk().await;
-        assert!(r.agent.qr.is_none(), "no more codes are fetched");
-    }
-}
-
-#[tokio::test]
-async fn the_qr_window_closes_when_a_phone_pairs() {
-    let mut r = rig();
-    r.agent.on_event(BusEvent::Menu(Menu::Connect)).await;
-    r.out.recv().await;
-    r.agent
-        .handle(ToAgent::Invite {
-            url: "https://tahtapilot.example/i/1".into(),
-            expires_at: 1,
-        })
-        .await;
-    r.screen
-        .desk
-        .lock()
-        .unwrap()
-        .clients
-        .push(client(0x50, "Ristretto"));
-    r.agent.report_desk().await;
-    // A second press brings that window forward instead of a new one.
-    r.agent.on_event(BusEvent::Menu(Menu::Connect)).await;
-    assert_matches!(r.out.recv().await, Some(FromAgent::Facts { .. }));
-    assert_matches!(r.out.recv().await, Some(FromAgent::InviteRequest {}));
-    system(
-        &mut r,
-        "system.approval",
-        json!({"pairingId": "P".repeat(22), "deviceName": "Ali", "code": "1111"}),
-    )
-    .await;
-    system(
-        &mut r,
-        "system.approval",
-        json!({"pairingId": "P".repeat(22), "outcome": "approved"}),
-    )
-    .await;
-    assert_eq!(
-        r.screen.calls.lock().unwrap().as_slice(),
-        ["activate 80", "close 80"]
-    );
-    assert!(r.agent.qr.is_none());
 }

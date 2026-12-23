@@ -16,6 +16,8 @@ use x11rb::rust_connection::RustConnection;
 
 use crate::capture::{Jpeg, Purpose, Scaler};
 use crate::desk::{Client, Desk, Screen};
+use crate::pairing_window::PairingWindow;
+use crate::poster::Picture;
 
 x11rb::atom_manager! {
     pub Atoms: AtomsCookie {
@@ -53,6 +55,7 @@ pub struct X11 {
     conn: RustConnection,
     root: Window,
     atoms: Atoms,
+    pairing: Option<PairingWindow>,
 }
 
 impl X11 {
@@ -64,7 +67,19 @@ impl X11 {
         let (conn, screen) = x11rb::connect(None).map_err(err)?;
         let root = conn.setup().roots[screen].root;
         let atoms = Atoms::new(&conn).map_err(err)?.reply().map_err(err)?;
-        Ok(Self { conn, root, atoms })
+        Ok(Self {
+            conn,
+            root,
+            atoms,
+            pairing: None,
+        })
+    }
+
+    /// The window the pairing pages go to (ADR 0052).
+    #[must_use]
+    pub fn with_pairing_window(mut self, window: PairingWindow) -> Self {
+        self.pairing = Some(window);
+        self
     }
 
     fn atoms_of(&self, window: Window, property: Atom) -> Vec<u32> {
@@ -244,6 +259,25 @@ impl Screen for X11 {
             a._NET_WM_STATE,
             [STATE_TOGGLE, a._NET_WM_STATE_FULLSCREEN, 0, SOURCE_PAGER, 0],
         )
+    }
+
+    fn show_pairing(&self, picture: Picture) -> Result<u64, String> {
+        self.pairing
+            .as_ref()
+            .ok_or("no pairing window")?
+            .show(picture)
+    }
+
+    fn raise_pairing(&self) {
+        if let Some(window) = &self.pairing {
+            window.raise();
+        }
+    }
+
+    fn close_pairing(&self) {
+        if let Some(window) = &self.pairing {
+            window.close();
+        }
     }
 
     fn keys(&self, keysyms: &[u32]) -> Result<(), String> {

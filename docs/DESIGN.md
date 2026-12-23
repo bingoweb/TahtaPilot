@@ -74,7 +74,7 @@ Rules: no flashing faster than three times a second; loops only where something 
 
 ## 7. Board
 
-- **Pairing screen** (`board/tahtapilot-masaustu/assets/baglan-afis.html` → `.png`, 1600 × 900): the same navy band with a red rule, "Telefonu tahtaya bağlayın", three numbered steps in a white list, the QR card (white) at x 920, y 150, side 600, and "Kod kendiliğinden yenilenir." The QR modules are navy-dark (`qr.rs`). Changing it: edit the HTML, render it with headless Chrome at 1600 × 900, keep the card's place or update `CARD_*` in `qr.rs`; the tests check the card is white and the code lands in it.
+- **Pairing window** (ADR 0052, `board/tahtapilot-masaustu/assets/*.html` → `.png`, drawn by `pairing_window.rs`): the poster `baglan-afis` (1600 × 900: navy band with a red rule, "Telefonu tahtaya bağlayın", three numbered steps in a white list, the white QR card at x 920, y 150, side 600, "Karekod 3 dakika açık kalır."), `baglan-bekle` (500 × 500, in the card while the invite is on its way), `baglan-kod` (1600 × 900, four white boxes for the digits and an outlined red “Reddet”) and `rakamlar` (the digits, 220 × 300 each). The QR modules are navy-dark (`poster.rs`). Changing one: edit its HTML, render it with headless Chrome at its size, keep the places or update the constants in `poster.rs`; the tests check the card is white, the code lands in it and the digits fill their boxes.
 - **Menu icons** (`board/tahtapilot-masaustu/menu/icons`): 64 px navy squares with a white phone outline and a white round badge: a QR and a green tick (connect), a red square (end control), a red cross (forget phones).
 - **Notifications**: plain sentences in the "siz" form.
 

@@ -1,9 +1,12 @@
 <!doctype html>
 <!-- The pairing poster's source (ADR 0022): rendered once to baglan-afis.png at 1600x900;
-     src/qr.rs draws the QR into the white card at CARD_X, CARD_Y, CARD_SIDE. Render:
+     src/poster.rs draws the QR into the white card at CARD_X, CARD_Y, CARD_SIDE. Render (each asset
+     the same way, at its own size):
      chrome --headless=new --hide-scrollbars --allow-file-access-from-files --window-size=1600,900 --screenshot=baglan-afis.png baglan-afis.html -->
 <html lang="tr"><meta charset="utf-8">
 <style>
+/* Text on its own layer: greyscale edges, no coloured fringes on any panel. */
+html { will-change: transform; }
 @font-face { font-family: Plex; font-weight: 100 700;
   src: url('../../../apps/kumanda/node_modules/@fontsource-variable/ibm-plex-sans/files/ibm-plex-sans-latin-ext-wght-normal.woff2') format('woff2'); unicode-range: U+0100-02BA, U+1E00-1EFF; }
 @font-face { font-family: Plex; font-weight: 100 700;
@@ -31,11 +34,11 @@ li b { display: grid; place-items: center; width: 56px; height: 56px; border-rad
   <h1>Telefonu tahtaya bağlayın</h1>
   <p class="lead">Bağlantı bir kez kurulur; sonraki derslerde telefon tek dokunuşla bağlanır.</p>
   <ol>
-    <li><b>1</b>Telefonunuzun kamerasını bu koda tutun.</li>
+    <li><b>1</b>Telefonunuzun kamerasını karekoda tutun.</li>
     <li><b>2</b>Açılan sayfada telefonunuza bir ad verin.</li>
-    <li><b>3</b>Tahtanın köşesinde çıkan dört haneli kodu telefona girin.</li>
+    <li><b>3</b>Ekrandaki dört haneli kodu telefona girin.</li>
   </ol>
 </div>
 <div class="card"></div>
-<p class="note">Kod kendiliğinden yenilenir.</p>
+<p class="note">Karekod 3 dakika açık kalır.</p>
 </html>

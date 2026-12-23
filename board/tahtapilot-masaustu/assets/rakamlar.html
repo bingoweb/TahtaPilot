@@ -1,0 +1,16 @@
+<!doctype html>
+<!-- The ten digits of the pairing code (ADR 0052): rendered once to rakamlar.png at 2200x300,
+     one 220x300 cell each, in order. Render: see baglan-afis.html. -->
+<html lang="tr"><meta charset="utf-8">
+<style>
+/* Text on its own layer: greyscale edges, no coloured fringes on any panel. */
+html { will-change: transform; }
+@font-face { font-family: Plex; font-weight: 100 700;
+  src: url('../../../apps/kumanda/node_modules/@fontsource-variable/ibm-plex-sans/files/ibm-plex-sans-latin-wght-normal.woff2') format('woff2'); unicode-range: U+0000-00FF; }
+* { box-sizing: border-box; margin: 0; }
+html, body { width: 2200px; height: 300px; overflow: hidden; }
+body { display: flex; font-family: Plex, sans-serif; color: #0E2E50; background: #FFFFFF; font-variant-numeric: tabular-nums; }
+span { display: grid; place-items: center; width: 220px; height: 300px; font-size: 220px; font-weight: 600; line-height: 1; }
+</style>
+<span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span>
+</html>

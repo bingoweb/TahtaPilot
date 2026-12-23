@@ -29,17 +29,12 @@ pub trait Programs: Send + Sync + 'static {
     fn set_volume(&self, percent: u8) -> impl Future<Output = Result<(), String>> + Send;
     fn set_muted(&self, muted: bool) -> impl Future<Output = Result<(), String>> + Send;
     fn lock(&self) -> impl Future<Output = Result<(), String>> + Send;
-    /// Writes the pairing QR where only this user reads it and returns its
-    /// path; a newer QR replaces the file in one step.
-    fn save_qr(&self, png: Vec<u8>) -> impl Future<Output = Result<String, String>> + Send;
 }
 
 /// The real session.
 pub struct Session {
     /// Where `.desktop` files are looked for, in order.
     pub app_dirs: Vec<PathBuf>,
-    /// `$XDG_RUNTIME_DIR/tahtapilot`: the QR goes there.
-    pub runtime: Option<PathBuf>,
     /// `$XDG_CONFIG_HOME` or `~/.config`.
     pub config: Option<PathBuf>,
 }
@@ -67,9 +62,6 @@ impl Session {
                 .into_iter()
                 .map(|d| Path::new(&d).join("applications"))
                 .collect(),
-            runtime: get("XDG_RUNTIME_DIR")
-                .filter(|d| d.starts_with('/'))
-                .map(|d| Path::new(&d).join("tahtapilot")),
             config: get("XDG_CONFIG_HOME")
                 .filter(|d| d.starts_with('/'))
                 .or_else(|| get("HOME").map(|h| format!("{h}/.config")))
@@ -220,47 +212,6 @@ impl Programs for Session {
             .await
             .map(drop)
     }
-
-    async fn save_qr(&self, png: Vec<u8>) -> Result<String, String> {
-        let dir = self.runtime.clone().ok_or("no runtime directory")?;
-        tokio::task::spawn_blocking(move || write_private(&dir, "baglan.png", &png))
-            .await
-            .map_err(|e| e.to_string())?
-    }
-}
-
-/// Writes `name` in `dir` (made 0700) through a 0600 temporary file and a
-/// rename, so a viewer never reads half a file. A file already there is
-/// written over in place: Ristretto shows the new picture only then, and
-/// after a rename it keeps the old QR (seen on the board, 2026-12-17).
-fn write_private(dir: &Path, name: &str, bytes: &[u8]) -> Result<String, String> {
-    use std::io::Write;
-    let mut builder = std::fs::DirBuilder::new();
-    builder.recursive(true);
-    #[cfg(unix)]
-    std::os::unix::fs::DirBuilderExt::mode(&mut builder, 0o700);
-    builder.create(dir).map_err(|e| e.to_string())?;
-    let target = dir.join(name);
-    let mut options = std::fs::OpenOptions::new();
-    options.write(true);
-    if let Ok(mut file) = options.open(&target) {
-        file.write_all(bytes).map_err(|e| e.to_string())?;
-        file.set_len(bytes.len() as u64)
-            .map_err(|e| e.to_string())?;
-    } else {
-        let temp = dir.join(format!(".{name}.yeni"));
-        options.create(true).truncate(true);
-        #[cfg(unix)]
-        std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
-        let mut file = options.open(&temp).map_err(|e| e.to_string())?;
-        file.write_all(bytes).map_err(|e| e.to_string())?;
-        file.sync_all().map_err(|e| e.to_string())?;
-        std::fs::rename(&temp, &target).map_err(|e| e.to_string())?;
-    }
-    target
-        .into_os_string()
-        .into_string()
-        .map_err(|_| "path".into())
 }
 
 /// The first channel's percentage of `pactl get-sink-volume`:
@@ -389,31 +340,6 @@ mod tests {
             std::fs::read_to_string(&file).unwrap(),
             "[core]\nvolume-save=0\n"
         );
-    }
-
-    #[test]
-    fn the_qr_replaces_the_last_one_in_place() {
-        let root = tempfile::tempdir().unwrap();
-        let dir = root.path().join("tahtapilot");
-        let first = write_private(&dir, "baglan.png", b"one").unwrap();
-        let mut open = std::fs::File::open(&first).unwrap();
-        let second = write_private(&dir, "baglan.png", b"two").unwrap();
-        let mut seen = String::new();
-        std::io::Read::read_to_string(&mut open, &mut seen).unwrap();
-        assert_eq!(seen, "two", "the viewer holds on to the file it opened");
-        assert_eq!(first, second);
-        assert_eq!(std::fs::read(&second).unwrap(), b"two");
-        assert_eq!(
-            std::fs::read_dir(&dir).unwrap().count(),
-            1,
-            "no temporary file left"
-        );
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::PermissionsExt;
-            let mode = |p: &Path| std::fs::metadata(p).unwrap().permissions().mode() & 0o777;
-            assert_eq!((mode(&dir), mode(Path::new(&second))), (0o700, 0o600));
-        }
     }
 
     #[cfg(unix)]

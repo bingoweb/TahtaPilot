@@ -20,8 +20,8 @@ use crate::bus::{Bus, BusEvent, Menu, NO_PLAYER, Note, clean};
 use crate::capture::{self, Purpose};
 use crate::desk::{Desk, Screen};
 use crate::kind::{self, Plan, sym};
+use crate::poster::{self, Page, Picture};
 use crate::programs::Programs;
-use crate::qr;
 
 /// A frame this long after an action shows its result (ADR 0020 §7).
 pub const AFTER_ACTION: Duration = Duration::from_millis(600);
@@ -38,9 +38,13 @@ pub const REFRESH: Duration = Duration::from_secs(10);
 pub const APPROVAL_FOR: Duration = Duration::from_mins(5);
 /// The countdown before a shutdown or reboot (ADR 0020 §5).
 pub const COUNTDOWN: Duration = Duration::from_secs(30);
-/// "Telefonla bağlan" keeps a fresh QR this long; invites last 60 s.
+/// "Telefonla bağlan" keeps the QR up this long; an invite lasts 5 minutes
+/// (ADR 0052), so a code scanned at the end still has time for its name.
 pub const QR_FOR: Duration = Duration::from_mins(3);
-pub const QR_REFRESH: Duration = Duration::from_secs(50);
+/// An invite that did not come is asked for again this soon after an error.
+pub const INVITE_RETRY: Duration = Duration::from_secs(5);
+/// And after no answer at all.
+pub const INVITE_PATIENCE: Duration = Duration::from_secs(20);
 /// The countdown notification shows the seconds left this often; it also
 /// comes back if it was dismissed or lost.
 pub const COUNTDOWN_STEP: Duration = Duration::from_secs(5);
@@ -110,22 +114,16 @@ struct Pending {
     next_note: Instant,
 }
 
-/// The pairing QR shown in the image viewer.
-struct QrShow {
+/// The pairing window on the screen (ADR 0052).
+struct Window {
+    page: Page,
+    /// The number of what it shows now.
+    drawing: u64,
+    /// The pairing whose digits the code page shows.
+    pairing: Option<String>,
     until: Instant,
-    next: Instant,
-    opened: bool,
-    /// The image windows before the viewer opened: the new one is the QR's.
-    before: Option<Vec<u32>>,
-    window: Option<u32>,
-}
-
-/// Why the QR goes.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum QrEnd {
-    Expired,
-    Paired,
-    Failed,
+    /// When to ask for the invite again, while none has come.
+    ask_again: Option<Instant>,
 }
 
 /// Change counters the watchers bump.
@@ -144,7 +142,7 @@ pub struct Agent<S: Screen, P: Programs, B: Bus> {
     out: mpsc::Sender<FromAgent>,
     notes: HashMap<u32, Role>,
     pending: Option<Pending>,
-    qr: Option<QrShow>,
+    window: Option<Window>,
     /// Greet once a session, on the first enrolled welcome; shared by the
     /// session's connections.
     greet: Option<Arc<AtomicBool>>,
@@ -171,7 +169,7 @@ impl<S: Screen, P: Programs, B: Bus> Agent<S, P, B> {
             out,
             notes: HashMap::new(),
             pending: None,
-            qr: None,
+            window: None,
             greet: None,
             probing: Arc::new(AtomicBool::new(false)),
             sent: Sent::default(),
@@ -235,12 +233,13 @@ impl<S: Screen, P: Programs, B: Bus> Agent<S, P, B> {
             }
         }
         // Without the service no countdown runs and no button works.
+        self.close_window().await;
         for note in std::mem::take(&mut self.notes).into_keys() {
             self.bus.close(note).await;
         }
     }
 
-    /// The deadlines of the countdown, the pairing notifications and the QR.
+    /// The deadlines of the countdown, the pairing notifications and window.
     async fn timers(&mut self, now: Instant) {
         if self.pending.as_ref().is_some_and(|p| now >= p.deadline) {
             self.run_power().await;
@@ -256,14 +255,56 @@ impl<S: Screen, P: Programs, B: Bus> Agent<S, P, B> {
         for note in expired {
             self.close_note(note).await;
         }
-        match &mut self.qr {
-            Some(qr) if now >= qr.until => self.end_qr(QrEnd::Expired).await,
-            Some(qr) if now >= qr.next => {
-                qr.next = now + QR_REFRESH;
-                self.send(FromAgent::InviteRequest {}).await;
-            }
-            _ => {}
+        let Some(window) = &mut self.window else {
+            return;
+        };
+        if now >= window.until {
+            let page = window.page;
+            self.close_window().await;
+            let note = match page {
+                Page::Qr => Note::info(
+                    "Bağlantı kodunun süresi doldu",
+                    "Yeni kod için menüden “Telefonla bağlan”a dokunun.",
+                ),
+                Page::Preparing => Note::info(
+                    "Bağlantı kodu alınamadı",
+                    "İnternet bağlantısını denetleyip yeniden deneyin.",
+                ),
+                // The pairing's notification expires with it.
+                Page::Code(_) => return,
+            };
+            self.show(note, None).await;
+        } else if window.ask_again.is_some_and(|at| now >= at) {
+            window.ask_again = Some(now + INVITE_PATIENCE);
+            self.send(FromAgent::InviteRequest {}).await;
         }
+    }
+
+    async fn close_window(&mut self) {
+        if self.window.take().is_some()
+            && let Err(e) = self
+                .on_screen(|s| {
+                    s.close_pairing();
+                    Ok(())
+                })
+                .await
+        {
+            tracing::warn!(err = e.code(), "pairing window not closed");
+        }
+    }
+
+    /// Draws `picture` in the pairing window; the drawing's number.
+    async fn paint(&self, picture: Result<Picture, String>) -> Option<u64> {
+        let shown = match picture {
+            Ok(picture) => self
+                .on_screen(move |s| s.show_pairing(picture))
+                .await
+                .map_err(|e| e.code().to_owned()),
+            Err(e) => Err(e),
+        };
+        shown
+            .inspect_err(|e| tracing::warn!(err = e, "pairing window not shown"))
+            .ok()
     }
 
     async fn close_note(&mut self, note: u32) {
@@ -301,13 +342,7 @@ impl<S: Screen, P: Programs, B: Bus> Agent<S, P, B> {
                     return;
                 };
                 match (role, key.as_str()) {
-                    (Role::Approval { pairing, .. }, "reject") => {
-                        self.close_note(note).await;
-                        self.send(FromAgent::PairReject {
-                            pairing_id: pairing,
-                        })
-                        .await;
-                    }
+                    (Role::Approval { pairing, .. }, "reject") => self.reject(pairing).await,
                     (Role::Controller, "release") => {
                         self.close_note(note).await;
                         self.send(FromAgent::ReleaseRequest {}).await;
@@ -352,127 +387,172 @@ impl<S: Screen, P: Programs, B: Bus> Agent<S, P, B> {
                 self.show(note, Some(Role::Forget)).await;
             }
             BusEvent::Menu(Menu::Release) => self.send(FromAgent::ReleaseRequest {}).await,
+            // Closing it rejects nothing: the notification still has the digits.
+            BusEvent::WindowClosed(drawing) => {
+                self.window.take_if(|w| w.drawing == drawing);
+            }
+            BusEvent::WindowReject(drawing) => {
+                let pairing = self
+                    .window
+                    .as_ref()
+                    .filter(|w| w.drawing == drawing)
+                    .and_then(|w| w.pairing.clone());
+                if let Some(pairing) = pairing {
+                    self.reject(pairing).await;
+                }
+            }
         }
     }
 
-    /// Asks for an invite now and every [`QR_REFRESH`] for [`QR_FOR`].
-    /// A second press while the QR shows brings its window to the front
-    /// and keeps it longer instead of opening another.
+    /// "Reddet", on the window or the notification: both go.
+    async fn reject(&mut self, pairing: String) {
+        if self
+            .window
+            .as_ref()
+            .is_some_and(|w| w.pairing.as_ref() == Some(&pairing))
+        {
+            self.close_window().await;
+        }
+        if let Some(note) = self.approval_note(&pairing) {
+            self.close_note(note).await;
+        }
+        self.send(FromAgent::PairReject {
+            pairing_id: pairing,
+        })
+        .await;
+    }
+
+    /// "Telefonla bağlan": the window opens at once and the invite fills it.
+    /// A second press brings it to the front and gives it more time.
     async fn show_qr(&mut self) {
         let now = Instant::now();
-        match &mut self.qr {
-            Some(qr) => {
-                qr.until = now + QR_FOR;
-                qr.next = now + QR_REFRESH;
-                if let Some(id) = qr.window {
-                    let _ = self.on_screen(move |s| s.activate(id)).await;
+        match &mut self.window {
+            Some(window) if !matches!(window.page, Page::Code(_)) => {
+                window.until = now + QR_FOR;
+                window.ask_again = Some(now + INVITE_PATIENCE);
+                let raised = self.on_screen(|s| {
+                    s.raise_pairing();
+                    Ok(())
+                });
+                if let Err(e) = raised.await {
+                    tracing::warn!(err = e.code(), "pairing window not raised");
                 }
             }
-            None => {
-                self.qr = Some(QrShow {
+            _ => {
+                let Some(drawing) = self.paint(poster::preparing()).await else {
+                    self.close_window().await;
+                    self.not_shown().await;
+                    return;
+                };
+                self.window = Some(Window {
+                    drawing,
+                    page: Page::Preparing,
+                    pairing: None,
                     until: now + QR_FOR,
-                    next: now + QR_REFRESH,
-                    opened: false,
-                    before: None,
-                    window: None,
+                    ask_again: Some(now + INVITE_PATIENCE),
                 });
             }
         }
         self.send(FromAgent::InviteRequest {}).await;
     }
 
-    /// Stops refreshing and closes the viewer window it opened, so no
-    /// expired code stays on the board.
-    async fn end_qr(&mut self, why: QrEnd) {
-        let Some(qr) = self.qr.take() else {
-            return;
-        };
-        if let Some(id) = qr.window
-            && self.desk().await.is_ok_and(|d| d.listed(id).is_some())
-        {
-            let _ = self.on_screen(move |s| s.close(id)).await;
-        }
-        if why == QrEnd::Expired {
-            let note = Note::info(
-                "Bağlantı kodunun süresi doldu",
-                "Yeni kod için menüden “Telefonla bağlan”a dokunun.",
-            );
-            self.show(note, None).await;
-        }
-    }
-
-    /// The viewer window that appeared after the QR opened. Once someone
-    /// closes it, the QR is over and the next press opens it again.
-    fn find_qr_window(&mut self, desk: &Desk) {
-        let Some(qr) = &mut self.qr else {
-            return;
-        };
-        if let Some(id) = qr.window {
-            if desk.listed(id).is_none() {
-                self.qr = None;
-            }
-            return;
-        }
-        if let Some(before) = &qr.before {
-            qr.window = desk
-                .clients
-                .iter()
-                .rev()
-                .find(|c| c.listed && c.kind() == ProgramKind::Image && !before.contains(&c.id))
-                .map(|c| c.id);
-        }
+    async fn not_shown(&mut self) {
+        let note = Note::info(
+            "Bağlantı kodu gösterilemedi",
+            "Menüden “Telefonla bağlan”ı yeniden deneyin.",
+        );
+        self.show(note, None).await;
     }
 
     async fn invite(&mut self, url: &str) {
-        let Some(qr) = &self.qr else {
+        // Not asked for, closed meanwhile, or a phone is already typing.
+        if !self
+            .window
+            .as_ref()
+            .is_some_and(|w| !matches!(w.page, Page::Code(_)))
+        {
             return;
-        };
-        let opened = qr.opened;
+        }
         let url = url.to_owned();
-        let png = tokio::task::spawn_blocking(move || qr::png(&url))
+        let picture = tokio::task::spawn_blocking(move || poster::qr(&url))
             .await
             .map_err(|e| e.to_string())
             .and_then(|r| r);
-        let before = if opened {
-            None
+        if let Some(drawing) = self.paint(picture).await {
+            if let Some(window) = &mut self.window {
+                window.drawing = drawing;
+                window.page = Page::Qr;
+                window.ask_again = None;
+            }
         } else {
-            self.desk().await.ok().map(|d| {
-                d.clients
-                    .iter()
-                    .filter(|c| c.kind() == ProgramKind::Image)
-                    .map(|c| c.id)
-                    .collect::<Vec<_>>()
+            self.close_window().await;
+            self.not_shown().await;
+        }
+    }
+
+    /// The digits, where the teacher looks, and in a notification that stays.
+    /// Once one of them is up, the service tells the phone.
+    async fn approve(&mut self, pairing: String, device: &str, code: &str) {
+        let device = clean(device);
+        let picture = poster::code(code);
+        let page = picture.as_ref().map(|p| p.page).ok();
+        let drawing = self.paint(picture).await;
+        let painted = drawing.is_some();
+        if let (Some(drawing), Some(page)) = (drawing, page) {
+            self.window = Some(Window {
+                drawing,
+                page,
+                pairing: Some(pairing.clone()),
+                until: Instant::now() + APPROVAL_FOR,
+                ask_again: None,
+            });
+        }
+        let old = self.approval_note(&pairing);
+        let note = Note {
+            replaces: old.unwrap_or(0),
+            summary: "Telefon bağlanmak istiyor".into(),
+            body: format!("‘{device}’ bağlanmak istiyor. Telefona şu kodu girin: {code}"),
+            actions: vec![("reject", "Reddet")],
+            urgent: true,
+            timeout: Some(APPROVAL_FOR),
+        };
+        if let Some(old) = old {
+            self.notes.remove(&old);
+        }
+        let role = Role::Approval {
+            pairing: pairing.clone(),
+            device,
+            until: Instant::now() + APPROVAL_FOR,
+        };
+        let noted = self.show(note, Some(role)).await.is_some();
+        if painted || noted {
+            self.send(FromAgent::PairShown {
+                pairing_id: pairing,
             })
+            .await;
+        }
+    }
+
+    async fn decided(&mut self, pairing: &str, outcome: Outcome) {
+        // A known phone needs no digits: its approval takes the QR.
+        let ours = self.window.as_ref().is_some_and(|w| match &w.pairing {
+            Some(shown) => shown == pairing,
+            None => outcome == Outcome::Approved,
+        });
+        if ours {
+            self.close_window().await;
+        }
+        let note = self.approval_note(pairing);
+        let device = match note.and_then(|n| self.notes.get(&n)) {
+            Some(Role::Approval { device, .. }) => format!("‘{device}’"),
+            _ => "Telefon".into(),
         };
-        let shown = match png {
-            Ok(png) => match self.programs.save_qr(png).await {
-                Ok(path) if opened => Ok(path),
-                Ok(path) => self.programs.open(&path).await.map(|()| path),
-                Err(e) => Err(e),
-            },
-            Err(e) => Err(e),
-        };
-        match shown {
-            Ok(_) => {
-                if let Some(qr) = &mut self.qr
-                    && !qr.opened
-                {
-                    qr.opened = true;
-                    qr.before = before;
-                }
-            }
-            Err(e) => {
-                tracing::warn!(err = e, "QR not shown");
-                self.end_qr(QrEnd::Failed).await;
-                self.show(
-                    Note::info(
-                        "Bağlantı kodu gösterilemedi",
-                        "Menüden “Telefonla bağlan”ı yeniden deneyin.",
-                    ),
-                    None,
-                )
-                .await;
-            }
+        if let Some(note) = note {
+            self.close_note(note).await;
+        }
+        if outcome == Outcome::Approved && (ours || note.is_some()) {
+            let body = format!("{device} artık bu tahtayı yönetebilir.");
+            self.show(Note::info("Telefon bağlandı", &body), None).await;
         }
     }
 
@@ -502,53 +582,11 @@ impl<S: Screen, P: Programs, B: Bus> Agent<S, P, B> {
                 pairing_id,
                 device_name,
                 code,
-            }) => {
-                let device_name = clean(&device_name);
-                let old = self.approval_note(&pairing_id);
-                let note = Note {
-                    replaces: old.unwrap_or(0),
-                    summary: "Telefon bağlanmak istiyor".into(),
-                    body: format!(
-                        "‘{device_name}’ bağlanmak istiyor. Telefona şu kodu girin: {code}"
-                    ),
-                    actions: vec![("reject", "Reddet")],
-                    urgent: true,
-                    timeout: Some(APPROVAL_FOR),
-                };
-                if let Some(old) = old {
-                    self.notes.remove(&old);
-                }
-                let role = Role::Approval {
-                    pairing: pairing_id,
-                    device: device_name,
-                    until: Instant::now() + APPROVAL_FOR,
-                };
-                self.show(note, Some(role)).await;
-            }
+            }) => self.approve(pairing_id, &device_name, &code).await,
             Intent::SystemApproval(Approval::Close {
                 pairing_id,
                 outcome,
-            }) => {
-                let Some(note) = self.approval_note(&pairing_id) else {
-                    return;
-                };
-                let device = match self.notes.get(&note) {
-                    Some(Role::Approval { device, .. }) => device.clone(),
-                    _ => String::new(),
-                };
-                self.close_note(note).await;
-                if outcome == Outcome::Approved {
-                    self.end_qr(QrEnd::Paired).await;
-                    self.show(
-                        Note::info(
-                            "Telefon bağlandı",
-                            &format!("‘{device}’ artık bu tahtayı yönetebilir."),
-                        ),
-                        None,
-                    )
-                    .await;
-                }
-            }
+            }) => self.decided(&pairing_id, outcome).await,
             // The service shows the download in the state.
             _ => {}
         }
@@ -681,15 +719,27 @@ impl<S: Screen, P: Programs, B: Bus> Agent<S, P, B> {
             ToAgent::LiveStop {} => self.live_until = None,
             ToAgent::Lab { id, kind } => self.lab(id, kind),
             ToAgent::Invite { url, .. } => self.invite(&url).await,
+            // A QR already up stays good; else the window says it waits and
+            // asks again, until its time is up.
             ToAgent::InviteError {} => {
-                self.end_qr(QrEnd::Failed).await;
-                let note = Note::info(
-                    "Bağlantı kodu alınamadı",
-                    "İnternet bağlantısını denetleyip yeniden deneyin.",
-                );
-                self.show(note, None).await;
+                if let Some(window) = &mut self.window
+                    && window.page == Page::Preparing
+                {
+                    window.ask_again = Some(Instant::now() + INVITE_RETRY);
+                }
             }
             ToAgent::ForgetDone {} => {
+                // The server dropped the QR codes and what waited for digits.
+                self.close_window().await;
+                let waiting: Vec<u32> = self
+                    .notes
+                    .iter()
+                    .filter(|(_, role)| matches!(role, Role::Approval { .. }))
+                    .map(|(id, _)| *id)
+                    .collect();
+                for note in waiting {
+                    self.close_note(note).await;
+                }
                 let note = Note::info(
                     "Telefonlar unutuldu",
                     "Bu tahtaya bağlı telefonlar artık tanınmıyor.",
@@ -879,7 +929,6 @@ impl<S: Screen, P: Programs, B: Bus> Agent<S, P, B> {
                 return;
             }
         };
-        self.find_qr_window(&desk);
         let mut facts = Map::new();
         let focus = serde_json::to_value(desk.focus()).unwrap_or(Value::Null);
         if self.sent.focus.as_ref() != Some(&focus) {

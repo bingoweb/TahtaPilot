@@ -15,7 +15,7 @@ use hyper::{
 use rusqlite::{Connection, OptionalExtension as _};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, value::RawValue};
-use tp_protocol::{Kind, MAX_CURSOR, MAX_EVENT_ENVELOPES, MAX_POLL_ENVELOPES, decode};
+use tp_protocol::{Envelope, Kind, MAX_CURSOR, MAX_EVENT_ENVELOPES, MAX_POLL_ENVELOPES, decode};
 
 use crate::{
     App,
@@ -54,6 +54,10 @@ pub async fn route(app: &Arc<App>, req: &mut Request<Incoming>, rest: &[&str]) -
         ["pairing", "decide"] if post => {
             let (asker, body) = auth::board(app, req, BODY).await?;
             pairing::decide(app, asker, &body).await
+        }
+        ["pairing", "shown"] if post => {
+            let (asker, body) = auth::board(app, req, BODY).await?;
+            pairing::shown(app, asker, &body).await
         }
         ["lease", "end"] if post => {
             let asker = asked(app, req).await?;
@@ -232,6 +236,19 @@ async fn poll(app: &Arc<App>, asker: &Asker, req: &Request<Incoming>) -> Reply {
         _ => return Err(bad()),
     };
 
+    // A board that gives up on a silent line sooner than the hold says how
+    // long it waits.
+    let hold = match params(uri, "wait").as_slice() {
+        [] => app.config.poll_hold,
+        [text] => {
+            let wait = number(text, 1, 110).ok_or_else(bad)?;
+            app.config
+                .poll_hold
+                .min(Duration::from_secs(wait.unsigned_abs()))
+        }
+        _ => return Err(bad()),
+    };
+
     let bell = app.bells.of(&asker.board);
     let mut rung = std::pin::pin!(bell.notified());
     // Before the first look: what comes after it still rings.
@@ -240,7 +257,7 @@ async fn poll(app: &Arc<App>, asker: &Asker, req: &Request<Incoming>) -> Reply {
     if news.envelopes.is_empty() && news.lab.is_empty() {
         tokio::select! {
             () = rung => {}
-            () = tokio::time::sleep(app.config.poll_hold) => {}
+            () = tokio::time::sleep(hold) => {}
             () = app.stopped() => {}
         }
         news = look(app, asker, cursor, lab).await?;
@@ -321,11 +338,23 @@ fn queued(conn: &Connection, board: &str, cursor: i64) -> rusqlite::Result<News>
             Some(Kind::Intent) => envelope.intent_type.starts_with("system."),
             kind => kind != Some(Kind::Sync),
         };
-        if keeps || now - row.get::<_, i64>(2)? <= STALE {
+        let age = now - row.get::<_, i64>(2)?;
+        // Digits whose pairing ran out while the board was away stay away.
+        let over = age > pairing::PAIRING && asks_for_digits(&envelope);
+        if !over && (keeps || age <= STALE) {
             news.envelopes.push(raw);
         }
     }
     Ok(news)
+}
+
+fn asks_for_digits(envelope: &Envelope) -> bool {
+    envelope.intent_type == "system.approval"
+        && envelope
+            .args
+            .as_deref()
+            .and_then(|args| serde_json::from_str::<serde_json::Value>(args.get()).ok())
+            .is_some_and(|args| args.get("code").is_some())
 }
 
 fn raw_json(raw: Vec<u8>) -> Option<Box<RawValue>> {
