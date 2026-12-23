@@ -41,6 +41,9 @@ pub const DRAWN_AFTER: Duration = Duration::from_secs(3);
 pub const MEDIA_SETTLE: Duration = Duration::from_millis(500);
 /// The window manager's time to move the focus before keys follow.
 pub const FOCUS_SETTLE: Duration = Duration::from_millis(150);
+/// `LibreOffice` takes its window away and shows a new one about 0.1 s after
+/// the fullscreen keys; a state set before that is lost (measured 2026-12-23).
+pub const REMAP_SETTLE: Duration = Duration::from_millis(500);
 /// Facts are read again this often even without a change event.
 pub const REFRESH: Duration = Duration::from_secs(10);
 /// A pairing notification closes by itself after the pairing's lifetime.
@@ -1009,13 +1012,14 @@ impl<S: Screen, P: Programs, B: Bus> Agent<S, P, B> {
             Plan::Keys(keys) => self.on_screen(move |s| s.keys(&keys)).await,
             Plan::CloseWindow => self.on_screen(move |s| s.close(id)).await,
             Plan::Fullscreen(keys) => {
-                self.on_screen(move |s| {
-                    if !keys.is_empty() {
-                        s.keys(&keys)?;
-                    }
-                    s.set_fullscreen(id, !full)
-                })
-                .await
+                if !keys.is_empty() {
+                    self.on_screen(move |s| s.keys(&keys)).await?;
+                    tokio::time::sleep(REMAP_SETTLE).await;
+                }
+                self.on_screen(move |s| s.set_fullscreen(id, !full)).await?;
+                // A second quick press must read the new state.
+                tokio::time::sleep(FOCUS_SETTLE).await;
+                Ok(())
             }
             Plan::Mpris(action) => match self.bus.media_act(action, client.pid).await {
                 Ok(()) => Ok(()),

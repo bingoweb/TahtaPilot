@@ -50,9 +50,14 @@ impl Client {
             (ProgramKind::Slides, Action::Fullscreen) => {
                 Some(Plan::Keys(kind::slideshow(&self.instance, self.fullscreen)))
             }
-            // Eye of GNOME zooms in with Ristretto's key for this.
-            (ProgramKind::Image, Action::ZoomFit) if kind::is_eog(&self.instance, &self.class) => {
+            // Gwenview (measured on a board, 2026-12-23) and Eye of GNOME.
+            (ProgramKind::Image, Action::ZoomFit) if !kind::is_ristretto(&self.class) => {
                 Some(Plan::Keys(vec![kind::sym::F]))
+            }
+            (ProgramKind::Image, Action::ZoomIn | Action::ZoomOut)
+                if !kind::is_ristretto(&self.class) =>
+            {
+                kind::plan(ProgramKind::Other, action)
             }
             (kind, action) => kind::plan(kind, action),
         }
@@ -261,11 +266,16 @@ mod tests {
     }
 
     #[test]
-    fn a_picture_fits_in_both_viewers() {
-        use crate::kind::sym::{CONTROL, EQUAL, F};
+    fn every_picture_viewer_has_its_zoom_keys() {
+        use crate::kind::sym::{CONTROL, EQUAL, F, KP_ADD, PLUS};
         let fit = |class| client(1, class, true).plan(Action::ZoomFit);
         assert_eq!(fit("Ristretto"), Some(Plan::Keys(vec![CONTROL, EQUAL])));
-        assert_eq!(fit("eog"), Some(Plan::Keys(vec![F])));
+        let larger = |class| client(1, class, true).plan(Action::ZoomIn);
+        assert_eq!(larger("Ristretto"), Some(Plan::Keys(vec![CONTROL, PLUS])));
+        for class in ["eog", "gwenview"] {
+            assert_eq!(fit(class), Some(Plan::Keys(vec![F])));
+            assert_eq!(larger(class), Some(Plan::Keys(vec![CONTROL, KP_ADD])));
+        }
     }
 
     #[test]

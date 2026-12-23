@@ -63,7 +63,9 @@ pub fn of_class(instance: &str, class: &str) -> ProgramKind {
         ProgramKind::Document
     } else if any(&|n| n == "libreoffice-calc") {
         ProgramKind::Sheet
-    } else if any(&|n| n == "ristretto" || n == "eog" || n == "org.gnome.eog") {
+    } else if any(&|n| {
+        is_ristretto(n) || matches!(n, "eog" | "org.gnome.eog" | "gwenview" | "org.kde.gwenview")
+    }) {
         ProgramKind::Image
     } else if any(&|n| n.contains("celluloid") || n == "vlc" || n == "mpv") {
         ProgramKind::Media
@@ -159,7 +161,9 @@ pub fn of_desktop_id(id: &str) -> Option<ProgramKind> {
         "onlyoffice-desktopeditors" | "libreoffice-impress" => ProgramKind::Slides,
         "libreoffice-writer" => ProgramKind::Document,
         "libreoffice-calc" => ProgramKind::Sheet,
-        "org.xfce.ristretto" | "ristretto" | "org.gnome.eog" | "eog" => ProgramKind::Image,
+        "org.xfce.ristretto" | "ristretto" | "org.gnome.eog" | "eog" | "org.kde.gwenview" => {
+            ProgramKind::Image
+        }
         "io.github.celluloid_player.celluloid" | "celluloid" | "vlc" | "mpv" => ProgramKind::Media,
         "google-chrome" | "firefox-esr" | "firefox" | "chromium" => ProgramKind::Browser,
         _ => return None,
@@ -213,12 +217,10 @@ pub fn plan(kind: ProgramKind, action: Action) -> Option<Plan> {
     }
 }
 
-/// Eye of GNOME, whose keys differ from Ristretto's.
+/// The picture viewer whose zoom keys differ from the others'.
 #[must_use]
-pub fn is_eog(instance: &str, class: &str) -> bool {
-    [instance, class]
-        .iter()
-        .any(|n| n.eq_ignore_ascii_case("eog") || n.eq_ignore_ascii_case("org.gnome.eog"))
+pub fn is_ristretto(name: &str) -> bool {
+    name.eq_ignore_ascii_case("ristretto")
 }
 
 /// The keycodes to press for `keysyms`, from the keyboard's map of a keysym to
@@ -306,6 +308,7 @@ mod tests {
             ProgramKind::Sheet
         );
         assert_eq!(of_class("ristretto", "Ristretto"), ProgramKind::Image);
+        assert_eq!(of_class("gwenview", "gwenview"), ProgramKind::Image);
         assert_eq!(
             of_class("io.github.celluloid_player.Celluloid", "Celluloid"),
             ProgramKind::Media

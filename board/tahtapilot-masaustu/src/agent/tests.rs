@@ -488,7 +488,12 @@ async fn writer_and_unknown_programs_fill_the_screen_through_the_window_manager(
         desk.clients.push(client(0x30, "libreoffice-writer"));
         desk.active = Some(0x30);
     }
+    let begun = Instant::now();
     done(&mut r, "a", "program.act", act.clone(), None).await;
+    assert!(
+        begun.elapsed() >= REMAP_SETTLE,
+        "its window comes back first"
+    );
     r.screen.desk.lock().unwrap().clients[2].fullscreen = true;
     done(&mut r, "b", "program.act", act.clone(), None).await;
     r.screen.desk.lock().unwrap().clients[2] = client(0x30, "gnome-calculator");
