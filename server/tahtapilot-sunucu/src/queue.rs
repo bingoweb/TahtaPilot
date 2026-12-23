@@ -69,6 +69,17 @@ pub fn enqueue(
     board: &str,
     envelope: &str,
 ) -> Result<(), NotQueued> {
+    enqueue_waited(app, conn, board, envelope, 0)
+}
+
+/// [`enqueue`] for what a phone has already waited for this many seconds.
+pub fn enqueue_waited(
+    app: &App,
+    conn: &mut Connection,
+    board: &str,
+    envelope: &str,
+    waited: u32,
+) -> Result<(), NotQueued> {
     let kind = decode(envelope.as_bytes()).ok().and_then(|e| e.kind);
     if !matches!(kind, Some(Kind::Intent | Kind::Sync)) {
         return Err(NotQueued::BadEnvelope);
@@ -86,7 +97,12 @@ pub fn enqueue(
         .ok_or(NotQueued::UnknownBoard)?;
     tx.execute(
         "INSERT INTO queue (board_id, seq, envelope, created_at) VALUES (?1, ?2, ?3, ?4)",
-        (board, seq, envelope.as_bytes(), unix_now()),
+        (
+            board,
+            seq,
+            envelope.as_bytes(),
+            unix_now() - i64::from(waited),
+        ),
     )?;
     tx.commit()?;
     app.bells.ring(board);

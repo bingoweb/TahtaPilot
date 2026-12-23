@@ -233,6 +233,13 @@ async fn watch_media(conn: Connection, media: watch::Sender<u64>) {
             .member("PropertiesChanged")
             .path("/org/mpris/MediaPlayer2")
             .build(),
+        // A jump inside the film changes no property.
+        MatchRule::builder()
+            .msg_type(zbus::message::Type::Signal)
+            .interface("org.mpris.MediaPlayer2.Player")
+            .member("Seeked")
+            .path("/org/mpris/MediaPlayer2")
+            .build(),
         MatchRule::builder()
             .msg_type(zbus::message::Type::Signal)
             .sender("org.freedesktop.DBus")

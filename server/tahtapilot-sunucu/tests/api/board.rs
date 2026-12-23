@@ -243,12 +243,16 @@ async fn old_wishes_are_not_carried_out_late() {
     phone
         .redeem(&server, invite["invite"].as_str().unwrap(), "Telefon")
         .await;
-    server.sql("UPDATE queue SET created_at = created_at - 62");
+    // The phone has given up on the first wish by now.
+    server.sql("UPDATE queue SET created_at = created_at - 12");
     server.command(&board, "intent", intent).await;
-    // The server's own notices have no age.
     let (cursor, left) = board.catch_up(0).await;
     assert_eq!(cursor, 4);
-    assert_eq!(kinds(&left), ["system.approval", "desktop.show"]);
+    assert_eq!(kinds(&left), ["sync", "system.approval", "desktop.show"]);
+    // The server's own notices have no age.
+    server.sql("UPDATE queue SET created_at = created_at - 50");
+    let (_, left) = board.catch_up(0).await;
+    assert_eq!(kinds(&left), ["system.approval"]);
 }
 
 #[tokio::test]

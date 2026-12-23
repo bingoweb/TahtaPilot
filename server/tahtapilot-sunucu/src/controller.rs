@@ -564,6 +564,8 @@ pub fn is_online(app: &App, conn: &Connection, board: &str) -> rusqlite::Result<
 struct Heard {
     t: String,
     env: Option<Box<RawValue>>,
+    /// Seconds since the teacher pressed, for an intent sent again.
+    waited: u32,
     ext: String,
     size: u64,
     sha256: String,
@@ -586,7 +588,7 @@ fn hear(
         "sync" => queue::ask_state(app, conn, &phone.board),
         "intent" => {
             if let Some(raw) = heard.env {
-                intent(app, conn, phone, &raw)?;
+                intent(app, conn, phone, &raw, heard.waited)?;
             }
         }
         "upload" => upload(app, conn, phone, &heard)?,
@@ -635,6 +637,7 @@ fn intent(
     conn: &mut Connection,
     phone: &Arc<Phone>,
     raw: &RawValue,
+    waited: u32,
 ) -> rusqlite::Result<()> {
     let Ok(envelope) = decode(raw.get().as_bytes()) else {
         return Ok(());
@@ -665,7 +668,8 @@ fn intent(
         return Ok(());
     };
     app.phones.track(phone, &envelope);
-    if let Err(e) = queue::enqueue(app, conn, &phone.board, &envelope_under_lease) {
+    let board = &phone.board;
+    if let Err(e) = queue::enqueue_waited(app, conn, board, &envelope_under_lease, waited) {
         eprintln!("{kind} for {}: {e}", short(&phone.board));
         app.phones.answered(&phone.board, id);
         phone.refuse(

@@ -14,6 +14,13 @@ type Subscription = {
 const STATE_KEY = 'tp.lastState2'
 const OLD_STATE_KEY = 'tp.lastState'
 
+/** A live server answers a ping within this time when the teacher is waiting. */
+const ANSWER_MS = 4000
+/** Nobody waits for the regular ping, and a file being sent can hold it up. */
+const HEARTBEAT_ANSWER_MS = 15000
+/** Connecting and signing in take no longer than this. */
+const READY_MS = 10000
+
 type PendingIntent = {
   env: IntentEnvelope
   createdAt: number
@@ -75,6 +82,9 @@ export class CloudLink implements BoardLink {
   private backoffAttempt = 0
   private reconnectTimer: ReturnType<typeof setTimeout> | undefined
   private heartbeat: ReturnType<typeof setInterval> | undefined
+  /** Runs while something is due from the server; anything it says stops it. */
+  private silence: ReturnType<typeof setTimeout> | undefined
+  private silenceWithin = 0
   private standbyReason: 'replaced' | 'ended' | null = null
   private forgotten = false
   private replacedCallback: (() => void) | undefined
@@ -145,8 +155,10 @@ export class CloudLink implements BoardLink {
         }, 10000),
       }
       this.pending.set(env.id, entry)
-      if (this.ready) this.sendFrame({ t: 'intent', env })
-      else this.connect()
+      if (this.ready) {
+        this.sendFrame({ t: 'intent', env })
+        this.probe()
+      } else this.connect()
     })
   }
 
@@ -188,9 +200,42 @@ export class CloudLink implements BoardLink {
     // An ended lease (board button or "Denetimi bırak") waits for the next send.
     if (this.forgotten || this.standbyReason === 'ended') return
     const state = this.socket?.readyState
-    if (state === WebSocket.OPEN || state === WebSocket.CONNECTING) return
+    if (state === WebSocket.OPEN || state === WebSocket.CONNECTING) {
+      // It may have died while the phone slept or changed networks.
+      if (this.ready) this.probe()
+      return
+    }
     this.backoffAttempt = 0
     this.connect()
+  }
+
+  /** Asks the server for a sign of life; a connection without one is replaced. */
+  private probe(within = ANSWER_MS): void {
+    // After a goodbye the server answers a ping by closing the connection, and
+    // the reconnect would take the board back.
+    for (const { env } of this.pending.values()) if (env.type === 'lease.end') return
+    this.sendFrame({ t: 'ping' })
+    if (this.silence === undefined || within < this.silenceWithin) this.expectWord(within)
+  }
+
+  private expectWord(within: number): void {
+    this.stopWaiting()
+    this.silenceWithin = within
+    this.silence = setTimeout(() => {
+      this.silence = undefined
+      const socket = this.socket
+      if (!socket) return
+      const wasReady = this.ready
+      this.closed(socket, 1006)
+      socket.close()
+      // The network is most likely back: no reason to wait before a first try.
+      if (wasReady) this.connect()
+    }, within)
+  }
+
+  private stopWaiting(): void {
+    clearTimeout(this.silence)
+    this.silence = undefined
   }
 
   private connect(): void {
@@ -211,10 +256,12 @@ export class CloudLink implements BoardLink {
     this.socket = socket
     socket.onmessage = (event) => this.receive(socket, event.data)
     socket.onclose = (event) => this.closed(socket, event.code)
+    this.expectWord(READY_MS)
   }
 
   private receive(socket: WebSocket, data: unknown): void {
     if (this.socket !== socket) return
+    if (this.ready) this.stopWaiting()
     if (data instanceof ArrayBuffer) {
       this.receiveFrame(data)
       return
@@ -235,13 +282,14 @@ export class CloudLink implements BoardLink {
     if (frame.t === 'ready') {
       this.currentBoardName = typeof frame.boardName === 'string' && frame.boardName !== '' ? frame.boardName : null
       this.ready = true
+      this.stopWaiting()
       this.backoffAttempt = 0
       this.changeStatus(this.online ? 'board-online' : 'board-waiting')
       this.sendFrame({ t: 'sync' })
       this.resendPending()
       if (this.pendingUpload) this.sendFrame({ t: 'upload', ...this.pendingUpload.meta })
       if (this.heartbeat !== undefined) clearInterval(this.heartbeat)
-      this.heartbeat = setInterval(() => this.sendFrame({ t: 'ping' }), 25000)
+      this.heartbeat = setInterval(() => this.probe(HEARTBEAT_ANSWER_MS), 25000)
       return
     }
     if (frame.t === 'board' && typeof frame.online === 'boolean') {
@@ -337,7 +385,8 @@ export class CloudLink implements BoardLink {
         this.pending.delete(id)
         if (!entry.settled) entry.reject(new Error(strings.connection.noAck))
       } else {
-        this.sendFrame({ t: 'intent', env: entry.env })
+        // The server lets a wish go once the phone has given up on it.
+        this.sendFrame({ t: 'intent', env: entry.env, waited: Math.ceil((now - entry.createdAt) / 1000) })
       }
     }
   }
@@ -356,6 +405,7 @@ export class CloudLink implements BoardLink {
     if (this.socket !== socket) return
     this.socket = null
     this.ready = false
+    this.stopWaiting()
     if (this.heartbeat !== undefined) {
       clearInterval(this.heartbeat)
       this.heartbeat = undefined

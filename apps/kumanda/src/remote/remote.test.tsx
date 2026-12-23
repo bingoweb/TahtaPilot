@@ -6,7 +6,7 @@ import { LAUNCHABLE_APPS, MAX_SET_VOLUME, PROGRAM_KINDS } from '@tahtapilot/prot
 import { defaultTheme, strings } from '@tahtapilot/theme'
 import type { BoardLink } from '../link/BoardLink.ts'
 import { App, AwayScreen, awayFor, refusal } from '../App.tsx'
-import { APP_GROUPS, appLabel, frontWindow, mediaClock, openPrograms, padFor, secondsUntil } from './remote.ts'
+import { APP_GROUPS, appLabel, frontWindow, mediaClock, mediaReport, openPrograms, padFor, playedMs, secondsUntil } from './remote.ts'
 import { RemotePad } from './RemotePad.tsx'
 import { REST_MS, TRUST_MS, VolumeBar } from './VolumeBar.tsx'
 import { WindowsTab } from './WindowsTab.tsx'
@@ -81,7 +81,7 @@ describe('remote pad map', () => {
     expect(actions('pdf')).toEqual([zoom, ['first', 'last', 'zoomFit']])
     expect(actions('browser')).toEqual(actions('pdf'))
     expect(actions('slides')).toEqual([zoom, ['first', 'last']])
-    expect(actions('image')).toEqual(actions('slides'))
+    expect(actions('image')).toEqual(actions('pdf'))
     expect(actions('document')).toEqual([['fullscreen', 'first', 'last'], []])
     expect(actions('sheet')).toEqual(actions('document'))
     expect(actions('media')).toEqual([['seekBack', 'seekForward', 'fullscreen'], []])
@@ -161,6 +161,25 @@ describe('RemotePad', () => {
     expect(text(tree)).toContain(strings.remote.mediaTime('0:30', '2:00'))
     ;(button(tree, strings.remote.pause)?.props.onClick as () => void)()
     expect(send).toHaveBeenLastCalledWith('toggle', 'program.act', { action: 'toggle' })
+  })
+
+  it('counts from the report, not from an unrelated change', () => {
+    const film = { status: 'playing', positionMs: 30_000, lengthMs: 35_000 } as const
+    const first = mediaReport({ report: '', at: 0 }, film, 100)
+    expect(first.at).toBe(100)
+    expect(mediaReport(first, { ...film }, 900)).toBe(first)
+    expect(mediaReport(first, { ...film, positionMs: 34_000 }, 900).at).toBe(900)
+    expect(mediaReport(first, null, 900).at).toBe(900)
+  })
+
+  it('lets the clock of a playing film run on between two reports', () => {
+    const film = { status: 'playing', positionMs: 30_000, lengthMs: 35_000 } as const
+    expect(playedMs(film, 4000)).toBe(34_000)
+    expect(playedMs(film, 9000)).toBe(35_000)
+    expect(playedMs(film, -50)).toBe(30_000)
+    expect(playedMs({ ...film, status: 'paused' }, 4000)).toBe(30_000)
+    // VLC tells no position at the very start.
+    expect(playedMs({ status: 'playing', lengthMs: 35_000 }, 2000)).toBe(2000)
   })
 
   it('closes the window the question was about, and drops the question when another comes to the front', () => {

@@ -17,6 +17,8 @@ pub struct Client {
     /// `_NET_WM_WINDOW_TYPE` is normal (or unset) and the window is not
     /// marked `_NET_WM_STATE_SKIP_TASKBAR`.
     pub listed: bool,
+    /// `_NET_WM_WINDOW_TYPE_DIALOG`: a question, not a program's window.
+    pub dialog: bool,
     pub minimized: bool,
     pub fullscreen: bool,
     /// `_NET_WM_PID`: matches the window to its MPRIS player.
@@ -41,20 +43,27 @@ impl Client {
             (ProgramKind::Slides, Action::Fullscreen) => {
                 Some(Plan::Keys(kind::slideshow(&self.instance, self.fullscreen)))
             }
+            // Eye of GNOME zooms in with Ristretto's key for this.
+            (ProgramKind::Image, Action::ZoomFit) if kind::is_eog(&self.instance, &self.class) => {
+                Some(Plan::Keys(vec![kind::sym::F]))
+            }
             (kind, action) => kind::plan(kind, action),
         }
     }
 
-    fn overlay(&self) -> bool {
+    pub(crate) fn overlay(&self) -> bool {
         kind::is_overlay(&self.instance, &self.class)
     }
 }
 
-/// The desktop at one moment: clients in stacking order, the active one.
+/// The desktop at one moment: clients in the order they opened, the active
+/// one, and what lies over what.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Desk {
     pub clients: Vec<Client>,
     pub active: Option<u32>,
+    /// Window ids from the bottom to the top of the screen.
+    pub stack: Vec<u32>,
 }
 
 impl Desk {
@@ -77,15 +86,16 @@ impl Desk {
     }
 
     /// The active window when it is a listed client.
-    #[must_use]
-    pub fn focused(&self) -> Option<&Client> {
+    fn focused(&self) -> Option<&Client> {
         let id = self.active?;
         self.clients.iter().find(|c| c.id == id && c.listed)
     }
 
+    /// The window the phone's keys go to: it shows the keys of the program
+    /// behind Pardus Kalem, not those of the pen.
     #[must_use]
     pub fn focus(&self) -> Option<Focus> {
-        self.focused().map(|c| Focus {
+        self.target().map(|c| Focus {
             window: window_id(c.id),
             kind: c.kind(),
             fullscreen: c.fullscreen,
@@ -93,8 +103,8 @@ impl Desk {
     }
 
     /// The window a program action goes to: the active one, unless that is
-    /// Pardus Kalem; then the newest visible known program behind it, or the
-    /// newest visible window when none is known.
+    /// Pardus Kalem; then the uppermost visible window behind it, the one the
+    /// class sees.
     #[must_use]
     pub fn target(&self) -> Option<&Client> {
         // No active window: the desktop is showing.
@@ -102,15 +112,10 @@ impl Desk {
         if !focused.overlay() {
             return Some(focused);
         }
-        let behind = || {
-            self.clients
-                .iter()
-                .rev()
-                .filter(|c| c.listed && !c.minimized && !c.overlay())
-        };
-        behind()
-            .find(|c| c.kind() != ProgramKind::Other)
-            .or_else(|| behind().next())
+        self.clients
+            .iter()
+            .filter(|c| c.listed && !c.minimized && !c.overlay())
+            .max_by_key(|c| self.stack.iter().position(|id| *id == c.id))
             .or(Some(focused))
     }
 
@@ -157,7 +162,12 @@ pub trait Screen: Send + Sync + 'static {
     fn show_desktop(&self) -> Result<(), String>;
     /// # Errors
     /// As [`Screen::desk`].
-    fn toggle_fullscreen(&self, id: u32) -> Result<(), String>;
+    fn set_fullscreen(&self, id: u32, on: bool) -> Result<(), String>;
+    /// Lets the window fill the screen beside the panel.
+    ///
+    /// # Errors
+    /// As [`Screen::desk`].
+    fn maximize(&self, id: u32) -> Result<(), String>;
     /// Presses the keysyms in order and releases them in reverse (XTEST).
     ///
     /// # Errors
@@ -190,6 +200,7 @@ mod tests {
             instance: class.to_lowercase(),
             class: class.into(),
             listed,
+            dialog: false,
             minimized: false,
             fullscreen: false,
             pid: None,
@@ -205,6 +216,7 @@ mod tests {
                 client(3, "Google-chrome", true),
             ],
             active: Some(1),
+            ..Desk::default()
         };
         let windows = desk.windows();
         assert_eq!(windows.len(), 2);
@@ -235,6 +247,14 @@ mod tests {
     }
 
     #[test]
+    fn a_picture_fits_in_both_viewers() {
+        use crate::kind::sym::{CONTROL, EQUAL, F};
+        let fit = |class| client(1, class, true).plan(Action::ZoomFit);
+        assert_eq!(fit("Ristretto"), Some(Plan::Keys(vec![CONTROL, EQUAL])));
+        assert_eq!(fit("eog"), Some(Plan::Keys(vec![F])));
+    }
+
+    #[test]
     fn an_unknown_program_in_front_is_the_one_acted_on() {
         let desk = Desk {
             clients: vec![
@@ -242,6 +262,7 @@ mod tests {
                 client(2, "gnome-calculator", true),
             ],
             active: Some(2),
+            ..Desk::default()
         };
         assert_eq!(desk.target().unwrap().id, 2);
     }
@@ -255,8 +276,20 @@ mod tests {
                 client(3, "Pardus Kalem", true),
             ],
             active: Some(3),
+            stack: vec![2, 1, 3],
         };
-        assert_eq!(desk.target().unwrap().id, 2, "the newest known program");
+        assert_eq!(
+            desk.target().unwrap().id,
+            1,
+            "the program the class sees, not the one opened last"
+        );
+        assert_eq!(
+            desk.focus().unwrap().kind,
+            ProgramKind::Pdf,
+            "the phone shows its keys"
+        );
+        desk.stack = vec![1, 2, 3];
+        assert_eq!(desk.target().unwrap().id, 2);
         desk.clients[1].minimized = true;
         assert_eq!(desk.target().unwrap().id, 1);
         desk.active = Some(1);
@@ -265,7 +298,14 @@ mod tests {
         desk.clients.push(client(4, "gnome-calculator", true));
         desk.clients.push(client(3, "Pardus Kalem", true));
         desk.active = Some(3);
-        assert_eq!(desk.target().unwrap().id, 4, "an unknown program behind");
+        desk.clients.insert(0, client(5, "Evince", true));
+        desk.stack = vec![5, 4, 3];
+        assert_eq!(
+            desk.target().unwrap().id,
+            4,
+            "an unknown program over a known one"
+        );
+        desk.clients.remove(0);
         desk.clients.remove(0);
         desk.active = Some(3);
         assert_eq!(
@@ -281,7 +321,7 @@ mod tests {
     fn at_most_thirty_newest_windows() {
         let desk = Desk {
             clients: (1..=40).map(|i| client(i, "Evince", true)).collect(),
-            active: None,
+            ..Desk::default()
         };
         let windows = desk.windows();
         assert_eq!(windows.len(), MAX_WINDOWS);

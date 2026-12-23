@@ -7,6 +7,8 @@ const NEXT: Record<ProgramKind, string> = strings.remote.next
 const PREV: Record<ProgramKind, string> = strings.remote.prev
 export const APP_NAMES: Record<LaunchableApp, string> = strings.apps
 
+export type Media = NonNullable<BoardStateV2['media']>
+
 /** One button of the remote pad. */
 export type PadKey = { action: Action; label: string; icon: IconName }
 
@@ -33,9 +35,9 @@ export function padFor(kind: ProgramKind, isFullscreen = false): { step: [PadKey
   switch (kind) {
     case 'pdf':
     case 'browser':
+    case 'image':
       return { step, view: [fullscreen, zoomOut, zoomIn], more: [first, last, zoomFit] }
     case 'slides':
-    case 'image':
       return { step, view: [fullscreen, zoomOut, zoomIn], more: [first, last] }
     case 'document':
     case 'sheet':
@@ -74,6 +76,21 @@ export function mediaClock(ms: number): string {
   const m = Math.floor((total % 3600) / 60)
   const s = String(total % 60).padStart(2, '0')
   return h > 0 ? `${h}:${String(m).padStart(2, '0')}:${s}` : `${m}:${s}`
+}
+
+/**
+ * When the board last told where the film is. Any change of its state makes a
+ * new `media`; only one that says something else is a new report.
+ */
+export function mediaReport(last: { report: string; at: number }, media: Media | null | undefined, now: number) {
+  const report = media ? `${media.status} ${media.positionMs} ${media.lengthMs}` : ''
+  return last.report === report ? last : { report, at: now }
+}
+
+/** Where a film is `sinceMs` after the board told its position. */
+export function playedMs(media: Media, sinceMs: number): number {
+  const at = (media.positionMs ?? 0) + (media.status === 'playing' ? Math.max(0, sinceMs) : 0)
+  return Math.min(at, media.lengthMs ?? at)
 }
 
 /** Whole seconds until `at` (board clock, epoch ms), never negative. */

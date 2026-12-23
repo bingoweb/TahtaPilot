@@ -3,6 +3,8 @@
 //! 5.1: Evince, `ONLYOFFICE`, `LibreOffice` Writer and Calc, Ristretto,
 //! Celluloid, Chrome).
 
+use std::collections::HashMap;
+
 use tp_protocol::v2::{Action, ProgramKind};
 
 /// X11 keysyms used by the key maps.
@@ -22,6 +24,9 @@ pub mod sym {
     pub const KP_ADD: u32 = 0xffab;
     pub const KP_SUBTRACT: u32 = 0xffad;
     pub const SPACE: u32 = 0x20;
+    pub const PLUS: u32 = 0x2b;
+    pub const MINUS: u32 = 0x2d;
+    pub const EQUAL: u32 = 0x3d;
     pub const ZERO: u32 = 0x30;
     pub const F: u32 = 0x66;
     pub const J: u32 = 0x6a;
@@ -34,8 +39,11 @@ pub enum Plan {
     Keys(Vec<u32>),
     /// `_NET_CLOSE_WINDOW` on the active window.
     CloseWindow,
-    /// Toggle `_NET_WM_STATE_FULLSCREEN` on the active window.
-    ToggleFullscreen,
+    /// Press these keysyms (none for a program without such keys), then set
+    /// the window's own fullscreen state to the other value. Writer hides its
+    /// bars for the keys but leaves the panel and the title on the screen
+    /// (measured on the board, 2026-12-23).
+    Fullscreen(Vec<u32>),
     /// Through the media player's MPRIS interface.
     Mpris(Action),
 }
@@ -171,8 +179,8 @@ pub fn plan(kind: ProgramKind, action: Action) -> Option<Plan> {
     };
     use ProgramKind::{Browser, Document, Image, Media, Other, Pdf, Sheet, Slides};
     use sym::{
-        CONTROL, END, F, F5, F11, HOME, J, KP_ADD, KP_SUBTRACT, LEFT, PAGE_DOWN, PAGE_UP, RIGHT,
-        SHIFT, ZERO,
+        CONTROL, END, EQUAL, F, F5, F11, HOME, J, KP_ADD, KP_SUBTRACT, LEFT, MINUS, PAGE_DOWN,
+        PAGE_UP, PLUS, RIGHT, SHIFT, ZERO,
     };
     let keys = |k: &[u32]| Some(Plan::Keys(k.to_vec()));
     match (kind, action) {
@@ -186,6 +194,10 @@ pub fn plan(kind: ProgramKind, action: Action) -> Option<Plan> {
         (_, Next) => keys(&[PAGE_DOWN]),
         (_, Prev) => keys(&[PAGE_UP]),
         (Document | Sheet, ZoomIn | ZoomOut) => None,
+        // Ristretto knows only the signs of the main keys, not the keypad's.
+        (Image, ZoomIn) => keys(&[CONTROL, PLUS]),
+        (Image, ZoomOut) => keys(&[CONTROL, MINUS]),
+        (Image, ZoomFit) => keys(&[CONTROL, EQUAL]),
         (_, ZoomIn) => keys(&[CONTROL, KP_ADD]),
         (_, ZoomOut) => keys(&[CONTROL, KP_SUBTRACT]),
         (Pdf | Document | Sheet, First) => keys(&[CONTROL, HOME]),
@@ -195,10 +207,44 @@ pub fn plan(kind: ProgramKind, action: Action) -> Option<Plan> {
         (Browser, ZoomFit) => keys(&[CONTROL, ZERO]),
         (Slides, Fullscreen) => keys(&[F5]),
         (Pdf | Image | Browser, Fullscreen) => keys(&[F11]),
-        (Document | Sheet, Fullscreen) => keys(&[CONTROL, SHIFT, J]),
-        (Other, Fullscreen) => Some(Plan::ToggleFullscreen),
+        (Document | Sheet, Fullscreen) => Some(Plan::Fullscreen(vec![CONTROL, SHIFT, J])),
+        (Other, Fullscreen) => Some(Plan::Fullscreen(Vec::new())),
         (_, Play | Pause | Toggle | SeekBack | SeekForward | First | Last | ZoomFit) => None,
     }
+}
+
+/// Eye of GNOME, whose keys differ from Ristretto's.
+#[must_use]
+pub fn is_eog(instance: &str, class: &str) -> bool {
+    [instance, class]
+        .iter()
+        .any(|n| n.eq_ignore_ascii_case("eog") || n.eq_ignore_ascii_case("org.gnome.eog"))
+}
+
+/// The keycodes to press for `keysyms`, from the keyboard's map of a keysym to
+/// its key and whether Shift goes with it. Shift is pressed once, before the
+/// first key that needs it: on a Turkish keyboard `+` is Shift with `4`.
+///
+/// # Errors
+/// A keysym this keyboard has no key for.
+pub fn strokes(keysyms: &[u32], keyboard: &HashMap<u32, (u8, bool)>) -> Result<Vec<u8>, String> {
+    let find = |sym: u32| {
+        keyboard
+            .get(&sym)
+            .copied()
+            .ok_or_else(|| format!("no key for keysym {sym:#x}"))
+    };
+    let mut shifted = keysyms.contains(&sym::SHIFT);
+    let mut codes = Vec::with_capacity(keysyms.len() + 1);
+    for keysym in keysyms {
+        let (code, shift) = find(*keysym)?;
+        if shift && !shifted {
+            codes.push(find(sym::SHIFT)?.0);
+            shifted = true;
+        }
+        codes.push(code);
+    }
+    Ok(codes)
 }
 
 /// The keys that start a slideshow, or end the one that is `running`. F5
@@ -321,6 +367,37 @@ mod tests {
             plan(Pdf, Action::ZoomIn),
             Some(Plan::Keys(vec![sym::CONTROL, sym::KP_ADD]))
         );
+    }
+
+    #[test]
+    fn a_picture_zooms_with_the_main_keys() {
+        // Ristretto 0.12: Ctrl with the keypad signs does nothing there.
+        let keys = |action| plan(ProgramKind::Image, action);
+        let ctrl = |key| Some(Plan::Keys(vec![sym::CONTROL, key]));
+        assert_eq!(keys(Action::ZoomIn), ctrl(sym::PLUS));
+        assert_eq!(keys(Action::ZoomOut), ctrl(sym::MINUS));
+        assert_eq!(keys(Action::ZoomFit), ctrl(sym::EQUAL));
+    }
+
+    #[test]
+    fn a_sign_above_a_digit_is_pressed_with_shift() {
+        // Turkish Q: `+` is Shift+4, `-` a key of its own.
+        let keyboard = HashMap::from([
+            (sym::CONTROL, (37, false)),
+            (sym::SHIFT, (50, false)),
+            (sym::PLUS, (13, true)),
+            (sym::MINUS, (20, false)),
+            (sym::J, (44, false)),
+        ]);
+        let press = |keys: &[u32]| strokes(keys, &keyboard);
+        assert_eq!(press(&[sym::CONTROL, sym::PLUS]), Ok(vec![37, 50, 13]));
+        assert_eq!(press(&[sym::CONTROL, sym::MINUS]), Ok(vec![37, 20]));
+        assert_eq!(
+            press(&[sym::CONTROL, sym::SHIFT, sym::PLUS]),
+            Ok(vec![37, 50, 13]),
+            "Shift once"
+        );
+        assert!(press(&[sym::F5]).is_err());
     }
 
     #[test]

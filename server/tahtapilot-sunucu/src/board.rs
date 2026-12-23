@@ -30,8 +30,12 @@ const BODY: usize = 64 << 10;
 const FRAME: usize = 200 << 10;
 /// The largest sequence number that is still exact in JavaScript.
 const MAX_FRAME: i64 = (1 << 53) - 1;
-/// An old intent is not carried out late: the lesson has moved on.
+/// A sync or a goodbye older than this is of no use to the board.
 const STALE: i64 = 60;
+/// The phone tells the teacher after 10 s that the board did not answer: what
+/// they pressed must not happen later, on its own. Ages are in whole seconds,
+/// so up to one more passes, and the board needs a moment too.
+const WISH: i64 = 8;
 const REPORTS_KEPT: i64 = 50;
 
 pub async fn route(app: &Arc<App>, req: &mut Request<Incoming>, rest: &[&str]) -> Reply {
@@ -334,14 +338,16 @@ fn queued(conn: &Connection, board: &str, cursor: i64) -> rusqlite::Result<News>
             eprintln!("queue envelope {} of {} skipped", news.cursor, short(board));
             continue;
         };
-        let keeps = match envelope.kind {
-            Some(Kind::Intent) => envelope.intent_type.starts_with("system."),
-            kind => kind != Some(Kind::Sync),
+        let lasts = match envelope.kind {
+            Some(Kind::Intent) if envelope.intent_type.starts_with("system.") => i64::MAX,
+            Some(Kind::Intent) if envelope.intent_type != "lease.end" => WISH,
+            Some(Kind::Intent | Kind::Sync) => STALE,
+            _ => i64::MAX,
         };
         let age = now - row.get::<_, i64>(2)?;
         // Digits whose pairing ran out while the board was away stay away.
         let over = age > pairing::PAIRING && asks_for_digits(&envelope);
-        if !over && (keeps || age <= STALE) {
+        if !over && age <= lasts {
             news.envelopes.push(raw);
         }
     }

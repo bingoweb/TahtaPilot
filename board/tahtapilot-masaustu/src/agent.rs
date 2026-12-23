@@ -2,7 +2,7 @@
 //! facts it sees, sends screen frames and answers lab jobs
 //! (docs/PROTOCOL.md §13, ADR 0020).
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::Path;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -30,6 +30,15 @@ pub const LIVE_FOR: Duration = Duration::from_secs(60);
 /// A file's program has this long to show a window before `open` is
 /// cleared for want of one.
 pub const OPEN_GRACE: Duration = Duration::from_secs(15);
+/// A program without a window for this long is closed. Writer and a
+/// slideshow take theirs away for a moment when they fill the screen.
+pub const GONE_AFTER: Duration = Duration::from_secs(2);
+/// What a phone's action brings to the screen this late still gets a frame.
+pub const RESULT_FOR: Duration = Duration::from_secs(20);
+/// A program that has just shown its window has drawn its file by then.
+pub const DRAWN_AFTER: Duration = Duration::from_secs(3);
+/// The player's time to jump before its position is read.
+pub const MEDIA_SETTLE: Duration = Duration::from_millis(500);
 /// The window manager's time to move the focus before keys follow.
 pub const FOCUS_SETTLE: Duration = Duration::from_millis(150);
 /// Facts are read again this often even without a change event.
@@ -126,6 +135,38 @@ struct Window {
     ask_again: Option<Instant>,
 }
 
+/// The file opened last.
+struct OpenFile {
+    kind: ProgramKind,
+    at: Instant,
+    /// Its program has had a window.
+    seen: bool,
+    /// Since when it has none.
+    gone: Option<Instant>,
+}
+
+impl OpenFile {
+    fn new(kind: ProgramKind) -> Self {
+        Self {
+            kind,
+            at: Instant::now(),
+            seen: false,
+            gone: None,
+        }
+    }
+}
+
+/// A sent file's or link's new window, to be brought to the front and over
+/// the whole screen: programs open as small as they were left (Evince on a
+/// tenth of a 4K board, measured 2026-12-23).
+struct Expected {
+    /// `None`: a program this agent does not know.
+    kind: Option<ProgramKind>,
+    /// The windows that were there before.
+    before: HashSet<u32>,
+    until: Instant,
+}
+
 /// Change counters the watchers bump.
 pub struct Signals {
     pub desk: watch::Receiver<u64>,
@@ -148,10 +189,16 @@ pub struct Agent<S: Screen, P: Programs, B: Bus> {
     greet: Option<Arc<AtomicBool>>,
     probing: Arc<AtomicBool>,
     sent: Sent,
-    /// The kind of the file opened last and when.
-    open: Option<(ProgramKind, Instant)>,
+    open: Option<OpenFile>,
+    expected: Option<Expected>,
+    /// When the phone last did something.
+    acted: Option<Instant>,
+    media_at: Option<Instant>,
     live_until: Option<Instant>,
+    /// The next frame, and the last one asked for: what happens between the
+    /// two is on the last.
     frame_at: Option<Instant>,
+    frame_last: Option<Instant>,
     framing: Arc<AtomicBool>,
 }
 
@@ -174,8 +221,12 @@ impl<S: Screen, P: Programs, B: Bus> Agent<S, P, B> {
             probing: Arc::new(AtomicBool::new(false)),
             sent: Sent::default(),
             open: None,
+            expected: None,
+            acted: None,
+            media_at: None,
             live_until: None,
             frame_at: None,
+            frame_last: None,
             framing: Arc::new(AtomicBool::new(false)),
         }
     }
@@ -217,9 +268,13 @@ impl<S: Screen, P: Programs, B: Bus> Agent<S, P, B> {
                 _ = tick.tick() => {
                     let now = Instant::now();
                     self.timers(now).await;
-                    if self.frame_at.is_some_and(|at| now >= at) {
-                        self.frame_at = None;
-                        self.frame();
+                    self.due_frame(now);
+                    if self.media_at.take_if(|at| now >= *at).is_some() {
+                        self.report_media().await;
+                    }
+                    let gone = self.open.as_ref().and_then(|o| o.gone);
+                    if gone.is_some_and(|since| now >= since + GONE_AFTER) {
+                        self.report_desk().await;
                     }
                     match self.live_until {
                         Some(until) if now >= until => self.live_until = None,
@@ -770,7 +825,9 @@ impl<S: Screen, P: Programs, B: Bus> Agent<S, P, B> {
         };
         let done = match result {
             Ok(kind) => {
-                self.frame_at.get_or_insert(Instant::now() + AFTER_ACTION);
+                let now = Instant::now();
+                self.acted = Some(now);
+                self.ask_frame(now + AFTER_ACTION);
                 FromAgent::Done {
                     id,
                     ok: true,
@@ -826,7 +883,10 @@ impl<S: Screen, P: Programs, B: Bus> Agent<S, P, B> {
                 let kind = self.open_file(path).await?;
                 return Ok(Some(kind));
             }
-            Intent::LinkOpen { url } => self.programs.open(&url).await?,
+            Intent::LinkOpen { url } => {
+                self.expect(Some(ProgramKind::Browser)).await;
+                self.programs.open(&url).await?;
+            }
             Intent::ProgramAct { action } => self.program_act(action).await?,
             Intent::WindowFocus { id } => {
                 self.listed(id).await?;
@@ -862,7 +922,7 @@ impl<S: Screen, P: Programs, B: Bus> Agent<S, P, B> {
             Intent::ScreenView { live } => {
                 self.live_until = live.then(|| Instant::now() + LIVE_FOR);
                 // The frame goes at once, not after the action delay.
-                self.frame_at = Some(Instant::now());
+                self.ask_frame(Instant::now());
             }
             Intent::PowerOff => self.power(PowerAction::Off).await?,
             Intent::PowerReboot => self.power(PowerAction::Reboot).await?,
@@ -885,29 +945,79 @@ impl<S: Screen, P: Programs, B: Bus> Agent<S, P, B> {
             Some(mime) => self.programs.default_for(mime).await,
             None => None,
         };
-        let kind = program
-            .as_deref()
-            .and_then(kind::of_desktop_id)
-            .unwrap_or_else(|| kind::of_extension(&ext));
+        let known = program.as_deref().and_then(kind::of_desktop_id);
+        let kind = known.unwrap_or_else(|| kind::of_extension(&ext));
+        self.expect(known).await;
         self.programs.open(path).await?;
-        self.open = Some((kind, Instant::now()));
+        self.open = Some(OpenFile::new(kind));
         Ok(kind)
     }
 
-    async fn program_act(&self, action: Action) -> Result<(), Fail> {
+    /// The next new window of `kind` is to fill the screen.
+    async fn expect(&mut self, kind: Option<ProgramKind>) {
+        self.expected = self.desk().await.ok().map(|desk| Expected {
+            kind,
+            before: desk.clients.iter().map(|c| c.id).collect(),
+            until: Instant::now() + OPEN_GRACE,
+        });
+    }
+
+    /// Shows the expected window as large as the screen once it is there.
+    async fn show_expected(&mut self, desk: &Desk) {
+        self.expected.take_if(|e| Instant::now() >= e.until);
+        let Some(expected) = &self.expected else {
+            return;
+        };
+        let window = desk.clients.iter().rfind(|c| {
+            c.listed
+                && !c.dialog
+                && !c.overlay()
+                && !expected.before.contains(&c.id)
+                && expected.kind.is_none_or(|kind| c.kind() == kind)
+        });
+        let Some(id) = window.map(|c| c.id) else {
+            return;
+        };
+        let active = desk.active == Some(id);
+        self.expected = None;
+        let shown = self.on_screen(move |s| {
+            s.maximize(id)?;
+            if active { Ok(()) } else { s.activate(id) }
+        });
+        if let Err(e) = shown.await {
+            tracing::warn!(err = e.code(), "new window not brought to the front");
+        }
+        let now = Instant::now();
+        self.ask_frame(now + AFTER_ACTION);
+        self.ask_frame(now + DRAWN_AFTER);
+    }
+
+    async fn program_act(&mut self, action: Action) -> Result<(), Fail> {
         let desk = self.desk().await?;
         let client = desk.target().ok_or(Fail::InvalidState)?;
-        let id = client.id;
+        let (id, full) = (client.id, client.fullscreen);
         if desk.active != Some(id) {
             // An overlay (Pardus Kalem) holds the focus: the program behind
             // it gets the keys.
             self.on_screen(move |s| s.activate(id)).await?;
             tokio::time::sleep(FOCUS_SETTLE).await;
         }
-        match client.plan(action).ok_or(Fail::InvalidState)? {
+        let plan = client.plan(action).ok_or(Fail::InvalidState)?;
+        if client.kind() == ProgramKind::Media {
+            self.media_at = Some(Instant::now() + MEDIA_SETTLE);
+        }
+        match plan {
             Plan::Keys(keys) => self.on_screen(move |s| s.keys(&keys)).await,
             Plan::CloseWindow => self.on_screen(move |s| s.close(id)).await,
-            Plan::ToggleFullscreen => self.on_screen(move |s| s.toggle_fullscreen(id)).await,
+            Plan::Fullscreen(keys) => {
+                self.on_screen(move |s| {
+                    if !keys.is_empty() {
+                        s.keys(&keys)?;
+                    }
+                    s.set_fullscreen(id, !full)
+                })
+                .await
+            }
             Plan::Mpris(action) => match self.bus.media_act(action, client.pid).await {
                 Ok(()) => Ok(()),
                 // A player without MPRIS still pauses with its key.
@@ -929,23 +1039,33 @@ impl<S: Screen, P: Programs, B: Bus> Agent<S, P, B> {
                 return;
             }
         };
+        self.show_expected(&desk).await;
         let mut facts = Map::new();
         let focus = serde_json::to_value(desk.focus()).unwrap_or(Value::Null);
         if self.sent.focus.as_ref() != Some(&focus) {
             facts.insert("focus".into(), focus.clone());
             self.sent.focus = Some(focus);
+            // What a phone's action brought up, however late it came.
+            if self.acted.is_some_and(|at| at.elapsed() < RESULT_FOR) {
+                self.ask_frame(Instant::now() + AFTER_ACTION);
+            }
         }
         let windows = serde_json::to_value(desk.windows()).unwrap_or(Value::Null);
         if self.sent.windows.as_ref() != Some(&windows) {
             facts.insert("windows".into(), windows.clone());
             self.sent.windows = Some(windows);
         }
-        if let Some((kind, at)) = self.open
-            && at.elapsed() >= OPEN_GRACE
-            && !desk.has_kind(kind)
-        {
-            facts.insert("open".into(), Value::Null);
-            self.open = None;
+        if let Some(open) = &mut self.open {
+            if desk.has_kind(open.kind) {
+                open.seen = true;
+                open.gone = None;
+            } else if open.seen || open.at.elapsed() >= OPEN_GRACE {
+                let since = *open.gone.get_or_insert_with(Instant::now);
+                if since.elapsed() >= GONE_AFTER {
+                    facts.insert("open".into(), Value::Null);
+                    self.open = None;
+                }
+            }
         }
         if !facts.is_empty() {
             self.send(FromAgent::Facts {
@@ -999,6 +1119,21 @@ impl<S: Screen, P: Programs, B: Bus> Agent<S, P, B> {
             })
             .await;
         }
+    }
+
+    fn ask_frame(&mut self, at: Instant) {
+        self.frame_at = Some(self.frame_at.map_or(at, |first| first.min(at)));
+        self.frame_last = Some(self.frame_last.map_or(at, |last| last.max(at)));
+    }
+
+    /// Takes the frame that is due; one that finds another in flight waits.
+    fn due_frame(&mut self, now: Instant) {
+        if self.frame_at.is_none_or(|at| now < at) || self.framing.load(Ordering::Acquire) {
+            return;
+        }
+        self.frame_last.take_if(|last| now >= *last);
+        self.frame_at = self.frame_last;
+        self.frame();
     }
 
     /// One phone frame, never two at once.

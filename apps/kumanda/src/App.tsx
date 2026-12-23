@@ -13,6 +13,7 @@ import { RecentStrip } from './send/RecentStrip.tsx'
 import { InstallHint, type InstallPrompt } from './send/InstallHint.tsx'
 import { takeShared, type Shared } from './send/shareInbox.ts'
 import { RemotePad } from './remote/RemotePad.tsx'
+import { mediaReport } from './remote/remote.ts'
 import { secondsUntil } from './remote/remote.ts'
 import { ScreenView } from './remote/ScreenView.tsx'
 import { PowerCountdown, SystemTab } from './remote/SystemTab.tsx'
@@ -68,6 +69,9 @@ export function App({ link, theme, shareLaunch = false, shareAt }: { link: Board
   const shareAttempted = useRef(false)
   const mounted = useRef(true)
   const now = useNow(250, link.clockOffsetMs())
+  // Kept here: the pad goes away with its tab, the film plays on.
+  const mediaTold = useRef({ report: '', at: 0 })
+  mediaTold.current = mediaReport(mediaTold.current, state?.media, Date.now())
   useReveal(body, [tab])
   useBeforePaint(() => { if (typeof window !== 'undefined') window.scrollTo(0, 0) }, [tab])
   const sheetWasOpen = useRef(false)
@@ -245,7 +249,7 @@ export function App({ link, theme, shareLaunch = false, shareAt }: { link: Board
               {tab === 'board' && (
                 <div className="k-live">
                   <ScreenView link={link} state={state} send={send} now={now} canAsk={reachable} />
-                  <RemotePad state={state} send={send} confirmed={confirmed}>
+                  <RemotePad state={state} mediaAt={mediaTold.current.at} send={send} confirmed={confirmed}>
                     <div className="k-pad__start">
                       <button className="tp-btn tp-press" onClick={() => setSendOpen(true)}>{strings.send.sheetTitle}</button>
                       <button className="tp-btn tp-btn--quiet tp-press" onClick={() => setTab('windows')}>{strings.windows.launchTitle}</button>

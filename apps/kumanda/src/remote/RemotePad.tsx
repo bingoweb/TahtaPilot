@@ -1,14 +1,38 @@
 import type { ComponentChildren } from 'preact'
-import { useState } from 'preact/hooks'
+import { useEffect, useState } from 'preact/hooks'
 import type { BoardStateV2 } from '@tahtapilot/protocol'
 import { Icon } from '@tahtapilot/assets/preact'
 import { strings } from '@tahtapilot/theme'
 import { ActionIcon, Confirm, type Send } from './ui.tsx'
-import { appLabel, frontWindow, mediaClock, padFor, type PadKey } from './remote.ts'
+import { appLabel, frontWindow, mediaClock, padFor, playedMs, type Media, type PadKey } from './remote.ts'
+
+/** Runs on between the board's reports, which come every ten seconds. */
+function Progress({ media, length, toldAt }: { media: Media; length: number; toldAt: number }) {
+  const [, tick] = useState(0)
+  const playing = media.status === 'playing'
+  useEffect(() => {
+    if (!playing) return
+    const timer = setInterval(() => tick((n) => n + 1), 1000)
+    return () => clearInterval(timer)
+  }, [playing])
+  const at = playedMs(media, Date.now() - toldAt)
+  const time = strings.remote.mediaTime(mediaClock(at), mediaClock(length))
+  return (
+    <div className="k-pad__progress">
+      <div role="progressbar" aria-label={strings.content.progressLabel}
+        aria-valuemin={0} aria-valuemax={length} aria-valuenow={at} aria-valuetext={time}>
+        <div style={{ width: `${(at / length) * 100}%` }} />
+      </div>
+      <span>{time}</span>
+    </div>
+  )
+}
 
 /** The remote control for whatever program is in front on the board. */
-export function RemotePad({ state, send, confirmed, children }: {
+export function RemotePad({ state, mediaAt = Date.now(), send, confirmed, children }: {
   state: BoardStateV2 | null
+  /** When the board told `state.media` (this phone's clock). */
+  mediaAt?: number
   send: Send
   confirmed: ReadonlySet<string>
   /** What can be done when no program is in front. */
@@ -64,16 +88,7 @@ export function RemotePad({ state, send, confirmed, children }: {
             </button>
             {pad.step.slice(1).map(skip)}
           </div>
-          {media?.lengthMs !== undefined && media.lengthMs > 0 && (
-            <div className="k-pad__progress">
-              <div role="progressbar" aria-label={strings.content.progressLabel}
-                aria-valuemin={0} aria-valuemax={media.lengthMs} aria-valuenow={media.positionMs ?? 0}
-                aria-valuetext={strings.remote.mediaTime(mediaClock(media.positionMs ?? 0), mediaClock(media.lengthMs))}>
-                <div style={{ width: `${Math.min(100, ((media.positionMs ?? 0) / media.lengthMs) * 100)}%` }} />
-              </div>
-              <span>{strings.remote.mediaTime(mediaClock(media.positionMs ?? 0), mediaClock(media.lengthMs))}</span>
-            </div>
-          )}
+          {media?.lengthMs !== undefined && media.lengthMs > 0 && <Progress media={media} length={media.lengthMs} toldAt={mediaAt} />}
         </div>
       ) : (
         <div className="k-pad__step" data-reveal>

@@ -130,6 +130,22 @@ async fn some_things_are_not_for_phones() {
     assert_eq!(told[0]["args"], json!({ "name": null }));
 }
 
+/// A wish sent again over a new connection is as old as the press.
+#[tokio::test]
+async fn a_wish_sent_again_keeps_its_age() {
+    let server = Server::start().await;
+    let (board, _, mut socket) = class(&server).await;
+    let cursor = server.empty(&board);
+    for (kind, waited) in [("desktop.show", 12), ("screen.lock", 3)] {
+        let mut wish = intent(&id(), kind);
+        wish["waited"] = json!(waited);
+        socket.say(&wish).await;
+    }
+    socket.is_quiet().await;
+    let (_, got) = board.catch_up(cursor).await;
+    assert_eq!(kinds(&got), ["screen.lock"]);
+}
+
 #[tokio::test]
 async fn the_newest_phone_is_in_control() {
     let server = Server::start().await;

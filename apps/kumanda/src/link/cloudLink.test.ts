@@ -325,6 +325,68 @@ describe('CloudLink', () => {
     expect(FakeSocket.instances).toHaveLength(3)
   })
 
+  it('replaces a connection that died in silence and sends the intent again', async () => {
+    const link = new CloudLink('wss://example.test/ws')
+    const dead = await makeReady()
+    const ack = link.send('desktop.show')
+    const { id } = findFrame(dead, 'intent')?.env as { id: string }
+    expect(findFrame(dead, 'ping')).toBeDefined()
+    await vi.advanceTimersByTimeAsync(4000)
+    expect(dead.readyState).toBe(FakeSocket.CLOSED)
+    expect(FakeSocket.instances).toHaveLength(2)
+    const next = await makeReady()
+    expect((findFrame(next, 'intent')?.env as { id: string }).id).toBe(id)
+    expect(findFrame(next, 'intent')?.waited).toBe(4)
+    next.receive({ t: 'out', env: { v: 1, kind: 'ack', id, ok: true, rev: 5 } })
+    await expect(ack).resolves.toMatchObject({ ok: true })
+  })
+
+  it('says nothing more after a goodbye, or the server would close and the phone come back', async () => {
+    const link = new CloudLink('wss://example.test/ws')
+    const socket = await makeReady()
+    void link.send('lease.end').catch(() => {})
+    win.dispatchEvent(new Event('focus'))
+    await vi.advanceTimersByTimeAsync(9000)
+    expect(findFrame(socket, 'ping')).toBeUndefined()
+    expect(FakeSocket.instances).toHaveLength(1)
+  })
+
+  it('gives the regular ping more time than a waiting teacher', async () => {
+    const link = new CloudLink('wss://example.test/ws')
+    await makeReady()
+    await vi.advanceTimersByTimeAsync(25000 + 5000)
+    expect(FakeSocket.instances).toHaveLength(1)
+    void link.send('desktop.show').catch(() => {})
+    await vi.advanceTimersByTimeAsync(4000)
+    expect(FakeSocket.instances).toHaveLength(2)
+  })
+
+  it('asks for a sign of life when the phone wakes, and keeps a live connection', async () => {
+    new CloudLink('wss://example.test/ws')
+    const first = await makeReady()
+    doc.dispatchEvent(new Event('visibilitychange'))
+    await vi.advanceTimersByTimeAsync(2000)
+    // A second event does not give a dead connection more time.
+    win.dispatchEvent(new Event('focus'))
+    first.receive({ t: 'pong' })
+    await vi.advanceTimersByTimeAsync(20000)
+    expect(FakeSocket.instances).toHaveLength(1)
+    win.dispatchEvent(new Event('online'))
+    await vi.advanceTimersByTimeAsync(2000)
+    win.dispatchEvent(new Event('focus'))
+    await vi.advanceTimersByTimeAsync(2000)
+    expect(FakeSocket.instances).toHaveLength(2)
+  })
+
+  it('gives up on a connection that never becomes ready, and waits before the next', async () => {
+    new CloudLink('wss://example.test/ws')
+    await vi.advanceTimersByTimeAsync(10000)
+    expect(currentSocket().readyState).toBe(FakeSocket.CLOSED)
+    expect(FakeSocket.instances).toHaveLength(1)
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(FakeSocket.instances).toHaveLength(2)
+  })
+
   it('calls onForgotten on 4401 and never reconnects', async () => {
     const link = new CloudLink('wss://example.test/ws')
     const forgotten = vi.fn()

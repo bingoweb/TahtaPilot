@@ -16,6 +16,7 @@ use x11rb::rust_connection::RustConnection;
 
 use crate::capture::{Jpeg, Purpose, Scaler};
 use crate::desk::{Client, Desk, Screen};
+use crate::kind::strokes;
 use crate::pairing_window::PairingWindow;
 use crate::poster::Picture;
 
@@ -23,12 +24,15 @@ x11rb::atom_manager! {
     pub Atoms: AtomsCookie {
         _NET_ACTIVE_WINDOW,
         _NET_CLIENT_LIST,
+        _NET_CLIENT_LIST_STACKING,
         _NET_CLOSE_WINDOW,
         _NET_SHOWING_DESKTOP,
         _NET_WM_PID,
         _NET_WM_STATE,
         _NET_WM_STATE_FULLSCREEN,
         _NET_WM_STATE_HIDDEN,
+        _NET_WM_STATE_MAXIMIZED_HORZ,
+        _NET_WM_STATE_MAXIMIZED_VERT,
         _NET_WM_STATE_SKIP_TASKBAR,
         _NET_WM_WINDOW_TYPE,
         _NET_WM_WINDOW_TYPE_NORMAL,
@@ -37,8 +41,9 @@ x11rb::atom_manager! {
     }
 }
 
-/// `_NET_WM_STATE` toggles a hint.
-const STATE_TOGGLE: u32 = 2;
+/// `_NET_WM_STATE` takes a hint away or adds it.
+const STATE_REMOVE: u32 = 0;
+const STATE_ADD: u32 = 1;
 /// Requests from a pager (the user), per EWMH.
 const SOURCE_PAGER: u32 = 2;
 /// The screen is read in strips of this many rows, so a picture never holds
@@ -113,6 +118,7 @@ impl X11 {
             id,
             instance,
             class,
+            dialog: types.contains(&a._NET_WM_WINDOW_TYPE_DIALOG),
             listed: normal && !state.contains(&a._NET_WM_STATE_SKIP_TASKBAR),
             minimized: state.contains(&a._NET_WM_STATE_HIDDEN),
             fullscreen: state.contains(&a._NET_WM_STATE_FULLSCREEN),
@@ -133,16 +139,9 @@ impl X11 {
         self.conn.flush().map_err(err)
     }
 
-    /// Asked each time: the layout can be changed meanwhile.
-    fn keycode(&self, keysym: u32) -> Result<Keycode, String> {
-        let keys = self.keyboard().map_err(err)?;
-        keys.get(&keysym)
-            .copied()
-            .ok_or_else(|| format!("no key for keysym {keysym:#x}"))
-    }
-
-    /// Every keysym reachable without a modifier, by its keycode.
-    fn keyboard(&self) -> Result<HashMap<u32, Keycode>, x11rb::errors::ReplyError> {
+    /// Every keysym reachable alone or with Shift: its keycode and whether
+    /// Shift goes with it. Asked each time: the layout can change meanwhile.
+    fn keyboard(&self) -> Result<HashMap<u32, (Keycode, bool)>, x11rb::errors::ReplyError> {
         let setup = self.conn.setup();
         let (min, max) = (setup.min_keycode, setup.max_keycode);
         let reply = self
@@ -151,10 +150,11 @@ impl X11 {
             .reply()?;
         let per = usize::from(reply.keysyms_per_keycode).max(1);
         let mut map = HashMap::new();
-        for (i, syms) in reply.keysyms.chunks(per).enumerate() {
-            let Ok(offset) = u8::try_from(i) else { break };
-            if let Some(sym) = syms.first().filter(|s| **s != 0) {
-                map.entry(*sym).or_insert(min + offset);
+        for shift in [false, true] {
+            for (syms, code) in reply.keysyms.chunks(per).zip(min..=max) {
+                if let Some(sym) = syms.get(usize::from(shift)).filter(|s| **s != 0) {
+                    map.entry(*sym).or_insert((code, shift));
+                }
             }
         }
         Ok(map)
@@ -193,6 +193,7 @@ impl X11 {
                 let told = [
                     a._NET_ACTIVE_WINDOW,
                     a._NET_CLIENT_LIST,
+                    a._NET_CLIENT_LIST_STACKING,
                     a._NET_WM_STATE,
                     AtomEnum::WM_CLASS.into(),
                 ];
@@ -207,28 +208,27 @@ impl X11 {
 impl Screen for X11 {
     fn desk(&self) -> Result<Desk, String> {
         let a = &self.atoms;
-        let reply = self
-            .conn
-            .get_property(
-                false,
-                self.root,
-                a._NET_CLIENT_LIST,
-                AtomEnum::WINDOW,
-                0,
-                1024,
-            )
-            .map_err(err)?
-            .reply()
-            .map_err(err)?;
-        let ids: Vec<u32> = reply.value32().map_or_else(Vec::new, Iterator::collect);
+        let ids = |list: Atom| -> Result<Vec<u32>, String> {
+            let reply = self
+                .conn
+                .get_property(false, self.root, list, AtomEnum::WINDOW, 0, 1024)
+                .map_err(err)?
+                .reply()
+                .map_err(err)?;
+            Ok(reply.value32().map_or_else(Vec::new, Iterator::collect))
+        };
         let active = self
             .atoms_of(self.root, a._NET_ACTIVE_WINDOW)
             .first()
             .copied()
             .filter(|id| *id != 0);
         Ok(Desk {
-            clients: ids.into_iter().map(|id| self.client(id)).collect(),
+            clients: ids(a._NET_CLIENT_LIST)?
+                .into_iter()
+                .map(|id| self.client(id))
+                .collect(),
             active,
+            stack: ids(a._NET_CLIENT_LIST_STACKING)?,
         })
     }
 
@@ -252,12 +252,26 @@ impl Screen for X11 {
         self.message(self.root, self.atoms._NET_SHOWING_DESKTOP, [1, 0, 0, 0, 0])
     }
 
-    fn toggle_fullscreen(&self, id: u32) -> Result<(), String> {
+    fn set_fullscreen(&self, id: u32, on: bool) -> Result<(), String> {
         let a = &self.atoms;
+        let change = if on { STATE_ADD } else { STATE_REMOVE };
         self.message(
             id,
             a._NET_WM_STATE,
-            [STATE_TOGGLE, a._NET_WM_STATE_FULLSCREEN, 0, SOURCE_PAGER, 0],
+            [change, a._NET_WM_STATE_FULLSCREEN, 0, SOURCE_PAGER, 0],
+        )
+    }
+
+    fn maximize(&self, id: u32) -> Result<(), String> {
+        let a = &self.atoms;
+        let (across, down) = (
+            a._NET_WM_STATE_MAXIMIZED_HORZ,
+            a._NET_WM_STATE_MAXIMIZED_VERT,
+        );
+        self.message(
+            id,
+            a._NET_WM_STATE,
+            [STATE_ADD, across, down, SOURCE_PAGER, 0],
         )
     }
 
@@ -281,10 +295,7 @@ impl Screen for X11 {
     }
 
     fn keys(&self, keysyms: &[u32]) -> Result<(), String> {
-        let codes = keysyms
-            .iter()
-            .map(|s| self.keycode(*s))
-            .collect::<Result<Vec<_>, _>>()?;
+        let codes = strokes(keysyms, &self.keyboard().map_err(err)?)?;
         let fake = |kind: u8, code: Keycode| {
             self.conn
                 .xtest_fake_input(kind, code, 0, x11rb::NONE, 0, 0, 0)

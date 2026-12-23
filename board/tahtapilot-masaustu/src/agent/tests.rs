@@ -50,8 +50,11 @@ impl Screen for FakeScreen {
     fn show_desktop(&self) -> Result<(), String> {
         self.call("desktop".into())
     }
-    fn toggle_fullscreen(&self, id: u32) -> Result<(), String> {
-        self.call(format!("fullscreen {id}"))
+    fn set_fullscreen(&self, id: u32, on: bool) -> Result<(), String> {
+        self.call(format!("fullscreen {id} {on}"))
+    }
+    fn maximize(&self, id: u32) -> Result<(), String> {
+        self.call(format!("maximize {id}"))
     }
     fn show_pairing(&self, picture: Picture) -> Result<u64, String> {
         if *self.blind.lock().unwrap() {
@@ -195,6 +198,7 @@ fn client(id: u32, class: &str) -> Client {
         instance: class.to_lowercase(),
         class: class.into(),
         listed: true,
+        dialog: false,
         minimized: false,
         fullscreen: false,
         pid: Some(id + 1000),
@@ -214,6 +218,7 @@ fn rig() -> Rig {
     *screen.desk.lock().unwrap() = Desk {
         clients: vec![client(0x10, "Evince"), client(0x20, "Google-chrome")],
         active: Some(0x10),
+        ..Desk::default()
     };
     let programs = Arc::new(FakePrograms::default());
     let bus = Arc::new(FakeBus::default());
@@ -401,15 +406,146 @@ async fn open_clears_when_its_program_is_gone() {
     let mut r = rig();
     r.agent.report_desk().await;
     r.out.recv().await;
-    r.agent.open = Some((ProgramKind::Slides, Instant::now() - OPEN_GRACE));
+    let long_ago = |kind| OpenFile {
+        at: Instant::now() - OPEN_GRACE,
+        ..OpenFile::new(kind)
+    };
+    r.agent.open = Some(long_ago(ProgramKind::Slides));
+    r.agent.report_desk().await;
+    assert!(r.out.try_recv().is_err(), "a moment without a window");
+    r.agent.open.as_mut().unwrap().gone = Some(Instant::now() - GONE_AFTER);
     r.agent.report_desk().await;
     let Some(FromAgent::Facts { facts }) = r.out.recv().await else {
         panic!("open cleared")
     };
     assert_eq!(facts, json!({"open": null}));
-    r.agent.open = Some((ProgramKind::Pdf, Instant::now() - OPEN_GRACE));
+    r.agent.open = Some(long_ago(ProgramKind::Pdf));
     r.agent.report_desk().await;
     assert!(r.out.try_recv().is_err(), "the PDF window is still there");
+    // Closed soon after it opened: no need to wait for a window any more.
+    r.agent.open.as_mut().unwrap().at = Instant::now();
+    r.screen.desk.lock().unwrap().clients.remove(0);
+    r.agent.report_desk().await;
+    let open = r.agent.open.as_mut().unwrap();
+    assert!(open.gone.is_some(), "its window went away");
+    open.gone = Some(Instant::now() - GONE_AFTER);
+    r.agent.report_desk().await;
+    assert!(r.agent.open.is_none());
+}
+
+#[tokio::test]
+async fn a_sent_file_fills_the_screen_and_comes_to_the_front() {
+    let mut r = rig();
+    let open = json!({"materialId": "M".repeat(22)});
+    done(&mut r, "a", "file.open", open.clone(), Some("/v/x.pdf")).await;
+    r.agent.report_desk().await;
+    assert!(
+        r.screen.calls.lock().unwrap().is_empty(),
+        "the PDF that was open before stays as it is"
+    );
+    let push = |r: &Rig, id, class| {
+        let mut desk = r.screen.desk.lock().unwrap();
+        desk.clients.push(client(id, class));
+    };
+    push(&r, 0x30, "Pardus-pen");
+    push(&r, 0x31, "Evince");
+    r.agent.report_desk().await;
+    let calls = || r.screen.calls.lock().unwrap().clone();
+    assert_eq!(calls(), ["maximize 49", "activate 49"]);
+    r.agent.report_desk().await;
+    assert_eq!(calls().len(), 2, "once: the teacher may make it smaller");
+    // The program of a text file is not known: its window is the new one.
+    done(&mut r, "b", "file.open", open, Some("/v/x.txt")).await;
+    push(&r, 0x3e, "Pardus-pen");
+    push(&r, 0x3f, "Zenity");
+    let last = |r: &Rig| r.screen.desk.lock().unwrap().clients.len() - 1;
+    r.screen.desk.lock().unwrap().clients[5].dialog = true;
+    assert_eq!(last(&r), 5);
+    r.agent.report_desk().await;
+    assert_eq!(
+        r.screen.calls.lock().unwrap().len(),
+        2,
+        "neither the pen nor a question"
+    );
+    push(&r, 0x40, "Xed");
+    r.screen.desk.lock().unwrap().active = Some(0x40);
+    r.agent.report_desk().await;
+    let calls = r.screen.calls.lock().unwrap().clone();
+    assert_eq!(calls[2..], ["maximize 64"], "already in front");
+    let link = json!({"url": "https://www.eba.gov.tr/"});
+    done(&mut r, "c", "link.open", link, None).await;
+    push(&r, 0x50, "Google-chrome");
+    r.agent.report_desk().await;
+    let calls = r.screen.calls.lock().unwrap().clone();
+    assert_eq!(calls[3..], ["maximize 80", "activate 80"]);
+}
+
+#[tokio::test]
+async fn writer_and_unknown_programs_fill_the_screen_through_the_window_manager() {
+    let mut r = rig();
+    let act = json!({"action": "fullscreen"});
+    {
+        let mut desk = r.screen.desk.lock().unwrap();
+        desk.clients.push(client(0x30, "libreoffice-writer"));
+        desk.active = Some(0x30);
+    }
+    done(&mut r, "a", "program.act", act.clone(), None).await;
+    r.screen.desk.lock().unwrap().clients[2].fullscreen = true;
+    done(&mut r, "b", "program.act", act.clone(), None).await;
+    r.screen.desk.lock().unwrap().clients[2] = client(0x30, "gnome-calculator");
+    done(&mut r, "c", "program.act", act, None).await;
+    let keys = format!("keys {:x?}", [sym::CONTROL, sym::SHIFT, sym::J]);
+    assert_eq!(
+        r.screen.calls.lock().unwrap().as_slice(),
+        [
+            keys.as_str(),
+            "fullscreen 48 true",
+            &keys,
+            "fullscreen 48 false",
+            "fullscreen 48 true"
+        ]
+    );
+}
+
+/// Quick presses share a frame, and the last press has its own.
+#[tokio::test]
+async fn the_last_press_is_on_a_frame() {
+    let mut r = rig();
+    let next = json!({"action": "next"});
+    done(&mut r, "a", "program.act", next.clone(), None).await;
+    let first = r.agent.frame_at.unwrap();
+    tokio::time::sleep(Duration::from_millis(20)).await;
+    done(&mut r, "b", "program.act", next, None).await;
+    let last = r.agent.frame_last.unwrap();
+    assert_eq!(r.agent.frame_at, Some(first));
+    assert!(last > first);
+    r.agent.due_frame(first);
+    assert_eq!(
+        r.agent.frame_at,
+        Some(last),
+        "the second press is not on it"
+    );
+    r.agent.due_frame(last);
+    assert_eq!(r.agent.frame_at, Some(last), "one is still in flight");
+    assert_matches!(r.out.recv().await, Some(FromAgent::Frame { .. }));
+    while r.agent.framing.load(Ordering::Acquire) {
+        tokio::task::yield_now().await;
+    }
+    r.agent.due_frame(last);
+    assert_eq!((r.agent.frame_at, r.agent.frame_last), (None, None));
+    assert_matches!(r.out.recv().await, Some(FromAgent::Frame { .. }));
+}
+
+#[tokio::test]
+async fn a_program_that_comes_up_late_is_on_a_frame() {
+    let mut r = rig();
+    r.agent.report_desk().await;
+    assert_eq!(r.agent.frame_at, None, "nobody asked");
+    done(&mut r, "a", "app.launch", json!({"app": "vlc"}), None).await;
+    (r.agent.frame_at, r.agent.frame_last) = (None, None);
+    r.screen.desk.lock().unwrap().active = Some(0x20);
+    r.agent.report_desk().await;
+    assert!(r.agent.frame_at.is_some());
 }
 
 #[tokio::test]
@@ -516,6 +652,68 @@ async fn one_frame_at_a_time() {
     );
     r.agent.frame();
     assert_matches!(r.out.recv().await, Some(FromAgent::Frame { .. }));
+}
+
+/// What the loop does by itself: the player's place soon after a jump, and
+/// `open` cleared once the program has been away for a while.
+#[tokio::test]
+async fn the_loop_follows_the_film_and_the_open_file() {
+    let r = rig();
+    {
+        let mut desk = r.screen.desk.lock().unwrap();
+        desk.clients.push(client(0x30, "Celluloid"));
+        desk.active = Some(0x30);
+    }
+    let film = |at| {
+        Some(Media {
+            status: MediaStatus::Playing,
+            position_ms: Some(at),
+            length_ms: Some(90_000),
+        })
+    };
+    *r.bus.media.lock().unwrap() = film(1000);
+    let (bus, screen, mut out, mut agent) = (r.bus, r.screen, r.out, r.agent);
+    agent.open = Some(OpenFile::new(ProgramKind::Media));
+    let (inbox, inbox_rx) = mpsc::channel(8);
+    let (moved, desk) = watch::channel(0);
+    let (_audio, audio) = watch::channel(0);
+    let (_media, media) = watch::channel(0);
+    let (_events, events) = mpsc::channel(8);
+    let mut signals = Signals {
+        desk,
+        audio,
+        media,
+        events,
+    };
+    tokio::spawn(async move { agent.run(inbox_rx, &mut signals).await });
+    let mut fact = async |name: &str| {
+        let wait = async {
+            loop {
+                if let Some(FromAgent::Facts { facts }) = out.recv().await
+                    && let Some(value) = facts.get(name)
+                {
+                    return value.clone();
+                }
+            }
+        };
+        // Well under the ten seconds of the regular reading.
+        tokio::time::timeout(Duration::from_secs(5), wait)
+            .await
+            .unwrap_or_else(|_| panic!("no {name}"))
+    };
+    assert_eq!(fact("media").await["positionMs"], 1000);
+    *bus.media.lock().unwrap() = film(11_000);
+    let jump = ToAgent::Do {
+        id: "a".into(),
+        intent_type: "program.act".into(),
+        args: json!({"action": "seekForward"}),
+        path: None,
+    };
+    inbox.send(jump).await.unwrap();
+    assert_eq!(fact("media").await["positionMs"], 11_000);
+    screen.desk.lock().unwrap().clients.pop();
+    moved.send_replace(1);
+    assert_eq!(fact("open").await, Value::Null);
 }
 
 /// The loop: a frame follows an action, live sends one a second until

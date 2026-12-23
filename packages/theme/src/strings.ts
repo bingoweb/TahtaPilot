@@ -72,11 +72,11 @@ export const strings = {
     nothing: 'Tahtada açık bir program yok',
     nothingHint: 'Bir dosya gönderin ya da tahtada bir program açın; kumandası burada görünür.',
     next: {
-      pdf: 'Sonraki sayfa', slides: 'Sonraki slayt', document: 'Sonraki sayfa', sheet: 'Sonraki sayfa',
+      pdf: 'Sonraki sayfa', slides: 'Sonraki slayt', document: 'Aşağı', sheet: 'Sonraki sayfa',
       image: 'Sonraki resim', media: 'Sonraki parça', browser: 'Aşağı', other: 'Sonraki',
     },
     prev: {
-      pdf: 'Önceki sayfa', slides: 'Önceki slayt', document: 'Önceki sayfa', sheet: 'Önceki sayfa',
+      pdf: 'Önceki sayfa', slides: 'Önceki slayt', document: 'Yukarı', sheet: 'Önceki sayfa',
       image: 'Önceki resim', media: 'Önceki parça', browser: 'Yukarı', other: 'Önceki',
     },
     first: 'Başa dön',
