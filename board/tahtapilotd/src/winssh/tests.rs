@@ -267,7 +267,7 @@ async fn the_dashboards_program_answers_over_ssh() {
         .await
         .unwrap();
     channel
-        .data(&b"{\"id\":3,\"do\":\"web.get\"}\n"[..])
+        .data(&b"{\"id\":3,\"do\":\"bluetooth.find\"}\n"[..])
         .await
         .unwrap();
     let mut text = String::new();

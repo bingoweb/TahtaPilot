@@ -2,7 +2,7 @@
 import { useState } from 'preact/hooks'
 import { ask } from '../bridge.ts'
 import { Button, Page, State, Switch, Tabs, Waiting } from '../parts.tsx'
-import { attempt, confirm, useAsk, useCan } from '../state.ts'
+import { attempt, confirm, useAsk, useBoard, useCan } from '../state.ts'
 import { account } from '../text.ts'
 import type { Login, Opens, Program } from '../types.ts'
 
@@ -27,6 +27,9 @@ function Of({ user }: { user: string }) {
   const { data, error, again } = useAsk<Opens[]>('startup.get', { user })
   const [parts, setParts] = useState(false)
   const can = useCan()
+  const now = useBoard((s) => s.status?.desktop)
+  // A Windows board sees an account's own entries only while it is logged in.
+  const own = !can('startup.add') && now?.user !== user
   const set = async (what: string, given: object, done: string) => {
     await attempt(ask(`startup.${what}`, { user, ...given }), done)
     again()
@@ -39,9 +42,10 @@ function Of({ user }: { user: string }) {
         <h2>Açılışta başlayanlar</h2><span className="y-count">{rows.length}</span>
         <div className="y-acts y-list-head__actions">
           {can('startup.add') && <Add has={data} add={(p) => set('add', { id: p.id }, `“${p.name}” artık oturum açılınca başlar.`)} />}
-          <Switch on={parts} label="Masaüstünün parçalarını da göster" onChange={setParts} />
+          {data.some((r) => r.part) && <Switch on={parts} label="Masaüstünün parçalarını da göster" onChange={setParts} />}
         </div>
       </div>
+      {own && <p className="y-note">Bu hesabın kendi programları, hesap oturum açıkken görünür.</p>}
       {!rows.length ? <State icon="programlar" title="Kendiliğinden başlayan program yok" /> : (
         <ul className="y-rows">
           {rows.map((r) => {

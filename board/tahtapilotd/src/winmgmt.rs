@@ -16,6 +16,7 @@ use tokio::sync::mpsc;
 mod cache;
 mod files;
 mod info;
+mod look;
 mod more;
 pub(crate) mod net;
 mod packages;
@@ -26,12 +27,14 @@ mod scenes;
 mod services;
 mod session;
 pub(crate) mod shell;
+mod startup;
 pub(crate) mod tasks;
 mod term;
 mod trash;
 mod trial;
 mod users;
 pub(crate) mod wall;
+mod web;
 
 /// Where a path as the pages write it (`C:/…`) really is.
 pub(crate) fn local_path(text: &str) -> Option<std::path::PathBuf> {
@@ -81,7 +84,7 @@ pub type Answer = Result<Value, Failure>;
 
 /// The dashboard's pages this board can fill (W.8): the others would only say
 /// that they are not supported, so the program leaves them out.
-const PAGES: [&str; 22] = [
+const PAGES: [&str; 24] = [
     "overview",
     "screen",
     "files",
@@ -97,6 +100,8 @@ const PAGES: [&str; 22] = [
     "system",
     "network",
     "wall",
+    "web",
+    "look",
     "health",
     "events",
     "disks",
@@ -110,7 +115,7 @@ const PAGES: [&str; 22] = [
 /// shows no button for another.
 // `net.set`, `net.keep` and `net.back` are answered but not offered until they
 // were tried on a real board: a wrong one can only be mended at the board.
-const CAN: [&str; 88] = [
+const CAN: [&str; 96] = [
     "packages.store",
     "packages.plan",
     "packages.install",
@@ -159,6 +164,7 @@ const CAN: [&str; 88] = [
     "health.get",
     "disks.get",
     "startup.get",
+    "startup.set",
     "events.get",
     "logs.read",
     "users.get",
@@ -174,11 +180,18 @@ const CAN: [&str; 88] = [
     "printers.test",
     "printers.cancel",
     "login.get",
+    "login.out",
     "printers.get",
     "bluetooth.get",
     "wall.get",
     "wall.set",
     "wall.keep",
+    "web.get",
+    "web.set",
+    "look.get",
+    "look.small",
+    "look.wallpaper",
+    "look.style",
     "net.get",
     "net.check",
     "net.scan",
@@ -201,6 +214,11 @@ const CAN: [&str; 88] = [
     "step.wait",
     "step.lock",
 ];
+
+/// Lifts what the pages laid on the computer itself, before the program goes.
+pub fn leave() -> Result<(), String> {
+    web::clear()
+}
 
 /// What the requests share.
 struct Shared {
@@ -380,13 +398,15 @@ async fn answer(shared: &Shared, what: &str, with: &Value) -> Answer {
         "show" if verb == "page" => session::page(with).await,
         "window" if matches!(verb, "close" | "kill") => session::window(verb, with).await,
         "power" if verb == "lock" => session::ask(json!({ "do": "lock" })).await,
+        "login" if verb == "out" => session::ask(json!({ "do": "logoff" })).await,
         "trash" => {
             let (verb, with) = (verb.to_owned(), with.clone());
             tokio::task::spawn_blocking(move || trash::answer(&verb, &with))
                 .await
                 .map_err(|e| Failure::new("program", e.to_string()))?
         }
-        "system" | "health" | "disks" | "startup" | "programs" | "events" | "logs" => {
+        "startup" => startup::answer(verb, with).await,
+        "system" | "health" | "disks" | "programs" | "events" | "logs" => {
             info::answer(part, verb, with).await
         }
         "power" if matches!(verb, "restart" | "off") => power::answer(verb).await,
@@ -407,6 +427,8 @@ async fn answer(shared: &Shared, what: &str, with: &Value) -> Answer {
             printers::answer(verb, with).await
         }
         "wall" if matches!(verb, "set" | "keep") => wall::answer(verb, with).await,
+        "web" => web::answer(verb, with).await,
+        "look" => look::answer(verb, with).await,
         "wall" if verb == "get" => {
             let mut said = more::answer(part, verb).await?;
             said["trial"] = json!(wall::waiting().await);
@@ -533,10 +555,10 @@ mod tests {
 
     #[tokio::test]
     async fn a_request_with_no_twin_is_answered_that_it_is_not_supported() {
-        let said = ask(r#"{"id":7,"do":"web.get","with":{}}"#).await;
+        let said = ask(r#"{"id":7,"do":"bluetooth.find","with":{}}"#).await;
         assert_eq!(said["id"], 7);
         assert_eq!(said["error"], "desteklenmiyor");
-        assert_eq!(said["detail"], "web.get");
+        assert_eq!(said["detail"], "bluetooth.find");
     }
 
     #[tokio::test]

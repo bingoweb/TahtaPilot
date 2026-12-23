@@ -4,7 +4,7 @@ import { Icon } from '@tahtapilot/assets/preact'
 import { ask } from '../bridge.ts'
 import { address, site } from '../commands.ts'
 import { Button, Page, Panel, State, Switch, Waiting } from '../parts.tsx'
-import { attempt, confirm, useAsk } from '../state.ts'
+import { attempt, confirm, useAsk, useCan } from '../state.ts'
 import type { WebRules, Web as Facts } from '../types.ts'
 
 /** What is closed most often, with one press. */
@@ -18,6 +18,7 @@ export function Web() {
   const [busy, setBusy] = useState(false)
   // What was saved last: the next change builds on it, without waiting for the board to say it again.
   const [laid, setLaid] = useState<WebRules>()
+  const can = useCan()
   const anew = () => {
     setLaid(undefined)
     again()
@@ -41,7 +42,7 @@ export function Web() {
   const forget = async (on: boolean) => {
     const yes = !on || await confirm({
       title: 'Tarayıcı kapanınca temizlensin mi?',
-      text: 'Tarayıcı kapatıldığında geçmiş silinir ve sitelerde açık kalan hesaplardan çıkılır. Chrome’un kendisine hesapla giriş yapılamaz, giriş yapılmışsa Chrome yeniden açılınca çıkılır. Kayıtlı parolalar silinmez, yenisi kaydedilmez.',
+      text: `Tarayıcı kapatıldığında geçmiş silinir ve sitelerde açık kalan hesaplardan çıkılır. ${browsers.includes('Microsoft Edge') ? 'Chrome’un ve Edge’in' : 'Chrome’un'} kendisine hesapla giriş yapılamaz, giriş yapılmışsa tarayıcı yeniden açılınca çıkılır. Kayıtlı parolalar silinmez, yenisi kaydedilmez.`,
       yes: 'Temizlensin',
     })
     if (yes) await set({ forget: on }, on ? 'Tarayıcılar kapanırken temizlenecek.' : 'Tarayıcılar geçmişi ve hesapları saklayacak.')
@@ -50,7 +51,7 @@ export function Web() {
   return (
     <Page
       title="Tarayıcılar"
-      note={browsers.length ? `${browsers.join(' ve ')}, bütün hesaplarda. Firefox değişikliği yeniden açılınca uygular.` : 'Tahtada tanınan bir tarayıcı yok'}
+      note={browsers.length ? `${new Intl.ListFormat('tr').format(browsers)}, bütün hesaplarda. Tarayıcı açıksa değişikliği yeniden açılınca uygular.` : 'Tahtada tanınan bir tarayıcı yok'}
       actions={<Button icon="guncelleme" onClick={anew}>Yenile</Button>}
     >
       <div className="y-stack">
@@ -76,17 +77,19 @@ export function Web() {
             )}
           </Panel>
           <div className="y-stack">
-            <Panel title="Açılış sayfası">
-              {rules.home ? (
-                <ul className="y-rows">
-                  <li>
-                    <Icon name="ev" size={20} />
-                    <span className="y-rows__text"><strong>{rules.home}</strong><small>Tarayıcı her açıldığında bu sayfa gelir.</small></span>
-                    <Button icon="cop" disabled={busy} aria-label="Açılış sayfasını kaldır" onClick={() => void set({ home: null }, 'Açılış sayfası kaldırıldı.')} />
-                  </li>
-                </ul>
-              ) : <Add label="Açılış sayfası" hint="eba.gov.tr" busy={busy} button="Ayarla" read={address} wrong="Bu bir web adresi değil." add={(home) => set({ home }, 'Açılış sayfası ayarlandı.')} />}
-            </Panel>
+            {can('web.home') && (
+              <Panel title="Açılış sayfası">
+                {rules.home ? (
+                  <ul className="y-rows">
+                    <li>
+                      <Icon name="ev" size={20} />
+                      <span className="y-rows__text"><strong>{rules.home}</strong><small>Tarayıcı her açıldığında bu sayfa gelir.</small></span>
+                      <Button icon="cop" disabled={busy} aria-label="Açılış sayfasını kaldır" onClick={() => void set({ home: null }, 'Açılış sayfası kaldırıldı.')} />
+                    </li>
+                  </ul>
+                ) : <Add label="Açılış sayfası" hint="eba.gov.tr" busy={busy} button="Ayarla" read={address} wrong="Bu bir web adresi değil." add={(home) => set({ home }, 'Açılış sayfası ayarlandı.')} />}
+              </Panel>
+            )}
             <Panel title="Hazır yer imleri" side={<span className="y-count">{rules.marks.length}</span>}>
               <Marks busy={busy} add={(mark) => set({ marks: [...rules.marks, mark] }, `“${mark.name}” yer imlerine eklendi.`)} />
               {rules.marks.length > 0 && (
@@ -104,7 +107,7 @@ export function Web() {
             <Panel title="Gizlilik">
               <div className="y-set"><span>Kapanınca</span><div><Switch on={rules.forget} label="Geçmişi ve açık hesapları sil" disabled={busy} onChange={(on) => void forget(on)} /></div><small>Chrome açıkken tahta kapatılırsa Chrome o sefer temizlenmez.</small></div>
               <div className="y-set"><span>Gizli pencere</span><div><Switch on={rules.open} label="Gizli pencere açılamasın" disabled={busy} onChange={(open) => void set({ open }, open ? 'Gizli pencere kapatıldı.' : 'Gizli pencereye izin verildi.')} /></div></div>
-              <div className="y-set"><span>Google araması</span><div><Switch on={rules.safe} label="Güvenli arama hep açık" disabled={busy} onChange={(safe) => void set({ safe }, safe ? 'Güvenli arama açıldı.' : 'Güvenli arama zorunlu değil.')} /></div><small>Yalnız Chrome’da geçerlidir.</small></div>
+              <div className="y-set"><span>Google araması</span><div><Switch on={rules.safe} label="Güvenli arama hep açık" disabled={busy} onChange={(safe) => void set({ safe }, safe ? 'Güvenli arama açıldı.' : 'Güvenli arama zorunlu değil.')} /></div><small>{browsers.includes('Microsoft Edge') ? 'Chrome ve Edge’de geçerlidir.' : 'Yalnız Chrome’da geçerlidir.'}</small></div>
             </Panel>
           </div>
         </div>

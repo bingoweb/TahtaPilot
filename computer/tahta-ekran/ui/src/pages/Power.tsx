@@ -59,7 +59,9 @@ function Logins() {
   const now = useBoard((s) => s.status?.desktop)
   const [next, setNext] = useState('')
   const can = useCan()
-  if (!data || !can('login.set')) return null
+  // A Windows board changes no account without its password: only logging out.
+  const [setting, switching] = [can('login.set'), can('login.now')]
+  if (!data || !(setting || switching || can('login.out'))) return null
   const chosen = data.users.find((u) => u.user === next)
   const auto = data.users.find((u) => u.user === data.auto)
   const set = async (user: string) => {
@@ -80,25 +82,29 @@ function Logins() {
   }
   return (
     <Panel title="Oturum açma">
-      <div className="y-set">
-        <span>Açılışta giriş</span>
-        <div>
-          <select className="y-field" aria-label="Açılışta giriş" value={data.auto ?? ''} onChange={(e) => void set(e.currentTarget.value)}>
-            <option value="">Giriş ekranı gelsin</option>
-            {data.users.map((u) => <option key={u.user} value={u.user} disabled={u.locked}>Kendiliğinden: {account(u)}{u.locked && ' (kapalı)'}</option>)}
-          </select>
+      {setting && (
+        <div className="y-set">
+          <span>Açılışta giriş</span>
+          <div>
+            <select className="y-field" aria-label="Açılışta giriş" value={data.auto ?? ''} onChange={(e) => void set(e.currentTarget.value)}>
+              <option value="">Giriş ekranı gelsin</option>
+              {data.users.map((u) => <option key={u.user} value={u.user} disabled={u.locked}>Kendiliğinden: {account(u)}{u.locked && ' (kapalı)'}</option>)}
+            </select>
+          </div>
+          {auto && <small>Tahtayı açan herkes parola yazmadan {account(auto)} hesabının dosyalarına ulaşır.{auto.admin && ' Yönetim işleri için parola yine sorulur.'}</small>}
         </div>
-        {auto && <small>Tahtayı açan herkes parola yazmadan {account(auto)} hesabının dosyalarına ulaşır.{auto.admin && ' Yönetim işleri için parola yine sorulur.'}</small>}
-      </div>
+      )}
       <div className="y-set">
-        <span>Şimdi hesap değiştir</span>
+        <span>{switching ? 'Şimdi hesap değiştir' : 'Oturum'}</span>
         <div>
-          <select className="y-field" aria-label="Yeni hesap" value={next} onChange={(e) => setNext(e.currentTarget.value)}>
-            <option value="">Hesap seçin</option>
-            {data.users.map((u) => <option key={u.user} value={u.user} disabled={u.locked || u.user === now?.user}>{account(u)}{u.locked && ' (kapalı)'}</option>)}
-          </select>
-          <Button disabled={!chosen} onClick={() => void enter()}>Bu hesapla gir</Button>
-          <Button kind="plain" disabled={!now || now.state === 'out'} onClick={() => void out()}>Oturumu kapat</Button>
+          {switching && (<>
+            <select className="y-field" aria-label="Yeni hesap" value={next} onChange={(e) => setNext(e.currentTarget.value)}>
+              <option value="">Hesap seçin</option>
+              {data.users.map((u) => <option key={u.user} value={u.user} disabled={u.locked || u.user === now?.user}>{account(u)}{u.locked && ' (kapalı)'}</option>)}
+            </select>
+            <Button disabled={!chosen} onClick={() => void enter()}>Bu hesapla gir</Button>
+          </>)}
+          {can('login.out') && <Button kind="plain" disabled={!now || now.state === 'out'} onClick={() => void out()}>Oturumu kapat</Button>}
         </div>
       </div>
     </Panel>

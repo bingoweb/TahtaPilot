@@ -7,7 +7,7 @@ yazan satır, gerçek bir Windows tahtada henüz elle denenmemiştir.
 ## Yapıldı
 
 - Canlı ekran, fare, klavye, iki yönlü pano (tahtadan gelen metinde Türkçe
-  harfler 0.55.0 ile).
+  harfler 0.55.0 ile; tahtadan bilgisayara gelişi tahtada denendi).
 - Sürükleyip bırakarak ve Dosyalar sayfasından dosya gönderme, bilgisayara
   indirme (0.55.0; 0.55.1 ile tahtada denendi).
 - Dosyalar, çöp kutusu, işlemler, hizmetler, terminal.
@@ -28,6 +28,9 @@ yazan satır, gerçek bir Windows tahtada henüz elle denenmemiştir.
   değiştirme yazıldı ama gerçek tahtada denenene kadar sayfada görünmüyor.
 - Sabit bir listeden program kurma ve winget'in tanıdığı programları kaldırma
   (0.56.0; tahtada 7-Zip kurup kaldırarak denendi).
+- Tarayıcı kuralları (site kapatma, yer imleri, gizli pencere, güvenli
+  arama, kapanınca silme), açılıştakileri açıp kapatma, duvar kâğıdı ve
+  oturumu kapatma (0.58.0; tahtada denenmedi).
 - Saklanan cevap hemen söyleniyor, arkada yenileniyor.
 - Yapılamayan işlerin sayfa ve düğmeleri yönetim ekranında gösterilmiyor.
 - Bluetooth aygıtının o anda bağlı olup olmadığı henüz öğrenilemiyor.
@@ -40,11 +43,12 @@ yazan satır, gerçek bir Windows tahtada henüz elle denenmemiştir.
 
 ## Sırada
 
-1. Açılış hesabı (otomatik oturum) seçimi ve oturumu kapatma.
-2. Ağ işlemleri: adres değiştirmeyi tahtada deneyip açmak, Wi-Fi bağlanma.
-3. Yazıcı ekleme ve kaldırma; Bluetooth işlemleri.
-4. Depolama: klasör boyutları, USB çıkarma.
-5. Açılıştakileri ekleme ve kaldırma; sistem adı, saat, dil.
-6. Görünüm (duvar kâğıdı) ve tarayıcı kuralları (site kapatma).
-7. Programların güncellemeleri (winget).
-8. Dosya sıkıştırma ve izinler.
+1. Ağ işlemleri: adres değiştirmeyi tahtada deneyip açmak, Wi-Fi bağlanma.
+2. Yazıcı ekleme ve kaldırma; Bluetooth işlemleri.
+3. Depolama: klasör boyutları, USB çıkarma.
+4. Açılıştakileri ekleme ve kaldırma; sistem adı, saat, dil.
+5. Programların güncellemeleri (winget).
+6. Dosya sıkıştırma ve izinler.
+
+Açılış hesabı (otomatik oturum) ve hesap değiştirme, hesabın parolasını
+tahtada saklamayı gerektirdiği için şimdilik yapılmayacak (ADR 0053).

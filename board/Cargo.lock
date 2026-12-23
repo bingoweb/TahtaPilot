@@ -3041,6 +3041,7 @@ dependencies = [
  "tracing-subscriber",
  "url",
  "win32job",
+ "windows-registry",
  "windows-service",
  "xcap",
  "xkeysym",

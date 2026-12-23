@@ -103,8 +103,10 @@ where
 pub async fn handle(request: &Value) -> Value {
     match request["do"].as_str().unwrap_or_default() {
         "lock" => lock().await,
+        "logoff" => log_off().await,
         "open" => open(request).await,
         "printer.main" => default_printer(request).await,
+        "wallpaper" => wallpaper(request).await,
         "profile" => profile(),
         "windows" => windows().await,
         "window.close" => window(request, false).await,
@@ -149,6 +151,21 @@ async fn lock() -> Value {
     match run {
         Ok(s) if s.success() => json!({ "ok": null }),
         Ok(s) => refused("olmadi", format!("rundll32: {s}")),
+        Err(e) => refused("program", e.to_string()),
+    }
+}
+
+/// Ends the session, open programs with it: the page warned of exactly that.
+async fn log_off() -> Value {
+    let root = std::env::var_os("SystemRoot").unwrap_or_default();
+    let run = tokio::process::Command::new(Path::new(&root).join("System32").join("shutdown.exe"))
+        .args(["/l", "/f"])
+        .creation_flags(NO_WINDOW)
+        .status()
+        .await;
+    match run {
+        Ok(s) if s.success() => json!({ "ok": null }),
+        Ok(s) => refused("olmadi", format!("shutdown: {s}")),
         Err(e) => refused("program", e.to_string()),
     }
 }
@@ -244,6 +261,40 @@ async fn default_printer(request: &Value) -> Value {
         Err(e) => refused(e.code, e.detail),
     }
 }
+
+/// The wallpaper of the one at the console; with `path` or `style` it is
+/// changed first. Answers what is there now.
+async fn wallpaper(request: &Value) -> Value {
+    let part =
+        |name: &str| crate::winmgmt::shell::quote(request[name].as_str().unwrap_or_default());
+    let script = format!(
+        "$path = {}; $style = {}\n{WALLPAPER}",
+        part("path"),
+        part("style")
+    );
+    match crate::winmgmt::shell::json(&script, Duration::from_secs(20)).await {
+        Ok(now) => json!({ "ok": now }),
+        Err(e) => refused(e.code, e.detail),
+    }
+}
+
+/// Windows changes the picture only when the system is told (20 with 3:
+/// write it down and tell every window); the fit is read from the registry
+/// at that moment.
+const WALLPAPER: &str = r#"
+$desk = 'HKCU:\Control Panel\Desktop'
+if ($style) {
+  Set-ItemProperty $desk -Name WallpaperStyle -Value @{ zoom = '10'; scaled = '6'; stretched = '2'; centered = '0' }[$style]
+  Set-ItemProperty $desk -Name TileWallpaper -Value '0'
+}
+if ($path -or $style) {
+  if (-not $path) { $path = [string](Get-ItemProperty $desk).WallPaper }
+  Add-Type -TypeDefinition 'using System.Runtime.InteropServices; public static class Desk { [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)] public static extern bool SystemParametersInfo(int action, int size, string path, int flags); }'
+  if (-not [Desk]::SystemParametersInfo(20, 0, $path, 3)) { throw 'wallpaper refused' }
+}
+$now = Get-ItemProperty $desk
+@{ user = $env:USERNAME; wallpaper = [string]$now.WallPaper; fit = [string]$now.WallpaperStyle; tile = [string]$now.TileWallpaper } | ConvertTo-Json -Compress
+"#;
 
 const DEFAULT: &str = r"
 if (-not (Get-CimInstance Win32_Printer | Where-Object { $_.Name -eq $name })) { throw 'TP:yok' }

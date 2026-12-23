@@ -1,6 +1,6 @@
 //! What the dashboard shows about the board itself: the machine ("Sistem"),
-//! its health, its disks, what happened (the event log), what starts with
-//! it, which programs it has. Windows keeps all of it behind WMI and its
+//! its health, its disks, what happened (the event log), which programs it
+//! has. Windows keeps all of it behind WMI and its
 //! event log; PowerShell reads it and says it in the page's own shape.
 
 use std::time::Duration;
@@ -18,7 +18,6 @@ pub async fn answer(part: &str, what: &str, with: &Value) -> Answer {
         ("system", "get") => system().await,
         ("health", "get") => kept("health", 20, HEALTH).await,
         ("disks", "get") => kept("disks", 30, DISKS).await,
-        ("startup", "get") => kept("startup", 120, STARTUP).await,
         ("programs", "list") => kept("programs", 300, PROGRAMS).await,
         ("events", "get") => events(with).await,
         ("logs", "read") => logs(with).await,
@@ -55,7 +54,6 @@ pub async fn warm() {
         ("health", "get"),
         ("disks", "get"),
         ("programs", "list"),
-        ("startup", "get"),
     ] {
         let _ = answer(part, what, &Value::Null).await;
     }
@@ -259,31 +257,6 @@ $all = @(Get-CimInstance Win32_DiskDrive | Sort-Object Index | ForEach-Object {
 ConvertTo-Json -InputObject $all -Depth 6 -Compress
 ";
 
-/// What starts when somebody logs in, as the system itself keeps it.
-const STARTUP: &str = r"
-$all = @()
-$keys = @(
-  @{ path = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Run'; id = 'hklm' },
-  @{ path = 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Run'; id = 'hklm32' }
-)
-foreach ($key in $keys) {
-  $one = Get-ItemProperty -Path $key.path -ErrorAction SilentlyContinue
-  if ($one) {
-    foreach ($p in $one.PSObject.Properties) {
-      if ($p.Name -like 'PS*') { continue }
-      $all += @{ id = ($key.id + ':' + $p.Name); name = $p.Name; about = 'Kayıt defterindeki açılış girdisi'; command = [string]$p.Value; on = $true; system = $true; part = $false }
-    }
-  }
-}
-$folder = Join-Path $env:ProgramData 'Microsoft\Windows\Start Menu\Programs\StartUp'
-if (Test-Path -LiteralPath $folder) {
-  Get-ChildItem -LiteralPath $folder -File -ErrorAction SilentlyContinue | Where-Object { $_.Name -ne 'desktop.ini' } | ForEach-Object {
-    $all += @{ id = ('klasor:' + $_.Name); name = $_.BaseName; about = 'Herkesin açılış klasörü'; command = $_.FullName; on = $true; system = $true; part = $false }
-  }
-}
-ConvertTo-Json -InputObject $all -Depth 4 -Compress
-";
-
 /// The programs the Start menu offers everyone.
 const PROGRAMS: &str = r"
 $root = Join-Path $env:ProgramData 'Microsoft\Windows\Start Menu\Programs'
@@ -440,8 +413,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn what_starts_and_what_is_installed_are_lists() {
-        assert!(ask("startup", "get", &json!({})).await.is_array());
+    async fn what_is_installed_is_a_list() {
         let programs = ask("programs", "list", &json!({})).await;
         assert!(programs.is_array());
         if let Some(first) = programs.as_array().unwrap().first() {

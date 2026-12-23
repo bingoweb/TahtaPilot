@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'preact/hooks'
 import { Icon } from '@tahtapilot/assets/preact'
 import { ask } from '../bridge.ts'
 import { Button, Page, Panel, State, Waiting } from '../parts.tsx'
-import { attempt, confirm, useAsk } from '../state.ts'
+import { attempt, confirm, useAsk, useCan } from '../state.ts'
 import type { Looks as Facts } from '../types.ts'
 
 const KINDS: Record<string, string> = {
@@ -27,6 +27,7 @@ function small(path: string): Promise<string> {
 export function Look() {
   const { data, error, again } = useAsk<Facts>('look.get')
   const [busy, setBusy] = useState(false)
+  const can = useCan()
   if (!data) return <Page title="Görünüm"><Waiting error={error} again={again} /></Page>
   const set = async (what: string, given: object, done: string) => {
     setBusy(true)
@@ -36,11 +37,14 @@ export function Look() {
   }
   const { wallpaper, opens } = data
   const own = wallpaper !== null && !data.pictures.includes(wallpaper)
+  // A Windows board lets no program choose these.
+  const programs = can('look.open')
+  const fonts = can('look.font-add')
   const nobody = data.silent
     ? <State icon="uyari" title="Tahtanın masaüstü yanıt vermiyor" text="Masaüstü yeniden başlıyor olabilir. Biraz bekleyip “Yenile”ye basın." />
     : <State icon="kullanici" title="Tahtada açık oturum yok" text="Bu ayar, oturumu açık olan hesap içindir." />
   return (
-    <Page title="Görünüm" note={data.user ? `“${data.user}” hesabının duvar kâğıdı ve programları` : 'Duvar kâğıdı, varsayılan programlar ve yazı tipleri'} actions={<Button icon="guncelleme" onClick={again}>Yenile</Button>}>
+    <Page title="Görünüm" note={data.user ? `“${data.user}” hesabının ${programs ? 'duvar kâğıdı ve programları' : 'duvar kâğıdı'}` : programs ? 'Duvar kâğıdı, varsayılan programlar ve yazı tipleri' : 'Duvar kâğıdı'} actions={<Button icon="guncelleme" onClick={again}>Yenile</Button>}>
       <div className="y-stack">
         <Panel title="Duvar kâğıdı" side={opens && (
           <select className="y-field" aria-label="Yerleşim" value={data.style ?? ''} disabled={busy} onChange={(e) => void set('style', { style: e.currentTarget.value }, 'Duvar kâğıdının yerleşimi değişti.')}>
@@ -59,40 +63,46 @@ export function Look() {
             </>
           )}
         </Panel>
+        {(programs || fonts) && (
         <div className="y-two">
-          <Panel title="Varsayılan programlar">
-            {!opens ? nobody : opens.map((o) => (
-              <div key={o.kind} className="y-set">
-                <span>{KINDS[o.kind] ?? o.kind}</span>
-                <div>
-                  <select className="y-field" aria-label={KINDS[o.kind] ?? o.kind} value={o.now ?? ''} disabled={busy || !o.all.length} onChange={(e) => {
-                    const program = o.all.find((p) => p.id === e.currentTarget.value)
-                    if (program) void set('open', { kind: o.kind, id: program.id }, `${KINDS[o.kind]} artık “${program.name}” ile açılacak.`)
-                  }}>
-                    {!o.now && <option value="">{o.all.length ? 'Seçilmedi' : 'Uygun program yok'}</option>}
-                    {o.all.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-                  </select>
+          {programs && (
+            <Panel title="Varsayılan programlar">
+              {!opens ? nobody : opens.map((o) => (
+                <div key={o.kind} className="y-set">
+                  <span>{KINDS[o.kind] ?? o.kind}</span>
+                  <div>
+                    <select className="y-field" aria-label={KINDS[o.kind] ?? o.kind} value={o.now ?? ''} disabled={busy || !o.all.length} onChange={(e) => {
+                      const program = o.all.find((p) => p.id === e.currentTarget.value)
+                      if (program) void set('open', { kind: o.kind, id: program.id }, `${KINDS[o.kind]} artık “${program.name}” ile açılacak.`)
+                    }}>
+                      {!o.now && <option value="">{o.all.length ? 'Seçilmedi' : 'Uygun program yok'}</option>}
+                      {o.all.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+                    </select>
+                  </div>
                 </div>
-              </div>
-            ))}
-          </Panel>
-          <Panel title="Eklenen yazı tipleri" side={<span className="y-count">{data.fonts.length}</span>}>
-            {data.fonts.length > 0 && (
-              <ul className="y-rows">
-                {data.fonts.map((f) => (
-                  <li key={f.file + f.family + f.style}>
-                    <span className="y-rows__text"><strong>{f.family}</strong><small>{[f.style, f.file].filter(Boolean).join(', ')}</small></span>
-                    <Button kind="plain" disabled={busy} onClick={async () => {
-                      const yes = await confirm({ title: `“${f.family}” kaldırılsın mı?`, text: 'Bütün hesaplardan kaldırılır. Bu yazı tipiyle hazırlanmış belgeler başka bir yazı tipiyle görünür.', yes: 'Kaldır', danger: true })
-                      if (yes) await set('font-remove', { file: f.file }, `“${f.family}” kaldırıldı.`)
-                    }}>Kaldır</Button>
-                  </li>
-                ))}
-              </ul>
-            )}
-            <p className="y-note y-note--last">Eklemek için TTF ya da OTF dosyasını Dosyalar sayfasından tahtaya gönderin, sonra sağ tıklayıp “Yazı tipini kur”u seçin. Yeni yazı tipi bütün hesaplarda görünür.</p>
-          </Panel>
+              ))}
+            </Panel>
+          )}
+          {fonts && (
+            <Panel title="Eklenen yazı tipleri" side={<span className="y-count">{data.fonts.length}</span>}>
+              {data.fonts.length > 0 && (
+                <ul className="y-rows">
+                  {data.fonts.map((f) => (
+                    <li key={f.file + f.family + f.style}>
+                      <span className="y-rows__text"><strong>{f.family}</strong><small>{[f.style, f.file].filter(Boolean).join(', ')}</small></span>
+                      <Button kind="plain" disabled={busy} onClick={async () => {
+                        const yes = await confirm({ title: `“${f.family}” kaldırılsın mı?`, text: 'Bütün hesaplardan kaldırılır. Bu yazı tipiyle hazırlanmış belgeler başka bir yazı tipiyle görünür.', yes: 'Kaldır', danger: true })
+                        if (yes) await set('font-remove', { file: f.file }, `“${f.family}” kaldırıldı.`)
+                      }}>Kaldır</Button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <p className="y-note y-note--last">Eklemek için TTF ya da OTF dosyasını Dosyalar sayfasından tahtaya gönderin, sonra sağ tıklayıp “Yazı tipini kur”u seçin. Yeni yazı tipi bütün hesaplarda görünür.</p>
+            </Panel>
+          )}
         </div>
+        )}
       </div>
     </Page>
   )

@@ -251,3 +251,15 @@ fn the_pointer_is_drawn_inside_the_picture_and_never_outside() {
         draw_pointer(&mut pixels, (40, 30), at);
     }
 }
+
+/// Only read: the desktop of the one running the tests is not changed.
+#[tokio::test]
+async fn the_helper_reads_the_desktop_it_sits_on() {
+    let said = control::handle(&serde_json::json!({ "do": "wallpaper" })).await;
+    let now = &said["ok"];
+    assert_eq!(now["user"], std::env::var("USERNAME").unwrap(), "{said}");
+    assert!(
+        now["wallpaper"].is_string() && now["fit"].is_string(),
+        "{said}"
+    );
+}
