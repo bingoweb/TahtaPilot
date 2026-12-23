@@ -6,4 +6,5 @@ Windows tahtalarda dosya aktarımı hiç çalışmıyordu; artık Pardus tahtala
 - **Bilgisayara indirme.** Dosyalar sayfasında seçilen dosya ve klasörler bilgisayarınızın İndirilenler klasörüne gelir.
 - **Sürücüler.** Dosyalar sayfasının sürücü listesinden bir sürücüye girilemiyordu; düzeltildi.
 - **Türkçe pano.** Tahtada kopyalanan metinde ş, ğ ve ı artık soru işaretine dönmüyor.
+- **Ağ sayfası.** Bağlı görünen ama kendi adresi olmayan bir ağ kartı (örneğin sanal anahtara verilmiş) varsa sayfa açılmıyordu; düzeltildi.
 - **Oturum gerekir.** Tahtada kimse oturum açmamışsa aktarım yapılmaz ve bu söylenir.

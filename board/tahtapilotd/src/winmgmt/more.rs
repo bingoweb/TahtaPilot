@@ -257,7 +257,7 @@ foreach ($a in Get-CimInstance Win32_NetworkAdapter -Filter 'PhysicalAdapter=Tru
     # As the form takes them: the first address with its length, and only the
     # name servers given by hand.
     $first = ''
-    for ($n = 0; $n -lt @($c.IPAddress).Count -and -not $first; $n++) {
+    for ($n = 0; $c.IPAddress -and $c.IPSubnet -and $n -lt @($c.IPAddress).Count -and -not $first; $n++) {
       if ($c.IPAddress[$n] -match '^\d+\.\d+\.\d+\.\d+$') {
         $ones = (([ipaddress]$c.IPSubnet[$n]).GetAddressBytes() | ForEach-Object { [Convert]::ToString($_, 2) }) -join ''
         $first = $c.IPAddress[$n] + '/' + ($ones -replace '0', '').Length
@@ -428,8 +428,15 @@ mod tests {
 function Get-CimInstance {
   param([Parameter(Position=0)]$ClassName, $Property, $Filter)
   $all = switch ($ClassName) {
-    'Win32_NetworkAdapterConfiguration' { [pscustomobject]@{ Index = 1; IPAddress = @('10.0.0.5', 'fe80::1'); IPSubnet = @('255.255.254.0', '64'); DefaultIPGateway = @('10.0.0.1'); DNSServerSearchOrder = @('10.0.0.1'); DHCPEnabled = $true } }
-    'Win32_NetworkAdapter' { [pscustomobject]@{ Index = 1; Name = 'Kart'; NetConnectionID = 'Ethernet'; NetConnectionStatus = 2; GUID = '{8D3C2F10-1A2B-4C3D-9E8F-0123456789AB}'; AdapterType = 'Ethernet' } }
+    'Win32_NetworkAdapterConfiguration' {
+      [pscustomobject]@{ Index = 1; IPAddress = @('10.0.0.5', 'fe80::1'); IPSubnet = @('255.255.254.0', '64'); DefaultIPGateway = @('10.0.0.1'); DNSServerSearchOrder = @('10.0.0.1'); DHCPEnabled = $true }
+      [pscustomobject]@{ Index = 2; IPAddress = $null; IPSubnet = $null; DefaultIPGateway = $null; DNSServerSearchOrder = $null; DHCPEnabled = $false }
+    }
+    'Win32_NetworkAdapter' {
+      [pscustomobject]@{ Index = 1; Name = 'Kart'; NetConnectionID = 'Ethernet'; NetConnectionStatus = 2; GUID = '{8D3C2F10-1A2B-4C3D-9E8F-0123456789AB}'; AdapterType = 'Ethernet' }
+      # Lent to a virtual switch: connected, with no address of its own.
+      [pscustomobject]@{ Index = 2; Name = 'Kart 2'; NetConnectionID = 'Ethernet 2'; NetConnectionStatus = 2; GUID = '{9D3C2F10-1A2B-4C3D-9E8F-0123456789AB}'; AdapterType = 'Ethernet' }
+    }
   }
   if ($Property) { $all | Select-Object -Property $Property } else { $all }
 }
@@ -446,5 +453,6 @@ function Get-ItemProperty { [pscustomobject]@{ NameServer = '' } }
         assert_eq!(saved["method"], "auto");
         assert!(saved["dns"].as_array().is_some_and(Vec::is_empty), "{net}");
         assert_eq!(net["devices"][0]["uuid"], saved["uuid"]);
+        assert_eq!(net["saved"][1]["address"], "", "{net}");
     }
 }
