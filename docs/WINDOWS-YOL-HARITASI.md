@@ -27,7 +27,7 @@ yazan satır, gerçek bir Windows tahtada henüz elle denenmemiştir.
 - Bağlantı denetimi (0.54.0; tahtada denenmedi). Kablolu bağlantının adresini
   değiştirme yazıldı ama gerçek tahtada denenene kadar sayfada görünmüyor.
 - Sabit bir listeden program kurma ve winget'in tanıdığı programları kaldırma
-  (0.56.0; tahtada denenmedi).
+  (0.56.0; tahtada 7-Zip kurup kaldırarak denendi).
 - Saklanan cevap hemen söyleniyor, arkada yenileniyor.
 - Yapılamayan işlerin sayfa ve düğmeleri yönetim ekranında gösterilmiyor.
 - Bluetooth aygıtının o anda bağlı olup olmadığı henüz öğrenilemiyor.
