@@ -1,6 +1,6 @@
 // A board that is made up, for looking at the pages in a browser. Not in the program.
 import { receive } from './bridge.ts'
-import type { Bluetooth, BoardSettings, Checked, Device, Disk, Gate, Happened, Health, LogLine, Looks, Network, Opens, Person, Pc, Printers, Process, Row, Scene, Service, Settings, Source, Status, System, Timer, Wall, Web } from './types.ts'
+import type { Advanced, Bluetooth, BoardSettings, Checked, Device, Disk, Gate, Happened, Health, LogLine, Looks, Network, Opens, Person, Pc, Printers, Process, Row, Scene, Service, Settings, Source, Status, System, Timer, Wall, Web } from './types.ts'
 
 const home = '/home/ogretmen'
 let silentBoardAsked = false
@@ -145,6 +145,8 @@ const system: System = {
   clock: { zone: 'Europe/Istanbul', auto: true, synced: true, now: 0 }, zones: ['Asia/Baku', 'Europe/Istanbul', 'Europe/London'],
   language: 'tr_TR.UTF-8', languages: ['tr_TR.UTF-8', 'en_US.UTF-8'], keyboard: 'tr',
 }
+const advanced: Advanced = { user: 'ogretmen', screen: 2700, sleep: 0, button: 'off', buttons: ['ask', 'off', 'sleep', 'nothing'], notices: true, stick: true, usb: true, hours: null }
+const tweaks: Record<string, boolean> = { oneriler: true, haberler: false, arama: false, oyun: true, tuslar: true, otomatik: false, uzantilar: false, gizlilik: true, acilis: true }
 const ago = (hours: number) => Math.floor(Date.now() / 1000 - hours * 3600)
 const health: Health = {
   failed: [{ name: 'ahenk.service', about: 'Starts Ahenk at system startup' }],
@@ -344,7 +346,13 @@ function answer(what: string, given: Record<string, unknown>): unknown {
     case 'bluetooth.forget': radio.devices = radio.devices.filter((d) => d.id !== given['id']); return null
     case 'system.get': system.clock.now = Math.floor(Date.now() / 1000); return system
     case 'system.auto': system.clock.auto = given['on'] as boolean; system.clock.synced = system.clock.auto; return null
-    case 'system.clock': return null
+    case 'advanced.get': return new URLSearchParams(globalThis.location.search).has('windows') ? { ...advanced, stick: null, usb: null, hours: { from: 8, to: 17, auto: false }, pause: 0 } : advanced
+    case 'tweaks.get': return { user: 'ogretmen', all: Object.entries(tweaks).map(([id, on]) => ({ id, on })) }
+    case 'tweaks.set': tweaks[String(given['id'])] = given['on'] === true; return null
+    case 'advanced.screen': case 'advanced.sleep': Object.assign(advanced, { [what.slice(9)]: given['seconds'] }); return null
+    case 'advanced.button': advanced.button = String(given['does']); return null
+    case 'advanced.notices': case 'advanced.stick': case 'advanced.usb': Object.assign(advanced, { [what.slice(9)]: given['on'] }); return null
+    case 'system.clock': case 'system.sync': case 'advanced.hours': case 'advanced.pause': return null
     case 'system.zone': system.clock.zone = String(given['zone']); return null
     case 'system.name': case 'system.language': case 'system.keyboard': Object.assign(system, given); return what === 'system.keyboard' ? true : null
     case 'users.get': return people

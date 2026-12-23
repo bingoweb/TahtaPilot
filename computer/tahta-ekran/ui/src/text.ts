@@ -57,6 +57,20 @@ export function duration(ms: number): string {
   return [`${Math.floor(whole / 60)} dk`, whole % 60 && `${whole % 60} sn`].filter(Boolean).join(' ')
 }
 
+/** "45 dakika", "2 saat": how long something waits. */
+export function waits(seconds: number): string {
+  const minutes = Math.round(seconds / 60)
+  return minutes >= 60 && minutes % 30 === 0 ? `${number.format(minutes / 60)} saat` : `${minutes} dakika`
+}
+
+/** The board's day and time. Windows names its zones in its own way, which no browser knows. */
+export function there(ms: number, zone: string | null, offset?: number): string {
+  const how = { dateStyle: 'full', timeStyle: 'medium' } as const
+  if (offset !== undefined) return new Date(ms + offset * 60_000).toLocaleString('tr-TR', { ...how, timeZone: 'UTC' })
+  const known = zone !== null && !zone.endsWith(' Time')
+  return new Date(ms).toLocaleString('tr-TR', { ...how, timeZone: known ? zone : 'Europe/Istanbul' })
+}
+
 /** The names ETAP gives its three accounts say more than what is in them. */
 const ACCOUNTS: Record<string, string> = { etapadmin: 'Yönetici', ogretmen: 'Öğretmen', ogrenci: 'Öğrenci' }
 export const account = (of: Account) => ACCOUNTS[of.user] ?? of.name
@@ -169,6 +183,10 @@ const REFUSALS: Record<string, string> = {
   'bluetooth-eslesti': 'Aygıt eşleşti ama bağlanamadı. Açık olduğundan emin olup “Bağlan” düğmesine basın.',
   'bluetooth-baglanmadi': 'Aygıta bağlanılamadı. Açık ve tahtaya yakın olduğundan emin olun.',
   'tahta-adi': 'Ad küçük İngilizce harf, rakam ve tireden oluşur; yalnız rakam olamaz, tireyle başlayıp bitemez.',
+  'tahta-adi-uzun': 'Windows tahtada ad en çok 15 karakter olabilir.',
+  'usb-disk': 'Bu tahta USB diskten çalışıyor. USB bellekler kapatılırsa tahta bir daha açılmaz.',
+  'saat-esitlenmedi': 'Tahta internetteki saate ulaşamadı. Okulun ağı izin vermiyor olabilir; bu bilgisayarın saatini verebilirsiniz.',
+  'saat-araligi': 'Başlangıç ile bitiş arasında en az 1, en çok 18 saat olmalıdır.',
   'saat-dogru': 'Tahtanın saati internetten ayarlanıyor ve doğru. Elle değiştirilmedi.',
   'hesap-kapali': 'Bu hesap kapalı. Önce “Kullanıcılar” sayfasında yeniden açın.',
   'hesap-parolasiz': 'Bu hesabın parolası yok. Açmadan önce parola belirleyin.',

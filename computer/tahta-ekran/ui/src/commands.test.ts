@@ -33,6 +33,8 @@ describe('finding by name', () => {
     expect(first('sifre')).toBe('Parola değiştir')
     expect(first('parlaklik')).toBe('Parlaklık')
     expect(first('ISIK')).toBe('Gece ışığı')
+    expect(first('flash yasakla')).toBe('USB bellek izni')
+    expect(first('guc dugmesi')).toBe('Güç düğmesine basılınca')
     expect(first('usb cikar')).toBe('USB belleği çıkar')
     expect(find(all, 'qqq')).toEqual([])
   })

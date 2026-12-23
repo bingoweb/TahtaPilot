@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from 'preact/hooks'
 import { ask } from '../bridge.ts'
 import { Button, Page, Panel, Switch, Waiting } from '../parts.tsx'
 import { attempt, confirm, say, useAsk, useCan } from '../state.ts'
-import { fold } from '../text.ts'
+import { fold, there } from '../text.ts'
 import type { Clock, System as Facts } from '../types.ts'
 
 const LANGUAGES: Record<string, string> = { 'tr_TR.UTF-8': 'Türkçe', 'en_US.UTF-8': 'İngilizce' }
@@ -23,10 +23,10 @@ export function System() {
           <About of={data} />
           {can('system.name') && (
             <Panel title="Tahtanın adı">
-              <Name key={data.name} of={data.name} save={(name) => set('name', { name }, `Tahtanın adı “${name}” oldu.`)} />
+              <Name key={data.next ?? data.name} of={data.next ?? data.name} later={data.next !== undefined} waits={!!data.next} save={(name) => set('name', { name }, data.next === undefined ? `Tahtanın adı “${name}” oldu.` : `Tahta yeniden başlayınca adı “${name}” olacak.`)} />
             </Panel>
           )}
-          <Time clock={data.clock} zones={data.zones} set={set} again={again} />
+          <Time clock={data.clock} zones={data.zones} names={data.zoneNames} set={set} again={again} />
           {can('system.language') && <Panel title="Dil ve klavye">
             <div className="y-set">
               <span>Dil</span>
@@ -85,7 +85,7 @@ function About({ of }: { of: Facts }) {
   )
 }
 
-function Name({ of, save }: { of: string; save: (name: string) => Promise<void> }) {
+function Name({ of, later, waits, save }: { of: string; later: boolean; waits: boolean; save: (name: string) => Promise<void> }) {
   const [name, setName] = useState(of)
   // `Tahta 3A` → `tahta-3a`
   const plain = fold(name).replaceAll(/[^a-z0-9]+/g, '-').replaceAll(/^-+|-+$/g, '').slice(0, 30).replace(/-$/, '')
@@ -102,12 +102,12 @@ function Name({ of, save }: { of: string; save: (name: string) => Promise<void> 
         <input className="y-field y-field--wide" value={name} maxLength={30} spellcheck={false} aria-label="Tahtanın adı" onInput={(e) => setName(e.currentTarget.value)} />
         <Button type="submit" disabled={busy || !fits || plain === of}>Kaydet</Button>
       </div>
-      <small>{plain && !fits ? 'Adda en az bir harf olmalı ve “localhost” olmamalı.' : plain && plain !== name ? `“${plain}” olarak kaydedilir.` : 'Ağda görünen ad. Sınıfın adı olabilir, örneğin tahta-3a.'}</small>
+      <small>{plain && !fits ? 'Adda en az bir harf olmalı ve “localhost” olmamalı.' : plain && plain !== name ? `“${plain}” olarak kaydedilir.` : `Ağda görünen ad. Sınıfın adı olabilir, örneğin tahta-3a.${waits ? ' Bu ad, tahta yeniden başlayınca geçerli olacak.' : later ? ' Değişiklik, tahta yeniden başlayınca geçerli olur.' : ''}`}</small>
     </form>
   )
 }
 
-function Time({ clock, zones, set, again }: { clock: Clock; zones: string[]; set: (what: string, given: object, done: string) => Promise<void>; again: () => void }) {
+function Time({ clock, zones, names, set, again }: { clock: Clock; zones: string[]; names: string[] | undefined; set: (what: string, given: object, done: string) => Promise<void>; again: () => void }) {
   const can = useCan()
   // How far it is from this computer's, from the moment it was said.
   const off = useMemo(() => clock.now * 1000 - Date.now(), [clock])
@@ -116,7 +116,8 @@ function Time({ clock, zones, set, again }: { clock: Clock; zones: string[]; set
     const timer = setInterval(() => setNow(Date.now()), 1000)
     return () => clearInterval(timer)
   }, [])
-  const shown = new Date(now + off).toLocaleString('tr-TR', { dateStyle: 'full', timeStyle: 'medium', timeZone: clock.zone ?? 'Europe/Istanbul' })
+  const shown = there(now + off, clock.zone, clock.offset)
+  const [asks, setAsks] = useState(false)
   const right = clock.auto && clock.synced
   const minutes = Math.round(Math.abs(off) / 60_000)
   const auto = async (on: boolean) => {
@@ -128,6 +129,9 @@ function Time({ clock, zones, set, again }: { clock: Clock; zones: string[]; set
     <Panel title="Saat" side={<span className={`y-tag ${right ? 'is-green' : 'is-amber'}`}>{right ? 'Doğru' : clock.auto ? 'İnternetle eşitlenmedi' : 'Elle'}</span>}>
       <div className="y-set"><span>Şu anda</span><div>{shown}</div>{minutes > 0 && <small>Bu bilgisayardan {minutes} dakika {off > 0 ? 'ileri' : 'geri'}.</small>}</div>
       {can('system.auto') && <div className="y-set"><span>Ayarlama</span><div><Switch on={clock.auto} label="İnternetten kendiliğinden ayarlansın" onChange={(on) => void auto(on)} /></div></div>}
+      {clock.auto && !clock.synced && can('system.sync') && (
+        <div className="y-set"><span>Eşitleme</span><div><Button disabled={asks} onClick={() => { setAsks(true); void set('sync', {}, 'Saat internetten soruldu.').finally(() => setAsks(false)) }}>{asks ? 'Eşitleniyor…' : 'Şimdi eşitle'}</Button></div></div>
+      )}
       {!right && can('system.clock') && (
         <div className="y-set">
           <span>Düzeltme</span>
@@ -139,7 +143,7 @@ function Time({ clock, zones, set, again }: { clock: Clock; zones: string[]; set
         <span>Saat dilimi</span>
         <div>
           <select className="y-field y-field--wide" aria-label="Saat dilimi" value={clock.zone ?? ''} onChange={(e) => void set('zone', { zone: e.currentTarget.value }, 'Saat dilimi değişti.')}>
-            {zones.map((z) => <option key={z} value={z}>{z === 'Europe/Istanbul' ? 'Türkiye (İstanbul)' : z.replaceAll('_', ' ')}</option>)}
+            {zones.map((z, i) => <option key={z} value={z}>{z === 'Europe/Istanbul' ? 'Türkiye (İstanbul)' : names?.[i] ?? z.replaceAll('_', ' ')}</option>)}
           </select>
         </div>
       </div>}

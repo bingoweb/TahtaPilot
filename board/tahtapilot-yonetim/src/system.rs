@@ -68,6 +68,11 @@ pub fn answer(board: &impl Board, at: &Places, what: &str, with: &Value) -> Answ
                 &["set-ntp", if on { "true" } else { "false" }],
             ))
         }
+        "sync" => {
+            board.run("timedatectl", &["set-ntp", "true"])?;
+            // Asks at once instead of at its next turn.
+            done(board.run("systemctl", &["restart", "systemd-timesyncd"]))
+        }
         "clock" => {
             let now = with["now"].as_u64().ok_or_else(|| Failure::wrong("now"))?;
             // A clock far from the truth ends every secure connection, the one

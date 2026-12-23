@@ -7,6 +7,8 @@
 //! the board tells by itself: `{"tell":"status","data":…}`.
 
 #[cfg(unix)]
+mod advanced;
+#[cfg(unix)]
 mod bluetooth;
 #[cfg(unix)]
 mod board;

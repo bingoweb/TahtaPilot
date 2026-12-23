@@ -13,7 +13,7 @@ use std::{
 use serde_json::{Value, json};
 
 use crate::{
-    bluetooth,
+    advanced, bluetooth,
     board::{Answer, Board, Failure, Real, desktop, greeters, session},
     check, disks, events, files, health, login, logs, look, net, packages, panel, printers,
     processes, scenes, screen, services, show, sound, sources, startup, status, system, term,
@@ -84,6 +84,7 @@ fn must_finish(asked: &Value) -> bool {
                     "wallpaper" | "style" | "open" | "font-add" | "font-remove"
                 )
                 | ("wall", "set" | "keep")
+                | ("advanced", "sleep" | "usb")
                 | ("disks", "eject" | "format")
                 | ("packages", "install-file")
                 | ("sources" | "web", "set")
@@ -127,6 +128,7 @@ fn reply(board: &impl Board, asked: &Value, changed: &Sender<()>) -> Value {
         "events.",
         "scene.get",
         "look.",
+        "advanced.",
     ]
     .iter()
     .any(|w| what.starts_with(w))
@@ -157,6 +159,7 @@ pub fn answer(board: &impl Board, what: &str, with: &Value) -> Answer {
             "net" => return net::answer(board, &net::Places::real(), what, with),
             "look" => return look::answer(board, &look::Places::real(), what, with),
             "web" => return web::answer(&web::Places::real(), what, with),
+            "advanced" => return advanced::answer(board, &advanced::Places::real(), what, with),
             "wake" => return wake::answer(board, Path::new(health::SYS), what, with),
             "wall" => return wall::answer(board, &wall::Places::real(), what, with),
             "disks" => return disks::answer(board, what, with),
@@ -330,6 +333,8 @@ mod tests {
         }
         assert!(must_finish(&json!({"do": "scene.run"})));
         assert!(must_finish(&json!({"do": "scene.set"})));
+        assert!(must_finish(&json!({"do": "advanced.sleep"})));
+        assert!(must_finish(&json!({"do": "advanced.usb"})));
         assert!(!must_finish(&json!({"do": "files.text"})));
     }
 

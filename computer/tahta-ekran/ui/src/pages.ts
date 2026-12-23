@@ -4,7 +4,7 @@ import { createContext } from 'preact'
 import { useContext } from 'preact/hooks'
 import type { IconName } from '@tahtapilot/assets'
 
-export type PageName = 'overview' | 'screen' | 'files' | 'programs' | 'updates' | 'scenes' | 'tasks' | 'settings' | 'look' | 'power' | 'network' | 'startup' | 'users' | 'devices' | 'health' | 'events' | 'web' | 'wall' | 'disks' | 'system' | 'terminal' | 'processes' | 'services' | 'timers' | 'logs'
+export type PageName = 'overview' | 'screen' | 'files' | 'programs' | 'updates' | 'scenes' | 'tasks' | 'settings' | 'look' | 'power' | 'advanced' | 'tweaks' | 'network' | 'startup' | 'users' | 'devices' | 'health' | 'events' | 'web' | 'wall' | 'disks' | 'system' | 'terminal' | 'processes' | 'services' | 'timers' | 'logs'
 export const PAGES: Record<PageName, { title: string; icon: IconName }> = {
   overview: { title: 'Genel bakış', icon: 'genel-bakis' },
   screen: { title: 'Canlı ekran', icon: 'tahta' },
@@ -19,6 +19,8 @@ export const PAGES: Record<PageName, { title: string; icon: IconName }> = {
   look: { title: 'Görünüm', icon: 'gorsel' },
   devices: { title: 'Yazıcı ve Bluetooth', icon: 'yazici' },
   power: { title: 'Kilit ve güç', icon: 'guc' },
+  advanced: { title: 'İleri ayarlar', icon: 'ayarlar' },
+  tweaks: { title: 'Windows ayrıntıları', icon: 'programlar' },
   users: { title: 'Kullanıcılar', icon: 'kullanici' },
   system: { title: 'Sistem ve saat', icon: 'bilgi' },
   network: { title: 'Bağlantılar', icon: 'baglanti' },
@@ -40,7 +42,7 @@ export const AREAS: Area[] = [
   { label: 'Dosyalar', icon: 'klasor', pages: ['files'] },
   { label: 'Programlar', icon: 'programlar', pages: ['programs', 'updates', 'startup'] },
   { label: 'Görevler', icon: 'gorev', pages: ['scenes', 'tasks', 'timers'] },
-  { label: 'Ayarlar', icon: 'ayarlar', pages: ['settings', 'look', 'devices', 'users', 'power', 'system'] },
+  { label: 'Ayarlar', icon: 'ayarlar', pages: ['settings', 'look', 'devices', 'users', 'power', 'advanced', 'tweaks', 'system'] },
   { label: 'Ağ', icon: 'baglanti', pages: ['network', 'web', 'wall'] },
   { label: 'Bakım', icon: 'saglik', pages: ['health', 'events', 'disks', 'processes', 'services', 'logs'] },
   { label: 'Terminal', icon: 'terminal', pages: ['terminal'] },

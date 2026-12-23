@@ -170,7 +170,7 @@ fn uninstall() -> Result<(), String> {
         .delete()
         .map_err(|e| format!("delete service: {e}"))?;
     if let Err(e) = crate::winmgmt::leave() {
-        eprintln!("{NAME}: the browser rules stay: {e}");
+        eprintln!("{NAME}: some of what was laid on Windows stays: {e}");
     }
     println!("{NAME}: removed (the state folder is kept)");
     Ok(())

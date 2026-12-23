@@ -23,6 +23,8 @@ import { Logs } from './pages/Logs.tsx'
 import { Look } from './pages/Look.tsx'
 import { Network } from './pages/Network.tsx'
 import { Overview } from './pages/Overview.tsx'
+import { Advanced } from './pages/Advanced.tsx'
+import { Tweaks } from './pages/Tweaks.tsx'
 import { Power } from './pages/Power.tsx'
 import { Processes } from './pages/Processes.tsx'
 import { Programs } from './pages/Programs.tsx'
@@ -137,6 +139,8 @@ export function App() {
     settings: <Settings />,
     look: <Look />,
     power: <Power />,
+    advanced: <Advanced />,
+    tweaks: <Tweaks />,
     network: <Network />,
     startup: <Startup />,
     users: <Users />,

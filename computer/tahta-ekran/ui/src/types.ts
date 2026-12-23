@@ -228,14 +228,39 @@ export type Opens = {
 }
 
 /** `now` in seconds; `synced`: an answer came from the internet's clocks. */
-export type Clock = { zone: string | null; auto: boolean; synced: boolean; now: number }
+/** `offset`: minutes from UTC, told by a board whose zones the browser does not know. */
+export type Clock = { zone: string | null; offset?: number; auto: boolean; synced: boolean; now: number }
 export type System = {
+  /** The name from the next start, when it is another. */
+  next?: string | null
+  /** What the zones are called, in their order. */
+  zoneNames?: string[]
   name: string; maker: string | null; model: string | null; serial: string | null; firmware: string | null
   system: string | null; kernel: string | null; processor: string | null; cores: number | null; graphics: string | null
   clock: Clock; zones: string[]; language: string | null; languages: string[]
   /** In use, or chosen for the next start while nobody is logged in; null when it is none of ours. */
   keyboard: string | null
 }
+
+/** Null: the board has no such setting, or nobody is logged in. Times in seconds, 0 is never. */
+export type Advanced = {
+  user: string | null
+  screen: number | null; sleep: number | null
+  button: string | null; buttons: string[]
+  notices: boolean | null
+  /** A stick's folder opens by itself. */
+  stick: boolean | null
+  /** Sticks may be used at all. */
+  usb: boolean | null
+  hours: { from: number; to: number; auto: boolean } | null
+  /** Until when Windows waits with its updates; 0 when it does not. */
+  pause?: number
+}
+
+/** One of Windows' habits; `on`: it is tamed. Null: nobody is logged in. */
+export type Tweak = { id: string; on: boolean | null }
+/** `user`: whose own settings the switches change now. */
+export type Tweaks = { user: string | null; all: Tweak[] }
 
 export type Printer = {
   id: string; name: string | null; state: 'idle' | 'printing' | 'paused' | 'unknown'; why: string | null; main: boolean

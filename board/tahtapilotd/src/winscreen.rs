@@ -646,7 +646,7 @@ fn parse_sid(text: &str) -> Option<String> {
 /// The account of the user at the console (the one in front of the screen),
 /// as a SID. Windows Home has no `query.exe`, so this asks the management
 /// store; it needs no programming interface of its own.
-async fn console_user(fresh: bool) -> Option<String> {
+pub(crate) async fn console_user(fresh: bool) -> Option<String> {
     // Asking takes a second, so what only looks takes the last answer, also
     // "nobody". What acts asks anew: the user may have been switched.
     static KNOWN: std::sync::Mutex<Option<(std::time::Instant, Option<String>)>> =

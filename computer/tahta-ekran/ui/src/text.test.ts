@@ -1,6 +1,18 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import { cleaned, prepared } from './tasks.ts'
-import { date, duration, refusal, since, size } from './text.ts'
+import { date, duration, refusal, since, size, there, waits } from './text.ts'
+
+it('tells the time of a board whose zone no browser knows', () => {
+  const noon = Date.UTC(2026, 11, 23, 9, 0)
+  for (const [zone, offset] of [['Europe/Istanbul', undefined], ['Turkey Standard Time', 180], ['Turkey Standard Time', undefined], [null, undefined]] as const) {
+    expect(there(noon, zone, offset), `${zone}`).toContain('12:00:00')
+  }
+  expect(there(noon, 'GMT Standard Time', 0)).toContain('09:00:00')
+})
+
+it('says how long something waits', () => {
+  expect([600, 2700, 3600, 5400, 14_400].map(waits)).toEqual(['10 dakika', '45 dakika', '1 saat', '1,5 saat', '4 saat'])
+})
 
 it('writes sizes, times and dates in Turkish', () => {
   expect([0, 900, 1536, 5_000_000, 3 * 2 ** 30].map(size)).toEqual(['0 bayt', '900 bayt', '1,5 KB', '4,8 MB', '3 GB'])

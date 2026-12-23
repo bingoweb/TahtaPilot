@@ -34,6 +34,11 @@ if [ "$1" = remove ]; then
   if grep -qs '"firefox": true' /etc/tahtapilot/tarayici.json; then rm -f /etc/firefox/policies/policies.json; fi
   rm -f /etc/opt/chrome/policies/managed/tahtapilot.json /etc/chromium/policies/managed/tahtapilot.json /etc/tahtapilot/tarayici.json
   rm -f /etc/tahtapilot/senaryolar.json
+  # Nor could anyone allow USB sticks again (ADR 0055).
+  if [ -e /etc/udev/rules.d/90-tahtapilot-usb-bellek.rules ]; then
+    rm -f /etc/udev/rules.d/90-tahtapilot-usb-bellek.rules
+    udevadm control --reload 2>/dev/null || true
+  fi
   # Without it nobody could turn the automatic login off again (ADR 0028).
   rm -f /etc/lightdm/lightdm.conf.d/90-tahtapilot.conf /etc/lightdm/lightdm.conf.d/91-tahtapilot-bir-kez.conf /run/tahtapilot-giris.conf
 fi

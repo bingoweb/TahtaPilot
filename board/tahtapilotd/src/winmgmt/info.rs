@@ -37,7 +37,11 @@ async fn kept(key: &'static str, seconds: u64, script: &'static str) -> Answer {
 
 /// The machine does not change, but its clock does: that is read fresh.
 async fn system() -> Answer {
-    let mut said = kept("system", 120, SYSTEM).await?;
+    let read = async {
+        let script = format!("{}\n{SYSTEM}", super::system::SYNCED);
+        shell::json(&script, WITHIN).await
+    };
+    let mut said = cache::get("system", Duration::from_mins(2), read).await?;
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |d| d.as_secs());
@@ -116,18 +120,12 @@ $bios = Get-CimInstance Win32_BIOS | Select-Object -First 1
 $cpu = Get-CimInstance Win32_Processor | Select-Object -First 1
 $gpu = Get-CimInstance Win32_VideoController | Where-Object { $_.Name } | Select-Object -First 1
 $clean = { param($t) if ($t -and $t -notmatch '^(To be filled|Default string|System Serial|None|Not Specified)') { $t.Trim() } else { $null } }
-$synced = $false
 $tz = Get-TimeZone
-$auto = $false
-try {
-  $time = Get-Service w32time -ErrorAction Stop
-  $auto = ($time.StartType -ne 'Disabled')
-  $last = (& w32tm.exe /query /status 2>$null) | Where-Object { $_ -match '^(Last Successful Sync Time|Son Ba)' } | Select-Object -First 1
-  if ($last) { $synced = ($last -notmatch 'unspecified|belirtilmemi') }
-} catch { }
+$next = (Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Services\Tcpip\Parameters').'NV Hostname'
 $ui = [System.Globalization.CultureInfo]::InstalledUICulture.Name
 @{
   name = $cs.DNSHostName
+  next = $(if ($next -and $next -ne $cs.DNSHostName) { $next } else { $null })
   maker = (& $clean $cs.Manufacturer)
   model = (& $clean $cs.Model)
   serial = (& $clean $bios.SerialNumber)
@@ -139,11 +137,13 @@ $ui = [System.Globalization.CultureInfo]::InstalledUICulture.Name
   graphics = (& $clean $gpu.Name)
   clock = @{
     zone = $tz.Id
+    offset = [int]$tz.GetUtcOffset([DateTime]::UtcNow).TotalMinutes
     auto = $auto
     synced = $synced
     now = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
   }
   zones = @([TimeZoneInfo]::GetSystemTimeZones() | ForEach-Object { $_.Id })
+  zoneNames = @([TimeZoneInfo]::GetSystemTimeZones() | ForEach-Object { $_.DisplayName })
   language = $ui
   languages = @($ui)
   keyboard = $null

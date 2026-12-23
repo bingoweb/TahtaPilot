@@ -33,6 +33,12 @@ yazan satır, gerçek bir Windows tahtada henüz elle denenmemiştir.
   oturumu kapatma (0.58.0; oturumu kapatma dışındakiler tahtada denendi).
 - Açılışta parola sormadan oturum açma; parola Windows’un gizli deposunda
   (0.59.0; tahta yeniden başlatılarak denenmedi).
+- İleri ayarlar (boşta kalınca, güç düğmesi, bildirimler, güncelleme saatleri),
+  tahtanın adı, saat dilimi ve saat eşitleme (0.60.0; ayarların yazılması
+  tahtada denendi, tahta yeniden başlatılmadı ve uyutulmadı).
+- Windows ayrıntıları: öneriler, haberler, internet araması, oyun kaydı,
+  yapışkan tuşlar, belleklerin kendiliğinden çalışması, dosya uzantıları,
+  kullanım bilgisi, hızlı başlatma; güncellemelere ara verme (0.60.0).
 - Saklanan cevap hemen söyleniyor, arkada yenileniyor.
 - Yapılamayan işlerin sayfa ve düğmeleri yönetim ekranında gösterilmiyor.
 - Bluetooth aygıtının o anda bağlı olup olmadığı henüz öğrenilemiyor.
@@ -48,7 +54,7 @@ yazan satır, gerçek bir Windows tahtada henüz elle denenmemiştir.
 1. Ağ işlemleri: adres değiştirmeyi tahtada deneyip açmak, Wi-Fi bağlanma.
 2. Yazıcı ekleme ve kaldırma; Bluetooth işlemleri.
 3. Depolama: klasör boyutları, USB çıkarma.
-4. Açılıştakileri ekleme ve kaldırma; sistem adı, saat, dil.
+4. Açılıştakileri ekleme ve kaldırma; dil ve klavye; USB bellekleri kapatma.
 5. Programların güncellemeleri (winget).
 6. Dosya sıkıştırma ve izinler.
 

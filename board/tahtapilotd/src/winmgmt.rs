@@ -13,6 +13,7 @@ use sysinfo::{Disks, MemoryRefreshKind, Networks, RefreshKind, System};
 use tokio::io::{AsyncBufReadExt as _, AsyncRead, AsyncWrite, AsyncWriteExt as _, BufReader};
 use tokio::sync::mpsc;
 
+mod advanced;
 mod cache;
 mod files;
 mod info;
@@ -28,10 +29,12 @@ mod services;
 mod session;
 pub(crate) mod shell;
 mod startup;
+mod system;
 pub(crate) mod tasks;
 mod term;
 mod trash;
 mod trial;
+mod tweaks;
 mod users;
 pub(crate) mod wall;
 mod web;
@@ -84,7 +87,7 @@ pub type Answer = Result<Value, Failure>;
 
 /// The dashboard's pages this board can fill (W.8): the others would only say
 /// that they are not supported, so the program leaves them out.
-const PAGES: [&str; 24] = [
+const PAGES: [&str; 26] = [
     "overview",
     "screen",
     "files",
@@ -97,6 +100,8 @@ const PAGES: [&str; 24] = [
     "devices",
     "users",
     "power",
+    "advanced",
+    "tweaks",
     "system",
     "network",
     "wall",
@@ -115,7 +120,7 @@ const PAGES: [&str; 24] = [
 /// shows no button for another.
 // `net.set`, `net.keep` and `net.back` are answered but not offered until they
 // were tried on a real board: a wrong one can only be mended at the board.
-const CAN: [&str; 97] = [
+const CAN: [&str; 111] = [
     "packages.store",
     "packages.plan",
     "packages.install",
@@ -161,6 +166,20 @@ const CAN: [&str; 97] = [
     "power.restart",
     "power.off",
     "system.get",
+    "system.name",
+    "system.zone",
+    "system.auto",
+    "system.sync",
+    "system.clock",
+    "advanced.get",
+    "advanced.screen",
+    "advanced.sleep",
+    "advanced.button",
+    "advanced.notices",
+    "advanced.hours",
+    "advanced.pause",
+    "tweaks.get",
+    "tweaks.set",
     "health.get",
     "disks.get",
     "startup.get",
@@ -218,7 +237,8 @@ const CAN: [&str; 97] = [
 
 /// Lifts what the pages laid on the computer itself, before the program goes.
 pub fn leave() -> Result<(), String> {
-    web::clear()
+    let tweaks = tweaks::leave();
+    web::clear().and(tweaks)
 }
 
 /// What the requests share.
@@ -408,6 +428,9 @@ async fn answer(shared: &Shared, what: &str, with: &Value) -> Answer {
                 .map_err(|e| Failure::new("program", e.to_string()))?
         }
         "startup" => startup::answer(verb, with).await,
+        "advanced" => advanced::answer(verb, with).await,
+        "tweaks" => tweaks::answer(verb, with).await,
+        "system" if verb != "get" => system::answer(verb, with).await,
         "system" | "health" | "disks" | "programs" | "events" | "logs" => {
             info::answer(part, verb, with).await
         }
