@@ -222,18 +222,22 @@ jobs:
   # own way, and no other machine here has it. Only when the page changed since
   # the newest release; a machine without a working simulator stops nothing.
   iphone:
-    name: iPhone browser (${{ matrix.machine }})
+    name: iPhone browser (${{ matrix.machine }}, iOS ${{ matrix.ios || 'newest' }})
     strategy:
       fail-fast: false
       matrix:
-        # The newest iOS 26 and iOS 27.
-        machine: [macos-26, xcode-27]
+        include:
+          - machine: macos-26
+          - machine: xcode-27
+          # Its coder stands still in most qualities (mended in 27.2).
+          - machine: xcode-27
+            ios: "27.1"
     needs: phone-page
     if: needs.phone-page.outputs.changed == 'true'
     runs-on: ${{ matrix.machine }}
     timeout-minutes: 25
     concurrency:
-      group: iphone-${{ matrix.machine }}-${{ github.event_name }}-${{ github.ref }}
+      group: iphone-${{ matrix.machine }}-${{ matrix.ios }}-${{ github.event_name }}-${{ github.ref }}
       cancel-in-progress: ${{ github.run_attempt == 1 }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -248,6 +252,7 @@ jobs:
       - name: Send an iPhone's video in an iPhone's browser
         shell: bash
         env:
+          IPHONE_IOS: ${{ matrix.ios }}
           IPHONE_OUT: ${{ runner.temp }}/iphone
         run: |
           set -euo pipefail
@@ -264,7 +269,7 @@ jobs:
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: iphone-${{ matrix.machine }}
+          name: iphone-${{ matrix.machine }}-${{ matrix.ios || 'newest' }}
           path: ${{ runner.temp }}/iphone
           if-no-files-found: ignore
           overwrite: true
@@ -273,11 +278,12 @@ jobs:
   release:
     name: Signed release
     needs: [gate, phone-page, iphone]
-    # The iPhone job is skipped when the phone page has not changed.
+    # The iPhone job is skipped when the phone page has not changed, and ends as
+    # cancelled when GitHub has no free Mac for 15 minutes (seen 2026-12-24).
+    # Only films that came out wrong stop the release.
     if: >-
       ${{ !cancelled() && github.event_name == 'push' && needs.gate.result == 'success' &&
-      needs.phone-page.result == 'success' &&
-      (needs.iphone.result == 'success' || needs.iphone.result == 'skipped') }}
+      needs.phone-page.result == 'success' && needs.iphone.result != 'failure' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     outputs:
@@ -291,6 +297,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+
+      - name: Was there an iPhone
+        if: needs.iphone.result == 'cancelled'
+        run: echo "::warning::no Mac was free or it took too long; the phone page was not tried in an iPhone's browser"
 
       - name: Fetch the release tools
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2

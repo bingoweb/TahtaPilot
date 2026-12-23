@@ -7,12 +7,15 @@ cd "$(dirname "$0")/.."
 export IPHONE_OUT="${IPHONE_OUT:?}"
 mkdir -p "$IPHONE_OUT"
 
-phone=$(xcrun simctl list devices available --json | jq -r '
-  [.devices | to_entries[] | select(.key | contains("iOS-"))
-    | (.key | split("iOS-")[1] | split("-") | map(tonumber)) as $ios
-    | .value[] | select(.name | startswith("iPhone")) | {ios: $ios, name, udid}]
+# The newest iOS, or the one that IPHONE_IOS names ("27.1").
+xcrun simctl list devices available --json > "$IPHONE_OUT/devices.json"
+phone=$(jq -r --arg ios "${IPHONE_IOS:-}" '
+  [.devices | to_entries[] | (.key | capture("iOS-(?<v>[0-9]+(-[0-9]+)*)").v) as $v
+    | ($v | split("-") | map(tonumber)) as $ios_v
+    | select($ios == "" or ($v | gsub("-"; ".")) == $ios)
+    | .value[] | select(.name | startswith("iPhone")) | {ios: $ios_v, name, udid}]
   | sort_by(.ios, .name) | last // empty
-  | "\(.udid) \(.name), iOS \(.ios | map(tostring) | join("."))"') || phone=
+  | "\(.udid) \(.name), iOS \(.ios | map(tostring) | join("."))"' "$IPHONE_OUT/devices.json")
 [[ -n "$phone" ]] || { echo "no iPhone simulator here"; exit 75; }
 echo "$phone"
 udid=${phone%% *}
