@@ -306,7 +306,7 @@ fn what_was_left_behind_is_swept_and_nothing_else() {
     assert!(dir.path().join(&own).exists());
 }
 
-#[tokio::test]
-async fn the_desktop_is_a_folder() {
-    assert!(desktop().await.is_some_and(|d| d.is_dir()));
+#[test]
+fn the_desktop_is_a_folder() {
+    assert!(desktop().is_some_and(|d| d.is_dir()));
 }

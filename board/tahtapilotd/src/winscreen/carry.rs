@@ -253,7 +253,7 @@ where
                 Err(e) if e.kind() != io::ErrorKind::NotFound => Err("tp:okunamadi"),
                 _ => Err("tp:klasor"),
             }),
-        None => desktop().await.ok_or("tar: masaüstü bulunamadı"),
+        None => desktop().ok_or("tar: masaüstü bulunamadı"),
     };
     let said = match folder {
         Ok(folder) => {
@@ -278,25 +278,10 @@ where
     let _ = to.shutdown().await;
 }
 
-/// The folder of the user's desktop, wherever it was moved to.
-async fn desktop() -> Option<PathBuf> {
-    let root = std::env::var_os("SystemRoot")?;
-    let program = Path::new(&root).join(r"System32\WindowsPowerShell\v1.0\powershell.exe");
-    let script = "[Console]::OutputEncoding = [Text.Encoding]::UTF8; [Environment]::GetFolderPath('Desktop')";
-    let out = tokio::time::timeout(
-        Duration::from_secs(20),
-        tokio::process::Command::new(program)
-            .args(["-NoProfile", "-NonInteractive", "-Command", script])
-            .stdin(std::process::Stdio::null())
-            .creation_flags(NO_WINDOW)
-            .kill_on_drop(true)
-            .output(),
-    )
-    .await
-    .ok()?
-    .ok()?;
-    let folder = PathBuf::from(String::from_utf8_lossy(&out.stdout).trim());
-    (out.status.success() && folder.is_dir()).then_some(folder)
+/// The folder of the user's desktop, wherever it was moved to. Asked of the
+/// system itself: starting PowerShell for it took half a minute on a board.
+fn desktop() -> Option<PathBuf> {
+    dirs::desktop_dir().filter(|d| d.is_dir())
 }
 
 /// The computer's stream out of the service's frames.
