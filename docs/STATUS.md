@@ -160,6 +160,7 @@
 
 - [x] **D150 The installation test before a release** — (Claude, 2026-12-21) The release job installs the package in a clean Pardus, on its own and over the newest release, before it signs and publishes it. The user's word: when the package servers do not answer, the release goes out with a warning.
 - [x] **D151 Pairing overhaul** — (Claude, 2026-12-23, user report: the code step times out or the board shows no code) ADR 0052: invite lives 5 minutes, the board draws its own QR and code window, the server learns the digits are shown, the phone survives drops and reloads and redeems on an already paired phone. Released as 0.56.1 (CI run 51355021623 green). Field check on 063a03a2: QR window, a test phone's redeem, digits on screen with `shown` in 1.7 s, three wrong codes close it.
+- [x] **D152 The teacher's phone page made simple** — (Claude, 2026-12-23, user request: audit the teacher's phone interface for UI/UX, uncomplicated and very usable) Three tabs and one send button, volume and the main keys on the first page, one card in place of dead keys while the board is away, native sheets, web address in one step. Presentation only: no protocol, server or board change. **[~] Real phone at school pending.**
 
 - [ ] **Cloudflare Web Analytics kapatılsın** (Claude, 2026-12-15) — Cloudflare, `tahtapilot.taylansoylu.tech` sayfalarına kendiliğinden bir ölçüm betiği (`beacon.min.js`) ekliyor; güvenlik başlığı bunu engelliyor, ama telefonda boşuna bir istek ve konsol hatası doğuyor ve öğretmen ziyaretlerini üçüncü tarafa saymak ürünün ilkesine aykırı. Cloudflare panelinde: alan adı → Analytics & Logs → Web Analytics → bu site için "Automatic setup"/RUM kapalı. Altyapı değişikliği olduğu için yalnız kullanıcı yapar.
 
@@ -374,6 +375,13 @@
 - **Sürekli açık tahta (kullanıcı, 2026-12-14):** sınıf tahtası artık hep açıktır; Claude saha denetimlerini laboratuvardan her an yapar ve hafta içi her sabah dersten önce otomatik bir laboratuvar denetimi çalışır. Aynı gün kapsam genişledi: Faz 3 yeniden açıldı, Faz 4 başladı, ölçüm/sağlık ve yeni özellik kartları gelecek (ROADMAP "Kapsam").
 
 ## Günlük
+
+### 2026-12-23 — [C] D152, the teacher's phone page made simple (Claude)
+
+- User request: audit the phone interface for UI/UX and make it uncomplicated and very usable. Found: the main keys were cut off by the dock and the page needed scrolling; volume sat on another tab and rapid taps on it were lost; on the other tabs keys stayed while the board was off or offline, and on standby everywhere (a stray tap there took the board back from another phone); errors appeared at the page's end; a web address was confirmed twice; Android's back gesture left the page instead of closing a sheet.
+- Changed: tabs Tahta, Programlar, Ayarlar plus "Gönder"; `VolumeBar` (taps gathered for 250 ms, chosen level shown at once); `RemotePad` with "Diğer"; `AwayScreen`; `Sheet` on a native `<dialog>`; one-step `LinkSheet`; the history tab merged into the send sheet; per-window minimize and the volume slider removed. Pairing timing, polling and the offline behaviour of D151 are untouched.
+- Checked in Chrome with touch on the demo board at 390×844, 390×664 and 320×568: first page fits without scrolling at both 390 sizes, no sideways scroll, no target under 44 px; volume, file picker, back key, outside tap, web address, program launch and close, power countdown and cancel, every link state and the pairing screens. Not checked: a real phone with a real board.
+- hakem (Opus): 2 blockers and 6 smaller findings, all fixed before the commit (the file strip lay over the volume keys, a tap outside a question dropped the chosen files, an opened file could not be reopened, a late answer closed another sheet, mute and level mixed up, the offline card came and went with each try, three untrue sentences, unpinned behaviour).
 
 ### 2026-12-23 — [C] D151, pairing from QR to code rebuilt (Claude)
 

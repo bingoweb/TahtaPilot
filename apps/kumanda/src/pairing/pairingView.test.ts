@@ -1,17 +1,14 @@
 import { describe, expect, it } from 'vitest'
+import { strings } from '@tahtapilot/theme'
 import { codeErrorKind, errorKind, errorView, stampDate } from './pairingView.ts'
 
 describe('pairingView', () => {
   it('maps every error kind', () => {
-    expect(errorView('gone')).toEqual({ banner: 'Kodun süresi doldu', heading: 'Yeni bir kod gerekiyor', body: 'Bu kodun süresi dolmuş. Tahtadaki yeni kodu okutun.', note: 'Süresi doldu' })
-    expect(errorView('expired')).toEqual({ banner: 'Onay süresi doldu', heading: 'Yeni bir kod gerekiyor', body: 'Onay süresi doldu. Tahtadaki yeni kodu okutun.', note: 'Süresi doldu' })
-    expect(errorView('rejected')).toEqual({ banner: 'Tahtada reddedildi', heading: 'Yeni bir kod gerekiyor', body: 'Tahtada reddedildi. Yeniden denemek için yeni kodu okutun.', note: 'Reddedildi' })
-    expect(errorView('rate')).toEqual({ banner: 'Çok fazla deneme yapıldı', heading: 'Lütfen bekleyin', body: 'Çok fazla deneme yapıldı. Bir dakika sonra yeniden deneyin.', note: null })
-    expect(errorView('network')).toEqual({ banner: 'Bağlantı kurulamadı', heading: 'İnternet bağlantısı yok', body: 'İnternet yok', note: null })
-  })
-
-  it('note only for gone, expired, rejected', () => {
-    expect((['gone', 'expired', 'rejected', 'rate', 'network'] as const).filter((k) => errorView(k).note !== null)).toEqual(['gone', 'expired', 'rejected'])
+    expect(errorView('gone')).toEqual({ banner: 'Kodun süresi doldu', heading: 'Yeni bir kod gerekiyor', body: 'Bu kodun süresi dolmuş. Tahtadaki yeni kodu okutun.' })
+    expect(errorView('expired')).toEqual({ banner: 'Onay süresi doldu', heading: 'Yeni bir kod gerekiyor', body: 'Onay süresi doldu. Tahtadaki yeni kodu okutun.' })
+    expect(errorView('rejected')).toEqual({ banner: 'Tahtada reddedildi', heading: 'Yeni bir kod gerekiyor', body: 'Tahtada reddedildi. Yeniden denemek için yeni kodu okutun.' })
+    expect(errorView('rate')).toEqual({ banner: 'Çok fazla deneme yapıldı', heading: 'Lütfen bekleyin', body: 'Çok fazla deneme yapıldı. Bir dakika sonra yeniden deneyin.' })
+    expect(errorView('network')).toEqual({ banner: 'Bağlantı kurulamadı', heading: 'İnternet bağlantısı yok', body: strings.pairing.networkBody })
   })
 
   it('maps API answers to error kinds', () => {
@@ -32,7 +29,7 @@ describe('pairingView', () => {
 describe('code answers', () => {
   it('ends pairing only for answers that cannot be retried', () => {
     expect(codeErrorKind({ kind: 'tooMany' })).toBe('wrongCode')
-    expect(errorView('wrongCode')).toMatchObject({ banner: 'Kod üç kez hatalı girildi', note: 'Hatalı kod' })
+    expect(errorView('wrongCode')).toMatchObject({ banner: 'Kod üç kez hatalı girildi' })
     expect(codeErrorKind({ kind: 'rejected' })).toBe('rejected')
     expect(codeErrorKind({ kind: 'expired' })).toBe('expired')
     expect(codeErrorKind({ kind: 'gone' })).toBe('gone')

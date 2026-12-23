@@ -2,18 +2,18 @@ import { strings } from '@tahtapilot/theme'
 import type { CodeResult, PairingResult } from './pairingApi.ts'
 
 export type ErrorKind = 'gone' | 'expired' | 'rejected' | 'wrongCode' | 'rate' | 'network'
-export type ErrorView = { banner: string; heading: string; body: string; note: string | null }
+export type ErrorView = { banner: string; heading: string; body: string }
 
 /** 1.8f: what screen E shows for each failure. */
 export function errorView(kind: ErrorKind): ErrorView {
   const p = strings.pairing
   switch (kind) {
-    case 'gone': return { banner: p.bannerGone, heading: p.errorTitle, body: p.inviteGone, note: p.noteExpired }
-    case 'expired': return { banner: p.bannerExpired, heading: p.errorTitle, body: p.expired, note: p.noteExpired }
-    case 'rejected': return { banner: p.bannerRejected, heading: p.errorTitle, body: p.rejected, note: p.noteRejected }
-    case 'wrongCode': return { banner: p.bannerWrongCode, heading: p.errorTitle, body: p.wrongCode, note: p.noteWrong }
-    case 'rate': return { banner: p.bannerRate, heading: p.rateTitle, body: p.rateLimited, note: null }
-    case 'network': return { banner: p.bannerNetwork, heading: p.networkTitle, body: strings.connection.offline, note: null }
+    case 'gone': return { banner: p.bannerGone, heading: p.errorTitle, body: p.inviteGone }
+    case 'expired': return { banner: p.bannerExpired, heading: p.errorTitle, body: p.expired }
+    case 'rejected': return { banner: p.bannerRejected, heading: p.errorTitle, body: p.rejected }
+    case 'wrongCode': return { banner: p.bannerWrongCode, heading: p.errorTitle, body: p.wrongCode }
+    case 'rate': return { banner: p.bannerRate, heading: p.rateTitle, body: p.rateLimited }
+    case 'network': return { banner: p.bannerNetwork, heading: p.networkTitle, body: p.networkBody }
   }
 }
 

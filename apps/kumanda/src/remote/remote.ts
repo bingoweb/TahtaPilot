@@ -1,4 +1,4 @@
-import type { Action, BoardStateV2, LaunchableApp, ProgramKind } from '@tahtapilot/protocol'
+import type { Action, BoardStateV2, LaunchableApp, ProgramKind, WindowInfo } from '@tahtapilot/protocol'
 import type { IconName } from '@tahtapilot/assets'
 import { strings } from '@tahtapilot/theme'
 
@@ -14,9 +14,9 @@ export type PadKey = { action: Action; label: string; icon: IconName }
  * The remote pad for the front program. Mirrors the board agent's key map
  * (board/tahtapilot-masaustu/src/kind.rs `plan`): only actions that do
  * something for that kind are offered. `step` is the big previous/next pair,
- * `view` the small row under it.
+ * `view` the three keys under it, `more` what opens with "Diğer".
  */
-export function padFor(kind: ProgramKind): { step: [PadKey, PadKey]; view: PadKey[] } {
+export function padFor(kind: ProgramKind, isFullscreen = false): { step: [PadKey, PadKey]; view: PadKey[]; more: PadKey[] } {
   const r = strings.remote
   const step: [PadKey, PadKey] = [
     { action: 'prev', label: PREV[kind], icon: 'onceki' },
@@ -27,19 +27,19 @@ export function padFor(kind: ProgramKind): { step: [PadKey, PadKey]; view: PadKe
   const zoomOut: PadKey = { action: 'zoomOut', label: r.zoomOut, icon: 'uzaklastir' }
   const zoomIn: PadKey = { action: 'zoomIn', label: r.zoomIn, icon: 'yakinlastir' }
   const zoomFit: PadKey = { action: 'zoomFit', label: r.zoomFit, icon: 'sigdir' }
-  const fullscreen: PadKey = {
-    action: 'fullscreen', label: kind === 'slides' ? r.present : r.fullscreen, icon: 'tam-ekran',
-  }
+  // The board ends a running slideshow with the same action that starts it.
+  const slideshow = isFullscreen ? r.presentEnd : r.present
+  const fullscreen: PadKey = { action: 'fullscreen', label: kind === 'slides' ? slideshow : r.fullscreen, icon: 'tam-ekran' }
   switch (kind) {
     case 'pdf':
     case 'browser':
-      return { step, view: [first, last, zoomOut, zoomFit, zoomIn, fullscreen] }
+      return { step, view: [fullscreen, zoomOut, zoomIn], more: [first, last, zoomFit] }
     case 'slides':
     case 'image':
-      return { step, view: [first, last, zoomOut, zoomIn, fullscreen] }
+      return { step, view: [fullscreen, zoomOut, zoomIn], more: [first, last] }
     case 'document':
     case 'sheet':
-      return { step, view: [first, last, fullscreen] }
+      return { step, view: [fullscreen, first, last], more: [] }
     case 'media':
       return {
         step,
@@ -48,15 +48,23 @@ export function padFor(kind: ProgramKind): { step: [PadKey, PadKey]; view: PadKe
           { action: 'seekForward', label: r.seekForward, icon: 'ileri-sar' },
           fullscreen,
         ],
+        more: [],
       }
     case 'other':
-      return { step, view: [zoomOut, zoomIn, fullscreen] }
+      return { step, view: [fullscreen, zoomOut, zoomIn], more: [] }
   }
+}
+
+/** The open programs as the teacher looks for them: the front one, then the newest, minimized ones last. */
+export function openPrograms(state: BoardStateV2 | null): WindowInfo[] {
+  const front = state?.focus?.window
+  const rank = (w: WindowInfo) => w.id === front ? 0 : w.minimized ? 2 : 1
+  return (state?.windows ?? []).toReversed().toSorted((a, b) => rank(a) - rank(b))
 }
 
 /** A window class (WM_CLASS) as the teacher knows the program. */
 export function appLabel(app: string): string {
-  return strings.windowApps[app.toLowerCase()] ?? app
+  return strings.windowApps[app.toLowerCase()] ?? strings.apps[app as LaunchableApp] ?? app
 }
 
 /** `m:ss` (or `h:mm:ss`), as the board's own players write it. */

@@ -61,7 +61,7 @@ function elements(node: ComponentChildren): Element[] {
 }
 const props: Parameters<typeof SendPanel>[0] = {
   link: {} as BoardLink, state: null, status: 'board-online',
-  send: vi.fn(async () => {}), onSent: vi.fn(), activeMaterialId: null,
+  send: vi.fn(async () => true), onSent: vi.fn(), activeMaterialId: null,
   onActive: vi.fn(), latestBatch: [], onLatestBatch: vi.fn(),
   shared: null, onSharedHandled: vi.fn(),
 }

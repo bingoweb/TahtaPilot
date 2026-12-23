@@ -100,8 +100,6 @@ describe('pairing name suggestions', () => {
       ;(chip.props.onClick as () => void)()
       const tree = screen()
       expect(nameInput(tree).props.value).toBe(text)
-      expect(tree.find((node) =>
-        typeof node.type === 'function' && node.type.name === 'Summary')?.props.name).toBe(text)
     }
     expect(focus).toHaveBeenCalledTimes(2)
   })

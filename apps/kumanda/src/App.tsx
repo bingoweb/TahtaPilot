@@ -8,7 +8,7 @@ import type { BoardLink, LinkStatus } from './link/BoardLink.ts'
 import { ackMessage, showOfflineScreen } from './feedback.ts'
 import { addToBag, replaceBagMaterialId, type BagItem } from './send/bag.ts'
 import { loadRecent, removeRecent, saveRecent } from './send/recentStore.ts'
-import { BagPanel, SendPanel } from './send/Send.tsx'
+import { SendPanel } from './send/Send.tsx'
 import { RecentStrip } from './send/RecentStrip.tsx'
 import { InstallHint, type InstallPrompt } from './send/InstallHint.tsx'
 import { takeShared, type Shared } from './send/shareInbox.ts'
@@ -16,12 +16,15 @@ import { RemotePad } from './remote/RemotePad.tsx'
 import { secondsUntil } from './remote/remote.ts'
 import { ScreenView } from './remote/ScreenView.tsx'
 import { PowerCountdown, SystemTab } from './remote/SystemTab.tsx'
+import { VolumeBar } from './remote/VolumeBar.tsx'
 import { WindowsTab } from './remote/WindowsTab.tsx'
 import type { Send } from './remote/ui.tsx'
 import { StateMark } from './StateMark.tsx'
 import { useBeforePaint, useReveal } from './motion.ts'
 
-type Tab = 'board' | 'windows' | 'system' | 'bag'
+type Tab = 'board' | 'windows' | 'system'
+/** What brings another program to the front: its keys are on the first page. */
+const OPENS: ReadonlySet<PhoneIntentV2> = new Set(['app.launch', 'window.focus', 'link.open', 'file.open'])
 type StandbyReason = 'replaced' | 'ended' | 'released' | null
 
 /** The message for a refused intent: `invalid_state` means something different per intent. */
@@ -43,6 +46,8 @@ export function App({ link, theme, shareLaunch = false, shareAt }: { link: Board
   const [boardName, setBoardName] = useState<string>(strings.app.name)
   const [standbyReason, setStandbyReason] = useState<StandbyReason>(null)
   const [offlineVisible, setOfflineVisible] = useState(false)
+  const offlineSince = useRef<number | null>(null)
+  const listening = useRef(false)
   const [tab, setTab] = useState<Tab>('board')
   const [bag, setBag] = useState<BagItem[]>([])
   const [recentBoard, setRecentBoard] = useState<string | null>(null)
@@ -64,6 +69,7 @@ export function App({ link, theme, shareLaunch = false, shareAt }: { link: Board
   const mounted = useRef(true)
   const now = useNow(250, link.clockOffsetMs())
   useReveal(body, [tab])
+  useBeforePaint(() => { if (typeof window !== 'undefined') window.scrollTo(0, 0) }, [tab])
   const sheetWasOpen = useRef(false)
   useBeforePaint(() => {
     // Focus goes back to the send button when the sheet closes, not to the page's start.
@@ -73,6 +79,7 @@ export function App({ link, theme, shareLaunch = false, shareAt }: { link: Board
 
   useEffect(() => link.subscribe(setState, (next) => {
     setStatus(next)
+    listening.current = isReachable(next)
     setBoardName(next === 'board-online' || next === 'board-waiting' || next === 'demo'
       ? link.boardName?.() || strings.app.name
       : strings.app.name)
@@ -100,10 +107,16 @@ export function App({ link, theme, shareLaunch = false, shareAt }: { link: Board
   }, [link])
 
   useEffect(() => {
-    setOfflineVisible(false)
-    if (status !== 'offline') return
-    const since = Date.now()
-    const timeout = setTimeout(() => setOfflineVisible(showOfflineScreen(since, Date.now())), 5_000)
+    // Each new try passes through `connecting`: it neither restarts the wait nor brings the keys back.
+    if (status === 'offline') offlineSince.current ??= Date.now()
+    else if (status !== 'connecting') {
+      offlineSince.current = null
+      setOfflineVisible(false)
+    }
+    const since = offlineSince.current
+    if (since === null) return
+    const timeout = setTimeout(() => setOfflineVisible(showOfflineScreen(since, Date.now())),
+      Math.max(0, since + 5_000 - Date.now()))
     return () => clearTimeout(timeout)
   }, [status])
 
@@ -166,15 +179,14 @@ export function App({ link, theme, shareLaunch = false, shareAt }: { link: Board
     }
     try {
       const ack = await link.send(type, args)
-      if (!mounted.current) return
+      if (!mounted.current) return ack.ok
       if (!ack.ok) {
         reportError(refusal(ack.code || '', type))
-        return
+        return false
       }
-      if (type === 'lease.end') {
-        setStandbyReason('released')
-        setTab('board')
-      }
+      if (type === 'lease.end') setStandbyReason('released')
+      // Not when the teacher has gone to another tab while the board was answering.
+      if (OPENS.has(type)) setTab((current) => current === tab ? 'board' : current)
       const previous = confirmTimers.current.get(action)
       if (previous !== undefined) clearTimeout(previous)
       setConfirmed((current) => new Set([...current, action]))
@@ -187,8 +199,10 @@ export function App({ link, theme, shareLaunch = false, shareAt }: { link: Board
         })
       }, 900)
       confirmTimers.current.set(action, timeout)
+      return true
     } catch (e) {
       if (mounted.current) reportError(ackMessage(e instanceof Error && e.message === strings.connection.noAck ? 'noAck' : ''))
+      return false
     }
   }
 
@@ -206,50 +220,59 @@ export function App({ link, theme, shareLaunch = false, shareAt }: { link: Board
   }
 
   // A countdown from a board that has since switched off stays in the saved state: never show it stale.
-  const reachable = status === 'board-online' || status === 'demo'
+  const reachable = isReachable(status)
   const pending = reachable && state?.power.pending && secondsUntil(state.power.pending.at, now) > 0
     ? state.power.pending : null
+  // A board that does not answer shows no keys: nothing pressed here would reach it.
+  const away = awayFor(status, offlineVisible, state !== null)
   return (
     <div className="k-app">
       <header className="k-top">
         <div className="k-top__row">
           <SchoolMark theme={theme} size={40} />
           <div className="k-top__text">
-            <small>{strings.app.consoleLabel}</small>
             <strong className="k-board-name" title={boardName}>{boardName}</strong>
+            <ConnectionStatus status={status} />
           </div>
         </div>
       </header>
-      <ConnectionChip status={status} />
       <main className="k-shell">
-
         <section className="k-body" ref={body}>
-          {pending && tab !== 'system' && <PowerCountdown pending={pending} now={now} send={send} compact />}
-          {tab === 'board' && (
-            <BoardTab state={state} now={now} status={status}
-              offlineVisible={offlineVisible} standbyReason={standbyReason} confirmed={confirmed} send={send}
-              link={link} />
+          {pending && tab !== 'system' && <PowerCountdown pending={pending} now={now} send={send} />}
+          {shareMissing && <p key="share" className="k-error" role="status"><Icon name="uyari" size={20} />{strings.share.noFile}</p>}
+          {away ? <AwayScreen away={away} reason={standbyReason} onReconnect={() => link.reconnect()} /> : (
+            <>
+              {tab === 'board' && (
+                <div className="k-live">
+                  <ScreenView link={link} state={state} send={send} now={now} canAsk={reachable} />
+                  <RemotePad state={state} send={send} confirmed={confirmed}>
+                    <div className="k-pad__start">
+                      <button className="tp-btn tp-press" onClick={() => setSendOpen(true)}>{strings.send.sheetTitle}</button>
+                      <button className="tp-btn tp-btn--quiet tp-press" onClick={() => setTab('windows')}>{strings.windows.launchTitle}</button>
+                    </div>
+                  </RemotePad>
+                  {state?.audio && <VolumeBar audio={state.audio} send={send} canSend={() => listening.current} />}
+                </div>
+              )}
+              {tab === 'windows' && <WindowsTab state={state} send={send} confirmed={confirmed} />}
+              {tab === 'system' && <SystemTab state={state} pending={pending} send={send} confirmed={confirmed} now={now} />}
+            </>
           )}
-          {tab === 'windows' && <WindowsTab state={state} send={send} confirmed={confirmed} />}
           {tab === 'system' && (
-            <SystemTab state={state} pending={pending} send={send} confirmed={confirmed} now={now}>
+            <>
               <InstallHint promptEvent={installPrompt} onUsed={() => setInstallPrompt(null)} />
               <div className="k-credit" data-reveal><Credit width={150} /></div>
-            </SystemTab>
+            </>
           )}
-          {tab === 'bag' && (
-            <BagPanel items={bag} link={link} onExpired={onExpired} onReopen={(item, materialId) => {
-              onReopen(item, materialId)
-              setTab('board')
-            }} />
-          )}
-          {error && <p key="error" className="k-error" role="alert"><Icon name="uyari" size={22} />{error}</p>}
-          {shareMissing && <p key="share" className="k-error" role="status">{strings.share.noFile}</p>}
         </section>
 
-        <SendPanel link={link} state={state} status={status} send={send}
+        <SendPanel link={link} state={state} status={status} send={send} notice={error}
           onSent={(item) => setBag((current) => addToBag(current, { ...item, sentAt: Date.now() }))}
-          activeMaterialId={activeMaterialId} onActive={setActiveMaterialId}
+          activeMaterialId={activeMaterialId} onActive={(id) => {
+            setActiveMaterialId(id)
+            // An upload can end minutes later: it never closes a question on the settings tab.
+            setTab((current) => current === 'system' ? current : 'board')
+          }}
           latestBatch={latestBatch} onLatestBatch={setLatestBatch}
           shared={shared} onSharedHandled={() => setShared(null)}
           open={sendOpen} onOpenChange={setSendOpen}>
@@ -258,35 +281,37 @@ export function App({ link, theme, shareLaunch = false, shareAt }: { link: Board
             onReopen={(item, materialId) => {
               onReopen(item, materialId)
               setSendOpen(false)
+              setTab('board')
             }} onExpired={onExpired} />
         </SendPanel>
 
         <div className="k-dock">
-          <nav className="k-tabs" role="tablist" aria-label={strings.app.name}>
-            {(['board', 'windows', 'system', 'bag'] as const).map((t) => (
-              <button key={t} className={t === tab ? 'k-tab is-active' : 'k-tab'}
-                role="tab" aria-selected={t === tab} aria-label={strings.tabs[t]}
-                onClick={() => setTab(t)}>
-                <Icon name={TAB_ICONS[t]} size={24} />
-                <span>{strings.tabs[t]}</span>
-              </button>
-            ))}
-          </nav>
-          <button ref={sendButton} className={sendOpen ? 'k-fab is-open' : 'k-fab'} aria-expanded={sendOpen}
-            aria-haspopup="dialog" onClick={() => setSendOpen(!sendOpen)}>
-            <span className="k-fab__icon" aria-hidden="true"><Icon name="gonder" size={24} /></span>
-            <span className="k-fab__label">{strings.send.fab}</span>
-          </button>
+          <div className="k-dock__row">
+            <nav className="k-tabs" role="tablist" aria-label={strings.app.name}>
+              {(['board', 'windows', 'system'] as const).map((t) => (
+                <button key={t} className={t === tab ? 'k-tab is-active' : 'k-tab'}
+                  role="tab" aria-selected={t === tab} aria-label={strings.tabs[t]}
+                  onClick={() => setTab(t)}>
+                  <Icon name={TAB_ICONS[t]} size={24} />
+                  <span>{strings.tabs[t]}</span>
+                </button>
+              ))}
+            </nav>
+            <button ref={sendButton} className="k-fab tp-press" aria-expanded={sendOpen}
+              aria-haspopup="dialog" onClick={() => setSendOpen(true)}>
+              <Icon name="gonder" size={22} />{strings.send.fab}
+            </button>
+          </div>
         </div>
       </main>
     </div>
   )
 }
 
-const TAB_ICONS: Record<Tab, IconName> = { board: 'tahta', windows: 'pencere', system: 'ayarlar', bag: 'gecmis' }
+const TAB_ICONS: Record<Tab, IconName> = { board: 'tahta', windows: 'programlar', system: 'ayarlar' }
 
-/** The status bar under the header: which board, and whether it answers. */
-function ConnectionChip({ status }: { status: LinkStatus }) {
+/** Under the board's name: whether it answers. */
+function ConnectionStatus({ status }: { status: LinkStatus }) {
   const label = status === 'demo' ? strings.phase.demoTitle
     : status === 'board-online' ? strings.connection.boardOnline
     : status === 'board-waiting' ? strings.connection.boardWaiting
@@ -294,59 +319,40 @@ function ConnectionChip({ status }: { status: LinkStatus }) {
     : status === 'standby' ? strings.connection.standby
     : strings.connection.offline
   return (
-    <div className="k-statusbar">
-      <span className="k-statusbar__label">{strings.connection.statusLabel}</span>
-      <span className={`k-chip k-chip--${status}`} role="status">
-        {status === 'connecting'
-          ? <Icon name="yukleniyor" size={14} className="tp-spin" />
-          : <span className="k-chip__dot" aria-hidden="true" />}
-        {label}
-      </span>
-    </div>
+    <span className={`k-status k-status--${status}`} role="status">
+      {status === 'connecting'
+        ? <Icon name="yukleniyor" size={14} className="tp-spin" />
+        : <span className="k-status__dot" aria-hidden="true" />}
+      {label}
+    </span>
   )
 }
 
-function BoardTab({ state, now, status, offlineVisible, standbyReason, confirmed, send, link }: {
-  state: BoardStateV2 | null
-  now: number
-  status: LinkStatus
-  offlineVisible: boolean
-  standbyReason: StandbyReason
-  confirmed: ReadonlySet<string>
-  send: Send
-  link: BoardLink
-}) {
-  const offline = status === 'offline' && offlineVisible
-  const waiting = status === 'board-waiting'
-  if (offline) {
-    return (
-      <div className="k-state-screen" data-reveal>
-        <StateMark kind="offline" />
-        <strong>{strings.connection.offline}</strong>
-        <p>{strings.connection.offlineHint}</p>
-      </div>
-    )
-  }
-  if (waiting) {
-    return (
-      <div className="k-state-screen" data-reveal>
-        <StateMark kind="board-off" />
-        <strong>{strings.connection.boardWaiting}</strong>
-        <p>{strings.connection.shellOffline}</p>
-      </div>
-    )
-  }
+type Away = 'offline' | 'board-off' | 'standby' | 'connecting'
+
+const isReachable = (status: LinkStatus) => status === 'board-online' || status === 'demo'
+
+/** Why the keys are not shown, or null while the board can be managed or a short drop may still pass. */
+export function awayFor(status: LinkStatus, offlineVisible: boolean, hasState: boolean): Away | null {
+  if (offlineVisible && (status === 'offline' || status === 'connecting')) return 'offline'
+  if (status === 'board-waiting') return 'board-off'
+  if (status === 'standby') return 'standby'
+  return status === 'connecting' && !hasState ? 'connecting' : null
+}
+
+/** In place of the keys while the board cannot be managed: what happened and what comes next. */
+export function AwayScreen({ away, reason, onReconnect }: { away: Away; reason: StandbyReason; onReconnect: () => void }) {
+  const c = strings.connection
+  const [title, hint] = away === 'offline' ? [c.offline, c.offlineHint]
+    : away === 'board-off' ? [c.boardWaiting, c.boardWaitingHint]
+    : away === 'connecting' ? [c.connecting, null]
+    : [c.standbyTitle, reason === 'replaced' ? c.replaced : reason === 'released' ? strings.system.released : c.endedByBoard]
   return (
-    <div className="k-live">
-      <ScreenView link={link} state={state} send={send} now={now}
-        canAsk={status === 'board-online' || status === 'demo'} />
-      {status === 'standby' && standbyReason && (
-        <p className="k-standby" data-reveal>
-          {standbyReason === 'released' ? strings.system.released
-            : standbyReason === 'ended' ? strings.connection.endedByBoard : strings.connection.replaced}
-        </p>
-      )}
-      <RemotePad state={state} send={send} confirmed={confirmed} />
+    <div className="k-state-screen" data-reveal>
+      <StateMark kind={away} />
+      <strong>{title}</strong>
+      {hint && <p>{hint}</p>}
+      {away === 'standby' && <button className="tp-btn tp-press" onClick={onReconnect}>{c.reconnect}</button>}
     </div>
   )
 }

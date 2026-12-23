@@ -45,8 +45,7 @@ export function ScreenView({ link, state, send, now, canAsk }: {
 
   return (
     <figure className={live ? 'k-screen k-screen--live' : 'k-screen'} data-reveal>
-      <div className="k-panel-head" aria-hidden="true">{strings.screenView.label}</div>
-      <button className="k-screen__glass" aria-label={strings.screenView.refresh}
+      <button className="k-screen__glass" aria-label={strings.screenView.refreshPicture}
         onClick={() => void send('view', 'screen.view', { live: false })}>
         {frame
           ? <img ref={picture} src={frame.url} alt={strings.screenView.label} />
@@ -62,9 +61,10 @@ export function ScreenView({ link, state, send, now, canAsk }: {
           </>
         ) : (
           <>
-            <span className="k-screen__time">
-              {frame && strings.screenView.at(new Date(frame.at).toLocaleTimeString('tr-TR'))}
-            </span>
+            <button className="k-screen__refresh tp-press" onClick={() => void send('view', 'screen.view', { live: false })}>
+              <Icon name="sifirla" size={18} />{strings.screenView.refresh}
+              {frame && <span>{new Date(frame.at).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })}</span>}
+            </button>
             <button className="k-screen__btn tp-press" onClick={() => {
               setLiveSince(now)
               void send('live', 'screen.view', { live: true })

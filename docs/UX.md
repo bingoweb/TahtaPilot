@@ -23,12 +23,13 @@
 
 ## 3. Telefon (Kumanda)
 
-| Sekme | İçerik | Faz |
-|---|---|---|
-| **Tahta** | Tahtanın gerçek ekranı, öndeki programın uzaktan kumandası (türüne göre tuşlar), dosya ve bağlantı gönderme | 5.6 |
-| **Pencereler** | Tahtadaki pencereler (öne getir, küçült, kapat), masaüstü, program açma | 5.6 |
-| **Sistem** | Ses, ekran kilidi, kapatma ve yeniden başlatma (onaylı, 30 sn içinde iptal edilebilir), denetimi bırakma | 5.6 |
-| **Çanta** | Son yedi günde gönderilenler | 2 |
+| Sekme | İçerik |
+|---|---|
+| **Tahta** | Tahtanın gerçek ekranı, öndeki programın kumandası (türüne göre tuşlar, seyrek kullanılanlar "Diğer" altında), ses |
+| **Programlar** | Açık programlar (öne getir, kapat), masaüstünü göster, program aç |
+| **Ayarlar** | Ekran kilidi, yeniden başlatma ve kapatma (onaylı, 30 sn içinde iptal edilebilir), denetimi bırakma |
+
+**Gönder** düğmesi her sekmede aynı yerdedir: dosya, fotoğraf, web adresi, kopyalanan içerik ve son yedi günde gönderilenler. Dosya gönderilince, program açılınca ya da öne getirilince telefon **Tahta** sekmesine geçer. Tahta yönetilemiyorsa (internet yok, tahta kapalı, denetim başka telefonda) tuşların yerinde nedeni ve yapılacak iş yazar.
 
 Model 2 tahtalarda (ADR 0020) Dikkat, Sayaç ve sahne yoktur; telefon tahtanın masaüstünü yönetir. Geri alınamayan eylemler (programı ya da pencereyi kapatmak, tahtayı kapatmak) önce telefonda sorulur.
 
@@ -38,7 +39,7 @@ Model 2 tahtalarda (ADR 0020) Dikkat, Sayaç ve sahne yoktur; telefon tahtanın 
 - Tek elle kullanım: birincil kontroller ekranın alt %40'ında.
 - Her eylem 200 ms içinde görsel geri bildirim verir (basılı durumu); sonuç `ack` ile gelir.
 - Hata mesajları ne olduğunu ve ne yapılacağını söyler: "Tahta şu an kapalı görünüyor. Tahtayı açıp tekrar dene."
-- Bağlantı göstergesi: yeşil = tahta bağlı, sarı = tahta bekleniyor (sunucuya bağlı ama tahta çevrimdışı), gri = internet yok.
+- Bağlantı göstergesi tahtanın adının altındadır ve her zaman yazıyla söyler: dolu nokta = tahta bağlı, boş halka = tahta bekleniyor, denetim başka telefonda ya da internet yok.
 
 ## 4. Metinler
 
@@ -48,4 +49,4 @@ Tüm kullanıcı metinleri `packages/theme/src/strings.ts`'te. Ton: kısa, sıca
 
 Okul adı, logo, renkler, varsayılan dikkat metni, zil takvimi (Faz 3). Örnek: `packages/theme/themes/sahin-sevin.json`. Kod tema içeriğini **asla** sabit yazmaz.
 
-Tema derleme anında seçilir (`VITE_TP_THEME`, Adım 1.15). Okul logosu (`SchoolMark`) ve geliştirici imzası (`Credit`, "Geliştiren: Taylan Soylu") yalnız şu yerlerde görünür: tahtada QR kartı; telefonda başlık, eşleştirme ekranları ve Sistem sekmesinin altı. Tutamaçta, ders sahnelerinde ve içeriğin üstünde **görünmez** (§1.1). İmza, kullanıcının kendi hareketli GIF'idir ve olduğu gibi oynar; §2'deki "yanıp sönen öğe yok" kuralının tek istisnasıdır (kullanıcı kararı, 2026-10-29).
+Tema derleme anında seçilir (`VITE_TP_THEME`, Adım 1.15). Okul logosu (`SchoolMark`) ve geliştirici imzası (`Credit`, "Geliştiren: Taylan Soylu") yalnız şu yerlerde görünür: tahtada QR kartı; telefonda başlık, eşleştirme ekranları ve Ayarlar sekmesinin altı. Tutamaçta, ders sahnelerinde ve içeriğin üstünde **görünmez** (§1.1). İmza, kullanıcının kendi hareketli GIF'idir ve olduğu gibi oynar; §2'deki "yanıp sönen öğe yok" kuralının tek istisnasıdır (kullanıcı kararı, 2026-10-29).

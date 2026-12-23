@@ -4,7 +4,7 @@
 
 ## 1. Principles
 
-TahtaPilot looks like a school's official software: calm, orderly, trustworthy. A navy title band with a thin red rule, a light page, white panels with grey title strips, tables and plain lists. No scenes, no metaphors, no decorative motion, no playful type. The teacher is addressed formally with "siz".
+TahtaPilot looks like a school's official software: calm, orderly, trustworthy. A navy title band with a thin red rule, a light page, white panels with plain titles (grey title strips on the computer), tables and plain lists. No scenes, no metaphors, no decorative motion, no playful type. The teacher is addressed formally with "siz".
 
 ## 2. Colour tokens (`packages/theme/src/tokens.css`)
 
@@ -32,7 +32,7 @@ Contrast is tested (`contrast.test.ts`): ink and ink-muted on page, panel and pa
 ## 3. Type
 
 - `--tp-font`: IBM Plex Sans Variable (bundled, weight axis 100–700).
-- Page title 20–22 px / 600; panel title strips 13 px / 600, uppercase, letter spacing 0.05 em, navy-dark; body 15–16 px / 400, line height 1.45; buttons 15–16 px / 600.
+- Page title 20–22 px / 600; panel titles on the phone 16 px / 600, navy-dark; title strips elsewhere 13 px / 600, uppercase, letter spacing 0.05 em, navy-dark; body 15–16 px / 400, line height 1.45; buttons 15–16 px / 600.
 - `--tp-font-hand`: Playpen Sans for the developer's signature only.
 - Numbers that change (time, volume, progress, codes): `tabular-nums`.
 
@@ -45,16 +45,18 @@ Contrast is tested (`contrast.test.ts`): ink and ink-muted on page, panel and pa
 
 ## 5. Components (phone, `apps/kumanda/src/app.css`, prefix `k-`)
 
-- **Title band** (`k-top`): navy-dark, 3 px red bottom rule; the school mark outlined in white, a small muted label ("TahtaPilot · Sınıf kumandası") over the board's name.
-- **Status bar** (`k-statusbar`): white strip under the band, "Bağlantı durumu" and a status chip (`k-chip`: green connected, amber connecting, red off).
-- **Panels** (`k-card`, `k-pad`, `k-screen`): white, 1 px line, a grey title strip (`k-panel-head`, `.k-title`).
-- **Screen** (`k-screen`): the board's picture 16:9 in a panel; the time under it; "Canlı izle" outlined; live adds a red edge and a red dot.
-- **Pad**: the program in front, previous/next as two large buttons (next is navy), other keys in a bordered three-column grid.
-- **Dock** (`k-dock`): a white full-width bar with four tabs (Tahta, Pencereler, Sistem, Geçmiş) and a navy square send button; the active tab is navy with a top rule.
-- **Send sheet** (`k-sheet`): a navy title strip and a plain list (`k-tile`): icon, name, one line of note and a chevron.
-- **Sending card** (`k-sending`): a white card with a navy progress line; green when opened, red when failed.
+- **Three places, one button:** the phone has Tahta, Programlar and Ayarlar, and "Gönder" in reach from each. What a lesson needs all the time (picture, keys, volume) is on Tahta and fits 390×664 without scrolling; what is rare goes behind "Diğer" or to Ayarlar.
+- **Title band** (`k-top`): navy-dark, 3 px red bottom rule; the school mark, the board's name and under it the connection (`k-status`: a full dot when the board answers, a ring when not, always with the word).
+- **Panels** (`k-card`, `k-pad`, `k-screen`, `k-volume`): white, 1 px line, a plain title (`.k-title`); a list line that does one thing is a `k-row`.
+- **Screen** (`k-screen`): the board's picture, as tall as the keys under it allow; below it "Yenile" with the picture's time and "Canlı izle"; live adds a red edge and a red dot.
+- **Pad** (`k-pad`): the program in front with "Kapat", previous/next as two large buttons (next is navy and wider) or play for media, then one row of view keys; "Diğer" opens the rare ones. With no program it offers "Tahtaya gönder" and "Program aç".
+- **Volume** (`k-volume`): mute, the level, minus and plus; taps in a row become one intent and the chosen level shows at once.
+- **Dock** (`k-dock`): a white full-width bar with the three tabs and the wide navy "Gönder" (`k-fab`); the active tab is navy with a top rule.
+- **Sheets** (`Sheet`, `k-sheet`): a native `<dialog>` with a navy title strip; close, Escape, Android's back gesture and a tap outside all close it, and the focus stays inside. A sheet that asks something (`question`) ignores a tap outside and has "Vazgeç". The send sheet has one large tile "Dosya seç", three small ones and the last three files.
+- **Messages** stick above the dock (`k-send__float`) and keep their own room at the page's end, so they never cover the last keys for good. The sending card (`k-send__card`) is one card: file, state and a progress line.
+- **Away** (`AwayScreen`): when the board cannot be managed, one card says why in place of the keys; standby has "Yeniden bağlan".
 - **States** (`StateMark`): an icon in a bordered square with a title and one sentence.
-- **Pairing**: a three-step indicator (`k-steps`), numbered instructions, a summary table (`k-summary`: phone name, school, state, date) and four code cells (`k-code`); a wrong code outlines them red.
+- **Pairing**: a three-step indicator (`k-steps`), numbered instructions, a summary table on the last screen only (`k-summary`: phone name, school, state, date) and four code cells (`k-code`); a wrong code outlines them red.
 - **Buttons**: `tp-btn` navy fill; `--quiet` white with a navy outline; `--danger` red outline. Disabled buttons are grey.
 
 ## 6. Motion

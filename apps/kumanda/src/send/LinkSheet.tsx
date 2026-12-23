@@ -1,92 +1,72 @@
 import type { TargetedSubmitEvent } from 'preact'
-import { useState } from 'preact/hooks'
+import { useEffect, useRef, useState } from 'preact/hooks'
 import { Icon } from '@tahtapilot/assets/preact'
 import { strings } from '@tahtapilot/theme'
-import { focusOnMount } from '../motion.ts'
+import { Sheet } from '../remote/ui.tsx'
 import { normalizeUrl } from './linkInput.ts'
 
+/** A web address for the board's browser: one field, one button. A shared or copied address is filled in. */
 export function LinkSheet({ onClose, onSend, initialUrl = '' }: {
   onClose: () => void
-  onSend: (url: string) => Promise<void>
+  /** Resolves to false when the board did not open it; the address then stays in the field. */
+  onSend: (url: string) => Promise<boolean>
   initialUrl?: string
 }) {
   const [text, setText] = useState(initialUrl)
-  const [confirmed, setConfirmed] = useState<URL | null>(null)
-  const [invalid, setInvalid] = useState(false)
+  const [problem, setProblem] = useState<string | null>(null)
   const [sending, setSending] = useState(false)
+  const closed = useRef(false)
+  useEffect(() => () => { closed.current = true }, [])
 
-  function prepare(event: TargetedSubmitEvent<HTMLFormElement>) {
+  async function submit(event: TargetedSubmitEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (sending) return
     const url = normalizeUrl(text)
     if (!url) {
-      setInvalid(true)
+      setProblem(strings.link.invalid)
       return
     }
-    setInvalid(false)
-    setConfirmed(url)
+    setProblem(null)
+    setSending(true)
+    const opened = await onSend(url.href)
+    // Closed while the board was answering: another sheet may be open by now.
+    if (closed.current) return
+    setSending(false)
+    if (opened) onClose()
+    else setProblem(strings.link.failed)
   }
 
   async function paste() {
     try {
       const value = await navigator.clipboard?.readText()
       if (value !== undefined) {
-        setText(value)
-        setInvalid(false)
+        setText(value.trim())
+        setProblem(null)
       }
     } catch {
       // Clipboard permission is optional.
     }
   }
 
-  async function confirm() {
-    if (!confirmed || sending) return
-    setSending(true)
-    try {
-      await onSend(confirmed.href)
-      onClose()
-    } catch {
-      // The phone's send handler reports failed intents.
-    } finally {
-      setSending(false)
-    }
-  }
-
   return (
-    <div className="k-sheet" role="dialog" aria-modal="true" aria-label={strings.link.label}>
-      {confirmed ? (
-        <div className="k-sheet__body">
-          <p className="k-sheet__question">{strings.link.confirm}</p>
-          <div className="k-send-file"><Icon name="baglanti" size={26} /><strong>{confirmed.hostname}</strong></div>
-          <div className="k-sheet-actions">
-            <button className="tp-btn tp-press" type="button" disabled={sending}
-              onClick={() => void confirm()}>{strings.send.confirm}</button>
-            <div className="k-sheet-actions__row">
-              <button className="tp-btn tp-btn--quiet tp-press" type="button" disabled={sending}
-                onClick={onClose}>{strings.send.cancel}</button>
-            </div>
-          </div>
+    <Sheet title={strings.link.title} onClose={onClose}>
+      <form className="k-sheet__body" onSubmit={(event) => { void submit(event) }}>
+        <label className="k-field-label" htmlFor="tp-web-address">
+          {strings.link.label}
+          <input id="tp-web-address" type="text" inputMode="url" autofocus enterKeyHint="go"
+            autoCapitalize="off" autoCorrect="off" spellcheck={false}
+            placeholder={strings.link.placeholder} className="k-field" value={text}
+            onInput={(event) => { setText(event.currentTarget.value); setProblem(null) }} />
+        </label>
+        {problem && <p className="k-error" role="alert"><Icon name="uyari" size={20} />{problem}</p>}
+        <div className="k-sheet-actions">
+          <button className="tp-btn tp-btn--quiet tp-press" type="button"
+            onClick={() => void paste()}>{strings.link.paste}</button>
+          <button className="tp-btn tp-press" type="submit" disabled={sending}>
+            {sending ? strings.link.opening : strings.link.send}
+          </button>
         </div>
-      ) : (
-        <form className="k-sheet__body" onSubmit={prepare}>
-          <label className="k-field-label" htmlFor="tp-web-address">
-            {strings.link.label}
-            <input id="tp-web-address" type="text" inputMode="url" ref={focusOnMount} enterKeyHint="go"
-              autoCapitalize="off" autoCorrect="off" spellcheck={false}
-              placeholder={strings.link.placeholder} className="k-field" value={text}
-              onInput={(event) => { setText(event.currentTarget.value); setInvalid(false) }} />
-          </label>
-          {invalid && <p className="k-error" role="alert">{strings.link.invalid}</p>}
-          <div className="k-sheet-actions">
-            <button className="tp-btn tp-press" type="submit">{strings.link.send}</button>
-            <div className="k-sheet-actions__row">
-              <button className="tp-btn tp-btn--quiet tp-press" type="button"
-                onClick={() => void paste()}>{strings.link.paste}</button>
-              <button className="tp-btn tp-btn--quiet tp-press" type="button"
-                onClick={onClose}>{strings.send.cancel}</button>
-            </div>
-          </div>
-        </form>
-      )}
-    </div>
+      </form>
+    </Sheet>
   )
 }

@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { isValidElement, type VNode, type ComponentChildren } from 'preact'
 import { strings } from '@tahtapilot/theme'
-import { focusOnMount } from '../motion.ts'
 import { LinkSheet } from './LinkSheet.tsx'
 import { SendPanel } from './Send.tsx'
 import type { BoardLink } from '../link/BoardLink.ts'
@@ -57,9 +56,8 @@ describe('web address sheet', () => {
   it('focuses the address field on open', () => {
     const tree = rerenderSheet({ onClose: vi.fn(), onSend: vi.fn() })
     const input = findElement(tree, 'input')
-    expect(input.ref).toBe(focusOnMount)
     expect(input.props).toMatchObject({
-      type: 'text', inputMode: 'url', enterKeyHint: 'go',
+      type: 'text', inputMode: 'url', enterKeyHint: 'go', autofocus: true,
       autoCapitalize: 'off', autoCorrect: 'off', spellcheck: false,
       placeholder: 'örnek: eba.gov.tr', className: 'k-field',
     })
@@ -68,15 +66,15 @@ describe('web address sheet', () => {
     expect(actions).toBeDefined()
     const buttons = allElements(actions).filter((element) => element.type === 'button')
     expect(buttons.map((button) => button.props.children)).toEqual([
-      strings.link.send, strings.link.paste, strings.send.cancel,
+      strings.link.paste, strings.link.send,
     ])
-    expect(buttons.map((button) => button.props.type)).toEqual(['submit', 'button', 'button'])
+    expect(buttons.map((button) => button.props.type)).toEqual(['button', 'submit'])
   })
 
   it('swaps the send tiles for the address sheet and closes both together', () => {
     const props: Parameters<typeof SendPanel>[0] = {
       link: {} as BoardLink, state: null, status: 'board-online',
-      send: vi.fn(async () => {}), onSent: vi.fn(), activeMaterialId: null,
+      send: vi.fn(async () => true), onSent: vi.fn(), activeMaterialId: null,
       onActive: vi.fn(), latestBatch: [], onLatestBatch: vi.fn(),
       shared: null, onSharedHandled: vi.fn(), open: true, onOpenChange: vi.fn(),
     }
@@ -104,21 +102,34 @@ describe('web address sheet', () => {
     expect(props.onOpenChange).toHaveBeenCalledWith(false)
   })
 
-  it('enter submits', async () => {
-    const onSend = vi.fn(async () => {})
-    const onClose = vi.fn()
-    const props = { onClose, onSend, initialUrl: 'eba.gov.tr' }
-    const tree = rerenderSheet(props)
-    const form = findElement(tree, 'form')
+  const submit = (tree: ComponentChildren) => {
     const preventDefault = vi.fn()
-    ;(form.props.onSubmit as (event: { preventDefault: () => void }) => void)({ preventDefault })
+    ;(findElement(tree, 'form').props.onSubmit as (event: { preventDefault: () => void }) => void)({ preventDefault })
     expect(preventDefault).toHaveBeenCalledOnce()
-    const confirmTree = rerenderSheet(props)
-    const confirmButtons = allElements(confirmTree).filter((element) => element.type === 'button')
-    expect(confirmButtons).toHaveLength(2)
-    expect(confirmButtons[0]?.props.children).toBe(strings.send.confirm)
-    ;(confirmButtons[0]?.props.onClick as () => void)()
-    await vi.waitFor(() => expect(onSend).toHaveBeenCalledWith('https://eba.gov.tr/'))
-    expect(onClose).toHaveBeenCalledOnce()
+  }
+
+  it('enter opens the address with no second question', async () => {
+    const onSend = vi.fn(async () => true)
+    const onClose = vi.fn()
+    submit(rerenderSheet({ onClose, onSend, initialUrl: 'eba.gov.tr' }))
+    expect(onSend).toHaveBeenCalledWith('https://eba.gov.tr/')
+    await vi.waitFor(() => expect(onClose).toHaveBeenCalledOnce())
+  })
+
+  it('keeps the address when it is wrong or the board did not open it', async () => {
+    const onSend = vi.fn(async () => false)
+    const onClose = vi.fn()
+    const alert = (props: Parameters<typeof LinkSheet>[0]) => JSON.stringify(
+      allElements(rerenderSheet(props)).find((element) => element.props.role === 'alert')?.props.children ?? '')
+    const wrong = { onClose, onSend, initialUrl: 'ftp://eba' }
+    submit(rerenderSheet(wrong))
+    expect(onSend).not.toHaveBeenCalled()
+    expect(alert(wrong)).toContain(strings.link.invalid)
+    hooks.slots = []
+    const good = { onClose, onSend, initialUrl: 'eba.gov.tr' }
+    submit(rerenderSheet(good))
+    await vi.waitFor(() => expect(alert(good)).toContain(strings.link.failed))
+    expect(findElement(rerenderSheet(good), 'input').props.value).toBe('eba.gov.tr')
+    expect(onClose).not.toHaveBeenCalled()
   })
 })

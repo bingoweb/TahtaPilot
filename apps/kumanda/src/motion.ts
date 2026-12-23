@@ -37,7 +37,7 @@ export function useReveal(ref: RefObject<HTMLElement | null>, deps: Inputs): voi
   }, deps)
 }
 
-/** The send sheet slides up from the bottom edge. */
+/** A sheet slides up from the bottom edge. */
 export function openSheet(sheet: HTMLElement | null): void {
   if (!canAnimate(sheet)) return
   sheet.animate([{ transform: 'translateY(100%)' }, { transform: 'none' }], { duration: 220, easing: EASE_OUT })

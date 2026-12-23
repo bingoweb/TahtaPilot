@@ -63,6 +63,16 @@ describe('recent sent files', () => {
     expect(elements(tree).some((element) => element.props.children === 'Son gönderilenler')).toBe(true)
   })
 
+  it('opens the whole list with one tap, newest first', () => {
+    const props = { items: [1, 2, 3, 4, 5].map(item), link: board(), currentMaterialId: null, onReopen: vi.fn(), onExpired: vi.fn() }
+    const all = (tree: ComponentChildren) => elements(tree).find((element) => element.props.className === 'k-recent__all tp-press')
+    ;(all(strip(props))?.props.onClick as () => void)()
+    const tree = strip(props)
+    expect(buttons(tree)).toHaveLength(5)
+    expect(buttons(tree).at(-1)?.props['aria-label']).toBe('lesson-1 dosyasını tahtada aç')
+    expect(all(tree)).toBeUndefined()
+  })
+
   it('reopens through the Bag flow', async () => {
     const link = board()
     vi.mocked(link.send).mockResolvedValueOnce({
@@ -106,13 +116,13 @@ describe('recent sent files', () => {
     expect(link.requestUpload).not.toHaveBeenCalled()
   })
 
-  it('marks the open item current', () => {
+  it('marks the open item, which can still be opened again', () => {
     const items = [item(1), item(2)]
     const tree = strip({ items, link: board(), currentMaterialId: items[1]!.materialId,
       onReopen: vi.fn(), onExpired: vi.fn() })
     const actions = buttons(tree)
     expect(actions[0]?.props['aria-current']).toBe('true')
-    expect(actions[0]?.props.disabled).toBe(true)
+    expect(actions[0]?.props.disabled).toBe(false)
     expect(actions[1]?.props.disabled).toBe(false)
   })
 })

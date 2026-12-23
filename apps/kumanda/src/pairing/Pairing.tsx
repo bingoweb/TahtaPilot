@@ -44,30 +44,15 @@ function Steps({ current }: { current: number }) {
   )
 }
 
-/**
- * What the board's notification will show for this phone: its name and school,
- * as a plain record. `state` marks it approved (with the date) or ended.
- */
-function Summary({ name, school, state = 'open', date, note }: {
-  name: string
-  school: string | null
-  state?: 'open' | 'approved' | 'void'
-  date?: string
-  note?: string | null
-}) {
+/** The receipt of a finished pairing: under which name, at which school, since when. */
+function Summary({ name, school, date }: { name: string; school: string | null; date: string }) {
   return (
-    <section className={`k-summary k-summary--${state}`} data-reveal>
-      <h2 className="k-summary__head">{p.summaryTitle}</h2>
+    <section className="k-summary" data-reveal>
       <dl className="k-summary__rows">
-        <div><dt>{p.labelName}</dt><dd>{name.trim() || p.labelEmpty}</dd></div>
+        <div><dt>{p.labelName}</dt><dd>{name.trim()}</dd></div>
         {school && <div><dt>{p.labelSchool}</dt><dd>{school}</dd></div>}
       </dl>
-      {state === 'approved' && date && (
-        <p className="k-summary__status k-summary__status--ok"><Icon name="onay" size={18} />{p.approvedOn(date)}</p>
-      )}
-      {state === 'void' && note && (
-        <p className="k-summary__status k-summary__status--void"><Icon name="uyari" size={18} />{note}</p>
-      )}
+      <p className="k-summary__status"><Icon name="onay" size={18} />{p.approvedOn(date)}</p>
     </section>
   )
 }
@@ -267,7 +252,6 @@ export function Pairing({ theme, forgotten = false, onStart }: {
                 </div>
               </form>
               {nameError && <p className="k-pair__note" role="alert"><Icon name="uyari" size={20} />{nameError}</p>}
-              <Summary name={name} school={theme.id !== defaultTheme.id ? theme.schoolName : null} />
             </>
           )}
 
@@ -279,7 +263,6 @@ export function Pairing({ theme, forgotten = false, onStart }: {
                 <Icon name="yukleniyor" size={20} className="tp-spin" />
                 <span>{p.waitAction}</span>
               </div>
-              <Summary name={name} school={theme.id !== defaultTheme.id ? theme.schoolName : null} />
               <p className="k-pair__small" data-reveal>{p.waitHint}</p>
             </>
           )}
@@ -318,8 +301,7 @@ export function Pairing({ theme, forgotten = false, onStart }: {
               </form>
               {codeError
                 ? <p className="k-pair__note" role="alert"><Icon name="uyari" size={20} />{codeError}</p>
-                : <p className="k-pair__info" data-reveal><Icon name="uyari" size={20} />{p.codeHint}</p>}
-              <Summary name={name} school={theme.id !== defaultTheme.id ? theme.schoolName : null} />
+                : <p className="k-pair__small" data-reveal>{p.codeHint}</p>}
             </>
           )}
 
@@ -328,18 +310,17 @@ export function Pairing({ theme, forgotten = false, onStart }: {
               <div className="k-pair__done" data-reveal><Icon name="onay" size={32} /></div>
               <Title text={p.doneTitle} />
               <p className="k-pair__text" data-reveal>{p.doneHint}</p>
-              <Summary name={name} school={theme.id !== defaultTheme.id ? theme.schoolName : null} state="approved" date={stampDate(new Date())} />
+              <Summary name={name} school={theme.id !== defaultTheme.id ? theme.schoolName : null} date={stampDate(new Date())} />
               <p className="k-pair__small" data-reveal>{p.homeHint}</p>
             </>
           )}
 
           {step === 'error' && (
             <>
-              {/* An expired code is already said by the heading, body and note; only real errors get the banner. */}
+              {/* An expired code is already said by the heading and the body; only real errors get the banner. */}
               {failure !== 'gone' && failure !== 'expired' && <div className="k-pair__banner" role="alert"><Icon name="uyari" size={22} />{err.banner}</div>}
               <Title text={err.heading} />
               <p className="k-pair__text" data-reveal>{err.body}</p>
-              <Summary name={name} school={theme.id !== defaultTheme.id ? theme.schoolName : null} state="void" note={err.note} />
             </>
           )}
         </section>
