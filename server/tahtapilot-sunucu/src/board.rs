@@ -22,7 +22,7 @@ use crate::{
     auth::{self, Asker, done, signed},
     controller, field,
     http::{self, Body, Reply, bad_request, error, params},
-    lab, pages, pairing, short, unix_ms, unix_now,
+    lab, pages, pairing, short, spool, unix_ms, unix_now,
 };
 
 const BODY: usize = 64 << 10;
@@ -83,6 +83,15 @@ pub async fn route(app: &Arc<App>, req: &mut Request<Incoming>, rest: &[&str]) -
         ["material", id] if get => {
             let (asker, _) = auth::board(app, req, BODY).await?;
             material(app, &asker, id, req).await
+        }
+        ["stream"] if get => {
+            let (asker, _) = auth::board(app, req, BODY).await?;
+            let (ids, from) = (params(req.uri(), "id"), params(req.uri(), "from"));
+            let ([id], [from]) = (ids.as_slice(), from.as_slice()) else {
+                return Err(bad_request());
+            };
+            let from = number(from, 0, i64::MAX).ok_or_else(bad_request)?;
+            spool::stream(app, &asker.board, id, from.unsigned_abs()).await
         }
         ["frame"] if post => {
             let (asker, body) = auth::board(app, req, FRAME).await?;

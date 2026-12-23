@@ -109,6 +109,14 @@ impl Programs for FakePrograms {
         self.call(format!("open {target}"));
         Ok(())
     }
+    async fn arriving(&self, coming: &Path, whole: &Path, size: u64) -> Result<PathBuf, String> {
+        if size == 0 {
+            return Err("fuse: not there".into());
+        }
+        self.call(format!("{size} bytes in {}", coming.display()));
+        let name = whole.file_name().unwrap().display();
+        Ok(format!("/run/coming/{name}").into())
+    }
     async fn default_for(&self, mime: &str) -> Option<String> {
         (mime == "application/pdf").then(|| "org.gnome.Evince.desktop".into())
     }
@@ -239,7 +247,9 @@ async fn done(
     args: Value,
     path: Option<&str>,
 ) -> FromAgent {
-    r.agent.do_intent(id.into(), intent_type, &args, path).await;
+    r.agent
+        .do_intent(id.into(), intent_type, &args, path.map(|path| (path, None)))
+        .await;
     r.out.recv().await.unwrap()
 }
 
@@ -302,6 +312,28 @@ async fn a_file_opens_in_its_default_program() {
     )
     .await;
     assert_eq!(failed(&m), Some("invalid_state"));
+}
+
+#[tokio::test]
+async fn a_video_opens_while_it_is_still_coming() {
+    let mut r = rig();
+    for (size, want) in [(7, true), (0, false)] {
+        let coming = "/v/.part/x".into();
+        let message = ToAgent::Do {
+            id: "a".into(),
+            intent_type: "file.open".into(),
+            args: json!({"materialId": "M".repeat(22)}),
+            path: Some("/v/x.mp4".into()),
+            arriving: Some(Arriving { coming, size }),
+        };
+        r.agent.handle(message).await;
+        let answer = r.out.recv().await.unwrap();
+        assert_matches!(answer, FromAgent::Done { ok, .. } if ok == want);
+    }
+    assert_eq!(
+        r.programs.calls.lock().unwrap().as_slice(),
+        ["7 bytes in /v/.part/x", "open /run/coming/x.mp4"]
+    );
 }
 
 #[tokio::test]
@@ -712,6 +744,7 @@ async fn the_loop_follows_the_film_and_the_open_file() {
         intent_type: "program.act".into(),
         args: json!({"action": "seekForward"}),
         path: None,
+        arriving: None,
     };
     inbox.send(jump).await.unwrap();
     assert_eq!(fact("media").await["positionMs"], 11_000);
@@ -744,6 +777,7 @@ async fn the_loop_sends_frames_after_actions_and_while_live() {
         intent_type: t.into(),
         args,
         path: None,
+        arriving: None,
     };
     // The first facts: windows, audio, media, power.
     for _ in 0..4 {

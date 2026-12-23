@@ -11,7 +11,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use serde_json::{Map, Value, json};
 use tokio::sync::{mpsc, watch};
 use tokio::time::Instant;
-use tp_protocol::agent::{FromAgent, LabKind, ToAgent};
+use tp_protocol::agent::{Arriving, FromAgent, LabKind, ToAgent};
 use tp_protocol::v2::{
     Action, Approval, Intent, Outcome, PendingPower, Power, PowerAction, ProgramKind, parse_intent,
 };
@@ -158,6 +158,9 @@ impl OpenFile {
         }
     }
 }
+
+/// A vault file, and where its bytes are while it is not whole.
+type VaultFile<'a> = (&'a str, Option<Arriving>);
 
 /// A sent file's or link's new window, to be brought to the front and over
 /// the whole screen: programs open as small as they were left (Evince on a
@@ -770,9 +773,10 @@ impl<S: Screen, P: Programs, B: Bus> Agent<S, P, B> {
                 intent_type,
                 args,
                 path,
+                arriving,
             } => {
-                self.do_intent(id, &intent_type, &args, path.as_deref())
-                    .await;
+                let file = path.as_deref().map(|path| (path, arriving));
+                self.do_intent(id, &intent_type, &args, file).await;
             }
             ToAgent::LiveStop {} => self.live_until = None,
             ToAgent::Lab { id, kind } => self.lab(id, kind),
@@ -814,7 +818,13 @@ impl<S: Screen, P: Programs, B: Bus> Agent<S, P, B> {
         }
     }
 
-    async fn do_intent(&mut self, id: String, intent_type: &str, args: &Value, path: Option<&str>) {
+    async fn do_intent(
+        &mut self,
+        id: String,
+        intent_type: &str,
+        args: &Value,
+        file: Option<VaultFile<'_>>,
+    ) {
         let parsed = serde_json::value::to_raw_value(args)
             .ok()
             .and_then(|raw| parse_intent(intent_type, &raw).ok());
@@ -823,7 +833,7 @@ impl<S: Screen, P: Programs, B: Bus> Agent<S, P, B> {
             return;
         }
         let result = match parsed {
-            Some(intent) => self.act(intent, path).await,
+            Some(intent) => self.act(intent, file).await,
             None => Err(Fail::BadArgs),
         };
         let done = match result {
@@ -878,12 +888,12 @@ impl<S: Screen, P: Programs, B: Bus> Agent<S, P, B> {
     async fn act(
         &mut self,
         intent: Intent,
-        path: Option<&str>,
+        file: Option<VaultFile<'_>>,
     ) -> Result<Option<ProgramKind>, Fail> {
         match intent {
             Intent::FileOpen { .. } => {
-                let path = path.ok_or(Fail::InvalidState)?;
-                let kind = self.open_file(path).await?;
+                let (path, arriving) = file.ok_or(Fail::InvalidState)?;
+                let kind = self.open_file(path, arriving).await?;
                 return Ok(Some(kind));
             }
             Intent::LinkOpen { url } => {
@@ -933,12 +943,17 @@ impl<S: Screen, P: Programs, B: Bus> Agent<S, P, B> {
             Intent::LeaseEnd
             | Intent::SystemController(_)
             | Intent::SystemIncoming(_)
+            | Intent::SystemStream(_)
             | Intent::SystemApproval(_) => return Err(Fail::InvalidState),
         }
         Ok(None)
     }
 
-    async fn open_file(&mut self, path: &str) -> Result<ProgramKind, Fail> {
+    async fn open_file(
+        &mut self,
+        path: &str,
+        arriving: Option<Arriving>,
+    ) -> Result<ProgramKind, Fail> {
         let ext = Path::new(path)
             .extension()
             .and_then(|e| e.to_str())
@@ -950,8 +965,16 @@ impl<S: Screen, P: Programs, B: Bus> Agent<S, P, B> {
         };
         let known = program.as_deref().and_then(kind::of_desktop_id);
         let kind = known.unwrap_or_else(|| kind::of_extension(&ext));
+        let path = match arriving {
+            None => path.to_owned(),
+            Some(Arriving { coming, size }) => {
+                let (coming, whole) = (Path::new(&coming), Path::new(path));
+                let path = self.programs.arriving(coming, whole, size).await?;
+                path.to_string_lossy().into_owned()
+            }
+        };
         self.expect(known).await;
-        self.programs.open(path).await?;
+        self.programs.open(&path).await?;
         self.open = Some(OpenFile::new(kind));
         Ok(kind)
     }

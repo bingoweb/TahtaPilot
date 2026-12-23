@@ -1,4 +1,5 @@
 import { MATERIAL_EXTENSIONS, type MaterialExtension, type Media } from '@tahtapilot/protocol'
+import { playableEarly } from './faststart.ts'
 
 const IMAGE_MAX_EDGE = 2560
 const IMAGE_MAX_BYTES = 1.5 * 1024 * 1024
@@ -13,6 +14,8 @@ export type PreparedFile = {
   blob: Blob
   size: number
   sha256: string
+  /** Of a video that can play before all of it is sent. */
+  durationMs?: number
 }
 
 export class PrepareError extends Error {
@@ -81,7 +84,10 @@ export async function prepareFile(file: File): Promise<PreparedFile> {
     preparedExt = image.ext
   }
   if (blob.size > FILE_MAX_BYTES) throw new PrepareError('tooLarge')
+  const early = ext === 'mp4' || ext === 'mov' ? await playableEarly(blob) : null
+  if (early) blob = early.blob
   const digest = await crypto.subtle.digest('SHA-256', await blob.arrayBuffer())
   const sha256 = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('')
-  return { ext: preparedExt, media: mediaFor(preparedExt), blob, size: blob.size, sha256 }
+  return { ext: preparedExt, media: mediaFor(preparedExt), blob, size: blob.size, sha256,
+    ...(early ? { durationMs: early.durationMs } : {}) }
 }

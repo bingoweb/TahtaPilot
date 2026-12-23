@@ -19,6 +19,14 @@ const MAX_OUTPUT: usize = 8 * 1024;
 pub trait Programs: Send + Sync + 'static {
     /// Opens a file or an http(s) URL in its default program.
     fn open(&self, target: &str) -> impl Future<Output = Result<(), String>> + Send;
+    /// Where a program can read a file of `size` bytes that is still coming
+    /// into `coming` and will be `whole`; the end of a read waits for it.
+    fn arriving(
+        &self,
+        coming: &Path,
+        whole: &Path,
+        size: u64,
+    ) -> impl Future<Output = Result<PathBuf, String>> + Send;
     /// The `.desktop` id that opens `mime`.
     fn default_for(&self, mime: &str) -> impl Future<Output = Option<String>> + Send;
     /// Starts an installed program by its `.desktop` file.
@@ -37,6 +45,11 @@ pub struct Session {
     pub app_dirs: Vec<PathBuf>,
     /// `$XDG_CONFIG_HOME` or `~/.config`.
     pub config: Option<PathBuf>,
+    /// The folder of files that are still coming, once one was needed.
+    #[cfg(unix)]
+    pub folder: std::sync::Arc<std::sync::Mutex<Option<crate::growing::Folder>>>,
+    /// `$XDG_RUNTIME_DIR`, where that folder is.
+    pub runtime: Option<PathBuf>,
 }
 
 impl Session {
@@ -65,6 +78,11 @@ impl Session {
             config: get("XDG_CONFIG_HOME")
                 .filter(|d| d.starts_with('/'))
                 .or_else(|| get("HOME").map(|h| format!("{h}/.config")))
+                .map(PathBuf::from),
+            #[cfg(unix)]
+            folder: std::sync::Arc::default(),
+            runtime: get("XDG_RUNTIME_DIR")
+                .filter(|d| d.starts_with('/'))
                 .map(PathBuf::from),
         }
     }
@@ -156,6 +174,37 @@ async fn run(program: &str, args: &[&str]) -> Result<String, String> {
 impl Programs for Session {
     async fn open(&self, target: &str) -> Result<(), String> {
         start(&mut opener(target)).await
+    }
+
+    #[cfg(unix)]
+    async fn arriving(&self, coming: &Path, whole: &Path, size: u64) -> Result<PathBuf, String> {
+        use crate::growing::{Folder, Growing};
+        let file = Growing {
+            coming: coming.to_owned(),
+            whole: whole.to_owned(),
+            size,
+        };
+        let dir = self.runtime.as_ref().ok_or("no runtime folder")?;
+        let (dir, folder) = (dir.join("tahtapilot"), self.folder.clone());
+        let mounted = tokio::task::spawn_blocking(move || -> Result<_, String> {
+            let mut folder = folder.lock().map_err(|e| e.to_string())?;
+            if folder.is_none() {
+                *folder = Some(Folder::mount(&dir).map_err(|e| format!("fuse: {e}"))?);
+            }
+            Ok(folder.as_ref().map(|folder| folder.add(file)))
+        });
+        let path = mounted.await.map_err(|e| e.to_string())??;
+        path.ok_or_else(|| "fuse: no folder".into())
+    }
+
+    #[cfg(not(unix))]
+    fn arriving(
+        &self,
+        _: &Path,
+        _: &Path,
+        _: u64,
+    ) -> impl Future<Output = Result<PathBuf, String>> + Send {
+        std::future::ready(Err("only on Pardus".into()))
     }
 
     async fn default_for(&self, mime: &str) -> Option<String> {

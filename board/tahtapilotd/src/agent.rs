@@ -391,6 +391,7 @@ mod tests {
             intent_type: "file.open".into(),
             args: serde_json::json!({"materialId": "TWF0ZXJpYWxNYXRlcmlhbA"}),
             path: Some("/var/lib/tahtapilot/vault/TWF0ZXJpYWxNYXRlcmlhbA.pdf".into()),
+            arriving: None,
         })
         .unwrap();
         assert_eq!(

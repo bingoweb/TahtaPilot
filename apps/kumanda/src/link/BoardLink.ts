@@ -4,7 +4,13 @@ import type { AckEnvelope, BoardStateV2, PhoneIntentV2 } from '@tahtapilot/proto
 // Phone and board are never on the same network (AGENTS.md D9): there is no "local" status.
 export type LinkStatus = 'connecting' | 'board-online' | 'board-waiting' | 'offline' | 'standby' | 'demo'
 
-export type UploadMeta = { ext: string; size: number; sha256: string }
+export type UploadMeta = {
+  ext: string
+  size: number
+  sha256: string
+  /** Only of a video that can play while it is being sent. */
+  durationMs?: number
+}
 export type UploadOffer =
   | { kind: 'ticket'; url: string; materialId: string }
   | { kind: 'dedup'; materialId: string }

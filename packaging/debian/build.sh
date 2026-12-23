@@ -132,7 +132,7 @@ Architecture: amd64
 Maintainer: Taylan, Arya, Melinda
 Installed-Size: $tp_size
 Depends: adduser, procps, libglib2.0-bin, pulseaudio-utils, xdg-utils
-Recommends: x11vnc, bubblewrap (>= 0.8.0-2+deb12u1), etherwake, ethtool, nftables, p7zip-full, xz-utils, zip, zstd
+Recommends: x11vnc, bubblewrap (>= 0.8.0-2+deb12u1), etherwake, ethtool, fuse3, nftables, p7zip-full, xz-utils, zip, zstd
 Conflicts: tahta-pilot-sahne
 Replaces: tahta-pilot-sahne
 Section: education

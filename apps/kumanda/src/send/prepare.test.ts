@@ -25,6 +25,15 @@ describe('prepare file for the board', () => {
     await expect(prepareFile(file)).rejects.toMatchObject({ code: 'tooLarge' })
   })
 
+  it('knows how long a video lasts that can play early', async () => {
+    const box = (type: string, body: number[]) => [0, 0, 0, body.length + 8, ...new TextEncoder().encode(type), ...body]
+    const header = box('mvhd', [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 7])
+    const film = new Uint8Array([...box('ftyp', []), ...box('mdat', [1]), ...box('moov', header)])
+    const file = new File([film], 'film.mp4')
+    await expect(prepareFile(file)).resolves.toMatchObject({ ext: 'mp4', durationMs: 7000, size: film.length })
+    expect(await prepareFile(new File(['tiny'], 'film.mp4'))).not.toHaveProperty('durationMs')
+  })
+
   it('asks confirmation over 50 MiB only', () => {
     expect(needsDataConfirmation(49 * 1024 * 1024)).toBe(false)
     expect(needsDataConfirmation(50 * 1024 * 1024)).toBe(false)

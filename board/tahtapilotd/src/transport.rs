@@ -603,6 +603,35 @@ impl LongPoll {
         Ok(response)
     }
 
+    /// What has come of a file after its first `from` bytes; an empty answer
+    /// when nothing more came for a while. Unsigned, as in [`Self::material`].
+    ///
+    /// # Errors
+    /// Network failures and statuses other than 200 and 204.
+    pub async fn stream(&self, material_id: &str, from: u64) -> Result<Response, TransportError> {
+        let url = self.endpoint().await?;
+        let path = format!("/v1/board/stream?id={material_id}&from={from}");
+        let signed = self.sign("GET", &path, b"");
+        let request = self.build(&self.downloads, &url, "GET", &signed, None);
+        let response = match request.send().await {
+            Ok(r) => r,
+            Err(e) => {
+                let err = TransportError::Network(net::describe(&e));
+                return Err(self.failed(&url, err).await);
+            }
+        };
+        let status = response.status();
+        let err = TransportError::Status(status.as_u16());
+        if status.is_server_error() {
+            return Err(self.failed(&url, err).await);
+        }
+        if status != StatusCode::OK && status != StatusCode::NO_CONTENT {
+            return Err(err);
+        }
+        self.succeeded();
+        Ok(response)
+    }
+
     /// Counts a download that broke mid-body.
     pub async fn download_failed(&self, err: TransportError) -> TransportError {
         match self.endpoints.current() {

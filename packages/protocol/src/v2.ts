@@ -50,21 +50,25 @@ export type IntentArgsV2 = {
   'lease.end': Empty
   'system.controller': { name: string; since: string } | { name: null }
   'system.incoming': { materialId: string; ext: string; size: number; sha256: string }
+  'system.stream': { materialId: string; ext: string; size: number; sha256: string; durationMs?: number }
   'system.approval':
     | { pairingId: string; deviceName: string; code: string }
     | { pairingId: string; outcome: 'approved' | 'rejected' }
 }
 export type IntentTypeV2 = keyof IntentArgsV2
 
+/** One day. */
+const MAX_DURATION_MS = 86_400_000
+
 /** Intents only the server sends; the phone never does. */
-export const SYSTEM_ONLY_V2: ReadonlySet<string> = new Set(['system.controller', 'system.incoming', 'system.approval'])
+export const SYSTEM_ONLY_V2: ReadonlySet<string> = new Set(['system.controller', 'system.incoming', 'system.stream', 'system.approval'])
 
 /** Every intent a phone (or the lab) may send to a model-2 board. */
 export const PHONE_INTENTS_V2 = [
   'file.open', 'link.open', 'program.act', 'window.focus', 'window.minimize', 'window.close',
   'desktop.show', 'audio.set', 'screen.lock', 'app.launch', 'power.off', 'power.reboot',
   'power.cancel', 'screen.view', 'lease.end',
-] as const satisfies readonly Exclude<IntentTypeV2, 'system.controller' | 'system.incoming' | 'system.approval'>[]
+] as const satisfies readonly Exclude<IntentTypeV2, 'system.controller' | 'system.incoming' | 'system.stream' | 'system.approval'>[]
 export type PhoneIntentV2 = (typeof PHONE_INTENTS_V2)[number]
 
 export type ControllerV2 = { name: string; since: string }
@@ -181,8 +185,11 @@ function intentArgs(type: string, a: unknown): void {
       since(o.since)
       return
     }
-    case 'system.incoming': {
-      const o = keys(a, ['materialId', 'ext', 'size', 'sha256'])
+    case 'system.incoming':
+    case 'system.stream': {
+      const timed = type === 'system.stream' && isObject(a) && 'durationMs' in a
+      const o = keys(a, ['materialId', 'ext', 'size', 'sha256', ...(timed ? ['durationMs'] : [])])
+      if (timed) int(o.durationMs, 1, MAX_DURATION_MS, 'durationMs')
       matches(MATERIAL_ID_PATTERN, o.materialId, 'materialId')
       if (!EXTENSIONS.has(str(o.ext, 'ext'))) bad('ext')
       int(o.size, 1, MAX_MATERIAL_BYTES, 'size')

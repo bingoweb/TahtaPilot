@@ -56,6 +56,8 @@ pub const MATERIAL_EXTENSIONS: [&str; 24] = [
 ];
 /// Largest material the server relays, in bytes (90 MiB).
 pub const MAX_MATERIAL_BYTES: u64 = 94_371_840;
+/// The longest video `system.stream` may announce: a day.
+pub const MAX_DURATION_MS: u64 = 86_400_000;
 
 /// Why intent args were refused; maps to the ack codes `unknown_type` and
 /// `bad_args`.
@@ -152,6 +154,15 @@ pub struct Incoming {
     pub sha256: String,
 }
 
+/// A file that has begun to come from the phone; the board fetches it
+/// meanwhile (ADR 0057).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Stream {
+    pub file: Incoming,
+    /// Of a video whose index comes first: it can play before it is whole.
+    pub duration_ms: Option<u64>,
+}
+
 /// One accepted intent.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Intent {
@@ -192,6 +203,7 @@ pub enum Intent {
     /// `None` clears the badge.
     SystemController(Option<Controller>),
     SystemIncoming(Incoming),
+    SystemStream(Stream),
     SystemApproval(Approval),
 }
 
@@ -202,7 +214,10 @@ impl Intent {
     pub fn is_system(&self) -> bool {
         matches!(
             self,
-            Self::SystemController(_) | Self::SystemIncoming(_) | Self::SystemApproval(_)
+            Self::SystemController(_)
+                | Self::SystemIncoming(_)
+                | Self::SystemStream(_)
+                | Self::SystemApproval(_)
         )
     }
 }
@@ -269,7 +284,8 @@ pub fn parse_intent(intent_type: &str, args: &RawValue) -> Result<Intent, Intent
         },
         "lease.end" => Intent::LeaseEnd,
         "system.controller" => system_controller(&mut a)?,
-        "system.incoming" => system_incoming(&mut a)?,
+        "system.incoming" => Intent::SystemIncoming(incoming(&mut a)?),
+        "system.stream" => system_stream(&mut a)?,
         "system.approval" => system_approval(&mut a)?,
         _ => return Err(IntentError::UnknownType),
     };
@@ -291,7 +307,7 @@ fn system_controller(a: &mut Args) -> Result<Intent, IntentError> {
     })
 }
 
-fn system_incoming(a: &mut Args) -> Result<Intent, IntentError> {
+fn incoming(a: &mut Args) -> Result<Incoming, IntentError> {
     let material_id = a.material_id("materialId")?;
     let ext = a.string("ext")?;
     if !MATERIAL_EXTENSIONS.contains(&ext.as_str()) {
@@ -310,12 +326,25 @@ fn system_incoming(a: &mut Args) -> Result<Intent, IntentError> {
     {
         return Err(IntentError::BadArgs("sha256"));
     }
-    Ok(Intent::SystemIncoming(Incoming {
+    Ok(Incoming {
         material_id,
         ext,
         size,
         sha256,
-    }))
+    })
+}
+
+fn system_stream(a: &mut Args) -> Result<Intent, IntentError> {
+    let file = incoming(a)?;
+    let duration_ms = match a.optional("durationMs") {
+        None => None,
+        Some(v) => Some(
+            v.as_u64()
+                .filter(|ms| (1..=MAX_DURATION_MS).contains(ms))
+                .ok_or(IntentError::BadArgs("durationMs"))?,
+        ),
+    };
+    Ok(Intent::SystemStream(Stream { file, duration_ms }))
 }
 
 fn system_approval(a: &mut Args) -> Result<Intent, IntentError> {
@@ -810,6 +839,10 @@ mod tests {
                 "system.incoming",
                 r#"{"materialId":"TWF0ZXJpYWxNYXRlcmlhbA","ext":"exe","size":1,"sha256":"aa"}"#,
             ),
+            (
+                "system.stream",
+                r#"{"materialId":"TWF0ZXJpYWxNYXRlcmlhbA","ext":"mp4","size":1,"sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","durationMs":0}"#,
+            ),
             ("scene.idle", "{}"),
         ];
         for (t, a) in cases {
@@ -874,6 +907,10 @@ mod tests {
             schema["properties"]["system.incoming"]["properties"]["size"]["maximum"],
             MAX_MATERIAL_BYTES
         );
+        let stream = &schema["properties"]["system.stream"]["properties"];
+        assert_eq!(list(&stream["ext"]["enum"]), MATERIAL_EXTENSIONS);
+        assert_eq!(stream["size"]["maximum"], MAX_MATERIAL_BYTES);
+        assert_eq!(stream["durationMs"]["maximum"], MAX_DURATION_MS);
         assert_eq!(
             names(&every_action()),
             list(&schema["$defs"]["action"]["enum"])
@@ -892,7 +929,7 @@ mod tests {
                 "{t}"
             );
         }
-        assert_eq!(types.len(), 18);
+        assert_eq!(types.len(), 19);
         let state: Value = serde_json::from_slice(
             &std::fs::read(crate::contracts_dir().join("schema/v2/state.schema.json")).unwrap(),
         )

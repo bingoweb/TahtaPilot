@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { isValidElement, type VNode, type ComponentChildren } from 'preact'
 import type { BoardStateV2 } from '@tahtapilot/protocol'
+import { UploadError } from './upload.ts'
 import { strings } from '@tahtapilot/theme'
 import type { BoardLink } from '../link/BoardLink.ts'
 import { SendPanel } from './Send.tsx'
@@ -80,7 +81,10 @@ describe('sending notebook sheet', () => {
     fileActions.prepareFile.mockReset()
     fileActions.uploadFile.mockReset()
   })
-  afterEach(() => vi.useRealTimers())
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+  })
 
   it('more than ten files start preparing at once', () => {
     vi.useFakeTimers()
@@ -184,6 +188,66 @@ describe('sending notebook sheet', () => {
     expect(elements(rendered).some((element) => element.props.children === 'Hayvanlar')).toBe(true)
     expect(elements(rendered).some((element) =>
       element.props.style && (element.props.style as Record<string, number>)['--tp-progress'] === 0.25)).toBe(true)
+  })
+
+  it('says that a video plays while the rest is sent', async () => {
+    vi.useFakeTimers()
+    const id = 'V'.repeat(22)
+    const prepared = { ext: 'mp4', media: 'video', size: 5_000_000, sha256: 'a'.repeat(64), blob: new Blob(), durationMs: 9 }
+    fileActions.prepareFile.mockResolvedValue(prepared)
+    const whole = Promise.withResolvers<{ materialId: string }>()
+    fileActions.uploadFile.mockImplementation((_link, _file, onProgress, onMaterial) => {
+      onProgress(40)
+      onMaterial(id)
+      return whole.promise
+    })
+    const texts = (next = props) => elements(panel(next)).filter((element) => element.type === 'span')
+      .flatMap((element) => element.props.children).filter((child) => typeof child === 'string')
+    const picker = elements(panel()).find((element) => element.props.multiple === true)
+    const files = [new File(['film'], 'Kuşlar.mp4')]
+    ;(picker?.props.onChange as (event: unknown) => void)({ currentTarget: { files, value: '' } })
+    await vi.advanceTimersByTimeAsync(0)
+    expect(texts()).toContain(strings.send.uploadingVideo(40))
+    const playing = { ...props, state: { open: { materialId: id, kind: 'media' } } as BoardStateV2 }
+    expect(texts(playing)).toContain(strings.send.playingEarly(40))
+    // Closed on the board, it is still sent to its end and nothing is waited for.
+    expect(texts()).toContain(strings.send.uploading(40))
+    whole.resolve({ materialId: id })
+    await vi.advanceTimersByTimeAsync(0)
+    expect(texts()).toContain(strings.send.opened)
+    await vi.advanceTimersByTimeAsync(900)
+    expect(sheet(panel())).toBeUndefined()
+  })
+
+  it('does not call a video opened that only an earlier try had started', async () => {
+    vi.useFakeTimers()
+    vi.stubGlobal('navigator', { onLine: true })
+    vi.stubGlobal('document', Object.assign(new EventTarget(), { querySelector: () => null }))
+    const prepared = { ext: 'mp4', media: 'video', size: 5_000_000, sha256: 'a'.repeat(64), blob: new Blob(), durationMs: 9 }
+    fileActions.prepareFile.mockResolvedValue(prepared)
+    const [first, second] = ['V'.repeat(22), 'W'.repeat(22)]
+    const broken = Promise.withResolvers<never>()
+    fileActions.uploadFile
+      .mockImplementationOnce((_link, _file, _progress, onMaterial) => {
+        onMaterial(first)
+        return broken.promise
+      })
+      .mockImplementationOnce((_link, _file, _progress, onMaterial) => {
+        onMaterial(second)
+        return Promise.resolve({ materialId: second })
+      })
+    const texts = (next = props) => elements(panel(next)).filter((element) => element.type === 'span')
+      .flatMap((element) => element.props.children).filter((child) => typeof child === 'string')
+    const picker = elements(panel()).find((element) => element.props.multiple === true)
+    const files = [new File(['film'], 'Kuşlar.mp4')]
+    ;(picker?.props.onChange as (event: unknown) => void)({ currentTarget: { files, value: '' } })
+    await vi.advanceTimersByTimeAsync(0)
+    const playing = { ...props, state: { open: { materialId: first, kind: 'media' } } as BoardStateV2 }
+    expect(texts(playing)).toContain(strings.send.playingEarly(0))
+    broken.reject(new UploadError('failedNetwork'))
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(fileActions.uploadFile).toHaveBeenCalledTimes(2)
+    expect(texts(playing)).not.toContain(strings.send.opened)
   })
 
   it('is-sent after opened then unmounts after 900 ms', () => {

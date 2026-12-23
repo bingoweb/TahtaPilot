@@ -584,6 +584,319 @@ async fn frames_follow_the_server_answer() {
     assert!(!r.service.frame_busy, "only JPEG frames are sent");
 }
 
+fn running(file: &Incoming) -> Download {
+    Download {
+        file: file.clone(),
+        stream: false,
+        announced: false,
+        playable: false,
+    }
+}
+
+/// The path and the arriving part of the agent's next `file.open`.
+async fn opened(agent: &mut mpsc::Receiver<ToAgent>) -> (String, String, Option<Arriving>) {
+    match agent.recv().await {
+        Some(ToAgent::Do {
+            id,
+            path: Some(path),
+            arriving,
+            ..
+        }) => (id, path, arriving),
+        other => panic!("no open: {other:?}"),
+    }
+}
+
+/// A rig whose video is on its way and can already be played.
+async fn playing(r: &mut Rig, agent: &mut mpsc::Receiver<ToAgent>) -> (Incoming, String) {
+    let file = incoming_for(b"data", "mp4");
+    let stream = Download {
+        stream: true,
+        ..running(&file)
+    };
+    r.service.downloads.push(stream);
+    r.service.newest = Some(file.material_id.clone());
+    r.service.playable(file.material_id.clone()).await;
+    let (job, path, arriving) = opened(agent).await;
+    let whole = r.service.vault.path(MATERIAL, "mp4");
+    assert_eq!(path, whole.to_string_lossy());
+    let coming = r.service.vault.part(MATERIAL);
+    let coming = coming.to_string_lossy().into_owned();
+    assert_eq!(arriving, Some(Arriving { coming, size: 4 }));
+    (file, job)
+}
+
+#[tokio::test]
+async fn a_video_opens_once_and_before_it_is_whole() {
+    let mut r = rig();
+    let mut agent = connect(&mut r).await;
+    agent.recv().await;
+    let (file, job) = playing(&mut r, &mut agent).await;
+    let kind = Some(ProgramKind::Media);
+    r.service.done(&job, true, None, kind).await;
+    assert_eq!(
+        r.service.owner.state().open.as_ref().unwrap().material_id,
+        MATERIAL
+    );
+
+    // Closed on the board, the phone can open it again meanwhile.
+    let open = format!(r#"{{"materialId":"{MATERIAL}"}}"#);
+    r.service.envelope(intent("a", "file.open", &open)).await;
+    let (again, _, arriving) = opened(&mut agent).await;
+    assert!(arriving.is_some());
+    r.service.done(&again, true, None, kind).await;
+
+    // Neither its last byte nor the server's word opens it a second time.
+    let path = r.service.vault.path(MATERIAL, "mp4");
+    r.service.downloaded(MATERIAL.into(), Ok(path)).await;
+    r.service.start_download(file.clone());
+    assert!(r.service.downloads.is_empty());
+    assert_matches!(agent.try_recv(), Err(mpsc::error::TryRecvError::Empty));
+    // Sent once more, it opens as every file does.
+    r.service.start_download(file);
+    assert_eq!(r.service.downloads.len(), 1);
+}
+
+/// Another file that is sent while the first is still coming.
+fn other_file() -> Incoming {
+    Incoming {
+        material_id: "T3RoZXJNYXRlcmlhbE1hdA".into(),
+        ..incoming_for(b"other data", "png")
+    }
+}
+
+#[tokio::test]
+async fn a_newer_file_does_not_cut_off_a_playing_video() {
+    let mut r = rig();
+    let mut agent = connect(&mut r).await;
+    agent.recv().await;
+    let (_, job) = playing(&mut r, &mut agent).await;
+    let kind = Some(ProgramKind::Media);
+    r.service.done(&job, true, None, kind).await;
+    let other = other_file();
+    r.service.start_download(other.clone());
+    assert_eq!(r.service.downloads.len(), 2, "the video goes on coming");
+
+    // The phone can still open the video; its end opens nothing by itself.
+    let open = format!(r#"{{"materialId":"{MATERIAL}"}}"#);
+    r.service.envelope(intent("a", "file.open", &open)).await;
+    assert!(opened(&mut agent).await.2.is_some());
+    let vault = r.service.vault.clone();
+    let path = vault.path(MATERIAL, "mp4");
+    r.service.downloaded(MATERIAL.into(), Ok(path)).await;
+    assert_matches!(agent.try_recv(), Err(mpsc::error::TryRecvError::Empty));
+    let expected = Some(IncomingState::Downloading {
+        material_id: other.material_id.clone(),
+    });
+    assert_eq!(r.service.owner.state().incoming, expected);
+
+    // The newer one opens as ever.
+    let path = vault.path(&other.material_id, "png");
+    let whole = Ok(path.clone());
+    r.service.downloaded(other.material_id, whole).await;
+    assert_eq!(opened(&mut agent).await.1, path.to_string_lossy());
+}
+
+#[tokio::test]
+async fn an_older_file_that_is_sent_again_opens() {
+    let mut r = rig();
+    let mut agent = connect(&mut r).await;
+    agent.recv().await;
+    let file = incoming_for(b"data", "pdf");
+    let stream = Download {
+        stream: true,
+        ..running(&file)
+    };
+    r.service.downloads.push(stream);
+    let other = other_file();
+    r.service.start_download(other.clone());
+    // The end of its stream is no news.
+    r.service.start_download(file.clone());
+    assert!(r.service.is_newest(&other.material_id));
+    r.service.start_download(file);
+    let expected = Some(IncomingState::Downloading {
+        material_id: MATERIAL.into(),
+    });
+    assert_eq!(r.service.owner.state().incoming, expected);
+    let path = r.service.vault.path(MATERIAL, "pdf");
+    let whole = Ok(path.clone());
+    r.service.downloaded(MATERIAL.into(), whole).await;
+    assert_eq!(opened(&mut agent).await.1, path.to_string_lossy());
+}
+
+#[tokio::test]
+async fn an_older_file_that_fails_says_nothing_about_the_newer_one() {
+    let mut r = rig();
+    let mut agent = connect(&mut r).await;
+    agent.recv().await;
+    let (_, job) = playing(&mut r, &mut agent).await;
+    let other = other_file();
+    r.service.start_download(other.clone());
+    let expected = Some(IncomingState::Downloading {
+        material_id: other.material_id,
+    });
+    r.service.done(&job, false, None, None).await;
+    assert_eq!(r.service.owner.state().incoming, expected);
+    r.service
+        .downloaded(MATERIAL.into(), Err(FailReason::Checksum))
+        .await;
+    assert_eq!(r.service.owner.state().incoming, expected);
+}
+
+#[tokio::test]
+async fn a_video_opens_again_when_the_agent_left_while_it_came() {
+    let mut r = rig();
+    let mut agent = connect(&mut r).await;
+    agent.recv().await;
+    let (_, job) = playing(&mut r, &mut agent).await;
+    let kind = Some(ProgramKind::Media);
+    r.service.done(&job, true, None, kind).await;
+    r.service.agent_event(AgentEvent::Closed { conn: 1 }).await;
+    let mut agent = connect(&mut r).await;
+    agent.recv().await;
+    let path = r.service.vault.path(MATERIAL, "mp4");
+    let whole = Ok(path.clone());
+    r.service.downloaded(MATERIAL.into(), whole).await;
+    let (_, sent, arriving) = opened(&mut agent).await;
+    assert_eq!((sent.as_str(), arriving), (path.to_str().unwrap(), None));
+}
+
+/// Something on the way lets the headers through and cuts every body.
+#[tokio::test]
+async fn bodies_that_break_off_are_not_asked_for_without_a_pause() {
+    use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
+    let dir = tempfile::tempdir().unwrap();
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let origin = format!("http://{}", listener.local_addr().unwrap());
+    let asked = Arc::new(Mutex::new(0u32));
+    let count = asked.clone();
+    tokio::spawn(async move {
+        while let Ok((mut socket, _)) = listener.accept().await {
+            let mut request = [0; 4096];
+            let n = socket.read(&mut request).await.unwrap_or(0);
+            let health = request[..n].starts_with(b"GET /healthz");
+            let body = r#"{"ok":true,"product":"tahtapilot"}"#;
+            let answer = if health {
+                format!(
+                    "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\n\
+                     Content-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                    body.len()
+                )
+            } else {
+                *count.lock().unwrap() += 1;
+                "HTTP/1.1 200 OK\r\nContent-Length: 9\r\nConnection: close\r\n\r\n".into()
+            };
+            let _ = socket.write_all(answer.as_bytes()).await;
+        }
+    });
+    let carrier = carrier(&origin, dir.path());
+    let vault = Arc::new(Vault::new(dir.path()));
+    let file = incoming_for(b"some data", "mp4");
+    let (tx, _rx) = mpsc::channel(4);
+    let work = follow(&carrier, &vault, &file, Pace::new(9, None), &tx);
+    let _ = tokio::time::timeout(Duration::from_secs(2), work).await;
+    let asked = *asked.lock().unwrap();
+    assert!((1..=6).contains(&asked), "asked {asked} times");
+}
+
+#[tokio::test]
+async fn a_video_that_did_not_open_early_opens_when_it_is_whole() {
+    for whole_first in [true, false] {
+        let mut r = rig();
+        let mut agent = connect(&mut r).await;
+        agent.recv().await;
+        let (_, job) = playing(&mut r, &mut agent).await;
+        let path = r.service.vault.path(MATERIAL, "mp4");
+        if whole_first {
+            r.service
+                .downloaded(MATERIAL.into(), Ok(path.clone()))
+                .await;
+            r.service.done(&job, false, None, None).await;
+        } else {
+            r.service.done(&job, false, None, None).await;
+            assert_ne!(
+                r.service.owner.state().incoming,
+                Some(IncomingState::Failed {
+                    material_id: MATERIAL.into(),
+                    reason: FailReason::Open
+                })
+            );
+            r.service
+                .downloaded(MATERIAL.into(), Ok(path.clone()))
+                .await;
+        }
+        let (_, sent, arriving) = opened(&mut agent).await;
+        assert_eq!((sent.as_str(), arriving), (path.to_str().unwrap(), None));
+    }
+}
+
+#[test]
+fn a_video_starts_when_the_rest_comes_in_time() {
+    const MB: u64 = 1 << 20;
+    let start = Instant::now();
+    let after = |ms| start + Duration::from_millis(ms);
+    // 60 MB in 60 s: 1 MB a second is needed.
+    let ready = |rate_kb: u64, ms: u64| {
+        let mut pace = Pace::new(60 * MB, Some(60_000));
+        pace.can_play(0, start);
+        pace.can_play(rate_kb * 1024 * ms / 1000, after(ms))
+    };
+    assert!(!ready(4096, 900), "the rate is not known yet");
+    assert!(ready(4096, 1_000));
+    assert!(!ready(1200, 3_000), "less than four seconds of video");
+    assert!(ready(1280, 4_000));
+    // Half as fast as needed: it waits until the rest comes in time.
+    assert!(!ready(512, 60_000));
+    assert!(ready(512, 75_000));
+    let mut whole_only = Pace::new(60 * MB, None);
+    whole_only.can_play(0, start);
+    assert!(!whole_only.can_play(59 * MB, after(60_000)));
+}
+
+/// A server on which a file is still coming: each request gets a little
+/// more, one is refused, one has nothing new.
+#[tokio::test]
+async fn a_coming_file_is_followed_to_its_end() {
+    let dir = tempfile::tempdir().unwrap();
+    let data: Vec<u8> = (0..50_000u32).map(|i| (i % 251) as u8).collect();
+    let (served, calls) = (data.clone(), Mutex::new(0u32));
+    let (origin, seen) = start(Arc::new(move |r: &Request| {
+        if r.uri == "/healthz" {
+            return HttpReply::json(200, r#"{"ok":true,"product":"tahtapilot"}"#);
+        }
+        let mut n = calls.lock().unwrap();
+        *n += 1;
+        let from = r.uri.split("&from=").nth(1).unwrap();
+        let from: usize = from.split('&').next().unwrap().parse().unwrap();
+        let (status, body) = match *n {
+            2 => (503, vec![]),
+            3 => (204, vec![]),
+            _ => (200, served[from..served.len().min(from + 20_000)].to_vec()),
+        };
+        HttpReply {
+            status,
+            headers: vec![],
+            body,
+        }
+    }))
+    .await;
+    let carrier = carrier(&origin, dir.path());
+    let vault = Arc::new(Vault::new(dir.path()));
+    let file = incoming_for(&data, "mp4");
+    let (tx, _rx) = mpsc::channel(4);
+    let pace = Pace::new(file.size, None);
+    follow(&carrier, &vault, &file, pace, &tx).await;
+    assert_eq!(std::fs::read(vault.part(MATERIAL)).unwrap(), data);
+    // Nothing is fetched twice; only the check is left.
+    let path = download(&carrier, &vault, &file).await.unwrap();
+    assert_eq!(std::fs::read(&path).unwrap(), data);
+    let seen = seen.lock().unwrap();
+    assert!(
+        !seen
+            .iter()
+            .any(|r| r.uri.starts_with("/v1/board/material/"))
+    );
+}
+
 #[tokio::test]
 async fn a_finished_download_opens_on_the_agent() {
     let mut r = rig();
@@ -592,8 +905,8 @@ async fn a_finished_download_opens_on_the_agent() {
     let incoming = incoming_for(b"data", "pdf");
     let id = incoming.material_id.clone();
     let path = r.service.vault.path(&id, "pdf");
-    let idle = tokio::spawn(async {}).abort_handle();
-    r.service.download = Some((id.clone(), idle));
+    r.service.downloads.push(running(&incoming));
+    r.service.newest = Some(id.clone());
     r.service.set_incoming(Some(IncomingState::Downloading {
         material_id: id.clone(),
     }));
@@ -623,7 +936,8 @@ async fn a_finished_download_opens_on_the_agent() {
 
     // Without an agent nothing can show it: the card leaves too.
     r.service.agent_event(AgentEvent::Closed { conn: 1 }).await;
-    r.service.download = Some((id.clone(), tokio::spawn(async {}).abort_handle()));
+    r.service.downloads.push(running(&incoming));
+    r.service.newest = Some(id.clone());
     r.service.set_incoming(Some(IncomingState::Downloading {
         material_id: id.clone(),
     }));
@@ -647,17 +961,11 @@ async fn the_same_material_is_fetched_once() {
     let mut r = rig();
     let incoming = incoming_for(b"data", "pdf");
     r.service.start_download(incoming.clone());
-    let first = r.service.download.as_ref().unwrap().1.id();
     r.service.start_download(incoming);
-    assert_eq!(
-        r.service.download.as_ref().unwrap().1.id(),
-        first,
-        "not restarted"
-    );
-    let mut other = incoming_for(b"other data", "png");
-    other.material_id = "T3RoZXJNYXRlcmlhbE1hdA".into();
+    assert_eq!(r.service.downloads.len(), 1, "not restarted");
+    let other = other_file();
     r.service.start_download(other.clone());
-    assert_eq!(r.service.download.as_ref().unwrap().0, other.material_id);
+    assert_eq!(r.service.downloads[1].file, other);
 }
 
 #[tokio::test]

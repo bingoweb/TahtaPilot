@@ -100,6 +100,13 @@ pub enum LabKind {
     Probe,
 }
 
+/// A file on its way to the board (ADR 0057).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Arriving {
+    pub coming: String,
+    pub size: u64,
+}
+
 /// Service → agent.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "t")]
@@ -111,7 +118,8 @@ pub enum ToAgent {
         board_name: String,
         enrolled: bool,
     },
-    /// Carry out an intent; `path` is the vault file for `file.open`.
+    /// Carry out an intent; `path` is the vault file for `file.open`, and
+    /// `arriving` says where its bytes are until it is whole.
     #[serde(rename = "do")]
     Do {
         id: String,
@@ -120,6 +128,8 @@ pub enum ToAgent {
         args: Value,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         path: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        arriving: Option<Arriving>,
     },
     #[serde(rename = "invite")]
     Invite {

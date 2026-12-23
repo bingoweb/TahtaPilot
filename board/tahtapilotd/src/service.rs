@@ -19,9 +19,10 @@ use sha2::{Digest as _, Sha256};
 use tokio::io::AsyncWriteExt as _;
 use tokio::sync::{mpsc, watch};
 use tokio::time::Instant;
+use tp_protocol::agent::Arriving;
 use tp_protocol::v2::{
     Approval, Controller, FailReason, Incoming, IncomingState, Intent, IntentError, OpenFile,
-    ProgramKind, Screen, parse_intent,
+    ProgramKind, Screen, Stream, parse_intent,
 };
 use tp_protocol::{Envelope, ErrorCode, Kind, MAX_EVENT_ENVELOPES, MAX_EVENTS_BODY, VERSION};
 
@@ -57,6 +58,10 @@ pub enum Input {
     Downloaded {
         material_id: String,
         result: Result<PathBuf, FailReason>,
+    },
+    /// So much of a video has come that it can be played to its end.
+    Playable {
+        material_id: String,
     },
     FrameSent {
         seq: u64,
@@ -130,6 +135,27 @@ struct Waiting {
     until: Instant,
 }
 
+/// Their announcements follow within seconds; more never wait.
+const MAX_ARRIVED: usize = 32;
+
+struct Download {
+    file: Incoming,
+    /// Its end was still on its way from the phone when it began.
+    stream: bool,
+    /// The server has said that the whole file is there.
+    announced: bool,
+    playable: bool,
+}
+
+/// A video that was opened before it was whole.
+struct Early {
+    material_id: String,
+    whole: Option<PathBuf>,
+}
+
+/// A vault file, and where its bytes are while it is not whole.
+type VaultFile = (PathBuf, Option<Arriving>);
+
 pub struct Service {
     carrier: Arc<LongPoll>,
     vault: Arc<Vault>,
@@ -142,7 +168,13 @@ pub struct Service {
     seen: VecDeque<(String, Option<Value>)>,
     events: mpsc::Sender<Value>,
     inputs: mpsc::Sender<Input>,
-    download: Option<(String, tokio::task::AbortHandle)>,
+    /// Each goes on to its end: a video may be playing from it.
+    downloads: Vec<Download>,
+    /// What was sent last: only that opens by itself.
+    newest: Option<String>,
+    early: Option<Early>,
+    /// Fetched while they came; the server's word that they are whole is due.
+    arrived: VecDeque<String>,
     frame_seq: u64,
     frame_busy: bool,
     frame_next: Option<Vec<u8>>,
@@ -182,7 +214,10 @@ impl Service {
             seen: VecDeque::new(),
             events,
             inputs,
-            download: None,
+            downloads: Vec::new(),
+            newest: None,
+            early: None,
+            arrived: VecDeque::new(),
             frame_seq: start,
             frame_busy: false,
             frame_next: None,
@@ -227,6 +262,7 @@ impl Service {
                 material_id,
                 result,
             } => self.downloaded(material_id, result).await,
+            Input::Playable { material_id } => self.playable(material_id).await,
             Input::FrameSent { seq, status } => self.frame_sent(seq, status),
             Input::Invite { conn, invite } => {
                 let message = match invite {
@@ -361,9 +397,11 @@ impl Service {
                 self.notify(&id, &env.intent_type, args);
             }
             Intent::SystemIncoming(incoming) => self.start_download(incoming),
+            Intent::SystemStream(stream) => self.start_stream(stream),
             Intent::LeaseEnd => self.ack_ok(&id).await,
             Intent::FileOpen { material_id } => {
-                let Some(path) = self.vault.find(&material_id) else {
+                let whole = self.vault.find(&material_id).map(|path| (path, None));
+                let Some(file) = whole.or_else(|| self.arriving(&material_id)) else {
                     return self
                         .ack_err(&id, ErrorCode::InvalidState, "material not on the board")
                         .await;
@@ -372,7 +410,7 @@ impl Service {
                     intent: Some(id.clone()),
                     material_id,
                 };
-                self.order(&id, &env.intent_type, args, Some(path), reply)
+                self.order(&id, &env.intent_type, args, Some(file), reply)
                     .await;
             }
             Intent::ScreenView { live } => {
@@ -395,17 +433,19 @@ impl Service {
         id: &str,
         intent_type: &str,
         args: Value,
-        path: Option<PathBuf>,
+        file: Option<VaultFile>,
         reply: Reply,
     ) {
         if self.agent.is_none() {
             return self.fail(reply, ErrorCode::ShellOffline).await;
         }
+        let (path, arriving) = file.unzip();
         let message = ToAgent::Do {
             id: id.to_owned(),
             intent_type: intent_type.to_owned(),
             args,
             path: path.map(|p| p.to_string_lossy().into_owned()),
+            arriving: arriving.flatten(),
         };
         self.pending.insert(
             id.to_owned(),
@@ -425,6 +465,7 @@ impl Service {
                 intent_type: intent_type.to_owned(),
                 args,
                 path: None,
+                arriving: None,
             };
             self.tell(message);
         }
@@ -449,10 +490,20 @@ impl Service {
                 material_id,
             } => match intent {
                 Some(intent) => self.ack_err(&intent, code, "").await,
-                None => self.set_incoming(Some(IncomingState::Failed {
-                    material_id,
-                    reason: FailReason::Open,
-                })),
+                None if self.is_early(&material_id) => {
+                    // It opens as every other file does: once it is whole.
+                    let early = self.early.take();
+                    if let Some(path) = early.and_then(|early| early.whole) {
+                        Box::pin(self.open_whole(material_id, path)).await;
+                    }
+                }
+                None if self.is_newest(&material_id) => {
+                    self.set_incoming(Some(IncomingState::Failed {
+                        material_id,
+                        reason: FailReason::Open,
+                    }));
+                }
+                None => {}
             },
         }
     }
@@ -529,6 +580,8 @@ impl Service {
         for p in pending {
             self.fail(p.reply, ErrorCode::ShellOffline).await;
         }
+        // Its folder went with it: the video opens again once it is whole.
+        self.early = None;
     }
 
     async fn agent_message(&mut self, message: FromAgent) {
@@ -607,67 +660,159 @@ impl Service {
         }
     }
 
-    fn start_download(&mut self, incoming: Incoming) {
-        if self
-            .download
-            .as_ref()
-            .is_some_and(|(id, _)| *id == incoming.material_id)
-        {
+    /// The whole file is on the server.
+    fn start_download(&mut self, file: Incoming) {
+        let known = self.arrived.iter().position(|id| *id == file.material_id);
+        if known.and_then(|at| self.arrived.remove(at)).is_none() {
+            self.start_fetch(file, None);
+        }
+    }
+
+    /// The file has only begun to come.
+    fn start_stream(&mut self, stream: Stream) {
+        let pace = Pace::new(stream.file.size, stream.duration_ms);
+        self.start_fetch(stream.file, Some(pace));
+    }
+
+    fn start_fetch(&mut self, file: Incoming, pace: Option<Pace>) {
+        let same = |d: &&mut Download| d.file.material_id == file.material_id;
+        if let Some(running) = self.downloads.iter_mut().find(same) {
+            // The first word about a stream's end, or the file sent once more?
+            let again = pace.is_none() && (running.announced || !running.stream);
+            running.announced |= pace.is_none();
+            if again && !self.is_newest(&file.material_id) {
+                self.newest = Some(file.material_id.clone());
+                self.early = None;
+                let material_id = file.material_id;
+                self.set_incoming(Some(IncomingState::Downloading { material_id }));
+            }
             return;
         }
-        if let Some((_, task)) = self.download.take() {
-            task.abort();
-        }
+        self.newest = Some(file.material_id.clone());
+        self.early = None;
         self.set_incoming(Some(IncomingState::Downloading {
-            material_id: incoming.material_id.clone(),
+            material_id: file.material_id.clone(),
         }));
-        let id = incoming.material_id.clone();
         let (carrier, vault, inputs) = (
             self.carrier.clone(),
             self.vault.clone(),
             self.inputs.clone(),
         );
-        let task = tokio::spawn(async move {
-            let material_id = incoming.material_id.clone();
+        let (incoming, stream) = (file.clone(), pace.is_some());
+        tokio::spawn(async move {
+            if let Some(pace) = pace {
+                follow(&carrier, &vault, &incoming, pace, &inputs).await;
+            }
+            // What is still missing, the check and the place in the vault.
             let result = download(&carrier, &vault, &incoming).await;
             let _ = inputs
                 .send(Input::Downloaded {
-                    material_id,
+                    material_id: incoming.material_id,
                     result,
                 })
                 .await;
         });
-        self.download = Some((id, task.abort_handle()));
+        self.downloads.push(Download {
+            file,
+            stream,
+            announced: false,
+            playable: false,
+        });
+    }
+
+    /// A video that is still coming, once it can be played.
+    fn arriving(&self, material_id: &str) -> Option<VaultFile> {
+        let same = |d: &&Download| d.file.material_id == material_id;
+        let download = self.downloads.iter().find(same)?;
+        let file = &download.file;
+        download.playable.then(|| {
+            let arriving = Arriving {
+                coming: self.vault.part(material_id).to_string_lossy().into_owned(),
+                size: file.size,
+            };
+            (self.vault.path(material_id, &file.ext), Some(arriving))
+        })
+    }
+
+    fn is_early(&self, material_id: &str) -> bool {
+        let early = self.early.as_ref();
+        early.is_some_and(|early| early.material_id == material_id)
+    }
+
+    fn is_newest(&self, material_id: &str) -> bool {
+        self.newest.as_deref() == Some(material_id)
+    }
+
+    async fn playable(&mut self, material_id: String) {
+        let same = |d: &&mut Download| d.file.material_id == material_id;
+        if let Some(download) = self.downloads.iter_mut().find(same) {
+            download.playable = true;
+        }
+        let Some(file) = self.arriving(&material_id) else {
+            return;
+        };
+        if self.agent.is_none() || !self.is_newest(&material_id) {
+            return;
+        }
+        tracing::info!(material_id, "video plays while it comes");
+        self.early = Some(Early {
+            material_id: material_id.clone(),
+            whole: None,
+        });
+        self.open_by_itself(material_id, file).await;
+    }
+
+    async fn open_whole(&mut self, material_id: String, path: PathBuf) {
+        self.open_by_itself(material_id, (path, None)).await;
+    }
+
+    async fn open_by_itself(&mut self, material_id: String, file: VaultFile) {
+        self.autos += 1;
+        let id = format!("open-{}", self.autos);
+        let args = serde_json::json!({ "materialId": material_id });
+        let reply = Reply::Open {
+            intent: None,
+            material_id,
+        };
+        self.order(&id, "file.open", args, Some(file), reply).await;
     }
 
     async fn downloaded(&mut self, material_id: String, result: Result<PathBuf, FailReason>) {
-        if self
-            .download
-            .as_ref()
-            .is_none_or(|(id, _)| *id != material_id)
-        {
-            return; // replaced by a newer file
-        }
-        self.download = None;
+        let same = |d: &Download| d.file.material_id == material_id;
+        let Some(at) = self.downloads.iter().position(same) else {
+            return;
+        };
+        let download = self.downloads.remove(at);
         match result {
             Ok(path) => {
                 tracing::info!(material_id, "material ready");
+                if download.stream && !download.announced {
+                    self.arrived.push_back(material_id.clone());
+                    if self.arrived.len() > MAX_ARRIVED {
+                        self.arrived.pop_front();
+                    }
+                }
+                if !self.is_newest(&material_id) {
+                    return; // the phone may open it; a newer file is on the screen
+                }
+                if let Some(early) = &mut self.early
+                    && early.material_id == material_id
+                {
+                    early.whole = Some(path); // it is open already
+                    return;
+                }
                 if self.agent.is_none() {
                     // Nothing can show it now; the phone may open it later.
                     self.set_incoming(None);
                     return;
                 }
-                self.autos += 1;
-                let id = format!("open-{}", self.autos);
-                let args = serde_json::json!({ "materialId": material_id });
-                let reply = Reply::Open {
-                    intent: None,
-                    material_id,
-                };
-                self.order(&id, "file.open", args, Some(path), reply).await;
+                self.open_whole(material_id, path).await;
             }
             Err(reason) => {
                 tracing::warn!(material_id, ?reason, "material failed");
+                if !self.is_newest(&material_id) {
+                    return;
+                }
                 self.set_incoming(Some(IncomingState::Failed {
                     material_id,
                     reason,
@@ -937,6 +1082,121 @@ enum Fetch {
     /// Worth another attempt.
     Retry(String),
     Fatal(FailReason),
+}
+
+/// Whether a video can start: what is missing has to come before it is shown.
+struct Pace {
+    size: u64,
+    /// `None`: a file that opens only when it is whole.
+    duration_ms: Option<u64>,
+    /// When the first bytes were here, and how many.
+    first: Option<(Instant, u64)>,
+}
+
+impl Pace {
+    /// The rate is not known earlier.
+    const MEASURED: Duration = Duration::from_secs(1);
+    /// So much of the video is there before it starts.
+    const AHEAD_MS: u64 = 4_000;
+    const LEAST: u64 = 1 << 20;
+
+    fn new(size: u64, duration_ms: Option<u64>) -> Self {
+        Self {
+            size,
+            duration_ms,
+            first: None,
+        }
+    }
+
+    fn can_play(&mut self, have: u64, now: Instant) -> bool {
+        let (since, from) = *self.first.get_or_insert((now, have));
+        let Some(duration) = self.duration_ms else {
+            return false;
+        };
+        let took = now.duration_since(since);
+        if took < Self::MEASURED || have < Self::LEAST {
+            return false;
+        }
+        let [size, had, new, duration, took] = [
+            u128::from(self.size),
+            u128::from(have),
+            u128::from(have - from),
+            u128::from(duration),
+            took.as_millis(),
+        ];
+        // While it plays, a fifth less may come than so far.
+        let coming = new * duration * 4 / (took * 5);
+        had * duration >= u128::from(Self::AHEAD_MS) * size && had + coming >= size
+    }
+}
+
+/// Fetches a file while the phone is still sending it. Whatever goes wrong
+/// here, [`download`] goes on from what has come.
+async fn follow(
+    carrier: &LongPoll,
+    vault: &Arc<Vault>,
+    file: &Incoming,
+    mut pace: Pace,
+    inputs: &mpsc::Sender<Input>,
+) {
+    let (v, id) = (vault.clone(), &file.material_id);
+    if vault.find(id).is_some()
+        || !matches!(
+            tokio::task::spawn_blocking(move || v.prepare()).await,
+            Ok(Ok(()))
+        )
+    {
+        return;
+    }
+    let part = vault.part(id);
+    let mut options = tokio::fs::OpenOptions::new();
+    let Ok(mut to) = options.create(true).append(true).open(&part).await else {
+        return;
+    };
+    // The agent reads it before it is whole.
+    if set_mode(&part, 0o644).is_err() {
+        return;
+    }
+    let mut have = to.metadata().await.map_or(0, |m| m.len());
+    let (mut failed, mut told) = (0, false);
+    while have < file.size {
+        let broken = match carrier.stream(id, have).await {
+            Ok(mut response) => loop {
+                let chunk = match response.chunk().await {
+                    Ok(Some(chunk)) => chunk,
+                    Ok(None) => break None,
+                    // It is asked for again from where it broke off.
+                    Err(e) => {
+                        let err = TransportError::Network(crate::net::describe(&e));
+                        break Some(carrier.download_failed(err).await);
+                    }
+                };
+                have += chunk.len() as u64;
+                if have > file.size
+                    || to.write_all(&chunk).await.is_err()
+                    || to.flush().await.is_err()
+                {
+                    return;
+                }
+                failed = 0;
+                if !told && have < file.size && pace.can_play(have, Instant::now()) {
+                    told = true;
+                    let material_id = id.clone();
+                    let _ = inputs.send(Input::Playable { material_id }).await;
+                }
+            },
+            Err(TransportError::Status(400..=499)) => return,
+            Err(e) => Some(e),
+        };
+        if let Some(e) = broken {
+            tracing::warn!(err = %e, failed, "stream interrupted");
+            failed += 1;
+            if failed == DOWNLOAD_ATTEMPTS {
+                return;
+            }
+            tokio::time::sleep(retry_delay(failed - 1, sample())).await;
+        }
+    }
 }
 
 /// Downloads a material into the vault: resumes `.part`, checks size and

@@ -1,7 +1,8 @@
 //! The material vault (`<state>/vault`, Go: `material.go`): files the phone
 //! sent, named `<materialId>.<ext>`, readable by the desktop agent (0755
 //! directory, 0644 files), kept seven days and at most 2 GiB. Partial
-//! downloads live in `.part/` (0700) until their SHA-256 matches. Model 2
+//! downloads live in `.part/` until their SHA-256 matches; the agent can open
+//! only the one whose name it was told (0711, ADR 0057). Model 2
 //! opens every file in its own program, so nothing is converted.
 
 use std::path::{Path, PathBuf};
@@ -58,7 +59,7 @@ impl Vault {
     pub fn prepare(&self) -> std::io::Result<()> {
         std::fs::create_dir_all(self.dir.join(".part"))?;
         set_mode(&self.dir, 0o755)?;
-        set_mode(&self.dir.join(".part"), 0o700)
+        set_mode(&self.dir.join(".part"), 0o711)
     }
 
     /// Removes files older than [`RETENTION`] and partial downloads older

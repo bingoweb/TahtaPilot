@@ -292,6 +292,132 @@ async fn a_file_goes_from_the_phone_to_the_board() {
     assert_eq!(told.last().unwrap()["args"], incoming);
 }
 
+const PIECE: usize = 1 << 20;
+
+/// A video of three pieces, the last one short.
+fn video() -> Vec<u8> {
+    let mut mp4 = b"\0\0\0\x20ftypisom".to_vec();
+    mp4.extend((0..2_500_000_u32).map(|n| u8::try_from(n % 251).unwrap()));
+    mp4
+}
+
+async fn piece(server: &Server, url: &Value, whole: &[u8], n: usize) -> Answer {
+    let url = json!(format!("{}?piece={n}", url.as_str().unwrap()));
+    put(server, &url, whole.chunks(PIECE).nth(n).unwrap()).await
+}
+
+#[tokio::test]
+async fn a_board_gets_a_video_while_it_is_still_coming() {
+    let server = Server::start().await;
+    let (board, _, mut socket) = class(&server).await;
+    let mp4 = video();
+    let mut wish = upload("mp4", &mp4);
+    wish["durationMs"] = 60_000.into();
+    socket.say(&wish).await;
+    let ticket = socket.hear().await;
+    let (url, file) = (&ticket["url"], ticket["materialId"].as_str().unwrap());
+    let stream = |from: usize| format!("stream?id={file}&from={from}");
+
+    // The pieces come in any order; the board hears of the file once its
+    // beginning is there.
+    assert_eq!(piece(&server, url, &mp4, 1).await.status, 200);
+    let before = server.queue_before(&board);
+    assert_eq!(piece(&server, url, &mp4, 0).await.status, 200);
+    let mut args = json!({
+        "materialId": file, "ext": "mp4", "size": mp4.len(),
+        "sha256": tp_protocol::sha256_hex(&mp4), "durationMs": 60_000,
+    });
+    let (cursor, told) = board.catch_up(before).await;
+    assert_eq!(kinds(&told), ["system.stream"]);
+    assert_eq!(told[0]["args"], args);
+    let got = board.call(Method::GET, &stream(5), "").await;
+    assert_eq!((got.status, got.body == mp4[5..2 * PIECE]), (200, true));
+    let other = server.enroll().await;
+    let answer = other.call(Method::GET, &stream(0), "").await;
+    assert_eq!(answer.refusal(), refused(404, "not_found"));
+
+    // The same piece may come again. The board waits for what is missing.
+    assert_eq!(piece(&server, url, &mp4, 1).await.status, 200);
+    let next = stream(2 * PIECE);
+    let (rest, sent) = tokio::join!(board.call(Method::GET, &next, ""), async {
+        tokio::time::sleep(Duration::from_millis(300)).await;
+        piece(&server, url, &mp4, 2).await
+    });
+    assert_eq!(sent.status, 201, "{sent:?}");
+    assert_eq!((rest.status, rest.body == mp4[2 * PIECE..]), (200, true));
+
+    // A board that does not know streams hears of the whole file as ever.
+    let (_, told) = board.catch_up(cursor).await;
+    assert_eq!(kinds(&told), ["system.incoming"]);
+    args.as_object_mut().unwrap().remove("durationMs");
+    assert_eq!(told[0]["args"], args);
+    let path = format!("material/{file}");
+    let got = board.call(Method::GET, &path, "").await;
+    assert_eq!((got.status, got.body == mp4), (200, true));
+    // The answer to the last piece was lost: the phone asks once more.
+    let again = piece(&server, url, &mp4, 2).await;
+    assert_eq!(
+        (again.status, &again.json()["materialId"]),
+        (200, &json!(file))
+    );
+}
+
+#[tokio::test]
+async fn pieces_that_are_not_the_announced_file_are_dropped() {
+    let server = Server::start().await;
+    let (board, _, mut socket) = class(&server).await;
+    let mp4 = video();
+    // Not a video at all.
+    socket.say(&upload("mp4", &mp4)).await;
+    let ticket = socket.hear().await;
+    let other = vec![b'x'; mp4.len()];
+    let answer = piece(&server, &ticket["url"], &other, 0).await;
+    assert_eq!(answer.refusal(), refused(415, "unsupported_type"));
+    let answer = piece(&server, &ticket["url"], &mp4, 0).await;
+    assert_eq!(answer.refusal(), refused(410, "ticket_gone"));
+
+    // Pieces of the wrong size or number, then one with another content.
+    socket.say(&upload("mp4", &mp4)).await;
+    let ticket = socket.hear().await;
+    let url = ticket["url"].as_str().unwrap();
+    for (n, size) in [("0", 5), ("3", PIECE), ("-1", PIECE), ("x", PIECE)] {
+        let url = json!(format!("{url}?piece={n}"));
+        let answer = put(&server, &url, &mp4[..size]).await;
+        assert_eq!(answer.refusal(), refused(400, "bad_request"), "{n}");
+    }
+    for n in [0, 1] {
+        assert_eq!(piece(&server, &ticket["url"], &mp4, n).await.status, 200);
+    }
+    let answer = piece(&server, &ticket["url"], &other, 2).await;
+    assert_eq!(answer.refusal(), refused(422, "checksum"));
+    let path = format!(
+        "stream?id={}&from=0",
+        ticket["materialId"].as_str().unwrap()
+    );
+    let answer = board.call(Method::GET, &path, "").await;
+    assert_eq!(answer.refusal(), refused(404, "not_found"));
+}
+
+#[tokio::test]
+async fn a_phone_that_begins_again_gives_up_what_it_left() {
+    let server = Server::start().await;
+    let (board, _, mut socket) = class(&server).await;
+    let mp4 = video();
+    socket.say(&upload("mp4", &mp4)).await;
+    let left = socket.hear().await;
+    assert_eq!(piece(&server, &left["url"], &mp4, 0).await.status, 200);
+    socket.say(&upload("mp4", &mp4)).await;
+    let ticket = socket.hear().await;
+    for (n, want) in [(0, 200), (1, 200), (2, 201)] {
+        assert_eq!(piece(&server, &ticket["url"], &mp4, n).await.status, want);
+    }
+    let answer = piece(&server, &left["url"], &mp4, 1).await;
+    assert_eq!(answer.refusal(), refused(410, "ticket_gone"));
+    let path = format!("stream?id={}&from=0", left["materialId"].as_str().unwrap());
+    let answer = board.call(Method::GET, &path, "").await;
+    assert_eq!(answer.refusal(), refused(404, "not_found"));
+}
+
 #[tokio::test]
 async fn a_board_can_go_on_with_half_a_file() {
     let server = Server::start().await;

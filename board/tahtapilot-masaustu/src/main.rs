@@ -19,6 +19,8 @@ mod capture;
 #[cfg(unix)]
 mod dbus;
 mod desk;
+#[cfg(unix)]
+mod growing;
 mod kind;
 mod link;
 mod pairing_window;

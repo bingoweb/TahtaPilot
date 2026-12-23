@@ -5,7 +5,7 @@
 
 use std::{
     collections::HashMap,
-    io::{BufRead as _, ErrorKind},
+    io::ErrorKind,
     path::{Path, PathBuf},
     sync::{Arc, Mutex, MutexGuard},
     time::{Duration, SystemTime},
@@ -25,6 +25,10 @@ use crate::{
     queue::{self, NotQueued},
     token,
 };
+
+mod pieces;
+
+pub use pieces::stream;
 
 /// 90 MB: Cloudflare takes at most 100 in one request.
 pub const MAX_FILE: u64 = 90 << 20;
@@ -56,6 +60,8 @@ pub struct File {
     pub ext: String,
     pub size: u64,
     pub sha256: String,
+    /// Of a video that can be played while it comes.
+    pub duration: Option<u64>,
 }
 
 impl File {
@@ -71,6 +77,7 @@ impl File {
             ext: ext.to_owned(),
             size,
             sha256: sha256.to_owned(),
+            duration: None,
         })
     }
 
@@ -104,6 +111,10 @@ struct State {
     tickets: HashMap<String, (String, File, SystemTime)>,
     /// By device: the file it is sending at the moment.
     coming: HashMap<String, File>,
+    /// By ticket: what comes in pieces.
+    arriving: HashMap<String, pieces::Arriving>,
+    /// By ticket: what came in pieces, for a last answer that was lost.
+    finished: HashMap<String, pieces::Finished>,
 }
 
 impl State {
@@ -114,6 +125,7 @@ impl State {
         files
             .chain(tickets)
             .chain(self.coming.values())
+            .chain(self.arriving.values().map(|a| &a.file))
             .fold((0, 0), |(all, own), file| {
                 let ours = file.folder() == folder(board);
                 (all + file.size, own + if ours { file.size } else { 0 })
@@ -133,6 +145,8 @@ impl State {
     /// Removes what is too old, then the oldest until `room` more fits.
     fn sweep(&mut self, dir: &Path, room: u64, now: SystemTime) {
         self.tickets.retain(|_, (_, _, until)| now < *until);
+        self.arriving.retain(|_, a| !a.is_abandoned(now));
+        self.finished.retain(|_, f| now < f.until);
         let mut by_age: Vec<(SystemTime, String)> = self
             .files
             .iter()
@@ -227,6 +241,7 @@ impl Spool {
             return Err((StatusCode::TOO_MANY_REQUESTS, "busy"));
         }
         let (device, file, _) = state.tickets.remove(token).ok_or(gone)?;
+        state.give_up(&device);
         state.coming.insert(device.clone(), file.clone());
         drop(state);
         Ok(Coming {
@@ -266,20 +281,13 @@ fn kept(dir: &Path, board: &str) -> std::io::Result<Vec<(File, SystemTime)>> {
         if !meta.is_file() || !is_id(id) || !is_kind(ext) {
             continue;
         }
-        let mut from =
-            std::io::BufReader::with_capacity(1 << 16, std::fs::File::open(entry.path())?);
-        let mut hash = Sha256::new();
-        while let data @ [_, ..] = from.fill_buf()? {
-            let read = data.len();
-            hash.update(data);
-            from.consume(read);
-        }
         let file = File {
             board: board.to_owned(),
             id: id.to_owned(),
             ext: ext.to_owned(),
             size: meta.len(),
-            sha256: tp_protocol::hex_lower(&hash.finalize()),
+            sha256: pieces::hash(&entry.path())?,
+            duration: None,
         };
         found.push((file, meta.modified()?));
     }
@@ -321,6 +329,7 @@ impl Drop for Coming<'_> {
 }
 
 /// A file that has not come whole; it is removed unless it was kept.
+#[derive(Debug)]
 struct Part(PathBuf);
 
 impl Drop for Part {
@@ -393,6 +402,11 @@ fn disk(e: &std::io::Error) -> hyper::Response<http::Body> {
 
 /// `PUT /v1/transfer/{ticket}`: the phone sends its file.
 pub async fn transfer(app: &Arc<App>, req: &mut Request<Incoming>, ticket: &str) -> Reply {
+    match http::params(req.uri(), "piece").as_slice() {
+        [] => {}
+        [index] => return pieces::piece(app, req, ticket, index).await,
+        _ => return Err(http::bad_request()),
+    }
     let coming = app
         .spool
         .start(ticket)
@@ -578,6 +592,38 @@ mod tests {
         assert_eq!(spool.find(&other, &id), None);
         let theirs = File::new(&other, "pdf", 1, &hash).unwrap();
         std::assert_matches!(spool.offer("b", theirs), Some(Offer::Ticket { .. }));
+    }
+
+    #[test]
+    fn what_comes_in_pieces_takes_room_until_it_is_given_up() {
+        let dir = tempfile::tempdir().unwrap();
+        let spool = Spool::open(dir.path().into()).unwrap();
+        let now = SystemTime::now();
+        let token = ticket(&spool, "a", file(BOARD, MAX_FILE, 'a'), now).unwrap();
+        assert!(spool.place(&token).is_ok());
+        let parts = || std::fs::read_dir(dir.path()).unwrap().count();
+        let mut state = spool.state();
+        assert_eq!(state.taken(BOARD), (MAX_FILE, MAX_FILE));
+        state.sweep(&spool.dir, 0, now + TICKET - Duration::from_secs(5));
+        assert_eq!((state.arriving.len(), parts()), (1, 1));
+        state.sweep(&spool.dir, 0, now + TICKET + Duration::from_secs(5));
+        assert_eq!((state.taken(BOARD), parts()), ((0, 0), 0));
+    }
+
+    #[test]
+    fn the_last_piece_again_tells_a_board_that_was_not_told() {
+        let dir = tempfile::tempdir().unwrap();
+        let spool = Spool::open(dir.path().into()).unwrap();
+        let sent = File::new(BOARD, "pdf", 1, &tp_protocol::sha256_hex(b"x")).unwrap();
+        let token = ticket(&spool, "a", sent.clone(), SystemTime::now()).unwrap();
+        let Ok(pieces::Place::In(_, part)) = spool.place(&token) else {
+            panic!("no place");
+        };
+        std::fs::write(&part.0, "x").unwrap();
+        assert!(spool.finish(&token, &sent, &part.0).unwrap());
+        std::assert_matches!(spool.place(&token), Ok(pieces::Place::Done(_, false)));
+        spool.was_told(&token);
+        std::assert_matches!(spool.place(&token), Ok(pieces::Place::Done(_, true)));
     }
 
     #[test]

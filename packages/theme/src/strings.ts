@@ -253,6 +253,8 @@ export const strings = {
     batchFailed: (names: string) => `Gönderilemeyenler: ${names}`,
     serverFull: 'Sunucu şu an dolu. Biraz sonra yeniden deneyin.',
     uploading: (pct: number) => `Gönderiliyor… %${pct}`,
+    uploadingVideo: (pct: number) => `Gönderiliyor… %${pct}. Video, gönderim bitmeden başlar.`,
+    playingEarly: (pct: number) => `Tahtada oynuyor. Kalanı gönderiliyor… %${pct}`,
     boardDownloading: 'Tahtaya iniyor…',
     boardConverting: 'Tahtada hazırlanıyor…',
     boardFailed: 'Tahta bu dosyayı açamadı.',

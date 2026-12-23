@@ -11,7 +11,7 @@ import type { BagItem } from './bag.ts'
 import { displayStem, reopenFromBag } from './bag.ts'
 import { BATCH_MAX_FILES, BatchQueue, processBatch } from './batch.ts'
 import { dataMegabytes, extensionFor, needsDataConfirmation, prepareFile, PrepareError, type PreparedFile } from './prepare.ts'
-import { uploadFile, UploadError } from './upload.ts'
+import { uploadFile, UploadError, WHOLE_BELOW } from './upload.ts'
 import { browserRetryEnv, withRetry } from './retry.ts'
 import { keepAwake } from './wakeLock.ts'
 import { LinkSheet } from './LinkSheet.tsx'
@@ -81,7 +81,11 @@ export function SendPanel({ link, state, status, send, onSent, activeMaterialId,
   const [pasteOpen, setPasteOpen] = useState(false)
   const [copiedUrl, setCopiedUrl] = useState<string | null>(null)
   const [pasteEmpty, setPasteEmpty] = useState(false)
+  // The video being sent, and whether the board already plays it.
+  const [sendingVideo, setSendingVideo] = useState<string | null>(null)
+  const playedEarly = useRef(false)
   const openSceneId = state?.open?.materialId ?? null
+  const playing = sendingVideo !== null && openSceneId === sendingVideo
 
   function startAwake() {
     if (awake.current === null) awake.current = keepAwake()
@@ -108,14 +112,7 @@ export function SendPanel({ link, state, status, send, onSent, activeMaterialId,
     if (batchProcessing.current || batchSummary !== null ||
       (latestBatch.length >= 2 && activeMaterialId === latestBatch[0]?.materialId)) return
     if (!activeMaterialId || openSceneId !== activeMaterialId) return
-    setPhase('opened')
-    releaseAwake()
-    if (openedTimer.current !== null) clearTimeout(openedTimer.current)
-    openedTimer.current = setTimeout(() => {
-      openedTimer.current = null
-      setPhase('idle')
-      setSheetFile(null)
-    }, 900)
+    showOpened()
     return () => {
       if (openedTimer.current !== null) {
         clearTimeout(openedTimer.current)
@@ -125,8 +122,26 @@ export function SendPanel({ link, state, status, send, onSent, activeMaterialId,
   }, [activeMaterialId, openSceneId, batchSummary, latestBatch])
 
   useEffect(() => {
-    if (phase === 'opened') confirmOnScreen()
+    if (!playing) return
+    playedEarly.current = true
+    confirmOnScreen()
+  }, [playing])
+
+  useEffect(() => {
+    // A video that started early was felt then; its last byte says nothing new.
+    if (phase === 'opened' && !playedEarly.current) confirmOnScreen()
   }, [phase])
+
+  function showOpened() {
+    setPhase('opened')
+    releaseAwake()
+    if (openedTimer.current !== null) clearTimeout(openedTimer.current)
+    openedTimer.current = setTimeout(() => {
+      openedTimer.current = null
+      setPhase('idle')
+      setSheetFile(null)
+    }, 900)
+  }
 
   function clearPasteStatus() {
     if (pasteTimer.current !== null) {
@@ -168,19 +183,26 @@ export function SendPanel({ link, state, status, send, onSent, activeMaterialId,
     setPhase('uploading')
     setProgress(0)
     setError(null)
+    const onWaiting = (waiting: boolean) => setPhase(waiting ? 'retrying' : 'uploading')
     try {
       const sent = await withRetry(
         () => {
           setPhase('uploading')
           setProgress(0)
-          return uploadFile(link, prepared, setProgress)
+          // Sent again, it is another file for the board.
+          playedEarly.current = false
+          setSendingVideo(null)
+          return uploadFile(link, prepared, setProgress,
+            prepared.durationMs === undefined || prepared.size <= WHOLE_BELOW ? undefined : setSendingVideo, onWaiting)
         },
         browserRetryEnv(),
-        (waiting) => setPhase(waiting ? 'retrying' : 'uploading'),
+        onWaiting,
       )
       onSent({ ...prepared, materialId: sent.materialId, displayName })
       onActive(sent.materialId)
-      setPhase('waiting')
+      // It may have been closed on the board before its last byte was sent.
+      if (playedEarly.current) showOpened()
+      else setPhase('waiting')
     } catch (failure) {
       setPhase('idle')
       setSheetFile(null)
@@ -189,6 +211,7 @@ export function SendPanel({ link, state, status, send, onSent, activeMaterialId,
         ? { prepared, displayName } : null)
       releaseAwake()
     } finally {
+      setSendingVideo(null)
       working.current = false
     }
   }
@@ -284,14 +307,15 @@ export function SendPanel({ link, state, status, send, onSent, activeMaterialId,
           setPhase('uploading')
         },
         upload: async (prepared) => {
+          const onWaiting = (waiting: boolean) => setPhase(waiting ? 'retrying' : 'uploading')
           const uploaded = await withRetry(
             () => {
               setPhase('uploading')
               setProgress(0)
-              return uploadFile(link, prepared, setProgress)
+              return uploadFile(link, prepared, setProgress, undefined, onWaiting)
             },
             browserRetryEnv(),
-            (waiting) => setPhase(waiting ? 'retrying' : 'uploading'),
+            onWaiting,
           )
           return uploaded.materialId
         },
@@ -369,6 +393,9 @@ export function SendPanel({ link, state, status, send, onSent, activeMaterialId,
     : phase === 'retrying' ? strings.send.retrying
     : phase === 'uploading' && batchPosition
       ? strings.send.batchUploading(batchPosition.index, batchPosition.total, progress)
+    : phase === 'uploading' && playing ? strings.send.playingEarly(progress)
+    : phase === 'uploading' && sendingVideo !== null && !playedEarly.current && status === 'board-online'
+      ? strings.send.uploadingVideo(progress)
     : incoming?.status === 'failed' ? strings.send.boardFailed
     : incoming?.status === 'downloading' ? strings.send.boardDownloading
     : phase === 'waiting' && !incoming && status !== 'board-online' ? strings.send.waitingBoard

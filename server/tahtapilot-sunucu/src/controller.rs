@@ -558,6 +558,9 @@ pub fn is_online(app: &App, conn: &Connection, board: &str) -> rusqlite::Result<
     Ok(last.is_some_and(|last| unix_now() - last <= (hold + 40).max(60)))
 }
 
+/// No lesson video is longer.
+const DAY_MS: u64 = 86_400_000;
+
 /// One message of the phone.
 #[derive(Deserialize, Default)]
 #[serde(default)]
@@ -569,6 +572,8 @@ struct Heard {
     ext: String,
     size: u64,
     sha256: String,
+    #[serde(rename = "durationMs")]
+    duration: Option<u64>,
 }
 
 fn hear(
@@ -699,10 +704,12 @@ fn upload(app: &App, conn: &mut Connection, phone: &Phone, heard: &Heard) -> rus
         refuse("lease_invalid");
         return Ok(());
     }
-    let Some(file) = spool::File::new(&phone.board, &heard.ext, heard.size, &heard.sha256) else {
+    let file = spool::File::new(&phone.board, &heard.ext, heard.size, &heard.sha256);
+    let Some(mut file) = file else {
         refuse("bad_request");
         return Ok(());
     };
+    file.duration = heard.duration.filter(|ms| (1..=DAY_MS).contains(ms));
     match app.spool.offer(&phone.device, file) {
         Some(spool::Offer::Ticket { token, id }) => {
             let url = format!("/v1/transfer/{token}");
