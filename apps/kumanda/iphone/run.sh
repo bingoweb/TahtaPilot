@@ -51,5 +51,9 @@ for _ in $(seq 240); do
 done
 xcrun simctl io "$udid" screenshot "$IPHONE_OUT/screen.png" || true
 cat "$result" 2>/dev/null || exit 75
+# Safari loads a page again by itself when the page's process has died.
+if (( $(grep -c '^loaded' "$result") > 1 )); then
+  echo "::warning::the page was loaded more than once: its process may have died while the film was made"
+fi
 if grep -q '^END:0' "$result"; then exit 0; fi
 exit 1
