@@ -184,6 +184,27 @@ impl Polls {
     }
 }
 
+/// Which boards can take a film while the phone is still making it, as their
+/// last question said.
+#[derive(Default)]
+pub struct FilmBoards(Mutex<HashMap<String, bool>>);
+
+impl FilmBoards {
+    /// `None` when the board has not asked anything since the server started.
+    pub fn can(&self, board: &str) -> Option<bool> {
+        self.0.lock().expect("no holder panics").get(board).copied()
+    }
+
+    fn note(&self, board: &str, can: bool) {
+        let mut boards = self.0.lock().expect("no holder panics");
+        if let Some(known) = boards.get_mut(board) {
+            *known = can;
+        } else {
+            boards.insert(board.to_owned(), can);
+        }
+    }
+}
+
 /// Counts one open question until it is answered or the board hangs up.
 struct Open<'a> {
     polls: &'a Polls,
@@ -240,6 +261,7 @@ async fn poll(app: &Arc<App>, asker: &Asker, req: &Request<Incoming>) -> Reply {
         _ => Err(bad()),
     };
     let (clock, lab) = (flag("clock")?, flag("lab")? && app.auth.lab_enabled());
+    app.film_boards.note(&asker.board, flag("film")?);
     // Only boards of state model 2 are left (ADR 0020 §8).
     if params(uri, "model") != ["2"] {
         return Err(bad());
@@ -577,6 +599,20 @@ pub fn is_id(id: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_board_that_has_not_asked_yet_is_unknown() {
+        let boards = FilmBoards::default();
+        assert_eq!(boards.can("a"), None);
+        boards.note("a", true);
+        boards.note("b", false);
+        assert_eq!(
+            (boards.can("a"), boards.can("b")),
+            (Some(true), Some(false))
+        );
+        boards.note("a", false);
+        assert_eq!(boards.can("a"), Some(false));
+    }
 
     #[test]
     fn ids_have_the_form_that_boards_and_phones_accept() {

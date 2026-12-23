@@ -1,6 +1,6 @@
 //! The material vault (`<state>/vault`, Go: `material.go`): files the phone
 //! sent, named `<materialId>.<ext>`, readable by the desktop agent (0755
-//! directory, 0644 files), kept seven days and at most 2 GiB. Partial
+//! directory, 0644 files), kept seven days and at most 4 GiB. Partial
 //! downloads live in `.part/` until their SHA-256 matches; the agent can open
 //! only the one whose name it was told (0711, ADR 0057). Model 2
 //! opens every file in its own program, so nothing is converted.
@@ -8,10 +8,10 @@
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
-use tp_protocol::v2::MATERIAL_EXTENSIONS;
+use tp_protocol::v2::{FILM_EXTENSION, MATERIAL_EXTENSIONS};
 
 pub const RETENTION: Duration = Duration::from_hours(7 * 24);
-pub const MAX_BYTES: u64 = 2 * 1024 * 1024 * 1024;
+pub const MAX_BYTES: u64 = 4 * 1024 * 1024 * 1024;
 /// A partial download untouched this long was abandoned.
 pub const PART_RETENTION: Duration = Duration::from_hours(24);
 
@@ -48,6 +48,7 @@ impl Vault {
     pub fn find(&self, material_id: &str) -> Option<PathBuf> {
         MATERIAL_EXTENSIONS
             .iter()
+            .chain(&[FILM_EXTENSION])
             .map(|ext| self.path(material_id, ext))
             .find(|p| std::fs::symlink_metadata(p).is_ok_and(|m| m.file_type().is_file()))
     }

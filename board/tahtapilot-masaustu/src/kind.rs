@@ -78,9 +78,9 @@ pub fn of_class(instance: &str, class: &str) -> ProgramKind {
     }
 }
 
-/// Every material extension (`MATERIAL_EXTENSIONS`): its MIME type, which
+/// Every material extension (`MATERIAL_EXTENSIONS`, `FILM_EXTENSION`): its MIME type, which
 /// `xdg-mime` is asked about, and its program kind.
-const MATERIALS: [(&str, &str, ProgramKind); 24] = {
+const MATERIALS: [(&str, &str, ProgramKind); 25] = {
     use ProgramKind::{Document, Image, Media, Pdf, Sheet, Slides};
     [
         ("pdf", "application/pdf", Pdf),
@@ -127,6 +127,7 @@ const MATERIALS: [(&str, &str, ProgramKind); 24] = {
         ("mp4", "video/mp4", Media),
         ("webm", "video/webm", Media),
         ("mov", "video/quicktime", Media),
+        ("mkv", "video/x-matroska", Media),
         ("mp3", "audio/mpeg", Media),
         ("m4a", "audio/mp4", Media),
         ("wav", "audio/x-wav", Media),
@@ -332,6 +333,10 @@ mod tests {
             assert!(mime_of(ext).is_some(), "{ext}");
             assert_ne!(of_extension(ext), ProgramKind::Other, "{ext}");
         }
+        assert_eq!(
+            mime_of(tp_protocol::v2::FILM_EXTENSION),
+            Some("video/x-matroska")
+        );
     }
 
     #[test]

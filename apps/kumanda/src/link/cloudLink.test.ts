@@ -459,6 +459,21 @@ describe('CloudLink', () => {
     expect(findFrame(second, 'intent')).toBeUndefined()
   })
 
+  it('takes only a server that is there for one that does not know films', async () => {
+    const film = { size: 9, durationMs: 9 }
+    const link = new CloudLink('wss://example.test/ws')
+    const old = await makeReady()
+    const first = link.requestFilm(film)
+    expect(findFrame(old, 'film')).toMatchObject(film)
+    old.receive({ t: 'pong' })
+    await vi.advanceTimersByTimeAsync(15000)
+    await expect(first).resolves.toEqual({ kind: 'error', code: 'unsupported' })
+    // A connection that died unnoticed says nothing at all.
+    const second = link.requestFilm(film)
+    await vi.advanceTimersByTimeAsync(15000)
+    await expect(second).resolves.toEqual({ kind: 'error', code: 'timeout' })
+  })
+
   it('queues an intent before ready and pings every 25 s afterward', async () => {
     const link = new CloudLink('wss://example.test/ws')
     const send = link.send('screen.lock')

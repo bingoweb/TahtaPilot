@@ -4,6 +4,8 @@
 //! slow work (downloads, frames, server calls) runs in its own task and
 //! reports back as an [`Input`].
 
+mod film;
+
 use std::collections::{HashMap, VecDeque};
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -21,8 +23,8 @@ use tokio::sync::{mpsc, watch};
 use tokio::time::Instant;
 use tp_protocol::agent::Arriving;
 use tp_protocol::v2::{
-    Approval, Controller, FailReason, Incoming, IncomingState, Intent, IntentError, OpenFile,
-    ProgramKind, Screen, Stream, parse_intent,
+    Approval, Controller, FailReason, Filmed, Incoming, IncomingState, Intent, IntentError,
+    OpenFile, ProgramKind, Screen, Stream, parse_intent,
 };
 use tp_protocol::{Envelope, ErrorCode, Kind, MAX_EVENT_ENVELOPES, MAX_EVENTS_BODY, VERSION};
 
@@ -144,6 +146,8 @@ struct Download {
     stream: bool,
     /// The server has said that the whole file is there.
     announced: bool,
+    /// Of a film: hears what it is once it has ended.
+    end: Option<watch::Sender<Option<Incoming>>>,
     playable: bool,
 }
 
@@ -398,6 +402,10 @@ impl Service {
             }
             Intent::SystemIncoming(incoming) => self.start_download(incoming),
             Intent::SystemStream(stream) => self.start_stream(stream),
+            Intent::SystemFilm(film) => {
+                self.start_film(film::guess(&film), None, Some(film.duration_ms));
+            }
+            Intent::SystemFilmed(film) => self.filmed(&film),
             Intent::LeaseEnd => self.ack_ok(&id).await,
             Intent::FileOpen { material_id } => {
                 let whole = self.vault.find(&material_id).map(|path| (path, None));
@@ -688,11 +696,7 @@ impl Service {
             }
             return;
         }
-        self.newest = Some(file.material_id.clone());
-        self.early = None;
-        self.set_incoming(Some(IncomingState::Downloading {
-            material_id: file.material_id.clone(),
-        }));
+        self.show_coming(&file.material_id);
         let (carrier, vault, inputs) = (
             self.carrier.clone(),
             self.vault.clone(),
@@ -716,6 +720,65 @@ impl Service {
             file,
             stream,
             announced: false,
+            end: None,
+            playable: false,
+        });
+    }
+
+    fn show_coming(&mut self, material_id: &str) {
+        self.newest = Some(material_id.to_owned());
+        self.early = None;
+        self.set_incoming(Some(IncomingState::Downloading {
+            material_id: material_id.to_owned(),
+        }));
+    }
+
+    /// The film has ended. A service that started in between goes on from
+    /// what is on the disk.
+    fn filmed(&mut self, film: &Filmed) {
+        let whole = film::whole(film);
+        let same = |d: &&mut Download| d.file.material_id == film.material_id;
+        if let Some(running) = self.downloads.iter_mut().find(same) {
+            running.announced = true;
+            if let Some(end) = &running.end {
+                end.send_replace(Some(whole));
+            }
+        } else {
+            self.start_film(whole.clone(), Some(whole), None);
+        }
+    }
+
+    fn start_film(&mut self, file: Incoming, end: Option<Incoming>, duration_ms: Option<u64>) {
+        if self
+            .downloads
+            .iter()
+            .any(|d| d.file.material_id == file.material_id)
+        {
+            return;
+        }
+        self.show_coming(&file.material_id);
+        let (carrier, vault, inputs) = (
+            self.carrier.clone(),
+            self.vault.clone(),
+            self.inputs.clone(),
+        );
+        let (announced, material_id) = (end.is_some(), file.material_id.clone());
+        let (tell, end) = watch::channel(end);
+        tokio::spawn(async move {
+            let pace = film::Pace::new(duration_ms);
+            let result = film::follow(&carrier, &vault, &material_id, pace, end, &inputs).await;
+            let _ = inputs
+                .send(Input::Downloaded {
+                    material_id,
+                    result,
+                })
+                .await;
+        });
+        self.downloads.push(Download {
+            file,
+            stream: false,
+            announced,
+            end: Some(tell),
             playable: false,
         });
     }
@@ -1139,13 +1202,8 @@ async fn follow(
     mut pace: Pace,
     inputs: &mpsc::Sender<Input>,
 ) {
-    let (v, id) = (vault.clone(), &file.material_id);
-    if vault.find(id).is_some()
-        || !matches!(
-            tokio::task::spawn_blocking(move || v.prepare()).await,
-            Ok(Ok(()))
-        )
-    {
+    let id = &file.material_id;
+    if vault.find(id).is_some() || prepare(vault).await.is_err() {
         return;
     }
     let part = vault.part(id);
@@ -1199,6 +1257,15 @@ async fn follow(
     }
 }
 
+async fn prepare(vault: &Arc<Vault>) -> Result<(), FailReason> {
+    let v = vault.clone();
+    let done = tokio::task::spawn_blocking(move || v.prepare()).await;
+    done.map_err(std::io::Error::other).flatten().map_err(|e| {
+        tracing::warn!(err = %e, "vault not ready");
+        FailReason::Download
+    })
+}
+
 /// Downloads a material into the vault: resumes `.part`, checks size and
 /// SHA-256, then moves it to `<id>.<ext>` (0644).
 async fn download(
@@ -1210,18 +1277,7 @@ async fn download(
     if vault.find(&incoming.material_id).as_ref() == Some(&target) {
         return Ok(target);
     }
-    let v = vault.clone();
-    match tokio::task::spawn_blocking(move || v.prepare()).await {
-        Ok(Ok(())) => {}
-        Ok(Err(e)) => {
-            tracing::warn!(err = %e, "vault not ready");
-            return Err(FailReason::Download);
-        }
-        Err(e) => {
-            tracing::warn!(err = %e, "vault not ready");
-            return Err(FailReason::Download);
-        }
-    }
+    prepare(vault).await?;
     let part = vault.part(&incoming.material_id);
     for attempt in 0..DOWNLOAD_ATTEMPTS {
         match fetch(carrier, &part, incoming).await {

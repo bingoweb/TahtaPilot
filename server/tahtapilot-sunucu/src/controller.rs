@@ -597,6 +597,7 @@ fn hear(
             }
         }
         "upload" => upload(app, conn, phone, &heard)?,
+        "film" => film(app, conn, phone, &heard)?,
         _ => {}
     }
     Ok(())
@@ -720,6 +721,32 @@ fn upload(app: &App, conn: &mut Connection, phone: &Phone, heard: &Heard) -> rus
             Err(_) => refuse("internal"),
         },
         None => refuse("spool_full"),
+    }
+    Ok(())
+}
+
+/// The phone asks where to send a film whose size only its end tells.
+fn film(app: &App, conn: &Connection, phone: &Phone, heard: &Heard) -> rusqlite::Result<()> {
+    let refuse = |code: &str| phone.say(&json!({ "t": "upload-error", "code": code }));
+    if !holds(conn, phone)? {
+        refuse("lease_invalid");
+        return Ok(());
+    }
+    match app.film_boards.can(&phone.board) {
+        // The phone tries again soon.
+        None => refuse("board_unknown"),
+        // The phone sends the file as it is.
+        Some(false) => refuse("unsupported"),
+        Some(true) => {
+            let ms = heard.duration.unwrap_or_default();
+            match app.spool.film(&phone.device, &phone.board, heard.size, ms) {
+                Some((token, id)) => {
+                    let url = format!("/v1/transfer/{token}");
+                    phone.say(&json!({ "t": "upload-ticket", "url": url, "materialId": id }));
+                }
+                None => refuse("spool_full"),
+            }
+        }
     }
     Ok(())
 }

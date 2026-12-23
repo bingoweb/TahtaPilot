@@ -16,6 +16,7 @@
     "@tahtapilot/protocol": "workspace:*",
     "@tahtapilot/scenes": "workspace:*",
     "@tahtapilot/theme": "workspace:*",
+    "mediabunny": "1.66.8",
     "preact": "^11.3.0"
   },
   "devDependencies": {

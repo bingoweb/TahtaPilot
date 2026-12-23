@@ -405,6 +405,13 @@ impl Server {
         db.query_row(sql, [&board.id], |r| r.get(0)).unwrap()
     }
 
+    /// The number of the last thing the board was told.
+    pub fn queue_end(&self, board: &Board<'_>) -> i64 {
+        let db = rusqlite::Connection::open(self.dir.path().join("server.db")).unwrap();
+        let sql = "SELECT queue_seq FROM boards WHERE id = ?1";
+        db.query_row(sql, [&board.id], |r| r.get(0)).unwrap()
+    }
+
     /// Takes everything out of the board's queue.
     pub fn empty(&self, board: &Board<'_>) -> i64 {
         self.sql(&format!(

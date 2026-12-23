@@ -1,13 +1,14 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-12-22T21:30:00Z",
-  "scope": "W.3: Windows board management twin: files, trash, processes, services, terminal (ConPTY), system pages, session control pipe, clipboard",
+  "verifiedAtUtc": "2026-12-23T22:39:00Z",
+  "scope": "D155: a large video is converted on the phone while it is sent (mediabunny 1.66.8 over WebCodecs)",
   "libraries": [],
-  "noLookup": "W.3: portable-pty 0.9.0 and arboard 3.7.0 are not in the Context7 map (docs/CONTEXT7.md); their APIs (native_pty_system().openpty, CommandBuilder, MasterPty::try_clone_reader/take_writer/resize, ChildKiller::clone_killer; Clipboard::new, get_text, set_text) were read from the crates' own source in the cargo registry and exercised by tests (a real cmd.exe through ConPTY, the clipboard through the RFB path with a fake desktop). sysinfo 0.40.5 (the user feature, Users, Process::accumulated_cpu_time) was read from its source. The Windows side uses PowerShell 5.1 over WMI/CIM and the Event Log; the RFB ServerCutText and ClientCutText messages follow RFC 6143 section 7.",
+  "noLookup": "D155: mediabunny is not in the Context7 map; Conversion.init, MkvOutputFormat (appendOnly, onSegmentHeader, onCluster), StreamTarget and registerVideoSampleTransformer were read in the installed package's own source and exercised in Chromium with a real 4K HEVC file; the behaviour of Safari was read in the two issues and the release notes below; the made film was played on a real board.",
   "vendorSources": [
-    "https://docs.rs/portable-pty/0.9.0/portable_pty/",
-    "https://docs.rs/arboard/3.7.0/arboard/",
-    "https://docs.rs/sysinfo/0.40.5/sysinfo/",
-    "https://www.rfc-editor.org/rfc/rfc6143"
+    "https://mediabunny.dev/guide/supported-formats-and-codecs",
+    "https://github.com/Vanilagy/mediabunny/issues/587",
+    "https://github.com/Vanilagy/mediabunny/issues/671",
+    "https://github.com/actions/runner-images/blob/main/images/macos/xcode-27-arm64-Readme.md",
+    "https://datatracker.ietf.org/doc/draft-ietf-httpbis-resumable-upload/"
   ]
 }

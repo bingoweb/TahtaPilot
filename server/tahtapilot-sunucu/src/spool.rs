@@ -26,6 +26,7 @@ use crate::{
     token,
 };
 
+mod film;
 mod pieces;
 
 pub use pieces::stream;
@@ -115,6 +116,8 @@ struct State {
     arriving: HashMap<String, pieces::Arriving>,
     /// By ticket: what came in pieces, for a last answer that was lost.
     finished: HashMap<String, pieces::Finished>,
+    /// By ticket: films made while they are sent.
+    films: HashMap<String, Arc<film::Film>>,
 }
 
 impl State {
@@ -122,11 +125,12 @@ impl State {
     fn taken(&self, board: &str) -> (u64, u64) {
         let files = self.files.values().map(|(file, _)| file);
         let tickets = self.tickets.values().map(|(_, file, _)| file);
+        let passing: u64 = self.films.values().map(|film| film.held()).sum();
         files
             .chain(tickets)
             .chain(self.coming.values())
             .chain(self.arriving.values().map(|a| &a.file))
-            .fold((0, 0), |(all, own), file| {
+            .fold((passing, 0), |(all, own), file| {
                 let ours = file.folder() == folder(board);
                 (all + file.size, own + if ours { file.size } else { 0 })
             })
@@ -147,6 +151,7 @@ impl State {
         self.tickets.retain(|_, (_, _, until)| now < *until);
         self.arriving.retain(|_, a| !a.is_abandoned(now));
         self.finished.retain(|_, f| now < f.until);
+        self.films.retain(|_, f| !f.is_over(now));
         let mut by_age: Vec<(SystemTime, String)> = self
             .files
             .iter()
@@ -402,6 +407,9 @@ fn disk(e: &std::io::Error) -> hyper::Response<http::Body> {
 
 /// `PUT /v1/transfer/{ticket}`: the phone sends its file.
 pub async fn transfer(app: &Arc<App>, req: &mut Request<Incoming>, ticket: &str) -> Reply {
+    if let Some(film) = app.spool.film_at(ticket) {
+        return film::piece(app, req, ticket, film).await;
+    }
     match http::params(req.uri(), "piece").as_slice() {
         [] => {}
         [index] => return pieces::piece(app, req, ticket, index).await,

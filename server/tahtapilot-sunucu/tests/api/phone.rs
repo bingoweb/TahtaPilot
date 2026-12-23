@@ -363,6 +363,133 @@ async fn a_board_gets_a_video_while_it_is_still_coming() {
 }
 
 #[tokio::test]
+async fn a_board_gets_a_film_whose_size_nobody_knows_yet() {
+    const PIECE: usize = 512 << 10;
+    let server = Server::start().await;
+    let (board, _, mut socket) = class(&server).await;
+    let mut mkv = vec![0x1a, 0x45, 0xdf, 0xa3];
+    mkv.extend((0..1_200_000_u32).map(|n| u8::try_from(n % 251).unwrap()));
+    let wish = json!({ "t": "film", "size": 9_000_000, "durationMs": 60_000 });
+
+    // Only a board that asked for films gets one.
+    let refusal = json!({ "t": "upload-error", "code": "unsupported" });
+    socket.say(&wish).await;
+    assert_eq!(socket.hear().await, refusal);
+    let news = server.queue_before(&board) - 1;
+    let poll = format!("poll?cursor={news}&clock=1&lab=1&model=2&film=1");
+    assert_eq!(board.call(Method::GET, &poll, "").await.status, 200);
+    socket.say(&wish).await;
+    let ticket = socket.hear().await;
+    assert_eq!(ticket["t"], "upload-ticket", "{ticket}");
+    let url = ticket["url"].as_str().unwrap();
+    let file = ticket["materialId"].clone();
+    let id = file.as_str().unwrap();
+    let send = async |n: usize, more: &str| {
+        let url = json!(format!("{url}?piece={n}{more}"));
+        put(&server, &url, mkv.chunks(PIECE).nth(n).unwrap()).await
+    };
+    let get = async |board: &Board, from: usize| {
+        let path = format!("stream?id={id}&from={from}");
+        board.call(Method::GET, &path, "").await
+    };
+
+    let before = server.queue_before(&board);
+    assert_eq!(send(1, "&ms=40000").await.status, 200);
+    let short = send(2, "&ms=60000").await;
+    assert_eq!(short.refusal(), refused(400, "bad_request"));
+    assert_eq!(send(0, "&ms=20000").await.status, 200);
+    let (cursor, told) = board.catch_up(before).await;
+    assert_eq!(kinds(&told), ["system.film"]);
+    let begun = json!({ "materialId": file, "size": 9_000_000, "durationMs": 60_000 });
+    assert_eq!(told[0]["args"], begun);
+
+    let got = get(&board, 7).await;
+    assert_eq!((got.status, got.body == mkv[7..2 * PIECE]), (200, true));
+    assert_eq!(got.header("X-TP-Ms"), "40000");
+    let answer = get(&server.enroll().await, 0).await;
+    assert_eq!(answer.refusal(), refused(404, "not_found"));
+
+    // The board waits for the end, which tells what the film is.
+    let (rest, last) = tokio::join!(get(&board, 2 * PIECE), async {
+        tokio::time::sleep(Duration::from_millis(300)).await;
+        send(2, "&ms=60000&last=1").await
+    });
+    assert_eq!((rest.status, rest.body == mkv[2 * PIECE..]), (200, true));
+    let whole = json!({
+        "materialId": file, "size": mkv.len(), "sha256": tp_protocol::sha256_hex(&mkv),
+    });
+    assert_eq!((last.status, last.json()), (201, whole.clone()));
+    let (cursor, told) = board.catch_up(cursor).await;
+    assert_eq!(kinds(&told), ["system.filmed"]);
+    assert_eq!(told[0]["args"], whole);
+    let end = get(&board, mkv.len()).await;
+    assert_eq!(end.status, 204);
+    assert_eq!(end.header("X-TP-Size"), mkv.len().to_string());
+
+    // What the board has is not dropped any more.
+    let put_to = async |more: &str| put(&server, &json!(format!("{url}?{more}")), b"").await;
+    assert_eq!(put_to("room=1").await.status, 200);
+    assert_eq!(put_to("drop=1").await.status, 204);
+
+    // The answer to the last piece was lost; the board hears nothing twice.
+    let again = send(2, "&ms=60000&last=1").await;
+    assert_eq!((again.status, again.json()), (201, whole));
+    assert_eq!(server.queue_end(&board), cursor);
+    // The board's later questions did not speak of films.
+    socket.say(&wish).await;
+    assert_eq!(socket.hear().await, refusal);
+}
+
+#[tokio::test]
+async fn a_film_the_phone_gives_up_is_gone_for_the_board() {
+    let server = Server::start().await;
+    let (board, _, mut socket) = class(&server).await;
+    let news = server.queue_before(&board) - 1;
+    let poll = format!("poll?cursor={news}&clock=1&lab=1&model=2&film=1");
+    assert_eq!(board.call(Method::GET, &poll, "").await.status, 200);
+    socket
+        .say(&json!({ "t": "film", "size": 9_000_000, "durationMs": 60_000 }))
+        .await;
+    let ticket = socket.hear().await;
+    let url = ticket["url"].as_str().unwrap();
+    let mut piece = vec![0; 512 << 10];
+    piece[..4].copy_from_slice(&[0x1a, 0x45, 0xdf, 0xa3]);
+    let first = json!(format!("{url}?piece=0&ms=1000"));
+    assert_eq!(put(&server, &first, &piece).await.status, 200);
+    let path = format!(
+        "stream?id={}&from=0",
+        ticket["materialId"].as_str().unwrap()
+    );
+    assert_eq!(board.call(Method::GET, &path, "").await.status, 200);
+
+    // A board that begins again cannot have the film any more.
+    let second = json!(format!("{url}?piece=1&ms=2000"));
+    assert_eq!(put(&server, &second, &piece).await.status, 200);
+    let later = path.replace("from=0", "from=524288");
+    assert_eq!(board.call(Method::GET, &later, "").await.status, 200);
+    let again = board.call(Method::GET, &path, "").await;
+    assert_eq!(again.refusal(), refused(400, "bad_request"));
+    assert_eq!(put(&server, &second, &piece).await.status, 410);
+
+    socket
+        .say(&json!({ "t": "film", "size": 9_000_000, "durationMs": 60_000 }))
+        .await;
+    let ticket = socket.hear().await;
+    let url = ticket["url"].as_str().unwrap();
+    let first = json!(format!("{url}?piece=0&ms=1000"));
+    assert_eq!(put(&server, &first, &piece).await.status, 200);
+    let path = format!(
+        "stream?id={}&from=0",
+        ticket["materialId"].as_str().unwrap()
+    );
+    let drop = json!(format!("{url}?drop=1"));
+    assert_eq!(put(&server, &drop, b"").await.status, 204);
+    let gone = board.call(Method::GET, &path, "").await;
+    assert_eq!(gone.refusal(), refused(404, "not_found"));
+    assert_eq!(put(&server, &first, &piece).await.status, 410);
+}
+
+#[tokio::test]
 async fn pieces_that_are_not_the_announced_file_are_dropped() {
     let server = Server::start().await;
     let (board, _, mut socket) = class(&server).await;

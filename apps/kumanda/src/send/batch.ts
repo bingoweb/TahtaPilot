@@ -55,7 +55,7 @@ export class BatchQueue {
 export type BatchActions = {
   prepare(file: File, index: number): Promise<PreparedFile>
   confirmData(mb: number): Promise<boolean>
-  upload(prepared: PreparedFile, index: number, displayName: string): Promise<string>
+  upload(prepared: PreparedFile, index: number, displayName: string): Promise<{ materialId: string; sent?: PreparedFile }>
   errorMessage?: (error: unknown) => string
   onPreparing?: (index: number, item: BatchItem) => void
   onUploading?: (index: number, item: BatchItem, prepared: PreparedFile) => void
@@ -90,9 +90,9 @@ export async function processBatch(
     const ready = prepared.get(index)!
     actions.onUploading?.(index, item, ready)
     try {
-      const materialId = await actions.upload(ready, index, item.displayName)
+      const { materialId, sent: gone } = await actions.upload(ready, index, item.displayName)
       queue.markSent(index, materialId)
-      const completed = { index, displayName: item.displayName, prepared: ready, materialId }
+      const completed = { index, displayName: item.displayName, prepared: gone ?? ready, materialId }
       sent.push(completed)
       actions.onSent?.(completed)
     } catch (error) {

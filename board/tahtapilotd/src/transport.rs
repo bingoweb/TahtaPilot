@@ -440,7 +440,7 @@ impl LongPoll {
         }
         let started = Instant::now();
         let path = format!(
-            "/v1/board/poll?cursor={cursor}&clock=1&lab=1&model={STATE_MODEL}&wait={POLL_WAIT}"
+            "/v1/board/poll?cursor={cursor}&clock=1&lab=1&film=1&model={STATE_MODEL}&wait={POLL_WAIT}"
         );
         let call = Call {
             method: "GET",

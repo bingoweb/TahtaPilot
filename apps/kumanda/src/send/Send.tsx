@@ -25,7 +25,7 @@ const PICKER_ACCEPT = '.pdf,.docx,.doc,.odt,.rtf,.txt,.pptx,.ppt,.ppsx,.odp,.xls
 
 export function sendErrorMessage(error: unknown): string {
   if (error instanceof PrepareError) return strings.send[error.code]
-  if (error instanceof UploadError) return strings.send[error.code]
+  if (error instanceof UploadError && error.code !== 'declined') return strings.send[error.code]
   return strings.send.failedNetwork
 }
 
@@ -175,6 +175,16 @@ export function SendPanel({ link, state, status, send, onSent, activeMaterialId,
     receiveCopied(await readCopied())
   }
 
+  function askData(size: number): Promise<boolean> {
+    return new Promise((resolve) => {
+      setPhase('idle')
+      setBatchConfirmation({ mb: dataMegabytes(size), resolve: (ok) => {
+        if (ok) setPhase('uploading')
+        resolve(ok)
+      } })
+    })
+  }
+
   async function transmit(prepared: PreparedFile, displayName: string) {
     working.current = true
     startAwake()
@@ -193,12 +203,13 @@ export function SendPanel({ link, state, status, send, onSent, activeMaterialId,
           playedEarly.current = false
           setSendingVideo(null)
           return uploadFile(link, prepared, setProgress,
-            prepared.durationMs === undefined || prepared.size <= WHOLE_BELOW ? undefined : setSendingVideo, onWaiting)
+            prepared.durationMs === undefined || prepared.size <= WHOLE_BELOW ? undefined : setSendingVideo,
+            onWaiting, askData)
         },
         browserRetryEnv(),
         onWaiting,
       )
-      onSent({ ...prepared, materialId: sent.materialId, displayName })
+      onSent({ ...(sent.sent ?? prepared), materialId: sent.materialId, displayName })
       onActive(sent.materialId)
       // It may have been closed on the board before its last byte was sent.
       if (playedEarly.current) showOpened()
@@ -206,7 +217,7 @@ export function SendPanel({ link, state, status, send, onSent, activeMaterialId,
     } catch (failure) {
       setPhase('idle')
       setSheetFile(null)
-      setError(sendErrorMessage(failure))
+      if (!(failure instanceof UploadError && failure.code === 'declined')) setError(sendErrorMessage(failure))
       setRetryFile(failure instanceof UploadError && failure.code === 'failedNetwork'
         ? { prepared, displayName } : null)
       releaseAwake()
@@ -308,16 +319,15 @@ export function SendPanel({ link, state, status, send, onSent, activeMaterialId,
         },
         upload: async (prepared) => {
           const onWaiting = (waiting: boolean) => setPhase(waiting ? 'retrying' : 'uploading')
-          const uploaded = await withRetry(
+          return withRetry(
             () => {
               setPhase('uploading')
               setProgress(0)
-              return uploadFile(link, prepared, setProgress, undefined, onWaiting)
+              return uploadFile(link, prepared, setProgress, undefined, onWaiting, askData)
             },
             browserRetryEnv(),
             onWaiting,
           )
-          return uploaded.materialId
         },
         onSent: (sent) => onSent({ ...sent.prepared, materialId: sent.materialId,
           displayName: sent.displayName }),
@@ -372,8 +382,8 @@ export function SendPanel({ link, state, status, send, onSent, activeMaterialId,
       const result = await reopenFromBag(link, next, setProgress)
       if (result.materialId !== next.materialId) {
         onLatestBatch(latestBatch.map((entry) =>
-          entry === next ? { ...entry, materialId: result.materialId } : entry))
-        onSent({ ...next, materialId: result.materialId })
+          entry === next ? { ...entry, ...result.sent, materialId: result.materialId } : entry))
+        onSent({ ...next, ...result.sent, materialId: result.materialId })
       }
       onActive(result.materialId)
     } catch (failure) {

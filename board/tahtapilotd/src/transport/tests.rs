@@ -202,7 +202,7 @@ async fn polls_signed_with_the_model_flag_and_keeps_the_cursor() {
     assert!(
         polls[0]
             .uri
-            .starts_with("/v1/board/poll?cursor=0&clock=1&lab=1&model=2&wait=25&n="),
+            .starts_with("/v1/board/poll?cursor=0&clock=1&lab=1&film=1&model=2&wait=25&n="),
         "{}",
         polls[0].uri
     );

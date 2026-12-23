@@ -28,7 +28,7 @@ describe('ordered batch sending', () => {
         order.push('upload:' + name)
         await Promise.resolve()
         running--
-        return 'id-' + name
+        return { materialId: `id-${name}` }
       },
       openFirst: async () => { order.push('open-first') },
     })
@@ -44,7 +44,7 @@ describe('ordered batch sending', () => {
     const queue = new BatchQueue(['a.pdf', 'bad.xyz', 'broken.pdf', 'last.pdf'].map(makeFile))
     const upload = vi.fn(async (_file: PreparedFile, _index: number, name: string) => {
       if (name === 'broken.pdf') throw new Error('upload failed')
-      return 'id-' + name
+      return { materialId: `id-${name}` }
     })
     const result = await processBatch(queue, {
       prepare: async (file) => {
@@ -65,7 +65,7 @@ describe('ordered batch sending', () => {
   it('asks the data question once for the summed size', async () => {
     const queue = new BatchQueue([makeFile('a.pdf'), makeFile('b.pdf')])
     const confirmData = vi.fn(async () => true)
-    const upload = vi.fn(async () => 'id')
+    const upload = vi.fn(async () => ({ materialId: 'id' }))
     await processBatch(queue, {
       prepare: async () => prepared(30 * 1024 * 1024),
       confirmData, upload, openFirst: vi.fn(async () => {}),
@@ -76,7 +76,7 @@ describe('ordered batch sending', () => {
 
   it('cancel stops the whole batch', async () => {
     const queue = new BatchQueue([makeFile('a.pdf'), makeFile('b.pdf')])
-    const upload = vi.fn(async () => 'id')
+    const upload = vi.fn(async () => ({ materialId: 'id' }))
     const result = await processBatch(queue, {
       prepare: async () => prepared(30 * 1024 * 1024),
       confirmData: vi.fn(async () => false),
@@ -99,7 +99,7 @@ describe('ordered batch sending', () => {
       confirmData: vi.fn(async () => true),
       upload: async (_file, _index, name) => {
         order.push('send:' + name)
-        return 'id-' + name
+        return { materialId: `id-${name}` }
       },
       openFirst,
     })
@@ -109,7 +109,7 @@ describe('ordered batch sending', () => {
     const singleOpen = vi.fn(async () => {})
     await processBatch(new BatchQueue([makeFile('only.pdf')]), {
       prepare: async () => prepared(), confirmData: vi.fn(async () => true),
-      upload: async () => 'only', openFirst: singleOpen,
+      upload: async () => ({ materialId: 'only' }), openFirst: singleOpen,
     })
     expect(singleOpen).not.toHaveBeenCalled()
   })

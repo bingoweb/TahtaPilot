@@ -35,6 +35,8 @@ fn is_product(path: &str) -> bool {
             "server/tp-release/",
             // The installation test: it checks the package, it is not in it.
             "packaging/debian/smoke.sh",
+            // The try in an iPhone's browser before a release.
+            "apps/kumanda/iphone/",
         ]);
     !aside
         && (inside(&[
@@ -302,6 +304,7 @@ mod tests {
             "server/tp-lab/Cargo.toml",
             "tools/tp-arac/src/main.rs",
             "apps/a.test.tsx",
+            "apps/kumanda/iphone/check.ts",
             "board/README.md",
             "computer/tahta-ekran/src/main.rs",
         ] {

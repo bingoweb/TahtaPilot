@@ -37,7 +37,7 @@ export function RecentStrip({ items, link, currentMaterialId, onReopen, onExpire
       const result = await reopenFromBag(link, item, setProgress)
       onReopen(item, result.materialId)
     } catch (failure) {
-      setError(failure instanceof UploadError ? strings.send[failure.code] :
+      setError(failure instanceof UploadError && failure.code !== 'declined' ? strings.send[failure.code] :
         failure instanceof Error ? ackMessage(failure.message) : strings.send.failedNetwork)
       if (failure instanceof UploadError && failure.code === 'expired') onExpired(item)
     } finally {

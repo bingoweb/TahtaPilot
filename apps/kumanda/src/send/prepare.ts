@@ -1,5 +1,6 @@
 import { MATERIAL_EXTENSIONS, type MaterialExtension, type Media } from '@tahtapilot/protocol'
 import { playableEarly } from './faststart.ts'
+import { planFilm, type Film } from './film.ts'
 
 const IMAGE_MAX_EDGE = 2560
 const IMAGE_MAX_BYTES = 1.5 * 1024 * 1024
@@ -16,6 +17,12 @@ export type PreparedFile = {
   sha256: string
   /** Of a video that can play before all of it is sent. */
   durationMs?: number
+  /** Of a video that is made smaller while it is sent; `size` is then a guess
+      and `sha256` empty until it has gone. */
+  film?: Film & {
+    /** The file as it is, when the film does not work out. */
+    instead(): Promise<PreparedFile>
+  }
 }
 
 export class PrepareError extends Error {
@@ -76,6 +83,28 @@ async function prepareImage(file: File, ext: string): Promise<{ blob: Blob; ext:
 export async function prepareFile(file: File): Promise<PreparedFile> {
   const ext = extensionFor(file.name)
   if (!ext) throw new PrepareError('unsupported')
+  if (mediaFor(ext as MaterialExtension) === 'video') {
+    const film = await planFilm(file)
+    if (film) return prepareFilm(file, ext as MaterialExtension, film, () => prepareUntouched(file, ext))
+  }
+  return prepareAsIs(file, ext)
+}
+
+function prepareFilm(
+  file: File, ext: MaterialExtension, film: Film, instead: () => Promise<PreparedFile>,
+): PreparedFile {
+  return { ext, media: 'video', blob: file, size: film.size, sha256: '', durationMs: film.durationMs,
+    film: { ...film, instead } }
+}
+
+/** Some phones cannot decode their own 4K videos in the browser: a file that is
+    too large to go whole then goes as a film with its pictures untouched. */
+async function prepareUntouched(file: File, ext: string): Promise<PreparedFile> {
+  const film = file.size > FILE_MAX_BYTES ? await planFilm(file, true) : null
+  return film ? prepareFilm(file, ext as MaterialExtension, film, () => prepareAsIs(file, ext)) : prepareAsIs(file, ext)
+}
+
+async function prepareAsIs(file: File, ext: string): Promise<PreparedFile> {
   let blob: Blob = file
   let preparedExt: MaterialExtension = ext as MaterialExtension
   if (editableImages.has(ext)) {

@@ -11,6 +11,12 @@ export type UploadMeta = {
   /** Only of a video that can play while it is being sent. */
   durationMs?: number
 }
+/** A video the phone makes smaller while it sends it (ADR 0058). */
+export type FilmMeta = {
+  /** A guess. */
+  size: number
+  durationMs: number
+}
 export type UploadOffer =
   | { kind: 'ticket'; url: string; materialId: string }
   | { kind: 'dedup'; materialId: string }
@@ -28,6 +34,8 @@ export type ScreenFrame = { seq: number; url: string; at: number }
 export interface BoardLink {
   send(type: PhoneIntentV2, args?: Record<string, unknown>): Promise<AckEnvelope>
   requestUpload(meta: UploadMeta): Promise<UploadOffer>
+  /** `unsupported`: this board takes the file only as it is. */
+  requestFilm(meta: FilmMeta): Promise<UploadOffer>
   subscribe(onState: (state: BoardStateV2) => void, onStatus: (status: LinkStatus) => void): () => void
   /** The newest screen frame now and whenever one arrives. */
   subscribeFrames(onFrame: (frame: ScreenFrame) => void): () => void

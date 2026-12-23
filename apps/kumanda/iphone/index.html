@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="tr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>iPhone denemesi</title>
+<body>
+<pre id="log"></pre>
+<script>
+// Says that Safari has opened the page, and what stops the real check.
+const say = (text, end) => fetch(`/result${end}`, { method: 'POST', body: text })
+addEventListener('error', (event) => say(`error: ${event.message ?? 'the script did not load'}`, '?end=1'), true)
+addEventListener('unhandledrejection', (event) => say(`rejected: ${event.reason}`, '?end=1'))
+say('loaded', '')
+</script>
+<script type="module" src="./check.ts"></script>
+</body>
+</html>

@@ -589,6 +589,7 @@ fn running(file: &Incoming) -> Download {
         file: file.clone(),
         stream: false,
         announced: false,
+        end: None,
         playable: false,
     }
 }
@@ -895,6 +896,133 @@ async fn a_coming_file_is_followed_to_its_end() {
             .iter()
             .any(|r| r.uri.starts_with("/v1/board/material/"))
     );
+}
+
+#[test]
+fn a_film_starts_when_the_rest_comes_in_time() {
+    let start = Instant::now();
+    let after = |ms| start + Duration::from_millis(ms);
+    // `rate`: milliseconds of film a second, of ten minutes.
+    let ready = |rate: u64, ms: u64| {
+        let mut pace = film::Pace::new(Some(600_000));
+        pace.can_play(0, start);
+        pace.can_play(rate * ms / 1000, after(ms))
+    };
+    assert!(!ready(9_000, 900), "the rate is not known yet");
+    assert!(ready(4_000, 1_000));
+    assert!(!ready(1_300, 3_000), "less than four seconds of film");
+    assert!(ready(1_300, 4_000));
+    // Made half as fast as it plays: it waits until the rest comes in time.
+    assert!(!ready(500, 600_000));
+    assert!(ready(500, 750_000));
+    let mut unknown = film::Pace::new(None);
+    unknown.can_play(0, start);
+    assert!(!unknown.can_play(599_000, after(60_000)));
+}
+
+/// A server that has 20 kB more of a film each time it is asked, and forgets
+/// what the board has.
+async fn film_server(film: Vec<u8>, ms_each: u64) -> String {
+    let asked = Mutex::new(0u32);
+    let (origin, _) = start(Arc::new(move |r: &Request| {
+        if r.uri == "/healthz" {
+            return HttpReply::json(200, r#"{"ok":true,"product":"tahtapilot"}"#);
+        }
+        let mut n = asked.lock().unwrap();
+        *n += 1;
+        if *n == 3 {
+            // The rate is not known earlier than after a second.
+            std::thread::sleep(Duration::from_millis(1100));
+        }
+        let from = r.uri.split("&from=").nth(1).unwrap();
+        let from: usize = from.split('&').next().unwrap().parse().unwrap();
+        let to = film.len().min(from + 20_000);
+        let (status, name, value) = match *n {
+            2 => (503, "X-Nothing", 0),
+            3 => (204, "X-Nothing", 0),
+            _ if from == film.len() => (204, "X-TP-Size", from as u64),
+            _ => (200, "X-TP-Ms", to as u64 * ms_each / 20_000),
+        };
+        let body = if status == 200 { &film[from..to] } else { &[] };
+        HttpReply {
+            status,
+            headers: vec![(name.into(), value.to_string())],
+            body: body.to_vec(),
+        }
+    }))
+    .await;
+    origin
+}
+
+#[tokio::test]
+async fn a_film_is_followed_to_an_end_nobody_knew() {
+    let dir = tempfile::tempdir().unwrap();
+    let data: Vec<u8> = (0..50_000u32).map(|i| (i % 251) as u8).collect();
+    let origin = film_server(data.clone(), 9_000).await;
+    let carrier = carrier(&origin, dir.path());
+    let vault = Arc::new(Vault::new(dir.path()));
+    let whole = incoming_for(&data, "mkv");
+    // Some of it was here before the service started again.
+    vault.prepare().unwrap();
+    std::fs::write(vault.part(MATERIAL), &data[..1000]).unwrap();
+    let (tell, end) = watch::channel(None);
+    let (tx, mut rx) = mpsc::channel(4);
+    let pace = film::Pace::new(Some(22_500));
+    let work = film::follow(&carrier, &vault, MATERIAL, pace, end, &tx);
+    let ended = async {
+        // The word about the end comes after the last bytes.
+        while std::fs::metadata(vault.part(MATERIAL)).unwrap().len() < 50_000 {
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+        tell.send_replace(Some(whole));
+    };
+    let (path, ()) = tokio::join!(work, ended);
+    let path = path.unwrap();
+    assert_eq!(path, vault.path(MATERIAL, "mkv"));
+    assert_eq!(vault.find(MATERIAL).as_ref(), Some(&path));
+    assert_eq!(std::fs::read(&path).unwrap(), data);
+    let playable = rx.try_recv().unwrap();
+    assert!(matches!(playable, Input::Playable { material_id } if material_id == MATERIAL));
+    assert!(rx.try_recv().is_err(), "it starts once");
+}
+
+#[tokio::test]
+async fn a_film_that_is_not_what_the_server_says_is_thrown_away() {
+    let dir = tempfile::tempdir().unwrap();
+    let origin = film_server(vec![7; 30_000], 9_000).await;
+    let carrier = carrier(&origin, dir.path());
+    let vault = Arc::new(Vault::new(dir.path()));
+    let (_tell, end) = watch::channel(Some(incoming_for(&vec![8; 30_000], "mkv")));
+    let (tx, _rx) = mpsc::channel(4);
+    let pace = film::Pace::new(None);
+    let result = film::follow(&carrier, &vault, MATERIAL, pace, end, &tx).await;
+    assert_eq!(result, Err(FailReason::Checksum));
+    assert!(!vault.part(MATERIAL).exists() && vault.find(MATERIAL).is_none());
+}
+
+#[tokio::test]
+async fn a_film_opens_before_it_is_whole_and_hears_its_end() {
+    let mut r = rig();
+    let mut agent = connect(&mut r).await;
+    agent.recv().await;
+    let film = format!(r#"{{"materialId":"{MATERIAL}","size":1000,"durationMs":60000}}"#);
+    r.service.envelope(intent("a", "system.film", &film)).await;
+    r.service.playable(MATERIAL.into()).await;
+    let (_, path, arriving) = opened(&mut agent).await;
+    assert_eq!(std::path::Path::new(&path).extension().unwrap(), "mkv");
+    // Too small a size would end the film early.
+    assert_eq!(arriving.unwrap().size, 2000);
+    let sha256 = "a".repeat(64);
+    let filmed = format!(r#"{{"materialId":"{MATERIAL}","size":1700,"sha256":"{sha256}"}}"#);
+    r.service
+        .envelope(intent("b", "system.filmed", &filmed))
+        .await;
+    let [running] = r.service.downloads.as_slice() else {
+        panic!("one film, one download");
+    };
+    let end = running.end.as_ref().unwrap().borrow().clone().unwrap();
+    assert_eq!((end.size, end.sha256), (1700, sha256));
 }
 
 #[tokio::test]

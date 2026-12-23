@@ -3,7 +3,7 @@ import { strings } from '@tahtapilot/theme'
 import { deviceKey, publicKeyBase64, signChallenge } from './deviceKey.ts'
 import { parseFrame } from './frames.ts'
 import { checkedSnapshot, patchedState } from './statePatch.ts'
-import type { BoardLink, LinkStatus, ScreenFrame, UploadMeta, UploadOffer } from './BoardLink.ts'
+import type { BoardLink, FilmMeta, LinkStatus, ScreenFrame, UploadMeta, UploadOffer } from './BoardLink.ts'
 
 type Subscription = {
   state: (state: BoardStateV2) => void
@@ -31,7 +31,9 @@ type PendingIntent = {
 }
 
 type PendingUpload = {
-  meta: UploadMeta
+  frame: { t: 'upload' | 'film' }
+  /** Whether the server has said anything since it was asked. */
+  heard: boolean
   resolve: (offer: UploadOffer) => void
   timeout: ReturnType<typeof setTimeout>
 }
@@ -163,15 +165,29 @@ export class CloudLink implements BoardLink {
   }
 
   requestUpload(meta: UploadMeta): Promise<UploadOffer> {
+    return this.ask({ t: 'upload', ...meta })
+  }
+
+  requestFilm(meta: FilmMeta): Promise<UploadOffer> {
+    return this.ask({ t: 'film', ...meta })
+  }
+
+  private ask(frame: { t: 'upload' | 'film' }): Promise<UploadOffer> {
     if (this.pendingUpload) return Promise.resolve({ kind: 'error', code: 'timeout' })
     return new Promise((resolve) => {
       const timeout = setTimeout(() => {
         this.pendingUpload = null
-        resolve({ kind: 'error', code: 'timeout' })
+        // A server that is there and says nothing does not know films.
+        const deaf = frame.t === 'film' && pending.heard
+        resolve({ kind: 'error', code: deaf ? 'unsupported' : 'timeout' })
       }, 15_000)
-      this.pendingUpload = { meta, resolve, timeout }
-      if (this.ready) this.sendFrame({ t: 'upload', ...meta })
-      else this.connect()
+      const pending: PendingUpload = { frame, heard: false, resolve, timeout }
+      this.pendingUpload = pending
+      if (this.ready) {
+        this.sendFrame(frame)
+        // The connection may have died unnoticed; a new one asks again.
+        this.probe()
+      } else this.connect()
     })
   }
 
@@ -261,7 +277,10 @@ export class CloudLink implements BoardLink {
 
   private receive(socket: WebSocket, data: unknown): void {
     if (this.socket !== socket) return
-    if (this.ready) this.stopWaiting()
+    if (this.ready) {
+      this.stopWaiting()
+      if (this.pendingUpload) this.pendingUpload.heard = true
+    }
     if (data instanceof ArrayBuffer) {
       this.receiveFrame(data)
       return
@@ -287,7 +306,10 @@ export class CloudLink implements BoardLink {
       this.changeStatus(this.online ? 'board-online' : 'board-waiting')
       this.sendFrame({ t: 'sync' })
       this.resendPending()
-      if (this.pendingUpload) this.sendFrame({ t: 'upload', ...this.pendingUpload.meta })
+      if (this.pendingUpload) {
+        this.pendingUpload.heard = false
+        this.sendFrame(this.pendingUpload.frame)
+      }
       if (this.heartbeat !== undefined) clearInterval(this.heartbeat)
       this.heartbeat = setInterval(() => this.probe(HEARTBEAT_ANSWER_MS), 25000)
       return

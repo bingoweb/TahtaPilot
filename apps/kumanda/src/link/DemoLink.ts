@@ -46,6 +46,10 @@ export class DemoLink implements BoardLink {
     return { kind: 'dedup', materialId: 'B'.repeat(22) }
   }
 
+  async requestFilm(): Promise<UploadOffer> {
+    return { kind: 'error', code: 'unsupported' }
+  }
+
   subscribe(onState: (s: BoardStateV2) => void, onStatus: (s: LinkStatus) => void): () => void {
     this.listeners.add(onState)
     onStatus('demo')

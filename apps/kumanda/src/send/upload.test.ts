@@ -37,6 +37,9 @@ const link = (result: unknown) => ({
 }) as unknown as BoardLink
 
 describe('upload material to the board', () => {
+  beforeEach(() => {
+    vi.stubGlobal('document', Object.assign(new EventTarget(), { visibilityState: 'visible' }))
+  })
   afterEach(() => {
     vi.unstubAllGlobals()
     vi.restoreAllMocks()
@@ -219,6 +222,7 @@ describe('CloudLink upload ticket response', () => {
     onclose: ((event: CloseEvent) => void) | null = null
     send(frame: string) { this.sent.push(JSON.parse(frame) as Record<string, unknown>) }
     receive(frame: unknown) { this.onmessage?.({ data: JSON.stringify(frame) } as MessageEvent) }
+    close() { this.readyState = 3 }
   }
 
   let socket: FakeSocket

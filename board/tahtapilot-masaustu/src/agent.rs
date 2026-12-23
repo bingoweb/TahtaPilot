@@ -944,6 +944,8 @@ impl<S: Screen, P: Programs, B: Bus> Agent<S, P, B> {
             | Intent::SystemController(_)
             | Intent::SystemIncoming(_)
             | Intent::SystemStream(_)
+            | Intent::SystemFilm(_)
+            | Intent::SystemFilmed(_)
             | Intent::SystemApproval(_) => return Err(Fail::InvalidState),
         }
         Ok(None)

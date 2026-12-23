@@ -56,6 +56,10 @@ pub const MATERIAL_EXTENSIONS: [&str; 24] = [
 ];
 /// Largest material the server relays, in bytes (90 MiB).
 pub const MAX_MATERIAL_BYTES: u64 = 94_371_840;
+/// What a film is (`system.film`): Matroska can be written from start to end.
+pub const FILM_EXTENSION: &str = "mkv";
+/// The largest film the phone may make while it sends it (1 GiB, ADR 0058).
+pub const MAX_FILM_BYTES: u64 = 1 << 30;
 /// The longest video `system.stream` may announce: a day.
 pub const MAX_DURATION_MS: u64 = 86_400_000;
 
@@ -163,6 +167,24 @@ pub struct Stream {
     pub duration_ms: Option<u64>,
 }
 
+/// A video the phone makes smaller while it sends it (ADR 0058): a Matroska
+/// file whose size only its end tells.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Film {
+    pub material_id: String,
+    /// The phone's guess.
+    pub size: u64,
+    pub duration_ms: u64,
+}
+
+/// What a film turned out to be, once the server has all of it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Filmed {
+    pub material_id: String,
+    pub size: u64,
+    pub sha256: String,
+}
+
 /// One accepted intent.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Intent {
@@ -204,6 +226,8 @@ pub enum Intent {
     SystemController(Option<Controller>),
     SystemIncoming(Incoming),
     SystemStream(Stream),
+    SystemFilm(Film),
+    SystemFilmed(Filmed),
     SystemApproval(Approval),
 }
 
@@ -217,6 +241,8 @@ impl Intent {
             Self::SystemController(_)
                 | Self::SystemIncoming(_)
                 | Self::SystemStream(_)
+                | Self::SystemFilm(_)
+                | Self::SystemFilmed(_)
                 | Self::SystemApproval(_)
         )
     }
@@ -286,6 +312,16 @@ pub fn parse_intent(intent_type: &str, args: &RawValue) -> Result<Intent, Intent
         "system.controller" => system_controller(&mut a)?,
         "system.incoming" => Intent::SystemIncoming(incoming(&mut a)?),
         "system.stream" => system_stream(&mut a)?,
+        "system.film" => Intent::SystemFilm(Film {
+            material_id: a.material_id("materialId")?,
+            size: size(&mut a, MAX_FILM_BYTES)?,
+            duration_ms: duration(&a.required("durationMs")?)?,
+        }),
+        "system.filmed" => Intent::SystemFilmed(Filmed {
+            material_id: a.material_id("materialId")?,
+            size: size(&mut a, MAX_FILM_BYTES)?,
+            sha256: sha256(&mut a)?,
+        }),
         "system.approval" => system_approval(&mut a)?,
         _ => return Err(IntentError::UnknownType),
     };
@@ -307,25 +343,37 @@ fn system_controller(a: &mut Args) -> Result<Intent, IntentError> {
     })
 }
 
+fn size(a: &mut Args, max: u64) -> Result<u64, IntentError> {
+    a.required("size")?
+        .as_u64()
+        .filter(|n| (1..=max).contains(n))
+        .ok_or(IntentError::BadArgs("size"))
+}
+
+fn sha256(a: &mut Args) -> Result<String, IntentError> {
+    let sha256 = a.string("sha256")?;
+    let hex = |b| matches!(b, b'0'..=b'9' | b'a'..=b'f');
+    if sha256.len() == 64 && sha256.bytes().all(hex) {
+        Ok(sha256)
+    } else {
+        Err(IntentError::BadArgs("sha256"))
+    }
+}
+
+fn duration(v: &Value) -> Result<u64, IntentError> {
+    v.as_u64()
+        .filter(|ms| (1..=MAX_DURATION_MS).contains(ms))
+        .ok_or(IntentError::BadArgs("durationMs"))
+}
+
 fn incoming(a: &mut Args) -> Result<Incoming, IntentError> {
     let material_id = a.material_id("materialId")?;
     let ext = a.string("ext")?;
     if !MATERIAL_EXTENSIONS.contains(&ext.as_str()) {
         return Err(IntentError::BadArgs("ext"));
     }
-    let size = a
-        .required("size")?
-        .as_u64()
-        .filter(|n| (1..=MAX_MATERIAL_BYTES).contains(n))
-        .ok_or(IntentError::BadArgs("size"))?;
-    let sha256 = a.string("sha256")?;
-    if sha256.len() != 64
-        || !sha256
-            .bytes()
-            .all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
-    {
-        return Err(IntentError::BadArgs("sha256"));
-    }
+    let size = size(a, MAX_MATERIAL_BYTES)?;
+    let sha256 = sha256(a)?;
     Ok(Incoming {
         material_id,
         ext,
@@ -336,14 +384,7 @@ fn incoming(a: &mut Args) -> Result<Incoming, IntentError> {
 
 fn system_stream(a: &mut Args) -> Result<Intent, IntentError> {
     let file = incoming(a)?;
-    let duration_ms = match a.optional("durationMs") {
-        None => None,
-        Some(v) => Some(
-            v.as_u64()
-                .filter(|ms| (1..=MAX_DURATION_MS).contains(ms))
-                .ok_or(IntentError::BadArgs("durationMs"))?,
-        ),
-    };
+    let duration_ms = a.optional("durationMs").map(|v| duration(&v)).transpose()?;
     Ok(Intent::SystemStream(Stream { file, duration_ms }))
 }
 
@@ -843,6 +884,14 @@ mod tests {
                 "system.stream",
                 r#"{"materialId":"TWF0ZXJpYWxNYXRlcmlhbA","ext":"mp4","size":1,"sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","durationMs":0}"#,
             ),
+            (
+                "system.film",
+                r#"{"materialId":"TWF0ZXJpYWxNYXRlcmlhbA","size":0,"durationMs":1}"#,
+            ),
+            (
+                "system.filmed",
+                r#"{"materialId":"TWF0ZXJpYWxNYXRlcmlhbA","size":1,"sha256":"aa"}"#,
+            ),
             ("scene.idle", "{}"),
         ];
         for (t, a) in cases {
@@ -911,6 +960,11 @@ mod tests {
         assert_eq!(list(&stream["ext"]["enum"]), MATERIAL_EXTENSIONS);
         assert_eq!(stream["size"]["maximum"], MAX_MATERIAL_BYTES);
         assert_eq!(stream["durationMs"]["maximum"], MAX_DURATION_MS);
+        let film = &schema["properties"]["system.film"]["properties"];
+        assert_eq!(film["size"]["maximum"], MAX_FILM_BYTES);
+        assert_eq!(film["durationMs"]["maximum"], MAX_DURATION_MS);
+        let filmed = &schema["properties"]["system.filmed"]["properties"];
+        assert_eq!(filmed["size"]["maximum"], MAX_FILM_BYTES);
         assert_eq!(
             names(&every_action()),
             list(&schema["$defs"]["action"]["enum"])
@@ -929,7 +983,7 @@ mod tests {
                 "{t}"
             );
         }
-        assert_eq!(types.len(), 19);
+        assert_eq!(types.len(), 21);
         let state: Value = serde_json::from_slice(
             &std::fs::read(crate::contracts_dir().join("schema/v2/state.schema.json")).unwrap(),
         )

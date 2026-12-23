@@ -83,6 +83,7 @@ impl State {
     pub(super) fn give_up(&mut self, device: &str) {
         self.arriving
             .retain(|_, a| a.device != device || a.finishing);
+        self.films.retain(|_, f| f.device != device || f.is_whole());
     }
 }
 
@@ -224,7 +225,7 @@ fn read_at(path: &Path, offset: u64, most: u64) -> std::io::Result<Vec<u8>> {
     Ok(data)
 }
 
-async fn blocking<T: Send + 'static>(
+pub(super) async fn blocking<T: Send + 'static>(
     work: impl FnOnce() -> std::io::Result<T> + Send + 'static,
 ) -> std::io::Result<T> {
     let done = tokio::task::spawn_blocking(work).await;
@@ -272,7 +273,10 @@ pub async fn piece(app: &Arc<App>, req: &mut Request<Incoming>, token: &str, ind
 }
 
 /// A piece's bytes; one that stands still is given up.
-async fn body(from: &mut Incoming, limit: usize) -> Result<Vec<u8>, hyper::Response<http::Body>> {
+pub(super) async fn body(
+    from: &mut Incoming,
+    limit: usize,
+) -> Result<Vec<u8>, hyper::Response<http::Body>> {
     let mut data = Vec::new();
     loop {
         let frame = match tokio::time::timeout(SILENT_LIMIT, from.frame()).await {
@@ -335,6 +339,9 @@ fn begin(app: &App, conn: &mut Connection, file: &File) -> Result<(), queue::Not
 /// `GET /v1/board/stream?id=…&from=N`: what has come after the first `N`
 /// bytes; `204` when nothing more came for a while.
 pub async fn stream(app: &Arc<App>, board: &str, id: &str, from: u64) -> Reply {
+    if let Some(film) = app.spool.film_of(board, id) {
+        return super::film::stream(app, film, from).await;
+    }
     let until = tokio::time::Instant::now() + WAIT;
     loop {
         let found = app.spool.look(board, id).ok_or_else(http::not_found)?;

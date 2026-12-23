@@ -42,11 +42,11 @@ export async function reopenFromBag(
   link: BoardLink,
   item: BagItem,
   onProgress: (percent: number) => void,
-): Promise<{ kind: 'opened' | 'reuploaded'; materialId: string }> {
+): Promise<{ kind: 'opened' | 'reuploaded'; materialId: string; sent?: PreparedFile }> {
   const ack = await link.send('file.open', { materialId: item.materialId })
   if (ack.ok) return { kind: 'opened', materialId: item.materialId }
   if (ack.code !== 'invalid_state') throw new Error(ack.code)
   if (item.blob === null) throw new UploadError('expired')
   const offer = await uploadFile(link, { ...item, blob: item.blob }, onProgress)
-  return { kind: 'reuploaded', materialId: offer.materialId }
+  return { kind: 'reuploaded', materialId: offer.materialId, ...(offer.sent ? { sent: offer.sent } : {}) }
 }

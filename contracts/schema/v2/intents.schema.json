@@ -123,6 +123,28 @@
         "durationMs": { "type": "integer", "minimum": 1, "maximum": 86400000 }
       }
     },
+    "system.film": {
+      "description": "origin=system only; a video the phone makes smaller while it sends it has begun to come (ADR 0058): a Matroska file, size is the phone's guess",
+      "type": "object",
+      "required": ["materialId", "size", "durationMs"],
+      "additionalProperties": false,
+      "properties": {
+        "materialId": { "$ref": "#/$defs/materialId" },
+        "size": { "type": "integer", "minimum": 1, "maximum": 1073741824 },
+        "durationMs": { "type": "integer", "minimum": 1, "maximum": 86400000 }
+      }
+    },
+    "system.filmed": {
+      "description": "origin=system only; the whole film is on the server, and this is what it turned out to be (ADR 0058)",
+      "type": "object",
+      "required": ["materialId", "size", "sha256"],
+      "additionalProperties": false,
+      "properties": {
+        "materialId": { "$ref": "#/$defs/materialId" },
+        "size": { "type": "integer", "minimum": 1, "maximum": 1073741824 },
+        "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+      }
+    },
     "system.approval": {
       "description": "origin=system only; the board shows the code in a Pardus notification with a Reddet button, the phone types the code (ADR 0020 §6)",
       "oneOf": [

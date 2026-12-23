@@ -193,10 +193,91 @@ jobs:
             tools/tp-arac/target
           key: ${{ steps.cargo-target-cache.outputs.cache-primary-key }}
 
+  # Whether the phone page has to be tried in an iPhone's browser (job below).
+  phone-page:
+    name: Has the phone page changed
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      changed: ${{ steps.scope.outputs.changed }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Compare with the newest release
+        id: scope
+        shell: bash
+        run: |
+          set -euo pipefail
+          changed=true
+          released=$(curl -fsSL --retry 3 https://github.com/bingoweb/tahtapilot-releases/releases/latest/download/manifest.json | jq -er .commit || true)
+          if [[ "$GITHUB_EVENT_NAME" == push && -n "$released" ]] && git cat-file -e "$released^{commit}" 2>/dev/null &&
+            git diff --quiet "$released" HEAD -- apps/kumanda packages pnpm-lock.yaml .github/workflows/ci.yml; then
+            changed=false
+          fi
+          echo "changed=$changed" | tee -a "$GITHUB_OUTPUT"
+
+  # The phone page in the browser of an iPhone (D155): Safari codes films in its
+  # own way, and no other machine here has it. Only when the page changed since
+  # the newest release; a machine without a working simulator stops nothing.
+  iphone:
+    name: iPhone browser (${{ matrix.machine }})
+    strategy:
+      fail-fast: false
+      matrix:
+        # The newest iOS 26 and iOS 27.
+        machine: [macos-26, xcode-27]
+    needs: phone-page
+    if: needs.phone-page.outputs.changed == 'true'
+    runs-on: ${{ matrix.machine }}
+    timeout-minutes: 25
+    concurrency:
+      group: iphone-${{ matrix.machine }}-${{ github.event_name }}-${{ github.ref }}
+      cancel-in-progress: ${{ github.run_attempt == 1 }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26
+          package-manager-cache: false
+
+      - name: Send an iPhone's video in an iPhone's browser
+        shell: bash
+        env:
+          IPHONE_OUT: ${{ runner.temp }}/iphone
+        run: |
+          set -euo pipefail
+          pnpm install --frozen-lockfile
+          code=0
+          bash apps/kumanda/iphone/run.sh || code=$?
+          if [[ "$code" == 75 ]]; then
+            echo "::warning::the iPhone simulator did not answer; the page was not tried in it"
+            exit 0
+          fi
+          exit "$code"
+
+      - name: Keep what the iPhone made
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: iphone-${{ matrix.machine }}
+          path: ${{ runner.temp }}/iphone
+          if-no-files-found: ignore
+          overwrite: true
+          retention-days: 7
+
   release:
     name: Signed release
-    needs: gate
-    if: github.event_name == 'push'
+    needs: [gate, phone-page, iphone]
+    # The iPhone job is skipped when the phone page has not changed.
+    if: >-
+      ${{ !cancelled() && github.event_name == 'push' && needs.gate.result == 'success' &&
+      needs.phone-page.result == 'success' &&
+      (needs.iphone.result == 'success' || needs.iphone.result == 'skipped') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     outputs:
@@ -610,7 +691,8 @@ jobs:
   windows:
     name: Windows board package
     needs: release
-    if: github.event_name == 'push' && needs.release.outputs.version != ''
+    # In full: a skipped iPhone job further up would skip this one, too.
+    if: ${{ !cancelled() && needs.release.result == 'success' && needs.release.outputs.version != '' }}
     runs-on: windows-2025
     timeout-minutes: 45
     env:

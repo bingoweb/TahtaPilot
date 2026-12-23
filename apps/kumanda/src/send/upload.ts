@@ -1,9 +1,16 @@
 import type { BoardLink } from '../link/BoardLink.ts'
-import type { PreparedFile } from './prepare.ts'
+import { needsDataConfirmation, type PreparedFile } from './prepare.ts'
+import { watchAway } from './away.ts'
+import { rememberUplink } from './film.ts'
 import { pause } from './pause.ts'
 
-export type UploadResult = { kind: 'uploaded' | 'dedup'; materialId: string }
-export type UploadFailure = 'failedType' | 'failedNetwork' | 'serverFull' | 'expired'
+export type UploadResult = {
+  kind: 'uploaded' | 'dedup'
+  materialId: string
+  /** What really went, when it is not the file that was prepared. */
+  sent?: PreparedFile
+}
+export type UploadFailure = 'failedType' | 'failedNetwork' | 'serverFull' | 'expired' | 'declined'
 
 /** The server takes a larger file in pieces of this size (docs/PROTOCOL.md §10). */
 export const PIECE = 1024 * 1024
@@ -14,7 +21,7 @@ const LANES = 3
     which nothing more goes out for so long is sent again. */
 const SILENT_MS = 60_000
 /** Waits after a break; each piece that arrives starts them over. */
-const WAITS = [1000, 2000, 4000, 8000, 15_000, 30_000, 30_000, 30_000] as const
+export const WAITS = [1000, 2000, 4000, 8000, 15_000, 30_000, 30_000, 30_000] as const
 
 export class UploadError extends Error {
   constructor(readonly code: UploadFailure) { super(code) }
@@ -26,10 +33,10 @@ function failureForHTTP(status: number): UploadFailure {
   return 'failedNetwork'
 }
 
-type Put = { status: Promise<number>; stop(): void }
+export type Put = { status: Promise<number>; body(): string; stop(): void }
 
 /** Sends one request; status 0 is a broken connection. */
-function put(url: string, blob: Blob, onBytes: (sent: number) => void, silent?: number): Put {
+export function put(url: string, blob: Blob, onBytes: (sent: number) => void, silent?: number): Put {
   const request = new XMLHttpRequest()
   const status = new Promise<number>((resolve) => {
     let timer: ReturnType<typeof setTimeout> | undefined
@@ -52,7 +59,7 @@ function put(url: string, blob: Blob, onBytes: (sent: number) => void, silent?: 
     moved()
     request.send(blob)
   })
-  return { status, stop: () => request.abort() }
+  return { status, body: () => request.responseText, stop: () => request.abort() }
 }
 
 async function putWhole(url: string, blob: Blob, onProgress: (percent: number) => void): Promise<void> {
@@ -118,13 +125,36 @@ async function putPieces(
   if (failure !== null) throw failure
 }
 
+/** Files whose film did not work out, and what goes instead: a new try after a
+    break neither makes the film nor asks the teacher again. */
+const instead = new WeakMap<PreparedFile, PreparedFile>()
+
 export async function uploadFile(
-  link: Pick<BoardLink, 'requestUpload'>,
+  link: Pick<BoardLink, 'requestUpload' | 'requestFilm'>,
   file: PreparedFile,
   onProgress: (percent: number) => void,
   onMaterial?: (materialId: string) => void,
   onWaiting?: (waiting: boolean) => void,
+  /** The film did not work out and the file itself costs this much mobile data. */
+  onLarger?: (size: number) => Promise<boolean>,
 ): Promise<UploadResult> {
+  const other = instead.get(file)
+  if (other) {
+    const result = await uploadFile(link, other, onProgress, onMaterial, onWaiting, onLarger)
+    return { ...result, sent: result.sent ?? other }
+  }
+  if (file.film) {
+    const { uploadFilm } = await import('./filmUpload.ts')
+    const film = await uploadFilm(link, file.film, onProgress, onMaterial, onWaiting)
+    if (film) {
+      return { kind: 'uploaded', materialId: film.materialId, sent: { ...file, size: film.size, sha256: film.sha256 } }
+    }
+    const original = await file.film.instead()
+    if (needsDataConfirmation(original.size) && !needsDataConfirmation(file.size) &&
+      onLarger !== undefined && !(await onLarger(original.size))) throw new UploadError('declined')
+    instead.set(file, original)
+    return uploadFile(link, file, onProgress, onMaterial, onWaiting, onLarger)
+  }
   let offer: Awaited<ReturnType<BoardLink['requestUpload']>>
   try {
     offer = await link.requestUpload({
@@ -144,8 +174,16 @@ export async function uploadFile(
   }
   if (!/^\/v1\/transfer\/[A-Za-z0-9_-]+$/.test(offer.url)) throw new UploadError('failedNetwork')
   onMaterial?.(offer.materialId)
-  if (file.blob.size > WHOLE_BELOW) await putPieces(offer.url, file.blob, onProgress, onWaiting)
-  else await putWhole(offer.url, file.blob, onProgress)
+  const began = performance.now()
+  using away = watchAway()
+  let broken = false
+  if (file.blob.size > WHOLE_BELOW) {
+    await putPieces(offer.url, file.blob, onProgress, (waiting) => {
+      broken = true
+      onWaiting?.(waiting)
+    })
+  } else await putWhole(offer.url, file.blob, onProgress)
+  if (!broken && !away.was()) rememberUplink(file.blob.size, performance.now() - began)
   onProgress(100)
   return { kind: 'uploaded', materialId: offer.materialId }
 }

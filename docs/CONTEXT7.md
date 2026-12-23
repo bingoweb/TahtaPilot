@@ -11,6 +11,7 @@ The boards run **Pardus ETAP 23 = Debian 12 (bookworm)**: systemd 252, apt 2.6, 
 | X11 client (desktop agent) | `x11rb` (`board/Cargo.lock`) | `/psychon/x11rb` | https://docs.rs/x11rb |
 | JPEG encoder (desktop agent) | `jpeg-encoder` (`board/Cargo.lock`) | **not in Context7** — record only vendorSources | https://docs.rs/jpeg-encoder |
 | Preact (phone, lab page) | 11.3 | not looked up in Context7 yet — record only vendorSources | https://preactjs.com/guide/v11/getting-started |
+| Video conversion on the phone | `mediabunny` 1.66.8 | not looked up in Context7 yet — record only vendorSources | https://mediabunny.dev/guide/introduction |
 | Vite | 8.3 | `/vitejs/vite/v8.0.0` | https://vite.dev/guide/ · https://vite.dev/config/ |
 | Vitest | 5.0 | `/vitest-dev/vitest/v4.1.6` — **gap** (major 5 not indexed) | https://vitest.dev/guide/ · migration: https://vitest.dev/guide/migration |
 | TypeScript | 7.0 | `/microsoft/typescript/v6.0.2` — **gap** | https://www.typescriptlang.org/docs/ |
