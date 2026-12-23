@@ -31,7 +31,7 @@ const THINGS: [PageName, string, string?, string?][] = [
   ['users', 'Parola değiştir', 'şifre hesap', 'users.password'],
   ['users', 'Yeni hesap aç', 'kullanıcı ekle öğretmen öğrenci', 'users.new'],
   ['power', 'Otomatik giriş', 'açılışta parola sormasın oturum', 'login.set'],
-  ['power', 'Hesap değiştir', 'oturumu kapat çıkış', 'login.set'],
+  ['power', 'Hesap değiştir', 'oturumu kapat çıkış', 'login.now'],
   ['power', 'Akşam kapanması', 'kendiliğinden kapansın saat', 'tasks.set'],
   ['power', 'Çalışma biçimi', 'güç tasarrufu yüksek başarım performans', 'power.profile'],
   ['power', 'Tahtayı kapat', 'güç kapatma'],

@@ -115,7 +115,7 @@ const PAGES: [&str; 24] = [
 /// shows no button for another.
 // `net.set`, `net.keep` and `net.back` are answered but not offered until they
 // were tried on a real board: a wrong one can only be mended at the board.
-const CAN: [&str; 96] = [
+const CAN: [&str; 97] = [
     "packages.store",
     "packages.plan",
     "packages.install",
@@ -181,6 +181,7 @@ const CAN: [&str; 96] = [
     "printers.cancel",
     "login.get",
     "login.out",
+    "login.set",
     "printers.get",
     "bluetooth.get",
     "wall.get",
@@ -399,6 +400,7 @@ async fn answer(shared: &Shared, what: &str, with: &Value) -> Answer {
         "window" if matches!(verb, "close" | "kill") => session::window(verb, with).await,
         "power" if verb == "lock" => session::ask(json!({ "do": "lock" })).await,
         "login" if verb == "out" => session::ask(json!({ "do": "logoff" })).await,
+        "login" if verb == "set" => users::answer("auto", with).await,
         "trash" => {
             let (verb, with) = (verb.to_owned(), with.clone());
             tokio::task::spawn_blocking(move || trash::answer(&verb, &with))

@@ -31,6 +31,8 @@ yazan satır, gerçek bir Windows tahtada henüz elle denenmemiştir.
 - Tarayıcı kuralları (site kapatma, yer imleri, gizli pencere, güvenli
   arama, kapanınca silme), açılıştakileri açıp kapatma, duvar kâğıdı ve
   oturumu kapatma (0.58.0; oturumu kapatma dışındakiler tahtada denendi).
+- Açılışta parola sormadan oturum açma; parola Windows’un gizli deposunda
+  (0.59.0; tahta yeniden başlatılarak denenmedi).
 - Saklanan cevap hemen söyleniyor, arkada yenileniyor.
 - Yapılamayan işlerin sayfa ve düğmeleri yönetim ekranında gösterilmiyor.
 - Bluetooth aygıtının o anda bağlı olup olmadığı henüz öğrenilemiyor.
@@ -50,5 +52,4 @@ yazan satır, gerçek bir Windows tahtada henüz elle denenmemiştir.
 5. Programların güncellemeleri (winget).
 6. Dosya sıkıştırma ve izinler.
 
-Açılış hesabı (otomatik oturum) ve hesap değiştirme, hesabın parolasını
-tahtada saklamayı gerektirdiği için şimdilik yapılmayacak (ADR 0053).
+Hesap değiştirme (“şimdi bu hesapla gir”) şimdilik yapılmayacak (ADR 0054).

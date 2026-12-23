@@ -54,20 +54,36 @@ export function Power() {
   )
 }
 
+const everything = ' Bu hesap yönetici: başına geçen her şeyi değiştirebilir.'
+
 function Logins() {
   const { data, again } = useAsk<Login>('login.get')
   const now = useBoard((s) => s.status?.desktop)
   const [next, setNext] = useState('')
+  const [asked, setAsked] = useState('')
+  const [secret, setSecret] = useState('')
+  const [saving, setSaving] = useState(false)
   const can = useCan()
-  // A Windows board changes no account without its password: only logging out.
+  // A Windows board changes no account at once, and opens by itself only with
+  // the account's password, which Windows then keeps.
   const [setting, switching] = [can('login.set'), can('login.now')]
   if (!data || !(setting || switching || can('login.out'))) return null
   const chosen = data.users.find((u) => u.user === next)
   const auto = data.users.find((u) => u.user === data.auto)
-  const set = async (user: string) => {
+  const wanted = data.users.find((u) => u.user === asked)
+  const leave = () => { setAsked(''); setSecret('') }
+  const set = async (user: string, password?: string) => {
     const done = user ? 'Tahta bundan sonra bu hesapla açılacak.' : 'Tahta açılınca giriş ekranı gelecek.'
-    await attempt(ask('login.set', { user: user || null }), done)
+    setSaving(true)
+    const answer = await attempt(ask('login.set', { user: user || null, ...(password === undefined ? {} : { password }) }), done)
+    setSaving(false)
+    if (answer !== undefined) leave()
     again()
+  }
+  const choose = (user: string) => {
+    leave()
+    if (user && !switching) setAsked(user)
+    else void set(user)
   }
   const enter = async () => {
     if (!chosen) return
@@ -86,12 +102,20 @@ function Logins() {
         <div className="y-set">
           <span>Açılışta giriş</span>
           <div>
-            <select className="y-field" aria-label="Açılışta giriş" value={data.auto ?? ''} onChange={(e) => void set(e.currentTarget.value)}>
+            <select className="y-field" aria-label="Açılışta giriş" value={wanted?.user ?? data.auto ?? ''} disabled={saving} onChange={(e) => choose(e.currentTarget.value)}>
               <option value="">Giriş ekranı gelsin</option>
               {data.users.map((u) => <option key={u.user} value={u.user} disabled={u.locked}>Kendiliğinden: {account(u)}{u.locked && ' (kapalı)'}</option>)}
             </select>
+            {wanted && (
+              <form style={{ display: 'contents' }} onSubmit={(e) => { e.preventDefault(); void set(wanted.user, secret) }}>
+                <input className="y-field" type="password" autocomplete="off" aria-label={`${account(wanted)} hesabının parolası`} placeholder="Parolası (yoksa boş)" value={secret} onInput={(e) => setSecret(e.currentTarget.value)} />
+                <Button kind="main" icon="onay" type="submit" disabled={saving}>Kaydet</Button>
+                <Button disabled={saving} onClick={leave}>Vazgeç</Button>
+              </form>
+            )}
           </div>
-          {auto && <small>Tahtayı açan herkes parola yazmadan {account(auto)} hesabının dosyalarına ulaşır.{auto.admin && ' Yönetim işleri için parola yine sorulur.'}</small>}
+          {wanted && <small>{account(wanted)} hesabının parolasını yazın. Windows parolayı kendi gizli deposunda saklar; tahtayı açan herkes parola yazmadan bu hesabı kullanabilir.{wanted.admin && everything}</small>}
+          {!wanted && auto && <small>Tahtayı açan herkes parola yazmadan {account(auto)} hesabının dosyalarına ulaşır.{auto.admin && (switching ? ' Yönetim işleri için parola yine sorulur.' : everything)}{!switching && ' Parola tahtanın başında değiştirilirse hesabı buradan yeniden seçin.'}</small>}
         </div>
       )}
       <div className="y-set">
