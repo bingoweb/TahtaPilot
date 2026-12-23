@@ -30,7 +30,7 @@ yazan satır, gerçek bir Windows tahtada henüz elle denenmemiştir.
   (0.56.0; tahtada 7-Zip kurup kaldırarak denendi).
 - Tarayıcı kuralları (site kapatma, yer imleri, gizli pencere, güvenli
   arama, kapanınca silme), açılıştakileri açıp kapatma, duvar kâğıdı ve
-  oturumu kapatma (0.58.0; tahtada denenmedi).
+  oturumu kapatma (0.58.0; oturumu kapatma dışındakiler tahtada denendi).
 - Saklanan cevap hemen söyleniyor, arkada yenileniyor.
 - Yapılamayan işlerin sayfa ve düğmeleri yönetim ekranında gösterilmiyor.
 - Bluetooth aygıtının o anda bağlı olup olmadığı henüz öğrenilemiyor.
