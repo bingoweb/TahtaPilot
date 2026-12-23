@@ -66,7 +66,7 @@ test "$(dpkg-deb -f "$tp_deb" Version)" = "$TP_VERSION"
 test "$(dpkg-deb -f "$tp_deb" Conflicts)" = tahta-pilot-sahne
 test "$(dpkg-deb -f "$tp_deb" Replaces)" = tahta-pilot-sahne
 test "$(dpkg-deb -f "$tp_deb" Recommends)" = \
-  'x11vnc, bubblewrap (>= 0.8.0-2+deb12u1), etherwake, ethtool, nftables, p7zip-full, xz-utils, zip, zstd'
+  'x11vnc, bubblewrap (>= 0.8.0-2+deb12u1), etherwake, ethtool, fuse3, nftables, p7zip-full, xz-utils, zip, zstd'
 
 # D92: a board that still has the old field app must take the package without errors.
 tp_old=$(mktemp -d /tmp/tahtapilot-old.XXXXXX)
@@ -170,6 +170,8 @@ test -f /etc/xdg/autostart/tahtapilot-sahne.desktop
 test -f /lib/udev/rules.d/90-tahtapilot-uyandirma.rules
 test -x /usr/sbin/ethtool
 test -x /usr/sbin/etherwake
+# A video that is still coming is shown through it (ADR 0057).
+command -v fusermount3 >/dev/null
 test -s /usr/share/tahtapilot/release-key.pub
 test -f /usr/lib/tahtapilot/board.env
 grep -Eq '^TP_SERVER_PUBKEY=[A-Za-z0-9_-]{43}$' /usr/lib/tahtapilot/board.env
