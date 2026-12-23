@@ -6,7 +6,10 @@ yazan satır, gerçek bir Windows tahtada henüz elle denenmemiştir.
 
 ## Yapıldı
 
-- Canlı ekran, fare, klavye, iki yönlü pano (Türkçe harfler henüz yok).
+- Canlı ekran, fare, klavye, iki yönlü pano (tahtadan gelen metinde Türkçe
+  harfler 0.55.0 ile).
+- Sürükleyip bırakarak ve Dosyalar sayfasından dosya gönderme, bilgisayara
+  indirme (0.55.0; tahtada denenmedi).
 - Dosyalar, çöp kutusu, işlemler, hizmetler, terminal.
 - Sistem, sağlık, diskler, açılıştakiler, olaylar, günlükler, programları açma.
 - Ses düzeyi, kilit, yeniden başlatma ve kapatma.
@@ -42,4 +45,4 @@ yazan satır, gerçek bir Windows tahtada henüz elle denenmemiştir.
 5. Açılıştakileri ekleme ve kaldırma; sistem adı, saat, dil.
 6. Görünüm (duvar kâğıdı) ve tarayıcı kuralları (site kapatma).
 7. Program kurma ve kaldırma, güncellemeler (winget).
-8. Pano ve dosya adlarında Türkçe harfler; dosya sıkıştırma ve izinler.
+8. Dosya sıkıştırma ve izinler.

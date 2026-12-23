@@ -21,6 +21,7 @@ fn on_page(path: &Path) -> String {
 fn a_path_of_the_page_is_a_drive_and_slashes() {
     assert_eq!(local("/").unwrap(), None);
     assert_eq!(local("C:").unwrap().unwrap(), PathBuf::from("C:\\"));
+    assert_eq!(local("/C:").unwrap().unwrap(), PathBuf::from("C:\\"));
     assert_eq!(local("c:/").unwrap().unwrap(), PathBuf::from("C:\\"));
     assert_eq!(
         local("D:/Dersler/Matematik").unwrap().unwrap(),

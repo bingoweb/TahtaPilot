@@ -32,6 +32,11 @@ mod trial;
 mod users;
 pub(crate) mod wall;
 
+/// Where a path as the pages write it (`C:/…`) really is.
+pub(crate) fn local_path(text: &str) -> Option<std::path::PathBuf> {
+    files::local(text).ok().flatten()
+}
+
 /// How often the board tells its state by itself, as `tahtapilot-yonetim`.
 const EVERY: Duration = Duration::from_secs(3);
 /// The longest line a request may be.

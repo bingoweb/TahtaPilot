@@ -23,6 +23,7 @@ use russh::keys::ssh_key::{Algorithm, HashAlg, LineEnding, PrivateKey, PublicKey
 use russh::server::{Auth, Config, Handler, Msg, PublicKeyOffer, Session, VerifiedPublicKey};
 use russh::{Channel, ChannelId, MethodKind, MethodSet};
 use tokio::io::{AsyncRead, AsyncWrite, AsyncWriteExt as _, DuplexStream};
+use tokio_util::sync::{CancellationToken, DropGuard};
 
 use crate::{winmgmt, winscreen};
 
@@ -51,6 +52,9 @@ enum Program {
     /// The computer program's `nc -N -U /run/tahtapilot-vnc.sock`: the
     /// picture of the screen (W.4), from the helper in a user's session.
     Screen,
+    /// The computer program's files: its shell commands for Pardus begin with
+    /// a comment that says, for a Windows board, what they are for.
+    Files(winscreen::Way),
     /// A program only Pardus has.
     Unknown(String),
 }
@@ -59,6 +63,15 @@ impl Program {
     fn of(command: &[u8]) -> Self {
         let text = String::from_utf8_lossy(command);
         let text = text.trim();
+        let first = text.lines().next().unwrap_or_default();
+        if first == "# tahtapilot-al" {
+            return Self::Files(winscreen::Way::Give);
+        }
+        if let Some(folder) = first.strip_prefix("# tahtapilot-koy") {
+            let folder = folder.trim();
+            let folder = (!folder.is_empty()).then(|| folder.to_owned());
+            return Self::Files(winscreen::Way::Take(folder));
+        }
         let text = text.strip_prefix("exec ").map_or(text, str::trim_start);
         match text {
             "true" => Self::Nothing,
@@ -107,9 +120,12 @@ impl Inside {
         S: AsyncRead + AsyncWrite + Unpin + Send + 'static,
     {
         let config = self.config.clone();
+        let gone = CancellationToken::new();
         let client = Client {
             dir: self.dir.clone(),
             channels: HashMap::new(),
+            _over: gone.clone().drop_guard(),
+            gone,
         };
         tokio::spawn(async move {
             match russh::server::run_stream(config, stream, client).await {
@@ -222,6 +238,10 @@ fn is_authorized(dir: &Path, offered: &PublicKey) -> bool {
 struct Client {
     dir: PathBuf,
     channels: HashMap<ChannelId, Channel<Msg>>,
+    /// Cancelled when the session is over. A write that waits for room on a
+    /// channel never hears of that, and would keep its helper's pipe open.
+    gone: CancellationToken,
+    _over: DropGuard,
 }
 
 impl Client {
@@ -316,7 +336,8 @@ impl Handler for Client {
                 };
                 session.channel_success(channel)?;
                 let handle = session.handle();
-                tokio::spawn(async move {
+                let gone = self.gone.clone();
+                tokio::spawn(gone.run_until_cancelled_owned(async move {
                     let code = match winscreen::connect().await {
                         Ok((pipe, banner)) => {
                             let stream = opened.into_stream();
@@ -343,7 +364,36 @@ impl Handler for Client {
                     let _ = handle.exit_status_request(channel, code).await;
                     let _ = handle.eof(channel).await;
                     let _ = handle.close(channel).await;
-                });
+                }));
+                Ok(())
+            }
+            Program::Files(way) => {
+                let Some(opened) = self.channels.remove(&channel) else {
+                    return Self::refuse(session, channel);
+                };
+                session.channel_success(channel)?;
+                let handle = session.handle();
+                let gone = self.gone.clone();
+                tokio::spawn(gone.run_until_cancelled_owned(async move {
+                    let stream = opened.into_stream();
+                    // What is kept until the end was said keeps the channel.
+                    let (ended, _open) = match winscreen::files_pipe().await {
+                        Ok(pipe) => {
+                            let (ended, to_computer) = winscreen::bridge(way, stream, pipe).await;
+                            (ended, Ok(to_computer))
+                        }
+                        Err(e) => {
+                            tracing::info!(err = %e, "nobody to carry files");
+                            (winscreen::Ended::failed("tp:oturum"), Err(stream))
+                        }
+                    };
+                    if !ended.said.is_empty() {
+                        let _ = handle.extended_data(channel, 1, ended.said).await;
+                    }
+                    let _ = handle.exit_status_request(channel, ended.code).await;
+                    let _ = handle.eof(channel).await;
+                    let _ = handle.close(channel).await;
+                }));
                 Ok(())
             }
             Program::Unknown(name) => {

@@ -231,7 +231,7 @@ async fn pointer_and_key_events_reach_the_desktop() {
 }
 
 #[tokio::test]
-async fn text_put_on_the_desktops_clipboard_reaches_the_client_once_as_latin_1() {
+async fn text_put_on_the_desktops_clipboard_reaches_the_client_once_as_utf_8() {
     let (mut client, server) = tokio::io::duplex(1 << 20);
     let fake = Fake::new(100, 50);
     fake.state.lock().unwrap().clipboard = Some("eski".to_owned());
@@ -250,8 +250,7 @@ async fn text_put_on_the_desktops_clipboard_reaches_the_client_once_as_latin_1()
     let length = client.read_u32().await.unwrap() as usize;
     let mut text = vec![0u8; length];
     client.read_exact(&mut text).await.unwrap();
-    // ç is in Latin-1, ş is not.
-    assert_eq!(text, [0xE7, b'a', b'y', b' ', b'?']);
+    assert_eq!(String::from_utf8(text).unwrap(), "çay ş");
     // The same text is not sent again.
     let again = tokio::time::timeout(Duration::from_millis(1300), client.read_u8()).await;
     assert!(again.is_err());
@@ -260,9 +259,13 @@ async fn text_put_on_the_desktops_clipboard_reaches_the_client_once_as_latin_1()
 }
 
 #[test]
-fn clipboard_text_is_cut_to_latin_1() {
+fn clipboard_text_is_cut_at_a_whole_letter() {
     assert_eq!(cut_text("a"), [3, 0, 0, 0, 0, 0, 0, 1, b'a']);
-    assert_eq!(cut_text("€")[8..], [b'?']);
+    // Never more bytes than the computer takes, never half a letter.
+    let long = format!("a{}", "ş".repeat(CUT_TEXT_LIMIT / 2));
+    let sent = cut_text(&long);
+    assert_eq!(sent.len(), 8 + CUT_TEXT_LIMIT - 1);
+    assert!(std::str::from_utf8(&sent[8..]).is_ok());
 }
 
 #[tokio::test]

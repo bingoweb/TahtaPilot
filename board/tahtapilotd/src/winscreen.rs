@@ -38,6 +38,8 @@ use tokio::sync::Semaphore;
 
 use crate::rfbserver::{self, Desktop, Frame};
 
+pub use carry::{Ended, Way, bridge};
+
 /// The scheduled task that starts a helper in every session that logs on.
 #[cfg(not(test))]
 const TASK: &str = "TahtaPilotEkran";
@@ -740,6 +742,19 @@ pub async fn connect() -> io::Result<(NamedPipeClient, [u8; 12])> {
     connect_any(&notices).await
 }
 
+/// A second pipe of the helper of the user at the console, for a stream of
+/// files; `NotFound` means nobody is there.
+pub async fn files_pipe() -> io::Result<NamedPipeClient> {
+    let mut last = io::Error::new(io::ErrorKind::NotFound, "no helper");
+    for notice in &notices(true).await? {
+        match open(&format!(r"\\.\pipe\{}-ctl", notice.pipe)).await {
+            Ok(client) => return Ok(client),
+            Err(e) => last = e,
+        }
+    }
+    Err(last)
+}
+
 /// What the helper of the user at the console said to a request.
 pub enum Reply {
     Done(serde_json::Value),
@@ -895,6 +910,7 @@ Start-ScheduledTask -TaskName '{TASK}'
     }
 }
 
+mod carry;
 mod control;
 
 #[cfg(test)]

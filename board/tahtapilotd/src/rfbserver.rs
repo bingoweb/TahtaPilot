@@ -360,13 +360,10 @@ async fn run<W: AsyncWrite + Unpin, D: Desktop>(
     }
 }
 
-/// A `ServerCutText` message: the text as Latin-1, what is not in it a `?`.
+/// A `ServerCutText` message: the text as UTF-8, which the computer reads
+/// first; Latin-1, what the protocol names, has no ş, ğ or ı.
 fn cut_text(text: &str) -> Vec<u8> {
-    let bytes: Vec<u8> = text
-        .chars()
-        .take(CUT_TEXT_LIMIT)
-        .map(|c| u8::try_from(u32::from(c)).unwrap_or(b'?'))
-        .collect();
+    let bytes = &text.as_bytes()[..text.floor_char_boundary(CUT_TEXT_LIMIT)];
     let mut message = vec![3, 0, 0, 0];
     message.extend(u32::try_from(bytes.len()).unwrap_or(0).to_be_bytes());
     message.extend(bytes);

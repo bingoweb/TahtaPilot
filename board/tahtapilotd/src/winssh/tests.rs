@@ -117,6 +117,18 @@ fn the_dashboards_command_lines_are_told_apart() {
         );
     }
     assert_eq!(Program::of(b"true"), Program::Nothing);
+    // The computer program's files: the first line of its shell commands.
+    let take =
+        |folder: Option<&str>| Program::Files(winscreen::Way::Take(folder.map(str::to_owned)));
+    assert_eq!(Program::of(b"# tahtapilot-koy\nd=$(x)"), take(None));
+    assert_eq!(
+        Program::of(b"# tahtapilot-koy C:/Users/a/Yeni klasor\nd='x'"),
+        take(Some("C:/Users/a/Yeni klasor"))
+    );
+    assert_eq!(
+        Program::of(b"# tahtapilot-al\ncd / || exit 1"),
+        Program::Files(winscreen::Way::Give)
+    );
     assert_eq!(
         Program::of(b"cd /; exec runuser -u x -- sh -c 'id'"),
         Program::Unknown("cd /; exec runuser -u x -- sh -c 'id'".into())
@@ -276,6 +288,34 @@ async fn the_dashboards_program_answers_over_ssh() {
         }
     }
     assert_eq!(code, Some(0));
+}
+
+#[test]
+fn a_session_that_is_over_is_heard_of() {
+    let gone = CancellationToken::new();
+    let client = Client {
+        dir: PathBuf::new(),
+        channels: HashMap::new(),
+        _over: gone.clone().drop_guard(),
+        gone: gone.clone(),
+    };
+    drop(client);
+    assert!(gone.is_cancelled());
+}
+
+/// With nobody at the console there is nobody to carry files, and the
+/// computer hears that with an end of its own.
+#[tokio::test]
+async fn files_without_a_session_end_with_the_reason() {
+    let (addr, dir) = started().await;
+    let owner = new_key();
+    allow(dir.path(), &owner);
+    let (session, _, _) = connect(addr, &owner).await;
+    let (out, err, code) = call(&session, "# tahtapilot-al").await;
+    assert_eq!(
+        (out.as_str(), err.as_str(), code),
+        ("", "tp:oturum\n", Some(3))
+    );
 }
 
 /// The `ssh` Windows ships, not only this library's own client: the

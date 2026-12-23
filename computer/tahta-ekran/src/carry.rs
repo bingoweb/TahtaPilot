@@ -1,7 +1,8 @@
 //! Carries files between this computer and the board, each time through an
 //! `ssh tahta` of its own, so the screen's connection is not held up.
 //! Nothing is installed on the board for it: the command below does the work
-//! there, as the user whose session is on its screen.
+//! there, as the user whose session is on its screen. A Windows board has no
+//! such shell: it reads the first line of the command, a comment to Pardus.
 
 use std::{
     io::{self, BufRead as _, BufReader, BufWriter, Read, Write},
@@ -63,7 +64,8 @@ done"#;
 /// Reads paths from standard input, one a line and without the first slash;
 /// writes their size on a line and then the files as a tar stream. Links are
 /// followed; `find` leaves out the broken ones, at which tar would give up.
-const FROM_BOARD: &str = r#"cd / || exit 1; l=$(cat)
+const FROM_BOARD: &str = r#"# tahtapilot-al
+cd / || exit 1; l=$(cat)
 printf '%s\n' "$l" | while IFS= read -r p; do [ -e "./$p" ] || exit 4; done || { echo tp:yok >&2; exit 4; }
 printf '%s\n' "$l" | tr '\n' '\0' | du -scbL --files0-from=- 2>/dev/null | tail -n 1 | cut -f 1
 export LC_ALL=C.UTF-8
@@ -240,13 +242,17 @@ impl<T: Read> Read for Counted<'_, T> {
 
 /// The command that takes the files in on the board.
 fn receiver(into: Option<&str>) -> String {
-    into.map_or_else(
+    // A name with a line break would leave the comment.
+    let folder = into.filter(|f| !f.chars().any(char::is_control));
+    let folder = folder.map_or_else(String::new, |f| format!(" {f}"));
+    let script = into.map_or_else(
         || format!("{TO_DESKTOP}{UNPACK}'"),
         |folder| {
             let folder = folder.replace('\'', r"'\''");
             format!("d='{folder}'\n{TO_FOLDER}{UNPACK}' sh \"$d\"")
         },
-    )
+    );
+    format!("# tahtapilot-koy{folder}\n{script}")
 }
 
 fn to_board(
@@ -299,6 +305,7 @@ fn from_board(
     tell: &dyn Fn(Step),
 ) -> Result<(Vec<PathBuf>, bool), String> {
     let chosen = outermost(paths);
+    let names = entry_names(&chosen);
     let unwritable = |e: io::Error| {
         log::write(&format!("{}: {e}", into.display()));
         "İndirilenler klasörüne yazılamadı.".to_owned()
@@ -315,11 +322,23 @@ fn from_board(
             let mut size = String::new();
             from.read_line(&mut size).map_err(Error::Stream)?;
             let total = size.trim().parse().unwrap_or(0);
-            pack::unpack(Counted::new(from, total, tell), &chosen, &staging)
+            pack::unpack(Counted::new(from, total, tell), &names, &staging)
         },
         // Only now is it certain that nothing is missing.
-        |()| staging.deliver(&chosen, into).map_err(unwritable),
+        |()| staging.deliver(&names, into).map_err(unwritable),
     )
+}
+
+/// What the `chosen` paths are called in the board's stream. A Windows path
+/// has no first slash, and tar leaves out the drive's colon.
+fn entry_names(chosen: &[String]) -> Vec<String> {
+    let name = |p: &String| match p.as_bytes() {
+        [letter, b':'] | [letter, b':', b'/', ..] if letter.is_ascii_alphabetic() => {
+            p.replacen(':', "", 1)
+        }
+        _ => p.clone(),
+    };
+    chosen.iter().map(name).collect()
 }
 
 /// The paths without their slashes at both ends, and without those that lie
@@ -420,6 +439,8 @@ fn explain(error: Option<&io::Error>, said: &str) -> String {
         "Klasör artık tahtada değil."
     } else if said.contains("tp:yok") {
         "Dosya artık tahtada değil."
+    } else if said.contains("tp:okunamadi") {
+        "Tahtada açılamadı: başka bir programda açık ya da izin yok."
     } else if said.contains("No space left") {
         "Tahtada yer kalmadı."
     } else if ["tar: ", "mktemp: ", "mkdir: ", "mv: "]
@@ -475,6 +496,27 @@ mod tests {
     }
 
     #[test]
+    fn a_windows_board_is_told_in_the_first_line_what_is_meant() {
+        let first = |s: &str| s.lines().next().unwrap().to_owned();
+        assert_eq!(first(&receiver(None)), "# tahtapilot-koy");
+        assert_eq!(
+            first(&receiver(Some("C:/Users/a/Desktop"))),
+            "# tahtapilot-koy C:/Users/a/Desktop"
+        );
+        // Nothing of a folder's name ever runs on Pardus.
+        assert_eq!(
+            first(&receiver(Some("/tmp/a\nrm -rf x"))),
+            "# tahtapilot-koy"
+        );
+        assert_eq!(first(FROM_BOARD), "# tahtapilot-al");
+        // As the Files page writes it: from the sidebar and from the drives.
+        let paths = vec!["C:/a/b.txt".to_owned(), "/D:/c".to_owned()];
+        assert_eq!(entry_names(&outermost(&paths)), ["C/a/b.txt", "D/c"]);
+        let paths = vec!["/home/a/b:c".to_owned()];
+        assert_eq!(entry_names(&outermost(&paths)), ["home/a/b:c"]);
+    }
+
+    #[test]
     fn what_lies_in_a_copied_folder_is_not_fetched_twice() {
         let kept = |paths: &[&str]| {
             let paths: Vec<_> = paths.iter().map(|p| (*p).to_owned()).collect();
@@ -498,6 +540,10 @@ mod tests {
         for (said, want) in [
             ("tp:oturum\n", "Tahtada oturum açık değil."),
             ("tp:yok\n", "Dosya artık tahtada değil."),
+            (
+                "tp:okunamadi\n",
+                "Tahtada açılamadı: başka bir programda açık ya da izin yok.",
+            ),
             (
                 "tar: a: Cannot write: No space left on device",
                 "Tahtada yer kalmadı.",

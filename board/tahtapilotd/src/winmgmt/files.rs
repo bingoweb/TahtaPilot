@@ -41,7 +41,8 @@ pub fn local(text: &str) -> Result<Option<PathBuf>, Failure> {
     if text.contains('\0') || text.contains('\\') || text.starts_with("//") {
         return Err(wrong());
     }
-    let mut parts = text.split('/');
+    // The list of drives joins its names on with a slash: `/C:`.
+    let mut parts = text.trim_prefix('/').split('/');
     let drive = parts.next().ok_or_else(wrong)?;
     let letter = match drive.as_bytes() {
         [l, b':'] | [l] if l.is_ascii_alphabetic() => l.to_ascii_uppercase() as char,

@@ -9,6 +9,8 @@ use std::path::{Path, PathBuf};
 use std::process::Stdio;
 use std::time::Duration;
 
+use super::carry;
+
 use serde_json::{Value, json};
 use tokio::io::{
     AsyncBufReadExt as _, AsyncRead, AsyncReadExt as _, AsyncWrite, AsyncWriteExt as _, BufReader,
@@ -19,7 +21,7 @@ pub const LONGEST: u64 = 8192;
 /// The longest an action may take.
 const WITHIN: Duration = Duration::from_secs(25);
 /// Windows: no console window for a program that has none to show.
-const NO_WINDOW: u32 = 0x0800_0000;
+pub(super) const NO_WINDOW: u32 = 0x0800_0000;
 /// Things that run when they are "opened": what a page offers to open is
 /// documents, pictures and folders, never programs.
 const RUNS: &[&str] = &[
@@ -63,20 +65,28 @@ fn refused(code: &str, detail: impl Into<String>) -> Value {
     json!({ "error": code, "detail": detail.into() })
 }
 
-/// Serves one connection: a line in, a line out.
+/// Serves one connection: a line in, a line out. `take` and `give` go on with
+/// the stream of files (see `carry`).
 pub async fn serve_one<S>(stream: S)
 where
-    S: AsyncRead + AsyncWrite + Unpin,
+    S: AsyncRead + AsyncWrite + Unpin + Send + 'static,
 {
     let (from, mut to) = tokio::io::split(stream);
+    let mut from = BufReader::new(from);
     let mut line = String::new();
     let read = tokio::time::timeout(
         Duration::from_secs(5),
-        BufReader::new(from.take(LONGEST)).read_line(&mut line),
+        (&mut from).take(LONGEST).read_line(&mut line),
     )
     .await;
     let answer = match read {
         Ok(Ok(n)) if n > 0 => match serde_json::from_str::<Value>(&line) {
+            Ok(request) if request["do"] == "take" => {
+                return carry::take(&request, from, to).await;
+            }
+            Ok(request) if request["do"] == "give" => {
+                return carry::give(&request, from, to).await;
+            }
             Ok(request) => tokio::time::timeout(WITHIN, handle(&request))
                 .await
                 .unwrap_or_else(|_| refused("gecikti", "oturum yardımcısı")),
