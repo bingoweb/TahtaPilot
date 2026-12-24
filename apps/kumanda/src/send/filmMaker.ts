@@ -7,7 +7,7 @@ import { MAX_FILM_BYTES } from '@tahtapilot/protocol'
 import { watchAway } from './away.ts'
 import { guessBytes, knownUplink, ROOM, shapeFor, type Film, type FilmSink, type Source } from './film.ts'
 import { filmCluster, filmHead } from './mkv.ts'
-import { orStuck } from './stuck.ts'
+import { MakerNews, orStuck } from './stuck.ts'
 
 /** What the server takes as one file. */
 const WHOLE_FILE_BYTES = 90 * 1024 * 1024
@@ -93,8 +93,11 @@ export async function planFrom(file: File, untouched = false): Promise<Film | nu
     using away = watchAway()
     const began = performance.now()
     let waited = 0
-    let resting = false
-    let news = 0
+    const news = new MakerNews()
+    const judge = (ms: number) => {
+      const worked = performance.now() - began - waited - away.ms()
+      if (!tooLarge && !news.resting && worked > JUDGED_AFTER_MS && ms < worked * TOO_SLOW) void conversion.cancel()
+    }
     const format = new MkvOutputFormat({
       appendOnly: true,
       minimumClusterDuration: 1,
@@ -103,8 +106,8 @@ export async function planFrom(file: File, untouched = false): Promise<Film | nu
       onCluster: (data, _position, timestamp) => {
         const ms = Math.max(0, Math.min(durationMs, Math.round(timestamp * 1000)))
         sink.write(filmCluster(data), ms)
-        const worked = performance.now() - began - waited - away.ms()
-        if (!tooLarge && worked > JUDGED_AFTER_MS && ms < worked * TOO_SLOW) void conversion.cancel()
+        news.written(ms)
+        judge(ms)
       },
     })
     // The callbacks above carry the film; this target only slows the maker
@@ -112,11 +115,10 @@ export async function planFrom(file: File, untouched = false): Promise<Film | nu
     const target = new StreamTarget(new WritableStream({
       async write() {
         const since = performance.now()
-        resting = true
+        news.resting = true
         await sink.room()
-        resting = false
+        news.resting = false
         waited += performance.now() - since
-        news++
       },
     }))
     const output = new Output({ format, target })
@@ -131,11 +133,16 @@ export async function planFrom(file: File, untouched = false): Promise<Film | nu
     if (!conversion.isValid || wanted.some((one) => one && !conversion.utilizedTracks.includes(one))) {
       throw new Error('a track would be lost')
     }
+    // A very slow phone is told by its pictures, before a part is written.
+    conversion.onProgress = (_share, seconds) => {
+      news.picture(seconds * 1000)
+      judge(seconds * 1000)
+    }
     const cancel = () => void conversion.cancel()
     stop.addEventListener('abort', cancel)
     try {
       stop.throwIfAborted()
-      await orStuck(conversion.execute(), () => resting ? null : news)
+      await orStuck(conversion.execute(), () => news.count())
     } finally {
       stop.removeEventListener('abort', cancel)
       // One that is stuck lets go of the phone's coder.

@@ -35,6 +35,15 @@ for _ in $(seq 420); do
 done
 kill "$boot" 2>/dev/null || true
 wait "$boot" || { echo "the simulator did not start"; exit 75; }
+# A new simulator works on its own things for minutes; a film made meanwhile
+# got one picture in 20 seconds (2026-12-24).
+load() { sysctl -n vm.loadavg | awk '{print $2}'; }
+cores=$(sysctl -n hw.ncpu)
+for waited in $(seq 0 10 420); do
+  awk -v now="$(load)" -v most="$cores" 'BEGIN { exit !(now < most) }' && break
+  sleep 10
+done
+echo "load $(load) on $cores cores after $waited s" | tee "$IPHONE_OUT/load.txt"
 result="$IPHONE_OUT/result.txt"
 touch "$IPHONE_OUT/began"
 # A simulator that has just started may lose the first address.
@@ -50,6 +59,7 @@ for _ in $(seq 240); do
   grep -q '^END:' "$result" 2>/dev/null && break
   sleep 1
 done
+echo "load $(load) at the end" | tee -a "$IPHONE_OUT/load.txt"
 xcrun simctl io "$udid" screenshot "$IPHONE_OUT/screen.png" || true
 # Why Safari's processes ended, when they did.
 find ~/Library/Logs/DiagnosticReports -type f -newer "$IPHONE_OUT/began" -exec cp {} "$IPHONE_OUT/" ';' 2>/dev/null || true

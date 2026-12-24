@@ -1,14 +1,8 @@
 {
   "schemaVersion": 1,
-  "verifiedAtUtc": "2026-12-23T22:39:00Z",
-  "scope": "D155: a large video is converted on the phone while it is sent (mediabunny 1.66.8 over WebCodecs)",
+  "verifiedAtUtc": "2026-12-24T03:12:39Z",
+  "scope": "D156: a slow phone is told from a stuck one (mediabunny 1.66.8 Conversion.onProgress)",
   "libraries": [],
-  "noLookup": "D155: mediabunny is not in the Context7 map; Conversion.init, MkvOutputFormat (appendOnly, onSegmentHeader, onCluster), StreamTarget and registerVideoSampleTransformer were read in the installed package's own source and exercised in Chromium with a real 4K HEVC file; the behaviour of Safari was read in the two issues and the release notes below; the made film was played on a real board.",
-  "vendorSources": [
-    "https://mediabunny.dev/guide/supported-formats-and-codecs",
-    "https://github.com/Vanilagy/mediabunny/issues/587",
-    "https://github.com/Vanilagy/mediabunny/issues/671",
-    "https://github.com/actions/runner-images/blob/main/images/macos/xcode-27-arm64-Readme.md",
-    "https://datatracker.ietf.org/doc/draft-ietf-httpbis-resumable-upload/"
-  ]
+  "noLookup": "D156: mediabunny is not in the Context7 map; Conversion.onProgress (set before execute, second argument is the processed time in seconds) was read in the installed package's own source and exercised in Chrome with a 4K HEVC sample.",
+  "vendorSources": []
 }
