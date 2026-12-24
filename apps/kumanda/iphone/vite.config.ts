@@ -20,7 +20,7 @@ function answers(): Plugin {
         const parts: Buffer[] = []
         req.on('data', (part: Buffer) => parts.push(part)).on('end', () => {
           const end = url.searchParams.get('end')
-          appendFileSync(`${out}/result.txt`, `${Buffer.concat(parts).toString()}\n${end === null ? '' : `END:${end}\n`}`)
+          appendFileSync(`${out}/result.txt`, `${Buffer.concat(parts).toString()} @ ${(performance.now() / 1000).toFixed(1)} s\n${end === null ? '' : `END:${end}\n`}`)
           res.end()
         })
       })

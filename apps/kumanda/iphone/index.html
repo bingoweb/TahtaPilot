@@ -10,7 +10,7 @@
 const say = (text, end) => fetch(`/result${end}`, { method: 'POST', body: text })
 addEventListener('error', (event) => say(`error: ${event.message ?? 'the script did not load'}`, '?end=1'), true)
 addEventListener('unhandledrejection', (event) => say(`rejected: ${event.reason}`, '?end=1'))
-say('loaded', '')
+say(`loaded (${performance.getEntriesByType('navigation')[0]?.type})`, '')
 </script>
 <script type="module" src="./check.ts"></script>
 </body>

@@ -36,6 +36,7 @@ done
 kill "$boot" 2>/dev/null || true
 wait "$boot" || { echo "the simulator did not start"; exit 75; }
 result="$IPHONE_OUT/result.txt"
+touch "$IPHONE_OUT/began"
 # A simulator that has just started may lose the first address.
 for attempt in 1 2 3; do
   xcrun simctl openurl "$udid" http://localhost:5181/ || true
@@ -50,6 +51,13 @@ for _ in $(seq 240); do
   sleep 1
 done
 xcrun simctl io "$udid" screenshot "$IPHONE_OUT/screen.png" || true
+# Why Safari's processes ended, when they did.
+find ~/Library/Logs/DiagnosticReports -type f -newer "$IPHONE_OUT/began" -exec cp {} "$IPHONE_OUT/" ';' 2>/dev/null || true
+xcrun simctl spawn "$udid" log show --last 10m --style compact --predicate '
+  (process BEGINSWITH "MobileSafari" OR process BEGINSWITH "com.apple.WebKit" OR process == "runningboardd")
+  AND (eventMessage CONTAINS[c] "terminat" OR eventMessage CONTAINS[c] "crash"
+    OR eventMessage CONTAINS[c] "memory limit" OR eventMessage CONTAINS[c] "unresponsive"
+    OR eventMessage CONTAINS[c] "reload")' > "$IPHONE_OUT/ends.log" 2>&1 || true
 cat "$result" 2>/dev/null || exit 75
 # Safari loads a page again by itself when the page's process has died.
 if (( $(grep -c '^loaded' "$result") > 1 )); then

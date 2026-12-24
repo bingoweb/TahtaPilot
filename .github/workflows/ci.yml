@@ -222,22 +222,22 @@ jobs:
   # own way, and no other machine here has it. Only when the page changed since
   # the newest release; a machine without a working simulator stops nothing.
   iphone:
-    name: iPhone browser (${{ matrix.machine }}, iOS ${{ matrix.ios || 'newest' }})
+    name: iPhone browser (${{ matrix.machine }})
     strategy:
       fail-fast: false
       matrix:
         include:
           - machine: macos-26
+            ios: newest
+          # The coder of 27.1 stands still in most qualities (mended in 27.2).
           - machine: xcode-27
-          # Its coder stands still in most qualities (mended in 27.2).
-          - machine: xcode-27
-            ios: "27.1"
+            ios: newest 27.1
     needs: phone-page
     if: needs.phone-page.outputs.changed == 'true'
     runs-on: ${{ matrix.machine }}
-    timeout-minutes: 25
+    timeout-minutes: 45
     concurrency:
-      group: iphone-${{ matrix.machine }}-${{ matrix.ios }}-${{ github.event_name }}-${{ github.ref }}
+      group: iphone-${{ matrix.machine }}-${{ github.event_name }}-${{ github.ref }}
       cancel-in-progress: ${{ github.run_attempt == 1 }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -252,24 +252,29 @@ jobs:
       - name: Send an iPhone's video in an iPhone's browser
         shell: bash
         env:
-          IPHONE_IOS: ${{ matrix.ios }}
-          IPHONE_OUT: ${{ runner.temp }}/iphone
+          VERSIONS: ${{ matrix.ios }}
+          OUT: ${{ runner.temp }}/iphone
         run: |
           set -euo pipefail
           pnpm install --frozen-lockfile
-          code=0
-          bash apps/kumanda/iphone/run.sh || code=$?
-          if [[ "$code" == 75 ]]; then
-            echo "::warning::the iPhone simulator did not answer; the page was not tried in it"
-            exit 0
-          fi
-          exit "$code"
+          bad=0
+          for ios in $VERSIONS; do
+            echo "== iOS $ios"
+            code=0
+            IPHONE_IOS="${ios#newest}" IPHONE_OUT="$OUT/$ios" bash apps/kumanda/iphone/run.sh || code=$?
+            if [[ "$code" == 75 ]]; then
+              echo "::warning::the simulator of iOS $ios did not answer; the page was not tried in it"
+            elif [[ "$code" != 0 ]]; then
+              bad=1
+            fi
+          done
+          exit "$bad"
 
       - name: Keep what the iPhone made
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: iphone-${{ matrix.machine }}-${{ matrix.ios || 'newest' }}
+          name: iphone-${{ matrix.machine }}
           path: ${{ runner.temp }}/iphone
           if-no-files-found: ignore
           overwrite: true

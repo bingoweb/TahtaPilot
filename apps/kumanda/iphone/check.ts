@@ -65,7 +65,8 @@ try {
   await film(await sample(false), true)
   const upright = await sample(true)
   if (await planFrom(upright, true)) throw new Error('it would lie on its side')
-  await film(upright, false)
+  // More than once: Safari has loaded the page again in the middle of the first one.
+  for (let round = 0; round < 3; round++) await film(upright, false)
   await tell('ok', '?end=0')
 } catch (error) {
   await tell(error instanceof Error ? `${error.name}: ${error.message}\n${error.stack}` : String(error), '?end=1')
