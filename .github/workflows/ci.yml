@@ -14,6 +14,11 @@ on:
       - "docs/release-page/**"
       - "docs/surum-notlari/**"
   workflow_dispatch:
+    inputs:
+      trials:
+        description: Open the iPhone page so many times, each in a fresh iPhone; every second one makes no film
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -235,7 +240,7 @@ jobs:
     needs: phone-page
     if: needs.phone-page.outputs.changed == 'true'
     runs-on: ${{ matrix.machine }}
-    timeout-minutes: 45
+    timeout-minutes: ${{ inputs.trials && 90 || 45 }}
     concurrency:
       group: iphone-${{ matrix.machine }}-${{ github.event_name }}-${{ github.ref }}
       cancel-in-progress: ${{ github.run_attempt == 1 }}
@@ -253,10 +258,21 @@ jobs:
         shell: bash
         env:
           VERSIONS: ${{ matrix.ios }}
+          TRIALS: ${{ inputs.trials }}
           OUT: ${{ runner.temp }}/iphone
         run: |
           set -euo pipefail
           pnpm install --frozen-lockfile
+          if [[ -n "$TRIALS" ]]; then
+            for n in $(seq "$TRIALS"); do
+              page=
+              if (( n % 2 == 0 )); then page='?idle'; fi
+              xcrun simctl shutdown all || true
+              xcrun simctl erase all
+              IPHONE_PAGE="$page" IPHONE_OUT="$OUT/$n${page#?}" bash apps/kumanda/iphone/run.sh || true
+            done
+            exit 0
+          fi
           bad=0
           for ios in $VERSIONS; do
             echo "== iOS $ios"
