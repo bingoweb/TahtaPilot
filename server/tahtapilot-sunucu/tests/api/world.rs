@@ -69,6 +69,17 @@ impl Server {
             let provider = rustls::crypto::ring::default_provider();
             let _ = provider.install_default();
         }
+        // The free port may go to the server of another test before this one
+        // takes it; the server that comes too late ends.
+        for _ in 0..5 {
+            if let Some(server) = Self::try_with(settings).await {
+                return server;
+            }
+        }
+        panic!("the server did not start");
+    }
+
+    async fn try_with(settings: &[(&str, &str)]) -> Option<Self> {
         let http = reqwest::Client::new();
         let dir = tempfile::tempdir().unwrap();
         let port = {
@@ -91,7 +102,7 @@ impl Server {
             .stderr(Stdio::null())
             .spawn()
             .unwrap();
-        let server = Self {
+        let mut server = Self {
             url: format!("http://127.0.0.1:{port}"),
             dir,
             http,
@@ -103,11 +114,12 @@ impl Server {
                 // Signatures from before the server's start are refused, and
                 // they tell the time in whole seconds.
                 tokio::time::sleep(Duration::from_millis(1100)).await;
-                return server;
+                let ended = server.process.try_wait().unwrap().is_some();
+                return (!ended).then_some(server);
             }
             tokio::time::sleep(Duration::from_millis(25)).await;
         }
-        panic!("the server did not start");
+        None
     }
 
     /// What systemd does before it starts a new version.

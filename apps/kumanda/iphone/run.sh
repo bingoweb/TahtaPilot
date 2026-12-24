@@ -75,4 +75,7 @@ if (( $(grep -c '^loaded' "$result") > 1 )); then
   echo "::warning::the page was loaded more than once"
 fi
 if grep -q '^END:0' "$result"; then exit 0; fi
+# The first line after the page's own load is the browser's name; a page that
+# stopped before it has tried no film (seen 2026-12-24).
+grep -q '^Mozilla' "$result" || { echo "the page stopped before the first film"; exit 75; }
 exit 1
