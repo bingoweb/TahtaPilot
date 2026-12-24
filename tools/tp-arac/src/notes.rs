@@ -27,6 +27,8 @@ fn is_product(path: &str) -> bool {
     let aside = [".test.ts", ".test.tsx", ".md"]
         .iter()
         .any(|end| path.ends_with(end))
+        // Tests of a Rust package.
+        || path.contains("/tests/")
         || inside(&[
             "docs/",
             "contracts/fixtures/",
@@ -305,6 +307,7 @@ mod tests {
             "tools/tp-arac/src/main.rs",
             "apps/a.test.tsx",
             "apps/kumanda/iphone/check.ts",
+            "server/tahtapilot-sunucu/tests/api/world.rs",
             "board/README.md",
             "computer/tahta-ekran/src/main.rs",
         ] {
