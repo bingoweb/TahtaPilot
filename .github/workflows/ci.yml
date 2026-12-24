@@ -16,7 +16,7 @@ on:
   workflow_dispatch:
     inputs:
       trials:
-        description: Open the iPhone page so many times, each in a fresh iPhone; every second one makes no film
+        description: Open the iPhone page so many times, each in a fresh iPhone
         type: string
         default: ""
 
@@ -265,11 +265,9 @@ jobs:
           pnpm install --frozen-lockfile
           if [[ -n "$TRIALS" ]]; then
             for n in $(seq "$TRIALS"); do
-              page=
-              if (( n % 2 == 0 )); then page='?idle'; fi
               xcrun simctl shutdown all || true
               xcrun simctl erase all
-              IPHONE_PAGE="$page" IPHONE_OUT="$OUT/$n${page#?}" bash apps/kumanda/iphone/run.sh || true
+              IPHONE_OUT="$OUT/$n" bash apps/kumanda/iphone/run.sh || true
             done
             exit 0
           fi

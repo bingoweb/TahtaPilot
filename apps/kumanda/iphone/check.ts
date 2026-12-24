@@ -3,6 +3,7 @@
 // phone page (ci.yml, job "iphone"): makes films of a video like a newer
 // iPhone's (4K HEVC with HLG, filmed upright, spatial sound first) and reads
 // them back.
+import { counts } from './counts.ts'
 import { BlobSource, Input, MATROSKA } from 'mediabunny'
 import { planFrom } from '../src/send/filmMaker.ts'
 
@@ -38,7 +39,6 @@ async function films() {
   await film(await sample(false), true)
   const upright = await sample(true)
   if (await planFrom(upright, true)) throw new Error('it would lie on its side')
-  // More than once: Safari has loaded the page again in the middle of the first one.
   for (let round = 0; round < 3; round++) await film(upright, false)
 }
 
@@ -49,7 +49,18 @@ async function film(file: File, untouched: boolean) {
   const parts: Uint8Array<ArrayBuffer>[] = []
   const began = performance.now()
   const sink = { write: (data: Uint8Array<ArrayBuffer>) => void parts.push(data), room: async () => {} }
-  await plan.make(sink, new AbortController().signal)
+  let seen = ''
+  const looks = setInterval(() => {
+    const now = counts()
+    if (now !== seen) void tell(`${name} after ${Math.round((performance.now() - began) / 1000)} s: ${now}`)
+    seen = now
+  }, 3000)
+  try {
+    await plan.make(sink, new AbortController().signal)
+  } finally {
+    clearInterval(looks)
+    await tell(`${name}: ${counts()}`)
+  }
   const took = Math.round(performance.now() - began)
   const made = new Blob(parts)
   await fetch(`/film-${name}.mkv`, { method: 'POST', body: made })
@@ -70,9 +81,7 @@ async function film(file: File, untouched: boolean) {
 
 try {
   await tell(navigator.userAgent)
-  // Does Safari load a page again that does nothing?
-  if (location.search === '?idle') await new Promise((done) => setTimeout(done, 45_000))
-  else await films()
+  await films()
   await tell('ok', '?end=0')
 } catch (error) {
   await tell(error instanceof Error ? `${error.name}: ${error.message}\n${error.stack}` : String(error), '?end=1')

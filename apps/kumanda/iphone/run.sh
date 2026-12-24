@@ -39,7 +39,7 @@ result="$IPHONE_OUT/result.txt"
 touch "$IPHONE_OUT/began"
 # A simulator that has just started may lose the first address.
 for attempt in 1 2 3; do
-  xcrun simctl openurl "$udid" "http://localhost:5181/${IPHONE_PAGE:-}" || true
+  xcrun simctl openurl "$udid" "http://localhost:5181/" || true
   for _ in $(seq 60); do
     [[ -s "$result" ]] && break 2
     sleep 1
@@ -60,9 +60,9 @@ xcrun simctl spawn "$udid" log show --last 10m --style compact --predicate '
     OR eventMessage CONTAINS[c] "memory limit" OR eventMessage CONTAINS[c] "unresponsive"
     OR eventMessage CONTAINS[c] "reload")' > "$IPHONE_OUT/ends.log" 2>&1 || true
 cat "$result" 2>/dev/null || exit 75
-# Safari loads a page again by itself when the page's process has died.
+# Safari of a simulator also loads a page again that does nothing (seen 2026-12-24).
 if (( $(grep -c '^loaded' "$result") > 1 )); then
-  echo "::warning::the page was loaded more than once: its process may have died while the film was made"
+  echo "::warning::the page was loaded more than once"
 fi
 if grep -q '^END:0' "$result"; then exit 0; fi
 exit 1
