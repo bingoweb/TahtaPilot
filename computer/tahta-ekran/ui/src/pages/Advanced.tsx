@@ -3,6 +3,7 @@
 import { useState } from 'preact/hooks'
 import { ask } from '../bridge.ts'
 import { Button, Page, Panel, Switch, Waiting } from '../parts.tsx'
+import type { Of } from '../requests.ts'
 import { attempt, confirm, useAsk } from '../state.ts'
 import { refusal, userName, waits } from '../text.ts'
 import type { Advanced as Facts } from '../types.ts'
@@ -14,7 +15,7 @@ const at = (hour: number) => `${String(hour).padStart(2, '0')}.00`
 
 export function Advanced() {
   const { data, error, again } = useAsk<Facts>('advanced.get')
-  const set = async (what: string, given: object, done: string) => {
+  const set = async (what: Of<'advanced'>, given: object, done: string) => {
     await attempt(ask(`advanced.${what}`, given), done)
     again()
   }

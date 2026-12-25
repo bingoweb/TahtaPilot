@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'preact/hooks'
 import { Icon } from '@tahtapilot/assets/preact'
 import { ask } from '../bridge.ts'
 import { Button, Page, Panel, State, Waiting } from '../parts.tsx'
+import type { Of } from '../requests.ts'
 import { attempt, confirm, useAsk, useCan } from '../state.ts'
 import type { Looks as Facts } from '../types.ts'
 
@@ -29,7 +30,7 @@ export function Look() {
   const [busy, setBusy] = useState(false)
   const can = useCan()
   if (!data) return <Page title="Görünüm"><Waiting error={error} again={again} /></Page>
-  const set = async (what: string, given: object, done: string) => {
+  const set = async (what: Of<'look'>, given: object, done: string) => {
     setBusy(true)
     await attempt(ask(`look.${what}`, given), done)
     setBusy(false)

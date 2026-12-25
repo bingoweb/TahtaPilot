@@ -33,8 +33,19 @@ const LOOKS: [&str; 20] = [
     "get", "list", "read", "find", "size", "places", "text", "rights", "show", "plan", "file",
     "updates", "history", "store", "scan", "check", "usage", "small", "seen", "ready",
 ];
-/// Words of both kinds.
-const CHANGES: [&str; 1] = ["screen.text"];
+/// Changes whose words also look elsewhere; the second takes away what is told
+/// of an installation that is over, and leaves no mark.
+const CHANGES: [&str; 2] = ["screen.text", SEEN];
+const SEEN: &str = "packages.seen";
+
+/// Whether a request changes something: it is then finished when the
+/// connection drops, and the status is told anew after it.
+pub fn changes(what: &str) -> bool {
+    let act = what.split_once('.').map_or(what, |(_, act)| act);
+    // `login.now` ends a session; the scene's only looks.
+    let looks = LOOKS.contains(&act) || what == "scene.now";
+    !looks || CHANGES.contains(&what)
+}
 
 /// Writes down that the dashboard changed something: its name, never what
 /// came with it, for that may be a password.
@@ -51,7 +62,6 @@ pub fn mark(asked: &Value, said: &Value) {
 
 fn entry(asked: &Value, said: &Value) -> Option<String> {
     let what = asked["do"].as_str()?;
-    let (_, act) = what.split_once('.')?;
     // It is written as it came: nothing in it may begin a field of its own.
     let word = |b: u8| b.is_ascii_lowercase() || matches!(b, b'.' | b'-');
     if !what.bytes().all(word) {
@@ -60,9 +70,7 @@ fn entry(asked: &Value, said: &Value) -> Option<String> {
     // What is done to many things tells those that failed in its answer.
     let part = &said["ok"]["failed"][0]["error"];
     let ended = said["error"].as_str().or(part.as_str()).unwrap_or("tamam");
-    // `login.now` ends a session; the scene's only looks.
-    let looks = LOOKS.contains(&act) || what == "scene.now";
-    if (looks && !CHANGES.contains(&what)) || ended == "bilinmiyor" {
+    if !what.contains('.') || !changes(what) || what == SEEN || ended == "bilinmiyor" {
         return None;
     }
     Some(format!(

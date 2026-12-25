@@ -2,6 +2,7 @@
 import type { IconName } from '@tahtapilot/assets'
 import { ask } from './bridge.ts'
 import { address } from './commands.ts'
+import type { Ability } from './requests.ts'
 import { say } from './state.ts'
 import { refusal, why } from './text.ts'
 import type { Ran, Scene, Step } from './types.ts'
@@ -32,7 +33,7 @@ export const READY: Scene[] = [
 ]
 
 /** The ready ones as far as the board can do their steps. */
-export function readyFor(can: (request: string) => boolean): Scene[] {
+export function readyFor(can: (request: Ability) => boolean): Scene[] {
   return READY.map((s) => ({ ...s, steps: s.steps.filter((step) => can(`step.${step.do}`)) })).filter((s) => s.steps.length > 0)
 }
 

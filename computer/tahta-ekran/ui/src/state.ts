@@ -3,6 +3,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, useMemo } fr
 import { ask, forget, listen, tell } from './bridge.ts'
 import type { Problem } from './health.ts'
 import { able } from './pages.ts'
+import type { Ability, RequestName } from './requests.ts'
 import { why } from './text.ts'
 import type { Pc, Program, Status, Tasks } from './types.ts'
 
@@ -165,18 +166,18 @@ export async function attempt<T>(work: Promise<T>, done?: string): Promise<T | u
 }
 
 /** Whether the board answers a request: the buttons of the others are left out. */
-export function useCan(): (request: string) => boolean {
+export function useCan(): (request: Ability) => boolean {
   const said = useBoard((s) => s.can)
   return useMemo(() => {
     const known = said === undefined ? undefined : new Set(said.split(' '))
-    return (request: string) => able(known, request)
+    return (request: Ability) => able(known, request)
   }, [said])
 }
 
 export type Asked<T> = { data: T | undefined; error: string; busy: boolean; again: () => void }
 
 /** Asks when the page opens, when `what` changes and when the board is back. */
-export function useAsk<T>(what: string, given: object = {}, options: { skip?: boolean; every?: number } = {}): Asked<T> {
+export function useAsk<T>(what: RequestName, given: object = {}, options: { skip?: boolean; every?: number } = {}): Asked<T> {
   const connected = useConnected()
   const key = JSON.stringify([what, given])
   const [got, setGot] = useState<{ key: string; data?: T; error: string }>({ key: '', error: '' })
@@ -187,7 +188,7 @@ export function useAsk<T>(what: string, given: object = {}, options: { skip?: bo
   useEffect(() => {
     if (skip || !connected) return
     let here = true
-    const [name, details] = JSON.parse(key) as [string, object]
+    const [name, details] = JSON.parse(key) as [RequestName, object]
     const run = async () => {
       let next: { key: string; data?: T; error: string }
       try {

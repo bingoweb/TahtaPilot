@@ -42,7 +42,7 @@ pub fn serve() {
         }
         let tell = sender.clone();
         // One slow answer, a folder's size for one, holds up no other.
-        let changes = must_finish(&asked);
+        let changes = asked["do"].as_str().is_some_and(events::changes);
         let work = thread::spawn(move || {
             let said = reply(&Real, &asked, &tell);
             events::mark(&asked, &said);
@@ -59,47 +59,6 @@ pub fn serve() {
     screen::end(&Real, &screen::TRIAL);
 }
 
-fn must_finish(asked: &Value) -> bool {
-    let parts = asked["do"].as_str().and_then(|what| what.split_once('.'));
-    matches!(
-        parts,
-        Some(
-            (
-                "files",
-                "new"
-                    | "rename"
-                    | "move"
-                    | "copy"
-                    | "trash"
-                    | "new-file"
-                    | "write"
-                    | "pack"
-                    | "unpack"
-                    | "set-rights"
-            ) | ("trash", "restore" | "delete")
-                | ("login", "set" | "now")
-                | ("net", "up" | "down" | "set" | "join" | "keep" | "back")
-                | (
-                    "look",
-                    "wallpaper" | "style" | "open" | "font-add" | "font-remove"
-                )
-                | ("wall", "set" | "keep")
-                | ("advanced", "sleep" | "usb")
-                | ("disks", "eject" | "format")
-                | ("packages", "install-file")
-                | ("sources" | "web", "set")
-                | ("scene", "set" | "run")
-                | ("printers", "add")
-                | ("bluetooth", "pair")
-                | ("system", "name" | "clock" | "language" | "keyboard")
-                | (
-                    "users",
-                    "new" | "password" | "name" | "admin" | "lock" | "delete"
-                )
-        )
-    )
-}
-
 /// One line; the connection may be gone already.
 fn say(value: &Value) {
     let mut out = std::io::stdout().lock();
@@ -109,30 +68,8 @@ fn say(value: &Value) {
 fn reply(board: &impl Board, asked: &Value, changed: &Sender<()>) -> Value {
     let what = asked["do"].as_str().unwrap_or_default();
     let answer = answer(board, what, &asked["with"]);
-    // These are asked again and again while their page is open.
-    if ![
-        "files.",
-        "proc.",
-        "logs.",
-        "services.list",
-        "timers.list",
-        "system.get",
-        "printers.get",
-        "bluetooth.get",
-        "net.",
-        "disks.",
-        "health.get",
-        "wake.",
-        "wall.get",
-        "web.get",
-        "events.",
-        "scene.get",
-        "look.",
-        "advanced.",
-    ]
-    .iter()
-    .any(|w| what.starts_with(w))
-    {
+    // What only looks is asked again and again while its page is open.
+    if events::changes(what) {
         let _ = changed.send(());
     }
     answered(asked, answer)
@@ -301,6 +238,8 @@ fn unlock(board: &impl Board) -> Answer {
 
 #[cfg(test)]
 mod tests {
+    use std::collections::{BTreeMap, BTreeSet};
+
     use super::*;
     use crate::board::tests::Fake;
 
@@ -324,28 +263,117 @@ mod tests {
     }
 
     #[test]
-    fn a_file_is_not_left_half_changed_when_the_line_drops() {
-        for what in ["new-file", "write", "pack", "unpack", "set-rights"] {
-            assert!(
-                must_finish(&json!({ "do": format!("files.{what}") })),
-                "{what}"
-            );
-        }
-        assert!(must_finish(&json!({"do": "scene.run"})));
-        assert!(must_finish(&json!({"do": "scene.set"})));
-        assert!(must_finish(&json!({"do": "advanced.sleep"})));
-        assert!(must_finish(&json!({"do": "advanced.usb"})));
-        assert!(!must_finish(&json!({"do": "files.text"})));
-    }
-
-    #[test]
     fn what_is_asked_again_and_again_hurries_no_status() {
         let (tell, told) = mpsc::channel();
         let ask = |what: &str| reply(&Fake::default(), &json!({ "do": what }), &tell);
-        ask("health.get");
-        assert!(told.try_recv().is_err());
+        for what in [
+            "health.get",
+            "programs.list",
+            "packages.updates",
+            "users.get",
+        ] {
+            ask(what);
+            assert!(told.try_recv().is_err(), "{what}");
+        }
         ask("health.clear");
         assert!(told.try_recv().is_ok());
+    }
+
+    /// What this program answers, and whether it changes something.
+    fn listed() -> BTreeMap<String, bool> {
+        let list = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../contracts/yonetim-istekler.json"
+        );
+        let list = std::fs::read(list).unwrap();
+        let list: BTreeMap<String, Value> = serde_json::from_slice(&list).unwrap();
+        let ours = list.into_iter().filter(|(_, one)| {
+            let by = one["by"].as_array().unwrap();
+            by.iter().any(|b| b == "pardus")
+        });
+        ours.map(|(name, one)| (name, one["changes"].as_bool().unwrap()))
+            .collect()
+    }
+
+    /// The words the `answer` of a file knows, read from its text: a word
+    /// that is asked after something else would not say that it is unknown.
+    fn words(source: &str) -> Vec<String> {
+        let code = source.split("#[cfg(test)]").next().unwrap();
+        let (_, body) = code.split_once("pub fn answer(").unwrap();
+        let end = ["\n}\n", "\n    }\n\n"]
+            .iter()
+            .filter_map(|e| body.find(e))
+            .min();
+        let mut words = Vec::new();
+        for line in body[..end.unwrap()].lines().map(str::trim) {
+            let arm = line.split_once("=>").map(|(arm, _)| arm);
+            let arm = arm.filter(|a| a.starts_with('"')).unwrap_or_default();
+            let arm = arm.split(" if ").next().unwrap();
+            words.extend(arm.split('"').skip(1).step_by(2).map(str::to_owned));
+            let asked = line.split("what == \"").skip(1);
+            words.extend(asked.filter_map(|w| Some(w.split_once('"')?.0.to_owned())));
+        }
+        words
+    }
+
+    #[test]
+    fn the_list_has_every_request_and_no_other() {
+        let parts = [
+            ("advanced", include_str!("advanced.rs")),
+            ("bluetooth", include_str!("bluetooth.rs")),
+            ("disks", include_str!("disks.rs")),
+            ("events", "pub fn answer(\nwhat == \"get\"\n}\n"),
+            ("files", include_str!("contents.rs")),
+            ("files", include_str!("files.rs")),
+            ("health", include_str!("health.rs")),
+            ("login", include_str!("login.rs")),
+            ("look", include_str!("look.rs")),
+            ("net", include_str!("net.rs")),
+            ("packages", include_str!("packages.rs")),
+            ("printers", include_str!("printers.rs")),
+            ("proc", include_str!("processes.rs")),
+            ("scene", include_str!("scenes.rs")),
+            ("screen", include_str!("screen.rs")),
+            ("services", include_str!("services.rs")),
+            ("show", include_str!("show.rs")),
+            ("sound", include_str!("sound.rs")),
+            ("sources", include_str!("sources.rs")),
+            ("startup", include_str!("startup.rs")),
+            ("system", include_str!("system.rs")),
+            ("term", include_str!("term.rs")),
+            ("timers", include_str!("timers.rs")),
+            ("trash", include_str!("trash.rs")),
+            ("users", include_str!("users.rs")),
+            ("wake", include_str!("wake.rs")),
+            ("wall", include_str!("wall.rs")),
+            ("web", include_str!("web.rs")),
+        ];
+        let own = words(include_str!("requests.rs")).into_iter();
+        let mut known: BTreeSet<String> = own.filter(|w| w.contains('.')).collect();
+        known.insert("net.check".to_owned());
+        for (part, source) in parts {
+            known.extend(words(source).iter().map(|w| format!("{part}.{w}")));
+        }
+        assert_eq!(listed().into_keys().collect::<BTreeSet<_>>(), known);
+    }
+
+    /// With words that fit nothing, so that nothing is done where it runs.
+    #[test]
+    fn no_request_of_the_list_is_unknown() {
+        let with = json!({ "id": "-", "user": "-", "path": "-", "paths": ["-"], "name": "-" });
+        for what in listed().into_keys().filter(|w| !w.starts_with("term.")) {
+            for board in [Fake::default(), Fake::logged_in()] {
+                assert_ne!(ask(&board, &what, &with)["error"], "bilinmiyor", "{what}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_change_is_finished_and_told_and_a_look_is_neither() {
+        // What is typed goes another way.
+        for (what, changes) in listed().iter().filter(|(w, _)| !w.starts_with("term.")) {
+            assert_eq!(events::changes(what), *changes, "{what}");
+        }
     }
 
     #[test]

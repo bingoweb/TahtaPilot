@@ -4,6 +4,7 @@ import { useEffect, useState } from 'preact/hooks'
 import { Icon } from '@tahtapilot/assets/preact'
 import { ask, Refused } from '../bridge.ts'
 import { Readout, Button, Page, Panel, State, Switch, Tabs, Waiting } from '../parts.tsx'
+import type { RequestName } from '../requests.ts'
 import { attempt, confirm, say, useAsk, useCan } from '../state.ts'
 import { size, why } from '../text.ts'
 import type { Card, Checked, Network as Net, Saved, Wireless } from '../types.ts'
@@ -49,7 +50,7 @@ export function Network() {
   const [edited, setEdited] = useState('')
   const can = useCan()
 
-  const change = async (what: string, given: object, title: string): Promise<boolean> => {
+  const change = async (what: RequestName, given: object, title: string): Promise<boolean> => {
     if (!(await confirm({ title, text: TRIAL, yes: 'Dene' }))) return false
     setBusy(true)
     answered = 'no'
@@ -92,7 +93,7 @@ export function Network() {
     setEnding(false)
     again()
   }
-  const simple = async (what: string, given: object, done: string) => {
+  const simple = async (what: RequestName, given: object, done: string) => {
     await attempt(ask(what, given), done)
     again()
   }

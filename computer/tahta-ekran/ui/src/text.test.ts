@@ -43,7 +43,7 @@ it('answers come to who asked, and a lost connection ends the waiting', async ()
   vi.stubGlobal('ipc', { postMessage: (text: string) => sent.push(JSON.parse(text) as { id: number }) })
   vi.resetModules()
   const { ask, forget, receive } = await import('./bridge.ts')
-  const [first, second, third, own] = [ask('a'), ask('b'), ask('c'), ask('pc.boards.add')]
+  const [first, second, third, own] = [ask('net.get'), ask('proc.list'), ask('disks.get'), ask('pc.boards.add')]
   receive({ id: sent[1]?.id ?? 0, ok: 'iki' })
   receive({ id: sent[0]?.id ?? 0, error: 'yok', detail: 'x' })
   forget()

@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useState } from 'preact/hooks'
 import { ask } from '../bridge.ts'
 import { Button, Page, Panel, Switch, Waiting } from '../parts.tsx'
+import type { Of } from '../requests.ts'
 import { attempt, confirm, say, useAsk, useCan } from '../state.ts'
 import { fold, there } from '../text.ts'
 import type { Clock, System as Facts } from '../types.ts'
@@ -12,7 +13,7 @@ const KEYBOARDS: Record<string, string> = { tr: 'Türkçe Q', 'tr-f': 'Türkçe 
 export function System() {
   const { data, error, again } = useAsk<Facts>('system.get', {}, { every: 10_000 })
   const can = useCan()
-  const set = async (what: string, given: object, done: string) => {
+  const set = async (what: Of<'system'>, given: object, done: string) => {
     await attempt(ask(`system.${what}`, given), done)
     again()
   }
@@ -107,7 +108,7 @@ function Name({ of, later, waits, save }: { of: string; later: boolean; waits: b
   )
 }
 
-function Time({ clock, zones, names, set, again }: { clock: Clock; zones: string[]; names: string[] | undefined; set: (what: string, given: object, done: string) => Promise<void>; again: () => void }) {
+function Time({ clock, zones, names, set, again }: { clock: Clock; zones: string[]; names: string[] | undefined; set: (what: Of<'system'>, given: object, done: string) => Promise<void>; again: () => void }) {
   const can = useCan()
   // How far it is from this computer's, from the moment it was said.
   const off = useMemo(() => clock.now * 1000 - Date.now(), [clock])

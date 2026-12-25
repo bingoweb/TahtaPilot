@@ -2,6 +2,7 @@
 import { useState } from 'preact/hooks'
 import { ask } from '../bridge.ts'
 import { Button, Page, Panel, Switch, Waiting } from '../parts.tsx'
+import type { Of } from '../requests.ts'
 import { attempt, confirm, useAsk, useBoard, useCan } from '../state.ts'
 import { fold } from '../text.ts'
 import type { Person } from '../types.ts'
@@ -13,7 +14,7 @@ export function Users() {
   const { data, error, again } = useAsk<Person[]>('users.get')
   const [open, setOpen] = useState('')
   const can = useCan()
-  const act = async (what: string, given: object, done: string) => {
+  const act = async (what: Of<'users'>, given: object, done: string) => {
     const fine = (await attempt(ask(`users.${what}`, given), done)) !== undefined
     if (fine) setOpen('')
     again()
@@ -31,7 +32,7 @@ export function Users() {
   )
 }
 
-type Act = (what: string, given: object, done: string) => Promise<boolean>
+type Act = (what: Of<'users'>, given: object, done: string) => Promise<boolean>
 
 function One({ of, open, toggle, act, again }: { of: Person; open: boolean; toggle: () => void; act: Act; again: () => void }) {
   const { user, name } = of

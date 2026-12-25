@@ -12,12 +12,14 @@
 | `fixtures/signing/identity.json` | Tahta kimlik dosyası örneği; vektörlerdeki tahta anahtarını verir |
 | `schema/v2/state.schema.json`, `schema/v2/intents.schema.json` | Durum modeli 2 (ADR 0020): tahtanın yayınladığı durum ve niyet tipine göre `args`; model 1 (Faz 1-4) 2026-12-17'de kaldırıldı |
 | `fixtures/v2/valid/*.json`, `fixtures/v2/invalid/*.json` | Model 2 için kabul ve ret örnekleri |
+| `yonetim-istekler.json` | Bilgisayar programının bütün istekleri: kimin yanıtladığı (`by`), bir şeyi değiştirip değiştirmediği (`changes`), örnek girdi (`with`) ve örnek yanıt (`ok`; yoksa yanıt beklenmez) |
 
 ## Doğrulama
 
 - TS: `packages/protocol/src/fixtures.test.ts` her iki dizini okur.
 - Rust (tahta ve sunucu): `board/crates/tp-protocol` zarf ve kayıt örneklerini, `board/crates/tp-signing` imza vektörlerini ve kimlik dosyasını okur.
 - Model 2: `board/crates/tp-protocol/src/v2.rs` (Rust) ve `packages/protocol/src/v2.ts` (TS) `fixtures/v2` dizinlerini okur; `cargo arac contracts` niyet `args`ını da tipinin şemasına karşı doğrular.
+- Yönetim istekleri: `computer/tahta-ekran/ui/src/requests.test.ts`, `board/tahtapilot-yonetim/src/requests.rs` ve `board/tahtapilotd/src/winmgmt.rs`; sayfalar istek adlarını bu dosyadan tür olarak alır.
 - Şema: `cargo arac contracts` (`tools/tp-arac/src/contracts.rs`) fixture'ları şemaya karşı doğrular.
 
 Hepsi `pnpm check` içindedir. Bir fixture'ı geçirmek için validator'ı gevşetmek yasaktır; ya fixture yanlıştır ya şema, karar `docs/PROTOCOL.md`'ye göre verilir.

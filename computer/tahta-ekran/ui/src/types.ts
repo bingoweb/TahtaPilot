@@ -139,7 +139,8 @@ export type Offer = { package: string; name: string; kind: string; installed: bo
 export type Plan = { goes: string[]; system: string | null }
 export type Updates = {
   version: string
-  waiting: { name: string; old: string; new: string }[]
+  /** `old`: null for one that comes along new. */
+  waiting: { name: string; old: string | null; new: string }[]
   checked: number | null
   restart: boolean
 }

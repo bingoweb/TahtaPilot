@@ -3,6 +3,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
 import { ask } from '../bridge.ts'
 import { Readout, Slider, Button, LivePicture, Page, Panel, Switch, Waiting } from '../parts.tsx'
+import type { RequestName } from '../requests.ts'
 import { attempt, confirm, say, useAsk } from '../state.ts'
 import { refusal } from '../text.ts'
 import type { BoardSettings, Device, PanelPart, Picture } from '../types.ts'
@@ -12,7 +13,7 @@ const WARMTH: [number, string][] = [[5500, 'Hafif'], [4500, 'Orta'], [3500, 'Bel
 
 export function Settings() {
   const { data, error, again } = useAsk<BoardSettings>('settings.get')
-  const set = async (what: string, given: object) => {
+  const set = async (what: RequestName, given: object) => {
     const done = await attempt(ask(what, given))
     again()
     return done
@@ -75,7 +76,7 @@ export function Settings() {
   )
 }
 
-type Set = (what: string, given: object) => Promise<unknown>
+type Set = (what: RequestName, given: object) => Promise<unknown>
 
 function Devices({ kind, all, set }: { kind: 'output' | 'microphone'; all: Device[] | null; set: Set }) {
   if (!all?.length) return <p className="y-note">{kind === 'output' ? 'Tahtada hoparlör bulunamadı.' : 'Tahtada mikrofon bulunamadı.'}</p>

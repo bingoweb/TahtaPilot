@@ -124,7 +124,7 @@
 - [ ] **5.51** — Panel: dialogs, menus, the search list and messages in the machine's look, measured.
 - [ ] **5.52** — Panel: names and values together on wide plates; a printer's keys at the right.
 - [ ] **5.53** — Panel: one walk over all 25 pages; what breaks a rule is mended.
-- [ ] **5.54** — Check: one list of requests for both sides, tested on both; only changes hurry a status.
+- [x] **5.54** — Check: one list of requests for both sides, tested on both; only changes hurry a status.
 - [ ] **5.55** — Check: every button, switch and dialog pressed on the example data, with late and refused answers too.
 - [ ] **5.56** — Check: limits for hanging programs, no piled-up or overtaken answers, a lost connection.
 - [ ] **5.57** — Check: the board's values compared with a second reading (`cargo arac tahta dogru`).
@@ -387,6 +387,14 @@
 - **Sürekli açık tahta (kullanıcı, 2026-12-14):** sınıf tahtası artık hep açıktır; Claude saha denetimlerini laboratuvardan her an yapar ve hafta içi her sabah dersten önce otomatik bir laboratuvar denetimi çalışır. Aynı gün kapsam genişledi: Faz 3 yeniden açıldı, Faz 4 başladı, ölçüm/sağlık ve yeni özellik kartları gelecek (ROADMAP "Kapsam").
 
 ## Günlük
+
+### 2026-12-25 — 5.54, one list of requests (Claude)
+
+- `contracts/yonetim-istekler.json`: 191 requests, 164 to a board (160 answered by Pardus, 102 by Windows) and 27 to the window itself. The pages take the names as a type (`ui/src/requests.ts`), so one that is not on the list does not build; `mock.ts` refuses what it does not know.
+- Mended: 63 changes on Pardus were not finished when the connection dropped (`startup.*`, `services.*`, `printers.*`, `screen.*`, `tasks.set` and others); 16 questions hurried a status for nothing and 37 changes hurried none. One rule now, `events::changes`; the list `must_finish` is gone.
+- Shapes against `types.ts`: only `Updates.waiting[].old` differed (null for a new package). The example data was wrong in `power.lock` and `login.get`.
+- Doldurulan boşluklar: the Pardus names are read from the source of each `answer` too, because a word asked after its arguments would not say `bilinmiyor`. `net.set`, `net.keep` and `net.back` are answered on Windows but not offered there; the list follows what is offered.
+- The Pardus tests ran in a Linux container without a network; nothing was sent to a real board. Next open card: 5.55 (5.51–5.53 wait for the user's word on the new look).
 
 ### 2026-12-25 — 5.64, the list of boards (Claude)
 

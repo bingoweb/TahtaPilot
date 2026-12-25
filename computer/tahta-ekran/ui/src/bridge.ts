@@ -1,6 +1,8 @@
 // The way to the window and, through it, to the board: one JSON message for
 // each question, the answer under the same number (ADR 0025).
 
+import type { Of, RequestName } from './requests.ts'
+
 type Host = { ipc?: { postMessage: (text: string) => void }; tahta?: (message: Message) => void }
 type Message = { id?: number; ok?: unknown; error?: string; detail?: string; tell?: string; data?: unknown }
 type Waiting = { resolve: (value: never) => void; reject: (why: Refused) => void; what: string; from: number; pressed: boolean }
@@ -19,7 +21,7 @@ export class Refused extends Error {
 }
 
 /** Asks the board for something; what a page asks by itself is not `pressed`. */
-export function ask<T = null>(what: string, given: object = {}, pressed = true, limit?: number): Promise<T> {
+export function ask<T = null>(what: RequestName, given: object = {}, pressed = true, limit?: number): Promise<T> {
   const id = ++last
   return new Promise<T>((resolve, reject) => {
     waiting.set(id, { resolve, reject, what, from: performance.now(), pressed })
@@ -33,12 +35,12 @@ export function ask<T = null>(what: string, given: object = {}, pressed = true, 
 }
 
 /** Sends the board something that wants no answer. */
-export function push(what: string, given: object): void {
+export function push(what: RequestName, given: object): void {
   post({ do: what, with: given })
 }
 
 /** Tells the window something; there is no answer. */
-export function tell(what: string, given: object = {}): void {
+export function tell(what: Of<'pc'>, given: object = {}): void {
   post({ do: `pc.${what}`, with: given })
 }
 

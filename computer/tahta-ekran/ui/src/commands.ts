@@ -1,6 +1,7 @@
 // Everything that can be reached by writing what it is called (Ctrl+K).
 import type { IconName } from '@tahtapilot/assets'
 import { areasFor, areaOf, has, PAGES, type PageName } from './pages.ts'
+import type { Ability } from './requests.ts'
 import { fold } from './text.ts'
 
 export type Command = {
@@ -15,7 +16,7 @@ export type Command = {
 
 /** What stands on a page, by the names people give it. */
 /** The last: the request without which it cannot be done. */
-const THINGS: [PageName, string, string?, string?][] = [
+const THINGS: [PageName, string, string?, Ability?][] = [
   ['settings', 'Ses düzeyi', 'hoparlör sesi aç kıs kapat sessiz'],
   ['settings', 'Mikrofon', '', 'panel.set'],
   ['settings', 'Parlaklık', 'ekran ışığı karşıtlık kontrast', 'panel.set'],
@@ -79,7 +80,7 @@ const THINGS: [PageName, string, string?, string?][] = [
   ['files', 'USB bellekteki dosyalar', 'flash'],
 ]
 
-export function places(go: (page: PageName) => void, said?: readonly string[], can: (request: string) => boolean = () => true): Command[] {
+export function places(go: (page: PageName) => void, said?: readonly string[], can: (request: Ability) => boolean = () => true): Command[] {
   const pages = areasFor(said).flatMap((a) => a.pages).map((page): Command => {
     const area = areaOf(page)
     const about = area && area.pages.length > 1 ? `${area.label} sayfası` : 'Sayfa'

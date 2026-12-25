@@ -8,6 +8,7 @@ import type { Problem } from '../health.ts'
 import { has, useHere } from '../pages.ts'
 import { Readout, Button, Gauge, Lcd, LivePicture, Page, Panel, State, Switch, Waiting, fullness } from '../parts.tsx'
 import { lock, shot, unlock } from '../power.ts'
+import type { RequestName } from '../requests.ts'
 import { attempt, confirm, useAsk, useBoard, useConnected, type Sample } from '../state.ts'
 import { coming } from '../tasks.ts'
 import { percent, since, size } from '../text.ts'
@@ -165,7 +166,7 @@ function Quick() {
   const connected = useConnected()
   const speaker = data?.sound?.outputs?.find((d) => d.main)
   const night = data?.screen?.night
-  const set = async (what: string, given: object) => {
+  const set = async (what: RequestName, given: object) => {
     await attempt(ask(what, given))
     again()
   }

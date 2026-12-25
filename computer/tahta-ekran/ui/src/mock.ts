@@ -1,6 +1,7 @@
 // A board that is made up, for looking at the pages in a browser. Not in the program.
 import { PAGES } from './pages.ts'
-import { receive } from './bridge.ts'
+import { receive, Refused } from './bridge.ts'
+import type { RequestName } from './requests.ts'
 import type { Advanced, Bluetooth, BoardSettings, Checked, Device, Disk, Gate, Happened, Health, LogLine, Looks, Network, Opens, Person, Pc, Printers, Process, Row, Scene, Service, Settings, Source, Status, System, Timer, Wall, Web } from './types.ts'
 
 const home = '/home/ogretmen'
@@ -224,7 +225,8 @@ function term(what: string, given: Record<string, unknown>): void {
   else if (what === 'term.write') say(given['id'], text === '\r' ? `\r\nDosyasistemi   Boy  Dolu   Boş Kull%\r\n/dev/nvme0n1p2 909G  103G  760G   12%\r\n${PROMPT}` : text.replace('\u0015', `\r\u001b[K${PROMPT}`))
 }
 
-function answer(what: string, given: Record<string, unknown>): unknown {
+/** By name, as the board does it: one it does not know is refused. */
+export function answer(what: RequestName, given: Record<string, unknown>): unknown {
   const path = given['path'] as string
   switch (what) {
     case 'files.places': return {
@@ -373,12 +375,20 @@ function answer(what: string, given: Record<string, unknown>): unknown {
       if (one) Object.assign(one, what === 'users.name' ? { name: given['name'] } : what === 'users.admin' ? { admin: given['on'] } : { locked: given['on'] })
       return null
     }
-    case 'login.get': return { auto, users: people }
+    case 'login.get': return { auto, users: people.map(({ here: _, ...one }) => one) }
     case 'login.set': auto = given['user'] as string | null; return null
-    case 'power.lock': locked = true; return null
+    case 'power.lock': locked = true; return true
     case 'power.unlock': locked = false; return null
     case 'window.close': case 'window.kill': windows = windows.filter((w) => w.id !== given['id']); return 1
-    default: return /^files\.(move|copy|trash)|^trash\./.test(what) ? { done: 1, failed: [] } : null
+    case 'files.move': case 'files.copy': case 'files.trash': case 'trash.restore': case 'trash.delete': return { done: 1, failed: [] }
+    case 'files.rename': case 'files.open': case 'programs.open': case 'show.message': case 'show.page': case 'sound.test': return null
+    case 'packages.install': case 'packages.remove': case 'packages.upgrade': case 'packages.seen': case 'tasks.run': return null
+    case 'power.restart': case 'power.off': case 'login.now': case 'login.out': case 'proc.nice': case 'printers.test': return null
+    case 'services.begin': case 'services.restart': case 'services.enable': case 'services.disable': case 'startup.add': return null
+    case 'disks.mount': case 'disks.format': case 'pc.boards.wake': case 'term.open': return null
+    case 'wake.ready': return [{ mac: '00:00:5E:00:53:01', cable: true, usb: false }]
+    case 'wake.send': return 1
+    default: throw new Refused('bilinmiyor', what)
   }
 }
 
@@ -388,7 +398,7 @@ export function install(): void {
   host.mock = (part) => receive({ tell: 'pc', data: { ...Object.assign(pc, part) } })
   host.ipc = {
     postMessage: (text) => {
-      const asked = JSON.parse(text) as { id?: number; do: string; with: Record<string, unknown> }
+      const asked = JSON.parse(text) as { id?: number; do: RequestName; with: Record<string, unknown> }
       if (asked.do === 'pc.ready') {
         receive({ tell: 'pc', data: { ...pc } })
         for (let i = 0; i < 40; i++) receive({ tell: 'status', data: status() })
@@ -405,7 +415,15 @@ export function install(): void {
         if (asked.do === 'pc.boards.who' && String(asked.with['id']).startsWith('e6') && !silentBoardAsked) {
           silentBoardAsked = true
           receive({ id: asked.id, error: 'tahta-sorulamadi' })
-        } else receive({ ...(asked.id ? { id: asked.id } : {}), ok: structuredClone(answer(asked.do, asked.with)) })
+          return
+        }
+        const id = asked.id ?? 0
+        try {
+          receive({ id, ok: structuredClone(answer(asked.do, asked.with)) })
+        } catch (error) {
+          if (!(error instanceof Refused)) throw error
+          receive({ id, error: error.code, detail: error.detail })
+        }
       }, wait)
     },
   }

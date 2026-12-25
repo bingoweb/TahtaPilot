@@ -3,6 +3,7 @@ import { useState } from 'preact/hooks'
 import { Icon } from '@tahtapilot/assets/preact'
 import { ask } from '../bridge.ts'
 import { Button, Meter, Page, Panel, Waiting } from '../parts.tsx'
+import type { RequestName } from '../requests.ts'
 import { attempt, confirm, say, useAsk, useCan } from '../state.ts'
 import { size } from '../text.ts'
 import type { Disk, Part, Usage } from '../types.ts'
@@ -59,7 +60,7 @@ function Piece({ disk, part, again, look }: { disk: Disk; part: Part; again: () 
   const can = useCan()
   const name = part.name ?? (part.at ? PLACES[part.at] : undefined) ?? (part.kind ? 'Adsız bölüm' : 'Biçimlendirilmemiş')
   const given = { path: part.path, uuid: part.uuid, serial: disk.serial }
-  const act = async (what: string, more: object, wait: string, done: string) => {
+  const act = async (what: RequestName, more: object, wait: string, done: string) => {
     setBusy(true)
     say(wait, 'busy')
     await attempt(ask(what, { ...given, ...more }), done)

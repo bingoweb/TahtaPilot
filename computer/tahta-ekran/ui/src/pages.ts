@@ -3,6 +3,7 @@
 import { createContext } from 'preact'
 import { useContext } from 'preact/hooks'
 import type { IconName } from '@tahtapilot/assets'
+import type { Ability, RequestName } from './requests.ts'
 
 export type PageName = 'overview' | 'screen' | 'files' | 'programs' | 'updates' | 'scenes' | 'tasks' | 'settings' | 'look' | 'power' | 'advanced' | 'tweaks' | 'network' | 'startup' | 'users' | 'devices' | 'health' | 'events' | 'web' | 'wall' | 'disks' | 'system' | 'terminal' | 'processes' | 'services' | 'timers' | 'logs'
 export const PAGES: Record<PageName, { title: string; icon: IconName }> = {
@@ -50,13 +51,13 @@ export const AREAS: Area[] = [
 export const areaOf = (page: PageName) => AREAS.find((a) => a.pages.includes(page))
 
 /** Only on Windows, whose boards always say what they have. */
-const WINDOWS: ReadonlySet<string> = new Set(['tweaks', 'tweaks.set', 'advanced.hours', 'advanced.pause'])
+export const WINDOWS: ReadonlySet<string> = new Set<PageName | RequestName>(['tweaks', 'tweaks.get', 'tweaks.set', 'advanced.hours', 'advanced.pause'])
 
 /** Whether the board has this page; `said` is what it told, absent on Pardus. */
 export const has = (said: readonly string[] | undefined, page: PageName) => said ? said.includes(page) : !WINDOWS.has(page)
 
 /** Whether the board answers this request; `said` as above. */
-export const able = (said: ReadonlySet<string> | undefined, request: string) => said ? said.has(request) : !WINDOWS.has(request)
+export const able = (said: ReadonlySet<string> | undefined, request: Ability) => said ? said.has(request) : !WINDOWS.has(request)
 
 /** The areas with only the pages the board has. */
 export function areasFor(said: readonly string[] | undefined): Area[] {

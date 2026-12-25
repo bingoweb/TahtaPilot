@@ -2,6 +2,7 @@
 import { useState } from 'preact/hooks'
 import { ask } from '../bridge.ts'
 import { Button, Page, State, Switch, Tabs, Waiting } from '../parts.tsx'
+import type { Of } from '../requests.ts'
 import { attempt, confirm, useAsk, useBoard, useCan } from '../state.ts'
 import { account } from '../text.ts'
 import type { Login, Opens, Program } from '../types.ts'
@@ -30,7 +31,7 @@ function Of({ user }: { user: string }) {
   const now = useBoard((s) => s.status?.desktop)
   // A Windows board sees an account's own entries only while it is logged in.
   const own = !can('startup.add') && now?.user !== user
-  const set = async (what: string, given: object, done: string) => {
+  const set = async (what: Of<'startup'>, given: object, done: string) => {
     await attempt(ask(`startup.${what}`, { user, ...given }), done)
     again()
   }

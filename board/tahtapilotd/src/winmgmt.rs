@@ -610,6 +610,30 @@ mod tests {
         assert!(heard.try_recv().is_err());
     }
 
+    #[test]
+    fn what_it_offers_is_what_the_list_says() {
+        let list = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../contracts/yonetim-istekler.json"
+        );
+        let list = std::fs::read(list).unwrap();
+        let list: std::collections::BTreeMap<String, Value> =
+            serde_json::from_slice(&list).unwrap();
+        let ours = |one: &Value| {
+            let by = one["by"].as_array().unwrap();
+            by.iter().any(|b| b == "windows")
+        };
+        let ours = list.iter().filter(|(_, one)| ours(one));
+        let ours: Vec<&str> = ours.map(|(name, _)| name.as_str()).collect();
+        // The kinds of step are no requests.
+        let mut can: Vec<&str> = CAN
+            .into_iter()
+            .filter(|c| !c.starts_with("step."))
+            .collect();
+        can.sort_unstable();
+        assert_eq!(can, ours);
+    }
+
     #[tokio::test]
     async fn the_board_tells_its_state_by_itself_and_answers_requests_at_once() {
         let (mine, theirs) = tokio::io::duplex(1 << 16);

@@ -2,6 +2,7 @@
 import { useState } from 'preact/hooks'
 import { ask } from '../bridge.ts'
 import { Button, Page, Panel, State, Switch, Waiting } from '../parts.tsx'
+import type { Of } from '../requests.ts'
 import { attempt, confirm, useAsk, useCan } from '../state.ts'
 import { date, size } from '../text.ts'
 import type { Bluetooth, Printer, Printers, Wirelessly } from '../types.ts'
@@ -24,7 +25,7 @@ function Printing() {
   const { data, error, again } = useAsk<Printers>('printers.get', {}, { every: 5000 })
   const [form, setForm] = useState(false)
   const can = useCan()
-  const act = async (what: string, given: object, done: string) => {
+  const act = async (what: Of<'printers'>, given: object, done: string) => {
     const fine = (await attempt(ask(`printers.${what}`, given), done)) !== undefined
     again()
     return fine
@@ -55,7 +56,7 @@ function Printing() {
   )
 }
 
-function One({ of, act }: { of: Printer; act: (what: string, given: object, done: string) => Promise<boolean> }) {
+function One({ of, act }: { of: Printer; act: (what: Of<'printers'>, given: object, done: string) => Promise<boolean> }) {
   const { id } = of
   const can = useCan()
   const name = of.name ?? title(id)
@@ -118,7 +119,7 @@ function Radio() {
   const [busy, setBusy] = useState('')
   const can = useCan()
   const others = near?.filter((n) => !data?.devices.some((d) => d.id === n.id))
-  const act = async (what: string, given: object, done: string, wait = what) => {
+  const act = async (what: Of<'bluetooth'>, given: object, done: string, wait: string = what) => {
     setBusy(wait)
     const fine = (await attempt(ask(`bluetooth.${what}`, given), done)) !== undefined
     setBusy('')
