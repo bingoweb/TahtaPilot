@@ -19,6 +19,6 @@ powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File packaging/windows/
 pwsh.exe -NoProfile -File packaging/windows/installer.tests.ps1
 ```
 
-On bir senaryo; geçici kurulum günlüğünü, yazılamayan günlük ve başarısız paket kaydını, sağlıklı güncellemeyi, geri almayı, durmuş ve çalışan hizmetleri, deneme kipini, eksik ve mevcut ayarları, paket özeti doğrulamasını ve Windows/Pardus adres listelerinin eşitliğini sınar. Kurulum betiğinin yalnız yönetici denetimi test kopyasında taklit edilir; hizmet, görev ve ağ komutlarının tamamı da taklittir. Dosyalar yalnız doğrulanmış geçici test klasöründe oluşturulur ve kaldırılır.
+On üç senaryo; geçici kurulum günlüğünü, yazılamayan günlük ve başarısız paket kaydını, sağlıklı güncellemeyi, geri almayı, durmuş ve çalışan hizmetleri, deneme kipini, eksik ve mevcut ayarları, paket özeti doğrulamasını ve Windows/Pardus adres listelerinin eşitliğini sınar. Kurulum betiğinin yalnız yönetici denetimi test kopyasında taklit edilir; hizmet, görev ve ağ komutlarının tamamı da taklittir. Dosyalar yalnız doğrulanmış geçici test klasöründe oluşturulur ve kaldırılır.
 
 Bu testler gerçek bir hizmet kurmaz, okul tahtasına bağlanmaz ve görev zamanlayıcıya kayıt yapmaz. Gerçek Windows 11 görev çalışması, 45 saniyelik hizmet sağlığı ve yönetici yetkisi gerektiren eski alt dosya izinlerinin okunması henüz saha doğrulaması bekler. Hizmetin mevcut `secure_dir` kodu alt dosyaları da kapsayarak izinleri sıfırlar; ardından yalnız SYSTEM ve Administrators izinlerini verir. Sahada doğrulanmamış bu adımlar geçmiş sayılmaz.

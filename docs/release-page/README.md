@@ -20,11 +20,11 @@ TahtaPilot'u bu yüzden yazmaya başladım. İstediğim şey basitti: telefondak
 
 ## Nasıl kullanılıyor?
 
-İlk seferde telefonu tahtaya bir kez tanıtıyorsun. Tahtanın kenarındaki küçük menüden "Telefonla bağlan"a dokunuyorsun, ekrana gelen kodu telefonun kamerasıyla okutuyorsun ve tahtada "Onayla"ya basıyorsun. Bu kadar.
+İlk seferde telefonu tahtaya bir kez tanıtıyorsun. Tahtanın menüsünden "Telefonla bağlan"ı açıyorsun, ekrana gelen karekodu telefonun kamerasıyla okutuyorsun, telefonuna bir ad veriyorsun ve tahtada çıkan dört haneli kodu telefona giriyorsun. Bu kadar.
 
-Sonrasında telefonda "Dosya gönder"e dokunup dosyanı seçiyorsun, dosya tahtada kendiliğinden açılıyor. Sayfayı çevirmek, yakınlaştırmak, videoyu durdurmak ya da kapatmak için tahtanın yanına gitmen gerekmiyor, hepsini telefondan yapabiliyorsun.
+Sonrasında telefonda "Gönder"e dokunup dosyanı seçiyorsun, dosya tahtada kendiliğinden açılıyor. Sayfayı çevirmek, yakınlaştırmak, videoyu durdurmak ya da kapatmak için tahtanın yanına gitmen gerekmiyor, hepsini telefondan yapabiliyorsun.
 
-Ertesi gün tahtadaki kodu okutman yetiyor, telefon hatırlanıyor ve tekrar onay istenmiyor.
+Sonraki derslerde kod okutman gerekmiyor, telefon hatırlanıyor ve tek dokunuşla bağlanıyor.
 
 Bunları yaparken:
 
@@ -33,11 +33,11 @@ Bunları yaparken:
 - okulun kablosuz ağına bağlanmıyorsun, telefonun kendi internetini kullanıyorsun,
 - tahtada da bir ayar yapmıyorsun, paketi bir kez kurman yeterli.
 
-Fotoğraflar gönderilmeden önce telefonda küçültülüyor, aynı dosyayı aynı gün tekrar gönderirsen yeniden yüklenmiyor. Yani mobil veriyi de idareli kullanıyor.
+Fotoğraflar gönderilmeden önce telefonda küçültülüyor, büyük videolar da çoğu telefonda küçültülerek gidiyor. Aynı belgeyi aynı gün tekrar gönderirsen çoğu zaman yeniden yüklenmiyor. Yani mobil veriyi de idareli kullanıyor.
 
 ## Ne gönderebiliyorum?
 
-PDF, Word, PowerPoint ve Excel dosyaları, fotoğraflar ve resimler, video ve ses dosyaları. Bir web adresini de gönderebiliyorsun, tahtanın tarayıcısında açılıyor. Word, PowerPoint ve Excel dosyaları tahtada sayfa sayfa gösteriliyor.
+PDF, Word, PowerPoint ve Excel dosyaları, fotoğraflar ve resimler, video ve ses dosyaları. Bir web adresini de gönderebiliyorsun, tahtanın tarayıcısında açılıyor. Hepsi tahtanın kendi programlarında açılıyor. Büyük bir video, tamamının gelmesi beklenmeden oynamaya başlayabiliyor.
 
 ## Şu an ne durumda?
 
@@ -51,19 +51,19 @@ Bitenler:
 - telefonu tahtaya QR kodla bir kez tanıtma; telefonun ertesi gün de hatırlanması,
 - tahtayı telefondan yönetme (sayfa çevirme, yakınlaştırma, videoyu durdurma),
 - tahtanın yeni sürümleri kendi kendine, şifre sormadan kurması,
-- PDF, Word, PowerPoint, Excel, fotoğraf, video ve ses dosyalarının tahtada açılması.
+- PDF, Word, PowerPoint, Excel, fotoğraf, video ve ses dosyalarının tahtada açılması,
+- telefondan dosya, fotoğraf ve web adresi gönderme,
+- son gönderilenleri telefondan yeniden açma,
+- büyük videoların telefonda küçültülerek gönderilmesi.
 
 Üzerinde çalıştıklarım:
 
-- telefondaki "Dosya gönder", "Web adresi gönder" ve "Fotoğraf çek" düğmeleri,
-- web adresini tahtada açma.
-
-İlk sürümle gelecekler:
-
-- Android telefonlarda başka bir uygulamada açık olan dosyayı "Paylaş" menüsünden doğrudan tahtaya gönderme.
+- gerçek sınıflarda, farklı telefonlarla deneme,
+- Android telefonlarda başka bir uygulamadaki dosyayı "Paylaş" menüsünden doğrudan tahtaya gönderme (hazır, telefonlarda deniyorum),
+- Windows yüklü tahtalar.
 <!-- /AUTO:STATUS -->
 
-Sonrası için aklımda olanlar: derste gönderdiğin dosyaları tek dokunuşla yeniden açabileceğin bir "çanta", sayaç ve "Bana bakın" ekranı gibi küçük sınıf araçları, okuldaki tahtaları tek yerden görebileceğin bir yönetim ekranı.
+Sonrası için aklımda olanlar: okuldaki tahtaları tek yerden görebileceğin bir yönetim ekranı.
 
 ## Ekran görüntüleri
 
@@ -74,7 +74,7 @@ Arayüzler bittikçe buraya ekleyeceğim.
 
 ## Gizlilik
 
-Öğrencilere ait hiçbir bilgi (ad, numara, fotoğraf, not) saklanmıyor, tahtanın dışına da çıkmıyor. Gönderdiğin dosyalar aktarım için en fazla 8 saat tutulup siliniyor, tahtada da 7 gün sonra kendiliğinden siliniyor. Dosya adları hiçbir yerde tutulmuyor. Hesap olmadığı için senden kişisel bir bilgi de istenmiyor.
+Öğrencilere ait hiçbir bilgi (ad, numara, fotoğraf, not) saklanmıyor, tahtanın dışına da çıkmıyor. Gönderdiğin dosyalar aktarım için en fazla 8 saat tutulup siliniyor, tahtada da 7 gün sonra kendiliğinden siliniyor. Dosya adları sunucuya gönderilmiyor; yalnızca kendi telefonundaki son gönderilenler listesinde en fazla 7 gün duruyor. Hesap açmıyorsun. Telefonuna verdiğin ad, hangi telefonun bağlı olduğu anlaşılsın diye saklanıyor; gerçek adını yazman gerekmiyor.
 
 ## Kurulum
 
@@ -83,7 +83,7 @@ Tahtaya tek bir dosya kuruyorsun: `tahtapilot_<sürüm>_amd64.deb`. Uygulama, ar
 1. Tahtada öğretmen oturumunu aç ve sayfanın başındaki **Tahta paketini indir** bağlantısına dokun (ya da Sürümler sayfasından en üstteki `tahtapilot_…_amd64.deb` dosyasını indir).
 2. İndirilenler klasöründeki dosyaya çift tıkla. Pardus Paket Yükleyici açılıyor, kurma düğmesine bas.
 3. Yönetici parolasını yalnızca bu ilk kurulumda soruyor. Gereken her şeyi Pardus depolarından kendisi indiriyor.
-4. Kurulum bitince tahtayı bir kez yeniden başlat. Öğretmen oturumu açıldığında TahtaPilot kendiliğinden geliyor ve ekranın kenarında küçük tutamacı görüyorsun.
+4. Kurulum bitince tahtayı bir kez yeniden başlat. Öğretmen oturumu açıldığında TahtaPilot kendiliğinden çalışıyor; "Telefonla bağlan" tahtanın menüsünde duruyor.
 
 Sonraki güncellemeleri tahta kendisi kuruyor. Yeni bir sürüm çıktığında tahta bunu birkaç saniye içinde fark ediyor ve kimseye bir şey sormadan, şifre istemeden kendini güncelliyor.
 

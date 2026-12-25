@@ -2165,6 +2165,22 @@ The user's rule (2026-11-22): modern means the newest stable release of each lan
 - **Done:** 2026-12-21.
 - **Agent:** nothing to do.
 
+### Audit 2026-12-25-01 — D158: Windows board: an address with `=` opened the documents folder (Claude)
+- **Why (audit finding):** the screen helper started `explorer.exe` with the address as a plain argument. Explorer reads its own command line, and outside quotes a comma or `=` ends the word: it opened the documents folder and said nothing. Most video links (`watch?v=…`) are such addresses. Only the comma was looked after, as `%2C`, in `session::page`; files and Start menu entries had no guard.
+- **Done (Claude, 2026-12-25):** `shell_word` in `winscreen/control.rs` puts what is opened in quotes (`raw_arg`), a quote inside becomes `%22`; the comma rule of `session::page` is gone.
+- **Measured on the developer PC (Windows 11):** folders and `file:` addresses with a comma and `=` opened the documents folder without quotes and the right one with them; the root of a drive and Turkish letters too.
+- **Agent:** nothing to do. **[~] A web page opened on a real Windows board** (none was online).
+
+### Audit 2026-12-25-01 — D159: Windows-only pages and commands were offered on Pardus boards (Claude)
+- **Why (closing review):** a board that says no `pages` and `can` (every Pardus board) was taken to have everything, so "Windows ayrıntıları" and the Windows entries of Ctrl+K stood there and answered "Yeni sürüm kendiliğinden kurulur".
+- **Done (Claude, 2026-12-25):** `WINDOWS` in `ui/src/pages.ts`, used by `has` and the new `able` (`useCan`): such a page or request needs the board's own word, which now stays while the link is down (`state.pages`, `state.can`). `?windows` of the example board says its pages.
+- **Rule for later cards:** a new page or request that only Windows answers goes into `WINDOWS`.
+
+### Audit 2026-12-25-01 — D160: Windows board: events and logs told wrongly (Claude)
+- **Why (closing review):** a power cut (System 41 and 6008) was told twice as a lost network; past days had no on and off times; "Bu açılış" showed all starts and "Önceki açılış" everything before this one; at most 400 logon events were read before those of services were dropped.
+- **Done (Claude, 2026-12-25):** `BOOTS` in `winmgmt/info.rs`, one script for "Sağlık" (the newest 10) and "Olaylar" (only starts of the time asked for); without a clean end the last line of the log before the next start is the time (6008's own time was measured to be the time of the start). The service logons are left out by the log's own filter; `more` is told.
+- **Not covered:** a board with Windows fast startup on writes no 6005/6006 for its everyday closing. **[~] The two pages on a real Windows board** (none was online; the reading of the Security log needs the service's rights).
+
 ### Review 2026-12-21 — D148: Fallback entries: do all their users share one rate limit? (Claude, measurement)
 - **Why (review finding, Claude's inference, not yet measured):** `http::client()` keys every rate limit (`enroll`, `pair`, `confirm` 5 a minute, `hook` 30, the mirror's per-school limit) on `cf-connecting-ip`. The two fallback entries (ADR 0006) forward to the Tunnel hostname: Fly.io (`infra/fly-edge`) and the Worker (`infra/edge-forwarder`). Cloudflare then most likely writes the entry's own address into `cf-connecting-ip`, so every board and phone that comes through one entry would share one bucket: on a school network that blocks the main address, five pairings a minute for everyone together.
 - **Method (Claude, read-only):** pair a test phone and send a manifest request once through each entry, and read on the server which client address the limiter saw (journal or a temporary debug line in a scratch build, never on the live server). Record the three addresses in this card.
