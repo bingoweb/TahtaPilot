@@ -15,7 +15,7 @@ export function Palette({ close }: { close: () => void }) {
   const now = useBoard((s) => s.pc.board.id)
   const others = useBoard((s) => s.pc.boards)
   const desktop = useBoard((s) => s.status?.desktop.state)
-  const said = useBoard((s) => s.status?.pages?.join(' '))
+  const said = useBoard((s) => s.pages)
   const can = useCan()
   const programs = useAsk<Program[]>('programs.list')
   const scenes = useAsk<Scene[]>('scene.get')

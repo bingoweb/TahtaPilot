@@ -49,8 +49,14 @@ export const AREAS: Area[] = [
 ]
 export const areaOf = (page: PageName) => AREAS.find((a) => a.pages.includes(page))
 
-/** Whether the board has this page; `said` is what it told, absent on an older one. */
-export const has = (said: readonly string[] | undefined, page: PageName) => !said || said.includes(page)
+/** Only on Windows, whose boards always say what they have. */
+const WINDOWS: ReadonlySet<string> = new Set(['tweaks', 'tweaks.set', 'advanced.hours', 'advanced.pause'])
+
+/** Whether the board has this page; `said` is what it told, absent on Pardus. */
+export const has = (said: readonly string[] | undefined, page: PageName) => said ? said.includes(page) : !WINDOWS.has(page)
+
+/** Whether the board answers this request; `said` as above. */
+export const able = (said: ReadonlySet<string> | undefined, request: string) => said ? said.has(request) : !WINDOWS.has(request)
 
 /** The areas with only the pages the board has. */
 export function areasFor(said: readonly string[] | undefined): Area[] {

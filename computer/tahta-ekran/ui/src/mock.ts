@@ -1,4 +1,5 @@
 // A board that is made up, for looking at the pages in a browser. Not in the program.
+import { PAGES } from './pages.ts'
 import { receive } from './bridge.ts'
 import type { Advanced, Bluetooth, BoardSettings, Checked, Device, Disk, Gate, Happened, Health, LogLine, Looks, Network, Opens, Person, Pc, Printers, Process, Row, Scene, Service, Settings, Source, Status, System, Timer, Wall, Web } from './types.ts'
 
@@ -109,6 +110,7 @@ function status(): Status {
   return {
     cpu: [...cpu], heat: full ? 86 : 54, memory: [8_200_000_000, full ? 900_000_000 : 4_900_000_000], disk: [118_000_000_000, full ? 3_000_000_000 : 71_000_000_000], up: 15_300, net: [...net],
     desktop: locked ? { state: 'locked', user: 'ogretmen' } : { state: 'open', user: 'ogretmen', windows }, job: null,
+    ...(new URLSearchParams(globalThis.location.search).has('windows') && { pages: Object.keys(PAGES) }),
   }
 }
 

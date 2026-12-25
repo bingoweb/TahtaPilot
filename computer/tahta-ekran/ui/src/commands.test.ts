@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { address, find, places, plain, site } from './commands.ts'
-import { AREAS, areasFor, PAGES } from './pages.ts'
+import { able, AREAS, areasFor, PAGES } from './pages.ts'
 
-const all = places(() => undefined)
+const everything = Object.keys(PAGES)
+const all = places(() => undefined, everything)
 const first = (typed: string) => find(all, typed)[0]?.title
 
 describe('finding by name', () => {
@@ -15,11 +16,19 @@ describe('finding by name', () => {
   it('leaves out the pages a board does not have, and the areas left empty', () => {
     const said = ['overview', 'files', 'timers']
     expect(areasFor(said).map((a) => [a.label, a.pages])).toEqual([['Genel', ['overview']], ['Dosyalar', ['files']], ['Görevler', ['timers']]])
-    expect(areasFor(undefined)).toEqual(AREAS)
+    expect(areasFor(everything)).toEqual(AREAS)
     const titles = places(() => undefined, said).map((c) => c.title)
     expect(titles).toContain(PAGES.files.title)
     expect(titles).not.toContain(PAGES.web.title)
     expect(titles).not.toContain('Gece temizliği')
+  })
+
+  it('shows nothing of Windows on a board that does not say what it has', () => {
+    const titles = places(() => undefined, undefined, (request) => able(undefined, request)).map((c) => c.title)
+    for (const not of ['Windows ayrıntıları', 'Dosya uzantılarını göster', 'Ders saatlerinde yeniden başlamasın', 'Güncellemelere ara ver']) expect(titles).not.toContain(not)
+    for (const there of ['İleri ayarlar', 'USB bellek izni', 'Tarayıcılar']) expect(titles).toContain(there)
+    expect(able(new Set(['advanced.hours']), 'advanced.hours')).toBe(true)
+    expect(able(new Set(['advanced.hours']), 'advanced.usb')).toBe(false)
   })
 
   it('offers no thing the board cannot do', () => {

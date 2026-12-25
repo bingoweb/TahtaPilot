@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useMemo } from 'preact/hooks'
 import { ask, forget, listen, tell } from './bridge.ts'
 import type { Problem } from './health.ts'
+import { able } from './pages.ts'
 import { why } from './text.ts'
 import type { Pc, Program, Status, Tasks } from './types.ts'
 
@@ -19,6 +20,9 @@ export type Question = {
 type State = {
   pc: Pc
   status: Status | null
+  /** The pages and requests the board last said it has, in one line each; they stay while the link is down. */
+  pages: string | undefined
+  can: string | undefined
   /** The processor's load of the last minutes. */
   load: Sample[]
   /** Bytes in a second: received, sent. */
@@ -39,7 +43,7 @@ const NOTHING: Pc = {
   board: { id: '', name: '' }, boards: [], adding: '', waking: [],
 }
 let state: State = {
-  pc: NOTHING, status: null, load: [], speed: null, tasks: null, names: {}, problems: undefined, waiting: undefined, notice: null, question: null,
+  pc: NOTHING, status: null, pages: undefined, can: undefined, load: [], speed: null, tasks: null, names: {}, problems: undefined, waiting: undefined, notice: null, question: null,
 }
 let statusAt = 0
 const changed = new Set<() => void>()
@@ -74,6 +78,9 @@ export function useBoard<T>(pick: (state: State) => T): T {
   return value
 }
 
+/** What is known now, outside of a page. */
+export const known = (): Readonly<State> => state
+
 export const useConnected = () => useBoard((s) => s.pc.down === null)
 
 export function heard(what: string, data: unknown, now = Date.now()): void {
@@ -87,7 +94,7 @@ export function heard(what: string, data: unknown, now = Date.now()): void {
   } else if (what === 'status') {
     const status = data as Status
     const before = state.status
-    const part: Partial<State> = { status }
+    const part: Partial<State> = { status, pages: status.pages?.join(' '), can: status.can?.join(' ') }
     if (before) {
       const [all, idle] = [status.cpu[0] - before.cpu[0], status.cpu[1] - before.cpu[1]]
       if (all > 0) part.load = [...state.load, { at: now, load: 1 - idle / all }].slice(-KEPT)
@@ -159,10 +166,10 @@ export async function attempt<T>(work: Promise<T>, done?: string): Promise<T | u
 
 /** Whether the board answers a request: the buttons of the others are left out. */
 export function useCan(): (request: string) => boolean {
-  const said = useBoard((s) => s.status?.can?.join(' '))
+  const said = useBoard((s) => s.can)
   return useMemo(() => {
     const known = said === undefined ? undefined : new Set(said.split(' '))
-    return (request: string) => !known || known.has(request)
+    return (request: string) => able(known, request)
   }, [said])
 }
 

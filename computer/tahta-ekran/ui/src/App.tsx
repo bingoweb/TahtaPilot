@@ -193,7 +193,7 @@ export function App() {
 
 /** The pages the board said it has, the same list while it says the same. */
 function useSaid(): string[] | undefined {
-  const said = useBoard((s) => s.status?.pages?.join(' '))
+  const said = useBoard((s) => s.pages)
   return useMemo(() => said?.split(' '), [said])
 }
 
