@@ -76,8 +76,13 @@ async function visit(pages) {
         await p.click('.y-now button')
         await p.waitForSelector('dialog.y-boards[open]')
         await wait(1500)
-        for (const shown of [false, true]) {
-          if (shown) {
+        for (const shown of ['liste', 'kod', 'soru']) {
+          if (shown === 'soru') {
+            await p.click('dialog.y-boards [title="Listeden çıkar"]')
+            await p.waitForSelector('dialog[aria-labelledby="question"][open]')
+            await wait(400)
+          }
+          if (shown === 'kod') {
             await p.evaluate(() => [...document.querySelectorAll('dialog.y-boards button')].find((b) => b.textContent.trim() === 'Ekranda göster').click())
             await p.waitForFunction(() => [...document.querySelectorAll('dialog.y-boards [role="status"]')].some((e) => e.textContent.includes('kodu tahtanın ekranında gösterildi.')))
             await wait(400)
@@ -88,16 +93,17 @@ async function visit(pages) {
             window: window.innerHeight,
           }))
           if (bounds.button > bounds.dialog || bounds.button > bounds.window) console.log('HATA', 'Tahtalar', bounds)
-          console.log('Tahtalar', shown ? 'kod' : 'liste', bounds)
-          const file = shown ? 'Tahtalar-kod.png' : 'Tahtalar.png'
+          console.log('Tahtalar', shown, bounds)
+          const file = shown === 'liste' ? 'Tahtalar.png' : `Tahtalar-${shown}.png`
           const shot = join(folder, file)
           const texts = what === 'olc' ? await p.evaluate(words) : []
           const bare = what === 'olc' ? await p.addStyleTag({ content: '*, *::placeholder { color: transparent !important; text-shadow: none !important; transition: none !important; }' }) : null
           if (bare) await wait(400)
           await p.screenshot({ path: shot })
           if (bare) await bare.evaluate((e) => e.remove())
-          if (what === 'olc') seen.push({ name: shown ? 'Tahtalar-kod' : name, shot: file, texts })
+          if (what === 'olc') seen.push({ name: file.slice(0, -4), shot: file, texts })
           console.log(shot)
+          if (shown === 'soru') await p.click('dialog[aria-labelledby="question"] .y-dialog__foot button')
         }
         await p.click('dialog.y-boards .y-dialog__foot button')
         continue

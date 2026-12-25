@@ -3,9 +3,9 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
 import { Icon } from '@tahtapilot/assets/preact'
 import { ask, tell } from './bridge.ts'
-import { boardFacts, boardsToAsk, orderNewBoards } from './boards.ts'
+import { boardFacts, boardsToAsk, orderNewBoards, raised, recent } from './boards.ts'
 import { Button } from './parts.tsx'
-import { say, useBoard } from './state.ts'
+import { confirm, say, useBoard } from './state.ts'
 import { date, why } from './text.ts'
 import type { BoardFacts, BoardName, NewBoard } from './types.ts'
 
@@ -78,6 +78,18 @@ export function BoardsDialog({ close }: { close: () => void }) {
     dialog.current?.close()
     tell('boards.open', { id })
   }
+  const change = async (what: 'remove' | 'order', given: object) => {
+    setError('')
+    try {
+      await ask(`pc.boards.${what}`, given, true, 20_000)
+    } catch (e) {
+      setError(why(e))
+    }
+  }
+  const remove = async ({ id, name }: BoardName) => {
+    const yes = await confirm({ title: `“${name}” listeden çıkarılsın mı?`, text: 'Tahtadaki TahtaPilot ve dosyalar yerinde kalır. Tahta açıksa “Yeni tahtalar” altında yeniden görünür ve istediğinizde eklenebilir.', yes: 'Listeden çıkar' })
+    if (yes) await change('remove', { id })
+  }
   const waking = useBoard((s) => s.pc.waking)
   const wake = async ({ id, name }: BoardName) => {
     setError('')
@@ -96,14 +108,17 @@ export function BoardsDialog({ close }: { close: () => void }) {
     called.current = waking.length
   }, [waking.length])
   const asleep = boards.filter((b) => waking.includes(b.id))
-  const fresh = found && orderNewBoards(found.filter((f) => !boards.some((b) => b.id === f.id)))
+  const unknown = found?.filter((f) => !boards.some((b) => b.id === f.id))
+  const fresh = unknown && orderNewBoards(recent(unknown, Date.now() / 1000))
+  const away = unknown && fresh ? unknown.length - fresh.length : 0
   return (
     <dialog ref={dialog} className="y-dialog y-boards" aria-labelledby="boards" onClose={close}>
       <h2 id="boards">Tahtalar</h2>
       <div className="y-dialog__body">
         <ul className="y-boards__list">
-          {boards.map((b) => <Known key={b.id} board={b} now={b.id === now} online={found?.find((f) => f.id === b.id)?.online} waking={waking.includes(b.id)} busy={adding !== ''} open={() => open(b.id)} wake={() => void wake(b)} failed={setError} />)}
+          {boards.map((b, i) => <Known key={b.id} board={b} raise={i > 0 ? () => void change('order', { ids: raised(boards.map((one) => one.id), b.id) }) : undefined} remove={b.id && b.id !== now ? () => void remove(b) : undefined} now={b.id === now} online={found?.find((f) => f.id === b.id)?.online} waking={waking.includes(b.id)} busy={adding !== ''} open={() => open(b.id)} wake={() => void wake(b)} failed={setError} />)}
         </ul>
+        {boards.length > 1 && <p className="y-muted">Program ilk sıradaki tahtayla açılır.</p>}
         {asleep.length > 0 && (
           <p className="y-muted" role="status">
             Açılma isteği gönderiliyor. Tahtanın açılıp bağlanması birkaç dakika sürebilir; bu kutuyu kapatabilirsiniz.
@@ -114,12 +129,13 @@ export function BoardsDialog({ close }: { close: () => void }) {
           <h3>Yeni tahtalar</h3>
           <Button icon="guncelleme" disabled={looking || adding !== ''} onClick={() => void look()}>{looking ? 'Aranıyor' : 'Yeniden ara'}</Button>
         </div>
-        {fresh?.length === 0 && !looking && <p className="y-muted">Eklenmemiş tahta yok. TahtaPilot’u kurduğunuz tahta, internete bağlanınca burada görünür.</p>}
+        {fresh?.length === 0 && away === 0 && !looking && <p className="y-muted">Eklenmemiş tahta yok. TahtaPilot’u kurduğunuz tahta, internete bağlanınca burada görünür.</p>}
         {!!fresh?.length && (
           <ul className="y-boards__list">
             {fresh.map((f) => <Fresh key={f.id} board={f} facts={facts[f.id]} showing={showing.includes(f.id)} show={() => void show(f.id)} adding={adding === f.id} busy={adding !== ''} add={(name) => void add(f.id, name)} />)}
           </ul>
         )}
+        {away > 0 && <p className="y-muted">30 günden uzun süredir bağlanmayan {away} tahta gösterilmiyor.</p>}
         {shown && <p role="status">{shown} kodu tahtanın ekranında gösterildi.</p>}
         {adding && <p className="y-muted" role="status">Tahta hazırlanıyor. Gerekli programlar indiği için birkaç dakika sürebilir. Bu kutuyu kapatabilirsiniz; program açık kalsın.</p>}
         {error && <p className="y-wrong" role="alert">{error}</p>}
@@ -131,7 +147,7 @@ export function BoardsDialog({ close }: { close: () => void }) {
   )
 }
 
-function Known({ board, now, online, waking, busy, open, wake, failed }: { board: BoardName; now: boolean; online: boolean | undefined; waking: boolean; busy: boolean; open: () => void; wake: () => void; failed: (why: string) => void }) {
+function Known({ board, raise, remove, now, online, waking, busy, open, wake, failed }: { board: BoardName; raise: (() => void) | undefined; remove: (() => void) | undefined; now: boolean; online: boolean | undefined; waking: boolean; busy: boolean; open: () => void; wake: () => void; failed: (why: string) => void }) {
   const [typed, setTyped] = useState<string | null>(null)
   const field = useRef<HTMLInputElement>(null)
   useLayoutEffect(() => field.current?.select(), [typed === null])
@@ -164,6 +180,8 @@ function Known({ board, now, online, waking, busy, open, wake, failed }: { board
       <p><strong>{board.name}</strong>{about && <small>{about}</small>}</p>
       {board.wakes && (online === false || waking) && <Button icon="guc" disabled={waking} onClick={wake}>{waking ? 'Açılıyor' : 'Tahtayı aç'}</Button>}
       <Button icon="duzenle" aria-label={`${board.name}: adını değiştir`} title="Adını değiştir" onClick={() => setTyped(board.name)} />
+      {raise && <Button icon="yukari" aria-label={`${board.name}: yukarı taşı`} title="Yukarı taşı" onClick={raise} />}
+      {remove && <Button icon="cop" aria-label={`${board.name}: listeden çıkar`} title="Listeden çıkar" onClick={remove} />}
       {!now && <Button kind="main" disabled={busy} onClick={open}>Bu tahtaya geç</Button>}
     </li>
   )

@@ -226,6 +226,40 @@ impl Boards {
         self.write(now)
     }
 
+    /// Takes a board off the list, and its host key with it; the board itself
+    /// is not touched. `own` is the one this window is for.
+    pub fn remove(&mut self, id: &str, own: &str) -> Result<(), Refused> {
+        if !is_id(id) || id == own {
+            return Err(("tahta-kendi", String::new()));
+        }
+        self.take(id).map_err(|e| {
+            log::write(&format!("the list of boards: {e}"));
+            ("tahta-yaz", e.to_string())
+        })
+    }
+
+    fn take(&mut self, id: &str) -> io::Result<()> {
+        let _alone = self.alone()?;
+        let mut now = Self::load_from(self.home.clone())?;
+        now.all.retain(|b| b.id != id);
+        self.write(now)?;
+        // Only a leftover if it fails: adding the board again replaces it.
+        if let Err(e) = forget_host(&self.home, &alias(id)) {
+            log::write(&format!("the known hosts: {e}"));
+        }
+        Ok(())
+    }
+
+    /// Puts the named boards first, in this order; the others follow as they
+    /// stood, one that another window has just added too.
+    pub fn order(&mut self, ids: &[String]) -> io::Result<()> {
+        let _alone = self.alone()?;
+        let mut now = Self::load_from(self.home.clone())?;
+        now.all
+            .sort_by_key(|b| ids.iter().position(|id| *id == b.id).unwrap_or(usize::MAX));
+        self.write(now)
+    }
+
     /// Writes down what a known board can be called with. An empty answer
     /// takes nothing away: it may only lack a program for the moment.
     pub fn keep_cards(&mut self, id: &str, cards: Vec<Card>) -> io::Result<()> {
@@ -610,13 +644,31 @@ fn prepared(said: &str) -> Result<String, Refused> {
     Err(("tahta-hazir", String::new()))
 }
 
-/// The file of known hosts with this one's key, in place of an older one.
-fn with_host(before: &str, alias: &str, key: &str) -> String {
-    let mut out: String = before
+/// The file of known hosts without this one.
+fn without_host(before: &str, alias: &str) -> String {
+    before
         .lines()
         .filter(|l| !l.is_empty() && l.split(' ').next() != Some(alias))
         .flat_map(|l| [l, "\n"])
-        .collect();
+        .collect()
+}
+
+/// Takes its line out; a file without one is left as it is.
+fn forget_host(home: &Path, alias: &str) -> io::Result<()> {
+    let known = home.join(".ssh/known_hosts_tahtalar");
+    let before = match fs::read_to_string(&known) {
+        Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(()),
+        read => read?,
+    };
+    if before.lines().any(|l| l.split(' ').next() == Some(alias)) {
+        replace(&known, &without_host(&before, alias))?;
+    }
+    Ok(())
+}
+
+/// The file of known hosts with this one's key, in place of an older one.
+fn with_host(before: &str, alias: &str, key: &str) -> String {
+    let mut out = without_host(before, alias);
     out.extend([alias, " ", key, "\n"]);
     out
 }
@@ -735,6 +787,51 @@ mod tests {
         });
         // And the one that is there without a list.
         assert_eq!(home.boards().all.len(), 9);
+    }
+
+    #[test]
+    fn a_board_leaves_the_list_and_the_known_hosts() {
+        let home = Home::new("cikar");
+        let known = home.0.join(".ssh/known_hosts_tahtalar");
+        let other = format!("tahta-{A} ssh-ed25519 AAAAa\n# not\n");
+        replace(&known, &format!("tahta-{B} ssh-ed25519 AAAAb\n{other}")).unwrap();
+        let mut boards = home.boards();
+        boards.put(A, "3-A").unwrap();
+        boards.put(B, "3-B").unwrap();
+        // Another window adds one meanwhile.
+        let c = A.replace('0', "c");
+        home.boards().put(&c, "3-C").unwrap();
+        boards.remove(B, A).unwrap();
+        let ids = |boards: &Boards| boards.all.iter().map(|b| b.id.clone()).collect::<Vec<_>>();
+        assert_eq!(ids(&home.boards()), ["", A, &c]);
+        assert_eq!(boards.all, home.boards().all);
+        assert_eq!(fs::read_to_string(&known).unwrap(), other);
+        // The window's own, and the one without an id, stay.
+        for id in [A, ""] {
+            assert_eq!(boards.remove(id, A).unwrap_err().0, "tahta-kendi");
+        }
+        // Without a line of its own the file is not touched.
+        let odd = format!("{other}\n\n");
+        replace(&known, &odd).unwrap();
+        boards.remove(&c, A).unwrap();
+        assert_eq!(fs::read_to_string(&known).unwrap(), odd);
+        assert_eq!(ids(&home.boards()), ["", A]);
+    }
+
+    #[test]
+    fn the_order_moves_only_what_it_names() {
+        let home = Home::new("sira");
+        let mut boards = home.boards();
+        let c = A.replace('0', "c");
+        boards.put(A, "3-A").unwrap();
+        boards.put(B, "3-B").unwrap();
+        home.boards().put(&c, "3-C").unwrap();
+        let gone = A.replace('0', "f");
+        boards.order(&[B.into(), gone, A.into()]).unwrap();
+        let ids: Vec<_> = boards.all.iter().map(|b| b.id.as_str()).collect();
+        assert_eq!(ids, [B, A, "", &c]);
+        assert_eq!(boards.all, home.boards().all);
+        assert_eq!(home.boards().choose(None).unwrap().id, B);
     }
 
     #[test]

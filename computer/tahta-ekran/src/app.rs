@@ -560,6 +560,14 @@ impl App {
                     _ => self.boards_answer(unnamed(), None),
                 }
             }
+            "pc.boards.remove" => {
+                let done = self.board_removed(&board);
+                self.boards_answer(answered(&id, done), None);
+            }
+            "pc.boards.order" => {
+                let done = self.boards_ordered(&with["ids"]);
+                self.boards_answer(answered(&id, done), None);
+            }
             "pc.boards.find" => {
                 let (boards, proxy) = (self.boards.clone(), self.proxy.clone());
                 std::thread::spawn(move || {
@@ -632,6 +640,23 @@ impl App {
         }
     }
 
+    fn board_removed(&mut self, board: &str) -> Result<(), boards::Refused> {
+        let adding = self.open.as_ref().and_then(|open| open.adding.as_ref());
+        if adding.is_some_and(|a| a.id == board) {
+            return Err(("tahta-ekleniyor", String::new()));
+        }
+        self.boards.remove(board, &self.board.id)
+    }
+
+    fn boards_ordered(&mut self, ids: &Value) -> Result<(), boards::Refused> {
+        let ids = ids.as_array().into_iter().flatten();
+        let ids: Vec<String> = ids.filter_map(|i| i.as_str().map(str::to_owned)).collect();
+        self.boards.order(&ids).map_err(|e| {
+            log::write(&format!("the list of boards: {e}"));
+            ("tahta-yaz", e.to_string())
+        })
+    }
+
     /// Closes this window as its own key would; `main` opens the next one.
     fn open_next(&mut self, event_loop: &ActiveEventLoop, board: &str) {
         let wanted = self.boards.all.iter().find(|b| b.id == board);
@@ -681,6 +706,13 @@ impl App {
         open.boards = told;
         open.sync();
         open.tell(&answer);
+    }
+}
+
+fn answered(id: &Value, done: Result<(), boards::Refused>) -> Value {
+    match done {
+        Ok(()) => json!({ "id": id, "ok": null }),
+        Err(why) => refused(id, why),
     }
 }
 

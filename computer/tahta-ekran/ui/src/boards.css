@@ -12,7 +12,7 @@
   .is-live .y-link-state { min-height: 34px; padding: 4px; }
 }
 
-.y-dialog.y-boards { width: min(640px, 90vw); }
+.y-dialog.y-boards { width: min(780px, 90vw); }
 .y-dialog.y-boards[open] { display: flex; flex-direction: column; }
 .y-boards > :is(h2, .y-dialog__foot) { flex: none; }
 .y-boards > .y-dialog__body { min-height: 0; overflow-y: auto; }

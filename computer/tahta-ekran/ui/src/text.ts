@@ -210,6 +210,7 @@ const REFUSALS: Record<string, string> = {
   'tahta-paket': 'Gerekli programlar tahtaya kurulamadı. Tahtanın interneti yavaş ya da başka bir kurulum sürüyor olabilir; birkaç dakika sonra yeniden deneyin.',
   'tahta-kuruluyor': 'Gerekli programlar tahtaya hâlâ kuruluyor. Birkaç dakika sonra yeniden ekleyin; kurulum kaldığı yerden sürer.',
   'tahta-ekleniyor': 'Şu anda başka bir tahta ekleniyor. O bitince yeniden deneyin.',
+  'tahta-kendi': 'Bu pencerenin tahtası listeden çıkarılamaz. Önce başka bir tahtaya geçin.',
   'tahta-acik': 'Tahtanın uzaktan giriş hizmeti sınıf ağına açık görünüyor; güvenlik için eklenmedi.',
   'tahta-hazir': 'Tahta hazırlanamadı. Açık ve internete bağlı olduğuna bakıp yeniden deneyin.',
   'tahta-sorulamadi': 'Tahta şu anda yanıt vermiyor. Biraz sonra yeniden deneyin.',

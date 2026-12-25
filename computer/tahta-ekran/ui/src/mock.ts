@@ -95,7 +95,7 @@ let windows = [
 let ticks = 0
 const cpu: [number, number] = [0, 0]
 const net: [number, number] = [0, 0]
-const pc: Pc = { link: 'live', why: '', down: null, strip: null, sound: false, smooth: false, recording: null, held: false, seen: true, board: { id: 'a'.repeat(64), name: 'Benim tahtam' }, boards: [{ id: 'a'.repeat(64), name: 'Benim tahtam', wakes: true, usb: true }, { id: 'b'.repeat(64), name: '3-B sınıfı', wakes: true }], adding: '', waking: [] }
+const pc: Pc = { link: 'live', why: '', down: null, strip: null, sound: false, smooth: false, recording: null, held: false, seen: true, board: { id: 'a'.repeat(64), name: 'Benim tahtam' }, boards: [{ id: 'a'.repeat(64), name: 'Benim tahtam', wakes: true, usb: true }, { id: 'b'.repeat(64), name: 'Ek bina ikinci kat 3-B sınıfı', wakes: true }], adding: '', waking: [] }
 
 /** With `?dolu` in the address the board is nearly full and hot, so that every warning can be seen. */
 const full = new URLSearchParams(globalThis.location.search).has('dolu')
@@ -283,7 +283,7 @@ function answer(what: string, given: Record<string, unknown>): unknown {
       gateway: { at: '192.168.1.1', ms: 1.2 }, names: { ok: true, ms: 4 }, page: { ok: true, code: 302, ms: 58 }, speed: 2_572_045,
       servers: [{ host: 'tahtapilot.example', ok: false, ms: null }, { host: 'edge.example', ok: true, ms: 367 }, { host: 'yedek.example', ok: true, ms: 330 }],
     } satisfies Checked
-    case 'pc.boards.find': return [{ id: 'a'.repeat(64), online: true, version: '0.48.8', seen: null }, { id: 'b'.repeat(64), online: false, version: '0.48.8', seen: 1_797_700_000 }, { id: 'c1d2e3f4'.repeat(8), online: true, version: '0.48.8', seen: null }, { id: 'e6'.repeat(32), online: true, version: '0.48.8', seen: null }, { id: 'd5'.repeat(32), online: false, version: '0.48.7', seen: 1_797_700_000 }]
+    case 'pc.boards.find': return [{ id: 'a'.repeat(64), online: true, version: '0.48.8', seen: null }, { id: 'b'.repeat(64), online: false, version: '0.48.8', seen: 1_797_700_000 }, { id: 'c1d2e3f4'.repeat(8), online: true, version: '0.48.8', seen: null }, { id: 'e6'.repeat(32), online: true, version: '0.48.8', seen: null }, { id: 'd5'.repeat(32), online: false, version: '0.48.7', seen: Math.floor(Date.now() / 1000) - 6 * 86_400 }, { id: 'f7'.repeat(32), online: false, version: '0.48.2', seen: 1_780_000_000 }]
     case 'pc.boards.who': return String(given['id']).startsWith('c')
       ? { model: 'ETAP 23', serial: 'ETAP-01', address: '192.0.2.11' }
       : { model: 'ETAP 24', serial: 'ETAP-02', address: '192.0.2.12' }
@@ -292,6 +292,13 @@ function answer(what: string, given: Record<string, unknown>): unknown {
       const { id, name } = given as { id: string; name: string }
       pc.boards = pc.boards.some((b) => b.id === id) ? pc.boards.map((b) => (b.id === id ? { ...b, name } : b)) : [...pc.boards, { id, name }]
       if (pc.board.id === id) pc.board = { id, name }
+      receive({ tell: 'pc', data: { ...pc } })
+      return null
+    }
+    case 'pc.boards.remove': case 'pc.boards.order': {
+      const { id, ids = [] } = given as { id?: string; ids?: string[] }
+      const place = (b: { id: string }) => ids.includes(b.id) ? ids.indexOf(b.id) : ids.length
+      pc.boards = pc.boards.filter((b) => b.id !== id).toSorted((a, b) => place(a) - place(b))
       receive({ tell: 'pc', data: { ...pc } })
       return null
     }
