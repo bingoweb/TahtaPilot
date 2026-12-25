@@ -121,6 +121,7 @@
 - [x] **W.12 Windows release: tests blocking, corrections published** — (Claude, 2026-12-21) The `windows` job in `.github/workflows/ci.yml` runs `cargo test --locked -p tahtapilotd` with `continue-on-error`; the first runs failed four and then two `winsvc` ACL tests on the runner (PowerShell 7 `PSModulePath` inherited by Windows PowerShell 5.1: fixed with `env_remove`; an explicit entry for the elevated account left in a folder made by an elevated process: fixed with `icacls /reset`). Re-run on the runner, make the test step blocking once green, keep the package upload after it, and publish the fix of W.10/W.11 as a normal release (note in `docs/surum-notlari/`, commit line `Card:`); boards pick it up from GitHub by themselves every 6 hours. Pitfall: a failed Windows job must not block the Pardus release that already went out. This release is the one the whole Windows fleet waits for: no Windows job red, no skipped Windows asset; check on the GitHub release page that `tahtapilot-windows_x64.exe`, its `.sha256`, the script and its `.sha256` are all there before calling it done. **Done (W.12): `continue-on-error` removed; the board tests are green on the `windows-2025` runner (run 50877199342) and v0.48.22 carries the W.10/W.10b/W.11 repairs with all four Windows assets verified.**
 - [x] **D149** — Boards dialog: failed questions retry only on a new list, the middle scrolls, facts wrap together and the shown code names its board; measured and installed.
 - [x] **5.64** — (Claude, 2026-12-25) A board can leave the list, and the list has an order; boards away for more than 30 days are only counted. Red tests first, full gate passed; the dialog and its question looked at and measured at 1440 × 900 and 1080 × 640.
+- [x] **5.71** — (Claude) Panel of "Tahta ekranı" lit as one real scene: keys, lamps, dials and dialogs in it, the wheel in step with it. **[~] A look in the installed program (user).**
 - [ ] **5.51** — Panel: dialogs, menus, the search list and messages in the machine's look, measured.
 - [ ] **5.52** — Panel: names and values together on wide plates; a printer's keys at the right.
 - [ ] **5.53** — Panel: one walk over all 25 pages; what breaks a rule is mended.
@@ -388,13 +389,19 @@
 
 ## Günlük
 
+### 2026-12-25 — 5.71 joined with main (Claude)
+
+- The branch of the real panel was put on 0.62.4; only DESIGN and STATUS met, both sides are kept.
+- Looked at again: 25 pages at 1440 × 900 and the boards dialog at both sizes; contrast measured at 1440 × 900 and 1080 × 640. What reads below 4.5:1 is cut by the page's lower edge or shown only under the pointer; nothing under 12 px, no script error, no sideways scroll.
+- Mended: in a low window the list of the boards dialog touched "Kapat" (`boards.css`).
+
 ### 2026-12-25 — 5.54, one list of requests (Claude)
 
 - `contracts/yonetim-istekler.json`: 191 requests, 164 to a board (160 answered by Pardus, 102 by Windows) and 27 to the window itself. The pages take the names as a type (`ui/src/requests.ts`), so one that is not on the list does not build; `mock.ts` refuses what it does not know.
 - Mended: 63 changes on Pardus were not finished when the connection dropped (`startup.*`, `services.*`, `printers.*`, `screen.*`, `tasks.set` and others); 16 questions hurried a status for nothing and 37 changes hurried none. One rule now, `events::changes`; the list `must_finish` is gone.
 - Shapes against `types.ts`: only `Updates.waiting[].old` differed (null for a new package). The example data was wrong in `power.lock` and `login.get`.
 - Doldurulan boşluklar: the Pardus names are read from the source of each `answer` too, because a word asked after its arguments would not say `bilinmiyor`. `net.set`, `net.keep` and `net.back` are answered on Windows but not offered there; the list follows what is offered.
-- The Pardus tests ran in a Linux container without a network; nothing was sent to a real board. Next open card: 5.55 (5.51–5.53 wait for the user's word on the new look).
+- The Pardus tests ran in a Linux container without a network; nothing was sent to a real board.
 
 ### 2026-12-25 — 5.64, the list of boards (Claude)
 
@@ -410,6 +417,16 @@
 - modern-tara over the range: 0 findings. CI of ddb313c green; the red runs of 2026-12-24 looked at were the iPhone trials that led to D156 and the missing release note that led to D157. The pre-report's 132 "high" marks are mostly the word password in code; no secret found.
 - 0.62.1 is complete on the release page and the server is healthy. Six Pardus boards are at 0.62.1, one of them online; the Windows board was offline.
 - Phone page at 390×664 and 320×568 on the demo board, first page and pairing: no sideways scroll, no target under 44 px. The computer program's windows were not opened.
+
+### 2026-12-23 — [C] 5.71, the panel of "Tahta ekranı" made real (Claude)
+
+- User request: "Tahta Ekran uygulamasının arayüzünü ... gerçekçileştir, mükemmelleştir". The look of this one job is Claude's; cards 5.51–5.53 stay open, their texts say what is already there.
+- New renderer (`panel/isik.ts`): soft window light, 28 exposures added up, only what changed lit again. Keys, lamps, screws, dials with needles, knobs and stitching are parts of the scene; the pasted pictures are gone. Dialogs and menus have a scene of their own.
+- Found on the way and mended: words ran ahead of their keys while the wheel turned (`kaydir.ts` moves page and scene in one frame).
+- hakem (Opus), the first round: 2 blockers (a menu opened twice had no body; a question over a dialog stripped the dialog) and 13 smaller findings, all mended before the commit; both cases tried again in Chrome.
+- The user saw colours flash under the pointer and while scrolling. Filmed frame by frame, four causes: the box between two keys was lit again from one raw pass; a scrolling page was lit on a coarser grid; showing the WebGL canvas turned ClearType off for every letter; screws and key grain were anchored to the window. Mended with plain canvases per sheet and a page ground that scrolls with the page. Measured after: nothing changes outside the key, scrolled content is the same pixel for pixel, median 7 ms a frame at 2012×1128 and 2560×1440 (before 21 to 27).
+- hakem (Opus), the second round: 2 blockers (a new menu or a growing search box was black for a frame; the wheel dead on lists while the card is away) and 6 smaller, all mended. Pulling the window at 2560×1440 took 449 ms a step, now 77: it is lit at half the points until it rests.
+- Fine corrections with it: room between the slots of neighbouring keys, tick boxes and selectors let into the case, the head of the file list, the top edge of dialogs, the corners of menus, a roll at the head of the page.
 
 ### 2026-12-23 — [C] D153, the phone's commands checked on real boards (Claude)
 

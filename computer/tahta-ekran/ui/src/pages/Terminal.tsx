@@ -33,8 +33,10 @@ function look(): Open {
     lineHeight: 1.25,
     cursorBlink: !matchMedia('(prefers-reduced-motion: reduce)').matches,
     scrollback: 5000,
+    allowTransparency: true,
     theme: {
-      background: colour('term'), foreground: ink, cursor: ink, cursorAccent: colour('term'),
+      // The glass it stands in is the page's.
+      background: '#00000000', foreground: ink, cursor: ink, cursorAccent: colour('term'),
       selectionBackground: blue, selectionForeground: colour('term'),
       black: colour('term-line'), brightBlack: muted, white: ink, brightWhite: ink,
       red, brightRed: red, green, brightGreen: green, yellow: amber, brightYellow: amber,

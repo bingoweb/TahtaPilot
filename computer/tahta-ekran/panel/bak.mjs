@@ -62,7 +62,7 @@ function words() {
 }
 
 async function visit(pages) {
-  const browser = await puppeteer.launch({ executablePath: CHROME, headless: true })
+  const browser = await puppeteer.launch({ executablePath: CHROME, headless: true, args: ['--enable-gpu', '--use-angle=d3d11', '--ignore-gpu-blocklist'] })
   const seen = []
   try {
     const p = await browser.newPage()
@@ -115,7 +115,9 @@ async function visit(pages) {
       await p.type('.y-palette input', name)
       await wait(250)
       await p.keyboard.press('Enter')
-      await wait(1300)
+      await wait(500)
+      // Until every sheet has been exposed to the end.
+      await p.waitForFunction(() => !document.documentElement.hasAttribute('data-lighting'), { timeout: 20000 }).catch(() => console.log('HATA', 'sahne durulmadı', name))
       if (await p.evaluate(() => [...document.querySelectorAll('.y-body, .y-main, .y-side, .y-panel')].some((m) => m.scrollWidth > m.clientWidth + 1))) console.log('YATAY TAŞMA', name)
       const shot = `${name.replaceAll(' ', '-')}.png`
       if (what === 'kare') {

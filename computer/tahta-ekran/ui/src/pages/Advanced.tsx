@@ -50,7 +50,7 @@ export function Advanced() {
             <div className="y-set">
               <span>Basılınca</span>
               <div>
-                <select className="y-field y-field--wide" aria-label="Güç düğmesine basılınca" value={button} onChange={(e) => void set('button', { does: e.currentTarget.value }, 'Güç düğmesinin görevi değişti.')}>
+                <select className="y-field" aria-label="Güç düğmesine basılınca" value={button} onChange={(e) => void set('button', { does: e.currentTarget.value }, 'Güç düğmesinin görevi değişti.')}>
                   {!buttons.includes(button) && <option value={button} disabled>{BUTTONS[button] ?? 'Başka bir ayar'}</option>}
                   {buttons.map((one) => <option key={one} value={one}>{BUTTONS[one]}</option>)}
                 </select>

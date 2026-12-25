@@ -6,30 +6,22 @@ Yönetim ekranının paneli program çalışırken kurulan bir sahnedir (`ui/src
 
 Node ve `uv` gerekir. Komutlar bu klasörde çalışır; indirilenler `indir/` altına gelir ve depoya girmez.
 
-1. `uv run --no-project --python 3.15 --with pillow python acg.py Leather026 Metal009`
-2. `uv run --no-project --python 3.15 --with pillow python doku.py ../ui/src/panel/doku`
+1. `uv run --no-project --python 3.15 --with pillow python acg.py Leather037 Metal009 Plastic012A`
+2. `uv run --no-project --python 3.15 --with pillow python doku.py indir/acg ../ui/src/panel/doku`
 
-Her malzemeden iki karo çıkar: `<ad>-renk.webp` (renk) ve `<ad>-yuzey.webp` (kabartı ve pürüz).
+Her malzemeden iki karo çıkar: `<ad>-renk.webp` (ton) ve `<ad>-yuzey.webp` (kabartı ve pürüz). Rengi `parcalar.ts` ve `govde.ts` verir.
 
 ## Kullanılan taramalar
 
-Hepsi CC0'dır (kamu malı).
+Hepsi CC0'dır (kamu malı), kaynak ambientCG.
 
-| Tarama | Kaynak | Nerede |
+| Tarama | Karo | Nerede |
 |---|---|---|
-| Leather026 (siyah deri) | ambientCG | gövde ve sol raf |
-| Metal009 (fırçalanmış metal) | ambientCG | renkli kutu gövdeleri, sürgü ve anahtar başlıkları, vidalar, okul plakasının çerçevesi |
+| Leather037 (deri) | `deri` | gövde, sol raf, sayfanın altındaki yastık |
+| Metal009 (fırçalanmış metal) | `metal` | gümüş ve grafit gövdeler, kenarlar, vidalar, sürgü ve anahtar başlıkları |
+| Plastic012A (kalıplanmış plastik) | `plastik` | tuşlar, boyalı gövdeler, ekran çerçeveleri |
 
-## Tuş ve lambalar
-
-Tuşlar ve lambalar gerçek parçaların görüntüsüdür; sahne onları çizmez, sayfa görüntüyü tuşun ve lambanın yerine koyar.
-
-- `tus.webp`: siyah çerçevesinde mat bir tuş. Dokuz parçaya bölünerek her boya uyar.
-- `tus-hap.webp`, `tus-hap-mavi.webp`: uçları yuvarlak tuş; yazılı düğmeler bunu kullanır. Mavi olan, aynı tuşun kapağının boyanmış hâlidir.
-- `tus-yuvarlak.webp`: daire tuş; pencere tuşları ve yalnız simgesi olan düğmeler.
-- `lamba-sonuk.webp`, `lamba-yesil.webp`, `lamba-sari.webp`, `lamba-kirmizi.webp`, `lamba-beyaz.webp`: siyah bilezikli panel lambası. Beyaz olan, kutunun kendi ışık rengine boyanır.
-
-Görüntüler bu iş için üretildi (düz macenta zemin üstünde, tam tepeden); başkasının fotoğrafı ya da modeli kullanılmadı. Kesmek için: `uv run --no-project --python 3.15 --with pillow --with numpy python kes.py <kabul edilen görüntülerin klasörü> ../ui/src/panel/doku`
+Tuşlar, lambalar, göstergeler ve vidalar görüntü değildir; sahnenin parçalarıdır (`ui/src/panel/parcalar.ts`) ve `ui/src/panel/isik.ts` içinde aydınlatılır.
 
 ## Görmek ve ölçmek
 

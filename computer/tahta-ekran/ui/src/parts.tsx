@@ -127,6 +127,7 @@ export function Gauge({ name, value, unit, part, note, inside, tone, state }: { 
           {Array.from({ length: TICKS }, (_, i) => (
             <line key={i} x1="50" y1="7" x2="50" y2={i % 5 === 0 ? 16 : 13} transform={`rotate(${-135 + (270 * i) / (TICKS - 1)} 50 50)`} className={i < lit ? (i >= TICKS * 0.85 ? 'is-lit is-hot' : 'is-lit') : undefined} />
           ))}
+          <rect className="y-gauge__needle" x="48.5" y="4.5" width="3" height="14.5" rx="1.5" style={{ transform: `rotate(${-135 + 270 * at}deg)` }} />
         </svg>
         <span className="y-gauge__value" aria-hidden="true"><Lcd value={value} digits={3} /><em>{unit}</em></span>
         {inside && <span className="y-gauge__name" aria-hidden="true">{name}</span>}
