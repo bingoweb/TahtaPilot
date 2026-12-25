@@ -93,8 +93,6 @@ pub async fn page(with: &Value) -> Answer {
     } else {
         format!("https://{address}")
     };
-    // The shell reads a comma as the start of another thing to open.
-    let address = address.replace(',', "%2C");
     ask(json!({ "do": "open", "target": address })).await
 }
 

@@ -226,6 +226,13 @@ fn target(request: &Value) -> Result<String, Value> {
     Ok(shown.trim_prefix(r"\\?\").to_owned())
 }
 
+/// One word for `explorer.exe`, which reads its command line in its own way:
+/// outside quotes a comma or `=` ends the word, and the documents folder opens
+/// instead (measured 2026-12-25). `Command::arg` quotes only for spaces.
+fn shell_word(what: &str) -> String {
+    format!("\"{}\"", what.replace('"', "%22"))
+}
+
 async fn open(request: &Value) -> Value {
     let what = match target(request) {
         Ok(what) => what,
@@ -236,7 +243,7 @@ async fn open(request: &Value) -> Value {
     }
     let root = std::env::var_os("SystemRoot").unwrap_or_default();
     let started = tokio::process::Command::new(Path::new(&root).join("explorer.exe"))
-        .arg(&what)
+        .raw_arg(shell_word(&what))
         .stdin(Stdio::null())
         .spawn();
     match started {
@@ -857,6 +864,25 @@ mod tests {
         let script = dir.path().join("a.ps1");
         std::fs::write(&script, "x").unwrap();
         assert_eq!(said(&script.to_string_lossy()).unwrap_err(), "program");
+    }
+
+    #[test]
+    fn the_shell_gets_an_address_or_a_path_as_one_word() {
+        for (what, word) in [
+            (
+                "https://example.org/watch?v=a,b",
+                r#""https://example.org/watch?v=a,b""#,
+            ),
+            (r"C:\Ders\a=b,c.pdf", r#""C:\Ders\a=b,c.pdf""#),
+            (r"C:\Ders\1. sınıf.pdf", r#""C:\Ders\1. sınıf.pdf""#),
+            // A quote in an address would end the word.
+            (
+                r#"https://example.org/?q="b",c"#,
+                r#""https://example.org/?q=%22b%22,c""#,
+            ),
+        ] {
+            assert_eq!(shell_word(what), word);
+        }
     }
 
     #[test]
