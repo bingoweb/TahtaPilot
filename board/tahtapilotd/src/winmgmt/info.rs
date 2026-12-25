@@ -16,9 +16,9 @@ const PAGE: u64 = 200;
 pub async fn answer(part: &str, what: &str, with: &Value) -> Answer {
     match (part, what) {
         ("system", "get") => system().await,
-        ("health", "get") => kept("health", 20, HEALTH).await,
-        ("disks", "get") => kept("disks", 30, DISKS).await,
-        ("programs", "list") => kept("programs", 300, PROGRAMS).await,
+        ("health", "get") => kept("health", 20, format!("{NEWEST}{BOOTS}{HEALTH}")).await,
+        ("disks", "get") => kept("disks", 30, DISKS.to_owned()).await,
+        ("programs", "list") => kept("programs", 300, PROGRAMS.to_owned()).await,
         ("events", "get") => events(with).await,
         ("logs", "read") => logs(with).await,
         _ => Err(Failure::new("desteklenmiyor", format!("{part}.{what}"))),
@@ -26,12 +26,10 @@ pub async fn answer(part: &str, what: &str, with: &Value) -> Answer {
 }
 
 /// A page that Windows needs seconds to say, kept for `seconds`.
-async fn kept(key: &'static str, seconds: u64, script: &'static str) -> Answer {
-    cache::get(
-        key,
-        Duration::from_secs(seconds),
-        shell::json(script, WITHIN),
-    )
+async fn kept(key: &'static str, seconds: u64, script: String) -> Answer {
+    cache::get(key, Duration::from_secs(seconds), async move {
+        shell::json(&script, WITHIN).await
+    })
     .await
 }
 
@@ -72,7 +70,11 @@ async fn events(with: &Value) -> Answer {
     if to < from || to - from > 90 * 86_400 {
         return Err(Failure::wrong("to"));
     }
-    shell::json(&format!("$from = {from}; $to = {to}\n{EVENTS}"), WITHIN).await
+    shell::json(&events_script(from, to), WITHIN).await
+}
+
+fn events_script(from: u64, to: u64) -> String {
+    format!("$from = {from}; $to = {to}; $most = 400\n{BOOTS}{EVENTS}")
 }
 
 async fn logs(with: &Value) -> Answer {
@@ -89,7 +91,10 @@ async fn logs(with: &Value) -> Answer {
     };
     let (before, after) = (cursor("before")?, cursor("after")?);
     let level = with["level"].as_u64().filter(|l| *l < 7).unwrap_or(7);
-    let boot = with["boot"].as_i64().unwrap_or(0);
+    // 0 is this start, below it the one before; without it, all of them.
+    let boot = with["boot"]
+        .as_i64()
+        .map_or("$null".to_owned(), |b| b.to_string());
     // The Windows levels that say as much as the journal level asked for.
     let levels: Vec<String> = [(1, 2), (2, 3), (3, 4), (0, 6), (4, 6), (5, 7)]
         .into_iter()
@@ -152,7 +157,6 @@ $ui = [System.Globalization.CultureInfo]::InstalledUICulture.Name
 
 /// What is wrong with the board, how hot it is, how it started, what it holds.
 const HEALTH: &str = r#"
-$unix = { param($t) if ($t) { [DateTimeOffset]::new($t.ToUniversalTime()).ToUnixTimeSeconds() } else { $null } }
 $failed = @(Get-CimInstance Win32_Service -Filter "StartMode='Auto' and State='Stopped'" |
   Where-Object { $_.ExitCode -notin 0, 1077, 1056 } |
   ForEach-Object { @{ name = ($_.Name + '.service'); about = $_.DisplayName } })
@@ -163,25 +167,6 @@ try {
     Where-Object { $_.now -gt 0 -and $_.now -lt 130 })
 } catch { }
 $os = Get-CimInstance Win32_OperatingSystem
-$boots = @()
-try {
-  $up = Get-WinEvent -FilterHashtable @{ LogName = 'System'; Id = 6005, 6006 } -MaxEvents 60 -ErrorAction Stop | Sort-Object TimeCreated
-  $started = @($up | Where-Object { $_.Id -eq 6005 })
-  for ($i = 0; $i -lt $started.Count; $i++) {
-    $from = $started[$i].TimeCreated
-    $limit = $(if ($i + 1 -lt $started.Count) { $started[$i + 1].TimeCreated } else { $null })
-    $stop = $up | Where-Object { $_.Id -eq 6006 -and $_.TimeCreated -gt $from -and ($null -eq $limit -or $_.TimeCreated -lt $limit) } | Select-Object -First 1
-    $last = ($i + 1 -eq $started.Count)
-    $boots += @{
-      from = (& $unix $from)
-      to = $(if ($stop) { (& $unix $stop.TimeCreated) } elseif ($limit) { (& $unix $limit) } else { $null })
-      now = $last
-      end = $(if ($stop) { 'off' } else { $null })
-    }
-  }
-} catch { }
-if (-not $boots.Count) { $boots = @(@{ from = (& $unix $os.LastBootUpTime); to = $null; now = $true; end = $null }) }
-[array]::Reverse($boots)
 $kind = @{ 20 = 'DDR'; 21 = 'DDR2'; 24 = 'DDR3'; 26 = 'DDR4'; 34 = 'DDR5' }
 $memory = @(Get-CimInstance Win32_PhysicalMemory | ForEach-Object {
   @{
@@ -267,14 +252,56 @@ $all = @(Get-ChildItem -LiteralPath $root -Recurse -Filter *.lnk -File -ErrorAct
 ConvertTo-Json -InputObject $all -Depth 3 -Compress
 ";
 
+/// The starts "Sağlık" shows, as many as on Pardus.
+const NEWEST: &str = "$from = 0; $to = [long]::MaxValue; $most = 10\n";
+
+/// When the board came on and went off, the newest first, as `$boots`: at most
+/// `$most`, of which something falls between `$from` and `$to`. Without
+/// an `end` the power went or it hung: Windows notes that only at the next
+/// start, so the last thing it wrote before tells when.
+const BOOTS: &str = r"
+$unix = { param($t) if ($t) { [DateTimeOffset]::new($t.ToUniversalTime()).ToUnixTimeSeconds() } else { $null } }
+$boots = @()
+try {
+  $up = Get-WinEvent -FilterHashtable @{ LogName = 'System'; Id = 6005, 6006 } -MaxEvents 400 -ErrorAction Stop | Sort-Object TimeCreated
+  $started = @($up | Where-Object { $_.Id -eq 6005 })
+  for ($i = [math]::Max(0, $started.Count - $most); $i -lt $started.Count; $i++) {
+    $on = $started[$i].TimeCreated
+    $limit = $(if ($i + 1 -lt $started.Count) { $started[$i + 1].TimeCreated } else { $null })
+    # Each sudden end is looked up in the log: only for the time asked for.
+    if ((& $unix $on) -ge $to -or ($limit -and (& $unix $limit) -lt $from)) { continue }
+    $stop = $up | Where-Object { $_.Id -eq 6006 -and $_.TimeCreated -gt $on -and ($null -eq $limit -or $_.TimeCreated -lt $limit) } | Select-Object -First 1
+    $off = $(if ($stop) { $stop.TimeCreated } else { $null })
+    if (-not $stop -and $limit) {
+      # The new start writes lines before its 6005, the kernel's 12 first.
+      $first = Get-WinEvent -FilterHashtable @{ LogName = 'System'; ProviderName = 'Microsoft-Windows-Kernel-General'; Id = 12; StartTime = $on; EndTime = $limit } -MaxEvents 1 -ErrorAction SilentlyContinue
+      $before = $(if ($first) { $first.TimeCreated.AddSeconds(-1) } else { $limit.AddMinutes(-2) })
+      try { $off = (Get-WinEvent -FilterHashtable @{ LogName = 'System'; StartTime = $on; EndTime = $before } -MaxEvents 1 -ErrorAction Stop).TimeCreated } catch { $off = $limit }
+    }
+    $boots += @{ from = (& $unix $on); to = (& $unix $off); now = ($null -eq $limit); end = $(if ($stop) { 'off' } else { $null }) }
+  }
+} catch { }
+if (-not $started.Count) { $boots = @(@{ from = (& $unix (Get-CimInstance Win32_OperatingSystem).LastBootUpTime); to = $null; now = $true; end = $null }) }
+[array]::Reverse($boots)
+";
+
 /// Logins, logouts and services that failed in the time asked for.
 const EVENTS: &str = r"
 $start = [DateTimeOffset]::FromUnixTimeSeconds($from).LocalDateTime
 $end = [DateTimeOffset]::FromUnixTimeSeconds($to).LocalDateTime
-$unix = { param($t) [DateTimeOffset]::new($t.ToUniversalTime()).ToUnixTimeSeconds() }
 $rows = @()
 try {
-  Get-WinEvent -FilterHashtable @{ LogName = 'Security'; Id = 4624, 4647; StartTime = $start; EndTime = $end } -MaxEvents 400 -ErrorAction Stop | ForEach-Object {
+  # The services' own logons are many; they are left out by the log itself.
+  $span = 'TimeCreated[@SystemTime>=''{0:o}'' and @SystemTime<=''{1:o}'']' -f $start.ToUniversalTime(), $end.ToUniversalTime()
+  $people = (2, 7, 10, 11 | ForEach-Object { 'Data[@Name=''LogonType'']=' + $_ }) -join ' or '
+  $wanted = '*[System[EventID=4647 and ' + $span + ']] or *[System[EventID=4624 and ' + $span + '] and EventData[' + $people + ']]'
+  $logins = $(try { Get-WinEvent -LogName Security -FilterXPath $wanted -MaxEvents 2000 -ErrorAction Stop } catch {
+    # Refused, not empty: asked the plain way, and sorted out below.
+    if ($_.FullyQualifiedErrorId -notlike 'NoMatchingEventsFound*') {
+      Get-WinEvent -FilterHashtable @{ LogName = 'Security'; Id = 4624, 4647; StartTime = $start; EndTime = $end } -MaxEvents 2000 -ErrorAction Stop
+    }
+  })
+  $logins | ForEach-Object {
     $p = $_.Properties
     if ($_.Id -eq 4624) {
       $type = [int]$p[8].Value
@@ -293,19 +320,11 @@ try {
     $rows += @{ at = (& $unix $_.TimeCreated); kind = 'failed'; name = [string]$_.Properties[0].Value }
   }
 } catch { }
-try {
-  Get-WinEvent -FilterHashtable @{ LogName = 'System'; Id = 6008, 41; StartTime = $start; EndTime = $end } -MaxEvents 30 -ErrorAction Stop | ForEach-Object {
-    $rows += @{ at = (& $unix $_.TimeCreated); kind = 'offline'; name = $null }
-  }
-} catch { }
-$rows = @($rows | Sort-Object { $_.at } -Descending | Select-Object -First 400)
-$boots = @()
-try {
-  $os = Get-CimInstance Win32_OperatingSystem
-  $boot = & $unix $os.LastBootUpTime
-  if ($boot -le $to) { $boots += @{ from = $boot; to = $null; now = $true; end = $null } }
-} catch { }
-@{ rows = $rows; on = $boots; more = $false } | ConvertTo-Json -Depth 5 -Compress
+$rows = @($rows | Sort-Object { $_.at } -Descending)
+$more = $rows.Count -gt 500
+$rows = @($rows | Select-Object -First 500)
+$boots = @($boots | Where-Object { $_.from -lt $to -and ($_.now -or $_.to -ge $from) })
+@{ rows = $rows; on = $boots; more = $more } | ConvertTo-Json -Depth 5 -Compress
 ";
 
 /// The event log, the newest first, in the shape of the journal's page.
@@ -313,14 +332,23 @@ const LOGS: &str = r#"
 $syslog = { param($level) switch ($level) { 1 { 2 } 2 { 3 } 3 { 4 } 5 { 7 } default { 6 } } }
 $filter = @{ LogName = 'System', 'Application' }
 if ($levels.Count) { $filter.Level = $levels }
-$bootAt = (Get-CimInstance Win32_OperatingSystem).LastBootUpTime.ToUniversalTime()
-if ($boot -lt 0) { $filter.EndTime = $bootAt.ToLocalTime() }
+if ($null -ne $boot) {
+  $bootAt = (Get-CimInstance Win32_OperatingSystem).LastBootUpTime
+  if ($boot -ge 0) { $filter.StartTime = $bootAt }
+  else {
+    $filter.EndTime = $bootAt
+    try { $filter.StartTime = (Get-WinEvent -FilterHashtable @{ LogName = 'System'; Id = 6005; EndTime = $bootAt } -MaxEvents 1 -ErrorAction Stop).TimeCreated } catch { }
+  }
+}
 if ($before -gt 0) {
   $cut = [DateTimeOffset]::FromUnixTimeMilliseconds($before).LocalDateTime
   if ($filter.EndTime -and $filter.EndTime -lt $cut) { $cut = $filter.EndTime }
   $filter.EndTime = $cut
 }
-if ($after -gt 0) { $filter.StartTime = [DateTimeOffset]::FromUnixTimeMilliseconds($after).LocalDateTime }
+if ($after -gt 0) {
+  $cut = [DateTimeOffset]::FromUnixTimeMilliseconds($after).LocalDateTime
+  if (-not $filter.StartTime -or $filter.StartTime -lt $cut) { $filter.StartTime = $cut }
+}
 $ms = { param($t) [DateTimeOffset]::new($t.ToUniversalTime()).ToUnixTimeMilliseconds() }
 $found = @()
 $scanned = 0
@@ -471,6 +499,62 @@ mod tests {
         assert!(u128::from(at) + 30 * 86_400_000 > now, "{at} {now}");
         let past = ask("events", "get", &json!({ "from": 1, "to": 2 })).await;
         assert_eq!(past["on"].as_array().unwrap().len(), 0);
+    }
+
+    /// A log in place of this computer's: on at 1000, off at 2000, on at
+    /// 3000, its last word at 4000, on again at 9000 after a power cut.
+    const LOG: &str = r"
+function Get-CimInstance { @{ LastBootUpTime = (at 8990) } }
+function at($s) { [DateTimeOffset]::FromUnixTimeSeconds($s).LocalDateTime }
+function Get-WinEvent($FilterHashtable, $LogName, $FilterXPath, $MaxEvents, $ErrorAction) {
+  $all = @((9000, 6005), (9000, 6008), (8995, 41), (8700, 7036), (8690, 12), (4000, 7036), (3000, 6005), (2000, 6006), (1000, 6005), (1200, 4624, 2, 'ogretmen'), (1100, 4624, 5, 'hizmet'))
+  foreach ($e in $all) {
+    $when = at $e[0]
+    if ($FilterXPath) { throw 'refused' }
+    if ($FilterHashtable.Id -and $e[1] -notin $FilterHashtable.Id) { continue }
+    if ($FilterHashtable.StartTime -and $when -lt $FilterHashtable.StartTime) { continue }
+    if ($FilterHashtable.EndTime -and $when -gt $FilterHashtable.EndTime) { continue }
+    [pscustomobject]@{ TimeCreated = $when; Id = $e[1]; Properties = @(foreach ($n in 0..8) { @{ Value = $(if ($n -eq 5) { $e[3] } elseif ($n -eq 8) { $e[2] }) } }) }
+    if ($MaxEvents -eq 1) { return }
+  }
+}
+";
+
+    #[tokio::test]
+    async fn a_power_cut_is_told_as_one_and_past_days_have_their_times() {
+        let said = |from: u64, to: u64| async move {
+            let script = format!("{LOG}\n{}", events_script(from, to));
+            shell::json(&script, WITHIN).await.unwrap()
+        };
+        let all = said(1, 10_000).await;
+        // The log refused the filter, and the login is there all the same.
+        let login = json!({ "at": 1200, "kind": "login", "name": "ogretmen" });
+        assert_eq!(all["rows"], json!([login]));
+        assert_eq!(
+            all["on"],
+            json!([
+                { "from": 9000, "to": null, "now": true, "end": null },
+                { "from": 3000, "to": 4000, "now": false, "end": null },
+                { "from": 1000, "to": 2000, "now": false, "end": "off" },
+            ])
+        );
+        let past = said(1500, 2500).await;
+        assert_eq!(past["on"].as_array().unwrap().len(), 1);
+        assert_eq!(past["on"][0]["from"], 1000);
+    }
+
+    #[tokio::test]
+    async fn the_log_of_one_start_has_only_that_start() {
+        let health = ask("health", "get", &json!({})).await;
+        let start = health["boots"][0]["from"].as_u64().unwrap() * 1000;
+        // The first lines of a start are written up to minutes before.
+        let early = format!("t{}", start - 600_000);
+        let this = json!({ "boot": 0, "before": early });
+        let this = ask("logs", "read", &this).await;
+        assert_eq!(this["rows"], json!([]));
+        let last = ask("logs", "read", &json!({ "boot": -1 })).await;
+        let rows = last["rows"].as_array().unwrap();
+        assert!(rows.iter().all(|r| r["at"].as_u64().unwrap() <= start));
     }
 
     #[tokio::test]
