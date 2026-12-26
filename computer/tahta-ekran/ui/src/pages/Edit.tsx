@@ -20,10 +20,17 @@ export function Edit({ path, close }: { path: string; close: () => void }) {
     setText(plain(data.text))
   }, [data, first])
   const changed = !!first && text !== plain(first.text)
+  /** Asks, and goes back to where the person was writing. */
+  const sure = async (question: Parameters<typeof confirm>[0]) => {
+    const before = document.activeElement
+    const yes = await confirm(question)
+    if (before instanceof HTMLElement) before.focus()
+    return yes
+  }
 
   const save = async () => {
     if (!first || !changed || busy) return
-    const yes = !first.system || (await confirm({ title: 'Sistem dosyası', text: `“${first.path}” tahtanın çalışması için gereken bir dosya olabilir. Yanlış bir değişiklik tahtanın açılmamasına neden olabilir.`, yes: 'Yine de kaydet', danger: true }))
+    const yes = !first.system || (await sure({ title: 'Sistem dosyası', text: `“${first.path}” tahtanın çalışması için gereken bir dosya olabilir. Yanlış bir değişiklik tahtanın açılmamasına neden olabilir.`, yes: 'Yine de kaydet', danger: true }))
     if (!yes) return
     setBusy(true)
     // A text from Windows keeps its line ends.
@@ -33,17 +40,21 @@ export function Edit({ path, close }: { path: string; close: () => void }) {
     setBusy(false)
   }
   const leave = async () => {
-    if (changed && !(await confirm({ title: 'Kaydedilmeden kapatılsın mı?', text: 'Yaptığınız değişiklikler kaybolur.', yes: 'Kaydetmeden kapat', danger: true }))) return
+    if (changed && !(await sure({ title: 'Kaydedilmeden kapatılsın mı?', text: 'Yaptığınız değişiklikler kaybolur.', yes: 'Kaydetmeden kapat', danger: true }))) return
     close()
   }
   return (
     <dialog
       ref={dialog}
       className="y-dialog y-edit"
+      // Else one Escape in the question above can close this too, and what was written with it.
+      closedby="none"
+      tabIndex={-1}
       aria-label={`${nameOf(path)} düzenleniyor`}
       onCancel={(e) => { e.preventDefault(); void leave() }}
       onKeyDown={(e) => {
         e.stopPropagation()
+        if (e.key === 'Escape') { e.preventDefault(); void leave() }
         if (e.ctrlKey && e.key.toLowerCase() === 's') { e.preventDefault(); void save() }
       }}
     >
