@@ -2,17 +2,17 @@
 //! keyboard, the clipboard and files; the dashboard is beside the picture, or
 //! over all of it.
 
-#[cfg(windows)]
-use std::mem::DropGuard;
 use std::{
     collections::HashMap,
     path::{Path, PathBuf},
     rc::Rc,
-    sync::{
-        Arc,
-        atomic::{AtomicBool, Ordering},
-    },
+    sync::Arc,
     time::{Duration, Instant},
+};
+#[cfg(windows)]
+use std::{
+    mem::DropGuard,
+    sync::atomic::{AtomicBool, Ordering},
 };
 
 use arboard::Clipboard;
@@ -229,6 +229,7 @@ struct Open {
     /// Waiting for the answer.
     unasked: Vec<PathBuf>,
     /// The system's dialog for choosing files is open.
+    #[cfg(windows)]
     picking: Arc<AtomicBool>,
     told: Told,
     /// The boards and this window's, as the page is told.
@@ -780,6 +781,7 @@ impl Open {
             desk,
             folder: None,
             unasked: Vec::new(),
+            #[cfg(windows)]
             picking: Arc::default(),
             told: Told::default(),
             boards: app.boards_told(),
