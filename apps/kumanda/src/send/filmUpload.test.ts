@@ -85,10 +85,17 @@ const link = (offer: UploadOffer) => ({
   requestUpload: vi.fn(async (): Promise<UploadOffer> => ({ kind: 'dedup', materialId: 'B'.repeat(22) })),
 }) as unknown as BoardLink
 
-const together = () => {
-  const pieces = [...Server.kept].toSorted(([a], [b]) => a - b).map(([, bytes]) => bytes)
-  return pieces.flatMap((bytes) => [...bytes])
+/** One run of bytes; never as lists of numbers, which took seconds on a busy machine (D166). */
+const joined = (pieces: Uint8Array[]) => {
+  const all = new Uint8Array(pieces.reduce((size, { length }) => size + length, 0))
+  let at = 0
+  for (const piece of pieces) {
+    all.set(piece, at)
+    at += piece.length
+  }
+  return all
 }
+const together = () => joined([...Server.kept].toSorted(([a], [b]) => a - b).map(([, bytes]) => bytes))
 
 beforeEach(() => {
   vi.useFakeTimers({ shouldAdvanceTime: true, advanceTimeDelta: 100 })
@@ -115,9 +122,9 @@ describe('a film that is made while it is sent', () => {
     const sent = await uploadFilm(link(TICKET), film(), (percent) => progress.push(percent), onMaterial)
     expect(sent).toEqual({ materialId: ID, size: 3_000_000, sha256: SHA })
     expect(onMaterial).toHaveBeenCalledWith(ID)
-    const all = Array.from({ length: 10 }, (_, n) => [...part(n)]).flat()
-    expect(together().length).toBe(all.length)
-    expect(together().every((byte, at) => byte === all[at])).toBe(true)
+    const all = joined(Array.from({ length: 10 }, (_, n) => part(n))), got = together()
+    expect(got.length).toBe(all.length)
+    expect(got.every((byte, at) => byte === all[at])).toBe(true)
     const urls = Server.requests.map(({ url }) => url).toSorted()
     // The first piece ends in the second part, which begins at one second.
     expect(urls[0]).toBe('/v1/transfer/ABC?piece=0&ms=1000')
