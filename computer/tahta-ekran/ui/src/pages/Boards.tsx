@@ -1,0 +1,159 @@
+// Every board this computer manages at one glance: which are on, and what is wrong with them.
+import type { ComponentChildren } from 'preact'
+import { useEffect, useMemo, useState } from 'preact/hooks'
+import { Icon } from '@tahtapilot/assets/preact'
+import { ask, tell } from '../bridge.ts'
+import type { Problem } from '../health.ts'
+import { due, EVERY, keptNow, lookAtAll, onKept, sentence, whole, wrongNow, type Look } from '../others.ts'
+import { has } from '../pages.ts'
+import { Button, Page, Panel } from '../parts.tsx'
+import { say, unseen, useAsk, useBoard, useConnected } from '../state.ts'
+import { date, size, why } from '../text.ts'
+import type { BoardName, Disk, Health, NewBoard, Status, Updates } from '../types.ts'
+
+const at = (ms: number) => date(new Date(ms))
+
+/** What this window knows of its own board, over its own connection. */
+function useOwn(): { look: Look; ready: boolean; asking: boolean; again: () => void } {
+  const connected = useConnected()
+  const status = useBoard((s) => s.status)
+  const skip = !has(useBoard((s) => s.pages)?.split(' '), 'updates')
+  const every = EVERY
+  const health = useAsk<Health>('health.get', {}, { every, aside: true })
+  const disks = useAsk<Disk[]>('disks.get', {}, { every, aside: true })
+  const updates = useAsk<Updates>('packages.updates', {}, { every, skip, aside: true })
+  return {
+    look: { status, health: health.data ?? null, disks: disks.data ?? null, updates: updates.data ?? null },
+    ready: !connected || Boolean(status && (health.data ?? health.error) && (disks.data ?? disks.error)),
+    asking: !skip && !updates.data && !updates.error,
+    again: () => { for (const one of [health, disks, updates]) void one.again() },
+  }
+}
+
+export function Boards() {
+  const [kept, setKept] = useState(keptNow)
+  useEffect(() => onKept(() => setKept(keptNow())), [])
+  const own = useOwn()
+  const connected = useConnected()
+  const boards = useBoard((s) => s.pc.boards)
+  const now = useBoard((s) => s.pc.board.id)
+  const waking = useBoard((s) => s.pc.waking.length)
+  const others = boards.filter((b) => b.id !== now).map((b) => b.id).toSorted().join(' ')
+  // Looked at when the page opens, when a board joins the list or has been called, and every five minutes.
+  const looking = useMemo(() => ({ go: (): void => undefined }), [])
+  useEffect(() => {
+    const open = new AbortController()
+    const go = () => void lookAtAll(others.split(' ').filter(Boolean), open.signal)
+    // Nothing is asked for a window that nobody sees; it is made up for when it is back.
+    let owed = true
+    const look = () => {
+      if (unseen() || !(owed || due(Date.now()))) return
+      owed = false
+      go()
+    }
+    looking.go = go
+    look()
+    const timer = setInterval(look, 10_000)
+    document.addEventListener('visibilitychange', look)
+    return () => {
+      open.abort()
+      clearInterval(timer)
+      document.removeEventListener('visibilitychange', look)
+    }
+  }, [others, waking])
+  const all = boards.map((board) => {
+    const mine = board.id === now
+    const found = kept.found?.find((f) => f.id === board.id)
+    const picture = kept.pictures[board.id]
+    const online = mine && connected ? true : found?.online
+    const look = mine ? (connected && own.ready ? own.look : undefined) : picture?.look
+    const wrong = mine ? (connected ? '' : 'Tahtaya bağlı değilsiniz.') : picture?.wrong ?? ''
+    return { board, mine, found, online, look, wrong, seen: mine ? 0 : picture?.at ?? 0, problems: look ? wrongNow(look) : [] }
+  })
+  const busy = kept.busy || !own.ready
+  const text = busy ? 'Tahtalara bakılıyor' : kept.wrong || sentence(all.map((b) => ({
+    online: b.online, reached: !b.wrong && Boolean(b.look), whole: Boolean(b.look && whole(b.look)), warnings: b.problems.length,
+  })))
+  return (
+    <Page
+      title="Bütün tahtalar" note={<span role="status">{text}</span>}
+      actions={<Button icon="guncelleme" disabled={busy} onClick={() => { looking.go(); own.again() }}>Yenile</Button>}
+    >
+      <div className="y-fleet">
+        {all.map((b) => <One key={b.board.id} {...b} busy={kept.busy} asking={b.mine && own.asking} />)}
+      </div>
+    </Page>
+  )
+}
+
+type OneProps = { board: BoardName; mine: boolean; found: NewBoard | undefined; online: boolean | undefined; look: Look | undefined; wrong: string; seen: number; problems: Problem[]; busy: boolean; asking: boolean }
+function One({ board, mine, found, online, look, wrong, seen, problems, busy, asking }: OneProps) {
+  const adding = useBoard((s) => s.pc.adding !== '')
+  const waking = useBoard((s) => s.pc.waking.includes(board.id))
+  const wake = async () => {
+    try {
+      await ask('pc.boards.wake', { id: board.id }, true, 270_000)
+      say(`“${board.name}” açıldı.`)
+    } catch (e) {
+      say(`“${board.name}” açılamadı. ${why(e)}`, 'failed')
+    }
+  }
+  const tone = online === undefined ? null : !online ? ['is-out', 'Çevrimdışı'] : wrong ? ['is-amber', 'Çevrimiçi'] : ['is-green', 'Çevrimiçi']
+  return (
+    <Panel title={board.name} body="gumus" side={tone && <span className={`y-tag ${tone[0]}`}>{tone[1]}</span>}>
+      <div className="y-fleet__body">
+        {mine && <p className="y-fleet__own">Bu pencerenin tahtası</p>}
+        {online === false && <Off found={found} waking={waking} />}
+        {online !== false && wrong && <p className="y-fleet__line is-amber"><Icon name="uyari" size={16} />{wrong}</p>}
+        {online !== false && look && <Facts look={look} version={found?.version} asking={asking} />}
+        {online !== false && problems.length > 0 && <Problems all={problems} />}
+        {online !== false && look && !wrong && !problems.length && (
+          <p className={`y-fleet__line ${whole(look) ? 'is-green' : ''}`}><Icon name={whole(look) ? 'onay' : 'bilgi'} size={16} />{whole(look) ? 'Sorun yok' : 'Sağlık bilgilerinin bir bölümü alınamadı.'}</p>
+        )}
+        {online !== false && !look && !wrong && <p className="y-muted">{busy || mine ? 'Tahtadan alınıyor' : 'Durumu bilinmiyor.'}</p>}
+        {online !== false && look && seen > 0 && <p className="y-fleet__when">Bilgilerin saati: {at(seen)}</p>}
+      </div>
+      {(!mine || (board.wakes && online === false)) && (
+        <div className="y-fleet__keys">
+          {board.wakes && (online === false || waking) && <Button icon="guc" disabled={waking} onClick={() => void wake()}>{waking ? 'Açılıyor' : 'Tahtayı aç'}</Button>}
+          {!mine && <Button icon="tahta" disabled={adding} onClick={() => tell('boards.open', { id: board.id })}>Bu tahtaya geç</Button>}
+        </div>
+      )}
+    </Panel>
+  )
+}
+
+function Off({ found, waking }: { found: NewBoard | undefined; waking: boolean }) {
+  return (
+    <>
+      <p>{waking ? 'Açılma isteği gönderildi. Tahtanın bağlanması birkaç dakika sürebilir.' : 'Kapalı ya da internete bağlı değil'}</p>
+      {found?.seen != null && <p className="y-muted">Son görülme: {at(found.seen * 1000)}</p>}
+      {found?.version && <p className="y-muted">Sürüm: {found.version}</p>}
+    </>
+  )
+}
+
+/** A Windows board does not say who is signed in. */
+const about: Record<Status['desktop']['state'], string> = { open: 'Açık', locked: 'Ekran kilitli', out: 'Kapalı', unknown: 'Bilinmiyor' }
+const whose: Partial<typeof about> = { open: 'oturumu açık', locked: 'ekran kilitli' }
+/** `asking`: the updates are still on their way. */
+function Facts({ look: { status, updates }, version, asking }: { look: Look; version: string | undefined; asking: boolean }) {
+  const desktop = status?.desktop
+  const rows: [string, ComponentChildren][] = []
+  if (desktop) rows.push(['Oturum', desktop.user && whose[desktop.state] ? `${desktop.user}, ${whose[desktop.state]}` : about[desktop.state]])
+  if (status?.heat != null) rows.push(['Sıcaklık', `${status.heat} °C`])
+  if (status?.disk) rows.push(['Diskte boş yer', size(status.disk[1])])
+  if (has(status?.pages, 'updates')) rows.push(['Güncelleme', updates ? (updates.waiting.length ? `${updates.waiting.length} tane bekliyor` : 'Bekleyen yok') : asking ? 'Bakılıyor' : 'Bilinmiyor'])
+  if (version) rows.push(['Sürüm', version])
+  return <dl className="y-facts y-facts--first">{rows.map(([name, value]) => <div key={name}><dt>{name}</dt><dd>{value}</dd></div>)}</dl>
+}
+
+const MOST = 3
+function Problems({ all }: { all: Problem[] }) {
+  return (
+    <ul className="y-fleet__wrong" aria-label="Uyarılar">
+      {all.slice(0, MOST).map((p) => <li key={p.title + p.text} title={p.text} className={`y-fleet__line ${p.bad ? 'is-red' : 'is-amber'}`}><Icon name="uyari" size={16} />{p.title}</li>)}
+      {all.length > MOST && <li className="y-muted">ve {all.length - MOST} uyarı daha</li>}
+    </ul>
+  )
+}

@@ -213,6 +213,7 @@ const REFUSALS: Record<string, string> = {
   'tahta-kendi': 'Bu pencerenin tahtası listeden çıkarılamaz. Önce başka bir tahtaya geçin.',
   'tahta-acik': 'Tahtanın uzaktan giriş hizmeti sınıf ağına açık görünüyor; güvenlik için eklenmedi.',
   'tahta-hazir': 'Tahta hazırlanamadı. Açık ve internete bağlı olduğuna bakıp yeniden deneyin.',
+  'tahta-ulasilmadi': 'Tahtaya ulaşılamadı.',
   'tahta-sorulamadi': 'Tahta şu anda yanıt vermiyor. Biraz sonra yeniden deneyin.',
   gecikti: 'Tahta zamanında yanıt vermedi. Biraz sonra yeniden deneyin.',
   'uyandir-bilinmiyor': 'Bu tahtanın ağ kartı bilgisi henüz yok. Tahta açıkken bu programla bir kez bağlanınca kendiliğinden kaydedilir.',

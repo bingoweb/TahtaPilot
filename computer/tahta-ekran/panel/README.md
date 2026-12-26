@@ -32,6 +32,8 @@ Tuşlar, lambalar, göstergeler ve vidalar görüntü değildir; sahnenin parça
 - `node computer/tahta-ekran/panel/bak.mjs pencere <klasör> 1080 640` sayfanın üstünde açılanları (sorular, kutular, dosya menüsü, açık liste, arama, alttaki iletiler) tek tek açar, resmini çeker ve `olcum.py` için yazılarını toplar. Pencereden taşanı `KESİK`, odak halkası görünmeyen tuşu `ODAK GÖRÜNMÜYOR` diye yazar. Sonuna ad yazılırsa yalnız onu açar.
 - `node computer/tahta-ekran/panel/bak.mjs bas <klasör> 1440 900` bütün sayfalardaki, menüdeki, aramadaki ve açılan kutulardaki tuşlara, anahtarlara, sürgülere ve listelere tek tek basar. Sorulara önce “Vazgeç”, sonra evet der. Yanıt gecikirken iki kez, reddedilirken klavyeyle, bağlantı yokken de basar. Her denetimin gönderdiği isteği ve sayfada görüneni `denetimler.md` ve `denetimler.json` dosyalarına, yanlış bulduğunu ekrana `SORUN` diye yazar. Aynı adlı denetimlerden ikisine basar. Sonuna sayfa adı yazılırsa yalnız onu dener.
 
+`TAHTALAR=12` ortam değişkeniyle (adreste `?tahtalar=12`) örnek bilgisayar on iki tahta yönetir; “Bütün tahtalar” sayfası böyle ölçülür.
+
 Adresin sonuna `?gec` yazılırsa örnek veri her soruya üç saniye geç yanıt verir, `?red` yazılırsa her isteği reddeder; `?windows` örnek tahtayı Windows yapar.
 
 `bak.mjs` bilgisayardaki Chrome'u ve `puppeteer-core`u kullanır; yerleri `CHROME` ve `PUPPETEER` değişkenleriyle değişir.

@@ -15,7 +15,7 @@ describe('finding by name', () => {
 
   it('leaves out the pages a board does not have, and the areas left empty', () => {
     const said = ['overview', 'files', 'timers']
-    expect(areasFor(said).map((a) => [a.label, a.pages])).toEqual([['Genel', ['overview']], ['Dosyalar', ['files']], ['Görevler', ['timers']]])
+    expect(areasFor(said).map((a) => [a.label, a.pages])).toEqual([['Genel', ['overview', 'boards']], ['Dosyalar', ['files']], ['Görevler', ['timers']]])
     expect(areasFor(everything)).toEqual(AREAS)
     const titles = places(() => undefined, said).map((c) => c.title)
     expect(titles).toContain(PAGES.files.title)

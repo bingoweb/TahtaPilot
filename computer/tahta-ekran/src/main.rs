@@ -27,6 +27,7 @@ mod keys;
 mod link;
 mod log;
 mod mp4;
+mod others;
 mod pack;
 mod paint;
 mod record;

@@ -3,7 +3,6 @@
 //! addresses of its network cards that this computer wrote down earlier.
 
 use std::{
-    io::{BufRead as _, BufReader, Write as _},
     net::{Ipv4Addr, UdpSocket},
     thread,
     time::{Duration, Instant},
@@ -12,9 +11,9 @@ use std::{
 use serde_json::{Value, json};
 
 use crate::{
-    agent, boards,
+    boards,
     boards::{Board, Boards, Refused},
-    link, log,
+    log, others,
 };
 
 /// From the packet until the board is at the server again: its start takes
@@ -23,8 +22,6 @@ const COMES_WITHIN: Duration = Duration::from_secs(180);
 /// Nobody else could call it: only this computer did, if it is in the school.
 const ALONE_WITHIN: Duration = Duration::from_secs(90);
 const LOOK_EVERY: Duration = Duration::from_secs(10);
-/// One that does not answer must not hold the others' answer back.
-const ANSWERS_WITHIN: Duration = Duration::from_secs(60);
 /// "Discard".
 const PORT: u16 = 9;
 /// The number of the question that the program itself asks the board.
@@ -84,53 +81,6 @@ pub fn cards(from: &Value) -> Vec<Card> {
     all.filter_map(Card::read).collect()
 }
 
-/// One question to a board this window is not for.
-pub fn ask(ssh: &[String], board: &Board, boards: &Boards, what: &str, with: &Value) -> Answer {
-    let mut command = ssh.to_vec();
-    command.extend(board.target(boards.home()));
-    command.push(agent::PROGRAM.to_owned());
-    exchange(&command, what, with, ANSWERS_WITHIN)
-}
-
-type Answer = Result<Value, String>;
-
-fn exchange(command: &[String], what: &str, with: &Value, limit: Duration) -> Answer {
-    let mut child = link::start(command).map_err(|e| e.to_string())?;
-    let (to, from) = (child.stdin.take(), child.stdout.take());
-    let errors = child.stderr.take().map(link::Said::listen);
-    let (tell, told) = std::sync::mpsc::channel();
-    let reader = from.map(|from| {
-        thread::spawn(move || {
-            for line in BufReader::new(from).lines().map_while(Result::ok) {
-                // The board also tells things nobody asked for.
-                let said: Value = serde_json::from_str(&line).unwrap_or_default();
-                if said["id"] == OWN {
-                    let _ = tell.send(said);
-                    return;
-                }
-            }
-        })
-    });
-    let request = json!({ "id": OWN, "do": what, "with": with });
-    // Kept until the answer is here: its end would be the end of the board's
-    // program too.
-    let written = to.map(|mut to| writeln!(to, "{request}").map(|()| to));
-    let said = told.recv_timeout(limit);
-    drop(written);
-    let _ = child.kill();
-    let _ = child.wait();
-    drop(reader);
-    match said {
-        Ok(said) if said["error"].is_null() => Ok(said["ok"].clone()),
-        Ok(said) => Err(format!("{} {}", said["error"], said["detail"])),
-        // Why `ssh` ended, when it did.
-        Err(e) => Err(format!(
-            "{e} {}",
-            errors.map_or_else(String::new, |e| e.all())
-        )),
-    }
-}
-
 /// Has the board called, and waits until it is there.
 pub fn wake(boards: &Boards, id: &str, ssh: &[String]) -> Result<(), Refused> {
     let boards = &boards.again();
@@ -146,15 +96,15 @@ pub fn wake(boards: &Boards, id: &str, ssh: &[String]) -> Result<(), Refused> {
     let macs: Vec<&str> = board.cards.iter().map(|c| c.mac.as_str()).collect();
     // This computer may be in the school itself.
     call_from_here(&board.cards);
-    let others = callers(boards, id, &online);
+    let on = callers(boards, id, &online);
     let with = json!({ "macs": macs });
     let called = thread::scope(|all| {
-        let asked: Vec<_> = others
+        let asked: Vec<_> = on
             .iter()
-            .map(|other| all.spawn(|| ask(ssh, other, boards, "wake.send", &with)))
+            .map(|other| all.spawn(|| others::ask(ssh, other, boards, "wake.send", &with)))
             .collect();
         let mut called = 0;
-        for (other, asked) in others.iter().zip(asked) {
+        for (other, asked) in on.iter().zip(asked) {
             match asked.join() {
                 Ok(Ok(_)) => called += 1,
                 said => log::write(&format!("{} did not call: {said:?}", other.name)),
@@ -162,7 +112,7 @@ pub fn wake(boards: &Boards, id: &str, ssh: &[String]) -> Result<(), Refused> {
         }
         called
     });
-    let within = if others.is_empty() {
+    let within = if on.is_empty() {
         ALONE_WITHIN
     } else {
         COMES_WITHIN
@@ -175,7 +125,7 @@ pub fn wake(boards: &Boards, id: &str, ssh: &[String]) -> Result<(), Refused> {
             return Ok(());
         }
     }
-    Err((why(others.len(), called), String::new()))
+    Err((why(on.len(), called), String::new()))
 }
 
 /// The boards that can call it.
@@ -224,45 +174,6 @@ mod tests {
         let page = json!({ "id": 4, "ok": OWN }).to_string();
         assert_eq!(answered(&page), None);
         assert_eq!(answered(r#"{"id":4,"ok":null}"#), None);
-    }
-
-    #[test]
-    fn the_answer_is_picked_out_of_what_the_board_tells() {
-        let said = json!({ "id": OWN, "ok": 1 }).to_string();
-        let ask = |answer: &str, limit| {
-            let command: Vec<String> = if cfg!(windows) {
-                let run = format!(
-                    "$null = [Console]::In.ReadLine(); '{{\"tell\":\"status\"}}'; '{answer}'; Start-Sleep 30"
-                );
-                ["powershell", "-NoProfile", "-Command", &run]
-                    .map(str::to_owned)
-                    .into()
-            } else {
-                let run = format!(
-                    "read -r l; echo '{{\"tell\":\"status\"}}'; echo '{answer}'; exec sleep 30"
-                );
-                ["sh", "-c", &run].map(str::to_owned).into()
-            };
-            exchange(
-                &command,
-                "wake.send",
-                &Value::Null,
-                Duration::from_secs(limit),
-            )
-        };
-        assert_eq!(ask(&said, 25), Ok(json!(1)));
-        let refused = json!({ "id": OWN, "error": "uyandir-ag", "detail": "" }).to_string();
-        assert!(ask(&refused, 25).unwrap_err().contains("uyandir-ag"));
-        assert!(ask("{}", 2).is_err());
-        // What `ssh` says when it cannot connect is not lost.
-        let gone = if cfg!(windows) {
-            ["cmd", "/c", "echo reddedildi 1>&2"]
-        } else {
-            ["sh", "-c", "echo reddedildi >&2"]
-        };
-        let limit = Duration::from_secs(25);
-        let said = exchange(&gone.map(str::to_owned), "wake.send", &Value::Null, limit);
-        assert!(said.unwrap_err().contains("reddedildi"));
     }
 
     #[test]

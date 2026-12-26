@@ -2,6 +2,7 @@
 import requests from '../../../../contracts/yonetim-istekler.json'
 import { PAGES } from './pages.ts'
 import { receive, Refused } from './bridge.ts'
+import type { Look } from './others.ts'
 import type { RequestName } from './requests.ts'
 import type { Advanced, Bluetooth, BoardSettings, Checked, Device, Disk, Gate, Happened, Health, Job, LogLine, Looks, Network, Opens, Person, Pc, Printers, Process, Row, Scene, Service, Settings, Source, Status, System, Timer, Wall, Web } from './types.ts'
 
@@ -98,6 +99,24 @@ let ticks = 0
 const cpu: [number, number] = [0, 0]
 const net: [number, number] = [0, 0]
 const pc: Pc = { link: 'live', why: '', down: null, strip: null, sound: false, smooth: false, recording: null, held: false, seen: true, board: { id: 'a'.repeat(64), name: 'Benim tahtam' }, boards: [{ id: 'a'.repeat(64), name: 'Benim tahtam', wakes: true, usb: true }, { id: 'b'.repeat(64), name: 'Ek bina ikinci kat 3-B sınıfı', wakes: true }], adding: '', waking: [] }
+/** With `?tahtalar=12` in the address this computer manages twelve boards. */
+const many = Number(new URLSearchParams(globalThis.location.search).get('tahtalar'))
+if (many) pc.boards.length = Math.min(many, pc.boards.length)
+for (let i = pc.boards.length; i < many; i++) pc.boards.push({ id: String(10 + i).repeat(32), name: `${1 + (i % 4)}-${'ABC'[i % 3]} sınıfı`, wakes: i % 2 === 0 })
+/** How another board is: some well, some full or hot, one away from the start. */
+function lookAt(id: string): Look {
+  const at = pc.boards.findIndex((b) => b.id === id)
+  if (at === 4) throw new Refused('tahta-ulasilmadi')
+  const now = status()
+  const ill = at % 5 === 3
+  const quiet = { ...health, failed: [], heat: [{ chip: null, now: 48, most: 100 }], killed: [], boots: [], start: null }
+  return {
+    status: { ...now, heat: ill ? 93 : 41 + at, disk: ill ? [118_000_000_000, 4_000_000_000] : [118_000_000_000, 60_000_000_000 + at * 1_300_000_000], desktop: at % 3 ? { state: 'open', user: 'ogretmen' } : { state: at % 2 ? 'locked' : 'out', user: 'ogretmen' } },
+    health: at === 6 ? null : ill ? { ...quiet, failed: health.failed.slice(0, 1), heat: [{ chip: null, now: 97, most: 100 }] } : quiet,
+    updates: { version: '0.63.9', waiting: at % 4 === 2 ? [{ name: 'firefox-esr', old: '140.5.0', new: '140.6.0' }] : [], checked: day(0, 7), restart: false },
+    disks: ill ? disks.map((d) => ({ ...d, health: d.health && { ...d.health, well: false, heat: 74 } })) : [],
+  }
+}
 
 /** With `?dolu` in the address the board is nearly full and hot, so that every warning can be seen. */
 const full = new URLSearchParams(globalThis.location.search).has('dolu')
@@ -286,7 +305,8 @@ export function answer(what: RequestName, given: Record<string, unknown>): unkno
       gateway: { at: '192.168.1.1', ms: 1.2 }, names: { ok: true, ms: 4 }, page: { ok: true, code: 302, ms: 58 }, speed: 2_572_045,
       servers: [{ host: 'tahtapilot.example', ok: false, ms: null }, { host: 'edge.example', ok: true, ms: 367 }, { host: 'yedek.example', ok: true, ms: 330 }],
     } satisfies Checked
-    case 'pc.boards.find': return [{ id: 'a'.repeat(64), online: true, version: '0.48.8', seen: null }, { id: 'b'.repeat(64), online: false, version: '0.48.8', seen: 1_797_700_000 }, { id: 'c1d2e3f4'.repeat(8), online: true, version: '0.48.8', seen: null }, { id: 'e6'.repeat(32), online: true, version: '0.48.8', seen: null }, { id: 'd5'.repeat(32), online: false, version: '0.48.7', seen: Math.floor(Date.now() / 1000) - 6 * 86_400 }, { id: 'f7'.repeat(32), online: false, version: '0.48.2', seen: 1_780_000_000 }]
+    case 'pc.boards.look': return lookAt(String(given['id']))
+    case 'pc.boards.find': return [...pc.boards.slice(2).filter((b) => !/^[cdef]/.test(b.id)).map((b, i) => ({ id: b.id, online: i % 4 !== 3, version: '0.63.9', seen: Math.floor(Date.now() / 1000) - 3 * 86_400 })), { id: 'a'.repeat(64), online: true, version: '0.48.8', seen: null }, { id: 'b'.repeat(64), online: false, version: '0.48.8', seen: 1_797_700_000 }, { id: 'c1d2e3f4'.repeat(8), online: true, version: '0.48.8', seen: null }, { id: 'e6'.repeat(32), online: true, version: '0.48.8', seen: null }, { id: 'd5'.repeat(32), online: false, version: '0.48.7', seen: Math.floor(Date.now() / 1000) - 6 * 86_400 }, { id: 'f7'.repeat(32), online: false, version: '0.48.2', seen: 1_780_000_000 }]
     case 'pc.boards.who': return String(given['id']).startsWith('c')
       ? { model: 'ETAP 23', serial: 'ETAP-01', address: '192.0.2.11' }
       : { model: 'ETAP 24', serial: 'ETAP-02', address: '192.0.2.12' }

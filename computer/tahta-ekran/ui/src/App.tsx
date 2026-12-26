@@ -14,6 +14,7 @@ import { ShowDialog } from './ShowDialog.tsx'
 import { attempt, loadTasks, unsay, useAsk, useBoard, useConnected, watched } from './state.ts'
 import { percent, refusal, size } from './text.ts'
 import type { Disk, Health as Facts, Job, Strip, Updates as Waits } from './types.ts'
+import { Boards } from './pages/Boards.tsx'
 import { Devices } from './pages/Devices.tsx'
 import { Disks } from './pages/Disks.tsx'
 import { Events } from './pages/Events.tsx'
@@ -130,6 +131,7 @@ export function App() {
   }
   const pages: Record<PageName, ComponentChildren> = {
     overview: <Overview />,
+    boards: <Boards />,
     screen: null,
     files: <Files />,
     programs: <Programs />,

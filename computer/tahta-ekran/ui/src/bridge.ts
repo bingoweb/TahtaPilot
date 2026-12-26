@@ -29,6 +29,11 @@ const SLOW: Partial<Record<RequestName, number>> = {
   'packages.store': 180_000, 'packages.updates': 100_000, 'disks.usage': 100_000, 'net.get': 160_000, 'wall.get': 160_000,
 }
 
+/** What it means that one of these is not answered in time. */
+const LATE: Partial<Record<RequestName, string>> = {
+  'pc.boards.find': 'tahta-sunucu', 'pc.boards.who': 'tahta-sorulamadi', 'pc.boards.show': 'tahta-sorulamadi', 'pc.boards.look': 'tahta-ulasilmadi',
+}
+
 /** Asks the board for something; what a page asks by itself is not `pressed`, and is not waited for without an end.
     The same pressed again before its answer is one request. */
 export function ask<T = null>(what: RequestName, given: object = {}, pressed = true, limit = pressed ? undefined : (SLOW[what] ?? PATIENCE)): Promise<T> {
@@ -38,7 +43,7 @@ export function ask<T = null>(what: RequestName, given: object = {}, pressed = t
   const answer = new Promise<T>((resolve, reject) => {
     const late = () => {
       waiting.delete(id)
-      reject(new Refused(what === 'pc.boards.who' || what === 'pc.boards.show' ? 'tahta-sorulamadi' : 'gecikti'))
+      reject(new Refused(LATE[what] ?? 'gecikti'))
     }
     const timer = limit === undefined ? undefined : setTimeout(late, limit)
     waiting.set(id, { resolve, reject, what, from: performance.now(), pressed, timer })

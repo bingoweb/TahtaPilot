@@ -8,17 +8,19 @@
 // `hiz` is for the page as it is shipped, with the example still in it:
 //   NODE_ENV=development pnpm exec vite build --mode development --outDir <out>, then vite preview --port 5176 --outDir <out>, and BASE=http://localhost:5176/
 // With DOLU=1 in the environment the board is nearly full and hot, so that the warnings are seen.
+// With TAHTALAR=12 this computer manages twelve boards.
 // `olc` reports pages that scroll sideways and script errors, and leaves the rest to olcum.py.
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { join } from 'node:path'
 
-const { DOLU, BASE = 'http://localhost:5175/', PUPPETEER = 'C:/Users/tayla/Kalem/ses/package.json', CHROME = 'C:/Program Files/Google/Chrome/Application/chrome.exe' } = process.env
+const { DOLU, TAHTALAR, BASE = 'http://localhost:5175/', PUPPETEER = 'C:/Users/tayla/Kalem/ses/package.json', CHROME = 'C:/Program Files/Google/Chrome/Application/chrome.exe' } = process.env
 const puppeteer = createRequire(PUPPETEER)('puppeteer-core')
-const PAGES = ['Genel bakış', 'Canlı ekran', 'Dosyalar', 'Kur ve kaldır', 'Açılış programları', 'Güncellemeler', 'Senaryolar', 'Otomatik görevler', 'Zamanlanmış görevler', 'Ses ve ekran', 'Görünüm', 'Yazıcı ve Bluetooth', 'Kilit ve güç', 'Kullanıcılar', 'Sistem ve saat', 'Bağlantılar', 'Tarayıcılar', 'Güvenlik duvarı', 'Sağlık ve donanım', 'Olaylar', 'Depolama', 'İşlemler', 'Hizmetler', 'Günlükler', 'Terminal']
+const PAGES = ['Genel bakış', 'Bütün tahtalar', 'Canlı ekran', 'Dosyalar', 'Kur ve kaldır', 'Açılış programları', 'Güncellemeler', 'Senaryolar', 'Otomatik görevler', 'Zamanlanmış görevler', 'Ses ve ekran', 'Görünüm', 'Yazıcı ve Bluetooth', 'Kilit ve güç', 'Kullanıcılar', 'Sistem ve saat', 'Bağlantılar', 'Tarayıcılar', 'Güvenlik duvarı', 'Sağlık ve donanım', 'Olaylar', 'Depolama', 'İşlemler', 'Hizmetler', 'Günlükler', 'Terminal']
 const [what, folder, width, height, ...asked] = process.argv.slice(2)
 if (!['kare', 'olc', 'pencere', 'bas', 'hiz'].includes(what) || !folder || !+width || !+height) throw new Error('node bak.mjs kare|olc|pencere|bas|hiz <folder> <width> <height> [page]...')
 mkdirSync(folder, { recursive: true })
+const EXAMPLE = `${BASE}?${new URLSearchParams({ ...(DOLU && { dolu: '' }), ...(TAHTALAR && { tahtalar: TAHTALAR }) })}`
 const wait = (ms) => new Promise((done) => setTimeout(done, ms))
 
 /** Runs in the page: each piece of text that can be seen, with its place, colour and size. */
@@ -79,7 +81,7 @@ async function visit(pages) {
     const p = await browser.newPage()
     await p.setViewport({ width: +width, height: +height, deviceScaleFactor: 1 })
     p.on('pageerror', (e) => console.log('HATA', e.message))
-    await p.goto(`${BASE}${DOLU ? '?dolu' : ''}`)
+    await p.goto(EXAMPLE)
     await p.waitForSelector('.y-panel')
     await wait(3000)
     for (const name of pages) {
@@ -225,7 +227,7 @@ async function floats() {
     const p = await (await browser.createBrowserContext()).newPage()
     await p.setViewport({ width: +width, height: +height, deviceScaleFactor: 1 })
     p.on('pageerror', (e) => console.log('HATA', name, e.message))
-    await p.goto(`${BASE}${DOLU ? '?dolu' : ''}`)
+    await p.goto(EXAMPLE)
     await p.waitForSelector('.y-panel')
     await search(p)
     await p.type('.y-palette input', page)

@@ -253,7 +253,7 @@ export function collect(over?: HTMLElement, page?: HTMLElement): { parts: Shape[
     lamp(b.x + (live ? 13 : 17), live ? b.y + 13 : b.y + b.h / 2, 3 + (on ? 2 : 4.4), on ? WARN.amber : undefined)
   })
   each('.y-message', (e, b, base) => lamp(b.x + 26, b.y + b.h / 2, base, e.matches('.is-done') ? WARN.green : e.matches('.is-failed') ? WARN.red : e.matches('.is-busy') ? WARN.amber : GREY, 4.4))
-  each('.y-tag', (e, b, base) => lamp(b.x + 15, b.y + b.h / 2, base - 2.6, toneOf(e) ?? (e.closest('[data-body]') ? onLightOf(bodyFor(e)) : GREY)))
+  each('.y-tag', (e, b, base) => lamp(b.x + 15, b.y + b.h / 2, base - 2.6, e.matches('.is-out') ? undefined : toneOf(e) ?? (e.closest('[data-body]') ? onLightOf(bodyFor(e)) : GREY)))
   each('.y-link-state i', (e, b, base) => lamp(b.x + b.w / 2, b.y + b.h / 2, base, toneOf(e.closest('.y-link-state')!), 4.4))
   // A number on a key is a small lit window.
   each('.y-mark', (e, b, base) => plain(b, base + 5.4, e.classList.contains('is-red') ? [0.9, 0.4, 0.34] : [0.9, 0.42, 0.12], { radius: b.h / 2, bevel: 2, rough: 0.4, coat: 0.5, glow: 0.12 }))

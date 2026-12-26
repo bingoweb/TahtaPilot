@@ -5,9 +5,10 @@ import { useContext } from 'preact/hooks'
 import type { IconName } from '@tahtapilot/assets'
 import type { Ability, RequestName } from './requests.ts'
 
-export type PageName = 'overview' | 'screen' | 'files' | 'programs' | 'updates' | 'scenes' | 'tasks' | 'settings' | 'look' | 'power' | 'advanced' | 'tweaks' | 'network' | 'startup' | 'users' | 'devices' | 'health' | 'events' | 'web' | 'wall' | 'disks' | 'system' | 'terminal' | 'processes' | 'services' | 'timers' | 'logs'
+export type PageName = 'overview' | 'boards' | 'screen' | 'files' | 'programs' | 'updates' | 'scenes' | 'tasks' | 'settings' | 'look' | 'power' | 'advanced' | 'tweaks' | 'network' | 'startup' | 'users' | 'devices' | 'health' | 'events' | 'web' | 'wall' | 'disks' | 'system' | 'terminal' | 'processes' | 'services' | 'timers' | 'logs'
 export const PAGES: Record<PageName, { title: string; icon: IconName }> = {
   overview: { title: 'Genel bakış', icon: 'genel-bakis' },
+  boards: { title: 'Bütün tahtalar', icon: 'tahta' },
   screen: { title: 'Canlı ekran', icon: 'tahta' },
   files: { title: 'Dosyalar', icon: 'klasor' },
   programs: { title: 'Kur ve kaldır', icon: 'programlar' },
@@ -38,7 +39,7 @@ export const PAGES: Record<PageName, { title: string; icon: IconName }> = {
 
 export type Area = { label: string; icon: IconName; pages: [PageName, ...PageName[]] }
 export const AREAS: Area[] = [
-  { label: 'Genel', icon: 'genel-bakis', pages: ['overview'] },
+  { label: 'Genel', icon: 'genel-bakis', pages: ['overview', 'boards'] },
   { label: 'Canlı ekran', icon: 'tahta', pages: ['screen'] },
   { label: 'Dosyalar', icon: 'klasor', pages: ['files'] },
   { label: 'Programlar', icon: 'programlar', pages: ['programs', 'updates', 'startup'] },
@@ -53,8 +54,8 @@ export const areaOf = (page: PageName) => AREAS.find((a) => a.pages.includes(pag
 /** Only on Windows, whose boards always say what they have. */
 export const WINDOWS: ReadonlySet<string> = new Set<PageName | RequestName>(['tweaks', 'tweaks.get', 'tweaks.set', 'advanced.hours', 'advanced.pause'])
 
-/** Whether the board has this page; `said` is what it told, absent on Pardus. */
-export const has = (said: readonly string[] | undefined, page: PageName) => said ? said.includes(page) : !WINDOWS.has(page)
+/** Whether the board has this page; `said` is what it told, absent on Pardus. The list of all boards is this program's own. */
+export const has = (said: readonly string[] | undefined, page: PageName) => page === 'boards' || (said ? said.includes(page) : !WINDOWS.has(page))
 
 /** Whether the board answers this request; `said` as above. */
 export const able = (said: ReadonlySet<string> | undefined, request: Ability) => said ? said.has(request) : !WINDOWS.has(request)

@@ -383,7 +383,7 @@ export async function bas({ browser, folder, width, height, pages, base }) {
   console.log(`${rows.length} satır: ${count((r) => r.request && r.kind !== 'hepsi')} istek gönderen, ${count((r) => r.question)} soru soran, ${count((r) => r.result === 'kapalı')} kapalı; ${faults.length} sorun`)
 }
 
-const AREAS = { 'Genel': ['Genel bakış'], 'Dosyalar': ['Dosyalar'], 'Programlar': ['Kur ve kaldır', 'Güncellemeler', 'Açılış programları'], 'Görevler': ['Senaryolar', 'Otomatik görevler', 'Zamanlanmış görevler'], 'Ayarlar': ['Ses ve ekran', 'Görünüm', 'Yazıcı ve Bluetooth', 'Kullanıcılar', 'Kilit ve güç', 'İleri ayarlar', 'Sistem ve saat'], 'Ağ': ['Bağlantılar', 'Tarayıcılar', 'Güvenlik duvarı'], 'Bakım': ['Sağlık ve donanım', 'Olaylar', 'Depolama', 'İşlemler', 'Hizmetler', 'Günlükler'], 'Terminal': ['Terminal'] }
+const AREAS = { 'Genel': ['Genel bakış', 'Bütün tahtalar'], 'Dosyalar': ['Dosyalar'], 'Programlar': ['Kur ve kaldır', 'Güncellemeler', 'Açılış programları'], 'Görevler': ['Senaryolar', 'Otomatik görevler', 'Zamanlanmış görevler'], 'Ayarlar': ['Ses ve ekran', 'Görünüm', 'Yazıcı ve Bluetooth', 'Kullanıcılar', 'Kilit ve güç', 'İleri ayarlar', 'Sistem ve saat'], 'Ağ': ['Bağlantılar', 'Tarayıcılar', 'Güvenlik duvarı'], 'Bakım': ['Sağlık ve donanım', 'Olaylar', 'Depolama', 'İşlemler', 'Hizmetler', 'Günlükler'], 'Terminal': ['Terminal'] }
 /** The menu of the right mouse button, on a folder and on a file. */
 async function fileMenu(p, page, { fresh, list, use, quiet }) {
   await fresh(p, page)

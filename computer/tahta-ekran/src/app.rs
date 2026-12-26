@@ -41,7 +41,7 @@ use crate::{
     files::{self, Files, LEAVE},
     keys,
     link::{Event, Link, State},
-    log,
+    log, others,
     paint::{AMBER, Drawn, Fonts, GREEN, PAGE, Painter, Panel, RED, Strip, Tone, u},
     record::{self, Record},
     rfb::{Cursor, Out, Rect},
@@ -576,31 +576,13 @@ impl App {
                 let done = self.boards_ordered(&with["ids"]);
                 self.boards_answer(answered(&id, done), None);
             }
-            "pc.boards.find" => {
-                let (boards, proxy) = (self.boards.clone(), self.proxy.clone());
-                std::thread::spawn(move || {
-                    let answer = match boards::found(&boards) {
-                        Ok(found) => json!({ "id": id, "ok": found }),
-                        Err(why) => refused(&id, why),
-                    };
-                    let _ = proxy.send_event(News::Found(answer));
-                });
-            }
-            "pc.boards.who" | "pc.boards.show" => {
-                let (boards, proxy) = (self.boards.clone(), self.proxy.clone());
-                let show = message["do"] == "pc.boards.show";
-                std::thread::spawn(move || {
-                    let result = if show {
-                        boards::show(&boards, &board).map(|()| Value::Null)
-                    } else {
-                        boards::who(&boards, &board)
-                    };
-                    let answer = match result {
-                        Ok(value) => json!({ "id": id, "ok": value }),
-                        Err(why) => refused(&id, why),
-                    };
-                    let _ = proxy.send_event(News::Found(answer));
-                });
+            "pc.boards.find" => self.boards_away(id, |boards, _| boards::found(boards)),
+            "pc.boards.who" => self.boards_away(id, move |boards, _| boards::who(boards, &board)),
+            "pc.boards.show" => self.boards_away(id, move |boards, _| {
+                boards::show(boards, &board).map(|()| Value::Null)
+            }),
+            "pc.boards.look" => {
+                self.boards_away(id, move |boards, ssh| others::look(ssh, boards, &board));
             }
             "pc.boards.wake" => {
                 let Some(open) = &mut self.open else { return };
@@ -646,6 +628,23 @@ impl App {
             }
             _ => {}
         }
+    }
+
+    /// Asks other boards, or the server about them, while the window goes on.
+    fn boards_away(
+        &self,
+        id: Value,
+        ask: impl FnOnce(&Boards, &[String]) -> Result<Value, boards::Refused> + Send + 'static,
+    ) {
+        let (boards, ssh) = (self.boards.clone(), self.ssh.clone());
+        let proxy = self.proxy.clone();
+        std::thread::spawn(move || {
+            let answer = match ask(&boards, &ssh) {
+                Ok(found) => json!({ "id": id, "ok": found }),
+                Err(why) => refused(&id, why),
+            };
+            let _ = proxy.send_event(News::Found(answer));
+        });
     }
 
     fn board_removed(&mut self, board: &str) -> Result<(), boards::Refused> {

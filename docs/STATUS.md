@@ -132,7 +132,7 @@
 - [x] **5.58** — Check: the board's answers measured and made faster (`cargo arac tahta hiz`).
 - [x] **5.59** — Check: pages open at once and stay quick.
 - [~] **5.60** — [~] board run waits for the user's yes (then `Card: 5.60b`). Check: the whole way with the real board (one run, after the user's yes), and a log without the tests' lines.
-- [ ] **5.65** — Boards: one page that shows all of them.
+- [~] **5.65** — (Claude, 2026-12-26) Boards: one page that shows all of them. [~] first look at two real boards, with the user (Claude).
 - [ ] **5.66** — Boards: a message, a page, a scene, locking and switching off on several boards.
 - [ ] **5.67** — Boards: files sent to several boards at once.
 - [ ] **5.68** — Boards: scenes, automatic tasks and browser rules copied to others.
@@ -396,11 +396,18 @@
 
 ## Günlük
 
+### 2026-12-26 — 5.65, all boards on one page (Claude)
+- `src/others.rs` took `ask` and `exchange` out of `wake.rs`: several questions over one connection, a refusal told apart from a board that is not reached. `pc.boards.look` gives state, health, updates and disks, `null` for what is missing.
+- Page "Bütün tahtalar" (`pages/Boards.tsx`, `others.ts`): four boards at a time, again after five minutes while it is seen, the last picture kept in memory with its time.
+- Beyond the card: with a single board the sentence speaks of "Tahta"; a board that gave only part of its health is never called well; `find` that is late says that the list could not be had.
+- Measured with twelve boards at 1440 × 900 and 1080 × 640: no text under 4.5:1 or 12 px. Every key pressed (`bas`): no fault. No real board was contacted.
+- Review found nine points, all mended; the state is the newest one told, not the first: a Windows board tells its first before it has looked who is there.
+
 ### 2026-12-26 — 5.60, the whole way and an honest log (Claude)
 
 - The program's tests write their log to the temporary folder: the user's own did not grow during them. The program notes each refused request (the same one once in 10 minutes), each answer over 2 s, and what was still open when a connection ended: name, code, time, never what was given.
 - `cargo arac tahta tur evet` (`tools/tp-arac/src/board/round.rs`) is written and reviewed, **not run on the board**. It sets volume, brightness, profile, scenes and tasks to what they are, and works on files in one folder of its own. It needs a locked desktop or none open; it leaves the tasks alone when they were never saved (that would make the defaults real) or when one of their times is near. Each change leaves a line in the board's "Olaylar".
-- Installed program and real board: first page filled within 14 s of the start, its own `ssh` ended by process id: said after 0.1 s, back by itself after 7 s, the page still filled. The live picture's connection was open; the picture itself was not looked at.
+- Installed program and real board: first page filled within 14 s of the start, its own `ssh` ended by process id: said after 0.1 s, back by itself after 7 s, the page still filled. The live picture's connection was open; the picture itself was looked at afterwards: 1280 × 720, and it goes on.
 - `dogru`: 52 of 52 (one run before it had 51: the update timer fired between the two readings). `hiz`: only `settings.get` over its limit, 243 ms of 200, as in 5.58; status every 3.0 s.
 
 ### 2026-12-26 — 5.59, pages open at once (Claude)

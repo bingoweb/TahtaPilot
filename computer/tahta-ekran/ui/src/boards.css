@@ -36,3 +36,21 @@
 .y-boards__new { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 22px; }
 .y-boards__new h3 { font-weight: 600; font-size: 16px; line-height: 22px; }
 .y-boards .y-dialog__body > p { margin-top: 10px; }
+
+/* All boards at one glance: a device for each. */
+.y-fleet { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 20px; }
+.y-fleet > .y-panel { display: flex; flex-direction: column; }
+/* A long name takes a second line in the same slot. */
+html.is-real .y-fleet .y-panel__head h2 { display: block; min-width: 0; overflow-wrap: anywhere; border-radius: 14px; }
+html.is-real .y-fleet .y-panel__head { align-items: flex-start; }
+html.is-real .y-fleet .y-facts dt { flex-basis: 108px; }
+.y-fleet .y-tag { flex: none; }
+.y-fleet__body { flex: 1; display: grid; gap: 8px; align-content: start; padding: 6px 28px 14px; }
+.y-fleet__own, .y-fleet__when { font-size: 13px; line-height: 18px; color: var(--tp-ink-muted); }
+#root .y-fleet__wrong { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.y-fleet__line { display: flex; align-items: flex-start; gap: 8px; font-weight: 600; }
+.y-fleet__line .tp-icon { flex: none; margin-top: 3px; }
+.y-fleet__line.is-red .tp-icon { color: var(--tp-red); }
+.y-fleet__line.is-amber .tp-icon { color: var(--tp-amber); }
+.y-fleet__line.is-green .tp-icon { color: var(--tp-green); }
+.y-fleet__keys { display: flex; flex-wrap: wrap; gap: 10px; padding: 4px 28px 22px; }

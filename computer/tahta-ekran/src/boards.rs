@@ -17,7 +17,7 @@ use serde_json::{Value, json};
 
 use crate::{
     files::{LEAVE, WARNED_TIME},
-    log,
+    log, others,
     paint::{Strip, Tone},
     wake::{self, Card},
 };
@@ -607,7 +607,7 @@ pub fn prepare(boards: &Boards, id: &str, ssh: &[String]) -> Result<Vec<Card>, R
     let out = run(program, &args)?;
     if out.status.success() {
         // It is ready without them too: an older board does not know them.
-        let cards = wake::ask(ssh, &board, boards, "wake.ready", &Value::Null);
+        let cards = others::ask(ssh, &board, boards, "wake.ready", &Value::Null);
         return Ok(wake::cards(&cards.unwrap_or_default()));
     }
     let errors = String::from_utf8_lossy(&out.stderr);

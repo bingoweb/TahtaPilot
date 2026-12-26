@@ -17,6 +17,7 @@ export type Command = {
 /** What stands on a page, by the names people give it. */
 /** The last: the request without which it cannot be done. */
 const THINGS: [PageName, string, string?, Ability?][] = [
+  ['boards', 'Tahtaların durumu', 'sınıflar hepsi tümü'],
   ['settings', 'Ses düzeyi', 'hoparlör sesi aç kıs kapat sessiz'],
   ['settings', 'Mikrofon', '', 'panel.set'],
   ['settings', 'Parlaklık', 'ekran ışığı karşıtlık kontrast', 'panel.set'],
