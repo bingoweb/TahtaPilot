@@ -122,7 +122,7 @@
 - [x] **D149** — Boards dialog: failed questions retry only on a new list, the middle scrolls, facts wrap together and the shown code names its board; measured and installed.
 - [x] **5.64** — (Claude, 2026-12-25) A board can leave the list, and the list has an order; boards away for more than 30 days are only counted. Red tests first, full gate passed; the dialog and its question looked at and measured at 1440 × 900 and 1080 × 640.
 - [x] **5.71** — (Claude) Panel of "Tahta ekranı" lit as one real scene: keys, lamps, dials and dialogs in it, the wheel in step with it. **[~] A look in the installed program (user).**
-- [ ] **5.51** — Panel: dialogs, menus, the search list and messages in the machine's look, measured.
+- [x] **5.51** — (Claude) Panel: dialogs, menus, the search list and messages in the machine's look, measured at both sizes with `bak.mjs pencere`.
 - [ ] **5.52** — Panel: names and values together on wide plates; a printer's keys at the right.
 - [ ] **5.53** — Panel: one walk over all 25 pages; what breaks a rule is mended.
 - [x] **5.54** — Check: one list of requests for both sides, tested on both; only changes hurry a status.
@@ -392,6 +392,13 @@
 - **Sürekli açık tahta (kullanıcı, 2026-12-14):** sınıf tahtası artık hep açıktır; Claude saha denetimlerini laboratuvardan her an yapar ve hafta içi her sabah dersten önce otomatik bir laboratuvar denetimi çalışır. Aynı gün kapsam genişledi: Faz 3 yeniden açıldı, Faz 4 başladı, ölçüm/sağlık ve yeni özellik kartları gelecek (ROADMAP "Kapsam").
 
 ## Günlük
+
+### 2026-12-26 — 5.51, what floats over the panel (Claude)
+
+- Names in lit slots, the meant row a round slot, messages as cases with a lamp. `bak.mjs pencere` opens 16 of them, measures the words and tells of a cut edge or a missing focus ring.
+- Found with it and mended: a dialog opened by a page was cut by what that page scrolls, so the countdown of the new picture lost parts near its edges (`clipOf`); a list key had only a 1 px focus ring; at 1080 × 640 the delete key of the files lay outside the case.
+- Measured at 1080 × 640 and 1440 × 900 on the example: nothing enabled under 4.5:1, nothing under 12 px, nothing cut. Not looked at in the installed program.
+- Next open card: 5.52.
 
 ### 2026-12-26 — D161–D164, a read of the whole code (Claude)
 

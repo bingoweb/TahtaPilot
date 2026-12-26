@@ -25,7 +25,9 @@ const LEATHER = 0, METAL = 1, PLASTIC = 2, PLAIN = -1
 /** Page pixels one tile of each scan covers: the grain's true size. */
 const TILE = [470, 320, 210]
 
-const PLATE = '.y-panel, .y-alert, .y-files, .y-health, .y-trial'
+const PLATE = '.y-panel, .y-alert, .y-files, .y-health, .y-trial, .y-message'
+/** What a device or a dialog is called: lit letters in a dark slot. */
+const NAME = '.y-panel__head h2, .y-dialog > h2, .y-dialog form > h2'
 const WELL = '.y-prompt > button, .y-tree li [aria-current="page"], .y-places [aria-current], input.y-field:not([type="time"]), textarea.y-field, .y-edit__text, .y-show__text, .y-search input, .y-count, .y-tag, .y-tabs, .y-chip, .y-initial, .y-scene-buttons .tp-icon, .y-alert > .tp-icon, .y-palette__line, .y-dialog ul, .y-boards ul, .y-dialog__picture, .y-preview__picture'
 const GLASS = '.y-glass, .y-readout, .y-trace > div + div, .y-terminal__box, input[type="time"].y-field, .y-strip__day'
 const ROUND = '.y-window button, .y-button--icon:not(.y-button--plain), .y-way .y-way__direction, .y-chip button'
@@ -37,7 +39,7 @@ export const ABOVE = 'dialog, .y-menu'
 
 /** The page's own paint for what the scene now makes. */
 export const HIDDEN = `
-html.is-real body, html.is-real :is(.y-side, .y-tree li button, .y-brand, .y-main, .y-prompt, ${PLATE}, ${WELL}, ${GLASS}, ${KEY}, .y-picture, .y-mark, .y-switch span, .y-prompt p b, .y-link-state i, .y-gauge, .y-places, .y-foot, :is(${ABOVE}):has(> .y-relief)) { background-color: transparent !important; background-image: none !important; box-shadow: none !important; border-color: transparent !important; animation: none !important; }
+html.is-real body, html.is-real :is(.y-side, .y-tree li button, .y-brand, .y-main, .y-prompt, ${PLATE}, ${NAME}, ${WELL}, ${GLASS}, ${KEY}, .y-picture, .y-mark, .y-switch span, .y-prompt p b, .y-link-state i, .y-gauge, .y-places, .y-foot, :is(${ABOVE}):has(> .y-relief)) { background-color: transparent !important; background-image: none !important; box-shadow: none !important; border-color: transparent !important; animation: none !important; }
 html.is-real :is(.y-panel__head h2, .y-brand, .y-tag, .y-tree__area)::before, html.is-real .y-brand::after, html.is-real .y-switch span::after, html.is-real .y-acts-row button::after { visibility: hidden !important; }
 html.is-real input[type='range'] { background: none !important; }
 html.is-real input[type='range']::-webkit-slider-thumb { background: none !important; box-shadow: none !important; border-color: transparent !important; }
@@ -117,7 +119,8 @@ export function collect(over?: HTMLElement, page?: HTMLElement): { parts: Shape[
   const baseOf = (e: Element): number => over ? 0 : e.closest(PLATE) ? 9 : e.closest('.y-side') ? 3 : e.closest('.y-trace') ? 12 : !page && headed && e.closest('.y-main') ? HEAD : 0
   const clipOf = (e: Element): Shape['clip'] => {
     let found = NO_CLIP
-    for (let box = e.parentElement?.closest(SCROLLS); box && box !== over && box !== page; box = box.parentElement?.closest(SCROLLS)) {
+    // A dialog can stand inside the page that opened it: what that page scrolls does not cut it.
+    for (let box = e.parentElement?.closest(SCROLLS); box && box !== page && (!over || (box !== over && over.contains(box))); box = box.parentElement?.closest(SCROLLS)) {
       const r = box.getBoundingClientRect()
       found = [Math.max(found[0], r.left - left), Math.max(found[1], r.top - top), Math.min(found[2], r.right - left), Math.min(found[3], r.bottom - top)]
     }
@@ -194,7 +197,7 @@ export function collect(over?: HTMLElement, page?: HTMLElement): { parts: Shape[
     device(b, body, Math.min(16, b.h / 2), 8.5)
   })
   // The page draws thin lines between rows; on a case they are scored into the metal.
-  each('.y-panel__head h2', (_, b, base) => plain(b, base - 2.4, [0.035, 0.037, 0.042], { radius: b.h / 2, bevel: 1.3, rough: 0.5, coat: 0.5 }))
+  each(NAME, (e, b, base) => plain(b, base - 2.4, [0.035, 0.037, 0.042], { radius: Math.min(round(e), b.h / 2), bevel: 1.3, rough: 0.5, coat: 0.5 }))
   // A dial of the cluster: a turned ring let into the case, a deep black face, and a hub that carries the digits.
   // The needle is the page's own (`Gauge`): it moves with every reading, and the scene would never come to rest.
   each('.y-gauge', (_, b, base) => {
@@ -232,6 +235,7 @@ export function collect(over?: HTMLElement, page?: HTMLElement): { parts: Shape[
     const live = b.w < 100, on = e.getAttribute('aria-current') === 'page' || e.getAttribute('aria-expanded') === 'true'
     lamp(b.x + (live ? 13 : 17), live ? b.y + 13 : b.y + b.h / 2, 3 + (on ? 2 : 4.4), on ? WARN.amber : undefined)
   })
+  each('.y-message', (e, b, base) => lamp(b.x + 26, b.y + b.h / 2, base, e.matches('.is-done') ? WARN.green : e.matches('.is-failed') ? WARN.red : e.matches('.is-busy') ? WARN.amber : GREY, 4.4))
   each('.y-tag', (e, b, base) => lamp(b.x + 15, b.y + b.h / 2, base - 2.6, toneOf(e) ?? (e.closest('[data-body]') ? onLightOf(bodyFor(e)) : GREY)))
   each('.y-link-state i', (e, b, base) => lamp(b.x + b.w / 2, b.y + b.h / 2, base, toneOf(e.closest('.y-link-state')!), 4.4))
   // A number on a key is a small lit window.

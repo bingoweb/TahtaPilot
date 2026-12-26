@@ -1,6 +1,7 @@
 // Looks at the management screen with its example data, in a Chrome nobody sees.
 //   node bak.mjs kare <folder> <width> <height> <page>...   one picture of each page
 //   node bak.mjs olc  <folder> <width> <height>             every page's words, where they stand and what is behind them
+//   node bak.mjs pencere <folder> <width> <height>        what floats over a page: a picture and its words, as `olc`; also where a focus ring is missing
 // The example server must run: pnpm --filter @tahtapilot/yonetim dev --port 5175
 // With DOLU=1 in the environment the board is nearly full and hot, so that the warnings are seen.
 // `olc` reports pages that scroll sideways and script errors, and leaves the rest to olcum.py.
@@ -12,7 +13,7 @@ const { DOLU, PUPPETEER = 'C:/Users/tayla/Kalem/ses/package.json', CHROME = 'C:/
 const puppeteer = createRequire(PUPPETEER)('puppeteer-core')
 const PAGES = ['Genel bakış', 'Canlı ekran', 'Dosyalar', 'Kur ve kaldır', 'Açılış programları', 'Güncellemeler', 'Senaryolar', 'Otomatik görevler', 'Zamanlanmış görevler', 'Ses ve ekran', 'Görünüm', 'Yazıcı ve Bluetooth', 'Kilit ve güç', 'Kullanıcılar', 'Sistem ve saat', 'Bağlantılar', 'Tarayıcılar', 'Güvenlik duvarı', 'Sağlık ve donanım', 'Olaylar', 'Depolama', 'İşlemler', 'Hizmetler', 'Günlükler', 'Terminal']
 const [what, folder, width, height, ...asked] = process.argv.slice(2)
-if (!['kare', 'olc'].includes(what) || !folder || !+width || !+height) throw new Error('node bak.mjs kare|olc <folder> <width> <height> [page]...')
+if (!['kare', 'olc', 'pencere'].includes(what) || !folder || !+width || !+height) throw new Error('node bak.mjs kare|olc|pencere <folder> <width> <height> [page]...')
 mkdirSync(folder, { recursive: true })
 const wait = (ms) => new Promise((done) => setTimeout(done, ms))
 
@@ -61,8 +62,11 @@ function words() {
   return out
 }
 
+const BARE = '*, *::placeholder { color: transparent !important; text-shadow: none !important; transition: none !important; }'
+const launch = () => puppeteer.launch({ executablePath: CHROME, headless: true, args: ['--enable-gpu', '--use-angle=d3d11', '--ignore-gpu-blocklist'] })
+
 async function visit(pages) {
-  const browser = await puppeteer.launch({ executablePath: CHROME, headless: true, args: ['--enable-gpu', '--use-angle=d3d11', '--ignore-gpu-blocklist'] })
+  const browser = await launch()
   const seen = []
   try {
     const p = await browser.newPage()
@@ -97,7 +101,7 @@ async function visit(pages) {
           const file = shown === 'liste' ? 'Tahtalar.png' : `Tahtalar-${shown}.png`
           const shot = join(folder, file)
           const texts = what === 'olc' ? await p.evaluate(words) : []
-          const bare = what === 'olc' ? await p.addStyleTag({ content: '*, *::placeholder { color: transparent !important; text-shadow: none !important; transition: none !important; }' }) : null
+          const bare = what === 'olc' ? await p.addStyleTag({ content: BARE }) : null
           if (bare) await wait(400)
           await p.screenshot({ path: shot })
           if (bare) await bare.evaluate((e) => e.remove())
@@ -127,7 +131,7 @@ async function visit(pages) {
       }
       const texts = await p.evaluate(words)
       // The same page without its letters: the ground they really stand on.
-      const bare = await p.addStyleTag({ content: '*, *::placeholder { color: transparent !important; text-shadow: none !important; transition: none !important; }' })
+      const bare = await p.addStyleTag({ content: BARE })
       await wait(400)
       await p.screenshot({ path: join(folder, shot) })
       await bare.evaluate((e) => e.remove())
@@ -138,7 +142,143 @@ async function visit(pages) {
   return seen
 }
 
+/** What floats, each opened on a page of its own: [name, page, how it is opened, what is measured]. */
+const FLOATS = [
+  ['soru', 'Kilit ve güç', (p) => press(p, '.y-main button', 'Yeniden başlat'), 'dialog[open]'],
+  ['tehlikeli-soru', 'Dosyalar', async (p) => {
+    for (const box of (await p.$$('.y-row input[type="checkbox"]')).slice(2, 8)) await box.click()
+    await press(p, '.y-files button[title="Sil"]', '')
+  }, 'dialog[open]'],
+  ['listeli-soru', 'Dosyalar', async (p) => {
+    await press(p, '.y-places button', 'Çöp kutusu')
+    await wait(800)
+    for (const box of await p.$$('.y-row input[type="checkbox"]')) await box.click()
+    await press(p, '.y-files .y-button--danger', '')
+    await p.waitForSelector('dialog ul')
+  }, 'dialog[open]'],
+  ['mesaj', 'Genel bakış', (p) => press(p, '.y-main button', 'Mesaj göster'), 'dialog[open]'],
+  ['izinler', 'Dosyalar', async (p) => {
+    await menu(p)
+    await press(p, '.y-menu button', 'İzinler')
+    await p.waitForSelector('.y-rights')
+  }, 'dialog[open]'],
+  ['duzenleyici', 'Dosyalar', async (p) => {
+    await menu(p)
+    await press(p, '.y-menu button', 'Metni düzenle')
+    await p.waitForSelector('.y-edit__text')
+  }, 'dialog[open]'],
+  ['geri-sayim', 'Ses ve ekran', async (p) => {
+    const picture = await p.evaluateHandle(() => [...document.querySelectorAll('.y-main select')].find((e) => [...e.options].some((o) => o.text.includes('×'))))
+    await picture.evaluate((e) => {
+      e.selectedIndex = [...e.options].findIndex((o) => !o.selected)
+      e.dispatchEvent(new Event('change', { bubbles: true }))
+    })
+    await wait(300)
+    await press(p, '.y-main button', 'Uygula')
+    await wait(400)
+    await press(p, 'dialog button', 'Dene')
+    await p.waitForSelector('#trial')
+  }, 'dialog[open]'],
+  ['dosya-menusu', 'Dosyalar', menu, '.y-menu'],
+  ['acik-liste', 'Otomatik görevler', (p) => p.click('.y-main select'), 'select:open'],
+  ['acik-liste-gumus', 'Günlükler', (p) => p.click('.y-main select'), 'select:open'],
+  ['arama', 'Genel bakış', search, 'dialog[open]'],
+  ['arama-dolu', 'Genel bakış', async (p) => {
+    await search(p)
+    await p.type('.y-palette input', 'ses')
+    await p.keyboard.press('ArrowDown')
+  }, 'dialog[open]'],
+  ['ileti-suruyor', 'Genel bakış', (p) => say(p, { tone: 'busy', text: '“Deney Videosu.mp4” gönderiliyor: 56 / 141 MB', part: 0.4, buttons: ['İptal'] }), '.y-messages'],
+  ['ileti-bitti', 'Genel bakış', (p) => say(p, { tone: 'done', text: '3 dosya tahtanın masaüstüne gönderildi.', part: null, buttons: ['Klasörü aç'] }), '.y-messages'],
+  ['ileti-canli', 'Canlı ekranı aç', (p) => say(p, { tone: 'done', text: '3 dosya tahtanın masaüstüne gönderildi.', part: null, buttons: ['Klasörü aç'] }), '.y-messages'],
+  ['ileti-olmadi', 'Sistem ve saat', (p) => say(p, { tone: 'failed', text: '“Deney Videosu.mp4” gönderilemedi: tahtada yeterli yer yok.', part: null, buttons: ['Yeniden dene', 'Kapat'] }), '.y-messages'],
+]
+async function press(p, where, word) {
+  const found = await p.evaluateHandle((where, word) => [...document.querySelectorAll(where)].find((b) => b.textContent.trim().startsWith(word)), where, word)
+  if (!found.asElement()) throw new Error(`tuş yok: ${word}`)
+  await found.asElement().click()
+}
+async function menu(p) {
+  const row = await p.evaluateHandle(() => [...document.querySelectorAll('.y-row')].find((r) => r.textContent.includes('.txt')))
+  await row.asElement().click({ button: 'right' })
+  await p.waitForSelector('.y-menu')
+}
+async function search(p) {
+  await p.keyboard.down('Control')
+  await p.keyboard.press('k')
+  await p.keyboard.up('Control')
+  await p.waitForSelector('.y-palette li')
+}
+const say = (p, strip) => p.evaluate((strip) => globalThis.mock({ strip }), strip)
+
+async function floats() {
+  const browser = await launch()
+  const seen = []
+  const one = async ([name, page, open, over]) => {
+    const p = await (await browser.createBrowserContext()).newPage()
+    await p.setViewport({ width: +width, height: +height, deviceScaleFactor: 1 })
+    p.on('pageerror', (e) => console.log('HATA', name, e.message))
+    await p.goto(`http://localhost:5175/${DOLU ? '?dolu' : ''}`)
+    await p.waitForSelector('.y-panel')
+    await search(p)
+    await p.type('.y-palette input', page)
+    await wait(250)
+    await p.keyboard.press('Enter')
+    await wait(1200)
+    try {
+      await open(p)
+    } catch (e) {
+      console.log('HATA', name, 'açılmadı:', e.message)
+      return p.close()
+    }
+    await wait(1200)
+    await p.waitForFunction(() => !document.documentElement.hasAttribute('data-lighting'), { timeout: 20000 }).catch(() => console.log('HATA', 'sahne durulmadı', name))
+    const box = await p.evaluate((over) => {
+      const e = document.querySelector(over)
+      if (!e) return null
+      // The plate of an open list is no element: its rows stand for it.
+      const all = (e.matches('select') ? [...e.options] : [e]).map((one) => one.getBoundingClientRect())
+      return { left: Math.min(...all.map((r) => r.left)), top: Math.min(...all.map((r) => r.top)), right: Math.max(...all.map((r) => r.right)), bottom: Math.max(...all.map((r) => r.bottom)) }
+    }, over)
+    if (!box) console.log('HATA', name, 'görünmüyor')
+    else if (box.left < 0 || box.top < 0 || box.right > +width || box.bottom > +height) console.log('KESİK', name, box)
+    const shot = `${name}.png`
+    await p.screenshot({ path: join(folder, `${name}-yazili.png`) })
+    const texts = (await p.evaluate(words)).filter((t) => box && t.x + t.w > box.left && t.x < box.right && t.y + t.h > box.top && t.y < box.bottom)
+    // The page under an open list is not measured, only the list.
+    if (over === 'select:open') texts.splice(0, texts.length, ...await p.evaluate(() => [...document.querySelectorAll('select:open option')].map((o) => {
+      const g = new OffscreenCanvas(1, 1).getContext('2d')
+      const r = o.getBoundingClientRect(), s = getComputedStyle(o)
+      return { text: o.text, x: r.x + 10, y: r.y + 8, w: r.width - 40, h: r.height - 16, colour: [...(g.fillStyle = s.color, g.fillRect(0, 0, 1, 1), g.getImageData(0, 0, 1, 1).data)], size: Number.parseFloat(s.fontSize), off: o.disabled, body: 'liste', where: 'option' }
+    })))
+    // Every stop of the Tab key inside must show where it is.
+    const rings = over === 'dialog[open]' ? await p.evaluate((over) => [...document.querySelector(over).querySelectorAll('button:enabled, input:enabled, select:enabled, textarea')].length, over) : 0
+    for (let i = 0; i < rings; i++) {
+      await p.keyboard.press('Tab')
+      const bad = await p.evaluate(() => {
+        const e = document.activeElement
+        if (!e || e === document.body || e.matches('dialog')) return null
+        const drawn = (one) => { const s = getComputedStyle(one); return s.outlineStyle !== 'none' && Number.parseFloat(s.outlineWidth) >= 2 }
+        return drawn(e) || (e.nextElementSibling && drawn(e.nextElementSibling)) || (e.parentElement && drawn(e.parentElement)) ? null : `${e.className || e.tagName} ${e.textContent.slice(0, 20)}`
+      })
+      if (bad) console.log('ODAK GÖRÜNMÜYOR', name, bad)
+    }
+    const bare = await p.addStyleTag({ content: BARE })
+    await wait(500)
+    await p.screenshot({ path: join(folder, shot) })
+    await bare.evaluate((e) => e.remove())
+    seen.push({ name, shot, texts })
+    console.log(name, texts.length, 'yazı')
+    await p.close()
+  }
+  try {
+    for (const float of FLOATS.filter(([name]) => !asked.length || asked.includes(name))) await one(float)
+  } finally { await browser.close() }
+  return seen
+}
+
 if (what === 'kare') await visit(asked.length ? asked : PAGES)
+else if (what === 'pencere') writeFileSync(join(folder, 'yazilar.json'), JSON.stringify(await floats()))
 else {
   const pages = asked.length ? asked : [...PAGES, 'Tahtalar']
   const thirds = [0, 1, 2].map((n) => pages.filter((_, i) => i % 3 === n))

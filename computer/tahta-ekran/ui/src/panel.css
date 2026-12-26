@@ -261,13 +261,43 @@ html.is-real .y-switch input:disabled + span, html.is-real input[type='range']:d
 html.is-real :is(.y-dialog, .y-palette) { border: 0; border-radius: 18px; isolation: isolate; color: var(--tp-ink); box-shadow: 0 30px 70px 4px rgb(0 0 0 / .75), 0 8px 18px rgb(0 0 0 / .5) !important; --lit: #5FB0FF; }
 html.is-real .y-menu { border-radius: 14px; isolation: isolate; box-shadow: 0 18px 40px 2px rgb(0 0 0 / .7), 0 4px 10px rgb(0 0 0 / .5) !important; }
 html.is-real :is(dialog, .y-menu)::backdrop { background: rgb(4 5 7 / .62); }
-html.is-real .y-dialog h2 { padding: 28px 34px 0; }
-html.is-real .y-dialog__body { padding: 10px 34px 24px; }
+/* Its name is a legend lit in a slot, as on every device; a long question takes a second line in the same slot. */
+html.is-real .y-dialog h2 { width: fit-content; margin: 26px 34px 0; padding: 7px 18px 6px; border-radius: 17px; font-size: 18px; line-height: 24px; overflow-wrap: anywhere; color: color-mix(in srgb, var(--lit) 34%, #fff); text-shadow: 0 0 8px color-mix(in srgb, var(--lit) 45%, transparent); }
+html.is-real .y-dialog__body { padding: 14px 34px 24px; }
 html.is-real .y-dialog__foot { padding: 0 34px 30px; gap: 14px; }
 html.is-real .y-dialog ul { border-color: transparent; border-radius: 11px; }
 html.is-real .y-palette__line { margin: 26px 30px 6px; height: 54px; border: 0; border-radius: 14px; }
 html.is-real .y-palette ul { padding: 8px 30px; }
+/* The row that is meant is a round slot with lit words, alike in the search, a menu and an open list. The page draws
+   it: it moves with the pointer, and the plate of an open list stands outside the scene. */
+html.is-real .y-palette li { gap: 12px; border-radius: 999px; padding-inline: 18px; }
+html.is-real .y-palette li small { color: #C3CCD5; }
+html.is-real .y-menu { padding: 8px; }
+html.is-real .y-menu button { height: 38px; padding-inline: 14px; border-radius: 999px; }
+html.is-real :is(.y-palette li[aria-selected='true'], .y-menu button:is(:hover:enabled, :focus-visible), select.y-field option:is(:hover, :focus-visible)) { --lit-row: #5FB0FF; background: #0E1013; box-shadow: inset 0 2px 4px rgb(0 0 0 / .7), 0 1px 0 rgb(255 255 255 / .09); color: color-mix(in srgb, var(--lit-row) 34%, #fff); text-shadow: 0 0 7px color-mix(in srgb, var(--lit-row) 40%, transparent); }
+html.is-real :is(.y-palette li[aria-selected='true'], .y-menu button:is(:hover:enabled, :focus-visible)) .tp-icon { color: inherit; }
+html.is-real .y-menu button:focus-visible, html.is-real select.y-field option:focus-visible { outline: 2px solid #8FB2D2; outline-offset: -2px; }
+html.is-real .y-menu .is-danger { color: #FFB4AA; }
+html.is-real .y-menu .is-danger:is(:hover:enabled, :focus-visible) { --lit-row: #FF5A45; }
+html.is-real .y-menu button:disabled { color: #9A9A9A; opacity: 1; }
+@supports (appearance: base-select) {
+  html.is-real select.y-field::picker(select) { margin-block: 6px; padding: 7px; border: 0; border-radius: 16px; background: linear-gradient(160deg, #363A41, #26292F 60%); color: #E4E8EC; text-shadow: none; box-shadow: inset 0 1px 0 rgb(255 255 255 / .14), 0 0 0 1px #0B0D0F, 0 18px 40px 2px rgb(0 0 0 / .7), 0 4px 10px rgb(0 0 0 / .5); }
+  html.is-real select.y-field option { min-height: 36px; padding-inline: 12px 18px; border-radius: 999px; color: #E4E8EC; }
+  html.is-real select.y-field option::checkmark { color: #8FC4FF; }
+}
 html.is-real .y-palette__foot { margin: 0 30px 20px; padding: 10px 6px 0; background: none; }
+
+/* A key that opens a list draws no edge of its own, so its ring is the one of every other key. */
+html.is-real select.y-field:focus-visible { outline: 2px solid #8FB2D2; outline-offset: 2px; }
+
+/* ---------- Messages ---------- */
+/* A narrow device at the foot: its lamp says how it went, its words say it too. */
+html.is-real .y-messages { background: none; }
+html.is-real .y-messages:not(:empty) { display: grid; gap: 14px; padding: 12px 24px 18px 22px; }
+html.is-real .y-message { min-height: 56px; padding: 9px 16px 9px 46px; border: 0; border-radius: 16px; overflow: clip; }
+html.is-real .y-message > .tp-icon { color: #C3CCD5; }
+html.is-real .y-message__part { top: auto; bottom: 0; height: 3px; background: #FF9A3C; box-shadow: 0 0 6px #FF9A3C; }
+html.is-real .is-live .y-messages:not(:empty) { padding-inline: 14px; }
 
 /* ---------- The cluster ---------- */
 /* What is measured against a limit is read on a round dial, as in a car: ticks round the rim light up to the
@@ -381,6 +411,11 @@ html.is-real .y-gauge__needle { display: inline; fill: color-mix(in srgb, var(--
 html.is-real .y-list__head { background: linear-gradient(#14171A, #1C2024); border-bottom-color: #07090B; box-shadow: inset 0 2px 3px rgb(0 0 0 / .6), 0 1px 0 rgb(255 255 255 / .07); }
 /* Room for the slots of keys that stand in a row. */
 html.is-real :is(.y-tools, .y-web__add, .y-web__groups, .y-join, .y-add-steps, .y-preview__acts) { gap: 13px; }
+/* In a small window every key of the files still has its place. */
+@media (width < 1240px) {
+  html.is-real .y-tools { gap: 9px; padding-inline: 16px; }
+  html.is-real .y-tools .y-button:not(.y-button--icon) { padding-inline: 12px; }
+}
 html.is-real .y-way { gap: 13px; }
 /* The name of a large dial stands midway between its hub and its rim. */
 @container (width >= 116px) { html.is-real .y-gauge__name { bottom: 3.6cqw; line-height: 1.2; } }

@@ -29,5 +29,6 @@ Tuşlar, lambalar, göstergeler ve vidalar görüntü değildir; sahnenin parça
 
 - `node computer/tahta-ekran/panel/bak.mjs kare <klasör> 1440 900 "Genel bakış"` sayfanın resmini kaydeder; sayfa yazılmazsa hepsini.
 - `node computer/tahta-ekran/panel/bak.mjs olc <klasör> 1440 900`, ardından `uv run --no-project --python 3.15 --with pillow --with numpy python computer/tahta-ekran/panel/olcum.py <klasör>` bütün sayfalardaki yazıların arkalarındaki zemine karşıtlığını ölçer; etkin metinlerde 4,5:1'in, devre dışı kontrollerde 3:1'in ve tüm yazılarda 12 pikselin altını ayrı ayrı yazar. Kapalı açılır listenin seçili değeri ve devre dışı anahtarın etiketi de ölçülür.
+- `node computer/tahta-ekran/panel/bak.mjs pencere <klasör> 1080 640` sayfanın üstünde açılanları (sorular, kutular, dosya menüsü, açık liste, arama, alttaki iletiler) tek tek açar, resmini çeker ve `olcum.py` için yazılarını toplar. Pencereden taşanı `KESİK`, odak halkası görünmeyen tuşu `ODAK GÖRÜNMÜYOR` diye yazar. Sonuna ad yazılırsa yalnız onu açar.
 
 `bak.mjs` bilgisayardaki Chrome'u ve `puppeteer-core`u kullanır; yerleri `CHROME` ve `PUPPETEER` değişkenleriyle değişir.
