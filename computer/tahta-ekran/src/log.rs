@@ -12,6 +12,12 @@ const LIMIT: u64 = 256 * 1024;
 
 /// `%LOCALAPPDATA%\TahtaPilot\tahta-ekran.log`, elsewhere the temporary folder.
 pub fn path() -> PathBuf {
+    // What the tests provoke must not push out what really happened.
+    if cfg!(test) {
+        return std::env::temp_dir()
+            .join("tahta-ekran-test-log")
+            .join("tahta-ekran.log");
+    }
     std::env::var_os("LOCALAPPDATA")
         .map_or_else(std::env::temp_dir, PathBuf::from)
         .join("TahtaPilot")
@@ -63,6 +69,13 @@ fn utc(seconds: u64) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn tests_write_elsewhere() {
+        let own = std::env::var_os("LOCALAPPDATA").map(PathBuf::from);
+        let own = own.unwrap_or_else(std::env::temp_dir).join("TahtaPilot");
+        assert!(!path().starts_with(own), "{}", path().display());
+    }
 
     #[test]
     fn dates_are_readable() {

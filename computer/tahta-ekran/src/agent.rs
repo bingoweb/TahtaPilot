@@ -3,6 +3,7 @@
 //! are.
 
 use std::{
+    collections::HashMap,
     io::{BufRead as _, BufReader, Write as _},
     path::Path,
     process::Child,
@@ -15,6 +16,8 @@ use std::{
     time::{Duration, Instant},
 };
 
+use serde_json::Value;
+
 use crate::{
     link::{self, Said, lock},
     log,
@@ -22,6 +25,10 @@ use crate::{
 
 pub const PROGRAM: &str = "exec /opt/tahtapilot/bin/tahtapilot-yonetim";
 const AGAIN_AFTER: Duration = Duration::from_secs(5);
+/// An answer that takes longer stands in the log.
+const SLOW: Duration = Duration::from_secs(2);
+/// The same refusal is noted once in this time.
+const REST: Duration = Duration::from_mins(10);
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum News {
@@ -133,11 +140,17 @@ fn session(
     }
     let said = Said::listen(errors);
     let tell = Arc::clone(tell);
+    let asked = Arc::new(Mutex::new(Asked::default()));
+    let open = Arc::clone(&asked);
     let reader = thread::spawn(move || {
         for line in BufReader::new(from).lines().map_while(Result::ok) {
             // The window runs the line as a value; it has to be one.
-            if serde_json::from_str::<serde_json::Value>(&line).is_ok() {
+            if let Ok(said) = serde_json::from_str(&line) {
+                let note = lock(&open).answered(&said, Instant::now());
                 tell(News::Line(line));
+                if let Some(note) = note {
+                    log::write(&note);
+                }
             } else {
                 log::write(&format!("not understood from the board: {line:.200}"));
             }
@@ -146,7 +159,10 @@ fn session(
     let mut error = None;
     while error.is_none() && !reader.is_finished() {
         match given.recv_timeout(Duration::from_millis(100)) {
-            Ok(Some(request)) => error = to.write_all(format!("{request}\n").as_bytes()).err(),
+            Ok(Some(request)) => {
+                lock(&asked).put(&request, Instant::now());
+                error = to.write_all(format!("{request}\n").as_bytes()).err();
+            }
             Ok(None) | Err(RecvTimeoutError::Timeout) => {}
             Err(RecvTimeoutError::Disconnected) => break,
         }
@@ -157,7 +173,10 @@ fn session(
     let _ = reader.join();
     let said = said.all();
     if !shared.closed.load(Ordering::Relaxed) {
-        log::write(&format!("dashboard disconnected, {error:?}, said:\n{said}"));
+        let left = lock(&asked).left();
+        log::write(&format!(
+            "dashboard disconnected, {error:?}, not answered: {left}, said:\n{said}"
+        ));
     }
     explain(None, &said)
 }
@@ -176,9 +195,111 @@ fn explain(error: Option<&std::io::Error>, said: &str) -> String {
         .to_owned()
 }
 
+/// What was asked and is not answered yet: the log says which requests were
+/// refused or slow. Never what was given with them, it may be a password.
+#[derive(Default)]
+struct Asked {
+    open: HashMap<u64, (String, Instant)>,
+    /// When a refusal was noted last: a page asks again every few seconds.
+    noted: HashMap<String, Instant>,
+}
+
+impl Asked {
+    fn put(&mut self, request: &str, now: Instant) {
+        let Ok(request) = serde_json::from_str::<Value>(request) else {
+            return;
+        };
+        if let (Some(id), Some(what)) = (request["id"].as_u64(), request["do"].as_str()) {
+            self.open.insert(id, (what.to_owned(), now));
+        }
+    }
+
+    /// What the log says about this answer, if anything.
+    fn answered(&mut self, line: &Value, now: Instant) -> Option<String> {
+        let (what, since) = self.open.remove(&line["id"].as_u64()?)?;
+        let took = now.saturating_duration_since(since);
+        // Only a code: other words may name what was given.
+        let refused = line["error"].as_str().map(|code| {
+            let plain = |b: u8| b.is_ascii_lowercase() || b == b'-';
+            if code.len() <= 40 && code.bytes().all(plain) {
+                code
+            } else {
+                "?"
+            }
+        });
+        match refused {
+            Some(code) => {
+                let refusal = format!("{what} refused: {code}");
+                let last = self.noted.get(&refusal);
+                if last.is_some_and(|&last| now.saturating_duration_since(last) < REST) {
+                    return None;
+                }
+                self.noted.insert(refusal.clone(), now);
+                Some(format!("{refusal}, {} ms", took.as_millis()))
+            }
+            None if took > SLOW => Some(format!("{what} slow: {} ms", took.as_millis())),
+            None => None,
+        }
+    }
+
+    /// The names that never got an answer.
+    fn left(&self) -> String {
+        let mut names: Vec<_> = self.open.values().map(|(what, _)| what.as_str()).collect();
+        names.sort_unstable();
+        names.join(", ")
+    }
+}
+
 #[cfg(test)]
 mod tests {
+    use serde_json::json;
+
     use super::*;
+
+    #[test]
+    fn the_log_names_what_was_refused_or_slow_and_nothing_given() {
+        let start = Instant::now();
+        let after = |ms| start + Duration::from_millis(ms);
+        let mut asked = Asked::default();
+        for (id, what) in ["users.password", "net.check", "disks.get", "web.get"]
+            .iter()
+            .enumerate()
+        {
+            let request = json!({ "id": id, "do": what, "with": { "password": "gizli" } });
+            asked.put(&request.to_string(), start);
+        }
+        // Without a number nothing comes back.
+        asked.put(r#"{"do":"term.keys","with":{"text":"gizli"}}"#, start);
+        let refused = json!({ "id": 0, "error": "zayif-parola", "detail": "gizli" });
+        assert_eq!(
+            asked.answered(&refused, after(40)).as_deref(),
+            Some("users.password refused: zayif-parola, 40 ms")
+        );
+        assert_eq!(asked.answered(&refused, after(50)), None);
+        let slow = json!({ "id": 1, "ok": "gizli" });
+        assert_eq!(
+            asked.answered(&slow, after(2001)).as_deref(),
+            Some("net.check slow: 2001 ms")
+        );
+        let quick = json!({ "id": 2, "ok": 1 });
+        assert_eq!(asked.answered(&quick, after(2000)), None);
+        assert_eq!(asked.answered(&json!({ "tell": "status" }), after(1)), None);
+        assert_eq!(asked.left(), "web.get");
+        // The page asks again and is refused again.
+        for (id, at, noted) in [(4, 3000, false), (5, 700_000, true)] {
+            asked.put(
+                &json!({ "id": id, "do": "users.password" }).to_string(),
+                after(at),
+            );
+            let again = json!({ "id": id, "error": "zayif-parola" });
+            assert_eq!(asked.answered(&again, after(at + 1)).is_some(), noted);
+        }
+        let odd = json!({ "id": 3, "error": "gizli parola: 1234" });
+        assert_eq!(
+            asked.answered(&odd, after(1)).as_deref(),
+            Some("web.get refused: ?, 1 ms")
+        );
+    }
 
     #[test]
     fn only_ssh_is_told_to_pack() {

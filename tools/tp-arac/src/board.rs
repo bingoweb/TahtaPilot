@@ -1,6 +1,8 @@
 //! The real board, asked the way the computer program asks it, and over a
-//! second connection of its own. Only what changes nothing is sent.
+//! second connection of its own. Only what changes nothing is sent, but for
+//! `round`.
 
+mod round;
 mod speed;
 mod truth;
 
@@ -22,6 +24,8 @@ const LONGEST: Duration = Duration::from_secs(100);
 
 pub fn run(what: &str, program: Option<&str>) -> Done {
     match (what, program) {
+        ("tur", None) => round::run(false),
+        ("tur", Some("evet")) => round::run(true),
         ("dogru", None) => truth::run(),
         ("hiz", program) => speed::run(program.unwrap_or(PROGRAM)),
         _ => Err(Failure::new(format!("tahta {what}: böyle bir iş yok"))),
@@ -124,8 +128,13 @@ impl Board {
 
     fn ask(&mut self, what: &str, with: &Value) -> Result<Value, Failure> {
         let id = self.put(what, with)?;
+        let since = Instant::now();
         loop {
             let mut told = self.next()?;
+            // The status comes on while the answer does not.
+            if told.said["id"] != id && since.elapsed() > LONGEST {
+                return Err(Failure::new(format!("{what}: yanıt gelmedi")));
+            }
             if told.said["id"] == id {
                 if told.said["error"].is_string() {
                     return Err(Failure::new(format!("{what}: {}", told.said)));

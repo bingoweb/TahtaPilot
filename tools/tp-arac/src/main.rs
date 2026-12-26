@@ -26,7 +26,8 @@ tp-arac strip-c2pa [dosya...]                 görsellerden kaynak etiketini sil
 tp-arac server-key --check | <board.env>      paketin sunucu anahtarı
 tp-arac gallery                               packages/assets/gallery.html
 tp-arac tahta dogru                           tahtanın değerleri ikinci bir okumayla aynı mı
-tp-arac tahta hiz [program]                   tahta sorulara ne kadar çabuk yanıt veriyor";
+tp-arac tahta hiz [program]                   tahta sorulara ne kadar çabuk yanıt veriyor
+tp-arac tahta tur evet                        iz bırakmayan değişiklikler, yalnız sahibinin izniyle";
 
 /// A failed step: what to print and the exit code.
 pub struct Failure {
