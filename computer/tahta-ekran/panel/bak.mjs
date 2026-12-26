@@ -33,6 +33,9 @@ function words() {
     if (r.width < 3 || r.height < 5) return
     const top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)
     if (!top || !(e.contains(top) || top.contains(e))) return
+    // Half behind the foot roll: its ground is not the one it is read on.
+    const body = e.closest('.y-body')?.getBoundingClientRect()
+    if (body && (r.y < body.y || r.y + r.height > body.bottom)) return
     const s = getComputedStyle(e)
     const off = Boolean(e.closest(':disabled, label:has(input:disabled)'))
     out.push({ text: text.slice(0, 40), x: r.x, y: r.y, w: r.width, h: r.height, colour: rgba(s.color), size: Number.parseFloat(s.fontSize), off, body: e.closest('[data-body]')?.dataset.body ?? '-', where: `${e.className || e.tagName} < ${e.parentElement?.className || e.parentElement?.tagName}` })
@@ -40,7 +43,7 @@ function words() {
   const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
   while (walk.nextNode()) {
     const e = walk.currentNode.parentElement, text = walk.currentNode.textContent.trim()
-    if (!text || !e || e.closest('.y-lcd, .y-unseen, style, script, option') || !e.checkVisibility()) continue
+    if (!text || !e || e.closest('.y-lcd, .y-unseen, style, script, option') || !e.checkVisibility({ opacityProperty: true })) continue
     const range = document.createRange()
     range.selectNodeContents(walk.currentNode)
     save(e, text, range.getBoundingClientRect())

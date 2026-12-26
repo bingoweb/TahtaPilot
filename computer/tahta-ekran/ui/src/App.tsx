@@ -201,8 +201,11 @@ function useSaid(): string[] | undefined {
 function Tree({ page, enter, go }: { page: PageName; enter: (area: Area) => void; go: (page: PageName) => void }) {
   const open = areaOf(page)
   const areas = areasFor(useSaid())
+  const tree = useRef<HTMLElement>(null)
+  // In a low window the open area's pages may reach past the rail: the page that is shown stays in sight.
+  useEffect(() => tree.current?.querySelector('[aria-current="page"]')?.scrollIntoView({ block: 'nearest' }), [page])
   return (
-    <nav className="y-tree" aria-label="Bölümler">
+    <nav ref={tree} className="y-tree" aria-label="Bölümler">
       {areas.map((area, i) => {
         const { label, icon, pages } = area
         const many = pages.length > 1

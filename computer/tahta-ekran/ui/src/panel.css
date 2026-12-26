@@ -322,7 +322,7 @@ html.is-real .y-gauge { background: none; }
 .y-gauge-box.is-near { --lit: #FFA62B; }
 .y-gauge-box.is-high { --lit: #FF4A33; }
 .y-meter { display: grid; grid-template-columns: 84px minmax(0, 1fr); align-items: center; gap: 16px; }
-.y-meter .y-meter__text { display: grid; gap: 2px; margin: 0; }
+.y-meter__text { display: grid; gap: 2px; margin: 0; }
 .y-heat { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 18px 22px; padding: 6px 22px 18px; }
 .y-heat .y-gauge-box { width: 112px; }
 .y-gauge__state { margin-top: -6px; font-size: 12.5px; line-height: 16px; color: var(--tp-red); }
@@ -356,7 +356,7 @@ html.is-real #root .y-app.is-live .y-mark { inset: 5px 5px auto auto; min-width:
 /* In a narrow window the nameplate's second line stays one line, and the four readings stand two by two. */
 @media (width < 1240px) {
   html.is-real .y-app:not(.is-live) .y-brand small { letter-spacing: 0; white-space: nowrap; }
-  html.is-real .y-tree ul { margin-inline-start: 14px; padding-inline-start: 8px; }
+  html.is-real .y-tree ul { margin-inline-start: 10px; padding-inline-start: 6px; }
   html.is-real .y-tree li button { padding-inline: 7px; }
   html.is-real .y-app:not(.is-live) .y-tree__area { gap: 10px; padding-inline-end: 8px; }
   .y-glass__row--four { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -384,7 +384,9 @@ html.is-real .y-card .y-facts dd { text-align: start; }
 /* The round key keeps clear of the sewn edge of the rack. */
 html.is-real .y-app:not(.is-live) .y-now { padding-inline: 26px 26px; }
 @media (width < 1200px) { html.is-real .y-app:not(.is-live) .y-now { padding-inline: 18px 26px; } }
-html.is-real .y-head p { color: #CDD4DB; }
+/* On the bare hide, which is lit brightest at the top of a wide window. */
+html.is-real :is(.y-head p, .y-inline) { color: #E2E7EC; }
+html.is-real .y-crumbs button:not([aria-current]) { color: var(--tp-navy-lit); }
 /* The last of what scrolls ends at the groove of the foot roll, not on it. */
 html.is-real .y-app:not(.is-live) .y-body { margin-bottom: 9px; }
 html.is-real .y-terminal__ready { margin-top: 8px; gap: 12px; }

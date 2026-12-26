@@ -124,7 +124,7 @@
 - [x] **5.71** — (Claude) Panel of "Tahta ekranı" lit as one real scene: keys, lamps, dials and dialogs in it, the wheel in step with it. **[~] A look in the installed program (user).**
 - [x] **5.51** — (Claude) Panel: dialogs, menus, the search list and messages in the machine's look, measured at both sizes with `bak.mjs pencere`.
 - [x] **5.52** — (Claude) Panel: facts in two columns on wide plates, a printer's keys at the right, its state beside its name; connections alike.
-- [ ] **5.53** — Panel: one walk over all 25 pages; what breaks a rule is mended.
+- [x] **5.53** — (Claude) Panel: one walk over all pages at three sizes; what broke a rule is mended.
 - [x] **5.54** — Check: one list of requests for both sides, tested on both; only changes hurry a status.
 - [ ] **5.55** — Check: every button, switch and dialog pressed on the example data, with late and refused answers too.
 - [ ] **5.56** — Check: limits for hanging programs, no piled-up or overtaken answers, a lost connection.
@@ -394,11 +394,16 @@
 
 ## Günlük
 
+### 2026-12-26 — 5.53, one walk over all pages (Claude)
+
+- Found and mended, worst first: the chosen page could be out of sight in the rail in a low window; page notes on the hide, "Öncelik", the way's link and the main key under 4.5:1 at 1920 px; a scene's value cut; keys of 32 and 38 px, a field of 36, a tag of 30; an unused partition's size far from its name; scenes 16 px apart, not 20; "Zamanlanmış görevler" touching its well at 1080 px.
+- `bak.mjs olc` no longer counts words half behind the foot roll or not shown. All pages at three sizes: nothing under 4.5:1 except one log line in the groove's shade (scrolls clear), nothing off under 3:1, nothing under 12 px, no sideways overflow.
+- No class in the three style files is unused: `y-edge--*`, `y-button--danger` and `y-meter--high` are put together in code.
+
 ### 2026-12-26 — 5.52, names beside their values (Claude)
 
 - `.y-facts` asks its plate (`container: facts`), not the window; at 1080 px the one-column pages have two columns too. `.y-saved__name` and `.y-saved__keys` are shared by printers and saved connections.
 - The space under the last row was measured on 23 pages at both sizes: 5.71 had already given every plate 16 px more, the least is 17 px ("İşlemler"); nothing changed there.
-- Next open card: 5.53.
 
 ### 2026-12-26 — 5.51, what floats over the panel (Claude)
 

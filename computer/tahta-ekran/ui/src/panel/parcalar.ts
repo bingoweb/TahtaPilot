@@ -225,7 +225,7 @@ export function collect(over?: HTMLElement, page?: HTMLElement): { parts: Shape[
     const high = ease(e, 'high', off ? 2.2 : down ? 0.6 : latched ? 2.6 : 5.2, 0.5)
     const warm = ease(e, 'warm', !off && e.matches(':hover') ? 1 : 0, 0.3)
     const radius = disk ? b.w / 2 : e.matches('.y-tabs button') ? 7 : Math.max(round(e), 8)
-    const cap: Colour = e.matches('.y-button--main') ? [0.18, 0.31, 0.46] : e.matches('.y-tree__area') ? [0.175, 0.178, 0.186] : [0.19, 0.194, 0.203]
+    const cap: Colour = e.matches('.y-button--main') ? [0.17, 0.295, 0.44] : e.matches('.y-tree__area') ? [0.175, 0.178, 0.186] : [0.19, 0.194, 0.203]
     plain(grown(b, 2.6), base - 3, [0.03, 0.031, 0.034], { radius: radius + 2.6, bevel: 1.4, rough: 0.8 })
     add(b, base + high + 0.8 * warm, PLASTIC, { radius, bevel: 3.6, colour: cap.map((c) => c * (off ? 0.62 : 1 + 0.13 * warm)) as Colour, rough: 0.1, dish: disk ? 1.4 : 1, anchorX: b.x - b.w * 37 % 160, anchorY: b.y - b.w * 53 % 160 })
     if (off) return
