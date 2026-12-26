@@ -356,12 +356,14 @@ fn queued(conn: &Connection, board: &str, cursor: i64) -> rusqlite::Result<News>
     };
     let mut rows = conn.prepare_cached(
         "SELECT seq, envelope, created_at FROM queue
-         WHERE board_id = ?1 AND seq > ?2 ORDER BY seq LIMIT ?3",
+         WHERE board_id = ?1 AND seq > ?2 ORDER BY seq",
     )?;
-    let limit = i64::try_from(MAX_POLL_ENVELOPES).unwrap_or(i64::MAX);
-    let mut rows = rows.query((board, cursor, limit))?;
+    let mut rows = rows.query((board, cursor))?;
     let now = unix_now();
-    while let Some(row) = rows.next()? {
+    // What is left out does not count: a new wish may wait behind many old ones.
+    while news.envelopes.len() < MAX_POLL_ENVELOPES
+        && let Some(row) = rows.next()?
+    {
         news.cursor = row.get(0)?;
         let raw: Vec<u8> = row.get(1)?;
         let envelope = decode(&raw).ok();

@@ -165,6 +165,39 @@ impl State {
             }
         }
     }
+
+    /// Whether `file` fits into its board's share, for which that board's
+    /// oldest files are removed, but no fresh one, and none at all when it
+    /// would not fit even so.
+    fn fits_its_board(&mut self, dir: &Path, file: &File, now: SystemTime) -> bool {
+        let (mut all, mut own) = self.taken(&file.board);
+        for (kept, since) in self.files.values() {
+            if now.duration_since(*since).unwrap_or_default() >= SAFE {
+                all -= kept.size;
+                if kept.folder() == file.folder() {
+                    own -= kept.size;
+                }
+            }
+        }
+        if own + file.size > MAX_BOARD || all + file.size > MAX_TOTAL {
+            return false;
+        }
+        while self.taken(&file.board).1 + file.size > MAX_BOARD {
+            let old = self.files.iter().filter(|(_, (kept, since))| {
+                kept.folder() == file.folder()
+                    && now.duration_since(*since).unwrap_or_default() >= SAFE
+            });
+            let Some(id) = old.min_by_key(|(_, (_, since))| *since).map(|(id, _)| id) else {
+                return false;
+            };
+            let id = id.clone();
+            self.remove(dir, &id);
+            if self.files.contains_key(&id) {
+                return false;
+            }
+        }
+        true
+    }
 }
 
 fn path_in(dir: &Path, file: &File) -> PathBuf {
@@ -223,7 +256,7 @@ impl Spool {
                 ..same
             }));
         }
-        if state.taken(&file.board).1 + file.size > MAX_BOARD {
+        if !state.fits_its_board(&self.dir, &file, now) {
             return None;
         }
         state.sweep(&self.dir, file.size, now);
@@ -660,6 +693,40 @@ mod tests {
         let left = MAX_BOARD - 3 * MAX_FILE;
         assert!(ticket(&spool, "a", file(BOARD, left + 1, 'd'), now).is_none());
         assert!(ticket(&spool, "a", file(BOARD, left, 'd'), now).is_some());
+    }
+
+    #[test]
+    fn a_board_that_is_full_loses_its_own_oldest_file() {
+        let dir = tempfile::tempdir().unwrap();
+        let spool = Spool::open(dir.path().into()).unwrap();
+        let other = BOARD.chars().rev().collect::<String>();
+        let elsewhere = bring(&spool, file(&other, MAX_FILE, 'a'));
+        let ids = ['a', 'b', 'c'].map(|hash| bring(&spool, file(BOARD, MAX_FILE, hash)));
+        let now = SystemTime::now();
+        // Its files are fresh: the board may still be fetching them.
+        assert!(ticket(&spool, "a", file(BOARD, MAX_FILE, 'd'), now).is_none());
+        assert_eq!(spool.state().files.len(), 4);
+        let later = now + SAFE;
+        assert!(ticket(&spool, "a", file(BOARD, MAX_FILE, 'd'), later).is_some());
+        let state = spool.state();
+        assert_eq!(state.files.len(), 3);
+        assert!(!state.files.contains_key(&ids[0]));
+        assert!(state.files.contains_key(&elsewhere));
+    }
+
+    #[test]
+    fn no_file_is_lost_for_one_that_still_does_not_fit() {
+        let dir = tempfile::tempdir().unwrap();
+        let spool = Spool::open(dir.path().into()).unwrap();
+        let old = bring(&spool, file(BOARD, 20 << 20, 'a'));
+        for hash in ['b', 'c', 'd'] {
+            bring(&spool, file(BOARD, MAX_FILE, hash));
+        }
+        let now = SystemTime::now();
+        let long_ago = now.checked_sub(SAFE).unwrap();
+        spool.state().files.get_mut(&old).unwrap().1 = long_ago;
+        assert!(ticket(&spool, "a", file(BOARD, MAX_FILE, 'e'), now).is_none());
+        assert_eq!(spool.state().files.len(), 4);
     }
 
     #[test]

@@ -256,6 +256,21 @@ async fn old_wishes_are_not_carried_out_late() {
 }
 
 #[tokio::test]
+async fn a_pile_of_old_wishes_does_not_hold_up_a_new_one() {
+    let server = Server::start().await;
+    let board = server.enroll().await;
+    let intent = json!({ "type": "desktop.show", "args": {} });
+    for _ in 0..70 {
+        server.command(&board, "intent", intent.clone()).await;
+    }
+    server.sql("UPDATE queue SET created_at = created_at - 12");
+    server.command(&board, "intent", intent).await;
+    let (cursor, left) = board.catch_up(0).await;
+    assert_eq!(cursor, 71);
+    assert_eq!(kinds(&left), ["desktop.show"]);
+}
+
+#[tokio::test]
 async fn a_question_is_asked_in_one_way() {
     let server = Server::start().await;
     let board = server.enroll().await;
