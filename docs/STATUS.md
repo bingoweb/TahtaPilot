@@ -155,6 +155,10 @@
 - [x] **D158 Windows board: an address with `=` opens the page** — (Claude `[C]`, 2026-12-25, audit finding) `explorer.exe` got the address without quotes and opened the documents folder for every address, file or program with a comma or `=` and no space. Now one quoted word; red test first, the old and new command line measured on the developer PC. Not tried on a real Windows board (none online).
 - [x] **D159 Windows-only pages stay away from Pardus boards** — (Claude `[C]`, 2026-12-25, closing review) "Windows ayrıntıları" and the Windows entries of Ctrl+K need the board's own word; red test first.
 - [x] **D160 Windows board: events and logs told rightly** — (Claude `[C]`, 2026-12-25, closing review) a power cut is one sudden closing, not a lost network; past days have their times; the start filter of the logs works; service logons no longer push out people's. Red tests first, against a made-up log and this computer's. Not tried on a real board.
+- [x] **D161 Server: a full board makes room, old wishes hold up nothing** — (Claude `[C]`, 2026-12-25, audit finding) a board's own oldest files go when its 300 MiB are full; a poll reads past envelopes that are too old. Red tests first.
+- [x] **D162 A broken Pardus package stops no update, not even our own** — (Claude `[C]`, 2026-12-25, audit finding) TahtaPilot's own update was undone on such a board; also with a state from a clock that was ahead, and without keeping a half-loaded package that cannot be gone on from. Red tests first. **[~] A round with a really broken package on a real board.**
+- [x] **D163 Phone: a full memory no longer hangs it, links lose the full stop** — (Claude `[C]`, 2026-12-25, audit finding) sharing and pairing no longer hang when nothing can be written; red tests first. **[~] A real phone with a full memory.**
+- [x] **D164 Computer program: Escape keeps an unsaved text** — (Claude `[C]`, 2026-12-26, audit finding) the text editor closed with what was written when Escape was pressed several times or held; seen and mended in Chrome with the example board.
 - [~] **W.5 Terminal and scheduled tasks on Windows** — ConPTY terminal in the drawn-line terminal (ADR 0037/0038); the nightly cleaning and morning preparation as Task Scheduler jobs (`tahtapilot-gorev` Windows twin). **Terminal done 2026-12-22 (ADR 0046):** ConPTY via `portable-pty`, base64 `tell:term`, flow control, at most 8; **Tasks and scenes done 2026-12-23 (ADR 0047, 0.51.0):** the service runs the nightly cleaning, the morning preparation and the evening shutdown (rules shared with Pardus in `board/crates/tp-plan`), scenes with the steps Windows can do. Open: none of them tried on a real board.
 - [ ] **W.6 Phone control of a Windows board** — user-session desktop agent for the model-2 state and intents (windows, media keys, volume, default program, lock, power with the countdown), Toast pairing notification.
 - [ ] **W.7 Windows release and installer** — signed `tahtapilot-windows_<v>_x64.zip` in the release manifest (the board picks its own kind), `windows-latest` build job, self-update helper with rollback, `TahtaPilot-Windows-Kur.exe` (Rust, asks for administrator rights once, installs the service, outbound connections only).
@@ -388,6 +392,13 @@
 - **Sürekli açık tahta (kullanıcı, 2026-12-14):** sınıf tahtası artık hep açıktır; Claude saha denetimlerini laboratuvardan her an yapar ve hafta içi her sabah dersten önce otomatik bir laboratuvar denetimi çalışır. Aynı gün kapsam genişledi: Faz 3 yeniden açıldı, Faz 4 başladı, ölçüm/sağlık ve yeni özellik kartları gelecek (ROADMAP "Kapsam").
 
 ## Günlük
+
+### 2026-12-26 — D161–D164, a read of the whole code (Claude)
+
+- Taylan asked for a deep look at the whole code. Read line by line: server, updater, board service and its management program, desktop agent, computer program and its pages, phone, protocol package, edge forwarders, `tools/`, `tp-tunel`, `tp-release`. Not read: `tp-lab/src/{fixture,scenario}.rs`, `strings.ts`.
+- Nine faults mended in D161–D163, each with tests; nearly all were seen failing first. The tenth, D164, was in the computer program's editor.
+- The worst one came out of the review: `hakem` doubted that the round could go on, a container with a package that always fails showed what apt does, and that our own updater took a good install for a bad one.
+- Doldurulan boşluklar: no list of broken packages is kept; they are tried again after six hours.
 
 ### 2026-12-25 — 5.71 joined with main (Claude)
 

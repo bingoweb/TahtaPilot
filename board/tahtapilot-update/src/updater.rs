@@ -26,6 +26,8 @@ pub const APT_CONF: [&str; 4] = [
     "Dpkg::Options::=--force-confold",
 ];
 pub const APT_WAIT: [&str; 4] = ["-o", "DPkg::Lock::Timeout=600", "-o", "Acquire::Retries=3"];
+/// Asks dpkg how our own package stands.
+const STANDING: [&str; 3] = ["-W", "-f=${db:Status-Abbrev}|${Version}", "tahtapilot"];
 
 /// Runs one of the fixed commands (never a shell); the output on success.
 pub trait Runner {
@@ -410,11 +412,14 @@ impl Updater<'_> {
             &["-y", "install", "--allow-downgrades", &package_arg],
         ]
         .concat();
-        if let Err(e) = self.runner.run("apt-get", &args) {
-            let status = self.runner.run(
-                "dpkg-query",
-                &["-W", "-f=${db:Status-Abbrev}|${Version}", "tahtapilot"],
-            );
+        // Not cut off at the end of the round: a package left half way would be given up.
+        let installing = self.runner.repair("apt-get", &args);
+        // Asked also when the time is over: what apt has done decides.
+        let status = self.runner.repair("dpkg-query", &STANDING);
+        // apt fails as well when only another package is broken.
+        if let Err(e) = installing
+            && status.as_deref() != Ok(&format!("ii |{}", m.version))
+        {
             if status.as_deref() == Ok(&format!("ii |{installed}"))
                 || (!state.rollback_to.is_empty()
                     && status.as_deref().is_ok_and(|s| {
@@ -479,7 +484,12 @@ impl Updater<'_> {
             &["-y", "--allow-downgrades", "install", &previous],
         ]
         .concat();
-        self.runner.repair("apt-get", &args).map(drop)
+        self.runner.repair("apt-get", &args).map(drop).or_else(|e| {
+            // As after an install: another package may be the broken one.
+            let status = self.runner.repair("dpkg-query", &STANDING);
+            let back = status.is_ok_and(|status| status == format!("ii |{installed}"));
+            if back { Ok(()) } else { Err(e) }
+        })
     }
 
     /// Keeps the installed release's package for a rollback, from a source
@@ -517,7 +527,7 @@ impl Updater<'_> {
         loop {
             let active = self
                 .runner
-                .run("systemctl", &["is-active", "tahtapilotd"])
+                .repair("systemctl", &["is-active", "tahtapilotd"])
                 .is_ok_and(|out| out.trim() == "active");
             let reported = active
                 && fs::read(&self.paths.status)
@@ -593,7 +603,8 @@ impl Updater<'_> {
     }
 
     /// Downloads into `<deb>.part`, resuming one left by an earlier round,
-    /// and keeps it only when size and SHA-256 match the manifest.
+    /// and keeps it only when size and SHA-256 match the manifest. A part that
+    /// the server cannot go on from is dropped, so the next try starts anew.
     fn download(&self, url: &str, m: &Manifest) -> Result<PathBuf, String> {
         let done = self.paths.cache.join(&m.deb);
         if valid_package(&done, m).is_ok() {
@@ -616,11 +627,17 @@ impl Updater<'_> {
                         .as_deref()
                         .is_some_and(|r| r.starts_with(&want))
                 {
+                    let _ = fs::remove_file(&partial);
                     return Err("unexpected package content range".to_owned());
                 }
             }
             200 => offset = 0,
-            other => return Err(format!("package HTTP {other}")),
+            other => {
+                if other == 416 {
+                    let _ = fs::remove_file(&partial);
+                }
+                return Err(format!("package HTTP {other}"));
+            }
         }
         let mut file = open_partial(&partial, offset > 0).map_err(|e| e.to_string())?;
         io::copy(&mut body.reader.take(m.size() - offset + 1), &mut file)
@@ -638,7 +655,7 @@ impl Updater<'_> {
 
 /// The program apt waited for, from "held by process N (name)"; a plain
 /// name only, since it ends up in the state file.
-fn lock_holder(apt_error: &str) -> Option<&str> {
+pub fn lock_holder(apt_error: &str) -> Option<&str> {
     let (_, rest) = apt_error.split_once("held by process ")?;
     let (_, rest) = rest.split_once(" (")?;
     let (name, _) = rest.split_once(')')?;

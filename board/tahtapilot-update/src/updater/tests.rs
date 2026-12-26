@@ -26,13 +26,16 @@ fn sign(key: &SigningKey, raw: &[u8]) -> Vec<u8> {
 }
 
 type Hook = Box<dyn Fn()>;
+type Reply = (String, Result<String, String>);
 
 #[derive(Default)]
 pub struct FakeRunner {
     calls: RefCell<Vec<String>>,
     repairs: RefCell<Vec<String>>,
-    replies: RefCell<Vec<(String, Result<String, String>)>>,
+    pub replies: Rc<RefCell<Vec<Reply>>>,
     hooks: RefCell<Vec<(String, Hook)>>,
+    /// The round's time is over: only `repair` still gets an answer.
+    pub time_up: Rc<Cell<bool>>,
 }
 
 impl FakeRunner {
@@ -51,9 +54,11 @@ impl FakeRunner {
             .push((part.to_owned(), Box::new(hook)));
     }
 
-    /// Those that were given the time after the round.
+    /// Those that change something and were given the time after the round.
     pub fn repairs(&self) -> Vec<String> {
-        self.repairs.borrow().clone()
+        let mut repairs = self.repairs.borrow().clone();
+        repairs.retain(|c| c.starts_with("apt-get ") || c.starts_with("dpkg "));
+        repairs
     }
 
     pub fn calls(&self) -> Vec<String> {
@@ -65,10 +70,19 @@ impl Runner for FakeRunner {
     fn repair(&self, name: &str, args: &[&str]) -> Result<String, String> {
         let line = format!("{name} {}", args.join(" "));
         self.repairs.borrow_mut().push(line);
-        self.run(name, args)
+        self.answer(name, args)
     }
 
     fn run(&self, name: &str, args: &[&str]) -> Result<String, String> {
+        if self.time_up.get() {
+            return Err("round time is up".to_owned());
+        }
+        self.answer(name, args)
+    }
+}
+
+impl FakeRunner {
+    fn answer(&self, name: &str, args: &[&str]) -> Result<String, String> {
         let line = std::iter::once(name)
             .chain(args.iter().copied())
             .collect::<Vec<_>>()
@@ -99,7 +113,8 @@ pub struct FakeHttp {
     files: RefCell<HashMap<String, Vec<u8>>>,
     /// Requests as `url@offset`.
     opened: RefCell<Vec<String>>,
-    /// A resumed request: 0 answered right, 1 with the whole file, 2 with a wrong range.
+    /// A resumed request: 0 answered right, 1 with the whole file, 2 with a wrong range,
+    /// 3 refused (416).
     pub range_mode: Cell<u8>,
 }
 
@@ -130,6 +145,13 @@ impl Http for FakeHttp {
             });
         };
         let start = usize::try_from(offset).expect("offset");
+        if start > 0 && self.range_mode.get() == 3 {
+            return Ok(Body {
+                status: 416,
+                content_range: Some(format!("bytes */{}", body.len())),
+                reader: Box::new(Cursor::new(Vec::new())),
+            });
+        }
         if start > 0 && start < body.len() && self.range_mode.get() != 1 {
             let from = if self.range_mode.get() == 2 { 0 } else { start };
             return Ok(Body {
@@ -364,7 +386,8 @@ fn the_first_release_with_three_numbers_follows_the_last_old_one() {
     assert!(installs[0].contains("--allow-downgrades"), "{installs:?}");
     assert!(installs[0].ends_with("tahtapilot_0.48.2_amd64.deb"));
     assert!(f.paths.cache.join("tahtapilot_0.481_amd64.deb").is_file());
-    assert_eq!(f.runner.repairs(), Vec::<String>::new());
+    // Only the install itself, no way back.
+    assert_eq!(f.runner.repairs(), installs);
 }
 
 #[test]
@@ -380,8 +403,8 @@ fn a_bad_release_with_three_numbers_goes_back_to_the_old_one() {
         ("rollback", "0.48.2")
     );
     let repairs = f.runner.repairs();
-    assert_eq!(repairs.len(), 1, "{repairs:?}");
-    assert!(repairs[0].ends_with("tahtapilot_0.481_amd64.deb"));
+    assert_eq!(repairs.len(), 2, "{repairs:?}");
+    assert!(repairs[1].ends_with("tahtapilot_0.481_amd64.deb"));
 }
 
 #[test]
@@ -639,6 +662,76 @@ fn install_failures_retry_or_roll_back() {
     );
 }
 
+/// apt fails for another package that is broken, but ours is in.
+#[test]
+fn another_broken_package_does_not_undo_an_update() {
+    let f = Fixture::new();
+    f.publish("0.250", b"old", false);
+    f.publish("0.251", b"new", true);
+    f.service_reports("0.251");
+    f.runner.reply("-y install", Err("aaa: postinst"));
+    f.runner.reply("${db:Status-Abbrev}", Ok("ii |0.251"));
+    f.updater().round().expect("round");
+    let state = f.state();
+    assert_eq!(
+        (state.last_result.as_str(), state.failed_version.as_str()),
+        ("installed", "")
+    );
+    assert_eq!(f.installs().len(), 1);
+
+    // Nor a way back.
+    let f = Fixture::new();
+    f.publish("0.250", b"old", false);
+    f.publish("0.251", b"new", true);
+    f.runner
+        .reply("--allow-downgrades install", Err("aaa: postinst"));
+    f.runner.reply("${db:Status-Abbrev}", Ok("ii |0.250"));
+    let err = f.updater().round().expect_err("no healthy version");
+    assert!(err.contains("health check"), "{err}");
+    let state = f.state();
+    assert_eq!(
+        (state.last_result.as_str(), state.rollback_to.as_str()),
+        ("rollback", "")
+    );
+}
+
+/// The time runs out while apt works: what it has done is still looked at.
+#[test]
+fn a_release_is_not_given_up_because_the_time_is_over() {
+    let late = |f: &Fixture| {
+        let time_up = Rc::clone(&f.runner.time_up);
+        f.runner.on_call("-y install", move || time_up.set(true));
+    };
+    // apt waited for the lock and has not touched the old package.
+    let f = Fixture::new();
+    f.publish("0.250", b"old", false);
+    f.publish("0.251", b"new", true);
+    late(&f);
+    f.runner.reply("-y install", Err("locked"));
+    f.runner.reply("${db:Status-Abbrev}", Ok("ii |0.250"));
+    assert!(f.updater().round().is_err());
+    let state = f.state();
+    assert_eq!(
+        (state.last_result.as_str(), state.failed_version.as_str()),
+        ("install-failed", "")
+    );
+    // The new one is in and well.
+    let f = Fixture::new();
+    f.publish("0.251", b"new", true);
+    f.service_reports("0.251");
+    late(&f);
+    f.updater().round().expect("round");
+    assert_eq!(f.state().last_result, "installed");
+    // An install that has begun is not cut off half way.
+    let f = Fixture::new();
+    f.publish("0.251", b"new", true);
+    f.service_reports("0.251");
+    let time_up = Rc::clone(&f.runner.time_up);
+    f.runner.on_call(" update", move || time_up.set(true));
+    f.updater().round().expect("round");
+    assert_eq!(f.state().last_result, "installed");
+}
+
 #[test]
 fn falls_back_to_the_mirror_and_rejects_a_bad_package() {
     let f = Fixture::new();
@@ -881,9 +974,32 @@ fn rejects_a_wrong_content_range() {
         b"0123456789",
     )
     .expect("part");
+    f.http
+        .remove(&format!("{MIRROR}/tahtapilot_0.251_amd64.deb"));
     let err = f.updater().round().expect_err("wrong range");
     assert!(err.contains("unexpected package content range"), "{err}");
     assert_eq!(f.installs(), Vec::<String>::new());
+}
+
+#[test]
+fn a_part_that_cannot_be_resumed_is_fetched_anew() {
+    for mode in [2, 3] {
+        let f = Fixture::new();
+        let deb = b"0123456789 new package";
+        f.publish("0.251", deb, true);
+        f.service_reports("0.251");
+        f.http.range_mode.set(mode);
+        std::fs::create_dir_all(&f.paths.cache).expect("cache");
+        std::fs::write(
+            f.paths.cache.join("tahtapilot_0.251_amd64.deb.part"),
+            b"0123456789",
+        )
+        .expect("part");
+        let _ = f.updater().round();
+        f.advance(Duration::from_hours(1));
+        f.updater().round().expect("the next round");
+        assert_eq!(f.state().last_result, "installed", "mode {mode}");
+    }
 }
 
 #[test]

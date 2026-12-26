@@ -276,7 +276,10 @@ fn release_round(started: Instant) -> Result<(), String> {
     let deadline = started + ROUND;
     let http = RealHttp::new(deadline)?;
     let runner = ExecRunner { deadline };
-    let clock = RealClock { deadline };
+    // An install that ends just in time still gets its health check.
+    let clock = RealClock {
+        deadline: deadline + RESCUE,
+    };
     Updater {
         http: &http,
         runner: &runner,

@@ -11,4 +11,5 @@ EnvironmentFile=/usr/lib/tahtapilot/board.env
 EnvironmentFile=-/etc/tahtapilot/board.env
 Nice=19
 IOSchedulingClass=idle
-TimeoutStartSec=4h
+# The round ends itself after 4 h; systemd stops a hung one.
+TimeoutStartSec=5h
