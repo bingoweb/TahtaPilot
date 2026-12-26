@@ -181,6 +181,13 @@ impl Boards {
         self.all.iter().find(wanted).cloned()
     }
 
+    /// `ssh` with its options, and what finds that board.
+    pub fn reach(&self, ssh: &[String], board: &Board) -> Vec<String> {
+        let mut command = ssh.to_vec();
+        command.extend(board.target(self.home()));
+        command
+    }
+
     /// As it is written now: another window may have added to it.
     pub fn again(&self) -> Self {
         Self::load_from(self.home.clone()).unwrap_or_else(|_| self.clone())

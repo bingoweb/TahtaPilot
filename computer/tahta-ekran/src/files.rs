@@ -10,7 +10,7 @@ use std::{
 };
 
 use crate::{
-    carry::{Carrier, Job, Step},
+    carry::{Carrier, Job, Step, Target},
     log, pack,
     paint::{Strip, Tone},
 };
@@ -42,8 +42,64 @@ pub struct Files {
     number: u64,
     /// A transfer of this row left something out.
     partly: bool,
+    /// How the sending to several boards goes that is running.
+    round: Option<Round>,
+    sendings: u64,
+    /// What is said at the end of this row, and whether it is a failure.
+    owed: Vec<(String, bool)>,
     /// Cancelled, and perhaps still clearing up.
     ending: Vec<Carrier>,
+}
+
+/// How one sending to several boards went so far.
+struct Round {
+    sending: u64,
+    title: String,
+    /// The boards it reached.
+    well: Vec<String>,
+    /// Each reason with the boards it stopped.
+    failed: Vec<(String, Vec<String>)>,
+    partly: bool,
+}
+
+impl Round {
+    fn new(job: &Job, sending: u64) -> Self {
+        Self {
+            sending,
+            title: job.title(),
+            well: Vec::new(),
+            failed: Vec::new(),
+            partly: false,
+        }
+    }
+
+    fn failed(&mut self, board: String, why: String) {
+        match self.failed.iter_mut().find(|(reason, _)| *reason == why) {
+            Some((_, boards)) => boards.push(board),
+            None => self.failed.push((why, vec![board])),
+        }
+    }
+
+    /// One sentence for all of its boards; with a reason for each failure.
+    fn said(&self) -> String {
+        let mut text = self.title.clone();
+        match (self.well.as_slice(), self.failed.is_empty()) {
+            ([], _) => text += " gönderilemedi.",
+            ([one], true) => {
+                let _ = write!(text, " “{one}” tahtasının masaüstünde.");
+            }
+            (well, _) => {
+                let _ = write!(text, " {} tahtanın masaüstünde.", well.len());
+            }
+        }
+        if self.partly {
+            text += " Bazı dosyalar atlandı.";
+        }
+        for (why, boards) in &self.failed {
+            let _ = write!(text, " Gönderilemeyen: {}. {why}", boards.join(", "));
+        }
+        text
+    }
 }
 
 enum Show {
@@ -84,6 +140,9 @@ impl Files {
             show: Show::Nothing,
             number: 0,
             partly: false,
+            round: None,
+            sendings: 0,
+            owed: Vec::new(),
             ending: Vec::new(),
         }
     }
@@ -91,6 +150,19 @@ impl Files {
     /// Files of this computer for that folder of the board, or its desktop.
     pub fn send(&mut self, paths: Vec<PathBuf>, to: Option<String>) {
         self.add(Job::ToBoard(paths, to));
+    }
+
+    /// Files of this computer for the desktops of several boards, one board
+    /// after another.
+    pub fn send_to(&mut self, paths: &[PathBuf], boards: Vec<Target>) {
+        self.sendings += 1;
+        for to in boards {
+            self.add(Job::ToOther {
+                paths: paths.to_vec(),
+                to,
+                sending: self.sendings,
+            });
+        }
     }
 
     /// Files of the board for this computer. Pressed twice they come once.
@@ -133,6 +205,11 @@ impl Files {
         let Some(job) = self.queue.pop_front() else {
             return false;
         };
+        if let Job::ToOther { sending, .. } = job
+            && self.round.as_ref().is_none_or(|r| r.sending != sending)
+        {
+            self.round = Some(Round::new(&job, sending));
+        }
         self.number += 1;
         let (number, tell) = (self.number, Arc::clone(&self.tell));
         let carrier = Carrier::start(
@@ -150,6 +227,86 @@ impl Files {
             carrier,
         };
         true
+    }
+
+    /// Whether the row goes on with the sending that runs.
+    fn goes_on(&self) -> bool {
+        let running = self.round.as_ref().map(|r| r.sending);
+        matches!(self.queue.front(), Some(Job::ToOther { sending, .. }) if Some(*sending) == running)
+    }
+
+    /// A job for one of several boards has ended. The others are no reason
+    /// to stop: each has a way of its own.
+    fn one_of_several(&mut self, board: String, end: Result<bool, String>) {
+        let Some(round) = &mut self.round else { return };
+        match end {
+            Ok(partly) => {
+                round.well.push(board);
+                round.partly |= partly;
+            }
+            Err(why) => round.failed(board, why),
+        }
+        if self.goes_on() {
+            self.next();
+        } else {
+            self.round_over("");
+        }
+    }
+
+    /// Goes on with the row, or says how it ended.
+    fn round_over(&mut self, rest: &str) {
+        let Some(mut round) = self.round.take() else {
+            return;
+        };
+        if self.queue.is_empty() {
+            round.partly |= std::mem::take(&mut self.partly);
+        }
+        let text = round.said() + rest;
+        let failed = !round.failed.is_empty();
+        // More than that all went well is not lost when the row goes on.
+        if failed || round.partly || !rest.is_empty() {
+            self.owed.push((text, failed));
+            self.next_or(None);
+            return;
+        }
+        self.next_or(Some(Show::Arrived {
+            text,
+            here: None,
+            until: Instant::now() + ARRIVED_TIME,
+        }));
+    }
+
+    /// Starts what waits. At the end of the row stands `ended`, with what is
+    /// still to be said of the way there.
+    fn next_or(&mut self, ended: Option<Show>) {
+        if self.next() {
+            return;
+        }
+        self.partly = false;
+        if self.owed.is_empty() {
+            match ended {
+                Some(ended) => self.show = ended,
+                None => self.rest(),
+            }
+            return;
+        }
+        let owed = std::mem::take(&mut self.owed);
+        let failed = owed.iter().any(|(_, failed)| *failed);
+        let mut all: Vec<_> = owed.into_iter().map(|(text, _)| text).collect();
+        let mut path = None;
+        if let Some(Show::Arrived { text, here, .. }) = ended {
+            all.push(text);
+            path = here;
+        }
+        let text = all.join(" ");
+        self.show = if failed {
+            let until = Instant::now() + FAILED_TIME;
+            Show::Failed { text, until }
+        } else {
+            let until = Instant::now() + ARRIVED_TIME;
+            let here = path;
+            Show::Arrived { text, here, until }
+        };
     }
 
     /// The strip is free again.
@@ -215,29 +372,34 @@ impl Files {
         match step {
             Step::Moved { done: d, total: t } => (*done, *total) = (d, t),
             Step::Arrived { files, partly } => {
+                if let Job::ToOther { to, .. } = job {
+                    let board = to.name.clone();
+                    return self.one_of_several(board, Ok(partly));
+                }
                 self.partly |= partly;
                 let ended = arrived(job, files, self.partly);
-                if !self.next() {
-                    self.show = ended;
-                    self.partly = false;
-                }
+                self.next_or(Some(ended));
             }
             Step::Failed(why) => {
+                if let Job::ToOther { to, .. } = job {
+                    let board = to.name.clone();
+                    return self.one_of_several(board, Err(why));
+                }
                 let verb = match job {
-                    Job::ToBoard(..) => "gönderilemedi",
+                    Job::ToBoard(..) | Job::ToOther { .. } => "gönderilemedi",
                     Job::FromBoard(_) => "indirilemedi",
                 };
                 let mut text = format!("{} {verb}. {why}", job.title());
                 self.partly = false;
-                // The rest would most likely fail the same way, one by one.
-                if !self.queue.is_empty() {
-                    self.queue.clear();
+                // The rest would most likely fail the same way, one by one;
+                // what is for several boards goes another way.
+                let waited = self.queue.len();
+                self.queue.retain(|j| matches!(j, Job::ToOther { .. }));
+                if self.queue.len() < waited {
                     text += " Sıradakiler iptal edildi.";
                 }
-                self.show = Show::Failed {
-                    text,
-                    until: Instant::now() + FAILED_TIME,
-                };
+                self.owed.push((text, true));
+                self.next_or(None);
             }
         }
     }
@@ -318,8 +480,17 @@ impl Files {
                 carrier.cancel();
                 self.ending.retain(|c| !c.finished());
                 self.ending.push(carrier);
-                if !self.next() {
-                    self.rest();
+                // With it goes the rest of the same sending.
+                while self.goes_on() {
+                    self.queue.pop_front();
+                }
+                match self.round.take() {
+                    // What has arrived stays there.
+                    Some(round) if !(round.well.is_empty() && round.failed.is_empty()) => {
+                        self.round = Some(round);
+                        self.round_over(" Kalanlar iptal edildi.");
+                    }
+                    _ => self.next_or(None),
                 }
             }
             Show::Offer { job, .. } if i == 0 => self.add(job),
@@ -340,7 +511,7 @@ fn arrived(job: &Job, files: Vec<PathBuf>, partly: bool) -> Show {
         _ => job.title(),
     };
     let (place, here) = match job {
-        Job::ToBoard(_, None) => ("tahtanın masaüstünde".to_owned(), None),
+        Job::ToBoard(_, None) | Job::ToOther { .. } => ("tahtanın masaüstünde".to_owned(), None),
         Job::ToBoard(_, Some(to)) => {
             let folder = to.trim_end_matches('/').rsplit('/').next();
             let folder = pack::short(folder.filter(|f| !f.is_empty()).unwrap_or("/"));
@@ -373,11 +544,14 @@ fn part(done: u64, total: u64) -> Option<f32> {
 }
 
 fn running(job: &Job, done: u64, total: u64, since: Duration) -> String {
-    let verb = match job {
-        Job::ToBoard(..) => "tahtaya gönderiliyor",
-        Job::FromBoard(_) => "bilgisayara indiriliyor",
-    };
-    let mut text = format!("{} {verb}", job.title());
+    let mut text = job.title();
+    match job {
+        Job::ToBoard(..) => text += " tahtaya gönderiliyor",
+        Job::ToOther { to, .. } => {
+            let _ = write!(text, " “{}” tahtasına gönderiliyor", pack::short(&to.name));
+        }
+        Job::FromBoard(_) => text += " bilgisayara indiriliyor",
+    }
     if total == 0 {
         return text;
     }
@@ -636,6 +810,165 @@ mod tests {
         );
         f.press(0);
         assert!(f.strip().is_none());
+    }
+
+    fn targets(names: &[&str]) -> Vec<Target> {
+        let target = |name: &&str| Target {
+            name: (*name).to_owned(),
+            shell: vec!["olmayan-program".to_owned()],
+        };
+        names.iter().map(target).collect()
+    }
+
+    fn fail(why: &str) -> Step {
+        Step::Failed(why.to_owned())
+    }
+
+    #[test]
+    fn one_board_that_fails_does_not_stop_the_others() {
+        let mut f = files();
+        f.send_to(
+            &["ödev.pdf".into()],
+            targets(&["3-A sınıfı", "4-A sınıfı", "3-B sınıfı"]),
+        );
+        f.step(1, Step::Moved { done: 3, total: 10 });
+        assert_eq!(
+            text(&f),
+            "ödev.pdf “3-A sınıfı” tahtasına gönderiliyor · %30"
+        );
+        f.step(1, arrive("ödev.pdf"));
+        f.step(2, fail("Tahtada oturum açık değil."));
+        assert_eq!(text(&f), "ödev.pdf “3-B sınıfı” tahtasına gönderiliyor");
+        f.step(3, arrive("ödev (2).pdf"));
+        assert_eq!(
+            text(&f),
+            "ödev.pdf 2 tahtanın masaüstünde. Gönderilemeyen: 4-A sınıfı. Tahtada oturum açık değil."
+        );
+        assert_eq!(f.strip().unwrap().tone, Tone::Failed);
+        assert!(f.until().unwrap() > Instant::now() + ARRIVED_TIME);
+        f.press(0);
+        assert!(f.strip().is_none());
+    }
+
+    #[test]
+    fn several_boards_end_in_one_sentence() {
+        let mut f = files();
+        f.send_to(&["a.pdf".into()], targets(&["A", "B", "C"]));
+        for n in 1..=3 {
+            f.step(n, arrive("a.pdf"));
+        }
+        assert_eq!(text(&f), "a.pdf 3 tahtanın masaüstünde.");
+        assert_eq!(f.strip().unwrap().tone, Tone::Done);
+        f.send_to(&["b.pdf".into()], targets(&["A"]));
+        f.step(4, arrive("b.pdf"));
+        assert_eq!(text(&f), "b.pdf “A” tahtasının masaüstünde.");
+        f.send_to(&["c.pdf".into()], targets(&["A", "B", "C"]));
+        f.step(5, fail("Neden."));
+        f.step(6, fail("Başka."));
+        f.step(7, fail("Neden."));
+        assert_eq!(
+            text(&f),
+            "c.pdf gönderilemedi. Gönderilemeyen: A, C. Neden. Gönderilemeyen: B. Başka."
+        );
+    }
+
+    #[test]
+    fn cancelling_ends_that_sending_and_no_other() {
+        let mut f = files();
+        f.send_to(&["a.pdf".into()], targets(&["A", "B", "C"]));
+        f.send_to(&["b.pdf".into()], targets(&["A"]));
+        f.press(0);
+        assert_eq!(text(&f), "b.pdf “A” tahtasına gönderiliyor");
+        f.press(0);
+        assert!(f.strip().is_none());
+        // What has arrived by then is told.
+        f.send_to(&["c.pdf".into()], targets(&["A", "B", "C"]));
+        f.step(3, arrive("c.pdf"));
+        f.press(0);
+        assert_eq!(
+            text(&f),
+            "c.pdf “A” tahtasının masaüstünde. Kalanlar iptal edildi."
+        );
+        assert!(!f.busy());
+    }
+
+    #[test]
+    fn what_is_more_than_all_went_well_is_told_at_the_end() {
+        let partly = |name: &str| Step::Arrived {
+            files: vec![name.into()],
+            partly: true,
+        };
+        // Left out for several boards, and then something else.
+        let mut f = files();
+        f.send_to(&["a".into()], targets(&["A", "B"]));
+        f.send(vec!["b".into()], None);
+        f.step(1, partly("a"));
+        f.step(2, arrive("a"));
+        f.step(3, arrive("b"));
+        assert_eq!(
+            text(&f),
+            "a 2 tahtanın masaüstünde. Bazı dosyalar atlandı. b tahtanın masaüstünde."
+        );
+        assert_eq!(f.strip().unwrap().tone, Tone::Done);
+        f.press(0);
+        // Left out before the sending to several.
+        f.send(vec!["c".into()], None);
+        f.send_to(&["d".into()], targets(&["A"]));
+        f.step(4, partly("c"));
+        f.step(5, arrive("d"));
+        assert_eq!(
+            text(&f),
+            "d “A” tahtasının masaüstünde. Bazı dosyalar atlandı."
+        );
+        f.press(0);
+        // Cancelled, while something else waits.
+        f.send_to(&["e".into()], targets(&["A", "B", "C"]));
+        f.fetch(vec!["/home/a/g".to_owned()]);
+        f.step(6, arrive("e"));
+        f.press(0);
+        assert_eq!(text(&f), "g bilgisayara indiriliyor");
+        f.step(8, arrive("/d/g"));
+        assert_eq!(
+            text(&f),
+            "e “A” tahtasının masaüstünde. Kalanlar iptal edildi. g İndirilenler klasöründe."
+        );
+        assert_eq!(f.strip().unwrap().buttons, ["Klasörü aç", "Kapat"]);
+        // It is told once.
+        f.press(1);
+        f.send(vec!["h".into()], None);
+        f.step(9, arrive("h"));
+        assert_eq!(text(&f), "h tahtanın masaüstünde.");
+    }
+
+    #[test]
+    fn a_failure_is_still_told_at_the_end_of_the_row() {
+        let mut f = files();
+        // A board that fails, and then a file for this window's own.
+        f.send_to(&["a.pdf".into()], targets(&["A"]));
+        f.send(vec!["b.pdf".into()], None);
+        f.step(1, fail("Neden."));
+        assert_eq!(text(&f), "b.pdf tahtaya gönderiliyor");
+        f.step(2, arrive("b.pdf"));
+        assert_eq!(
+            text(&f),
+            "a.pdf gönderilemedi. Gönderilemeyen: A. Neden. b.pdf tahtanın masaüstünde."
+        );
+        // The other way round only what goes the same way is given up.
+        f.send(vec!["c.pdf".into()], None);
+        f.send(vec!["d.pdf".into()], None);
+        f.send_to(&["e.pdf".into()], targets(&["A"]));
+        f.step(3, fail("Neden."));
+        assert_eq!(text(&f), "e.pdf “A” tahtasına gönderiliyor");
+        f.step(4, arrive("e.pdf"));
+        assert_eq!(
+            text(&f),
+            "c.pdf gönderilemedi. Neden. Sıradakiler iptal edildi. e.pdf “A” tahtasının masaüstünde."
+        );
+        // It is told once.
+        f.press(0);
+        f.send(vec!["f.pdf".into()], None);
+        f.step(5, arrive("f.pdf"));
+        assert_eq!(text(&f), "f.pdf tahtanın masaüstünde.");
     }
 
     #[test]

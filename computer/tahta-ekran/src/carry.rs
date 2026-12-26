@@ -77,15 +77,32 @@ pub enum Job {
     /// These files of this computer, to a folder of the board or else its
     /// desktop.
     ToBoard(Vec<PathBuf>, Option<String>),
+    /// These files of this computer to the desktop of one of several boards.
+    ToOther {
+        paths: Vec<PathBuf>,
+        to: Target,
+        /// Which sending it is of: one has a job for each board.
+        sending: u64,
+    },
     /// These paths on the board, to this computer's downloads.
     FromBoard(Vec<String>),
+}
+
+/// A board that is chosen on the page of all boards.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Target {
+    pub name: String,
+    /// Runs a command there; it is given as the last argument.
+    pub shell: Vec<String>,
 }
 
 impl Job {
     /// The file's name, or how many there are.
     pub fn title(&self) -> String {
         let (count, first) = match self {
-            Self::ToBoard(paths, _) => (paths.len(), paths.first().map(|p| pack::display_name(p))),
+            Self::ToBoard(paths, _) | Self::ToOther { paths, .. } => {
+                (paths.len(), paths.first().map(|p| pack::display_name(p)))
+            }
             Self::FromBoard(paths) => (
                 paths.len(),
                 paths
@@ -142,6 +159,7 @@ impl Carrier {
         let thread = thread::spawn(move || {
             let outcome = match job {
                 Job::ToBoard(paths, to) => to_board(shell, &paths, to.as_deref(), &shared, &tell),
+                Job::ToOther { paths, to, .. } => to_board(to.shell, &paths, None, &shared, &tell),
                 Job::FromBoard(paths) => from_board(shell, &paths, &into, &shared, &tell),
             };
             if shared.cancelled.load(Ordering::Relaxed) {

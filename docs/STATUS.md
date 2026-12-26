@@ -134,7 +134,7 @@
 - [~] **5.60** — [~] board run waits for the user's yes (then `Card: 5.60b`). Check: the whole way with the real board (one run, after the user's yes), and a log without the tests' lines.
 - [~] **5.65** — (Claude, 2026-12-26) Boards: one page that shows all of them. [~] first look at two real boards, with the user (Claude).
 - [~] **5.66** — (Claude, 2026-12-26) Boards: a message, a page, a scene, locking and switching off on several boards. [~] first run on two real boards, with the user (Claude).
-- [ ] **5.67** — Boards: files sent to several boards at once.
+- [~] **5.67** — (Claude, 2026-12-26) Boards: files sent to several boards at once. [~] two real boards, with the user (Claude).
 - [ ] **5.68** — Boards: scenes, automatic tasks and browser rules copied to others.
 - [ ] **5.69** — Boards: programs and updates on several boards.
 - [~] **W.1 Windows board service** — (Claude `[C]`, 2026-12-21, ADR 0041; first release published at the user's request, packaging/windows/tahtapilot-windows.ps1 installs and updates it) `tahtapilotd` runs on Windows: `service install|run|uninstall` (LocalSystem, auto start, restart on failure, state folder `C:\ProgramData\TahtaPilot` locked to SYSTEM and Administrators), settings from `board.env` (`TP_ENV_FILE`), `TP_SSH_ADDR` (loopback only, default `127.0.0.1:22`) for the tunnel's target, lab `root` runs PowerShell as the service account with the Pardus helper's answer shape, `build.json` written in the state folder. 91 tests green on Windows (new: config, `winroot`, `winsvc` incl. the real ACL); measured locally: the board enrolled against a local test server, `tp-lab root` ran PowerShell, `tp-tunel` carried bytes to a local port 2299. Not done and not claimed: `service install` as administrator and the install/update script itself (neither run on a real board), a Windows CI job (W.9), OEM-code-page output of native tools in lab `root` (shown as replacement marks), signed Windows release (W.7; the package is checked by sha256 only). Automatic update from GitHub (scheduled task, every 6 h, rollback, bad-hash memory) is written but not run on a real board. **[~] Field: a real Windows board shows under "Yeni tahtalar" (needs the installer, W.7, and SSH, W.2).**
@@ -395,6 +395,10 @@
 - **Sürekli açık tahta (kullanıcı, 2026-12-14):** sınıf tahtası artık hep açıktır; Claude saha denetimlerini laboratuvardan her an yapar ve hafta içi her sabah dersten önce otomatik bir laboratuvar denetimi çalışır. Aynı gün kapsam genişledi: Faz 3 yeniden açıldı, Faz 4 başladı, ölçüm/sağlık ve yeni özellik kartları gelecek (ROADMAP "Kapsam").
 
 ## Günlük
+
+### 2026-12-26 — 5.67, files for several boards (Claude)
+- The page tells its chosen boards (`pc.boards.targets`); `Dosya gönder` and files dropped on the window go to them as `Job::ToOther`, one board after another, each with a command of its own.
+- A board that fails stops no other; one sentence at the end names it with the reason. What failed is still said when something else waited in the row. `İptal` ends that sending only and tells what has arrived. No real board was touched.
 
 ### 2026-12-26 — 5.66, one thing done on several boards (Claude)
 - `pc.boards.ask` passes six named requests to another board, others are refused before `ssh` starts; a refusal arrives whole, 60 s limit, 21 minutes for a scene, then `gecikti`. The request goes out only after the board's first line, so `tahta-ulasilmadi` means it was never asked.

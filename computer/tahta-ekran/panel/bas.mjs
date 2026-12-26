@@ -256,7 +256,7 @@ export async function bas({ browser, folder, width, height, pages, base }) {
       if (await p.evaluate(() => !bas.question() && !!document.querySelector('dialog[open], .y-menu'))) fault(page.title, where, 'açılan kutu Esc ile kapanmıyor')
     }
     const samePlace = page.frame || after.title === page.heading || after.dialog
-    if (all.some((a) => !a.do.startsWith('term.') && !/^pc\.(small|large|close|full|retry|upload|download|strip|boards\.open)$/.test(a.do)) && did.length) {
+    if (all.some((a) => !a.do.startsWith('term.') && !/^pc\.(small|large|close|full|retry|upload|download|strip|boards\.(open|upload))$/.test(a.do)) && did.length) {
       await late(p, page, path, where, before)
       await refused(p, page, path, where, before)
     }

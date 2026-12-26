@@ -41,6 +41,11 @@
 .y-head__under { flex: 0 0 100%; }
 .y-fleet__strip { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding-block: 4px 3px; }
 .y-fleet__strip strong { margin-inline-end: 8px; font-weight: 600; }
+/* Stays in sight however far the page is scrolled. */
+.y-fleet__drop { position: sticky; top: 0; z-index: 5; height: 0; }
+.y-fleet__drop .y-drop { inset: 0 0 auto; height: 200px; }
+/* In a small window the words are enough: all keys stay in one row. */
+@media (width <= 1250px) { .y-fleet__strip .tp-icon { display: none !important; } }
 .y-fleet__side { display: flex; align-items: center; gap: 6px; flex: none; }
 .y-fleet__side label { display: grid; place-items: center; width: 32px; height: 32px; margin: -3px -6px -3px 0; cursor: pointer; }
 .y-fleet__result { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-weight: 600; }

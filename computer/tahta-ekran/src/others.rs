@@ -121,8 +121,7 @@ fn answer(said: &mut Value) -> Answer {
 }
 
 fn command(ssh: &[String], board: &Board, boards: &Boards) -> Vec<String> {
-    let mut command = ssh.to_vec();
-    command.extend(board.target(boards.home()));
+    let mut command = boards.reach(ssh, board);
     command.push(agent::PROGRAM.to_owned());
     command
 }

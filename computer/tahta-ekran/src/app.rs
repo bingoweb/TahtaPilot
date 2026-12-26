@@ -35,7 +35,7 @@ use crate::{
     agent::{self, Agent},
     bar::{Bar, Do, Layout, PAGES, Recording, Release},
     boards::{self, Board, Boards, Held},
-    carry::{self, Step},
+    carry::{self, Step, Target},
     desk::{Desk, Look, Said},
     feed::{self, Feed},
     files::{self, Files, LEAVE},
@@ -77,7 +77,8 @@ pub enum News {
     Agent(agent::News),
     Desk(Said),
     /// Chosen on this computer for a folder of the board.
-    Picked(Vec<PathBuf>, Option<String>),
+    /// Or for the desktops of these boards.
+    Picked(Vec<PathBuf>, Option<String>, Vec<Target>),
     /// Of the stream with this number.
     Sound(u64, feed::State),
     Video(u64, feed::State),
@@ -226,6 +227,9 @@ struct Open {
     /// The board's folder the dashboard is in: files dropped go there. With
     /// `true` the page asks before.
     folder: Option<(String, bool)>,
+    /// The ids of the boards chosen on the page of all boards: files go to
+    /// them then.
+    targets: Vec<String>,
     /// Waiting for the answer.
     unasked: Vec<PathBuf>,
     /// The system's dialog for choosing files is open.
@@ -358,15 +362,14 @@ impl ApplicationHandler<News> for App {
                     // A folder of the system's: the page asks first.
                     open.unasked = paths;
                     open.tell(&json!({ "tell": "dropped", "data": null }));
+                    open.strip_changed();
                 } else {
-                    open.files.send(paths, open.folder_path());
+                    let folder = open.folder_path();
+                    self.dropped(paths, folder);
                 }
-                return open.strip_changed();
+                return;
             }
-            News::Picked(paths, folder) => {
-                open.files.send(paths, folder);
-                return open.strip_changed();
-            }
+            News::Picked(paths, folder, boards) => return open.send(paths, folder, boards),
             News::Sound(number, state) => {
                 open.sound.news(number, state);
                 return open.strip_changed();
@@ -493,10 +496,11 @@ impl ApplicationHandler<News> for App {
     /// Wakes up only while something on the window moves by itself.
     fn about_to_wait(&mut self, event_loop: &ActiveEventLoop) {
         let Some(open) = &mut self.open else { return };
-        if !open.dropped.is_empty() {
-            open.files.send(std::mem::take(&mut open.dropped), None);
-            open.strip_changed();
+        let paths = std::mem::take(&mut open.dropped);
+        if !paths.is_empty() {
+            self.dropped(paths, None);
         }
+        let Some(open) = &mut self.open else { return };
         let now = Instant::now();
         // Checked here and not on the timer's own event: a moving mouse
         // would keep cancelling that one.
@@ -553,6 +557,23 @@ impl App {
         json!({ "now": now, "all": self.boards.told() })
     }
 
+    /// The boards chosen on the page.
+    fn targets(&self) -> Option<Vec<Target>> {
+        let chosen = self.open.as_ref().map_or(&[][..], |open| &open.targets);
+        targets(&self.boards, chosen, &self.board.id, &self.shell, &self.ssh)
+    }
+
+    /// To the chosen boards, or to the folder or desktop of this window's.
+    fn dropped(&mut self, paths: Vec<PathBuf>, folder: Option<String>) {
+        let boards = self.targets();
+        let Some(open) = &mut self.open else { return };
+        match boards {
+            None => open.send(paths, folder, Vec::new()),
+            Some(boards) if boards.is_empty() => {}
+            Some(boards) => open.send(paths, None, boards),
+        }
+    }
+
     /// The page wants another board, or something done with their list.
     fn boards_asked(&mut self, event_loop: &ActiveEventLoop, message: &Value) {
         let (id, with) = (message["id"].clone(), &message["with"]);
@@ -593,6 +614,17 @@ impl App {
                     let what = what.as_str().unwrap_or_default();
                     others::pass(ssh, boards, &board, what, &given)
                 });
+            }
+            "pc.boards.targets" => {
+                let Some(open) = &mut self.open else { return };
+                let ids = with["ids"].as_array().into_iter().flatten();
+                open.targets = ids.filter_map(|i| i.as_str().map(str::to_owned)).collect();
+            }
+            "pc.boards.upload" => {
+                let boards = self.targets().filter(|b| !b.is_empty());
+                if let (Some(open), Some(boards)) = (&self.open, boards) {
+                    open.pick(false, boards);
+                }
             }
             "pc.boards.doing" => {
                 let Some(open) = &mut self.open else { return };
@@ -731,6 +763,28 @@ impl App {
     }
 }
 
+/// Of the list, in its order, those that are chosen, each with the command
+/// that reaches it; `None` when nothing is chosen. A chosen one that is not on
+/// the list any more is left out: no other board stands in for it.
+fn targets(
+    boards: &Boards,
+    chosen: &[String],
+    own: &str,
+    shell: &[String],
+    ssh: &[String],
+) -> Option<Vec<Target>> {
+    let target = |b: &Board| Target {
+        name: b.name.clone(),
+        shell: if b.id == own {
+            shell.to_vec()
+        } else {
+            boards.reach(ssh, b)
+        },
+    };
+    let all = boards.all.iter().filter(|b| chosen.contains(&b.id));
+    (!chosen.is_empty()).then(|| all.map(target).collect())
+}
+
 fn answered(id: &Value, done: Result<(), boards::Refused>) -> Value {
     match done {
         Ok(()) => json!({ "id": id, "ok": null }),
@@ -794,6 +848,7 @@ impl Open {
             },
             desk,
             folder: None,
+            targets: Vec::new(),
             unasked: Vec::new(),
             #[cfg(windows)]
             picking: Arc::default(),
@@ -1109,7 +1164,11 @@ impl Open {
         let yes = |key: &str| with[key].as_bool().unwrap_or(false);
         match own {
             // It has just been loaded, perhaps again.
-            "ready" => self.told.last.clear(),
+            "ready" => {
+                self.told.last.clear();
+                // A page that begins anew has chosen none.
+                self.targets.clear();
+            }
             "page" => {
                 self.show(if yes("screen") {
                     Page::Screen
@@ -1181,7 +1240,7 @@ impl Open {
                     self.press_strip(button);
                 }
             }
-            "upload" => self.pick(yes("folders")),
+            "upload" => self.pick(yes("folders"), Vec::new()),
             "download" => {
                 let paths = with["paths"].as_array().into_iter().flatten();
                 let paths: Vec<String> =
@@ -1191,6 +1250,17 @@ impl Open {
                 }
             }
             _ => {}
+        }
+        self.strip_changed();
+    }
+
+    /// To the desktops of these boards; without any to a folder of this
+    /// window's board, or its desktop.
+    fn send(&mut self, paths: Vec<PathBuf>, folder: Option<String>, boards: Vec<Target>) {
+        if boards.is_empty() {
+            self.files.send(paths, folder);
+        } else {
+            self.files.send_to(&paths, boards);
         }
         self.strip_changed();
     }
@@ -1208,7 +1278,7 @@ impl Open {
     /// Windows' own dialog, on a thread of its own: the picture goes on. A
     /// second press opens no second one.
     #[cfg(windows)]
-    fn pick(&self, folders: bool) {
+    fn pick(&self, folders: bool, boards: Vec<Target>) {
         if self.picking.swap(true, Ordering::Relaxed) {
             return;
         }
@@ -1216,7 +1286,11 @@ impl Open {
         let folder = self.folder_path();
         let proxy = self.proxy.clone();
         let dialog = rfd::FileDialog::new()
-            .set_title("Tahtaya gönderilecekleri seçin")
+            .set_title(if boards.is_empty() {
+                "Tahtaya gönderilecekleri seçin"
+            } else {
+                "Seçili tahtalara gönderilecekleri seçin"
+            })
             .set_parent(&*self.window);
         std::thread::spawn(move || {
             // Also when the dialog panics: else no other one would ever open.
@@ -1227,14 +1301,16 @@ impl Open {
                 dialog.pick_files()
             };
             if let Some(paths) = chosen {
-                let _ = proxy.send_event(News::Picked(paths, folder));
+                let _ = proxy.send_event(News::Picked(paths, folder, boards));
             }
         });
     }
 
     #[cfg(not(windows))]
-    fn pick(&self, _: bool) {
-        let _ = self.proxy.send_event(News::Picked(Vec::new(), None));
+    fn pick(&self, _: bool, boards: Vec<Target>) {
+        let _ = self
+            .proxy
+            .send_event(News::Picked(Vec::new(), None, boards));
     }
 
     fn show(&mut self, page: Page) {
@@ -2157,6 +2233,38 @@ mod tests {
         ] {
             assert_eq!(from_board(same.as_bytes()), same);
         }
+    }
+
+    #[test]
+    fn files_go_only_to_boards_that_are_chosen() {
+        let board = |id: &str, name: &str| Board {
+            id: id.into(),
+            name: name.into(),
+            host: Some(format!("root@{name}")),
+            cards: Vec::new(),
+        };
+        // The first board of an old list may have no id.
+        let boards = Boards::of(vec![board("", "Benim"), board("b", "B"), board("c", "C")]);
+        let words = |all: &[&str]| all.iter().map(|w| (*w).to_owned()).collect::<Vec<_>>();
+        let go = |chosen: &[&str]| {
+            let (shell, ssh) = (words(&["kendi"]), words(&["ssh", "-T"]));
+            targets(&boards, &words(chosen), "", &shell, &ssh)
+        };
+        let to = |name: &str, shell: &[&str]| Target {
+            name: name.into(),
+            shell: words(shell),
+        };
+        assert_eq!(go(&[]), None);
+        assert_eq!(
+            go(&["c", ""]).unwrap(),
+            [to("Benim", &["kendi"]), to("C", &["ssh", "-T", "root@C"])]
+        );
+        assert_eq!(
+            go(&["yok", "b"]).unwrap(),
+            [to("B", &["ssh", "-T", "root@B"])]
+        );
+        // Gone from the list: nobody gets it, this window's board neither.
+        assert_eq!(go(&["yok"]), Some(Vec::new()));
     }
 
     #[test]

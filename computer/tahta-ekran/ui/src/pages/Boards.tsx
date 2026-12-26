@@ -40,6 +40,7 @@ export function Boards() {
   const boards = useBoard((s) => s.pc.boards)
   const now = useBoard((s) => s.pc.board.id)
   const waking = useBoard((s) => s.pc.waking.length)
+  const held = useBoard((s) => s.pc.held)
   const others = boards.filter((b) => b.id !== now).map((b) => b.id).toSorted().join(' ')
   // Looked at when the page opens, when a board joins the list or has been called, and every five minutes.
   const looking = useMemo(() => ({ go: (): void => undefined }), [])
@@ -81,9 +82,13 @@ export function Boards() {
   const [asking, setAsking] = useState<{ what: 'message' | 'page' | 'scenes'; on: BoardName[] } | null>(null)
   const online = all.filter((b) => b.online && !(b.mine && !connected)).map((b) => b.board)
   const chosen = online.filter((b) => marked.has(b.id))
-  const on = online.map((b) => b.id).join(' ')
+  const on = JSON.stringify(online.map((b) => b.id))
   // One that went away is not chosen any more when it comes back.
-  useEffect(() => setMarked((old) => new Set(on.split(' ').filter((id) => old.has(id)))), [on])
+  useEffect(() => setMarked((old) => new Set((JSON.parse(on) as string[]).filter((id) => old.has(id)))), [on])
+  const ids = JSON.stringify(chosen.map((b) => b.id))
+  // Files go to them, also what is dropped on the window.
+  useEffect(() => tell('boards.targets', { ids: JSON.parse(ids) as string[] }), [ids])
+  useEffect(() => () => tell('boards.targets', { ids: [] }), [])
   const mark = (id: string) => setMarked((old) => {
     const next = new Set(old)
     if (!next.delete(id)) next.add(id)
@@ -102,6 +107,7 @@ export function Boards() {
       <strong>{chosen.length} tahta seçildi</strong>
       <Button icon="mesaj" onClick={() => setAsking({ what: 'message', on: chosen })}>Mesaj göster</Button>
       <Button icon="dunya" onClick={() => setAsking({ what: 'page', on: chosen })}>Sayfa aç</Button>
+      <Button icon="gonder" onClick={() => tell('boards.upload')}>Dosya gönder</Button>
       <Button icon="devam" onClick={() => setAsking({ what: 'scenes', on: chosen })}>Senaryo çalıştır</Button>
       <Button icon="kilit" onClick={() => void run({ what: 'power.lock', with: {}, done: 'Ekran kilitlendi.' }, chosen)}>Kilitle</Button>
       <Button icon="guc" kind="danger" onClick={() => void off()}>Kapat</Button>
@@ -119,6 +125,9 @@ export function Boards() {
         </>
       )}
     >
+      {held && chosen.length > 0 && (
+        <div className="y-fleet__drop"><div className="y-drop"><Icon name="gonder" size={34} /><strong>Seçilen {chosen.length} tahtaya göndermek için bırakın</strong></div></div>
+      )}
       <div className="y-fleet">
         {all.map((b) => <One key={b.board.id} {...b} busy={kept.busy} asking={b.mine && own.asking} result={kept.results[b.board.id]} marked={marked.has(b.board.id)} mark={online.includes(b.board) ? () => mark(b.board.id) : undefined} />)}
       </div>
