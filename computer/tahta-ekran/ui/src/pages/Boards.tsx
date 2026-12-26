@@ -24,9 +24,17 @@ function useOwn(): { look: Look; ready: boolean; asking: boolean; again: () => v
   const status = useBoard((s) => s.status)
   const skip = !has(useBoard((s) => s.pages)?.split(' '), 'updates')
   const every = EVERY
+  const busy = Boolean(status?.job && !isOver(status.job))
   const health = useAsk<Health>('health.get', {}, { every, aside: true })
   const disks = useAsk<Disk[]>('disks.get', {}, { every, aside: true })
   const updates = useAsk<Updates>('packages.updates', {}, { every, skip, aside: true })
+  // What was waiting may be installed now.
+  const was = useRef(busy)
+  const { again } = updates
+  useEffect(() => {
+    if (was.current && !busy && !skip) void again()
+    was.current = busy
+  }, [busy, skip, again])
   return {
     look: { status, health: health.data ?? null, disks: disks.data ?? null, updates: updates.data ?? null },
     ready: !connected || Boolean(status && (health.data ?? health.error) && (disks.data ?? disks.error)),
@@ -105,7 +113,7 @@ export function Boards() {
   const run = (work: Work, on: BoardName[]) => tellAll(doOn(on, now, work))
   // Without a list nobody knows who is on; one that is not on it cannot be called through.
   const maybeOn = all.filter((b) => kept.wrong || !kept.found || b.online).map((b) => b.board)
-  const off = () => tellAll(switchOff(chosen, maybeOn, now, (question) => confirm({ ...question, apart: true })))
+  const off = () => tellAll(switchOff(chosen, maybeOn, now, own.look.status?.job, (question) => confirm({ ...question, apart: true })))
   const install = async ({ name, packages }: Offered, { to, none, lost }: Aim) => {
     const names = (of: BoardName[]) => of.map((b) => b.name).join(', ')
     const text = ['Kurulum tahtada sürer; bu pencereyi kapatabilirsiniz. Bitene kadar tahtaları kapatmayın.']

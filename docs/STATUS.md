@@ -162,6 +162,8 @@
 - [x] **D165 Updater: an install longer than its 45 minutes gives a good release up** — (Claude `[C]`, 2026-12-26, audit 2026-12-25-02, rare) what follows an install has 15 minutes of its own; red test first. Sent with 5.55. **[~] A real apt cut off on a board.**
 - [x] **D166 Phone test: a film's bytes compared as bytes** — (Claude `[C]`, 2026-12-26) `filmUpload.test.ts` turned three million bytes into lists of numbers and ran out of its five seconds twice while the gate was busy; now 70 ms, and still red on a wrong byte.
 - [x] **D167 Windows board tests: more time for PowerShell** — (Claude `[C]`, 2026-12-26) tests that ask the real PowerShell ran out of time (`gecikti`) in two gates on a busy machine; now a question may take four times as long, in tests only (a queue of four was tried: 188 s instead of 114). The program itself is unchanged.
+- [x] **D168 An installation is not cut short, and nothing goes unseen on several boards** — (Claude `[C]`, 2026-12-27, audit finding) "Kapat" and a restart are refused while a Windows board installs something; a file that missed a board is told until read; four small faults with them (ROADMAP).
+- [x] **D169 The gate stops at every finding the push stops at** — (Claude `[C]`, 2026-12-27, audit finding) a low finding of `modern-tara` passed the gate and then stopped the push, twice.
 - [~] **W.5 Terminal and scheduled tasks on Windows** — ConPTY terminal in the drawn-line terminal (ADR 0037/0038); the nightly cleaning and morning preparation as Task Scheduler jobs (`tahtapilot-gorev` Windows twin). **Terminal done 2026-12-22 (ADR 0046):** ConPTY via `portable-pty`, base64 `tell:term`, flow control, at most 8; **Tasks and scenes done 2026-12-23 (ADR 0047, 0.51.0):** the service runs the nightly cleaning, the morning preparation and the evening shutdown (rules shared with Pardus in `board/crates/tp-plan`), scenes with the steps Windows can do. Open: none of them tried on a real board.
 - [ ] **W.6 Phone control of a Windows board** — user-session desktop agent for the model-2 state and intents (windows, media keys, volume, default program, lock, power with the countdown), Toast pairing notification.
 - [ ] **W.7 Windows release and installer** — signed `tahtapilot-windows_<v>_x64.zip` in the release manifest (the board picks its own kind), `windows-latest` build job, self-update helper with rollback, `TahtaPilot-Windows-Kur.exe` (Rust, asks for administrator rights once, installs the service, outbound connections only).
@@ -395,6 +397,11 @@
 - **Sürekli açık tahta (kullanıcı, 2026-12-14):** sınıf tahtası artık hep açıktır; Claude saha denetimlerini laboratuvardan her an yapar ve hafta içi her sabah dersten önce otomatik bir laboratuvar denetimi çalışır. Aynı gün kapsam genişledi: Faz 3 yeniden açıldı, Faz 4 başladı, ölçüm/sağlık ve yeni özellik kartları gelecek (ROADMAP "Kapsam").
 
 ## Günlük
+
+### 2026-12-27 — Audit 01: 0.63.2 to 0.68.0 (Claude)
+- Range `audit/2026-12-25-02..54e138b`, 17 commits (5.52–5.69, D165–D167): both remotes equal, CI green for every version sent; the one red run (dcd92fd, a Linux warning) was mended by 2b1e1e8. `cargo arac audit`: 0 critical; its seven high marks are the word "password" in tests and one tool file, looked at.
+- Read: the board's and the computer's Rust of the range; the closing review looked for faults between the cards. Six findings, five in D168 and one accepted there with its reason; D169 from my own two refused pushes.
+- No real board was asked anything. Still open with the user: 5.65–5.69 on two real boards, and `cargo arac tahta tur`.
 
 ### 2026-12-26 — 5.69, programs and updates on several boards (Claude)
 - The request only begins it (`begin` in `others.ts`); `follow` looks every 30 s, an hour at most, also at an installation that a look finds going on. The words of `JobMessage` moved to `ui/src/job.ts`.

@@ -147,7 +147,9 @@ async fn an_installation_is_followed_to_its_end() {
     // One at a time.
     let second = install(&winget, &slot, "7zip.7zip");
     assert_eq!(second.unwrap_err().code, "kurulum");
+    assert!(works(&slot));
     let job = over(&slot).await;
+    assert!(!works(&slot));
     assert_eq!(
         (
             job["work"].as_str(),

@@ -263,7 +263,7 @@ describe('one thing done on several boards', () => {
     const scene = doOn([a], '', work, ask)
     await settle()
     let list: string[] = []
-    const all = switchOff([a, b], [a, b], '', async (question) => {
+    const all = switchOff([a, b], [a, b], '', null, async (question) => {
       list = question.list
       expect(question.text).toBe('Kaydedilmemiş çalışmalar kaybolur.')
       open.get('l1')?.resolve(null)
@@ -276,9 +276,9 @@ describe('one thing done on several boards', () => {
     expect([list, asked]).toEqual([['L2'], ['l1', 'l2']])
     // The last one: the other has just been switched off, whatever the list says.
     let text = ''
-    await switchOff([a], [a, b], '', async (question) => { text = question.text; return false }, ask)
+    await switchOff([a], [a, b], '', null, async (question) => { text = question.text; return false }, ask)
     expect(text).toContain('Açık tahta kalmıyor')
-    await switchOff([a], [a, b, name('l3')], '', async (question) => { text = question.text; return false }, ask)
+    await switchOff([a], [a, b, name('l3')], '', null, async (question) => { text = question.text; return false }, ask)
     expect(text).not.toContain('Açık tahta kalmıyor')
   })
 
@@ -291,9 +291,9 @@ describe('one thing done on several boards', () => {
   it('switches nothing off when the user changes their mind', async () => {
     const { ask, open, asked } = answers()
     const two = [name('h1'), name('h2')]
-    expect(await switchOff(two, two, '', async () => false, ask)).toBeNull()
+    expect(await switchOff(two, two, '', null, async () => false, ask)).toBeNull()
     expect(asked).toEqual([])
-    const all = switchOff(two, two, '', async (question) => question.text.endsWith('yeniden açılamaz.'), ask)
+    const all = switchOff(two, two, '', null, async (question) => question.text.endsWith('yeniden açılamaz.'), ask)
     await settle()
     expect(asked).toEqual(['h1', 'h2'])
     for (const id of asked) open.get(id)?.resolve(null)
@@ -469,6 +469,19 @@ describe('an installation on several boards', () => {
     expect(looks('w2')).toBe(before + 2)
   })
 
+  it('switches no board off that installs something', async () => {
+    vi.useFakeTimers()
+    const { now, start, ask, asked } = shop()
+    await start(['x1', 'x2'])
+    now['x1'] = job({ state: 'done' })
+    now['x2'] = job()
+    await later(half)
+    const four = ['x1', 'x2', 'x3', 'x4'].map(name)
+    const said = await switchOff(four, four, 'x4', job(), async (question) => question.list.join() === 'X1,X3', ask)
+    expect(said).toEqual({ text: '2 tahtada yapıldı, 2 tahtada önceki iş sürdüğü için yapılmadı: X2, X4.', well: false })
+    expect(asked.filter((a) => a.endsWith('power.off'))).toEqual(['x1 power.off', 'x3 power.off'])
+  })
+
   it('follows a new installation by a round of its own', async () => {
     vi.useFakeTimers()
     const { now, start, looks } = shop()
@@ -494,7 +507,7 @@ describe('an installation on several boards', () => {
       { name: 'GIMP', kind: 'Grafik', packages: { a: 'gimp', b: 'gimp' }, installed: ['b'] },
       { name: 'KDENLIVE', kind: 'Grafik', packages: { c: 'kdenlive' }, installed: [] },
     ])
-    expect(patience('packages.store')).toBe(160_000)
+    expect(patience('packages.store')).toBe(180_000)
   })
 
   it('knows a program by its name where the boards call its package otherwise', () => {

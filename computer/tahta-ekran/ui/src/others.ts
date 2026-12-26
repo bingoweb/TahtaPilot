@@ -142,7 +142,7 @@ export function sentence(all: Counted[]): string {
 
 /** What may be done on several boards (others.rs), and how long that may take. */
 export type Passed = Extract<RequestName, 'show.message' | 'show.page' | 'scene.get' | 'scene.run' | 'scene.set' | 'tasks.get' | 'tasks.set' | 'web.get' | 'web.set' | 'packages.store' | 'packages.install' | 'packages.upgrade' | 'packages.seen' | 'power.lock' | 'power.off'>
-export const patience = (what: Passed) => (what === 'scene.run' ? 21 * 60_000 : what === 'packages.store' ? 150_000 : 60_000) + 10_000
+export const patience = (what: Passed) => (what === 'scene.run' ? 21 * 60_000 : what === 'packages.store' ? 170_000 : 60_000) + 10_000
 
 /** Asks a board for something: the window's own over its own connection, another through the window. */
 export function askBoard<T>(id: string, own: string, what: Passed, given: object, ask: typeof asked = asked): Promise<T> {
@@ -257,9 +257,16 @@ export function scenesOf(all: { id: string; scenes: Scene[] }[]): { name: string
 }
 
 /** Switches boards off once the user is sure; `maybeOn` are all that are on or may be. Those that are still at the last
-    thing are neither asked about nor switched off, also when they are done before the answer. */
-export async function switchOff(boards: BoardName[], maybeOn: BoardName[], own: string, sure: (question: ReturnType<typeof offQuestion>) => Promise<boolean>, ask: typeof asked = asked): Promise<Outcome | null> {
-  const left = boards.filter(isBusy)
+    thing or install something are neither asked about nor switched off, also when they are done before the answer; `ownJob`
+    is what the window's own board installs. */
+export async function switchOff(boards: BoardName[], maybeOn: BoardName[], own: string, ownJob: Job | null | undefined, sure: (question: ReturnType<typeof offQuestion>) => Promise<boolean>, ask: typeof asked = asked): Promise<Outcome | null> {
+  // A Windows board of an older version would go off in the middle of it.
+  const installs = ({ id }: BoardName) => {
+    const told = kept.jobs[id]
+    const job = id === own ? ownJob : told?.late ? null : told?.job
+    return Boolean(job && !isOver(job))
+  }
+  const left = boards.filter((b) => isBusy(b) || installs(b))
   const free = boards.filter((b) => !left.includes(b))
   const staying = maybeOn.filter((b) => !free.some((f) => f.id === b.id) && Date.now() - (wentOff.get(b.id) ?? 0) > GOING)
   if (free.length && !(await sure(offQuestion(free, staying.length)))) return null

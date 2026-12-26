@@ -18,7 +18,8 @@ export function ShowDialog({ first, close, to }: { first: Shown; close: () => vo
   const [texts, setTexts] = useState({ message: '', page: '', [first.what]: first.text })
   const [stays, setStays] = useState(false)
   const [busy, setBusy] = useState(false)
-  const unlocked = useBoard((s) => s.status?.desktop.state === 'open')
+  // A board that is too busy to say how it is refuses by itself when it is locked.
+  const unlocked = useBoard((s) => s.status?.desktop.state === 'open' || s.status?.desktop.state === 'unknown')
   const open = to !== undefined || unlocked
   useLayoutEffect(() => dialog.current?.showModal(), [])
   useLayoutEffect(() => field.current?.focus(), [what])

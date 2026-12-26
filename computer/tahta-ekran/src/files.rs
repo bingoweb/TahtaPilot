@@ -45,8 +45,8 @@ pub struct Files {
     /// How the sending to several boards goes that is running.
     round: Option<Round>,
     sendings: u64,
-    /// What is said at the end of this row, and whether it is a failure.
-    owed: Vec<(String, bool)>,
+    /// What is said at the end of this row.
+    owed: Vec<(String, Ended)>,
     /// Cancelled, and perhaps still clearing up.
     ending: Vec<Carrier>,
 }
@@ -125,8 +125,18 @@ enum Show {
     },
     Failed {
         text: String,
-        until: Instant,
+        /// Nothing when it stays until it was read.
+        until: Option<Instant>,
     },
+}
+
+/// How something ended that is told at the end of the row; the worst counts.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+enum Ended {
+    Partly,
+    Failed,
+    /// Not on every board: a long round, that perhaps nobody watched.
+    Missed,
 }
 
 impl Files {
@@ -244,7 +254,10 @@ impl Files {
                 round.well.push(board);
                 round.partly |= partly;
             }
-            Err(why) => round.failed(board, why),
+            Err(why) => {
+                log::write(&format!("files not carried to {board}: {why}"));
+                round.failed(board, why);
+            }
         }
         if self.goes_on() {
             self.next();
@@ -262,10 +275,11 @@ impl Files {
             round.partly |= std::mem::take(&mut self.partly);
         }
         let text = round.said() + rest;
-        let failed = !round.failed.is_empty();
+        let missed = !round.failed.is_empty();
         // More than that all went well is not lost when the row goes on.
-        if failed || round.partly || !rest.is_empty() {
-            self.owed.push((text, failed));
+        if missed || round.partly || !rest.is_empty() {
+            let how = if missed { Ended::Missed } else { Ended::Partly };
+            self.owed.push((text, how));
             self.next_or(None);
             return;
         }
@@ -291,7 +305,7 @@ impl Files {
             return;
         }
         let owed = std::mem::take(&mut self.owed);
-        let failed = owed.iter().any(|(_, failed)| *failed);
+        let worst = owed.iter().map(|(_, how)| *how).max();
         let mut all: Vec<_> = owed.into_iter().map(|(text, _)| text).collect();
         let mut path = None;
         if let Some(Show::Arrived { text, here, .. }) = ended {
@@ -299,13 +313,18 @@ impl Files {
             path = here;
         }
         let text = all.join(" ");
-        self.show = if failed {
-            let until = Instant::now() + FAILED_TIME;
-            Show::Failed { text, until }
-        } else {
-            let until = Instant::now() + ARRIVED_TIME;
-            let here = path;
-            Show::Arrived { text, here, until }
+        let now = Instant::now();
+        self.show = match worst {
+            Some(Ended::Missed) => Show::Failed { text, until: None },
+            Some(Ended::Failed) => Show::Failed {
+                text,
+                until: Some(now + FAILED_TIME),
+            },
+            _ => Show::Arrived {
+                text,
+                here: path,
+                until: now + ARRIVED_TIME,
+            },
         };
     }
 
@@ -398,7 +417,7 @@ impl Files {
                 if self.queue.len() < waited {
                     text += " Sıradakiler iptal edildi.";
                 }
-                self.owed.push((text, true));
+                self.owed.push((text, Ended::Failed));
                 self.next_or(None);
             }
         }
@@ -409,9 +428,8 @@ impl Files {
         match &self.show {
             Show::Nothing => None,
             Show::Running { warned, .. } => *warned,
-            Show::Offer { until, .. }
-            | Show::Arrived { until, .. }
-            | Show::Failed { until, .. } => Some(*until),
+            Show::Offer { until, .. } | Show::Arrived { until, .. } => Some(*until),
+            Show::Failed { until, .. } => *until,
         }
     }
 
@@ -845,7 +863,10 @@ mod tests {
             "ödev.pdf 2 tahtanın masaüstünde. Gönderilemeyen: 4-A sınıfı. Tahtada oturum açık değil."
         );
         assert_eq!(f.strip().unwrap().tone, Tone::Failed);
-        assert!(f.until().unwrap() > Instant::now() + ARRIVED_TIME);
+        // It waits until it was read.
+        assert_eq!(f.until(), None);
+        f.expire(Instant::now() + FAILED_TIME * 100);
+        assert_eq!(f.strip().unwrap().tone, Tone::Failed);
         f.press(0);
         assert!(f.strip().is_none());
     }

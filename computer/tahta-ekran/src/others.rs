@@ -51,8 +51,8 @@ const PASSED: [&str; 15] = [
 const SCENE_WITHIN: Duration = Duration::from_mins(21);
 
 /// The board waits up to a minute and a half for the shop's list, and then for
-/// what it says about each program.
-const STORE_WITHIN: Duration = Duration::from_secs(150);
+/// what it says about each program, a minute; the way there comes on top.
+const STORE_WITHIN: Duration = Duration::from_secs(170);
 
 /// Why there is no answer.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -223,7 +223,11 @@ fn look_with(board: &str, command: &[String], limit: Duration) -> Result<Value, 
                 continue;
             }
             // An older board, or a Windows one, does not know every question.
-            Some(Err(Failed::Refused(code, _))) if code == "bilinmiyor" => continue,
+            Some(Err(Failed::Refused(code, _)))
+                if ["bilinmiyor", "desteklenmiyor"].contains(&code.as_str()) =>
+            {
+                continue;
+            }
             Some(Err(why)) => format!("{why:?}"),
             None => heard.why.clone(),
         };
@@ -418,7 +422,7 @@ mod tests {
     fn only_long_work_is_waited_for_longer() {
         let of = ["scene.run", "packages.store", "packages.install"];
         let of = of.map(|what| within(what).as_secs());
-        assert_eq!(of, [1260, 150, ANSWERS_WITHIN.as_secs()]);
+        assert_eq!(of, [1260, 170, ANSWERS_WITHIN.as_secs()]);
     }
 
     #[test]

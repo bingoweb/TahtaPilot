@@ -102,6 +102,16 @@ pub(super) fn job() -> Value {
     told(&JOB)
 }
 
+/// Whether a program is being installed or removed.
+pub(super) fn busy() -> bool {
+    works(&JOB)
+}
+
+fn works(slot: &Slot) -> bool {
+    let job = slot.lock().unwrap_or_else(PoisonError::into_inner);
+    job.as_ref().is_some_and(|job| !job.over())
+}
+
 fn told(slot: &Slot) -> Value {
     let job = slot.lock().unwrap_or_else(PoisonError::into_inner);
     job.as_ref().map_or(Value::Null, Job::told)

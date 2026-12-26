@@ -2207,6 +2207,22 @@ The user's rule (2026-11-22): modern means the newest stable release of each lan
 - **Done (Claude, 2026-12-26):** `Runner::installed` starts 15 minutes of its own when the install ends, for `repair` and the clock (`rescue` in `main.rs`); `TimeoutStartSec=75min`. Red test first (`install-rollback` instead of `install-failed`). From the review: when apt refuses because it was cut off in another package, `dpkg --configure -a` finishes that, so the next round can go on. A release that was itself left half way is still given up and the old one put back.
 - **Not covered:** a real apt killed on a board or in a container.
 
+### Audit 2026-12-27-01 — D168: An installation cut short by "Kapat", and what went unseen on several boards (Claude)
+- **Why (closing review of 0.63.2–0.68.0, by reading):**
+  1. A Windows board went off or started again in the middle of an installation: only Pardus refused (`kurulum`), and "Kapat" for several boards did not look at what runs there.
+  2. Which boards did not get a file stood in the strip for 20 seconds only, also after a long round that nobody watched; the log did not name the board.
+  3. The window's own board went on showing the old number of updates after "Güncelle" on "Bütün tahtalar", and offered them again.
+  4. "Mesaj göster" called a board locked that was only too busy to say how it is (`unknown`, since 5.56).
+  5. Every look at a Windows board wrote "did not answer packages.updates" to the log.
+  6. A slow shop's list could take the board 150 seconds, all that the computer gave it, the way there included.
+- **Done (Claude, 2026-12-27):** `ready` in `winmgmt/power.rs`; `switchOff` leaves out boards that install something, for boards of older versions too; a file that did not reach a board is told until "Kapat" (`Ended::Missed` in `files.rs`), with the board in the log; the updates are asked again when an installation ends; `unknown` may be sent to, the board refuses by itself; `desteklenmiyor` is no fault in the log; 170 seconds for the list.
+- **Accepted:** the question of "Kapat" does not name files still on their way: those that miss their board are now told until read.
+- **Not covered:** a real Windows board switched off during an installation (not tried on purpose).
+
+### Audit 2026-12-27-01 — D169: The gate and the push hold to the same scan (Claude)
+- **Why:** the gate passed with a low finding, and the push then refused it (5.37, 5.69); the commit had to be written again.
+- **Done (Claude, 2026-12-27):** `cargo arac check` fails on every finding that `.githooks/pre-push` would stop at.
+
 ### Review 2026-12-21 — D148: Fallback entries: do all their users share one rate limit? (Claude, measurement)
 - **Why (review finding, Claude's inference, not yet measured):** `http::client()` keys every rate limit (`enroll`, `pair`, `confirm` 5 a minute, `hook` 30, the mirror's per-school limit) on `cf-connecting-ip`. The two fallback entries (ADR 0006) forward to the Tunnel hostname: Fly.io (`infra/fly-edge`) and the Worker (`infra/edge-forwarder`). Cloudflare then most likely writes the entry's own address into `cf-connecting-ip`, so every board and phone that comes through one entry would share one bucket: on a school network that blocks the main address, five pairings a minute for everyone together.
 - **Method (Claude, read-only):** pair a test phone and send a manifest request once through each entry, and read on the server which client address the limiter saw (journal or a temporary debug line in a scratch build, never on the live server). Record the three addresses in this card.

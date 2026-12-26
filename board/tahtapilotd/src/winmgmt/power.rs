@@ -5,7 +5,7 @@ use std::time::Duration;
 
 use serde_json::Value;
 
-use super::{Answer, Failure};
+use super::{Answer, Failure, packages};
 
 /// A few seconds, so that the answer gets out before the board goes.
 const WAIT: &str = "3";
@@ -16,6 +16,7 @@ pub async fn answer(what: &str) -> Answer {
         "off" => "/s",
         _ => return Err(Failure::new("bilinmiyor", what)),
     };
+    ready(packages::busy())?;
     let mut shutdown = tokio::process::Command::new("shutdown.exe");
     // The programs that would not end are ended: a board that waits for a
     // question nobody sees is not switched off.
@@ -32,6 +33,14 @@ pub async fn answer(what: &str) -> Answer {
     Err(Failure::new("olmadi", last.unwrap_or("shutdown").trim()))
 }
 
+/// Cut short, an installation leaves half a program.
+fn ready(installs: bool) -> Result<(), Failure> {
+    if installs {
+        return Err(Failure::new("kurulum", ""));
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -40,5 +49,11 @@ mod tests {
     async fn only_restart_and_off_are_known() {
         assert_eq!(answer("lock").await.unwrap_err().code, "bilinmiyor");
         assert_eq!(answer("format").await.unwrap_err().code, "bilinmiyor");
+    }
+
+    #[test]
+    fn an_installation_is_not_cut_short() {
+        assert_eq!(ready(true).unwrap_err().code, "kurulum");
+        assert!(ready(false).is_ok());
     }
 }
