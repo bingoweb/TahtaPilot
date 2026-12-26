@@ -38,6 +38,8 @@ export function Edit({ path, close }: { path: string; close: () => void }) {
     const done = await attempt(ask<{ stamp: string }>('files.write', { path: first.path, text: whole, stamp: first.stamp, system: first.system }), `“${nameOf(first.path)}” kaydedildi.`)
     if (done) setFirst({ ...first, text: whole, stamp: done.stamp })
     setBusy(false)
+    // The button that was pressed goes dead and would take the keyboard with it.
+    dialog.current?.querySelector('textarea')?.focus()
   }
   const leave = async () => {
     if (changed && !(await sure({ title: 'Kaydedilmeden kapatılsın mı?', text: 'Yaptığınız değişiklikler kaybolur.', yes: 'Kaydetmeden kapat', danger: true }))) return
