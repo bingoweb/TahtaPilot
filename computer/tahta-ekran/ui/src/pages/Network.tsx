@@ -121,9 +121,9 @@ export function Network() {
             <ul className="y-rows">
               {data.saved.map((s) => (
                 <li key={s.uuid} className="y-saved">
-                  <span className="y-rows__text"><strong>{s.name}</strong><small>{s.kind === 'wifi' ? 'Kablosuz' : 'Kablolu'}, {s.method === 'manual' ? `sabit adres ${s.address}` : 'adresi kendiliğinden alır'}</small></span>
-                  {s.active ? <span className="y-tag is-green">Kullanılıyor</span>
-                  : can('net.up') && (
+                  <span className="y-rows__text"><span className="y-saved__name"><strong>{s.name}</strong>{s.active && <span className="y-tag is-green">Kullanılıyor</span>}</span><small>{s.kind === 'wifi' ? 'Kablosuz' : 'Kablolu'}, {s.method === 'manual' ? `sabit adres ${s.address}` : 'adresi kendiliğinden alır'}</small></span>
+                  <div className="y-saved__keys">
+                    {!s.active && can('net.up') && (
                     <div className="y-acts">
                       <Button disabled={stopped} onClick={() => void change('net.up', { uuid: s.uuid }, `“${s.name}” bağlantısı kullanılsın mı?`)}>Bağlan</Button>
                       <Button kind="plain" disabled={stopped} onClick={() => setEdited(s.uuid)}>Ayarla</Button>
@@ -132,8 +132,9 @@ export function Network() {
                         if (yes) void simple('net.forget', { uuid: s.uuid }, `“${s.name}” unutuldu.`)
                       }}>Unut</Button>
                     </div>
-                  )}
-                  {can('net.auto') && <Switch on={s.auto} label="Kendiliğinden bağlan" disabled={stopped || (s.active && s.auto)} onChange={(on) => void simple('net.auto', { uuid: s.uuid, on }, on ? 'Tahta bu bağlantıyı kendiliğinden kurar.' : 'Tahta bu bağlantıyı kendiliğinden kurmaz.')} />}
+                    )}
+                    {can('net.auto') && <Switch on={s.auto} label="Kendiliğinden bağlan" disabled={stopped || (s.active && s.auto)} onChange={(on) => void simple('net.auto', { uuid: s.uuid, on }, on ? 'Tahta bu bağlantıyı kendiliğinden kurar.' : 'Tahta bu bağlantıyı kendiliğinden kurmaz.')} />}
+                  </div>
                 </li>
               ))}
             </ul>

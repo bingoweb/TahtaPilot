@@ -494,8 +494,12 @@ input[type='range']:disabled { opacity: .5; cursor: default; }
 .y-card { display: grid; gap: 12px; padding: 14px 20px; }
 .y-card .y-facts dd { text-align: end; overflow-wrap: anywhere; user-select: text; }
 .y-rows > .y-saved { flex-wrap: wrap; gap: 8px 12px; }
-.y-saved .y-rows__text { flex-basis: 100%; }
-.y-saved .y-switch { margin-inline-start: auto; }
+/* What can be done with it stands at the right; without room for both, on a line of its own there. */
+.y-saved .y-rows__text { flex-basis: 220px; }
+.y-saved__name { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.y-saved__name strong { min-width: 0; }
+.y-saved__keys { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px 16px; margin-inline-start: auto; }
+.y-saved__keys .y-acts { flex-wrap: wrap; justify-content: flex-end; }
 .y-field--wide { flex: 1; min-width: 160px; }
 .y-join { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 8px; }
 .y-join .y-field { flex: 1; min-width: 150px; }

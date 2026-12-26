@@ -123,7 +123,7 @@
 - [x] **5.64** — (Claude, 2026-12-25) A board can leave the list, and the list has an order; boards away for more than 30 days are only counted. Red tests first, full gate passed; the dialog and its question looked at and measured at 1440 × 900 and 1080 × 640.
 - [x] **5.71** — (Claude) Panel of "Tahta ekranı" lit as one real scene: keys, lamps, dials and dialogs in it, the wheel in step with it. **[~] A look in the installed program (user).**
 - [x] **5.51** — (Claude) Panel: dialogs, menus, the search list and messages in the machine's look, measured at both sizes with `bak.mjs pencere`.
-- [ ] **5.52** — Panel: names and values together on wide plates; a printer's keys at the right.
+- [x] **5.52** — (Claude) Panel: facts in two columns on wide plates, a printer's keys at the right, its state beside its name; connections alike.
 - [ ] **5.53** — Panel: one walk over all 25 pages; what breaks a rule is mended.
 - [x] **5.54** — Check: one list of requests for both sides, tested on both; only changes hurry a status.
 - [ ] **5.55** — Check: every button, switch and dialog pressed on the example data, with late and refused answers too.
@@ -394,12 +394,17 @@
 
 ## Günlük
 
+### 2026-12-26 — 5.52, names beside their values (Claude)
+
+- `.y-facts` asks its plate (`container: facts`), not the window; at 1080 px the one-column pages have two columns too. `.y-saved__name` and `.y-saved__keys` are shared by printers and saved connections.
+- The space under the last row was measured on 23 pages at both sizes: 5.71 had already given every plate 16 px more, the least is 17 px ("İşlemler"); nothing changed there.
+- Next open card: 5.53.
+
 ### 2026-12-26 — 5.51, what floats over the panel (Claude)
 
 - Names in lit slots, the meant row a round slot, messages as cases with a lamp. `bak.mjs pencere` opens 16 of them, measures the words and tells of a cut edge or a missing focus ring.
 - Found with it and mended: a dialog opened by a page was cut by what that page scrolls, so the countdown of the new picture lost parts near its edges (`clipOf`); a list key had only a 1 px focus ring; at 1080 × 640 the delete key of the files lay outside the case.
 - Measured at 1080 × 640 and 1440 × 900 on the example: nothing enabled under 4.5:1, nothing under 12 px, nothing cut. Not looked at in the installed program.
-- Next open card: 5.52.
 
 ### 2026-12-26 — D161–D164, a read of the whole code (Claude)
 

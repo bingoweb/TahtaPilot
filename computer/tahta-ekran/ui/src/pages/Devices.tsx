@@ -66,11 +66,11 @@ function One({ of, act }: { of: Printer; act: (what: Of<'printers'>, given: obje
   return (
     <li className="y-saved">
       <span className="y-rows__text">
-        <strong>{name}</strong>
+        <span className="y-saved__name"><strong>{name}</strong>{of.main && <span className="y-tag is-green">Varsayılan</span>}</span>
         <small>{state}{of.auto ? ', ağdan kendiliğinden eklendi' : `, ${of.at.replace(/^\w+:\/\//, '').replace(/\/.*$/, '')}`}{why && ` (${why})`}</small>
       </span>
-      <span className="y-acts">
-        {of.main ? <span className="y-tag is-green">Varsayılan</span> : can('printers.main') && <Button onClick={() => void act('main', { id }, `Varsayılan yazıcı “${name}” oldu.`)}>Varsayılan yap</Button>}
+      <span className="y-saved__keys y-acts">
+        {!of.main && can('printers.main') && <Button onClick={() => void act('main', { id }, `Varsayılan yazıcı “${name}” oldu.`)}>Varsayılan yap</Button>}
         {can('printers.pause') && (<>
         {of.state === 'paused'
           ? <Button icon="devam" onClick={() => void act('resume', { id }, `“${name}” yeniden çalışıyor.`)}>Sürdür</Button>
