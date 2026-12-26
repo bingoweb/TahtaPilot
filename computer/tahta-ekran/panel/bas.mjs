@@ -61,7 +61,7 @@ function tools() {
     return copy(document.querySelector('.y-app'))
   }
   const said = () => flat([...document.querySelectorAll('.y-messages > *')].map((m) => m.textContent).join(' / '))
-  const wrong = () => flat([...document.querySelectorAll('dialog[open] .y-wrong, .y-state p')].map((m) => m.textContent).join(' / '))
+  const wrong = () => flat([...document.querySelectorAll('dialog[open] .y-wrong, .y-state p, .y-fleet__result')].map((m) => m.textContent).join(' / '))
   // The same control may have another name by now: "Açık" became "Kapalı".
   const state = (key, frame) => { const c = controls(frame).find((c) => c.e === globalThis.used) ?? (globalThis.used?.isConnected ? undefined : find(key, frame)); return c && (['anahtar', 'kutu', 'seçenek'].includes(c.kind) ? c.e.checked : ['liste', 'sürgü', 'alan'].includes(c.kind) ? c.e.value : c.off ? 'kapalı' : c.name) }
   const question = () => { const d = [...document.querySelectorAll('dialog[open]')].at(-1); return d?.matches('[aria-labelledby=question]') ? flat(d.querySelector('h2').textContent) : '' }

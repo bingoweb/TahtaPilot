@@ -372,16 +372,30 @@ fn told(said: &[u8]) -> Option<Value> {
     Some(ids.collect())
 }
 
-/// A board that is being made ready. Closing the window would end that, so the
-/// first time it only warns.
-pub struct Adding {
+/// What closing the window would end: a board that is being made ready, or work
+/// on several boards. The first time it only warns.
+pub struct Held {
+    /// The board that is made ready.
     pub id: String,
+    what: &'static str,
     warned: Option<Instant>,
 }
 
-impl Adding {
-    pub const fn new(id: String) -> Self {
-        Self { id, warned: None }
+impl Held {
+    pub const fn adding(id: String) -> Self {
+        Self {
+            id,
+            what: "Yeni tahta hazırlanıyor",
+            warned: None,
+        }
+    }
+
+    pub const fn working() -> Self {
+        Self {
+            id: String::new(),
+            what: "Seçilen tahtalarda iş sürüyor",
+            warned: None,
+        }
     }
 
     pub fn may_close(&mut self) -> bool {
@@ -401,7 +415,7 @@ impl Adding {
 
     pub fn strip(&self) -> Option<Strip> {
         self.warned.map(|_| Strip {
-            text: format!("Yeni tahta hazırlanıyor. Yarıda bırakıp {LEAVE}."),
+            text: format!("{}. Yarıda bırakıp {LEAVE}.", self.what),
             tone: Tone::Failed,
             buttons: &[],
         })
@@ -848,12 +862,19 @@ mod tests {
 
     #[test]
     fn closing_warns_once_while_a_board_is_added() {
-        let mut adding = Adding::new(B.into());
+        let mut adding = Held::adding(B.into());
         assert!(adding.strip().is_none() && !adding.may_close());
         assert!(adding.strip().unwrap().text.ends_with("yeniden kapatın."));
         assert!(adding.may_close());
         adding.expire(Instant::now() + WARNED_TIME);
         assert!(adding.strip().is_none() && !adding.may_close());
+        let mut work = Held::working();
+        assert!(!work.may_close());
+        let text = work.strip().unwrap().text;
+        assert!(
+            text.starts_with("Seçilen tahtalarda iş sürüyor. "),
+            "{text}"
+        );
     }
 
     #[test]

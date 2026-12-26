@@ -8,14 +8,18 @@ import { attempt, useBoard } from './state.ts'
 
 const LONGEST = 300
 
-export function ShowDialog({ first, close }: { first: Shown; close: () => void }) {
+/** `to`: several boards instead of the window's own; each says itself when it can show nothing. */
+export type To = { count: number; send: (what: 'show.message' | 'show.page', given: object) => void }
+
+export function ShowDialog({ first, close, to }: { first: Shown; close: () => void; to?: To }) {
   const dialog = useRef<HTMLDialogElement>(null)
   const field = useRef<HTMLTextAreaElement & HTMLInputElement>(null)
   const [what, setWhat] = useState(first.what)
   const [texts, setTexts] = useState({ message: '', page: '', [first.what]: first.text })
   const [stays, setStays] = useState(false)
   const [busy, setBusy] = useState(false)
-  const open = useBoard((s) => s.status?.desktop.state === 'open')
+  const unlocked = useBoard((s) => s.status?.desktop.state === 'open')
+  const open = to !== undefined || unlocked
   useLayoutEffect(() => dialog.current?.showModal(), [])
   useLayoutEffect(() => field.current?.focus(), [what])
   const text = texts[what].replaceAll('\t', ' ').trim()
@@ -25,6 +29,12 @@ export function ShowDialog({ first, close }: { first: Shown; close: () => void }
   const write = (text: string) => setTexts({ ...texts, [what]: text })
   const send = async () => {
     if (!fits || !open || busy) return
+    if (to) {
+      dialog.current?.close()
+      if (what === 'message') to.send('show.message', { text, stays })
+      else to.send('show.page', { address: page })
+      return
+    }
     setBusy(true)
     const done = what === 'message'
       ? await attempt(ask('show.message', { text, stays }), 'Mesaj tahtada gösterildi.')
@@ -38,7 +48,7 @@ export function ShowDialog({ first, close }: { first: Shown; close: () => void }
         e.preventDefault()
         void send()
       }}>
-        <h2 id="show">Tahtada göster</h2>
+        <h2 id="show">{to ? `${to.count} tahtada göster` : 'Tahtada göster'}</h2>
         <div className="y-dialog__body y-show">
           <Tabs now={what} choose={setWhat} tabs={[['message', 'Mesaj'], ['page', 'Web sayfası']]} />
           {what === 'message' ? (

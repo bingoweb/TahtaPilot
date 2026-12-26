@@ -1,8 +1,9 @@
 // How the other boards are, as they were last seen from here. It is kept while the program runs, not longer.
-import { ask as asked } from './bridge.ts'
+import { ask as asked, Refused, tell } from './bridge.ts'
 import { problems, type Problem } from './health.ts'
 import { why } from './text.ts'
-import type { Disk, Health, NewBoard, Status, Updates } from './types.ts'
+import type { RequestName } from './requests.ts'
+import type { BoardName, Disk, Health, NewBoard, Scene, Status, Updates } from './types.ts'
 
 /** What a board gave; null for what it did not. */
 export type Look = { status: Status | null; health: Health | null; updates: Updates | null; disks: Disk[] | null }
@@ -16,9 +17,13 @@ export type Kept = {
   /** When it was last begun. */
   at: number
   pictures: Record<string, Picture>
+  /** What came of the last thing that was done on several boards. */
+  results: Record<string, Result>
 }
+/** `text` says what was done, or why not; `unknown` is one that may have done it and could not say so. */
+export type Result = { state: 'busy' | 'done' | 'failed' | 'unknown'; text: string }
 
-let kept: Kept = { wrong: '', busy: false, at: 0, pictures: {} }
+let kept: Kept = { wrong: '', busy: false, at: 0, pictures: {}, results: {} }
 const drawn = new Set<() => void>()
 export const keptNow = (): Kept => kept
 export function onKept(draw: () => void): () => void {
@@ -63,12 +68,19 @@ function once(key: string, work: () => Promise<void>): Promise<void> {
 }
 
 let turn = 0
+/** When boards were switched off from here. */
+const wentOff = new Map<string, number>()
+const GOING = 2 * 60_000
 /** Finds out which boards are online and looks at those of `ids`, each kept as soon as it is there. */
 export async function lookAtAll(ids: string[], signal: AbortSignal, ask: typeof asked = asked): Promise<void> {
   turn += 1
   const mine = turn
-  keep({ busy: true, at: Date.now() })
-  const list = await ask<NewBoard[]>('pc.boards.find', {}, false, 120_000).then((found) => ({ found, wrong: '' }), (e: unknown) => ({ wrong: why(e) }))
+  const begun = Date.now()
+  keep({ busy: true, at: begun })
+  const list = await ask<NewBoard[]>('pc.boards.find', {}, false, 120_000).then((found) => ({
+    // The list may be older than the switching off.
+    found: found.map((f) => ((wentOff.get(f.id) ?? 0) >= begun ? { ...f, online: false } : f)), wrong: '',
+  }), (e: unknown) => ({ wrong: why(e) }))
   // A later round has a newer list.
   if (mine !== turn) return
   keep(list)
@@ -115,4 +127,111 @@ export function sentence(all: Counted[]): string {
   }
   if (well) return `${all.length} tahtanın tümü açık, sorun yok.`
   return `${all.length} tahtadan ${online.length} tanesi açık; ${wrong ? `${wrong} tanesinde uyarı var` : 'uyarı yok'}.${missed ? ` ${missed} tanesine ulaşılamadı.` : ''}`
+}
+
+/** What may be done on several boards (others.rs), and how long that may take. */
+export type Passed = Extract<RequestName, 'show.message' | 'show.page' | 'scene.get' | 'scene.run' | 'power.lock' | 'power.off'>
+export const patience = (what: Passed) => (what === 'scene.run' ? 21 * 60_000 : 60_000) + 10_000
+
+/** Asks a board for something: the window's own over its own connection, another through the window. */
+export function askBoard<T>(id: string, own: string, what: Passed, given: object, ask: typeof asked = asked): Promise<T> {
+  return id === own ? ask<T>(what, given, true, patience(what)) : ask<T>('pc.boards.ask', { id, do: what, with: given }, true, patience(what))
+}
+
+export type Work = {
+  what: Passed
+  with: object
+  /** What stands on a board when it is done. */
+  done: string
+  /** What did not work although the board did it, or null. */
+  missed?: (answer: unknown, id: string) => string | null
+}
+/** Refusals that come after a board was asked: it may have done it all the same. */
+const UNSURE = new Set(['gecikti', 'kesildi'])
+const isBusy = (b: BoardName) => kept.results[b.id]?.state === 'busy'
+export type Outcome = { text: string; well: boolean }
+
+let doing = 0
+/** Does one thing on several boards, four at a time; one that is still at the last thing is left alone and named.
+    It goes on when the page is left. Gives the sentence for all of them. */
+export async function doOn(boards: BoardName[], own: string, work: Work, ask: typeof asked = asked, left: BoardName[] = []): Promise<Outcome> {
+  const free = boards.filter((b) => !isBusy(b))
+  const names = (all: BoardName[], state: Result['state']) => all.filter((b) => ended.get(b.id) === state).map((b) => b.name)
+  const ended = new Map<string, Result['state']>()
+  const skipped = [...left, ...boards.filter(isBusy)].map((b) => b.name)
+  if (free.length) {
+    const still = Object.entries(kept.results).filter(([, r]) => r.state === 'busy')
+    keep({ results: { ...Object.fromEntries(still), ...Object.fromEntries(free.map((b) => [b.id, { state: 'busy', text: '' } as const])) } })
+    // The window warns before it closes: those that wait their turn are known only here.
+    doing += 1
+    if (doing === 1) tell('boards.doing', { on: true })
+    const next = atMost(4)
+    await Promise.all(free.map((b) => next(async () => {
+      const result = await doOne(b, own, work, ask)
+      ended.set(b.id, result.state)
+      if (work.what === 'power.off') leaves(b.id, result.state)
+      keep({ results: { ...kept.results, [b.id]: result } })
+    })))
+    doing -= 1
+    if (!doing) tell('boards.doing', { on: false })
+  }
+  const done = names(free, 'done').length
+  return { text: outcome({ done, failed: names(free, 'failed'), unknown: names(free, 'unknown'), skipped }), well: done === free.length && !skipped.length }
+}
+
+async function doOne(board: BoardName, own: string, work: Work, ask: typeof asked): Promise<Result> {
+  try {
+    const answer = await askBoard(board.id, own, work.what, work.with, ask)
+    const missed = work.missed?.(answer, board.id)
+    return missed ? { state: 'failed', text: missed } : { state: 'done', text: work.done }
+  } catch (e) {
+    if (e instanceof Refused && UNSURE.has(e.code)) return { state: 'unknown', text: 'Tahtadan yanıt gelmedi; iş yapılmış olabilir. Yinelemeden önce tahtaya bakın.' }
+    return { state: 'failed', text: why(e) }
+  }
+}
+
+/** A board that was switched off counts as off at once, and all are looked at again in a minute. */
+function leaves(id: string, state: Result['state']): void {
+  if (state === 'failed') return
+  wentOff.set(id, Date.now())
+  const found = state === 'done' ? kept.found?.map((f) => (f.id === id ? { ...f, online: false } : f)) : kept.found
+  keep({ ...(found && { found }), at: Math.min(kept.at, Date.now() - EVERY + 60_000) })
+}
+
+export function outcome({ done, failed = [], unknown = [], skipped = [] }: { done: number; failed?: string[]; unknown?: string[]; skipped?: string[] }): string {
+  const parts = [
+    done && `${done} tahtada yapıldı`,
+    failed.length && `${failed.length} tahtada yapılamadı: ${failed.join(', ')}`,
+    unknown.length && `${unknown.length} tahtada sonuç bilinmiyor: ${unknown.join(', ')}`,
+    skipped.length && `${skipped.length} tahtada önceki iş sürdüğü için yapılmadı: ${skipped.join(', ')}`,
+  ].filter(Boolean)
+  return `${parts.join(done && parts.length === 2 ? ', ' : '; ')}.`
+}
+
+/** Takes away what came of the last thing, but not of one that goes on. */
+export const forgetResults = (): void => keep({ results: Object.fromEntries(Object.entries(kept.results).filter(([, r]) => r.state === 'busy')) })
+
+/** The scenes of several boards by name, with the boards that have them; those that most have come first. */
+export function scenesOf(all: { id: string; scenes: Scene[] }[]): { name: string; on: string[] }[] {
+  const names = [...new Set(all.flatMap((b) => b.scenes.map((s) => s.name)))]
+  return names.map((name) => ({ name, on: all.filter((b) => b.scenes.some((s) => s.name === name)).map((b) => b.id) })).toSorted((a, b) => b.on.length - a.on.length)
+}
+
+/** Switches boards off once the user is sure; `maybeOn` are all that are on or may be. Those that are still at the last
+    thing are neither asked about nor switched off, also when they are done before the answer. */
+export async function switchOff(boards: BoardName[], maybeOn: BoardName[], own: string, sure: (question: ReturnType<typeof offQuestion>) => Promise<boolean>, ask: typeof asked = asked): Promise<Outcome | null> {
+  const left = boards.filter(isBusy)
+  const free = boards.filter((b) => !left.includes(b))
+  const staying = maybeOn.filter((b) => !free.some((f) => f.id === b.id) && Date.now() - (wentOff.get(b.id) ?? 0) > GOING)
+  if (free.length && !(await sure(offQuestion(free, staying.length)))) return null
+  return doOn(free, own, { what: 'power.off', with: {}, done: 'Tahta kapanıyor.' }, ask, left)
+}
+
+/** The question before boards are switched off; `staying` is how many others stay online, or may. */
+export function offQuestion(chosen: BoardName[], staying: number): { title: string; text: string; list: string[]; yes: string; danger: true } {
+  const mark = (b: BoardName) => (b.wakes ? (b.usb ? ' (uzaktan açılmayabilir)' : '') : ' (uzaktan açılamaz)')
+  const text = ['Kaydedilmemiş çalışmalar kaybolur.']
+  if (chosen.some(mark)) text.push('İşaretli tahtaları yeniden açmak için başına gitmeniz gerekebilir.')
+  if (!staying) text.push('Açık tahta kalmıyor; bu durumda hiçbiri buradan yeniden açılamaz.')
+  return { title: `${chosen.length} tahta kapatılsın mı?`, text: text.join(' '), list: chosen.map((b) => b.name + mark(b)), yes: 'Kapat', danger: true }
 }

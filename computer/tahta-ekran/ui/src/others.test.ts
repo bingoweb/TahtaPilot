@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Refused, type ask } from './bridge.ts'
-import { atMost, due, EVERY, keptNow, lookAtAll, sentence, whole, wrongNow, type Counted, type Look } from './others.ts'
-import type { Status } from './types.ts'
+import { atMost, doOn, due, EVERY, forgetResults, keptNow, lookAtAll, offQuestion, outcome, patience, scenesOf, sentence, switchOff, whole, wrongNow, type Counted, type Look } from './others.ts'
+import type { BoardName, Scene, Status } from './types.ts'
 
 const status: Status = { cpu: [0, 0], heat: 50, memory: [8, 4], disk: [100, 60, 40], up: 1, net: [0, 0], desktop: { state: 'out' }, job: null }
 const well: Look = { status, health: { failed: [], heat: [], start: null, boots: [], killed: [], memory: [], usb: [] }, updates: null, disks: [] }
@@ -142,5 +142,148 @@ describe('what is said of all boards', () => {
   it('leaves out what has passed', () => {
     const killed = { ...well, health: { ...well.health!, killed: [{ name: 'chrome', when: 1 }], failed: [{ name: 'cups.service', about: null }] } }
     expect(wrongNow(killed)).toHaveLength(1)
+  })
+})
+
+describe('one thing done on several boards', () => {
+  const name = (id: string, part: Partial<BoardName> = {}): BoardName => ({ id, name: id.toUpperCase(), wakes: true, ...part })
+  const work = { what: 'show.message', with: { text: 'a' }, done: 'Mesaj gösterildi.' } as const
+  /** Boards that answer when they are told to; the own one is asked without `pc.boards.ask`. */
+  function answers() {
+    const open = new Map<string, PromiseWithResolvers<unknown>>()
+    const asked: string[] = []
+    const ask_ = ((what: string, given: { id?: string }) => {
+      const id = what === 'pc.boards.ask' ? given.id ?? '' : 'own'
+      asked.push(id)
+      const answer = Promise.withResolvers<unknown>()
+      open.set(id, answer)
+      return answer.promise
+    }) as unknown as typeof ask
+    return { ask: ask_, asked, open }
+  }
+
+  it('says of each what came of it, and of all in one sentence', async () => {
+    const { ask, open, asked } = answers()
+    const all = doOn([name('own'), name('e1'), name('e2')], 'own', work, ask)
+    await settle()
+    expect(asked).toEqual(['own', 'e1', 'e2'])
+    expect(keptNow().results['e1']).toEqual({ state: 'busy', text: '' })
+    open.get('own')?.resolve(null)
+    open.get('e1')?.reject(new Refused('ekran-kilitli'))
+    open.get('e2')?.resolve(null)
+    expect(await all).toEqual({ text: '2 tahtada yapıldı, 1 tahtada yapılamadı: E1.', well: false })
+    expect(keptNow().results['e1']).toEqual({ state: 'failed', text: 'Tahtanın ekranı kilitli; şu anda bir şey gösterilemez. Önce kilidi açın.' })
+    expect(keptNow().results['e2']).toEqual({ state: 'done', text: 'Mesaj gösterildi.' })
+    expect([outcome({ done: 3 }), outcome({ done: 0, failed: ['A', 'B'] }), outcome({ done: 1, failed: ['A'], unknown: ['B'] })])
+      .toEqual(['3 tahtada yapıldı.', '2 tahtada yapılamadı: A, B.', '1 tahtada yapıldı; 1 tahtada yapılamadı: A; 1 tahtada sonuç bilinmiyor: B.'])
+  })
+
+  it('does nothing on a board that is still at the last thing, and four at most at once', async () => {
+    const { ask, open, asked } = answers()
+    const ids = ['f1', 'f2', 'f3', 'f4', 'f5']
+    const one = doOn(ids.map((id) => name(id)), '', work, ask)
+    await settle()
+    expect(asked).toEqual(['f1', 'f2', 'f3', 'f4'])
+    expect(await doOn([name('f1'), name('f5')], '', work, ask)).toEqual({ text: '2 tahtada önceki iş sürdüğü için yapılmadı: F1, F5.', well: false })
+    const two = doOn([name('f1'), name('f6')], '', work, ask)
+    await settle()
+    expect(asked.slice(4)).toEqual(['f6'])
+    open.get('f6')?.resolve(null)
+    expect((await two).text).toBe('1 tahtada yapıldı, 1 tahtada önceki iş sürdüğü için yapılmadı: F1.')
+    forgetResults()
+    expect(Object.keys(keptNow().results).toSorted()).toEqual(ids)
+    for (const id of ids.slice(0, 4)) open.get(id)?.resolve(null)
+    await settle()
+    open.get('f5')?.resolve(null)
+    expect((await one).well).toBe(true)
+  })
+
+  it('counts as not done what a board did only in part', async () => {
+    const { ask, open } = answers()
+    const all = doOn([name('g1')], '', { ...work, missed: (answer) => (answer === 1 ? 'Bir adım yapılamadı.' : null) }, ask)
+    await settle()
+    open.get('g1')?.resolve(1)
+    expect((await all).well).toBe(false)
+    expect(keptNow().results['g1']?.text).toBe('Bir adım yapılamadı.')
+  })
+
+  it('does not call undone what may have been done', async () => {
+    for (const code of ['gecikti', 'kesildi']) {
+      const { ask, open } = answers()
+      const all = doOn([name('i1')], '', work, ask)
+      await settle()
+      open.get('i1')?.reject(new Refused(code))
+      expect(await all).toEqual({ text: '1 tahtada sonuç bilinmiyor: I1.', well: false })
+      expect(keptNow().results['i1']?.state).toBe('unknown')
+    }
+    expect([patience('scene.run'), patience('power.lock')]).toEqual([21 * 60_000 + 10_000, 70_000])
+  })
+
+  it('tells the window while there is work, also what waits its turn', async () => {
+    const told: unknown[] = []
+    vi.stubGlobal('ipc', { postMessage: (text: string) => told.push(JSON.parse(text)) })
+    const { ask, open } = answers()
+    const ids = ['k1', 'k2', 'k3', 'k4', 'k5']
+    const all = doOn(ids.map((id) => name(id)), '', work, ask)
+    await settle()
+    for (const id of ids.slice(0, 4)) open.get(id)?.resolve(null)
+    await settle()
+    expect(told).toEqual([{ do: 'pc.boards.doing', with: { on: true } }])
+    open.get('k5')?.resolve(null)
+    await all
+    expect(told.at(-1)).toEqual({ do: 'pc.boards.doing', with: { on: false } })
+    vi.unstubAllGlobals()
+  })
+
+  it('leaves a busy board out of the question, and does not switch it off later either', async () => {
+    const { ask, open, asked } = answers()
+    const [a, b] = [name('l1'), name('l2')]
+    const scene = doOn([a], '', work, ask)
+    await settle()
+    let list: string[] = []
+    const all = switchOff([a, b], [a, b], '', async (question) => {
+      list = question.list
+      expect(question.text).toBe('Kaydedilmemiş çalışmalar kaybolur.')
+      open.get('l1')?.resolve(null)
+      await scene
+      return true
+    }, ask)
+    await settle()
+    open.get('l2')?.resolve(null)
+    expect(await all).toEqual({ text: '1 tahtada yapıldı, 1 tahtada önceki iş sürdüğü için yapılmadı: L1.', well: false })
+    expect([list, asked]).toEqual([['L2'], ['l1', 'l2']])
+    // The last one: the other has just been switched off, whatever the list says.
+    let text = ''
+    await switchOff([a], [a, b], '', async (question) => { text = question.text; return false }, ask)
+    expect(text).toContain('Açık tahta kalmıyor')
+    await switchOff([a], [a, b, name('l3')], '', async (question) => { text = question.text; return false }, ask)
+    expect(text).not.toContain('Açık tahta kalmıyor')
+  })
+
+  it('lists the scenes with the boards that have them', () => {
+    const scene = (of: string): Scene => ({ name: of, steps: [] })
+    expect(scenesOf([{ id: 'a', scenes: [scene('Sınav'), scene('Derse başla')] }, { id: 'b', scenes: [scene('Derse başla')] }, { id: 'c', scenes: [] }]))
+      .toEqual([{ name: 'Derse başla', on: ['a', 'b'] }, { name: 'Sınav', on: ['a'] }])
+  })
+
+  it('switches nothing off when the user changes their mind', async () => {
+    const { ask, open, asked } = answers()
+    const two = [name('h1'), name('h2')]
+    expect(await switchOff(two, two, '', async () => false, ask)).toBeNull()
+    expect(asked).toEqual([])
+    const all = switchOff(two, two, '', async (question) => question.text.endsWith('yeniden açılamaz.'), ask)
+    await settle()
+    expect(asked).toEqual(['h1', 'h2'])
+    for (const id of asked) open.get(id)?.resolve(null)
+    expect((await all)?.text).toBe('2 tahtada yapıldı.')
+  })
+
+  it('asks before boards are switched off, and says which cannot be called back', () => {
+    const [well, usb, none] = [name('a'), name('b', { usb: true }), name('c', { wakes: false })]
+    expect(offQuestion([well], 1)).toMatchObject({ title: '1 tahta kapatılsın mı?', text: 'Kaydedilmemiş çalışmalar kaybolur.', list: ['A'], yes: 'Kapat', danger: true })
+    const marked = offQuestion([well, usb, none], 1)
+    expect(marked.list).toEqual(['A', 'B (uzaktan açılmayabilir)', 'C (uzaktan açılamaz)'])
+    expect(marked.text).toBe('Kaydedilmemiş çalışmalar kaybolur. İşaretli tahtaları yeniden açmak için başına gitmeniz gerekebilir.')
+    expect(offQuestion([well], 0).text).toBe('Kaydedilmemiş çalışmalar kaybolur. Açık tahta kalmıyor; bu durumda hiçbiri buradan yeniden açılamaz.')
   })
 })

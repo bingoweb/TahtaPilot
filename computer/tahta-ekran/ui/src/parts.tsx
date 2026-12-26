@@ -17,7 +17,7 @@ export function Button({ icon, kind = 'quiet', className, children, ...rest }: B
 }
 
 /** The page's name, what it is, and what it does. */
-export function Head({ title, note, actions }: { title: string; note?: ComponentChildren; actions?: ComponentChildren }) {
+export function Head({ title, note, actions, under }: { title: string; note?: ComponentChildren; actions?: ComponentChildren; under?: ComponentChildren }) {
   return (
     <header className="y-head">
       <div className="y-head__name">
@@ -25,14 +25,16 @@ export function Head({ title, note, actions }: { title: string; note?: Component
         {note && <p>{note}</p>}
       </div>
       {actions && <div className="y-head__actions">{actions}</div>}
+      {under && <div className="y-head__under">{under}</div>}
     </header>
   )
 }
 
-export function Page({ title, note, actions, children }: { title: string; note?: ComponentChildren; actions?: ComponentChildren; children: ComponentChildren }) {
+/** `under`: a row of its own that stays in sight while the page scrolls. */
+export function Page({ title, note, actions, under, children }: { title: string; note?: ComponentChildren; actions?: ComponentChildren; under?: ComponentChildren; children: ComponentChildren }) {
   return (
     <>
-      <Head title={title} note={note} actions={actions} />
+      <Head title={title} note={note} actions={actions} under={under} />
       <div className="y-body">{children}</div>
     </>
   )

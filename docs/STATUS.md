@@ -133,7 +133,7 @@
 - [x] **5.59** — Check: pages open at once and stay quick.
 - [~] **5.60** — [~] board run waits for the user's yes (then `Card: 5.60b`). Check: the whole way with the real board (one run, after the user's yes), and a log without the tests' lines.
 - [~] **5.65** — (Claude, 2026-12-26) Boards: one page that shows all of them. [~] first look at two real boards, with the user (Claude).
-- [ ] **5.66** — Boards: a message, a page, a scene, locking and switching off on several boards.
+- [~] **5.66** — (Claude, 2026-12-26) Boards: a message, a page, a scene, locking and switching off on several boards. [~] first run on two real boards, with the user (Claude).
 - [ ] **5.67** — Boards: files sent to several boards at once.
 - [ ] **5.68** — Boards: scenes, automatic tasks and browser rules copied to others.
 - [ ] **5.69** — Boards: programs and updates on several boards.
@@ -395,6 +395,11 @@
 - **Sürekli açık tahta (kullanıcı, 2026-12-14):** sınıf tahtası artık hep açıktır; Claude saha denetimlerini laboratuvardan her an yapar ve hafta içi her sabah dersten önce otomatik bir laboratuvar denetimi çalışır. Aynı gün kapsam genişledi: Faz 3 yeniden açıldı, Faz 4 başladı, ölçüm/sağlık ve yeni özellik kartları gelecek (ROADMAP "Kapsam").
 
 ## Günlük
+
+### 2026-12-26 — 5.66, one thing done on several boards (Claude)
+- `pc.boards.ask` passes six named requests to another board, others are refused before `ssh` starts; a refusal arrives whole, 60 s limit, 21 minutes for a scene, then `gecikti`. The request goes out only after the board's first line, so `tahta-ulasilmadi` means it was never asked.
+- Page: boxes, `Tümünü seç`, the strip, scenes with `2 / 3 tahtada`, results on each device; at most four at once, a busy board is left alone. A scene whose steps failed in part counts as not done; a board lost or late after it was asked is `Sonucu bilinmiyor`, never `Yapılamadı`. Closing the window warns while work runs (`pc.boards.doing`).
+- Measured with twelve boards at 1440×900 and 1080×640: the strip, the dialogs and the question, nothing under 4.5:1 or 12 px. No real board was touched.
 
 ### 2026-12-26 — 5.65, all boards on one page (Claude)
 - `src/others.rs` took `ask` and `exchange` out of `wake.rs`: several questions over one connection, a refusal told apart from a board that is not reached. `pc.boards.look` gives state, health, updates and disks, `null` for what is missing.

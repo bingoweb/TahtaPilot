@@ -103,6 +103,20 @@ const pc: Pc = { link: 'live', why: '', down: null, strip: null, sound: false, s
 const many = Number(new URLSearchParams(globalThis.location.search).get('tahtalar'))
 if (many) pc.boards.length = Math.min(many, pc.boards.length)
 for (let i = pc.boards.length; i < many; i++) pc.boards.push({ id: String(10 + i).repeat(32), name: `${1 + (i % 4)}-${'ABC'[i % 3]} sınıfı`, wakes: i % 2 === 0 })
+/** What the example boards say to the same request: one is away, one is lost, some are locked. */
+function passed(id: string, what: RequestName, given: Record<string, unknown>): unknown {
+  const at = pc.boards.findIndex((b) => b.id === id)
+  if (at === 4) throw new Refused('tahta-ulasilmadi')
+  if (at === 6 && what !== 'scene.get') throw new Refused('kesildi')
+  if (at % 5 === 3 && what.startsWith('show.')) throw new Refused('ekran-kilitli')
+  switch (what) {
+    case 'show.message': case 'show.page': case 'power.off': return null
+    case 'power.lock': return true
+    case 'scene.get': return at % 3 ? scenes : scenes.slice(0, 1)
+    case 'scene.run': return answer(what, given)
+    default: throw new Refused('bilinmiyor', what)
+  }
+}
 /** How another board is: some well, some full or hot, one away from the start. */
 function lookAt(id: string): Look {
   const at = pc.boards.findIndex((b) => b.id === id)
@@ -305,6 +319,7 @@ export function answer(what: RequestName, given: Record<string, unknown>): unkno
       gateway: { at: '192.168.1.1', ms: 1.2 }, names: { ok: true, ms: 4 }, page: { ok: true, code: 302, ms: 58 }, speed: 2_572_045,
       servers: [{ host: 'tahtapilot.example', ok: false, ms: null }, { host: 'edge.example', ok: true, ms: 367 }, { host: 'yedek.example', ok: true, ms: 330 }],
     } satisfies Checked
+    case 'pc.boards.ask': return passed(String(given['id']), given['do'] as RequestName, given['with'] as Record<string, unknown>)
     case 'pc.boards.look': return lookAt(String(given['id']))
     case 'pc.boards.find': return [...pc.boards.slice(2).filter((b) => !/^[cdef]/.test(b.id)).map((b, i) => ({ id: b.id, online: i % 4 !== 3, version: '0.63.9', seen: Math.floor(Date.now() / 1000) - 3 * 86_400 })), { id: 'a'.repeat(64), online: true, version: '0.48.8', seen: null }, { id: 'b'.repeat(64), online: false, version: '0.48.8', seen: 1_797_700_000 }, { id: 'c1d2e3f4'.repeat(8), online: true, version: '0.48.8', seen: null }, { id: 'e6'.repeat(32), online: true, version: '0.48.8', seen: null }, { id: 'd5'.repeat(32), online: false, version: '0.48.7', seen: Math.floor(Date.now() / 1000) - 6 * 86_400 }, { id: 'f7'.repeat(32), online: false, version: '0.48.2', seen: 1_780_000_000 }]
     case 'pc.boards.who': return String(given['id']).startsWith('c')

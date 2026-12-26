@@ -28,13 +28,30 @@ const LOOK: [(&str, &str); 3] = [
     ("disks", "disks.get"),
 ];
 
+/// What the page may have done on other boards. Nothing else is passed on.
+const PASSED: [&str; 6] = [
+    "show.message",
+    "show.page",
+    "scene.get",
+    "scene.run",
+    "power.lock",
+    "power.off",
+];
+/// A scene has up to twenty steps, and waits up to a minute at each; one more
+/// for the way there.
+const SCENE_WITHIN: Duration = Duration::from_mins(21);
+
 /// Why there is no answer.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Failed {
     /// The board was asked and said no: its code and detail.
     Refused(String, String),
-    /// It was not reached, or did not answer in time; for the log.
+    /// It was not reached, and asked nothing; for the log.
     Unreached(String),
+    /// It was asked and then lost: it may have done what it was asked.
+    Lost(String),
+    /// It did not answer in time, and may have done it too; for the log.
+    Late(String),
 }
 
 pub type Answer = Result<Value, Failed>;
@@ -50,9 +67,24 @@ struct Heard {
     answers: Vec<Option<Answer>>,
     /// Why some of it is missing.
     why: String,
+    /// The questions were sent.
+    asked: bool,
+    /// The time was up.
+    late: bool,
 }
 
 impl Heard {
+    /// Why a question has no answer.
+    fn unanswered(self) -> Failed {
+        if !self.asked {
+            Failed::Unreached(self.why)
+        } else if self.late {
+            Failed::Late(self.why)
+        } else {
+            Failed::Lost(self.why)
+        }
+    }
+
     fn whole(&self, status: bool) -> bool {
         (self.settled() || !status) && self.answers.iter().all(Option::is_some)
     }
@@ -104,7 +136,52 @@ pub fn ask(ssh: &[String], board: &Board, boards: &Boards, what: &str, with: &Va
 fn one(command: &[String], what: &str, with: &Value, limit: Duration) -> Answer {
     let mut heard = exchange(command, &[(what, with)], false, limit);
     let answer = heard.answers.pop().flatten();
-    answer.unwrap_or(Err(Failed::Unreached(heard.why)))
+    answer.unwrap_or_else(|| Err(heard.unanswered()))
+}
+
+/// Passes one request of the page to another board and gives back its answer,
+/// or its refusal as it is: a code and its detail.
+pub fn pass(
+    ssh: &[String],
+    boards: &Boards,
+    id: &str,
+    what: &str,
+    with: &Value,
+) -> Result<Value, (String, String)> {
+    if !PASSED.contains(&what) {
+        return Err(("bilinmiyor".to_owned(), what.to_owned()));
+    }
+    let unreached = || ("tahta-ulasilmadi".to_owned(), String::new());
+    let board = boards.choose(Some(id)).ok_or_else(unreached)?;
+    let command = command(ssh, &board, boards);
+    pass_with(&board.name, &command, what, with, within(what))
+}
+
+fn within(what: &str) -> Duration {
+    if what == "scene.run" {
+        SCENE_WITHIN
+    } else {
+        ANSWERS_WITHIN
+    }
+}
+
+fn pass_with(
+    board: &str,
+    command: &[String],
+    what: &str,
+    with: &Value,
+    limit: Duration,
+) -> Result<Value, (String, String)> {
+    one(command, what, with, limit).map_err(|failed| {
+        let (code, why) = match failed {
+            Failed::Refused(code, detail) => return (code, detail),
+            Failed::Late(why) => ("gecikti", why),
+            Failed::Lost(why) => ("kesildi", why),
+            Failed::Unreached(why) => ("tahta-ulasilmadi", why),
+        };
+        log::write(&format!("{board} did not answer {what}: {why}"));
+        (code.to_owned(), String::new())
+    })
 }
 
 /// How a board is: its state and the answers to `LOOK`, `null` for what it
@@ -180,30 +257,45 @@ fn exchange(
     }
     // Kept until the answers are here: its end would be the end of the
     // board's program too.
-    let written = to.map(|mut to| {
+    let mut to = to;
+    let mut write = || -> io::Result<()> {
+        let Some(to) = &mut to else { return Ok(()) };
         for (n, (what, with)) in questions.iter().enumerate() {
             let id = format!("{OWN}{n}");
             writeln!(to, "{}", json!({ "id": id, "do": what, "with": with }))?;
         }
-        Ok::<_, io::Error>(to)
-    });
+        Ok(())
+    };
+    // What only looks is asked at once. Anything else waits for the board's
+    // first word: when it is not reached, nothing was done there.
+    if status {
+        heard.asked = true;
+        let _ = write();
+    }
     let mut ended = None;
     while !heard.whole(status) {
         match told.recv_timeout(until.saturating_duration_since(Instant::now())) {
-            Ok(said) => heard.take(said),
+            Ok(said) => {
+                if !heard.asked && said.is_object() {
+                    heard.asked = true;
+                    let _ = write();
+                }
+                heard.take(said);
+            }
             Err(e) => {
                 ended = Some(e);
                 break;
             }
         }
     }
-    drop(written);
+    drop(to);
     let _ = child.kill();
     let _ = child.wait();
     if let Some(e) = ended {
         // Why `ssh` ended, when it did.
         let said = errors.map_or_else(String::new, |e| e.all());
         heard.why = format!("{e} {said}");
+        heard.late = e == mpsc::RecvTimeoutError::Timeout;
     }
     heard
 }
@@ -219,23 +311,38 @@ mod tests {
         program(questions, lines, 30)
     }
 
+    /// It tells how it is, reads one question, says `lines` and stays.
+    fn board(lines: &[String], stays: u32) -> Vec<String> {
+        greets(&[status(1)], 1, lines, stays)
+    }
+
     fn program(questions: usize, lines: &[String], stays: u32) -> Vec<String> {
+        greets(&[], questions, lines, stays)
+    }
+
+    fn greets(first: &[String], questions: usize, lines: &[String], stays: u32) -> Vec<String> {
+        let say = |lines: &[String], echo: &str| {
+            let said: Vec<_> = lines.iter().map(|l| format!("{echo}'{l}'; ")).collect();
+            said.concat()
+        };
         if cfg!(windows) {
-            let said: Vec<_> = lines.iter().map(|l| format!("'{l}'; ")).collect();
-            let said = said.concat();
+            let (first, said) = (say(first, ""), say(lines, ""));
             let run = format!(
-                "1..{questions} | % {{ $null = [Console]::In.ReadLine() }}; {said}Start-Sleep {stays}"
+                "{first}1..{questions} | % {{ $null = [Console]::In.ReadLine() }}; {said}Start-Sleep {stays}"
             );
             ["powershell", "-NoProfile", "-Command", &run]
                 .map(str::to_owned)
                 .into()
         } else {
             let read = "read -r l; ".repeat(questions);
-            let said: Vec<_> = lines.iter().map(|l| format!("echo '{l}'; ")).collect();
-            let said = said.concat();
-            ["sh", "-c", &format!("{read}{said}exec sleep {stays}")]
-                .map(str::to_owned)
-                .into()
+            let (first, said) = (say(first, "echo "), say(lines, "echo "));
+            [
+                "sh",
+                "-c",
+                &format!("{first}{read}{said}exec sleep {stays}"),
+            ]
+            .map(str::to_owned)
+            .into()
         }
     }
 
@@ -260,21 +367,85 @@ mod tests {
 
     #[test]
     fn the_answer_is_picked_out_of_what_the_board_tells() {
-        let ask = |answer: &str, limit| {
-            let command = stand_in(1, &[status(1), answer.to_owned()]);
-            one(&command, "wake.send", &Value::Null, limit)
+        let ask = |answer: &str| {
+            let command = board(&[status(1), answer.to_owned()], 30);
+            one(&command, "wake.send", &Value::Null, LONG)
         };
-        assert_eq!(ask(&said(0, &json!(1)), LONG), Ok(json!(1)));
+        assert_eq!(ask(&said(0, &json!(1))), Ok(json!(1)));
         let refused = json!({ "id": format!("{OWN}0"), "error": "uyandir-ag", "detail": "eth0" });
         let no = Failed::Refused("uyandir-ag".into(), "eth0".into());
-        assert_eq!(ask(&refused.to_string(), LONG), Err(no));
-        let late = ask("{}", Duration::from_secs(2));
-        assert!(matches!(late, Err(Failed::Unreached(_))));
+        assert_eq!(ask(&refused.to_string()), Err(no));
         // What `ssh` says when it cannot connect is not lost.
         let Err(Failed::Unreached(why)) = one(&gone(), "wake.send", &Value::Null, LONG) else {
             panic!("it was not reached");
         };
         assert!(why.contains("reddedildi"));
+    }
+
+    #[test]
+    fn only_what_is_on_the_list_is_passed_on() {
+        // It would be found out by the program it starts: there is none.
+        let ssh = ["yok-boyle-program".to_owned()];
+        let id = "a".repeat(64);
+        let boards = Boards::of(vec![Board {
+            id: id.clone(),
+            name: "3-B".into(),
+            host: None,
+            cards: Vec::new(),
+        }]);
+        let ask = |what: &str| pass(&ssh, &boards, &id, what, &json!({})).unwrap_err();
+        for what in ["power.restart", "users.password", "term.open", ""] {
+            assert_eq!(ask(what), ("bilinmiyor".to_owned(), what.to_owned()));
+        }
+        for what in PASSED {
+            assert_eq!(ask(what).0, "tahta-ulasilmadi");
+        }
+    }
+
+    #[test]
+    fn a_board_that_is_lost_or_late_may_have_done_it() {
+        let code = |command: &[String]| {
+            let answer = pass_with("3-B", command, "scene.run", &json!({}), LONG);
+            answer.unwrap_err().0
+        };
+        // It takes the question and is gone before the answer.
+        assert_eq!(code(&board(&[], 0)), "kesildi");
+        assert_eq!(code(&gone()), "tahta-ulasilmadi");
+        // One that never said a word was asked nothing, however long it took.
+        let ended = |asked, late| {
+            let heard = Heard {
+                asked,
+                late,
+                ..Heard::default()
+            };
+            heard.unanswered()
+        };
+        let why = String::new;
+        assert_eq!(ended(true, true), Failed::Late(why()));
+        assert_eq!(ended(true, false), Failed::Lost(why()));
+        assert_eq!(ended(false, true), Failed::Unreached(why()));
+        assert!(within("scene.run") > Duration::from_mins(20));
+        assert_eq!(within("power.off"), Duration::from_mins(1));
+    }
+
+    #[test]
+    fn a_refusal_arrives_whole() {
+        let id = "a".repeat(64);
+        let boards = Boards::of(vec![Board {
+            id: id.clone(),
+            name: "3-B".into(),
+            host: None,
+            cards: Vec::new(),
+        }]);
+        let no = json!({ "id": format!("{OWN}0"), "error": "program", "detail": "xournalpp" });
+        // What `ssh` is given after its own options does not matter to it.
+        let mut ssh = board(&[no.to_string()], 30);
+        if cfg!(windows) {
+            let run = ssh.pop().unwrap();
+            ssh.push(format!("& {{ {run} }}"));
+        }
+        let said = pass(&ssh, &boards, &id, "show.page", &json!({}));
+        assert_eq!(said, Err(("program".to_owned(), "xournalpp".to_owned())));
     }
 
     #[test]

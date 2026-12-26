@@ -202,6 +202,14 @@ const FLOATS = [
   ['ileti-canli', 'Canlı ekranı aç', (p) => say(p, { tone: 'done', text: '3 dosya tahtanın masaüstüne gönderildi.', part: null, buttons: ['Klasörü aç'] }), '.y-messages'],
   ['ileti-olmadi', 'Sistem ve saat', (p) => say(p, { tone: 'failed', text: '“Deney Videosu.mp4” gönderilemedi: tahtada yeterli yer yok.', part: null, buttons: ['Yeniden dene', 'Kapat'] }), '.y-messages'],
 ]
+// On the page of all boards, with everything chosen.
+const CHOSEN = (word) => async (p) => {
+  await wait(800)
+  await press(p, '.y-main button', 'Tümünü seç')
+  await wait(200)
+  await press(p, '.y-fleet__strip button', word)
+}
+FLOATS.push(['tahtalar-mesaj', 'Bütün tahtalar', CHOSEN('Mesaj göster'), 'dialog[open]'], ['tahtalar-senaryo', 'Bütün tahtalar', CHOSEN('Senaryo'), 'dialog[open]'], ['tahtalar-kapat', 'Bütün tahtalar', CHOSEN('Kapat'), 'dialog[open]'])
 async function press(p, where, word) {
   const found = await p.evaluateHandle((where, word) => [...document.querySelectorAll(where)].find((b) => b.textContent.trim().startsWith(word)), where, word)
   if (!found.asElement()) throw new Error(`tuş yok: ${word}`)

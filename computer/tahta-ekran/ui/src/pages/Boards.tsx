@@ -1,15 +1,17 @@
 // Every board this computer manages at one glance: which are on, and what is wrong with them.
 import type { ComponentChildren } from 'preact'
-import { useEffect, useMemo, useState } from 'preact/hooks'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { Icon } from '@tahtapilot/assets/preact'
 import { ask, tell } from '../bridge.ts'
 import type { Problem } from '../health.ts'
-import { due, EVERY, keptNow, lookAtAll, onKept, sentence, whole, wrongNow, type Look } from '../others.ts'
+import { askBoard, atMost, doOn, due, EVERY, forgetResults, keptNow, lookAtAll, onKept, scenesOf, sentence, switchOff, whole, wrongNow, type Look, type Outcome, type Result, type Work } from '../others.ts'
 import { has } from '../pages.ts'
 import { Button, Page, Panel } from '../parts.tsx'
-import { say, unseen, useAsk, useBoard, useConnected } from '../state.ts'
+import { missed } from '../scenes.ts'
+import { ShowDialog } from '../ShowDialog.tsx'
+import { confirm, say, unseen, useAsk, useBoard, useConnected } from '../state.ts'
 import { date, size, why } from '../text.ts'
-import type { BoardName, Disk, Health, NewBoard, Status, Updates } from '../types.ts'
+import type { BoardName, Disk, Health, NewBoard, Ran, Scene, Status, Updates } from '../types.ts'
 
 const at = (ms: number) => date(new Date(ms))
 
@@ -74,20 +76,116 @@ export function Boards() {
   const text = busy ? 'Tahtalara bakılıyor' : kept.wrong || sentence(all.map((b) => ({
     online: b.online, reached: !b.wrong && Boolean(b.look), whole: Boolean(b.look && whole(b.look)), warnings: b.problems.length,
   })))
+  const [marked, setMarked] = useState<ReadonlySet<string>>(new Set())
+  /** With the boards that were chosen when it was opened. */
+  const [asking, setAsking] = useState<{ what: 'message' | 'page' | 'scenes'; on: BoardName[] } | null>(null)
+  const online = all.filter((b) => b.online && !(b.mine && !connected)).map((b) => b.board)
+  const chosen = online.filter((b) => marked.has(b.id))
+  const on = online.map((b) => b.id).join(' ')
+  // One that went away is not chosen any more when it comes back.
+  useEffect(() => setMarked((old) => new Set(on.split(' ').filter((id) => old.has(id)))), [on])
+  const mark = (id: string) => setMarked((old) => {
+    const next = new Set(old)
+    if (!next.delete(id)) next.add(id)
+    return next
+  })
+  const tellAll = async (all: Promise<Outcome | null>) => {
+    const said = await all
+    if (said) say(said.text, said.well ? 'done' : 'failed')
+  }
+  const run = (work: Work, on: BoardName[]) => tellAll(doOn(on, now, work))
+  // Without a list nobody knows who is on; one that is not on it cannot be called through.
+  const maybeOn = all.filter((b) => kept.wrong || !kept.found || b.online).map((b) => b.board)
+  const off = () => tellAll(switchOff(chosen, maybeOn, now, (question) => confirm({ ...question, apart: true })))
+  const under = chosen.length > 0 && (
+    <div className="y-fleet__strip" role="group" aria-label="Seçilen tahtalarda yapılacaklar">
+      <strong>{chosen.length} tahta seçildi</strong>
+      <Button icon="mesaj" onClick={() => setAsking({ what: 'message', on: chosen })}>Mesaj göster</Button>
+      <Button icon="dunya" onClick={() => setAsking({ what: 'page', on: chosen })}>Sayfa aç</Button>
+      <Button icon="devam" onClick={() => setAsking({ what: 'scenes', on: chosen })}>Senaryo çalıştır</Button>
+      <Button icon="kilit" onClick={() => void run({ what: 'power.lock', with: {}, done: 'Ekran kilitlendi.' }, chosen)}>Kilitle</Button>
+      <Button icon="guc" kind="danger" onClick={() => void off()}>Kapat</Button>
+    </div>
+  )
   return (
     <Page
+      under={under}
       title="Bütün tahtalar" note={<span role="status">{text}</span>}
-      actions={<Button icon="guncelleme" disabled={busy} onClick={() => { looking.go(); own.again() }}>Yenile</Button>}
+      actions={(
+        <>
+          {chosen.length < online.length && <Button onClick={() => setMarked(new Set(online.map((b) => b.id)))}>Tümünü seç</Button>}
+          {chosen.length > 0 && <Button onClick={() => setMarked(new Set())}>Seçimi kaldır</Button>}
+          <Button icon="guncelleme" disabled={busy} onClick={() => { forgetResults(); looking.go(); own.again() }}>Yenile</Button>
+        </>
+      )}
     >
       <div className="y-fleet">
-        {all.map((b) => <One key={b.board.id} {...b} busy={kept.busy} asking={b.mine && own.asking} />)}
+        {all.map((b) => <One key={b.board.id} {...b} busy={kept.busy} asking={b.mine && own.asking} result={kept.results[b.board.id]} marked={marked.has(b.board.id)} mark={online.includes(b.board) ? () => mark(b.board.id) : undefined} />)}
       </div>
+      {asking && asking.what !== 'scenes' && (
+        <ShowDialog
+          first={{ what: asking.what, text: '' }} close={() => setAsking(null)}
+          to={{ count: asking.on.length, send: (what, given) => void run({ what, with: given, done: what === 'show.message' ? 'Mesaj gösterildi.' : 'Sayfa açılıyor.' }, asking.on) }}
+        />
+      )}
+      {asking?.what === 'scenes' && <ScenesDialog boards={asking.on} own={now} close={() => setAsking(null)} run={(work, on) => void run(work, on)} />}
     </Page>
   )
 }
 
-type OneProps = { board: BoardName; mine: boolean; found: NewBoard | undefined; online: boolean | undefined; look: Look | undefined; wrong: string; seen: number; problems: Problem[]; busy: boolean; asking: boolean }
-function One({ board, mine, found, online, look, wrong, seen, problems, busy, asking }: OneProps) {
+/** The scenes the chosen boards have; one runs only where it exists. */
+function ScenesDialog({ boards, own, close, run }: { boards: BoardName[]; own: string; close: () => void; run: (work: Work, on: BoardName[]) => void }) {
+  const dialog = useRef<HTMLDialogElement>(null)
+  const [had, setHad] = useState<{ id: string; scenes: Scene[] }[]>([])
+  const [not, setNot] = useState<string[]>([])
+  const [asked] = useState(boards)
+  useLayoutEffect(() => dialog.current?.showModal(), [])
+  useEffect(() => {
+    const four = atMost(4)
+    for (const b of asked) {
+      void four(() => askBoard<Scene[]>(b.id, own, 'scene.get', {}))
+        .then((scenes) => setHad((old) => [...old, { id: b.id, scenes }]), (e: unknown) => setNot((old) => [...old, `${b.name}: ${why(e)}`]))
+    }
+  }, [])
+  const waiting = had.length + not.length < asked.length
+  const start = (name: string, on: string[]) => {
+    dialog.current?.close()
+    run({
+      what: 'scene.run', with: { name }, done: `“${name}” tamamlandı.`,
+      missed: (answer, id) => {
+        const scene = had.find((b) => b.id === id)?.scenes.find((s) => s.name === name)
+        return scene ? missed(scene, answer as Ran, {}) : null
+      },
+    }, asked.filter((b) => on.includes(b.id)))
+  }
+  const all = scenesOf(had)
+  return (
+    <dialog ref={dialog} className="y-dialog" aria-labelledby="scenes" onClose={close}>
+      <h2 id="scenes">{asked.length} tahtada senaryo çalıştır</h2>
+      <div className="y-dialog__body y-fleet__scenes">
+        {/* Until all have answered nobody knows where a scene is missing. */}
+        {waiting ? <p className="y-muted" role="status">Tahtaların senaryoları alınıyor</p> : (
+          <>
+            {all.map(({ name, on }) => (
+              <div key={name}>
+                <Button icon="devam" onClick={() => start(name, on)}>{name}</Button>
+                {on.length < had.length && <span className="y-muted">{on.length} / {had.length} tahtada</span>}
+              </div>
+            ))}
+            {!all.length && had.length > 0 && <p className="y-muted">{not.length ? 'Yanıt veren tahtalarda' : 'Bu tahtalarda'} kayıtlı senaryo yok.</p>}
+            {not.map((text) => <p key={text} className="y-wrong">{text}</p>)}
+          </>
+        )}
+      </div>
+      <div className="y-dialog__foot"><Button onClick={() => dialog.current?.close()}>Vazgeç</Button></div>
+    </dialog>
+  )
+}
+
+const ENDS: Record<Result['state'], [string, string]> = { busy: ['is-amber', 'Yapılıyor'], done: ['is-green', 'Yapıldı'], failed: ['is-red', 'Yapılamadı'], unknown: ['is-amber', 'Sonucu bilinmiyor'] }
+
+type OneProps = { board: BoardName; mine: boolean; found: NewBoard | undefined; online: boolean | undefined; look: Look | undefined; wrong: string; seen: number; problems: Problem[]; busy: boolean; asking: boolean; result: Result | undefined; marked: boolean; mark: (() => void) | undefined }
+function One({ board, mine, found, online, look, wrong, seen, problems, busy, asking, result, marked, mark }: OneProps) {
   const adding = useBoard((s) => s.pc.adding !== '')
   const waking = useBoard((s) => s.pc.waking.includes(board.id))
   const wake = async () => {
@@ -100,8 +198,14 @@ function One({ board, mine, found, online, look, wrong, seen, problems, busy, as
   }
   const tone = online === undefined ? null : !online ? ['is-out', 'Çevrimdışı'] : wrong ? ['is-amber', 'Çevrimiçi'] : ['is-green', 'Çevrimiçi']
   return (
-    <Panel title={board.name} body="gumus" side={tone && <span className={`y-tag ${tone[0]}`}>{tone[1]}</span>}>
+    <Panel title={board.name} body="gumus" side={(
+      <span className="y-fleet__side">
+        {tone && <span className={`y-tag ${tone[0]}`}>{tone[1]}</span>}
+        {mark && <label title="Seç"><input type="checkbox" checked={marked} aria-label={`${board.name} tahtasını seç`} onChange={mark} /></label>}
+      </span>
+    )}>
       <div className="y-fleet__body">
+        {result && <p className="y-fleet__result" role="status"><span className={`y-tag ${ENDS[result.state][0]}`}>{ENDS[result.state][1]}</span>{result.text}</p>}
         {mine && <p className="y-fleet__own">Bu pencerenin tahtası</p>}
         {online === false && <Off found={found} waking={waking} />}
         {online !== false && wrong && <p className="y-fleet__line is-amber"><Icon name="uyari" size={16} />{wrong}</p>}

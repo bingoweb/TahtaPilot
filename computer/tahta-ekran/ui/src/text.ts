@@ -215,6 +215,7 @@ const REFUSALS: Record<string, string> = {
   'tahta-hazir': 'Tahta hazırlanamadı. Açık ve internete bağlı olduğuna bakıp yeniden deneyin.',
   'tahta-ulasilmadi': 'Tahtaya ulaşılamadı.',
   'tahta-sorulamadi': 'Tahta şu anda yanıt vermiyor. Biraz sonra yeniden deneyin.',
+  desteklenmiyor: 'Bu tahta bunu yapamıyor.',
   gecikti: 'Tahta zamanında yanıt vermedi. Biraz sonra yeniden deneyin.',
   'uyandir-bilinmiyor': 'Bu tahtanın ağ kartı bilgisi henüz yok. Tahta açıkken bu programla bir kez bağlanınca kendiliğinden kaydedilir.',
   'uyandir-suruyor': 'Bu tahtaya açılma isteği zaten gönderildi; yanıtı bekleniyor.',

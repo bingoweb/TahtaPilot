@@ -34,7 +34,7 @@ use winit::{
 use crate::{
     agent::{self, Agent},
     bar::{Bar, Do, Layout, PAGES, Recording, Release},
-    boards::{self, Adding, Board, Boards},
+    boards::{self, Board, Boards, Held},
     carry::{self, Step},
     desk::{Desk, Look, Said},
     feed::{self, Feed},
@@ -235,7 +235,9 @@ struct Open {
     /// The boards and this window's, as the page is told.
     boards: Value,
     /// One that is being made ready.
-    adding: Option<Adding>,
+    adding: Option<Held>,
+    /// While the page does something on several boards.
+    doing: Option<Held>,
     /// The ids of those that are being called.
     waking: Vec<String>,
     /// What closing the window leads to, as its warnings end: `LEAVE`, or
@@ -503,8 +505,8 @@ impl ApplicationHandler<News> for App {
             open.hint_until = open.hint_until.filter(|t| *t > now);
             open.files.expire(now);
             open.record.expire(now);
-            if let Some(adding) = &mut open.adding {
-                adding.expire(now);
+            for held in [&mut open.adding, &mut open.doing].into_iter().flatten() {
+                held.expire(now);
             }
             open.show_recording();
             open.strip_changed();
@@ -533,9 +535,10 @@ impl ApplicationHandler<News> for App {
                     || open.record.waiting());
             // The dashboard moves its own.
             let line = (moves && open.page == Page::Screen).then(|| now + ANIMATE_EVERY);
-            let adding = open.adding.as_ref().and_then(Adding::until);
+            let adding = open.adding.as_ref().and_then(Held::until);
+            let doing = open.doing.as_ref().and_then(Held::until);
             let (files, record) = (open.files.until(), open.record.until());
-            open.wake = [own, line, files, record, adding]
+            open.wake = [own, line, files, record, adding, doing]
                 .into_iter()
                 .flatten()
                 .min();
@@ -584,6 +587,18 @@ impl App {
             "pc.boards.look" => {
                 self.boards_away(id, move |boards, ssh| others::look(ssh, boards, &board));
             }
+            "pc.boards.ask" => {
+                let (what, given) = (with["do"].clone(), with["with"].clone());
+                self.boards_away(id, move |boards, ssh| {
+                    let what = what.as_str().unwrap_or_default();
+                    others::pass(ssh, boards, &board, what, &given)
+                });
+            }
+            "pc.boards.doing" => {
+                let Some(open) = &mut self.open else { return };
+                open.doing = with["on"].as_bool().unwrap_or(false).then(Held::working);
+                open.strip_changed();
+            }
             "pc.boards.wake" => {
                 let Some(open) = &mut self.open else { return };
                 if open.waking.contains(&board) {
@@ -611,7 +626,7 @@ impl App {
                     let busy = refused(&id, ("tahta-ekleniyor", String::new()));
                     return self.boards_answer(busy, None);
                 }
-                open.adding = Some(Adding::new(board.clone()));
+                open.adding = Some(Held::adding(board.clone()));
                 open.told.old = true;
                 let (boards, proxy) = (self.boards.clone(), self.proxy.clone());
                 let ssh = self.ssh.clone();
@@ -631,10 +646,10 @@ impl App {
     }
 
     /// Asks other boards, or the server about them, while the window goes on.
-    fn boards_away(
+    fn boards_away<Code: AsRef<str>>(
         &self,
         id: Value,
-        ask: impl FnOnce(&Boards, &[String]) -> Result<Value, boards::Refused> + Send + 'static,
+        ask: impl FnOnce(&Boards, &[String]) -> Result<Value, (Code, String)> + Send + 'static,
     ) {
         let (boards, ssh) = (self.boards.clone(), self.ssh.clone());
         let proxy = self.proxy.clone();
@@ -723,8 +738,8 @@ fn answered(id: &Value, done: Result<(), boards::Refused>) -> Value {
     }
 }
 
-fn refused(id: &Value, (why, detail): boards::Refused) -> Value {
-    json!({ "id": id, "error": why, "detail": detail })
+fn refused(id: &Value, (why, detail): (impl AsRef<str>, String)) -> Value {
+    json!({ "id": id, "error": why.as_ref(), "detail": detail })
 }
 
 impl Open {
@@ -785,6 +800,7 @@ impl Open {
             told: Told::default(),
             boards: app.boards_told(),
             adding: None,
+            doing: None,
             waking: Vec::new(),
             leave: LEAVE,
             proxy: app.proxy.clone(),
@@ -959,9 +975,11 @@ impl Open {
     fn strip(&mut self) -> Option<Strip> {
         // An offer can wait, files on their way are shown.
         let first = self.record.warns() || !self.files.busy();
-        let adding = self.adding.as_ref().and_then(Adding::strip);
+        let adding = self.adding.as_ref().and_then(Held::strip);
+        let doing = self.doing.as_ref().and_then(Held::strip);
         let strips = [
             (Of::Files, adding),
+            (Of::Files, doing),
             (Of::Record, self.record.strip().filter(|_| first)),
             (Of::Files, self.files.strip()),
             (Of::Record, self.record.strip()),
@@ -982,12 +1000,13 @@ impl Open {
     fn may_close(&mut self) -> bool {
         self.files.may_close()
             & self.record.may_close()
-            & self.adding.as_mut().is_none_or(Adding::may_close)
+            & self.adding.as_mut().is_none_or(Held::may_close)
+            & self.doing.as_mut().is_none_or(Held::may_close)
     }
 
     fn warns(&self) -> bool {
-        let adding = self.adding.as_ref().and_then(Adding::until);
-        self.files.warns() || self.record.warns() || adding.is_some()
+        let mut held = [&self.adding, &self.doing].into_iter().flatten();
+        self.files.warns() || self.record.warns() || held.any(|h| h.until().is_some())
     }
 
     fn press_strip(&mut self, i: usize) {
