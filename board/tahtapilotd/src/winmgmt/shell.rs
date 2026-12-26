@@ -75,6 +75,9 @@ pub async fn run_with(
     values: &[(&str, &str)],
     within: Duration,
 ) -> Result<String, Failure> {
+    // The tests ask the real PowerShell, a dozen at once: on a busy machine
+    // each of them needs longer than it ever does on a board (D167).
+    let within = if cfg!(test) { within * 4 } else { within };
     let child = tokio::process::Command::new(program())
         .args([
             "-NoProfile",
