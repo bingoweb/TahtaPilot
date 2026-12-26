@@ -30,6 +30,10 @@ function check(text: string): string | null {
 }
 
 describe('contracts/fixtures/v2', () => {
+  it.each(['constructor', 'toString', '__proto__'])('refuses the kind %s without falling over', (kind) => {
+    expect(check(JSON.stringify({ v: 1, id: 'a', ts: 1, kind }))).toContain('unknown kind')
+  })
+
   it.each(load('valid'))('accepts valid/%s', (_name, text) => {
     expect(check(text)).toBeNull()
   })

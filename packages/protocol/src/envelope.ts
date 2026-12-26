@@ -86,7 +86,7 @@ export function parseEnvelope(raw: unknown): ParseResult {
   if (!isObject(raw)) return fail('envelope must be an object')
   if (raw.v !== PROTOCOL_VERSION) return fail(`unsupported version ${String(raw.v)}`)
   const kind = raw.kind
-  if (typeof kind !== 'string' || !(kind in ALLOWED)) return fail(`unknown kind ${String(kind)}`)
+  if (typeof kind !== 'string' || !Object.hasOwn(ALLOWED, kind)) return fail(`unknown kind ${String(kind)}`)
   const allowed = ALLOWED[kind as Envelope['kind']]
   for (const key of Object.keys(raw)) {
     if (!allowed.has(key)) return fail(`field ${key} not allowed for ${kind}`)

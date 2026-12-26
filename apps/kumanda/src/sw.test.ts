@@ -1,12 +1,13 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
 let handleShare: typeof import('./sw.ts').handleShare
+let saveShared: typeof import('./sw.ts').saveShared
 
 beforeAll(async () => {
   vi.stubGlobal('self', { addEventListener: vi.fn() })
   vi.spyOn(Response, 'redirect').mockImplementation((url, status) =>
     new Response(null, { status, headers: { Location: String(url) } }))
-  ;({ handleShare } = await import('./sw.ts'))
+  ;({ handleShare, saveShared } = await import('./sw.ts'))
 })
 
 afterAll(() => { vi.unstubAllGlobals(); vi.restoreAllMocks() })
@@ -42,6 +43,19 @@ describe('share target', () => {
     expect(response.status).toBe(303)
     expect(response.headers.get('Location')).toBe(`/?paylas=${at}`)
     clock.mockRestore()
+  })
+
+  it('gives up when the phone has no room for the file', async () => {
+    const close = vi.fn()
+    const tx = { objectStore: () => ({ put: vi.fn() }), error: new Error('full'), onabort: undefined as undefined | (() => void) }
+    const request = { result: { transaction: () => tx, close }, onsuccess: undefined as undefined | (() => void) }
+    vi.stubGlobal('indexedDB', { open: () => request })
+    const saved = saveShared({ at: 1 })
+    request.onsuccess?.()
+    // A full disk fails the commit: only `abort` is told, never `error`.
+    tx.onabort?.()
+    await expect(saved).rejects.toThrow('full')
+    expect(close).toHaveBeenCalledOnce()
   })
 
   it('redirects when saving throws', async () => {

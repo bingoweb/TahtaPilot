@@ -35,4 +35,17 @@ describe('phone web address input', () => {
       .toBe('https://example.org/a')
     expect(firstHttpUrl('no link here')).toBeNull()
   })
+
+  it('leaves the punctuation of the sentence out of the address', () => {
+    expect(firstHttpUrl('Bunu izleyin: https://example.org/a.')).toBe('https://example.org/a')
+    expect(firstHttpUrl('(bkz. https://example.org/a), sonra')).toBe('https://example.org/a')
+    expect(firstHttpUrl('Hazır mı https://example.org/a?!')).toBe('https://example.org/a')
+    expect(firstHttpUrl('“https://example.org/a”')).toBe('https://example.org/a')
+    expect(firstHttpUrl('https://example.org/a’yı açın')).toBe('https://example.org/a')
+    // Brackets that belong to the address stay, and so does an address alone.
+    expect(firstHttpUrl('Bakın: https://tr.wikipedia.org/wiki/Ay_(uydu).'))
+      .toBe('https://tr.wikipedia.org/wiki/Ay_(uydu)')
+    expect(firstHttpUrl(' https://en.wikipedia.org/wiki/Inc. ')).toBe('https://en.wikipedia.org/wiki/Inc.')
+    expect(firstHttpUrl('Adres http://... değil')).toBeNull()
+  })
 })

@@ -352,6 +352,7 @@ export const strings = {
     rateLimited: 'Çok fazla deneme yapıldı. Bir dakika sonra yeniden deneyin.',
     errorTitle: 'Yeni bir kod gerekiyor',
     rateTitle: 'Lütfen bekleyin',
+    noKey: 'Telefon bu bağlantıyı saklayamadı. Telefonun belleği doluysa yer açıp yeniden deneyin.',
     networkTitle: 'İnternet bağlantısı yok',
     networkBody: 'Telefonunuzun internet bağlantısını kontrol edin, sonra tahtadaki karekodu yeniden okutun.',
     bannerGone: 'Kodun süresi doldu',

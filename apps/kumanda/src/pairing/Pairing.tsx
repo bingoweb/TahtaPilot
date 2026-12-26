@@ -116,7 +116,12 @@ export function Pairing({ theme, forgotten = false, onStart }: {
     setBusy(true)
     setNameError(null)
     try {
-      const keys = await deviceKey()
+      const keys = await deviceKey().catch(() => null)
+      if (keys === null) {
+        // Nothing was asked of the server yet: the invite is still good.
+        setNameError(p.noKey)
+        return
+      }
       const invite = location.pathname.slice('/e/'.length)
       const result = await redeem(invite, name.trim(), keys)
       // The invite is still good: stay here with it and try again.

@@ -42,7 +42,8 @@ export async function takeShared(expectedAt?: number): Promise<Shared> {
       }
       request.onerror = () => reject(request.error)
       transaction.oncomplete = () => resolve(saved)
-      transaction.onerror = () => reject(transaction.error)
+      // Also after an error; a full disk is told by `abort` alone.
+      transaction.onabort = () => reject(transaction.error)
     })
   } finally {
     database.close()

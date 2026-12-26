@@ -4,6 +4,7 @@ import { takeShared } from './shareInbox.ts'
 type Entry = { file?: Blob; name?: string; files?: { blob: Blob; name: string }[];
   text?: string; url?: string; at: number }
 const rows = new Map<string, Entry>()
+let full = false
 
 function fakeIndexedDB() {
   const database = {
@@ -11,7 +12,7 @@ function fakeIndexedDB() {
     createObjectStore: vi.fn(),
     close: vi.fn(),
     transaction: () => {
-      const tx: { oncomplete?: () => void; onerror?: () => void; error?: Error } = {}
+      const tx: { oncomplete?: () => void; onerror?: () => void; onabort?: () => void; error?: Error } = {}
       const store = {
         get: () => {
           const req: { result?: Entry; onsuccess?: () => void; onerror?: () => void } = {}
@@ -21,7 +22,13 @@ function fakeIndexedDB() {
         delete: () => {
           const req: { onsuccess?: () => void } = {}
           rows.delete('last')
-          queueMicrotask(() => { req.onsuccess?.(); tx.oncomplete?.() })
+          queueMicrotask(() => {
+            req.onsuccess?.()
+            if (!full) return tx.oncomplete?.()
+            // A full disk fails the commit: only `abort` is told, never `error`.
+            tx.error = new Error('full')
+            tx.onabort?.()
+          })
           return req
         },
       }
@@ -42,7 +49,7 @@ function fakeIndexedDB() {
 }
 
 describe('Android share inbox', () => {
-  beforeEach(() => { rows.clear(); fakeIndexedDB() })
+  beforeEach(() => { rows.clear(); full = false; fakeIndexedDB() })
   afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks() })
 
   it('takes and deletes the shared file', async () => {
@@ -55,6 +62,12 @@ describe('Android share inbox', () => {
     }
     expect(rows.has('last')).toBe(false)
     expect(await takeShared()).toBeNull()
+  })
+
+  it('gives up when the phone cannot write the change', async () => {
+    full = true
+    rows.set('last', { url: 'https://example.org', at: Date.now() })
+    await expect(takeShared()).rejects.toThrow('full')
   })
 
   it('ignores entries older than 10 minutes', async () => {

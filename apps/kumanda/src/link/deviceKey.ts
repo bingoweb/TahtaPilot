@@ -25,7 +25,8 @@ function writePair(db: IDBDatabase, keys: CryptoKeyPair): Promise<void> {
   return new Promise((resolve, reject) => {
     const transaction = db.transaction(storeName, 'readwrite')
     transaction.objectStore(storeName).put(keys, deviceName)
-    transaction.onerror = () => reject(transaction.error)
+    // Also after an error; a full disk is told by `abort` alone.
+    transaction.onabort = () => reject(transaction.error)
     transaction.oncomplete = () => resolve()
   })
 }

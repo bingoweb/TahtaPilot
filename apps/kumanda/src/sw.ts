@@ -1,6 +1,6 @@
 type ShareFetchEvent = Event & { request: Request; respondWith(response: Promise<Response>): void }
 
-function saveShared(data: { files?: { blob: Blob; name: string }[]; text?: string; url?: string; at: number }): Promise<void> {
+export function saveShared(data: { files?: { blob: Blob; name: string }[]; text?: string; url?: string; at: number }): Promise<void> {
   return new Promise((resolve, reject) => {
     const request = indexedDB.open('tahtapilot-share', 1)
     request.onupgradeneeded = () => {
@@ -12,7 +12,8 @@ function saveShared(data: { files?: { blob: Blob; name: string }[]; text?: strin
       const transaction = db.transaction('inbox', 'readwrite')
       transaction.objectStore('inbox').put(data, 'last')
       transaction.oncomplete = () => { db.close(); resolve() }
-      transaction.onerror = () => { db.close(); reject(transaction.error) }
+      // Also after an error; a full disk is told by `abort` alone.
+      transaction.onabort = () => { db.close(); reject(transaction.error) }
     }
   })
 }

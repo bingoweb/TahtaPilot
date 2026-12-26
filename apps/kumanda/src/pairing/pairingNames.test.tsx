@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { isValidElement, type VNode, type ComponentChildren } from 'preact'
 import { defaultTheme, strings } from '@tahtapilot/theme'
 import { focusOnMount } from '../motion.ts'
+import { deviceKey } from '../link/deviceKey.ts'
 import { Pairing } from './Pairing.tsx'
 import { redeem } from './pairingApi.ts'
 
@@ -137,6 +138,18 @@ describe('pairing name suggestions', () => {
     ;(form?.props.onSubmit as (event: { preventDefault: () => void }) => void)({ preventDefault: () => {} })
     await vi.waitFor(() => expect(redeem).toHaveBeenCalled())
     expect(redeem).toHaveBeenCalledWith(expect.anything(), 'Ayşe', expect.anything())
+  })
+
+  it('a phone that cannot keep its key says so and may try again', async () => {
+    vi.mocked(redeem).mockClear()
+    vi.mocked(deviceKey).mockRejectedValueOnce(new Error('full'))
+    const onInput = nameInput(screen()).props.onInput as (event: { currentTarget: { value: string } }) => void
+    onInput({ currentTarget: { value: 'Ayşe' } })
+    const form = screen().find((node) => node.type === 'form')
+    ;(form?.props.onSubmit as (event: { preventDefault: () => void }) => void)({ preventDefault: () => {} })
+    await vi.waitFor(() => expect(hooks.states).toContain(strings.pairing.noKey))
+    expect(redeem).not.toHaveBeenCalled()
+    expect(screen().some((node) => node.type === 'form')).toBe(true)
   })
 
   it('the code field keeps four digits and nothing else', () => {
