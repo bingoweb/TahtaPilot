@@ -4,6 +4,7 @@ use std::{
     fs::File,
     net::{TcpStream, ToSocketAddrs as _},
     path::Path,
+    thread,
     time::Duration,
 };
 
@@ -53,15 +54,26 @@ pub fn answer(board: &impl Board, lock: &Path, what: &str, with: &Value) -> Answ
 }
 
 fn get(board: &impl Board) -> Answer {
-    Ok(json!({ "printers": printers(board)?, "jobs": jobs(board)? }))
+    thread::scope(|all| {
+        let printers = all.spawn(|| printers(board));
+        let jobs = jobs(board)?;
+        let printers = printers.join().unwrap_or_else(|_| Ok(Vec::new()))?;
+        Ok(json!({ "printers": printers, "jobs": jobs }))
+    })
 }
 
 fn printers(board: &impl Board) -> Result<Vec<Value>, Failure> {
     // It fails when there is no printer at all, and says so.
-    let about = board.said("lpstat", &["-l", "-p"]);
-    let main = board.said("lpstat", &["-d"]);
+    // At the same time: CUPS takes a tenth of a second and more for a list.
+    let (about, main, said) = thread::scope(|all| {
+        let about = all.spawn(|| board.said("lpstat", &["-l", "-p"]));
+        let main = all.spawn(|| board.said("lpstat", &["-d"]));
+        let said = ask(board, "lpstat", &["-v"]);
+        let [about, main] = [about, main].map(|t| t.join().unwrap_or_default());
+        (about, main, said)
+    });
     let main = main.strip_prefix("system default destination: ");
-    let said = ask(board, "lpstat", &["-v"]).or_else(|e| {
+    let said = said.or_else(|e| {
         let none = e.detail.contains("No destinations added");
         if none { Ok(String::new()) } else { Err(e) }
     })?;

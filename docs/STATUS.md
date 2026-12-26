@@ -129,7 +129,7 @@
 - [x] **5.55** — Check: every button, switch and dialog pressed on the example data, with late and refused answers too.
 - [x] **5.56** — Check: limits for hanging programs, no piled-up or overtaken answers, a lost connection.
 - [x] **5.57** — Check: the board's values compared with a second reading (`cargo arac tahta dogru`).
-- [ ] **5.58** — Check: the board's answers measured and made faster (`cargo arac tahta hiz`).
+- [x] **5.58** — Check: the board's answers measured and made faster (`cargo arac tahta hiz`).
 - [ ] **5.59** — Check: pages open at once and stay quick.
 - [ ] **5.60** — Check: the whole way with the real board (one run, after the user's yes), and a log without the tests' lines.
 - [ ] **5.65** — Boards: one page that shows all of them.
@@ -396,10 +396,18 @@
 
 ## Günlük
 
+### 2026-12-26 — 5.58, the board answers fast (Claude)
+
+- `cargo arac tahta hiz [program]` (`tools/tp-arac/src/board/speed.rs`): 27 questions that change nothing, five times each, the bare way beside them; the six of a start together; a minute of `status` and of the program's processor time. Read-only, two and a half minutes.
+- The board's own work on the real Pardus board, middle/worst ms, before (0.63.6) → after (the new program in a folder of its own, deleted since): `settings.get` 433/436 → 236/240, `packages.updates` 407/428 → 3/400, `services.list` 369/376 → 179/214, `logs.read` 294/298 → 48/79, `timers.list` 290/298 → 40/69, `proc.list` 280/281 → 54/61, `health.get` 217/263 → 120/161, `printers.get` 216/327 → 129/207. The other 19 were and are under 200/400. A start's slowest: 465 → 229. `status` every 3000 ms, at most 3015; the program 1.3 % of one processor. The bare way 160.
+- Over the limit stays `settings.get`: the screen's standard asks for 40 ms before each answer and 50 between them, 220 for its three values.
+- How: units asked by the names of their files (`services::files`; `list-unit-files` looks at every kind), what does not depend on each other at the same time, apt only when one of its files changed (`stamps`), the screen's rest before the next request, not after the last. `proc.list` and `logs.read` took the board 7 and 14 ms: the way was slow, so the page's `ssh` packs (`-C`).
+- Old and new program asked side by side on the board: nine answers equal, the screen's three values the same in 20 readings. The review found that a service with only a script in `/etc/init.d` moved every state by a line; `SYSTEMCTL_SKIP_SYSV=1` mends it, seen in a Debian 12 container with such a service (99 names, no difference).
+
 ### 2026-12-26 — 5.57, what the board says is true (Claude)
 
 - `cargo arac tahta dogru` (`tools/tp-arac/src/board/`): the board's program is asked over one `ssh tahta`, the same facts are read in another way over a second one (`truth.sh`: `vmstat`, `free`, `/sys`, `busctl`, `wpctl`, `ps`, `smartctl`, `passwd -S`, `journalctl`); both only read. Half a minute.
-- On the real Pardus board with 0.63.5: 52 values, 51 right, none wrong, one not told yet: the used part of the disk (`disk[2]`) comes with this card's release and is compared then. Load 0.6/1.0 %, heat 41/41, free memory between the two news around it, the five largest processes within 2.2 %, bytes, clock, volume, 114 programs, 41 services, 14 timers with both times, address, disk, three accounts, updates and today's events equal. Not read a second way: brightness (the screen answers only one asker).
+- On the real Pardus board with 0.63.5: 52 values, 51 right, none wrong, one not told yet: the used part of the disk (`disk[2]`), which came with this card's release. With 0.63.6 all 52 are right. Load 0.6/1.0 %, heat 41/41, free memory between the two news around it, the five largest processes within 2.2 %, bytes, clock, volume, 114 programs, 41 services, 14 timers with both times, address, disk, three accounts, updates and today's events equal. Not read a second way: brightness (the screen answers only one asker).
 - Mended on the way to the eye: the disk was 11 % full on "Genel bakış" and 6 % on "Depolama" (`df`: 7 %), now one rule, `filled` in `health.ts`; the network's speed is divided by the board's clock (`status.at`), not by when the news came; bridges and tunnels no longer count beside the card (`traffic`).
 - After a change the board's own value is shown: sliders read it once they rest (`Level`), also after a refusal; scenes and web rules no longer stay at the wish. Services and timers did so already. Pinned: `level.test.ts`, `questions`; that the scenes and web pages drop the wish was only read, no test draws a page.
 - The Windows board says no clock yet: its speeds go on by arrival.

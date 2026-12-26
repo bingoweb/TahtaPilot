@@ -101,7 +101,7 @@ fn facts(said: &str) -> Facts {
 }
 
 pub fn run() -> Done {
-    let mut board = Board::open()?;
+    let mut board = Board::open(super::PROGRAM)?;
     let other = thread::spawn(|| (shell(LOAD), Instant::now()));
     board.fresh()?;
     while !other.is_finished() {
@@ -399,6 +399,7 @@ mod tests {
         let from = Instant::now();
         let told = |after: u64, all: u64, idle: u64| Told {
             at: from + Duration::from_secs(after),
+            size: 0,
             said: json!({"data": {"cpu": [all, idle]}}),
         };
         let all = [

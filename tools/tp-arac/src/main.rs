@@ -25,7 +25,8 @@ tp-arac notes render <sürüm> <commit> <dosya> sürüm metni
 tp-arac strip-c2pa [dosya...]                 görsellerden kaynak etiketini siler
 tp-arac server-key --check | <board.env>      paketin sunucu anahtarı
 tp-arac gallery                               packages/assets/gallery.html
-tp-arac tahta dogru                           tahtanın değerleri ikinci bir okumayla aynı mı";
+tp-arac tahta dogru                           tahtanın değerleri ikinci bir okumayla aynı mı
+tp-arac tahta hiz [program]                   tahta sorulara ne kadar çabuk yanıt veriyor";
 
 /// A failed step: what to print and the exit code.
 pub struct Failure {
@@ -70,7 +71,8 @@ fn run(args: &[&str]) -> Done {
         ["server-key", "--check"] => server_key::check(&root),
         ["server-key", output] => server_key::prepare(&root, Path::new(output)),
         ["gallery"] => gallery::run(&root),
-        ["tahta", what] => board::run(what),
+        ["tahta", what] => board::run(what, None),
+        ["tahta", what, program] => board::run(what, Some(program)),
         _ => Err(Failure {
             text: USAGE.into(),
             code: 2,

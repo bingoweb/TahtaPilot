@@ -7,7 +7,7 @@ use std::{
     path::{Path, PathBuf},
     sync::Mutex,
     thread,
-    time::Duration,
+    time::{Duration, Instant},
 };
 
 use i2cdev::{core::I2CDevice as _, linux::LinuxI2CDevice};
@@ -21,7 +21,10 @@ const TO: u8 = 0x6e;
 const FROM: u8 = 0x50;
 const HOST: u8 = 0x51;
 /// The standard asks for 40 ms before an answer and 50 ms between requests.
-const THINKS: Duration = Duration::from_millis(60);
+const THINKS: Duration = Duration::from_millis(40);
+/// For one that was silent: not every screen keeps to the standard.
+const SLOWER: Duration = Duration::from_millis(60);
+const RESTS: Duration = Duration::from_millis(50);
 const TRIES: usize = 3;
 
 pub type Reply = [u8; 11];
@@ -56,7 +59,7 @@ pub fn set(board: &impl Board, with: &Value) -> Answer {
     let new = (u64::from(most) * level + 50) / 100;
     let new = u16::try_from(new).map_err(|_| Failure::wrong("level"))?;
     let [high, low] = new.to_be_bytes();
-    board.panel(&frame(&[0x03, *code, high, low]), false)?;
+    board.panel(&frame(&[0x03, *code, high, low]), None)?;
     board.sleep(Duration::from_millis(150));
     Ok(json!(get(board, *code).ok_or_else(silent)?.percent()))
 }
@@ -83,9 +86,10 @@ impl Part {
 fn get(board: &impl Board, code: u8) -> Option<Part> {
     (0..TRIES).find_map(|n| {
         if n > 0 {
-            board.sleep(THINKS);
+            board.sleep(RESTS);
         }
-        let reply = board.panel(&frame(&[0x01, code]), true).ok()??;
+        let wait = if n == 0 { THINKS } else { SLOWER };
+        let reply = board.panel(&frame(&[0x01, code]), Some(wait)).ok()??;
         part(&reply, code)
     })
 }
@@ -113,23 +117,30 @@ fn part(reply: &Reply, code: u8) -> Option<Part> {
         .then_some(Part { now, most })
 }
 
-/// One at a time: an answer belongs to the request before it.
-static WIRES: Mutex<()> = Mutex::new(());
+/// One at a time: an answer belongs to the request before it. Until when the
+/// screen rests after the last one.
+static WIRES: Mutex<Option<Instant>> = Mutex::new(None);
 
-/// Sends a frame to the real screen and, when asked, reads its answer.
-pub fn talk(frame: &[u8], answers: bool) -> Result<Option<Reply>, Failure> {
+/// Sends a frame to the real screen and reads its answer after that time.
+pub fn talk(frame: &[u8], answers: Option<Duration>) -> Result<Option<Reply>, Failure> {
     let silent = |e: &dyn std::fmt::Display| Failure::new("ekran-yanitsiz", e.to_string());
     let bus = bus(Path::new("/sys/class/drm")).ok_or_else(|| silent(&"no screen"))?;
-    let _one = WIRES.lock().map_err(|e| silent(&e))?;
-    let mut wires = LinuxI2CDevice::new(&bus, ADDRESS).map_err(|e| silent(&e))?;
-    wires.write(frame).map_err(|e| silent(&e))?;
-    thread::sleep(THINKS);
-    let mut reply = Reply::default();
-    if answers {
-        wires.read(&mut reply).map_err(|e| silent(&e))?;
-        thread::sleep(THINKS);
+    let mut rests = WIRES.lock().map_err(|e| silent(&e))?;
+    if let Some(until) = *rests {
+        thread::sleep(until.saturating_duration_since(Instant::now()));
     }
-    Ok(answers.then_some(reply))
+    let mut wires = LinuxI2CDevice::new(&bus, ADDRESS).map_err(|e| silent(&e))?;
+    let mut reply = Reply::default();
+    let done = wires.write(frame).and_then(|()| {
+        if let Some(wait) = answers {
+            thread::sleep(wait);
+            wires.read(&mut reply)?;
+        }
+        Ok(())
+    });
+    *rests = Some(Instant::now() + RESTS);
+    done.map_err(|e| silent(&e))?;
+    Ok(answers.map(|_| reply))
 }
 
 /// The wires of the first screen that is connected.
@@ -192,6 +203,7 @@ mod tests {
         // 30 of 100, after one answer that did not come.
         let sent = board.called(&format!("panel {:?}", frame(&[3, 0x10, 0, 30])));
         assert_eq!(sent, 1);
+        assert_eq!(*board.waits.lock().unwrap(), [THINKS, SLOWER, THINKS]);
         for with in [
             json!({"part": "x", "level": 3}),
             json!({"part": "volume", "level": 101}),

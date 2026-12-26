@@ -231,7 +231,11 @@ mod tests {
         fn feed(&self, program: &str, args: &[&str], input: &str) -> Result<Value, Failure> {
             Real.feed(program, args, input)
         }
-        fn panel(&self, _: &[u8], _: bool) -> Result<Option<crate::panel::Reply>, Failure> {
+        fn panel(
+            &self,
+            _: &[u8],
+            _: Option<std::time::Duration>,
+        ) -> Result<Option<crate::panel::Reply>, Failure> {
             Ok(None)
         }
 

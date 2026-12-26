@@ -61,21 +61,15 @@ pub fn answer(board: &impl Board, what: &str, with: &Value) -> Answer {
 }
 
 fn list(board: &impl Board) -> Answer {
-    let ask = |args: &[&str]| -> Result<Vec<Value>, Failure> {
-        let said = board.run(
-            "systemctl",
-            &[args, &["--no-pager", "--output=json"]].concat(),
-        )?;
-        serde_json::from_str(&said).map_err(|e| Failure::new("program", e.to_string()))
-    };
+    let ask = |args: &[&str]| services::lines(board, args);
     let mut all = BTreeMap::<String, Value>::new();
     let mut put = |name: &Value, part: &str, value: Value| {
         if let Some(name) = name.as_str().filter(|n| !n.ends_with("@.timer")) {
             all.entry(name.to_owned()).or_insert_with(|| json!({}))[part] = value;
         }
     };
-    for one in ask(&["list-unit-files", "--type=timer"])? {
-        put(&one["unit_file"], "start", one["state"].clone());
+    for (name, start) in services::files(board, "timer")? {
+        put(&json!(name), "start", json!(start));
     }
     for one in ask(&["list-units", "--type=timer", "--all"])? {
         if one["load"] != "not-found" {

@@ -1,6 +1,10 @@
 //! The board's services: what each does, and starting and stopping them.
 
-use std::{collections::BTreeMap, time::Duration};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    fs,
+    time::Duration,
+};
 
 use serde_json::{Value, json};
 
@@ -133,28 +137,61 @@ struct Service {
     start: String,
 }
 
-fn list(board: &impl Board) -> Answer {
-    let ask = |what: &str| -> Result<Vec<Value>, Failure> {
-        let args = [
-            what,
-            "--type=service",
-            "--all",
-            "--no-pager",
-            "--output=json",
-        ];
-        let said = board.run("systemctl", &args)?;
-        serde_json::from_str(&said).map_err(|e| Failure::new("program", e.to_string()))
-    };
-    let text = |v: &Value| v.as_str().unwrap_or_default().to_owned();
-    let mut all = BTreeMap::<String, Service>::new();
-    for one in ask("list-unit-files")? {
-        let name = text(&one["unit_file"]);
-        // A pattern such as `getty@.service` is no service itself.
-        if !name.ends_with("@.service") {
-            all.entry(name).or_default().start = text(&one["state"]);
+/// What `systemctl` lists, as JSON.
+pub fn lines(board: &impl Board, args: &[&str]) -> Result<Vec<Value>, Failure> {
+    let args = [args, &["--no-pager", "--output=json"]].concat();
+    let said = board.run("systemctl", &args)?;
+    serde_json::from_str(&said).map_err(|e| Failure::new("program", e.to_string()))
+}
+
+/// Every unit of this kind that has a file, and whether it starts by itself.
+/// `list-unit-files` looks at the files of all kinds first, a quarter of a
+/// second long; asked by name, only these are looked at.
+pub fn files(board: &impl Board, kind: &str) -> Result<BTreeMap<String, String>, Failure> {
+    // A pattern such as `getty@.service` is no unit itself.
+    let pattern = format!("@.{kind}");
+    let dirs = board.run("systemctl", &["show", "--property=UnitPath", "--value"])?;
+    let mut names = BTreeSet::new();
+    for dir in dirs.split_whitespace() {
+        // Some of them are not there.
+        for file in fs::read_dir(dir).into_iter().flatten().flatten() {
+            let name = file.file_name().to_string_lossy().into_owned();
+            let is = name.rsplit_once('.').is_some_and(|(_, end)| end == kind);
+            if is && !name.ends_with(&pattern) {
+                names.insert(name);
+            }
         }
     }
-    for one in ask("list-units")? {
+    // Without that word it tells of services with a script in `/etc/init.d`
+    // first, out of their order.
+    let mut args = vec!["SYSTEMCTL_SKIP_SYSV=1", "systemctl", "is-enabled", "--"];
+    args.extend(names.iter().map(String::as_str));
+    // It ends with a failure when one of them is off.
+    let said = if names.is_empty() {
+        String::new()
+    } else {
+        board.said("env", &args)
+    };
+    // One word for each, in this order; it says nothing of one it cannot read.
+    if said.lines().count() == names.len() && !names.is_empty() {
+        let states = said.lines().map(|s| s.trim().to_owned());
+        return Ok(names.into_iter().zip(states).collect());
+    }
+    let all = lines(board, &["list-unit-files", &format!("--type={kind}")])?;
+    let all = all.iter().filter_map(|one| {
+        let name = one["unit_file"].as_str().filter(|n| !n.ends_with(&pattern));
+        Some((name?.to_owned(), one["state"].as_str()?.to_owned()))
+    });
+    Ok(all.collect())
+}
+
+fn list(board: &impl Board) -> Answer {
+    let text = |v: &Value| v.as_str().unwrap_or_default().to_owned();
+    let mut all = BTreeMap::<String, Service>::new();
+    for (name, start) in files(board, "service")? {
+        all.entry(name).or_default().start = start;
+    }
+    for one in lines(board, &["list-units", "--type=service", "--all"])? {
         // Only named by another, and not there.
         if one["load"] == "not-found" {
             continue;
@@ -209,6 +246,33 @@ mod tests {
             (&json!("active"), &json!("enabled"))
         );
         assert_eq!(all[1]["active"], "inactive");
+    }
+
+    #[test]
+    fn units_are_asked_by_the_names_of_their_files() {
+        let dir = tempfile::tempdir().unwrap();
+        for name in ["b.timer", "a.timer", "c@.timer", "a.service", "atimer"] {
+            fs::write(dir.path().join(name), "").unwrap();
+        }
+        let dirs = format!("/yok {}", dir.path().display());
+        let old = r#"[{"unit_file":"a.timer","state":"static"}]"#;
+        let of = |said: &str| {
+            let board = Fake::default()
+                .on("UnitPath", &[dirs.as_str()])
+                .on(
+                    "SYSTEMCTL_SKIP_SYSV=1 systemctl is-enabled -- a.timer b.timer",
+                    &[said],
+                )
+                .on("list-unit-files --type=timer", &[old]);
+            let all = files(&board, "timer").unwrap();
+            let all: Vec<String> = all.iter().map(|(n, s)| format!("{n} {s}")).collect();
+            (all.join(", "), board.called("list-unit-files"))
+        };
+        // `said`: also when one that is off makes it a failure.
+        let right = "a.timer enabled, b.timer disabled".to_owned();
+        assert_eq!(of("!enabled\ndisabled"), (right, 0));
+        // One is missing, and nobody knows which: the slow way.
+        assert_eq!(of("enabled"), ("a.timer static".to_owned(), 1));
     }
 
     #[test]

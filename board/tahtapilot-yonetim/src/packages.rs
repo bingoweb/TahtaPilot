@@ -5,7 +5,9 @@ use std::{
     collections::{BTreeMap, HashMap},
     fs::{self, File},
     io,
-    path::Path,
+    path::{Path, PathBuf},
+    sync::{Mutex, PoisonError},
+    thread,
     time::{Duration, SystemTime},
 };
 
@@ -109,7 +111,7 @@ pub fn answer(board: &impl Board, what: &str, with: &Value) -> Answer {
             let log = "/var/log/apt/history.log";
             Ok(history(&board.said("zcat", &["-f", &format!("{log}.1.gz"), log])).into())
         }
-        "updates" => updates(board),
+        "updates" => updates(board, Path::new("/"), &WAITING),
         "upgrade" => {
             let script = format!("{APT} update && {APT} upgrade --with-new-pkgs && apt-get clean");
             start(board, "upgrade", "", &script)
@@ -235,18 +237,70 @@ fn plan(board: &impl Board, package: &str) -> Answer {
     Ok(json!({ "goes": goes, "system": goes.iter().find(|p| is_system(p)) }))
 }
 
-fn updates(board: &impl Board) -> Answer {
-    let version = board.run("dpkg-query", &["-W", "-f", "${Version}", "tahtapilot"])?;
-    let said = board.run_for(THINKS, "apt-get", &["-s", "upgrade", "--with-new-pkgs"])?;
-    let checked = fs::metadata("/var/lib/apt/lists/partial")
+/// When each file that apt decides by was changed, and how long it is.
+type Stamps = Vec<(PathBuf, SystemTime, u64)>;
+/// What apt said last, and by which files.
+type Waiting = Mutex<Option<(Stamps, String, Value)>>;
+
+/// apt thinks for a third of a second, and finds the same until one of its
+/// files changes.
+static WAITING: Waiting = Mutex::new(None);
+
+/// What is installed, what the sources offer and what was set about them.
+fn stamps(root: &Path) -> Stamps {
+    fn put(all: &mut Stamps, at: PathBuf, deep: bool) {
+        // Not there, or there: both are told apart.
+        let Ok((about, changed)) = fs::metadata(&at).and_then(|m| m.modified().map(|t| (m, t)))
+        else {
+            return;
+        };
+        if deep && about.is_dir() {
+            for one in fs::read_dir(&at).into_iter().flatten().flatten() {
+                put(all, one.path(), true);
+            }
+        }
+        all.push((at, changed, about.len()));
+    }
+    let mut all = Stamps::new();
+    for at in ["dpkg/status", "dpkg/arch", "apt/extended_states"] {
+        put(&mut all, root.join("var/lib").join(at), false);
+    }
+    // Every new list is moved into this folder, which changes it.
+    put(&mut all, root.join("var/lib/apt/lists"), false);
+    put(&mut all, root.join("etc/apt"), true);
+    all.sort_unstable();
+    all
+}
+
+fn updates(board: &impl Board, root: &Path, last: &Waiting) -> Answer {
+    // Held while apt thinks: who asks at the same time gets the same.
+    let mut last = last.lock().unwrap_or_else(PoisonError::into_inner);
+    // Before apt is asked: what changes while it thinks makes it think again.
+    let now = stamps(root);
+    if last.as_ref().is_none_or(|(then, ..)| *then != now) {
+        let (version, said) = thread::scope(|all| {
+            let args = ["-W", "-f", "${Version}", "tahtapilot"];
+            let version = all.spawn(move || board.run("dpkg-query", &args));
+            let said = board.run_for(THINKS, "apt-get", &["-s", "upgrade", "--with-new-pkgs"]);
+            let version = version.join();
+            (version.unwrap_or_else(|_| Ok(String::new())), said)
+        });
+        *last = None;
+        *last = Some((now, version?, waiting(&said?).into()));
+    }
+    let (version, waiting) = last
+        .as_ref()
+        .map_or_default(|(_, version, waiting)| (version.clone(), waiting.clone()));
+    drop(last);
+    let checked = fs::metadata(root.join("var/lib/apt/lists/partial"))
         .and_then(|m| m.modified())
         .ok()
         .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok());
     Ok(json!({
         "version": version,
-        "waiting": waiting(&said),
+        "waiting": waiting,
         "checked": checked.map(|t| t.as_secs()),
-        "restart": Path::new("/run/reboot-required").exists(),
+        "restart": root.join("run/reboot-required").exists(),
     }))
 }
 
@@ -755,6 +809,57 @@ mod tests {
         assert_eq!(board.called("kot;rm"), 0);
         let closed = Fake::default().on("curl", &["!"]);
         assert_eq!(store(&closed).unwrap_err().code, "depo");
+    }
+
+    #[test]
+    fn apt_thinks_again_only_when_its_files_changed() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        for at in [
+            "etc/apt/sources.list.d",
+            "var/lib/dpkg",
+            "var/lib/apt/lists",
+        ] {
+            fs::create_dir_all(root.join(at)).unwrap();
+        }
+        fs::write(root.join("var/lib/dpkg/status"), "a").unwrap();
+        // Two changes within one tick of the clock would look like one.
+        let lists = File::open(root.join("var/lib/apt/lists")).unwrap();
+        lists.set_modified(SystemTime::UNIX_EPOCH).unwrap();
+        let vlc = "Inst vlc [3.0.1] (3.0.2 Pardus:23 [amd64])";
+        let board = Fake::default()
+            .on("dpkg-query", &["0.64.0"])
+            .on("apt-get", &["!yarım", vlc, "", vlc]);
+        let last = Waiting::default();
+        let ask = || updates(&board, root, &last);
+        let thought = || board.called("apt-get");
+        // A failure is not kept.
+        assert!(ask().is_err());
+        assert_eq!(ask().unwrap()["waiting"][0]["name"], "vlc");
+        assert_eq!(ask().unwrap()["version"], "0.64.0");
+        assert_eq!(thought(), 2);
+        // Installed, a new list, and a setting written in its place.
+        fs::write(root.join("var/lib/dpkg/status"), "ab").unwrap();
+        assert_eq!(ask().unwrap()["waiting"], json!([]));
+        fs::write(root.join("var/lib/apt/lists/depo"), "").unwrap();
+        ask().unwrap();
+        fs::write(root.join("etc/apt/sources.list.d/x.list"), "deb x").unwrap();
+        ask().unwrap();
+        fs::write(root.join("etc/apt/sources.list.d/x.list"), "deb yy").unwrap();
+        ask().unwrap();
+        ask().unwrap();
+        assert_eq!(thought(), 6);
+        // Another kind of processor, and what came along with something.
+        for at in ["var/lib/dpkg/arch", "var/lib/apt/extended_states"] {
+            fs::write(root.join(at), "a").unwrap();
+            ask().unwrap();
+        }
+        assert_eq!(thought(), 8);
+        // What is no answer of apt's is always looked at anew.
+        fs::create_dir_all(root.join("run")).unwrap();
+        fs::write(root.join("run/reboot-required"), "").unwrap();
+        assert_eq!(ask().unwrap()["restart"], true);
+        assert_eq!(thought(), 8);
     }
 
     #[test]

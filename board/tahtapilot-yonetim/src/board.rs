@@ -83,8 +83,12 @@ pub trait Board: Sync {
     /// Gives a program its standard input.
     fn feed(&self, program: &str, args: &[&str], input: &str) -> Result<Value, Failure>;
     fn sleep(&self, time: Duration);
-    /// Sends the screen a frame and, when asked, reads its answer.
-    fn panel(&self, frame: &[u8], answers: bool) -> Result<Option<panel::Reply>, Failure>;
+    /// Sends the screen a frame and reads its answer after that time.
+    fn panel(
+        &self,
+        frame: &[u8],
+        answers: Option<Duration>,
+    ) -> Result<Option<panel::Reply>, Failure>;
 }
 
 pub struct Real;
@@ -141,7 +145,11 @@ impl Board for Real {
         std::thread::sleep(time);
     }
 
-    fn panel(&self, frame: &[u8], answers: bool) -> Result<Option<panel::Reply>, Failure> {
+    fn panel(
+        &self,
+        frame: &[u8],
+        answers: Option<Duration>,
+    ) -> Result<Option<panel::Reply>, Failure> {
         panel::talk(frame, answers)
     }
 }
@@ -173,7 +181,11 @@ impl<B: Board> Board for By<'_, B> {
         self.0.sleep(self.left(time));
     }
 
-    fn panel(&self, frame: &[u8], answers: bool) -> Result<Option<panel::Reply>, Failure> {
+    fn panel(
+        &self,
+        frame: &[u8],
+        answers: Option<Duration>,
+    ) -> Result<Option<panel::Reply>, Failure> {
         self.0.panel(frame, answers)
     }
 }
@@ -311,6 +323,8 @@ pub mod tests {
         /// How long each of them might have taken.
         limits: Mutex<Vec<(String, Duration)>>,
         screen: Mutex<VecDeque<Option<panel::Reply>>>,
+        /// How long each of its answers was waited for.
+        pub waits: Mutex<Vec<Duration>>,
     }
 
     impl Fake {
@@ -400,12 +414,17 @@ pub mod tests {
 
         fn sleep(&self, _: Duration) {}
 
-        fn panel(&self, frame: &[u8], answers: bool) -> Result<Option<panel::Reply>, Failure> {
+        fn panel(
+            &self,
+            frame: &[u8],
+            answers: Option<Duration>,
+        ) -> Result<Option<panel::Reply>, Failure> {
             let call = format!("panel {frame:?}");
             self.calls.lock().unwrap().push(call);
-            if !answers {
+            let Some(wait) = answers else {
                 return Ok(None);
-            }
+            };
+            self.waits.lock().unwrap().push(wait);
             let mut screen = self.screen.lock().unwrap();
             let last = screen.len() < 2;
             let said = if last {

@@ -4,6 +4,7 @@
 
 use std::{
     io::{BufRead as _, BufReader, Write as _},
+    path::Path,
     process::Child,
     sync::{
         Arc, Mutex,
@@ -48,6 +49,7 @@ pub struct Agent {
 impl Agent {
     /// `shell` runs a command on the board, given as the last argument.
     pub fn open(mut shell: Vec<String>, tell: Tell) -> Self {
+        pack(&mut shell);
         shell.push(PROGRAM.to_owned());
         let shared = Arc::new(Shared::default());
         let (requests, given) = mpsc::channel();
@@ -87,6 +89,18 @@ impl Drop for Agent {
     fn drop(&mut self) {
         self.shared.closed.store(true, Ordering::Relaxed);
         kill(&self.shared);
+    }
+}
+
+/// The answers are text, up to 60 KB of it, and pack to a tenth: that saves
+/// the tunnel a quarter of a second. Pictures and files go other ways.
+fn pack(shell: &mut Vec<String>) {
+    let ssh = shell
+        .first()
+        .and_then(|p| Path::new(p).file_stem())
+        .is_some_and(|name| name.eq_ignore_ascii_case("ssh"));
+    if ssh {
+        shell.insert(1, "-C".to_owned());
     }
 }
 
@@ -165,6 +179,21 @@ fn explain(error: Option<&std::io::Error>, said: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_ssh_is_told_to_pack() {
+        let packed = |words: &str| {
+            let mut shell: Vec<String> = words.split(' ').map(str::to_owned).collect();
+            pack(&mut shell);
+            shell.join(" ")
+        };
+        assert_eq!(packed("ssh -T tahta"), "ssh -C -T tahta");
+        assert_eq!(
+            packed("C:/Windows/ssh.exe tahta"),
+            "C:/Windows/ssh.exe -C tahta"
+        );
+        assert_eq!(packed("sh -c"), "sh -c");
+    }
 
     #[test]
     fn an_older_board_is_explained() {

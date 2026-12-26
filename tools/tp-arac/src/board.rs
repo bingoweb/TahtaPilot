@@ -1,6 +1,7 @@
 //! The real board, asked the way the computer program asks it, and over a
 //! second connection of its own. Only what changes nothing is sent.
 
+mod speed;
 mod truth;
 
 use std::{
@@ -15,20 +16,21 @@ use serde_json::{Value, json};
 
 use crate::{Done, Failure};
 
-const PROGRAM: &str = "exec /opt/tahtapilot/bin/tahtapilot-yonetim";
+const PROGRAM: &str = "/opt/tahtapilot/bin/tahtapilot-yonetim";
 /// The longest any question here may take.
 const LONGEST: Duration = Duration::from_secs(100);
 
-pub fn run(what: &str) -> Done {
-    match what {
-        "dogru" => truth::run(),
+pub fn run(what: &str, program: Option<&str>) -> Done {
+    match (what, program) {
+        ("dogru", None) => truth::run(),
+        ("hiz", program) => speed::run(program.unwrap_or(PROGRAM)),
         _ => Err(Failure::new(format!("tahta {what}: böyle bir iş yok"))),
     }
 }
 
 fn ssh(command: &str) -> Command {
     let mut ssh = Command::new("ssh");
-    ssh.args(["-o", "BatchMode=yes", "-o", "ConnectTimeout=10"])
+    ssh.args(["-C", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10"])
         // A way that is cut ends it, too.
         .args(["-o", "ServerAliveInterval=10", "tahta", command])
         .stdin(Stdio::piped())
@@ -49,9 +51,11 @@ fn shell(script: &str) -> Result<String, Failure> {
     Ok(String::from_utf8_lossy(&out.stdout).into_owned())
 }
 
-/// What the board's program said, and when it came.
+/// What the board's program said, when it came and how long the line was.
+#[derive(Clone)]
 struct Told {
     at: Instant,
+    size: usize,
     said: Value,
 }
 
@@ -66,8 +70,8 @@ struct Board {
 }
 
 impl Board {
-    fn open() -> Result<Self, Failure> {
-        let mut child = ssh(PROGRAM).spawn()?;
+    fn open(program: &str) -> Result<Self, Failure> {
+        let mut child = ssh(&format!("exec {program}")).spawn()?;
         let input = child.stdin.take();
         let output = child.stdout.take().ok_or_else(|| Failure::new("ssh"))?;
         let (sender, lines) = mpsc::channel();
@@ -75,7 +79,13 @@ impl Board {
             for line in BufReader::new(output).lines().map_while(Result::ok) {
                 let at = Instant::now();
                 if let Ok(said) = serde_json::from_str(&line)
-                    && sender.send(Told { at, said }).is_err()
+                    && sender
+                        .send(Told {
+                            at,
+                            size: line.len(),
+                            said,
+                        })
+                        .is_err()
                 {
                     return;
                 }
@@ -91,31 +101,36 @@ impl Board {
     }
 
     /// The next line; a status is kept as well.
-    fn next(&mut self) -> Result<Value, Failure> {
+    fn next(&mut self) -> Result<Told, Failure> {
         let told = self
             .lines
             .recv_timeout(LONGEST)
             .map_err(|_| Failure::new("Tahta yanıt vermiyor."))?;
-        let said = told.said.clone();
         if told.said["tell"] == "status" {
-            self.status.push(told);
+            self.status.push(told.clone());
         }
-        Ok(said)
+        Ok(told)
     }
 
-    fn ask(&mut self, what: &str, with: &Value) -> Result<Value, Failure> {
+    /// Sends a question; its number comes back with the answer.
+    fn put(&mut self, what: &str, with: &Value) -> Result<u64, Failure> {
         self.asked += 1;
         let line = json!({ "id": self.asked, "do": what, "with": with });
         let input = self.input.as_mut().ok_or_else(|| Failure::new("ssh"))?;
         writeln!(input, "{line}")?;
         input.flush()?;
+        Ok(self.asked)
+    }
+
+    fn ask(&mut self, what: &str, with: &Value) -> Result<Value, Failure> {
+        let id = self.put(what, with)?;
         loop {
-            let mut said = self.next()?;
-            if said["id"] == self.asked {
-                if said["error"].is_string() {
-                    return Err(Failure::new(format!("{what}: {said}")));
+            let mut told = self.next()?;
+            if told.said["id"] == id {
+                if told.said["error"].is_string() {
+                    return Err(Failure::new(format!("{what}: {}", told.said)));
                 }
-                return Ok(said["ok"].take());
+                return Ok(told.said["ok"].take());
             }
         }
     }

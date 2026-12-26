@@ -5,6 +5,7 @@ use std::{
     collections::HashMap,
     fs,
     path::{Path, PathBuf},
+    thread,
     time::Duration,
 };
 
@@ -20,15 +21,7 @@ const SLOW: usize = 8;
 
 pub fn answer(board: &impl Board, sys: &Path, what: &str, with: &Value) -> Answer {
     match what {
-        "get" => Ok(json!({
-            "failed": failed(board)?,
-            "heat": heat(sys),
-            "start": start(board),
-            "boots": boots(board, BOOTS),
-            "killed": killed(board),
-            "memory": memory(&soon(board, "dmidecode", &["--type", "17"])),
-            "usb": usb(sys),
-        })),
+        "get" => get(board, sys),
         // Only the mark goes; a service that fails again gets it again.
         "clear" => {
             let part = |b: u8| b.is_ascii_alphanumeric() || b"@._-:\\".contains(&b);
@@ -41,6 +34,23 @@ pub fn answer(board: &impl Board, sys: &Path, what: &str, with: &Value) -> Answe
         }
         _ => Err(Failure::new("bilinmiyor", what)),
     }
+}
+
+fn get(board: &impl Board, sys: &Path) -> Answer {
+    thread::scope(|all| {
+        let start = all.spawn(|| start(board));
+        let boots = all.spawn(|| boots(board, BOOTS));
+        let killed = all.spawn(|| killed(board));
+        Ok(json!({
+            "failed": failed(board)?,
+            "heat": heat(sys),
+            "memory": memory(&soon(board, "dmidecode", &["--type", "17"])),
+            "usb": usb(sys),
+            "start": start.join().unwrap_or_default(),
+            "boots": boots.join().unwrap_or_default(),
+            "killed": killed.join().unwrap_or_default(),
+        }))
+    })
 }
 
 /// One that hangs must not pile up, for this is asked again and again.

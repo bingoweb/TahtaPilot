@@ -196,14 +196,21 @@ fn settings(board: &impl Board) -> Value {
     thread::scope(|all| {
         // The slow one: the screen takes its time over every answer.
         let panel = all.spawn(|| panel::read(board));
+        let profile = all.spawn(|| profiles(board));
         let session = session(board).ok();
-        let sound = session.as_ref().map(|s| sound::read(board, s));
-        let screen = session.as_ref().map(|s| screen::read(board, s));
+        let both = session.as_ref().map(|s| {
+            thread::scope(|two| {
+                let sound = two.spawn(|| sound::read(board, s));
+                let screen = screen::read(board, s);
+                (sound.join().unwrap_or_default(), screen)
+            })
+        });
+        let (sound, screen) = both.unwrap_or_default();
         json!({
             "sound": sound,
             "screen": screen,
             "panel": panel.join().unwrap_or_default(),
-            "profile": profiles(board),
+            "profile": profile.join().unwrap_or_default(),
         })
     })
 }

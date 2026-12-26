@@ -270,7 +270,11 @@ mod tests {
             Real.sleep(time);
         }
 
-        fn panel(&self, frame: &[u8], answers: bool) -> Result<Option<panel::Reply>, Failure> {
+        fn panel(
+            &self,
+            frame: &[u8],
+            answers: Option<Duration>,
+        ) -> Result<Option<panel::Reply>, Failure> {
             self.0.panel(frame, answers)
         }
     }

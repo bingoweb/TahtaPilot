@@ -389,7 +389,11 @@ mod tests {
 
         fn sleep(&self, _: std::time::Duration) {}
 
-        fn panel(&self, _: &[u8], _: bool) -> Result<Option<crate::panel::Reply>, Failure> {
+        fn panel(
+            &self,
+            _: &[u8],
+            _: Option<std::time::Duration>,
+        ) -> Result<Option<crate::panel::Reply>, Failure> {
             Ok(None)
         }
     }
