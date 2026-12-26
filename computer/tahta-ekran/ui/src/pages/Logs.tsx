@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { ask } from '../bridge.ts'
 import { Button, Page, Search, State, Switch, Waiting } from '../parts.tsx'
-import { attempt, useConnected } from '../state.ts'
+import { attempt, keeping, recall, unseen, useConnected } from '../state.ts'
 import { moment, why } from '../text.ts'
 import type { LogLine, LogPage } from '../types.ts'
 
@@ -16,8 +16,6 @@ export function Logs({ unit, forget }: { unit: string; forget: () => void }) {
   const [typed, setTyped] = useState('')
   const [find, setFind] = useState('')
   const [live, setLive] = useState(true)
-  const [rows, setRows] = useState<LogLine[]>()
-  const [more, setMore] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [turn, setTurn] = useState(0)
@@ -27,6 +25,9 @@ export function Logs({ unit, forget }: { unit: string; forget: () => void }) {
   }, [typed])
 
   const query = JSON.stringify({ unit, find, level: Number(level), ...(boot && { boot: Number(boot) }) })
+  const [first] = useState(() => recall<LogPage>(query)?.data)
+  const [rows, setRows] = useState(first?.rows)
+  const [more, setMore] = useState(first?.more ?? false)
   const now = useRef(query)
   now.current = query
   /** Where the journal ended when nothing was found. */
@@ -37,19 +38,27 @@ export function Logs({ unit, forget }: { unit: string; forget: () => void }) {
   const most = useRef(KEPT)
 
   useEffect(() => {
-    setRows(undefined)
+    const held = recall<LogPage>(query)?.data
+    setRows(held?.rows)
+    setMore(held?.more ?? false)
     setError('')
     most.current = KEPT
     if (!connected) return
     let here = true
+    const keep = keeping('logs.read', query)
     ask<LogPage>('logs.read', JSON.parse(query) as object, false).then(
       (page) => {
+        keep({ data: page, at: Date.now() })
         if (!here) return
         tail.current = page.tail ?? undefined
         setRows(page.rows)
         setMore(page.more)
       },
-      (e: unknown) => here && setError(why(e)),
+      (e: unknown) => {
+        if (!here) return
+        setRows(undefined)
+        setError(why(e))
+      },
     )
     return () => {
       here = false
@@ -67,6 +76,10 @@ export function Logs({ unit, forget }: { unit: string; forget: () => void }) {
     let timer: ReturnType<typeof setTimeout>
     const look = async () => {
       let wait = 2500
+      if (unseen()) {
+        timer = setTimeout(() => void look(), wait)
+        return
+      }
       try {
         const after = newest.current
         const page = await ask<LogPage>('logs.read', { ...(JSON.parse(query) as object), ...(after && { after }) }, false)

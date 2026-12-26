@@ -146,10 +146,10 @@ mod view {
             }
         }
 
-        /// Puts it there; nowhere without a size.
-        pub fn place(&mut self, at: Rect) {
+        /// Puts it there; nowhere without a size. Whether it was away until now.
+        pub fn place(&mut self, at: Rect) -> bool {
             if self.at == Some(at) {
-                return;
+                return false;
             }
             let shown = at.w > 0 && at.h > 0;
             let done = if shown {
@@ -161,7 +161,8 @@ mod view {
             if let Err(e) = done {
                 log::write(&format!("dashboard not placed: {e}"));
             }
-            self.at = Some(at);
+            let before = self.at.replace(at);
+            shown && before.is_some_and(|b| b.w == 0 || b.h == 0)
         }
 
         /// `message` is JSON, and so also a value in its language.
@@ -214,7 +215,7 @@ mod view {
             None
         }
 
-        pub fn place(&mut self, _: Rect) {
+        pub fn place(&mut self, _: Rect) -> bool {
             match *self {}
         }
 

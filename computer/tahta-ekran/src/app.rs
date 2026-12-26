@@ -1243,8 +1243,14 @@ impl Open {
     /// The dashboard covers the window, or only its part beside the picture.
     fn place_desk(&mut self) {
         let size = self.window.inner_size();
-        // A minimised window has none.
-        if size.width == 0 || size.height == 0 {
+        // A minimised window keeps the size of a small plate: its dashboard
+        // rests until it is back, and asks the board for nothing.
+        let small = self.window.is_minimized() == Some(true);
+        if small || size.width == 0 || size.height == 0 {
+            if let Some(desk) = &mut self.desk {
+                let (x, y, w, h) = (0, 0, 0, 0);
+                desk.place(Rect { x, y, w, h });
+            }
             return;
         }
         let size = (size.width as usize, size.height as usize);
@@ -1253,12 +1259,16 @@ impl Open {
         let full = self.window.fullscreen().is_some();
         let page = self.page;
         if let Some(desk) = &mut self.desk {
-            desk.place(if page == Page::Screen {
+            let back = desk.place(if page == Page::Screen {
                 Layout::new(size, scale, true, full).pages
             } else {
                 let (w, h) = size;
                 Rect { x: 0, y: 0, w, h }
             });
+            // The keyboard may have come to the window before its dashboard did.
+            if back && page != Page::Screen && self.window.has_focus() {
+                desk.focus(true);
+            }
         }
     }
 

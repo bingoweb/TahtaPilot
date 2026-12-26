@@ -1,6 +1,6 @@
 // What the board and the window last said, for every page.
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useMemo } from 'preact/hooks'
-import { ask, forget, listen, tell } from './bridge.ts'
+import { ask, forget, listen, tell, type Trace } from './bridge.ts'
 import type { Problem } from './health.ts'
 import { able } from './pages.ts'
 import type { Ability, RequestName } from './requests.ts'
@@ -14,6 +14,8 @@ export type Question = {
   text: string
   yes: string
   danger?: boolean
+  /** What the page shows does not matter for it: it is asked at once, also while the board says nothing. */
+  apart?: boolean
   /** More, under the text. */
   list?: string[]
   answer: (yes: boolean) => void
@@ -89,6 +91,8 @@ export const useConnected = () => useBoard((s) => s.pc.down === null)
 export function heard(what: string, data: unknown, now = Date.now()): void {
   if (what === 'pc') {
     const pc = data as Pc
+    // Another board, or files that came to this one.
+    if (pc.down !== null || pc.board?.id !== state.pc.board?.id || pc.strip?.tone !== state.pc.strip?.tone) forgetAnswers()
     if (pc.down !== null && state.pc.down === null) {
       // What it said is old now; the next one starts anew.
       set({ pc, status: null, load: [], speed: null })
@@ -97,6 +101,8 @@ export function heard(what: string, data: unknown, now = Date.now()): void {
   } else if (what === 'status') {
     const status = data as Status
     const before = state.status
+    // An installation goes on long after it was answered.
+    if (status.job?.state !== before?.job?.state) forgetAnswers()
     const part: Partial<State> = { status, pages: status.pages?.join(' '), can: status.can?.join(' ') }
     if (before) {
       const [all, idle] = [status.cpu[0] - before.cpu[0], status.cpu[1] - before.cpu[1]]
@@ -109,6 +115,8 @@ export function heard(what: string, data: unknown, now = Date.now()): void {
     statusAt = now
     set(part)
   } else if (what === 'tasks') set({ tasks: data as Tasks })
+  // Whatever was pressed may have changed something, and more than its own page shows.
+  else if (what === 'trace' && !(data as Trace).what.startsWith('pc.')) forgetAnswers()
 }
 
 export function start(): void {
@@ -140,8 +148,14 @@ export function say(text: string, tone: Notice['tone'] = 'done'): void {
 }
 export const unsay = () => set({ notice: null })
 
-/** Asks before something that cannot be taken back. */
-export function confirm(question: Omit<Question, 'answer'>): Promise<boolean> {
+/** Asks before something that cannot be taken back; what is dangerous is not asked over an old answer. */
+export async function confirm(question: Omit<Question, 'answer'>): Promise<boolean> {
+  if (question.danger && !question.apart && old.size) {
+    const end = await attempt(settled())
+    // What was pressed stood on the old page.
+    if (end === 'changed') say('Bilgiler şimdi yenilendi. Listeye bakıp yeniden deneyin.', 'failed')
+    if (end !== 'same') return false
+  }
   state.question?.answer(false)
   return new Promise((resolve) => {
     set({
@@ -226,44 +240,140 @@ export function questions<A>(question: () => Promise<A>, told: (answer: A) => vo
   }
 }
 
-export type Asked<T> = { data: T | undefined; error: string; busy: boolean; again: () => Promise<T | undefined> }
+/** An answer and when it came. */
+export type Kept<T> = { data: T; at: number }
+/** The last answers, while the connection stands: a page that was open before shows them until the new ones are there. */
+const answers = new Map<string, Kept<unknown>>()
+const MOST = 40
+/** What is written back as it was read, and what may be large. */
+const ONCE = new Set<RequestName>(['files.text', 'files.rights', 'files.read', 'files.find'])
+/** Grows when they are forgotten: what was asked before that is not kept. */
+let age = 0
+
+export function forgetAnswers(): void {
+  answers.clear()
+  age += 1
+}
+
+export const recall = <T>(key: string) => answers.get(key) as Kept<T> | undefined
+
+/** Gives what keeps the answer to a question that is asked now. */
+export function keeping(what: RequestName, key: string): (answer: Kept<unknown>) => void {
+  const asked = age
+  return (answer) => {
+    if (asked !== age || ONCE.has(what)) return
+    answers.delete(key)
+    answers.set(key, answer)
+    const [first] = answers.keys()
+    if (answers.size > MOST && first !== undefined) answers.delete(first)
+  }
+}
+
+/** How an old answer ended: the new one is the same, another, or never came to this page. */
+export type End = 'same' | 'changed' | 'gone'
+/** The questions whose old answers are on the page. */
+const old = new Set<object>()
+const settling: { end: End; tell: (end: End) => void }[] = []
+/** These take long, and nothing is destroyed by what they say. */
+const ASIDE = new Set<RequestName>(['disks.usage', 'packages.store', 'packages.updates'])
+
+/** Marks that an old answer is shown; what it gives takes the mark away. */
+export function shownOld(what: RequestName): (end: End) => void {
+  const mark = {}
+  if (!ASIDE.has(what)) old.add(mark)
+  return (end) => {
+    if (!old.delete(mark)) return
+    for (const one of settling) if (one.end !== 'gone' && end !== 'same') one.end = end
+    if (old.size && end !== 'gone') return
+    for (const one of settling.splice(0)) one.tell(one.end)
+  }
+}
+
+/** Waits until everything on the page is new, and says how that ended. */
+const settled = () => new Promise<End>((tell) => settling.push({ end: 'same', tell }))
+
+/** Nobody sees the window: it is small or away. */
+export const unseen = () => document.visibilityState === 'hidden'
+
+export type Asked<T> = { data: T | undefined; error: string; busy: boolean; again: () => Promise<T | undefined>; at: number }
+
+type Got<T> = { key: string; data?: T; error: string; at: number }
 
 /** Asks when the page opens, when `what` changes and when the board is back. */
-export function useAsk<T>(what: RequestName, given: object = {}, options: { skip?: boolean; every?: number } = {}): Asked<T> {
+export function useAsk<T>(what: RequestName, given: object = {}, options: { skip?: boolean; every?: number; aside?: boolean } = {}): Asked<T> {
   const connected = useConnected()
   const key = JSON.stringify([what, given])
-  const [got, setGot] = useState<{ key: string; data?: T; error: string }>({ key: '', error: '' })
+  const [got, setGot] = useState<Got<T>>({ key: '', error: '', at: 0 })
   const [busy, setBusy] = useState(false)
-  const text = useRef('')
+  // `aside`: nothing on the page is done by what it says.
+  const { skip = false, every, aside = false } = options
+  // What it was when the page asked: a change made since then does not empty the page.
+  const held = useMemo(() => (skip ? undefined : recall<T>(key)), [key, skip, connected])
+  const own = got.key === key
+  const shown: Got<T> | undefined = own ? got : held && { ...held, key, error: '' }
+  const last = useRef(shown)
+  last.current = shown
   const asking = useRef<() => Promise<T | undefined>>(undefined)
-  const { skip = false, every } = options
   useEffect(() => {
     if (skip || !connected) return
     const [name, details] = JSON.parse(key) as [RequestName, object]
-    const question = (): Promise<{ key: string; data?: T; error: string }> =>
-      ask<T>(name, details, false).then((data) => ({ key, data, error: '' }), (error: unknown) => ({ key, error: why(error) }))
+    let fresh: ((end: End) => void) | undefined
+    const mark = () => {
+      if (!aside && last.current?.data !== undefined) fresh ??= shownOld(name)
+    }
+    const done = (end: End) => {
+      fresh?.(end)
+      fresh = undefined
+    }
+    mark()
+    const question = (): Promise<Got<T>> => {
+      const keep = keeping(name, key)
+      return ask<T>(name, details, false).then((data) => {
+        const at = Date.now()
+        keep({ data, at })
+        return { key, data, error: '', at }
+      }, (error: unknown) => ({ key, error: why(error), at: 0 }))
+    }
     const all = questions(question, (next) => {
       setBusy(false)
       // The same again draws nothing.
-      const now = JSON.stringify(next)
-      if (now !== text.current) {
-        text.current = now
-        setGot(next)
-      }
+      const before = last.current
+      const same = before?.error === next.error && JSON.stringify(before.data) === JSON.stringify(next.data)
+      setGot(same ? before : next)
+      // After it was drawn.
+      setTimeout(() => done(next.error ? 'gone' : same ? 'same' : 'changed'))
     })
     asking.current = () => {
       setBusy(true)
       return all.now().then((next) => next?.data)
     }
     void asking.current()
-    const timer = every ? setInterval(all.tick, every) : undefined
+    let when = performance.now()
+    const look = () => {
+      if (unseen() || !every || performance.now() - when < every * 0.9) return
+      when = performance.now()
+      all.tick()
+    }
+    // Back from being small: what is due by now is old.
+    const back = () => {
+      if (!unseen() && every && performance.now() - when > every * 1.5) mark()
+      look()
+    }
+    const timer = every ? setInterval(look, every) : undefined
+    document.addEventListener('visibilitychange', back)
     return () => {
       asking.current = undefined
       all.stop()
+      done('gone')
       clearInterval(timer)
+      document.removeEventListener('visibilitychange', back)
     }
-  }, [key, skip, connected, every])
-  const again = useCallback(async () => asking.current?.(), [])
-  const own = got.key === key
-  return { data: own ? got.data : undefined, error: own ? got.error : '', busy, again }
+  }, [key, skip, connected, every, aside])
+  const again = useCallback(async () => {
+    if (asking.current) return asking.current()
+    // Nothing can be asked: a switch that was pressed goes back to what the board last said.
+    setGot((now) => ({ ...now }))
+    return undefined
+  }, [])
+  return { data: shown?.data, error: shown?.error ?? '', busy, again, at: shown?.at ?? 0 }
 }

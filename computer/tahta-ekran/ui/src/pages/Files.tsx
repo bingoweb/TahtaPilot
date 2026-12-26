@@ -4,7 +4,7 @@ import { Icon } from '@tahtapilot/assets/preact'
 import type { IconName } from '@tahtapilot/assets'
 import { ask, listen, tell } from '../bridge.ts'
 import { NONE, called, choose, crumbs, isArchive, isFont, isPicture, join, kept, kind, nameOf, ownPlace, parent, pathOf, shortfall, shown, sorted, type Choice, type Order } from '../files.ts'
-import { Button, Search, State, Waiting } from '../parts.tsx'
+import { Button, Search, State, Waiting, useParts } from '../parts.tsx'
 import { attempt, confirm, say, useAsk, useBoard, useConnected, useCan } from '../state.ts'
 import { date, quoted, size } from '../text.ts'
 import type { Done, Found, Listing, Places, Row } from '../types.ts'
@@ -138,6 +138,7 @@ function Folder({ at, places, go, back, forward }: FolderProps) {
   const rows = useMemo(() => sorted(shown(source ?? [], { filter: sought ? '' : filter, hidden }), order), [source, sought, filter, hidden, order])
   const keys = useMemo(() => rows.map((r) => pathOf(r, at)), [rows, at])
   useEffect(() => setChoice((now) => kept(now, keys)), [keys])
+  const near = useParts(rows, `${sought} ${filter} ${hidden}`)
   const chosen = rows.filter((_, i) => choice.chosen.has(keys[i] ?? ''))
   const paths = chosen.map((r) => pathOf(r, at))
   const only = chosen.length === 1 ? chosen[0] : undefined
@@ -404,7 +405,7 @@ function Folder({ at, places, go, back, forward }: FolderProps) {
           ) : !rows.length ? (
             <State icon={filter ? 'arama' : 'klasor'} title={filter ? 'Eşleşen dosya yok' : 'Bu klasör boş'} {...(filter ? {} : { text: 'Bilgisayarınızdan dosya sürükleyip buraya bırakabilirsiniz.' })} />
           ) : (
-            rows.map((row, i) => {
+            near.map((row, i) => {
               const key = keys[i] ?? ''
               const what = kind(row)
               const isChosen = choice.chosen.has(key)

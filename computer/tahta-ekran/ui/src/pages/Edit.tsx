@@ -23,7 +23,8 @@ export function Edit({ path, close }: { path: string; close: () => void }) {
   /** Asks, and goes back to where the person was writing. */
   const sure = async (question: Parameters<typeof confirm>[0]) => {
     const before = document.activeElement
-    const yes = await confirm(question)
+    // Its text was read when it was opened, and the board refuses it when the file is another by now.
+    const yes = await confirm({ ...question, apart: true })
     if (before instanceof HTMLElement) before.focus()
     return yes
   }

@@ -250,8 +250,8 @@ function Waiting() {
 
 /** Asks what stands beside every page. It draws nothing, so no page is drawn with each answer. */
 function Watch() {
-  const { data } = useAsk<Facts>('health.get', {}, { every: 120_000 })
-  const disks = useAsk<Disk[]>('disks.get', {}, { every: 300_000 })
+  const { data } = useAsk<Facts>('health.get', {}, { every: 120_000, aside: true })
+  const disks = useAsk<Disk[]>('disks.get', {}, { every: 300_000, aside: true })
   const status = useBoard((s) => s.status)
   // Asked anew when a job is over: it may have brought the updates.
   const busy = useBoard((s) => !!s.status?.job && s.status.job.state !== 'done' && s.status.job.state !== 'failed')

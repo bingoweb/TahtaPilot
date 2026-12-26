@@ -1,7 +1,7 @@
 // The panel is a real scene, lit while the program runs. Every part the page lays out (a case, a key, a well, a
 // fader) is a raised or sunk shape of a scanned material (parcalar.ts), lit in isik.ts. The page keeps the words,
 // digits and icons, and lies on top. A dialog or a menu has a scene of its own under its words.
-import { ABOVE, HIDDEN, collect } from './parcalar.ts'
+import { ABOVE, HIDDEN, collect, rebuilt } from './parcalar.ts'
 import { type Sheet, light } from './isik.ts'
 import { wheel } from './kaydir.ts'
 
@@ -129,7 +129,10 @@ export async function install(): Promise<void> {
     clearTimeout(rest)
     rest = setTimeout(() => { coarse = false; ask() }, 350)
   })
-  new MutationObserver(ask).observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true })
+  new MutationObserver((records) => {
+    rebuilt(records)
+    ask()
+  }).observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true })
   new ResizeObserver(ask).observe(root)
   for (const event of ['scroll', 'input', 'change', 'pointerdown', 'pointerup', 'pointercancel', 'pointerover', 'pointerout', 'keydown', 'keyup', 'transitionend', 'animationend', 'resize', 'focusin', 'focusout']) {
     globalThis.addEventListener(event, ask, { capture: true, passive: true })

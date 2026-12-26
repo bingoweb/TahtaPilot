@@ -88,6 +88,17 @@ const toneOf = (e: Element): Colour | undefined => {
   return c.contains('is-green') || c.contains('is-on') ? WARN.green : c.contains('is-amber') || c.contains('is-wait') || c.contains('is-near') ? WARN.amber : c.contains('is-red') || c.contains('is-off') || c.contains('is-high') ? WARN.red : undefined
 }
 
+/** What each selector found: a page that only scrolls is the same page, and a long one takes long to look through. */
+let known = new WeakMap<ParentNode, Map<string, HTMLElement[]>>()
+/** What the scene itself changes on the page, and no selector asks for. */
+const OWN = new Set(['style', 'data-body', 'data-long'])
+/** The page was changed: what was found is looked for anew. */
+export function rebuilt(records: Pick<MutationRecord, 'type' | 'attributeName' | 'addedNodes' | 'removedNodes'>[]): void {
+  const own = (node: Node) => node instanceof Element && node.matches('.y-relief, .y-ground')
+  const same = records.every((r) => r.type === 'characterData' || (r.type === 'attributes' ? OWN.has(r.attributeName ?? '') : [...r.addedNodes, ...r.removedNodes].every(own)))
+  if (!same) known = new WeakMap()
+}
+
 /** The shapes of the window, those of what `page` scrolls (from its own head on), or those of the one dialog or menu `over` it. */
 export function collect(over?: HTMLElement, page?: HTMLElement): { parts: Shape[], busy: boolean } {
   busy = false
@@ -127,8 +138,14 @@ export function collect(over?: HTMLElement, page?: HTMLElement): { parts: Shape[
     return found
   }
   const each = (selector: string, make: (e: HTMLElement, b: Box, base: number) => void): void => {
-    for (const e of scope.querySelectorAll<HTMLElement>(selector)) {
-      if (!over && (e.closest(ABOVE) || (!page && e.closest('.y-body') && !e.matches('.y-body')))) continue
+    const all = known.get(scope) ?? new Map<string, HTMLElement[]>()
+    known.set(scope, all)
+    let these = all.get(selector)
+    if (!these) {
+      these = [...scope.querySelectorAll<HTMLElement>(selector)].filter((e) => over ?? !(e.closest(ABOVE) ?? (!page && e.closest('.y-body') && !e.matches('.y-body'))))
+      all.set(selector, these)
+    }
+    for (const e of these) {
       const r = e.getBoundingClientRect()
       if (!r.width || !r.height || !e.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue
       clip = clipOf(e)

@@ -1,9 +1,9 @@
 // The pieces every page is made of (docs/DESIGN.md).
-import type { ButtonHTMLAttributes, ComponentChildren } from 'preact'
+import type { ButtonHTMLAttributes, ComponentChildren, RefObject } from 'preact'
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
 import { Icon } from '@tahtapilot/assets/preact'
 import type { IconName } from '@tahtapilot/assets'
-import { useBoard } from './state.ts'
+import { unseen, useBoard } from './state.ts'
 
 type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & { icon?: IconName; kind?: 'main' | 'quiet' | 'danger' | 'plain' }
 
@@ -85,7 +85,8 @@ export function LivePicture({ marked = false }: { marked?: boolean }) {
   const [failed, setFailed] = useState(false)
   useEffect(() => {
     if (!live) return
-    const timer = setInterval(() => setTurn((n) => n + 1), 2000)
+    // Not for a window that nobody sees.
+    const timer = setInterval(() => unseen() || setTurn((n) => n + 1), 2000)
     return () => clearInterval(timer)
   }, [live])
   const old = marked && !live
@@ -155,6 +156,48 @@ export function Tabs<T extends string>({ tabs, now, choose }: { tabs: [T, string
       ))}
     </div>
   )
+}
+
+const PART = 80
+const STEP = 10
+/** Which rows of a long table stand in or near the view, all of them `high` pixels tall. Only these are drawn: hundreds
+    of rows laid out anew every few seconds would hold everything else up. */
+export function useNear(count: number, high: number): { list: RefObject<HTMLTableSectionElement | null>; from: number; to: number } {
+  const list = useRef<HTMLTableSectionElement>(null)
+  const [first, setFirst] = useState(0)
+  const [tall, setTall] = useState(innerHeight)
+  useEffect(() => {
+    const roll = list.current?.closest('.y-body')
+    if (!roll || !list.current) return
+    const look = () => {
+      setTall(innerHeight)
+      const above = roll.getBoundingClientRect().top - (list.current?.getBoundingClientRect().top ?? 0)
+      // In steps, so that not every pixel draws.
+      setFirst(Math.max(0, Math.floor(above / high / STEP) * STEP - STEP))
+    }
+    look()
+    roll.addEventListener('scroll', look, { passive: true })
+    addEventListener('resize', look)
+    return () => {
+      roll.removeEventListener('scroll', look)
+      removeEventListener('resize', look)
+    }
+  }, [count, high])
+  const many = Math.ceil(tall / high) + 3 * STEP
+  const from = Math.min(first, Math.max(0, count - many))
+  return { list, from, to: Math.min(count, from + many) }
+}
+
+/** A long list grows by a part with every picture, so that typing over it is not held up; `of` says what it lists. */
+export function useParts<T>(rows: T[], of: string): T[] {
+  const [had, setHad] = useState({ of, many: PART })
+  const many = had.of === of ? had.many : PART
+  useEffect(() => {
+    if (many >= rows.length) return
+    const next = requestAnimationFrame(() => setHad({ of, many: many + PART }))
+    return () => cancelAnimationFrame(next)
+  }, [of, many, rows.length])
+  return many < rows.length ? rows.slice(0, many) : rows
 }
 
 export function Switch({ on, label, disabled = false, onChange }: { on: boolean; label: string; disabled?: boolean; onChange: (on: boolean) => void }) {

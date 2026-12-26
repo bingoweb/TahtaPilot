@@ -4,7 +4,7 @@ import { Icon } from '@tahtapilot/assets/preact'
 import { ask } from '../bridge.ts'
 import { address, site } from '../commands.ts'
 import { Button, Page, Panel, State, Switch, Waiting } from '../parts.tsx'
-import { attempt, confirm, useAsk, useCan } from '../state.ts'
+import { attempt, confirm, say, useAsk, useCan } from '../state.ts'
 import type { WebRules, Web as Facts } from '../types.ts'
 
 /** What is closed most often, with one press. */
@@ -26,9 +26,16 @@ export function Web() {
   if (!data) return <Page title="Tarayıcılar"><Waiting error={error} again={again} /></Page>
   const { browsers } = data
   const rules = laid ?? data.rules
-  const set = async (part: Partial<WebRules>, done: string) => {
+  // The board takes the whole of the rules: they are read anew first, or what another computer changed would be undone.
+  const set = async (change: (rules: WebRules) => Partial<WebRules>, done: string) => {
     setBusy(true)
-    const next = { ...rules, ...part }
+    const now = (await again())?.rules
+    if (!now) {
+      say('Tahtadaki kurallar okunamadı, değişiklik yapılmadı.', 'failed')
+      setBusy(false)
+      return false
+    }
+    const next = { ...now, ...change(now) }
     const went = await attempt(ask('web.set', next), done)
     if (went === undefined) anew()
     else {
@@ -39,8 +46,7 @@ export function Web() {
     return went !== undefined
   }
   const close = (sites: string[]) => {
-    const all = new Set([...rules.blocked, ...sites])
-    return set({ blocked: [...all].toSorted() }, sites.length === 1 ? `${sites[0]} tahtada kapatıldı.` : 'Siteler tahtada kapatıldı.')
+    return set((now) => ({ blocked: [...new Set([...now.blocked, ...sites])].toSorted() }), sites.length === 1 ? `${sites[0]} tahtada kapatıldı.` : 'Siteler tahtada kapatıldı.')
   }
   const forget = async (on: boolean) => {
     const yes = !on || await confirm({
@@ -48,7 +54,7 @@ export function Web() {
       text: `Tarayıcı kapatıldığında geçmiş silinir ve sitelerde açık kalan hesaplardan çıkılır. ${browsers.includes('Microsoft Edge') ? 'Chrome’un ve Edge’in' : 'Chrome’un'} kendisine hesapla giriş yapılamaz, giriş yapılmışsa tarayıcı yeniden açılınca çıkılır. Kayıtlı parolalar silinmez, yenisi kaydedilmez.`,
       yes: 'Temizlensin',
     })
-    if (yes) await set({ forget: on }, on ? 'Tarayıcılar kapanırken temizlenecek.' : 'Tarayıcılar geçmişi ve hesapları saklayacak.')
+    if (yes) await set(() => ({ forget: on }), on ? 'Tarayıcılar kapanırken temizlenecek.' : 'Tarayıcılar geçmişi ve hesapları saklayacak.')
     else anew()
   }
   return (
@@ -73,7 +79,7 @@ export function Web() {
                 {rules.blocked.map((name) => (
                   <li key={name}>
                     <span className="y-rows__text"><strong>{name}</strong></span>
-                    <Button disabled={busy} aria-label={`${name} sitesini aç`} onClick={() => void set({ blocked: rules.blocked.filter((b) => b !== name) }, `${name} yeniden açıldı.`)}>Aç</Button>
+                    <Button disabled={busy} aria-label={`${name} sitesini aç`} onClick={() => void set((now) => ({ blocked: now.blocked.filter((b) => b !== name) }), `${name} yeniden açıldı.`)}>Aç</Button>
                   </li>
                 ))}
               </ul>
@@ -87,20 +93,20 @@ export function Web() {
                     <li>
                       <Icon name="ev" size={20} />
                       <span className="y-rows__text"><strong>{rules.home}</strong><small>Tarayıcı her açıldığında bu sayfa gelir.</small></span>
-                      <Button icon="cop" disabled={busy} aria-label="Açılış sayfasını kaldır" onClick={() => void set({ home: null }, 'Açılış sayfası kaldırıldı.')} />
+                      <Button icon="cop" disabled={busy} aria-label="Açılış sayfasını kaldır" onClick={() => void set(() => ({ home: null }), 'Açılış sayfası kaldırıldı.')} />
                     </li>
                   </ul>
-                ) : <Add label="Açılış sayfası" hint="eba.gov.tr" busy={busy} button="Ayarla" read={address} wrong="Bu bir web adresi değil." add={(home) => set({ home }, 'Açılış sayfası ayarlandı.')} />}
+                ) : <Add label="Açılış sayfası" hint="eba.gov.tr" busy={busy} button="Ayarla" read={address} wrong="Bu bir web adresi değil." add={(home) => set(() => ({ home }), 'Açılış sayfası ayarlandı.')} />}
               </Panel>
             )}
             <Panel title="Hazır yer imleri" side={<span className="y-count">{rules.marks.length}</span>}>
-              <Marks busy={busy} add={(mark) => set({ marks: [...rules.marks, mark] }, `“${mark.name}” yer imlerine eklendi.`)} />
+              <Marks busy={busy} add={(mark) => set((now) => ({ marks: [...now.marks, mark] }), `“${mark.name}” yer imlerine eklendi.`)} />
               {rules.marks.length > 0 && (
                 <ul className="y-rows">
                   {rules.marks.map((mark, at) => (
                     <li key={`${at} ${mark.address}`}>
                       <span className="y-rows__text"><strong>{mark.name}</strong><small>{mark.address}</small></span>
-                      <Button icon="cop" disabled={busy} aria-label={`“${mark.name}” yer imini kaldır`} onClick={() => void set({ marks: rules.marks.filter((m) => m !== mark) }, `“${mark.name}” kaldırıldı.`)} />
+                      <Button icon="cop" disabled={busy} aria-label={`“${mark.name}” yer imini kaldır`} onClick={() => void set((now) => ({ marks: now.marks.filter((m) => JSON.stringify(m) !== JSON.stringify(mark)) }), `“${mark.name}” kaldırıldı.`)} />
                     </li>
                   ))}
                 </ul>
@@ -109,8 +115,8 @@ export function Web() {
             </Panel>
             <Panel title="Gizlilik">
               <div className="y-set"><span>Kapanınca</span><div><Switch on={rules.forget} label="Geçmişi ve açık hesapları sil" disabled={busy} onChange={(on) => void forget(on)} /></div><small>Chrome açıkken tahta kapatılırsa Chrome o sefer temizlenmez.</small></div>
-              <div className="y-set"><span>Gizli pencere</span><div><Switch on={rules.open} label="Gizli pencere açılamasın" disabled={busy} onChange={(open) => void set({ open }, open ? 'Gizli pencere kapatıldı.' : 'Gizli pencereye izin verildi.')} /></div></div>
-              <div className="y-set"><span>Google araması</span><div><Switch on={rules.safe} label="Güvenli arama hep açık" disabled={busy} onChange={(safe) => void set({ safe }, safe ? 'Güvenli arama açıldı.' : 'Güvenli arama zorunlu değil.')} /></div><small>{browsers.includes('Microsoft Edge') ? 'Chrome ve Edge’de geçerlidir.' : 'Yalnız Chrome’da geçerlidir.'}</small></div>
+              <div className="y-set"><span>Gizli pencere</span><div><Switch on={rules.open} label="Gizli pencere açılamasın" disabled={busy} onChange={(open) => void set(() => ({ open }), open ? 'Gizli pencere kapatıldı.' : 'Gizli pencereye izin verildi.')} /></div></div>
+              <div className="y-set"><span>Google araması</span><div><Switch on={rules.safe} label="Güvenli arama hep açık" disabled={busy} onChange={(safe) => void set(() => ({ safe }), safe ? 'Güvenli arama açıldı.' : 'Güvenli arama zorunlu değil.')} /></div><small>{browsers.includes('Microsoft Edge') ? 'Chrome ve Edge’de geçerlidir.' : 'Yalnız Chrome’da geçerlidir.'}</small></div>
             </Panel>
           </div>
         </div>

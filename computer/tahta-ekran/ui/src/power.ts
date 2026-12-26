@@ -17,6 +17,7 @@ export async function restart(): Promise<void> {
     text: 'Açık programlar kapanır, kaydedilmemiş çalışmalar kaybolur. Bağlantı, tahta açılınca kendiliğinden yeniden kurulur.',
     yes: 'Yeniden başlat',
     danger: true,
+    apart: true,
   })
   if (yes) await attempt(ask('power.restart'), 'Tahta yeniden başlatılıyor.')
 }

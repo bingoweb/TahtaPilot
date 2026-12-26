@@ -1,12 +1,14 @@
 // What runs on the board and how busy it keeps it.
 import { useMemo, useRef, useState } from 'preact/hooks'
 import { ask } from '../bridge.ts'
-import { Button, Page, Search, State, Switch, Waiting } from '../parts.tsx'
+import { Button, Page, Search, State, Switch, useNear, Waiting } from '../parts.tsx'
 import { busyness, type Busy } from '../processes.ts'
 import { attempt, confirm, useAsk } from '../state.ts'
 import { fold, size } from '../text.ts'
 import type { Processes as All, Process } from '../types.ts'
 
+/** The height of a row, as app.css has it. */
+const ROW = 40
 type Order = 'busy' | 'memory' | 'name'
 const number = new Intl.NumberFormat('tr-TR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
 const names = new Intl.Collator('tr-TR')
@@ -36,6 +38,7 @@ export function Processes() {
       .filter((p) => (system || !p.system) && (!wanted || fold(`${p.name} ${p.command} ${p.user} ${p.pid}`).includes(wanted)))
       .toSorted(by[order])
   }, [data, order, system, wanted])
+  const { list, from, to } = useNear(rows.length, ROW)
   const now = chosen && data?.rows.find((p) => same(p, chosen))
 
   const end = async (p: Process, force: boolean) => {
@@ -81,11 +84,12 @@ export function Processes() {
         {!data ? <Waiting error={error} again={again} text="İşlemler alınıyor" />
         : !rows.length ? <State icon="arama" title="Eşleşen işlem yok" />
         : (
-          <table className="y-table y-processes">
+          <table className="y-table y-processes" aria-rowcount={rows.length + 1}>
             <thead><tr>{head('name', 'İşlem')}<th>Kullanıcı</th><th>No</th>{head('busy', 'İşlemci')}{head('memory', 'Bellek')}</tr></thead>
-            <tbody>
-              {rows.map((p) => (
-                <tr key={`${p.pid}-${p.start}`} aria-selected={!!chosen && same(p, chosen)} onClick={() => setChosen(p)}>
+            <tbody ref={list}>
+              {from > 0 && <Gap key="above" rows={from} />}
+              {rows.slice(from, to).map((p, i) => (
+                <tr key={`${p.pid}-${p.start}`} aria-rowindex={from + i + 2} aria-selected={!!chosen && same(p, chosen)} onClick={() => setChosen(p)}>
                   <td>
                     <button type="button" title={p.command || p.name}><strong>{p.name}</strong><small>{p.command}</small></button>
                   </td>
@@ -95,6 +99,7 @@ export function Processes() {
                   <td>{size(p.memory)}</td>
                 </tr>
               ))}
+              {to < rows.length && <Gap key="below" rows={rows.length - to} />}
             </tbody>
           </table>
         )}
@@ -102,3 +107,6 @@ export function Processes() {
     </Page>
   )
 }
+
+/** The place of the rows that are out of view. */
+const Gap = ({ rows }: { rows: number }) => <tr aria-hidden style={{ height: `${rows * ROW}px` }}><td colSpan={5} /></tr>

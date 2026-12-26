@@ -20,8 +20,16 @@ export function Wall() {
   const { data, error, again } = useAsk<Facts>('wall.get', {}, { every: 15_000 })
   const [busy, setBusy] = useState(false)
   const can = useCan()
-  const set = async (on: boolean, open: Gate[], done: string) => {
+  // The board takes the whole list: it is read anew first, or what another computer opened would be closed.
+  const set = async (on: boolean, change: (open: Gate[]) => Gate[], done: string) => {
     setBusy(true)
+    const now = await again()
+    if (!now) {
+      say('Güvenlik duvarının ayarı okunamadı, değişiklik yapılmadı.', 'failed')
+      setBusy(false)
+      return
+    }
+    const open = change(now.rows.filter((g) => g.open))
     say('Güvenlik duvarı ayarlanıyor.', 'busy')
     try {
       const ports = (kind: Gate['kind']) => open.filter((g) => g.kind === kind).map((g) => g.port)
@@ -38,7 +46,6 @@ export function Wall() {
   }
   if (!data) return <Page title="Güvenlik duvarı"><Waiting error={error} again={again} /></Page>
   const { on } = data
-  const open = data.rows.filter((g) => g.open)
   const far = data.rows.filter((g) => g.far)
   const reached = far.filter((g) => !on || g.open || g.needed || docker(g))
   const near = data.rows.filter((g) => !g.far)
@@ -47,7 +54,7 @@ export function Wall() {
     const yes = await confirm(to
       ? { title: 'Güvenlik duvarı açılsın mı?', text: 'Okul ağındaki başka aygıtlar tahtaya bağlanamaz. Tahtanın interneti, yazıcılar, telefon ve bu program çalışmayı sürdürür. Tahta sunucusuna ulaşamazsa ayar kendiliğinden geri alınır.', yes: 'Aç' }
       : { title: 'Güvenlik duvarı kapatılsın mı?', text: 'Ağdaki aygıtlar, tahtada dışarıya açık bütün programlara ulaşabilir. İzin verdiğiniz kapıların listesi silinir.', yes: 'Kapat', danger: true })
-    if (yes) await set(to, open, to ? 'Güvenlik duvarı açıldı.' : 'Güvenlik duvarı kapatıldı.')
+    if (yes) await set(to, (open) => open, to ? 'Güvenlik duvarı açıldı.' : 'Güvenlik duvarı kapatıldı.')
     else again()
   }
   return (
@@ -72,7 +79,7 @@ export function Wall() {
                   {docker(g) ? <span className="y-muted">Docker yönetiyor, buradan kapanmaz</span>
                   : g.needed ? <span className="y-muted">Hep açık, tahtaya gerekli</span>
                   : on && !can('wall.set') ? <span className="y-muted">{g.open ? 'Ağdan ulaşılır' : 'Engelli'}</span>
-                  : on ? <Switch on={g.open} label="Ağdan ulaşılsın" disabled={stopped} onChange={(to) => void set(true, to ? [...open, g] : open.filter((o) => key(o) !== key(g)), `${g.port} numaralı kapı ağa ${to ? 'açıldı' : 'kapatıldı'}.`)} />
+                  : on ? <Switch on={g.open} label="Ağdan ulaşılsın" disabled={stopped} onChange={(to) => void set(true, (open) => [...open.filter((o) => key(o) !== key(g)), ...(to ? [g] : [])], `${g.port} numaralı kapı ağa ${to ? 'açıldı' : 'kapatıldı'}.`)} />
                   : <span className="y-tag is-amber">Herkes ulaşabilir</span>}
                 </li>
               ))}

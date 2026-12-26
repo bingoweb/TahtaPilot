@@ -1,5 +1,5 @@
 // What the board is, its name, its clock, its language and its keyboard.
-import { useEffect, useMemo, useState } from 'preact/hooks'
+import { useEffect, useState } from 'preact/hooks'
 import { ask } from '../bridge.ts'
 import { Button, Page, Panel, Switch, Waiting } from '../parts.tsx'
 import type { Of } from '../requests.ts'
@@ -11,7 +11,7 @@ const LANGUAGES: Record<string, string> = { 'tr_TR.UTF-8': 'Türkçe', 'en_US.UT
 const KEYBOARDS: Record<string, string> = { tr: 'Türkçe Q', 'tr-f': 'Türkçe F', us: 'İngilizce Q' }
 
 export function System() {
-  const { data, error, again } = useAsk<Facts>('system.get', {}, { every: 10_000 })
+  const { data, error, again, at } = useAsk<Facts>('system.get', {}, { every: 10_000 })
   const can = useCan()
   const set = async (what: Of<'system'>, given: object, done: string) => {
     await attempt(ask(`system.${what}`, given), done)
@@ -27,7 +27,7 @@ export function System() {
               <Name key={data.next ?? data.name} of={data.next ?? data.name} later={data.next !== undefined} waits={!!data.next} save={(name) => set('name', { name }, data.next === undefined ? `Tahtanın adı “${name}” oldu.` : `Tahta yeniden başlayınca adı “${name}” olacak.`)} />
             </Panel>
           )}
-          <Time clock={data.clock} zones={data.zones} names={data.zoneNames} set={set} again={again} />
+          <Time clock={data.clock} at={at} zones={data.zones} names={data.zoneNames} set={set} again={again} />
           {can('system.language') && <Panel title="Dil ve klavye">
             <div className="y-set">
               <span>Dil</span>
@@ -108,10 +108,10 @@ function Name({ of, later, waits, save }: { of: string; later: boolean; waits: b
   )
 }
 
-function Time({ clock, zones, names, set, again }: { clock: Clock; zones: string[]; names: string[] | undefined; set: (what: Of<'system'>, given: object, done: string) => Promise<void>; again: () => void }) {
+function Time({ clock, at, zones, names, set, again }: { clock: Clock; at: number; zones: string[]; names: string[] | undefined; set: (what: Of<'system'>, given: object, done: string) => Promise<void>; again: () => void }) {
   const can = useCan()
   // How far it is from this computer's, from the moment it was said.
-  const off = useMemo(() => clock.now * 1000 - Date.now(), [clock])
+  const off = clock.now * 1000 - at
   const [now, setNow] = useState(Date.now)
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 1000)

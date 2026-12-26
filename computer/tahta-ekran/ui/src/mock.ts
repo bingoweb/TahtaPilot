@@ -402,12 +402,17 @@ export function answer(what: RequestName, given: Record<string, unknown>): unkno
 }
 
 /** How the board answers, and what it was asked; `panel/bas.mjs` reads and changes it.
-    `?gec` in the address: every answer three seconds late. `?red`: every answer a refusal.
+    `?gec` in the address: every answer three seconds late. `?cok`: 500 files in each folder and 500 processes. `?red`: every answer a refusal.
     `refuse: 'press'` refuses until a change was refused, but not what the page had asked for by itself (`spare`). */
 const query = new URLSearchParams(globalThis.location.search)
 const example = { late: query.has('gec') ? 3000 : 120, refuse: query.has('red') as boolean | 'press', spare: [] as string[], open: 0, asked: [] as { do: RequestName; with: object; answered: boolean }[] }
 
 export function install(): void {
+  if (query.has('cok')) {
+    for (const rows of Object.values(tree)) for (let i = rows.length; i < 510; i++) rows.push(row(`Çalışma kâğıdı ${i}.pdf`, 1000 * i, i))
+    const [first] = running
+    if (first) for (let i = running.length; i < 510; i++) running.push({ ...first, pid: 20_000 + i, name: `calisan-${i}`, system: false })
+  }
   const host = globalThis as unknown as { ipc: { postMessage: (text: string) => void }; mock: (part: Partial<Pc>) => void; example: typeof example }
   host.example = example
   // For trying states by hand: mock({ down: 'Tahta yanıt vermiyor.' })

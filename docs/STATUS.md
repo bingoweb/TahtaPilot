@@ -130,7 +130,7 @@
 - [x] **5.56** — Check: limits for hanging programs, no piled-up or overtaken answers, a lost connection.
 - [x] **5.57** — Check: the board's values compared with a second reading (`cargo arac tahta dogru`).
 - [x] **5.58** — Check: the board's answers measured and made faster (`cargo arac tahta hiz`).
-- [ ] **5.59** — Check: pages open at once and stay quick.
+- [x] **5.59** — Check: pages open at once and stay quick.
 - [ ] **5.60** — Check: the whole way with the real board (one run, after the user's yes), and a log without the tests' lines.
 - [ ] **5.65** — Boards: one page that shows all of them.
 - [ ] **5.66** — Boards: a message, a page, a scene, locking and switching off on several boards.
@@ -395,6 +395,16 @@
 - **Sürekli açık tahta (kullanıcı, 2026-12-14):** sınıf tahtası artık hep açıktır; Claude saha denetimlerini laboratuvardan her an yapar ve hafta içi her sabah dersten önce otomatik bir laboratuvar denetimi çalışır. Aynı gün kapsam genişledi: Faz 3 yeniden açıldı, Faz 4 başladı, ölçüm/sağlık ve yeni özellik kartları gelecek (ROADMAP "Kapsam").
 
 ## Günlük
+
+### 2026-12-26 — 5.59, pages open at once (Claude)
+
+- `node panel/bak.mjs hiz` (`panel/hiz.mjs`): every page opened twice on the example with answers 400 ms late, two lists of 509 rows, the question before a danger, 200 changes of page. Built page, 1280 × 800, nothing else running.
+- Second visit, press to filled: before 337–490 ms, three pages 890–1320; now below 100 for 25 of 26. "Genel" takes 119 when another area was open: its light is drawn anew; its words are there earlier.
+- `useAsk` keeps the last 40 answers (`state.ts`). A pressed request, an installation's step, files that came, another board or a lost connection forgets all of them. A question with `danger` waits for the new answer and is not asked when that differs or never comes; `apart` (power, leaving the editor) does not wait. "Tarayıcılar" and "Güvenlik duvarı" read their rules anew before they write the whole of them.
+- Lists: the longest stop in "İşlemler" was 166 ms while scrolling and 162 while filtering, now 0, once 60 when filtering began at the very end. `useNear` draws the rows near the view, `useParts` brings the files 80 at a time.
+- Small, the window asks nothing (real window: 0 questions in 10 s, 3 before). 200 changes of page on the real board: 3.8 to 4.2 MB of heap, as many nodes. An hour was not measured.
+- Found by `bas` and mended: with the board away a pressed switch stayed where it was pushed, on every page.
+- Open: in a large real window (2012 × 1128) the first picture takes 130–170 ms, all of it the light of the panel; the words are there after 6.
 
 ### 2026-12-26 — 5.58, the board answers fast (Claude)
 

@@ -10,7 +10,8 @@ import { join } from 'node:path'
 const LATE = 1200
 const CHANGES = new Set(Object.entries(JSON.parse(readFileSync(new URL('../../../contracts/yonetim-istekler.json', import.meta.url), 'utf8'))).filter(([, r]) => r.changes).map(([name]) => name))
 /** What the page tells the window by itself. */
-const TOLD = /^pc\.(ready|page|folder)$|^term\.(size|drawn)$/
+// The preview reads by itself, a moment after a file was chosen.
+const TOLD = /^pc\.(ready|page|folder)$|^term\.(size|drawn)$|^files.read$/
 /** How many controls of one name are pressed on a page: the rows of a list all do the same. */
 const SAME = 2
 const DEEP = 3
