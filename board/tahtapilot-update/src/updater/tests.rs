@@ -36,6 +36,8 @@ pub struct FakeRunner {
     hooks: RefCell<Vec<(String, Hook)>>,
     /// The round's time is over: only `repair` still gets an answer.
     pub time_up: Rc<Cell<bool>>,
+    /// The time after it is over too, until an install has ended.
+    pub rescue_up: Rc<Cell<bool>>,
 }
 
 impl FakeRunner {
@@ -70,7 +72,19 @@ impl Runner for FakeRunner {
     fn repair(&self, name: &str, args: &[&str]) -> Result<String, String> {
         let line = format!("{name} {}", args.join(" "));
         self.repairs.borrow_mut().push(line);
-        self.answer(name, args)
+        if self.rescue_up.get() {
+            return Err("round time is up".to_owned());
+        }
+        let answer = self.answer(name, args);
+        // It ran out while this one worked: killed.
+        if self.rescue_up.get() {
+            return Err("round time is up".to_owned());
+        }
+        answer
+    }
+
+    fn installed(&self) {
+        self.rescue_up.set(false);
     }
 
     fn run(&self, name: &str, args: &[&str]) -> Result<String, String> {
@@ -730,6 +744,55 @@ fn a_release_is_not_given_up_because_the_time_is_over() {
     f.runner.on_call(" update", move || time_up.set(true));
     f.updater().round().expect("round");
     assert_eq!(f.state().last_result, "installed");
+}
+
+/// The install is killed at the end of the time after the round.
+#[test]
+fn an_install_that_is_cut_off_does_not_give_a_good_release_up() {
+    let cut = |status: &str| {
+        let f = Fixture::new();
+        f.publish("0.250", b"old", false);
+        f.publish("0.251", b"new", true);
+        let (time_up, rescue_up) = (Rc::clone(&f.runner.time_up), Rc::clone(&f.runner.rescue_up));
+        f.runner.on_call("-y install", move || {
+            time_up.set(true);
+            rescue_up.set(true);
+        });
+        f.runner.reply("${db:Status-Abbrev}", Ok(status));
+        f
+    };
+    // The old package was not touched: tried again later.
+    let f = cut("ii |0.250");
+    assert!(f.updater().round().is_err());
+    let state = f.state();
+    assert_eq!(
+        (state.last_result.as_str(), state.failed_version.as_str()),
+        ("install-failed", "")
+    );
+    // The new one is in and well.
+    let f = cut("ii |0.251");
+    f.service_reports("0.251");
+    f.updater().round().expect("round");
+    assert_eq!(f.state().last_result, "installed");
+    // apt was cut off in another package: finished, so that the next round can go on.
+    let f = Fixture::new();
+    f.publish("0.250", b"old", false);
+    f.publish("0.251", b"new", true);
+    let interrupted = "E: dpkg was interrupted, you must manually run 'dpkg --configure -a'";
+    f.runner.reply("-y install", Err(interrupted));
+    f.runner.reply("${db:Status-Abbrev}", Ok("ii |0.250"));
+    assert!(f.updater().round().is_err());
+    assert_eq!(f.state().failed_version, "");
+    assert_eq!(f.runner.repairs().last().unwrap(), "dpkg --configure -a");
+    // Left half way: the old one is back in the same round.
+    let f = cut("iF |0.251");
+    assert!(f.updater().round().is_err());
+    let state = f.state();
+    assert_eq!(
+        (state.last_result.as_str(), state.rollback_to.as_str()),
+        ("install-rollback", "")
+    );
+    assert_eq!(state.failed_version, "0.251");
 }
 
 #[test]

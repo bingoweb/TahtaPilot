@@ -39,6 +39,9 @@ pub trait Runner {
     /// # Errors
     /// As `run`.
     fn repair(&self, name: &str, args: &[&str]) -> Result<String, String>;
+    /// An install has ended: what follows it, `repair` and the clock, has time
+    /// of its own from now on, however long the install took.
+    fn installed(&self);
 }
 
 /// An HTTP response about to be read.
@@ -414,7 +417,8 @@ impl Updater<'_> {
         .concat();
         // Not cut off at the end of the round: a package left half way would be given up.
         let installing = self.runner.repair("apt-get", &args);
-        // Asked also when the time is over: what apt has done decides.
+        self.runner.installed();
+        // Asked also when apt ran out of time: what it has done decides.
         let status = self.runner.repair("dpkg-query", &STANDING);
         // apt fails as well when only another package is broken.
         if let Err(e) = installing
@@ -428,6 +432,10 @@ impl Updater<'_> {
                     }))
             {
                 // apt stopped before it touched the old package: try again later.
+                // One cut off in another package refuses until that is finished.
+                if e.contains("dpkg --configure -a") {
+                    let _ = self.runner.repair("dpkg", &["--configure", "-a"]);
+                }
                 state.last_result = match lock_holder(&e) {
                     // A package manager left open on the board (Synaptic):
                     // named, so the lab journal says who to close.

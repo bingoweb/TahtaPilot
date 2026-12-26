@@ -154,7 +154,7 @@ set +e
 tp_usage=$?
 set -e
 test "$tp_usage" = 2
-grep -qx 'TimeoutStartSec=1h' /lib/systemd/system/tahtapilot-update.service
+grep -qx 'TimeoutStartSec=75min' /lib/systemd/system/tahtapilot-update.service
 test "$(/usr/bin/tahtapilot-masaustu --version)" = "tahtapilot-masaustu $TP_VERSION"
 
 for tp_unit in tahtapilotd.service tahtapilot-update.service \

@@ -12,5 +12,6 @@ EnvironmentFile=-/etc/tahtapilot/board.env
 ExecStart=/opt/tahtapilot/bin/tahtapilot-update
 Nice=10
 IOSchedulingClass=idle
-# 30 min round, 15 min to roll back, then systemd stops a hung one.
-TimeoutStartSec=1h
+# 30 min round, 15 min more for an install that has begun, 15 min after it to
+# look at it and roll back; then systemd stops a hung one.
+TimeoutStartSec=75min

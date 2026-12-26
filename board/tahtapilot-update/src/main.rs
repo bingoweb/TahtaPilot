@@ -7,10 +7,12 @@
 mod system;
 mod updater;
 
+use std::cell::Cell;
 use std::fs::{File, TryLockError};
 use std::io::Read as _;
 use std::path::Path;
 use std::process::{Command, ExitCode, Stdio};
+use std::rc::Rc;
 use std::sync::mpsc;
 use std::time::{Duration, Instant, SystemTime};
 
@@ -18,7 +20,8 @@ use updater::{Body, Clock, Http, Paths, Runner, Updater};
 
 const ROUND: Duration = Duration::from_mins(30);
 const SYSTEM_ROUND: Duration = Duration::from_hours(4);
-/// Extra time to repair or roll back after the round's time ran out.
+/// Extra time to repair or roll back after the round's time ran out, and
+/// again after an install that ended later than the round.
 const RESCUE: Duration = Duration::from_mins(15);
 /// How long to read output left in the pipes by a command's children.
 const PIPE_GRACE: Duration = Duration::from_secs(5);
@@ -37,19 +40,36 @@ fn allowed(name: &str, args: &[&str]) -> bool {
 
 struct ExecRunner {
     deadline: Instant,
+    /// The end of the time after the round; the clock goes by it as well.
+    rescue: Rc<Cell<Instant>>,
+}
+
+impl ExecRunner {
+    fn new(deadline: Instant) -> Self {
+        let rescue = Rc::new(Cell::new(deadline + RESCUE));
+        Self { deadline, rescue }
+    }
+
+    fn exec(name: &str, args: &[&str], limit: Instant) -> Result<String, String> {
+        if !allowed(name, args) {
+            return Err("unsupported update command".to_owned());
+        }
+        exec(name, args, limit)
+    }
 }
 
 impl Runner for ExecRunner {
     fn run(&self, name: &str, args: &[&str]) -> Result<String, String> {
-        if !allowed(name, args) {
-            return Err("unsupported update command".to_owned());
-        }
-        exec(name, args, self.deadline)
+        Self::exec(name, args, self.deadline)
     }
 
     fn repair(&self, name: &str, args: &[&str]) -> Result<String, String> {
-        let deadline = self.deadline + RESCUE;
-        Self { deadline }.run(name, args)
+        Self::exec(name, args, self.rescue.get())
+    }
+
+    fn installed(&self) {
+        let own = Instant::now() + RESCUE;
+        self.rescue.set(self.rescue.get().max(own));
     }
 }
 
@@ -119,7 +139,7 @@ fn exec(name: &str, args: &[&str], limit: Instant) -> Result<String, String> {
 }
 
 struct RealClock {
-    deadline: Instant,
+    deadline: Rc<Cell<Instant>>,
 }
 
 impl Clock for RealClock {
@@ -128,7 +148,7 @@ impl Clock for RealClock {
     }
 
     fn sleep(&self, d: Duration) -> Result<(), String> {
-        if Instant::now() + d > self.deadline {
+        if Instant::now() + d > self.deadline.get() {
             return Err("round time is up".to_owned());
         }
         std::thread::sleep(d);
@@ -275,10 +295,10 @@ fn release_round(started: Instant) -> Result<(), String> {
         tp_update::sources(&repo, &servers).map_err(|e| format!("update sources: {e}"))?;
     let deadline = started + ROUND;
     let http = RealHttp::new(deadline)?;
-    let runner = ExecRunner { deadline };
+    let runner = ExecRunner::new(deadline);
     // An install that ends just in time still gets its health check.
     let clock = RealClock {
-        deadline: deadline + RESCUE,
+        deadline: Rc::clone(&runner.rescue),
     };
     Updater {
         http: &http,
@@ -292,8 +312,10 @@ fn release_round(started: Instant) -> Result<(), String> {
 
 fn system_round(started: Instant) -> Result<(), String> {
     let deadline = started + SYSTEM_ROUND;
-    let runner = ExecRunner { deadline };
-    let clock = RealClock { deadline };
+    let runner = ExecRunner::new(deadline);
+    let clock = RealClock {
+        deadline: Rc::new(Cell::new(deadline)),
+    };
     Updater {
         http: &NoHttp,
         runner: &runner,
@@ -364,9 +386,7 @@ mod tests {
 
     #[test]
     fn runs_only_the_fixed_commands() {
-        let runner = ExecRunner {
-            deadline: Instant::now() + Duration::from_secs(5),
-        };
+        let runner = ExecRunner::new(Instant::now() + Duration::from_secs(5));
         assert!(
             runner
                 .run("dpkg", &["-i", "x.deb"])
@@ -383,15 +403,35 @@ mod tests {
 
     #[test]
     fn only_a_repair_has_time_after_the_round() {
-        let late = ExecRunner {
-            deadline: Instant::now(),
-        };
+        let late = ExecRunner::new(Instant::now());
         let install = ["install", "--allow-downgrades", "x.deb"];
         let up = |e: String| e == "round time is up";
         assert!(late.run("apt-get", &install).is_err_and(up));
         // It is started: what it says depends on the machine.
         let repaired = late.repair("dpkg-query", &["--version"]);
         assert!(!repaired.is_err_and(up));
+    }
+
+    #[test]
+    fn what_follows_an_install_has_time_of_its_own() {
+        let now = Instant::now();
+        let runner = ExecRunner::new(now);
+        let clock = RealClock {
+            deadline: Rc::clone(&runner.rescue),
+        };
+        // The install took all of the time after the round.
+        runner.rescue.set(now);
+        let up = |e: String| e == "round time is up";
+        assert!(runner.repair("dpkg-query", &["--version"]).is_err_and(up));
+        assert!(clock.sleep(Duration::ZERO).is_err());
+        runner.installed();
+        assert!(!runner.repair("dpkg-query", &["--version"]).is_err_and(up));
+        assert!(clock.sleep(Duration::ZERO).is_ok());
+        // One that ended early takes no time away.
+        let later = now + RESCUE * 3;
+        runner.rescue.set(later);
+        runner.installed();
+        assert_eq!(runner.rescue.get(), later);
     }
 
     #[test]
