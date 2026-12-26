@@ -101,7 +101,8 @@ export function heard(what: string, data: unknown, now = Date.now()): void {
     if (before) {
       const [all, idle] = [status.cpu[0] - before.cpu[0], status.cpu[1] - before.cpu[1]]
       if (all > 0) part.load = [...state.load, { at: now, load: 1 - idle / all }].slice(-KEPT)
-      const seconds = (now - statusAt) / 1000
+      // By the board's clock: the news come through the tunnel now sooner, now later.
+      const seconds = (status.at != null && before.at != null ? status.at - before.at : now - statusAt) / 1000
       const rate = (i: 0 | 1) => Math.max(0, status.net[i] - before.net[i]) / seconds
       if (seconds > 0.5) part.speed = [rate(0), rate(1)]
     }
@@ -188,8 +189,12 @@ export function useCan(): (request: Ability) => boolean {
 }
 
 /** One question, never twice at the same time. `now` while it is open asks once more after its answer, which is too old
-    by then and not told. */
-export function questions<A>(question: () => Promise<A>, told: (answer: A) => void): { now: () => void; tick: () => void; stop: () => void } {
+    by then and not told; it gives the answer that is told, or nothing when it was stopped. */
+export function questions<A>(question: () => Promise<A>, told: (answer: A) => void): { now: () => Promise<A | undefined>; tick: () => void; stop: () => void } {
+  const waiting: ((answer?: A) => void)[] = []
+  const pass = (answer?: A) => {
+    for (const one of waiting.splice(0)) one(answer)
+  }
   let open = false
   let due = false
   let stopped = false
@@ -198,25 +203,30 @@ export function questions<A>(question: () => Promise<A>, told: (answer: A) => vo
     do {
       due = false
       const answer = await question()
-      if (!due && !stopped) told(answer)
+      if (!due && !stopped) {
+        told(answer)
+        pass(answer)
+      }
     } while (due && !stopped)
     open = false
   }
   return {
-    now: () => {
+    now: () => new Promise((resolve) => {
+      waiting.push(resolve)
       if (open) due = true
       else void run()
-    },
+    }),
     tick: () => {
       if (!open) void run()
     },
     stop: () => {
       stopped = true
+      pass()
     },
   }
 }
 
-export type Asked<T> = { data: T | undefined; error: string; busy: boolean; again: () => void }
+export type Asked<T> = { data: T | undefined; error: string; busy: boolean; again: () => Promise<T | undefined> }
 
 /** Asks when the page opens, when `what` changes and when the board is back. */
 export function useAsk<T>(what: RequestName, given: object = {}, options: { skip?: boolean; every?: number } = {}): Asked<T> {
@@ -225,7 +235,7 @@ export function useAsk<T>(what: RequestName, given: object = {}, options: { skip
   const [got, setGot] = useState<{ key: string; data?: T; error: string }>({ key: '', error: '' })
   const [busy, setBusy] = useState(false)
   const text = useRef('')
-  const asking = useRef<() => void>(undefined)
+  const asking = useRef<() => Promise<T | undefined>>(undefined)
   const { skip = false, every } = options
   useEffect(() => {
     if (skip || !connected) return
@@ -243,9 +253,9 @@ export function useAsk<T>(what: RequestName, given: object = {}, options: { skip
     })
     asking.current = () => {
       setBusy(true)
-      all.now()
+      return all.now().then((next) => next?.data)
     }
-    asking.current()
+    void asking.current()
     const timer = every ? setInterval(all.tick, every) : undefined
     return () => {
       asking.current = undefined
@@ -253,7 +263,7 @@ export function useAsk<T>(what: RequestName, given: object = {}, options: { skip
       clearInterval(timer)
     }
   }, [key, skip, connected, every])
-  const again = useCallback(() => asking.current?.(), [])
+  const again = useCallback(async () => asking.current?.(), [])
   const own = got.key === key
   return { data: own ? got.data : undefined, error: own ? got.error : '', busy, again }
 }

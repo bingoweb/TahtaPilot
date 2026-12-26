@@ -13,3 +13,18 @@ it('keeps what the board has while the link is down, until the board says it ane
   expect(known().pages).toBeUndefined()
   expect(known().can).toBeUndefined()
 })
+
+it('divides what went over the network by the board’s own clock, not by when the news came', () => {
+  heard('pc', { down: null } as Pc)
+  const news = (at: number | undefined, received: number) => ({ at, cpu: [at ?? 1, 0], net: [received, 0] }) as unknown as Status
+  heard('status', news(1000, 0), 0)
+  // The second is held up on its way, the third comes at once after it.
+  heard('status', news(4000, 3000), 5000)
+  expect(known().speed).toEqual([1000, 0])
+  heard('status', news(7000, 6000), 5600)
+  expect(known().speed).toEqual([1000, 0])
+  // An older board says no clock.
+  heard('status', news(undefined, 6000), 6000)
+  heard('status', news(undefined, 12_000), 9000)
+  expect(known().speed).toEqual([2000, 0])
+})

@@ -14,6 +14,12 @@ export type Problem = {
   unit?: string
 }
 
+/** How full a disk is. What is kept for the system is neither used nor free, so it does not count. */
+export function filled(used: number | null | undefined, free: number | null, whole: number): number {
+  if (used == null || free === null) return whole ? ((used ?? whole - (free ?? whole)) / whole) : 0
+  return used + free > 0 ? used / (used + free) : 0
+}
+
 const WEEK = 7 * 86_400
 export const total = (start: NonNullable<Health['start']>) => start.firmware + start.loader + start.kernel + start.system
 /** Near enough to the end of what the chip takes; a chip that names none is hot at 85. */
@@ -31,8 +37,8 @@ export function problems(health: Health, status: Status | null, disks: Disk[] = 
   for (const u of health.failed) all.push({ bad: true, unit: u.name, title: `“${u.name.replace(/\.service$/, '')}” hata verdi`, text: u.about ?? 'Tahtanın arka planda çalışan bir parçası.' })
   if (health.heat.some(hot)) all.push({ bad: true, go: 'processes', title: 'Tahta çok ısınmış', text: 'Havalandırma deliklerinin kapalı olmadığına bakın; çok çalışan programı kapatın.' })
   if (status?.disk) {
-    const free = status.disk[1] / status.disk[0]
-    if (free < 0.1) all.push({ bad: free < 0.05, go: 'disks', title: 'Diskte az yer kaldı', text: `Diskin ${percent(free)} kadarı boş. Yer kaplayanlara bakın.` })
+    const full = filled(status.disk[2], status.disk[1], status.disk[0])
+    if (full > 0.9) all.push({ bad: full > 0.95, go: 'disks', title: 'Diskte az yer kaldı', text: `Diskin ${percent(1 - full)} kadarı boş. Yer kaplayanlara bakın.` })
   }
   if (status && status.memory[0] > 0 && status.memory[1] / status.memory[0] < 0.1) {
     all.push({ bad: false, go: 'processes', title: 'Bellek dolmak üzere', text: 'En çok bellek kullanan programı kapatın.' })

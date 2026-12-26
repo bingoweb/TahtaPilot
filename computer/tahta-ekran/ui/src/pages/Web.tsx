@@ -16,12 +16,12 @@ const GROUPS: [string, string[]][] = [
 export function Web() {
   const { data, error, again } = useAsk<Facts>('web.get')
   const [busy, setBusy] = useState(false)
-  // What was saved last: the next change builds on it, without waiting for the board to say it again.
+  // What was saved last, until the board says what it has: the next change builds on it.
   const [laid, setLaid] = useState<WebRules>()
   const can = useCan()
   const anew = () => {
     setLaid(undefined)
-    again()
+    void again()
   }
   if (!data) return <Page title="Tarayıcılar"><Waiting error={error} again={again} /></Page>
   const { browsers } = data
@@ -31,7 +31,10 @@ export function Web() {
     const next = { ...rules, ...part }
     const went = await attempt(ask('web.set', next), done)
     if (went === undefined) anew()
-    else setLaid(next)
+    else {
+      setLaid(next)
+      void again().then((now) => now && setLaid(undefined))
+    }
     setBusy(false)
     return went !== undefined
   }

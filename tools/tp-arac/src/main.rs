@@ -1,6 +1,7 @@
 //! `tp-arac`: the repository's own tools in one program (ADR 0026 point 2).
 
 mod audit;
+mod board;
 mod c2pa;
 mod check;
 mod contracts;
@@ -23,7 +24,8 @@ tp-arac notes plan <önce> <sonra> <dosya>     bu gönderim sürüm çıkarır m
 tp-arac notes render <sürüm> <commit> <dosya> sürüm metni
 tp-arac strip-c2pa [dosya...]                 görsellerden kaynak etiketini siler
 tp-arac server-key --check | <board.env>      paketin sunucu anahtarı
-tp-arac gallery                               packages/assets/gallery.html";
+tp-arac gallery                               packages/assets/gallery.html
+tp-arac tahta dogru                           tahtanın değerleri ikinci bir okumayla aynı mı";
 
 /// A failed step: what to print and the exit code.
 pub struct Failure {
@@ -68,6 +70,7 @@ fn run(args: &[&str]) -> Done {
         ["server-key", "--check"] => server_key::check(&root),
         ["server-key", output] => server_key::prepare(&root, Path::new(output)),
         ["gallery"] => gallery::run(&root),
+        ["tahta", what] => board::run(what),
         _ => Err(Failure {
             text: USAGE.into(),
             code: 2,

@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { problems } from './health.ts'
+import { filled, problems } from './health.ts'
 import type { Disk, Health, Status } from './types.ts'
 
 const now = 1_000_000_000_000
@@ -36,4 +36,13 @@ it('names each trouble, the worst first', () => {
   expect(problems({ ...well, boots: [last], killed: [{ name: 'a', when: 1 }] }, status, [], now).map((p) => p.past)).toEqual([true, true])
   // Nearly full is red, not only amber.
   expect(problems(well, { memory: [0, 0], disk: [100, 4] } as unknown as Status, [], now)[0]?.bad).toBe(true)
+})
+
+it('says how full a disk is as the board itself does', () => {
+  // The board's own: df says 7 %, and a twentieth is kept for the system.
+  expect(Math.round(100 * filled(61_664_411_648, 865_298_034_688, 975_173_664_768))).toBe(7)
+  // An older board does not say what is used; a disk that says nothing is not full.
+  expect(filled(undefined, 25, 100)).toBe(0.75)
+  expect(filled(0, 0, 0)).toBe(0)
+  expect(titles({}, { memory: [100, 50], disk: [100, 4, 40] } as unknown as Status)).toContain('Diskte az yer kaldı')
 })

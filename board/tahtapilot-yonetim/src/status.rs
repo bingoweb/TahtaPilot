@@ -57,23 +57,34 @@ fn status(board: &impl Board, heat: Option<&Path>) -> Value {
     let read = |path: &str| fs::read_to_string(path).unwrap_or_default();
     // At the same time: one that hangs takes nothing from the others.
     let (disk, desktop, job) = thread::scope(|all| {
-        let disk = all.spawn(|| board.run("df", &["-B1", "--output=size,avail", "/"]));
+        let disk = all.spawn(|| board.run("df", &["-B1", "--output=size,avail,used", "/"]));
         let desktop = all.spawn(|| windows(board));
         let job = packages::job(board);
         let disk = disk.join().ok().and_then(Result::ok).unwrap_or_default();
         (disk, desktop.join().unwrap_or_default(), job)
     });
     let number = |text: &str| text.trim().parse::<u64>().ok();
+    let up = read("/proc/uptime");
     json!({
+        // When this was read, for what is counted between two of them: the way
+        // to the computer takes now longer, now shorter.
+        "at": clock(&up),
         "cpu": cpu(&read("/proc/stat")),
         "heat": heat.and_then(|p| fs::read_to_string(p).ok()).and_then(|t| number(&t)).map(|t| t / 1000),
         "memory": memory(&read("/proc/meminfo")),
         "disk": disk.lines().last().map(|l| l.split_whitespace().filter_map(number).collect::<Vec<_>>()),
-        "up": read("/proc/uptime").split('.').next().and_then(number),
-        "net": traffic(&read("/proc/net/dev")),
+        "up": up.split('.').next().and_then(number),
+        "net": traffic(&read("/proc/net/dev"), |card| is_card(Path::new("/sys/class/net"), card)),
         "desktop": desktop,
         "job": job,
     })
+}
+
+/// Milliseconds since the start.
+fn clock(uptime: &str) -> Option<u64> {
+    let (seconds, rest) = uptime.split_whitespace().next()?.split_once('.')?;
+    let hundredths = rest.get(..2)?.parse::<u64>().ok()?;
+    Some(seconds.parse::<u64>().ok()? * 1000 + hundredths * 10)
 }
 
 /// All and idle processor time since the start.
@@ -105,12 +116,17 @@ fn memory(info: &str) -> [u64; 2] {
     })
 }
 
+/// Behind a bridge or a tunnel there is no device; what goes through one goes
+/// through a card as well, and would count twice.
+fn is_card(cards: &Path, name: &str) -> bool {
+    cards.join(name).join("device").exists()
+}
+
 /// Bytes received and sent by the real network cards.
-fn traffic(dev: &str) -> [u64; 2] {
+fn traffic(dev: &str, is_card: impl Fn(&str) -> bool) -> [u64; 2] {
     let mut sum = [0, 0];
     for (name, numbers) in dev.lines().filter_map(|l| l.split_once(':')) {
-        let name = name.trim();
-        if name == "lo" || name.starts_with("docker") || name.starts_with("veth") {
+        if !is_card(name.trim()) {
             continue;
         }
         let numbers: Vec<u64> = numbers
@@ -171,8 +187,25 @@ mod tests {
         let info = "MemTotal:       40803352 kB\nMemFree: 1 kB\nMemAvailable:   38186084 kB\n";
         assert_eq!(memory(info), [40_803_352 * 1024, 38_186_084 * 1024]);
         let dev = "Inter-|   Receive\n face |bytes\n    lo: 9 0 0 0 0 0 0 0 9 0\n  \
-            enp1s0: 100 1 0 0 0 0 0 0 20 1\ndocker0: 5 0 0 0 0 0 0 0 5 0\n";
-        assert_eq!(traffic(dev), [100, 20]);
+            enp1s0: 100 1 0 0 0 0 0 0 20 1\nbr-1a2b: 5 0 0 0 0 0 0 0 5 0\n";
+        let cards = tempfile::tempdir().unwrap();
+        fs::create_dir_all(cards.path().join("enp1s0/device")).unwrap();
+        fs::create_dir_all(cards.path().join("br-1a2b")).unwrap();
+        assert_eq!(traffic(dev, |c| is_card(cards.path(), c)), [100, 20]);
+        assert_eq!(clock("104047.42 1649472.02\n"), Some(104_047_420));
+        assert_eq!(clock(""), None);
+    }
+
+    #[test]
+    fn the_news_tell_their_time_and_the_disk_in_its_order() {
+        let board = Fake::default().on(
+            "df -B1 --output=size,avail,used /",
+            &["1B-blocks Avail Used\n 1000 300 600\n"],
+        );
+        let news = status(&board, None);
+        assert_eq!(news["disk"], json!([1000, 300, 600]));
+        let (at, up) = (news["at"].as_u64(), news["up"].as_u64());
+        assert_eq!(at.map(|at| at / 1000), up);
     }
 
     #[test]

@@ -4,6 +4,7 @@ import { Icon } from '@tahtapilot/assets/preact'
 import { ask } from '../bridge.ts'
 import { Button, Meter, Page, Panel, Waiting } from '../parts.tsx'
 import type { RequestName } from '../requests.ts'
+import { filled } from '../health.ts'
 import { attempt, confirm, say, useAsk, useCan } from '../state.ts'
 import { size } from '../text.ts'
 import type { Disk, Part, Usage } from '../types.ts'
@@ -70,7 +71,7 @@ function Piece({ disk, part, again, look }: { disk: Disk; part: Part; again: () 
   return (
     <div className="y-piece">
       {part.room && part.used !== null
-        ? <Meter label={name} part={part.used / part.room} value={`${size(part.used)} / ${size(part.room)}`} warn="Yer azalıyor." />
+        ? <Meter label={name} part={filled(part.used, part.free, part.room)} value={`${size(part.used)} / ${size(part.room)}`} warn="Yer azalıyor." />
         : <div className="y-meter__text"><span>{name}</span><strong>{size(part.size)}, kullanılmıyor</strong></div>}
       {(part.at !== null || disk.loose) && (
         <div className="y-acts">

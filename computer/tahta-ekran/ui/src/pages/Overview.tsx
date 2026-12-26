@@ -4,7 +4,7 @@ import { useState } from 'preact/hooks'
 import { Icon } from '@tahtapilot/assets/preact'
 import type { IconName } from '@tahtapilot/assets'
 import { ask, tell } from '../bridge.ts'
-import type { Problem } from '../health.ts'
+import { filled, type Problem } from '../health.ts'
 import { has, useHere } from '../pages.ts'
 import { Readout, Button, Gauge, Lcd, LivePicture, Page, Panel, State, Switch, Waiting, fullness } from '../parts.tsx'
 import { lock, shot, unlock } from '../power.ts'
@@ -91,7 +91,7 @@ function Health({ status, problems }: { status: Status; problems: Problem[] | un
   const [whole, free] = status.memory
   const now = load.at(-1)?.load
   const memory = whole ? 1 - free / whole : 0
-  const disk = status.disk && 1 - status.disk[1] / status.disk[0]
+  const disk = status.disk && filled(status.disk[2], status.disk[1], status.disk[0])
   const hot = status.heat != null && status.heat >= 80
   const tone = !problems?.length ? 'is-green' : problems[0]?.bad ? 'is-red' : 'is-amber'
   const minutes = Math.floor((status.up ?? 0) / 60)
@@ -163,8 +163,9 @@ function Load({ samples }: { samples: Sample[] }) {
 function Quick() {
   const { go } = useHere()
   const { data, error, again } = useAsk<BoardSettings>('settings.get')
+  const main = (of: BoardSettings | undefined) => of?.sound?.outputs?.find((d) => d.main)
   const connected = useConnected()
-  const speaker = data?.sound?.outputs?.find((d) => d.main)
+  const speaker = main(data)
   const night = data?.screen?.night
   const set = async (what: RequestName, given: object) => {
     await attempt(ask(what, given))
@@ -178,7 +179,7 @@ function Quick() {
             <div className="y-set">
               <span>Ses</span>
               <div>
-                <Level label="Ses" value={speaker.level} disabled={speaker.muted} send={(level) => ask('sound.set', { kind: 'output', id: speaker.id, level })} />
+                <Level label="Ses" value={speaker.level} disabled={speaker.muted} send={(level) => ask('sound.set', { kind: 'output', id: speaker.id, level })} read={async () => main(await again())?.level} />
                 <Button kind="plain" icon={speaker.muted ? 'sessiz' : 'ses'} aria-pressed={speaker.muted} aria-label={speaker.muted ? 'Tahtanın sesini aç' : 'Tahtanın sesini kapat'} title={speaker.muted ? 'Tahtanın sesini aç' : 'Tahtanın sesini kapat'} onClick={() => void set('sound.set', { kind: 'output', id: speaker.id, muted: !speaker.muted })} />
               </div>
             </div>
@@ -186,7 +187,7 @@ function Quick() {
           {data.panel && (
             <div className="y-set">
               <span>Parlaklık</span>
-              <div><Level label="Parlaklık" value={data.panel.brightness} min={5} send={(level) => ask('panel.set', { part: 'brightness', level })} /></div>
+              <div><Level label="Parlaklık" value={data.panel.brightness} min={5} send={(level) => ask('panel.set', { part: 'brightness', level })} read={async () => (await again())?.panel?.brightness} /></div>
             </div>
           )}
           {night && (

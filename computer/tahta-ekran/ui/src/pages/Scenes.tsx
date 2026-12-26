@@ -32,10 +32,10 @@ export function Scenes() {
     setBusy(true)
     const went = await attempt(ask('scene.set', { was: all, scenes }), done)
     setBusy(false)
-    again()
-    if (went === undefined) return false
-    setLaid(scenes)
-    return true
+    if (went !== undefined) setLaid(scenes)
+    // Until the board says what it has.
+    void again().then((now) => now && setLaid(undefined))
+    return went !== undefined
   }
   const save = async ({ of, scene }: Draft) => {
     const there = all.some((s) => s.name === of)

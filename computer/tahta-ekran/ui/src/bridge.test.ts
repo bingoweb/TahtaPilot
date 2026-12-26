@@ -81,8 +81,7 @@ it('never asks a second time while the first is open', async () => {
   page.tick()
   expect(asked).toHaveLength(2)
   // Something was changed: what was asked before it is too old.
-  page.now()
-  page.now()
+  const both = Promise.all([page.now(), page.now()])
   expect(asked).toHaveLength(2)
   receive({ id: last(), ok: 'before' })
   await vi.advanceTimersByTimeAsync(0)
@@ -90,10 +89,12 @@ it('never asks a second time while the first is open', async () => {
   receive({ id: last(), ok: 'after' })
   await vi.advanceTimersByTimeAsync(0)
   expect(told).toEqual([1, 'after'])
+  // Who asked after a change gets what the board has now.
+  expect(await both).toEqual(['after', 'after'])
   // The page is left: nothing is told or asked any more.
-  page.now()
-  page.now()
+  const left = Promise.all([page.now(), page.now()])
   page.stop()
+  expect(await left).toEqual([undefined, undefined])
   receive({ id: last(), ok: 'late' })
   await vi.advanceTimersByTimeAsync(0)
   expect(asked).toHaveLength(4)

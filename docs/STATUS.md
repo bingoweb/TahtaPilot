@@ -128,7 +128,7 @@
 - [x] **5.54** — Check: one list of requests for both sides, tested on both; only changes hurry a status.
 - [x] **5.55** — Check: every button, switch and dialog pressed on the example data, with late and refused answers too.
 - [x] **5.56** — Check: limits for hanging programs, no piled-up or overtaken answers, a lost connection.
-- [ ] **5.57** — Check: the board's values compared with a second reading (`cargo arac tahta dogru`).
+- [x] **5.57** — Check: the board's values compared with a second reading (`cargo arac tahta dogru`).
 - [ ] **5.58** — Check: the board's answers measured and made faster (`cargo arac tahta hiz`).
 - [ ] **5.59** — Check: pages open at once and stay quick.
 - [ ] **5.60** — Check: the whole way with the real board (one run, after the user's yes), and a log without the tests' lines.
@@ -395,6 +395,14 @@
 - **Sürekli açık tahta (kullanıcı, 2026-12-14):** sınıf tahtası artık hep açıktır; Claude saha denetimlerini laboratuvardan her an yapar ve hafta içi her sabah dersten önce otomatik bir laboratuvar denetimi çalışır. Aynı gün kapsam genişledi: Faz 3 yeniden açıldı, Faz 4 başladı, ölçüm/sağlık ve yeni özellik kartları gelecek (ROADMAP "Kapsam").
 
 ## Günlük
+
+### 2026-12-26 — 5.57, what the board says is true (Claude)
+
+- `cargo arac tahta dogru` (`tools/tp-arac/src/board/`): the board's program is asked over one `ssh tahta`, the same facts are read in another way over a second one (`truth.sh`: `vmstat`, `free`, `/sys`, `busctl`, `wpctl`, `ps`, `smartctl`, `passwd -S`, `journalctl`); both only read. Half a minute.
+- On the real Pardus board with 0.63.5: 52 values, 51 right, none wrong, one not told yet: the used part of the disk (`disk[2]`) comes with this card's release and is compared then. Load 0.6/1.0 %, heat 41/41, free memory between the two news around it, the five largest processes within 2.2 %, bytes, clock, volume, 114 programs, 41 services, 14 timers with both times, address, disk, three accounts, updates and today's events equal. Not read a second way: brightness (the screen answers only one asker).
+- Mended on the way to the eye: the disk was 11 % full on "Genel bakış" and 6 % on "Depolama" (`df`: 7 %), now one rule, `filled` in `health.ts`; the network's speed is divided by the board's clock (`status.at`), not by when the news came; bridges and tunnels no longer count beside the card (`traffic`).
+- After a change the board's own value is shown: sliders read it once they rest (`Level`), also after a refusal; scenes and web rules no longer stay at the wish. Services and timers did so already. Pinned: `level.test.ts`, `questions`; that the scenes and web pages drop the wish was only read, no test draws a page.
+- The Windows board says no clock yet: its speeds go on by arrival.
 
 ### 2026-12-26 — 5.56, no question stays without an answer (Claude)
 

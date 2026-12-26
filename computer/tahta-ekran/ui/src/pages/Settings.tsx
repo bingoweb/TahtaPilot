@@ -2,6 +2,7 @@
 // the board at once; only a new picture is asked about first.
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
 import { ask } from '../bridge.ts'
+import { slide } from '../level.ts'
 import { Readout, Slider, Button, LivePicture, Page, Panel, Switch, Waiting } from '../parts.tsx'
 import type { RequestName } from '../requests.ts'
 import { attempt, confirm, say, useAsk } from '../state.ts'
@@ -15,11 +16,12 @@ export function Settings() {
   const { data, error, again } = useAsk<BoardSettings>('settings.get')
   const set = async (what: RequestName, given: object) => {
     const done = await attempt(ask(what, given))
-    again()
+    void again()
     return done
   }
   if (!data) return <Page title="Ses ve ekran"><Waiting error={error} again={again} /></Page>
   const { sound, screen, panel } = data
+  const read = (part: PanelPart) => async () => (await again())?.panel?.[part]
   return (
     <Page title="Ses ve ekran" note="Yaptığınız değişiklik tahtada hemen uygulanır" actions={<Button icon="guncelleme" onClick={again}>Yenile</Button>}>
       {!sound && <p className="y-note y-note--first">{refusal('oturum')} Ses ve görüntü ayarları oturum açılınca görünür.</p>}
@@ -27,17 +29,17 @@ export function Settings() {
         {sound && (
           <div className="y-stack">
             <Panel title="Hoparlör">
-              <Devices kind="output" all={sound.outputs} set={set} />
+              <Devices kind="output" all={sound.outputs} set={set} read={async () => (await again())?.sound?.outputs} />
               {panel?.volume != null && (
                 <div className="y-set">
                   <span>Ekranın kendi sesi</span>
-                  <div><Level label="Ekranın kendi sesi" value={panel.volume} send={(level) => ask('panel.set', { part: 'volume', level })} /></div>
+                  <div><Level label="Ekranın kendi sesi" value={panel.volume} send={(level) => ask('panel.set', { part: 'volume', level })} read={read('volume')} /></div>
                   <small>Tahtanın kumandasındaki ses düzeyi. Ekranın hoparlöründen gelen ses, hem bundan hem yukarıdaki düzeyden etkilenir.</small>
                 </div>
               )}
             </Panel>
             <Panel title="Mikrofon">
-              <Devices kind="microphone" all={sound.microphones} set={set} />
+              <Devices kind="microphone" all={sound.microphones} set={set} read={async () => (await again())?.sound?.microphones} />
               <p className="y-note y-note--last">Bu ayar, tahtadaki programların sesi nasıl duyacağını belirler. Buradan mikrofon dinlenmez.</p>
             </Panel>
           </div>
@@ -46,8 +48,8 @@ export function Settings() {
           <Panel title="Ekran ışığı">
             {panel ? (
               <>
-                <Light part="brightness" label="Parlaklık" value={panel.brightness} />
-                {panel.contrast != null && <Light part="contrast" label="Karşıtlık" value={panel.contrast} />}
+                <Light part="brightness" label="Parlaklık" value={panel.brightness} read={read('brightness')} />
+                {panel.contrast != null && <Light part="contrast" label="Karşıtlık" value={panel.contrast} read={read('contrast')} />}
               </>
             ) : <p className="y-note">Bu ekran, parlaklığının uzaktan değiştirilmesine yanıt vermiyor.</p>}
             {screen?.night && <Night now={screen.night} set={set} />}
@@ -78,7 +80,7 @@ export function Settings() {
 
 type Set = (what: RequestName, given: object) => Promise<unknown>
 
-function Devices({ kind, all, set }: { kind: 'output' | 'microphone'; all: Device[] | null; set: Set }) {
+function Devices({ kind, all, set, read }: { kind: 'output' | 'microphone'; all: Device[] | null; set: Set; read: () => Promise<Device[] | null | undefined> }) {
   if (!all?.length) return <p className="y-note">{kind === 'output' ? 'Tahtada hoparlör bulunamadı.' : 'Tahtada mikrofon bulunamadı.'}</p>
   return (
     <ul className="y-devices">
@@ -96,7 +98,7 @@ function Devices({ kind, all, set }: { kind: 'output' | 'microphone'; all: Devic
               {kind === 'output' && <Button kind="plain" icon="ses" onClick={() => void attempt(ask('sound.test', { kind, id: d.id }), 'Deneme sesi tahtada çalındı.')}>Dene</Button>}
             </div>
             <div className="y-devices__level">
-              <Level label={`${name} düzeyi`} value={d.level} disabled={d.muted} send={(level) => ask('sound.set', { kind, id: d.id, level })} />
+              <Level label={`${name} düzeyi`} value={d.level} disabled={d.muted} send={(level) => ask('sound.set', { kind, id: d.id, level })} read={async () => (await read())?.find((now) => now.id === d.id)?.level} />
               <Switch on={!d.muted} label={d.muted ? 'Kapalı' : 'Açık'} onChange={(on) => void change({ muted: !on })} />
             </div>
           </li>
@@ -106,39 +108,27 @@ function Devices({ kind, all, set }: { kind: 'output' | 'microphone'; all: Devic
   )
 }
 
-function Light({ part, label, value }: { part: PanelPart; label: string; value: number }) {
+function Light({ part, label, value, read }: { part: PanelPart; label: string; value: number; read: Read }) {
   return (
     <div className="y-set">
       <span>{label}</span>
       {/* At nothing, some screens go black and look switched off. */}
-      <div><Level label={label} value={value} min={part === 'contrast' ? 20 : 5} send={(level) => ask('panel.set', { part, level })} /></div>
+      <div><Level label={label} value={value} min={part === 'contrast' ? 20 : 5} send={(level) => ask('panel.set', { part, level })} read={read} /></div>
     </div>
   )
 }
 
-/** A slider whose last place is what the board gets, however fast it moves. */
-export function Level({ label, value, min = 0, disabled = false, send }: { label: string; value: number; min?: number; disabled?: boolean; send: (level: number) => Promise<unknown> }) {
+/** What the board has now; undefined when it does not say. */
+type Read = () => Promise<number | null | undefined>
+
+/** A slider whose last place is what the board gets, however fast it moves. Once it rests it shows what the board has. */
+export function Level({ label, value, min = 0, disabled = false, send, read }: { label: string; value: number; min?: number; disabled?: boolean; send: (level: number) => Promise<unknown>; read: Read }) {
   const [at, setAt] = useState(value)
-  const next = useRef<number | null>(null)
-  const busy = useRef(false)
+  const [way] = useState(slide)
   useEffect(() => {
-    if (!busy.current) setAt(value)
+    if (!way.busy()) setAt(value)
   }, [value])
-  const move = async (level: number) => {
-    setAt(level)
-    next.current = level
-    if (busy.current) return
-    busy.current = true
-    while (next.current !== null) {
-      const now = next.current
-      next.current = null
-      if ((await attempt(send(now))) === undefined) {
-        next.current = null
-        setAt(value)
-      }
-    }
-    busy.current = false
-  }
+  const move = (level: number) => way.move(level, { had: value, send: async (to) => (await attempt(send(to).then(() => true))) !== undefined, read, show: setAt })
   return (
     <>
       <Slider min={min} value={at} disabled={disabled} label={label} text={`%${at}`} set={(to) => void move(to)} />

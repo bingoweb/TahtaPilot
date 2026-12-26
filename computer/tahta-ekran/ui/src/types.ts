@@ -10,12 +10,15 @@ export type Job = {
   detail?: string | null
 }
 export type Status = {
+  /** The board's own clock at this moment, in milliseconds; an older board says none. */
+  at?: number | null
   /** Processor time since the start: all of it, and idle. */
   cpu: [number, number]
   heat: number | null
   /** Bytes: whole, available. */
   memory: [number, number]
-  disk: [number, number] | null
+  /** Bytes: whole, available, used; an older board does not say the last. */
+  disk: [number, number, number?] | null
   /** Seconds since the start. */
   up: number | null
   /** Bytes since the start: received, sent. */
