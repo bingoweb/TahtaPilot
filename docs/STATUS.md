@@ -135,7 +135,7 @@
 - [~] **5.65** — (Claude, 2026-12-26) Boards: one page that shows all of them. [~] first look at two real boards, with the user (Claude).
 - [~] **5.66** — (Claude, 2026-12-26) Boards: a message, a page, a scene, locking and switching off on several boards. [~] first run on two real boards, with the user (Claude).
 - [~] **5.67** — (Claude, 2026-12-26) Boards: files sent to several boards at once. [~] two real boards, with the user (Claude).
-- [ ] **5.68** — Boards: scenes, automatic tasks and browser rules copied to others.
+- [~] **5.68** — (Claude, 2026-12-26) Boards: scenes, automatic tasks and browser rules copied to others. [~] one copy between two real boards, with the user (Claude).
 - [ ] **5.69** — Boards: programs and updates on several boards.
 - [~] **W.1 Windows board service** — (Claude `[C]`, 2026-12-21, ADR 0041; first release published at the user's request, packaging/windows/tahtapilot-windows.ps1 installs and updates it) `tahtapilotd` runs on Windows: `service install|run|uninstall` (LocalSystem, auto start, restart on failure, state folder `C:\ProgramData\TahtaPilot` locked to SYSTEM and Administrators), settings from `board.env` (`TP_ENV_FILE`), `TP_SSH_ADDR` (loopback only, default `127.0.0.1:22`) for the tunnel's target, lab `root` runs PowerShell as the service account with the Pardus helper's answer shape, `build.json` written in the state folder. 91 tests green on Windows (new: config, `winroot`, `winsvc` incl. the real ACL); measured locally: the board enrolled against a local test server, `tp-lab root` ran PowerShell, `tp-tunel` carried bytes to a local port 2299. Not done and not claimed: `service install` as administrator and the install/update script itself (neither run on a real board), a Windows CI job (W.9), OEM-code-page output of native tools in lab `root` (shown as replacement marks), signed Windows release (W.7; the package is checked by sha256 only). Automatic update from GitHub (scheduled task, every 6 h, rollback, bad-hash memory) is written but not run on a real board. **[~] Field: a real Windows board shows under "Yeni tahtalar" (needs the installer, W.7, and SSH, W.2).**
 - [ ] **5.70 Ali Öğretmen's board: switching it on from afar** — (Claude, 2026-12-21, ADR 0040) The board installed at Ali Öğretmen runs 0.48.10: it has no wake setting and its network card address is not recorded, so "Tahtayı aç" cannot work yet. It updates itself the next time somebody switches it on by hand; after that, in the computer program, run "Ekle" for it again so the card address and wake setting are recorded (see how 5.62 stores `wake.ready`), then check `Tahtayı aç` from a board that is on in the same network. Needs another powered board on the same network and the board's cable connection, so it is a field step for the user; the card prepares the program side: say in the "Tahtalar" dialog why a board cannot be woken (no address yet, no board of the same network on, Wi-Fi only) instead of failing silently, with a test.
@@ -395,6 +395,12 @@
 - **Sürekli açık tahta (kullanıcı, 2026-12-14):** sınıf tahtası artık hep açıktır; Claude saha denetimlerini laboratuvardan her an yapar ve hafta içi her sabah dersten önce otomatik bir laboratuvar denetimi çalışır. Aynı gün kapsam genişledi: Faz 3 yeniden açıldı, Faz 4 başladı, ölçüm/sağlık ve yeni özellik kartları gelecek (ROADMAP "Kapsam").
 
 ## Günlük
+
+### 2026-12-26 — 5.68, settings copied to other boards (Claude)
+- `ui/src/copy.ts` holds what is sent and compared, `CopyDialog.tsx` the dialog; `doOn` in `others.ts` now also takes several requests for one board (`Steps`) and knows whether anything was changed there.
+- Beyond the card: a board that cannot set a first page (Windows) leaves the other's alone, and one that refuses it says so; a lost question counts as not done, a lost change as unknown.
+- Found with a full example board and mended: the dialog of 5.66 that runs a scene did not scroll, so a long list hid its lower scenes and `Vazgeç`.
+- Tried with example boards only; no real board was asked anything.
 
 ### 2026-12-26 — 5.67, files for several boards (Claude)
 - The page tells its chosen boards (`pc.boards.targets`); `Dosya gönder` and files dropped on the window go to them as `Job::ToOther`, one board after another, each with a command of its own.

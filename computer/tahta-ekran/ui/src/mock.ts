@@ -4,7 +4,7 @@ import { PAGES } from './pages.ts'
 import { receive, Refused } from './bridge.ts'
 import type { Look } from './others.ts'
 import type { RequestName } from './requests.ts'
-import type { Advanced, Bluetooth, BoardSettings, Checked, Device, Disk, Gate, Happened, Health, Job, LogLine, Looks, Network, Opens, Person, Pc, Printers, Process, Row, Scene, Service, Settings, Source, Status, System, Timer, Wall, Web } from './types.ts'
+import type { Advanced, Bluetooth, BoardSettings, Checked, Device, Disk, Gate, Happened, Health, Job, LogLine, Looks, Network, Opens, Person, Pc, Printers, Process, Row, Scene, Service, Settings, Source, Status, System, Timer, Wall, Web, WebRules } from './types.ts'
 
 const home = '/home/ogretmen'
 let silentBoardAsked = false
@@ -103,6 +103,20 @@ const pc: Pc = { link: 'live', why: '', down: null, strip: null, sound: false, s
 const many = Number(new URLSearchParams(globalThis.location.search).get('tahtalar'))
 if (many) pc.boards.length = Math.min(many, pc.boards.length)
 for (let i = pc.boards.length; i < many; i++) pc.boards.push({ id: String(10 + i).repeat(32), name: `${1 + (i % 4)}-${'ABC'[i % 3]} sınıfı`, wakes: i % 2 === 0 })
+/** What the example boards keep; the eleventh has no room for another scene, the third does not know the switching off. */
+const theirs = new Map<number, { scenes: Scene[]; settings: Settings; rules: WebRules }>()
+function there(at: number) {
+  const { off, ...now } = settings
+  const older = { ...now, clean: { ...now.clean, on: false } }
+  const full = Array.from({ length: 24 }, (_, i): Scene => ({ name: `Ders ${i + 1}`, steps: [{ do: 'close' }] }))
+  const kept = theirs.get(at) ?? {
+    scenes: at === 10 ? full : at % 3 ? scenes : scenes.slice(0, 1),
+    settings: at === 2 ? older : { ...older, ...(off && { off }) },
+    rules: { blocked: [], home: null, marks: [], open: false, forget: false, safe: false },
+  }
+  theirs.set(at, kept)
+  return kept
+}
 /** What the example boards say to the same request: one is away, one is lost, some are locked. */
 function passed(id: string, what: RequestName, given: Record<string, unknown>): unknown {
   const at = pc.boards.findIndex((b) => b.id === id)
@@ -112,7 +126,16 @@ function passed(id: string, what: RequestName, given: Record<string, unknown>): 
   switch (what) {
     case 'show.message': case 'show.page': case 'power.off': return null
     case 'power.lock': return true
-    case 'scene.get': return at % 3 ? scenes : scenes.slice(0, 1)
+    case 'scene.get': return there(at).scenes
+    case 'scene.set': there(at).scenes = given['scenes'] as Scene[]; return null
+    case 'tasks.get': return { settings: there(at).settings, running: [], clean: null, prepare: null }
+    // One keeps something else than it was given.
+    case 'tasks.set': if (at !== 7) there(at).settings = given['settings'] as Settings; return null
+    case 'web.get': return { browsers: [], kisit: false, rules: there(at).rules }
+    case 'web.set':
+      if (at === 8 && given['home']) throw new Refused('istek', 'home')
+      there(at).rules = given as WebRules
+      return null
     case 'scene.run': return answer(what, given)
     default: throw new Refused('bilinmiyor', what)
   }

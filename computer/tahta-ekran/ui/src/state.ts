@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useMemo } from 'preact/hooks'
 import { ask, forget, listen, tell, type Trace } from './bridge.ts'
 import type { Problem } from './health.ts'
+import { keptNow, onKept, type Kept as Others } from './others.ts'
 import { able } from './pages.ts'
 import type { Ability, RequestName } from './requests.ts'
 import { why } from './text.ts'
@@ -191,6 +192,13 @@ export async function attempt<T>(work: Promise<T>, done?: string): Promise<T | u
     clearTimeout(timer)
     if (slow) set({ slow: state.slow - slow })
   }
+}
+
+/** What is known of the other boards. */
+export function useKept(): Others {
+  const [kept, setKept] = useState(keptNow)
+  useEffect(() => onKept(() => setKept(keptNow())), [])
+  return kept
 }
 
 /** Whether the board answers a request: the buttons of the others are left out. */

@@ -130,7 +130,7 @@ export function sentence(all: Counted[]): string {
 }
 
 /** What may be done on several boards (others.rs), and how long that may take. */
-export type Passed = Extract<RequestName, 'show.message' | 'show.page' | 'scene.get' | 'scene.run' | 'power.lock' | 'power.off'>
+export type Passed = Extract<RequestName, 'show.message' | 'show.page' | 'scene.get' | 'scene.run' | 'scene.set' | 'tasks.get' | 'tasks.set' | 'web.get' | 'web.set' | 'power.lock' | 'power.off'>
 export const patience = (what: Passed) => (what === 'scene.run' ? 21 * 60_000 : 60_000) + 10_000
 
 /** Asks a board for something: the window's own over its own connection, another through the window. */
@@ -138,7 +138,7 @@ export function askBoard<T>(id: string, own: string, what: Passed, given: object
   return id === own ? ask<T>(what, given, true, patience(what)) : ask<T>('pc.boards.ask', { id, do: what, with: given }, true, patience(what))
 }
 
-export type Work = {
+type Single = {
   what: Passed
   with: object
   /** What stands on a board when it is done. */
@@ -146,9 +146,12 @@ export type Work = {
   /** What did not work although the board did it, or null. */
   missed?: (answer: unknown, id: string) => string | null
 }
+/** Several requests one after another; says what came of them. */
+export type Steps = (ask: <T>(what: Passed, given: object) => Promise<T>) => Promise<{ done: boolean; text: string }>
+export type Work = Single | Steps
 /** Refusals that come after a board was asked: it may have done it all the same. */
 const UNSURE = new Set(['gecikti', 'kesildi'])
-const isBusy = (b: BoardName) => kept.results[b.id]?.state === 'busy'
+export const isBusy = (b: BoardName) => kept.results[b.id]?.state === 'busy'
 export type Outcome = { text: string; well: boolean }
 
 let doing = 0
@@ -169,7 +172,7 @@ export async function doOn(boards: BoardName[], own: string, work: Work, ask: ty
     await Promise.all(free.map((b) => next(async () => {
       const result = await doOne(b, own, work, ask)
       ended.set(b.id, result.state)
-      if (work.what === 'power.off') leaves(b.id, result.state)
+      if (typeof work !== 'function' && work.what === 'power.off') leaves(b.id, result.state)
       keep({ results: { ...kept.results, [b.id]: result } })
     })))
     doing -= 1
@@ -180,12 +183,31 @@ export async function doOn(boards: BoardName[], own: string, work: Work, ask: ty
 }
 
 async function doOne(board: BoardName, own: string, work: Work, ask: typeof asked): Promise<Result> {
+  // Whether something was changed there, or may have been.
+  let touched = false
+  const via = async <T,>(what: Passed, given: object): Promise<T> => {
+    const changes = !what.endsWith('.get')
+    try {
+      const answer = await askBoard<T>(board.id, own, what, given, ask)
+      touched ||= changes
+      return answer
+    } catch (e) {
+      touched ||= changes && e instanceof Refused && UNSURE.has(e.code)
+      throw e
+    }
+  }
   try {
-    const answer = await askBoard(board.id, own, work.what, work.with, ask)
+    if (typeof work === 'function') {
+      const { done, text } = await work(via)
+      return { state: done ? 'done' : 'failed', text }
+    }
+    const answer = await via(work.what, work.with)
     const missed = work.missed?.(answer, board.id)
     return missed ? { state: 'failed', text: missed } : { state: 'done', text: work.done }
   } catch (e) {
-    if (e instanceof Refused && UNSURE.has(e.code)) return { state: 'unknown', text: 'Tahtadan yanıt gelmedi; iş yapılmış olabilir. Yinelemeden önce tahtaya bakın.' }
+    if (touched) return { state: 'unknown', text: 'Tahtadan yanıt gelmedi; iş yapılmış olabilir. Yinelemeden önce tahtaya bakın.' }
+    // Only a question was lost: what is said of a lost work would mislead.
+    if (e instanceof Refused && UNSURE.has(e.code)) return { state: 'failed', text: 'Tahtadan yanıt gelmedi; hiçbir şey değiştirilmedi.' }
     return { state: 'failed', text: why(e) }
   }
 }

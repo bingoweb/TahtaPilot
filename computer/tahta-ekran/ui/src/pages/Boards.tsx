@@ -4,12 +4,12 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/ho
 import { Icon } from '@tahtapilot/assets/preact'
 import { ask, tell } from '../bridge.ts'
 import type { Problem } from '../health.ts'
-import { askBoard, atMost, doOn, due, EVERY, forgetResults, keptNow, lookAtAll, onKept, scenesOf, sentence, switchOff, whole, wrongNow, type Look, type Outcome, type Result, type Work } from '../others.ts'
+import { askBoard, atMost, doOn, due, EVERY, forgetResults, lookAtAll, scenesOf, sentence, switchOff, whole, wrongNow, type Look, type Outcome, type Result, type Work } from '../others.ts'
 import { has } from '../pages.ts'
-import { Button, Page, Panel } from '../parts.tsx'
+import { Button, Ended, Page, Panel } from '../parts.tsx'
 import { missed } from '../scenes.ts'
 import { ShowDialog } from '../ShowDialog.tsx'
-import { confirm, say, unseen, useAsk, useBoard, useConnected } from '../state.ts'
+import { confirm, say, unseen, useAsk, useBoard, useConnected, useKept } from '../state.ts'
 import { date, size, why } from '../text.ts'
 import type { BoardName, Disk, Health, NewBoard, Ran, Scene, Status, Updates } from '../types.ts'
 
@@ -33,8 +33,7 @@ function useOwn(): { look: Look; ready: boolean; asking: boolean; again: () => v
 }
 
 export function Boards() {
-  const [kept, setKept] = useState(keptNow)
-  useEffect(() => onKept(() => setKept(keptNow())), [])
+  const kept = useKept()
   const own = useOwn()
   const connected = useConnected()
   const boards = useBoard((s) => s.pc.boards)
@@ -169,7 +168,7 @@ function ScenesDialog({ boards, own, close, run }: { boards: BoardName[]; own: s
   }
   const all = scenesOf(had)
   return (
-    <dialog ref={dialog} className="y-dialog" aria-labelledby="scenes" onClose={close}>
+    <dialog ref={dialog} className="y-dialog y-boards" aria-labelledby="scenes" onClose={close}>
       <h2 id="scenes">{asked.length} tahtada senaryo çalıştır</h2>
       <div className="y-dialog__body y-fleet__scenes">
         {/* Until all have answered nobody knows where a scene is missing. */}
@@ -190,8 +189,6 @@ function ScenesDialog({ boards, own, close, run }: { boards: BoardName[]; own: s
     </dialog>
   )
 }
-
-const ENDS: Record<Result['state'], [string, string]> = { busy: ['is-amber', 'Yapılıyor'], done: ['is-green', 'Yapıldı'], failed: ['is-red', 'Yapılamadı'], unknown: ['is-amber', 'Sonucu bilinmiyor'] }
 
 type OneProps = { board: BoardName; mine: boolean; found: NewBoard | undefined; online: boolean | undefined; look: Look | undefined; wrong: string; seen: number; problems: Problem[]; busy: boolean; asking: boolean; result: Result | undefined; marked: boolean; mark: (() => void) | undefined }
 function One({ board, mine, found, online, look, wrong, seen, problems, busy, asking, result, marked, mark }: OneProps) {
@@ -214,7 +211,7 @@ function One({ board, mine, found, online, look, wrong, seen, problems, busy, as
       </span>
     )}>
       <div className="y-fleet__body">
-        {result && <p className="y-fleet__result" role="status"><span className={`y-tag ${ENDS[result.state][0]}`}>{ENDS[result.state][1]}</span>{result.text}</p>}
+        {result && <Ended result={result} />}
         {mine && <p className="y-fleet__own">Bu pencerenin tahtası</p>}
         {online === false && <Off found={found} waking={waking} />}
         {online !== false && wrong && <p className="y-fleet__line is-amber"><Icon name="uyari" size={16} />{wrong}</p>}

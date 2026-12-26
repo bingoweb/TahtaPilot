@@ -3,6 +3,7 @@ import { useState } from 'preact/hooks'
 import { Icon } from '@tahtapilot/assets/preact'
 import { ask } from '../bridge.ts'
 import { address, site } from '../commands.ts'
+import { CopyKey } from '../CopyDialog.tsx'
 import { Button, Page, Panel, State, Switch, Waiting } from '../parts.tsx'
 import { attempt, confirm, say, useAsk, useCan } from '../state.ts'
 import type { WebRules, Web as Facts } from '../types.ts'
@@ -61,7 +62,12 @@ export function Web() {
     <Page
       title="Tarayıcılar"
       note={browsers.length ? `${new Intl.ListFormat('tr').format(browsers)}, bütün hesaplarda. Tarayıcı açıksa değişikliği yeniden açılınca uygular.` : 'Tahtada tanınan bir tarayıcı yok'}
-      actions={<Button icon="guncelleme" onClick={anew}>Yenile</Button>}
+      actions={(
+        <>
+          <CopyKey what="web" off={busy ? 'Değişiklik kaydediliyor' : undefined} />
+          <Button icon="guncelleme" onClick={anew}>Yenile</Button>
+        </>
+      )}
     >
       <div className="y-stack">
         {data.kisit && <p className="y-wrong">Tahtada ETA Kısıt açık. Bu listede olmayan bir siteyi o engelliyor olabilir.</p>}

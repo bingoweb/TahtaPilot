@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'preact/hooks'
 import { Icon } from '@tahtapilot/assets/preact'
 import { ask } from '../bridge.ts'
+import { CopyKey } from '../CopyDialog.tsx'
 import { Slider, Button, Page, Panel, Switch, Waiting } from '../parts.tsx'
 import { attempt, confirm, learnPrograms, loadTasks, useAsk, useBoard } from '../state.ts'
 import { cleaned, prepared } from '../tasks.ts'
@@ -53,10 +54,11 @@ export function Tasks() {
     <Page
       title="Otomatik görevler"
       note="Tahtanın gece ve sabah kendiliğinden yaptığı işler"
-      actions={draft && (
+      actions={(
         <>
-          <Button disabled={saving} onClick={() => setDraft(null)}>Vazgeç</Button>
-          <Button kind="main" icon="onay" disabled={saving} onClick={() => void save()}>Değişiklikleri kaydet</Button>
+          <CopyKey what="tasks" off={draft ? 'Önce değişiklikleri kaydedin' : undefined} />
+          {draft && <Button disabled={saving} onClick={() => setDraft(null)}>Vazgeç</Button>}
+          {draft && <Button kind="main" icon="onay" disabled={saving} onClick={() => void save()}>Değişiklikleri kaydet</Button>}
         </>
       )}
     >

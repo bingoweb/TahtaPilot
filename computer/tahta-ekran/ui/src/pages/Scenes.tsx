@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'preact/hooks'
 import { Icon } from '@tahtapilot/assets/preact'
 import { ask } from '../bridge.ts'
+import { CopyKey } from '../CopyDialog.tsx'
 import { useHere } from '../pages.ts'
 import { Readout, Slider, Button, Page, Panel, State, Switch, Waiting } from '../parts.tsx'
 import { detail, free, KINDS, MOST, ready, readyFor, run, sentence } from '../scenes.ts'
@@ -62,6 +63,7 @@ export function Scenes() {
       note="Birkaç işi tek düğmeyle, sırayla yaptırın"
       actions={(
         <>
+          {all.length > 0 && <CopyKey what="scenes" names={all.map((s) => s.name)} off={busy ? 'Değişiklik kaydediliyor' : undefined} />}
           {can('scene.now') && <Button icon="kamera" disabled={busy || full} onClick={() => void now()}>Tahtanın şimdiki hâlinden oluştur</Button>}
           <Button kind="main" icon="duzenle" disabled={busy || full} onClick={() => setDraft({ of: null, scene: { name: '', steps: [] } })}>Yeni senaryo</Button>
         </>

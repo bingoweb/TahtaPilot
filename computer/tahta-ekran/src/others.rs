@@ -29,11 +29,16 @@ const LOOK: [(&str, &str); 3] = [
 ];
 
 /// What the page may have done on other boards. Nothing else is passed on.
-const PASSED: [&str; 6] = [
+const PASSED: [&str; 11] = [
     "show.message",
     "show.page",
     "scene.get",
     "scene.run",
+    "scene.set",
+    "tasks.get",
+    "tasks.set",
+    "web.get",
+    "web.set",
     "power.lock",
     "power.off",
 ];

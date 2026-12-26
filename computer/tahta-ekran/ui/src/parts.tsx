@@ -3,6 +3,7 @@ import type { ButtonHTMLAttributes, ComponentChildren, RefObject } from 'preact'
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
 import { Icon } from '@tahtapilot/assets/preact'
 import type { IconName } from '@tahtapilot/assets'
+import type { Result } from './others.ts'
 import { unseen, useBoard } from './state.ts'
 
 type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & { icon?: IconName; kind?: 'main' | 'quiet' | 'danger' | 'plain' }
@@ -51,6 +52,13 @@ export function Panel({ title, side, children, className, body }: { title: strin
       {children}
     </section>
   )
+}
+
+const ENDS: Record<Result['state'], [string, string]> = { busy: ['is-amber', 'Yapılıyor'], done: ['is-green', 'Yapıldı'], failed: ['is-red', 'Yapılamadı'], unknown: ['is-amber', 'Sonucu bilinmiyor'] }
+/** What came of a thing on one of several boards. */
+export function Ended({ result: { state, text } }: { result: Result }) {
+  const [tone, word] = ENDS[state]
+  return <p className="y-fleet__result" role="status"><span className={`y-tag ${tone}`}>{word}</span>{text}</p>
 }
 
 export function State({ icon, title, text, children }: { icon: IconName; title: string; text?: string; children?: ComponentChildren }) {

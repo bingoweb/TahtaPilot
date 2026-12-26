@@ -210,6 +210,18 @@ const CHOSEN = (word) => async (p) => {
   await press(p, '.y-fleet__strip button', word)
 }
 FLOATS.push(['tahtalar-mesaj', 'Bütün tahtalar', CHOSEN('Mesaj göster'), 'dialog[open]'], ['tahtalar-senaryo', 'Bütün tahtalar', CHOSEN('Senaryo'), 'dialog[open]'], ['tahtalar-kapat', 'Bütün tahtalar', CHOSEN('Kapat'), 'dialog[open]'])
+// Copied to other boards: everything chosen, then what came of it.
+const COPIED = (go) => async (p) => {
+  await wait(800)
+  await press(p, '.y-main button', 'Başka tahtalara')
+  await wait(900)
+  await p.evaluate(() => { for (const b of document.querySelectorAll('dialog .y-boards__new button')) b.click() })
+  if (!go) return
+  await wait(300)
+  await press(p, 'dialog button', 'Kopyala')
+  await wait(4000)
+}
+FLOATS.push(['kopya-senaryo', 'Senaryolar', COPIED(false), 'dialog[open]'], ['kopya-gorev', 'Otomatik görevler', COPIED(false), 'dialog[open]'], ['kopya-tarayici', 'Tarayıcılar', COPIED(false), 'dialog[open]'], ['kopya-sonuc', 'Senaryolar', COPIED(true), 'dialog[open]'])
 async function press(p, where, word) {
   const found = await p.evaluateHandle((where, word) => [...document.querySelectorAll(where)].find((b) => b.textContent.trim().startsWith(word)), where, word)
   if (!found.asElement()) throw new Error(`tuş yok: ${word}`)

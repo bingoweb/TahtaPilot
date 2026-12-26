@@ -219,6 +219,28 @@ describe('one thing done on several boards', () => {
     expect([patience('scene.run'), patience('power.lock')]).toEqual([21 * 60_000 + 10_000, 70_000])
   })
 
+  it('knows of several requests whether something was changed', async () => {
+    const went = async (said: Record<string, unknown>) => {
+      const ask_ = ((_: string, given: { do: string }) => {
+        const answer = said[given.do]
+        return answer instanceof Refused ? Promise.reject(answer) : Promise.resolve(answer)
+      }) as unknown as typeof ask
+      await doOn([name('n1')], '', async (via) => {
+        await via('web.get', {})
+        await via('web.set', {})
+        return (await via('tasks.get', {})) ? { done: true, text: 'Oldu.' } : { done: false, text: 'Başka çıktı.' }
+      }, ask_)
+      return keptNow().results['n1']
+    }
+    expect(await went({ 'tasks.get': 1 })).toEqual({ state: 'done', text: 'Oldu.' })
+    expect(await went({})).toEqual({ state: 'failed', text: 'Başka çıktı.' })
+    // A question that was lost has changed nothing.
+    expect(await went({ 'web.get': new Refused('gecikti') })).toEqual({ state: 'failed', text: 'Tahtadan yanıt gelmedi; hiçbir şey değiştirilmedi.' })
+    expect((await went({ 'web.set': new Refused('istek') }))?.state).toBe('failed')
+    expect((await went({ 'web.set': new Refused('kesildi') }))?.state).toBe('unknown')
+    expect((await went({ 'tasks.get': new Refused('tahta-ulasilmadi') }))?.state).toBe('unknown')
+  })
+
   it('tells the window while there is work, also what waits its turn', async () => {
     const told: unknown[] = []
     vi.stubGlobal('ipc', { postMessage: (text: string) => told.push(JSON.parse(text)) })
