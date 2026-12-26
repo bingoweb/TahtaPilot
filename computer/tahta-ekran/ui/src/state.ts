@@ -35,6 +35,8 @@ type State = {
   problems: Problem[] | undefined
   waiting: number | undefined
   notice: Notice | null
+  /** How many slow answers are waited for. */
+  slow: number
   question: Question | null
 }
 
@@ -44,7 +46,7 @@ const NOTHING: Pc = {
   board: { id: '', name: '' }, boards: [], adding: '', waking: [],
 }
 let state: State = {
-  pc: NOTHING, status: null, pages: undefined, can: undefined, load: [], speed: null, tasks: null, names: {}, problems: undefined, waiting: undefined, notice: null, question: null,
+  pc: NOTHING, status: null, pages: undefined, can: undefined, load: [], speed: null, tasks: null, names: {}, problems: undefined, waiting: undefined, notice: null, slow: 0, question: null,
 }
 let statusAt = 0
 const changed = new Set<() => void>()
@@ -153,8 +155,16 @@ export function confirm(question: Omit<Question, 'answer'>): Promise<boolean> {
   })
 }
 
-/** Does it and says how it went; `null` when it was refused. */
+/** An answer that takes longer than this is seen to be waited for. */
+const SOON = 400
+
+/** Does it and says how it went; `undefined` when it was refused. */
 export async function attempt<T>(work: Promise<T>, done?: string): Promise<T | undefined> {
+  let slow = 0
+  const timer = setTimeout(() => {
+    slow = 1
+    set({ slow: state.slow + slow })
+  }, SOON)
   try {
     const value = await work
     if (done) say(done)
@@ -162,6 +172,9 @@ export async function attempt<T>(work: Promise<T>, done?: string): Promise<T | u
   } catch (error) {
     say(why(error), 'failed')
     return undefined
+  } finally {
+    clearTimeout(timer)
+    if (slow) set({ slow: state.slow - slow })
   }
 }
 

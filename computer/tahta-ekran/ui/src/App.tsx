@@ -388,6 +388,8 @@ function Messages() {
   const strip = useBoard((s) => s.pc.strip)
   const job = useBoard((s) => s.status?.job)
   const notice = useBoard((s) => s.notice)
+  // Beside a failure, never instead of it.
+  const slow = useBoard((s) => s.slow > 0 && s.notice?.tone !== 'busy')
   const down = useBoard((s) => s.pc.down)
   return (
     <div className="y-messages" aria-live="polite">
@@ -397,6 +399,7 @@ function Messages() {
           {notice.tone === 'failed' && <Button onClick={unsay}>Kapat</Button>}
         </Message>
       )}
+      {slow && <Message tone="busy" text="Tahtanın yanıtı bekleniyor." />}
       {job && <JobMessage job={job} />}
       {strip && <StripMessage strip={strip} />}
     </div>

@@ -1,8 +1,9 @@
 // A board that is made up, for looking at the pages in a browser. Not in the program.
+import requests from '../../../../contracts/yonetim-istekler.json'
 import { PAGES } from './pages.ts'
 import { receive, Refused } from './bridge.ts'
 import type { RequestName } from './requests.ts'
-import type { Advanced, Bluetooth, BoardSettings, Checked, Device, Disk, Gate, Happened, Health, LogLine, Looks, Network, Opens, Person, Pc, Printers, Process, Row, Scene, Service, Settings, Source, Status, System, Timer, Wall, Web } from './types.ts'
+import type { Advanced, Bluetooth, BoardSettings, Checked, Device, Disk, Gate, Happened, Health, Job, LogLine, Looks, Network, Opens, Person, Pc, Printers, Process, Row, Scene, Service, Settings, Source, Status, System, Timer, Wall, Web } from './types.ts'
 
 const home = '/home/ogretmen'
 let silentBoardAsked = false
@@ -101,6 +102,7 @@ const pc: Pc = { link: 'live', why: '', down: null, strip: null, sound: false, s
 /** With `?dolu` in the address the board is nearly full and hot, so that every warning can be seen. */
 const full = new URLSearchParams(globalThis.location.search).has('dolu')
 
+let job: Job | null = null
 function status(): Status {
   const load = 0.22 + 0.14 * Math.sin(ticks / 4) + 0.08 * Math.sin(ticks * 1.7)
   ticks += 1
@@ -110,7 +112,7 @@ function status(): Status {
   net[1] += 38_000
   return {
     cpu: [...cpu], heat: full ? 86 : 54, memory: [8_200_000_000, full ? 900_000_000 : 4_900_000_000], disk: [118_000_000_000, full ? 3_000_000_000 : 71_000_000_000], up: 15_300, net: [...net],
-    desktop: locked ? { state: 'locked', user: 'ogretmen' } : { state: 'open', user: 'ogretmen', windows }, job: null,
+    desktop: locked ? { state: 'locked', user: 'ogretmen' } : { state: 'open', user: 'ogretmen', windows }, job,
     ...(new URLSearchParams(globalThis.location.search).has('windows') && { pages: Object.keys(PAGES) }),
   }
 }
@@ -255,7 +257,6 @@ export function answer(what: RequestName, given: Record<string, unknown>): unkno
     case 'settings.get': return board
     case 'proc.list': used += 4800; for (const [i, p] of running.entries()) p.used += Math.round((i * 37 + used / 100) % 190); return { total: used, rows: running }
     case 'proc.end': running.splice(running.findIndex((p) => p.pid === given['pid']), 1); return null
-    case 'packages.refresh': case 'packages.install-file': return null
     case 'packages.file': return { package: 'ornek', version: '2.0', about: 'Örnek program', from: 'Biri', size: 84_000_000, old: null, older: false, brings: ['libornek1'], goes: [] }
     case 'packages.history': return [
       { when: '2026-12-19 20:39:25', by: null, failed: false, did: [{ what: 'upgrade', packages: [{ name: 'tahtapilot', version: '0.450 → 0.460' }] }] },
@@ -382,9 +383,17 @@ export function answer(what: RequestName, given: Record<string, unknown>): unkno
     case 'window.close': case 'window.kill': windows = windows.filter((w) => w.id !== given['id']); return 1
     case 'files.move': case 'files.copy': case 'files.trash': case 'trash.restore': case 'trash.delete': return { done: 1, failed: [] }
     case 'files.rename': case 'files.open': case 'programs.open': case 'show.message': case 'show.page': case 'sound.test': return null
-    case 'packages.install': case 'packages.remove': case 'packages.upgrade': case 'packages.seen': case 'tasks.run': return null
+    case 'packages.install': case 'packages.remove': case 'packages.upgrade': case 'packages.refresh': case 'packages.install-file': {
+      const work = what === 'packages.install-file' ? 'install' : what.slice(9) as Job['work']
+      job = { work, package: String(given['package'] ?? ''), state: 'installing', part: 0.4 }
+      return null
+    }
+    case 'packages.seen': job = null; return null
+    case 'tasks.run': return null
     case 'power.restart': case 'power.off': case 'login.now': case 'login.out': case 'proc.nice': case 'printers.test': return null
-    case 'services.begin': case 'services.restart': case 'services.enable': case 'services.disable': case 'startup.add': return null
+    case 'services.enable': case 'services.disable': { const s = services.find((one) => one.name === given['name']); if (s) s.start = `${what.slice(9)}d`; return null }
+    case 'startup.add': opens.push({ id: String(given['id']), name: String(given['id']).replace('.desktop', ''), about: null, command: null, on: true, system: false, part: false }); return null
+    case 'services.begin': case 'services.restart': return null
     case 'disks.mount': case 'disks.format': case 'pc.boards.wake': case 'term.open': return null
     case 'wake.ready': return [{ mac: '00:00:5E:00:53:01', cable: true, usb: false }]
     case 'wake.send': return 1
@@ -392,13 +401,22 @@ export function answer(what: RequestName, given: Record<string, unknown>): unkno
   }
 }
 
+/** How the board answers, and what it was asked; `panel/bas.mjs` reads and changes it.
+    `?gec` in the address: every answer three seconds late. `?red`: every answer a refusal.
+    `refuse: 'press'` refuses until a change was refused, but not what the page had asked for by itself (`spare`). */
+const query = new URLSearchParams(globalThis.location.search)
+const example = { late: query.has('gec') ? 3000 : 120, refuse: query.has('red') as boolean | 'press', spare: [] as string[], open: 0, asked: [] as { do: RequestName; with: object; answered: boolean }[] }
+
 export function install(): void {
-  const host = globalThis as unknown as { ipc: { postMessage: (text: string) => void }; mock: (part: Partial<Pc>) => void }
+  const host = globalThis as unknown as { ipc: { postMessage: (text: string) => void }; mock: (part: Partial<Pc>) => void; example: typeof example }
+  host.example = example
   // For trying states by hand: mock({ down: 'Tahta yanıt vermiyor.' })
   host.mock = (part) => receive({ tell: 'pc', data: { ...Object.assign(pc, part) } })
   host.ipc = {
     postMessage: (text) => {
       const asked = JSON.parse(text) as { id?: number; do: RequestName; with: Record<string, unknown> }
+      const seen = { do: asked.do, with: asked.with, answered: asked.id === undefined }
+      example.asked.push(seen)
       if (asked.do === 'pc.ready') {
         receive({ tell: 'pc', data: { ...pc } })
         for (let i = 0; i < 40; i++) receive({ tell: 'status', data: status() })
@@ -406,12 +424,28 @@ export function install(): void {
       }
       if (asked.do.startsWith('term.')) term(asked.do, asked.with)
       const wakes = asked.do === 'pc.boards.wake'
-      const wait = wakes ? 20_000 : 120
+      // The window answers these itself, at once.
+      const local = ['pc.boards.name', 'pc.boards.order', 'pc.boards.remove'].includes(asked.do)
+      const wait = wakes && !example.refuse ? 20_000 : local ? 120 : example.late
+      if (asked.do === 'pc.boards.add') {
+        host.mock({ adding: String(asked.with['id']) })
+        setTimeout(() => host.mock({ adding: '' }), wait)
+      }
       if (wakes) {
         host.mock({ waking: [asked.with['id'] as string] })
         setTimeout(() => host.mock({ waking: [] }), wait)
       }
+      if (asked.id !== undefined) example.open += 1
       if (asked.id !== undefined) setTimeout(() => {
+        example.open -= 1
+        seen.answered = true
+        const own = asked.do.startsWith('pc.')
+        const refuse = example.refuse === 'press' ? !example.spare.includes(asked.do) : example.refuse
+        if (refuse || (pc.down !== null && !own)) {
+          if (example.refuse === 'press' && (requests as Record<string, { changes: boolean }>)[asked.do]?.changes) example.refuse = false
+          receive({ id: asked.id ?? 0, error: refuse ? 'olmadi' : 'baglanti' })
+          return
+        }
         if (asked.do === 'pc.boards.who' && String(asked.with['id']).startsWith('e6') && !silentBoardAsked) {
           silentBoardAsked = true
           receive({ id: asked.id, error: 'tahta-sorulamadi' })
@@ -420,6 +454,14 @@ export function install(): void {
         const id = asked.id ?? 0
         try {
           receive({ id, ok: structuredClone(answer(asked.do, asked.with)) })
+          // As the board does: what a click changed is told a moment later.
+          if ((requests as Record<string, { changes: boolean }>)[asked.do]?.changes && !own) {
+            example.open += 1
+            setTimeout(() => {
+              example.open -= 1
+              if (pc.down === null) receive({ tell: 'status', data: status() })
+            }, 300)
+          }
         } catch (error) {
           if (!(error instanceof Refused)) throw error
           receive({ id, error: error.code, detail: error.detail })

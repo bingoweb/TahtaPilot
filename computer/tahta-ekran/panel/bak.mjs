@@ -2,6 +2,7 @@
 //   node bak.mjs kare <folder> <width> <height> <page>...   one picture of each page
 //   node bak.mjs olc  <folder> <width> <height>             every page's words, where they stand and what is behind them
 //   node bak.mjs pencere <folder> <width> <height>        what floats over a page: a picture and its words, as `olc`; also where a focus ring is missing
+//   node bak.mjs bas  <folder> <width> <height> [page]...   presses every control and writes what came of it (bas.mjs)
 // The example server must run: pnpm --filter @tahtapilot/yonetim dev --port 5175
 // With DOLU=1 in the environment the board is nearly full and hot, so that the warnings are seen.
 // `olc` reports pages that scroll sideways and script errors, and leaves the rest to olcum.py.
@@ -13,7 +14,7 @@ const { DOLU, PUPPETEER = 'C:/Users/tayla/Kalem/ses/package.json', CHROME = 'C:/
 const puppeteer = createRequire(PUPPETEER)('puppeteer-core')
 const PAGES = ['Genel bakış', 'Canlı ekran', 'Dosyalar', 'Kur ve kaldır', 'Açılış programları', 'Güncellemeler', 'Senaryolar', 'Otomatik görevler', 'Zamanlanmış görevler', 'Ses ve ekran', 'Görünüm', 'Yazıcı ve Bluetooth', 'Kilit ve güç', 'Kullanıcılar', 'Sistem ve saat', 'Bağlantılar', 'Tarayıcılar', 'Güvenlik duvarı', 'Sağlık ve donanım', 'Olaylar', 'Depolama', 'İşlemler', 'Hizmetler', 'Günlükler', 'Terminal']
 const [what, folder, width, height, ...asked] = process.argv.slice(2)
-if (!['kare', 'olc', 'pencere'].includes(what) || !folder || !+width || !+height) throw new Error('node bak.mjs kare|olc|pencere <folder> <width> <height> [page]...')
+if (!['kare', 'olc', 'pencere', 'bas'].includes(what) || !folder || !+width || !+height) throw new Error('node bak.mjs kare|olc|pencere|bas <folder> <width> <height> [page]...')
 mkdirSync(folder, { recursive: true })
 const wait = (ms) => new Promise((done) => setTimeout(done, ms))
 
@@ -280,7 +281,13 @@ async function floats() {
   return seen
 }
 
-if (what === 'kare') await visit(asked.length ? asked : PAGES)
+if (what === 'bas') {
+  const { bas, places } = await import('./bas.mjs')
+  const browser = await launch()
+  try {
+    await bas({ browser, folder, width: +width, height: +height, base: 'http://localhost:5175/', pages: places(asked) })
+  } finally { await browser.close() }
+} else if (what === 'kare') await visit(asked.length ? asked : PAGES)
 else if (what === 'pencere') writeFileSync(join(folder, 'yazilar.json'), JSON.stringify(await floats()))
 else {
   const pages = asked.length ? asked : [...PAGES, 'Tahtalar']

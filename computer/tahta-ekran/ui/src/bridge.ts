@@ -13,6 +13,8 @@ const host = globalThis as unknown as Host
 const waiting = new Map<number, Waiting>()
 const listeners = new Set<(tell: string, data: unknown) => void>()
 let last = 0
+/** The newest thing that was pressed. */
+let newest: { id: number; asked: string; answer: Promise<unknown> } | undefined
 
 export class Refused extends Error {
   constructor(readonly code: string, readonly detail = '') {
@@ -20,10 +22,13 @@ export class Refused extends Error {
   }
 }
 
-/** Asks the board for something; what a page asks by itself is not `pressed`. */
+/** Asks the board for something; what a page asks by itself is not `pressed`.
+    The same pressed again before its answer is one request. */
 export function ask<T = null>(what: RequestName, given: object = {}, pressed = true, limit?: number): Promise<T> {
+  const asked = JSON.stringify([what, given])
+  if (pressed && newest?.asked === asked && waiting.has(newest.id)) return newest.answer as Promise<T>
   const id = ++last
-  return new Promise<T>((resolve, reject) => {
+  const answer = new Promise<T>((resolve, reject) => {
     waiting.set(id, { resolve, reject, what, from: performance.now(), pressed })
     if (limit !== undefined) {
       AbortSignal.timeout(limit).addEventListener('abort', () => {
@@ -32,6 +37,8 @@ export function ask<T = null>(what: RequestName, given: object = {}, pressed = t
     }
     post({ id, do: what, with: given })
   })
+  if (pressed) newest = { id, asked, answer }
+  return answer
 }
 
 /** Sends the board something that wants no answer. */

@@ -126,7 +126,7 @@
 - [x] **5.52** — (Claude) Panel: facts in two columns on wide plates, a printer's keys at the right, its state beside its name; connections alike.
 - [x] **5.53** — (Claude) Panel: one walk over all pages at three sizes; what broke a rule is mended.
 - [x] **5.54** — Check: one list of requests for both sides, tested on both; only changes hurry a status.
-- [ ] **5.55** — Check: every button, switch and dialog pressed on the example data, with late and refused answers too.
+- [x] **5.55** — Check: every button, switch and dialog pressed on the example data, with late and refused answers too.
 - [ ] **5.56** — Check: limits for hanging programs, no piled-up or overtaken answers, a lost connection.
 - [ ] **5.57** — Check: the board's values compared with a second reading (`cargo arac tahta dogru`).
 - [ ] **5.58** — Check: the board's answers measured and made faster (`cargo arac tahta hiz`).
@@ -395,6 +395,15 @@
 - **Sürekli açık tahta (kullanıcı, 2026-12-14):** sınıf tahtası artık hep açıktır; Claude saha denetimlerini laboratuvardan her an yapar ve hafta içi her sabah dersten önce otomatik bir laboratuvar denetimi çalışır. Aynı gün kapsam genişledi: Faz 3 yeniden açıldı, Faz 4 başladı, ölçüm/sağlık ve yeni özellik kartları gelecek (ROADMAP "Kapsam").
 
 ## Günlük
+
+### 2026-12-26 — 5.55, every button pressed (Claude)
+
+- `bak.mjs bas` (new `panel/bas.mjs`) presses the controls of 28 places on the example board: with the mouse, twice while the answer is late, by keyboard while it is refused, and with the board away; of controls with one name on a page two. 694 controls: 364 send a request, 60 ask first, 21 were off; the table is `var/panel/denetimler.md`.
+- Mended: the same press sent twice before its answer (`ask`), nothing seen while waiting (`slow` in `state.ts`, a line of its own beside a failure), a download queued twice (`Files::fetch`), two file dialogs at once (`pick`), a switch reached with Tab staying out of sight (`.y-switch`).
+- The example data now answers as the board does: it tells its status after a change, shows the running package job, `?gec` and `?red`. First run 173 lines of faults, many of them of the example or of the tool itself.
+- Does nothing, by name: "Yer kaplayanlar" beside the partition that is already shown ("Depolama"). One line left is the example's: a new folder inside another folder does not appear in it.
+- Window keys, sound, recording, strip: read in `app.rs` with its tests, not pressed in the real window. The same Ctrl+V twice during a slow copy copies once.
+- `hakem`: no blocker, three things to mend first (a failure hidden by the waiting line, the dialog's flag after a panic, refusals the tool took for told), all done; D165 went along.
 
 ### 2026-12-26 — 5.53, one walk over all pages (Claude)
 

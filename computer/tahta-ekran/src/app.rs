@@ -2,11 +2,16 @@
 //! keyboard, the clipboard and files; the dashboard is beside the picture, or
 //! over all of it.
 
+#[cfg(windows)]
+use std::mem::DropGuard;
 use std::{
     collections::HashMap,
     path::{Path, PathBuf},
     rc::Rc,
-    sync::Arc,
+    sync::{
+        Arc,
+        atomic::{AtomicBool, Ordering},
+    },
     time::{Duration, Instant},
 };
 
@@ -223,6 +228,8 @@ struct Open {
     folder: Option<(String, bool)>,
     /// Waiting for the answer.
     unasked: Vec<PathBuf>,
+    /// The system's dialog for choosing files is open.
+    picking: Arc<AtomicBool>,
     told: Told,
     /// The boards and this window's, as the page is told.
     boards: Value,
@@ -773,6 +780,7 @@ impl Open {
             desk,
             folder: None,
             unasked: Vec::new(),
+            picking: Arc::default(),
             told: Told::default(),
             boards: app.boards_told(),
             adding: None,
@@ -1177,15 +1185,22 @@ impl Open {
         }
     }
 
-    /// Windows' own dialog, on a thread of its own: the picture goes on.
+    /// Windows' own dialog, on a thread of its own: the picture goes on. A
+    /// second press opens no second one.
     #[cfg(windows)]
     fn pick(&self, folders: bool) {
+        if self.picking.swap(true, Ordering::Relaxed) {
+            return;
+        }
+        let picking = Arc::clone(&self.picking);
         let folder = self.folder_path();
         let proxy = self.proxy.clone();
         let dialog = rfd::FileDialog::new()
             .set_title("Tahtaya gönderilecekleri seçin")
             .set_parent(&*self.window);
         std::thread::spawn(move || {
+            // Also when the dialog panics: else no other one would ever open.
+            let _over = DropGuard::new((), move |()| picking.store(false, Ordering::Relaxed));
             let chosen = if folders {
                 dialog.pick_folders()
             } else {

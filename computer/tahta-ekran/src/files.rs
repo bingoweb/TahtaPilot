@@ -93,9 +93,13 @@ impl Files {
         self.add(Job::ToBoard(paths, to));
     }
 
-    /// Files of the board for this computer.
+    /// Files of the board for this computer. Pressed twice they come once.
     pub fn fetch(&mut self, paths: Vec<String>) {
-        self.add(Job::FromBoard(paths));
+        let job = Job::FromBoard(paths);
+        let comes = matches!(&self.show, Show::Running { job: now, .. } if *now == job);
+        if !comes && !self.queue.contains(&job) {
+            self.add(job);
+        }
     }
 
     /// Text was copied on the board; `paths` if it was files.
@@ -527,6 +531,22 @@ mod tests {
         assert_eq!(f.strip().unwrap().buttons, ["Klasörü aç", "Kapat"]);
         f.press(1);
         assert_eq!(text(&f), "Tahtada kopyalandı: b");
+    }
+
+    #[test]
+    fn files_asked_for_twice_come_once() {
+        let mut f = files();
+        let paths = |name: &str| vec![format!("/home/a/{name}")];
+        for name in ["a", "a", "b", "b", "a"] {
+            f.fetch(paths(name));
+        }
+        f.step(1, arrive("/d/a"));
+        assert_eq!(text(&f), "b bilgisayara indiriliyor");
+        f.step(2, arrive("/d/b"));
+        assert!(!f.busy());
+        // Asked for anew, it comes anew.
+        f.fetch(paths("b"));
+        assert!(f.busy());
     }
 
     #[test]
