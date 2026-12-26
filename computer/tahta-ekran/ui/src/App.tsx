@@ -7,12 +7,13 @@ import { themeById } from '@tahtapilot/theme'
 import { BoardsDialog } from './BoardsDialog.tsx'
 import { ask, listen, tell, type Trace } from './bridge.ts'
 import { problems as wrong } from './health.ts'
+import { jobText } from './job.ts'
 import { areaOf, areasFor, has, HereContext, PAGES, type Area, type Here, type PageName, type Shown } from './pages.ts'
 import { Palette } from './Palette.tsx'
 import { Button, Lcd, QuestionDialog, State } from './parts.tsx'
 import { ShowDialog } from './ShowDialog.tsx'
 import { attempt, loadTasks, unsay, useAsk, useBoard, useConnected, watched } from './state.ts'
-import { percent, refusal, size } from './text.ts'
+import { size } from './text.ts'
 import type { Disk, Health as Facts, Job, Strip, Updates as Waits } from './types.ts'
 import { Boards } from './pages/Boards.tsx'
 import { Devices } from './pages/Devices.tsx'
@@ -429,21 +430,7 @@ function StripMessage({ strip }: { strip: Strip }) {
 }
 
 function JobMessage({ job }: { job: Job }) {
-  const names = useBoard((s) => s.names)
-  const [now, then, not] = {
-    install: ['kuruluyor', 'kuruldu', 'kurulamadı'],
-    remove: ['kaldırılıyor', 'kaldırıldı', 'kaldırılamadı'],
-    upgrade: ['güncelleniyor', 'güncellendi', 'güncellenemedi'],
-    refresh: ['yenileniyor', 'yenilendi', 'yenilenemedi'],
-  }[job.work] as [string, string, string]
-  const what = job.work === 'upgrade' ? 'Pardus' : job.work === 'refresh' ? 'Güncelleme listesi' : `“${names[job.package] ?? job.package}”`
-  if (job.state === 'done' || job.state === 'failed') {
-    const text = job.state === 'done' ? `${what} ${then}.` : `${what} ${not}. ${refusal(job.work === 'refresh' && job.why !== 'kurulum' && job.why !== 'dolu' ? 'depo-biri' : job.why ?? 'olmadi')}`
-    return <Message tone={job.state} text={text}><Button onClick={() => void attempt(ask('packages.seen'))}>Tamam</Button></Message>
-  }
-  // A Windows board tells no percentage, only what it is doing.
-  const how = job.part == null
-    ? { starting: ': hazırlanıyor', downloading: ': indiriliyor', installing: '' }[job.state]
-    : `: ${job.state === 'downloading' ? 'indiriliyor, ' : ''}${percent(job.part)}`
-  return <Message tone="busy" text={`${what} ${now}${how}.`} part={job.part} />
+  const { tone, text } = jobText(job, useBoard((s) => s.names))
+  if (tone !== 'busy') return <Message tone={tone} text={text}><Button onClick={() => void attempt(ask('packages.seen'))}>Tamam</Button></Message>
+  return <Message tone="busy" text={text} part={job.part} />
 }

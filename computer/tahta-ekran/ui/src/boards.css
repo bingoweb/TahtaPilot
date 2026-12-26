@@ -47,6 +47,11 @@ html.is-real .y-boards > .y-copy__said { padding-inline: 34px; }
 .y-copy li { flex-wrap: wrap; }
 .y-copy .y-fleet__result { flex: 1 1 300px; font-size: 14px; }
 
+#root .y-boards__list.y-install { max-height: none; }
+.y-boards .y-search { width: 100%; margin-top: 12px; }
+html.is-real .y-dialog .y-search input:focus-visible { outline: 2px solid #8FB2D2; outline-offset: 2px; }
+.y-fleet__job { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+
 /* All boards at one glance: a device for each. */
 .y-head__under { flex: 0 0 100%; }
 .y-fleet__strip { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding-block: 4px 3px; }
@@ -54,8 +59,8 @@ html.is-real .y-boards > .y-copy__said { padding-inline: 34px; }
 /* Stays in sight however far the page is scrolled. */
 .y-fleet__drop { position: sticky; top: 0; z-index: 5; height: 0; }
 .y-fleet__drop .y-drop { inset: 0 0 auto; height: 200px; }
-/* In a small window the words are enough: all keys stay in one row. */
-@media (width <= 1250px) { .y-fleet__strip .tp-icon { display: none !important; } }
+/* Where the icons would push keys into a second row the words are enough. */
+@media (width <= 1600px) { .y-fleet__strip .tp-icon { display: none !important; } }
 .y-fleet__side { display: flex; align-items: center; gap: 6px; flex: none; }
 .y-fleet__side label { display: grid; place-items: center; width: 32px; height: 32px; margin: -3px -6px -3px 0; cursor: pointer; }
 .y-fleet__result { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-weight: 600; }

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Refused, type ask } from './bridge.ts'
-import { atMost, doOn, due, EVERY, forgetResults, keptNow, lookAtAll, offQuestion, outcome, patience, scenesOf, sentence, switchOff, whole, wrongNow, type Counted, type Look } from './others.ts'
-import type { BoardName, Scene, Status } from './types.ts'
+import { aimOf, atMost, begin, behindOf, BEGUN, doOn, due, EVERY, forgetResults, jobSeen, keptNow, lookAtAll, offersOf, offQuestion, outcome, patience, scenesOf, sentence, switchOff, whole, wrongNow, type Counted, type Look } from './others.ts'
+import type { BoardName, Job, Scene, Status } from './types.ts'
 
 const status: Status = { cpu: [0, 0], heat: 50, memory: [8, 4], disk: [100, 60, 40], up: 1, net: [0, 0], desktop: { state: 'out' }, job: null }
 const well: Look = { status, health: { failed: [], heat: [], start: null, boots: [], killed: [], memory: [], usb: [] }, updates: null, disks: [] }
@@ -307,5 +307,218 @@ describe('one thing done on several boards', () => {
     expect(marked.list).toEqual(['A', 'B (uzaktan açılmayabilir)', 'C (uzaktan açılamaz)'])
     expect(marked.text).toBe('Kaydedilmemiş çalışmalar kaybolur. İşaretli tahtaları yeniden açmak için başına gitmeniz gerekebilir.')
     expect(offQuestion([well], 0).text).toBe('Kaydedilmemiş çalışmalar kaybolur. Açık tahta kalmıyor; bu durumda hiçbiri buradan yeniden açılamaz.')
+  })
+})
+
+describe('an installation on several boards', () => {
+  const name = (id: string): BoardName => ({ id, name: id.toUpperCase(), wakes: true })
+  const job = (part: Partial<Job> = {}): Job => ({ work: 'install', package: 'vlc', state: 'downloading', ...part })
+  const half = 30_000
+  /** Boards that say what they were told to: `begins` to the request, `now` to every look. */
+  function shop(begins: Record<string, unknown> = {}) {
+    const now: Record<string, Job | null | Refused> = {}
+    /** Seconds since each board's start; long ago when nothing is said. */
+    const up: Record<string, number> = {}
+    const asked: string[] = []
+    const say = (answer: unknown) => (answer instanceof Refused ? Promise.reject(answer) : Promise.resolve(answer))
+    const ask_ = ((what: string, given: { id: string; do?: string }) => {
+      asked.push(`${given.id ?? 'own'} ${given.do ?? what}`)
+      if (what !== 'pc.boards.look') return say(begins[given.id] ?? null)
+      const said = now[given.id]
+      return say(said instanceof Refused ? said : { ...well, status: { ...status, up: up[given.id] ?? 1e6, job: said ?? null } })
+    }) as unknown as typeof ask
+    const looks = (id: string) => asked.filter((a) => a === `${id} pc.boards.look`).length
+    const start = (ids: string[], own = '', without: string[] = []) => doOn(ids.map(name), own, begin('packages.install', own, Object.fromEntries(ids.map((id) => [id, 'vlc'])), Object.fromEntries(without.map((id) => [id, 'Listesinde yok.'])), ask_), ask_, [], BEGUN)
+    return { ask: ask_, asked, now, up, looks, start }
+  }
+  const later = (ms: number) => vi.advanceTimersByTimeAsync(ms)
+  const seen = (id: string) => keptNow().jobs[id]?.job
+  /** The page is opened, and looks at them once. */
+  const open = async (ids: string[], ask_: typeof ask) => {
+    const { ask: list } = boards(ids)
+    const look = lookAtAll(ids, new AbortController().signal, ((what: 'pc.boards.find', given: object) => (what === 'pc.boards.find' ? list : ask_)(what, given)) as typeof ask)
+    await later(1)
+    await look
+  }
+
+  it('begins on each, and tells of one that is done, one that failed and one that is busy', async () => {
+    vi.useFakeTimers()
+    const { now, start, looks, ask } = shop({ p3: new Refused('kurulum') })
+    expect(await start(['p1', 'p2', 'p3', 'p4'], '', ['p4'])).toEqual({ text: '2 tahtada kurulum başladı, 2 tahtada yapılamadı: P3, P4.', well: false })
+    expect(keptNow().results['p1']).toBeUndefined()
+    expect(keptNow().jobs['p1']?.job).toEqual(job({ state: 'starting' }))
+    expect(keptNow().results['p3']?.text).toMatch(/bir kurulum sürüyor/)
+    expect(keptNow().results['p4']?.text).toBe('Listesinde yok.')
+    now['p1'] = job({ part: 0.4 })
+    now['p2'] = job()
+    await later(half)
+    expect(seen('p1')).toEqual(job({ part: 0.4 }))
+    now['p1'] = job({ state: 'done' })
+    now['p2'] = job({ state: 'failed', why: 'dolu' })
+    await later(half)
+    expect([seen('p1')?.state, seen('p2')?.why]).toEqual(['done', 'dolu'])
+    // Nothing more is asked, nor is the end put away by itself.
+    await later(10 * half)
+    expect([looks('p1'), looks('p2'), looks('p3')]).toEqual([2, 2, 0])
+    await jobSeen('p2', '', ask)
+    expect([seen('p1')?.state, keptNow().jobs['p2']]).toEqual(['done', undefined])
+  })
+
+  it('says so when the installation was put away elsewhere', async () => {
+    vi.useFakeTimers()
+    const { now, start, looks } = shop()
+    await start(['q1'])
+    now['q1'] = job()
+    await later(half)
+    now['q1'] = null
+    await later(half)
+    expect(keptNow().jobs['q1']?.text).toBe('Kurulum bitti; sonucunu tahtanın “Güncellemeler” sayfasında görebilirsiniz.')
+    await later(10 * half)
+    expect(looks('q1')).toBe(2)
+    forgetResults()
+    expect(keptNow().jobs['q1']).toBeUndefined()
+  })
+
+  it('asks for an hour and not longer, also when it is found going on afterwards', async () => {
+    vi.useFakeTimers()
+    const { now, start, looks, ask } = shop()
+    now['r1'] = job()
+    now['r2'] = new Refused('tahta-ulasilmadi')
+    await start(['r1', 'r2'])
+    await later(60 * 60_000 + half)
+    expect(keptNow().jobs['r1']?.text).toBe('Kurulum hâlâ sürüyor; sonucu tahtanın “Güncellemeler” sayfasında görebilirsiniz.')
+    expect(keptNow().jobs['r2']?.text).toBe('Kurulumun sonucu alınamadı; tahtanın “Güncellemeler” sayfasında görebilirsiniz.')
+    expect(looks('r1')).toBe(120)
+    await open(['r1'], ask)
+    await later(4 * half)
+    expect(looks('r1')).toBe(121)
+    // What was heard last says more than that nobody looked.
+    expect(keptNow().jobs['r1']).toMatchObject({ late: true, job: job() })
+    expect(keptNow().jobs['r1']?.text).toBeUndefined()
+    now['r1'] = job({ state: 'done' })
+    await open(['r1'], ask)
+    expect([seen('r1')?.state, keptNow().jobs['r1']?.late]).toEqual(['done', undefined])
+  })
+
+  it('takes up one that it finds going on, and one that may have begun', async () => {
+    vi.useFakeTimers()
+    const { now, start, looks } = shop({ s1: new Refused('kesildi'), s2: new Refused('kesildi') })
+    now['s1'] = job()
+    expect((await start(['s1', 's2'])).text).toBe('2 tahtada sonuç bilinmiyor: S1, S2.')
+    await later(2 * half)
+    // The other had nothing going on: no end is told of it.
+    expect([looks('s1'), looks('s2'), keptNow().jobs['s2']]).toEqual([3, 1, undefined])
+  })
+
+  it('does not take a look from before it began for its end, and leaves the own board to the window', async () => {
+    vi.useFakeTimers()
+    const { start, looks, ask, now } = shop()
+    const slow = Promise.withResolvers<unknown>()
+    const old = lookAtAll(['t1'], new AbortController().signal, ((what: string) => (what === 'pc.boards.find' ? Promise.resolve([{ id: 't1', online: true }]) : slow.promise)) as unknown as typeof ask)
+    await later(5)
+    await start(['t1', 't2'], 't2')
+    slow.resolve({ ...well, status: { ...status, job: null } })
+    await old
+    expect(keptNow().jobs['t1']?.job?.state).toBe('starting')
+    now['t1'] = job({ state: 'done' })
+    await later(half)
+    expect([seen('t1')?.state, looks('t2'), keptNow().jobs['t2']]).toEqual(['done', 0, undefined])
+  })
+
+  it('keeps an end that nobody has read, also when the board was off meanwhile', async () => {
+    vi.useFakeTimers()
+    const { now, up, start, ask } = shop({})
+    await start(['u1', 'u2', 'u3'])
+    now['u1'] = job({ state: 'failed', why: 'dolu' })
+    now['u2'] = job({ state: 'done' })
+    now['u3'] = job()
+    await later(half)
+    // The first and the third start anew and know nothing any more; the second was put away in another window.
+    Object.assign(now, { u1: null, u2: null, u3: null })
+    Object.assign(up, { u1: 5, u3: 5 })
+    await later(half)
+    await open(['u1', 'u2', 'u3'], ask)
+    expect([seen('u1')?.why, keptNow().jobs['u2']]).toEqual(['dolu', undefined])
+    expect(keptNow().jobs['u3']?.text).toBe('Tahta kurulum sırasında yeniden başlamış; kurulum yarım kalmış olabilir. Sonucuna tahtanın “Güncellemeler” sayfasında bakın.')
+    // One that is off now is put away here all the same, but not when it said no.
+    const says = (code: string) => (() => Promise.reject(new Refused(code))) as unknown as typeof ask
+    await expect(jobSeen('u1', '', says('izin'))).rejects.toThrow()
+    expect(seen('u1')?.why).toBe('dolu')
+    await jobSeen('u1', '', says('tahta-ulasilmadi'))
+    expect(keptNow().jobs['u1']).toBeUndefined()
+  })
+
+  it('keeps an end that a Windows board forgot without a restart, and follows another begun after the hour', async () => {
+    vi.useFakeTimers()
+    const { now, start, looks, ask } = shop()
+    const windows = ((what: 'pc.boards.look', given: { id: string }) => (ask(what, given) as unknown as Promise<Look>).then((got) => (got?.status ? { ...got, status: { ...got.status, os: 'windows' } } : got))) as unknown as typeof ask
+    await start(['w1', 'w2'])
+    now['w1'] = job({ state: 'failed', why: 'dolu' })
+    now['w2'] = job()
+    await later(half)
+    now['w1'] = null
+    await open(['w1'], windows)
+    expect(seen('w1')?.why).toBe('dolu')
+    await later(60 * 60_000)
+    expect(keptNow().jobs['w2']?.late).toBe(true)
+    now['w2'] = job({ package: 'gimp' })
+    await open(['w2'], ask)
+    expect(keptNow().jobs['w2']?.late).toBeUndefined()
+    const before = looks('w2')
+    await later(2 * half)
+    expect(looks('w2')).toBe(before + 2)
+  })
+
+  it('follows a new installation by a round of its own', async () => {
+    vi.useFakeTimers()
+    const { now, start, looks } = shop()
+    now['v1'] = job()
+    await start(['v1'])
+    await later(half / 2)
+    await start(['v1'])
+    await later(half / 2)
+    expect(looks('v1')).toBe(0)
+    await later(half / 2)
+    expect(looks('v1')).toBe(1)
+    await later(half)
+    expect(looks('v1')).toBe(2)
+  })
+
+  const offer = (pack: string, installed = false, called = pack.toUpperCase()) => ({ package: pack, name: called, kind: 'Grafik', installed })
+
+  const pardus = <T,>(list: T) => ({ ...list, windows: false })
+
+  it('joins the lists of the boards, each program once', () => {
+    expect(offersOf([{ id: 'a', offers: [offer('vlc', true), offer('gimp')] }, { id: 'b', offers: [offer('gimp', true)] }, { id: 'c', offers: [offer('kdenlive'), offer('vlc')] }].map(pardus))).toEqual([
+      { name: 'VLC', kind: 'Grafik', packages: { a: 'vlc', c: 'vlc' }, installed: ['a'] },
+      { name: 'GIMP', kind: 'Grafik', packages: { a: 'gimp', b: 'gimp' }, installed: ['b'] },
+      { name: 'KDENLIVE', kind: 'Grafik', packages: { c: 'kdenlive' }, installed: [] },
+    ])
+    expect(patience('packages.store')).toBe(160_000)
+  })
+
+  it('knows a program by its name where the boards call its package otherwise', () => {
+    const lists = [{ id: 'a', windows: true, offers: [offer('Mozilla.Firefox', true, 'Firefox')] }, { id: 'b', windows: true, offers: [offer('Mozilla.Firefox.tr', false, 'Firefox')] }]
+    expect(offersOf(lists)).toEqual([{ name: 'Firefox', kind: 'Grafik', packages: { a: 'Mozilla.Firefox', b: 'Mozilla.Firefox.tr' }, installed: ['a'] }])
+    // The package decides wherever it is known, whichever comes first; two of one name on one board stay two.
+    const two = [{ id: 'a', windows: true, offers: [offer('x1', false, 'X')] }, { id: 'b', windows: true, offers: [offer('y1', true, 'X'), offer('x1', false, 'X')] }]
+    const rows = [{ a: 'x1', b: 'x1' }, { b: 'y1' }]
+    expect(offersOf(two).map((o) => o.packages)).toEqual(rows)
+    expect(offersOf(two).map((o) => o.installed)).toEqual([[], ['b']])
+    // Two Pardus programs of one name are two programs.
+    const other = [{ id: 'a', offers: [offer('x1', false, 'X')] }, { id: 'b', offers: [offer('y1', false, 'X')] }].map(pardus)
+    expect(offersOf(other)).toHaveLength(2)
+  })
+
+  it('installs only where it is missing and can be had, and leaves no chosen board unsaid', () => {
+    const [a, b, c, d] = [name('a'), name('b'), name('c'), name('d')]
+    const one = { name: 'VLC', kind: '', packages: { a: 'vlc', b: 'vlc', x: 'vlc' }, installed: ['a'] }
+    expect(aimOf(one, [a, b, c, d], ['a', 'b', 'c'])).toEqual({ to: [b], none: [c], lost: [d] })
+  })
+
+  it('updates the chosen boards that have something waiting and are at nothing', () => {
+    const of = (id: string, count: number, at: Job | null = null) => ({ board: name(id), job: at, look: { ...well, updates: { version: '1', waiting: Array.from({ length: count }, () => ({ name: 'a', old: null, new: '1' })), checked: null, restart: false } } })
+    const all = [of('a', 1), of('b', 0), of('c', 2, job()), of('d', 2, job({ state: 'done' })), of('e', 1), { ...of('f', 1), look: well }]
+    expect(behindOf(all, ['a', 'b', 'c', 'd', 'f'].map(name)).map((o) => o.board.id)).toEqual(['a', 'd'])
   })
 })

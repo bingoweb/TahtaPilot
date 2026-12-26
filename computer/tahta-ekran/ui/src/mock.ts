@@ -4,7 +4,7 @@ import { PAGES } from './pages.ts'
 import { receive, Refused } from './bridge.ts'
 import type { Look } from './others.ts'
 import type { RequestName } from './requests.ts'
-import type { Advanced, Bluetooth, BoardSettings, Checked, Device, Disk, Gate, Happened, Health, Job, LogLine, Looks, Network, Opens, Person, Pc, Printers, Process, Row, Scene, Service, Settings, Source, Status, System, Timer, Wall, Web, WebRules } from './types.ts'
+import type { Advanced, Bluetooth, BoardSettings, Checked, Device, Disk, Gate, Happened, Health, Job, LogLine, Looks, Network, Offer, Opens, Person, Pc, Printers, Process, Row, Scene, Service, Settings, Source, Status, System, Timer, Wall, Web, WebRules } from './types.ts'
 
 const home = '/home/ogretmen'
 let silentBoardAsked = false
@@ -117,6 +117,17 @@ function there(at: number) {
   theirs.set(at, kept)
   return kept
 }
+/** The installations on the example boards: a while of each kind, and one fails. */
+const begun = new Map<number, { since: number; work: Job['work']; package: string }>()
+function jobAt(at: number): Job | null {
+  const one = begun.get(at)
+  if (!one) return null
+  const s = (Date.now() - one.since) / 1000
+  const about = { work: one.work, package: one.package }
+  if (s < 40) return { ...about, state: 'downloading', part: s / 40 }
+  if (s < 80) return { ...about, state: 'installing', part: (s - 40) / 40 }
+  return at === 5 ? { ...about, state: 'failed', why: 'dolu' } : { ...about, state: 'done' }
+}
 /** What the example boards say to the same request: one is away, one is lost, some are locked. */
 function passed(id: string, what: RequestName, given: Record<string, unknown>): unknown {
   const at = pc.boards.findIndex((b) => b.id === id)
@@ -137,6 +148,13 @@ function passed(id: string, what: RequestName, given: Record<string, unknown>): 
       there(at).rules = given as WebRules
       return null
     case 'scene.run': return answer(what, given)
+    // One does not know a program, one has none of them.
+    case 'packages.store': return (answer(what, {}) as Offer[]).filter((o) => at !== 2 || o.package !== 'stellarium').map((o) => ({ ...o, installed: at !== 3 && o.installed }))
+    case 'packages.install': case 'packages.upgrade':
+      if (at === 7) throw new Refused('kurulum')
+      begun.set(at, { since: Date.now(), work: what === 'packages.install' ? 'install' : 'upgrade', package: String(given['package'] ?? '') })
+      return null
+    case 'packages.seen': begun.delete(at); return null
     default: throw new Refused('bilinmiyor', what)
   }
 }
@@ -148,7 +166,7 @@ function lookAt(id: string): Look {
   const ill = at % 5 === 3
   const quiet = { ...health, failed: [], heat: [{ chip: null, now: 48, most: 100 }], killed: [], boots: [], start: null }
   return {
-    status: { ...now, heat: ill ? 93 : 41 + at, disk: ill ? [118_000_000_000, 4_000_000_000] : [118_000_000_000, 60_000_000_000 + at * 1_300_000_000], desktop: at % 3 ? { state: 'open', user: 'ogretmen' } : { state: at % 2 ? 'locked' : 'out', user: 'ogretmen' } },
+    status: { ...now, job: jobAt(at), heat: ill ? 93 : 41 + at, disk: ill ? [118_000_000_000, 4_000_000_000] : [118_000_000_000, 60_000_000_000 + at * 1_300_000_000], desktop: at % 3 ? { state: 'open', user: 'ogretmen' } : { state: at % 2 ? 'locked' : 'out', user: 'ogretmen' } },
     health: at === 6 ? null : ill ? { ...quiet, failed: health.failed.slice(0, 1), heat: [{ chip: null, now: 97, most: 100 }] } : quiet,
     updates: { version: '0.63.9', waiting: at % 4 === 2 ? [{ name: 'firefox-esr', old: '140.5.0', new: '140.6.0' }] : [], checked: day(0, 7), restart: false },
     disks: ill ? disks.map((d) => ({ ...d, health: d.health && { ...d.health, well: false, heat: 74 } })) : [],

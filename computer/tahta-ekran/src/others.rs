@@ -29,7 +29,7 @@ const LOOK: [(&str, &str); 3] = [
 ];
 
 /// What the page may have done on other boards. Nothing else is passed on.
-const PASSED: [&str; 11] = [
+const PASSED: [&str; 15] = [
     "show.message",
     "show.page",
     "scene.get",
@@ -39,12 +39,20 @@ const PASSED: [&str; 11] = [
     "tasks.set",
     "web.get",
     "web.set",
+    "packages.store",
+    "packages.install",
+    "packages.upgrade",
+    "packages.seen",
     "power.lock",
     "power.off",
 ];
 /// A scene has up to twenty steps, and waits up to a minute at each; one more
 /// for the way there.
 const SCENE_WITHIN: Duration = Duration::from_mins(21);
+
+/// The board waits up to a minute and a half for the shop's list, and then for
+/// what it says about each program.
+const STORE_WITHIN: Duration = Duration::from_secs(150);
 
 /// Why there is no answer.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -162,10 +170,10 @@ pub fn pass(
 }
 
 fn within(what: &str) -> Duration {
-    if what == "scene.run" {
-        SCENE_WITHIN
-    } else {
-        ANSWERS_WITHIN
+    match what {
+        "scene.run" => SCENE_WITHIN,
+        "packages.store" => STORE_WITHIN,
+        _ => ANSWERS_WITHIN,
     }
 }
 
@@ -404,6 +412,13 @@ mod tests {
         for what in PASSED {
             assert_eq!(ask(what).0, "tahta-ulasilmadi");
         }
+    }
+
+    #[test]
+    fn only_long_work_is_waited_for_longer() {
+        let of = ["scene.run", "packages.store", "packages.install"];
+        let of = of.map(|what| within(what).as_secs());
+        assert_eq!(of, [1260, 150, ANSWERS_WITHIN.as_secs()]);
     }
 
     #[test]

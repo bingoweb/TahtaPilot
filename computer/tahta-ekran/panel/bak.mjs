@@ -209,7 +209,12 @@ const CHOSEN = (word) => async (p) => {
   await wait(200)
   await press(p, '.y-fleet__strip button', word)
 }
-FLOATS.push(['tahtalar-mesaj', 'Bütün tahtalar', CHOSEN('Mesaj göster'), 'dialog[open]'], ['tahtalar-senaryo', 'Bütün tahtalar', CHOSEN('Senaryo'), 'dialog[open]'], ['tahtalar-kapat', 'Bütün tahtalar', CHOSEN('Kapat'), 'dialog[open]'])
+FLOATS.push(['tahtalar-mesaj', 'Bütün tahtalar', CHOSEN('Mesaj göster'), 'dialog[open]'], ['tahtalar-senaryo', 'Bütün tahtalar', CHOSEN('Senaryo'), 'dialog[open]'], ['tahtalar-kapat', 'Bütün tahtalar', CHOSEN('Kapat'), 'dialog[open]'], ['tahtalar-kur', 'Bütün tahtalar', CHOSEN('Program kur'), 'dialog[open]'], ['tahtalar-kur-soru', 'Bütün tahtalar', async (p) => {
+  await CHOSEN('Program kur')(p)
+  await wait(1200)
+  await press(p, 'dialog .y-install button:enabled', 'Kur')
+  await wait(300)
+}, 'dialog[open]'], ['tahtalar-guncelle', 'Bütün tahtalar', CHOSEN('Güncelle'), 'dialog[open]'])
 // Copied to other boards: everything chosen, then what came of it.
 const COPIED = (go) => async (p) => {
   await wait(800)

@@ -14,7 +14,7 @@ async function told(steps: Steps, ...answers: unknown[]) {
     const answer = answers.shift()
     return answer instanceof Refused ? Promise.reject(answer) : Promise.resolve(answer as T)
   }
-  const { done, text } = await steps(ask)
+  const { done, text } = await steps(ask, 'b')
   return { said: done ? null : text, text, asked }
 }
 

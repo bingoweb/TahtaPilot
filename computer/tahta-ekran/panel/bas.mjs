@@ -250,7 +250,10 @@ export async function bas({ browser, folder, width, height, pages, base }) {
     if (did.length && !after.said && !after.changed && !did.every((d) => d.do.startsWith('pc.') || d.do.startsWith('term.'))) fault(page.title, where, `gönderdi ama sayfada bir şey değişmedi: ${say(did)}`)
     const opened = did.length ? [] : (await list(p, page)).filter((c) => !c.off && !had.has(c.key) && c.kind !== 'bulunan')
     if (after.dialog && !did.length) {
+      // In a search with something in it the first Esc only empties it.
+      const twice = await p.evaluate(() => document.activeElement?.type === 'search' && !!document.activeElement.value)
       await p.keyboard.press('Escape')
+      if (twice) await p.keyboard.press('Escape')
       await quiet(p)
       // A text that is not saved yet is asked about.
       if (await p.evaluate(() => !bas.question() && !!document.querySelector('dialog[open], .y-menu'))) fault(page.title, where, 'açılan kutu Esc ile kapanmıyor')
