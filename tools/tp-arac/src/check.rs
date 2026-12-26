@@ -16,7 +16,8 @@ use crate::{Done, Failure, contracts, crates, guards};
 struct Tool {
     program: PathBuf,
     args: Vec<String>,
-    /// Show only what it says on standard error, also when it passes.
+    /// Show what it says also when it passes; anything on standard output is
+    /// a finding and fails, as `.githooks/pre-push` would.
     summary: bool,
     /// Without the global `CC`: a MinGW one on a Windows development machine
     /// builds objects of the bundled C (SQLite, aws-lc) the MSVC linker cannot
@@ -108,6 +109,8 @@ fn lanes(root: &Path, fast: bool, in_ci: bool) -> Vec<Lane> {
             root.display().to_string(),
             "--json".into(),
             "var/modern-tara.json".into(),
+            "--format".into(),
+            "github".into(),
         ]);
         Work::Tool(Tool {
             program: modern_tara(),
@@ -202,12 +205,10 @@ fn work(root: &Path, step: &Step) -> (bool, String) {
         Work::Tool(tool) => match start(root, tool) {
             Err(error) => (false, format!("{}: {error}", tool.program.display())),
             Ok(output) => {
-                let mut text = String::new();
-                if !tool.summary {
-                    text.push_str(&String::from_utf8_lossy(&output.stdout));
-                }
+                let mut text = String::from_utf8_lossy(&output.stdout).into_owned();
+                let found = tool.summary && !text.trim().is_empty();
                 text.push_str(&String::from_utf8_lossy(&output.stderr));
-                let passed = output.status.success();
+                let passed = output.status.success() && !found;
                 if tool.summary && !passed {
                     text.push_str("\nRapor: var/modern-tara.json");
                 }
@@ -315,6 +316,21 @@ mod tests {
                 assert_eq!(matches!(step.work, Work::Skipped(_)), may, "{}", step.name);
             }
         }
+    }
+
+    #[test]
+    fn a_finding_fails_the_scan_also_when_it_is_only_a_warning() {
+        let git = |args: &str, summary| {
+            let mut step = tool("tarama", "git", args, false);
+            if let Work::Tool(tool) = &mut step.work {
+                tool.summary = summary;
+            }
+            work(Path::new("."), &step).0
+        };
+        assert!(git("--version", false));
+        assert!(!git("--version", true));
+        // Silent, and well.
+        assert!(git("diff --no-index --quiet Cargo.toml Cargo.toml", true));
     }
 
     #[test]
