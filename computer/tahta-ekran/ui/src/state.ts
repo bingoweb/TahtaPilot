@@ -187,6 +187,35 @@ export function useCan(): (request: Ability) => boolean {
   }, [said])
 }
 
+/** One question, never twice at the same time. `now` while it is open asks once more after its answer, which is too old
+    by then and not told. */
+export function questions<A>(question: () => Promise<A>, told: (answer: A) => void): { now: () => void; tick: () => void; stop: () => void } {
+  let open = false
+  let due = false
+  let stopped = false
+  const run = async () => {
+    open = true
+    do {
+      due = false
+      const answer = await question()
+      if (!due && !stopped) told(answer)
+    } while (due && !stopped)
+    open = false
+  }
+  return {
+    now: () => {
+      if (open) due = true
+      else void run()
+    },
+    tick: () => {
+      if (!open) void run()
+    },
+    stop: () => {
+      stopped = true
+    },
+  }
+}
+
 export type Asked<T> = { data: T | undefined; error: string; busy: boolean; again: () => void }
 
 /** Asks when the page opens, when `what` changes and when the board is back. */
@@ -194,22 +223,16 @@ export function useAsk<T>(what: RequestName, given: object = {}, options: { skip
   const connected = useConnected()
   const key = JSON.stringify([what, given])
   const [got, setGot] = useState<{ key: string; data?: T; error: string }>({ key: '', error: '' })
-  const [turn, setTurn] = useState(0)
   const [busy, setBusy] = useState(false)
   const text = useRef('')
+  const asking = useRef<() => void>(undefined)
   const { skip = false, every } = options
   useEffect(() => {
     if (skip || !connected) return
-    let here = true
     const [name, details] = JSON.parse(key) as [RequestName, object]
-    const run = async () => {
-      let next: { key: string; data?: T; error: string }
-      try {
-        next = { key, data: await ask<T>(name, details, false), error: '' }
-      } catch (error) {
-        next = { key, error: why(error) }
-      }
-      if (!here) return
+    const question = (): Promise<{ key: string; data?: T; error: string }> =>
+      ask<T>(name, details, false).then((data) => ({ key, data, error: '' }), (error: unknown) => ({ key, error: why(error) }))
+    const all = questions(question, (next) => {
       setBusy(false)
       // The same again draws nothing.
       const now = JSON.stringify(next)
@@ -217,16 +240,20 @@ export function useAsk<T>(what: RequestName, given: object = {}, options: { skip
         text.current = now
         setGot(next)
       }
+    })
+    asking.current = () => {
+      setBusy(true)
+      all.now()
     }
-    setBusy(true)
-    void run()
-    const timer = every ? setInterval(() => void run(), every) : undefined
+    asking.current()
+    const timer = every ? setInterval(all.tick, every) : undefined
     return () => {
-      here = false
+      asking.current = undefined
+      all.stop()
       clearInterval(timer)
     }
-  }, [key, skip, connected, turn, every])
-  const again = useCallback(() => setTurn((n) => n + 1), [])
+  }, [key, skip, connected, every])
+  const again = useCallback(() => asking.current?.(), [])
   const own = got.key === key
   return { data: own ? got.data : undefined, error: own ? got.error : '', busy, again }
 }

@@ -152,13 +152,17 @@ fn nft(board: &impl Board, args: &[&str]) -> Result<String, Failure> {
     board.run("nft", args)
 }
 
-fn rules_now(board: &impl Board) -> Option<String> {
-    nft(board, &[&["list"], &TABLE[..]].concat()).ok()
+/// Nothing when there are none.
+fn rules_now(board: &impl Board) -> Result<Option<String>, Failure> {
+    match nft(board, &[&["list"], &TABLE[..]].concat()) {
+        Err(e) if e.late() => Err(e),
+        said => Ok(said.ok()),
+    }
 }
 
 /// Everything may come in again.
 fn open(board: &impl Board) -> Result<(), Failure> {
-    if rules_now(board).is_none() {
+    if rules_now(board)?.is_none() {
         return Ok(());
     }
     nft(board, &[&["delete"], &TABLE[..]].concat()).map(|_| ())
@@ -202,6 +206,10 @@ fn attempt(board: &impl Board, at: &Places, text: &str) -> Answer {
     let begun = board.run("systemd-run", &args).map(|_| ());
     let done = begun.and_then(|()| board.feed("nft", &["-f", "-"], text).map(|_| ()));
     if let Err(e) = done {
+        if e.late() {
+            // They may be in force all the same: the timer takes them back.
+            return Err(e);
+        }
         // nft takes all of it or nothing: the board is as it was.
         settled(board, at);
         return Err(e);
@@ -249,7 +257,7 @@ fn back(board: &impl Board, at: &Places) -> Result<(), Failure> {
 }
 
 fn get(board: &impl Board, at: &Places) -> Answer {
-    let now = rules_now(board);
+    let now = rules_now(board)?;
     let ports = Ports::kept(&at.rules).unwrap_or_default();
     let mut all = listening(&board.run("ss", &["-Htulnp"])?);
     // One that was let in and does not run now stays to be seen.
@@ -385,6 +393,23 @@ mod tests {
             (&said["on"], &said["dropped"]),
             (&json!(false), &Value::Null)
         );
+    }
+
+    #[test]
+    fn a_late_word_is_not_taken_for_a_good_one() {
+        let dir = tempfile::tempdir().unwrap();
+        let at = Places::at(dir.path(), dir.path(), vec![]);
+        let slow = Fake::default().on("nft -f -", &[Fake::HANGS]);
+        let on = json!({"on": true, "tcp": [], "udp": []});
+        assert_eq!(ask(&slow, &at, "set", &on).unwrap_err().code, "gecikti");
+        // The new rules may be in force: the way back stays.
+        assert!(waits(&at).unwrap());
+        assert_eq!(slow.called("systemctl stop"), 0);
+        let mute = Fake::default().on("nft list", &[Fake::HANGS]);
+        for (what, with) in [("get", Value::Null), ("set", json!({"on": false}))] {
+            assert_eq!(ask(&mute, &at, what, &with).unwrap_err().code, "gecikti");
+        }
+        assert!(waits(&at).unwrap());
     }
 
     #[test]

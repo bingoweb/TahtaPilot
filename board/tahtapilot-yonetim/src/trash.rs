@@ -5,12 +5,13 @@ use std::{
     fs,
     os::unix::fs::MetadataExt as _,
     path::{Component, Path, PathBuf},
+    time::Duration,
 };
 
 use serde_json::{Value, json};
 
 use crate::{
-    board::{Answer, Board, Failure, unescape},
+    board::{Answer, Board, Failure, HOURS, unescape},
     files::{beginning, drives, free, homes},
 };
 
@@ -78,18 +79,26 @@ pub fn put(board: &impl Board, path: &Path) -> Result<(), Failure> {
     let homes = homes();
     let user = homes.iter().find(|h| h.uid == uid);
     let user = user.map_or(ROOT, |h| h.user.as_str());
-    as_owner(board, user, &["gio", "trash", "--"], path)
+    // Only its name changes, on the same disk.
+    let limit = Duration::from_mins(1);
+    as_owner(board, limit, user, &["gio", "trash", "--"], path)
 }
 
 /// Runs a command on one path as this user.
-fn as_owner(board: &impl Board, user: &str, command: &[&str], path: &Path) -> Result<(), Failure> {
+fn as_owner(
+    board: &impl Board,
+    limit: Duration,
+    user: &str,
+    command: &[&str],
+    path: &Path,
+) -> Result<(), Failure> {
     let mut args = vec!["-u", user, "--"];
     args.extend(command);
     args.push(path.to_str().ok_or_else(|| Failure::wrong("paths"))?);
-    match board.run("runuser", &args) {
+    match board.run_for(limit, "runuser", &args) {
         Ok(_) => Ok(()),
-        Err(e) if e.detail.contains("ermission denied") => Err(Failure::new("izin", e.detail)),
-        Err(e) => Err(Failure::new("olmadi", e.detail)),
+        Err(e) if e.detail.contains("ermission denied") => Err(e.or_late("izin")),
+        Err(e) => Err(e.or_late("olmadi")),
     }
 }
 
@@ -175,23 +184,23 @@ fn restore(board: &impl Board, bin: &Bin, id: &str) -> Result<(), Failure> {
     if bin.user == ROOT && !lawful(bin, dir) {
         return Err(Failure::new("izin", dir.display().to_string()));
     }
-    as_owner(board, &bin.user, &["mkdir", "-p", "--"], dir)?;
+    as_owner(board, HOURS, &bin.user, &["mkdir", "-p", "--"], dir)?;
     let to = free(dir, name)?;
     let here = bin.at.join("files").join(id);
     let source = here.to_str().ok_or_else(gone)?;
-    as_owner(board, &bin.user, &["mv", "-nT", "--", source], &to)?;
+    as_owner(board, HOURS, &bin.user, &["mv", "-nT", "--", source], &to)?;
     // Somebody was quicker with the name.
     if fs::symlink_metadata(&here).is_ok() {
         return Err(Failure::new("var", name));
     }
-    as_owner(board, &bin.user, &["rm", "-f", "--"], &info(bin, id))
+    as_owner(board, HOURS, &bin.user, &["rm", "-f", "--"], &info(bin, id))
 }
 
 /// For good; the dashboard has asked.
 fn delete(board: &impl Board, bin: &Bin, id: &str) -> Result<(), Failure> {
     let here = bin.at.join("files").join(id);
-    as_owner(board, &bin.user, &["rm", "-rf", "--"], &here)?;
-    as_owner(board, &bin.user, &["rm", "-f", "--"], &info(bin, id))
+    as_owner(board, HOURS, &bin.user, &["rm", "-rf", "--"], &here)?;
+    as_owner(board, HOURS, &bin.user, &["rm", "-f", "--"], &info(bin, id))
 }
 
 #[cfg(test)]
@@ -203,14 +212,21 @@ mod tests {
     struct Own;
 
     impl Board for Own {
-        fn run(&self, program: &str, args: &[&str]) -> Result<String, Failure> {
+        fn run_for(
+            &self,
+            limit: Duration,
+            program: &str,
+            args: &[&str],
+        ) -> Result<String, Failure> {
             match (program, args) {
-                ("runuser", ["-u", _, "--", program, rest @ ..]) => Real.run(program, rest),
-                _ => Real.run(program, args),
+                ("runuser", ["-u", _, "--", program, rest @ ..]) => {
+                    Real.run_for(limit, program, rest)
+                }
+                _ => Real.run_for(limit, program, args),
             }
         }
-        fn said(&self, program: &str, args: &[&str]) -> String {
-            Real.said(program, args)
+        fn said_for(&self, limit: Duration, program: &str, args: &[&str]) -> String {
+            Real.said_for(limit, program, args)
         }
         fn feed(&self, program: &str, args: &[&str], input: &str) -> Result<Value, Failure> {
             Real.feed(program, args, input)

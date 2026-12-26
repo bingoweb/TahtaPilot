@@ -5,18 +5,21 @@ use std::{
     fs,
     path::{Path, PathBuf},
     sync::mpsc::{Receiver, RecvTimeoutError},
-    time::Duration,
+    thread,
+    time::{Duration, Instant},
 };
 
 use serde_json::{Value, json};
 
 use crate::{
-    board::{Board, desktop, session},
+    board::{Board, By, desktop, session},
     packages, screen,
 };
 
 pub const TASKS: &str = "/opt/tahtapilot/bin/tahtapilot-gorev";
 const EVERY: Duration = Duration::from_secs(3);
+/// What does not answer in this time is left out of the news this once.
+const ANSWERS: Duration = Duration::from_secs(2);
 
 /// Until the connection ends.
 pub fn tell(board: &impl Board, changes: &Receiver<()>, say: &dyn Fn(&Value)) {
@@ -24,16 +27,21 @@ pub fn tell(board: &impl Board, changes: &Receiver<()>, say: &dyn Fn(&Value)) {
     let mut tasks = None;
     loop {
         screen::overdue(board, &screen::TRIAL);
-        say(&json!({ "tell": "status", "data": status(board, heat.as_deref()) }));
-        let now = board
-            .run(TASKS, &["status"])
-            .ok()
-            .and_then(|s| serde_json::from_str::<Value>(&s).ok());
+        let next = Instant::now() + EVERY;
+        let quick = By(board, Instant::now() + ANSWERS);
+        let (status, now) = thread::scope(|all| {
+            let now = all.spawn(|| {
+                let said = quick.run(TASKS, &["status"]).ok()?;
+                serde_json::from_str::<Value>(&said).ok()
+            });
+            (status(&quick, heat.as_deref()), now.join().ok().flatten())
+        });
+        say(&json!({ "tell": "status", "data": status }));
         if now.is_some() && now != tasks {
             say(&json!({ "tell": "tasks", "data": now }));
             tasks = now;
         }
-        match changes.recv_timeout(EVERY) {
+        match changes.recv_timeout(next.saturating_duration_since(Instant::now())) {
             // What a click changed shows a moment later.
             Ok(()) => {
                 board.sleep(Duration::from_millis(300));
@@ -47,9 +55,14 @@ pub fn tell(board: &impl Board, changes: &Receiver<()>, say: &dyn Fn(&Value)) {
 
 fn status(board: &impl Board, heat: Option<&Path>) -> Value {
     let read = |path: &str| fs::read_to_string(path).unwrap_or_default();
-    let disk = board
-        .run("df", &["-B1", "--output=size,avail", "/"])
-        .unwrap_or_default();
+    // At the same time: one that hangs takes nothing from the others.
+    let (disk, desktop, job) = thread::scope(|all| {
+        let disk = all.spawn(|| board.run("df", &["-B1", "--output=size,avail", "/"]));
+        let desktop = all.spawn(|| windows(board));
+        let job = packages::job(board);
+        let disk = disk.join().ok().and_then(Result::ok).unwrap_or_default();
+        (disk, desktop.join().unwrap_or_default(), job)
+    });
     let number = |text: &str| text.trim().parse::<u64>().ok();
     json!({
         "cpu": cpu(&read("/proc/stat")),
@@ -58,8 +71,8 @@ fn status(board: &impl Board, heat: Option<&Path>) -> Value {
         "disk": disk.lines().last().map(|l| l.split_whitespace().filter_map(number).collect::<Vec<_>>()),
         "up": read("/proc/uptime").split('.').next().and_then(number),
         "net": traffic(&read("/proc/net/dev")),
-        "desktop": windows(board),
-        "job": packages::job(board),
+        "desktop": desktop,
+        "job": job,
     })
 }
 
@@ -125,8 +138,11 @@ fn thermometer(sys: &Path) -> Option<PathBuf> {
 }
 
 fn windows(board: &impl Board) -> Value {
-    let Ok(session) = session(board) else {
-        return json!({ "state": "out" });
+    let session = match session(board) {
+        Ok(session) => session,
+        // Too busy to say so in time; not that nobody is there.
+        Err(e) if e.late() => return json!({ "state": "unknown" }),
+        Err(_) => return json!({ "state": "out" }),
     };
     if !session.active {
         return json!({ "state": "locked", "user": session.user });
@@ -144,7 +160,10 @@ mod tests {
     use std::{cell::RefCell, sync::mpsc};
 
     use super::*;
-    use crate::board::tests::Fake;
+    use crate::{
+        board::{Answer, Failure, Real, tests::Fake},
+        panel,
+    };
 
     #[test]
     fn the_kernels_numbers_are_read() {
@@ -196,5 +215,55 @@ mod tests {
         assert_eq!(tasks, 2);
         assert_eq!(windows(&Fake::default()), json!({"state": "out"}));
         assert_eq!(windows(&Fake::logged_in())["state"], "locked");
+    }
+
+    /// Its programs hang, every one.
+    struct Hangs(Fake);
+
+    impl Board for Hangs {
+        fn run_for(&self, limit: Duration, _: &str, _: &[&str]) -> Result<String, Failure> {
+            Real.run_for(limit, "sleep", &["60"])
+        }
+
+        fn said_for(&self, limit: Duration, program: &str, args: &[&str]) -> String {
+            self.run_for(limit, program, args).unwrap_or_default()
+        }
+
+        fn feed(&self, program: &str, args: &[&str], input: &str) -> Answer {
+            self.0.feed(program, args, input)
+        }
+
+        fn sleep(&self, time: Duration) {
+            Real.sleep(time);
+        }
+
+        fn panel(&self, frame: &[u8], answers: bool) -> Result<Option<panel::Reply>, Failure> {
+            self.0.panel(frame, answers)
+        }
+    }
+
+    #[test]
+    fn a_board_whose_programs_hang_still_tells_every_three_seconds() {
+        let (sender, changes) = mpsc::channel();
+        // It hangs in a question of the dashboard's as well.
+        let asked = thread::spawn(|| Hangs(Fake::default()).run("nmcli", &["device"]));
+        let sender = RefCell::new(Some(sender));
+        let told = RefCell::new(Vec::new());
+        let from = Instant::now();
+        tell(&Hangs(Fake::default()), &changes, &|news| {
+            assert_eq!(news["tell"], "status");
+            assert!(news["data"]["memory"][0].as_u64().unwrap() > 0);
+            assert_eq!(news["data"]["desktop"], json!({ "state": "unknown" }));
+            told.borrow_mut().push(from.elapsed());
+            if told.borrow().len() == 3 {
+                sender.borrow_mut().take();
+            }
+        });
+        let told = told.borrow();
+        for two in told.windows(2) {
+            let between = two[1].as_secs_f64() - two[0].as_secs_f64();
+            assert!((2.5..3.5).contains(&between), "{told:?}");
+        }
+        assert_eq!(asked.join().unwrap().unwrap_err().code, "gecikti");
     }
 }

@@ -1,6 +1,6 @@
 //! What the board does by itself at its time: systemd's timers.
 
-use std::collections::BTreeMap;
+use std::{collections::BTreeMap, time::Duration};
 
 use serde_json::{Value, json};
 
@@ -39,8 +39,10 @@ pub fn answer(board: &impl Board, what: &str, with: &Value) -> Answer {
                 return Err(Failure::new("gerekli", name));
             }
             let what = if on { "enable" } else { "disable" };
-            let args = ["60", "systemctl", what, "--now", "--", name];
-            board.run("timeout", &args).map(|_| Value::Null)
+            let args = [what, "--now", "--", name];
+            board
+                .run_for(Duration::from_mins(1), "systemctl", &args)
+                .map(|_| Value::Null)
         }
         // What it would start at its time, now.
         "run" => {

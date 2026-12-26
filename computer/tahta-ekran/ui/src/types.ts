@@ -20,7 +20,8 @@ export type Status = {
   up: number | null
   /** Bytes since the start: received, sent. */
   net: [number, number]
-  desktop: { state: 'open' | 'locked' | 'out'; user?: string; windows?: OpenWindow[] | null }
+  /** `unknown`: the board was too busy to say so in time. */
+  desktop: { state: 'open' | 'locked' | 'out' | 'unknown'; user?: string; windows?: OpenWindow[] | null }
   job: Job | null
   /** A Windows board says so; a Pardus one says nothing. */
   os?: 'windows'

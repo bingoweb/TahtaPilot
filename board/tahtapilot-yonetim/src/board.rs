@@ -1,14 +1,16 @@
 //! The board itself: its programs, and whose session is on its screen.
 
 use std::{
-    io::Write as _,
-    process::{Command, Output, Stdio},
-    time::Duration,
+    process::{Command, Output},
+    time::{Duration, Instant},
 };
 
 use serde_json::{Value, json};
 
-use crate::panel;
+use crate::{panel, run};
+
+/// The code of what was ended by its time.
+pub const LATE: &str = "gecikti";
 
 /// Why something was not done: a word the dashboard has a sentence for, and
 /// what the board said.
@@ -22,6 +24,18 @@ impl Failure {
     pub fn new(code: &'static str, detail: impl Into<String>) -> Self {
         let detail = detail.into();
         Self { code, detail }
+    }
+
+    /// Another code for it, except for what was ended by its time: that says
+    /// nothing of what it was about.
+    pub fn or_late(self, code: &'static str) -> Self {
+        let code = if self.late() { LATE } else { code };
+        Self { code, ..self }
+    }
+
+    /// Ended by its time: nothing is known of what it was to say or do.
+    pub fn late(&self) -> bool {
+        self.code == LATE
     }
 
     /// The request itself is wrong.
@@ -45,12 +59,27 @@ impl Failure {
 
 pub type Answer = Result<Value, Failure>;
 
+/// How long a program may take, as a rule. What may lawfully take longer gets
+/// its own where it is run.
+pub const USUAL: Duration = Duration::from_secs(20);
+/// For what grows with what the user chose: a whole disk may be copied, packed
+/// or deleted.
+pub const HOURS: Duration = Duration::from_hours(12);
+
 /// The board, or a made-up one in the tests.
 pub trait Board: Sync {
-    /// A program's output without the space around it.
-    fn run(&self, program: &str, args: &[&str]) -> Result<String, Failure>;
-    /// What a program printed, also when it ends with a failure.
-    fn said(&self, program: &str, args: &[&str]) -> String;
+    /// A program's output without the space around it. One that takes longer
+    /// than `limit` is ended, and refused with `gecikti`.
+    fn run_for(&self, limit: Duration, program: &str, args: &[&str]) -> Result<String, Failure>;
+    fn run(&self, program: &str, args: &[&str]) -> Result<String, Failure> {
+        self.run_for(USUAL, program, args)
+    }
+    /// What a program printed, also when it ends with a failure; nothing when
+    /// it took too long.
+    fn said_for(&self, limit: Duration, program: &str, args: &[&str]) -> String;
+    fn said(&self, program: &str, args: &[&str]) -> String {
+        self.said_for(USUAL, program, args)
+    }
     /// Gives a program its standard input.
     fn feed(&self, program: &str, args: &[&str], input: &str) -> Result<Value, Failure>;
     fn sleep(&self, time: Duration);
@@ -61,26 +90,26 @@ pub trait Board: Sync {
 pub struct Real;
 
 impl Real {
-    fn start(program: &str, args: &[&str], input: &str) -> Result<Output, Failure> {
-        let failed = |e: std::io::Error| Failure::new("program", format!("{program}: {e}"));
-        let mut child = Command::new(program)
-            .args(args)
-            .env("LC_ALL", "C.UTF-8")
-            .current_dir("/")
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .spawn()
-            .map_err(failed)?;
-        // A program that does not read it has ended for a reason of its own.
-        if let Some(mut to) = child.stdin.take() {
-            let _ = to.write_all(input.as_bytes());
-        }
-        child.wait_with_output().map_err(failed)
+    fn start(
+        limit: Duration,
+        program: &str,
+        args: &[&str],
+        input: &str,
+    ) -> Result<Output, Failure> {
+        let mut command = Command::new(program);
+        command.args(args).env("LC_ALL", "C.UTF-8").current_dir("/");
+        run::run(&mut command, input, limit)
+            .map_err(|e| Failure::new("program", format!("{program}: {e}")))?
+            .ok_or_else(|| Failure::new(LATE, program))
     }
 
-    fn ended(program: &str, args: &[&str], input: &str) -> Result<String, Failure> {
-        let out = Self::start(program, args, input)?;
+    fn ended(
+        limit: Duration,
+        program: &str,
+        args: &[&str],
+        input: &str,
+    ) -> Result<String, Failure> {
+        let out = Self::start(limit, program, args, input)?;
         let text = |raw: &[u8]| String::from_utf8_lossy(raw).trim().to_owned();
         if out.status.success() {
             return Ok(text(&out.stdout));
@@ -93,19 +122,19 @@ impl Real {
 }
 
 impl Board for Real {
-    fn run(&self, program: &str, args: &[&str]) -> Result<String, Failure> {
-        Self::ended(program, args, "")
+    fn run_for(&self, limit: Duration, program: &str, args: &[&str]) -> Result<String, Failure> {
+        Self::ended(limit, program, args, "")
     }
 
-    fn said(&self, program: &str, args: &[&str]) -> String {
-        let out = Self::start(program, args, "").map(|o| o.stdout);
+    fn said_for(&self, limit: Duration, program: &str, args: &[&str]) -> String {
+        let out = Self::start(limit, program, args, "").map(|o| o.stdout);
         String::from_utf8_lossy(&out.unwrap_or_default())
             .trim()
             .to_owned()
     }
 
     fn feed(&self, program: &str, args: &[&str], input: &str) -> Result<Value, Failure> {
-        Self::ended(program, args, input).map(|_| Value::Null)
+        Self::ended(USUAL, program, args, input).map(|_| Value::Null)
     }
 
     fn sleep(&self, time: Duration) {
@@ -114,6 +143,38 @@ impl Board for Real {
 
     fn panel(&self, frame: &[u8], answers: bool) -> Result<Option<panel::Reply>, Failure> {
         panel::talk(frame, answers)
+    }
+}
+
+/// The same board for something that must be done by a certain time: whatever
+/// is run ends then. What is fed keeps its own limit.
+pub struct By<'a, B>(pub &'a B, pub Instant);
+
+impl<B: Board> By<'_, B> {
+    fn left(&self, limit: Duration) -> Duration {
+        limit.min(self.1.saturating_duration_since(Instant::now()))
+    }
+}
+
+impl<B: Board> Board for By<'_, B> {
+    fn run_for(&self, limit: Duration, program: &str, args: &[&str]) -> Result<String, Failure> {
+        self.0.run_for(self.left(limit), program, args)
+    }
+
+    fn said_for(&self, limit: Duration, program: &str, args: &[&str]) -> String {
+        self.0.said_for(self.left(limit), program, args)
+    }
+
+    fn feed(&self, program: &str, args: &[&str], input: &str) -> Result<Value, Failure> {
+        self.0.feed(program, args, input)
+    }
+
+    fn sleep(&self, time: Duration) {
+        self.0.sleep(self.left(time));
+    }
+
+    fn panel(&self, frame: &[u8], answers: bool) -> Result<Option<panel::Reply>, Failure> {
+        self.0.panel(frame, answers)
     }
 }
 
@@ -127,13 +188,19 @@ pub struct Session {
     pub active: bool,
 }
 
-/// Every session at the screen, with its class.
-fn sessions(board: &impl Board) -> Vec<(String, Session)> {
+/// Every session at the screen, with its class. Without an answer in time
+/// nobody knows whether there is one.
+fn sessions(board: &impl Board) -> Result<Vec<(String, Session)>, Failure> {
     let args = ["show-seat", "seat0", "-p", "Sessions", "--value"];
-    let ids = board.run("loginctl", &args).unwrap_or_default();
-    ids.split_whitespace()
-        .filter_map(|id| {
-            let about = board.run("loginctl", &["show-session", id]).ok()?;
+    let known = |said: Result<String, Failure>| match said {
+        Err(e) if e.late() => Err(e),
+        said => Ok(said.unwrap_or_default()),
+    };
+    let ids = known(board.run("loginctl", &args))?;
+    let mut all = Vec::new();
+    for id in ids.split_whitespace() {
+        let about = known(board.run("loginctl", &["show-session", id]))?;
+        let one = || {
             let value = |key: &str| {
                 let mut lines = about.lines();
                 lines.find_map(|l| l.strip_prefix(key)?.strip_prefix('=').map(str::to_owned))
@@ -145,13 +212,15 @@ fn sessions(board: &impl Board) -> Vec<(String, Session)> {
                 active: value("Active")? == "yes",
             };
             Some((value("Class")?, session))
-        })
-        .collect()
+        };
+        all.extend(one());
+    }
+    Ok(all)
 }
 
 /// Whose session is on the screen, also while it is locked.
 pub fn session(board: &impl Board) -> Result<Session, Failure> {
-    let mut users: Vec<Session> = sessions(board)
+    let mut users: Vec<Session> = sessions(board)?
         .into_iter()
         .filter_map(|(class, session)| (class == "user").then_some(session))
         .collect();
@@ -164,7 +233,7 @@ pub fn session(board: &impl Board) -> Result<Session, Failure> {
 
 /// The login screens.
 pub fn greeters(board: &impl Board) -> Vec<String> {
-    let all = sessions(board).into_iter();
+    let all = sessions(board).unwrap_or_default().into_iter();
     all.filter_map(|(class, session)| (class == "greeter").then_some(session.id))
         .collect()
 }
@@ -176,10 +245,8 @@ pub fn as_user(board: &impl Board, session: &Session, command: &[&str]) -> Resul
         "DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/{}/bus",
         session.uid
     );
-    // What is theirs may hang: a stopped sound server, for one.
-    let args = ["-k", "2", "25", "runuser", "-u", &session.user, "--"];
-    let with = ["env", "DISPLAY=:0", &run, &bus];
-    board.run("timeout", &[&args[..], &with, command].concat())
+    let args = ["-u", &session.user, "--", "env", "DISPLAY=:0", &run, &bus];
+    board.run("runuser", &[&args[..], command].concat())
 }
 
 /// Asks Cinnamon itself. `ask` is an expression over `all` (its programs),
@@ -195,7 +262,7 @@ pub fn desktop(board: &impl Board, session: &Session, ask: &str) -> Result<Value
     );
     // A JSON string is a GVariant string too.
     let script = json!(script).to_string();
-    let mut command = vec!["timeout", "20", "gdbus", "call", "--session"];
+    let mut command = vec!["gdbus", "call", "--session"];
     command.extend(["--dest", "org.Cinnamon", "--object-path", "/org/Cinnamon"]);
     command.extend(["--method", "org.Cinnamon.Eval", &script]);
     let out = as_user(board, session, &command)?;
@@ -241,13 +308,21 @@ pub mod tests {
     pub struct Fake {
         rules: Mutex<Vec<(&'static str, Answers)>>,
         pub calls: Mutex<Vec<String>>,
+        /// How long each of them might have taken.
+        limits: Mutex<Vec<(String, Duration)>>,
         screen: Mutex<VecDeque<Option<panel::Reply>>>,
     }
 
     impl Fake {
+        /// An answer that never comes.
+        pub const HANGS: &str = "~";
+
         /// The last answer stays; one that begins with `!` is a failure.
         pub fn on(self, part: &'static str, answers: &[&str]) -> Self {
             let answers = answers.iter().map(|a| {
+                if *a == Self::HANGS {
+                    return Err(Failure::new(LATE, part));
+                }
                 a.strip_prefix('!')
                     .map_or_else(|| Ok((*a).to_owned()), |e| Err(Failure::new("program", e)))
             });
@@ -276,6 +351,16 @@ pub mod tests {
             self
         }
 
+        /// How long the first program with this in its call might have taken.
+        pub fn limit(&self, part: &str) -> Duration {
+            let limits = self.limits.lock().unwrap();
+            limits
+                .iter()
+                .find(|(call, _)| call.contains(part))
+                .unwrap()
+                .1
+        }
+
         pub fn called(&self, part: &str) -> usize {
             let calls = self.calls.lock().unwrap();
             calls.iter().filter(|c| c.contains(part)).count()
@@ -283,9 +368,15 @@ pub mod tests {
     }
 
     impl Board for Fake {
-        fn run(&self, program: &str, args: &[&str]) -> Result<String, Failure> {
+        fn run_for(
+            &self,
+            limit: Duration,
+            program: &str,
+            args: &[&str],
+        ) -> Result<String, Failure> {
             let call = format!("{program} {}", args.join(" "));
             self.calls.lock().unwrap().push(call.clone());
+            self.limits.lock().unwrap().push((call.clone(), limit));
             let mut rules = self.rules.lock().unwrap();
             let Some((_, answers)) = rules.iter_mut().find(|(part, _)| call.contains(part)) else {
                 return Ok(String::new());
@@ -297,8 +388,9 @@ pub mod tests {
             }
         }
 
-        fn said(&self, program: &str, args: &[&str]) -> String {
-            self.run(program, args).unwrap_or_else(|e| e.detail)
+        fn said_for(&self, limit: Duration, program: &str, args: &[&str]) -> String {
+            self.run_for(limit, program, args)
+                .unwrap_or_else(|e| e.detail)
         }
 
         fn feed(&self, program: &str, args: &[&str], input: &str) -> Result<Value, Failure> {

@@ -1,6 +1,6 @@
 //! Loudspeakers, headphones, mice and keyboards without a cable.
 
-use std::{fs, path::Path};
+use std::{fs, path::Path, time::Duration};
 
 use serde_json::{Value, json};
 
@@ -66,14 +66,16 @@ pub fn answer(board: &impl Board, what: &str, with: &Value) -> Answer {
 
 /// With its service stopped it would wait for it without an end.
 fn ask(board: &impl Board, args: &[&str]) -> Answer {
-    let args = [&["40", "bluetoothctl"], args].concat();
-    board.run("timeout", &args).map(|_| Value::Null)
+    // Pairing waits for a hand on the other device.
+    let limit = Duration::from_secs(40);
+    board
+        .run_for(limit, "bluetoothctl", args)
+        .map(|_| Value::Null)
 }
 
 /// It ends by its time, and calls that a failure.
 fn search(board: &impl Board) {
-    let args = ["20", "bluetoothctl", "--timeout", "10", "scan", "on"];
-    board.said("timeout", &args);
+    board.said("bluetoothctl", &["--timeout", "10", "scan", "on"]);
 }
 
 /// Switched off by the desktop, the radio is blocked below the service.
@@ -108,10 +110,11 @@ impl Radio {
 /// The service's own objects and not the text of `bluetoothctl`: a device
 /// gives itself its name, and may put lines of that text in it.
 fn look(board: &impl Board) -> Radio {
-    let call = ["10", "busctl", "--auto-start=no", "--json=short", "call"];
+    let call = ["--auto-start=no", "--json=short", "call"];
     let all = ["org.bluez", "/", "org.freedesktop.DBus.ObjectManager"];
-    let said = board.run(
-        "timeout",
+    let said = board.run_for(
+        Duration::from_secs(10),
+        "busctl",
         &[&call[..], &all, &["GetManagedObjects"]].concat(),
     );
     let said = said
@@ -259,8 +262,6 @@ mod tests {
         }
         answer(&board, "power", &json!({"on": false})).unwrap();
         assert_eq!(board.called("power off"), 1);
-        let calls = board.calls.lock().unwrap();
-        assert!(calls.iter().all(|c| c.starts_with("timeout ")));
     }
 
     #[test]

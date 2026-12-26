@@ -5,6 +5,7 @@ use std::{
     collections::HashMap,
     fs,
     path::{Path, PathBuf},
+    time::Duration,
 };
 
 use serde_json::{Value, json};
@@ -42,22 +43,17 @@ pub fn answer(board: &impl Board, sys: &Path, what: &str, with: &Value) -> Answe
     }
 }
 
-/// What it says in ten seconds; one that hangs must not pile up, for this is
-/// asked again and again.
+/// One that hangs must not pile up, for this is asked again and again.
+const SOON: Duration = Duration::from_secs(10);
+
+/// What it says in that time.
 fn soon(board: &impl Board, program: &str, args: &[&str]) -> String {
-    board.said("timeout", &[&["10", program], args].concat())
+    board.said_for(SOON, program, args)
 }
 
 fn failed(board: &impl Board) -> Answer {
-    let args = [
-        "10",
-        "systemctl",
-        "list-units",
-        "--failed",
-        "--no-pager",
-        "--output=json",
-    ];
-    let said = board.run("timeout", &args)?;
+    let args = ["list-units", "--failed", "--no-pager", "--output=json"];
+    let said = board.run_for(SOON, "systemctl", &args)?;
     let all: Vec<Value> =
         serde_json::from_str(&said).map_err(|e| Failure::new("program", e.to_string()))?;
     let rows = all.iter();

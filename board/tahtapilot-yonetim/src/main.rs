@@ -43,6 +43,8 @@ mod processes;
 #[cfg(unix)]
 mod requests;
 #[cfg(unix)]
+mod run;
+#[cfg(unix)]
 mod scenes;
 #[cfg(unix)]
 mod screen;

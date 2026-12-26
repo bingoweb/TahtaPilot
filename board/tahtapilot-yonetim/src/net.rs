@@ -68,7 +68,13 @@ pub fn answer(board: &impl Board, at: &Places, what: &str, with: &Value) -> Answ
         "down" => {
             let device = device(with)?;
             tried(board, at, None, || {
-                nmcli(board, &["-w", "20", "device", "disconnect", device]).map(|_| ())
+                board
+                    .run_for(
+                        WAITS,
+                        "nmcli",
+                        &["-w", "20", "device", "disconnect", device],
+                    )
+                    .map(|_| ())
             })
         }
         "set" => {
@@ -158,6 +164,10 @@ fn now() -> u64 {
     seconds.unwrap_or(0) * 1000
 }
 
+/// A little more than nmcli itself waits for a network, so that its own word
+/// on it is heard.
+const WAITS: Duration = Duration::from_secs(40);
+
 fn nmcli(board: &impl Board, args: &[&str]) -> Result<String, Failure> {
     board.run("nmcli", args)
 }
@@ -168,7 +178,7 @@ fn call(board: &impl Board, args: &[&str]) -> Result<String, Failure> {
 
 fn up(board: &impl Board, uuid: &str) -> Result<(), Failure> {
     let args = ["-w", "30", "connection", "up", "uuid", uuid];
-    nmcli(board, &args).map(|_| ())
+    board.run_for(WAITS, "nmcli", &args).map(|_| ())
 }
 
 struct Trial {
@@ -701,12 +711,13 @@ mod tests {
         let run = Run::new("geri");
         let board = board().on("connection up", &["!no carrier"]);
         assert_eq!(
-            run.ask(&board, "up", &json!({"uuid": OTHER}))
+            run.ask(&board, "up", &json!({ "uuid": OTHER }))
                 .unwrap_err()
                 .code,
             "program"
         );
         assert_eq!(board.called("CheckpointRollback o /c/1"), 1);
+        assert_eq!(board.limit("connection up"), WAITS);
         assert!(!run.0.join("ag.json").exists());
         // A checkpoint that could not be made: nothing is touched.
         let without = Fake::default().on("CheckpointCreate", &["!Access denied"]);

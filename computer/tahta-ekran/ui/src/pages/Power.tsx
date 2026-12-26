@@ -19,14 +19,14 @@ export function Power() {
     const yes = await confirm({ title: 'Tahta kapatılsın mı?', text: `${back} Açık programlar kapanır, kaydedilmemiş çalışmalar kaybolur.`, yes: 'Tahtayı kapat', danger: true })
     if (yes) await attempt(ask('power.off'), 'Tahta kapatılıyor.')
   }
-  const now = { open: 'Oturum açık, ekran kilitli değil.', locked: 'Ekran şu anda kilitli.', out: 'Tahtada açık oturum yok.' }
+  const now = { open: 'Oturum açık, ekran kilitli değil.', locked: 'Ekran şu anda kilitli.', out: 'Tahtada açık oturum yok.', unknown: 'Durum tahtadan bekleniyor.' }
   return (
     <Page title="Kilit ve güç" note="Tahtanın ekran kilidi, yeniden başlatılması ve kapatılması">
       <div className="y-narrow">
         <Panel title="Ekran kilidi">
           <ul className="y-rows">
             <li>
-              <span className="y-rows__text"><strong>{state ? now[state] : 'Durum tahtadan bekleniyor.'}</strong><small>Kilitli ekranda programlar açık kalır; yalnız parolayla ya da buradan açılır.</small></span>
+              <span className="y-rows__text"><strong>{now[state ?? 'unknown']}</strong><small>Kilitli ekranda programlar açık kalır; yalnız parolayla ya da buradan açılır.</small></span>
               {state === 'locked'
                 ? <Button kind="main" icon="kilit" onClick={unlock}>Kilidi aç</Button>
                 : <Button icon="kilit" disabled={state !== 'open'} onClick={lock}>Ekranı kilitle</Button>}

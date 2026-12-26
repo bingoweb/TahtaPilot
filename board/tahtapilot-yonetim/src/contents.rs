@@ -15,7 +15,7 @@ use rustix::fs::{Mode, OFlags, ResolveFlags, openat2};
 use serde_json::{Value, json};
 
 use crate::{
-    board::{Answer, Board, Failure},
+    board::{Answer, Board, Failure, HOURS},
     files::{self, Held, held, movable, own, own_room, owned, settle},
 };
 
@@ -303,7 +303,7 @@ fn archive(e: Failure) -> Failure {
         () if has("Unsupported Method") => "arsiv-turu",
         () => "arsiv-bozuk",
     };
-    Failure::new(code, e.detail)
+    e.or_late(code)
 }
 
 const TARS: [&str; 10] = [
@@ -448,7 +448,7 @@ fn shut_in(
     }
     args.extend(["--chdir", "/ic"]);
     args.extend(program);
-    board.run("sh", &args).map(|_| ())
+    board.run_for(HOURS, "sh", &args).map(|_| ())
 }
 
 #[cfg(test)]

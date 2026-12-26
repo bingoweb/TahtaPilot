@@ -5,7 +5,7 @@ import type { Of, RequestName } from './requests.ts'
 
 type Host = { ipc?: { postMessage: (text: string) => void }; tahta?: (message: Message) => void }
 type Message = { id?: number; ok?: unknown; error?: string; detail?: string; tell?: string; data?: unknown }
-type Waiting = { resolve: (value: never) => void; reject: (why: Refused) => void; what: string; from: number; pressed: boolean }
+type Waiting = { resolve: (value: never) => void; reject: (why: Refused) => void; what: string; from: number; pressed: boolean; timer: ReturnType<typeof setTimeout> | undefined }
 /** Something that was pressed and answered, as the line at the foot of the window shows it. */
 export type Trace = { what: string; error: string; took: number }
 
@@ -22,19 +22,26 @@ export class Refused extends Error {
   }
 }
 
-/** Asks the board for something; what a page asks by itself is not `pressed`.
+/** How long a page waits for what it asked by itself: a little more than the board gives its programs. */
+const PATIENCE = 70_000
+/** For these the board takes its time; the last two may find a trial that has to be taken back first. */
+const SLOW: Partial<Record<RequestName, number>> = {
+  'packages.store': 180_000, 'packages.updates': 100_000, 'disks.usage': 100_000, 'net.get': 160_000, 'wall.get': 160_000,
+}
+
+/** Asks the board for something; what a page asks by itself is not `pressed`, and is not waited for without an end.
     The same pressed again before its answer is one request. */
-export function ask<T = null>(what: RequestName, given: object = {}, pressed = true, limit?: number): Promise<T> {
+export function ask<T = null>(what: RequestName, given: object = {}, pressed = true, limit = pressed ? undefined : (SLOW[what] ?? PATIENCE)): Promise<T> {
   const asked = JSON.stringify([what, given])
   if (pressed && newest?.asked === asked && waiting.has(newest.id)) return newest.answer as Promise<T>
   const id = ++last
   const answer = new Promise<T>((resolve, reject) => {
-    waiting.set(id, { resolve, reject, what, from: performance.now(), pressed })
-    if (limit !== undefined) {
-      AbortSignal.timeout(limit).addEventListener('abort', () => {
-        if (waiting.delete(id)) reject(new Refused(what === 'pc.boards.who' || what === 'pc.boards.show' ? 'tahta-sorulamadi' : 'gecikti'))
-      }, { once: true })
+    const late = () => {
+      waiting.delete(id)
+      reject(new Refused(what === 'pc.boards.who' || what === 'pc.boards.show' ? 'tahta-sorulamadi' : 'gecikti'))
     }
+    const timer = limit === undefined ? undefined : setTimeout(late, limit)
+    waiting.set(id, { resolve, reject, what, from: performance.now(), pressed, timer })
     post({ id, do: what, with: given })
   })
   if (pressed) newest = { id, asked, answer }
@@ -62,6 +69,7 @@ export function forget(): void {
   const all = [...waiting].filter(([, one]) => !one.what.startsWith('pc.'))
   for (const [id, one] of all) {
     waiting.delete(id)
+    clearTimeout(one.timer)
     one.reject(new Refused('kesildi'))
   }
 }
@@ -74,6 +82,7 @@ export function receive(message: Message): void {
   const one = waiting.get(message.id ?? 0)
   if (!one) return
   waiting.delete(message.id ?? 0)
+  clearTimeout(one.timer)
   const trace: Trace = { what: one.what, error: message.error ?? '', took: Math.round(performance.now() - one.from) }
   if (one.pressed) for (const listener of listeners) listener('trace', trace)
   if (message.error) one.reject(new Refused(message.error, message.detail))

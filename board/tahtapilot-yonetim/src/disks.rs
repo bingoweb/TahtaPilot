@@ -1,12 +1,17 @@
 //! The board's disks and the sticks in it: how full, how healthy, what takes
 //! the room; and a stick can be taken out safely or emptied (ADR 0030).
 
+use std::time::Duration;
+
 use serde_json::{Value, json};
 
 use crate::board::{Answer, Board, Failure, as_user, session};
 
 const FIELDS: &str = "NAME,PATH,SIZE,FSTYPE,LABEL,UUID,MOUNTPOINTS,TYPE,TRAN,MODEL,SERIAL,\
                       RO,FSUSED,FSAVAIL,FSSIZE,PTTYPE";
+
+/// A slow stick may still have much to write before it lets go.
+const WRITES: Duration = Duration::from_mins(15);
 
 pub fn answer(board: &impl Board, what: &str, with: &Value) -> Answer {
     match what {
@@ -17,7 +22,7 @@ pub fn answer(board: &impl Board, what: &str, with: &Value) -> Answer {
             release(board, &disk)?;
             let path = text(&disk, "path");
             board
-                .run("udisksctl", &["power-off", "--block-device", path])
+                .run_for(WRITES, "udisksctl", &["power-off", "--block-device", path])
                 .map(|_| Value::Null)
         }
         "mount" => {
@@ -71,6 +76,7 @@ fn needed(of: &Value) -> bool {
 fn mount(board: &impl Board, path: &str) -> Result<String, Failure> {
     match session(board) {
         Ok(who) => as_user(board, &who, &["gio", "mount", "--device", path]),
+        Err(e) if e.late() => Err(e),
         Err(_) => board.run("udisksctl", &["mount", "--block-device", path]),
     }
 }
@@ -102,8 +108,8 @@ fn get(board: &impl Board) -> Answer {
 
 /// What the disk says of itself; its bits of failure are no failure here.
 fn health(board: &impl Board, path: &str) -> Value {
-    let args = ["20", "smartctl", "--json", "--health", "--attributes", path];
-    let Ok(said) = serde_json::from_str::<Value>(&board.said("timeout", &args)) else {
+    let args = ["--json", "--health", "--attributes", path];
+    let Ok(said) = serde_json::from_str::<Value>(&board.said("smartctl", &args)) else {
         return Value::Null;
     };
     let nvme = &said["nvme_smart_health_information_log"];
@@ -125,8 +131,6 @@ fn usage(board: &impl Board, with: &Value) -> Answer {
     let path = with["path"].as_str().filter(|p| p.starts_with('/'));
     let path = path.ok_or_else(|| Failure::wrong("path"))?;
     let args = [
-        "90",
-        "du",
         "--one-file-system",
         "--all",
         "--max-depth=1",
@@ -136,7 +140,7 @@ fn usage(board: &impl Board, with: &Value) -> Answer {
         path,
     ];
     // What may not be read, or went away meanwhile, makes it end with 1.
-    let said = board.said("timeout", &args);
+    let said = board.said_for(Duration::from_secs(90), "du", &args);
     let mut rows: Vec<(u64, &str)> = said
         .split('\0')
         .filter_map(|l| {
@@ -183,7 +187,7 @@ fn release(board: &impl Board, disk: &Value) -> Result<(), Failure> {
     for part in parts(disk) {
         if !mounts(&part).is_empty() {
             let args = ["unmount", "--block-device", text(&part, "path")];
-            board.run("udisksctl", &args).map_err(|e| {
+            board.run_for(WRITES, "udisksctl", &args).map_err(|e| {
                 if e.detail.contains("busy") {
                     Failure::new("kullanimda", text(&part, "label"))
                 } else {
@@ -214,8 +218,8 @@ fn format(board: &impl Board, with: &Value) -> Answer {
         _ => return Err(Failure::wrong("kind")),
     };
     release(board, &disk)?;
-    board.run("wipefs", &["--all", path])?;
-    board.run(program, args)?;
+    board.run_for(WRITES, "wipefs", &["--all", path])?;
+    board.run_for(WRITES, program, args)?;
     // Windows goes by the table's own word for it as well.
     let disk_path = text(&disk, "path");
     if let Some(number) = path.strip_prefix(disk_path).filter(|n| !n.is_empty()) {
@@ -316,6 +320,9 @@ mod tests {
         answer(&board, "format", &stick()).unwrap();
         assert_eq!(board.called("unmount --block-device /dev/sda1"), 1);
         assert_eq!(board.called("mkfs.exfat -L DERS 2 /dev/sda1"), 1);
+        for slow in ["mkfs", "wipefs", "unmount"] {
+            assert_eq!(board.limit(slow), WRITES, "{slow}");
+        }
         assert_eq!(board.called("sfdisk --part-type /dev/sda 1 7"), 1);
         // For whoever is at the board, not for root.
         assert_eq!(board.called("runuser -u etapadmin"), 1);

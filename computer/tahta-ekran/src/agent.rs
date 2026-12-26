@@ -210,5 +210,10 @@ mod tests {
         assert_eq!(next(), News::Line("[2]".to_owned()));
         agent.send("son".to_owned());
         assert!(matches!(next(), News::Down(_)));
+        // What is pressed meanwhile never happens, not even once it is back.
+        agent.send("{\"id\":2}".to_owned());
+        agent.retry_now();
+        agent.send("{\"id\":3}".to_owned());
+        assert_eq!(next(), News::Line("{\"id\":3}".to_owned()));
     }
 }

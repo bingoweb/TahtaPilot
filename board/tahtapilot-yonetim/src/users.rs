@@ -6,7 +6,7 @@ use std::{fs, os::unix::fs::MetadataExt as _, path::Path};
 use serde_json::{Value, json};
 
 use crate::{
-    board::{Answer, Board, Failure},
+    board::{Answer, Board, Failure, HOURS},
     login,
 };
 
@@ -94,7 +94,7 @@ pub fn answer(board: &impl Board, at: &login::Places, what: &str, with: &Value) 
             } else {
                 &[user]
             };
-            board.run("userdel", args).map_err(|e| {
+            board.run_for(HOURS, "userdel", args).map_err(|e| {
                 if e.detail.contains("currently used") {
                     Failure::new("oturumu-acik", user)
                 } else {
@@ -412,6 +412,7 @@ mod tests {
         assert_eq!(no.code, "oturumu-acik");
         run.ask(&board, "delete", &with).unwrap();
         assert_eq!(board.called("userdel --remove ali"), 2);
+        assert_eq!(board.limit("userdel"), HOURS);
         // Without a password it would stay closed.
         let bare = Fake::default()
             .on("getent passwd", &[PEOPLE])

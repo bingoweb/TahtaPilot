@@ -127,7 +127,7 @@
 - [x] **5.53** — (Claude) Panel: one walk over all pages at three sizes; what broke a rule is mended.
 - [x] **5.54** — Check: one list of requests for both sides, tested on both; only changes hurry a status.
 - [x] **5.55** — Check: every button, switch and dialog pressed on the example data, with late and refused answers too.
-- [ ] **5.56** — Check: limits for hanging programs, no piled-up or overtaken answers, a lost connection.
+- [x] **5.56** — Check: limits for hanging programs, no piled-up or overtaken answers, a lost connection.
 - [ ] **5.57** — Check: the board's values compared with a second reading (`cargo arac tahta dogru`).
 - [ ] **5.58** — Check: the board's answers measured and made faster (`cargo arac tahta hiz`).
 - [ ] **5.59** — Check: pages open at once and stay quick.
@@ -395,6 +395,16 @@
 - **Sürekli açık tahta (kullanıcı, 2026-12-14):** sınıf tahtası artık hep açıktır; Claude saha denetimlerini laboratuvardan her an yapar ve hafta içi her sabah dersten önce otomatik bir laboratuvar denetimi çalışır. Aynı gün kapsam genişledi: Faz 3 yeniden açıldı, Faz 4 başladı, ölçüm/sağlık ve yeni özellik kartları gelecek (ROADMAP "Kapsam").
 
 ## Günlük
+
+### 2026-12-26 — 5.56, no question stays without an answer (Claude)
+
+- Board: every program has a limit (`run.rs`, `Board::run_for`): 20 s as a rule, longer ones beside their call (copy, pack, delete 12 h; writing to a stick 15 min; `apt` 1 min, a source tried 10 min; pairing and a network 40 s). At the limit the program's whole group gets TERM, half a second later KILL, and the request `gecikti`; one stuck in the kernel is not waited for, and not begun again until it is gone. The `timeout` around single calls is gone. What still runs when the connection ends is ended.
+- `status` asks its parts at the same time and leaves out what has not answered in 2 s. Test with a board whose every program hangs: news every 3 s; without the limit it came every 20 s. Whether anyone is logged in is then `unknown`, not "nobody".
+- Pages: one question at a time (`questions` in `state.ts`); asked again meanwhile, it is asked once more afterwards and the older answer is not shown. What a page asks by itself is given up after 70 s, for slow ones after 100–180 s (`SLOW` in `bridge.ts`). What is pressed is waited for as long as the board gives it.
+- The plan of what goes with a package is refused when `apt` fails or is late; before, it looked as if nothing went along, and the system's own parts were not seen.
+- Connection lost: every open question is refused at once, what is pressed meanwhile never reaches the board (tests in `bridge.test.ts` and `agent.rs`). On the example, answers 7 s late, 25 pages: a question asked twice at once 13 times before, 2 after (two parts of one page asking the same); all pages filled again after a cut.
+- `hakem`: nine things to mend, all done. The worst: a folder's size was cut off after 20 s, and a late `nft` passed for "no rules" or "as it was"; now the way back of a trial stays.
+- Not tried: a program that really hangs on the real board. The board's tests ran in a Debian container.
 
 ### 2026-12-26 — 5.55, every button pressed (Claude)
 

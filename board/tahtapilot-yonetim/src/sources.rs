@@ -3,6 +3,7 @@
 use std::{
     fs,
     path::{Path, PathBuf},
+    time::Duration,
 };
 
 use serde_json::{Value, json};
@@ -118,10 +119,10 @@ fn tried(board: &impl Board, apt: &Path, file: &Path, part: &str) -> Result<(), 
         "Acquire::https::Timeout=15",
         "Acquire::Retries=1",
     ];
-    let mut args = vec!["600", "apt-get", "-q"];
+    let mut args = vec!["-q"];
     args.extend(options.iter().flat_map(|o| ["-o", o]));
     args.push("update");
-    let said = board.run("timeout", &args);
+    let said = board.run_for(Duration::from_mins(10), "apt-get", &args);
     login::write(&alone, None)?;
     said.map(|_| ()).map_err(|e| {
         let has = |word: &str| e.detail.contains(word);
@@ -180,9 +181,9 @@ fn set(board: &impl Board, apt: &Path, with: &Value) -> Answer {
     login::write(&file, Some(&text))?;
     // Together they may contradict each other, and then apt reads none. One is
     // switched off in any case: that is how a broken list gets well again.
-    if on && let Err(e) = board.run("apt-cache", &["policy"]) {
+    if on && let Err(e) = board.run_for(Duration::from_mins(1), "apt-cache", &["policy"]) {
         login::write(&file, Some(&before))?;
-        return Err(Failure::new("kaynak-calismiyor", e.detail));
+        return Err(e.or_late("kaynak-calismiyor"));
     }
     Ok(Value::Null)
 }
@@ -284,6 +285,8 @@ mod tests {
                 "!E: Conflicting values set",
                 "kaynak-calismiyor",
             ),
+            // Nothing is known of the source then, bad or good.
+            ("apt-cache", Fake::HANGS, "gecikti"),
         ] {
             let bad = Fake::default().on(rule, &[said]);
             assert_eq!(answer(&bad, path, "set", &one).unwrap_err().code, code);

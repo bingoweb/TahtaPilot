@@ -299,7 +299,7 @@ function Prompt({ open }: { open: () => void }) {
   const desktop = useBoard((s) => s.status?.desktop)
   // Nobody is at the board while no one is signed in.
   const who = desktop?.user ?? 'Tahta'
-  const about = { open: 'Oturumu açık', locked: 'Ekran kilitli', out: 'Oturum kapalı' }
+  const about = { open: 'Oturumu açık', locked: 'Ekran kilitli', out: 'Oturum kapalı', unknown: 'Yanıt bekleniyor' }
   return (
     <div className="y-prompt" onMouseDown={hold}>
       <button type="button" onClick={open} aria-keyshortcuts="Control+K">

@@ -278,7 +278,7 @@ const DISPLAYS: [&str; 3] = [
 ];
 
 fn look(board: &impl Board, session: &Session) -> Result<Screen, Failure> {
-    let call = ["timeout", "20", "busctl", "--user", "--json=short", "call"];
+    let call = ["busctl", "--user", "--json=short", "call"];
     let args = [&call[..], &DISPLAYS, &["GetCurrentState"]].concat();
     let said = as_user(board, session, &args)?;
     let said: Value =
@@ -359,7 +359,7 @@ fn draw(
     let scale = new.scale.to_string();
     let how = if keep { "2" } else { "1" };
     let args = [
-        &["timeout", "20", "busctl", "--user", "call"][..],
+        &["busctl", "--user", "call"][..],
         &DISPLAYS,
         &["ApplyMonitorsConfig", "uua(iiduba(ssa{sv}))a{sv}"],
         // One picture, at the corner, on one screen, without extras.

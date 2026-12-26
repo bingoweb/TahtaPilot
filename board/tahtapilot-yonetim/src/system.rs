@@ -363,7 +363,12 @@ mod tests {
     struct Looks<'a>(Fake, &'a Places);
 
     impl Board for Looks<'_> {
-        fn run(&self, program: &str, args: &[&str]) -> Result<String, Failure> {
+        fn run_for(
+            &self,
+            limit: std::time::Duration,
+            program: &str,
+            args: &[&str],
+        ) -> Result<String, Failure> {
             if args.first() == Some(&"set-hostname") {
                 let hosts = fs::read_to_string(&self.1.hosts).unwrap();
                 assert!(hosts.contains("127.0.1.1\tyeni etap\n"), "{hosts}");
@@ -371,11 +376,11 @@ mod tests {
                 let lock = fs::File::open(&self.1.lock).unwrap();
                 assert!(lock.try_lock().is_err());
             }
-            self.0.run(program, args)
+            self.0.run_for(limit, program, args)
         }
 
-        fn said(&self, program: &str, args: &[&str]) -> String {
-            self.0.said(program, args)
+        fn said_for(&self, limit: std::time::Duration, program: &str, args: &[&str]) -> String {
+            self.0.said_for(limit, program, args)
         }
 
         fn feed(&self, program: &str, args: &[&str], input: &str) -> Answer {

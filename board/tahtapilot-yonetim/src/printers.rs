@@ -17,7 +17,7 @@ pub const LOCK: &str = "/run/tahtapilot-yazici.lock";
 
 /// CUPS may be stopped, or wait for a printer that does not answer.
 fn ask(board: &impl Board, program: &str, args: &[&str]) -> Result<String, Failure> {
-    board.run("timeout", &[&["20", program], args].concat())
+    board.run(program, args)
 }
 
 pub fn answer(board: &impl Board, lock: &Path, what: &str, with: &Value) -> Answer {
@@ -58,8 +58,8 @@ fn get(board: &impl Board) -> Answer {
 
 fn printers(board: &impl Board) -> Result<Vec<Value>, Failure> {
     // It fails when there is no printer at all, and says so.
-    let about = board.said("timeout", &["20", "lpstat", "-l", "-p"]);
-    let main = board.said("timeout", &["20", "lpstat", "-d"]);
+    let about = board.said("lpstat", &["-l", "-p"]);
+    let main = board.said("lpstat", &["-d"]);
     let main = main.strip_prefix("system default destination: ");
     let said = ask(board, "lpstat", &["-v"]).or_else(|e| {
         let none = e.detail.contains("No destinations added");
@@ -187,10 +187,7 @@ fn add(board: &impl Board, lock: &Path, with: &Value) -> Answer {
         // It asks the printer what it can do by the way; without an answer
         // nothing would ever come out.
         for _ in 0..25 {
-            if !board
-                .said("timeout", &["20", "lpoptions", "-p", &id, "-l"])
-                .is_empty()
-            {
+            if !board.said("lpoptions", &["-p", &id, "-l"]).is_empty() {
                 return Ok(Value::Null);
             }
             board.sleep(Duration::from_secs(1));
@@ -273,9 +270,6 @@ mod tests {
             let no = run.ask(&board, what, &json!({ "id": id })).unwrap_err();
             assert_eq!(no.code, "yok");
         }
-        // Nothing is waited for without an end.
-        let calls = board.calls.lock().unwrap();
-        assert!(calls.iter().all(|c| c.starts_with("timeout 20 ")));
     }
 
     #[test]

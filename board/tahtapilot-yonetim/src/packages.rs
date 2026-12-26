@@ -59,7 +59,7 @@ pub fn answer(board: &impl Board, what: &str, with: &Value) -> Answer {
     };
     match what {
         "store" => store(board),
-        "plan" => Ok(plan(board, package()?)),
+        "plan" => plan(board, package()?),
         "install" => {
             let p = package()?;
             let script = format!("{APT} install {p} || {{ {APT} update && {APT} install {p}; }}");
@@ -68,7 +68,7 @@ pub fn answer(board: &impl Board, what: &str, with: &Value) -> Answer {
         "remove" => {
             let p = package()?;
             // Looked at again: the list may be old by now.
-            let plan = plan(board, p);
+            let plan = plan(board, p)?;
             if let Some(part) = plan["system"].as_str() {
                 return Err(Failure::new("sistem", part));
             }
@@ -166,6 +166,9 @@ fn owned(said: &str) -> HashMap<String, String> {
         .collect()
 }
 
+/// Working out what an installation means takes apt a while on a slow board.
+const THINKS: Duration = Duration::from_mins(1);
+
 /// What Pardus' software centre offers and this board can install, the most
 /// used first.
 fn store(board: &impl Board) -> Answer {
@@ -175,13 +178,13 @@ fn store(board: &impl Board) -> Answer {
     );
     let failed = |detail: String| Failure::new("depo", detail);
     let all = board
-        .run("sh", &["-c", &fetch])
+        .run_for(Duration::from_secs(90), "sh", &["-c", &fetch])
         .map_err(|e| failed(e.detail))?;
     let all: serde_json::Map<String, Value> =
         serde_json::from_str(&all).map_err(|e| failed(e.to_string()))?;
     let mut args = vec!["policy"];
     args.extend(all.keys().map(String::as_str).filter(|p| is_package(p)));
-    let policy = board.run("apt-cache", &args)?;
+    let policy = board.run_for(THINKS, "apt-cache", &args)?;
     let here = candidates(&policy);
     let mut offers: Vec<(f64, Value)> = all
         .iter()
@@ -222,20 +225,19 @@ fn candidates(policy: &str) -> BTreeMap<&str, bool> {
 }
 
 /// What goes with a package, and the board's own part among it.
-fn plan(board: &impl Board, package: &str) -> Value {
-    let said = board
-        .run("apt-get", &["-s", "remove", package])
-        .unwrap_or_default();
+fn plan(board: &impl Board, package: &str) -> Answer {
+    // Without its word nothing would seem to go along.
+    let said = board.run_for(THINKS, "apt-get", &["-s", "remove", package])?;
     let goes: Vec<&str> = said
         .lines()
         .filter_map(|l| l.strip_prefix("Remv ")?.split(' ').next())
         .collect();
-    json!({ "goes": goes, "system": goes.iter().find(|p| is_system(p)) })
+    Ok(json!({ "goes": goes, "system": goes.iter().find(|p| is_system(p)) }))
 }
 
 fn updates(board: &impl Board) -> Answer {
     let version = board.run("dpkg-query", &["-W", "-f", "${Version}", "tahtapilot"])?;
-    let said = board.run("apt-get", &["-s", "upgrade", "--with-new-pkgs"])?;
+    let said = board.run_for(THINKS, "apt-get", &["-s", "upgrade", "--with-new-pkgs"])?;
     let checked = fs::metadata("/var/lib/apt/lists/partial")
         .and_then(|m| m.modified())
         .ok()
@@ -357,8 +359,12 @@ fn look(board: &impl Board, file: &str) -> Answer {
     if ![own.as_str(), "all"].contains(&field("Architecture")) {
         return Err(Failure::new("paket-mimari", field("Architecture")));
     }
-    let plan = board.run("apt-get", &["-s", "--allow-downgrades", "install", file]);
-    let plan = plan.map_err(|e| Failure::new("gereksinim", e.detail))?;
+    let plan = board.run_for(
+        THINKS,
+        "apt-get",
+        &["-s", "--allow-downgrades", "install", file],
+    );
+    let plan = plan.map_err(|e| e.or_late("gereksinim"))?;
     let names = |what: &str| -> Vec<String> {
         let of = plan
             .lines()
@@ -688,7 +694,7 @@ mod tests {
     fn the_boards_own_system_is_never_removed() {
         let goes = "Remv gimp [1]\nRemv cinnamon-core [2] (x)\n";
         let board = Fake::default().on("-s remove", &[goes]);
-        let said = plan(&board, "gimp");
+        let said = plan(&board, "gimp").unwrap();
         assert_eq!(said["goes"], json!(["gimp", "cinnamon-core"]));
         assert_eq!(said["system"], "cinnamon-core");
         let said = answer(&board, "remove", &json!({ "package": "gimp" }));

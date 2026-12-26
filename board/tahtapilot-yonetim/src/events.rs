@@ -2,7 +2,7 @@
 //! plugged in, when the network went, what failed, and what was changed from
 //! the dashboard. Each such change leaves its mark there itself (ADR 0036).
 
-use std::{collections::HashMap, os::unix::net::UnixDatagram};
+use std::{collections::HashMap, os::unix::net::UnixDatagram, time::Duration};
 
 use serde_json::{Value, json};
 
@@ -102,7 +102,7 @@ pub fn answer(board: &impl Board, what: &str, with: &Value) -> Answer {
     ] {
         args.extend(["-t", who]);
     }
-    let said = match board.run("sh", &args) {
+    let said = match board.run_for(Duration::from_secs(30), "sh", &args) {
         Ok(said) => said,
         // Nothing that matches is a failure for it, without a word.
         Err(e) if e.detail.is_empty() => String::new(),

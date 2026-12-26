@@ -1,6 +1,6 @@
 //! The board's services: what each does, and starting and stopping them.
 
-use std::collections::BTreeMap;
+use std::{collections::BTreeMap, time::Duration};
 
 use serde_json::{Value, json};
 
@@ -76,8 +76,10 @@ pub fn answer(board: &impl Board, what: &str, with: &Value) -> Answer {
             allowed(board, what, name)?;
             // One that never gets ready is not waited for without an end;
             // systemd goes on with it.
-            let args = ["60", "systemctl", what, "--", name];
-            board.run("timeout", &args).map(|_| Value::Null)
+            let args = [what, "--", name];
+            board
+                .run_for(Duration::from_mins(1), "systemctl", &args)
+                .map(|_| Value::Null)
         }
         _ => Err(Failure::new("bilinmiyor", what)),
     }
@@ -243,7 +245,7 @@ mod tests {
             let board = Fake::default().on("systemctl show", &[said]);
             let start = answer(&board, "start", &json!({ "name": name }));
             assert_eq!(start.unwrap_err().code, "gerekli", "{name}");
-            assert_eq!(board.called("timeout"), 0);
+            assert_eq!(board.called("systemctl start"), 0);
         }
         let alias = Fake::default().on("systemctl show", &["Id=ssh.service"]);
         let stop = answer(&alias, "stop", &json!({"name": "sshd.service"}));

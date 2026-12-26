@@ -2,7 +2,11 @@
 //! can say where it ends: the router, the names, the pages, `TahtaPilot`'s
 //! own servers, and how fast it is.
 
-use std::{path::Path, thread, time::Instant};
+use std::{
+    path::Path,
+    thread,
+    time::{Duration, Instant},
+};
 
 use serde_json::{Value, json};
 
@@ -60,7 +64,7 @@ fn gateway(board: &impl Board) -> Value {
 
 fn names(board: &impl Board) -> Value {
     let from = Instant::now();
-    let found = board.run("timeout", &["6", "getent", "ahostsv4", NAME]);
+    let found = board.run_for(Duration::from_secs(6), "getent", &["ahostsv4", NAME]);
     let ms = u64::try_from(from.elapsed().as_millis()).unwrap_or(u64::MAX);
     json!({ "ok": found.is_ok_and(|f| !f.is_empty()), "ms": ms })
 }

@@ -1,6 +1,8 @@
 //! The board's journal: the newest first, older ones page by page, and what
 //! came after the last one that was seen.
 
+use std::time::Duration;
+
 use serde_json::{Value, json};
 
 use crate::board::{Answer, Board, Failure};
@@ -64,7 +66,7 @@ pub fn read(board: &impl Board, with: &Value) -> Answer {
         .then(|| tail(board))
         .flatten();
     let args: Vec<&str> = args.iter().map(String::as_str).collect();
-    let said = match board.run("sh", &args) {
+    let said = match board.run_for(Duration::from_secs(30), "sh", &args) {
         Ok(said) => said,
         // Nothing that matches is a failure for it, without a word.
         Err(e) if e.detail.is_empty() => String::new(),

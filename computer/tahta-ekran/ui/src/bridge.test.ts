@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { ask, receive } from './bridge.ts'
-import { attempt, known } from './state.ts'
+import { attempt, heard, known, questions } from './state.ts'
+import type { Pc } from './types.ts'
 
 type Asked = { id: number; do: string; with: object }
 let asked: Asked[] = []
@@ -52,4 +53,68 @@ it('says that a slow answer is waited for, and no more once it is there', async 
   await slow
   expect(known().slow).toBe(0)
   expect(known().notice).toMatchObject({ tone: 'failed' })
+})
+
+it('waits for what a page asks by itself a little longer than the board does, and no more', async () => {
+  const page = ask('net.auto', {}, false).catch((e: Error) => e.message)
+  const pressed = ask('disks.format', { path: '/dev/sdb1' })
+  const first = asked[0]?.id ?? 0
+  await vi.advanceTimersByTimeAsync(69_000)
+  expect(await Promise.race([page, Promise.resolve('open')])).toBe('open')
+  await vi.advanceTimersByTimeAsync(2000)
+  expect(await page).toBe('gecikti')
+  // What comes after all is nobody's any more.
+  receive({ id: first, ok: null })
+  await vi.advanceTimersByTimeAsync(3_600_000)
+  receive({ id: last(), ok: 'done' })
+  expect(await pressed).toBe('done')
+})
+
+it('never asks a second time while the first is open', async () => {
+  const told: unknown[] = []
+  const page = questions(() => ask('net.get', {}, false), (answer) => told.push(answer))
+  page.now()
+  for (let i = 0; i < 5; i++) page.tick()
+  expect(asked).toHaveLength(1)
+  receive({ id: last(), ok: 1 })
+  await vi.advanceTimersByTimeAsync(0)
+  page.tick()
+  expect(asked).toHaveLength(2)
+  // Something was changed: what was asked before it is too old.
+  page.now()
+  page.now()
+  expect(asked).toHaveLength(2)
+  receive({ id: last(), ok: 'before' })
+  await vi.advanceTimersByTimeAsync(0)
+  expect(asked).toHaveLength(3)
+  receive({ id: last(), ok: 'after' })
+  await vi.advanceTimersByTimeAsync(0)
+  expect(told).toEqual([1, 'after'])
+  // The page is left: nothing is told or asked any more.
+  page.now()
+  page.now()
+  page.stop()
+  receive({ id: last(), ok: 'late' })
+  await vi.advanceTimersByTimeAsync(0)
+  expect(asked).toHaveLength(4)
+  expect(told).toHaveLength(2)
+})
+
+it('refuses every open question of the board at once when the connection is lost', async () => {
+  heard('pc', { down: null } as Pc)
+  const code = (e: Error) => e.message
+  const all = [ask('net.get', {}, false).catch(code), ask('users.lock', { user: 'a' }).catch(code)]
+  const own = ask('pc.shot')
+  const shot = last()
+  heard('pc', { down: 'x' } as Pc)
+  expect(await Promise.all(all)).toEqual(['kesildi', 'kesildi'])
+  // The window itself still answers.
+  receive({ id: shot, ok: 'a.png' })
+  expect(await own).toBe('a.png')
+  // Pressed again it is a new request, not the one that was lost.
+  heard('pc', { down: null } as Pc)
+  const count = asked.length
+  void ask('users.lock', { user: 'a' })
+  expect(asked).toHaveLength(count + 1)
+  receive({ id: last(), ok: null })
 })

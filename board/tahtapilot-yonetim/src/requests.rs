@@ -16,7 +16,7 @@ use crate::{
     advanced, bluetooth,
     board::{Answer, Board, Failure, Real, desktop, greeters, session},
     check, disks, events, files, health, login, logs, look, net, packages, panel, printers,
-    processes, scenes, screen, services, show, sound, sources, startup, status, system, term,
+    processes, run, scenes, screen, services, show, sound, sources, startup, status, system, term,
     timers, trash, users, wake, wall, web,
 };
 
@@ -57,6 +57,7 @@ pub fn serve() {
         let _ = work.join();
     }
     screen::end(&Real, &screen::TRIAL);
+    run::leave();
 }
 
 /// One line; the connection may be gone already.

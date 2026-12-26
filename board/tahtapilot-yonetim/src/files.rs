@@ -24,7 +24,7 @@ use rustix::{
 use serde_json::{Value, json};
 
 use crate::{
-    board::{Answer, Board, Failure, as_user, session},
+    board::{Answer, Board, Failure, HOURS, LATE, as_user, session},
     contents, show, trash,
 };
 
@@ -87,9 +87,11 @@ pub fn answer(board: &impl Board, what: &str, with: &Value) -> Answer {
             let mut args = vec!["-scbx", "--"];
             args.extend(all.iter().filter_map(|p| p.to_str()));
             // It also fails when one file is gone by now.
-            let said = board.said("du", &args);
+            let said = board.said_for(Duration::from_mins(15), "du", &args);
             let total = said.lines().find_map(|l| l.strip_suffix("\ttotal"));
-            Ok(json!(total.and_then(|n| n.parse::<u64>().ok())))
+            // It always says one, unless it took too long.
+            let total = total.and_then(|n| n.parse::<u64>().ok());
+            Ok(json!(total.ok_or_else(|| Failure::new(LATE, "du"))?))
         }
         "rights" | "set-rights" | "text" | "write" | "new-file" | "pack" | "unpack" => {
             contents::answer(board, what, with)
@@ -501,13 +503,13 @@ fn copy(board: &impl Board, from: &Path, to: &Path) -> Result<(), Failure> {
         return Err(Failure::wrong("paths"));
     };
     let args = ["-a", "--no-preserve=ownership", "-T", "--", from, to];
-    board.run("cp", &args).map(|_| ()).map_err(|e| {
+    board.run_for(HOURS, "cp", &args).map(|_| ()).map_err(|e| {
         let code = match &e.detail {
             said if said.contains("No space left") => "dolu",
             said if said.contains("No such file") => "yok",
             _ => "olmadi",
         };
-        Failure::new(code, e.detail)
+        e.or_late(code)
     })
 }
 
@@ -516,9 +518,9 @@ pub fn owned(board: &impl Board, path: &Path, dir: &Held) -> Result<(), Failure>
     let to = fs::metadata(dir.way("")).map_err(|e| Failure::io(&e, dir.at.display()))?;
     let owner = format!("{}:{}", to.uid(), to.gid());
     let target = path.to_str().ok_or_else(|| Failure::wrong("paths"))?;
-    match board.run("chown", &["-hR", &owner, "--", target]) {
+    match board.run_for(HOURS, "chown", &["-hR", &owner, "--", target]) {
         // A USB stick knows no owners.
-        Err(e) if !e.detail.contains("not permitted") => Err(Failure::new("izin", e.detail)),
+        Err(e) if !e.detail.contains("not permitted") => Err(e.or_late("izin")),
         _ => Ok(()),
     }
 }
@@ -757,6 +759,18 @@ mod tests {
         let with = json!({ "path": at("Ders"), "name": "Yeni" });
         assert_eq!(ask("rename", &with), Value::Null);
         assert!(fs::symlink_metadata(at("Yeni")).unwrap().is_symlink());
+    }
+
+    #[test]
+    fn what_grows_with_the_folder_has_its_time() {
+        let with = json!({ "paths": ["/home"] });
+        let board = Fake::default().on("du", &["5\t/home\n5\ttotal"]);
+        assert_eq!(answer(&board, "size", &with).unwrap(), 5);
+        assert!(board.limit("du") > crate::board::USUAL * 10);
+        let slow = Fake::default().on("du", &[""]);
+        assert_eq!(answer(&slow, "size", &with).unwrap_err().code, "gecikti");
+        copy(&board, Path::new("/a"), Path::new("/b")).unwrap();
+        assert_eq!(board.limit("cp"), HOURS);
     }
 
     #[test]

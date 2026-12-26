@@ -228,6 +228,7 @@ function Windows({ desktop }: { desktop: Status['desktop'] | undefined }) {
   return (
     <Panel title="Tahtada açık pencereler" side={windows && <span className="y-count">{windows.length}</span>}>
       {!desktop ? <Waiting error="" again={() => tell('retry')} />
+      : desktop.state === 'unknown' ? <State icon="yukleniyor" title="Masaüstünün yanıtı bekleniyor" />
       : desktop.state !== 'open' ? <State icon="kilit" title={desktop.state === 'locked' ? 'Ekran kilitli' : 'Oturum kapalı'} text="Pencereler, tahtada oturum açıkken görünür." />
       : !windows ? <State icon="yukleniyor" title="Masaüstünün yanıtı bekleniyor" />
       : !windows.length ? <p className="y-note y-note--last">Açık pencere yok.</p>
