@@ -160,7 +160,7 @@ jobs:
 
       - name: Modern constructs on changed lines
         if: github.event_name == 'push'
-        uses: bingoweb/modern-tara@2da76b39f8f7e348f249ce42af1d7272aa00cac6 # v0.11.0
+        uses: bingoweb/modern-tara@ac1bae5878a92ba43157a3c8bea569bff542a4b9 # v0.12.0
         with:
           range: ${{ steps.scan.outputs.range }}
 
