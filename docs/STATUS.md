@@ -165,6 +165,7 @@
 - [x] **D167 Windows board tests: more time for PowerShell** — (Claude `[C]`, 2026-12-26) tests that ask the real PowerShell ran out of time (`gecikti`) in two gates on a busy machine; now a question may take four times as long, in tests only (a queue of four was tried: 188 s instead of 114). The program itself is unchanged.
 - [x] **D168 An installation is not cut short, and nothing goes unseen on several boards** — (Claude `[C]`, 2026-12-27, audit finding) "Kapat" and a restart are refused while a Windows board installs something; a file that missed a board is told until read; four small faults with them (ROADMAP).
 - [x] **D169 The gate stops at every finding the push stops at** — (Claude `[C]`, 2026-12-27, audit finding) a low finding of `modern-tara` passed the gate and then stopped the push, twice.
+- [x] **D170 The updater downloads as the service's account** — (Claude `[C]`, 2026-12-28, user report "update servis hata veriyor") a firewall on the owner's board lets only `tahtapilot` out, the updater asked as root: every round failed since 2026-12-27 15:25 (ROADMAP).
 - [~] **W.5 Terminal and scheduled tasks on Windows** — ConPTY terminal in the drawn-line terminal (ADR 0037/0038); the nightly cleaning and morning preparation as Task Scheduler jobs (`tahtapilot-gorev` Windows twin). **Terminal done 2026-12-22 (ADR 0046):** ConPTY via `portable-pty`, base64 `tell:term`, flow control, at most 8; **Tasks and scenes done 2026-12-23 (ADR 0047, 0.51.0):** the service runs the nightly cleaning, the morning preparation and the evening shutdown (rules shared with Pardus in `board/crates/tp-plan`), scenes with the steps Windows can do. Open: none of them tried on a real board.
 - [ ] **W.6 Phone control of a Windows board** — user-session desktop agent for the model-2 state and intents (windows, media keys, volume, default program, lock, power with the countdown), Toast pairing notification.
 - [ ] **W.7 Windows release and installer** — signed `tahtapilot-windows_<v>_x64.zip` in the release manifest (the board picks its own kind), `windows-latest` build job, self-update helper with rollback, `TahtaPilot-Windows-Kur.exe` (Rust, asks for administrator rights once, installs the service, outbound connections only).
@@ -399,6 +400,13 @@
 - **Sürekli açık tahta (kullanıcı, 2026-12-14):** sınıf tahtası artık hep açıktır; Claude saha denetimlerini laboratuvardan her an yapar ve hafta içi her sabah dersten önce otomatik bir laboratuvar denetimi çalışır. Aynı gün kapsam genişledi: Faz 3 yeniden açıldı, Faz 4 başladı, ölçüm/sağlık ve yeni özellik kartları gelecek (ROADMAP "Kapsam").
 
 ## Günlük
+
+### 2026-12-28 — D170, the updater downloads as the service's account (Claude)
+- Measured on the owner's board: root gets "connection refused" from every entry, `tahtapilot` gets 200; the wall came with another program's update on 2026-12-27 15:24. The board stayed on 0.68.1.
+- Each request now runs in a child of the updater (`--fetch`) as the owner of `/var/lib/tahtapilot`; signature, hash, cache and installation stay with root.
+- Reviewed twice: the child had no deadline of its own and no test pinned the dropped privileges; both are fixed, and the package's smoke test checks the account of the request's socket (it fails for a program that asks as root).
+- Pardus's own packages are still fetched by apt under its own accounts: behind such a wall that round ends without an error and without new packages.
+- A board already behind such a wall cannot fetch this release by itself: it needs one round of the new program by hand.
 
 ### 2026-12-28 — 5.74, Tahta ekranı on a second computer (Claude)
 - The lab token stays on the owner's computer: it is root on every board. Another computer signs like a board; it cannot let others in, list or remove them, or upload a file.

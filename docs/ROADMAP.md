@@ -2219,6 +2219,10 @@ The user's rule (2026-11-22): modern means the newest stable release of each lan
 - **Accepted:** the question of "Kapat" does not name files still on their way: those that miss their board are now told until read.
 - **Not covered:** a real Windows board switched off during an installation (not tried on purpose).
 
+### User report 2026-12-28 — D170: The updater downloads as the service's account (Claude)
+- **Why:** a firewall on a board that lets only the `tahtapilot` account out stopped every release round, while the board itself stayed online.
+- **Done (Claude, 2026-12-28):** `fetch.rs`: the updater starts itself with `--fetch` for each request, as the owner of `/var/lib/tahtapilot`, asks over stdin and reads the answer from its output. A download cut off is a failure, never a short file; one that hangs is ended five seconds after its own time; where the folder has no account of its own the updater downloads itself as before.
+
 ### Audit 2026-12-27-01 — D169: The gate and the push hold to the same scan (Claude)
 - **Why:** the gate passed with a low finding, and the push then refused it (5.37, 5.69); the commit had to be written again.
 - **Done (Claude, 2026-12-27):** `cargo arac check` fails on every finding that `.githooks/pre-push` would stop at.

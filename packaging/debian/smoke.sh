@@ -297,6 +297,40 @@ for user, allowed in (('tahtapilot', True), ('nobody', False)):
 os.unlink(path)
 PY
 
+# D170: the updater asks the network as the service's account, never as root;
+# a firewall may let only that one out. systemd makes the folder at the first start.
+install -d -m 1777 /run/lock
+test -d /var/lib/tahtapilot || install -d -o tahtapilot -g tahtapilot /var/lib/tahtapilot
+timeout 180 python3 - <<'PY'
+import http.server
+import os
+import pathlib
+import pwd
+import subprocess
+import threading
+
+asked = []
+
+
+class Server(http.server.BaseHTTPRequestHandler):
+    def do_GET(self):
+        port = f':{self.client_address[1]:04X}'
+        rows = [r.split() for r in pathlib.Path('/proc/net/tcp').read_text().splitlines()[1:]]
+        asked.append((self.path, [int(r[7]) for r in rows if r[1].endswith(port)]))
+        self.send_error(404)
+
+    def log_message(self, *_):
+        pass
+
+
+server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), Server)
+threading.Thread(target=server.serve_forever, daemon=True).start()
+env = dict(os.environ, TP_SERVER_URLS=f'http://127.0.0.1:{server.server_port}',
+           TP_UPDATE_REPO='bingoweb/none')
+subprocess.run(['/opt/tahtapilot/bin/tahtapilot-update'], env=env, timeout=150, check=False)
+assert asked == [('/v1/update/manifest.json', [pwd.getpwnam('tahtapilot').pw_uid])], asked
+PY
+
 while IFS= read -r tp_path; do
   if [[ "$tp_path" == /etc/* && -f "$tp_path" && "$tp_path" != /etc/xdg/autostart/tahtapilot-sahne.desktop && "$tp_path" != /etc/ssh/sshd_config.d/tahtapilot.conf && "$tp_path" != /etc/needrestart/conf.d/tahtapilot.conf ]]; then
     printf 'Unexpected packaged /etc file: %s\n' "$tp_path" >&2

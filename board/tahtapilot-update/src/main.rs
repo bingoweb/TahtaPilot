@@ -4,6 +4,7 @@
 //! 5.8; its fallback left in 5.9b. A round takes a lock in `/run/lock`, so
 //! two rounds of a kind never run at once.
 
+mod fetch;
 mod system;
 mod updater;
 
@@ -268,13 +269,32 @@ fn try_lock(path: &Path) -> Result<Option<File>, String> {
     }
 }
 
-/// `None` for a release round, `Some(true)` for `--system`; anything else is
-/// a usage error.
-fn mode(args: &[String]) -> Option<bool> {
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Mode {
+    Release,
+    System,
+    /// One download for a release round, as the service's account.
+    Fetch,
+}
+
+/// `None` is a usage error.
+fn mode(args: &[String]) -> Option<Mode> {
     match args {
-        [] => Some(false),
-        [flag] if flag == "--system" => Some(true),
+        [] => Some(Mode::Release),
+        [flag] if flag == "--system" => Some(Mode::System),
+        [flag] if flag == fetch::FLAG => Some(Mode::Fetch),
         _ => None,
+    }
+}
+
+fn fetch_one() -> ExitCode {
+    let http = |millis| RealHttp::new(Instant::now() + Duration::from_millis(millis).min(ROUND));
+    match fetch::serve(std::io::stdin().lock(), std::io::stdout().lock(), http) {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(e) => {
+            eprintln!("{e}");
+            ExitCode::FAILURE
+        }
     }
 }
 
@@ -294,14 +314,17 @@ fn release_round(started: Instant) -> Result<(), String> {
     let sources =
         tp_update::sources(&repo, &servers).map_err(|e| format!("update sources: {e}"))?;
     let deadline = started + ROUND;
-    let http = RealHttp::new(deadline)?;
+    let http: Box<dyn Http> = match fetch::account(Path::new(fetch::HOME)) {
+        Some(account) => Box::new(fetch::OtherAccount { account, deadline }),
+        None => Box::new(RealHttp::new(deadline)?),
+    };
     let runner = ExecRunner::new(deadline);
     // An install that ends just in time still gets its health check.
     let clock = RealClock {
         deadline: Rc::clone(&runner.rescue),
     };
     Updater {
-        http: &http,
+        http: &*http,
         runner: &runner,
         clock: &clock,
         sources,
@@ -333,9 +356,13 @@ fn main() -> ExitCode {
         .with_writer(std::io::stderr)
         .init();
     let args: Vec<String> = std::env::args().skip(1).collect();
-    let Some(system) = mode(&args) else {
-        eprintln!("kullanım: tahtapilot-update [--system]");
-        return ExitCode::from(2);
+    let system = match mode(&args) {
+        Some(Mode::Fetch) => return fetch_one(),
+        Some(mode) => mode == Mode::System,
+        None => {
+            eprintln!("kullanım: tahtapilot-update [--system]");
+            return ExitCode::from(2);
+        }
     };
     let started = Instant::now();
     let what = if system {
@@ -378,8 +405,9 @@ mod tests {
 
     #[test]
     fn refuses_other_arguments() {
-        assert_eq!(mode(&[]), Some(false));
-        assert_eq!(mode(&["--system".to_owned()]), Some(true));
+        assert_eq!(mode(&[]), Some(Mode::Release));
+        assert_eq!(mode(&["--system".to_owned()]), Some(Mode::System));
+        assert_eq!(mode(&["--fetch".to_owned()]), Some(Mode::Fetch));
         assert_eq!(mode(&["--other".to_owned()]), None);
         assert_eq!(mode(&["--system".to_owned(), "x".to_owned()]), None);
     }
