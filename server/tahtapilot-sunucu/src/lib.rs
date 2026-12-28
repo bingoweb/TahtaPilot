@@ -13,6 +13,7 @@
 
 mod auth;
 mod board;
+mod computers;
 mod config;
 mod controller;
 mod field;
@@ -72,6 +73,7 @@ struct Limits {
     confirm: Limiter,
     hook: Limiter,
     report: Limiter,
+    hello: Limiter,
 }
 
 struct App {
@@ -125,6 +127,7 @@ impl App {
                 confirm: Limiter::new(5),
                 hook: Limiter::new(30),
                 report: Limiter::new(10),
+                hello: Limiter::new(10),
             },
             update_signal: AtomicI64::new(0),
             stopping: watch::Sender::new(false),
@@ -270,6 +273,7 @@ async fn keep_house(app: Arc<App>) {
                 let now = unix_now();
                 pairing::prune(conn, now)?;
                 controller::prune(conn, now)?;
+                computers::prune(conn, now)?;
                 lab::sweep(app, conn)
             };
             let _ = app.db(sweep).await;
@@ -300,6 +304,7 @@ async fn answer(app: &Arc<App>, req: &mut Request<Incoming>) -> Reply {
         (_, ["v1", "board", rest @ ..]) => board::route(app, req, rest).await,
         (&Method::POST, ["v1", "board-report"]) => report::accept(app, req).await,
         (_, ["v1", "lab", rest @ ..]) => lab::route(app, req, rest).await,
+        (&Method::POST, ["v1", "computer", "hello"]) => computers::hello(app, req).await,
         (_, ["v2", "tunnel", rest @ ..]) => tunnel::handle(app, req, rest).await,
         (&Method::POST, ["v1", "pair", "redeem"]) => pairing::redeem(app, req).await,
         (&Method::POST, ["v1", "pair", "confirm"]) => pairing::confirm(app, req).await,

@@ -578,6 +578,8 @@ pub fn reason(error: Option<&io::Error>, all: &str) -> Option<&'static str> {
     let said = |what: &str| all.contains(what);
     let text = if error.is_some_and(|e| e.kind() == io::ErrorKind::NotFound) {
         "Bu bilgisayarda ssh programı bulunamadı."
+    } else if said("host key is known for") {
+        "Tahta bu bilgisayar için hazırlanıyor. Bağlantı birazdan kurulacak."
     } else if said("IDENTIFICATION HAS CHANGED") || said("Host key verification failed") {
         "Tahtanın kimliği kayıtlı olanla aynı değil. Bağlantı, güvenlik için kurulmadı."
     } else if said("Permission denied") {
@@ -588,6 +590,8 @@ pub fn reason(error: Option<&io::Error>, all: &str) -> Option<&'static str> {
         "Tahta kapalı ya da internete bağlı değil."
     } else if said("tahta yanıt vermedi") {
         "Tahta yanıt vermiyor."
+    } else if said("saati yanlış") {
+        "Bu bilgisayarın saati yanlış. Saati düzeltin, bağlantı kendiliğinden kurulur."
     } else if said("lab anahtarı") {
         "Sunucu, bu bilgisayarın anahtarını kabul etmedi."
     } else if said("sunucu HTTP") {

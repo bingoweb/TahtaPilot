@@ -23,6 +23,11 @@ mod carry;
 mod desk;
 mod feed;
 mod files;
+#[cfg_attr(
+    not(windows),
+    expect(dead_code, reason = "only Windows asks with a dialog")
+)]
+mod join;
 mod keys;
 mod link;
 mod log;
@@ -105,6 +110,13 @@ fn open_for(board: &Board) -> std::io::Result<()> {
 }
 
 fn main() -> ExitCode {
+    #[cfg(windows)]
+    if let Some(home) = std::env::home_dir()
+        && join::is_new(&home)
+        && !join::wait(&home)
+    {
+        return ExitCode::SUCCESS;
+    }
     let boards = Boards::load();
     let asked = asked(std::env::args().skip(1));
     let Some(board) = boards.choose(asked.as_deref()) else {
@@ -117,6 +129,9 @@ fn main() -> ExitCode {
             .show();
         return ExitCode::FAILURE;
     };
+    join::introduce(&boards, &board.id, &ssh_to());
+    #[cfg(windows)]
+    join::keep(boards.home());
     let mut to = ssh_to();
     to.extend(board.target(boards.home()));
     match app::run(command(&to), shell(&to), ssh_to(), boards, board) {

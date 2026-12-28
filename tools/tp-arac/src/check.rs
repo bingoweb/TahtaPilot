@@ -150,6 +150,7 @@ fn lanes(root: &Path, fast: bool, in_ci: bool) -> Vec<Lane> {
         false,
     )];
     computer.extend(cargo("tahta-ekran", "computer/tahta-ekran", windows, fast));
+    computer.extend(cargo("kurulum", "computer/kurulum", windows, fast));
     let mut small = cargo("fly-edge", "infra/fly-edge", false, fast);
     small.extend(cargo("tp-arac", "tools/tp-arac", false, fast));
     let board = cargo("board", "board", false, fast);
@@ -302,7 +303,7 @@ mod tests {
 
     #[test]
     fn ci_and_the_fast_round_have_the_same_steps_as_the_full_gate() {
-        assert_eq!(names(false, false).len(), 22);
+        assert_eq!(names(false, false).len(), 25);
         assert_eq!(names(false, false), names(false, true));
         assert_eq!(names(false, false), names(true, false));
     }

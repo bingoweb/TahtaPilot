@@ -8,7 +8,7 @@ mod scenario;
 
 use std::{
     io::Write,
-    path::PathBuf,
+    path::{Path, PathBuf},
     process::ExitCode,
     thread::sleep,
     time::{Duration, Instant},
@@ -19,7 +19,8 @@ use jiff::Timestamp;
 use serde::Deserialize;
 use serde_json::{Map, Value, json, value::RawValue};
 
-use client::{Answer, Board, Done, Lab, local, parse, save};
+use client::{Answer, Board, Done, Failure, Lab, local, parse, save};
+use tp_computer::{Access, Own};
 
 #[derive(Parser)]
 #[command(about = "Looks at a TahtaPilot board and drives it, through the server")]
@@ -89,6 +90,9 @@ enum Command {
         #[arg(short, value_name = "FOLDER")]
         out: Option<PathBuf>,
     },
+    /// The computers beside the owner's own
+    #[command(subcommand)]
+    Computer(Computer),
     /// Runs a shell command as root on the board
     Root {
         /// Seconds the command may take
@@ -96,6 +100,21 @@ enum Command {
         timeout: u32,
         #[arg(required = true, trailing_var_arg = true, allow_hyphen_values = true)]
         command: Vec<String>,
+    },
+}
+
+#[derive(Subcommand)]
+enum Computer {
+    /// Lists them with their codes
+    List,
+    /// Lets the computer that shows this code in
+    Add { code: String },
+    /// Takes the computer's access away
+    Remove { code: String },
+    /// On such a computer: asks to be let in, or whether it has been
+    Hello {
+        #[arg(long)]
+        name: String,
     },
 }
 
@@ -121,9 +140,10 @@ fn main() -> ExitCode {
         }
     };
     let env = |name| std::env::var(name).ok().filter(|v| !v.trim().is_empty());
-    let done = client::token(env("TP_LAB_TOKEN"), std::env::home_dir()).and_then(|token| {
-        let server = env("TP_LAB_URL").unwrap_or_else(|| client::DEFAULT_SERVER.to_owned());
-        let lab = Lab::new(&server, token, client::project_root())?;
+    let home = std::env::home_dir();
+    let done = access(env("TP_LAB_TOKEN"), home.as_deref(), &cli.command).and_then(|access| {
+        let server = client::reachable(&access.servers(env("TP_LAB_URL")))?;
+        let lab = Lab::new(&server, access, client::project_root())?;
         execute(&lab, cli, &mut std::io::stdout())
     });
     match done {
@@ -135,8 +155,127 @@ fn main() -> ExitCode {
     }
 }
 
+/// Who this computer is. The first `computer hello` makes it a key.
+fn access(token: Option<String>, home: Option<&Path>, command: &Command) -> Done<Access> {
+    if let Some(access) = Access::find(token, home)? {
+        return Ok(access);
+    }
+    match (command, home) {
+        (Command::Computer(Computer::Hello { .. }), Some(home)) => {
+            Ok(Access::Own(Box::new(Own::load_or_create(home)?)))
+        }
+        _ => Err(Failure::NoToken),
+    }
+}
+
+/// A computer beside the owner's own, as the server lists it.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Known {
+    id: String,
+    public_key: String,
+    name: String,
+    asked_at: i64,
+    approved_at: Option<i64>,
+    last_seen_at: Option<i64>,
+}
+
+impl Known {
+    /// From the key itself: the server's word is not needed for it.
+    fn code(&self) -> String {
+        tp_computer::decode_public_key(&self.public_key)
+            .map_or_else(|_| "?".to_owned(), |key| tp_computer::code(&key))
+    }
+}
+
+/// The only computer with this code.
+fn with_code(lab: &Lab, code: &str) -> Done<Known> {
+    let all: Vec<Known> = parse(&lab.computers()?)?;
+    let code = tp_computer::typed(code);
+    let mut found = all
+        .into_iter()
+        .filter(|c| tp_computer::typed(&c.code()) == code);
+    let first = found.next().ok_or("no computer with this code")?;
+    if found.next().is_some() {
+        return Err("two computers with this code; let neither in".into());
+    }
+    Ok(first)
+}
+
+/// The boards this computer manages, for another one: without the names that
+/// only this computer's SSH settings know.
+fn managed(home: Option<&Path>) -> Done<Value> {
+    let path = home
+        .ok_or("no home folder")?
+        .join(".tahtapilot")
+        .join("tahtalar.json");
+    let text = match std::fs::read_to_string(&path) {
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(json!([])),
+        read => read.map_err(|e| format!("{}: {e}", path.display()))?,
+    };
+    let mut boards: Vec<Map<String, Value>> = parse(text.as_bytes())?;
+    boards.retain(|b| {
+        b.get("id")
+            .and_then(Value::as_str)
+            .is_some_and(|id| !id.is_empty())
+    });
+    for board in &mut boards {
+        board.remove("host");
+    }
+    Ok(json!(boards))
+}
+
+fn computer(lab: &Lab, what: Computer, as_json: bool, out: &mut dyn Write) -> Done<()> {
+    match what {
+        Computer::List => {
+            let raw = lab.computers()?;
+            if as_json {
+                line_raw(out, &raw);
+                return Ok(());
+            }
+            let when = |at: Option<i64>| {
+                at.and_then(|at| Timestamp::from_second(at).ok())
+                    .map_or_else(|| "-".to_owned(), |at| local(at, "%d.%m.%Y %H:%M"))
+            };
+            for c in parse::<Vec<Known>>(&raw)? {
+                let (asked, let_in) = (when(Some(c.asked_at)), when(c.approved_at));
+                let (code, name, seen) = (c.code(), &c.name, when(c.last_seen_at));
+                line(
+                    out,
+                    &format!("{code} {name} istek={asked} onay={let_in} son={seen}"),
+                );
+            }
+        }
+        Computer::Add { code } => {
+            let found = with_code(lab, &code)?;
+            let boards = managed(std::env::home_dir().as_deref())?;
+            if boards.as_array().is_none_or(Vec::is_empty) {
+                return Err("this computer has no boards to give".into());
+            }
+            lab.let_in(&found.id, &boards)?;
+            line(out, &format!("{} eklendi", found.name));
+        }
+        Computer::Remove { code } => {
+            let found = with_code(lab, &code)?;
+            lab.put_out(&found.id)?;
+            line(out, &format!("{} çıkarıldı", found.name));
+        }
+        Computer::Hello { name } => {
+            let mut answer = lab.hello(&name)?;
+            if let Access::Own(own) = &lab.access {
+                answer["code"] = json!(own.code());
+            }
+            line(out, &answer.to_string());
+        }
+    }
+    Ok(())
+}
+
 fn execute(lab: &Lab, cli: Cli, out: &mut dyn Write) -> Done<u8> {
     let as_json = cli.json;
+    if let Command::Computer(what) = cli.command {
+        return computer(lab, what, as_json, out).map(|()| 0);
+    }
     if matches!(cli.command, Command::Boards) {
         let raw = lab.boards()?;
         if as_json {
@@ -172,7 +311,7 @@ fn execute(lab: &Lab, cli: Cli, out: &mut dyn Write) -> Done<u8> {
             .map(|answer| print_answer(out, &answer, as_json))
     };
     match cli.command {
-        Command::Boards | Command::Reports => {}
+        Command::Boards | Command::Reports | Command::Computer(_) => {}
         Command::Info => tell("info", json!({}))?,
         Command::Selftest => tell("selftest", json!({}))?,
         Command::Probe => tell("probe", json!({}))?,

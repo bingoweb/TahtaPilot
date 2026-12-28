@@ -1,0 +1,20 @@
+# How the tools of a computer prove who they are to the server (ADR 0059).
+[package]
+name = "tp-computer"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[dependencies]
+ed25519-dalek = { version = "3.0.0", default-features = false, features = ["fast"] }
+getrandom = "0.4.4"
+tp-protocol = { version = "0.0.0", path = "../../board/crates/tp-protocol" }
+tp-signing = { version = "0.0.0", path = "../../board/crates/tp-signing" }
+
+[dev-dependencies]
+tempfile = "3.27.0"
+
+[lints]
+workspace = true

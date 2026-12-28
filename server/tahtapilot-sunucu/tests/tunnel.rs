@@ -24,7 +24,7 @@ struct Fixture {
     key: SigningKey,
     board: String,
     server: VerifyingKey,
-    _dir: tempfile::TempDir,
+    dir: tempfile::TempDir,
 }
 
 /// A second enrolled board.
@@ -83,7 +83,7 @@ async fn start() -> Fixture {
         key,
         board,
         server: identity.public(),
-        _dir: dir,
+        dir,
     }
 }
 
@@ -163,7 +163,7 @@ fn copy(f: &Fixture) -> Fixture {
         key: f.key.clone(),
         board: f.board.clone(),
         server: f.server,
-        _dir: tempfile::tempdir().unwrap(),
+        dir: tempfile::tempdir().unwrap(),
     }
 }
 
@@ -211,9 +211,13 @@ async fn wait_connected(f: &Fixture) {
 }
 
 async fn get(f: &Fixture, path: &str, token: Option<&str>) -> (u16, String) {
+    ask(f, "GET", path, token).await
+}
+
+async fn ask(f: &Fixture, method: &str, path: &str, token: Option<&str>) -> (u16, String) {
     let mut s = TcpStream::connect(f.addr).await.unwrap();
     let auth = token.map_or(String::new(), |t| format!("Authorization: Bearer {t}\r\n"));
-    let req = format!("GET {path} HTTP/1.1\r\nHost: x\r\n{auth}Connection: close\r\n\r\n");
+    let req = format!("{method} {path} HTTP/1.1\r\nHost: x\r\n{auth}Connection: close\r\n\r\n");
     tokio::io::AsyncWriteExt::write_all(&mut s, req.as_bytes())
         .await
         .unwrap();
@@ -247,6 +251,58 @@ async fn computer_reaches_the_board_through_the_tunnel() {
     assert_eq!(got, Message::binary(vec![b'X'; 300_000]));
     lab.send(Message::binary(b"ok".to_vec())).await.unwrap();
     assert_eq!(binary(&mut lab).await, Message::binary(b"OK".to_vec()));
+}
+
+#[tokio::test]
+async fn a_computer_of_its_own_key_is_cut_off_when_it_is_removed() {
+    let f = start().await;
+    let control = board_ws(&f, "/v2/tunnel/board").await.unwrap();
+    run_board(&f, control);
+    wait_connected(&f).await;
+    let computer = Fixture {
+        board: "ef".repeat(32),
+        key: SigningKey::from_bytes(&[9; 32]),
+        ..copy(&f)
+    };
+    let key = computer.key.verifying_key().as_bytes().to_vec();
+    rusqlite::Connection::open(f.dir.path().join("server.db"))
+        .unwrap()
+        .execute(
+            "INSERT INTO computers (id, public_key, name, asked_at, approved_at, boards)
+             VALUES (?1, ?2, 'Okul', 0, 1, '[]')",
+            (&computer.board, key),
+        )
+        .unwrap();
+    let path = format!("/v2/tunnel/lab/{}", f.board);
+    let late = SystemTime::now() + Duration::from_secs(600);
+    let (time, sig) = tp_signing::sign(&computer.key, "GET", &path, late, b"");
+    match connect_async(signed_request(&computer, &path, &time, &sig)).await {
+        Err(tokio_tungstenite::tungstenite::Error::Http(r)) => {
+            let said = r.body().clone().unwrap_or_default();
+            assert_eq!(
+                (r.status().as_u16(), said.trim_ascii()),
+                (401, &b"clock skew"[..])
+            );
+        }
+        other => panic!("{other:?}"),
+    }
+
+    let mut own = board_ws(&computer, &path).await.unwrap();
+    let mut owners = lab_ws(&f, &f.board, TOKEN).await.unwrap();
+    for ws in [&mut own, &mut owners] {
+        ws.send(Message::binary(b"a".to_vec())).await.unwrap();
+        assert_eq!(binary(ws).await, Message::binary(b"A".to_vec()));
+    }
+    let gone = format!("/v1/lab/computers/{}", computer.board);
+    assert_eq!(ask(&f, "DELETE", &gone, Some(TOKEN)).await.0, 204);
+    let ended = async { while let Some(Ok(_)) = own.next().await {} };
+    tokio::time::timeout(Duration::from_secs(5), ended)
+        .await
+        .unwrap();
+    assert_eq!(board_ws(&computer, &path).await.err(), Some(401));
+    // The owner's own stream goes on.
+    owners.send(Message::binary(b"b".to_vec())).await.unwrap();
+    assert_eq!(binary(&mut owners).await, Message::binary(b"B".to_vec()));
 }
 
 #[tokio::test]
@@ -295,7 +351,7 @@ async fn a_stream_belongs_to_its_board() {
                 key: SigningKey::from_bytes(&[0; 32]),
                 board,
                 server: SigningKey::from_bytes(&[0; 32]).verifying_key(),
-                _dir: tempfile::tempdir().unwrap(),
+                dir: tempfile::tempdir().unwrap(),
             };
             lab_ws(&f, &f.board, TOKEN).await
         }
@@ -311,7 +367,7 @@ async fn a_stream_belongs_to_its_board() {
         key: SigningKey::from_bytes(&OTHER_KEY),
         board: other_board(),
         server: f.server,
-        _dir: tempfile::tempdir().unwrap(),
+        dir: tempfile::tempdir().unwrap(),
     };
     let path = format!("/v2/tunnel/board/stream/{id}");
     assert_eq!(board_ws(&other, &path).await.err(), Some(404));

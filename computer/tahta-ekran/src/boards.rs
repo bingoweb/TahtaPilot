@@ -83,7 +83,7 @@ impl Board {
             return vec![host.clone()];
         }
         let at = |inside: &str| slashes(&home.join(inside));
-        let (key, known) = (at(".ssh/tahta_ed25519"), at(".ssh/known_hosts_tahtalar"));
+        let (key, known) = (at(".ssh/tahta_ed25519"), slashes(&known_hosts(home)));
         vec![
             "-F".into(),
             "none".into(),
@@ -95,6 +95,10 @@ impl Board {
             format!("root@{}", alias(&self.id)),
         ]
     }
+}
+
+fn known_hosts(home: &Path) -> PathBuf {
+    home.join(".ssh/known_hosts_tahtalar")
 }
 
 /// The name its host key is kept under.
@@ -125,15 +129,31 @@ fn slashes(path: &Path) -> String {
     path.display().to_string().replace('\\', "/")
 }
 
-/// One of the project's own programs, as `cargo install` leaves it.
-fn tool(home: &Path, name: &str) -> String {
-    let path = home.join(".cargo/bin").join(name);
-    let path = path.with_extension(std::env::consts::EXE_EXTENSION);
-    if path.is_file() {
-        slashes(&path)
-    } else {
-        name.to_owned()
-    }
+/// One of the project's own programs: beside this one, as the installer puts
+/// it, or as `cargo install` leaves it.
+pub fn tool(home: &Path, name: &str) -> String {
+    let beside = std::env::current_exe().ok();
+    let beside = beside.as_deref().and_then(Path::parent).map(Path::to_owned);
+    beside
+        .into_iter()
+        .chain([home.join(".cargo/bin")])
+        .map(|dir| {
+            dir.join(name)
+                .with_extension(std::env::consts::EXE_EXTENSION)
+        })
+        .find(|path| path.is_file())
+        .map_or_else(|| name.to_owned(), |path| slashes(&path))
+}
+
+/// A list another computer was given, as this one keeps it; `None` without a
+/// single board in it.
+pub fn list(given: &Value) -> Option<String> {
+    let all = given.as_array()?.iter().filter_map(Board::read);
+    let all: Vec<Value> = all
+        .filter(|b| b.host.is_none())
+        .map(|b| b.written())
+        .collect();
+    (!all.is_empty()).then(|| format!("{:#}\n", Value::from(all)))
 }
 
 /// The boards, and where they are kept.
@@ -197,6 +217,17 @@ impl Boards {
     pub fn of(all: Vec<Board>) -> Self {
         let home = PathBuf::new();
         Self { home, all }
+    }
+
+    /// Those that have not been given this computer's key: their host keys
+    /// came with that.
+    pub fn strangers(&self) -> Vec<String> {
+        let known = fs::read_to_string(known_hosts(&self.home)).unwrap_or_default();
+        let known: Vec<&str> = known.lines().filter_map(|l| l.split(' ').next()).collect();
+        let all = self.all.iter().filter(|b| b.host.is_none());
+        all.filter(|b| !known.contains(&alias(&b.id).as_str()))
+            .map(|b| b.id.clone())
+            .collect()
     }
 
     pub fn home(&self) -> &Path {
@@ -313,12 +344,12 @@ fn first() -> Board {
     }
 }
 
-fn file(home: &Path) -> PathBuf {
+pub fn file(home: &Path) -> PathBuf {
     home.join(".tahtapilot").join("tahtalar.json")
 }
 
 /// Never leaves half a file.
-fn replace(path: &Path, text: &str) -> io::Result<()> {
+pub fn replace(path: &Path, text: &str) -> io::Result<()> {
     path.parent().map_or(Ok(()), fs::create_dir_all)?;
     let new = path.with_extension(format!("{}.yeni", std::process::id()));
     fs::write(&new, text)?;
@@ -330,7 +361,7 @@ fn replace(path: &Path, text: &str) -> io::Result<()> {
 /// Why something with a board could not be done; the page has the sentence.
 pub type Refused = (&'static str, String);
 
-fn run(program: &str, args: &[&str]) -> Result<Output, Refused> {
+pub fn run(program: &str, args: &[&str]) -> Result<Output, Refused> {
     let mut c = Command::new(program);
     c.args(args).stdin(Stdio::null());
     #[cfg(windows)]
@@ -609,12 +640,16 @@ pub fn prepare(boards: &Boards, id: &str, ssh: &[String]) -> Result<Vec<Card>, R
         }
     };
     let unwritten = |e: io::Error| ("tahta-yaz", e.to_string());
-    let known = home.join(".ssh/known_hosts_tahtalar");
-    let before = match fs::read_to_string(&known) {
-        Err(e) if e.kind() == io::ErrorKind::NotFound => String::new(),
-        read => read.map_err(unwritten)?,
-    };
-    replace(&known, &with_host(&before, &alias(id), &host_key)).map_err(unwritten)?;
+    {
+        // Another board may be made ready beside this one.
+        let _alone = boards.alone().map_err(unwritten)?;
+        let known = known_hosts(home);
+        let before = match fs::read_to_string(&known) {
+            Err(e) if e.kind() == io::ErrorKind::NotFound => String::new(),
+            read => read.map_err(unwritten)?,
+        };
+        replace(&known, &with_host(&before, &alias(id), &host_key)).map_err(unwritten)?;
+    }
     let board = Board {
         id: id.to_owned(),
         name: String::new(),
@@ -676,7 +711,7 @@ fn without_host(before: &str, alias: &str) -> String {
 
 /// Takes its line out; a file without one is left as it is.
 fn forget_host(home: &Path, alias: &str) -> io::Result<()> {
-    let known = home.join(".ssh/known_hosts_tahtalar");
+    let known = known_hosts(home);
     let before = match fs::read_to_string(&known) {
         Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(()),
         read => read?,
@@ -739,6 +774,31 @@ mod tests {
             "tahta-sorulamadi"
         );
         assert_eq!(shown("", 1).unwrap_err().0, "tahta-sorulamadi");
+    }
+
+    #[test]
+    fn a_given_list_brings_boards_but_no_ssh_names() {
+        assert_eq!(list(&json!([])), None);
+        assert_eq!(list(&json!([{ "id": "x", "name": "Bozuk" }])), None);
+        let given = json!([{ "id": A, "name": "3-A" }, { "id": B, "name": "3-B", "host": "x" }]);
+        let kept: Value = serde_json::from_str(&list(&given).unwrap()).unwrap();
+        assert_eq!(kept, json!([{ "id": A, "name": "3-A" }]));
+    }
+
+    #[test]
+    fn a_board_is_a_stranger_until_its_host_key_is_there() {
+        let home = Home::new("yabanci");
+        replace(
+            &file(&home.0),
+            &list(&json!([{ "id": A, "name": "a" }, { "id": B, "name": "b" }])).unwrap(),
+        )
+        .unwrap();
+        assert_eq!(home.boards().strangers(), [A, B]);
+        let line = with_host("", &alias(A), "ssh-ed25519 AAAA");
+        replace(&known_hosts(&home.0), &line).unwrap();
+        assert_eq!(home.boards().strangers(), [B]);
+        // The owner's first board is reached by its SSH name.
+        assert_eq!(Boards::of(vec![first()]).strangers(), Vec::<String>::new());
     }
 
     const A: &str = "063a03a2853d8881eecd69e5e8a2f7cc863ba7eb1fd3242ecbdb6e83ee57d9c3";

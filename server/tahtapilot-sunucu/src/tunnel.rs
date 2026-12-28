@@ -7,9 +7,9 @@
 //!   the board acts only on a signed `open`); nothing else travels on it.
 //! - `GET /v2/tunnel/board/stream/{id}` (board, signed): the board answers an
 //!   `open` with this WebSocket, carrying the bytes of its local SSH server.
-//! - `GET /v2/tunnel/lab/{board}` (lab token): the computer's WebSocket;
+//! - `GET /v2/tunnel/lab/{board}` (lab token or a let-in computer): the computer's WebSocket;
 //!   `{board}` is the id or a unique prefix of a connected board.
-//! - `GET /v2/tunnel/boards` (lab token): the connected boards.
+//! - `GET /v2/tunnel/boards` (the same): the connected boards.
 //!
 //! The board connects only to its own SSH server, so everything the MEB
 //! network could read in these `WebSocket`s is SSH, encrypted end to end and
@@ -34,7 +34,7 @@ use hyper::{
     Method, Request, Response, StatusCode,
     body::{Bytes, Incoming},
 };
-use tokio::sync::{mpsc, oneshot};
+use tokio::sync::{broadcast, mpsc, oneshot};
 use tokio_tungstenite::tungstenite::Message;
 
 use crate::{
@@ -64,11 +64,39 @@ struct Pending {
     tx: oneshot::Sender<Ws>,
 }
 
-#[derive(Default)]
 pub struct Hub {
     boards: Mutex<HashMap<String, Board>>,
     pending: Mutex<HashMap<String, Pending>>,
     generation: AtomicU64,
+    /// Computers whose access has just been taken away.
+    removed: broadcast::Sender<String>,
+}
+
+impl Default for Hub {
+    fn default() -> Self {
+        Self {
+            boards: Mutex::default(),
+            pending: Mutex::default(),
+            generation: AtomicU64::default(),
+            removed: broadcast::Sender::new(16),
+        }
+    }
+}
+
+impl Hub {
+    /// Ends the computer's open streams.
+    pub fn end(&self, computer: String) {
+        let _ = self.removed.send(computer);
+    }
+}
+
+/// Until the computer's access is taken away; never for the owner's own.
+async fn put_out(computer: Option<String>, mut removed: broadcast::Receiver<String>) {
+    let Some(computer) = computer else {
+        return std::future::pending().await;
+    };
+    // Too many at once to have heard them all: it may have been among them.
+    while removed.recv().await.is_ok_and(|id| id != computer) {}
 }
 
 fn denied(d: Denied) -> Response<Body> {
@@ -101,8 +129,8 @@ pub async fn handle(app: &Arc<App>, req: &mut Request<Incoming>, rest: &[&str]) 
     match rest {
         ["board"] => control(app, req).await,
         ["board", "stream", id] => stream(app, req, id).await,
-        ["lab", board] => lab(app, req, board),
-        ["boards"] => boards(app, req),
+        ["lab", board] => lab(app, req, board).await,
+        ["boards"] => boards(app, req).await,
         _ => Err(plain(StatusCode::NOT_FOUND, "not found")),
     }
 }
@@ -186,8 +214,13 @@ async fn stream(app: &Arc<App>, req: &mut Request<Incoming>, id: &str) -> Reply 
     Ok(answer)
 }
 
-fn lab(app: &Arc<App>, req: &mut Request<Incoming>, wanted: &str) -> Reply {
-    app.auth.lab(req.headers()).map_err(denied)?;
+async fn lab(app: &Arc<App>, req: &mut Request<Incoming>, wanted: &str) -> Reply {
+    // Listens first: a removal between the check and the stream counts too.
+    let removed = app.hub.removed.subscribe();
+    let computer = auth::tunnel_lab(app, req).await.map_err(|d| match d {
+        Denied::Skew => plain(StatusCode::UNAUTHORIZED, "clock skew"),
+        d => denied(d),
+    })?;
     let found: Vec<(String, mpsc::Sender<Message>)> = app.hub.boards.lock().map_or_else(
         |_| Vec::new(),
         |boards| {
@@ -238,7 +271,7 @@ fn lab(app: &Arc<App>, req: &mut Request<Incoming>, wanted: &str) -> Reply {
         }
         if let Some(board_side) = answered {
             eprintln!("tunnel stream to {} open", short(&board));
-            splice(lab, board_side).await;
+            splice(lab, board_side, put_out(computer, removed)).await;
             eprintln!("tunnel stream to {} closed", short(&board));
         } else {
             eprintln!("tunnel board {} did not answer", short(&board));
@@ -248,8 +281,8 @@ fn lab(app: &Arc<App>, req: &mut Request<Incoming>, wanted: &str) -> Reply {
     Ok(answer)
 }
 
-fn boards(app: &Arc<App>, req: &Request<Incoming>) -> Reply {
-    app.auth.lab(req.headers()).map_err(denied)?;
+async fn boards(app: &Arc<App>, req: &Request<Incoming>) -> Reply {
+    auth::tunnel_lab(app, req).await.map_err(denied)?;
     let mut ids: Vec<String> = app
         .hub
         .boards
@@ -278,15 +311,16 @@ fn step(got: Option<Result<Message, tokio_tungstenite::tungstenite::Error>>) -> 
     }
 }
 
-/// Passes binary messages both ways until either side ends. Each direction
+/// Passes binary messages both ways until either side or `stop` ends. Each direction
 /// is its own pump, so a full send one way never stops the other way from
 /// draining (rsync and VS Code fill both at once).
-async fn splice(a: Ws, b: Ws) {
+async fn splice(a: Ws, b: Ws, stop: impl Future<Output = ()>) {
     let (mut a_tx, mut a_rx) = a.split();
     let (mut b_tx, mut b_rx) = b.split();
     tokio::select! {
         () = pump(&mut a_rx, &mut b_tx) => {}
         () = pump(&mut b_rx, &mut a_tx) => {}
+        () = stop => {}
     }
     let close = async { tokio::join!(a_tx.close(), b_tx.close()) };
     let _ = tokio::time::timeout(Duration::from_secs(5), close).await;

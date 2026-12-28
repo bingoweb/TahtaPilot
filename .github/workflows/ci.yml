@@ -101,7 +101,7 @@ jobs:
             ~/.cargo/registry/index
             ~/.cargo/registry/cache
             ~/.cargo/git/db
-          key: cargo-registry-${{ runner.os }}-${{ hashFiles('board/Cargo.lock', 'infra/fly-edge/Cargo.lock', 'server/Cargo.lock', 'computer/tahta-ekran/Cargo.lock', 'tools/tp-arac/Cargo.lock') }}
+          key: cargo-registry-${{ runner.os }}-${{ hashFiles('board/Cargo.lock', 'infra/fly-edge/Cargo.lock', 'server/Cargo.lock', 'computer/kurulum/Cargo.lock', 'computer/tahta-ekran/Cargo.lock', 'tools/tp-arac/Cargo.lock') }}
           restore-keys: cargo-registry-${{ runner.os }}-
 
       - name: Download crates
@@ -109,6 +109,7 @@ jobs:
           cargo fetch --locked --target "$(rustc --print host-tuple)" --manifest-path board/Cargo.toml
           cargo fetch --locked --target "$(rustc --print host-tuple)" --manifest-path infra/fly-edge/Cargo.toml
           cargo fetch --locked --target "$(rustc --print host-tuple)" --manifest-path server/Cargo.toml
+          cargo fetch --locked --target "$(rustc --print host-tuple)" --manifest-path computer/kurulum/Cargo.toml
           cargo fetch --locked --target "$(rustc --print host-tuple)" --manifest-path computer/tahta-ekran/Cargo.toml
           cargo fetch --locked --target "$(rustc --print host-tuple)" --manifest-path tools/tp-arac/Cargo.toml
 
@@ -130,9 +131,10 @@ jobs:
             board/target
             infra/fly-edge/target
             server/target
+            computer/kurulum/target
             computer/tahta-ekran/target
             tools/tp-arac/target
-          key: cargo-target-small-ubuntu-24.04-rust-${{ env.RUST_TOOLCHAIN }}-${{ hashFiles('board/Cargo.lock', 'infra/fly-edge/Cargo.lock', 'server/Cargo.lock', 'computer/tahta-ekran/Cargo.lock', 'tools/tp-arac/Cargo.lock') }}
+          key: cargo-target-small-ubuntu-24.04-rust-${{ env.RUST_TOOLCHAIN }}-${{ hashFiles('board/Cargo.lock', 'infra/fly-edge/Cargo.lock', 'server/Cargo.lock', 'computer/kurulum/Cargo.lock', 'computer/tahta-ekran/Cargo.lock', 'tools/tp-arac/Cargo.lock') }}
           restore-keys: cargo-target-small-ubuntu-24.04-rust-${{ env.RUST_TOOLCHAIN }}-
 
       # A manual run has no pushed range, so the scan would cover the whole
@@ -194,6 +196,7 @@ jobs:
             board/target
             infra/fly-edge/target
             server/target
+            computer/kurulum/target
             computer/tahta-ekran/target
             tools/tp-arac/target
           key: ${{ steps.cargo-target-cache.outputs.cache-primary-key }}

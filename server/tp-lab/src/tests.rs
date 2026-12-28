@@ -8,7 +8,6 @@ use std::{
 };
 
 use super::*;
-use crate::client::Failure;
 
 const ID: &str = "ABCDEFGHIJKLMNOPQRSTUV";
 const JPEG: [u8; 7] = [0xff, 0xd8, 0xff, 0xe0, 1, 2, 3];
@@ -113,7 +112,12 @@ impl FakeLab {
             }
         });
         let dir = tempfile::tempdir().unwrap();
-        let lab = Lab::new(&server, "test-token".to_owned(), dir.path().to_owned()).unwrap();
+        let lab = Lab::new(
+            &server,
+            Access::Token("test-token".to_owned()),
+            dir.path().to_owned(),
+        )
+        .unwrap();
         Self { lab, dir, seen }
     }
 
@@ -162,21 +166,109 @@ impl FakeLab {
 }
 
 #[test]
-fn the_token_comes_from_the_environment_or_its_file() {
+fn only_hello_makes_a_key() {
     let home = tempfile::tempdir().unwrap();
-    let at_home = || Some(home.path().to_owned());
-    assert_eq!(client::token(None, at_home()), Err(Failure::NoToken));
-    assert_eq!(client::token(None, None).unwrap_err().exit_code(), 2);
-    let file = home.path().join(".tahtapilot/lab-token.txt");
-    save(&file, b"\n from-file \r\n").unwrap();
-    assert_eq!(client::token(None, at_home()).as_deref(), Ok("from-file"));
-    let env = Some(" from-env ".to_owned());
-    assert_eq!(client::token(env, at_home()).as_deref(), Ok("from-env"));
+    let boards = access(None, Some(home.path()), &Command::Boards);
+    assert_eq!(boards.err(), Some(Failure::NoToken));
+    assert_eq!(Failure::NoToken.exit_code(), 2);
+    let hello = Command::Computer(Computer::Hello {
+        name: "Okul".into(),
+    });
+    assert!(matches!(
+        access(None, Some(home.path()), &hello),
+        Ok(Access::Own(_))
+    ));
+    let found = access(None, Some(home.path()), &Command::Boards);
+    assert!(matches!(found, Ok(Access::Own(_))));
+}
+
+#[test]
+fn a_computer_is_let_in_by_its_code() {
+    let home = tempfile::tempdir().unwrap();
+    let own = Own::load_or_create(home.path()).unwrap();
+    let (id, key) = (own.id.clone(), own.public_key());
+    let given = Arc::new(Mutex::new(Value::Null));
+    let kept = Arc::clone(&given);
+    let lab = FakeLab::new(move |r| match r.line.split_once(' ') {
+        Some(("GET", "/v1/lab/computers")) => reply(
+            200,
+            &json!([{ "id": id, "publicKey": key, "name": "Okul", "askedAt": 1_798_000_000,
+                      "approvedAt": null, "lastSeenAt": null }]),
+        ),
+        Some(("PUT", path)) if path.ends_with(&id) => {
+            *kept.lock().unwrap() = r.json();
+            (204, Vec::new())
+        }
+        _ => (404, Vec::new()),
+    });
+    let (_, list) = lab.run(&["computer", "list"]);
+    assert!(
+        list.starts_with(&own.code()) && list.contains("onay=-"),
+        "{list}"
+    );
+    assert!(lab.run(&["computer", "add", "AAAAA-AAAAA"]).0.is_err());
+    assert_eq!(*given.lock().unwrap(), Value::Null);
+    let (done, _) = lab.run(&["computer", "add", &own.code().to_lowercase()]);
+    assert_eq!(done, Ok(0));
+    assert!(given.lock().unwrap()["boards"].is_array());
+}
+
+#[test]
+fn another_computer_is_not_told_this_ones_ssh_names() {
+    let home = tempfile::tempdir().unwrap();
+    assert_eq!(managed(Some(home.path())), Ok(json!([])));
+    let list = json!([
+        { "id": board_a(), "name": "Benim", "host": "tahta" },
+        { "id": "", "name": "Eski", "host": "tahta" },
+    ]);
+    let path = home.path().join(".tahtapilot/tahtalar.json");
+    save(&path, list.to_string().as_bytes()).unwrap();
+    let told = json!([{ "id": board_a(), "name": "Benim" }]);
+    assert_eq!(managed(Some(home.path())), Ok(told));
+}
+
+#[test]
+fn an_unsigned_answer_is_not_believed() {
+    let home = tempfile::tempdir().unwrap();
+    let own = Own::load_or_create(home.path()).unwrap();
+    let access = Access::Own(Box::new(own));
+    let lab = Lab::new(&open_server(), access, PathBuf::new()).unwrap();
+    let why = "lab response not signed by the server".to_owned();
+    assert_eq!(lab.boards(), Err(Failure::Other(why)));
+}
+
+/// Says yes to everybody, as somebody on the way could.
+fn open_server() -> String {
+    let listener = TcpListener::bind(SocketAddr::from(([127, 0, 0, 1], 0))).unwrap();
+    let server = format!("http://{}", listener.local_addr().unwrap());
+    std::thread::spawn(move || {
+        for mut stream in listener.incoming().flatten() {
+            let mut reader = BufReader::new(stream.try_clone().unwrap());
+            let mut line = String::new();
+            while line != "\r\n" {
+                line.clear();
+                if reader.read_line(&mut line).unwrap_or(0) == 0 {
+                    break;
+                }
+            }
+            let _ = stream
+                .write_all(b"HTTP/1.1 200 x\r\nContent-Length: 2\r\nConnection: close\r\n\r\n[]");
+        }
+    });
+    server
+}
+
+#[test]
+fn a_page_of_another_is_not_our_server() {
+    let filter = open_server();
+    assert!(client::reachable(&[filter.clone(), filter.clone()]).is_err());
+    // A single address is taken as it is.
+    assert_eq!(client::reachable(std::slice::from_ref(&filter)), Ok(filter));
 }
 
 #[test]
 fn the_server_address_must_be_plain() {
-    let new = |url| Lab::new(url, String::new(), PathBuf::new()).is_ok();
+    let new = |url| Lab::new(url, Access::Token(String::new()), PathBuf::new()).is_ok();
     assert!(new("https://example.test/"));
     for bad in [
         "ftp://example.test",

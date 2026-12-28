@@ -32,6 +32,7 @@ fn is_product(path: &str) -> bool {
         || inside(&[
             "docs/",
             "contracts/fixtures/",
+            "server/tp-computer/",
             "server/tp-tunel/",
             "server/tp-lab/",
             "server/tp-release/",
@@ -304,6 +305,7 @@ mod tests {
             "packaging/debian/smoke.sh",
             "server/tp-release/src/page.rs",
             "server/tp-lab/Cargo.toml",
+            "server/tp-computer/src/lib.rs",
             "tools/tp-arac/src/main.rs",
             "apps/a.test.tsx",
             "apps/kumanda/iphone/check.ts",

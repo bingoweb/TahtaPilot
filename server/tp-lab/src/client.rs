@@ -4,6 +4,7 @@ use std::{
     fmt, fs,
     io::Read as _,
     path::{Path, PathBuf},
+    sync::mpsc,
     time::{Duration, Instant},
 };
 
@@ -15,11 +16,14 @@ use reqwest::{
 };
 use serde::{Deserialize, de::DeserializeOwned};
 use serde_json::{Value, json, value::RawValue};
+use tp_computer::{Access, HEADER_BOARD, HEADER_SIG, HEADER_TIME};
 
-pub const DEFAULT_SERVER: &str = "https://tahtapilot.taylansoylu.tech";
 const MAX_ANSWER: u64 = 2 << 20;
 const MAX_SHOT: u64 = 4 << 20;
 const MAX_FRAME: u64 = 200 << 10;
+/// The next address is asked beside one that has not answered so long.
+const NEXT_AFTER: Duration = Duration::from_secs(2);
+const HEALTH_LIMIT: Duration = Duration::from_secs(15);
 const REQUEST_LIMIT: Duration = Duration::from_mins(2);
 const UPLOAD_LIMIT: Duration = Duration::from_mins(15);
 /// How long a board may take to answer a command.
@@ -139,18 +143,78 @@ impl Response {
 pub struct Lab {
     http: Client,
     server: String,
-    token: String,
+    pub access: Access,
     /// Scenario files, shots and reports are relative to it.
     pub root: PathBuf,
 }
 
-/// `TP_LAB_TOKEN`, or the file the tunnel uses too.
-pub fn token(from_env: Option<String>, home: Option<PathBuf>) -> Done<String> {
-    from_env
-        .or_else(|| fs::read_to_string(home?.join(".tahtapilot").join("lab-token.txt")).ok())
-        .map(|t| t.trim().to_owned())
-        .filter(|t| !t.is_empty())
-        .ok_or(Failure::NoToken)
+/// The first address where our server answers; a later one is asked when those
+/// before it have failed or are slow (ADR 0006).
+pub fn reachable(servers: &[String]) -> Done<String> {
+    let [_, _, ..] = servers else {
+        return servers.first().cloned().ok_or(Failure::NoToken);
+    };
+    let (tell, told) = mpsc::channel();
+    let mut why = None;
+    let mut asked = 0;
+    let mut answered = 0;
+    while answered < servers.len() {
+        if let Some(server) = servers.get(asked) {
+            let (tell, server) = (tell.clone(), server.clone());
+            std::thread::spawn(move || tell.send(is_ours(&server).map(|()| server)));
+            asked += 1;
+        }
+        // Everyone has been asked: only the answers are left to wait for.
+        let patience = if asked < servers.len() {
+            NEXT_AFTER
+        } else {
+            REQUEST_LIMIT
+        };
+        match told.recv_timeout(patience) {
+            Ok(Ok(server)) => return Ok(server),
+            Ok(Err(e)) => {
+                answered += 1;
+                why.get_or_insert(e);
+            }
+            Err(_) if asked < servers.len() => {}
+            Err(_) => break,
+        }
+    }
+    Err(why.unwrap_or_else(|| "lab request failed".into()))
+}
+
+/// Whether our server answers there, not a filter's page.
+fn is_ours(server: &str) -> Done<()> {
+    let answer = http()?
+        .get(format!("{server}/healthz"))
+        .timeout(HEALTH_LIMIT)
+        .send()
+        .map_err(failed)?;
+    let body = answer.bytes().map_err(failed)?;
+    let health: Value = serde_json::from_slice(&body).unwrap_or_default();
+    if health["product"] == "tahtapilot" {
+        Ok(())
+    } else {
+        Err("lab request failed: another page answered".into())
+    }
+}
+
+fn http() -> Done<Client> {
+    Client::builder()
+        .user_agent("tp-lab")
+        // What proves who we are goes to the server it was meant for, nowhere else.
+        .redirect(reqwest::redirect::Policy::none())
+        .build()
+        .map_err(|e| e.to_string().into())
+}
+
+/// The error with its causes, without the address.
+fn failed(e: reqwest::Error) -> Failure {
+    let e = e.without_url();
+    let causes: Vec<_> = std::iter::successors(Some(&e as &dyn std::error::Error), |e| e.source())
+        .map(ToString::to_string)
+        .collect();
+    format!("lab request failed: {}", causes.join(": ")).into()
 }
 
 /// The repository this was started in, or the folder itself.
@@ -187,7 +251,7 @@ pub fn save(path: &Path, body: &[u8]) -> Done<()> {
 }
 
 impl Lab {
-    pub fn new(server: &str, token: String, root: PathBuf) -> Done<Self> {
+    pub fn new(server: &str, access: Access, root: PathBuf) -> Done<Self> {
         let server = server.trim().trim_end_matches('/');
         let plain = Url::parse(server).is_ok_and(|u| {
             matches!(u.scheme(), "http" | "https")
@@ -200,44 +264,49 @@ impl Lab {
         if !plain {
             return Err("invalid lab URL".into());
         }
-        let http = Client::builder()
-            .user_agent("tp-lab")
-            // The token goes to the server it was meant for, nowhere else.
-            .redirect(reqwest::redirect::Policy::none())
-            .build()
-            .map_err(|e| e.to_string())?;
         Ok(Self {
-            http,
+            http: http()?,
             server: server.to_owned(),
-            token,
+            access,
             root,
         })
     }
 
     fn send(
         &self,
-        method: Method,
+        method: &Method,
         route: &str,
         body: Option<(&str, Body)>,
         max: u64,
         limit: Duration,
     ) -> Done<Response> {
+        // The owner's token, or this computer's signature over the whole request.
+        let signed = match &self.access {
+            Access::Token(_) => None,
+            Access::Own(own) => {
+                let bytes = body.as_ref().map(|(_, body)| body.as_bytes());
+                let bytes = bytes.unwrap_or(Some(b""));
+                let bytes = bytes.ok_or("only the owner's computer sends files")?;
+                Some((own, own.sign(method.as_str(), route, bytes)?))
+            }
+        };
+        let uri = signed.as_ref().map_or(route, |(_, s)| s.uri.as_str());
         let mut request = self
             .http
-            .request(method, format!("{}{route}", self.server))
-            .header(AUTHORIZATION, format!("Bearer {}", self.token))
+            .request(method.clone(), format!("{}{uri}", self.server))
             .timeout(limit);
+        request = match (&self.access, &signed) {
+            (Access::Token(token), _) => request.header(AUTHORIZATION, format!("Bearer {token}")),
+            (_, Some((own, signed))) => request
+                .header(HEADER_BOARD, &own.id)
+                .header(HEADER_TIME, &signed.time)
+                .header(HEADER_SIG, &signed.sig),
+            (Access::Own(_), None) => request,
+        };
         if let Some((kind, body)) = body {
             request = request.header(CONTENT_TYPE, kind).body(body);
         }
-        let response = request.send().map_err(|e| {
-            let e = e.without_url();
-            let causes: Vec<_> =
-                std::iter::successors(Some(&e as &dyn std::error::Error), |e| e.source())
-                    .map(ToString::to_string)
-                    .collect();
-            format!("lab request failed: {}", causes.join(": "))
-        })?;
+        let response = request.send().map_err(failed)?;
         let (status, headers) = (response.status(), response.headers().clone());
         let mut body = Vec::new();
         response
@@ -247,6 +316,19 @@ impl Lab {
         if body.len() as u64 > max {
             return Err("lab response too large".into());
         }
+        // Without its signature an answer may be anybody's on the way. Only a
+        // refusal comes unsigned: the server does not know who asks.
+        if let Some((own, signed)) = &signed {
+            let given: Vec<&str> = headers
+                .get_all("X-TP-Server-Sig")
+                .iter()
+                .filter_map(|v| v.to_str().ok())
+                .collect();
+            let ours = own.is_answer(signed, method.as_str(), &given, status.as_u16(), &body);
+            if !ours && status.is_success() {
+                return Err("lab response not signed by the server".into());
+            }
+        }
         Ok(Response {
             status,
             headers,
@@ -255,13 +337,50 @@ impl Lab {
     }
 
     fn get(&self, route: &str) -> Done<Vec<u8>> {
-        self.send(Method::GET, route, None, MAX_ANSWER, REQUEST_LIMIT)?
+        self.send(&Method::GET, route, None, MAX_ANSWER, REQUEST_LIMIT)?
             .good()
     }
 
     /// Every board the lab knows, as the server wrote it.
     pub fn boards(&self) -> Done<Vec<u8>> {
         self.get("/v1/lab/boards")
+    }
+
+    /// The computers beside the owner's own, as the server wrote it.
+    pub fn computers(&self) -> Done<Vec<u8>> {
+        self.get("/v1/lab/computers")
+    }
+
+    /// Lets a computer in and tells it the boards.
+    pub fn let_in(&self, id: &str, boards: &Value) -> Done<()> {
+        let body = json!({ "boards": boards }).to_string();
+        let route = format!("/v1/lab/computers/{id}");
+        let body = Some(("application/json", body.into()));
+        self.send(&Method::PUT, &route, body, MAX_ANSWER, REQUEST_LIMIT)?
+            .good()
+            .map(drop)
+    }
+
+    pub fn put_out(&self, id: &str) -> Done<()> {
+        let route = format!("/v1/lab/computers/{id}");
+        self.send(&Method::DELETE, &route, None, MAX_ANSWER, REQUEST_LIMIT)?
+            .good()
+            .map(drop)
+    }
+
+    /// Asks to be let in, or whether it has been.
+    pub fn hello(&self, name: &str) -> Done<Value> {
+        let Access::Own(own) = &self.access else {
+            return Err("this is the owner's computer".into());
+        };
+        let body = json!({ "publicKey": own.public_key(), "name": name }).to_string();
+        let body = Some(("application/json", body.into()));
+        let route = "/v1/computer/hello";
+        parse(
+            &self
+                .send(&Method::POST, route, body, MAX_ANSWER, REQUEST_LIMIT)?
+                .good()?,
+        )
     }
 
     /// Windows boards' startup failure reports, as the server wrote them.
@@ -308,7 +427,7 @@ impl Lab {
         let body = json!({ "kind": kind, "args": args }).to_string();
         let answer = self
             .send(
-                Method::POST,
+                &Method::POST,
                 &format!("/v1/lab/boards/{board}/commands"),
                 Some(("application/json", body.into())),
                 MAX_ANSWER,
@@ -335,7 +454,7 @@ impl Lab {
             }
             let route = format!("/v1/lab/commands/{id}?wait=30");
             let asked = self.send(
-                Method::GET,
+                &Method::GET,
                 &route,
                 None,
                 MAX_ANSWER,
@@ -373,7 +492,7 @@ impl Lab {
             return Err("shot not found".into());
         }
         let jpeg = self
-            .send(Method::GET, &route, None, MAX_SHOT, REQUEST_LIMIT)?
+            .send(&Method::GET, &route, None, MAX_SHOT, REQUEST_LIMIT)?
             .jpeg()?;
         let out = out.map_or_else(
             || self.shots(board).with_added_extension("jpg"),
@@ -393,7 +512,7 @@ impl Lab {
     /// The newest live picture and when it was taken; none before the first.
     pub fn frame(&self, board: &str) -> Done<Option<(String, Vec<u8>)>> {
         let route = format!("/v1/lab/boards/{board}/live");
-        let response = self.send(Method::GET, &route, None, MAX_FRAME, REQUEST_LIMIT)?;
+        let response = self.send(&Method::GET, &route, None, MAX_FRAME, REQUEST_LIMIT)?;
         if response.status == StatusCode::NOT_FOUND {
             return Ok(None);
         }
@@ -421,7 +540,7 @@ impl Lab {
         let route = format!("/v1/lab/boards/{board}/material?ext={extension}");
         let body = Some(("application/octet-stream", body));
         let raw = self
-            .send(Method::POST, &route, body, MAX_ANSWER, UPLOAD_LIMIT)?
+            .send(&Method::POST, &route, body, MAX_ANSWER, UPLOAD_LIMIT)?
             .good()?;
         let Sent { material_id } = parse(&raw)?;
         if is_id(&material_id) {

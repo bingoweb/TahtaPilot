@@ -11,6 +11,21 @@ cargo install --locked --path computer/tahta-ekran
 
 Ardından `tahta-ekran` komutu ya da masaüstüne konan kısayolu pencereyi açar.
 
+### Başka bir bilgisayara kurmak
+
+Kurulum dosyası şu sırayla yapılır (ADR 0059):
+
+```powershell
+pnpm --filter @tahtapilot/yonetim build
+cargo build --release --locked --manifest-path computer/tahta-ekran/Cargo.toml
+cargo build --release --locked --manifest-path server/Cargo.toml -p tp-lab -p tp-tunel
+cargo build --release --locked --manifest-path computer/kurulum/Cargo.toml
+```
+
+`computer/kurulum/target/release/kurulum.exe` öteki bilgisayarda açılır; yönetici izni istemez. Program ilk açılışta bir kod gösterir. Kod sahibin bilgisayarında `tp-lab computer add <kod>` ile onaylanır, sonra öteki bilgisayarda "Tamam"a basılır. Tahtalar açık oldukça o bilgisayarı tanır. `tp-lab computer list` bilgisayarları gösterir, `tp-lab computer remove <kod>` birinin erişimini kaldırır.
+
+Programı o bilgisayardan silmek için önce erişimi kaldırılır. Sonra orada `%LOCALAPPDATA%\Programs\TahtaPilot` ve `%USERPROFILE%\.tahtapilot` klasörleri, `%USERPROFILE%\.ssh` içindeki `tahta_ed25519`, `tahta_ed25519.pub` ve `known_hosts_tahtalar` dosyaları ile iki kısayol silinir.
+
 ## Kullanım
 
 - Görüntünün üstündeki çubukta bağlantının durumu ile "Ekranı kaydet", "Sesi aç", "Akıcı görüntü" ve "Tam ekran" düğmeleri durur. Tam ekranda yalnız tahta görünür; F11 ile açılır ve kapanır. Pencereyi kapatmak bağlantıyı bitirir.

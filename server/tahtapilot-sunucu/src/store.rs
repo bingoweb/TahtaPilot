@@ -6,7 +6,7 @@ use rusqlite::{Connection, Transaction};
 
 /// Applied in order; `user_version` counts them. Never edit one that has
 /// been released, add the next.
-const MIGRATIONS: [&str; 7] = [
+const MIGRATIONS: [&str; 8] = [
     include_str!("../migrations/0001_init.sql"),
     include_str!("../migrations/0002_queue_seq.sql"),
     include_str!("../migrations/0003_reports.sql"),
@@ -14,6 +14,7 @@ const MIGRATIONS: [&str; 7] = [
     include_str!("../migrations/0005_field.sql"),
     include_str!("../migrations/0006_model2.sql"),
     include_str!("../migrations/0007_model1_gone.sql"),
+    include_str!("../migrations/0008_computers.sql"),
 ];
 
 /// Opens the database, making it or bringing it up to date where needed.
@@ -71,10 +72,10 @@ mod tests {
             c.query_row("PRAGMA user_version", [], |r| r.get(0))
                 .unwrap()
         };
-        assert_eq!(version(&conn), 7);
+        assert_eq!(version(&conn), 8);
         drop(conn);
 
-        // A board from before the last two migrations keeps its row.
+        // A board from before the last migrations keeps its row.
         let old = dir.path().join("old.db");
         let conn = Connection::open(&old).unwrap();
         for sql in &MIGRATIONS[..5] {
@@ -90,7 +91,7 @@ mod tests {
         let name: String = conn
             .query_row("SELECT name FROM boards", [], |r| r.get(0))
             .unwrap();
-        assert_eq!((version(&conn), name.as_str()), (7, "Tahta"));
+        assert_eq!((version(&conn), name.as_str()), (8, "Tahta"));
     }
 
     #[test]
@@ -99,7 +100,7 @@ mod tests {
         let path = dir.path().join("server.db");
         open(&path)
             .unwrap()
-            .pragma_update(None, "user_version", 8)
+            .pragma_update(None, "user_version", 9)
             .unwrap();
         assert!(open(&path).is_err());
     }

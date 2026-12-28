@@ -1,5 +1,6 @@
 //! Who may ask: a board by its signed request (docs/SECURITY.md §3), the
-//! owner's computer by the lab token.
+//! owner's computer by the lab token, any other computer the owner has let in
+//! by its signed request (ADR 0059).
 
 use std::{
     collections::{HashSet, VecDeque},
@@ -9,6 +10,7 @@ use std::{
 
 use base64::{Engine as _, engine::general_purpose::URL_SAFE_NO_PAD};
 use ed25519_dalek::{Signer as _, VerifyingKey};
+use http_body_util::BodyExt as _;
 use hyper::{
     HeaderMap, Request, Response, StatusCode,
     body::{Bytes, Incoming},
@@ -113,6 +115,13 @@ impl Auth {
     }
 
     fn check(&self, asker: &Asker, key: &VerifyingKey, body: &[u8]) -> Result<(), Denied> {
+        self.proves(asker, key, body)?;
+        let mut seen = self.seen.lock().map_err(|_| Denied::Internal)?;
+        seen.remember(&asker.sig, Instant::now())
+    }
+
+    /// The signature and its time, without remembering it.
+    fn proves(&self, asker: &Asker, key: &VerifyingKey, body: &[u8]) -> Result<(), Denied> {
         let Asker {
             method,
             uri,
@@ -129,13 +138,24 @@ impl Auth {
         if UNIX_EPOCH + Duration::from_secs(signed_at) < self.started {
             return Err(Denied::Unauthorized);
         }
-        let mut seen = self.seen.lock().map_err(|_| Denied::Internal)?;
-        seen.remember(sig, Instant::now())
+        Ok(())
     }
 }
 
-/// The board a request names, and that board's key; nothing is proved yet.
-async fn claim(app: &Arc<App>, req: &Request<Incoming>) -> Result<(Asker, VerifyingKey), Denied> {
+/// Whose key a request is signed with.
+#[derive(Debug, Clone, Copy)]
+enum Who {
+    Board,
+    Computer,
+}
+
+/// Whether the request says it is signed; the lab token comes without that.
+pub fn is_signed(headers: &HeaderMap) -> bool {
+    headers.contains_key(HEADER_BOARD)
+}
+
+/// Who a request says it comes from; nothing is proved yet.
+fn named(req: &Request<Incoming>) -> Result<Asker, Denied> {
     let headers = req.headers();
     let (Some(board), Some(time), Some(sig)) = (
         one(headers, HEADER_BOARD),
@@ -147,7 +167,7 @@ async fn claim(app: &Arc<App>, req: &Request<Incoming>) -> Result<(Asker, Verify
     if board.len() != 64 || time.len() > 32 || sig.len() > 100 {
         return Err(Denied::Unauthorized);
     }
-    let asker = Asker {
+    Ok(Asker {
         board: board.to_owned(),
         method: req.method().as_str().to_owned(),
         uri: req
@@ -156,11 +176,25 @@ async fn claim(app: &Arc<App>, req: &Request<Incoming>) -> Result<(Asker, Verify
             .map_or_else(String::new, |p| p.as_str().to_owned()),
         time: time.to_owned(),
         sig: sig.to_owned(),
-    };
+    })
+}
+
+/// The one a request names, and that one's key; nothing is proved yet.
+async fn claim(
+    app: &Arc<App>,
+    req: &Request<Incoming>,
+    who: Who,
+) -> Result<(Asker, VerifyingKey), Denied> {
+    let asker = named(req)?;
     let id = asker.board.clone();
     let key: Option<[u8; 32]> = app
         .db(move |_, conn| {
-            let sql = "SELECT public_key FROM boards WHERE id = ?1";
+            let sql = match who {
+                Who::Board => "SELECT public_key FROM boards WHERE id = ?1",
+                Who::Computer => {
+                    "SELECT public_key FROM computers WHERE id = ?1 AND approved_at IS NOT NULL"
+                }
+            };
             conn.query_row(sql, [id], |r| r.get(0)).optional()
         })
         .await
@@ -172,9 +206,84 @@ async fn claim(app: &Arc<App>, req: &Request<Incoming>) -> Result<(Asker, Verify
 
 /// Checks a board's signed request without a body and returns the board's id.
 pub async fn tunnel(app: &Arc<App>, req: &Request<Incoming>) -> Result<String, Denied> {
-    let (asker, key) = claim(app, req).await?;
+    let (asker, key) = claim(app, req, Who::Board).await?;
     app.auth.check(&asker, &key, b"")?;
     Ok(asker.board)
+}
+
+/// Lets a computer to the tunnel: by the lab token or its own signature,
+/// which gives its id.
+pub async fn tunnel_lab(app: &Arc<App>, req: &Request<Incoming>) -> Result<Option<String>, Denied> {
+    if !is_signed(req.headers()) {
+        return app.auth.lab(req.headers()).map(|()| None);
+    }
+    if !app.auth.lab_enabled() {
+        return Err(Denied::Disabled);
+    }
+    let (asker, key) = claim(app, req, Who::Computer).await?;
+    app.auth.check(&asker, &key, b"")?;
+    Ok(Some(asker.board))
+}
+
+/// The refusal of a signed request. A wrong clock is told in a signed answer.
+fn refusal(app: &App, asker: &Asker, denied: Denied) -> Response<Body> {
+    match denied {
+        Denied::Skew => {
+            let now = serde_json::json!({ "error": "clock_skew", "serverTime": crate::unix_ms() });
+            signed(app, asker, StatusCode::UNAUTHORIZED, &now)
+        }
+        other => unsigned(other),
+    }
+}
+
+fn unsigned(denied: Denied) -> Response<Body> {
+    match denied {
+        Denied::Unauthorized | Denied::Disabled | Denied::Skew => {
+            http::error(StatusCode::UNAUTHORIZED, "unauthorized")
+        }
+        Denied::Busy => http::error(StatusCode::SERVICE_UNAVAILABLE, "busy"),
+        Denied::Internal => http::internal(),
+    }
+}
+
+/// Checks the signed request of a computer the owner has let in.
+pub async fn computer(
+    app: &Arc<App>,
+    req: &mut Request<Incoming>,
+    limit: usize,
+) -> Result<(Asker, Bytes), Response<Body>> {
+    let (asker, key) = claim(app, req, Who::Computer).await.map_err(unsigned)?;
+    let body = http::read(req, limit).await?;
+    let checked = app.auth.check(&asker, &key, &body);
+    checked.map_err(|d| refusal(app, &asker, d))?;
+    let id = asker.board.clone();
+    app.db(move |_, conn| {
+        conn.execute(
+            "UPDATE computers SET last_seen_at = ?1 WHERE id = ?2
+             AND (last_seen_at IS NULL OR last_seen_at <= ?1 - 30)",
+            (unix_now(), id),
+        )
+    })
+    .await?;
+    Ok((asker, body))
+}
+
+/// Checks that who asks holds `key`, whoever that is, and is named by it.
+/// Strangers' signatures take no place in the boards' memory; a repeated
+/// hello changes nothing.
+pub fn newcomer(
+    app: &App,
+    req: &Request<Incoming>,
+    key: &VerifyingKey,
+    body: &[u8],
+) -> Result<Asker, Response<Body>> {
+    let asker = named(req).map_err(unsigned)?;
+    if asker.board != tp_protocol::sha256_hex(key.as_bytes()) {
+        return Err(unsigned(Denied::Unauthorized));
+    }
+    let checked = app.auth.proves(&asker, key, body);
+    checked.map_err(|d| refusal(app, &asker, d))?;
+    Ok(asker)
 }
 
 /// Checks a board's signed request and notes that the board is there. Only
@@ -184,24 +293,11 @@ pub async fn board(
     req: &mut Request<Incoming>,
     limit: usize,
 ) -> Result<(Asker, Bytes), Response<Body>> {
-    let denied = |d| match d {
-        Denied::Unauthorized | Denied::Disabled | Denied::Skew => {
-            http::error(StatusCode::UNAUTHORIZED, "unauthorized")
-        }
-        Denied::Busy => http::error(StatusCode::SERVICE_UNAVAILABLE, "busy"),
-        Denied::Internal => http::internal(),
-    };
-    let (asker, key) = claim(app, req).await.map_err(denied)?;
+    let (asker, key) = claim(app, req, Who::Board).await.map_err(unsigned)?;
     let body = http::read(req, limit).await?;
-    match app.auth.check(&asker, &key, &body) {
-        Ok(()) => {}
-        Err(Denied::Skew) => {
-            // The board sets its own clock by this, so it is signed.
-            let now = serde_json::json!({ "error": "clock_skew", "serverTime": crate::unix_ms() });
-            return Err(signed(app, &asker, StatusCode::UNAUTHORIZED, &now));
-        }
-        Err(d) => return Err(denied(d)),
-    }
+    // The board sets its own clock by the answer to a wrong one.
+    let checked = app.auth.check(&asker, &key, &body);
+    checked.map_err(|d| refusal(app, &asker, d))?;
     let board = asker.board.clone();
     app.db(move |app, conn| {
         field::board_seen(app, &board);
@@ -229,6 +325,19 @@ pub fn signed(
         header::CONTENT_TYPE,
         HeaderValue::from_static("application/json"),
     );
+    r
+}
+
+/// Signs an answer that was made for the lab token's side too.
+pub async fn sign_whole(app: &App, asker: &Asker, answer: Response<Body>) -> Response<Body> {
+    let (parts, body) = answer.into_parts();
+    let Ok(body) = body.collect().await else {
+        return http::internal();
+    };
+    let mut r = sign(app, asker, parts.status, body.to_bytes().into());
+    for (name, value) in &parts.headers {
+        r.headers_mut().insert(name, value.clone());
+    }
     r
 }
 

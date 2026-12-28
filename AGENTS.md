@@ -326,11 +326,13 @@ Bu listede olmayan bir dil, çatı veya runtime bağımlılığı ekleme. Gereki
 server/tahtapilot-sunucu/ Bulut kontrol sunucusu, Rust: HTTP, kayıt, davet, lease, kuyruk, dosya, laboratuvar
 server/tp-tunel/         Bilgisayarın tahta tüneli ucu (`ssh tahta`), Rust
 server/tahtapilot-server-update/ VPS'te imzalı sunucu sürümünü kuran güncelleyici, Rust
+server/tp-computer/      Bilgisayarın sunucuya kendini tanıtması: anahtar, imza, adresler (ADR 0059)
 server/tp-lab/           Geliştiricinin uzaktan tahta laboratuvarı aracı, Rust (ADR 0014)
 server/tp-release/       CI'da sürümü numaralayan, imzalayan ve duyuran araç, Rust
 infra/edge-forwarder/    workers.dev yedek yönlendiricisi (mantıksız)
 infra/fly-edge/          Fly.io yedek yönlendiricisi, Rust (mantıksız)
 computer/tahta-ekran/    Sahibin bilgisayarındaki uzak masaüstü görüntüleyicisi, Rust
+computer/kurulum/        Görüntüleyiciyi başka bir bilgisayara kuran tek dosya, Rust (ADR 0059)
 infra/vps/               cloudflared ve sunucu systemd birimleri
 board/                   Tahta yazılımı (Rust): hizmet, masaüstü ajanı, güncelleyici, ortak crate'ler
 contracts/               JSON Schema + fixtures (TEK KAYNAK)

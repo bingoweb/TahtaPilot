@@ -22,9 +22,9 @@ use tp_protocol::{Envelope, Kind, PatchOp};
 
 use crate::{
     App,
-    auth::{Asker, Denied, done},
+    auth::{self, Asker, Denied, done},
     board::{Report, is_id, is_jpeg},
-    controller, field,
+    computers, controller, field,
     http::{self, Reply, bad_request, error, not_found, params},
     queue::{self, NotQueued},
     short, spool, token, unix_ms, unix_now,
@@ -459,12 +459,35 @@ fn remove_old_shots(folder: &Path, now: SystemTime) {
     }
 }
 
-/// The computer's side, with the lab token.
+/// The computer's side: the owner's with the lab token, another one that the
+/// owner has let in with its signature. Such a computer's answers are signed.
 pub async fn route(app: &Arc<App>, req: &mut Request<Incoming>, rest: &[&str]) -> Reply {
+    if auth::is_signed(req.headers()) {
+        if !app.auth.lab_enabled() {
+            return Err(not_found());
+        }
+        let (asker, body) = auth::computer(app, req, COMMAND).await?;
+        let answer = work(app, req, rest, Some(body)).await;
+        let answer = answer.unwrap_or_else(|refused| refused);
+        return Ok(auth::sign_whole(app, &asker, answer).await);
+    }
     app.auth.lab(req.headers()).map_err(|denied| match denied {
         Denied::Disabled => not_found(),
         _ => error(StatusCode::UNAUTHORIZED, "unauthorized"),
     })?;
+    match rest {
+        ["computers", rest @ ..] => computers::owner(app, req, rest).await,
+        _ => work(app, req, rest, None).await,
+    }
+}
+
+/// `body` is there when it had to be read for its signature.
+async fn work(
+    app: &Arc<App>,
+    req: &mut Request<Incoming>,
+    rest: &[&str],
+    body: Option<Bytes>,
+) -> Reply {
     let method = req.method().clone();
     match (&method, rest) {
         (&Method::GET, ["boards"]) => boards(app).await,
@@ -473,7 +496,13 @@ pub async fn route(app: &Arc<App>, req: &mut Request<Incoming>, rest: &[&str]) -
         }
         (&Method::GET, ["boards", board, "devices"]) => devices(app, board).await,
         (&Method::DELETE, ["boards", board, "devices", device]) => forget(app, board, device).await,
-        (&Method::POST, ["boards", board, "commands"]) => command(app, req, board).await,
+        (&Method::POST, ["boards", board, "commands"]) => {
+            let body = match body {
+                Some(body) => body,
+                None => http::read(req, COMMAND).await?,
+            };
+            command(app, &body, board).await
+        }
         (&Method::GET, ["commands", id]) => answer(app, req, id).await,
         (&Method::GET, ["shots", id]) => {
             let wanted = (*id).to_owned();
@@ -491,7 +520,8 @@ pub async fn route(app: &Arc<App>, req: &mut Request<Incoming>, rest: &[&str]) -
         }
         (&Method::GET, ["boards", board, "state"]) => state(app, board).await,
         (&Method::GET, ["boards", board, "field"]) => field::show(app, req, board).await,
-        (&Method::POST, ["boards", board, "material"]) => {
+        // A whole file cannot be read for its signature first.
+        (&Method::POST, ["boards", board, "material"]) if body.is_none() => {
             let ext = params(req.uri(), "ext").into_iter().next();
             let ext = ext.filter(|e| spool::is_kind(e)).ok_or_else(bad_request)?;
             let wanted = (*board).to_owned();
@@ -666,7 +696,7 @@ fn is_command(kind: &str, args: &Map<String, Value>) -> bool {
 }
 
 /// `POST /v1/lab/boards/{board}/commands`
-async fn command(app: &Arc<App>, req: &mut Request<Incoming>, board: &str) -> Reply {
+async fn command(app: &Arc<App>, body: &[u8], board: &str) -> Reply {
     #[derive(Deserialize)]
     #[serde(deny_unknown_fields)]
     struct Wanted {
@@ -678,7 +708,7 @@ async fn command(app: &Arc<App>, req: &mut Request<Incoming>, board: &str) -> Re
         r#type: String,
         args: Box<RawValue>,
     }
-    let wanted: Wanted = http::read_json(req, COMMAND).await?;
+    let wanted: Wanted = serde_json::from_slice(body).map_err(|_| bad_request())?;
     let args: Map<String, Value> =
         serde_json::from_str(wanted.args.get()).map_err(|_| bad_request())?;
     if !is_command(&wanted.kind, &args) {

@@ -2,10 +2,10 @@
 # Rust): tahtapilot-sunucu is the whole server, tahtapilot-server-update
 # installs its releases on the VPS. The rest are tools: tp-tunel is the
 # computer's end of the board tunnel (`ssh tahta`), tp-lab the remote board
-# laboratory, tp-release signs releases in CI.
+# laboratory, tp-computer how both prove who they are; tp-release signs in CI.
 [workspace]
 resolver = "3"
-members = ["tahtapilot-sunucu", "tahtapilot-server-update", "tp-tunel", "tp-lab", "tp-release"]
+members = ["tahtapilot-sunucu", "tahtapilot-server-update", "tp-tunel", "tp-lab", "tp-computer", "tp-release"]
 
 [workspace.package]
 version = "0.0.0"
