@@ -146,6 +146,8 @@ pub struct Lab {
     pub access: Access,
     /// Scenario files, shots and reports are relative to it.
     pub root: PathBuf,
+    /// Whose list of boards another computer is given.
+    pub home: Option<PathBuf>,
 }
 
 /// The first address where our server answers; a later one is asked when those
@@ -269,6 +271,7 @@ impl Lab {
             server: server.to_owned(),
             access,
             root,
+            home: std::env::home_dir(),
         })
     }
 

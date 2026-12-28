@@ -248,7 +248,7 @@ fn computer(lab: &Lab, what: Computer, as_json: bool, out: &mut dyn Write) -> Do
         }
         Computer::Add { code } => {
             let found = with_code(lab, &code)?;
-            let boards = managed(std::env::home_dir().as_deref())?;
+            let boards = managed(lab.home.as_deref())?;
             if boards.as_array().is_none_or(Vec::is_empty) {
                 return Err("this computer has no boards to give".into());
             }

@@ -112,12 +112,13 @@ impl FakeLab {
             }
         });
         let dir = tempfile::tempdir().unwrap();
-        let lab = Lab::new(
+        let mut lab = Lab::new(
             &server,
             Access::Token("test-token".to_owned()),
             dir.path().to_owned(),
         )
         .unwrap();
+        lab.home = Some(dir.path().to_owned());
         Self { lab, dir, seen }
     }
 
@@ -208,9 +209,15 @@ fn a_computer_is_let_in_by_its_code() {
     );
     assert!(lab.run(&["computer", "add", "AAAAA-AAAAA"]).0.is_err());
     assert_eq!(*given.lock().unwrap(), Value::Null);
-    let (done, _) = lab.run(&["computer", "add", &own.code().to_lowercase()]);
-    assert_eq!(done, Ok(0));
-    assert!(given.lock().unwrap()["boards"].is_array());
+    let add = || lab.run(&["computer", "add", &own.code().to_lowercase()]).0;
+    // Without a board the other computer would have nothing to show.
+    assert!(add().is_err());
+    assert_eq!(*given.lock().unwrap(), Value::Null);
+    let list = json!([{ "id": board_a(), "name": "Benim" }]);
+    let path = lab.dir.path().join(".tahtapilot/tahtalar.json");
+    save(&path, list.to_string().as_bytes()).unwrap();
+    assert_eq!(add(), Ok(0));
+    assert_eq!(given.lock().unwrap()["boards"], list);
 }
 
 #[test]
