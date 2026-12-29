@@ -134,6 +134,7 @@ const REFUSALS: Record<string, string> = {
   korunan: 'Bu klasör tahtanın çalışması için gereklidir; taşınamaz ve silinemez.',
   ad: 'Bu ad kullanılamaz. Ad boş olamaz ve “/” içeremez.',
   icine: 'Bir klasör kendi içine taşınamaz.',
+  'kaynak-kaldi': 'Kopyalandı, ama eski yerinden silinemedi.',
   acilmadi: 'Tahtada bunu açacak bir program bulunamadı.',
   degisti: 'Bu klasör artık başka bir yeri gösteriyor. Klasörü yeniden açıp deneyin.',
   'ekran-kilitli': 'Tahtanın ekranı kilitli; şu anda bir şey gösterilemez. Önce kilidi açın.',

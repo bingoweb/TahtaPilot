@@ -282,8 +282,12 @@ fn each(with: &Value, work: impl Fn(&Path) -> Result<(), Failure>) -> Answer {
         match work(&path) {
             Ok(()) => done += 1,
             Err(e) => {
-                let name = file_name(&path);
-                failed.push(json!({ "name": name, "error": e.code, "detail": e.detail }));
+                failed.push(json!({
+                    "name": file_name(&path),
+                    "path": shown(&path),
+                    "error": e.code,
+                    "detail": e.detail,
+                }));
             }
         }
     }
@@ -430,7 +434,7 @@ pub(super) fn carry(from: &Path, to: &Path, moves: bool) -> Result<(), Failure> 
         Failure::io(&e, &name)
     })?;
     if moves {
-        remove(from).map_err(|e| Failure::io(&e, &name))?;
+        remove(from).map_err(|e| Failure::new("kaynak-kaldi", format!("{name}: {e}")))?;
     }
     Ok(())
 }

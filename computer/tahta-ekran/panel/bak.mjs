@@ -4,18 +4,22 @@
 //   node bak.mjs pencere <folder> <width> <height>        what floats over a page: a picture and its words, as `olc`; also where a focus ring is missing
 //   node bak.mjs hiz  <folder> <width> <height>            how soon each page opens, long lists, memory (hiz.mjs)
 //   node bak.mjs bas  <folder> <width> <height> [page]...   presses every control and writes what came of it (bas.mjs)
+// The browser's driver is no package of the repository; pnpm hands it over. `node bak.mjs` here is short for
+//   pnpm --package=puppeteer-core@26.3.0 dlx node computer/tahta-ekran/panel/bak.mjs
 // The example server must run: pnpm --filter @tahtapilot/yonetim dev --port 5175
 // `hiz` is for the page as it is shipped, with the example still in it:
 //   NODE_ENV=development pnpm exec vite build --mode development --outDir <out>, then vite preview --port 5176 --outDir <out>, and BASE=http://localhost:5176/
 // With DOLU=1 in the environment the board is nearly full and hot, so that the warnings are seen.
 // With TAHTALAR=12 this computer manages twelve boards.
 // `olc` reports pages that scroll sideways and script errors, and leaves the rest to olcum.py.
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
-import { join } from 'node:path'
+import { delimiter, join } from 'node:path'
 
 const { DOLU, TAHTALAR, BASE = 'http://localhost:5175/', CHROME = 'C:/Program Files/Google/Chrome/Application/chrome.exe' } = process.env
-const puppeteer = createRequire(new URL('../ui/package.json', import.meta.url))('puppeteer-core')
+const handed = (process.env.PATH ?? '').split(delimiter).map((bin) => join(bin, '..', 'puppeteer-core')).find((at) => existsSync(at))
+if (!handed) throw new Error('pnpm --package=puppeteer-core@26.3.0 dlx node computer/tahta-ekran/panel/bak.mjs ...')
+const puppeteer = createRequire(join(handed, 'package.json'))('puppeteer-core')
 const PAGES = ['Genel bakış', 'Bütün tahtalar', 'Canlı ekran', 'Dosyalar', 'Kur ve kaldır', 'Açılış programları', 'Güncellemeler', 'Senaryolar', 'Otomatik görevler', 'Zamanlanmış görevler', 'Ses ve ekran', 'Görünüm', 'Yazıcı ve Bluetooth', 'Kilit ve güç', 'Kullanıcılar', 'Sistem ve saat', 'Bağlantılar', 'Tarayıcılar', 'Güvenlik duvarı', 'Sağlık ve donanım', 'Olaylar', 'Depolama', 'İşlemler', 'Hizmetler', 'Günlükler', 'İleri ayarlar', 'Terminal']
 const [what, folder, width, height, ...asked] = process.argv.slice(2)
 if (!['kare', 'olc', 'pencere', 'bas', 'hiz'].includes(what) || !folder || !+width || !+height) throw new Error('node bak.mjs kare|olc|pencere|bas|hiz <folder> <width> <height> [page]...')

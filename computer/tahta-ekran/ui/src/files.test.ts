@@ -57,7 +57,13 @@ it('keeps what could not be moved to be pasted again', () => {
   const cut = { paths: ['/a/bir.txt', '/a/iki.txt'], cut: true, system: false }
   expect(left(cut, undefined)).toBe(cut)
   expect(left(cut, { done: 2, failed: [] })).toBeNull()
-  expect(left(cut, { done: 1, failed: [{ name: 'iki.txt', error: 'var', detail: '' }] })).toEqual({ ...cut, paths: ['/a/iki.txt'] })
+  const failed = (path: string, error: string) => ({ name: 'iki.txt', path, error, detail: '' })
+  expect(left(cut, { done: 1, failed: [failed('/a/iki.txt', 'dolu')] })).toEqual({ ...cut, paths: ['/a/iki.txt'] })
+  // Of two with one name only the one that stayed.
+  const two = { ...cut, paths: ['/a/iki.txt', '/b/iki.txt'] }
+  expect(left(two, { done: 1, failed: [failed('/b/iki.txt', 'dolu')] })).toEqual({ ...cut, paths: ['/b/iki.txt'] })
+  // Gone, or its copy has arrived: pasted again it would be there twice.
+  expect(left(cut, { done: 0, failed: [failed('/a/bir.txt', 'yok'), failed('/a/iki.txt', 'kaynak-kaldi')] })).toBeNull()
   const copied = { ...cut, cut: false }
   expect(left(copied, { done: 2, failed: [] })).toBe(copied)
 })

@@ -128,7 +128,8 @@ export type Places = {
   homes: { path: string; name: string; own: boolean }[]
   drives: { path: string; name: string }[]
 }
-export type Done = { done: number; failed: { name: string; error: string; detail: string }[] }
+/** `path` comes with files, from boards since D177. */
+export type Done = { done: number; failed: { name: string; path?: string; error: string; detail: string }[] }
 export type Look =
   | { kind: 'text'; text: string; cut: boolean }
   | { kind: 'picture'; type: string; data: string }

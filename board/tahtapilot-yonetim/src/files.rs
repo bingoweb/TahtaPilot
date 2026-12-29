@@ -144,8 +144,12 @@ fn each(with: &Value, work: impl Fn(&Path) -> Result<(), Failure>) -> Answer {
         match work(&path) {
             Ok(()) => done += 1,
             Err(e) => {
-                let name = file_name(&path);
-                failed.push(json!({ "name": name, "error": e.code, "detail": e.detail }));
+                failed.push(json!({
+                    "name": file_name(&path),
+                    "path": path,
+                    "error": e.code,
+                    "detail": e.detail,
+                }));
             }
         }
     }
@@ -446,7 +450,7 @@ fn carry(
     let _ = fs::remove_dir(to.way(&called));
     done?;
     if moves {
-        remove(&here).map_err(|e| Failure::io(&e, name))?;
+        remove(&here).map_err(|e| Failure::new("kaynak-kaldi", format!("{name}: {e}")))?;
     }
     Ok(())
 }
@@ -719,6 +723,7 @@ mod tests {
         // Into itself, and to where it is already.
         let said = ask("move", &json!({ "paths": [at("Ders")], "to": at("Ders") }));
         assert_eq!(said["failed"][0]["error"], "icine");
+        assert_eq!(said["failed"][0]["path"], json!(at("Ders")));
         let said = ask("move", &json!({ "paths": [at("Ders")], "to": dir.path() }));
         assert_eq!(said["done"], 1);
         assert!(at("Ders/b.txt").exists());

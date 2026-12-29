@@ -113,11 +113,12 @@ export function kept(now: Choice, all: string[]): Choice {
 
 /** What was taken to be put somewhere else. */
 export type Clip = { paths: string[]; cut: boolean; system: boolean }
-/** What can still be pasted: what was copied, and what could not be moved. */
+/** What can still be pasted: what was copied, and what could not be moved. Not
+ *  what is gone, nor what only stayed behind: its copy would be made again. */
 export function left(clip: Clip, done: Done | undefined): Clip | null {
   if (!clip.cut || !done) return clip
-  const failed = new Set(done.failed.map((f) => f.name))
-  const paths = clip.paths.filter((path) => failed.has(nameOf(path)))
+  const stuck = new Set(done.failed.filter((f) => !['yok', 'kaynak-kaldi'].includes(f.error)).map((f) => f.path))
+  const paths = clip.paths.filter((path) => stuck.has(path))
   return paths.length ? { ...clip, paths } : null
 }
 
