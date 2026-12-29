@@ -1,7 +1,7 @@
 //! The remote lab (ADR 0014, PROTOCOL §11):
 //! commands arrive in the poll's `lab` field and each answer goes to
 //! `POST /v1/board/lab/result`; screenshots go to `/v1/board/lab/shot`.
-//! Model 2 has no stage, so `press` and `reload` answer `unsupported`;
+//! Model 2 has no stage, so `press` and `reload` answer `unknown_kind`;
 //! `shot`, `live` frames and `probe` are the desktop agent's work.
 
 use std::collections::{HashMap, VecDeque};

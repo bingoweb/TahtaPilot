@@ -52,7 +52,7 @@ impl Shell {
     #[cfg(test)]
     fn command_prompt() -> Self {
         Self {
-            program: "cmd.exe".into(),
+            program: system32("cmd.exe").into(),
             args: vec!["/Q".into()],
         }
     }

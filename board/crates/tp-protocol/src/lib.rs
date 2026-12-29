@@ -88,8 +88,12 @@ mod tests {
     use super::*;
 
     #[test]
-    fn hex_and_sha256_match_go() {
+    fn hex_and_sha256_are_lowercase() {
         assert_eq!(hex_lower(&[0x00, 0x0f, 0xa0, 0xff]), "000fa0ff");
+        assert_eq!(
+            sha256_hex(b""),
+            "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        );
     }
 
     #[test]
@@ -108,9 +112,5 @@ mod tests {
         }
         let error = Outer(std::io::Error::other("no route"));
         assert_eq!(with_causes(&error), "request: no route");
-        assert_eq!(
-            sha256_hex(b""),
-            "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
-        );
     }
 }

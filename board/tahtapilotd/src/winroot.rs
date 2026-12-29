@@ -106,12 +106,19 @@ pub fn windows() -> PathBuf {
         .map_or_else(|| PathBuf::from(r"C:\Windows"), PathBuf::from)
 }
 
-/// Windows PowerShell, by its full path and without a window.
+/// Windows PowerShell, by its full path and without a window. Its scripts call
+/// `netsh.exe` and its like by name, so Windows' own folder is looked in first.
 #[must_use]
 pub fn powershell() -> std::process::Command {
+    let mut path = system32("").into_os_string();
+    if let Some(rest) = std::env::var_os("PATH") {
+        path.push(";");
+        path.push(rest);
+    }
     let mut command =
         std::process::Command::new(system32(r"WindowsPowerShell\v1.0\powershell.exe"));
     command
+        .env("PATH", path)
         // A parent PowerShell 7 hands down its module path, which Windows PowerShell 5.1 cannot load.
         .env_remove("PSModulePath")
         .creation_flags(NO_WINDOW);
@@ -397,6 +404,16 @@ mod tests {
         assert!(p.is_file(), "{}", p.display());
     }
 
+    /// The scripts call `netsh.exe` and its like by name.
+    #[test]
+    fn a_script_looks_for_programs_in_windows_first() {
+        let command = powershell();
+        let path = command.get_envs().find(|(name, _)| *name == "PATH");
+        let path = path.and_then(|(_, value)| value).unwrap();
+        let first = std::env::split_paths(path).next().unwrap();
+        assert_eq!(first, windows().join("System32"));
+    }
+
     /// The service is SYSTEM: a program it starts by its bare name is looked
     /// for on a `PATH` that others may be able to write to.
     #[test]
@@ -406,13 +423,14 @@ mod tests {
                 let path = entry.unwrap().path();
                 if path.is_dir() {
                     look(&path, found);
-                } else if path.extension().is_some_and(|e| e == "rs") {
+                } else if path.extension().is_some_and(|e| e == "rs") && !path.ends_with("tests.rs")
+                {
                     let text = std::fs::read_to_string(&path).unwrap();
                     // What the tests start is not what the service starts.
                     let code = text.split("mod tests {").next().unwrap_or_default();
-                    for line in code.lines().filter(|l| l.contains(".exe\"")) {
-                        let bare = ["Command::new(\"", "program: \""];
-                        if bare.iter().any(|b| line.contains(b)) && !line.contains("cmd.exe") {
+                    for line in code.lines() {
+                        let bare = ["Command::new(\"", "CommandBuilder::new(\"", "program: \""];
+                        if bare.iter().any(|b| line.contains(b)) {
                             found.push(format!("{}: {}", path.display(), line.trim()));
                         }
                     }
