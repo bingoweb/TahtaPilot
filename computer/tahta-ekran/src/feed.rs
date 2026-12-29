@@ -4,17 +4,13 @@
 
 use std::{
     io::{self, Read},
-    process::Child,
-    sync::{
-        Arc, Mutex,
-        atomic::{AtomicBool, Ordering},
-    },
+    sync::Arc,
     thread,
     time::{Duration, Instant},
 };
 
 use crate::{
-    link::{self, Said, lock},
+    link::{self, Running, Said},
     log,
     paint::{Strip, Tone},
 };
@@ -78,12 +74,6 @@ pub struct Words {
 
 pub type Tell = Arc<dyn Fn(u64, State) + Send + Sync>;
 
-#[derive(Default)]
-struct Shared {
-    child: Mutex<Option<Child>>,
-    closed: AtomicBool,
-}
-
 pub struct Feed {
     shell: Vec<String>,
     words: &'static Words,
@@ -91,7 +81,7 @@ pub struct Feed {
     tell: Tell,
     /// News of an earlier stream is not for this one.
     number: u64,
-    running: Option<Arc<Shared>>,
+    running: Option<Arc<Running>>,
     state: State,
 }
 
@@ -132,14 +122,14 @@ impl Feed {
         }
         self.number += 1;
         self.state = State::Opening;
-        let shared = Arc::new(Shared::default());
+        let shared = Arc::new(Running::default());
         self.running = Some(Arc::clone(&shared));
         let (tell, number) = (Arc::clone(&self.tell), self.number);
         let (shell, words) = (self.shell.clone(), self.words);
         let mut source = (self.source)();
         thread::spawn(move || {
             let tell = |state| {
-                if !shared.closed.load(Ordering::Relaxed) {
+                if !shared.is_closed() {
                     tell(number, state);
                 }
             };
@@ -150,8 +140,7 @@ impl Feed {
     pub fn close(&mut self) {
         self.state = State::Off;
         if let Some(shared) = self.running.take() {
-            shared.closed.store(true, Ordering::Relaxed);
-            kill(&shared);
+            shared.close();
         }
     }
 
@@ -189,21 +178,14 @@ impl Drop for Feed {
     }
 }
 
-fn kill(shared: &Shared) {
-    if let Some(mut child) = lock(&shared.child).take() {
-        let _ = child.kill();
-        let _ = child.wait();
-    }
-}
-
 fn keep_open(
     shell: &[String],
     words: &Words,
     source: &mut dyn Source,
-    shared: &Shared,
+    shared: &Running,
     tell: &dyn Fn(State),
 ) {
-    let closed = || shared.closed.load(Ordering::Relaxed);
+    let closed = || shared.is_closed();
     while !closed() {
         let why = match session(shell, words, source, shared, tell) {
             Next::AtOnce => {
@@ -226,7 +208,7 @@ fn session(
     shell: &[String],
     words: &Words,
     source: &mut dyn Source,
-    shared: &Shared,
+    shared: &Running,
     tell: &dyn Fn(State),
 ) -> Next {
     let mut command = shell.to_vec();
@@ -240,21 +222,18 @@ fn session(
         return Next::Later(explain(words, None, ""));
     };
     drop(child.stdin.take());
-    lock(&shared.child).replace(child);
-    if shared.closed.load(Ordering::Relaxed) {
-        kill(shared);
-    }
+    shared.hold(child);
     let said = Said::listen(errors);
     let mut from = io::BufReader::with_capacity(64 * 1024, from);
     let Err(end) = source.play(&mut from, &|| tell(State::Playing));
-    kill(shared);
+    shared.end();
     let said = said.all();
     let why = match &end {
         End::Board(why) | End::Here(why) => why,
         End::Slow => "too slow",
         End::Done => "done",
     };
-    if !shared.closed.load(Ordering::Relaxed) {
+    if !shared.is_closed() {
         log::write(&format!("{} ended: {why}, said:\n{said}", words.name));
     }
     match end {
@@ -275,7 +254,10 @@ fn explain(words: &Words, error: Option<&io::Error>, all: &str) -> String {
 
 #[cfg(test)]
 mod tests {
+    use std::sync::Mutex;
+
     use super::*;
+    use crate::link::lock;
 
     const WORDS: Words = Words {
         name: "test",

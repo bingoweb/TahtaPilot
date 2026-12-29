@@ -367,22 +367,64 @@ impl Said {
     }
 }
 
-pub fn start(command: &[String]) -> io::Result<Child> {
-    let (program, args) = command
-        .split_first()
-        .ok_or_else(|| io::Error::from(io::ErrorKind::NotFound))?;
+/// A program that opens no console window of its own.
+pub fn quiet(program: &str) -> Command {
+    #[cfg_attr(not(windows), expect(unused_mut, reason = "only Windows has one"))]
     let mut c = Command::new(program);
-    c.args(args)
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped());
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt as _;
         const CREATE_NO_WINDOW: u32 = 0x0800_0000;
         c.creation_flags(CREATE_NO_WINDOW);
     }
-    c.spawn()
+    c
+}
+
+pub fn start(command: &[String]) -> io::Result<Child> {
+    let (program, args) = command
+        .split_first()
+        .ok_or_else(|| io::Error::from(io::ErrorKind::NotFound))?;
+    quiet(program)
+        .args(args)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+}
+
+/// The program at the other end of a connection that is opened again and
+/// again, until it is closed.
+#[derive(Default)]
+pub struct Running {
+    child: Mutex<Option<Child>>,
+    closed: AtomicBool,
+}
+
+impl Running {
+    /// Holds a program that was just started. It ends at once when the
+    /// connection was closed meanwhile.
+    pub fn hold(&self, child: Child) {
+        lock(&self.child).replace(child);
+        if self.is_closed() {
+            self.end();
+        }
+    }
+
+    pub fn end(&self) {
+        if let Some(mut child) = lock(&self.child).take() {
+            let _ = child.kill();
+            let _ = child.wait();
+        }
+    }
+
+    pub fn close(&self) {
+        self.closed.store(true, Ordering::Relaxed);
+        self.end();
+    }
+
+    pub fn is_closed(&self) -> bool {
+        self.closed.load(Ordering::Relaxed)
+    }
 }
 
 fn talk(

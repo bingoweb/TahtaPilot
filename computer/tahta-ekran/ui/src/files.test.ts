@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { NONE, choose, crumbs, join, kept, kind, parent, shortfall, shown, sorted } from './files.ts'
+import { NONE, choose, crumbs, join, kept, kind, left, parent, shortfall, shown, sorted } from './files.ts'
 import type { Places, Row } from './types.ts'
 
 const row = (name: string, size: number | null = 1, changed = 0): Row => ({ name, folder: size === null, size, changed, link: false })
@@ -51,6 +51,15 @@ describe('choosing', () => {
     expect(kept(now, all)).toBe(now)
     expect(kept(now, ['a'])).toEqual({ chosen: new Set(['a']), anchor: null, focus: null })
   })
+})
+
+it('keeps what could not be moved to be pasted again', () => {
+  const cut = { paths: ['/a/bir.txt', '/a/iki.txt'], cut: true, system: false }
+  expect(left(cut, undefined)).toBe(cut)
+  expect(left(cut, { done: 2, failed: [] })).toBeNull()
+  expect(left(cut, { done: 1, failed: [{ name: 'iki.txt', error: 'var', detail: '' }] })).toEqual({ ...cut, paths: ['/a/iki.txt'] })
+  const copied = { ...cut, cut: false }
+  expect(left(copied, { done: 2, failed: [] })).toBe(copied)
 })
 
 it('says what could not be done', () => {

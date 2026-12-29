@@ -14,8 +14,7 @@ export type Command = {
   run: () => void
 }
 
-/** What stands on a page, by the names people give it. */
-/** The last: the request without which it cannot be done. */
+/** What stands on a page, by the names people give it. The last: the request without which it cannot be done. */
 const THINGS: [PageName, string, string?, Ability?][] = [
   ['boards', 'Tahtaların durumu', 'sınıflar hepsi tümü'],
   ['settings', 'Ses düzeyi', 'hoparlör sesi aç kıs kapat sessiz'],

@@ -9,7 +9,7 @@ import type { BoardName, Disk, Health, Job, NewBoard, Offer, Scene, Status, Upda
 /** What a board gave; null for what it did not. */
 export type Look = { status: Status | null; health: Health | null; updates: Updates | null; disks: Disk[] | null }
 /** The last look at a board; `wrong` is why the newest try brought none. */
-export type Picture = { look?: Look; at: number; wrong: string }
+type Picture = { look?: Look; at: number; wrong: string }
 export type Kept = {
   found?: NewBoard[]
   /** Why the list could not be had. */

@@ -29,7 +29,7 @@ export function Services({ logs }: { logs: (unit: string) => void }) {
     const rare = what === 'start' && s.start !== 'enabled' && s.start !== 'disabled'
     if (what === 'stop' || rare || (what === 'restart' && (screen || s.kept))) {
       const yes = await confirm({
-        title: `“${short(s.name)}” ${{ stop: 'durdurulsun', start: 'başlatılsın', restart: 'yeniden başlatılsın' }[what]} mı?`.replace('durdurulsun mı', 'durdurulsun mu'),
+        title: `“${short(s.name)}” ${{ stop: 'durdurulsun mu', start: 'başlatılsın mı', restart: 'yeniden başlatılsın mı' }[what]}?`,
         text: rare ? 'Bu hizmeti gerektiğinde sistem kendisi başlatır. Elle başlatmak yalnız ne yaptığını biliyorsanız gerekir.'
           : screen ? 'Tahtanın masaüstü kapanır, kaydedilmemiş bilgiler kaybolur.'
           : s.kept ? 'Tahtayla bağlantı kısa süre kesilebilir, sonra kendiliğinden kurulur.'

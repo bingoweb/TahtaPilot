@@ -1,5 +1,5 @@
-//! What the strip says and does: files on their way, an
-//! offer to fetch what was copied on the board, and how a transfer ended.
+//! What the strip says and does: files on their way, an offer to fetch what
+//! was copied on the board, and how a transfer ended.
 
 use std::{
     collections::VecDeque,

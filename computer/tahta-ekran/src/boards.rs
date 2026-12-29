@@ -9,7 +9,7 @@
 use std::{
     fs, io,
     path::{Path, PathBuf},
-    process::{Command, Output, Stdio},
+    process::{Output, Stdio},
     time::Instant,
 };
 
@@ -17,7 +17,7 @@ use serde_json::{Value, json};
 
 use crate::{
     files::{LEAVE, WARNED_TIME},
-    log, others,
+    link, log, others,
     paint::{Strip, Tone},
     wake::{self, Card},
 };
@@ -362,14 +362,8 @@ pub fn replace(path: &Path, text: &str) -> io::Result<()> {
 pub type Refused = (&'static str, String);
 
 pub fn run(program: &str, args: &[&str]) -> Result<Output, Refused> {
-    let mut c = Command::new(program);
+    let mut c = link::quiet(program);
     c.args(args).stdin(Stdio::null());
-    #[cfg(windows)]
-    {
-        use std::os::windows::process::CommandExt as _;
-        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-        c.creation_flags(CREATE_NO_WINDOW);
-    }
     c.output().map_err(|e| {
         log::write(&format!("{program}: {e}"));
         ("tahta-arac", String::new())
@@ -643,12 +637,9 @@ pub fn prepare(boards: &Boards, id: &str, ssh: &[String]) -> Result<Vec<Card>, R
     {
         // Another board may be made ready beside this one.
         let _alone = boards.alone().map_err(unwritten)?;
-        let known = known_hosts(home);
-        let before = match fs::read_to_string(&known) {
-            Err(e) if e.kind() == io::ErrorKind::NotFound => String::new(),
-            read => read.map_err(unwritten)?,
-        };
-        replace(&known, &with_host(&before, &alias(id), &host_key)).map_err(unwritten)?;
+        let before = hosts(home).map_err(unwritten)?;
+        let with = with_host(&before, &alias(id), &host_key);
+        replace(&known_hosts(home), &with).map_err(unwritten)?;
     }
     let board = Board {
         id: id.to_owned(),
@@ -700,6 +691,14 @@ fn prepared(said: &str) -> Result<String, Refused> {
     Err(("tahta-hazir", String::new()))
 }
 
+/// What the file of known hosts holds; nothing when there is none.
+fn hosts(home: &Path) -> io::Result<String> {
+    match fs::read_to_string(known_hosts(home)) {
+        Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(String::new()),
+        read => read,
+    }
+}
+
 /// The file of known hosts without this one.
 fn without_host(before: &str, alias: &str) -> String {
     before
@@ -711,13 +710,9 @@ fn without_host(before: &str, alias: &str) -> String {
 
 /// Takes its line out; a file without one is left as it is.
 fn forget_host(home: &Path, alias: &str) -> io::Result<()> {
-    let known = known_hosts(home);
-    let before = match fs::read_to_string(&known) {
-        Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(()),
-        read => read?,
-    };
+    let before = hosts(home)?;
     if before.lines().any(|l| l.split(' ').next() == Some(alias)) {
-        replace(&known, &without_host(&before, alias))?;
+        replace(&known_hosts(home), &without_host(&before, alias))?;
     }
     Ok(())
 }

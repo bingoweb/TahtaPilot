@@ -273,7 +273,7 @@ export function pace(pixels: number, blank: boolean, inStep: boolean): { least: 
 const row = (s: Shape): number[] => [s.x, s.y, s.w, s.h, s.radius, s.bevel, s.height, s.scan, ...s.colour, s.rough, s.metal, s.coat, s.glow, s.tile, ...s.clip, s.profile, s.sides, s.dish, s.turn, s.anchorX, s.anchorY, s.aboutX, s.aboutY]
 
 /** Where a sheet lies. All in page pixels. */
-export interface Lie {
+interface Lie {
   width: number, height: number
   /** So much more of the scene is lit round the sheet, for the shadows and light that fall into it. */
   pad: number

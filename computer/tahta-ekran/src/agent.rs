@@ -6,10 +6,8 @@ use std::{
     collections::HashMap,
     io::{BufRead as _, BufReader, Write as _},
     path::Path,
-    process::Child,
     sync::{
         Arc, Mutex,
-        atomic::{AtomicBool, Ordering},
         mpsc::{self, Receiver, RecvTimeoutError, Sender},
     },
     thread,
@@ -19,7 +17,7 @@ use std::{
 use serde_json::Value;
 
 use crate::{
-    link::{self, Said, lock},
+    link::{self, Running, Said, lock},
     log,
 };
 
@@ -40,15 +38,9 @@ pub enum News {
 
 pub type Tell = Arc<dyn Fn(News) + Send + Sync>;
 
-#[derive(Default)]
-struct Shared {
-    child: Mutex<Option<Child>>,
-    closed: AtomicBool,
-}
-
 /// Connected until it is dropped.
 pub struct Agent {
-    shared: Arc<Shared>,
+    shared: Arc<Running>,
     /// `None` only ends the wait for the next try.
     requests: Sender<Option<String>>,
 }
@@ -58,13 +50,13 @@ impl Agent {
     pub fn open(mut shell: Vec<String>, tell: Tell) -> Self {
         pack(&mut shell);
         shell.push(PROGRAM.to_owned());
-        let shared = Arc::new(Shared::default());
+        let shared = Arc::new(Running::default());
         let (requests, given) = mpsc::channel();
         let own = Arc::clone(&shared);
         thread::spawn(move || {
-            while !own.closed.load(Ordering::Relaxed) {
+            while !own.is_closed() {
                 let why = session(&shell, &own, &given, &tell);
-                if own.closed.load(Ordering::Relaxed) {
+                if own.is_closed() {
                     return;
                 }
                 tell(News::Down(why));
@@ -94,8 +86,7 @@ impl Agent {
 
 impl Drop for Agent {
     fn drop(&mut self) {
-        self.shared.closed.store(true, Ordering::Relaxed);
-        kill(&self.shared);
+        self.shared.close();
     }
 }
 
@@ -111,17 +102,10 @@ fn pack(shell: &mut Vec<String>) {
     }
 }
 
-fn kill(shared: &Shared) {
-    if let Some(mut child) = lock(&shared.child).take() {
-        let _ = child.kill();
-        let _ = child.wait();
-    }
-}
-
 /// One connection; returns why it ended.
 fn session(
     shell: &[String],
-    shared: &Shared,
+    shared: &Running,
     given: &Receiver<Option<String>>,
     tell: &Tell,
 ) -> String {
@@ -134,10 +118,7 @@ fn session(
     else {
         return explain(None, "");
     };
-    lock(&shared.child).replace(child);
-    if shared.closed.load(Ordering::Relaxed) {
-        kill(shared);
-    }
+    shared.hold(child);
     let said = Said::listen(errors);
     let tell = Arc::clone(tell);
     let asked = Arc::new(Mutex::new(Asked::default()));
@@ -168,11 +149,11 @@ fn session(
         }
     }
     drop(to);
-    kill(shared);
+    shared.end();
     // What it still said comes before the end of the connection.
     let _ = reader.join();
     let said = said.all();
-    if !shared.closed.load(Ordering::Relaxed) {
+    if !shared.is_closed() {
         let left = lock(&asked).left();
         log::write(&format!(
             "dashboard disconnected, {error:?}, not answered: {left}, said:\n{said}"

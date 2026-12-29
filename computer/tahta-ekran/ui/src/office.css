@@ -1,26 +1,51 @@
-/* The management screen (docs/DESIGN.md §9, ADR 0039): the product's formal look (packages/theme/src/tokens.css)
-   with what only a wide administration screen needs. src/paint.rs draws the live screen's bar in the same colours. */
+/* The management screen's own colours and depths (docs/DESIGN.md §9, ADR 0039), over the product's tokens
+   (packages/theme/src/tokens.css): a matt graphite machine. app.css lays the screen out, panel.css gives the parts
+   their look. */
 :root {
-  --tp-hover: #F4F7FA;
-  --tp-line: #E3E8EE;         /* between rows; a panel itself has no line, its shadow parts it */
-  --tp-edge: #C6D0DB;         /* round buttons and fields */
+  --tp-page: #15181B;          /* the chassis */
+  --tp-panel: #1E2226;         /* a module's plate */
+  --tp-panel-head: #1A1D21;
+  --tp-hover: #272C31;
+  --tp-line: #2B3036;          /* between rows */
+  --tp-edge: #0D0F11;          /* the dark seam round keys and wells */
+  --tp-line-strong: #56606A;
+  --tp-track: #111316;         /* a groove or a well */
 
-  --tp-radius: 16px;
-  --tp-radius-small: 10px;
-  --tp-shadow: 0 1px 2px rgb(14 46 80 / .05), 0 6px 20px -6px rgb(14 46 80 / .1);
-  --tp-shadow-key: 0 1px 2px rgb(14 46 80 / .07);
-  --tp-shadow-raised: 0 2px 6px rgb(14 46 80 / .08), 0 24px 60px -12px rgb(14 46 80 / .32);
+  --tp-ink: #E4E8EC;
+  --tp-ink-muted: #9AA4AE;
+  --tp-navy: #8FB2D2;          /* what is lit: chosen, linked, measured */
+  --tp-navy-lit: #A9C6E0;
+  --tp-navy-dark: #EEF1F4;     /* names of pages and modules */
+  --tp-navy-soft: #27313B;
+  --tp-on-navy: #10161C;       /* a legend on a lit key */
+  --tp-red: #F0897E;
+  --tp-red-soft: #3A2224;
+  --tp-green: #6FBF95;
+  --tp-green-soft: #1D3329;
+  --tp-amber: #D9A85A;
+  --tp-amber-soft: #3A2E18;
+  --lit: #DCE6EF;              /* a lit segment or lamp on a glass */
 
-  /* The one deep surface: how the board is. */
-  --tp-deep: radial-gradient(120% 90% at 100% 0, #245A91 0, transparent 60%), linear-gradient(160deg, #163F69, #0B2542);
-  --tp-deep-line: rgb(255 255 255 / .14);
-  --lit: #D9ECFF;             /* a lit segment or lamp on a glass */
+  --tp-radius: 8px;
+  --tp-radius-small: 6px;
+  /* Depth without shine: a part is raised by a dark foot and a soft cast shadow, sunk by a shadow inside its upper
+     edge. The light edge on top is a matt chamfer, a few percent of white, never a highlight. */
+  --tp-shadow: inset 0 1px 0 rgb(255 255 255 / .035), 0 2px 0 #0B0D0F, 0 10px 18px -12px rgb(0 0 0 / .7);
+  --tp-shadow-well: inset 0 2px 4px rgb(0 0 0 / .6), inset 0 0 0 1px #0B0D0F, 0 1px 0 rgb(255 255 255 / .04);
+  --tp-shadow-raised: 0 0 0 1px #0B0D0F, 0 24px 60px -12px rgb(0 0 0 / .8);
+  --tp-scrim: rgb(5 7 9 / .66);
+  --tp-metal: linear-gradient(#B4BCC5, #98A1AB);
+  --tp-glass: #0B0D10;
+  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='96'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.1' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .6 0'/%3E%3C/filter%3E%3Crect width='96' height='96' filter='url(%23n)' opacity='.09'/%3E%3C/svg%3E");
+  --tp-key: var(--grain), linear-gradient(#31373E, #2A2F35 55%, #262B30);
+  --tp-key-over: var(--grain), linear-gradient(#383F47, #30363D 55%, #2B3137);
+  --tp-shadow-key: inset 0 1px 0 rgb(255 255 255 / .07), inset 0 -3px 0 rgb(0 0 0 / .28), inset 0 -4px 0 rgb(255 255 255 / .03), 0 0 0 2px #090B0D, 0 3px 0 0 rgb(255 255 255 / .05);
 
   --tp-font: 'Hanken Grotesk Variable', 'Noto Sans', 'DejaVu Sans', sans-serif;
-  --tp-navy-lit: #1D5490;     /* a filled button under the pointer */
-  --tp-track: #DDE4EC;        /* the empty part of what is measured or set */
+  /* Only for what the board itself writes: logs, commands, paths, texts under edit. */
+  --tp-mono: 'IBM Plex Mono', Consolas, monospace;
 
-  /* The terminal keeps a dark ground: programs choose their colours for one. */
+  /* The terminal's own colours, read by pages/Terminal.tsx: programs choose theirs for a dark ground. */
   --tp-term: #080B0E;
   --tp-term-line: #303842;
   --tp-term-ink: #E4ECF4;
@@ -31,9 +56,6 @@
   --tp-term-blue: #86B7EE;
   --tp-term-violet: #C6A6E6;
   --tp-term-cyan: #7CCBD0;
-
-  /* Only for what the board itself writes: logs, commands, paths, texts under edit. */
-  --tp-mono: 'IBM Plex Mono', Consolas, monospace;
 }
 
 /* Seven segments, for the numbers on the instrument's glass (DSEG, SIL OFL). */

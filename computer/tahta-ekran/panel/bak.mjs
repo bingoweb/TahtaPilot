@@ -14,9 +14,9 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { join } from 'node:path'
 
-const { DOLU, TAHTALAR, BASE = 'http://localhost:5175/', PUPPETEER = 'C:/Users/tayla/Kalem/ses/package.json', CHROME = 'C:/Program Files/Google/Chrome/Application/chrome.exe' } = process.env
-const puppeteer = createRequire(PUPPETEER)('puppeteer-core')
-const PAGES = ['Genel bakış', 'Bütün tahtalar', 'Canlı ekran', 'Dosyalar', 'Kur ve kaldır', 'Açılış programları', 'Güncellemeler', 'Senaryolar', 'Otomatik görevler', 'Zamanlanmış görevler', 'Ses ve ekran', 'Görünüm', 'Yazıcı ve Bluetooth', 'Kilit ve güç', 'Kullanıcılar', 'Sistem ve saat', 'Bağlantılar', 'Tarayıcılar', 'Güvenlik duvarı', 'Sağlık ve donanım', 'Olaylar', 'Depolama', 'İşlemler', 'Hizmetler', 'Günlükler', 'Terminal']
+const { DOLU, TAHTALAR, BASE = 'http://localhost:5175/', CHROME = 'C:/Program Files/Google/Chrome/Application/chrome.exe' } = process.env
+const puppeteer = createRequire(new URL('../ui/package.json', import.meta.url))('puppeteer-core')
+const PAGES = ['Genel bakış', 'Bütün tahtalar', 'Canlı ekran', 'Dosyalar', 'Kur ve kaldır', 'Açılış programları', 'Güncellemeler', 'Senaryolar', 'Otomatik görevler', 'Zamanlanmış görevler', 'Ses ve ekran', 'Görünüm', 'Yazıcı ve Bluetooth', 'Kilit ve güç', 'Kullanıcılar', 'Sistem ve saat', 'Bağlantılar', 'Tarayıcılar', 'Güvenlik duvarı', 'Sağlık ve donanım', 'Olaylar', 'Depolama', 'İşlemler', 'Hizmetler', 'Günlükler', 'İleri ayarlar', 'Terminal']
 const [what, folder, width, height, ...asked] = process.argv.slice(2)
 if (!['kare', 'olc', 'pencere', 'bas', 'hiz'].includes(what) || !folder || !+width || !+height) throw new Error('node bak.mjs kare|olc|pencere|bas|hiz <folder> <width> <height> [page]...')
 mkdirSync(folder, { recursive: true })

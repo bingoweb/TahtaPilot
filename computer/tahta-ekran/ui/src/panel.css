@@ -1,38 +1,89 @@
-/* The machine panel, matt (docs/DESIGN.md §9, ADR 0039 ek 5). machine.css gives the parts their shapes; this file
-   takes the shine off them: matt anodised surfaces, keys that stand proud, gauges that sit in wells, lamps that are lit but do not
-   bloom. It also holds the window's own keys and edges. Loaded last. */
-:root {
-  --tp-page: #15181B;          /* the chassis */
-  --tp-panel: #1E2226;         /* a module's plate */
-  --tp-panel-head: #1A1D21;
-  --tp-hover: #272C31;
-  --tp-line: #2B3036;
-  --tp-edge: #0D0F11;
-  --tp-line-strong: #56606A;
-  --tp-track: #111316;
+/* The look of the machine panel, matt (docs/DESIGN.md §9, ADR 0039 ek 3 and ek 5): what a hand touches stands proud, what
+   is read sits in a well, lamps are lit but do not bloom. It also holds the window's own keys and edges. Loaded after
+   app.css, which lays the screen out. First the parts' shapes, then their surfaces, last the lit scene (html.is-real). */
+html { color-scheme: dark; }
+::selection { background: var(--tp-navy); color: var(--tp-on-navy); }
 
-  --tp-ink: #E4E8EC;
-  --tp-ink-muted: #9AA4AE;
-  --tp-navy: #8FB2D2;          /* what is lit: a calm steel blue */
-  --tp-navy-lit: #A9C6E0;
-  --tp-navy-dark: #EEF1F4;
-  --tp-navy-soft: #27313B;
-  --tp-on-navy: #10161C;
-  --tp-red: #F0897E;
-  --tp-green: #6FBF95;
-  --tp-amber: #D9A85A;
+/* ---------- The rack at the left ---------- */
+/* The school's nameplate: the logo is drawn for white, so the plate is white enamel, held by two screws. */
+.y-brand { height: auto; min-height: 84px; margin: 14px 14px 6px; padding: 10px 14px; border-radius: 8px; }
+.y-brand img { width: 56px; }
+.is-live .y-brand { height: 64px; margin: 8px 8px 4px; padding: 0; }
+.is-live .y-brand img { width: 50px; margin: 0; }
 
-  --tp-radius: 8px;
-  --tp-radius-small: 6px;
-  /* Depth without shine: a part is raised by a dark foot and a soft cast shadow, sunk by a shadow inside its upper
-     edge. The light edge on top is a matt chamfer, a few percent of white, never a highlight. */
-  --tp-shadow: inset 0 1px 0 rgb(255 255 255 / .035), 0 2px 0 #0B0D0F, 0 10px 18px -12px rgb(0 0 0 / .7);
-  --tp-shadow-well: inset 0 2px 4px rgb(0 0 0 / .6), inset 0 0 0 1px #0B0D0F, 0 1px 0 rgb(255 255 255 / .04);
-  --tp-shadow-raised: 0 0 0 1px #0B0D0F, 0 24px 60px -12px rgb(0 0 0 / .8);
-  --tp-metal: linear-gradient(#B4BCC5, #98A1AB);
-  --tp-glass: #0B0D10;
-  --lit: #DCE6EF;
-}
+/* Mode keys with a lamp each: the lit one is the page in view. */
+.y-tree button { border-radius: 7px; }
+.y-tree__area { padding-inline-start: 26px; }
+.y-tree__area::before { content: ''; position: absolute; inset: 50% auto auto 10px; border-radius: 50%; }
+.y-tree button:hover:not([aria-current='page']) { background: var(--tp-hover); }
+.y-tree [aria-current='page'] { color: var(--tp-navy-dark); }
+.y-tree__area[aria-expanded='true'] { color: var(--tp-navy-dark); }
+.y-tree__area:is([aria-current='page'], [aria-expanded='true']) .tp-icon { color: var(--tp-navy); }
+.y-tree ul { border-color: var(--tp-line); }
+.y-tree li button[aria-current='page'] { color: var(--tp-navy); }
+.is-live .y-tree__area { padding-inline-start: 0; }
+.is-live .y-tree__area::before { inset: 6px auto auto 8px; margin: 0; }
+.y-mark { color: #14181D; }
+.y-link-state { border-top: 1px solid #07090B; box-shadow: inset 0 1px 0 rgb(255 255 255 / .05); }
+.y-link-state button { color: var(--tp-ink); }
+
+/* ---------- The top rail ---------- */
+.y-prompt button { border-radius: 8px; }
+kbd { color: var(--tp-ink); }
+.y-head h1 { letter-spacing: -.01em; }
+
+/* ---------- Modules ---------- */
+/* A module's name is engraved: small capitals behind a lit mark. */
+.y-panel__head h2 { display: flex; align-items: center; gap: 10px; font-size: 12.5px; line-height: 18px; font-weight: 600; letter-spacing: .13em; text-transform: uppercase; color: var(--tp-ink-muted); }
+.y-panel__head h2::before { content: ''; flex: none; height: 12px; border-radius: 1px; }
+.y-dialog h2 { text-transform: none; }
+/* A tag is a lamp with its word. */
+.y-tag { border-radius: 6px; color: var(--tp-ink-muted); }
+.y-tag::before { content: ''; border-radius: 50%; background: currentColor; }
+.y-tag:is(.is-green, .is-red, .is-amber) { background: var(--tp-track); }
+.y-tag .tp-icon { display: none !important; }
+
+/* ---------- Keys ---------- */
+.y-button, .y-ready, .y-scene-buttons button, .y-acts-row button, .y-thumb { color: var(--tp-ink); transition: transform 60ms, box-shadow 60ms, background-color var(--tp-motion); }
+.y-button:hover:enabled, .y-ready:hover:enabled, .y-scene-buttons button:hover:enabled, .y-acts-row button:hover:enabled { color: var(--tp-navy-dark); }
+.y-button--plain:hover:enabled { background: var(--tp-hover); }
+.y-button--danger { color: var(--tp-red); }
+.y-button:disabled .tp-icon { color: inherit; }
+
+/* The five things done most: square keys, each with its lamp. */
+.y-acts-row { gap: 10px; padding: 14px 12px 12px; }
+.y-acts-row button { position: relative; padding: 14px 4px 10px; }
+.y-acts-row button::after { content: ''; position: absolute; background: var(--tp-green); }
+.y-acts-row button:disabled::after { box-shadow: none; }
+.y-acts-row .tp-icon { padding: 0; border-radius: 0; background: none; }
+.y-acts-row button:hover:enabled .tp-icon { background: none; }
+.y-acts-row button:disabled, .y-acts-row button:disabled .tp-icon { color: #5A6675; }
+.y-scene-buttons .tp-icon { background: var(--tp-track); color: var(--tp-green); }
+
+/* A bank of keys where one stays down. */
+.y-tabs button { border-radius: 6px; }
+
+/* ---------- Wells: what is typed or chosen sits below the plate ---------- */
+.y-field, .y-search input, .y-edit__text, .y-show__text { color: var(--tp-ink); }
+.y-field:hover:enabled, .y-search input:hover { border-color: var(--tp-line-strong); }
+.y-initial { color: var(--tp-navy); }
+
+/* A rocker: the cap slides in a slot, and the slot glows green under it when it is on. */
+.y-switch span { width: 46px; height: 24px; }
+.y-switch input:checked + span::after { transform: translateX(21px); }
+
+/* A fader: a groove with marks, lit up to the cap. */
+input[type='range'] { height: 28px; border-radius: 0; }
+
+/* ---------- The instrument ---------- */
+.y-health { --tp-on-navy: #F3F7FB; --tp-on-navy-muted: #9FB0C2; }
+.y-glass, .y-readout, .y-trace > div + div { --tp-on-navy: #F3F7FB; --tp-on-navy-muted: #9FB0C2; background: var(--tp-glass); }
+
+/* ---------- What floats ---------- */
+.y-palette__foot { background: var(--tp-panel-head); }
+.y-thumb__now, .y-picture .y-picture__go { background: var(--tp-navy); color: var(--tp-on-navy); }
+.y-picture .y-picture__old { color: #14181D; }
+
 body { background: var(--tp-page); }
 
 /* ---------- Surfaces ---------- */
@@ -55,7 +106,7 @@ body { background: var(--tp-page); }
 .y-tag { border: 0; background: var(--tp-track); box-shadow: var(--tp-shadow-well); }
 .y-tag::before { width: 6px; height: 6px; box-shadow: none; }
 .y-acts-row button:disabled::after { background: #0E1012; }
-.y-count { border: 0; box-shadow: var(--tp-shadow-well); color: var(--tp-ink-muted); }
+.y-count { background: var(--tp-track); border: 0; box-shadow: var(--tp-shadow-well); color: var(--tp-ink-muted); }
 .y-lcd b { text-shadow: none; }
 
 /* ---------- Keys: a matt cap that stands two pixels proud and goes down when pressed ---------- */
@@ -66,36 +117,36 @@ body { background: var(--tp-page); }
 .y-button:hover:enabled .tp-icon, .y-acts-row button:hover:enabled .tp-icon { color: var(--tp-ink); }
 .y-button--main, .y-button--main:hover:enabled { border-color: #0B0D0F; color: var(--tp-on-navy); }
 .y-button--main .tp-icon, .y-button--main:hover:enabled .tp-icon { color: inherit; }
-.y-button--plain, .y-button--plain:hover:enabled { border-color: transparent; box-shadow: none; }
-.y-button--plain { background: none; }
+.y-button--plain, .y-button--plain:hover:enabled { border-color: transparent; }
+.y-button--plain { color: var(--tp-navy); background: none; }
 .y-button--danger .tp-icon { color: inherit; }
-.y-button--danger:hover:enabled { border-color: #0B0D0F; background: linear-gradient(#45292A, #3A2324); box-shadow: var(--tp-shadow-key); color: #F3C4BF; }
-.y-button:disabled, .y-ready:disabled { border-color: #0B0D0F; background: #1D2125; box-shadow: 0 1px 0 #0B0D0F; color: #56606A; }
+.y-button--danger:hover:enabled { border-color: #0B0D0F; box-shadow: var(--tp-shadow-key); color: #F3C4BF; }
+.y-button:disabled, .y-ready:disabled { border-color: #0B0D0F; color: #56606A; }
 .y-scene-buttons .tp-icon { box-shadow: var(--tp-shadow-well); }
-.y-tabs { border: 0; box-shadow: var(--tp-shadow-well); }
-.y-tabs button[aria-selected='true'] { background: var(--tp-key); }
+.y-tabs { background: var(--tp-track); border-radius: 8px; border: 0; box-shadow: var(--tp-shadow-well); }
+.y-tabs button[aria-selected='true'] { color: var(--tp-navy-dark); background: var(--tp-key); }
 
 /* ---------- Wells, switches, faders ---------- */
 .y-prompt button, .y-field, .y-search input, .y-edit__text, .y-show__text, .y-initial { border: 0; background: var(--tp-track); box-shadow: var(--tp-shadow-well); }
 .y-prompt button:hover { box-shadow: var(--tp-shadow-well), 0 0 0 1px var(--tp-line-strong); }
 .y-prompt p b { border: 1px solid #0B0D0F; background: var(--tp-key); box-shadow: var(--tp-shadow-key); color: var(--tp-ink); }
-select.y-field { border: 1px solid #0B0D0F; background: var(--tp-key); box-shadow: var(--tp-shadow-key); }
-.y-picture { border: 3px solid #0B0D0F; box-shadow: 0 1px 0 rgb(255 255 255 / .04); }
+select.y-field { background: var(--tp-key); box-shadow: var(--tp-shadow-key); }
+.y-picture { border-radius: 8px; background: #000; border: 3px solid #0B0D0F; box-shadow: 0 1px 0 rgb(255 255 255 / .04); }
 .y-switch span { border-radius: 4px; background: var(--tp-track); box-shadow: var(--tp-shadow-well); }
-.y-switch span::after { border-radius: 2px; background: linear-gradient(90deg, transparent 45%, #6B747E 45% 55%, transparent 55%), var(--tp-metal); box-shadow: 0 0 0 1px #0B0D0F, 0 2px 3px rgb(0 0 0 / .6); }
+.y-switch span::after { inset: 2px auto 2px 2px; width: 21px; border-radius: 2px; background: linear-gradient(90deg, transparent 45%, #6B747E 45% 55%, transparent 55%), var(--tp-metal); box-shadow: 0 0 0 1px #0B0D0F, 0 2px 3px rgb(0 0 0 / .6); }
 .y-switch input:checked + span { background: linear-gradient(90deg, #3F7A5E 48%, var(--tp-track) 48%); box-shadow: var(--tp-shadow-well); }
 input[type='range'] { background: linear-gradient(90deg, var(--tp-navy) var(--part), #0B0D0F 0) center / 100% 3px no-repeat, repeating-linear-gradient(90deg, #3A4149 0 1px, transparent 1px 10%) 0 100% / calc(100% - 1px) 4px no-repeat; cursor: grab; }
 input[type='range']:active { cursor: grabbing; }
 input[type='range']::-webkit-slider-thumb { width: 12px; height: 24px; border: 1px solid #0B0D0F; border-radius: 2px; background: linear-gradient(transparent 46%, #2A2F35 46% 54%, transparent 54%), var(--tp-metal); box-shadow: 0 2px 3px rgb(0 0 0 / .6); }
 
 /* ---------- The instrument: a matt black glass ---------- */
-.y-glass { border: 3px solid #0B0D0F; box-shadow: 0 1px 0 rgb(255 255 255 / .04), inset 0 6px 14px rgb(0 0 0 / .7); }
+.y-glass { color: var(--tp-on-navy); border: 3px solid #0B0D0F; box-shadow: 0 1px 0 rgb(255 255 255 / .04), inset 0 6px 14px rgb(0 0 0 / .7); }
 .y-readout, .y-trace > div + div { border-radius: 4px; box-shadow: inset 0 2px 4px rgb(0 0 0 / .7), inset 0 0 0 1px #0B0D0F, 0 1px 0 rgb(255 255 255 / .04); }
 
 /* ---------- The window carries its own frame: three keys at the top right, and edges that size it ---------- */
 .y-prompt { padding-inline-end: 150px; }
 .y-window { position: fixed; inset: 14px 16px auto auto; z-index: 30; display: flex; gap: 6px; }
-.y-window button { position: relative; width: 34px; height: 30px; padding: 0; border: 1px solid #0B0D0F; border-radius: 5px; background: var(--tp-key); box-shadow: var(--tp-shadow-key); color: var(--tp-ink-muted); }
+.y-window button { position: relative; width: 34px; height: 30px; padding: 0; background: var(--tp-key); box-shadow: var(--tp-shadow-key); color: var(--tp-ink-muted); }
 .y-window button:active { transform: translateY(2px); box-shadow: inset 0 2px 3px rgb(0 0 0 / .5); }
 .y-window button:hover { background: var(--tp-key-over); color: var(--tp-navy-dark); }
 .y-window button::before, .y-window button::after { content: ''; position: absolute; inset: 50% auto auto 50%; background: currentColor; }
@@ -140,12 +191,6 @@ html.is-real :is(.y-glass, .y-readout, .y-trace, .y-terminal__box, .y-picture, d
 /* ---------- Keys, second pass: a cap seated in its own slot ---------- */
 /* A real key does not float over the plate. It sits in a slot cut for it (the dark ring), the slot's lower lip
    catches a little light, the cap is fine-grained plastic and shows its front face below the top. */
-:root {
-  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='96'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.1' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .6 0'/%3E%3C/filter%3E%3Crect width='96' height='96' filter='url(%23n)' opacity='.09'/%3E%3C/svg%3E");
-  --tp-key: var(--grain), linear-gradient(#31373E, #2A2F35 55%, #262B30);
-  --tp-key-over: var(--grain), linear-gradient(#383F47, #30363D 55%, #2B3137);
-  --tp-shadow-key: inset 0 1px 0 rgb(255 255 255 / .07), inset 0 -3px 0 rgb(0 0 0 / .28), inset 0 -4px 0 rgb(255 255 255 / .03), 0 0 0 2px #090B0D, 0 3px 0 0 rgb(255 255 255 / .05);
-}
 .y-button, .y-ready, .y-scene-buttons button, .y-acts-row button, .y-link-state button, .y-window button, select.y-field { border: 0; border-radius: 4px; }
 :is(.y-button, .y-ready, .y-scene-buttons button, .y-acts-row button, .y-link-state button, .y-window button):active:enabled { transform: translateY(1px); background: var(--grain), #25292E; box-shadow: inset 0 2px 3px rgb(0 0 0 / .55), 0 0 0 2px #090B0D, 0 3px 0 0 rgb(255 255 255 / .05); }
 .y-button--main { background: var(--grain), linear-gradient(#93B5D4, #86A9CA 55%, #7C9FC0); box-shadow: inset 0 1px 0 rgb(255 255 255 / .2), inset 0 -3px 0 rgb(0 0 0 / .2), 0 0 0 2px #090B0D, 0 3px 0 0 rgb(255 255 255 / .05); }
@@ -182,7 +227,7 @@ html.is-real [data-body='gumus'] { --lit: #4AA8FF; }
 html.is-real [data-body='zeytin'] { --lit: #6BEA3C; }
 html.is-real [data-body='lacivert'] { --lit: #9FD2FF; }
 html.is-real [data-body='krem'] { --lit: #FF8A3A; }
-html.is-real [data-body='bordo'] { --lit: #FF5A45; --lit-on: #6BEA3C; }
+html.is-real [data-body='bordo'] { --lit: #FF5A45; }
 html.is-real [data-body='grafit'] { --lit: #5FB0FF; }
 /* On a light body the lettering is printed dark. */
 html.is-real :is([data-body='gumus'], [data-body='krem']) { --tp-ink: #07090B; --tp-ink-muted: #13181D; --tp-navy: #08243F; --tp-navy-lit: #0C2C4A; --tp-line: rgb(0 0 0 / .26); --tp-score: rgb(255 255 255 / .28); --tp-red: #500803; --tp-green: #07351D; --tp-amber: #3C2300; color: var(--tp-ink); text-shadow: 0 1px 0 rgb(255 255 255 / .28); }
@@ -236,7 +281,7 @@ html.is-real .y-tree li button[aria-current='page'] { border-radius: 12px; }
 html.is-real .y-chip { border-color: transparent; border-radius: 999px; }
 html.is-real .y-chip button { width: 26px; height: 26px; margin-inline-end: 4px; color: #E4E8EC; }
 html.is-real #root .y-way .y-way__direction:enabled { color: #E4E8EC; }
-html.is-real .y-way { gap: 8px; padding-inline-start: 18px; }
+html.is-real .y-way { padding-inline-start: 18px; }
 
 /* The daily tape is a glass window. Lit marks retain their severity and position. */
 html.is-real .y-strip__day { border-radius: 14px; }

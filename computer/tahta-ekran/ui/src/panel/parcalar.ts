@@ -194,9 +194,9 @@ export function collect(over?: HTMLElement, page?: HTMLElement): { parts: Shape[
       plain({ x: b.x + 8, y: b.y - 9, w: b.w + 40, h: 8 }, -2.5, [0.03, 0.03, 0.033], { bevel: 2, rough: 0.9 })
       add({ x: b.x + 8, y: b.y - 6, w: b.w + 40, h: b.h + 50 }, 12, LEATHER, { bevel: 12, profile: 0, colour: [0.15, 0.151, 0.157], rough: 0.02, anchorX: 53, anchorY: 211 })
     })
-    each('.y-brand', (_, b) => {
-      add(grown(b, 3), 4.6, METAL, { metal: 0.85, rough: 0.14, colour: [0.5, 0.52, 0.55], radius: round(_) + 3, bevel: 2 })
-      plain(b, 1, [0.03, 0.032, 0.036], { radius: round(_), bevel: 1.2, rough: 0.5, coat: 0.6 })
+    each('.y-brand', (e, b) => {
+      add(grown(b, 3), 4.6, METAL, { metal: 0.85, rough: 0.14, colour: [0.5, 0.52, 0.55], radius: round(e) + 3, bevel: 2 })
+      plain(b, 1, [0.03, 0.032, 0.036], { radius: round(e), bevel: 1.2, rough: 0.5, coat: 0.6 })
     })
   }
   function stitch(x: number, y: number, lean: number): void {
@@ -213,7 +213,7 @@ export function collect(over?: HTMLElement, page?: HTMLElement): { parts: Shape[
     add(grown(b, 10), -2.2, LEATHER, { radius: 25, bevel: 11, profile: 1, colour: [0.14, 0.141, 0.147], rough: 0.02, anchorX: -left, anchorY: -(page ? home!.top : 0) })
     device(b, body, Math.min(16, b.h / 2), 8.5)
   })
-  // The page draws thin lines between rows; on a case they are scored into the metal.
+  // A device's or a dialog's name stands in a dark slot.
   each(NAME, (e, b, base) => plain(b, base - 2.4, [0.035, 0.037, 0.042], { radius: Math.min(round(e), b.h / 2), bevel: 1.3, rough: 0.5, coat: 0.5 }))
   // A dial of the cluster: a turned ring let into the case, a deep black face, and a hub that carries the digits.
   // The needle is the page's own (`Gauge`): it moves with every reading, and the scene would never come to rest.

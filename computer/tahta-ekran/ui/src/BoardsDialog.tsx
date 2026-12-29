@@ -9,7 +9,7 @@ import { confirm, say, useBoard } from './state.ts'
 import { date, why } from './text.ts'
 import type { BoardFacts, BoardName, NewBoard } from './types.ts'
 
-export const LONGEST_BOARD = 40
+const LONGEST_BOARD = 40
 
 export function BoardsDialog({ close }: { close: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null)

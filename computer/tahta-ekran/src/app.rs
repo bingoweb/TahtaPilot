@@ -76,8 +76,8 @@ pub enum News {
     Files(u64, Step),
     Agent(agent::News),
     Desk(Said),
-    /// Chosen on this computer for a folder of the board.
-    /// Or for the desktops of these boards.
+    /// Chosen on this computer for a folder of the board, or for the desktops
+    /// of these boards.
     Picked(Vec<PathBuf>, Option<String>, Vec<Target>),
     /// Of the stream with this number.
     Sound(u64, feed::State),
@@ -1443,8 +1443,8 @@ impl Open {
         }
     }
 
-    /// A click on the toolbar; true when it was its own. What
-    /// went down on the board's picture comes up there.
+    /// A click on the toolbar; true when it was its own. What went down on the
+    /// board's picture comes up there.
     fn click_around(&mut self, button: MouseButton, down: bool) -> bool {
         let around = self.around();
         if button != MouseButton::Left {
@@ -2037,9 +2037,8 @@ const fn animations_on() -> bool {
 }
 
 /// The first window: the picture's shape beside the dashboard's pages and
-/// under the toolbar, as large as it
-/// fits with some desktop left around it, and never larger than the picture
-/// itself.
+/// under the toolbar, as large as it fits with some desktop left around it,
+/// and never larger than the picture itself.
 fn first_size((w, h): (u32, u32), (pages, bar): (u32, u32)) -> (u32, u32) {
     let (pw, ph) = PICTURE;
     let (w, h) = (

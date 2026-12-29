@@ -1,8 +1,7 @@
 // The file manager's own thinking: paths, order and choosing.
 import type { IconName } from '@tahtapilot/assets'
-import { fold } from './text.ts'
+import { fold, refusal } from './text.ts'
 import type { Done, Places, Row } from './types.ts'
-import { refusal } from './text.ts'
 
 export const join = (folder: string, name: string) => (folder === '/' ? `/${name}` : `${folder}/${name}`)
 export const pathOf = (row: Row, folder: string) => join(row.in ?? folder, row.name)
@@ -110,6 +109,16 @@ export function kept(now: Choice, all: string[]): Choice {
   const alive = (k: string | null) => (k !== null && there.has(k) ? k : null)
   if (chosen.size === now.chosen.size && alive(now.focus) === now.focus && alive(now.anchor) === now.anchor) return now
   return { chosen, anchor: alive(now.anchor), focus: alive(now.focus) }
+}
+
+/** What was taken to be put somewhere else. */
+export type Clip = { paths: string[]; cut: boolean; system: boolean }
+/** What can still be pasted: what was copied, and what could not be moved. */
+export function left(clip: Clip, done: Done | undefined): Clip | null {
+  if (!clip.cut || !done) return clip
+  const failed = new Set(done.failed.map((f) => f.name))
+  const paths = clip.paths.filter((path) => failed.has(nameOf(path)))
+  return paths.length ? { ...clip, paths } : null
 }
 
 /** How it went, when not all of it did. */

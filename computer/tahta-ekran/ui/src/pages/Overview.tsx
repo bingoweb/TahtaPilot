@@ -129,8 +129,10 @@ function Dial({ name, value, digits, unit, warm }: { name: string; value: string
   )
 }
 
+const COLUMNS = 60
+const ROWS = 8
+
 /** The last three minutes on a field of lamps: a column every three seconds, eight lamps from 0 to 100 percent. */
-const [COLUMNS, ROWS] = [60, 8]
 function Load({ samples }: { samples: Sample[] }) {
   const [over, setOver] = useState<number | null>(null)
   const first = COLUMNS - samples.length

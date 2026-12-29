@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/ho
 import { Icon } from '@tahtapilot/assets/preact'
 import type { IconName } from '@tahtapilot/assets'
 import { ask, listen, tell } from '../bridge.ts'
-import { NONE, called, choose, crumbs, isArchive, isFont, isPicture, join, kept, kind, nameOf, ownPlace, parent, pathOf, shortfall, shown, sorted, type Choice, type Order } from '../files.ts'
+import { NONE, called, choose, crumbs, isArchive, isFont, isPicture, join, kept, kind, left, nameOf, ownPlace, parent, pathOf, shortfall, shown, sorted, type Choice, type Clip, type Order } from '../files.ts'
 import { Button, Search, State, Waiting, useParts } from '../parts.tsx'
 import { attempt, confirm, say, useAsk, useBoard, useConnected, useCan } from '../state.ts'
 import { date, quoted, size } from '../text.ts'
@@ -15,7 +15,6 @@ import { RightsDialog } from './RightsDialog.tsx'
 import { Trash } from './Trash.tsx'
 
 const TRASH = 'cop'
-type Clip = { paths: string[]; cut: boolean; system: boolean }
 type Menu = { x: number; y: number }
 
 // Kept while other pages are open.
@@ -217,11 +216,12 @@ function Folder({ at, places, go, back, forward }: FolderProps) {
     say(`${quoted(chosen.map(called))} ${cut ? 'taşınmak' : 'kopyalanmak'} üzere alındı. Gideceği klasörü açıp “Yapıştır”a basın.`)
   }
   const paste = async () => {
-    if (!clip) return
-    const { paths: from, cut } = clip
+    const held = clip
+    if (!held) return
+    const { paths: from, cut } = held
     const what = quoted(from.map(nameOf))
     // Taking something away from there is as bad as putting it there.
-    const asks = system || (cut && clip.system)
+    const asks = system || (cut && held.system)
     const first = `${what} ${cut ? 'taşınacak' : 'kopyalanacak'}. `
     if (!(await sure(cut ? 'Taşımak' : 'Kopyalamak', 'Yine de yapıştır', { first, asks }))) return
     if (cut) clip = null
@@ -229,6 +229,9 @@ function Folder({ at, places, go, back, forward }: FolderProps) {
     const slow = setTimeout(() => say(`${what} ${cut ? 'taşınıyor' : 'kopyalanıyor'}.`, 'busy'), 600)
     const done = await attempt(ask<Done>(cut ? 'files.move' : 'files.copy', { paths: from, to: at, system: asks }))
     clearTimeout(slow)
+    // Something else may have been taken meanwhile.
+    clip ??= left(held, done)
+    redraw((n) => n + 1)
     finish(done, `${what} ${cut ? 'taşındı' : 'kopyalandı'}.`)
   }
   const remove = async () => {

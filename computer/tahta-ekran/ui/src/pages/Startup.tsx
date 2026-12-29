@@ -17,14 +17,14 @@ export function Startup() {
       {!login ? <Waiting error={error} again={again} /> : (
         <>
           <div className="y-bar"><Tabs now={user} choose={setChosen} tabs={login.users.map((u) => [u.user, account(u)])} /></div>
-          {user && <Of key={user} user={user} />}
+          {user && <OfUser key={user} user={user} />}
         </>
       )}
     </Page>
   )
 }
 
-function Of({ user }: { user: string }) {
+function OfUser({ user }: { user: string }) {
   const { data, error, again } = useAsk<Opens[]>('startup.get', { user })
   const [parts, setParts] = useState(false)
   const can = useCan()

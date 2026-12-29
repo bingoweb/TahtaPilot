@@ -23,11 +23,10 @@ function useOwn(): { look: Look; ready: boolean; asking: boolean; again: () => v
   const connected = useConnected()
   const status = useBoard((s) => s.status)
   const skip = !has(useBoard((s) => s.pages)?.split(' '), 'updates')
-  const every = EVERY
   const busy = Boolean(status?.job && !isOver(status.job))
-  const health = useAsk<Health>('health.get', {}, { every, aside: true })
-  const disks = useAsk<Disk[]>('disks.get', {}, { every, aside: true })
-  const updates = useAsk<Updates>('packages.updates', {}, { every, skip, aside: true })
+  const health = useAsk<Health>('health.get', {}, { every: EVERY, aside: true })
+  const disks = useAsk<Disk[]>('disks.get', {}, { every: EVERY, aside: true })
+  const updates = useAsk<Updates>('packages.updates', {}, { every: EVERY, skip, aside: true })
   // What was waiting may be installed now.
   const was = useRef(busy)
   const { again } = updates

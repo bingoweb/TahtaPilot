@@ -147,11 +147,11 @@ impl Queue {
         }
     }
 
+    /// Fills `out`, with silence where there is nothing to play.
     #[cfg_attr(
         not(any(windows, test)),
         expect(dead_code, reason = "only Windows plays it")
     )]
-    /// Fills `out`, with silence where there is nothing to play.
     fn pull(&mut self, out: &mut [f32]) {
         self.flowing |= self.samples.len() >= ENOUGH;
         let n = if self.flowing {

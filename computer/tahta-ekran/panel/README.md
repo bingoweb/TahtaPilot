@@ -36,4 +36,4 @@ Tuşlar, lambalar, göstergeler ve vidalar görüntü değildir; sahnenin parça
 
 Adresin sonuna `?gec` yazılırsa örnek veri her soruya üç saniye geç yanıt verir, `?red` yazılırsa her isteği reddeder; `?windows` örnek tahtayı Windows yapar.
 
-`bak.mjs` bilgisayardaki Chrome'u ve `puppeteer-core`u kullanır; yerleri `CHROME` ve `PUPPETEER` değişkenleriyle değişir.
+`bak.mjs` bilgisayardaki Chrome'u kullanır; yeri `CHROME` değişkeniyle değişir.

@@ -35,7 +35,7 @@ export type Status = {
 }
 
 export type Clean = { on: boolean; at: string; days: 'all' | 'weekdays' }
-export type Prepare = Clean & { volume: number | null; programs: string[] }
+type Prepare = Clean & { volume: number | null; programs: string[] }
 /** `off`: switching the board off; an older board does not know it. */
 export type Settings = { clean: Clean; prepare: Prepare; off?: Clean; changed?: number }
 export type Cleaned = { result: string; when: string; asked: boolean; logs?: number; caches?: number; packages?: number }
@@ -232,8 +232,8 @@ export type Opens = {
   part: boolean
 }
 
-/** `now` in seconds; `synced`: an answer came from the internet's clocks. */
-/** `offset`: minutes from UTC, told by a board whose zones the browser does not know. */
+/** `now` in seconds; `synced`: an answer came from the internet's clocks.
+ *  `offset`: minutes from UTC, told by a board whose zones the browser does not know. */
 export type Clock = { zone: string | null; offset?: number; auto: boolean; synced: boolean; now: number }
 export type System = {
   /** The name from the next start, when it is another. */
@@ -263,7 +263,7 @@ export type Advanced = {
 }
 
 /** One of Windows' habits; `on`: it is tamed. Null: nobody is logged in. */
-export type Tweak = { id: string; on: boolean | null }
+type Tweak = { id: string; on: boolean | null }
 /** `user`: whose own settings the switches change now. */
 export type Tweaks = { user: string | null; all: Tweak[] }
 
@@ -273,7 +273,7 @@ export type Printer = {
   auto: boolean
   at: string
 }
-export type PrintJob = { id: string; printer: string; user: string; size: number; when: string }
+type PrintJob = { id: string; printer: string; user: string; size: number; when: string }
 export type Printers = { printers: Printer[]; jobs: PrintJob[] }
 
 /** `connected`: null when the board cannot tell. */

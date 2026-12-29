@@ -199,6 +199,11 @@ impl Late {
     }
 }
 
+/// Threads that turn a picture into the window's colours.
+const BANDS: usize = 4;
+/// What stands in front of every part of a bare H.264 stream.
+const START: [u8; 4] = [0, 0, 0, 1];
+
 /// Reads H.264 pictures with their times out of an FLV stream. Unlike a bare
 /// H.264 stream it says where a picture ends, so none waits for the next.
 struct Flv {
@@ -206,11 +211,6 @@ struct Flv {
     /// first picture.
     head: Vec<u8>,
 }
-
-/// Threads that turn a picture into the window's colours.
-const BANDS: usize = 4;
-
-const START: [u8; 4] = [0, 0, 0, 1];
 
 impl Flv {
     fn open(from: &mut impl Read) -> io::Result<Self> {

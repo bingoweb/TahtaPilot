@@ -5,7 +5,7 @@ import type { Clean, Cleaned, Prepared, Settings, SwitchedOff } from './types.ts
 const MONTHS = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık']
 
 /** The board writes "18 12 02.00". */
-export function when({ when: text, asked }: { when: string; asked: boolean }): string {
+function when({ when: text, asked }: { when: string; asked: boolean }): string {
   const [day, month, time] = text.split(' ')
   return `Son çalışma: ${day} ${MONTHS[Number(month) - 1] ?? month} ${time}${asked ? ', elle' : ''}.`
 }
