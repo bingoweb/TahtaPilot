@@ -412,8 +412,9 @@
 
 ### 2026-12-30 — Audit 2026-12-30-01, every line of the tests (Claude)
 - D178 and D179 (ROADMAP "Audit 2026-12-30-01"): about 100 files, some 400 lines fewer, no program changed: `tp-arac notes plan` from the last commit to this one says `publish=false`.
-- Gate (`cargo arac check`): all steps passed. The Pardus programs (`tahtapilot-yonetim`, `tahtapilot-gorev`, `tahtapilot-masaustu`) were linted and tested in a Debian container, because their tests do not run on Windows; the first run there found a test that did not compile. The list of units in `smoke.sh` was tried with `systemd-analyze verify` in Debian 12.
+- Gate (`cargo arac check`): all steps passed but the scan for old constructs, whose own build for Linux failed to link in its cached folder and left ten Pardus files unread; with that folder emptied it read them all and found nothing. The Pardus programs (`tahtapilot-yonetim`, `tahtapilot-gorev`, `tahtapilot-masaustu`) were linted and tested in a Debian container, because their tests do not run on Windows; the first run there found a test that did not compile. The list of units in `smoke.sh` was tried with `systemd-analyze verify` in Debian 12.
 - Independent review: an attribute above `#[cfg(test)]` was read as the next field's, so that a real change could have passed for one of tests; two rules of the comparison had no test; a scenario of `tp-lab` would have lost the log lines of its first failure. All mended, the first two with red tests.
+- CI of a36927f: gate green and no release made, as meant; the two iPhone jobs got no machine from GitHub. They had started for changed tests only, so the question before them leaves tests out now.
 - Not tried: `smoke.sh` as a whole; it runs with the next package.
 
 ### 2026-12-29 — Audit 2026-12-29-01, every line of the code (Claude)

@@ -228,9 +228,13 @@ jobs:
         run: |
           set -euo pipefail
           changed=true
+          page=(
+            apps/kumanda packages pnpm-lock.yaml .github/workflows/ci.yml
+            ':(exclude)*.test.ts' ':(exclude)*.test.tsx' ':(exclude)*/src/testing/*'
+          )
           released=$(curl -fsSL --retry 3 https://github.com/bingoweb/tahtapilot-releases/releases/latest/download/manifest.json | jq -er .commit || true)
           if [[ "$GITHUB_EVENT_NAME" == push && -n "$released" ]] && git cat-file -e "$released^{commit}" 2>/dev/null &&
-            git diff --quiet "$released" HEAD -- apps/kumanda packages pnpm-lock.yaml .github/workflows/ci.yml; then
+            git diff --quiet "$released" HEAD -- "${page[@]}"; then
             changed=false
           fi
           echo "changed=$changed" | tee -a "$GITHUB_OUTPUT"
