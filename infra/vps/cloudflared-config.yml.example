@@ -3,6 +3,10 @@ tunnel: <TUNNEL-ID>
 credentials-file: /etc/cloudflared/<TUNNEL-ID>.json
 
 ingress:
+  # Certificate renewal of the direct entry (nginx-tahtapilot.conf) while the name points at the tunnel.
+  - hostname: tahta.ornek-alan-adi.org
+    path: ^/\.well-known/acme-challenge/
+    service: http://127.0.0.1:80
   - hostname: tahta.ornek-alan-adi.org
     service: http://127.0.0.1:8080
     originRequest:

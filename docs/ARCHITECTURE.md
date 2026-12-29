@@ -21,14 +21,14 @@
 ### 1.1 Ağ yolu (MEB sertifikalı internet, ADR 0006)
 
 ```
-Tahta (MEB ağı) ──HTTPS──▶ Cloudflare ──┬── tahta.<alan> ──── Named Tunnel ──▶ VPS 127.0.0.1:8080
-                                        └── <ad>.workers.dev ─ edge-forwarder ─┘   (aynı sunucu)
+Tahta (MEB ağı) ──HTTPS──┬── tahta.<alan> ───────────────────▶ VPS nginx ──▶ 127.0.0.1:8080
+                         └── <ad>.workers.dev ─ edge-forwarder ─┘   (yedek, aynı sunucu)
 Telefon (yalnız mobil veri) ────────────▶ aynı iki adres
 ```
 
 - Telefon ile tahta **asla aynı ağda değildir** (AGENTS.md D9); aralarında yerel yol yoktur.
-- VPS'in IP'si hiçbir istemcide yok. Sunucu dış dünyaya yalnız Tunnel'dan açılır.
-- Tahta `TP_SERVER_URLS`'deki adresleri sırayla dener (ilki Tunnel alan adı, ikincisi workers.dev, üçüncüsü Fly.io'daki `infra/fly-edge`; ADR 0006 Ek).
+- VPS'in IP'si hiçbir istemcide yok; istemciler adı bilir. Ad sunucuyu doğrudan gösterir, önünde nginx durur (ADR 0060). Cloudflare Tunnel geri dönüş için boşta çalışır.
+- Tahta `TP_SERVER_URLS`'deki adresleri sırayla dener (ilki sunucunun kendi adı, ikincisi workers.dev, üçüncüsü Fly.io'daki `infra/fly-edge`; ADR 0006 Ek).
 - TLS'e güvenilmez, imzaya güvenilir (`docs/SECURITY.md` §4.1).
 - Tahta tüneli (`/v2/tunnel/…`) bilgisayardan `ssh tahta` ile tahtanın yalnız kendi içinde dinleyen SSH sunucusuna ulaşmayı sağlar (ADR 0023).
 
@@ -37,7 +37,7 @@ Telefon (yalnız mobil veri) ────────────▶ aynı iki a
 ### `server/tahtapilot-sunucu` (bulut)
 - **Yapar:** tahta kaydı, imza doğrulama, davet üretimi, cihaz eşleştirme, lease yaşam döngüsü, niyet kuyruğu, ack/state yönlendirme, geçici dosya spool'u (Faz 2), hız sınırı.
 - **Yapmaz:** tahta durumunun anlamını bilmez (state'i opak olarak iletir ve son tam görüntüyü önbellekler), öğrenci verisi saklamaz.
-- Dağıtım: tek ikili dosya, systemd, yalnız `127.0.0.1`'de dinler, önünde Cloudflare Named Tunnel (`infra/vps/`). Docker gerekmez.
+- Dağıtım: tek ikili dosya, systemd, yalnız `127.0.0.1`'de dinler, önünde nginx (`infra/vps/`). Docker gerekmez.
 - Telefon PWA'sını (`apps/kumanda` build çıktısı) da aynı adresten sunar.
 
 #### Veri katmanı (Adım 1.1)

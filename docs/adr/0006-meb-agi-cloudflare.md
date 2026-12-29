@@ -1,6 +1,6 @@
 # ADR 0006: MEB sertifikalı ağda erişim — yalnız Cloudflare
 
-- Durum: Kabul edildi (Kapı 0'da sahada doğrulanacak)
+- Durum: Kabul edildi; madde 1 ADR 0060 ile değişti (2026-12-29)
 - Tarih: 2026-10-17
 
 ## Bağlam

@@ -9,7 +9,7 @@ Güven üç şeye dayanır: tahtanın kayıtlı kimliği, öğretmen telefonunun
 | Tahtada öğrenci hesabındaki bir süreç | Eşleştirme bilgisini okuyup kontrolü almak | Loopback HTTP yok; Unix soket + `SO_PEERCRED` + logind etkin oturum kontrolü |
 | İnternetteki herhangi biri | Kod tahmini | Kod yalnız tahta onayıyla; IP başına dakikada 5 deneme |
 | QR fotoğrafını çeken biri | Sonradan bağlanmak | Davet 60 sn, tek kullanımlık; ilk kez görülen cihaz tahta onayı ister |
-| Ağ dinleyicisi | Niyet taklidi | Tüm yollar Cloudflare üzerinden TLS; tahta tarafında ayrıca Ed25519 imzası |
+| Ağ dinleyicisi | Niyet taklidi | Tüm yollar TLS; tahta tarafında ayrıca Ed25519 imzası |
 | Çalınan telefon | Tahtayı yönetmek | Tahtadaki rozet her an görünür, tek dokunuşla düşer; sahip cihaz tahtadan veya yönetim ekranından silinir |
 | MEB proxy'si (TLS'i açabilir) | Trafiği okumak/değiştirmek | Öğrenci verisi buluta çıkmaz; zarflar Ed25519 imzalı, değiştirilirse reddedilir (§4.1) |
 | Sunucu ele geçirilirse | Öğrenci verisi | Sunucuda öğrenci verisi yok; materyaller teslimden sonra silinir |
@@ -69,7 +69,7 @@ Sunucu 200 (poll), 204 (events) ve 409 (`cursor_ahead`) yanıtlarında tek `X-TP
 
 ## 4.1 MEB ağı ve TLS (ADR 0006)
 
-- Tahta yalnız Cloudflare üzerinden çıkar; uç noktalar `TP_SERVER_URLS` sırasıyla denenir.
+- Tahta yalnız kendi sunucusuna çıkar: önce doğrudan (ADR 0060), olmazsa Cloudflare üzerinden; uç noktalar `TP_SERVER_URLS` sırasıyla denenir.
 - TLS **pinning yapılmaz**; sistem güven deposu kullanılır (MEB kök sertifikası araya girebilir).
 - Bu yüzden TLS gizlilik ve bütünlük için **yeterli sayılmaz**: tahta istekleri Ed25519 ile imzalı (§3), sunucunun tahtaya yanıtları sunucu anahtarıyla imzalı (Faz 1). Güvenilen sunucu açık anahtarı **paketle gelir** (ADR 0007); enroll yanıtındaki değer yalnız onunla eşleşirse diske yazılır.
 - Proxy'nin görebileceği şeyler: ders materyali, niyet tipleri. Göremeyeceği/değiştiremeyeceği: imzalı zarfların içeriği (değiştirirse imza bozulur).

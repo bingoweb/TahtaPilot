@@ -222,7 +222,7 @@ When the user says **"TahtaPilot'a devam et"**, **"devam et"**, **"sıradaki ad�
 | Branch | `main` only. `legacy/v0.1` and the `v0.1-legacy` tag are the old version — **never touch**. No new branches. |
 | Commit identity | Repo-local `Taylan Soylu <6751394+bingoweb@users.noreply.github.com>`. Do not change it (GitHub e-mail privacy). |
 | Package manager | **pnpm only** (§3). Rust 1.100.1, Node 26.15.0+, pnpm 12.29.0. |
-| Live server | `https://tahtapilot.taylansoylu.tech` (Tunnel) and `https://tahtapilot-edge.taylansoylu.workers.dev` (Worker), and `https://tahtapilot-edge.fly.dev` (Fly.io, `infra/fly-edge`). Read-only for the agent (§6.18). |
+| Live server | `https://tahtapilot.taylansoylu.tech` (directly on the VPS behind nginx, ADR 0060; the Tunnel stays idle for a rollback) and `https://tahtapilot-edge.taylansoylu.workers.dev` (Worker), and `https://tahtapilot-edge.fly.dev` (Fly.io, `infra/fly-edge`). Read-only for the agent (§6.18). |
 
 **Sequence**
 1. **Location:** work only in the folder above.

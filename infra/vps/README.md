@@ -1,6 +1,6 @@
 # VPS kurulumu (kullanıcı yapar)
 
-Sunucu yalnız `127.0.0.1:8080`'de dinler; internete yalnız **Cloudflare Named Tunnel** ile açılır (ADR 0006).
+Sunucu yalnız `127.0.0.1:8080`'de dinler; internete **nginx** ile açılır (ADR 0060, bölüm 5). Cloudflare Named Tunnel geri dönüş için durur (ADR 0006).
 Ajan bu dosyaları hazırlar ve günceller; VPS'e **bağlanmaz**, komut çalıştırmaz.
 
 ## 1. Sunucu
@@ -30,6 +30,20 @@ pnpm --filter @tahtapilot/edge-forwarder run deploy
 
 ## 4. Tahtalara verilecek adres listesi
 `/etc/tahtapilot/board.env` → `TP_SERVER_URLS=https://tahta.<alan-adın>,https://tahtapilot-edge.<hesap>.workers.dev`
+
+## 5. Doğrudan giriş (ADR 0060)
+
+Sertifika, ad henüz tüneli gösterirken alınır: önce `nginx-tahtapilot.conf` dosyasının yalnız 80 numaralı kapıdaki bölümü kurulur, tünelin ayarına `cloudflared-config.yml.example` içindeki sertifika satırları eklenir ve tünel yeniden başlatılır (bağlantı yaklaşık 30 saniye kesilir).
+
+```sh
+sudo install -d -m 0755 /var/www/tahtapilot-acme
+sudo certbot certonly --webroot -w /var/www/tahtapilot-acme -d tahta.<alan-adın> --deploy-hook "systemctl reload nginx"
+sudo install -m 0644 nginx-tahtapilot.conf /etc/nginx/sites-available/tahta.<alan-adın>
+sudo ln -s /etc/nginx/sites-available/tahta.<alan-adın> /etc/nginx/sites-enabled/
+sudo nginx -t && sudo systemctl reload nginx
+```
+
+Ardından tahtadan `curl --resolve tahta.<alan-adın>:443:<sunucunun IP'si> https://tahta.<alan-adın>/healthz` ile denenir ve DNS kaydı sunucunun IP'sine, Cloudflare'in aracılığı kapalı olarak çevrilir. Geri dönmek için kayıt yeniden `<TUNNEL-ID>.cfargotunnel.com` adresini gösteren, aracılığı açık bir CNAME yapılır.
 
 ## 6. Sunucunun imzalı sürümlerle otomatik güncellenmesi (1.20)
 
