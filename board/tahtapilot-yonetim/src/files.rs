@@ -802,6 +802,17 @@ mod tests {
     }
 
     #[test]
+    fn what_cannot_be_taken_away_has_its_own_word() {
+        let dir = tempfile::tempdir().unwrap();
+        // Not even root takes something out of here, and it is another drive.
+        let from = Held::open(Path::new("/proc")).unwrap();
+        let to = Held::open(dir.path()).unwrap();
+        let why = carry(&Real, &from, "version", &to, true).unwrap_err();
+        assert_eq!(why.code, "kaynak-kaldi");
+        assert!(dir.path().join("version").exists());
+    }
+
+    #[test]
     fn a_folder_that_is_held_stays_the_same() {
         let dir = tempfile::tempdir().unwrap();
         let at = |n: &str| dir.path().join(n);

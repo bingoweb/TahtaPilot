@@ -278,13 +278,14 @@ pub(super) fn movable_inside(dir: &Path) -> Result<(), Failure> {
 fn each(with: &Value, work: impl Fn(&Path) -> Result<(), Failure>) -> Answer {
     let mut failed = Vec::new();
     let mut done = 0;
-    for path in paths(with)? {
-        match work(&path) {
+    let asked = with["paths"].as_array().into_iter().flatten();
+    for (path, asked) in paths(with)?.iter().zip(asked) {
+        match work(path) {
             Ok(()) => done += 1,
             Err(e) => {
                 failed.push(json!({
-                    "name": file_name(&path),
-                    "path": shown(&path),
+                    "name": file_name(path),
+                    "path": asked,
                     "error": e.code,
                     "detail": e.detail,
                 }));
@@ -434,9 +435,14 @@ pub(super) fn carry(from: &Path, to: &Path, moves: bool) -> Result<(), Failure> 
         Failure::io(&e, &name)
     })?;
     if moves {
-        remove(from).map_err(|e| Failure::new("kaynak-kaldi", format!("{name}: {e}")))?;
+        take_away(from, &name)?;
     }
     Ok(())
+}
+
+/// The last step of a move to another drive: the copy is there already.
+fn take_away(from: &Path, name: &str) -> Result<(), Failure> {
+    remove(from).map_err(|e| Failure::new("kaynak-kaldi", format!("{name}: {e}")))
 }
 
 pub(super) fn copy(from: &Path, to: &Path) -> io::Result<()> {

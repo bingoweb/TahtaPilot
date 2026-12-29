@@ -221,6 +221,11 @@ fn things_are_made_renamed_copied_moved_and_thrown_away() {
                 .as_array()
                 .is_some_and(|f| !f.is_empty())
     );
+    // What stayed is told as it was asked for, or the program would not know
+    // it again: the list of drives writes `/C:`.
+    let asked = format!("/{at}/yok.txt");
+    let gone = json!({ "paths": [asked], "to": format!("{at}/Sınıf"), "system": true });
+    assert_eq!(ask("move", &gone).unwrap()["failed"][0]["path"], asked);
     let size = ask("size", &json!({ "paths": [format!("{at}/Sınıf")] })).unwrap();
     assert_eq!(size, 1);
     let thrown = ask(
@@ -355,4 +360,13 @@ fn short_names_and_junctions_do_not_get_round_the_protected_places() {
     // Taking the link away is not taking Windows away.
     let _ = std::fs::remove_dir(&link);
     assert!(Path::new(&root).join("System32").exists());
+}
+
+/// Between two drives a thing is copied and then taken away; said as any other
+/// failure, it would be pasted and copied again and again.
+#[test]
+fn what_cannot_be_taken_away_has_its_own_word() {
+    let dir = room();
+    let why = take_away(&dir.path().join("a.txt"), "a.txt").unwrap_err();
+    assert_eq!(why.code, "kaynak-kaldi");
 }
