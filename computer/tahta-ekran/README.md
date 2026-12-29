@@ -22,7 +22,7 @@ cargo build --release --locked --manifest-path server/Cargo.toml -p tp-lab -p tp
 cargo build --release --locked --manifest-path computer/kurulum/Cargo.toml
 ```
 
-`computer/kurulum/target/release/kurulum.exe` öteki bilgisayarda açılır; yönetici izni istemez. Program ilk açılışta bir kod gösterir. Kod sahibin bilgisayarında `tp-lab computer add <kod>` ile onaylanır, sonra öteki bilgisayarda "Tamam"a basılır. Tahtalar açık oldukça o bilgisayarı tanır. `tp-lab computer list` bilgisayarları gösterir, `tp-lab computer remove <kod>` birinin erişimini kaldırır.
+Dosya `TahtaEkrani-Kur.exe` adıyla [indirme sayfasına](https://github.com/bingoweb/tahtapilot-releases/releases/tag/tahta-ekrani) konur (`gh release upload tahta-ekrani TahtaEkrani-Kur.exe --clobber`). Öteki bilgisayarda açılır; yönetici izni istemez. Program ilk açılışta bir kod gösterir. Kod sahibin bilgisayarında `tp-lab computer add <kod>` ile onaylanır, sonra öteki bilgisayarda "Tamam"a basılır. Tahtalar açık oldukça o bilgisayarı tanır. `tp-lab computer list` bilgisayarları gösterir, `tp-lab computer remove <kod>` birinin erişimini kaldırır.
 
 Programı o bilgisayardan silmek için önce erişimi kaldırılır. Sonra orada `%LOCALAPPDATA%\Programs\TahtaPilot` ve `%USERPROFILE%\.tahtapilot` klasörleri, `%USERPROFILE%\.ssh` içindeki `tahta_ed25519`, `tahta_ed25519.pub` ve `known_hosts_tahtalar` dosyaları ile iki kısayol silinir.
 

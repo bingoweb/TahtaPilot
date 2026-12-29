@@ -17,11 +17,12 @@ Kullanıcı "Tahta ekranı" programını okuldaki bilgisayarına da kurup tahtal
 6. **Araçlar yedek girişleri de dener.** `tp-tunel` ve `tp-lab` kendi anahtarıyla çalışırken tahtaların kullandığı girişleri sırayla dener. Laboratuvar anahtarı yalnız ana adrese gider.
 7. **Kurulum tek dosyadır.** `computer/kurulum`, programı ve iki aracı yönetici izni istemeden `%LOCALAPPDATA%\Programs\TahtaPilot` klasörüne koyar, kısayolları yapar ve programı açar. Yeniden çalıştırınca programı günceller. OpenSSH İstemcisi ya da WebView2 yoksa ne yapılacağını söyler.
 
+8. **Kurulum GitHub'dan indirilir** (2026-12-29, kullanıcı istedi). `tahtapilot-releases` deposunda `tahta-ekrani` etiketli ayrı bir sürümde durur; tahta sürümlerinin en yenisi sayılmaz ve onlarla birlikte silinmez.
+
 ## Seçilmeyenler
 
 - **Laboratuvar anahtarını taşımak:** bilgisayar kaybolursa bütün bilgisayarların ve sunucunun anahtarı değişmek zorunda kalırdı.
 - **Onayı programdaki bir sayfaya koymak:** yılda bir iki kez yapılan bir iş; gerekince eklenir.
-- **Kurulumu açık sürümlere eklemek:** programı yalnız sahibi kullanır.
 
 ## Sonuçlar
 
