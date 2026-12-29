@@ -140,7 +140,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn status_matches_the_go_file() {
+    fn the_status_file_keeps_its_exact_text() {
         let at = UNIX_EPOCH + Duration::from_secs(1_700_000_000);
         assert_eq!(
             status_json(at, true),

@@ -245,10 +245,7 @@ mod tests {
             ("hours", json!({"from": 8, "to": 17})),
             ("pause", json!({"weeks": 2})),
         ] {
-            let text = script(what, &with).unwrap();
-            let parse = "[void][scriptblock]::Create($env:TP_SCRIPT)";
-            let values = [("TP_SCRIPT", text.as_str())];
-            shell::run_with(parse, &values, WITHIN).await.unwrap();
+            shell::parse(&script(what, &with).unwrap()).await;
         }
         let wrong = format!("{POWER}\nSet-Power SUB_VIDEO tp-yok 600");
         assert!(shell::run(&wrong, WITHIN).await.is_err());

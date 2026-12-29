@@ -1,33 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { isValidElement, type VNode, type ComponentChildren } from 'preact'
+import type { ComponentChildren } from 'preact'
 import type { BoardLink } from '../link/BoardLink.ts'
 import type { BagItem } from './bag.ts'
 import { RecentStrip } from './RecentStrip.tsx'
+import { hooks } from '../testing/hooks.ts'
+import { elements, press } from '../testing/tree.ts'
 
-const hooks = vi.hoisted(() => ({ values: [] as unknown[], index: 0 }))
-vi.mock('preact/hooks', async (importOriginal) => {
-  const original = await importOriginal<typeof import('preact/hooks')>()
-  return {
-    ...original,
-    useState<T>(initial: T) {
-      const index = hooks.index++
-      if (!(index in hooks.values)) hooks.values[index] = initial
-      const set = (next: T | ((current: T) => T)) => {
-        hooks.values[index] = typeof next === 'function'
-          ? (next as (current: T) => T)(hooks.values[index] as T) : next
-      }
-      return [hooks.values[index] as T, set] as [T, typeof set]
-    },
-  }
-})
-
-type Element = VNode<{ children?: ComponentChildren; [key: string]: unknown }>
-function elements(node: ComponentChildren): Element[] {
-  if (Array.isArray(node)) return node.flatMap(elements)
-  if (!isValidElement(node)) return []
-  const element = node as Element
-  return [element, ...elements(element.props.children)]
-}
+vi.mock('preact/hooks', async (importOriginal) => ({
+  ...await importOriginal<typeof import('preact/hooks')>(),
+  ...(await import('../testing/hooks.ts')).faked,
+}))
 
 const item = (n: number): BagItem => ({
   materialId: String(n).repeat(22), ext: 'pdf', media: 'pdf',
@@ -50,7 +32,7 @@ function buttons(tree: ComponentChildren) {
 }
 
 describe('recent sent files', () => {
-  beforeEach(() => { hooks.values = []; hooks.index = 0 })
+  beforeEach(() => { hooks.values = [] })
 
   it('shows the three newest', () => {
     const tree = strip({ items: [1, 2, 3, 4, 5].map(item), link: board(),
@@ -66,7 +48,7 @@ describe('recent sent files', () => {
   it('opens the whole list with one tap, newest first', () => {
     const props = { items: [1, 2, 3, 4, 5].map(item), link: board(), currentMaterialId: null, onReopen: vi.fn(), onExpired: vi.fn() }
     const all = (tree: ComponentChildren) => elements(tree).find((element) => element.props.className === 'k-recent__all tp-press')
-    ;(all(strip(props))?.props.onClick as () => void)()
+    press(all(strip(props)))
     const tree = strip(props)
     expect(buttons(tree)).toHaveLength(5)
     expect(buttons(tree).at(-1)?.props['aria-label']).toBe('lesson-1 dosyasını tahtada aç')
@@ -81,7 +63,7 @@ describe('recent sent files', () => {
     const onReopen = vi.fn()
     const current = item(1)
     const tree = strip({ items: [current], link, currentMaterialId: null, onReopen, onExpired: vi.fn() })
-    ;(buttons(tree)[0]?.props.onClick as () => void)()
+    press(buttons(tree)[0])
     await vi.waitFor(() => expect(onReopen).toHaveBeenCalledWith(current, 'X'.repeat(22)))
     expect(link.send).toHaveBeenCalledWith('file.open', { materialId: current.materialId })
     expect(link.requestUpload).toHaveBeenCalledWith({
@@ -94,7 +76,7 @@ describe('recent sent files', () => {
     const current = { ...item(1), blob: null }
     const onReopen = vi.fn()
     const tree = strip({ items: [current], link, currentMaterialId: null, onReopen, onExpired: vi.fn() })
-    ;(buttons(tree)[0]?.props.onClick as () => void)()
+    press(buttons(tree)[0])
     await vi.waitFor(() => expect(onReopen).toHaveBeenCalledWith(current, current.materialId))
     expect(link.send).toHaveBeenCalledWith('file.open', { materialId: current.materialId })
     expect(link.requestUpload).not.toHaveBeenCalled()
@@ -107,7 +89,7 @@ describe('recent sent files', () => {
     let items = [current]
     const onExpired = vi.fn((expired: BagItem) => { items = items.filter((entry) => entry.materialId !== expired.materialId) })
     const props = { link, currentMaterialId: null, onReopen: vi.fn(), onExpired }
-    ;(buttons(strip({ ...props, items }))[0]?.props.onClick as () => void)()
+    press(buttons(strip({ ...props, items }))[0])
     await vi.waitFor(() => expect(onExpired).toHaveBeenCalledWith(current))
     const tree = strip({ ...props, items })
     expect(buttons(tree)).toHaveLength(0)

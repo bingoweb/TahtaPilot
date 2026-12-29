@@ -605,10 +605,7 @@ function Set-LocalUser { [TahtaPilotSecret]::Did.Add('account') }
     #[tokio::test]
     async fn the_scripts_run_on_this_computer() {
         for script in [NEW, PASSWORD, NAME, ADMIN, LOCK, DELETE, AUTO_ON, AUTO_OFF] {
-            let script = format!("{FIND}\n{KEEP}\n{script}");
-            let parse = "[void][scriptblock]::Create($env:TP_SCRIPT)";
-            let values = [("TP_SCRIPT", script.as_str())];
-            shell::run_with(parse, &values, WITHIN).await.unwrap();
+            shell::parse(&format!("{FIND}\n{KEEP}\n{script}")).await;
         }
         let compiled = format!("{SECRET}\n[TahtaPilotSecret]::Check('tp-sinama-yok', 'x')");
         let why = shell::run(&compiled, WITHIN).await.unwrap();

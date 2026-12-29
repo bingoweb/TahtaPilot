@@ -3,7 +3,7 @@
 use reqwest::Method;
 use serde_json::{Value, json};
 
-use crate::world::{Answer, Board, Phone, Server, id, kinds, refused, with_json};
+use crate::world::{Answer, Board, Phone, Server, id, kinds, refused};
 
 async fn invite(board: &Board<'_>) -> String {
     let answer = board.call(Method::POST, "invite", "").await;
@@ -254,12 +254,8 @@ async fn one_client_has_five_tries_a_minute() {
         ("confirm", json!({ "pairingId": id(), "code": "1234" })),
     ] {
         for n in 0..6 {
-            let request = server
-                .http
-                .post(format!("{}/v1/pair/{path}", server.url))
-                .header("CF-Connecting-IP", "192.0.2.7");
-            let limited = Answer::of(with_json(request, &body)).await.status == 429;
-            assert_eq!(limited, n == 5, "{path}");
+            let answer = server.post_again(&format!("/v1/pair/{path}"), &body).await;
+            assert_eq!(answer.status == 429, n == 5, "{path}");
         }
     }
 }

@@ -562,16 +562,19 @@ async fn status(probe: &Arc<Mutex<Probe>>) -> Value {
 mod tests {
     use super::*;
 
-    async fn ask(line: &str) -> Value {
-        let shared = Arc::new(Shared {
+    fn shared() -> Arc<Shared> {
+        Arc::new(Shared {
             desktop: Mutex::new(unseen()),
             warmed: AtomicBool::new(false),
             procs: Arc::new(procs::Watch::new()),
             terms: Arc::new(term::Terminals::new(term::Shell::powershell())),
             session: session::Cache::default(),
-        });
+        })
+    }
+
+    async fn ask(line: &str) -> Value {
         let (said, mut heard) = mpsc::channel(8);
-        request(line, &shared, &said);
+        request(line, &shared(), &said);
         tokio::time::timeout(Duration::from_secs(60), heard.recv())
             .await
             .unwrap()
@@ -595,13 +598,7 @@ mod tests {
 
     #[tokio::test]
     async fn what_is_no_request_or_wants_no_answer_gets_none() {
-        let shared = Arc::new(Shared {
-            desktop: Mutex::new(unseen()),
-            warmed: AtomicBool::new(false),
-            procs: Arc::new(procs::Watch::new()),
-            terms: Arc::new(term::Terminals::new(term::Shell::powershell())),
-            session: session::Cache::default(),
-        });
+        let shared = shared();
         let (said, mut heard) = mpsc::channel(8);
         request("not json", &shared, &said);
         request(r#"{"do":"files.list","with":{"path":"/"}}"#, &shared, &said);

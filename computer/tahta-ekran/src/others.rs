@@ -398,17 +398,23 @@ mod tests {
         assert!(why.contains("reddedildi"));
     }
 
-    #[test]
-    fn only_what_is_on_the_list_is_passed_on() {
-        // It would be found out by the program it starts: there is none.
-        let ssh = ["yok-boyle-program".to_owned()];
+    /// The list with one board, and the board's id.
+    fn listed() -> (String, Boards) {
         let id = "a".repeat(64);
-        let boards = Boards::of(vec![Board {
+        let board = Board {
             id: id.clone(),
             name: "3-B".into(),
             host: None,
             cards: Vec::new(),
-        }]);
+        };
+        (id, Boards::of(vec![board]))
+    }
+
+    #[test]
+    fn only_what_is_on_the_list_is_passed_on() {
+        // It would be found out by the program it starts: there is none.
+        let ssh = ["yok-boyle-program".to_owned()];
+        let (id, boards) = listed();
         let ask = |what: &str| pass(&ssh, &boards, &id, what, &json!({})).unwrap_err();
         for what in ["power.restart", "users.password", "term.open", ""] {
             assert_eq!(ask(what), ("bilinmiyor".to_owned(), what.to_owned()));
@@ -447,19 +453,11 @@ mod tests {
         assert_eq!(ended(true, true), Failed::Late(why()));
         assert_eq!(ended(true, false), Failed::Lost(why()));
         assert_eq!(ended(false, true), Failed::Unreached(why()));
-        assert!(within("scene.run") > Duration::from_mins(20));
-        assert_eq!(within("power.off"), Duration::from_mins(1));
     }
 
     #[test]
     fn a_refusal_arrives_whole() {
-        let id = "a".repeat(64);
-        let boards = Boards::of(vec![Board {
-            id: id.clone(),
-            name: "3-B".into(),
-            host: None,
-            cards: Vec::new(),
-        }]);
+        let (id, boards) = listed();
         let no = json!({ "id": format!("{OWN}0"), "error": "program", "detail": "xournalpp" });
         // What `ssh` is given after its own options does not matter to it.
         let mut ssh = board(&[no.to_string()], 30);

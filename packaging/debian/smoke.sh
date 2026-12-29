@@ -146,11 +146,7 @@ for tp_exe in /opt/tahtapilot/bin/tahtapilotd /opt/tahtapilot/bin/tahtapilot-upd
   /opt/tahtapilot/bin/tahtapilot-yonetim /usr/bin/tahtapilot-masaustu; do
   test -f "$tp_exe"
   test "$(stat -c %a "$tp_exe")" = 755
-done
-# The Rust service and agent run on this system's libraries.
-for tp_exe in /opt/tahtapilot/bin/tahtapilotd /usr/bin/tahtapilot-masaustu /opt/tahtapilot/bin/tahtapilot-update \
-  /opt/tahtapilot/bin/tahtapilot-root /opt/tahtapilot/bin/tahtapilot-gorev \
-  /opt/tahtapilot/bin/tahtapilot-yonetim; do
+  # It runs on this system's libraries.
   test -z "$(ldd "$tp_exe" | grep 'not found' || true)"
 done
 # There is one updater: no other one starts when it fails.
@@ -165,15 +161,13 @@ test "$tp_usage" = 2
 grep -qx 'TimeoutStartSec=75min' /lib/systemd/system/tahtapilot-update.service
 test "$(/usr/bin/tahtapilot-masaustu --version)" = "tahtapilot-masaustu $TP_VERSION"
 
-for tp_unit in tahtapilotd.service tahtapilot-update.service \
-  tahtapilot-update.timer tahtapilot-update.path \
-  tahtapilot-system-update.service tahtapilot-system-update.timer \
-  tahtapilot-root.socket tahtapilot-root@.service tahtapilot-vnc.socket tahtapilot-vnc@.service \
-  tahtapilot-temizlik.service tahtapilot-temizlik.timer tahtapilot-hazirlik.service tahtapilot-hazirlik.timer \
-  tahtapilot-kapanma.service tahtapilot-kapanma.timer tahtapilot-duvar.service \
-  tahtapilot-uyku.service tahtapilot-uyku-acilis.service; do
-  test -f "/lib/systemd/system/$tp_unit"
-  test "$(stat -c %a "/lib/systemd/system/$tp_unit")" = 644
+tp_units=(tahtapilotd.service tahtapilot-update.{service,timer,path} tahtapilot-system-update.{service,timer}
+  tahtapilot-root.socket tahtapilot-root@.service tahtapilot-vnc.socket tahtapilot-vnc@.service
+  tahtapilot-{temizlik,hazirlik,kapanma}.{service,timer} tahtapilot-{duvar,uyku,uyku-acilis}.service)
+tp_units=("${tp_units[@]/#//lib/systemd/system/}")
+for tp_unit in "${tp_units[@]}"; do
+  test -f "$tp_unit"
+  test "$(stat -c %a "$tp_unit")" = 644
 done
 test -f /etc/xdg/autostart/tahtapilot-sahne.desktop
 test -f /lib/udev/rules.d/90-tahtapilot-uyandirma.rules
@@ -219,25 +213,7 @@ assert sys.argv[3] == f"{row['version']} ({row['codename']})"
 assert datetime.datetime.fromisoformat(row['builtAt'].replace('Z', '+00:00')).tzinfo is not None
 PY
 
-systemd-analyze verify \
-  /lib/systemd/system/tahtapilotd.service \
-  /lib/systemd/system/tahtapilot-update.service \
-  /lib/systemd/system/tahtapilot-update.timer \
-  /lib/systemd/system/tahtapilot-update.path \
-  /lib/systemd/system/tahtapilot-system-update.service \
-  /lib/systemd/system/tahtapilot-system-update.timer \
-  /lib/systemd/system/tahtapilot-root.socket \
-  /lib/systemd/system/tahtapilot-vnc.socket \
-  /lib/systemd/system/tahtapilot-vnc@.service \
-  /lib/systemd/system/tahtapilot-temizlik.service \
-  /lib/systemd/system/tahtapilot-temizlik.timer \
-  /lib/systemd/system/tahtapilot-hazirlik.service \
-  /lib/systemd/system/tahtapilot-hazirlik.timer \
-  /lib/systemd/system/tahtapilot-kapanma.service \
-  /lib/systemd/system/tahtapilot-kapanma.timer \
-  /lib/systemd/system/tahtapilot-duvar.service \
-  /lib/systemd/system/tahtapilot-uyku.service \
-  /lib/systemd/system/tahtapilot-uyku-acilis.service
+systemd-analyze verify "${tp_units[@]}"
 # The firewall (ADR 0033) has no rules until the owner switches it on.
 test ! -e /etc/tahtapilot/duvar.nft
 # The scheduled tasks stay off until the owner turns them on.

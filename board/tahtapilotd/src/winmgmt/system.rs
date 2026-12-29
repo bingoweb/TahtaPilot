@@ -256,9 +256,7 @@ function w32tm.exe { $global:LASTEXITCODE = 0; $env:TP_VALUE.Split('|') }
     async fn the_scripts_are_read_and_a_wrong_zone_changes_nothing() {
         let on = synchronise();
         for script in [NAME, ZONE, &on, OFF, CLOCK] {
-            let parse = "[void][scriptblock]::Create($env:TP_SCRIPT)";
-            let values = [("TP_SCRIPT", script)];
-            shell::run_with(parse, &values, WITHIN).await.unwrap();
+            shell::parse(script).await;
         }
         let wrong = answer("zone", &json!({"zone": "Yok Boyle Time"})).await;
         assert_eq!(wrong.unwrap_err().code, "istek");

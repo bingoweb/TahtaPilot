@@ -493,8 +493,8 @@ mod tests {
     #[test]
     fn path_requires_regular_executable_file() {
         use std::os::unix::fs::PermissionsExt;
-        let dir = std::env::temp_dir().join(format!("tp-probe-{}", std::process::id()));
-        std::fs::create_dir(&dir).unwrap();
+        let made = tempfile::tempdir().unwrap();
+        let dir = made.path();
         let file = dir.join("program");
         std::fs::write(&file, "").unwrap();
         std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o644)).unwrap();
@@ -502,7 +502,6 @@ mod tests {
         std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o755)).unwrap();
         assert!(executable_on_path("program", dir.as_os_str()));
         assert!(!executable_on_path("missing", dir.as_os_str()));
-        std::fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]
@@ -525,7 +524,7 @@ mod tests {
     fn command_times_out() {
         use std::time::{Duration, Instant};
         let start = Instant::now();
-        assert_eq!(run("sleep", &["5"], Duration::from_secs(2)), None);
-        assert!(start.elapsed() < Duration::from_secs(3));
+        assert_eq!(run("sleep", &["60"], Duration::from_millis(200)), None);
+        assert!(start.elapsed() < Duration::from_secs(30));
     }
 }

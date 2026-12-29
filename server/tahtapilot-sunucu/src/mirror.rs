@@ -338,6 +338,10 @@ fn package_version(name: &str) -> Option<&str> {
 
 #[cfg(test)]
 mod tests {
+    use std::sync::atomic::AtomicBool;
+
+    use tokio::io::AsyncReadExt as _;
+
     use super::*;
 
     #[test]
@@ -365,10 +369,9 @@ mod tests {
         }
     }
 
-    #[tokio::test]
-    async fn failed_refresh_waits_for_fresh_period_even_after_news() {
-        use std::sync::atomic::AtomicBool;
-        use tokio::io::AsyncReadExt as _;
+    /// A server of one byte: its address, how often it was asked, and whether
+    /// it fails.
+    async fn server() -> (String, Arc<AtomicU64>, Arc<AtomicBool>) {
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let address = format!("http://{}", listener.local_addr().unwrap());
         let fail = Arc::new(AtomicBool::new(false));
@@ -388,9 +391,19 @@ mod tests {
                 let _ = s.write_all(answer).await;
             }
         });
-        let mut mirror = Mirror::new(address, PathBuf::new()).unwrap();
-        mirror.fresh = Duration::from_millis(200);
-        let mirror = Arc::new(mirror);
+        (address, asked, fail)
+    }
+
+    fn mirror(address: &str, fresh: Duration) -> Arc<Mirror> {
+        let mut mirror = Mirror::new(address.to_owned(), PathBuf::new()).unwrap();
+        mirror.fresh = fresh;
+        Arc::new(mirror)
+    }
+
+    #[tokio::test]
+    async fn failed_refresh_waits_for_fresh_period_even_after_news() {
+        let (address, asked, fail) = server().await;
+        let mirror = mirror(&address, Duration::from_millis(200));
         mirror.newest(MANIFEST).await.unwrap();
         fail.store(true, Ordering::Relaxed);
         mirror.outdated();
@@ -407,27 +420,9 @@ mod tests {
     /// The manifest is asked for again after a while, not only after news.
     #[tokio::test]
     async fn the_manifest_gets_old() {
-        use tokio::io::AsyncReadExt as _;
-        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
-        let address = format!("http://{}", listener.local_addr().unwrap());
-        let asked = Arc::new(AtomicU64::new(0));
-        let count = Arc::clone(&asked);
-        tokio::spawn(async move {
-            loop {
-                let (mut s, _) = listener.accept().await.unwrap();
-                count.fetch_add(1, Ordering::Relaxed);
-                let _ = s.read(&mut [0; 4096]).await;
-                let _ = s
-                    .write_all(
-                        b"HTTP/1.1 200 OK\r\nContent-Length: 1\r\nConnection: close\r\n\r\nx",
-                    )
-                    .await;
-            }
-        });
+        let (address, asked, _) = server().await;
         for (fresh, want) in [(FRESH, 3), (Duration::ZERO, 6)] {
-            let mut mirror = Mirror::new(address.clone(), PathBuf::new()).unwrap();
-            mirror.fresh = fresh;
-            let mirror = Arc::new(mirror);
+            let mirror = mirror(&address, fresh);
             asked.store(0, Ordering::Relaxed);
             for _ in 0..2 {
                 mirror.newest(MANIFEST).await.unwrap();

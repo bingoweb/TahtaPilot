@@ -291,7 +291,7 @@ mod tests {
     }
 
     #[test]
-    fn request_vectors_from_go() {
+    fn requests_match_the_shared_vectors() {
         let v = vectors();
         let board = key(&v.board_seed, &v.board_public_key);
         for r in &v.requests {
@@ -322,7 +322,7 @@ mod tests {
     }
 
     #[test]
-    fn response_vectors_from_go() {
+    fn responses_match_the_shared_vectors() {
         let v = vectors();
         let server = key(&v.server_seed, &v.server_public_key).verifying_key();
         for r in &v.responses {
@@ -490,7 +490,7 @@ mod tests {
     }
 
     #[test]
-    fn unix_seconds_floor_like_go() {
+    fn unix_seconds_round_down_also_before_1970() {
         assert_eq!(unix_seconds(UNIX_EPOCH + Duration::from_millis(1_500)), 1);
         assert_eq!(unix_seconds(UNIX_EPOCH - Duration::from_millis(500)), -1);
     }

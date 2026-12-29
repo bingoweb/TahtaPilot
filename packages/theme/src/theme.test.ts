@@ -17,22 +17,12 @@ describe('theme packs', () => {
     expect(parseTheme({ ...sahinSevin, accent: 'blue' })).toEqual({ ok: false, error: 'accent invalid' })
   })
 
-  it('parseTheme accepts optional png logo', () => {
-    expect(parseTheme({ ...sahinSevin, logo: 'sahin-sevin-logo.png' })).toMatchObject({
-      ok: true, theme: { logo: 'sahin-sevin-logo.png' },
-    })
+  it('a logo is a png or webp file without a path, or none', () => {
     expect(parseTheme(sahinSevin)).toMatchObject({ ok: true })
-  })
-
-  it('parseTheme accepts optional webp logo', () => {
-    expect(parseTheme({ ...sahinSevin, logo: 'sahin-sevin-logo.webp' })).toMatchObject({
-      ok: true, theme: { logo: 'sahin-sevin-logo.webp' },
-    })
-    expect(parseTheme({ ...sahinSevin, logo: '../sahin-sevin-logo.webp' })).toEqual({ ok: false, error: 'logo invalid' })
-  })
-
-  it('parseTheme rejects logo with a path or another extension', () => {
-    for (const logo of ['../sahin-sevin-logo.png', 'sahin-sevin-logo.gif']) {
+    for (const logo of ['sahin-sevin-logo.png', 'sahin-sevin-logo.webp']) {
+      expect(parseTheme({ ...sahinSevin, logo })).toMatchObject({ ok: true, theme: { logo } })
+    }
+    for (const logo of ['../sahin-sevin-logo.png', '../sahin-sevin-logo.webp', 'sahin-sevin-logo.gif']) {
       expect(parseTheme({ ...sahinSevin, logo })).toEqual({ ok: false, error: 'logo invalid' })
     }
   })

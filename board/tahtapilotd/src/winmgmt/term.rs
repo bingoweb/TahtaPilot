@@ -300,6 +300,11 @@ mod tests {
             }
             (all, false)
         }
+
+        /// Whether it came to its end.
+        fn ends(&self) -> bool {
+            self.until("\u{0}never").1
+        }
     }
 
     #[test]
@@ -314,8 +319,7 @@ mod tests {
             .answer("size", &json!({ "id": 1, "cols": 120, "rows": 40 }), |_| ())
             .unwrap();
         seen.write("exit\r\n");
-        let (_, ended) = seen.until("\u{0}never");
-        assert!(ended);
+        assert!(seen.ends());
         assert!(lock(&seen.all.open).is_empty());
     }
 
@@ -325,8 +329,7 @@ mod tests {
         seen.write("ping -n 300 127.0.0.1\r\n");
         let _ = seen.until("Pinging");
         seen.all.close_all();
-        let (_, ended) = seen.until("\u{0}never");
-        assert!(ended);
+        assert!(seen.ends());
         assert!(lock(&seen.all.open).is_empty());
     }
 
@@ -345,8 +348,7 @@ mod tests {
         seen.all
             .answer("close", &json!({ "id": 1 }), |_| ())
             .unwrap();
-        let (_, ended) = seen.until("\u{0}never");
-        assert!(ended);
+        assert!(seen.ends());
     }
 
     #[test]

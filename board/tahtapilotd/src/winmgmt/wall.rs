@@ -325,10 +325,7 @@ mod tests {
         assert_eq!(state["profiles"].as_array().unwrap().len(), 3, "{state}");
         let back = undo(&state);
         for script in [back.as_str(), ON, OFF, &rule("udp", 53, true)] {
-            let parse = "[void][scriptblock]::Create($env:TP_SCRIPT)";
-            shell::run_with(parse, &[("TP_SCRIPT", script)], WITHIN)
-                .await
-                .unwrap();
+            shell::parse(script).await;
         }
     }
 }

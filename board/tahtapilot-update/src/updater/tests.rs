@@ -214,16 +214,14 @@ pub struct Fixture {
 }
 
 /// The service's heartbeat, as `tahtapilotd` writes it.
+pub fn heartbeat(path: &Path, version: &str, at: u64, in_use: bool) {
+    std::fs::create_dir_all(path.parent().expect("dir")).expect("dir");
+    let raw = format!(r#"{{"version":"{version}","at":{at},"inUse":{in_use}}}"#);
+    std::fs::write(path, raw).expect("status");
+}
+
 pub fn write_status(f: &Fixture, version: &str, in_use: bool) {
-    std::fs::create_dir_all(f.paths.status.parent().expect("dir")).expect("dir");
-    std::fs::write(
-        &f.paths.status,
-        format!(
-            r#"{{"version":"{version}","at":{},"inUse":{in_use}}}"#,
-            f.now_secs()
-        ),
-    )
-    .expect("status");
+    heartbeat(&f.paths.status, version, f.now_secs(), in_use);
 }
 
 impl Fixture {
@@ -335,14 +333,9 @@ impl Fixture {
     /// The new service reports `version` once apt installs it.
     pub fn service_reports(&self, version: &str) {
         let (path, version) = (self.paths.status.clone(), version.to_owned());
-        let clock_now = self.now_secs() + 86_400; // after any wait in the round
+        let at = self.now_secs() + 86_400; // after any wait in the round
         self.runner.on_call("-y install", move || {
-            std::fs::create_dir_all(path.parent().expect("dir")).expect("dir");
-            std::fs::write(
-                &path,
-                format!(r#"{{"version":"{version}","at":{clock_now},"inUse":false}}"#),
-            )
-            .expect("status");
+            heartbeat(&path, &version, at, false);
         });
     }
 
@@ -993,12 +986,7 @@ fn health_window_starts_after_the_install() {
             .duration_since(UNIX_EPOCH)
             .expect("now")
             .as_secs();
-        std::fs::create_dir_all(status.parent().expect("dir")).expect("dir");
-        std::fs::write(
-            &status,
-            format!(r#"{{"version":"0.251","at":{at},"inUse":false}}"#),
-        )
-        .expect("status");
+        heartbeat(&status, "0.251", at, false);
     }));
     f.updater()
         .round()

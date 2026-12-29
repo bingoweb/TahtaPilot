@@ -272,13 +272,22 @@ mod tests {
     use super::*;
     use std::time::{Duration, UNIX_EPOCH};
 
-    fn temp_dir(name: &str) -> std::path::PathBuf {
-        let dir = std::env::temp_dir().join(format!(
-            "tp-signing-{name}-{:016x}",
-            getrandom::u64().unwrap()
-        ));
-        fs::create_dir_all(&dir).unwrap();
-        dir
+    /// A folder of its own; it goes also when the test fails.
+    struct Temp(std::path::PathBuf);
+
+    impl Temp {
+        fn new() -> Self {
+            let name = format!("tp-signing-{:016x}", getrandom::u64().unwrap());
+            let dir = std::env::temp_dir().join(name);
+            fs::create_dir_all(&dir).unwrap();
+            Self(dir)
+        }
+    }
+
+    impl Drop for Temp {
+        fn drop(&mut self) {
+            let _ = fs::remove_dir_all(&self.0);
+        }
     }
 
     fn fixture() -> std::path::PathBuf {
@@ -286,7 +295,7 @@ mod tests {
     }
 
     #[test]
-    fn loads_the_go_identity_fixture() {
+    fn loads_the_shared_identity() {
         let id = Identity::load(&fixture()).unwrap();
         assert_eq!(
             id.public_key_base64(),
@@ -299,17 +308,16 @@ mod tests {
     /// The fixture is a file as the first boards wrote it.
     #[test]
     fn the_file_keeps_its_exact_bytes() {
-        let dir = temp_dir("golden");
-        let path = dir.join("identity.json");
+        let dir = Temp::new();
+        let path = dir.0.join("identity.json");
         Identity::load(&fixture()).unwrap().save(&path).unwrap();
         assert_eq!(fs::read(&path).unwrap(), fs::read(fixture()).unwrap());
-        fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]
-    fn go_lenient_seed_and_missing_time() {
-        let dir = temp_dir("lenient");
-        let path = dir.join("identity.json");
+    fn a_seed_with_loose_bits_and_a_missing_time_are_read() {
+        let dir = Temp::new();
+        let path = dir.0.join("identity.json");
         // Same seed as the fixture, but the last character carries non-zero
         // unused bits ("H" → "J").
         fs::write(&path, r#"{"version":1,"seed":"AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=","createdAt":"2026-12-15T09:00:00Z"}"#.replace("Hh8=", "Hh9=")).unwrap();
@@ -324,13 +332,12 @@ mod tests {
             Identity::load(&path).unwrap().created_at.to_string(),
             "0001-01-01T00:00:00Z"
         );
-        fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]
     fn load_or_create_is_stable_and_round_trips() {
-        let dir = temp_dir("stable");
-        let path = dir.join("state").join("identity.json");
+        let dir = Temp::new();
+        let path = dir.0.join("state").join("identity.json");
         let now = UNIX_EPOCH + Duration::new(1_797_325_200, 123_000_000);
         let (first, created) = Identity::load_or_create(&path, now).unwrap();
         assert!(created);
@@ -348,7 +355,6 @@ mod tests {
         }
         let leftovers = fs::read_dir(path.parent().unwrap()).unwrap().count();
         assert_eq!(leftovers, 1, "no temporary file stays behind");
-        fs::remove_dir_all(dir).unwrap();
     }
 
     /// A service runs with `UMask=0007`, yet files the session reads must be
@@ -357,20 +363,19 @@ mod tests {
     #[test]
     fn mode_ignores_the_umask() {
         use std::os::unix::fs::PermissionsExt as _;
-        let dir = temp_dir("umask");
-        let path = dir.join("status.json");
+        let dir = Temp::new();
+        let path = dir.0.join("status.json");
         write_file_atomic(&path, b"{}", 0o666).unwrap();
         assert_eq!(
             fs::metadata(&path).unwrap().permissions().mode() & 0o777,
             0o666
         );
-        fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]
     fn corrupt_files_are_errors_never_replaced() {
-        let dir = temp_dir("corrupt");
-        let path = dir.join("identity.json");
+        let dir = Temp::new();
+        let path = dir.0.join("identity.json");
         let seed = "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=";
         for (text, version) in [
             (
@@ -398,6 +403,5 @@ mod tests {
             }
             assert_eq!(fs::read_to_string(&path).unwrap(), text);
         }
-        fs::remove_dir_all(dir).unwrap();
     }
 }

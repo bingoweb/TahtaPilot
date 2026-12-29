@@ -110,7 +110,7 @@ async fn request(client: &mut DuplexStream, incremental: bool, w: u16, h: u16) {
 }
 
 /// One update: its rectangles' places, encodings and payload sizes.
-async fn update(client: &mut DuplexStream, bytes_per: usize) -> Vec<(u16, u16, u16, u16, i32)> {
+async fn update(client: &mut DuplexStream) -> Vec<(u16, u16, u16, u16, i32)> {
     assert_eq!(client.read_u8().await.unwrap(), 0);
     client.read_u8().await.unwrap();
     let count = client.read_u16().await.unwrap();
@@ -124,7 +124,7 @@ async fn update(client: &mut DuplexStream, bytes_per: usize) -> Vec<(u16, u16, u
             client.read_i32().await.unwrap(),
         );
         if r.4 == RAW {
-            let mut data = vec![0u8; usize::from(r.2) * usize::from(r.3) * bytes_per];
+            let mut data = vec![0u8; usize::from(r.2) * usize::from(r.3) * 4];
             client.read_exact(&mut data).await.unwrap();
         }
         rects.push(r);
@@ -139,7 +139,7 @@ async fn the_first_request_gets_the_whole_screen_as_raw_pixels() {
     assert_eq!(connect(&mut client).await, (100, 50));
     set_encodings(&mut client, &[RAW]).await;
     request(&mut client, false, 100, 50).await;
-    assert_eq!(update(&mut client, 4).await, [(0, 0, 100, 50, RAW)]);
+    assert_eq!(update(&mut client).await, [(0, 0, 100, 50, RAW)]);
     drop(client);
     serving.await.unwrap().unwrap();
 }
@@ -152,7 +152,7 @@ async fn only_the_changed_squares_are_sent_afterwards_and_nothing_when_nothing_m
     connect(&mut client).await;
     set_encodings(&mut client, &[RAW, DESKTOP_SIZE]).await;
     request(&mut client, false, 300, 200).await;
-    update(&mut client, 4).await;
+    update(&mut client).await;
 
     request(&mut client, true, 300, 200).await;
     // Nothing changed: no answer within a few looks.
@@ -161,7 +161,7 @@ async fn only_the_changed_squares_are_sent_afterwards_and_nothing_when_nothing_m
 
     fake.paint(70, 130, 0x00FF_0000);
     // The request is still waiting: the change is answered by itself.
-    assert_eq!(update(&mut client, 4).await, [(64, 128, 64, 64, RAW)]);
+    assert_eq!(update(&mut client).await, [(64, 128, 64, 64, RAW)]);
     drop(client);
     serving.await.unwrap().unwrap();
 }
@@ -219,7 +219,7 @@ async fn pointer_and_key_events_reach_the_desktop() {
         .unwrap();
     // Then a request, to know the events before it were all handled.
     request(&mut client, false, 100, 50).await;
-    update(&mut client, 4).await;
+    update(&mut client).await;
     {
         let s = fake.state.lock().unwrap();
         assert_eq!(s.pointers, [(12, 34, 0b101)]);
@@ -239,7 +239,7 @@ async fn text_put_on_the_desktops_clipboard_reaches_the_client_once_as_utf_8() {
     connect(&mut client).await;
     // What was there when the client came is not sent.
     request(&mut client, false, 100, 50).await;
-    update(&mut client, 4).await;
+    update(&mut client).await;
     fake.state.lock().unwrap().clipboard = Some("çay ş".to_owned());
     let mut head = [0u8; 4];
     tokio::time::timeout(Duration::from_secs(5), client.read_exact(&mut head))
@@ -276,7 +276,7 @@ async fn a_screen_that_changes_size_is_announced_to_a_client_that_can_follow() {
     connect(&mut client).await;
     set_encodings(&mut client, &[RAW, DESKTOP_SIZE]).await;
     request(&mut client, false, 100, 50).await;
-    update(&mut client, 4).await;
+    update(&mut client).await;
     {
         let mut s = fake.state.lock().unwrap();
         (s.w, s.h) = (80, 40);
@@ -284,7 +284,7 @@ async fn a_screen_that_changes_size_is_announced_to_a_client_that_can_follow() {
     }
     request(&mut client, true, 80, 40).await;
     assert_eq!(
-        update(&mut client, 4).await,
+        update(&mut client).await,
         [(0, 0, 80, 40, DESKTOP_SIZE), (0, 0, 80, 40, RAW)]
     );
     drop(client);
@@ -313,11 +313,15 @@ fn the_box_round_the_changed_squares_is_found() {
         h: 200,
         pixels: before.pixels.clone(),
     };
-    assert_eq!(changed(&before.pixels, &now), None);
+    let boxed = |now: &Frame| {
+        let (columns, rows, dirty) = dirty_tiles(&before.pixels, now);
+        bounding(now, columns, rows, &dirty)
+    };
+    assert_eq!(boxed(&now), None);
     now.pixels[10 * 200 + 5] = 1;
     now.pixels[150 * 200 + 199] = 1;
     assert_eq!(
-        changed(&before.pixels, &now),
+        boxed(&now),
         Some(Area {
             left: 0,
             top: 0,
@@ -407,12 +411,12 @@ async fn two_distant_changes_go_as_two_rectangles_in_one_update() {
     connect(&mut client).await;
     set_encodings(&mut client, &[RAW, DESKTOP_SIZE]).await;
     request(&mut client, false, 640, 400).await;
-    update(&mut client, 4).await;
+    update(&mut client).await;
     fake.paint(3, 3, 0x00FF_0000);
     fake.paint(630, 390, 0x0000_FF00);
     request(&mut client, true, 640, 400).await;
     assert_eq!(
-        update(&mut client, 4).await,
+        update(&mut client).await,
         [(0, 0, 64, 64, RAW), (576, 384, 64, 16, RAW)]
     );
     drop(client);

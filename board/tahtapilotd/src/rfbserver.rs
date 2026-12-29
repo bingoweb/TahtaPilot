@@ -478,12 +478,6 @@ fn dirty_tiles(before: &[u32], now: &Frame) -> (usize, usize, Vec<bool>) {
 
 /// The box round the squares that are not as they were; none when nothing
 /// changed.
-#[cfg(test)]
-fn changed(before: &[u32], now: &Frame) -> Option<Area> {
-    let (columns, rows, dirty) = dirty_tiles(before, now);
-    bounding(now, columns, rows, &dirty)
-}
-
 fn bounding(now: &Frame, columns: usize, rows: usize, dirty: &[bool]) -> Option<Area> {
     let (w, h) = (usize::from(now.w), usize::from(now.h));
     let (mut first, mut last) = ((usize::MAX, usize::MAX), (0, 0));

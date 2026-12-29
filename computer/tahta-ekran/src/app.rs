@@ -2168,7 +2168,8 @@ mod tests {
 
     #[test]
     fn a_picture_never_takes_the_place_of_another() {
-        let into = std::env::temp_dir().join(format!("tp-resim-{}", std::process::id()));
+        let dir = crate::pack::tests::scratch();
+        let into = dir.path().join("resim");
         let names: Vec<String> = (0..3).map(|_| save_shot(&into, b"x").unwrap()).collect();
         assert_eq!(std::fs::read_dir(&into).unwrap().count(), 3, "{names:?}");
         assert!(
@@ -2179,7 +2180,6 @@ mod tests {
         // A file stands where the folder would be.
         std::fs::write(&into, b"").unwrap();
         assert_eq!(save_shot(&into, b"x"), Err("goruntu-yazilamadi"));
-        std::fs::remove_file(&into).unwrap();
     }
 
     #[test]

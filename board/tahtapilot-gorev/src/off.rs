@@ -111,7 +111,7 @@ fn warn(board: &impl Board) -> Result<(), String> {
 mod tests {
     use super::*;
     use crate::{
-        prepare::tests::{ABOUT, board, said},
+        prepare::tests::{board, said},
         tests::Fake,
     };
 
@@ -151,19 +151,6 @@ mod tests {
             )
     }
 
-    /// Like an evening nobody is there, but for one answer.
-    fn but(part: &'static str, answer: &str) -> Fake {
-        let one = Fake::default().on(part, &[answer]);
-        let idle = said(&json!(3_600_000));
-        quiet(one)
-            .on("ActiveSession", &["c3"])
-            .on("show-seat", &["c3 7"])
-            .on("show-session c3", &["Class=greeter\nType=x11"])
-            .on("show-session 7", &[ABOUT])
-            .on("/proc/uptime", &["90000.10 1.0"])
-            .on("get_idletime", &[&idle])
-    }
-
     #[test]
     fn an_idle_board_is_warned_and_switched_off() {
         let board = evening(&[3_600_000]);
@@ -188,7 +175,7 @@ mod tests {
     #[test]
     fn an_installation_is_not_cut_short() {
         for said in ["inactive activating inactive inactive inactive", "!no", ""] {
-            let busy = but("ActiveState", said);
+            let busy = evening(&[3_600_000]).but("ActiveState", said);
             assert_eq!(run(&busy, || true, WAIT)["result"], "in-use", "{said}");
         }
         let nobody = quiet(Fake::default())
@@ -200,10 +187,6 @@ mod tests {
 
     #[test]
     fn not_knowing_keeps_the_board_on() {
-        assert_eq!(
-            run(&but("no such call", ""), || true, WAIT)["result"],
-            "done"
-        );
         for (part, said) in [
             ("status.json", r#"{"at":990,"inUse":true}"#),
             ("status.json", "!no"),
@@ -220,7 +203,7 @@ mod tests {
             ("stat -c", "!no"),
             ("notify-send", "!no"),
         ] {
-            let busy = but(part, said);
+            let busy = evening(&[3_600_000]).but(part, said);
             assert_eq!(
                 run(&busy, || true, WAIT)["result"],
                 "in-use",

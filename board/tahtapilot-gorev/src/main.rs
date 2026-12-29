@@ -233,6 +233,13 @@ mod tests {
             self
         }
 
+        /// The same board, but for one answer.
+        pub fn but(self, part: &'static str, answer: &str) -> Self {
+            let one = Self::default().on(part, &[answer]);
+            one.rules.borrow_mut().append(&mut self.rules.borrow_mut());
+            one
+        }
+
         pub fn called(&self, part: &str) -> usize {
             let calls = self.calls.borrow();
             calls.iter().filter(|c| c.contains(part)).count()

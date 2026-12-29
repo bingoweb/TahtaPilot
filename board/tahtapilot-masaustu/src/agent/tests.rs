@@ -240,6 +240,21 @@ fn rig() -> Rig {
     }
 }
 
+/// What the loop listens to: the desk's sender, and the others, which keep it open.
+fn signals() -> (Signals, watch::Sender<u64>, impl Sized) {
+    let (moved, desk) = watch::channel(0);
+    let (played, audio) = watch::channel(0);
+    let (shown, media) = watch::channel(0);
+    let (pressed, events) = mpsc::channel(8);
+    let signals = Signals {
+        desk,
+        audio,
+        media,
+        events,
+    };
+    (signals, moved, (played, shown, pressed))
+}
+
 async fn done(
     r: &mut Rig,
     id: &str,
@@ -711,16 +726,7 @@ async fn the_loop_follows_the_film_and_the_open_file() {
     let (bus, screen, mut out, mut agent) = (r.bus, r.screen, r.out, r.agent);
     agent.open = Some(OpenFile::new(ProgramKind::Media));
     let (inbox, inbox_rx) = mpsc::channel(8);
-    let (moved, desk) = watch::channel(0);
-    let (_audio, audio) = watch::channel(0);
-    let (_media, media) = watch::channel(0);
-    let (_events, events) = mpsc::channel(8);
-    let mut signals = Signals {
-        desk,
-        audio,
-        media,
-        events,
-    };
+    let (mut signals, moved, _others) = signals();
     tokio::spawn(async move { agent.run(inbox_rx, &mut signals).await });
     let mut fact = async |name: &str| {
         let wait = async {
@@ -760,16 +766,7 @@ async fn the_loop_sends_frames_after_actions_and_while_live() {
     let r = rig();
     let mut out = r.out;
     let (inbox, inbox_rx) = mpsc::channel(8);
-    let (_desk, desk) = watch::channel(0);
-    let (_audio, audio) = watch::channel(0);
-    let (_media, media) = watch::channel(0);
-    let (_events, events) = mpsc::channel(8);
-    let mut signals = Signals {
-        desk,
-        audio,
-        media,
-        events,
-    };
+    let (mut signals, _moved, _others) = signals();
     let agent = r.agent;
     let task = tokio::spawn(async move { agent.run(inbox_rx, &mut signals).await });
     let do_line = |id: &str, t: &str, args: Value| ToAgent::Do {
@@ -1106,16 +1103,7 @@ async fn forgetting_the_phones_takes_the_digits_away() {
 #[tokio::test]
 async fn the_greeting_offers_the_qr_once() {
     let mut r = rig();
-    r.agent = std::mem::replace(
-        &mut r.agent,
-        Agent::new(
-            r.screen.clone(),
-            r.programs.clone(),
-            r.bus.clone(),
-            mpsc::channel(1).0,
-        ),
-    )
-    .greeting(Arc::new(AtomicBool::new(true)));
+    r.agent = r.agent.greeting(Arc::new(AtomicBool::new(true)));
     let welcome = |enrolled| ToAgent::Welcome {
         version: "1".into(),
         board_name: "5-A".into(),
@@ -1233,16 +1221,7 @@ async fn leaving_closes_every_notification() {
         .await;
     let (inbox, inbox_rx) = mpsc::channel(1);
     drop(inbox);
-    let (_d, desk) = watch::channel(0);
-    let (_a, audio) = watch::channel(0);
-    let (_m, media) = watch::channel(0);
-    let (_e, events) = mpsc::channel(1);
-    let mut signals = Signals {
-        desk,
-        audio,
-        media,
-        events,
-    };
+    let (mut signals, _moved, _others) = signals();
     agent.run(inbox_rx, &mut signals).await;
     assert_eq!(r.bus.calls.lock().unwrap().last().unwrap(), "close 1");
 }
@@ -1324,16 +1303,7 @@ async fn a_lost_connection_stops_the_countdown() {
         .await;
     let (inbox, inbox_rx) = mpsc::channel(1);
     drop(inbox);
-    let (_d, desk) = watch::channel(0);
-    let (_a, audio) = watch::channel(0);
-    let (_m, media) = watch::channel(0);
-    let (_e, events) = mpsc::channel(1);
-    let mut signals = Signals {
-        desk,
-        audio,
-        media,
-        events,
-    };
+    let (mut signals, _moved, _others) = signals();
     agent.run(inbox_rx, &mut signals).await;
     tokio::time::sleep(Duration::from_millis(50)).await;
     let calls = r.bus.calls.lock().unwrap().clone();

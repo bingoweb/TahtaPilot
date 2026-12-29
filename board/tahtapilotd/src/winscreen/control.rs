@@ -952,22 +952,19 @@ mod tests {
 
     #[tokio::test]
     async fn a_line_in_and_a_line_out_over_a_stream() {
-        let (mine, theirs) = tokio::io::duplex(1 << 14);
-        let serving = tokio::spawn(serve_one(theirs));
-        let (read, mut write) = tokio::io::split(mine);
-        write.write_all(b"{\"do\":\"nothing\"}\n").await.unwrap();
-        let mut lines = BufReader::new(read).lines();
-        let said: Value = serde_json::from_str(&lines.next_line().await.unwrap().unwrap()).unwrap();
-        assert_eq!(said["error"], "bilinmiyor");
-        serving.await.unwrap();
         // What is not JSON is told so.
-        let (mine, theirs) = tokio::io::duplex(1 << 14);
-        let serving = tokio::spawn(serve_one(theirs));
-        let (read, mut write) = tokio::io::split(mine);
-        write.write_all(b"nope\n").await.unwrap();
-        let mut lines = BufReader::new(read).lines();
-        let said: Value = serde_json::from_str(&lines.next_line().await.unwrap().unwrap()).unwrap();
-        assert_eq!(said["error"], "istek");
-        serving.await.unwrap();
+        for (line, wanted) in [
+            ("{\"do\":\"nothing\"}\n", "bilinmiyor"),
+            ("nope\n", "istek"),
+        ] {
+            let (mine, theirs) = tokio::io::duplex(1 << 14);
+            let serving = tokio::spawn(serve_one(theirs));
+            let (read, mut write) = tokio::io::split(mine);
+            write.write_all(line.as_bytes()).await.unwrap();
+            let said = BufReader::new(read).lines().next_line().await.unwrap();
+            let said: Value = serde_json::from_str(&said.unwrap()).unwrap();
+            assert_eq!(said["error"], wanted);
+            serving.await.unwrap();
+        }
     }
 }

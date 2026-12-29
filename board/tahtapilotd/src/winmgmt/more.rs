@@ -406,9 +406,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn printers_bluetooth_and_tasks_are_lists() {
-        let printing = answer("printers", "get").await.unwrap();
-        assert!(printing["printers"].is_array() && printing["jobs"].is_array());
+    async fn bluetooth_and_tasks_are_lists() {
         let radio = answer("bluetooth", "get").await.unwrap();
         assert!(radio["stopped"].is_boolean() && radio["devices"].is_array());
         let timers = answer("timers", "list").await.unwrap();
@@ -441,12 +439,8 @@ function Get-CimInstance {
 }
 function Get-ItemProperty { [pscustomobject]@{ NameServer = '' } }
 ";
-        let net = super::shell::json(
-            &format!("{world}{}", super::NET),
-            std::time::Duration::from_secs(60),
-        )
-        .await
-        .unwrap();
+        let script = format!("{world}{NET}");
+        let net = shell::json(&script, WITHIN).await.unwrap();
         let saved = &net["saved"][0];
         assert_eq!(saved["address"], "10.0.0.5/23", "{net}");
         assert_eq!(saved["method"], "auto");

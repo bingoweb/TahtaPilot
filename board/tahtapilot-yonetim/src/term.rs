@@ -297,6 +297,11 @@ mod tests {
             }
             seen
         }
+
+        /// Whether it came to its end.
+        fn ends(&self) -> bool {
+            self.until("<never>").ends_with("<end>")
+        }
     }
 
     #[test]
@@ -309,7 +314,7 @@ mod tests {
         let said = seen.until("şğ2");
         assert!(said.contains("40 120"), "{said}");
         seen.write("exit\n");
-        assert!(seen.until("<never>").ends_with("<end>"));
+        assert!(seen.ends());
         assert!(lock(&seen.all.open).is_empty());
     }
 
@@ -347,7 +352,7 @@ mod tests {
             thread::sleep(Duration::from_millis(5));
         }
         seen.ask("close", &json!({"id": 1}));
-        assert!(seen.until("<never>").ends_with("<end>"));
+        assert!(seen.ends());
         for _ in 0..50 {
             let stat = std::fs::read_to_string(format!("/proc/{pid}/stat"));
             // In a container nobody takes away what ended.
@@ -365,7 +370,7 @@ mod tests {
         // It goes on, and holds the terminal.
         seen.write("nohup sleep 20 & disown; exit\n");
         let from = Instant::now();
-        assert!(seen.until("<never>").ends_with("<end>"));
+        assert!(seen.ends());
         assert!(from.elapsed() < Duration::from_secs(10));
         assert!(lock(&seen.all.open).is_empty());
     }

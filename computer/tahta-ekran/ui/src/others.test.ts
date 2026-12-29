@@ -145,8 +145,9 @@ describe('what is said of all boards', () => {
   })
 })
 
+const name = (id: string, part: Partial<BoardName> = {}): BoardName => ({ id, name: id.toUpperCase(), wakes: true, ...part })
+
 describe('one thing done on several boards', () => {
-  const name = (id: string, part: Partial<BoardName> = {}): BoardName => ({ id, name: id.toUpperCase(), wakes: true, ...part })
   const work = { what: 'show.message', with: { text: 'a' }, done: 'Mesaj gösterildi.' } as const
   /** Boards that answer when they are told to; the own one is asked without `pc.boards.ask`. */
   function answers() {
@@ -311,7 +312,6 @@ describe('one thing done on several boards', () => {
 })
 
 describe('an installation on several boards', () => {
-  const name = (id: string): BoardName => ({ id, name: id.toUpperCase(), wakes: true })
   const job = (part: Partial<Job> = {}): Job => ({ work: 'install', package: 'vlc', state: 'downloading', ...part })
   const half = 30_000
   /** Boards that say what they were told to: `begins` to the request, `now` to every look. */
@@ -328,7 +328,7 @@ describe('an installation on several boards', () => {
       return say(said instanceof Refused ? said : { ...well, status: { ...status, up: up[given.id] ?? 1e6, job: said ?? null } })
     }) as unknown as typeof ask
     const looks = (id: string) => asked.filter((a) => a === `${id} pc.boards.look`).length
-    const start = (ids: string[], own = '', without: string[] = []) => doOn(ids.map(name), own, begin('packages.install', own, Object.fromEntries(ids.map((id) => [id, 'vlc'])), Object.fromEntries(without.map((id) => [id, 'Listesinde yok.'])), ask_), ask_, [], BEGUN)
+    const start = (ids: string[], own = '', without: string[] = []) => doOn(ids.map((id) => name(id)), own, begin('packages.install', own, Object.fromEntries(ids.map((id) => [id, 'vlc'])), Object.fromEntries(without.map((id) => [id, 'Listesinde yok.'])), ask_), ask_, [], BEGUN)
     return { ask: ask_, asked, now, up, looks, start }
   }
   const later = (ms: number) => vi.advanceTimersByTimeAsync(ms)
@@ -476,7 +476,7 @@ describe('an installation on several boards', () => {
     now['x1'] = job({ state: 'done' })
     now['x2'] = job()
     await later(half)
-    const four = ['x1', 'x2', 'x3', 'x4'].map(name)
+    const four = ['x1', 'x2', 'x3', 'x4'].map((id) => name(id))
     const said = await switchOff(four, four, 'x4', job(), async (question) => question.list.join() === 'X1,X3', ask)
     expect(said).toEqual({ text: '2 tahtada yapıldı, 2 tahtada önceki iş sürdüğü için yapılmadı: X2, X4.', well: false })
     expect(asked.filter((a) => a.endsWith('power.off'))).toEqual(['x1 power.off', 'x3 power.off'])
@@ -532,6 +532,6 @@ describe('an installation on several boards', () => {
   it('updates the chosen boards that have something waiting and are at nothing', () => {
     const of = (id: string, count: number, at: Job | null = null) => ({ board: name(id), job: at, look: { ...well, updates: { version: '1', waiting: Array.from({ length: count }, () => ({ name: 'a', old: null, new: '1' })), checked: null, restart: false } } })
     const all = [of('a', 1), of('b', 0), of('c', 2, job()), of('d', 2, job({ state: 'done' })), of('e', 1), { ...of('f', 1), look: well }]
-    expect(behindOf(all, ['a', 'b', 'c', 'd', 'f'].map(name)).map((o) => o.board.id)).toEqual(['a', 'd'])
+    expect(behindOf(all, ['a', 'b', 'c', 'd', 'f'].map((id) => name(id))).map((o) => o.board.id)).toEqual(['a', 'd'])
   })
 })

@@ -143,6 +143,17 @@ pub fn quote(text: &str) -> String {
     out
 }
 
+/// PowerShell reads a script without running it.
+#[cfg(test)]
+pub async fn parse(script: &str) {
+    let read = "[void][scriptblock]::Create($env:TP_SCRIPT)";
+    // The first question to PowerShell on a busy computer takes long.
+    let within = Duration::from_secs(90);
+    run_with(read, &[("TP_SCRIPT", script)], within)
+        .await
+        .unwrap();
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -16,6 +16,14 @@ afterEach(() => {
 })
 const last = () => asked.at(-1)?.id ?? 0
 
+it('gives each answer to who asked, in whatever order they come', async () => {
+  const [first, second] = [ask('net.get'), ask('proc.list')]
+  receive({ id: asked[1]?.id ?? 0, ok: 'iki' })
+  receive({ id: asked[0]?.id ?? 0, error: 'yok', detail: 'x' })
+  expect(await second).toBe('iki')
+  await expect(first).rejects.toMatchObject({ code: 'yok', detail: 'x' })
+})
+
 it('sends what is pressed twice once, until it is answered', async () => {
   const both = [ask('files.new', { path: '/a' }), ask('files.new', { path: '/a' })]
   expect(asked).toHaveLength(1)

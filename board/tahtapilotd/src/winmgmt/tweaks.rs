@@ -555,8 +555,9 @@ mod tests {
     fn one_somebody_else_made_goes_back_to_windows_own() {
         let fake = fake("baska");
         let (_, under, _) = fake.place.account.as_ref().unwrap();
+        let (_, parts) = TWEAKS.iter().find(|t| t.0 == "uzantilar").unwrap();
         let advanced = CURRENT_USER
-            .create(format!("{under}{}", TWEAKS[6].1[0].path))
+            .create(format!("{under}{}", parts[0].path))
             .unwrap();
         advanced.set_u32("HideFileExt", 0).unwrap();
         assert_eq!(on(&fake.place, "uzantilar"), true);

@@ -263,7 +263,7 @@ pub mod tests {
 
     const TIME: Option<Duration> = Some(Duration::from_mins(30));
     const IDLE: &str = "get_idletime";
-    pub const ABOUT: &str = "Id=7
+    const ABOUT: &str = "Id=7
 User=1000
 Name=etapadmin
 TimestampMonotonic=60000000

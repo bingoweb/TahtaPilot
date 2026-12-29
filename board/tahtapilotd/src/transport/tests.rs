@@ -22,15 +22,9 @@ fn board_key() -> SigningKey {
 /// What the scripted server answers next: status, body, and whether to sign.
 type Step = (u16, String, bool);
 
-struct Script {
-    steps: Mutex<VecDeque<Step>>,
-}
-
 /// A server that checks each board signature and answers from the script.
 async fn scripted(steps: Vec<Step>) -> (String, Arc<Mutex<Vec<Request>>>) {
-    let script = Arc::new(Script {
-        steps: Mutex::new(steps.into()),
-    });
+    let steps = Mutex::new(VecDeque::from(steps));
     let board = board_key().verifying_key();
     let id = tp_protocol::sha256_hex(board.as_bytes());
     start(Arc::new(move |r: &Request| {
@@ -45,12 +39,7 @@ async fn scripted(steps: Vec<Step>) -> (String, Arc<Mutex<Vec<Request>>>) {
         // The clock test signs ten minutes ahead on purpose: check the key only.
         tp_signing::verify_signature(&board, &r.method, &r.uri, time, sig, &r.body)
             .expect("board request signature");
-        let (status, body, sign) = script
-            .steps
-            .lock()
-            .unwrap()
-            .pop_front()
-            .expect("scripted reply");
+        let (status, body, sign) = steps.lock().unwrap().pop_front().expect("scripted reply");
         let mut reply = Reply::json(status, &body);
         if sign {
             let canon = tp_protocol::response_canonical(
@@ -389,8 +378,8 @@ async fn cursor_ahead_resets_to_zero() {
     );
 }
 
-#[tokio::test]
-async fn a_broken_cursor_file_starts_over() {
+#[test]
+fn a_broken_cursor_file_starts_over() {
     for bad in [
         "",
         "{\"cursor\":-1}",

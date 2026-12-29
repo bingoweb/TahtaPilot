@@ -9,12 +9,8 @@ fn ask(what: &str, with: &Value) -> Answer {
 fn room() -> tempfile::TempDir {
     tempfile::Builder::new()
         .prefix("tp-dosya-")
-        .tempdir_in(std::env::temp_dir())
+        .tempdir()
         .unwrap()
-}
-
-fn on_page(path: &Path) -> String {
-    shown(path)
 }
 
 #[test]
@@ -114,7 +110,7 @@ fn a_folder_is_listed_with_its_rows_and_a_made_thing_is_found() {
     let dir = room();
     fs::write(dir.path().join("Ödev.txt"), "abc").unwrap();
     fs::create_dir(dir.path().join("Resimler")).unwrap();
-    let at = on_page(dir.path());
+    let at = shown(dir.path());
     let said = ask("list", &json!({ "path": at })).unwrap();
     assert_eq!(said["more"], false);
     let rows = said["rows"].as_array().unwrap();
@@ -159,7 +155,7 @@ fn the_list_of_drives_is_the_root() {
 #[test]
 fn things_are_made_renamed_copied_moved_and_thrown_away() {
     let dir = room();
-    let at = on_page(dir.path());
+    let at = shown(dir.path());
     let new = ask(
         "new",
         &json!({ "path": at, "name": "Sınıf", "system": true }),
@@ -211,16 +207,10 @@ fn things_are_made_renamed_copied_moved_and_thrown_away() {
     assert!(!dir.path().join("b.txt").exists());
     assert!(dir.path().join("Sınıf").join("b.txt").exists());
     // A folder cannot go into itself.
-    let into = ask(
-        "move",
-        &json!({ "paths": [format!("{at}/Sınıf")], "to": format!("{at}/Sınıf/b.txt"), "system": true }),
-    );
-    assert!(
-        into.is_err()
-            || into.unwrap()["failed"]
-                .as_array()
-                .is_some_and(|f| !f.is_empty())
-    );
+    fs::create_dir(dir.path().join("Sınıf").join("Alt")).unwrap();
+    let into = json!({ "paths": [format!("{at}/Sınıf")], "to": format!("{at}/Sınıf/Alt"), "system": true });
+    let into = ask("move", &into).unwrap();
+    assert_eq!(into["failed"][0]["error"], "icine", "{into}");
     // What stayed is told as it was asked for, or the program would not know
     // it again: the list of drives writes `/C:`.
     let asked = format!("/{at}/yok.txt");
@@ -260,7 +250,7 @@ fn a_text_is_read_whole_and_written_only_when_it_is_the_one_that_was_read() {
     let dir = room();
     let file = dir.path().join("a.txt");
     fs::write(&file, "Merhaba dünya\nşğıİ").unwrap();
-    let at = on_page(&file);
+    let at = shown(&file);
     let read = ask("text", &json!({ "path": at })).unwrap();
     assert_eq!(read["text"], "Merhaba dünya\nşğıİ");
     let stamp = read["stamp"].clone();
@@ -280,15 +270,12 @@ fn a_text_is_read_whole_and_written_only_when_it_is_the_one_that_was_read() {
     assert_eq!(fs::read_to_string(&file).unwrap(), "yeni");
     // A file that is no text, or too big.
     fs::write(dir.path().join("b.bin"), [0u8, 1, 2]).unwrap();
-    let bin = ask(
-        "text",
-        &json!({ "path": on_page(&dir.path().join("b.bin")) }),
-    );
+    let bin = ask("text", &json!({ "path": shown(&dir.path().join("b.bin")) }));
     assert_eq!(bin.unwrap_err().code, "metin-degil");
     fs::write(dir.path().join("big.txt"), vec![b'a'; 2 << 20]).unwrap();
     let big = ask(
         "text",
-        &json!({ "path": on_page(&dir.path().join("big.txt")) }),
+        &json!({ "path": shown(&dir.path().join("big.txt")) }),
     );
     assert_eq!(big.unwrap_err().code, "metin-buyuk");
 }
@@ -299,8 +286,7 @@ fn a_file_is_looked_at_as_text_a_picture_or_nothing() {
     fs::write(dir.path().join("a.txt"), "Selam").unwrap();
     fs::write(dir.path().join("b.png"), [137u8, 80, 78, 71]).unwrap();
     fs::write(dir.path().join("c.dat"), [0u8, 159, 146]).unwrap();
-    let look =
-        |name: &str| ask("read", &json!({ "path": on_page(&dir.path().join(name)) })).unwrap();
+    let look = |name: &str| ask("read", &json!({ "path": shown(&dir.path().join(name)) })).unwrap();
     assert_eq!(
         look("a.txt"),
         json!({ "kind": "text", "text": "Selam", "cut": false })
@@ -308,7 +294,7 @@ fn a_file_is_looked_at_as_text_a_picture_or_nothing() {
     assert_eq!(look("b.png")["kind"], "picture");
     assert_eq!(look("c.dat")["kind"], "none");
     assert_eq!(
-        ask("read", &json!({ "path": on_page(dir.path()) })).unwrap()["kind"],
+        ask("read", &json!({ "path": shown(dir.path()) })).unwrap()["kind"],
         "none"
     );
 }

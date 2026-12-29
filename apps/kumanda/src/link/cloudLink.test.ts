@@ -91,6 +91,16 @@ function findFrame(socket: FakeSocket, type: string): Record<string, unknown> | 
     typeof f === 'object' && f !== null && (f as Record<string, unknown>).t === type)
 }
 
+/** The id of the intent the phone sent; without one the test fails. */
+const intentOf = (socket: FakeSocket) => (findFrame(socket, 'intent')?.env as { id: string }).id
+
+const acknowledge = (socket: FakeSocket, id: string) =>
+  socket.receive({ t: 'out', env: { v: 1, kind: 'ack', id, ok: true, rev: 5 } })
+
+/** The board tells its state: the whole of it, or what changed. */
+const tell = (socket: FakeSocket, rev: number, what: { snapshot: object } | { patch: object[] }) =>
+  socket.receive({ t: 'out', env: { v: 1, kind: 'state', rev, ...what } })
+
 describe('CloudLink', () => {
   const storage = new Map<string, string>()
   let win: EventTarget
@@ -137,17 +147,12 @@ describe('CloudLink', () => {
     const link = new CloudLink('wss://example.test/ws')
     const socket = await makeReady()
     const ack = link.send('screen.lock', {})
-    const first = findFrame(socket, 'intent')
-    expect(first).toBeTruthy()
+    const id = intentOf(socket)
     socket.close()
     await vi.advanceTimersByTimeAsync(1000)
     const next = await makeReady()
-    expect((findFrame(next, 'intent')?.env as { id: string }).id).toBe(
-      (first?.env as { id: string }).id,
-    )
-    next.receive({ t: 'out', env: {
-      v: 1, kind: 'ack', id: (first?.env as { id: string }).id, ok: true, rev: 5,
-    } })
+    expect(intentOf(next)).toBe(id)
+    acknowledge(next, id)
     await expect(ack).resolves.toMatchObject({ ok: true, rev: 5 })
   })
 
@@ -156,25 +161,22 @@ describe('CloudLink', () => {
     const observed: BoardStateV2[] = []
     link.subscribe((value) => observed.push(value), () => {})
     const socket = await makeReady()
-    socket.receive({ t: 'out', env: { v: 1, kind: 'state', rev: 4, snapshot: state } })
+    tell(socket, 4, { snapshot: state })
     expect(observed.at(-1)).toEqual(state)
-    socket.receive({ t: 'out', env: { v: 1, kind: 'state', rev: 5,
-      patch: [{ op: 'replace', path: '/audio', value: { volume: 40, muted: false } }] } })
+    tell(socket, 5, { patch: [{ op: 'replace', path: '/audio', value: { volume: 40, muted: false } }] })
     expect(observed.at(-1)?.rev).toBe(5)
     expect(observed.at(-1)?.audio).toEqual({ volume: 40, muted: false })
     // A patched state that breaks model 2 is never shown; the phone asks again.
     socket.sent = []
-    socket.receive({ t: 'out', env: { v: 1, kind: 'state', rev: 6,
-      patch: [{ op: 'replace', path: '/audio', value: { volume: 400, muted: false } }] } })
+    tell(socket, 6, { patch: [{ op: 'replace', path: '/audio', value: { volume: 400, muted: false } }] })
     expect(observed.at(-1)?.rev).toBe(5)
     expect(findFrame(socket, 'sync')).toBeDefined()
     socket.sent = []
-    socket.receive({ t: 'out', env: { v: 1, kind: 'state', rev: 6,
-      patch: [{ op: 'add', path: '/__proto__/polluted', value: true }] } })
+    tell(socket, 6, { patch: [{ op: 'add', path: '/__proto__/polluted', value: true }] })
     expect(({} as Record<string, unknown>).polluted).toBeUndefined()
     expect(findFrame(socket, 'sync')).toBeDefined()
     socket.sent = []
-    socket.receive({ t: 'out', env: { v: 1, kind: 'state', rev: 7, patch: [] } })
+    tell(socket, 7, { patch: [] })
     expect(observed.at(-1)?.rev).toBe(5)
     expect(findFrame(socket, 'sync')).toBeDefined()
   })
@@ -195,12 +197,12 @@ describe('CloudLink', () => {
       screen: { seq: 7, at: 1, live: true },
       power: { canPowerOff: true, canReboot: false, pending: { action: 'off', at: 2 } },
     }
-    socket.receive({ t: 'out', env: { v: 1, kind: 'state', rev: 4, snapshot: busy } })
+    tell(socket, 4, { snapshot: busy })
     expect(observed.at(-1)).toEqual(busy)
     const old = { rev: 5, scene: { kind: 'idle' }, overlays: { timer: null }, controller: null, approval: null, incoming: null }
-    socket.receive({ t: 'out', env: { v: 1, kind: 'state', rev: 5, snapshot: old } })
-    socket.receive({ t: 'out', env: { v: 1, kind: 'state', rev: 6, snapshot: { ...state, rev: 7 } } })
-    socket.receive({ t: 'out', env: { v: 1, kind: 'state', rev: 6, snapshot: { ...state, rev: 6, title: 'x' } } })
+    tell(socket, 5, { snapshot: old })
+    tell(socket, 6, { snapshot: { ...state, rev: 7 } })
+    tell(socket, 6, { snapshot: { ...state, rev: 6, title: 'x' } })
     expect(observed.at(-1)).toEqual(busy)
   })
 
@@ -237,8 +239,7 @@ describe('CloudLink', () => {
     link.onEnded(ended)
     const socket = await makeReady()
     const ack = link.send('lease.end')
-    const intent = findFrame(socket, 'intent')?.env as { id: string }
-    socket.receive({ t: 'out', env: { v: 1, kind: 'ack', id: intent.id, ok: true, rev: 5 } })
+    acknowledge(socket, intentOf(socket))
     await expect(ack).resolves.toMatchObject({ ok: true })
     expect(ended).toHaveBeenCalledTimes(1)
     socket.close(1000)
@@ -305,9 +306,7 @@ describe('CloudLink', () => {
     const ack = link.send('screen.lock')
     expect(FakeSocket.instances).toHaveLength(2)
     const next = await makeReady()
-    const intent = findFrame(next, 'intent')?.env as { id: string }
-    expect(intent.id).toBeTruthy()
-    next.receive({ t: 'out', env: { v: 1, kind: 'ack', id: intent.id, ok: true, rev: 5 } })
+    acknowledge(next, intentOf(next))
     await expect(ack).resolves.toMatchObject({ ok: true })
   })
 
@@ -329,15 +328,15 @@ describe('CloudLink', () => {
     const link = new CloudLink('wss://example.test/ws')
     const dead = await makeReady()
     const ack = link.send('desktop.show')
-    const { id } = findFrame(dead, 'intent')?.env as { id: string }
+    const id = intentOf(dead)
     expect(findFrame(dead, 'ping')).toBeDefined()
     await vi.advanceTimersByTimeAsync(4000)
     expect(dead.readyState).toBe(FakeSocket.CLOSED)
     expect(FakeSocket.instances).toHaveLength(2)
     const next = await makeReady()
-    expect((findFrame(next, 'intent')?.env as { id: string }).id).toBe(id)
+    expect(intentOf(next)).toBe(id)
     expect(findFrame(next, 'intent')?.waited).toBe(4)
-    next.receive({ t: 'out', env: { v: 1, kind: 'ack', id, ok: true, rev: 5 } })
+    acknowledge(next, id)
     await expect(ack).resolves.toMatchObject({ ok: true })
   })
 
@@ -410,7 +409,7 @@ describe('CloudLink', () => {
     expect(observed).toEqual([state])
     const socket = await makeReady()
     expect(findFrame(socket, 'sync')).toBeDefined()
-    socket.receive({ t: 'out', env: { v: 1, kind: 'state', rev: 5, snapshot: { ...state, rev: 5 } } })
+    tell(socket, 5, { snapshot: { ...state, rev: 5 } })
     expect(storage.has('tp.lastState')).toBe(false)
     expect(JSON.parse(storage.get('tp.lastState2') ?? '{}')).toMatchObject({ rev: 5 })
     storage.set('tp.lastState2', JSON.stringify({ ...state, model: 1 }))
@@ -419,20 +418,6 @@ describe('CloudLink', () => {
     invalid.subscribe((value) => observedInvalid.push(value), () => {})
     expect(observedInvalid).toEqual([])
     expect(storage.has('tp.lastState2')).toBe(false)
-  })
-
-  it('drops pending intents older than 30 s', async () => {
-    const link = new CloudLink('wss://example.test/ws')
-    const first = await makeReady()
-    const result = link.send('screen.lock')
-    void result.catch(() => {})
-    expect(findFrame(first, 'intent')).toBeDefined()
-    first.close(4409)
-    await vi.advanceTimersByTimeAsync(31000)
-    win.dispatchEvent(new Event('focus'))
-    const second = await makeReady()
-    expect(findFrame(second, 'intent')).toBeUndefined()
-    await expect(result).rejects.toThrow(strings.connection.noAck)
   })
 
   it('an intent rejected after 10 s is not sent again after reconnect', async () => {
@@ -445,7 +430,7 @@ describe('CloudLink', () => {
     expect(findFrame(socket, 'intent')).toBeUndefined()
   })
 
-  it('rejects with noAck after 10 s but keeps the intent pending', async () => {
+  it('gives up an intent without an answer after 10 s and does not send it again', async () => {
     const link = new CloudLink('wss://example.test/ws')
     const first = await makeReady()
     const result = link.send('screen.lock')
@@ -457,6 +442,20 @@ describe('CloudLink', () => {
     await vi.advanceTimersByTimeAsync(1000)
     const second = await makeReady()
     expect(findFrame(second, 'intent')).toBeUndefined()
+  })
+
+  it('asks for a place for a file, and gives up without an answer', async () => {
+    const file = { ext: 'pdf', size: 4, sha256: 'a'.repeat(64) } as const
+    const place = { url: '/v1/transfer/ABC', materialId: 'A'.repeat(22) }
+    const link = new CloudLink('wss://example.test/ws')
+    const socket = await makeReady()
+    const offered = link.requestUpload(file)
+    expect(findFrame(socket, 'upload')).toEqual({ t: 'upload', ...file })
+    socket.receive({ t: 'upload-ticket', ...place })
+    await expect(offered).resolves.toEqual({ kind: 'ticket', ...place })
+    const unanswered = link.requestUpload(file)
+    await vi.advanceTimersByTimeAsync(15_000)
+    await expect(unanswered).resolves.toEqual({ kind: 'error', code: 'timeout' })
   })
 
   it('takes only a server that is there for one that does not know films', async () => {
@@ -479,11 +478,10 @@ describe('CloudLink', () => {
     const send = link.send('screen.lock')
     void send.catch(() => {})
     const socket = await makeReady()
-    const intent = findFrame(socket, 'intent')?.env as { id: string }
-    expect(intent.id).toBeTruthy()
+    const id = intentOf(socket)
     await vi.advanceTimersByTimeAsync(25000)
     expect(findFrame(socket, 'ping')).toBeDefined()
-    socket.receive({ t: 'out', env: { v: 1, kind: 'ack', id: intent.id, ok: true, rev: 5 } })
+    acknowledge(socket, id)
     await expect(send).rejects.toThrow(strings.connection.noAck)
   })
 })

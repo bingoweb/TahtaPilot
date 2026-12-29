@@ -82,10 +82,7 @@ mod tests {
     use crate::board::tests::Fake;
 
     fn open() -> Fake {
-        Fake::default().on("show-seat", &["7"]).on(
-            "show-session 7",
-            &["Name=ogretmen\nUser=1001\nActive=yes\nClass=user"],
-        )
+        Fake::on_screen("ogretmen", 1001)
     }
 
     fn code(answer: Answer) -> &'static str {

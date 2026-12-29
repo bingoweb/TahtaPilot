@@ -226,6 +226,24 @@ impl Site {
             .request(method, format!("http://{}{path}", self.addr))
     }
 
+    async fn text(&self, path: &str) -> String {
+        self.get(path).await.text().await.unwrap()
+    }
+
+    /// GitHub tells of a release; the answer's status.
+    async fn announce(&self, secret: &str) -> StatusCode {
+        let news = r#"{"action":"published","release":{"tag_name":"v0.999"}}"#;
+        let mut mac = Hmac::<sha2::Sha256>::new_from_slice(secret.as_bytes()).unwrap();
+        mac.update(news.as_bytes());
+        let signature = tp_protocol::hex_lower(&mac.finalize().into_bytes());
+        let hook = self
+            .request(Method::POST, "/v1/update/hook")
+            .header("X-Hub-Signature-256", format!("sha256={signature}"))
+            .header("X-GitHub-Event", "release")
+            .body(news);
+        hook.send().await.unwrap().status()
+    }
+
     async fn get(&self, path: &str) -> reqwest::Response {
         self.request(Method::GET, path).send().await.unwrap()
     }
@@ -330,7 +348,7 @@ async fn an_address_that_is_no_page_is_not_found() {
     assert!(site.github.asked.lock().unwrap().is_empty());
     // Outside the web folder there is only the app itself.
     for path in ["/..%2Fsecret.txt", "/assets/..%2F..%2Fsecret.txt"] {
-        assert_eq!(site.get(path).await.text().await.unwrap(), "PHONE");
+        assert_eq!(site.text(path).await, "PHONE");
     }
 }
 
@@ -407,24 +425,15 @@ async fn the_newest_manifest_is_kept_until_there_is_news() {
         assert_eq!(header(&r, "cache-control"), "no-store");
         assert_eq!(header(&r, "x-content-type-options"), "nosniff");
         assert_eq!(r.text().await.unwrap(), "unread manifest");
-        let r = site.get("/v1/update/manifest.json.sig").await;
-        assert_eq!(r.text().await.unwrap(), "unread signature");
+        let signature = site.text("/v1/update/manifest.json.sig").await;
+        assert_eq!(signature, "unread signature");
     }
     assert_eq!(site.github.asked(MANIFEST), 2);
     assert_eq!(site.github.asked(SIGNATURE), 1);
 
     // Only a release that GitHub has signed is news.
-    let news = r#"{"action":"published","release":{"tag_name":"v0.999"}}"#;
     for (secret, status, asked) in [("wrong", 401, 1), (HOOK, 204, 2)] {
-        let mut mac = Hmac::<sha2::Sha256>::new_from_slice(secret.as_bytes()).unwrap();
-        mac.update(news.as_bytes());
-        let signature = tp_protocol::hex_lower(&mac.finalize().into_bytes());
-        let hook = site
-            .request(Method::POST, "/v1/update/hook")
-            .header("X-Hub-Signature-256", format!("sha256={signature}"))
-            .header("X-GitHub-Event", "release")
-            .body(news);
-        assert_eq!(hook.send().await.unwrap().status(), status);
+        assert_eq!(site.announce(secret).await, status);
         site.get("/v1/update/manifest.json").await;
         assert_eq!(site.github.asked(MANIFEST), asked * 2);
         assert_eq!(site.github.asked(SIGNATURE), asked);
@@ -435,50 +444,14 @@ async fn the_newest_manifest_is_kept_until_there_is_news() {
 async fn a_failed_refresh_keeps_the_previous_manifest() {
     let site = Site::start(PAGES).await;
     assert_eq!(
-        site.get("/v1/update/manifest.json")
-            .await
-            .text()
-            .await
-            .unwrap(),
+        site.text("/v1/update/manifest.json").await,
         "unread manifest"
     );
     site.github.fail.store(true, Ordering::SeqCst);
-    let news = r#"{"action":"published","release":{"tag_name":"v0.999"}}"#;
-    let mut mac = Hmac::<sha2::Sha256>::new_from_slice(HOOK.as_bytes()).unwrap();
-    mac.update(news.as_bytes());
-    let signature = tp_protocol::hex_lower(&mac.finalize().into_bytes());
-    assert_eq!(
-        site.request(Method::POST, "/v1/update/hook")
-            .header("X-Hub-Signature-256", format!("sha256={signature}"))
-            .header("X-GitHub-Event", "release")
-            .body(news)
-            .send()
-            .await
-            .unwrap()
-            .status(),
-        204
-    );
+    assert_eq!(site.announce(HOOK).await, 204);
     let r = site.get("/v1/update/manifest.json").await;
     assert_eq!(r.status(), 200);
     assert_eq!(r.text().await.unwrap(), "unread manifest");
-}
-
-async fn announce(site: &Site) {
-    let news = r#"{"action":"published","release":{"tag_name":"v0.999"}}"#;
-    let mut mac = Hmac::<sha2::Sha256>::new_from_slice(HOOK.as_bytes()).unwrap();
-    mac.update(news.as_bytes());
-    let signature = tp_protocol::hex_lower(&mac.finalize().into_bytes());
-    assert_eq!(
-        site.request(Method::POST, "/v1/update/hook")
-            .header("X-Hub-Signature-256", format!("sha256={signature}"))
-            .header("X-GitHub-Event", "release")
-            .body(news)
-            .send()
-            .await
-            .unwrap()
-            .status(),
-        204
-    );
 }
 
 #[tokio::test]
@@ -487,20 +460,9 @@ async fn a_release_change_between_downloads_is_retried() {
     site.github
         .change_on_signature
         .store(true, Ordering::SeqCst);
+    assert_eq!(site.text("/v1/update/manifest.json").await, "new manifest");
     assert_eq!(
-        site.get("/v1/update/manifest.json")
-            .await
-            .text()
-            .await
-            .unwrap(),
-        "new manifest"
-    );
-    assert_eq!(
-        site.get("/v1/update/manifest.json.sig")
-            .await
-            .text()
-            .await
-            .unwrap(),
+        site.text("/v1/update/manifest.json.sig").await,
         "new signature"
     );
     assert_eq!(site.github.asked("/latest/download/manifest.json"), 4);
@@ -510,15 +472,11 @@ async fn a_release_change_between_downloads_is_retried() {
 async fn slow_refresh_keeps_serving_and_news_is_not_lost() {
     let site = Site::start(PAGES).await;
     assert_eq!(
-        site.get("/v1/update/manifest.json")
-            .await
-            .text()
-            .await
-            .unwrap(),
+        site.text("/v1/update/manifest.json").await,
         "unread manifest"
     );
     site.github.manifest_gate.send(false).unwrap();
-    announce(&site).await;
+    assert_eq!(site.announce(HOOK).await, 204);
     let first = site.request(Method::GET, "/v1/update/manifest.json").send();
     tokio::pin!(first);
     tokio::select! {
@@ -535,17 +493,10 @@ async fn slow_refresh_keeps_serving_and_news_is_not_lost() {
         .unwrap();
     assert_eq!(response.text().await.unwrap(), "unread manifest");
     site.github.version.store(1, Ordering::SeqCst);
-    announce(&site).await;
+    assert_eq!(site.announce(HOOK).await, 204);
     site.github.manifest_gate.send(true).unwrap();
     tokio::time::sleep(Duration::from_millis(300)).await;
-    assert_eq!(
-        site.get("/v1/update/manifest.json")
-            .await
-            .text()
-            .await
-            .unwrap(),
-        "new manifest"
-    );
+    assert_eq!(site.text("/v1/update/manifest.json").await, "new manifest");
     assert!(site.github.asked("/latest/download/manifest.json") >= 6);
 }
 
@@ -555,7 +506,7 @@ async fn cancelled_request_still_records_refresh_failure() {
     site.get("/v1/update/manifest.json").await;
     site.github.manifest_gate.send(false).unwrap();
     site.github.fail.store(true, Ordering::SeqCst);
-    announce(&site).await;
+    assert_eq!(site.announce(HOOK).await, 204);
     assert!(
         tokio::time::timeout(
             Duration::from_millis(300),
@@ -567,13 +518,9 @@ async fn cancelled_request_still_records_refresh_failure() {
     site.github.manifest_gate.send(true).unwrap();
     tokio::time::sleep(Duration::from_millis(300)).await;
     let count = site.github.asked("/latest/download/manifest.json");
-    announce(&site).await;
+    assert_eq!(site.announce(HOOK).await, 204);
     assert_eq!(
-        site.get("/v1/update/manifest.json")
-            .await
-            .text()
-            .await
-            .unwrap(),
+        site.text("/v1/update/manifest.json").await,
         "unread manifest"
     );
     assert_eq!(site.github.asked("/latest/download/manifest.json"), count);
@@ -635,8 +582,7 @@ async fn a_package_that_did_not_come_is_not_kept() {
     }
     // An empty file that a full disk may have left is fetched again.
     std::fs::write(site.cached().join("tahtapilot_0.023_amd64.deb"), "").unwrap();
-    let r = site.get(PACKAGE).await;
-    assert_eq!(r.text().await.unwrap(), "0123456789");
+    assert_eq!(site.text(PACKAGE).await, "0123456789");
 }
 
 #[tokio::test]
@@ -672,8 +618,7 @@ async fn a_package_on_its_way_holds_nobody_up_and_outlives_its_board() {
     let _ = board.await;
     tokio::time::sleep(Duration::from_millis(100)).await;
     site.github.finish.send(true).unwrap();
-    let r = site.get(PACKAGE).await;
-    assert_eq!(r.text().await.unwrap(), "0123456789");
+    assert_eq!(site.text(PACKAGE).await, "0123456789");
     let from = "/download/v0.023/tahtapilot_0.023_amd64.deb";
     assert_eq!(site.github.asked(from), 1);
 }

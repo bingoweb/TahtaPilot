@@ -235,15 +235,14 @@ mod tests {
 
     #[test]
     fn a_computer_with_a_token_or_a_list_is_not_new() {
-        let home = std::env::temp_dir().join(format!("tp-katil-{}", std::process::id()));
-        let _ = fs::remove_dir_all(&home);
+        let dir = crate::pack::tests::scratch();
+        let home = dir.path();
         fs::create_dir_all(home.join(".tahtapilot")).unwrap();
-        assert!(is_new(&home));
+        assert!(is_new(home));
         fs::write(home.join(".tahtapilot/lab-token.txt"), "t").unwrap();
-        assert!(!is_new(&home));
+        assert!(!is_new(home));
         fs::remove_file(home.join(".tahtapilot/lab-token.txt")).unwrap();
-        fs::write(boards::file(&home), "[]").unwrap();
-        assert!(!is_new(&home));
-        fs::remove_dir_all(&home).unwrap();
+        fs::write(boards::file(home), "[]").unwrap();
+        assert!(!is_new(home));
     }
 }

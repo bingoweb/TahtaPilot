@@ -409,12 +409,7 @@ mod tests {
     }
 
     fn open() -> Fake {
-        Fake::default()
-            .on("show-seat", &["7"])
-            .on(
-                "show-session 7",
-                &["Name=etapadmin\nUser=1000\nActive=yes\nClass=user"],
-            )
+        Fake::on_screen("etapadmin", 1000)
             .on(
                 "GetCurrentState",
                 &[&state(2, "4k@60"), &state(3, "hd@59.94")],
@@ -517,13 +512,7 @@ mod tests {
     #[test]
     fn a_scale_in_between_comes_back_as_it_was() {
         let between = state(2, "4k@60").replace("[0,0,2.0,", "[0,0,1.25,");
-        let board = Fake::default()
-            .on("show-seat", &["7"])
-            .on(
-                "show-session 7",
-                &["Name=etapadmin\nUser=1000\nActive=yes\nClass=user"],
-            )
-            .on("GetCurrentState", &[&between]);
+        let board = Fake::on_screen("etapadmin", 1000).on("GetCurrentState", &[&between]);
         let (_dir, trial) = none();
         let shown = read(&board, &session(&board).unwrap());
         assert_eq!(shown["picture"]["scale"], Value::Null);

@@ -481,10 +481,7 @@ mod tests {
 
     #[tokio::test]
     async fn the_scripts_are_read_and_the_gateway_told() {
-        let parse = "[void][scriptblock]::Create($env:TP_SCRIPT)";
-        shell::run_with(parse, &[("TP_SCRIPT", STATE)], WITHIN)
-            .await
-            .unwrap();
+        shell::parse(STATE).await;
         let none = shell::run_with(STATE, &[("TP_GUID", GUID)], WITHIN).await;
         assert!(none.unwrap_err().detail.contains("TP:yok"));
         let said = shell::json(GATEWAY, WITHIN).await.unwrap();

@@ -24,20 +24,12 @@ struct Computer<'a> {
 impl<'a> Computer<'a> {
     async fn new(server: &'a Server) -> Self {
         let key = SigningKey::from_bytes(&random());
-        // The server's key, as a board learns it.
-        let board = server
-            .post(
-                "/v1/board/enroll",
-                &crate::world::enrollment(&SigningKey::from_bytes(&random())),
-            )
-            .await
-            .json();
-        let server_key = tp_signing::decode_public_key(board["serverPublicKey"].as_str().unwrap());
         Self {
             server,
             id: tp_protocol::sha256_hex(key.verifying_key().as_bytes()),
             key,
-            server_key: server_key.unwrap(),
+            // As a board learns it.
+            server_key: server.enroll().await.server_key,
         }
     }
 

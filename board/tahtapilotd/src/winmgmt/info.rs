@@ -557,21 +557,15 @@ function Get-WinEvent($FilterHashtable, $LogName, $FilterXPath, $MaxEvents, $Err
     }
 
     #[tokio::test]
-    async fn typographic_quotes_and_brackets_stay_inside_the_text() {
-        for find in ["Ali\u{2019}nin; Stop-Computer; \u{2019}", "[abc", "a*b?c"] {
+    async fn quotes_and_brackets_stay_inside_the_text_of_a_search() {
+        for find in [
+            "'; Remove-Item C:\\x; '",
+            "Ali\u{2019}nin; Stop-Computer; \u{2019}",
+            "[abc",
+            "a*b?c",
+        ] {
             let said = ask("logs", "read", &json!({ "find": find, "unit": find })).await;
             assert!(said["rows"].is_array(), "{find}");
         }
-    }
-
-    #[tokio::test]
-    async fn the_log_search_is_text_not_script() {
-        let said = ask(
-            "logs",
-            "read",
-            &json!({ "find": "'; Remove-Item C:\\x; '" }),
-        )
-        .await;
-        assert!(said["rows"].is_array());
     }
 }

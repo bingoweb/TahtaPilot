@@ -326,33 +326,28 @@ fn certificates(file: &Path) -> Result<Option<Value>, Failure> {
 mod tests {
     use super::*;
 
-    struct Root(PathBuf);
+    struct Root(tempfile::TempDir);
 
     impl Root {
-        fn new(name: &str) -> Self {
-            let at = std::env::temp_dir().join(format!("tp-web-{name}-{}", std::process::id()));
-            let _ = fs::remove_dir_all(&at);
-            fs::create_dir_all(&at).unwrap();
-            Self(at)
+        fn new() -> Self {
+            Self(tempfile::tempdir().unwrap())
+        }
+
+        fn at(&self, part: &str) -> PathBuf {
+            self.0.path().join(part)
         }
 
         fn put(&self, at: &str, text: &str) {
-            write(&self.0.join(at), Some(text)).unwrap();
+            write(&self.at(at), Some(text)).unwrap();
         }
 
         fn read(&self, at: &str) -> Value {
-            let text = fs::read_to_string(self.0.join(at)).unwrap();
+            let text = fs::read_to_string(self.at(at)).unwrap();
             serde_json::from_str(&text).unwrap()
         }
 
         fn ask(&self, what: &str, with: &Value) -> Answer {
-            answer(&Places::at(&self.0), what, with)
-        }
-    }
-
-    impl Drop for Root {
-        fn drop(&mut self) {
-            let _ = fs::remove_dir_all(&self.0);
+            answer(&Places::at(self.0.path()), what, with)
         }
     }
 
@@ -375,7 +370,7 @@ mod tests {
 
     #[test]
     fn every_browser_is_told_in_its_own_words() {
-        let root = Root::new("hepsi");
+        let root = Root::new();
         root.put(
             PACKAGE,
             r#"{"policies":{"Certificates":{"Install":["MEB1.crt"]},"DNSOverHTTPS":{}}}"#,
@@ -411,7 +406,7 @@ mod tests {
         // What eta-kisit put there is not ours to keep.
         assert!(firefox.get("DNSOverHTTPS").is_none());
         // Nothing but our file where Chrome reads every file.
-        let beside = fs::read_dir(root.0.join("etc/opt/chrome/policies/managed")).unwrap();
+        let beside = fs::read_dir(root.at("etc/opt/chrome/policies/managed")).unwrap();
         assert_eq!(beside.count(), 1);
         let rules = &root.ask("get", &json!({})).unwrap()["rules"];
         assert_eq!(rules["blocked"], json!(["example.com", "oyun.com"]));
@@ -420,26 +415,26 @@ mod tests {
 
     #[test]
     fn without_rules_nothing_of_ours_stays() {
-        let root = Root::new("bos");
+        let root = Root::new();
         root.ask("set", &all()).unwrap();
         // Firefox has no word for this one: the package's file counts again.
         let mut safe = nothing();
         safe["safe"] = json!(true);
         root.ask("set", &safe).unwrap();
-        assert!(root.0.join(CHROME).exists() && !root.0.join(FIREFOX).exists());
+        assert!(root.at(CHROME).exists() && !root.at(FIREFOX).exists());
         root.ask("set", &nothing()).unwrap();
-        assert!(!root.0.join(CHROME).exists());
-        assert!(!root.0.join("etc/tahtapilot/tarayici.json").exists());
+        assert!(!root.at(CHROME).exists());
+        assert!(!root.at("etc/tahtapilot/tarayici.json").exists());
         assert_eq!(root.ask("get", &json!({})).unwrap()["rules"], nothing());
     }
 
     #[test]
     fn somebody_elses_file_is_left_alone() {
-        let root = Root::new("baska");
+        let root = Root::new();
         root.put(FIREFOX, "{}");
         assert_eq!(root.ask("set", &all()).unwrap_err().code, "tarayici-baska");
         assert_eq!(root.read(FIREFOX), json!({}));
-        assert!(!root.0.join(CHROME).exists());
+        assert!(!root.at(CHROME).exists());
         // What Firefox has no word for goes on without it, and leaves it be.
         let mut safe = nothing();
         safe["safe"] = json!(true);
@@ -450,12 +445,12 @@ mod tests {
 
     #[test]
     fn what_could_not_be_laid_is_not_shown() {
-        let root = Root::new("yarim");
+        let root = Root::new();
         let mut first = nothing();
         first["blocked"] = json!(["a.com"]);
         root.ask("set", &first).unwrap();
-        fs::remove_file(root.0.join(FIREFOX)).unwrap();
-        fs::create_dir(root.0.join(FIREFOX)).unwrap();
+        fs::remove_file(root.at(FIREFOX)).unwrap();
+        fs::create_dir(root.at(FIREFOX)).unwrap();
         assert!(root.ask("set", &all()).is_err());
         assert_eq!(root.ask("get", &json!({})).unwrap()["rules"], first);
         assert_eq!(root.read(CHROME)["URLBlocklist"], json!(["a.com"]));
@@ -463,24 +458,24 @@ mod tests {
 
     #[test]
     fn rules_that_cannot_be_read_are_not_lost() {
-        let root = Root::new("okunmaz");
+        let root = Root::new();
         root.put("etc/tahtapilot/tarayici.json", "{");
         assert!(root.ask("get", &json!({})).is_err());
         assert!(root.ask("set", &all()).is_err());
-        assert!(!root.0.join(CHROME).exists());
+        assert!(!root.at(CHROME).exists());
     }
 
     #[test]
     fn a_package_file_that_cannot_be_read_stops_it() {
-        let root = Root::new("bozuk");
+        let root = Root::new();
         root.put(PACKAGE, "{");
         assert_eq!(root.ask("set", &all()).unwrap_err().code, "program");
-        assert!(!root.0.join(CHROME).exists());
+        assert!(!root.at(CHROME).exists());
     }
 
     #[test]
     fn only_sites_and_pages_are_taken() {
-        let root = Root::new("yanlis");
+        let root = Root::new();
         for site in [
             "*",
             "com",
@@ -506,12 +501,12 @@ mod tests {
             with[key] = value;
             assert!(root.ask("set", &with).is_err(), "{key}");
         }
-        assert!(!root.0.join("etc").exists());
+        assert!(!root.at("etc").exists());
     }
 
     #[test]
     fn the_browsers_that_are_there_are_named() {
-        let root = Root::new("adlar");
+        let root = Root::new();
         root.put("opt/google/chrome/chrome", "");
         root.put("var/lib/eta/eta-kisit/applied_profile.lock.json", "{}");
         let said = root.ask("get", &json!({})).unwrap();

@@ -1,18 +1,10 @@
-import { readdirSync, readFileSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { parseEnvelopeText } from './envelope.ts'
 import { MATERIAL_EXTENSIONS } from './materials.ts'
+import { load } from './testing/fixtures.ts'
 import { ACTIONS, LAUNCHABLE_APPS, MAX_MATERIAL_BYTES, PHONE_INTENTS_V2, PROGRAM_KINDS, SYSTEM_ONLY_V2, checkIntentV2, checkStateV2 } from './v2.ts'
-
-// Same files as board/crates/tp-protocol (Rust) and tools/tp-arac (JSON Schema).
-const root = join(import.meta.dirname, '..', '..', '..', 'contracts', 'fixtures', 'v2')
-
-function load(dir: 'valid' | 'invalid') {
-  const files = readdirSync(join(root, dir)).filter((f) => f.endsWith('.json'))
-  expect(files.length).toBeGreaterThan(0)
-  return files.map((f) => [f, readFileSync(join(root, dir, f), 'utf8')] as const)
-}
 
 function check(text: string): string | null {
   const r = parseEnvelopeText(text)
@@ -34,11 +26,12 @@ describe('contracts/fixtures/v2', () => {
     expect(check(JSON.stringify({ v: 1, id: 'a', ts: 1, kind }))).toContain('unknown kind')
   })
 
-  it.each(load('valid'))('accepts valid/%s', (_name, text) => {
+  // Same files as board/crates/tp-protocol (Rust) and tools/tp-arac (JSON Schema).
+  it.each(load('v2/valid'))('accepts valid/%s', (_name, text) => {
     expect(check(text)).toBeNull()
   })
 
-  it.each(load('invalid'))('rejects invalid/%s', (_name, text) => {
+  it.each(load('v2/invalid'))('rejects invalid/%s', (_name, text) => {
     expect(check(text)).not.toBeNull()
   })
 })

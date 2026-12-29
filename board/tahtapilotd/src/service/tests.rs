@@ -69,10 +69,6 @@ fn rig_with(saved: Option<Controller>) -> Rig {
     }
 }
 
-fn facts(v: &Value) -> Value {
-    v.clone()
-}
-
 fn intent(id: &str, kind: &str, args: &str) -> Envelope {
     let id = i(id);
     let raw = format!(
@@ -160,11 +156,7 @@ async fn intents_go_to_the_agent_and_are_acked_after_the_state() {
         ("b", "desktop.show", None)
     );
     let facts = serde_json::json!({"focus": null, "audio": {"volume": 40, "muted": false}});
-    r.service
-        .agent_message(FromAgent::Facts {
-            facts: self::facts(&facts),
-        })
-        .await;
+    r.service.agent_message(FromAgent::Facts { facts }).await;
     r.service.done(&i("b"), true, None, None).await;
     let out = drain(&mut r.events);
     assert_eq!(out[0]["kind"], "state", "the state goes before its ack");
@@ -333,7 +325,7 @@ async fn late_or_lost_agents_fail_their_work() {
     agent.recv().await;
     r.service
         .agent_message(FromAgent::Facts {
-            facts: facts(&serde_json::json!({"audio": {"volume": 10, "muted": true}})),
+            facts: serde_json::json!({"audio": {"volume": 10, "muted": true}}),
         })
         .await;
     r.service
@@ -422,7 +414,7 @@ fn batches_keep_acks_and_only_the_newest_state() {
 }
 
 #[test]
-fn invites_are_held_to_gos_checks() {
+fn an_invite_is_refused_unless_every_part_fits() {
     let id = "A".repeat(22);
     let good = format!(r#"{{"invite":"{id}","url":"https://t.example/e/{id}","expiresAt":5}}"#);
     assert_eq!(
@@ -1210,8 +1202,8 @@ async fn in_use_follows_the_controller() {
     assert_eq!(*watch.borrow(), None);
 }
 
-#[tokio::test]
-async fn a_restart_starts_from_the_saved_controller() {
+#[test]
+fn a_restart_starts_from_the_saved_controller() {
     let controller = Controller {
         name: "Ayşe".into(),
         since: "2026-12-16T09:00:00Z".into(),

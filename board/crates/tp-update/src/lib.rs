@@ -380,7 +380,7 @@ mod tests {
     }
 
     #[test]
-    fn rollout_bucket_matches_go() {
+    fn a_board_keeps_its_rollout_bucket() {
         assert_eq!(rollout_bucket(b"0123456789abcdef"), 45);
     }
 

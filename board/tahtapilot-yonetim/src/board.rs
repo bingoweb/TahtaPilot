@@ -359,6 +359,14 @@ pub mod tests {
                 )
         }
 
+        /// With this account's session on the screen.
+        pub fn on_screen(user: &str, id: u32) -> Self {
+            let about = format!("Name={user}\nUser={id}\nActive=yes\nClass=user");
+            Self::default()
+                .on("show-seat", &["7"])
+                .on("show-session 7", &[&about])
+        }
+
         /// What the screen answers, in turn; the last one stays.
         pub fn screen(self, answers: &[Option<panel::Reply>]) -> Self {
             self.screen.lock().unwrap().extend(answers);

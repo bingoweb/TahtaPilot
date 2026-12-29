@@ -485,8 +485,7 @@ pub(super) async fn stream(app: &Arc<App>, film: Arc<Film>, from: u64) -> Reply 
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    const BOARD: &str = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+    use crate::spool::tests::{BOARD, empty};
 
     fn files(dir: &Path) -> usize {
         std::fs::read_dir(dir).unwrap().count()
@@ -528,8 +527,7 @@ mod tests {
 
     #[test]
     fn a_film_left_behind_is_given_up() {
-        let dir = tempfile::tempdir().unwrap();
-        let spool = Spool::open(dir.path().into()).unwrap();
+        let (dir, spool) = empty();
         assert!(spool.film("phone", BOARD, MAX_FILM_BYTES + 1, 1).is_none());
         assert!(spool.film("phone", BOARD, 1, 0).is_none());
         let (first, id) = spool.film("phone", BOARD, 1, 1).unwrap();
@@ -551,8 +549,7 @@ mod tests {
 
     #[test]
     fn a_board_that_fetches_nothing_holds_only_so_much() {
-        let dir = tempfile::tempdir().unwrap();
-        let spool = Spool::open(dir.path().into()).unwrap();
+        let (_dir, spool) = empty();
         let (first, _) = spool.film("phone", BOARD, 1, 1).unwrap();
         let film = spool.film_at(&first).unwrap();
         film.keep(0, 1, true, b"x").unwrap();

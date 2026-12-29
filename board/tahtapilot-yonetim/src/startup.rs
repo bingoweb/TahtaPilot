@@ -184,26 +184,29 @@ mod tests {
 
     const ENTRY: &str = "[Desktop Entry]\nName=Help\nName[tr]=Yardım\nExec=help\nHidden=true\n\n[Desktop Action x]\nName=Other\nHidden=x\n";
 
-    struct Home(PathBuf);
+    struct Home(tempfile::TempDir);
 
     impl Home {
-        fn new(name: &str) -> Self {
-            let at = std::env::temp_dir().join(format!("tp-acilis-{name}-{}", std::process::id()));
-            let _ = fs::remove_dir_all(&at);
+        fn new() -> Self {
+            let dir = tempfile::tempdir().unwrap();
             for part in ["system", "programs", "home/.config/autostart"] {
-                fs::create_dir_all(at.join(part)).unwrap();
+                fs::create_dir_all(dir.path().join(part)).unwrap();
             }
-            Self(at)
+            Self(dir)
+        }
+
+        fn at(&self, part: &str) -> PathBuf {
+            self.0.path().join(part)
         }
 
         fn put(&self, at: &str, text: &str) {
-            fs::write(self.0.join(at), text).unwrap();
+            fs::write(self.at(at), text).unwrap();
         }
 
         fn board(&self) -> Fake {
-            let home = self.0.join("home").display().to_string();
+            let home = self.at("home").display().to_string();
             let users = format!("root:x:0:0::/root:/bin/sh\nali:x:1001:1001:Ali:{home}:/bin/bash");
-            let own = self.0.join("home/.config/autostart");
+            let own = self.at("home/.config/autostart");
             let said = std::process::Command::new("sh")
                 .args(["-c", READ, "sh", &own.display().to_string()])
                 .output()
@@ -215,7 +218,7 @@ mod tests {
         }
 
         fn ask(&self, board: &Fake, what: &str, with: &Value) -> Answer {
-            let (system, programs) = (self.0.join("system"), self.0.join("programs"));
+            let (system, programs) = (self.at("system"), self.at("programs"));
             let at = Places {
                 system: &system,
                 programs: &programs,
@@ -224,15 +227,9 @@ mod tests {
         }
     }
 
-    impl Drop for Home {
-        fn drop(&mut self) {
-            let _ = fs::remove_dir_all(&self.0);
-        }
-    }
-
     #[test]
     fn the_accounts_own_word_comes_first() {
-        let home = Home::new("liste");
+        let home = Home::new();
         home.put(
             "system/a.desktop",
             "[Desktop Entry]\nName=A\nExec=a\nNoDisplay=true\n",
@@ -267,7 +264,7 @@ mod tests {
 
     #[test]
     fn it_is_switched_in_the_accounts_own_folder_and_by_the_account() {
-        let home = Home::new("ac");
+        let home = Home::new();
         home.put("system/a.desktop", "[Desktop Entry]\nName=A\n");
         home.put("home/.config/autostart/own.desktop", ENTRY);
         let board = home.board();
@@ -296,9 +293,9 @@ mod tests {
 
     #[test]
     fn nothing_is_copied_out_through_a_link() {
-        let home = Home::new("bag");
+        let home = Home::new();
         home.put("system/x.desktop", "[Desktop Entry]\nName=X\n");
-        let link = home.0.join("home/.config/autostart/x.desktop");
+        let link = home.at("home/.config/autostart/x.desktop");
         std::os::unix::fs::symlink("/dev/zero", link).unwrap();
         let board = home.board();
         // The endless one is passed over, and replaced by the system's.

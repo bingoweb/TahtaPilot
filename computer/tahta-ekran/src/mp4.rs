@@ -548,15 +548,17 @@ fn mdia((scale, length): (u32, u32), kind: [u8; 4], head: &[u8], lists: &[u8]) -
 #[cfg(test)]
 pub mod tests {
     use super::*;
+    use crate::pack::{Staging, tests::scratch};
+
+    pub fn tag(kind: u8, time: u32, body: &[u8]) -> Vec<u8> {
+        let (size, t) = (number(body.len() as u64).to_be_bytes(), time.to_be_bytes());
+        let head = [kind, size[1], size[2], size[3], t[1], t[2], t[3], t[0]];
+        [&head[..], &[0; 3], body, &[0; 4]].concat()
+    }
 
     /// A recording's piece: pictures at these times, the first one a key
     /// picture, and sound at those.
     pub fn piece(pictures: &[u32], sound: &[u32]) -> Vec<u8> {
-        let tag = |kind: u8, time: u32, body: &[u8]| {
-            let (size, t) = (number(body.len() as u64).to_be_bytes(), time.to_be_bytes());
-            let head = [kind, size[1], size[2], size[3], t[1], t[2], t[3], t[0]];
-            [&head[..], &[0; 3], body, &[0; 4]].concat()
-        };
         let mut all = b"FLV\x01\x05\0\0\0\x09\0\0\0\0".to_vec();
         all.extend(tag(18, 0, b"onMetaData"));
         all.extend(tag(9, 0, b"\x17\0\0\0\0SET"));
@@ -579,33 +581,33 @@ pub mod tests {
         all
     }
 
-    struct Files(PathBuf, Vec<PathBuf>);
+    struct Files {
+        /// It goes away with them.
+        _folder: Staging,
+        paths: Vec<PathBuf>,
+    }
 
     impl Files {
-        fn new(name: &str, pieces: &[Vec<u8>]) -> Self {
-            let folder = std::env::temp_dir().join(format!("tahta-ekran-mp4-{name}"));
-            std::fs::create_dir_all(&folder).unwrap();
+        fn new(pieces: &[Vec<u8>]) -> Self {
+            let folder = scratch();
             let paths = pieces.iter().zip(0..).map(|(piece, i)| {
-                let path = folder.join(format!("{i}.flv"));
+                let path = folder.path().join(format!("{i}.flv"));
                 std::fs::write(&path, piece).unwrap();
                 path
             });
             let paths = paths.collect();
-            Self(folder, paths)
+            Self {
+                _folder: folder,
+                paths,
+            }
         }
 
         fn film(&self) -> Film {
             let mut film = Film::default();
-            for (i, path) in self.1.iter().enumerate() {
+            for (i, path) in self.paths.iter().enumerate() {
                 film.add(read_piece(i, File::open(path).unwrap()).unwrap());
             }
             film
-        }
-    }
-
-    impl Drop for Files {
-        fn drop(&mut self) {
-            let _ = std::fs::remove_dir_all(&self.0);
         }
     }
 
@@ -619,9 +621,9 @@ pub mod tests {
     #[test]
     fn the_lists_point_at_the_pictures_and_the_sound() {
         let sound: Vec<u32> = (0..70).map(|n| n * 64 / 3).collect();
-        let files = Files::new("liste", &[piece(&[0, 33, 1000], &sound)]);
+        let files = Files::new(&[piece(&[0, 33, 1000], &sound)]);
         let mut all = Vec::new();
-        let heard = join(&files.1, (1920, 1080), &mut all).unwrap();
+        let heard = join(&files.paths, (1920, 1080), &mut all).unwrap();
         assert_eq!(heard, Some(Sound::Whole));
         assert_eq!(&all[4..8], b"ftyp");
         let places = find(&all, *b"co64");
@@ -650,19 +652,19 @@ pub mod tests {
     fn a_cut_piece_gives_what_is_whole() {
         let mut cut = piece(&[0, 33, 66], &[]);
         cut.truncate(cut.len() - 5);
-        let files = Files::new("kesik", &[cut, b"FLV".to_vec(), Vec::new()]);
+        let files = Files::new(&[cut, b"FLV".to_vec(), Vec::new()]);
         let film = files.film();
         assert_eq!((film.pictures.len(), film.ms), (2, 66));
-        let files = Files::new("bos", &[piece(&[], &[0, 21])]);
+        let files = Files::new(&[piece(&[], &[0, 21])]);
         let mut all = Vec::new();
-        assert_eq!(join(&files.1, (1920, 1080), &mut all).unwrap(), None);
+        assert_eq!(join(&files.paths, (1920, 1080), &mut all).unwrap(), None);
         assert_eq!(all, b"");
     }
 
     #[test]
     fn a_strange_piece_costs_only_itself() {
         let pieces = [b"Permission denied\n".to_vec(), piece(&[0, 33], &[])];
-        let files = Files::new("yabanci", &pieces);
+        let files = Files::new(&pieces);
         assert_eq!(files.film().pictures.len(), 2);
     }
 
@@ -670,11 +672,10 @@ pub mod tests {
     fn missing_sound_is_noticed() {
         let pictures: Vec<u32> = (0..400).map(|n| n * 33).collect();
         let sound: Vec<u32> = (0..600).map(|n| n * 64 / 3).collect();
-        let heard =
-            |name, sound: &[u32]| Files::new(name, &[piece(&pictures, sound)]).film().heard();
-        assert_eq!(heard("tam", &sound), Sound::Whole);
-        assert_eq!(heard("yarim", &sound[..200]), Sound::Partly);
-        assert_eq!(heard("yok", &[]), Sound::None);
+        let heard = |sound: &[u32]| Files::new(&[piece(&pictures, sound)]).film().heard();
+        assert_eq!(heard(&sound), Sound::Whole);
+        assert_eq!(heard(&sound[..200]), Sound::Partly);
+        assert_eq!(heard(&[]), Sound::None);
     }
 
     /// Another rate can bring other parameters.
@@ -684,9 +685,9 @@ pub mod tests {
         let mut two = one.clone();
         let at = two.windows(3).position(|w| w == b"SET").unwrap();
         two[at..at + 3].copy_from_slice(b"TWO");
-        let files = Files::new("ayar", &[one.clone(), two, one]);
+        let files = Files::new(&[one.clone(), two, one]);
         let mut all = Vec::new();
-        join(&files.1, (1920, 1080), &mut all).unwrap();
+        join(&files.paths, (1920, 1080), &mut all).unwrap();
         assert_eq!(find(&all, *b"stsd")[4..8], words(&[2]));
         assert!(all.windows(7).any(|w| w == b"avcCSET") && all.windows(7).any(|w| w == b"avcCTWO"));
         // From this chunk on: so many pictures with these parameters.
@@ -704,7 +705,7 @@ pub mod tests {
         let one = piece(&pictures, &sound);
         // The second one has no sound for a while.
         let late: Vec<u32> = sound.iter().copied().filter(|t| *t > 1500).collect();
-        let files = Files::new("ses", &[one.clone(), piece(&pictures, &late), one]);
+        let files = Files::new(&[one.clone(), piece(&pictures, &late), one]);
         let film = files.film();
         assert_eq!(film.ms, 3 * 60 * 33);
         assert_eq!(film.sets.len(), 1);
@@ -714,7 +715,7 @@ pub mod tests {
         for start in [0, 2 * 60 * 33] {
             let i = usize::try_from(i64::from(start) * RATE / 1000 / FRAME).unwrap() + 3;
             let place = film.sound[i].unwrap();
-            let mut source = Source::new(&files.1);
+            let mut source = Source::new(&files.paths);
             let name = String::from_utf8(source.get(place).unwrap().to_vec()).unwrap();
             let time: i64 = name[1..name.len() - 1].parse().unwrap();
             let ms = i64::try_from(i).unwrap() * FRAME * 1000 / RATE;

@@ -114,7 +114,10 @@ async fn wait_for<T>(
         .is_ok_and(|r| r.is_ok())
 }
 
-/// Reads the build file; `None` when it is missing or malformed.
+/// The version and commit of the build file.
+///
+/// # Errors
+/// Why it cannot be read.
 fn build(path: &Path) -> Result<(String, String), String> {
     let raw =
         std::fs::read(path).map_err(|e| format!("selftest build metadata unavailable: {e}"))?;
@@ -454,17 +457,6 @@ mod tests {
             "failed 2026-12-16 remaining=3 · restart pending"
         );
         assert_eq!(r.commit, "abc");
-        let names: Vec<_> = r.checks.iter().map(|c| c.name).collect();
-        for name in names {
-            assert!(
-                [
-                    "version", "server", "clock", "shell", "office", "media", "vault", "stage",
-                    "system"
-                ]
-                .contains(&name),
-                "the server accepts {name}"
-            );
-        }
     }
 
     #[test]

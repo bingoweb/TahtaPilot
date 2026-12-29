@@ -75,9 +75,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let (home, units) = (dir.path().join("home"), dir.path().join("units"));
         let mut s = Settings::default();
-        s.clean.on = true;
         s.prepare.on = true;
-        s.clean.on = false;
         let board = Fake::default();
         apply(&s, &board, &home, &units).unwrap();
         assert_eq!(read(&home), s);

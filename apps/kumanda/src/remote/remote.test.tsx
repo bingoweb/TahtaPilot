@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { isValidElement, type VNode, type ComponentChildren } from 'preact'
+import type { ComponentChildren } from 'preact'
 import { renderToStaticMarkup } from 'preact-render-to-string'
 import type { BoardStateV2, ProgramKind } from '@tahtapilot/protocol'
 import { LAUNCHABLE_APPS, MAX_SET_VOLUME, PROGRAM_KINDS } from '@tahtapilot/protocol'
@@ -13,6 +13,7 @@ import { WindowsTab } from './WindowsTab.tsx'
 import { PowerCountdown, SystemTab } from './SystemTab.tsx'
 import { Confirm, Sheet } from './ui.tsx'
 import { DataQuestion, SendPanel } from '../send/Send.tsx'
+import { elements, press, type Element } from '../testing/tree.ts'
 
 // Components are called as functions here: effects do not run and local
 // state starts at its initial value, or at the next value queued in `forced`.
@@ -40,14 +41,6 @@ function confirmIn(tree: ComponentChildren) {
   return elements(tree).find((el) => el.type === Confirm)?.props as Parameters<typeof Confirm>[0] | undefined
 }
 
-type Element = VNode<{ children?: ComponentChildren; [key: string]: unknown }>
-/** Walks the tree, calling function components (no hooks after the top) so their output is visible. */
-function elements(node: ComponentChildren): Element[] {
-  if (Array.isArray(node)) return node.flatMap(elements)
-  if (!isValidElement(node)) return []
-  const element = node as Element
-  return [element, ...elements(element.props.children)]
-}
 function text(node: ComponentChildren): string {
   return renderToStaticMarkup(<>{node}</>).replaceAll(/<[^>]+>/g, ' ').replaceAll(/\s+/g, ' ')
 }
@@ -55,6 +48,7 @@ function button(tree: ComponentChildren, label: string): Element | undefined {
   return elements(tree).find((el) => el.type === 'button' &&
     (el.props['aria-label'] === label || text(el.props.children).trim() === label))
 }
+const tap = (tree: ComponentChildren, label: string) => press(button(tree, label))
 
 const base: BoardStateV2 = {
   model: 2, rev: 3, controller: null, incoming: null, open: null, focus: null, windows: [],
@@ -133,9 +127,9 @@ describe('RemotePad', () => {
     expect(text(tree)).toContain(strings.remote.nowOpen(strings.kinds.slides))
     const next = button(tree, strings.remote.next.slides)
     expect(next?.props.className).toBe('tp-btn tp-press')
-    ;(next?.props.onClick as () => void)()
+    press(next)
     expect(send).toHaveBeenLastCalledWith('next', 'program.act', { action: 'next' })
-    ;(button(tree, strings.remote.present)?.props.onClick as () => void)()
+    tap(tree, strings.remote.present)
     expect(send).toHaveBeenLastCalledWith('fullscreen', 'program.act', { action: 'fullscreen' })
   })
 
@@ -146,7 +140,7 @@ describe('RemotePad', () => {
     expect(button(closed, strings.remote.more)?.props['aria-expanded']).toBe(false)
     forced.values = [null, true]
     const opened = RemotePad({ state: slides, send, confirmed: new Set() })
-    ;(button(opened, strings.remote.first)?.props.onClick as () => void)()
+    tap(opened, strings.remote.first)
     expect(send).toHaveBeenLastCalledWith('first', 'program.act', { action: 'first' })
   })
 
@@ -159,7 +153,7 @@ describe('RemotePad', () => {
     }
     const tree = RemotePad({ state: media, send, confirmed: new Set() })
     expect(text(tree)).toContain(strings.remote.mediaTime('0:30', '2:00'))
-    ;(button(tree, strings.remote.pause)?.props.onClick as () => void)()
+    tap(tree, strings.remote.pause)
     expect(send).toHaveBeenLastCalledWith('toggle', 'program.act', { action: 'toggle' })
   })
 
@@ -204,11 +198,11 @@ describe('WindowsTab', () => {
     expect(rows[0]?.props.className).toBe('k-window is-front')
     expect(text(rows[2])).toContain(strings.windows.minimized)
     const celluloid = appLabel('Celluloid')
-    ;(button(tree, strings.windows.focus(celluloid))?.props.onClick as () => void)()
+    tap(tree, strings.windows.focus(celluloid))
     expect(send).toHaveBeenLastCalledWith('focus-2e00007', 'window.focus', { id: '2e00007' })
-    ;(button(tree, strings.windows.desktop)?.props.onClick as () => void)()
+    tap(tree, strings.windows.desktop)
     expect(send).toHaveBeenLastCalledWith('desktop', 'desktop.show')
-    ;(button(tree, strings.apps['org.gnome.Calculator'])?.props.onClick as () => void)()
+    tap(tree, strings.apps['org.gnome.Calculator'])
     expect(send).toHaveBeenLastCalledWith('app-org.gnome.Calculator', 'app.launch', { app: 'org.gnome.Calculator' })
   })
 
@@ -262,7 +256,7 @@ describe('SystemTab', () => {
     const pending = { action: 'off' as const, at: 25_000 }
     const tree = PowerCountdown({ pending, now: 1_000, send })
     expect(text(tree)).toContain(strings.system.pendingOff(24))
-    ;(button(tree, strings.system.cancelPower)?.props.onClick as () => void)()
+    tap(tree, strings.system.cancelPower)
     expect(send).toHaveBeenCalledWith('power-cancel', 'power.cancel')
   })
 })
@@ -273,7 +267,6 @@ describe('VolumeBar', () => {
   const audio = { volume: 60, muted: false }
   const bar = (sound: typeof audio, send: Parameters<typeof VolumeBar>[0]['send'], canSend = () => true) =>
     VolumeBar({ audio: sound, send, canSend })
-  const tap = (tree: ComponentChildren, label: string) => (button(tree, label)?.props.onClick as () => void)()
 
   it('sends a level within the limits, and mute at once', () => {
     const send = vi.fn(async () => true)
@@ -359,7 +352,7 @@ describe('a board that cannot be managed', () => {
     expect(button(screen('board-off'), strings.connection.reconnect)).toBeUndefined()
     expect(text(screen('standby', 'replaced'))).toContain(strings.connection.replaced)
     expect(text(screen('standby', 'released'))).toContain(strings.system.released)
-    ;(button(screen('standby', 'ended'), strings.connection.reconnect)?.props.onClick as () => void)()
+    tap(screen('standby', 'ended'), strings.connection.reconnect)
     expect(back).toHaveBeenCalledOnce()
   })
 
@@ -445,8 +438,8 @@ describe('Sheet', () => {
     const onAnswer = vi.fn()
     const tree = DataQuestion({ mb: 40, onAnswer })
     expect(elements(tree)[0]?.props.question).toBe(true)
-    ;(button(tree, strings.send.confirm)?.props.onClick as () => void)()
-    ;(button(tree, strings.send.cancel)?.props.onClick as () => void)()
+    tap(tree, strings.send.confirm)
+    tap(tree, strings.send.cancel)
     expect(onAnswer.mock.calls).toEqual([[true], [false]])
   })
 })

@@ -727,6 +727,7 @@ fn with_host(before: &str, alias: &str, key: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::pack::{Staging, tests::scratch};
 
     #[test]
     fn facts_ignore_missing_and_placeholder_values() {
@@ -782,15 +783,15 @@ mod tests {
 
     #[test]
     fn a_board_is_a_stranger_until_its_host_key_is_there() {
-        let home = Home::new("yabanci");
+        let home = Home::new();
         replace(
-            &file(&home.0),
+            &file(home.at()),
             &list(&json!([{ "id": A, "name": "a" }, { "id": B, "name": "b" }])).unwrap(),
         )
         .unwrap();
         assert_eq!(home.boards().strangers(), [A, B]);
         let line = with_host("", &alias(A), "ssh-ed25519 AAAA");
-        replace(&known_hosts(&home.0), &line).unwrap();
+        replace(&known_hosts(home.at()), &line).unwrap();
         assert_eq!(home.boards().strangers(), [B]);
         // The owner's first board is reached by its SSH name.
         assert_eq!(Boards::of(vec![first()]).strangers(), Vec::<String>::new());
@@ -799,41 +800,35 @@ mod tests {
     const A: &str = "063a03a2853d8881eecd69e5e8a2f7cc863ba7eb1fd3242ecbdb6e83ee57d9c3";
     const B: &str = "163a03a2853d8881eecd69e5e8a2f7cc863ba7eb1fd3242ecbdb6e83ee57d9c3";
 
-    struct Home(PathBuf);
+    struct Home(Staging);
 
     impl Home {
-        fn new(name: &str) -> Self {
-            let name = format!("tp-tahtalar-{name}-{}", std::process::id());
-            let at = std::env::temp_dir().join(name);
-            let _ = fs::remove_dir_all(&at);
-            fs::create_dir_all(&at).unwrap();
-            Self(at)
+        fn new() -> Self {
+            Self(scratch())
+        }
+
+        fn at(&self) -> &Path {
+            self.0.path()
         }
 
         fn boards(&self) -> Boards {
-            Boards::load_from(self.0.clone()).unwrap()
-        }
-    }
-
-    impl Drop for Home {
-        fn drop(&mut self) {
-            let _ = fs::remove_dir_all(&self.0);
+            Boards::load_from(self.at().to_owned()).unwrap()
         }
     }
 
     #[test]
     fn without_a_list_there_is_the_one_board() {
-        let home = Home::new("yok");
+        let home = Home::new();
         let boards = home.boards();
-        assert_eq!(boards.choose(None).unwrap().target(&home.0), ["tahta"]);
+        assert_eq!(boards.choose(None).unwrap().target(home.at()), ["tahta"]);
         assert_eq!(boards.choose(Some(A)), None);
     }
 
     #[test]
     fn the_list_keeps_names_and_order() {
-        let home = Home::new("liste");
+        let home = Home::new();
         let list = json!([{ "id": A, "name": "3-A", "host": "tahta" }]);
-        replace(&file(&home.0), &list.to_string()).unwrap();
+        replace(&file(home.at()), &list.to_string()).unwrap();
         let mut boards = home.boards();
         // What another window added in between stays.
         home.boards().put(B, "3-B").unwrap();
@@ -842,9 +837,9 @@ mod tests {
         assert_eq!(again.all, boards.all);
         let names: Vec<_> = again.all.iter().map(|b| b.name.as_str()).collect();
         assert_eq!(names, ["Benim sınıfım", "3-B"]);
-        assert_eq!(again.choose(None).unwrap().target(&home.0), ["tahta"]);
+        assert_eq!(again.choose(None).unwrap().target(home.at()), ["tahta"]);
         assert_eq!(again.choose(Some(&A.replace('0', "f"))), None);
-        let target = again.choose(Some(B)).unwrap().target(&home.0);
+        let target = again.choose(Some(B)).unwrap().target(home.at());
         let tunnel = |a: &String| a.starts_with("-oProxyCommand=") && a.ends_with(B);
         assert!(target.iter().any(tunnel));
         assert!(target.contains(&"-oStrictHostKeyChecking=yes".to_owned()));
@@ -853,7 +848,7 @@ mod tests {
 
     #[test]
     fn two_windows_lose_no_board() {
-        let home = Home::new("iki");
+        let home = Home::new();
         std::thread::scope(|all| {
             for n in 0..8 {
                 let mut boards = home.boards();
@@ -867,8 +862,8 @@ mod tests {
 
     #[test]
     fn a_board_leaves_the_list_and_the_known_hosts() {
-        let home = Home::new("cikar");
-        let known = home.0.join(".ssh/known_hosts_tahtalar");
+        let home = Home::new();
+        let known = home.at().join(".ssh/known_hosts_tahtalar");
         let other = format!("tahta-{A} ssh-ed25519 AAAAa\n# not\n");
         replace(&known, &format!("tahta-{B} ssh-ed25519 AAAAb\n{other}")).unwrap();
         let mut boards = home.boards();
@@ -896,7 +891,7 @@ mod tests {
 
     #[test]
     fn the_order_moves_only_what_it_names() {
-        let home = Home::new("sira");
+        let home = Home::new();
         let mut boards = home.boards();
         let c = A.replace('0', "c");
         boards.put(A, "3-A").unwrap();
@@ -912,13 +907,13 @@ mod tests {
 
     #[test]
     fn a_list_that_cannot_be_read_is_not_written_over() {
-        let home = Home::new("bozuk");
+        let home = Home::new();
         let mut boards = home.boards();
         let odd = json!([{ "id": A, "name": "3-A" }, { "id": B, "name": "" }]).to_string();
         for text in ["[{", &odd] {
-            replace(&file(&home.0), text).unwrap();
+            replace(&file(home.at()), text).unwrap();
             assert!(boards.put(A, "3-C").is_err());
-            assert_eq!(fs::read_to_string(file(&home.0)).unwrap(), text);
+            assert_eq!(fs::read_to_string(file(home.at())).unwrap(), text);
         }
     }
 
@@ -968,7 +963,7 @@ mod tests {
 
     #[test]
     fn a_boards_cards_stay_with_it() {
-        let home = Home::new("kart");
+        let home = Home::new();
         let mut boards = home.boards();
         let card = |mac: &str, cable, usb| Card {
             mac: mac.into(),
@@ -1059,23 +1054,6 @@ mod tests {
     }
 
     #[test]
-    fn what_a_windows_board_answers_is_read_like_a_pardus_one() {
-        let said = "TP:model OptiPlex 3080\nTP:serial ABC123\nTP:address 10.20.30.40\n";
-        let facts = board_facts(said);
-        assert_eq!(facts["model"], "OptiPlex 3080");
-        assert_eq!(facts["serial"], "ABC123");
-        assert_eq!(facts["address"], "10.20.30.40");
-        let key = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBaz0D4vqTKwvDrc8GMPS5PHDrr";
-        assert_eq!(prepared(&format!("TP:anahtar {key}\n")).unwrap(), key);
-        assert_eq!(prepared("TP:eksik surum\n").unwrap_err().0, "tahta-eski");
-        assert!(shown("{\"id\":1,\"ok\":true}\n", 1).is_ok());
-        assert_eq!(
-            shown("{\"id\":1,\"error\":\"yok\"}\n", 1).unwrap_err().0,
-            "tahta-sorulamadi"
-        );
-    }
-
-    #[test]
     fn a_board_has_one_host_key() {
         let one = with_host("", "tahta-a", "k1");
         let two = with_host(&one, "tahta-ab", "k2");
@@ -1095,7 +1073,7 @@ mod tests {
 
     #[test]
     fn invalid_board_id_is_rejected_before_running_a_tool() {
-        let home = Home::new("invalid-who");
+        let home = Home::new();
         let never = |_: &str, _: &[&str]| -> Result<Output, Refused> {
             panic!("invalid board id must not start a program")
         };

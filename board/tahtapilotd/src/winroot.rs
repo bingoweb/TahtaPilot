@@ -334,7 +334,9 @@ mod tests {
             30,
         )
         .await;
-        assert!(!a["stdout"].as_str().unwrap().trim().is_empty(), "{a}");
+        let own = std::env::var("USERNAME").unwrap().to_lowercase();
+        let said = a["stdout"].as_str().unwrap().trim().to_lowercase();
+        assert_eq!(said.rsplit('\\').next(), Some(own.as_str()), "{a}");
     }
 
     #[tokio::test]

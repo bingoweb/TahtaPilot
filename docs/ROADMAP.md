@@ -2219,6 +2219,13 @@ The user's rule (2026-11-22): modern means the newest stable release of each lan
 - **Accepted:** the question of "Kapat" does not name files still on their way: those that miss their board are now told until read.
 - **Not covered:** a real Windows board switched off during an installation (not tried on purpose).
 
+### Audit 2026-12-30-01 — D178–D179: every line of the tests read (Claude)
+- **Why:** the same user request of 2026-12-29; the audit before this one read the product's code only.
+- **D178 Tests:** about 38 000 lines read, some 60 findings mended, no behaviour of a program touched. Gone: tests that repeated another one, checks that could not fail (`changed` in `rfbserver.rs` was kept alive by its own test alone), a fixed wait of five seconds, folders in the temporary directory that were never deleted. Several copies of the same fake became one: `shell::parse` for the Windows scripts, `Fake::on_screen` for Pardus, `mirror()` and `post_again` for the server, `src/testing/` for the phone and the protocol. Names that said something else than their test say what it does now. `smoke.sh` names each unit and program once, and `systemd-analyze` looks at `tahtapilot-root@.service` too.
+- **D179 A change of tests or comments makes no release:** AGENTS.md §8 and D62 say so, but the release tool looked at folders only, and most Rust tests stand in the file they test. `notes.rs` compares now what of a changed Rust file is built into the program, without its comments and without what stands under `#[cfg(test)]`. What it cannot read, and a file it has nothing to compare with, still counts as the product. A product file moved into a folder of tests counts as well; before, only its new name was seen. Red tests first.
+- **Kept on purpose:** the small registry fakes of three Windows pages (each knows other keys), `phone.rs` waits eight seconds because the server looks every ten, the test in `winsvc.rs` that repeats another one (W.13 is changing that file).
+- **Not covered:** `packaging/windows/` (W.13 is being written).
+
 ### Audit 2026-12-29-01 — D171–D177: every line of the code read once more (Claude)
 - **Why:** user request 2026-12-29: read all of TahtaPilot's code line by line, find what does nothing, is there twice, is wrong or is rubbish, plan and mend it.
 - **D171 Windows service: system programs by their full path (security):** `shutdown.exe`, `taskkill.exe` and the terminal's `powershell.exe` were started by name from a service that runs as SYSTEM. `winroot::{system32, powershell, windows}` are now the one way to them, and a script's `PATH` begins with Windows' own folder, because the scripts call `netsh.exe` and its like by name.

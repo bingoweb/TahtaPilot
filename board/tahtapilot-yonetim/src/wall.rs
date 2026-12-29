@@ -348,8 +348,11 @@ mod tests {
         udp UNCONN 0 0 0.0.0.0:34791 0.0.0.0:* users:((\"avahi-daemon\",pid=616,fd=14))\n\
         udp UNCONN 0 0 127.0.0.53%lo:53 0.0.0.0:*\n";
 
-    fn ask(board: &Fake, at: &Places, what: &str, with: &Value) -> Answer {
-        answer(board, at, what, with)
+    /// No server to reach.
+    fn places() -> (tempfile::TempDir, Places) {
+        let dir = tempfile::tempdir().unwrap();
+        let at = Places::at(dir.path(), dir.path(), Vec::new());
+        (dir, at)
     }
 
     /// A server that takes a connection, and the file that names it.
@@ -363,8 +366,7 @@ mod tests {
 
     #[test]
     fn what_listens_and_who_reaches_it() {
-        let dir = tempfile::tempdir().unwrap();
-        let at = Places::at(dir.path(), dir.path(), vec![]);
+        let (_dir, at) = places();
         let ports = Ports {
             tcp: [5380, 8000].into(),
             udp: BTreeSet::new(),
@@ -376,7 +378,7 @@ mod tests {
             .on("ss -Htulnp", &[SS]);
         let row = |port: u16, kind: &str, programs: Value, far: bool, open: bool, needed: bool| json!({"port": port, "kind": kind, "programs": programs, "far": far, "open": open, "needed": needed});
         assert_eq!(
-            ask(&board, &at, "get", &Value::Null).unwrap(),
+            answer(&board, &at, "get", &Value::Null).unwrap(),
             json!({"on": true, "trial": false, "dropped": 12, "rows": [
                 row(53, "udp", json!([]), false, false, false),
                 row(631, "tcp", json!(["cupsd"]), false, false, false),
@@ -388,7 +390,7 @@ mod tests {
             ]})
         );
         let off = Fake::default().on("nft list", &["!No such file or directory"]);
-        let said = ask(&off, &at, "get", &Value::Null).unwrap();
+        let said = answer(&off, &at, "get", &Value::Null).unwrap();
         assert_eq!(
             (&said["on"], &said["dropped"]),
             (&json!(false), &Value::Null)
@@ -397,17 +399,16 @@ mod tests {
 
     #[test]
     fn a_late_word_is_not_taken_for_a_good_one() {
-        let dir = tempfile::tempdir().unwrap();
-        let at = Places::at(dir.path(), dir.path(), vec![]);
+        let (_dir, at) = places();
         let slow = Fake::default().on("nft -f -", &[Fake::HANGS]);
         let on = json!({"on": true, "tcp": [], "udp": []});
-        assert_eq!(ask(&slow, &at, "set", &on).unwrap_err().code, "gecikti");
+        assert_eq!(answer(&slow, &at, "set", &on).unwrap_err().code, "gecikti");
         // The new rules may be in force: the way back stays.
         assert!(waits(&at).unwrap());
         assert_eq!(slow.called("systemctl stop"), 0);
         let mute = Fake::default().on("nft list", &[Fake::HANGS]);
         for (what, with) in [("get", Value::Null), ("set", json!({"on": false}))] {
-            assert_eq!(ask(&mute, &at, what, &with).unwrap_err().code, "gecikti");
+            assert_eq!(answer(&mute, &at, what, &with).unwrap_err().code, "gecikti");
         }
         assert!(waits(&at).unwrap());
     }
@@ -449,7 +450,7 @@ mod tests {
         let at = Places::at(dir.path(), dir.path(), vec![file]);
         let board = Fake::default();
         let on = json!({"on": true, "tcp": [5380], "udp": []});
-        ask(&board, &at, "set", &on).unwrap();
+        answer(&board, &at, "set", &on).unwrap();
         // Until it is kept a start would come up without it.
         assert!(at.trial.exists() && !at.rules.exists());
         {
@@ -460,9 +461,9 @@ mod tests {
             assert!(back.contains(SECONDS) && back.contains("nft delete table inet tahtapilot"));
         }
         // Not two at a time.
-        let no = ask(&board, &at, "set", &on).unwrap_err();
+        let no = answer(&board, &at, "set", &on).unwrap_err();
         assert_eq!(no.code, "mesgul");
-        ask(&board, &at, "keep", &Value::Null).unwrap();
+        answer(&board, &at, "keep", &Value::Null).unwrap();
         assert_eq!(
             board.called("systemctl stop tahtapilot-duvar-geri.timer"),
             1
@@ -474,14 +475,13 @@ mod tests {
 
     #[test]
     fn what_does_not_reach_the_server_goes_back() {
-        let dir = tempfile::tempdir().unwrap();
-        let at = Places::at(dir.path(), dir.path(), vec![]);
+        let (_dir, at) = places();
         let before = Ports::default().rules();
         fs::write(&at.rules, &before).unwrap();
         let board = Fake::default();
         let on = json!({"on": true, "tcp": [1], "udp": []});
-        ask(&board, &at, "set", &on).unwrap();
-        let no = ask(&board, &at, "keep", &Value::Null).unwrap_err();
+        answer(&board, &at, "set", &on).unwrap();
+        let no = answer(&board, &at, "keep", &Value::Null).unwrap_err();
         assert_eq!(no.code, "duvar-ulasmaz");
         assert!(!at.trial.exists());
         assert_eq!(fs::read_to_string(&at.rules).unwrap(), before);
@@ -495,7 +495,7 @@ mod tests {
         let at = Places::at(dir.path(), dir.path(), vec![file]);
         // The timer was faster: the trial is gone, and so are its rules.
         let board = Fake::default();
-        let no = ask(&board, &at, "keep", &Value::Null).unwrap_err();
+        let no = answer(&board, &at, "keep", &Value::Null).unwrap_err();
         assert_eq!(no.code, "duvar-geri-dondu");
         assert_eq!(board.called(""), 0);
         assert!(!at.rules.exists());
@@ -503,32 +503,30 @@ mod tests {
 
     #[test]
     fn a_trial_that_nobody_takes_back_is_taken_back() {
-        let dir = tempfile::tempdir().unwrap();
-        let at = Places::at(dir.path(), dir.path(), vec![]);
+        let (_dir, at) = places();
         fs::write(&at.trial, "x").unwrap();
         let board = Fake::default().on("is-active", &["!inactive"]);
         assert_eq!(
-            ask(&board, &at, "get", &Value::Null).unwrap()["trial"],
+            answer(&board, &at, "get", &Value::Null).unwrap()["trial"],
             false
         );
         let on = json!({"on": true, "tcp": [], "udp": []});
-        ask(&board, &at, "set", &on).unwrap();
+        answer(&board, &at, "set", &on).unwrap();
         assert_eq!(board.called("nft delete table inet tahtapilot"), 2);
         assert!(at.trial.exists());
         // Off is off, also in the middle of one.
         let board = Fake::default();
-        ask(&board, &at, "set", &json!({"on": false})).unwrap();
+        answer(&board, &at, "set", &json!({"on": false})).unwrap();
         assert!(!at.trial.exists());
         assert_eq!(board.called("systemctl stop"), 1);
     }
 
     #[test]
     fn a_way_back_that_fails_is_left_to_the_timer() {
-        let dir = tempfile::tempdir().unwrap();
-        let at = Places::at(dir.path(), dir.path(), vec![]);
+        let (_dir, at) = places();
         fs::write(&at.trial, "x").unwrap();
         let board = Fake::default().on("nft delete", &["!no"]);
-        ask(&board, &at, "keep", &Value::Null).unwrap_err();
+        answer(&board, &at, "keep", &Value::Null).unwrap_err();
         assert!(at.trial.exists());
         assert_eq!(board.called("systemctl stop"), 0);
     }
@@ -536,11 +534,10 @@ mod tests {
     /// The shell that the timer runs, with an `nft` that writes down its words.
     #[test]
     fn the_timer_takes_it_back_once() {
-        let dir = tempfile::tempdir().unwrap();
-        let at = Places::at(dir.path(), dir.path(), vec![]);
+        let (dir, at) = places();
         let board = Fake::default();
         let on = json!({"on": true, "tcp": [], "udp": []});
-        ask(&board, &at, "set", &on).unwrap();
+        answer(&board, &at, "set", &on).unwrap();
         let call = board.calls.lock().unwrap();
         let call = call.iter().find(|c| c.contains("systemd-run")).unwrap();
         let (_, way) = call.split_once(" sh -c ").unwrap();
@@ -561,12 +558,11 @@ mod tests {
 
     #[test]
     fn rules_the_board_does_not_take_change_nothing() {
-        let dir = tempfile::tempdir().unwrap();
-        let at = Places::at(dir.path(), dir.path(), vec![]);
+        let (_dir, at) = places();
         let on = || json!({"on": true, "tcp": [], "udp": []});
         for broken in ["nft -f", "systemd-run"] {
             let board = Fake::default().on(broken, &["!no"]);
-            ask(&board, &at, "set", &on()).unwrap_err();
+            answer(&board, &at, "set", &on()).unwrap_err();
             assert!(!at.trial.exists() && !at.rules.exists(), "{broken}");
             assert_eq!(board.called("systemctl stop"), 1);
         }
@@ -578,23 +574,22 @@ mod tests {
             json!({"tcp": [], "udp": []}),
         ] {
             let board = Fake::default();
-            let no = ask(&board, &at, "set", &bad).unwrap_err();
+            let no = answer(&board, &at, "set", &bad).unwrap_err();
             assert_eq!((no.code, board.called("")), ("istek", 0));
         }
     }
 
     #[test]
     fn switched_off_it_is_gone_for_good() {
-        let dir = tempfile::tempdir().unwrap();
-        let at = Places::at(dir.path(), dir.path(), vec![]);
+        let (_dir, at) = places();
         fs::write(&at.rules, Ports::default().rules()).unwrap();
         let board = Fake::default();
-        ask(&board, &at, "set", &json!({"on": false})).unwrap();
+        answer(&board, &at, "set", &json!({"on": false})).unwrap();
         assert!(!at.rules.exists());
         assert_eq!(board.called("nft delete table inet tahtapilot"), 1);
         // It was not on.
         let off = Fake::default().on("nft list", &["!no"]);
-        ask(&off, &at, "set", &json!({"on": false})).unwrap();
+        answer(&off, &at, "set", &json!({"on": false})).unwrap();
         assert_eq!(off.called("nft delete"), 0);
     }
 }

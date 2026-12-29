@@ -577,7 +577,14 @@ mod tests {
         id
     }
 
-    const BOARD: &str = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+    pub(super) const BOARD: &str =
+        "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+
+    pub(super) fn empty() -> (tempfile::TempDir, Spool) {
+        let dir = tempfile::tempdir().unwrap();
+        let spool = Spool::open(dir.path().into()).unwrap();
+        (dir, spool)
+    }
 
     #[test]
     fn only_lesson_files_of_a_fair_size_are_taken() {
@@ -597,8 +604,7 @@ mod tests {
 
     #[test]
     fn a_ticket_is_for_one_file_and_for_five_minutes() {
-        let dir = tempfile::tempdir().unwrap();
-        let spool = Spool::open(dir.path().into()).unwrap();
+        let (_dir, spool) = empty();
         let now = SystemTime::now();
         let late = ticket(&spool, "a", file(BOARD, 1, 'a'), now - TICKET).unwrap();
         assert_eq!(spool.start(&late).err().unwrap().1, "ticket_gone");
@@ -613,8 +619,7 @@ mod tests {
 
     #[test]
     fn the_same_file_is_not_sent_twice_and_outlives_the_server() {
-        let dir = tempfile::tempdir().unwrap();
-        let spool = Spool::open(dir.path().into()).unwrap();
+        let (dir, spool) = empty();
         let hash = tp_protocol::sha256_hex(b"x");
         let sent = File::new(BOARD, "pdf", 1, &hash).unwrap();
         let id = bring(&spool, sent.clone());
@@ -637,8 +642,7 @@ mod tests {
 
     #[test]
     fn what_comes_in_pieces_takes_room_until_it_is_given_up() {
-        let dir = tempfile::tempdir().unwrap();
-        let spool = Spool::open(dir.path().into()).unwrap();
+        let (dir, spool) = empty();
         let now = SystemTime::now();
         let token = ticket(&spool, "a", file(BOARD, MAX_FILE, 'a'), now).unwrap();
         assert!(spool.place(&token).is_ok());
@@ -653,8 +657,7 @@ mod tests {
 
     #[test]
     fn the_last_piece_again_tells_a_board_that_was_not_told() {
-        let dir = tempfile::tempdir().unwrap();
-        let spool = Spool::open(dir.path().into()).unwrap();
+        let (_dir, spool) = empty();
         let sent = File::new(BOARD, "pdf", 1, &tp_protocol::sha256_hex(b"x")).unwrap();
         let token = ticket(&spool, "a", sent.clone(), SystemTime::now()).unwrap();
         let Ok(pieces::Place::In(_, part)) = spool.place(&token) else {
@@ -669,8 +672,7 @@ mod tests {
 
     #[test]
     fn a_school_day_later_the_file_is_gone() {
-        let dir = tempfile::tempdir().unwrap();
-        let spool = Spool::open(dir.path().into()).unwrap();
+        let (_dir, spool) = empty();
         let id = bring(&spool, file(BOARD, 1, 'a'));
         let path = spool.find(BOARD, &id).unwrap();
         let mut state = spool.state();
@@ -683,8 +685,7 @@ mod tests {
 
     #[test]
     fn one_board_cannot_fill_the_server() {
-        let dir = tempfile::tempdir().unwrap();
-        let spool = Spool::open(dir.path().into()).unwrap();
+        let (_dir, spool) = empty();
         let now = SystemTime::now();
         // Tickets count from the moment they are given.
         for hash in ['a', 'b', 'c'] {
@@ -697,8 +698,7 @@ mod tests {
 
     #[test]
     fn a_board_that_is_full_loses_its_own_oldest_file() {
-        let dir = tempfile::tempdir().unwrap();
-        let spool = Spool::open(dir.path().into()).unwrap();
+        let (_dir, spool) = empty();
         let other = BOARD.chars().rev().collect::<String>();
         let elsewhere = bring(&spool, file(&other, MAX_FILE, 'a'));
         let ids = ['a', 'b', 'c'].map(|hash| bring(&spool, file(BOARD, MAX_FILE, hash)));
@@ -716,8 +716,7 @@ mod tests {
 
     #[test]
     fn no_file_is_lost_for_one_that_still_does_not_fit() {
-        let dir = tempfile::tempdir().unwrap();
-        let spool = Spool::open(dir.path().into()).unwrap();
+        let (_dir, spool) = empty();
         let old = bring(&spool, file(BOARD, 20 << 20, 'a'));
         for hash in ['b', 'c', 'd'] {
             bring(&spool, file(BOARD, MAX_FILE, hash));
@@ -731,8 +730,7 @@ mod tests {
 
     #[test]
     fn the_oldest_files_make_room_but_never_fresh_ones() {
-        let dir = tempfile::tempdir().unwrap();
-        let spool = Spool::open(dir.path().into()).unwrap();
+        let (_dir, spool) = empty();
         let mut ids = Vec::new();
         for n in 0..11_u64 {
             let board = format!("{n:064x}").chars().rev().collect::<String>();

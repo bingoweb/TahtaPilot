@@ -1,11 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { isValidElement, type VNode, type ComponentChildren } from 'preact'
+import type { ComponentChildren } from 'preact'
 import type { BoardStateV2 } from '@tahtapilot/protocol'
 import { UploadError } from './upload.ts'
 import { strings } from '@tahtapilot/theme'
 import type { BoardLink } from '../link/BoardLink.ts'
 import { SendPanel } from './Send.tsx'
 import { SendingSheet } from './SendingSheet.tsx'
+import { hooks } from '../testing/hooks.ts'
+import { elements } from '../testing/tree.ts'
 
 const fileActions = vi.hoisted(() => ({ prepareFile: vi.fn(), uploadFile: vi.fn() }))
 vi.mock('./prepare.ts', async (importOriginal) => ({
@@ -18,25 +20,10 @@ vi.mock('./upload.ts', async (importOriginal) => ({
 }))
 vi.mock('./wakeLock.ts', () => ({ keepAwake: vi.fn(async () => () => {}) }))
 
-const hooks = vi.hoisted(() => ({ values: [] as unknown[], index: 0 }))
 vi.mock('preact/hooks', async (importOriginal) => {
-  const original = await importOriginal<typeof import('preact/hooks')>()
   return {
-    ...original,
-    useState<T>(initial: T) {
-      const index = hooks.index++
-      if (!(index in hooks.values)) hooks.values[index] = initial
-      const set = (next: T | ((current: T) => T)) => {
-        hooks.values[index] = typeof next === 'function'
-          ? (next as (current: T) => T)(hooks.values[index] as T) : next
-      }
-      return [hooks.values[index] as T, set] as [T, typeof set]
-    },
-    useRef<T>(initial: T) {
-      const index = hooks.index++
-      if (!(index in hooks.values)) hooks.values[index] = { current: initial }
-      return hooks.values[index] as { current: T }
-    },
+    ...await importOriginal<typeof import('preact/hooks')>(),
+    ...(await import('../testing/hooks.ts')).faked,
     useEffect(effect: () => void | (() => void), dependencies?: readonly unknown[]) {
       const index = hooks.index++
       const old = hooks.values[index] as {
@@ -53,13 +40,6 @@ vi.mock('preact/hooks', async (importOriginal) => {
   }
 })
 
-type Element = VNode<{ children?: ComponentChildren; [key: string]: unknown }>
-function elements(node: ComponentChildren): Element[] {
-  if (Array.isArray(node)) return node.flatMap(elements)
-  if (!isValidElement(node)) return []
-  const element = node as Element
-  return [element, ...elements(element.props.children)]
-}
 const props: Parameters<typeof SendPanel>[0] = {
   link: {} as BoardLink, state: null, status: 'board-online',
   send: vi.fn(async () => true), onSent: vi.fn(), activeMaterialId: null,
@@ -73,11 +53,37 @@ function panel(next = props) {
 function sheet(tree: ComponentChildren) {
   return elements(tree).find((element) => element.type === SendingSheet)
 }
+function choose(files: File[], next = props) {
+  const input = elements(panel(next)).find((element) => element.type === 'input' && element.props.multiple)
+  ;(input?.props.onChange as (event: { currentTarget: { files: File[]; value: string } }) => void)(
+    { currentTarget: { files, value: 'selected' } })
+}
+function choosePhotos(count: number, next = props): File[] {
+  const files = Array.from({ length: count }, (_, index) =>
+    new File(['x'], `photo-${index}.png`, { type: 'image/png' }))
+  choose(files, next)
+  return files
+}
+function statusText(next = props) {
+  return JSON.stringify(elements(panel(next)).find((element) =>
+    element.type === 'div' && element.props.role === 'status')?.props.children ?? '')
+}
+/** The lines of text that the panel shows. */
+function lines(next = props) {
+  return elements(panel(next)).filter((element) => element.type === 'span')
+    .flatMap((element) => element.props.children).filter((child) => typeof child === 'string')
+}
+/** Chooses a video whose preparation is done at once. */
+function chooseVideo() {
+  fileActions.prepareFile.mockResolvedValue({
+    ext: 'mp4', media: 'video', size: 5_000_000, sha256: 'a'.repeat(64), blob: new Blob(), durationMs: 9,
+  })
+  choose([new File(['film'], 'Kuşlar.mp4')])
+}
 
 describe('sending notebook sheet', () => {
   beforeEach(() => {
     hooks.values = []
-    hooks.index = 0
     fileActions.prepareFile.mockReset()
     fileActions.uploadFile.mockReset()
   })
@@ -89,27 +95,14 @@ describe('sending notebook sheet', () => {
   it('more than ten files start preparing at once', () => {
     vi.useFakeTimers()
     fileActions.prepareFile.mockImplementation(() => new Promise(() => {}))
-    const input = elements(panel()).find((element) => element.type === 'input' && element.props.multiple)
-    const choose = input?.props.onChange as ((event: {
-      currentTarget: { files: File[]; value: string }
-    }) => void) | undefined
-    expect(choose).toBeTypeOf('function')
-    const target = {
-      files: Array.from({ length: 11 }, (_, index) =>
-        new File(['x'], `photo-${index}.png`, { type: 'image/png' })),
-      value: 'selected',
-    }
-    choose?.({ currentTarget: target })
-    const status = () => JSON.stringify(elements(panel()).find((element) =>
-      element.type === 'div' && element.props.role === 'status')?.props.children ?? '')
-
+    const files = choosePhotos(11)
     expect(fileActions.prepareFile).toHaveBeenCalledTimes(1)
-    expect(fileActions.prepareFile).toHaveBeenCalledWith(target.files[0])
+    expect(fileActions.prepareFile).toHaveBeenCalledWith(files[0])
     expect(fileActions.uploadFile).not.toHaveBeenCalled()
-    expect(status()).toContain(strings.send.batchLimit)
+    expect(statusText()).toContain(strings.send.batchLimit)
     vi.advanceTimersByTime(4000)
-    expect(status()).not.toContain(strings.send.batchLimit)
-    expect(status()).toContain(strings.send.preparing)
+    expect(statusText()).not.toContain(strings.send.batchLimit)
+    expect(statusText()).toContain(strings.send.preparing)
   })
 
   function stubFastBatch() {
@@ -117,24 +110,6 @@ describe('sending notebook sheet', () => {
       ext: 'png', media: 'image', blob: new Blob(['x']), size: 1, sha256: 'a'.repeat(64),
     }))
     fileActions.uploadFile.mockImplementation(async () => ({ materialId: 'M'.repeat(22) }))
-  }
-
-  function selectFiles(count: number, next = props) {
-    const input = elements(panel(next)).find((element) => element.type === 'input' && element.props.multiple)
-    const choose = input?.props.onChange as ((event: {
-      currentTarget: { files: File[]; value: string }
-    }) => void) | undefined
-    expect(choose).toBeTypeOf('function')
-    choose?.({ currentTarget: {
-      files: Array.from({ length: count }, (_, index) =>
-        new File(['x'], `photo-${index}.png`, { type: 'image/png' })),
-      value: 'selected',
-    } })
-  }
-
-  function statusText(next = props) {
-    return JSON.stringify(elements(panel(next)).find((element) =>
-      element.type === 'div' && element.props.role === 'status')?.props.children ?? '')
   }
 
   it('the ten-file notice outlives a fast batch', async () => {
@@ -146,7 +121,7 @@ describe('sending notebook sheet', () => {
       if (items.length === 10) resolveFinished()
     }) }
 
-    selectFiles(11, fast)
+    choosePhotos(11, fast)
     await finished
     expect(fileActions.prepareFile).toHaveBeenCalledTimes(10)
     expect(fileActions.uploadFile).toHaveBeenCalledTimes(10)
@@ -164,11 +139,11 @@ describe('sending notebook sheet', () => {
       if (items.length > 0) resolveFinished(items.length)
     }) }
 
-    selectFiles(11, fast)
+    choosePhotos(11, fast)
     expect(await finished).toBe(10)
     expect(statusText(fast)).toContain(strings.send.batchLimit)
     finished = new Promise<number>((resolve) => { resolveFinished = resolve })
-    selectFiles(2, fast)
+    choosePhotos(2, fast)
     expect(statusText(fast)).not.toContain(strings.send.batchLimit)
     expect(await finished).toBe(2)
     expect(statusText(fast)).not.toContain(strings.send.batchLimit)
@@ -193,28 +168,22 @@ describe('sending notebook sheet', () => {
   it('says that a video plays while the rest is sent', async () => {
     vi.useFakeTimers()
     const id = 'V'.repeat(22)
-    const prepared = { ext: 'mp4', media: 'video', size: 5_000_000, sha256: 'a'.repeat(64), blob: new Blob(), durationMs: 9 }
-    fileActions.prepareFile.mockResolvedValue(prepared)
     const whole = Promise.withResolvers<{ materialId: string }>()
     fileActions.uploadFile.mockImplementation((_link, _file, onProgress, onMaterial) => {
       onProgress(40)
       onMaterial(id)
       return whole.promise
     })
-    const texts = (next = props) => elements(panel(next)).filter((element) => element.type === 'span')
-      .flatMap((element) => element.props.children).filter((child) => typeof child === 'string')
-    const picker = elements(panel()).find((element) => element.props.multiple === true)
-    const files = [new File(['film'], 'Kuşlar.mp4')]
-    ;(picker?.props.onChange as (event: unknown) => void)({ currentTarget: { files, value: '' } })
+    chooseVideo()
     await vi.advanceTimersByTimeAsync(0)
-    expect(texts()).toContain(strings.send.uploadingVideo(40))
+    expect(lines()).toContain(strings.send.uploadingVideo(40))
     const playing = { ...props, state: { open: { materialId: id, kind: 'media' } } as BoardStateV2 }
-    expect(texts(playing)).toContain(strings.send.playingEarly(40))
+    expect(lines(playing)).toContain(strings.send.playingEarly(40))
     // Closed on the board, it is still sent to its end and nothing is waited for.
-    expect(texts()).toContain(strings.send.uploading(40))
+    expect(lines()).toContain(strings.send.uploading(40))
     whole.resolve({ materialId: id })
     await vi.advanceTimersByTimeAsync(0)
-    expect(texts()).toContain(strings.send.opened)
+    expect(lines()).toContain(strings.send.opened)
     await vi.advanceTimersByTimeAsync(900)
     expect(sheet(panel())).toBeUndefined()
   })
@@ -225,8 +194,6 @@ describe('sending notebook sheet', () => {
     vi.stubGlobal('document', Object.assign(new EventTarget(), { querySelector: () => null }))
     vi.stubGlobal('addEventListener', vi.fn())
     vi.stubGlobal('removeEventListener', vi.fn())
-    const prepared = { ext: 'mp4', media: 'video', size: 5_000_000, sha256: 'a'.repeat(64), blob: new Blob(), durationMs: 9 }
-    fileActions.prepareFile.mockResolvedValue(prepared)
     const [first, second] = ['V'.repeat(22), 'W'.repeat(22)]
     const broken = Promise.withResolvers<never>()
     fileActions.uploadFile
@@ -238,18 +205,14 @@ describe('sending notebook sheet', () => {
         onMaterial(second)
         return Promise.resolve({ materialId: second })
       })
-    const texts = (next = props) => elements(panel(next)).filter((element) => element.type === 'span')
-      .flatMap((element) => element.props.children).filter((child) => typeof child === 'string')
-    const picker = elements(panel()).find((element) => element.props.multiple === true)
-    const files = [new File(['film'], 'Kuşlar.mp4')]
-    ;(picker?.props.onChange as (event: unknown) => void)({ currentTarget: { files, value: '' } })
+    chooseVideo()
     await vi.advanceTimersByTimeAsync(0)
     const playing = { ...props, state: { open: { materialId: first, kind: 'media' } } as BoardStateV2 }
-    expect(texts(playing)).toContain(strings.send.playingEarly(0))
+    expect(lines(playing)).toContain(strings.send.playingEarly(0))
     broken.reject(new UploadError('failedNetwork'))
     await vi.advanceTimersByTimeAsync(60_000)
     expect(fileActions.uploadFile).toHaveBeenCalledTimes(2)
-    expect(texts(playing)).not.toContain(strings.send.opened)
+    expect(lines(playing)).not.toContain(strings.send.opened)
   })
 
   it('is-sent after opened then unmounts after 900 ms', () => {

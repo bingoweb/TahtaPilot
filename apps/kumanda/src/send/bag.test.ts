@@ -23,6 +23,12 @@ const item = (number: number): BagItem => ({
   sentAt: 1_792_000_000_000 + number * 60_000,
 })
 
+/** A board that has the file no more, and takes it again under another id. */
+const emptied = () => ({
+  send: vi.fn(async () => ({ ok: false, code: 'invalid_state' })),
+  requestUpload: vi.fn(async () => ({ kind: 'dedup', materialId: 'B'.repeat(22) })),
+}) as unknown as BoardLink
+
 describe('in-memory lesson bag', () => {
   it('displayStem drops only the last extension', () => {
     expect(displayStem('Hayvanlar.png')).toBe('Hayvanlar')
@@ -45,10 +51,7 @@ describe('in-memory lesson bag', () => {
 
   it('reopen invalid_state reuploads', async () => {
     const current = item(1)
-    const board = {
-      send: vi.fn(async () => ({ ok: false, code: 'invalid_state' })),
-      requestUpload: vi.fn(async () => ({ kind: 'dedup', materialId: 'B'.repeat(22) })),
-    } as unknown as BoardLink
+    const board = emptied()
     await expect(reopenFromBag(board, current, vi.fn()))
       .resolves.toEqual({ materialId: 'B'.repeat(22) })
     expect(board.send).toHaveBeenCalledWith('file.open', { materialId: current.materialId })
@@ -59,10 +62,7 @@ describe('in-memory lesson bag', () => {
 
   it('reports expired without uploading when the restored item is missing', async () => {
     const current = { ...item(1), blob: null }
-    const board = {
-      send: vi.fn(async () => ({ ok: false, code: 'invalid_state' })),
-      requestUpload: vi.fn(),
-    } as unknown as BoardLink
+    const board = emptied()
     await expect(reopenFromBag(board, current, vi.fn())).rejects.toMatchObject({ code: 'expired' })
     expect(board.requestUpload).not.toHaveBeenCalled()
   })
@@ -70,10 +70,7 @@ describe('in-memory lesson bag', () => {
   it('keeps sentAt when a reopened item gets a new material id', async () => {
     const first = item(1)
     const second = item(2)
-    const board = {
-      send: vi.fn(async () => ({ ok: false, code: 'invalid_state' })),
-      requestUpload: vi.fn(async () => ({ kind: 'dedup', materialId: 'B'.repeat(22) })),
-    } as unknown as BoardLink
+    const board = emptied()
     const result = await reopenFromBag(board, first, vi.fn())
     const bag = replaceBagMaterialId([first, second], first, result.materialId)
     expect(bag[0]).toEqual({ ...first, materialId: 'B'.repeat(22) })

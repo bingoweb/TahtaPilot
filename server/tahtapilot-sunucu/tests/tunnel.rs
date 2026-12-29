@@ -3,6 +3,7 @@
 
 use std::{
     net::SocketAddr,
+    sync::Arc,
     time::{Duration, SystemTime},
 };
 
@@ -12,19 +13,23 @@ use tahtapilot_sunucu::{Config, serve};
 use tokio::net::{TcpListener, TcpStream};
 use tokio_tungstenite::{
     MaybeTlsStream, WebSocketStream, connect_async,
-    tungstenite::{Message, client::IntoClientRequest as _, http::HeaderValue},
+    tungstenite::{
+        Error, Message, client::IntoClientRequest as _, handshake::client::Request,
+        http::HeaderValue,
+    },
 };
 
 const TOKEN: &str = "a-lab-token-that-is-long-enough-for-the-server";
 
 type Client = WebSocketStream<MaybeTlsStream<TcpStream>>;
 
+#[derive(Clone)]
 struct Fixture {
     addr: SocketAddr,
     key: SigningKey,
     board: String,
     server: VerifyingKey,
-    dir: tempfile::TempDir,
+    dir: Arc<tempfile::TempDir>,
 }
 
 /// A second enrolled board.
@@ -83,7 +88,7 @@ async fn start() -> Fixture {
         key,
         board,
         server: identity.public(),
-        dir,
+        dir: Arc::new(dir),
     }
 }
 
@@ -103,12 +108,7 @@ async fn signed_ws(f: &Fixture, uri: &str) -> Result<Client, u16> {
     connect(signed_request(f, uri, &time, &sig)).await
 }
 
-fn signed_request(
-    f: &Fixture,
-    uri: &str,
-    time: &str,
-    sig: &str,
-) -> tokio_tungstenite::tungstenite::handshake::client::Request {
+fn signed_request(f: &Fixture, uri: &str, time: &str, sig: &str) -> Request {
     let mut req = format!("ws://{}{uri}", f.addr)
         .into_client_request()
         .unwrap();
@@ -119,12 +119,10 @@ fn signed_request(
     req
 }
 
-async fn connect(
-    req: tokio_tungstenite::tungstenite::handshake::client::Request,
-) -> Result<Client, u16> {
+async fn connect(req: Request) -> Result<Client, u16> {
     match connect_async(req).await {
         Ok((ws, _)) => Ok(ws),
-        Err(tokio_tungstenite::tungstenite::Error::Http(r)) => Err(r.status().as_u16()),
+        Err(Error::Http(r)) => Err(r.status().as_u16()),
         Err(e) => panic!("connect: {e}"),
     }
 }
@@ -157,19 +155,9 @@ fn opened(f: &Fixture, t: &str) -> String {
     id
 }
 
-fn copy(f: &Fixture) -> Fixture {
-    Fixture {
-        addr: f.addr,
-        key: f.key.clone(),
-        board: f.board.clone(),
-        server: f.server,
-        dir: tempfile::tempdir().unwrap(),
-    }
-}
-
 /// A board that answers every `open` with a stream echoing in upper case.
 fn run_board(f: &Fixture, mut control: Client) {
-    let f = copy(f);
+    let f = f.clone();
     tokio::spawn(async move {
         while let Some(Ok(m)) = control.next().await {
             let Message::Text(t) = m else { continue };
@@ -205,7 +193,7 @@ async fn wait_connected(f: &Fixture) {
         if body.contains(&f.board) {
             return;
         }
-        tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+        tokio::time::sleep(Duration::from_millis(20)).await;
     }
     panic!("board never listed");
 }
@@ -262,7 +250,7 @@ async fn a_computer_of_its_own_key_is_cut_off_when_it_is_removed() {
     let computer = Fixture {
         board: "ef".repeat(32),
         key: SigningKey::from_bytes(&[9; 32]),
-        ..copy(&f)
+        ..f.clone()
     };
     let key = computer.key.verifying_key().as_bytes().to_vec();
     rusqlite::Connection::open(f.dir.path().join("server.db"))
@@ -277,7 +265,7 @@ async fn a_computer_of_its_own_key_is_cut_off_when_it_is_removed() {
     let late = SystemTime::now() + Duration::from_secs(600);
     let (time, sig) = tp_signing::sign(&computer.key, "GET", &path, late, b"");
     match connect_async(signed_request(&computer, &path, &time, &sig)).await {
-        Err(tokio_tungstenite::tungstenite::Error::Http(r)) => {
+        Err(Error::Http(r)) => {
             let said = r.body().clone().unwrap_or_default();
             assert_eq!(
                 (r.status().as_u16(), said.trim_ascii()),
@@ -344,17 +332,8 @@ async fn a_stream_belongs_to_its_board() {
     let mut control = board_ws(&f, "/v2/tunnel/board").await.unwrap();
     wait_connected(&f).await;
     let lab = tokio::spawn({
-        let (addr, board) = (f.addr, f.board.clone());
-        async move {
-            let f = Fixture {
-                addr,
-                key: SigningKey::from_bytes(&[0; 32]),
-                board,
-                server: SigningKey::from_bytes(&[0; 32]).verifying_key(),
-                dir: tempfile::tempdir().unwrap(),
-            };
-            lab_ws(&f, &f.board, TOKEN).await
-        }
+        let f = f.clone();
+        async move { lab_ws(&f, &f.board, TOKEN).await }
     });
     let id = loop {
         if let Some(Ok(Message::Text(t))) = control.next().await {
@@ -363,11 +342,9 @@ async fn a_stream_belongs_to_its_board() {
     };
     // Another enrolled board cannot take this board's stream.
     let other = Fixture {
-        addr: f.addr,
         key: SigningKey::from_bytes(&OTHER_KEY),
         board: other_board(),
-        server: f.server,
-        dir: tempfile::tempdir().unwrap(),
+        ..f.clone()
     };
     let path = format!("/v2/tunnel/board/stream/{id}");
     assert_eq!(board_ws(&other, &path).await.err(), Some(404));

@@ -124,7 +124,7 @@ mod tests {
     }
 
     #[test]
-    fn formats_like_the_go_ring() {
+    fn a_line_carries_its_level_and_fields() {
         let ring = Arc::new(Ring::default());
         let subscriber = tracing_subscriber::registry().with(RingLayer(ring.clone()));
         tracing::subscriber::with_default(subscriber, || {

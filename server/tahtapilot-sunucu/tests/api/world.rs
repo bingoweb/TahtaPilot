@@ -158,6 +158,15 @@ impl Server {
         Answer::of(self.ask(Method::GET, path)).await
     }
 
+    /// As `post`, always from the same client: it runs into the limits.
+    pub async fn post_again(&self, path: &str, body: &Value) -> Answer {
+        let request = self
+            .http
+            .post(format!("{}{path}", self.url))
+            .header("CF-Connecting-IP", "192.0.2.7");
+        Answer::of(with_json(request, body)).await
+    }
+
     /// The owner's computer asks.
     pub async fn lab(&self, method: Method, path: &str, body: impl Into<Vec<u8>>) -> Answer {
         let path = format!("/v1/lab/{path}");
@@ -174,11 +183,15 @@ impl Server {
         answer.json()["id"].as_str().unwrap().to_owned()
     }
 
-    /// Changes the database behind the server's back; tests move time so.
-    pub fn sql(&self, sql: &str) {
+    fn database(&self) -> rusqlite::Connection {
         let db = rusqlite::Connection::open(self.dir.path().join("server.db")).unwrap();
         db.busy_timeout(Duration::from_secs(5)).unwrap();
-        db.execute_batch(sql).unwrap();
+        db
+    }
+
+    /// Changes the database behind the server's back; tests move time so.
+    pub fn sql(&self, sql: &str) {
+        self.database().execute_batch(sql).unwrap();
     }
 
     pub async fn enroll(&self) -> Board<'_> {
@@ -249,7 +262,7 @@ pub struct Board<'a> {
     server: &'a Server,
     pub key: SigningKey,
     pub id: String,
-    server_key: VerifyingKey,
+    pub server_key: VerifyingKey,
 }
 
 impl Board<'_> {
@@ -309,8 +322,7 @@ impl Board<'_> {
         answer.json()
     }
 
-    /// Reads the queue to its end: the cursor, and the types of what came
-    /// (`sync` for a question for the state).
+    /// Reads the queue to its end: the cursor, and what came.
     pub async fn catch_up(&self, cursor: i64) -> (i64, Vec<Value>) {
         let news = self.poll(cursor).await;
         let envelopes = news["envelopes"].as_array().unwrap().clone();
@@ -325,13 +337,12 @@ impl Board<'_> {
     }
 }
 
-/// What an envelope is about.
+/// The types of what came; `sync` for a question for the state.
 pub fn kinds(envelopes: &[Value]) -> Vec<&str> {
-    let kind = |e: &Value| e["kind"] == "sync";
     envelopes
         .iter()
         .map(|e| {
-            if kind(e) {
+            if e["kind"] == "sync" {
                 "sync"
             } else {
                 e["type"].as_str().unwrap()
@@ -411,16 +422,16 @@ impl Phone {
 impl Server {
     /// The cursor after which the board's queue begins.
     pub fn queue_before(&self, board: &Board<'_>) -> i64 {
-        let db = rusqlite::Connection::open(self.dir.path().join("server.db")).unwrap();
         let sql = "SELECT COALESCE((SELECT MIN(seq) - 1 FROM queue WHERE board_id = ?1),
                    (SELECT queue_seq FROM boards WHERE id = ?1))";
+        let db = self.database();
         db.query_row(sql, [&board.id], |r| r.get(0)).unwrap()
     }
 
     /// The number of the last thing the board was told.
     pub fn queue_end(&self, board: &Board<'_>) -> i64 {
-        let db = rusqlite::Connection::open(self.dir.path().join("server.db")).unwrap();
         let sql = "SELECT queue_seq FROM boards WHERE id = ?1";
+        let db = self.database();
         db.query_row(sql, [&board.id], |r| r.get(0)).unwrap()
     }
 

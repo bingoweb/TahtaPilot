@@ -103,12 +103,6 @@ describe('Android share inbox', () => {
     expect(rows.has('last')).toBe(false)
   })
 
-  it('without expectedAt behaves as before', async () => {
-    rows.set('last', { url: 'https://example.org/a', at: Date.now() })
-    expect(await takeShared()).toEqual({ kind: 'link', url: 'https://example.org/a' })
-    expect(rows.has('last')).toBe(false)
-  })
-
   it('returns several shared files', async () => {
     const files = [
       { blob: new Blob(['1'], { type: 'image/png' }), name: 'one.png' },

@@ -234,12 +234,12 @@ mod tests {
         fn panel(
             &self,
             _: &[u8],
-            _: Option<std::time::Duration>,
+            _: Option<Duration>,
         ) -> Result<Option<crate::panel::Reply>, Failure> {
             Ok(None)
         }
 
-        fn sleep(&self, _: std::time::Duration) {}
+        fn sleep(&self, _: Duration) {}
     }
 
     fn bin(top: &Path) -> Bin {

@@ -2,13 +2,6 @@ use std::fs;
 
 use super::*;
 
-fn unique(name: &str) -> PathBuf {
-    let at = std::env::temp_dir().join(format!("tp-ekran-{name}-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&at);
-    fs::create_dir_all(&at).unwrap();
-    at
-}
-
 const PIPE: &str = "tahtapilot-ekran-0123456789abcdef0123456789abcdef";
 
 /// A user's local application data with a helper's notice in it.
@@ -83,24 +76,23 @@ fn a_pipe_name_must_be_the_helpers_own_shape() {
 
 #[test]
 fn a_notice_is_read_when_good_and_never_beyond_its_bound() {
-    let local = unique("notice");
-    assert!(Notice::read(&local).is_none());
-    leave(&local, PIPE, 7);
-    let notice = Notice::read(&local).unwrap();
+    let dir = tempfile::tempdir().unwrap();
+    let local = dir.path();
+    assert!(Notice::read(local).is_none());
+    leave(local, PIPE, 7);
+    let notice = Notice::read(local).unwrap();
     assert_eq!((notice.pipe.as_str(), notice.pid), (PIPE, 7));
     // A bad name, and a file that is a megabyte of nothing.
-    leave(&local, "tahtapilot-ekran-x", 7);
-    assert!(Notice::read(&local).is_none());
-    fs::write(user_folder(&local).join(FILE), vec![b' '; 1 << 20]).unwrap();
-    assert!(Notice::read(&local).is_none());
-    let _ = fs::remove_dir_all(local);
+    leave(local, "tahtapilot-ekran-x", 7);
+    assert!(Notice::read(local).is_none());
+    fs::write(user_folder(local).join(FILE), vec![b' '; 1 << 20]).unwrap();
+    assert!(Notice::read(local).is_none());
 }
 
 #[test]
 fn only_the_real_helper_of_the_console_user_is_chosen() {
-    let mine = unique("mine");
-    let theirs = unique("theirs");
-    let copy = unique("copy");
+    let dir = tempfile::tempdir().unwrap();
+    let [mine, theirs, copy] = ["mine", "theirs", "copy"].map(|name| dir.path().join(name));
     leave(&mine, PIPE, 100);
     leave(&theirs, PIPE, 200);
     leave(&copy, PIPE, 300);
@@ -131,9 +123,6 @@ fn only_the_real_helper_of_the_console_user_is_chosen() {
     wrong_pid.pid = 100;
     wrong_pid.command = vec![PROGRAM.to_owned()];
     assert!(choose(&[wrong_pid], program, TEACHER).is_empty());
-    for folder in [mine, theirs, copy] {
-        let _ = fs::remove_dir_all(folder);
-    }
 }
 
 #[test]

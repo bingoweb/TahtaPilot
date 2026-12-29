@@ -277,6 +277,11 @@ async fn what_an_uninstaller_leaves_to_finish_goes_on() {
     let command = Winget(script).command(&[]);
     start(&slot, "remove", "x", command, Duration::from_secs(30), None).unwrap();
     assert_eq!(over(&slot).await["state"], "done");
-    tokio::time::sleep(Duration::from_secs(5)).await;
-    assert!(late.exists(), "what was left to finish was ended");
+    for _ in 0..200 {
+        if late.exists() {
+            return;
+        }
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+    panic!("what was left to finish was ended");
 }

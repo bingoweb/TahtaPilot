@@ -270,13 +270,7 @@ mod tests {
         tokio::time::sleep(Duration::from_millis(60)).await;
         let second = answer(&watch, "list", &Value::Null).await.unwrap();
         assert!(second["total"].as_u64() > first["total"].as_u64());
-        let me = u64::from(std::process::id());
-        let row = second["rows"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .find(|r| r["pid"] == me)
-            .unwrap();
+        let row = row(&second, std::process::id());
         assert!(row["memory"].as_u64().unwrap() > 0);
         assert_ne!(row["name"].as_str().unwrap(), "");
         assert_eq!(row["system"], false);
@@ -293,13 +287,7 @@ mod tests {
             .unwrap();
         let pid = child.id().unwrap();
         let all = answer(&watch, "list", &Value::Null).await.unwrap();
-        let start = all["rows"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .find(|r| r["pid"] == pid)
-            .unwrap()["start"]
-            .clone();
+        let start = &row(&all, pid)["start"];
         // Another start is another process.
         let wrong = json!({ "pid": pid, "start": 1, "force": true });
         assert_eq!(answer(&watch, "end", &wrong).await.unwrap_err().code, "yok");
@@ -309,7 +297,9 @@ mod tests {
         assert!(status.is_ok());
         // This very program is not ended.
         let me = std::process::id();
-        let own = watch.find(me, watch_start(&all, me)).unwrap();
+        let own = watch
+            .find(me, row(&all, me)["start"].as_u64().unwrap())
+            .unwrap();
         assert_eq!(kept(me, &own).unwrap_err().code, "gerekli");
         assert_eq!(kept(9999, "csrss.exe").unwrap_err().code, "gerekli");
         assert!(kept(9999, "notepad.exe").is_ok());
@@ -322,15 +312,9 @@ mod tests {
         );
     }
 
-    fn watch_start(all: &Value, pid: u32) -> u64 {
-        all["rows"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .find(|r| r["pid"] == pid)
-            .unwrap()["start"]
-            .as_u64()
-            .unwrap()
+    fn row(all: &Value, pid: u32) -> &Value {
+        let mut rows = all["rows"].as_array().unwrap().iter();
+        rows.find(|r| r["pid"] == pid).unwrap()
     }
 
     #[test]

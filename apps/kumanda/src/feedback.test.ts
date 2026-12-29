@@ -31,7 +31,6 @@ describe('phone feedback', () => {
       '<script>secret</script>',
     ]) {
       expect(ackMessage(serverText)).toBe(strings.errors.generic)
-      expect(ackMessage(serverText)).not.toContain(serverText)
     }
   })
 })

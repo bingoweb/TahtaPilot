@@ -320,12 +320,7 @@ mod tests {
 
     #[test]
     fn every_step_does_its_own_thing() {
-        let open = || {
-            Fake::default().on("show-seat", &["7"]).on(
-                "show-session 7",
-                &["Name=ogretmen\nUser=1001\nActive=yes\nClass=user"],
-            )
-        };
+        let open = || Fake::on_screen("ogretmen", 1001);
         for (step, call) in [
             (json!({ "do": "mute" }), "set-sink-mute @DEFAULT_SINK@ 1"),
             (json!({ "do": "unlock" }), "loginctl activate 7"),

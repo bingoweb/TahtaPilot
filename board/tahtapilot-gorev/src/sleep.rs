@@ -537,7 +537,7 @@ mod tests {
         let board = board();
         before(&made.at).unwrap();
         made.slept(4);
-        fs::remove_dir_all(made.dir.path().join("sys/bus/usb/devices/3-2")).unwrap();
+        made.lose("3-2");
         after(&board, &made.at).unwrap();
         assert!(*board.slept.borrow() >= BACK_WITHIN);
         assert_eq!(made.files(), [true, false, true]);
@@ -648,7 +648,7 @@ mod tests {
         let board = board();
         made.night(&board, 4);
         let waited = *board.slept.borrow();
-        fs::remove_dir_all(made.dir.path().join("sys/bus/usb/devices/3-2")).unwrap();
+        made.lose("3-2");
         made.night(&board, 5);
         assert_eq!(*board.slept.borrow(), waited);
         // The mains went away in between.

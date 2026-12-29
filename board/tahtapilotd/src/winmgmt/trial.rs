@@ -238,11 +238,7 @@ mod tests {
     async fn the_task_is_powershell_and_nothing_waits_at_first() {
         let dir = tempfile::tempdir().unwrap();
         let path = file(dir.path(), "sinama");
-        let text = register(&path, "sinama", 90);
-        let parse = "[void][scriptblock]::Create($env:TP_SCRIPT)";
-        shell::run_with(parse, &[("TP_SCRIPT", text.as_str())], WITHIN)
-            .await
-            .unwrap();
+        shell::parse(&register(&path, "sinama", 90)).await;
         assert!(!waiting(dir.path(), "sinama").await);
         // A way back left without its task is taken at once.
         std::fs::create_dir_all(dir.path().join("geri")).unwrap();

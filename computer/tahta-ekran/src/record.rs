@@ -672,23 +672,21 @@ impl Awake {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::link::Canvas;
+    use crate::{
+        link::Canvas,
+        pack::{Staging, tests::scratch},
+    };
 
-    fn folder(name: &str) -> PathBuf {
-        let folder = std::env::temp_dir().join(format!("tahta-ekran-kayit-{name}"));
-        let _ = fs::remove_dir_all(&folder);
-        fs::create_dir_all(&folder).unwrap();
-        folder
-    }
-
-    fn record(folder: &Path) -> Record {
-        let canvas = Canvas::default();
-        Record::new(
+    /// The folder goes away with the first of them.
+    fn record() -> (Staging, Record) {
+        let (folder, canvas) = (scratch(), Canvas::default());
+        let record = Record::new(
             vec!["olmayan-program".to_owned()],
-            (folder.join("is"), folder.join("video")),
+            (folder.path().join("is"), folder.path().join("video")),
             move || Video::new(canvas.next(), Box::new(|| ())),
             Arc::new(|_, _| ()),
-        )
+        );
+        (folder, record)
     }
 
     fn text(record: &Record) -> String {
@@ -697,8 +695,7 @@ mod tests {
 
     #[test]
     fn a_recording_is_stopped_then_saved() {
-        let folder = folder("akis");
-        let mut r = record(&folder);
+        let (_folder, mut r) = record();
         r.toggle(true);
         assert!(r.is_on() && !r.plays() && r.length().is_some());
         r.step(1, Step::Feed(feed::State::Playing));
@@ -726,7 +723,7 @@ mod tests {
 
     #[test]
     fn a_break_at_the_end_is_not_waited_for() {
-        let mut r = record(&folder("kopma"));
+        let (_folder, mut r) = record();
         r.toggle(false);
         r.step(1, Step::Feed(feed::State::Playing));
         r.step(1, Step::Feed(feed::State::Lost("Koptu.".to_owned())));
@@ -736,7 +733,7 @@ mod tests {
         r.step(1, Step::Feed(feed::State::Lost("Koptu.".to_owned())));
         assert!(!r.is_on() && r.ending());
         // Without a picture there is nothing to wait for either.
-        let mut r = record(&folder("kopma2"));
+        let (_folder, mut r) = record();
         r.toggle(false);
         r.toggle(false);
         assert!(!r.is_on() && r.ending());
@@ -744,7 +741,7 @@ mod tests {
 
     #[test]
     fn closing_the_window_warns_once_and_then_finishes() {
-        let mut r = record(&folder("kapanis"));
+        let (_folder, mut r) = record();
         assert!(r.may_close());
         r.toggle(false);
         assert!(!r.may_close() && r.warns());
@@ -758,8 +755,8 @@ mod tests {
 
     #[test]
     fn what_is_left_behind_is_saved_and_cleared_away() {
-        let folder = folder("kalan");
-        let (work, into) = (folder.join("is"), folder.join("video"));
+        let folder = scratch();
+        let (work, into) = (folder.path().join("is"), folder.path().join("video"));
         let tape = Tape::begin(&work).unwrap();
         fs::write(tape.piece(0), crate::mp4::tests::piece(&[0, 33, 66], &[])).unwrap();
         assert!(Tape::open(&work, tape.id).is_none(), "in use");
@@ -781,8 +778,8 @@ mod tests {
     /// Whatever the decoder says to it, what came is on the disk.
     #[test]
     fn the_stream_is_written_down_as_it_comes() {
-        let work = folder("yazma");
-        let tape = Tape::begin(&work).unwrap();
+        let work = scratch();
+        let tape = Tape::begin(work.path()).unwrap();
         let mut recorder = Recorder {
             video: Video::new(Canvas::default(), Box::new(|| ())),
             tape: tape.clone(),
@@ -811,14 +808,15 @@ mod tests {
             assert!(written.windows(3).any(|w| w == b"SET"));
         }
         // Once it is saved nothing is added.
-        let _ = tape.save(&work.join("video"));
+        let _ = tape.save(&work.path().join("video"));
         let Err(end) = recorder.play(&mut &sent[..], &|| ());
         assert!(matches!(end, End::Done) && !tape.piece(0).exists());
     }
 
     #[test]
     fn a_disk_that_takes_nothing_is_told() {
-        let path = folder("dolu").join("dosya");
+        let folder = scratch();
+        let path = folder.path().join("dosya");
         fs::write(&path, "").unwrap();
         let mut tee = Tee {
             from: &mut &[1; 9][..],
@@ -830,7 +828,7 @@ mod tests {
 
     #[test]
     fn recovered_recordings_are_told_together() {
-        let mut r = record(&folder("bulunan"));
+        let (_folder, mut r) = record();
         r.step(0, Step::Found(vec![Ok(Saved::Empty)]));
         assert!(r.strip().is_none());
         let one = || Ok(Saved::File(PathBuf::from("a.mp4"), Sound::Whole));
@@ -843,8 +841,9 @@ mod tests {
 
     #[test]
     fn a_failure_keeps_the_pieces() {
-        let folder = folder("hata");
-        let tape = Tape::begin(&folder).unwrap();
+        let dir = scratch();
+        let folder = dir.path();
+        let tape = Tape::begin(folder).unwrap();
         fs::write(tape.piece(0), crate::mp4::tests::piece(&[0], &[])).unwrap();
         *lock(&tape.pieces) = vec![tape.piece(0)];
         // A file where the folder should be.

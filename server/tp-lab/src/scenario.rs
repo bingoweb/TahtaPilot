@@ -20,7 +20,7 @@ use crate::{
 
 const MAX_SCENARIO: usize = 1 << 20;
 const STATE_POLL: Duration = Duration::from_millis(500);
-const REPORTED_LINES: usize = 50;
+const REPORTED_LINES: u32 = 50;
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -503,8 +503,9 @@ pub fn run(
         };
         line(out, &format!("{number:02} {name} kaldı: {e}"));
         failed = Some(e);
-        if let Ok(mut lines) = logs(lab, run.board, 50) {
-            run.report.logs = lines.split_off(lines.len().saturating_sub(REPORTED_LINES));
+        // A later failure without an answer leaves the lines of the one before.
+        if let Ok(lines) = logs(lab, run.board, REPORTED_LINES) {
+            run.report.logs = lines;
         }
         if !matches!(step, Step::Repeat { .. }) {
             break;

@@ -1,41 +1,19 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { isValidElement, type VNode, type ComponentChildren } from 'preact'
 import { defaultTheme, strings } from '@tahtapilot/theme'
 import { focusOnMount } from '../motion.ts'
 import { deviceKey } from '../link/deviceKey.ts'
 import { Pairing } from './Pairing.tsx'
 import { redeem } from './pairingApi.ts'
+import { hooks } from '../testing/hooks.ts'
+import { elements, press, type Element } from '../testing/tree.ts'
 
-const hooks = vi.hoisted(() => ({
-  index: 0,
-  states: [] as unknown[],
-  refIndex: 0,
-  refs: [] as Array<{ current: unknown }>,
-  effects: [] as Array<() => void>,
+const asked = vi.hoisted(() => ({ effects: [] as (() => void)[] }))
+
+vi.mock('preact/hooks', async (importOriginal) => ({
+  ...await importOriginal<typeof import('preact/hooks')>(),
+  ...(await import('../testing/hooks.ts')).faked,
+  useEffect: (effect: () => void) => { asked.effects.push(effect) },
 }))
-
-vi.mock('preact/hooks', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('preact/hooks')>()
-  return {
-    ...actual,
-    useState: (initial: unknown) => {
-      const slot = hooks.index++
-      if (!(slot in hooks.states)) {
-        hooks.states[slot] = typeof initial === 'function' ? (initial as () => unknown)() : initial
-      }
-      return [hooks.states[slot], (next: unknown) => {
-        hooks.states[slot] = typeof next === 'function'
-          ? (next as (value: unknown) => unknown)(hooks.states[slot]) : next
-      }]
-    },
-    useRef: (initial: unknown) => {
-      const slot = hooks.refIndex++
-      if (!(slot in hooks.refs)) hooks.refs[slot] = { current: initial }
-      return hooks.refs[slot]
-    },
-    useEffect: (effect: () => void) => { hooks.effects.push(effect) },
-  }
-})
 
 vi.mock('./pairingApi.ts', () => ({
   redeem: vi.fn(),
@@ -46,21 +24,11 @@ vi.mock('../link/deviceKey.ts', () => ({
   deviceKey: vi.fn(async () => ({ key: 'test' })),
 }))
 
-type Element =VNode<{ children?: ComponentChildren; [key: string]: unknown }>
-
-function elements(node: ComponentChildren): Element[] {
-  if (Array.isArray(node)) return node.flatMap(elements)
-  if (!isValidElement(node)) return []
-  const element = node as Element
-  return [element, ...elements(element.props.children)]
-}
-
 function screen(): Element[] {
   hooks.index = 0
-  hooks.refIndex = 0
-  hooks.effects = []
+  asked.effects = []
   const tree = elements(Pairing({ theme: defaultTheme, onStart: () => {} }))
-  for (const effect of hooks.effects) effect()
+  for (const effect of asked.effects) effect()
   return tree
 }
 
@@ -75,12 +43,24 @@ function nameInput(tree: Element[]): Element {
   return input
 }
 
+function connectButton(): Element | undefined {
+  return screen().find((node) => node.type === 'button' && node.props.children === strings.pairing.connect)
+}
+
+/** Types into a field, and tells what the field shows afterwards. */
+function type(field: Element | undefined, value: string): string {
+  const currentTarget = { value }
+  ;(field?.props.onInput as (event: { currentTarget: { value: string } }) => void)({ currentTarget })
+  return currentTarget.value
+}
+
+function submit() {
+  const form = screen().find((node) => node.type === 'form')
+  ;(form?.props.onSubmit as (event: { preventDefault: () => void }) => void)({ preventDefault: () => {} })
+}
+
 beforeEach(() => {
-  hooks.index = 0
-  hooks.states = []
-  hooks.refIndex = 0
-  hooks.refs = []
-  hooks.effects = []
+  hooks.values = []
   vi.stubGlobal('location', { pathname: '/e/AaBb0123_-AaBb0123_-Aa' })
   vi.clearAllMocks()
 })
@@ -92,15 +72,10 @@ describe('pairing name suggestions', () => {
     const suggestions = [strings.pairing.suggestTeacher, strings.pairing.suggestLesson]
     expect(chips(screen()).map((chip) => chip.props.children)).toEqual(suggestions)
     const focus = vi.fn()
-    const connectRef = hooks.refs[0]
-    if (!connectRef) throw new Error('connect button ref missing')
-    connectRef.current = { focus }
+    ;(connectButton()?.ref as { current: unknown }).current = { focus }
     for (const [index, text] of suggestions.entries()) {
-      const chip = chips(screen())[index]
-      if (!chip) throw new Error('suggestion chip missing')
-      ;(chip.props.onClick as () => void)()
-      const tree = screen()
-      expect(nameInput(tree).props.value).toBe(text)
+      press(chips(screen())[index])
+      expect(nameInput(screen()).props.value).toBe(text)
     }
     expect(focus).toHaveBeenCalledTimes(2)
   })
@@ -110,62 +85,46 @@ describe('pairing name suggestions', () => {
     expect(buttons).toHaveLength(2)
     for (const button of buttons) {
       expect(button.props.type).toBe('button')
-      ;(button.props.onClick as () => void)()
+      press(button)
     }
     expect(redeem).not.toHaveBeenCalled()
-    const connect = screen().find((node) =>
-      node.type === 'button' && node.props.children === strings.pairing.connect)
-    expect(connect?.props.type).toBe('submit')
+    expect(connectButton()?.props.type).toBe('submit')
   })
 
   it('a name of spaces cannot be sent', () => {
-    const onInput = nameInput(screen()).props.onInput as (event: { currentTarget: { value: string } }) => void
-    onInput({ currentTarget: { value: '   ' } })
-    const connect = screen().find((node) =>
-      node.type === 'button' && node.props.children === strings.pairing.connect)
-    expect(connect?.props.disabled).toBe(true)
+    type(nameInput(screen()), '   ')
+    expect(connectButton()?.props.disabled).toBe(true)
   })
 
   it('name is trimmed before it is sent', async () => {
     vi.mocked(redeem).mockReturnValue(new Promise(() => {}))
-    const onInput = nameInput(screen()).props.onInput as (event: { currentTarget: { value: string } }) => void
-    onInput({ currentTarget: { value: '   ' } })
-    const blank = screen().find((node) => node.type === 'form')
-    ;(blank?.props.onSubmit as (event: { preventDefault: () => void }) => void)({ preventDefault: () => {} })
+    type(nameInput(screen()), '   ')
+    submit()
     expect(redeem).not.toHaveBeenCalled()
-    onInput({ currentTarget: { value: '  Ayşe ' } })
-    const form = screen().find((node) => node.type === 'form')
-    ;(form?.props.onSubmit as (event: { preventDefault: () => void }) => void)({ preventDefault: () => {} })
+    type(nameInput(screen()), '  Ayşe ')
+    submit()
     await vi.waitFor(() => expect(redeem).toHaveBeenCalled())
     expect(redeem).toHaveBeenCalledWith(expect.anything(), 'Ayşe', expect.anything())
   })
 
   it('a phone that cannot keep its key says so and may try again', async () => {
-    vi.mocked(redeem).mockClear()
     vi.mocked(deviceKey).mockRejectedValueOnce(new Error('full'))
-    const onInput = nameInput(screen()).props.onInput as (event: { currentTarget: { value: string } }) => void
-    onInput({ currentTarget: { value: 'Ayşe' } })
-    const form = screen().find((node) => node.type === 'form')
-    ;(form?.props.onSubmit as (event: { preventDefault: () => void }) => void)({ preventDefault: () => {} })
-    await vi.waitFor(() => expect(hooks.states).toContain(strings.pairing.noKey))
+    type(nameInput(screen()), 'Ayşe')
+    submit()
+    await vi.waitFor(() => expect(hooks.values).toContain(strings.pairing.noKey))
     expect(redeem).not.toHaveBeenCalled()
     expect(screen().some((node) => node.type === 'form')).toBe(true)
   })
 
   it('the code field keeps four digits and nothing else', () => {
     screen()
-    hooks.states[0] = 'code'
+    hooks.values[0] = 'code'
     const field = () => screen().find((node) => node.type === 'input' && node.props.name === 'code')
-    const type = (value: string) => {
-      const currentTarget = { value }
-      ;(field()?.props.onInput as (event: { currentTarget: { value: string } }) => void)({ currentTarget })
-      return currentTarget.value
-    }
     expect(field()?.ref).toBe(focusOnMount)
-    expect(type('a')).toBe('')
-    expect(type('12b3')).toBe('123')
+    expect(type(field(), 'a')).toBe('')
+    expect(type(field(), '12b3')).toBe('123')
     // A fifth digit leaves the state as it was: the field itself must drop it.
-    expect(type('12345')).toBe('1234')
+    expect(type(field(), '12345')).toBe('1234')
     expect(field()?.props.value).toBe('1234')
   })
 

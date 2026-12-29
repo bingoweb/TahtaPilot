@@ -300,7 +300,7 @@ mod tests {
     const KEY: &str = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
 
     #[test]
-    fn server_urls_like_go() {
+    fn server_urls_are_https_origins_or_this_machine() {
         let cases = [
             (
                 "https://tahta.example.org, https://tp.example.workers.dev",

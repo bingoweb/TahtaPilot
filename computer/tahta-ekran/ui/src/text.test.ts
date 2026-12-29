@@ -1,5 +1,4 @@
-import { afterEach, expect, it, vi } from 'vitest'
-import { cleaned, prepared } from './tasks.ts'
+import { expect, it } from 'vitest'
 import { date, duration, refusal, since, size, there, waits } from './text.ts'
 
 it('tells the time of a board whose zone no browser knows', () => {
@@ -30,27 +29,3 @@ it('shows the board’s own words only where they help', () => {
   expect(refusal('izin', 'Permission denied')).toBe('Tahta buna izin vermedi.')
 })
 
-it('tells what came of the tasks', () => {
-  expect(cleaned(null)).toBe('Henüz çalışmadı.')
-  expect(cleaned({ result: 'done', when: '18 12 02.00', asked: false, logs: 5 * 2 ** 20 })).toBe('Son çalışma: 18 Aralık 02.00. 5 MB yer açıldı.')
-  expect(prepared({ result: 'done', when: '18 12 08.10', asked: true, closed: 2, opened: 1, missing: ['a.desktop'] }, { 'a.desktop': 'Çizim' }))
-    .toBe('Son çalışma: 18 Aralık 08.10, elle. 2 pencere kapatıldı, 1 program hazır. Tahtada bulunamayan: Çizim.')
-})
-
-afterEach(() => vi.unstubAllGlobals())
-it('answers come to who asked, and a lost connection ends the waiting', async () => {
-  const sent: { id: number }[] = []
-  vi.stubGlobal('ipc', { postMessage: (text: string) => sent.push(JSON.parse(text) as { id: number }) })
-  vi.resetModules()
-  const { ask, forget, receive } = await import('./bridge.ts')
-  const [first, second, third, own] = [ask('net.get'), ask('proc.list'), ask('disks.get'), ask('pc.boards.add')]
-  receive({ id: sent[1]?.id ?? 0, ok: 'iki' })
-  receive({ id: sent[0]?.id ?? 0, error: 'yok', detail: 'x' })
-  forget()
-  expect(await second).toBe('iki')
-  await expect(first).rejects.toMatchObject({ code: 'yok', detail: 'x' })
-  await expect(third).rejects.toMatchObject({ code: 'kesildi' })
-  // The window itself still answers.
-  receive({ id: sent[3]?.id ?? 0, ok: 'hazır' })
-  expect(await own).toBe('hazır')
-})

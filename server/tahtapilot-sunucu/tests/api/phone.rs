@@ -1,6 +1,6 @@
 //! The phone in control, its files and its view of the board.
 
-use std::time::Duration;
+use std::time::{Duration, SystemTime};
 
 use reqwest::{Method, header::RANGE};
 use serde_json::{Value, json};
@@ -292,7 +292,14 @@ async fn a_file_goes_from_the_phone_to_the_board() {
     assert_eq!(told.last().unwrap()["args"], incoming);
 }
 
+/// What the board gets of a file that is still coming.
+async fn stream(board: &Board<'_>, file: &Value, from: usize) -> Answer {
+    let path = format!("stream?id={}&from={from}", file.as_str().unwrap());
+    board.call(Method::GET, &path, "").await
+}
+
 const PIECE: usize = 1 << 20;
+const FILM_PIECE: usize = 512 << 10;
 
 /// A video of three pieces, the last one short.
 fn video() -> Vec<u8> {
@@ -315,8 +322,7 @@ async fn a_board_gets_a_video_while_it_is_still_coming() {
     wish["durationMs"] = 60_000.into();
     socket.say(&wish).await;
     let ticket = socket.hear().await;
-    let (url, file) = (&ticket["url"], ticket["materialId"].as_str().unwrap());
-    let stream = |from: usize| format!("stream?id={file}&from={from}");
+    let (url, file) = (&ticket["url"], &ticket["materialId"]);
 
     // The pieces come in any order; the board hears of the file once its
     // beginning is there.
@@ -330,16 +336,14 @@ async fn a_board_gets_a_video_while_it_is_still_coming() {
     let (cursor, told) = board.catch_up(before).await;
     assert_eq!(kinds(&told), ["system.stream"]);
     assert_eq!(told[0]["args"], args);
-    let got = board.call(Method::GET, &stream(5), "").await;
+    let got = stream(&board, file, 5).await;
     assert_eq!((got.status, got.body == mp4[5..2 * PIECE]), (200, true));
-    let other = server.enroll().await;
-    let answer = other.call(Method::GET, &stream(0), "").await;
+    let answer = stream(&server.enroll().await, file, 0).await;
     assert_eq!(answer.refusal(), refused(404, "not_found"));
 
     // The same piece may come again. The board waits for what is missing.
     assert_eq!(piece(&server, url, &mp4, 1).await.status, 200);
-    let next = stream(2 * PIECE);
-    let (rest, sent) = tokio::join!(board.call(Method::GET, &next, ""), async {
+    let (rest, sent) = tokio::join!(stream(&board, file, 2 * PIECE), async {
         tokio::time::sleep(Duration::from_millis(300)).await;
         piece(&server, url, &mp4, 2).await
     });
@@ -351,46 +355,45 @@ async fn a_board_gets_a_video_while_it_is_still_coming() {
     assert_eq!(kinds(&told), ["system.incoming"]);
     args.as_object_mut().unwrap().remove("durationMs");
     assert_eq!(told[0]["args"], args);
-    let path = format!("material/{file}");
+    let path = format!("material/{}", file.as_str().unwrap());
     let got = board.call(Method::GET, &path, "").await;
     assert_eq!((got.status, got.body == mp4), (200, true));
     // The answer to the last piece was lost: the phone asks once more.
     let again = piece(&server, url, &mp4, 2).await;
-    assert_eq!(
-        (again.status, &again.json()["materialId"]),
-        (200, &json!(file))
-    );
+    assert_eq!((again.status, &again.json()["materialId"]), (200, file));
+}
+
+fn film() -> Value {
+    json!({ "t": "film", "size": 9_000_000, "durationMs": 60_000 })
+}
+
+/// The board's question tells that it knows films.
+async fn ask_for_films(server: &Server, board: &Board<'_>) {
+    let news = server.queue_before(board) - 1;
+    let poll = format!("poll?cursor={news}&clock=1&lab=1&model=2&film=1");
+    assert_eq!(board.call(Method::GET, &poll, "").await.status, 200);
 }
 
 #[tokio::test]
 async fn a_board_gets_a_film_whose_size_nobody_knows_yet() {
-    const PIECE: usize = 512 << 10;
     let server = Server::start().await;
     let (board, _, mut socket) = class(&server).await;
     let mut mkv = vec![0x1a, 0x45, 0xdf, 0xa3];
     mkv.extend((0..1_200_000_u32).map(|n| u8::try_from(n % 251).unwrap()));
-    let wish = json!({ "t": "film", "size": 9_000_000, "durationMs": 60_000 });
 
     // Only a board that asked for films gets one.
     let refusal = json!({ "t": "upload-error", "code": "unsupported" });
-    socket.say(&wish).await;
+    socket.say(&film()).await;
     assert_eq!(socket.hear().await, refusal);
-    let news = server.queue_before(&board) - 1;
-    let poll = format!("poll?cursor={news}&clock=1&lab=1&model=2&film=1");
-    assert_eq!(board.call(Method::GET, &poll, "").await.status, 200);
-    socket.say(&wish).await;
+    ask_for_films(&server, &board).await;
+    socket.say(&film()).await;
     let ticket = socket.hear().await;
     assert_eq!(ticket["t"], "upload-ticket", "{ticket}");
     let url = ticket["url"].as_str().unwrap();
-    let file = ticket["materialId"].clone();
-    let id = file.as_str().unwrap();
+    let file = &ticket["materialId"];
     let send = async |n: usize, more: &str| {
         let url = json!(format!("{url}?piece={n}{more}"));
-        put(&server, &url, mkv.chunks(PIECE).nth(n).unwrap()).await
-    };
-    let get = async |board: &Board, from: usize| {
-        let path = format!("stream?id={id}&from={from}");
-        board.call(Method::GET, &path, "").await
+        put(&server, &url, mkv.chunks(FILM_PIECE).nth(n).unwrap()).await
     };
 
     let before = server.queue_before(&board);
@@ -403,18 +406,20 @@ async fn a_board_gets_a_film_whose_size_nobody_knows_yet() {
     let begun = json!({ "materialId": file, "size": 9_000_000, "durationMs": 60_000 });
     assert_eq!(told[0]["args"], begun);
 
-    let got = get(&board, 7).await;
-    assert_eq!((got.status, got.body == mkv[7..2 * PIECE]), (200, true));
+    let got = stream(&board, file, 7).await;
+    let two = &mkv[7..2 * FILM_PIECE];
+    assert_eq!((got.status, got.body == two), (200, true));
     assert_eq!(got.header("X-TP-Ms"), "40000");
-    let answer = get(&server.enroll().await, 0).await;
+    let answer = stream(&server.enroll().await, file, 0).await;
     assert_eq!(answer.refusal(), refused(404, "not_found"));
 
     // The board waits for the end, which tells what the film is.
-    let (rest, last) = tokio::join!(get(&board, 2 * PIECE), async {
+    let (rest, last) = tokio::join!(stream(&board, file, 2 * FILM_PIECE), async {
         tokio::time::sleep(Duration::from_millis(300)).await;
         send(2, "&ms=60000&last=1").await
     });
-    assert_eq!((rest.status, rest.body == mkv[2 * PIECE..]), (200, true));
+    let third = &mkv[2 * FILM_PIECE..];
+    assert_eq!((rest.status, rest.body == third), (200, true));
     let whole = json!({
         "materialId": file, "size": mkv.len(), "sha256": tp_protocol::sha256_hex(&mkv),
     });
@@ -422,7 +427,7 @@ async fn a_board_gets_a_film_whose_size_nobody_knows_yet() {
     let (cursor, told) = board.catch_up(cursor).await;
     assert_eq!(kinds(&told), ["system.filmed"]);
     assert_eq!(told[0]["args"], whole);
-    let end = get(&board, mkv.len()).await;
+    let end = stream(&board, file, mkv.len()).await;
     assert_eq!(end.status, 204);
     assert_eq!(end.header("X-TP-Size"), mkv.len().to_string());
 
@@ -436,7 +441,7 @@ async fn a_board_gets_a_film_whose_size_nobody_knows_yet() {
     assert_eq!((again.status, again.json()), (201, whole));
     assert_eq!(server.queue_end(&board), cursor);
     // The board's later questions did not speak of films.
-    socket.say(&wish).await;
+    socket.say(&film()).await;
     assert_eq!(socket.hear().await, refusal);
 }
 
@@ -444,47 +449,32 @@ async fn a_board_gets_a_film_whose_size_nobody_knows_yet() {
 async fn a_film_the_phone_gives_up_is_gone_for_the_board() {
     let server = Server::start().await;
     let (board, _, mut socket) = class(&server).await;
-    let news = server.queue_before(&board) - 1;
-    let poll = format!("poll?cursor={news}&clock=1&lab=1&model=2&film=1");
-    assert_eq!(board.call(Method::GET, &poll, "").await.status, 200);
-    socket
-        .say(&json!({ "t": "film", "size": 9_000_000, "durationMs": 60_000 }))
-        .await;
+    ask_for_films(&server, &board).await;
+    socket.say(&film()).await;
     let ticket = socket.hear().await;
-    let url = ticket["url"].as_str().unwrap();
-    let mut piece = vec![0; 512 << 10];
+    let (url, file) = (ticket["url"].as_str().unwrap(), &ticket["materialId"]);
+    let mut piece = vec![0; FILM_PIECE];
     piece[..4].copy_from_slice(&[0x1a, 0x45, 0xdf, 0xa3]);
     let first = json!(format!("{url}?piece=0&ms=1000"));
     assert_eq!(put(&server, &first, &piece).await.status, 200);
-    let path = format!(
-        "stream?id={}&from=0",
-        ticket["materialId"].as_str().unwrap()
-    );
-    assert_eq!(board.call(Method::GET, &path, "").await.status, 200);
+    assert_eq!(stream(&board, file, 0).await.status, 200);
 
     // A board that begins again cannot have the film any more.
     let second = json!(format!("{url}?piece=1&ms=2000"));
     assert_eq!(put(&server, &second, &piece).await.status, 200);
-    let later = path.replace("from=0", "from=524288");
-    assert_eq!(board.call(Method::GET, &later, "").await.status, 200);
-    let again = board.call(Method::GET, &path, "").await;
+    assert_eq!(stream(&board, file, FILM_PIECE).await.status, 200);
+    let again = stream(&board, file, 0).await;
     assert_eq!(again.refusal(), refused(400, "bad_request"));
     assert_eq!(put(&server, &second, &piece).await.status, 410);
 
-    socket
-        .say(&json!({ "t": "film", "size": 9_000_000, "durationMs": 60_000 }))
-        .await;
+    socket.say(&film()).await;
     let ticket = socket.hear().await;
     let url = ticket["url"].as_str().unwrap();
     let first = json!(format!("{url}?piece=0&ms=1000"));
     assert_eq!(put(&server, &first, &piece).await.status, 200);
-    let path = format!(
-        "stream?id={}&from=0",
-        ticket["materialId"].as_str().unwrap()
-    );
     let drop = json!(format!("{url}?drop=1"));
     assert_eq!(put(&server, &drop, b"").await.status, 204);
-    let gone = board.call(Method::GET, &path, "").await;
+    let gone = stream(&board, &ticket["materialId"], 0).await;
     assert_eq!(gone.refusal(), refused(404, "not_found"));
     assert_eq!(put(&server, &first, &piece).await.status, 410);
 }
@@ -517,11 +507,7 @@ async fn pieces_that_are_not_the_announced_file_are_dropped() {
     }
     let answer = piece(&server, &ticket["url"], &other, 2).await;
     assert_eq!(answer.refusal(), refused(422, "checksum"));
-    let path = format!(
-        "stream?id={}&from=0",
-        ticket["materialId"].as_str().unwrap()
-    );
-    let answer = board.call(Method::GET, &path, "").await;
+    let answer = stream(&board, &ticket["materialId"], 0).await;
     assert_eq!(answer.refusal(), refused(404, "not_found"));
 }
 
@@ -540,8 +526,7 @@ async fn a_phone_that_begins_again_gives_up_what_it_left() {
     }
     let answer = piece(&server, &left["url"], &mp4, 1).await;
     assert_eq!(answer.refusal(), refused(410, "ticket_gone"));
-    let path = format!("stream?id={}&from=0", left["materialId"].as_str().unwrap());
-    let answer = board.call(Method::GET, &path, "").await;
+    let answer = stream(&board, &left["materialId"], 0).await;
     assert_eq!(answer.refusal(), refused(404, "not_found"));
 }
 
@@ -557,7 +542,7 @@ async fn a_board_can_go_on_with_half_a_file() {
         "/v1/board/material/{}?n=1",
         ticket["materialId"].as_str().unwrap()
     );
-    let now = std::time::SystemTime::now();
+    let now = SystemTime::now();
     let (time, sig) = tp_signing::sign(&board.key, "GET", &uri, now, b"");
     let request = server
         .ask(Method::GET, &uri)

@@ -217,7 +217,7 @@ mod tests {
     use std::rc::Rc;
 
     use super::*;
-    use crate::updater::tests::{Fixture, write_status};
+    use crate::updater::tests::{Fixture, heartbeat, write_status};
 
     const PLAN: &str = "NOTE: This is only a simulation!\nInst libc6 [2.36-9] (2.36-9+deb12u14 Debian:12.13/stable [amd64])\nInst firefox-esr:amd64 [1] (2)\nConf libc6 (2.36-9+deb12u14)\n";
 
@@ -226,13 +226,28 @@ mod tests {
         Ok(10 << 30)
     }
 
+    /// A board with the two packages of `PLAN` to install.
+    fn two_packages() -> Fixture {
+        let f = Fixture::new();
+        f.runner
+            .reply("apt-get -s upgrade --with-new-pkgs", Ok(PLAN));
+        f
+    }
+
+    /// A lesson begins while `command` runs.
+    fn lesson_at(f: &Fixture, command: &str) {
+        let (path, now) = (f.paths.status.clone(), f.now_secs());
+        f.runner
+            .on_call(command, move || heartbeat(&path, "0.250", now, true));
+    }
+
     fn status(f: &Fixture) -> serde_json::Value {
         serde_json::from_slice(&std::fs::read(&f.paths.system_status).expect("status"))
             .expect("json")
     }
 
     #[test]
-    fn plan_names_match_go() {
+    fn a_plan_names_its_packages_and_nothing_odd() {
         assert_eq!(plan_names(PLAN).expect("plan"), ["libc6", "firefox-esr"]);
         assert!(plan_names("Inst Bad [1]\n").is_err());
         assert!(plan_names("Inst ../x [1]\n").is_err());
@@ -241,9 +256,7 @@ mod tests {
 
     #[test]
     fn installs_package_by_package() {
-        let f = Fixture::new();
-        f.runner
-            .reply("apt-get -s upgrade --with-new-pkgs", Ok(PLAN));
+        let f = two_packages();
         f.updater().system_round(&plenty).expect("round");
         let calls = f.runner.calls();
         let installs: Vec<_> = calls
@@ -276,19 +289,8 @@ mod tests {
             "nothing during a lesson"
         );
         // In use from the second package on.
-        let f = Fixture::new();
-        let status_path = f.paths.status.clone();
-        let now = f.now_secs();
-        f.runner
-            .reply("apt-get -s upgrade --with-new-pkgs", Ok(PLAN));
-        f.runner.on_call("--no-remove libc6", move || {
-            std::fs::create_dir_all(status_path.parent().expect("dir")).expect("dir");
-            std::fs::write(
-                &status_path,
-                format!(r#"{{"version":"0.250","at":{now},"inUse":true}}"#),
-            )
-            .expect("status");
-        });
+        let f = two_packages();
+        lesson_at(&f, "--no-remove libc6");
         f.updater().system_round(&plenty).expect("round");
         let got = status(&f);
         assert_eq!(
@@ -311,9 +313,7 @@ mod tests {
         assert_eq!(status(&f)["result"], "low-disk");
         assert_eq!(f.runner.calls(), Vec::<String>::new());
 
-        let f = Fixture::new();
-        f.runner
-            .reply("apt-get -s upgrade --with-new-pkgs", Ok(PLAN));
+        let f = two_packages();
         f.runner.reply("--no-remove libc6", Err("broken"));
         assert!(f.updater().system_round(&plenty).is_err());
         let got = status(&f);
@@ -334,9 +334,7 @@ mod tests {
     /// --configure -a` and every install fail, but the installs are done.
     #[test]
     fn one_broken_package_does_not_hold_back_the_others() {
-        let f = Fixture::new();
-        f.runner
-            .reply("apt-get -s upgrade --with-new-pkgs", Ok(PLAN));
+        let f = two_packages();
         f.runner.reply("dpkg --configure -a", Err("aaa: postinst"));
         f.runner.reply("--no-remove", Err("aaa: postinst"));
         // What is left once libc6 and firefox-esr are in.
@@ -361,9 +359,7 @@ mod tests {
 
     #[test]
     fn a_program_that_holds_the_lock_ends_the_round() {
-        let f = Fixture::new();
-        f.runner
-            .reply("apt-get -s upgrade --with-new-pkgs", Ok(PLAN));
+        let f = two_packages();
         let busy = "E: Could not get lock. It is held by process 12 (synaptic)";
         f.runner.reply("--no-remove libc6", Err(busy));
         assert!(f.updater().system_round(&plenty).is_err());
@@ -373,9 +369,7 @@ mod tests {
 
     #[test]
     fn a_lock_that_was_let_go_does_not_end_the_round() {
-        let f = Fixture::new();
-        f.runner
-            .reply("apt-get -s upgrade --with-new-pkgs", Ok(PLAN));
+        let f = two_packages();
         let waited = "Waiting for cache lock: It is held by process 12 (synaptic)... E: Sub-process /usr/bin/dpkg returned an error code (1)";
         f.runner.reply("--no-remove libc6", Err(waited));
         assert!(f.updater().system_round(&plenty).is_err());
@@ -384,9 +378,7 @@ mod tests {
 
     #[test]
     fn a_first_repair_that_failed_does_not_count_when_all_is_well() {
-        let f = Fixture::new();
-        f.runner
-            .reply("apt-get -s upgrade --with-new-pkgs", Ok(PLAN));
+        let f = two_packages();
         f.runner.reply("dpkg --configure -a", Err("locked"));
         let replies = Rc::clone(&f.runner.replies);
         f.runner.on_call("--no-remove firefox-esr", move || {
@@ -401,11 +393,8 @@ mod tests {
 
     #[test]
     fn a_lesson_is_not_told_of_packages_that_are_in() {
-        let f = Fixture::new();
-        let status_path = f.paths.status.clone();
-        let now = f.now_secs();
-        f.runner
-            .reply("apt-get -s upgrade --with-new-pkgs", Ok(PLAN));
+        let f = two_packages();
+        lesson_at(&f, "--no-remove libc6");
         f.runner.reply("--no-remove", Err("aaa: postinst"));
         let replies = Rc::clone(&f.runner.replies);
         f.runner.on_call("--no-remove libc6", move || {
@@ -413,9 +402,6 @@ mod tests {
             replies
                 .borrow_mut()
                 .push(("apt-get -s upgrade".to_owned(), Ok(left)));
-            std::fs::create_dir_all(status_path.parent().expect("dir")).expect("dir");
-            let raw = format!(r#"{{"version":"0.250","at":{now},"inUse":true}}"#);
-            std::fs::write(&status_path, raw).expect("status");
         });
         assert!(f.updater().system_round(&plenty).is_err());
         assert_eq!(status(&f)["remaining"], 1);
@@ -423,17 +409,9 @@ mod tests {
 
     #[test]
     fn a_failure_before_a_lesson_is_told_and_waits_six_hours() {
-        let f = Fixture::new();
-        let status_path = f.paths.status.clone();
-        let now = f.now_secs();
-        f.runner
-            .reply("apt-get -s upgrade --with-new-pkgs", Ok(PLAN));
+        let f = two_packages();
+        lesson_at(&f, "--no-remove libc6");
         f.runner.reply("--no-remove libc6", Err("broken"));
-        f.runner.on_call("--no-remove libc6", move || {
-            std::fs::create_dir_all(status_path.parent().expect("dir")).expect("dir");
-            let raw = format!(r#"{{"version":"0.250","at":{now},"inUse":true}}"#);
-            std::fs::write(&status_path, raw).expect("status");
-        });
         let err = f.updater().system_round(&plenty).expect_err("libc6");
         assert!(err.contains("broken"), "{err}");
         assert_eq!(status(&f)["result"], "failed");

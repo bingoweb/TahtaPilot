@@ -383,14 +383,11 @@ fn validate_pointer(env: &Envelope) -> Result<(), Invalid> {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    fn fixtures(dir: &str) -> Vec<(String, Vec<u8>)> {
-        crate::fixture_files(dir)
-    }
+    use crate::fixture_files;
 
     #[test]
     fn valid_fixtures_decode() {
-        for (name, data) in fixtures("valid") {
+        for (name, data) in fixture_files("valid") {
             if let Err(e) = decode(&data) {
                 panic!("{name}: expected valid, got {e}");
             }
@@ -399,7 +396,7 @@ mod tests {
 
     #[test]
     fn invalid_fixtures_are_rejected() {
-        for (name, data) in fixtures("invalid") {
+        for (name, data) in fixture_files("invalid") {
             assert!(decode(&data).is_err(), "{name}: expected rejection");
         }
     }
@@ -520,7 +517,7 @@ mod tests {
     }
 
     #[test]
-    fn stricter_than_go_where_documented() {
+    fn wrong_letter_case_and_broken_utf_8_are_refused() {
         assert!(
             decode(br#"{"v":1,"kind":"state","rev":0,"patch":[{"OP":"add","path":"/a"}]}"#)
                 .is_err()

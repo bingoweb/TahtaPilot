@@ -87,6 +87,16 @@ async fn connect(
     (session, result.success(), seen)
 }
 
+/// A board whose owner is listed and logged in, and the board's folder.
+async fn owner_in() -> (client::Handle<Owner>, tempfile::TempDir) {
+    let (addr, dir) = started().await;
+    let owner = new_key();
+    allow(dir.path(), &owner);
+    let (session, allowed, _) = connect(addr, &owner).await;
+    assert!(allowed);
+    (session, dir)
+}
+
 /// What a program wrote, on which stream, and how it ended.
 async fn call(session: &client::Handle<Owner>, command: &str) -> (String, String, Option<u32>) {
     let mut channel = session.channel_open_session().await.unwrap();
@@ -218,10 +228,7 @@ async fn a_key_added_later_works_without_a_restart() {
 
 #[tokio::test]
 async fn a_program_pardus_has_is_refused_and_said_so() {
-    let (addr, dir) = started().await;
-    let owner = new_key();
-    allow(dir.path(), &owner);
-    let (session, _, _) = connect(addr, &owner).await;
+    let (session, _dir) = owner_in().await;
     let (out, err, code) = call(&session, "cd /; exec runuser -u x -- sh -c 'id'").await;
     assert_eq!(out, "");
     assert!(err.starts_with("desteklenmiyor: "), "{err}");
@@ -232,10 +239,7 @@ async fn a_program_pardus_has_is_refused_and_said_so() {
 
 #[tokio::test]
 async fn no_shell_no_terminal_no_subsystem() {
-    let (addr, dir) = started().await;
-    let owner = new_key();
-    allow(dir.path(), &owner);
-    let (session, _, _) = connect(addr, &owner).await;
+    let (session, _dir) = owner_in().await;
     let mut channel = session.channel_open_session().await.unwrap();
     assert!(
         channel
@@ -257,10 +261,7 @@ async fn no_shell_no_terminal_no_subsystem() {
 
 #[tokio::test]
 async fn the_dashboards_program_answers_over_ssh() {
-    let (addr, dir) = started().await;
-    let owner = new_key();
-    allow(dir.path(), &owner);
-    let (session, _, _) = connect(addr, &owner).await;
+    let (session, _dir) = owner_in().await;
     let mut channel = session.channel_open_session().await.unwrap();
     channel
         .exec(true, "exec /opt/tahtapilot/bin/tahtapilot-yonetim")
@@ -307,10 +308,7 @@ fn a_session_that_is_over_is_heard_of() {
 /// computer hears that with an end of its own.
 #[tokio::test]
 async fn files_without_a_session_end_with_the_reason() {
-    let (addr, dir) = started().await;
-    let owner = new_key();
-    allow(dir.path(), &owner);
-    let (session, _, _) = connect(addr, &owner).await;
+    let (session, _dir) = owner_in().await;
     let (out, err, code) = call(&session, "# tahtapilot-al").await;
     assert_eq!(
         (out.as_str(), err.as_str(), code),

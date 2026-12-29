@@ -330,16 +330,7 @@ fn byte(n: i32) -> u32 {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    fn tag(kind: u8, time: u32, body: &[u8]) -> Vec<u8> {
-        let size = u32::try_from(body.len()).unwrap().to_be_bytes();
-        let t = time.to_be_bytes();
-        let mut tag = vec![kind, size[1], size[2], size[3], t[1], t[2], t[3], t[0]];
-        tag.extend([0; 3]);
-        tag.extend(body);
-        tag.extend([0; 4]);
-        tag
-    }
+    use crate::mp4::tests::tag;
 
     #[test]
     fn pictures_come_out_with_their_parameters_once() {

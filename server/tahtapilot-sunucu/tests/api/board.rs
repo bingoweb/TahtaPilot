@@ -8,7 +8,7 @@ use reqwest::Method;
 use serde_json::json;
 
 use crate::world::{
-    Answer, HOLD, HOOK, SOON, Server, enrollment, id, kinds, random, refused, with_json,
+    Answer, HOLD, HOOK, Phone, SOON, Server, enrollment, id, kinds, random, refused,
 };
 
 #[tokio::test]
@@ -75,11 +75,7 @@ async fn one_client_may_enroll_five_times_a_minute() {
     let server = Server::start().await;
     let body = enrollment(&SigningKey::from_bytes(&random()));
     for n in 0..6 {
-        let request = server
-            .http
-            .post(format!("{}/v1/board/enroll", server.url))
-            .header("CF-Connecting-IP", "192.0.2.7");
-        let answer = Answer::of(with_json(request, &body)).await;
+        let answer = server.post_again("/v1/board/enroll", &body).await;
         assert_eq!(answer.status, if n < 5 { 200 } else { 429 });
     }
 }
@@ -160,9 +156,9 @@ async fn a_question_waits_for_news() {
     let news = board.poll(0).await;
     assert!(since.elapsed() >= HOLD, "{:?}", since.elapsed());
     // A board may ask for a shorter hold.
-    let since = std::time::Instant::now();
+    let since = Instant::now();
     let path = format!("poll?cursor={}&model=2&wait=1", server.queue_before(&board));
-    assert_eq!(board.call(hyper::Method::GET, &path, "").await.status, 200);
+    assert_eq!(board.call(Method::GET, &path, "").await.status, 200);
     assert!(since.elapsed() < HOLD, "{:?}", since.elapsed());
     assert_eq!(news["cursor"], 0);
     assert_eq!(news["envelopes"], json!([]));
@@ -239,7 +235,7 @@ async fn old_wishes_are_not_carried_out_late() {
         .lab(Method::GET, &format!("boards/{}/state", board.id), "")
         .await;
     let invite = board.call(Method::POST, "invite", "").await.json();
-    let phone = crate::world::Phone::new();
+    let phone = Phone::new();
     phone
         .redeem(&server, invite["invite"].as_str().unwrap(), "Telefon")
         .await;

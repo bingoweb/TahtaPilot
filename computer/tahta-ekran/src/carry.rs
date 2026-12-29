@@ -491,7 +491,7 @@ pub fn copied_paths(text: &str) -> Option<Vec<String>> {
 }
 
 #[cfg(test)]
-mod tests {
+pub mod tests {
     use super::*;
 
     #[test]
@@ -836,24 +836,26 @@ mod tests {
 
     /// Not a test: a program that runs for a while, whatever it is told.
     #[test]
-    #[ignore = "only for the test below"]
+    #[ignore = "only for the tests that start it"]
     fn sleeper() {
         thread::sleep(Duration::from_secs(30));
     }
 
+    /// The command that runs it.
+    pub fn sleeping() -> Vec<String> {
+        let own = std::env::current_exe().unwrap();
+        let own = own.to_str().unwrap();
+        [own, "--ignored", "--exact", "carry::tests::sleeper"]
+            .map(str::to_owned)
+            .to_vec()
+    }
+
     #[test]
     fn cancelling_ends_the_program_and_says_nothing() {
-        let own = std::env::current_exe().unwrap();
-        let shell = [
-            own.to_str().unwrap(),
-            "--ignored",
-            "--exact",
-            "carry::tests::sleeper",
-        ];
         let into = pack::tests::scratch();
         let (told, steps) = std::sync::mpsc::channel();
         let carrier = Carrier::start(
-            shell.iter().map(|s| (*s).to_owned()).collect(),
+            sleeping(),
             Job::FromBoard(vec!["/a/b".to_owned()]),
             into.path().to_owned(),
             move |step| {

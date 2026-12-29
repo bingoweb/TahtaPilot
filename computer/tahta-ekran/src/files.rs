@@ -743,16 +743,9 @@ mod tests {
 
     #[test]
     fn closing_waits_for_a_cancelled_transfer_too() {
-        let own = std::env::current_exe().unwrap();
-        let shell = [
-            own.to_str().unwrap(),
-            "--ignored",
-            "--exact",
-            "carry::tests::sleeper",
-        ];
         let into = pack::tests::scratch();
         let mut f = Files::new(
-            shell.map(str::to_owned).to_vec(),
+            crate::carry::tests::sleeping(),
             into.path().to_owned(),
             Arc::new(|_, _| ()),
         );

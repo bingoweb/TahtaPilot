@@ -622,36 +622,28 @@ mod tests {
     const WIRE: &str = "95d0c564-8a70-3fe3-a1b1-40ed0e1a27e8";
     const OTHER: &str = "323270c6-a177-3100-8487-7b2ed7d3dc01";
 
-    struct Run(std::path::PathBuf);
+    struct Run(tempfile::TempDir);
 
     impl Run {
-        fn new(name: &str) -> Self {
-            let at = std::env::temp_dir().join(format!("tp-ag-{name}-{}", std::process::id()));
-            let _ = fs::remove_dir_all(&at);
-            fs::create_dir_all(&at).unwrap();
-            Self(at)
-        }
-
         fn server(&self, at: &str) {
             let text = format!("# Sunucu\nTP_SERVER_URLS=https://tp.invalid,http://{at}/api\n");
-            fs::write(self.0.join("env"), text).unwrap();
+            fs::write(self.0.path().join("env"), text).unwrap();
         }
 
         fn ask(&self, board: &Fake, what: &str, with: &Value) -> Answer {
-            let [trial, servers, none] = ["ag.json", "env", "none"].map(|f| self.0.join(f));
+            let dir = self.0.path();
+            let [trial, servers, none] = ["ag.json", "env", "none"].map(|f| dir.join(f));
             let at = Places {
                 trial: &trial,
-                passing: &self.0,
+                passing: dir,
                 servers: [&servers, &none],
             };
             answer(board, &at, what, with)
         }
     }
 
-    impl Drop for Run {
-        fn drop(&mut self) {
-            let _ = fs::remove_dir_all(&self.0);
-        }
+    fn run() -> Run {
+        Run(tempfile::tempdir().unwrap())
     }
 
     fn board() -> Fake {
@@ -671,7 +663,7 @@ mod tests {
 
     #[test]
     fn what_may_cut_the_way_is_tried_first() {
-        let (run, board) = (Run::new("dene"), board());
+        let (run, board) = (run(), board());
         let server = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
         let address = server.local_addr().unwrap().to_string();
         let said = run.ask(&board, "set", &fixed()).unwrap();
@@ -708,7 +700,7 @@ mod tests {
 
     #[test]
     fn what_fails_is_taken_back_at_once() {
-        let run = Run::new("geri");
+        let run = run();
         let board = board().on("connection up", &["!no carrier"]);
         assert_eq!(
             run.ask(&board, "up", &json!({ "uuid": OTHER }))
@@ -718,7 +710,7 @@ mod tests {
         );
         assert_eq!(board.called("CheckpointRollback o /c/1"), 1);
         assert_eq!(board.limit("connection up"), WAITS);
-        assert!(!run.0.join("ag.json").exists());
+        assert!(!run.0.path().join("ag.json").exists());
         // A checkpoint that could not be made: nothing is touched.
         let without = Fake::default().on("CheckpointCreate", &["!Access denied"]);
         assert!(run.ask(&without, "up", &json!({"uuid": OTHER})).is_err());
@@ -727,11 +719,11 @@ mod tests {
 
     #[test]
     fn nothing_is_kept_before_the_change_is_through() {
-        let (run, board) = (Run::new("erken"), board());
+        let (run, board) = (run(), board());
         let write = |ready| {
             let until = now() + 60_000;
             let trial = json!({"point": "/c/1", "until": until, "uuid": WIRE, "ready": ready});
-            fs::write(run.0.join("ag.json"), trial.to_string()).unwrap();
+            fs::write(run.0.path().join("ag.json"), trial.to_string()).unwrap();
         };
         write(false);
         for what in ["keep", "back"] {
@@ -768,7 +760,7 @@ mod tests {
 
     #[test]
     fn one_not_in_use_is_changed_without_a_trial() {
-        let (run, board) = (Run::new("bos"), board());
+        let (run, board) = (run(), board());
         let mut with = fixed();
         with["uuid"] = json!(OTHER);
         assert_eq!(run.ask(&board, "set", &with).unwrap(), Value::Null);
@@ -824,10 +816,10 @@ mod tests {
     #[test]
     fn a_networks_password_is_in_a_file_for_root_alone() {
         use std::os::unix::fs::PermissionsExt as _;
-        let (run, with_all) = (Run::new("katil"), board());
+        let (run, other, with_all) = (run(), run(), board());
         let with = json!({"name": "Okul\nAğı", "password": " a\\b12345", "security": "WPA2 WPA3"});
         run.ask(&with_all, "join", &with).unwrap();
-        let files = fs::read_dir(&run.0).unwrap().flatten();
+        let files = fs::read_dir(run.0.path()).unwrap().flatten();
         let file = files
             .map(|f| f.path())
             .find(|f| f.extension().is_some_and(|e| e == "nmconnection"));
@@ -845,10 +837,9 @@ mod tests {
         );
         assert_eq!(with_all.called("b12345"), 0);
         // One that does not let it in leaves nothing behind.
-        let other = Run::new("olmaz");
         let no = board().on("connection up", &["!Secrets were required"]);
         assert!(other.ask(&no, "join", &with).is_err());
-        assert_eq!(fs::read_dir(&other.0).unwrap().count(), 0);
+        assert_eq!(fs::read_dir(other.0.path()).unwrap().count(), 0);
         for (password, security, code) in [
             ("kisa", "WPA2", "ag-parola"),
             ("", "WPA2", "ag-parola"),
@@ -880,7 +871,7 @@ mod tests {
             .on("UUID,NAME,TYPE", &[&format!("{WIRE}:Kablolu: 2:802-3-ethernet:yes:yes\n{OTHER}:docker0:bridge:no:yes").replace("lu: 2", "lu\\: 2")])
             .on("connection show uuid", &["ipv4.method:auto\nipv4.addresses:\nipv4.gateway:--\nipv4.dns:192.168.1.1,8.8.8.8"])
             .on("WIFI radio", &["enabled"]);
-        let run = Run::new("oku");
+        let run = run();
         let all = run.ask(&board, "get", &Value::Null).unwrap();
         assert_eq!(all["devices"].as_array().unwrap().len(), 2);
         let wire = &all["devices"][0];

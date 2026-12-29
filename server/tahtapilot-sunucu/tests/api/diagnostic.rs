@@ -1,4 +1,4 @@
-use super::world::{Answer, Server, with_json};
+use super::world::{Answer, Server};
 use reqwest::Method;
 use serde_json::json;
 
@@ -56,19 +56,10 @@ async fn report_rejects_private_fields_bad_codes_and_large_bodies() {
 async fn report_has_an_independent_rate_limit() {
     let server = Server::start().await;
     for n in 0..11 {
-        let request = server
-            .http
-            .request(Method::POST, format!("{}/v1/board-report", server.url))
-            .header("CF-Connecting-IP", "192.0.2.99");
-        let answer = Answer::of(with_json(request, &report())).await;
+        let answer = server.post_again("/v1/board-report", &report()).await;
         assert_eq!(answer.status, if n < 10 { 204 } else { 429 });
     }
-    let request = server
-        .http
-        .request(Method::POST, format!("{}/v1/board/enroll", server.url))
-        .header("CF-Connecting-IP", "192.0.2.99")
-        .body("{}");
-    let answer = Answer::of(request).await;
+    let answer = server.post_again("/v1/board/enroll", &json!({})).await;
     assert_ne!(answer.status, 429);
 }
 
