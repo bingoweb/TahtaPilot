@@ -408,6 +408,16 @@
 
 ## Günlük
 
+### 2026-12-29 — Audit 2026-12-29-01, every line of the code (Claude)
+- D171–D177 (ROADMAP "Audit 2026-12-29-01"): 179 files, about 600 lines fewer. The product code of the board, the phone, the server, the computer program and the tools was read whole, 5.76 and 5.77 too.
+- Gate (`cargo arac check`): all 25 steps passed. The Pardus management tests for files also ran as a musl build in a Debian container without network.
+- Independent review, two rounds, no fault that would stop a board, a phone or an update. Mended from it: a file that was copied but could not be taken away would have been copied again at every paste (`kaynak-kaldi`); what stayed is known again by its whole path, written as it was asked; the service's scripts look for `netsh.exe` and its like in Windows' own folder first; the phone says "yeniden deneyin" where it does not go on by itself; `puppeteer-core` is no package of the repository.
+- Found in 5.77 on the way: `sleep.rs` asks `dconf` whether an account chose its power button, and that program may not be there: Cinnamon in Debian 12 does not depend on it (`apt-cache depends --recurse`), no board was asked. The package recommends `dconf-cli` now. After the first whole wake a lost device no longer counts (ADR 0061), which the note of 5.77 does not say.
+- AGENTS.md D8, §3 and §6.12 name the direct server entry (ADR 0060).
+- Closing verdict (independent review, third round): accepted, nothing open.
+- Accepted: the two sentences `pairing.noAnswer` in `Pairing.tsx` have no test of their own; they are a choice of text.
+- Not tried: a real board or phone; a file cut from a write-protected stick.
+
 ### 2026-12-29 — 5.77, the power button sleeps at once (Claude)
 - The owner asked for the button to change without waiting for a first sleep.
 - Measured before on the owner's board: `sleep-inactive-ac-type` is 'nothing' in all three accounts and at the login screen, so allowing sleep does not put that board to sleep by itself. The other boards were off: read the same on them once they are on; an idle time chosen in "İleri ayarlar" since 5.72 now works.

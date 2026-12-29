@@ -287,7 +287,7 @@ Pilot okul: Şahin Sevin İlkokulu. Bu bir **tema**dır, iş kuralı değildir.
 | D5 | **Bir tahta = bir sahip öğretmen.** Tahta, sahibinin cihazını bir kez fiziksel onayla tanır; sonra telefon QR'sız bağlanır. Davet (QR) yalnız ilk eşleştirme ve yeni cihaz içindir (60 sn). Kontrol hakkı **lease** ile verilir; aynı anda tek lease. | 0005 |
 | D9 | **Telefon ve tahta asla aynı ağda değildir.** Öğretmen telefonu kendi **mobil verisini** kullanır (MEB ağına bağlanmaz). Tahta MEB ağındadır. Aralarındaki tek yol buluttur. Yerel ağ (LAN) bağlantısı, mDNS, Wi-Fi Direct, Bluetooth gibi yollar **tasarlanmaz**. | 0004 |
 | D10 | **Görseller ve hareket hazırdır.** İkonlar ve ortak CSS hareketleri `packages/assets` içindedir; telefondaki kısa hareketler yalnız `apps/kumanda/src/motion.ts` içindeki işlevlerdir (ADR 0022). Yeni görsel çizmek, üretilmiş resim eklemek, ikon kütüphanesi (lucide, heroicons vb.) ya da animasyon kütüphanesi (GSAP, Lottie, Framer Motion, react-spring) eklemek yasaktır. Eksik bir görsel ya da hareket gerekiyorsa Claude ekler. | ADR 0022 |
-| D8 | **MEB sertifikalı ağ.** Tahtanın internete tek çıkışı **Cloudflare**'dir. Sunucu yalnız Cloudflare Named Tunnel arkasında yayımlanır; doğrudan VPS IP'si veya Cloudflare dışı bir alan adı kullanılmaz. Tahta, sıralı bir **uç nokta listesi** dener: (1) Tunnel'daki özel alan adı, (2) `*.workers.dev` üzerindeki mantıksız yönlendirici Worker. TLS **pinning yapılmaz** (MEB kök sertifikası araya girebilir); bütünlük uygulama katmanındaki Ed25519 imzalarıyla sağlanır. MEB'den izin istemek bir seçenek değildir. | 0006 |
+| D8 | **MEB sertifikalı ağ.** Tahta yalnız TahtaPilot'un kendi adreslerine çıkar; sunucunun IP'si veya yeni bir alan adı kullanılmaz. Tahta, sıralı bir **uç nokta listesi** dener: (1) doğrudan sunucuya giden özel alan adı (önünde nginx; Named Tunnel yedek olarak boşta çalışır, ADR 0060), (2) `*.workers.dev` üzerindeki mantıksız yönlendirici Worker, (3) aynı işi yapan `tahtapilot-edge.fly.dev`. TLS **pinning yapılmaz** (MEB kök sertifikası araya girebilir); bütünlük uygulama katmanındaki Ed25519 imzalarıyla sağlanır. MEB'den izin istemek bir seçenek değildir. | 0006, 0060 |
 | D6 | Sözleşmenin tek kaynağı `contracts/`'tır. Rust ve TS tipleri buna uyar; `contracts/fixtures/` her iki dilde testle doğrulanır. | 0003 |
 | D7 | Hedef platform: Pardus ETAP 23 (Debian 12 tabanlı, Cinnamon, **X11**). Wayland desteği hedef değildir. | 0002 |
 
@@ -312,8 +312,8 @@ Bu listede olmayan bir dil, çatı veya runtime bağımlılığı ekleme. Gereki
 - İzinli crate'ler bugün `board/Cargo.lock` ve `server/Cargo.lock`'ta, deponun kendi araçlarında `tools/tp-arac/Cargo.lock`'ta (ADR 0026) olanlardır; yeni bir crate için ADR.
 
 **Cloudflare**
-- Named Tunnel (`cloudflared`) VPS'te, sunucunun önünde.
-- Tek Worker: `infra/edge-forwarder` — gelen isteği Tunnel alan adına **olduğu gibi** iletir. Durum, depolama, doğrulama, iş mantığı **yok**. Durable Object, KV, R2, D1 kullanılmaz (ADR olmadan).
+- Named Tunnel (`cloudflared`) VPS'te, yedek giriş olarak boşta (ADR 0060); öndeki sunucu nginx'tir.
+- Tek Worker: `infra/edge-forwarder` — gelen isteği özel alan adına **olduğu gibi** iletir. Durum, depolama, doğrulama, iş mantığı **yok**. Durable Object, KV, R2, D1 kullanılmaz (ADR olmadan).
 
 **Sistem**
 - systemd, XDG autostart, `.deb`. Snap/Flatpak/AppImage yok.
