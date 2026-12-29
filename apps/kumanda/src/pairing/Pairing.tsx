@@ -126,7 +126,7 @@ export function Pairing({ theme, forgotten = false, onStart }: {
       const result = await redeem(invite, name.trim(), keys)
       // The invite is still good: stay here with it and try again.
       if (result.kind === 'network' || result.kind === 'rate') {
-        setNameError(result.kind === 'rate' ? p.rateLimited : strings.connection.offlineHint)
+        setNameError(result.kind === 'rate' ? p.rateLimited : p.noAnswer)
         return
       }
       history.replaceState(null, '', '/')
@@ -164,7 +164,7 @@ export function Pairing({ theme, forgotten = false, onStart }: {
     } else if (result.kind === 'rate') {
       setCodeError(p.rateLimited)
     } else if (result.kind === 'network') {
-      setCodeError(strings.connection.offlineHint)
+      setCodeError(p.noAnswer)
     } else {
       fail(codeErrorKind(result))
     }

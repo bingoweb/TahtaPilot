@@ -324,6 +324,7 @@ export const strings = {
     codeLabel: 'Onay kodu',
     codeConfirm: 'Onayla',
     codeHint: 'Kod 5 dakika geçerlidir.',
+    noAnswer: 'Yanıt alınamadı. İnternet bağlantınızı kontrol edip yeniden deneyin.',
     codeWrong: (left: number) => `Kod hatalı. ${left} deneme hakkınız kaldı.`,
     doneTitle: 'Eşleştirme tamamlandı',
     doneHint: 'Bundan sonra bu sayfayı açmanız yeterlidir; yeniden onay gerekmez.',
