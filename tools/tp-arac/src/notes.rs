@@ -11,6 +11,8 @@
 
 use std::{cmp::Ordering, fs, path::Path};
 
+use proc_macro2::{Delimiter, Group, TokenStream, TokenTree};
+
 use crate::{Done, Failure, repo};
 
 const NOTES: &str = "docs/surum-notlari/";
@@ -24,11 +26,12 @@ const INSTALL: &str = "Tahtada yalnızca bu dosyayı indirip çift tıklaman yet
 /// package.json does not: what it changes in a build is in the lock file.
 fn is_product(path: &str) -> bool {
     let inside = |folders: &[&str]| folders.iter().any(|f| path.starts_with(f));
-    let aside = [".test.ts", ".test.tsx", ".md"]
+    let aside = [".test.ts", ".test.tsx", ".md", "/tests.rs"]
         .iter()
         .any(|end| path.ends_with(end))
-        // Tests of a Rust package.
+        // Tests of a Rust package, and what the phone's tests share.
         || path.contains("/tests/")
+        || path.contains("/testing/")
         || inside(&[
             "docs/",
             "contracts/fixtures/",
@@ -56,6 +59,63 @@ fn is_product(path: &str) -> bool {
             "tsconfig.base.json",
         ]
         .contains(&path))
+}
+
+/// What of a Rust file is built into the program: everything but its comments
+/// and what stands under `#[cfg(test)]`. `None` when the file cannot be read.
+fn shipped(source: &str) -> Option<String> {
+    let all = source.parse().ok()?;
+    Some(without_tests(all).to_string())
+}
+
+fn without_tests(all: TokenStream) -> TokenStream {
+    let all: Vec<TokenTree> = all.into_iter().collect();
+    let is = |at: usize, mark: char| matches!(all.get(at), Some(TokenTree::Punct(p)) if p.as_char() == mark);
+    let mut out: Vec<TokenTree> = Vec::new();
+    let mut at = 0;
+    while let Some(token) = all.get(at) {
+        // `#![…]` speaks of what it stands in, `#[…]` of what follows.
+        let inner = usize::from(is(at + 1, '!'));
+        let attribute = match all.get(at + 1 + inner) {
+            Some(TokenTree::Group(g)) if is(at, '#') && g.delimiter() == Delimiter::Bracket => {
+                g.stream().to_string().replace(' ', "")
+            }
+            _ => String::new(),
+        };
+        // A comment that explains an item is read as such an attribute.
+        if attribute.starts_with("doc=") {
+            at += 2 + inner;
+        } else if inner == 0 && attribute == "cfg(test)" {
+            at += 2;
+            // The attributes above it are the same item's.
+            while let [.., TokenTree::Punct(mark), TokenTree::Group(g)] = out.as_slice()
+                && mark.as_char() == '#'
+                && g.delimiter() == Delimiter::Bracket
+            {
+                out.truncate(out.len() - 2);
+            }
+            // An item ends with its block or a semicolon, a field with a comma.
+            // Where that is not its end yet, too much is kept. Too little would
+            // be only after a generic parameter or a macro's `$item` for tests.
+            while let Some(token) = all.get(at) {
+                at += 1;
+                if matches!(token, TokenTree::Group(g) if g.delimiter() == Delimiter::Brace) {
+                    at += usize::from(is(at, ';'));
+                    break;
+                }
+                if is(at - 1, ';') || is(at - 1, ',') {
+                    break;
+                }
+            }
+        } else {
+            out.push(match token {
+                TokenTree::Group(g) => Group::new(g.delimiter(), without_tests(g.stream())).into(),
+                other => other.clone(),
+            });
+            at += 1;
+        }
+    }
+    out.into_iter().collect()
 }
 
 /// What is wrong with a note; empty when it is fine.
@@ -129,6 +189,29 @@ fn natural(a: &str, b: &str) -> Ordering {
     pieces(a).cmp(&pieces(b)).then_with(|| a.cmp(b))
 }
 
+/// Did only tests or comments change in this file?
+fn ships_the_same(root: &Path, before: &str, after: &str, path: &str) -> Result<bool, Failure> {
+    if !path.ends_with(".rs") {
+        return Ok(false);
+    }
+    let at = |commit: &str| -> Result<Option<String>, Failure> {
+        let file = format!("{commit}:{path}");
+        if !repo::git_works(root, &["cat-file", "-e", &file])? {
+            return Ok(None);
+        }
+        repo::git(root, &["show", &file]).map(Some)
+    };
+    let (old, new) = (at(before)?, at(after)?);
+    // A changed file is in one of them at least; otherwise git could not look.
+    if old.is_none() && new.is_none() {
+        return Ok(false);
+    }
+    // One that is not there brings nothing into the program.
+    let of = |text: Option<String>| shipped(&text.unwrap_or_default());
+    let (old, new) = (of(old), of(new));
+    Ok(old.is_some() && old == new)
+}
+
 /// The notes since `before`, oldest first, or `None` when there is nothing to release.
 fn plan(root: &Path, before: &str, after: &str) -> Result<Option<Vec<String>>, Failure> {
     let known = repo::git_works(root, &["cat-file", "-e", &format!("{before}^{{commit}}")])?;
@@ -178,12 +261,14 @@ fn plan(root: &Path, before: &str, after: &str) -> Result<Option<Vec<String>>, F
         added.push((age, path, text));
     }
     if added.is_empty() {
-        if !changed(&[])?.iter().any(|path| is_product(path)) {
-            return Ok(None);
+        for path in changed(&["--no-renames"])? {
+            if is_product(&path) && !(known && ships_the_same(root, before, after, &path)?) {
+                return Err(Failure::new(format!(
+                    "Ürün değişti ({path}) ama {NOTES} klasörüne sürüm notu eklenmedi."
+                )));
+            }
         }
-        return Err(Failure::new(format!(
-            "Ürün değişti ama {NOTES} klasörüne sürüm notu eklenmedi."
-        )));
+        return Ok(None);
     }
     added.sort_by(|a, b| a.0.cmp(&b.0).then_with(|| natural(&a.1, &b.1)));
     for (_, path, text) in &added {
@@ -309,6 +394,8 @@ mod tests {
             "tools/tp-arac/src/main.rs",
             "apps/a.test.tsx",
             "apps/kumanda/iphone/check.ts",
+            "apps/kumanda/src/testing/tree.ts",
+            "board/tahtapilotd/src/lab/tests.rs",
             "server/tahtapilot-sunucu/tests/api/world.rs",
             "board/README.md",
             "computer/tahta-ekran/src/main.rs",
@@ -323,6 +410,75 @@ mod tests {
         let a = r.commit(&[("docs/a.md", "a")]);
         let b = r.commit(&[("docs/b.md", "b")]);
         assert_eq!(r.plan(&a, &b), Ok(None));
+    }
+
+    #[test]
+    fn a_change_of_tests_or_comments_makes_no_release() {
+        const LIB: &str = "board/a/src/lib.rs";
+        let r = Repository::new();
+        let code = |about: &str, value: u8, test: &str| {
+            format!(
+                "/// {about}\npub fn a() -> u8 {{ {value} }}\n\n#[cfg(test)]\nmod tests {{ {test} }}\n"
+            )
+        };
+        let a = r.commit(&[(LIB, &code("One.", 1, ""))]);
+        let b = r.commit(&[(LIB, &code("Two.", 1, "#[test] fn b() {}"))]);
+        assert_eq!(r.plan(&a, &b), Ok(None));
+        let c = r.commit(&[(LIB, &code("Two.", 2, ""))]);
+        assert!(r.plan(&b, &c).is_err());
+        // Without the commit before there is nothing to compare with.
+        assert!(r.plan("", &b).is_err());
+        // What cannot be read as Rust is not known to be the same.
+        let broken = r.commit(&[(LIB, "fn a( {")]);
+        let still = r.commit(&[(LIB, "fn b( {")]);
+        assert!(r.plan(&broken, &still).is_err());
+        assert!(ships_the_same(r.0.path(), &a, &b, LIB).is_ok_and(|same| same));
+        assert!(ships_the_same(r.0.path(), &a, &b, "board/none.rs").is_ok_and(|same| !same));
+        // Nor is there a test in a file of another kind.
+        let unit = r.commit(&[("packaging/debian/a.service", "# One.\n")]);
+        let other = r.commit(&[("packaging/debian/a.service", "# Two.\n")]);
+        assert!(r.plan(&unit, &other).is_err());
+        let c = r.commit(&[(LIB, &code("Two.", 2, ""))]);
+        // What only tests use from now on is gone from the product.
+        fs::create_dir_all(r.0.path().join("board/a/tests")).unwrap();
+        r.git(&["mv", LIB, "board/a/tests/lib.rs"]);
+        let d = r.commit(&[]);
+        assert!(r.plan(&c, &d).is_err());
+    }
+
+    #[test]
+    fn only_what_is_built_into_the_program_counts_in_a_rust_file() {
+        let same = |a: &str, b: &str| {
+            let (a, b) = (shipped(a), shipped(b));
+            a.is_some() && a == b
+        };
+        let own = "use a::b;\nstruct A { b: u8 }\nimpl A { fn c(&self) {} }\n";
+        for aside in [
+            "#[cfg(test)]\nmod tests;\n",
+            "#[cfg(test)]\n#[expect(x)]\nmod tests { fn a() {} }\n",
+            "/// For the tests.\n#[cfg(test)]\npub async fn d(e: &str) -> F { e }\n",
+            "#[cfg(test)]\nuse a::{b, c};\n",
+            "// A note.\n",
+        ] {
+            assert!(same(own, &format!("{own}{aside}")), "{aside}");
+            assert!(!same(own, &format!("{own}{aside}fn e() {{}}")), "{aside}");
+        }
+        let field = "struct A { b: u8, #[cfg(test)] c: u8, }";
+        assert!(same("struct A { b: u8, }", field));
+        // What stands above `#[cfg(test)]` goes with it, and not to the next field.
+        let above = "struct A { #[serde(default)] #[cfg(test)] c: u8, b: u8, }";
+        assert!(same("struct A { b: u8, }", above));
+        assert!(!same("struct A { #[serde(default)] b: u8, }", above));
+        let inside = "impl A { fn c(&self) {} #[cfg(test)] fn d() {} }";
+        assert!(same("impl A { fn c(&self) {} }", inside));
+        for other in [
+            "#[cfg(not(test))] fn a() {}",
+            "#[cfg(unix)] fn a() {}",
+            "#[inline] fn a() {}",
+        ] {
+            assert!(!same("fn a() {}", other), "{other}");
+        }
+        assert_eq!(shipped("fn a( {"), None);
     }
 
     #[test]
