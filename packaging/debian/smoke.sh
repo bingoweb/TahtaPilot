@@ -340,7 +340,7 @@ assert asked == [('/v1/update/manifest.json', [pwd.getpwnam('tahtapilot').pw_uid
 PY
 
 while IFS= read -r tp_path; do
-  if [[ "$tp_path" == /etc/* && -f "$tp_path" && "$tp_path" != /etc/xdg/autostart/tahtapilot-sahne.desktop && "$tp_path" != /etc/ssh/sshd_config.d/tahtapilot.conf && "$tp_path" != /etc/needrestart/conf.d/tahtapilot.conf ]]; then
+  if [[ "$tp_path" == /etc/* && -f "$tp_path" && "$tp_path" != /etc/xdg/autostart/tahtapilot-sahne.desktop && "$tp_path" != /etc/xdg/autostart/tahtapilot-dugme.desktop && "$tp_path" != /etc/ssh/sshd_config.d/tahtapilot.conf && "$tp_path" != /etc/needrestart/conf.d/tahtapilot.conf ]]; then
     printf 'Unexpected packaged /etc file: %s\n' "$tp_path" >&2
     exit 1
   fi
