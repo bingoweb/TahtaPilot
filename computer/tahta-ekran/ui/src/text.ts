@@ -217,6 +217,8 @@ const REFUSALS: Record<string, string> = {
   'tahta-sorulamadi': 'Tahta şu anda yanıt vermiyor. Biraz sonra yeniden deneyin.',
   desteklenmiyor: 'Bu tahta bunu yapamıyor.',
   gecikti: 'Tahta zamanında yanıt vermedi. Biraz sonra yeniden deneyin.',
+  'uyku-kablo': 'Bu tahtayı uzaktan uyandırabilecek bağlı bir ağ kablosu yok; uyursa yalnız başından açılır. Bu yüzden uyutulmadı.',
+  'uyku-denenmedi': 'Pardus bu tahtada uykuyu kapatmış. Önce “Kilit ve güç” sayfasından tahtayı bir kez uyutup uyandırın; sorunsuz uyanırsa bu ayar açılır.',
   'uyandir-bilinmiyor': 'Bu tahtanın ağ kartı bilgisi henüz yok. Tahta açıkken bu programla bir kez bağlanınca kendiliğinden kaydedilir.',
   'uyandir-suruyor': 'Bu tahtaya açılma isteği zaten gönderildi; yanıtı bekleniyor.',
   'uyandir-kimse': 'Okulda ona seslenebilecek açık başka tahta yok. Aynı ağdaki tahtalardan en az biri açık olmalı.',

@@ -22,7 +22,7 @@ export function Advanced() {
   const head = { title: 'İleri ayarlar', note: 'Tahtanın kendi başına ne yapacağı', actions: <Button icon="guncelleme" onClick={again}>Yenile</Button> }
   if (!data) return <Page {...head}><Waiting error={error} again={again} /></Page>
   const sleep = async (seconds: number) => {
-    const yes = !seconds || await confirm({ title: 'Tahta boşta kalınca uyusun mu?', text: 'Uyuyan tahtaya buradan ulaşılamaz. Uyandırmak için tahtanın başına gitmek gerekir. Gece temizliği ve sabah hazırlığı da uyurken çalışmaz.', yes: 'Uyusun', danger: true })
+    const yes = !seconds || await confirm({ title: 'Tahta boşta kalınca uyusun mu?', text: 'Uyuyan tahta buradan yönetilemez. Kendi düğmesinden ya da aynı ağda başka bir tahta açıksa “Tahtalar” penceresindeki “Tahtayı aç” ile uyandırılır. Gece temizliği ve sabah hazırlığı da uyurken çalışmaz.', yes: 'Uyusun', danger: true })
     if (yes) await set('sleep', { seconds }, seconds ? `Tahta ${waits(seconds)} boşta kalınca uyuyacak.` : 'Tahta kendiliğinden uyumayacak.')
     else again()
   }

@@ -14,6 +14,7 @@
   "power.unlock": {"by": ["pardus"], "changes": true, "with": {}, "ok": null},
   "power.restart": {"by": ["pardus", "windows"], "changes": true, "with": {}, "ok": null},
   "power.off": {"by": ["pardus", "windows"], "changes": true, "with": {}, "ok": null},
+  "power.sleep": {"by": ["pardus"], "changes": true, "with": {}, "ok": null},
   "files.places": {"by": ["pardus", "windows"], "changes": false, "with": {}, "ok": {"own": [{"kind": "desktop", "path": "/home/ogretmen/Masaüstü"}], "homes": [{"path": "/home/ogretmen", "name": "Öğretmen", "own": true}], "drives": [{"path": "/media/ogretmen/DERS", "name": "DERS"}]}},
   "files.list": {"by": ["pardus", "windows"], "changes": false, "with": {"path": "/home/ogretmen/Masaüstü"}, "ok": {"path": "/home/ogretmen/Masaüstü", "rows": [{"name": "Ders Notları.txt", "title": "Ders Notları", "folder": false, "size": 1840, "changed": 1797700000, "link": false}], "more": false, "system": false}},
   "files.new": {"by": ["pardus", "windows"], "changes": true, "with": {"path": "/home/ogretmen/Masaüstü", "name": "Yeni klasör", "system": false}, "ok": "Yeni klasör"},

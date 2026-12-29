@@ -2219,6 +2219,11 @@ The user's rule (2026-11-22): modern means the newest stable release of each lan
 - **Accepted:** the question of "Kapat" does not name files still on their way: those that miss their board are now told until read.
 - **Not covered:** a real Windows board switched off during an installation (not tried on purpose).
 
+### User request 2026-12-29 — 5.76: Sleep instead of off (Claude)
+- **Why:** a board that is off hears no wake packet through its USB network adapter (ADR 0061); the user wants the board's own power button to put it to sleep.
+- **Done (Claude, 2026-12-29):** `board/tahtapilot-gorev/src/sleep.rs` with `tahtapilot-uyku.service` around every sleep and `tahtapilot-uyku-acilis.service` after a start; `power.sleep` in `tahtapilot-yonetim`; "Tahtayı uyut" in "Kilit ve güç"; the sleep choices of "İleri ayarlar" are refused with a reason where Pardus forbids sleep.
+- **Field (user):** put "dene" to sleep from the program, wake it with "Tahtayı aç", try the touch screen, sound and internet; then sleep and wake it with its own button.
+
 ### User report 2026-12-28 — D170: The updater downloads as the service's account (Claude)
 - **Why:** a firewall on a board that lets only the `tahtapilot` account out stopped every release round, while the board itself stayed online.
 - **Done (Claude, 2026-12-28):** `fetch.rs`: the updater starts itself with `--fetch` for each request, as the owner of `/var/lib/tahtapilot`, asks over stdin and reads the answer from its output. A download cut off is a failure, never a short file; one that hangs is ended five seconds after its own time; where the folder has no account of its own the updater downloads itself as before.

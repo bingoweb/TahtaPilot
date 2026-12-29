@@ -115,6 +115,7 @@ diff -u "$tp_stub/expected" "$TP_SYSTEMCTL_LOG"
 PATH="$tp_stub:$PATH" /var/lib/dpkg/info/tahtapilot.postinst configure 9.9.9
 grep -Fxq 'enable --now tahtapilot-root.socket' "$TP_SYSTEMCTL_LOG"
 grep -Fxq 'enable --now tahtapilot-vnc.socket' "$TP_SYSTEMCTL_LOG"
+grep -Fxq 'enable tahtapilot-uyku.service tahtapilot-uyku-acilis.service' "$TP_SYSTEMCTL_LOG"
 rmdir /run/systemd/system
 rm -rf "$tp_stub"
 unset TP_SYSTEMCTL_LOG
@@ -162,12 +163,17 @@ for tp_unit in tahtapilotd.service tahtapilot-update.service \
   tahtapilot-system-update.service tahtapilot-system-update.timer \
   tahtapilot-root.socket tahtapilot-root@.service tahtapilot-vnc.socket tahtapilot-vnc@.service \
   tahtapilot-temizlik.service tahtapilot-temizlik.timer tahtapilot-hazirlik.service tahtapilot-hazirlik.timer \
-  tahtapilot-kapanma.service tahtapilot-kapanma.timer tahtapilot-duvar.service; do
+  tahtapilot-kapanma.service tahtapilot-kapanma.timer tahtapilot-duvar.service \
+  tahtapilot-uyku.service tahtapilot-uyku-acilis.service; do
   test -f "/lib/systemd/system/$tp_unit"
   test "$(stat -c %a "/lib/systemd/system/$tp_unit")" = 644
 done
 test -f /etc/xdg/autostart/tahtapilot-sahne.desktop
 test -f /lib/udev/rules.d/90-tahtapilot-uyandirma.rules
+# ADR 0061: the package itself neither allows sleep nor changes the button.
+test "$(sed -n 's/^Exec=//p' /etc/xdg/autostart/tahtapilot-dugme.desktop)" = '/opt/tahtapilot/bin/tahtapilot-gorev button'
+test -z "$(find /etc/systemd /usr/lib/systemd -name '90-tahtapilot-uyku*')"
+/opt/tahtapilot/bin/tahtapilot-gorev sleep boot
 test -x /usr/sbin/ethtool
 test -x /usr/sbin/etherwake
 # A video that is still coming is shown through it (ADR 0057).
@@ -221,7 +227,9 @@ systemd-analyze verify \
   /lib/systemd/system/tahtapilot-hazirlik.timer \
   /lib/systemd/system/tahtapilot-kapanma.service \
   /lib/systemd/system/tahtapilot-kapanma.timer \
-  /lib/systemd/system/tahtapilot-duvar.service
+  /lib/systemd/system/tahtapilot-duvar.service \
+  /lib/systemd/system/tahtapilot-uyku.service \
+  /lib/systemd/system/tahtapilot-uyku-acilis.service
 # The firewall (ADR 0033) has no rules until the owner switches it on.
 test ! -e /etc/tahtapilot/duvar.nft
 # The scheduled tasks stay off until the owner turns them on.

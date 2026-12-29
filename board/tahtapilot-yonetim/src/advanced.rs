@@ -12,6 +12,7 @@ use serde_json::{Value, json};
 use crate::{
     board::{Answer, Board, Failure, Session, as_user, session},
     login::write,
+    status::TASKS,
 };
 
 const POWER: &str = "org.cinnamon.settings-daemon.plugins.power";
@@ -77,6 +78,7 @@ pub fn answer(board: &impl Board, at: &Places, what: &str, with: &Value) -> Answ
             if seconds == 0 {
                 return set(POWER, "sleep-inactive-ac-type", "nothing");
             }
+            can_sleep(board)?;
             // The time first: with the old one it could sleep at once.
             set(POWER, "sleep-inactive-ac-timeout", &seconds.to_string())?;
             set(POWER, "sleep-inactive-ac-type", "suspend")
@@ -85,6 +87,19 @@ pub fn answer(board: &impl Board, at: &Places, what: &str, with: &Value) -> Answ
             let does = with["does"].as_str().unwrap_or_default();
             let one = BUTTON.iter().find(|(name, _)| *name == does);
             let (_, value) = one.ok_or_else(|| Failure::wrong("does"))?;
+            let sleeps = *value == "suspend";
+            if sleeps {
+                can_sleep(board)?;
+            }
+            session(board)?;
+            // The login screen, and the accounts that log in later.
+            let on = if sleeps { "on" } else { "off" };
+            board.run(TASKS, &["sleep", "button", on])?;
+            if sleeps {
+                // It leaves a mark there, so that it can be taken back.
+                let command = [TASKS, "button", "sleep"];
+                return as_user(board, &session(board)?, &command).map(|_| Value::Null);
+            }
             set(POWER, "button-power", value)
         }
         "notices" => set(NOTICES, "display-notifications", &on()?.to_string()),
@@ -92,6 +107,22 @@ pub fn answer(board: &impl Board, at: &Places, what: &str, with: &Value) -> Answ
         "usb" => usb(board, at, on()?),
         _ => Err(Failure::new("bilinmiyor", what)),
     }
+}
+
+/// Pardus forbids sleep: a board that has not slept and woken yet would do
+/// nothing at all (ADR 0061).
+fn can_sleep(board: &impl Board) -> Result<(), Failure> {
+    let ask = [
+        "call",
+        "org.freedesktop.login1",
+        "/org/freedesktop/login1",
+        "org.freedesktop.login1.Manager",
+        "CanSuspend",
+    ];
+    if board.run("busctl", &ask)?.contains("\"na\"") {
+        return Err(Failure::new("uyku-denenmedi", ""));
+    }
+    Ok(())
 }
 
 /// What the board cannot say is null, and the page leaves it out.
@@ -257,6 +288,10 @@ mod tests {
         assert_eq!(board.called("sleep-display-ac 0"), 1);
         set("button", json!({"does": "ask"})).unwrap();
         assert_eq!(board.called("button-power interactive"), 1);
+        assert_eq!(board.called("tahtapilot-gorev sleep button off"), 1);
+        set("button", json!({"does": "sleep"})).unwrap();
+        assert_eq!(board.called("tahtapilot-gorev sleep button on"), 1);
+        assert_eq!(board.called("tahtapilot-gorev button sleep"), 1);
         set("notices", json!({"on": false})).unwrap();
         assert_eq!(board.called("display-notifications false"), 1);
         set("stick", json!({"on": false})).unwrap();
@@ -273,6 +308,23 @@ mod tests {
         }
         let nobody = answer(&Fake::default(), &at, "screen", &json!({"seconds": 600}));
         assert_eq!(nobody.unwrap_err().code, "oturum");
+    }
+
+    #[test]
+    fn a_board_that_never_slept_is_not_told_to() {
+        let dir = tempfile::tempdir().unwrap();
+        let at = places(&dir);
+        let board = Fake::logged_in().on("CanSuspend", &["s \"na\""]);
+        for (what, with) in [
+            ("sleep", json!({"seconds": 600})),
+            ("button", json!({"does": "sleep"})),
+        ] {
+            let said = answer(&board, &at, what, &with);
+            assert_eq!(said.unwrap_err().code, "uyku-denenmedi");
+        }
+        answer(&board, &at, "sleep", &json!({"seconds": 0})).unwrap();
+        assert_eq!(board.called("gsettings set"), 1);
+        assert_eq!(board.called("sleep button"), 0);
     }
 
     #[test]

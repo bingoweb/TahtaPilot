@@ -1,0 +1,17 @@
+[Unit]
+Description=TahtaPilot around the board's sleep
+DefaultDependencies=no
+Before=sleep.target
+# Stopped, and so ended with `after`, once the board is awake again.
+StopWhenUnneeded=yes
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/opt/tahtapilot/bin/tahtapilot-gorev sleep before
+ExecStop=/opt/tahtapilot/bin/tahtapilot-gorev sleep after
+TimeoutStartSec=5
+TimeoutStopSec=3min
+
+[Install]
+WantedBy=sleep.target

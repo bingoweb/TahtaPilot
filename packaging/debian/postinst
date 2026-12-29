@@ -106,6 +106,8 @@ if [ "$1" = "configure" ]; then
     systemctl enable --now tahtapilot-vnc.socket || true
     # Does nothing until the owner switches the firewall on (ADR 0033).
     systemctl enable tahtapilot-duvar.service || true
+    # Around every sleep, and after one it did not wake from (ADR 0061).
+    systemctl enable tahtapilot-uyku.service tahtapilot-uyku-acilis.service || true
     # A configuration change reaches a running SSH server (tunnel, 2026-12-17).
     systemctl try-reload-or-restart ssh.service || true
     tp_start_agents || true

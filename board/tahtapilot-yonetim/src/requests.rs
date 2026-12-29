@@ -179,6 +179,7 @@ pub fn answer(board: &impl Board, what: &str, with: &Value) -> Answer {
         "power.unlock" => unlock(board),
         "power.restart" => power(board, "reboot"),
         "power.off" => power(board, "poweroff"),
+        "power.sleep" => sleep(board, Path::new(health::SYS)),
         _ => Err(Failure::new("bilinmiyor", what)),
     }
 }
@@ -189,6 +190,19 @@ fn power(board: &impl Board, verb: &str) -> Answer {
         return Err(Failure::new("kurulum", ""));
     }
     board.run("systemctl", &[verb]).map(|_| Value::Null)
+}
+
+/// Only where a packet can wake it: asleep it answers nothing else.
+fn sleep(board: &impl Board, sys: &Path) -> Answer {
+    if !packages::all_idle(board) {
+        return Err(Failure::new("kurulum", ""));
+    }
+    let cards = wake::answer(board, sys, "ready", &Value::Null)?;
+    let waking = |c: &Value| c["cable"] == true;
+    if !cards.as_array().is_some_and(|all| all.iter().any(waking)) {
+        return Err(Failure::new("uyku-kablo", ""));
+    }
+    board.run(status::TASKS, &["sleep"]).map(|_| Value::Null)
 }
 
 /// Everything the settings page shows; what the board cannot say is missing.
@@ -389,6 +403,26 @@ mod tests {
         let board = Fake::logged_in().on("Eval", &["(true, '\"false\"')"]);
         let said = ask(&board, "programs.open", &json!({"id": "a'\".desktop"}));
         assert_eq!(said["error"], "yok");
+    }
+
+    #[test]
+    fn only_a_board_that_a_packet_can_wake_sleeps() {
+        let dir = tempfile::tempdir().unwrap();
+        let card = dir.path().join("class/net/enx1");
+        std::fs::create_dir_all(card.join("device")).unwrap();
+        std::fs::write(card.join("type"), "1").unwrap();
+        std::fs::write(card.join("address"), "00:00:5e:00:53:01").unwrap();
+        let idle = || {
+            Fake::default()
+                .on("is-active", &["!inactive\nfailed\ninactive"])
+                .on("ethtool", &["Supports Wake-on: g\nWake-on: g"])
+        };
+        let board = idle();
+        let said = sleep(&board, dir.path()).unwrap_err();
+        assert_eq!((said.code, board.called("gorev sleep")), ("uyku-kablo", 0));
+        std::fs::write(card.join("carrier"), "1").unwrap();
+        sleep(&board, dir.path()).unwrap();
+        assert_eq!(board.called("gorev sleep"), 1);
     }
 
     #[test]

@@ -36,6 +36,7 @@ const THINGS: [PageName, string, string?, Ability?][] = [
   ['power', 'Hesap değiştir', 'oturumu kapat çıkış', 'login.now'],
   ['power', 'Akşam kapanması', 'kendiliğinden kapansın saat', 'tasks.set'],
   ['power', 'Çalışma biçimi', 'güç tasarrufu yüksek başarım performans', 'power.profile'],
+  ['power', 'Tahtayı uyut', 'uyku askıya al uyandır', 'power.sleep'],
   ['power', 'Tahtayı kapat', 'güç kapatma'],
   ['advanced', 'Ekranın kararması', 'boşta kalınca kapanması süre ekran koruyucu', 'advanced.screen'],
   ['advanced', 'Uyku', 'boşta kalınca uyusun askıya al', 'advanced.sleep'],

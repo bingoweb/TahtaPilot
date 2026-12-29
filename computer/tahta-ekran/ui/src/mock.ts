@@ -466,7 +466,7 @@ export function answer(what: RequestName, given: Record<string, unknown>): unkno
     }
     case 'packages.seen': job = null; return null
     case 'tasks.run': return null
-    case 'power.restart': case 'power.off': case 'login.now': case 'login.out': case 'proc.nice': case 'printers.test': return null
+    case 'power.restart': case 'power.off': case 'power.sleep': case 'login.now': case 'login.out': case 'proc.nice': case 'printers.test': return null
     case 'services.enable': case 'services.disable': { const s = services.find((one) => one.name === given['name']); if (s) s.start = `${what.slice(9)}d`; return null }
     case 'startup.add': opens.push({ id: String(given['id']), name: String(given['id']).replace('.desktop', ''), about: null, command: null, on: true, system: false, part: false }); return null
     case 'services.begin': case 'services.restart': return null

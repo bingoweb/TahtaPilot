@@ -13,11 +13,16 @@ export function Power() {
   const state = useBoard((s) => s.status?.desktop.state)
   const busy = useBoard((s) => ['starting', 'downloading', 'installing'].includes(s.status?.job?.state ?? ''))
   const connected = useConnected()
+  const can = useCan()
   const usb = useBoard((s) => s.pc.boards.find((b) => b.id === s.pc.board.id)?.usb)
   const off = async () => {
     const back = usb ? 'Bu tahtanın ağı USB dönüştürücüden geliyor; kapanınca büyük olasılıkla yalnız kendi düğmesinden açılır.' : 'Kapanan tahtayı açmak için düğmesine basmak gerekebilir: “Tahtalar” penceresindeki “Tahtayı aç”, yalnız aynı ağda açık başka bir tahta varsa çalışır.'
     const yes = await confirm({ title: 'Tahta kapatılsın mı?', text: `${back} Açık programlar kapanır, kaydedilmemiş çalışmalar kaybolur.`, yes: 'Tahtayı kapat', danger: true, apart: true })
     if (yes) await attempt(ask('power.off'), 'Tahta kapatılıyor.')
+  }
+  const sleep = async () => {
+    const yes = await confirm({ title: 'Tahta uyutulsun mu?', text: 'Ekran kararır, açık programlar açık kalır. Uyuyan tahta buradan yönetilemez; “Tahtalar” penceresindeki “Tahtayı aç” ile ya da kendi düğmesinden uyanır. “Tahtayı aç” için aynı ağda başka bir tahta açık olmalı. Bu tahtayı ilk kez uyutuyorsanız yanında olun: uyanmazsa düğmesine kısa basın, yine açılmazsa kapanana kadar basılı tutup yeniden açın.', yes: 'Tahtayı uyut' })
+    if (yes) await attempt(ask('power.sleep'), 'Tahta uyutuluyor.')
   }
   const now = { open: 'Oturum açık, ekran kilitli değil.', locked: 'Ekran şu anda kilitli.', out: 'Tahtada açık oturum yok.', unknown: 'Durum tahtadan bekleniyor.' }
   return (
@@ -39,12 +44,18 @@ export function Power() {
               <span className="y-rows__text"><strong>Yeniden başlat</strong><small>Donan bir tahtayı düzeltir, güncellemeleri tamamlar. Bağlantı birkaç dakika kesilir.</small></span>
               <Button icon="sifirla" disabled={!connected || busy} onClick={() => void restart()}>Yeniden başlat</Button>
             </li>
+            {can('power.sleep') && (
+              <li>
+                <span className="y-rows__text"><strong>Uyut</strong><small>Az elektrik harcar; aynı ağda başka bir tahta açıksa uzaktan uyandırılabilir. Tahta bir kez sorunsuz uyanınca kendi güç düğmesi de kapatmak yerine uyutur.</small></span>
+                <Button kind="main" icon="duraklat" disabled={!connected || busy} onClick={() => void sleep()}>Tahtayı uyut</Button>
+              </li>
+            )}
             <li>
               <span className="y-rows__text"><strong>Kapat</strong><small>Tahta kendi düğmesinden, destekliyorsa “Tahtalar” penceresinden açılır.</small></span>
               <Button kind="danger" icon="guc" disabled={!connected || busy} onClick={() => void off()}>Tahtayı kapat</Button>
             </li>
           </ul>
-          {busy && <p className="y-note">Tahtada bir kurulum sürüyor; bitene kadar kapatılamaz.</p>}
+          {busy && <p className="y-note">Tahtada bir kurulum sürüyor; bitene kadar uyutulamaz ve kapatılamaz.</p>}
         </Panel>
         <Logins />
         <Evening />

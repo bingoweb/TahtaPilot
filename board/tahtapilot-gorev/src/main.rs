@@ -6,12 +6,16 @@
 //!   by the owner, with `--now`.
 //! - `status`: settings and last results, one line of JSON.
 //! - `set`: new settings as JSON on the standard input.
+//! - `sleep`: puts the board to sleep; `before`, `after` and `boot` are
+//!   systemd's, `button` is what the owner chose for the power button (ADR 0061).
+//! - `button`: run at each login as the account itself.
 //! - `cache <folder>`: run by `clean` as the folder's own user.
 
 mod clean;
 mod off;
 mod prepare;
 mod settings;
+mod sleep;
 
 use std::{
     fs::{File, TryLockError},
@@ -27,8 +31,8 @@ use serde_json::{Value, json};
 use tp_plan::tasks::Settings;
 
 const HOME: &str = "/var/lib/tahtapilot-gorev";
-const USAGE: &str =
-    "kullanım: tahtapilot-gorev clean|prepare [--now] | off | status | set | cache <klasör>";
+const USAGE: &str = "kullanım: tahtapilot-gorev clean|prepare [--now] | off | status | set | \
+    sleep [before|after|boot|button on|off] | button [sleep] | cache <klasör>";
 
 /// The board, or a made-up one in the tests.
 trait Board {
@@ -61,6 +65,12 @@ impl Board for Real {
     }
 }
 
+/// Of the account that runs it, not of root.
+fn own_places() -> sleep::Places {
+    let home = std::env::var("HOME").unwrap_or_default();
+    sleep::Places::real(Path::new(&home))
+}
+
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let args: Vec<&str> = args.iter().map(String::as_str).collect();
@@ -73,6 +83,15 @@ fn main() -> ExitCode {
             Ok(())
         }
         ["set"] => set(home),
+        ["sleep"] => sleep::start(&Real, &sleep::Places::real(home)),
+        ["sleep", "before"] => sleep::before(&sleep::Places::real(home)),
+        ["sleep", "after"] => sleep::after(&Real, &sleep::Places::real(home)),
+        ["sleep", "boot"] => sleep::boot(&Real, &sleep::Places::real(home)),
+        ["sleep", "button", does @ ("on" | "off")] => {
+            sleep::choose(&Real, &sleep::Places::real(home), does == "on")
+        }
+        ["button"] => sleep::button(&Real, &own_places()),
+        ["button", "sleep"] => sleep::button_sleeps(&Real, &own_places()),
         ["cache", folder] => {
             println!("{}", clean::old_files(Path::new(folder)));
             Ok(())
@@ -121,8 +140,15 @@ fn task(home: &Path, name: &str, asked: bool) -> Result<(), String> {
         let what = || settings::read(home).prepare;
         prepare::run(&Real, what, left.filter(|_| !asked))
     } else if let Some(left) = settings.off_due(&now, last).filter(|_| name == "off") {
-        // Another time or other days: the timer comes again for those.
-        off::run(&Real, || settings::read(home).off == settings.off, left)
+        let still = || {
+            off::still(
+                &settings::read(home),
+                &settings,
+                &ZonedDateTime::now(),
+                last,
+            )
+        };
+        off::run(&Real, still, left)
     } else {
         println!("{name}: not its time");
         return Ok(());
@@ -165,6 +191,7 @@ fn status(home: &Path) -> Value {
         "clean": read(home, "clean"),
         "prepare": read(home, "prepare"),
         "off": read(home, "off"),
+        "sleep": sleep::status(home),
     })
 }
 

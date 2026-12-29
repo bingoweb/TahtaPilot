@@ -39,6 +39,9 @@ if [ "$1" = remove ]; then
     rm -f /etc/udev/rules.d/90-tahtapilot-usb-bellek.rules
     udevadm control --reload 2>/dev/null || true
   fi
+  # Sleep stays allowed where it was proven: the accounts' power buttons go on
+  # using it, and would do nothing otherwise (ADR 0061).
+  [ ! -d /run/systemd/system ] || systemctl disable tahtapilot-uyku.service tahtapilot-uyku-acilis.service 2>/dev/null || true
   # Without it nobody could turn the automatic login off again (ADR 0028).
   rm -f /etc/lightdm/lightdm.conf.d/90-tahtapilot.conf /etc/lightdm/lightdm.conf.d/91-tahtapilot-bir-kez.conf /run/tahtapilot-giris.conf
 fi

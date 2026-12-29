@@ -1,7 +1,7 @@
 # ADR 0040 — Kapalı tahtayı uzaktan açma
 
 - Tarih: 2026-12-20
-- Durum: Kabul edildi; kapalı bir tahtada deneme bekliyor
+- Durum: Kabul edildi; tam kapalı tahta USB ağ kartından uyanmıyor, kapatmak yerine uyutulur (ADR 0061)
 - Karar veren: Sahibi ("uzaktan wakeonlan ile tahtayı açma özelliği de ekleyelim")
 
 ## Sorun

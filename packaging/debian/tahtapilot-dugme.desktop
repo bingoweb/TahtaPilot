@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=TahtaPilot güç düğmesi
+Exec=/opt/tahtapilot/bin/tahtapilot-gorev button
+NoDisplay=true
+X-GNOME-Autostart-enabled=true

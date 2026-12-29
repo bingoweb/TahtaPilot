@@ -79,7 +79,8 @@ for tp_unit in tahtapilotd.service tahtapilot-update.service tahtapilot-update.t
   tahtapilot-update.path tahtapilot-system-update.service tahtapilot-system-update.timer \
   tahtapilot-root.socket tahtapilot-root@.service tahtapilot-vnc.socket tahtapilot-vnc@.service \
   tahtapilot-temizlik.service tahtapilot-temizlik.timer tahtapilot-hazirlik.service tahtapilot-hazirlik.timer \
-  tahtapilot-kapanma.service tahtapilot-kapanma.timer tahtapilot-duvar.service; do
+  tahtapilot-kapanma.service tahtapilot-kapanma.timer tahtapilot-duvar.service \
+  tahtapilot-uyku.service tahtapilot-uyku-acilis.service; do
   install -m 644 "packaging/debian/$tp_unit" "$tp_root/lib/systemd/system/$tp_unit"
 done
 # The agent starts at login. The file keeps the old shell's name and, like the
@@ -88,6 +89,8 @@ done
 # options say.
 install -m 644 board/tahtapilot-masaustu/menu/tahtapilot-masaustu.desktop \
   "$tp_root/etc/xdg/autostart/tahtapilot-sahne.desktop"
+# Each account's power button does what the board can (ADR 0061).
+install -m 644 packaging/debian/tahtapilot-dugme.desktop "$tp_root/etc/xdg/autostart/tahtapilot-dugme.desktop"
 for tp_entry in baglan birak unut; do
   install -m 644 "board/tahtapilot-masaustu/menu/tahtapilot-$tp_entry.desktop" \
     "$tp_root/usr/share/applications/tahtapilot-$tp_entry.desktop"

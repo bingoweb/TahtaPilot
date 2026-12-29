@@ -3,7 +3,9 @@
 
 use std::time::Duration;
 
+use jiff::ZonedDateTime;
 use serde_json::{Value, json};
+use tp_plan::tasks::Settings;
 
 use crate::{
     Board,
@@ -12,6 +14,12 @@ use crate::{
 
 const ASK_EVERY: Duration = Duration::from_mins(1);
 const WARNING: Duration = Duration::from_mins(1);
+
+/// Another time or other days: the timer comes again for those. The board may
+/// have slept while it waited: then that evening is over.
+pub fn still(new: &Settings, begun: &Settings, now: &ZonedDateTime, last: i64) -> bool {
+    new.off == begun.off && new.off_due(now, last).is_some()
+}
 
 /// Says `done` when the board may be switched off. `wait` is how long a board
 /// in use is waited for.
@@ -116,6 +124,18 @@ mod tests {
         quiet(board())
             .on("/proc/uptime", &["90000.10 1.0"])
             .on("get_idletime", &idle)
+    }
+
+    #[test]
+    fn a_night_asleep_ends_the_evening() {
+        let mut begun = Settings::default();
+        begun.off.on = true;
+        let at = |text: &str| -> ZonedDateTime { format!("{text}+03:00[+03:00]").parse().unwrap() };
+        assert!(still(&begun, &begun, &at("2026-12-21T19:00:00"), 0));
+        assert!(!still(&begun, &begun, &at("2026-12-22T08:00:00"), 0));
+        let mut other = begun.clone();
+        other.off.at = "18:30".to_owned();
+        assert!(!still(&other, &begun, &at("2026-12-21T19:00:00"), 0));
     }
 
     /// No phone, no installation.
