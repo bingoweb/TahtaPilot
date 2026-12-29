@@ -23,6 +23,9 @@ fi
 # The owner's scheduled tasks (ADR 0024) go with the package: a board that
 # gets it again begins with both switched off, as it says.
 if [ "$1" = remove ]; then
+  # Nobody would count the nights it does not wake from any more (ADR 0061);
+  # sleep itself stays allowed, accounts that are not logged in still use it.
+  [ ! -d /run/systemd/system ] || timeout 60 /opt/tahtapilot/bin/tahtapilot-gorev sleep button off 2>/dev/null || true
   [ ! -d /run/systemd/system ] || systemctl disable --now tahtapilot-temizlik.timer tahtapilot-hazirlik.timer tahtapilot-kapanma.timer 2>/dev/null || true
   rm -rf /var/lib/tahtapilot-gorev /etc/systemd/system/tahtapilot-temizlik.timer.d /etc/systemd/system/tahtapilot-hazirlik.timer.d /etc/systemd/system/tahtapilot-kapanma.timer.d
   # Nor could anyone open the firewall again (ADR 0033).
@@ -39,8 +42,6 @@ if [ "$1" = remove ]; then
     rm -f /etc/udev/rules.d/90-tahtapilot-usb-bellek.rules
     udevadm control --reload 2>/dev/null || true
   fi
-  # Sleep stays allowed where it was proven: the accounts' power buttons go on
-  # using it, and would do nothing otherwise (ADR 0061).
   [ ! -d /run/systemd/system ] || systemctl disable tahtapilot-uyku.service tahtapilot-uyku-acilis.service 2>/dev/null || true
   # Without it nobody could turn the automatic login off again (ADR 0028).
   rm -f /etc/lightdm/lightdm.conf.d/90-tahtapilot.conf /etc/lightdm/lightdm.conf.d/91-tahtapilot-bir-kez.conf /run/tahtapilot-giris.conf

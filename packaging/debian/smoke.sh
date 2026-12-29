@@ -116,6 +116,16 @@ PATH="$tp_stub:$PATH" /var/lib/dpkg/info/tahtapilot.postinst configure 9.9.9
 grep -Fxq 'enable --now tahtapilot-root.socket' "$TP_SYSTEMCTL_LOG"
 grep -Fxq 'enable --now tahtapilot-vnc.socket' "$TP_SYSTEMCTL_LOG"
 grep -Fxq 'enable tahtapilot-uyku.service tahtapilot-uyku-acilis.service' "$TP_SYSTEMCTL_LOG"
+grep -Fxq 'start tahtapilot-uyku-acilis.service' "$TP_SYSTEMCTL_LOG"
+# ADR 0061: what that service does, on a board that can sleep.
+printf '#!/bin/sh\necho "s \\"yes\\""\n' > "$tp_stub/busctl"
+chmod +x "$tp_stub/busctl"
+PATH="$tp_stub:$PATH" /opt/tahtapilot/bin/tahtapilot-gorev sleep boot
+grep -Fxq 'kill --kill-whom=main --signal=HUP systemd-logind.service' "$TP_SYSTEMCTL_LOG"
+grep -qx 'AllowSuspend=yes' /etc/systemd/sleep.conf.d/90-tahtapilot-uyku.conf
+grep -qx 'HandlePowerKey=suspend' /etc/systemd/logind.conf.d/90-tahtapilot-uyku.conf
+test "$(stat -c %a /etc/systemd/logind.conf.d/90-tahtapilot-uyku.conf)" = 644
+rm /etc/systemd/sleep.conf.d/90-tahtapilot-uyku.conf /etc/systemd/logind.conf.d/90-tahtapilot-uyku.conf
 rmdir /run/systemd/system
 rm -rf "$tp_stub"
 unset TP_SYSTEMCTL_LOG
@@ -170,10 +180,9 @@ for tp_unit in tahtapilotd.service tahtapilot-update.service \
 done
 test -f /etc/xdg/autostart/tahtapilot-sahne.desktop
 test -f /lib/udev/rules.d/90-tahtapilot-uyandirma.rules
-# ADR 0061: the package itself neither allows sleep nor changes the button.
+# ADR 0061: a changed button is no file of the package.
 test "$(sed -n 's/^Exec=//p' /etc/xdg/autostart/tahtapilot-dugme.desktop)" = '/opt/tahtapilot/bin/tahtapilot-gorev button'
 test -z "$(find /etc/systemd /usr/lib/systemd -name '90-tahtapilot-uyku*')"
-/opt/tahtapilot/bin/tahtapilot-gorev sleep boot
 test -x /usr/sbin/ethtool
 test -x /usr/sbin/etherwake
 # A video that is still coming is shown through it (ADR 0057).

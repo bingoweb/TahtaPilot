@@ -2219,6 +2219,10 @@ The user's rule (2026-11-22): modern means the newest stable release of each lan
 - **Accepted:** the question of "Kapat" does not name files still on their way: those that miss their board are now told until read.
 - **Not covered:** a real Windows board switched off during an installation (not tried on purpose).
 
+### User request 2026-12-29 — 5.77: The power button sleeps at once (Claude)
+- **Why:** the user wants the button changed now, not after a first sleep.
+- **Done (Claude, 2026-12-29):** `apply` in `sleep.rs` follows the count of bad nights instead of the proof; the package starts `tahtapilot-uyku-acilis.service`.
+
 ### User request 2026-12-29 — 5.76: Sleep instead of off (Claude)
 - **Why:** a board that is off hears no wake packet through its USB network adapter (ADR 0061); the user wants the board's own power button to put it to sleep.
 - **Done (Claude, 2026-12-29):** `board/tahtapilot-gorev/src/sleep.rs` with `tahtapilot-uyku.service` around every sleep and `tahtapilot-uyku-acilis.service` after a start; `power.sleep` in `tahtapilot-yonetim`; "Tahtayı uyut" in "Kilit ve güç"; the sleep choices of "İleri ayarlar" are refused with a reason where Pardus forbids sleep.

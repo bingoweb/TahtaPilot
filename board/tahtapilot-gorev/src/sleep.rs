@@ -1,10 +1,10 @@
 //! The board put to sleep instead of switched off (ADR 0061): a board that is
 //! off hears no packet over its USB network adapter, one that sleeps does.
 //!
-//! Pardus forbids sleep since 2026-10. It stays forbidden until this very
-//! board has slept and come back with its devices and its network; from then
-//! on its own power button puts it to sleep too. A board that twice in a row
-//! had to be started again instead of waking gets its old button back.
+//! Pardus forbids sleep since 2026-10. It is allowed here, and the board's own
+//! power button puts it to sleep. A board that twice in a row did not wake, or
+//! woke without a device or its network, gets its old button back until it has
+//! once slept and come back whole.
 
 use std::{
     fs::{self, File},
@@ -21,9 +21,10 @@ use crate::{Board, prepare, read, write};
 const NAME: &str = "sleep";
 const OWN: &str = "/opt/tahtapilot/bin/tahtapilot-gorev";
 const ALLOW: &str =
-    "# TahtaPilot: this board has slept and woken (ADR 0061).\n[Sleep]\nAllowSuspend=yes\n";
+    "# TahtaPilot: the board sleeps instead of being off (ADR 0061).\n[Sleep]\nAllowSuspend=yes\n";
 const KEY: &str = "# TahtaPilot: the power button puts the board to sleep (ADR 0061).\n[Login]\nHandlePowerKey=suspend\n";
 const POWER: [&str; 2] = ["org.cinnamon.settings-daemon.plugins.power", "button-power"];
+const POWER_PATH: &str = "/org/cinnamon/settings-daemon/plugins/power/button-power";
 /// Once may have been the mains.
 const MISSES: u8 = 2;
 /// How long devices and network may take to come back.
@@ -40,6 +41,8 @@ pub struct Places {
     key: PathBuf,
     /// In an account's own folder: its button was changed by us.
     ours: PathBuf,
+    /// Another one after every start.
+    start: PathBuf,
     sys: PathBuf,
 }
 
@@ -56,6 +59,7 @@ impl Places {
             once: root.join("run").join(allow),
             key: root.join("etc/systemd/logind.conf.d/90-tahtapilot-uyku.conf"),
             ours: home.join(".local/state/tahtapilot-dugme"),
+            start: root.join("proc/sys/kernel/random/boot_id"),
             sys: root.join("sys"),
         }
     }
@@ -64,12 +68,14 @@ impl Places {
 #[derive(Debug, Default, Serialize, Deserialize)]
 #[serde(default)]
 struct State {
-    /// It has slept and come back whole.
+    /// It has slept and come back whole; nothing is looked for any more.
     proved: bool,
     /// The owner wants another thing of the button.
     other: bool,
     /// Asleep, or never woken.
     sleeping: bool,
+    /// The start of the board in which it was last looked at.
+    start: String,
     missed: u8,
     /// How often the kernel had slept before.
     slept: u64,
@@ -77,6 +83,12 @@ struct State {
     had: Vec<String>,
     /// Those that did not come back from a sleep since the last start.
     lost: Vec<String>,
+}
+
+impl State {
+    fn sleeps(&self) -> bool {
+        self.missed < MISSES
+    }
 }
 
 fn state(at: &Places) -> State {
@@ -100,10 +112,10 @@ fn alone(at: &Places) -> Result<File, String> {
 
 pub fn status(home: &Path) -> Value {
     let state = state(&Places::real(home));
-    json!({ "proved": state.proved, "button": state.proved && !state.other, "missed": state.missed })
+    json!({ "proved": state.proved, "button": state.sleeps() && !state.other, "missed": state.missed })
 }
 
-/// Puts the board to sleep, also where nobody has seen it wake yet.
+/// Puts the board to sleep, also where it was given up.
 pub fn start(board: &impl Board, at: &Places) -> Result<(), String> {
     if !allowed(board)? {
         put(&at.once, ALLOW)?;
@@ -133,6 +145,7 @@ pub fn before(at: &Places) -> Result<(), String> {
     let _alone = alone(at)?;
     let mut state = state(at);
     state.sleeping = true;
+    state.start = text(&at.start);
     state.slept = slept(at);
     // What an earlier sleep has lost is still missed: a second one without it
     // proves nothing.
@@ -151,11 +164,11 @@ pub fn after(board: &impl Board, at: &Places) -> Result<(), String> {
         let mut state = state(at);
         state.sleeping = false;
         let slept = slept(at) > state.slept;
-        if slept {
-            state.missed = 0;
-        } else {
+        if !slept {
             // A button that puts nothing to sleep is no button.
             miss(&mut state);
+        } else if state.proved {
+            state.missed = 0;
         }
         keep(at, &state)?;
         (state, slept)
@@ -174,7 +187,14 @@ pub fn after(board: &impl Board, at: &Places) -> Result<(), String> {
         let state = {
             let _alone = alone(at)?;
             let mut now = self::state(at);
-            now.proved = missing.is_empty();
+            if missing.is_empty() {
+                now.proved = true;
+                now.missed = 0;
+            } else if !without(&missing, now.lost.clone()).is_empty() {
+                // What was missing before counts once: a presenter that somebody
+                // took away is no broken board.
+                miss(&mut now);
+            }
             now.lost = missing;
             keep(at, &now)?;
             now
@@ -187,7 +207,7 @@ pub fn after(board: &impl Board, at: &Places) -> Result<(), String> {
 /// Once more it did not go as it should; too often, and it is as before.
 fn miss(state: &mut State) {
     state.missed = state.missed.saturating_add(1);
-    state.proved &= state.missed < MISSES;
+    state.proved &= state.sleeps();
 }
 
 /// What has not come back, once there is nothing left to wait for. A device
@@ -216,16 +236,21 @@ fn without(all: &[String], mut now: Vec<String>) -> Vec<String> {
     gone
 }
 
-/// At the start of the board: one that was asleep has not woken.
+/// At the start of the board: one that was asleep has not woken. Also after an
+/// installation, which may fall into a sleep: that is no start.
 pub fn boot(board: &impl Board, at: &Places) -> Result<(), String> {
     let state = {
         let _alone = alone(at)?;
         let mut state = state(at);
-        state.lost.clear();
-        if state.sleeping {
-            state.sleeping = false;
-            miss(&mut state);
-            println!("sleep: never woke, {} in a row", state.missed);
+        let start = text(&at.start);
+        if state.start != start {
+            state.start = start;
+            state.lost.clear();
+            if state.sleeping {
+                state.sleeping = false;
+                miss(&mut state);
+                println!("sleep: never woke, {} in a row", state.missed);
+            }
         }
         keep(at, &state)?;
         state
@@ -255,8 +280,10 @@ fn apply(board: &impl Board, at: &Places, state: &State) -> Result<(), String> {
         }
         if on { put(file, words) } else { gone(file) }.map(|()| true)
     };
-    let allow = set(&at.allow, state.proved, ALLOW)?;
-    let key = set(&at.key, state.proved && !state.other, KEY)?;
+    let allow = set(&at.allow, state.sleeps(), ALLOW)?;
+    // A board that cannot sleep at all would get a button that does nothing.
+    let key = state.sleeps() && !state.other && allowed(board)?;
+    let key = set(&at.key, key, KEY)?;
     if !allow && !key {
         return Ok(());
     }
@@ -275,14 +302,24 @@ fn apply(board: &impl Board, at: &Places, state: &State) -> Result<(), String> {
     Ok(())
 }
 
-/// In an account's own session: "off" becomes sleep where the board sleeps
-/// well, and only what was changed here is ever changed back.
+/// In an account's own session: "off" becomes sleep where the board sleeps,
+/// and so does "ask" where nobody chose it (Cinnamon's own, before Pardus set
+/// "off"). Only what was changed here is ever changed back.
 pub fn button(board: &impl Board, at: &Places) -> Result<(), String> {
     let now = board.run("gsettings", &["get", POWER[0], POWER[1]])?;
     let (wanted, ours) = (at.key.exists(), at.ours.exists());
-    match now.trim().trim_matches('\'') {
-        // With the mark, the account has chosen "off" again since.
-        "shutdown" if wanted && !ours && allowed(board)? => button_sleeps(board, at),
+    let now = now.trim().trim_matches('\'');
+    let chosen = || {
+        let said = board.run("dconf", &["read", POWER_PATH]);
+        !said.is_ok_and(|said| said.trim().is_empty())
+    };
+    match now {
+        // With the mark, the account has chosen it again since.
+        "shutdown" | "interactive"
+            if wanted && !ours && (now == "shutdown" || !chosen()) && allowed(board)? =>
+        {
+            button_sleeps(board, at)
+        }
         "suspend" if !wanted && ours => {
             set(board, "shutdown")?;
             gone(&at.ours)
@@ -353,10 +390,26 @@ fn inside(folder: &Path) -> Vec<PathBuf> {
 }
 
 /// The makers' numbers of everything on USB, the touch screen and the network
-/// adapter among them, and the network cards that are connected.
+/// adapter among them, and the network cards that are connected. Sticks
+/// and phones come and go with their owners.
 fn there(at: &Places) -> Vec<String> {
-    let usb = inside(&at.sys.join("bus/usb/devices")).into_iter();
-    let usb = usb.filter(|d| d.join("idVendor").exists()).map(|d| {
+    let all = inside(&at.sys.join("bus/usb/devices"));
+    let name = |d: &Path| {
+        d.file_name()
+            .unwrap_or_default()
+            .to_string_lossy()
+            .into_owned()
+    };
+    // `3-2:1.0` is what the device `3-2` can do; 08 is storage, 06 a phone or a camera.
+    let guest = |d: &Path| {
+        let its = format!("{}:", name(d));
+        let mut parts = all.iter().filter(|p| name(p).starts_with(&its));
+        parts.any(|p| ["06", "08"].contains(&text(&p.join("bInterfaceClass")).as_str()))
+    };
+    let usb = all
+        .iter()
+        .filter(|d| d.join("idVendor").exists() && !guest(d));
+    let usb = usb.map(|d| {
         let (maker, thing) = (text(&d.join("idVendor")), text(&d.join("idProduct")));
         format!("{maker}:{thing}")
     });
@@ -373,7 +426,9 @@ mod tests {
     use crate::{prepare::tests, tests::Fake};
 
     fn board() -> Fake {
-        tests::board().on("/proc/uptime", &["90000.10 1.0"])
+        tests::board()
+            .on("/proc/uptime", &["90000.10 1.0"])
+            .on("CanSuspend", &[YES])
     }
 
     struct Made {
@@ -391,6 +446,7 @@ mod tests {
         made.set("sys/class/net/enx1/device/x", "");
         made.set("sys/class/net/docker0/carrier", "1\n");
         made.slept(3);
+        made.starts("a");
         made
     }
 
@@ -409,6 +465,15 @@ mod tests {
             self.set("sys/power/suspend_stats/success", &format!("{times}\n"));
         }
 
+        fn starts(&self, id: &str) {
+            self.set("proc/sys/kernel/random/boot_id", id);
+        }
+
+        fn lose(&self, name: &str) {
+            let device = self.dir.path().join("sys/bus/usb/devices").join(name);
+            fs::remove_dir_all(device).unwrap();
+        }
+
         /// Sleeps and wakes.
         fn night(&self, board: &Fake, times: u64) {
             before(&self.at).unwrap();
@@ -425,7 +490,7 @@ mod tests {
     const YES: &str = "s \"yes\"";
 
     #[test]
-    fn sleep_is_allowed_for_once_and_the_button_waits() {
+    fn sleep_is_allowed_for_once_where_it_was_given_up() {
         let made = made();
         let no = Fake::default().on("CanSuspend", &[NO]);
         start(&no, &made.at).unwrap();
@@ -442,62 +507,122 @@ mod tests {
     }
 
     #[test]
-    fn a_board_that_came_back_whole_sleeps_by_its_button() {
+    fn a_board_sleeps_by_its_button_from_the_first_moment() {
         let made = made();
-        start(&Fake::default().on("CanSuspend", &[NO]), &made.at).unwrap();
         let board = board();
-        made.night(&board, 4);
+        boot(&board, &made.at).unwrap();
         assert_eq!(made.files(), [true, false, true]);
         assert_eq!(board.called("--signal=HUP systemd-logind"), 1);
         assert_eq!(board.called("tahtapilot-gorev button"), 1);
-        assert_eq!(board.called("try-restart tahtapilotd"), 1);
-        // The next nights change nothing.
+        assert_eq!(status(&made.at.home)["button"], true);
+        // The nights change nothing.
+        made.night(&board, 4);
         made.night(&board, 5);
+        assert_eq!(made.files(), [true, false, true]);
         assert_eq!(board.called("systemd-logind"), 1);
+        assert_eq!(board.called("try-restart tahtapilotd"), 2);
     }
 
     #[test]
-    fn one_that_did_not_sleep_or_lost_a_device_proves_nothing() {
+    fn a_board_that_cannot_sleep_keeps_its_button() {
+        let made = made();
+        let board = tests::board().on("CanSuspend", &[NO]);
+        boot(&board, &made.at).unwrap();
+        assert_eq!(made.files(), [true, false, false]);
+    }
+
+    #[test]
+    fn one_that_loses_a_device_twice_is_given_up() {
         let made = made();
         let board = board();
-        made.night(&board, 3);
-        assert_eq!(board.called("try-restart"), 0);
         before(&made.at).unwrap();
         made.slept(4);
         fs::remove_dir_all(made.dir.path().join("sys/bus/usb/devices/3-2")).unwrap();
         after(&board, &made.at).unwrap();
         assert!(*board.slept.borrow() >= BACK_WITHIN);
-        // Still without it: nothing is missing since the last sleep.
+        assert_eq!(made.files(), [true, false, true]);
+        // Still without it: that counts once, and proves nothing.
         made.night(&board, 5);
+        made.night(&board, 6);
+        // An installation is no start.
+        boot(&board, &made.at).unwrap();
+        made.night(&board, 7);
+        assert_eq!(made.files(), [true, false, true]);
+        assert_eq!(status(&made.at.home)["proved"], false);
+        made.device("3-2", "1ff7:0f32");
+        made.starts("b");
+        boot(&board, &made.at).unwrap();
+        before(&made.at).unwrap();
+        made.slept(8);
+        made.lose("3-2");
+        after(&board, &made.at).unwrap();
         assert_eq!(made.files(), [false; 3]);
         made.device("3-2", "1ff7:0f32");
         before(&made.at).unwrap();
-        made.slept(6);
+        made.slept(9);
         made.set("sys/class/net/enx1/carrier", "0\n");
         after(&board, &made.at).unwrap();
         assert_eq!(made.files(), [false; 3]);
-        assert_eq!(board.called("try-restart"), 3);
         made.set("sys/class/net/enx1/carrier", "1\n");
-        made.night(&board, 7);
+        made.night(&board, 10);
         assert_eq!(made.files(), [true, false, true]);
+    }
+
+    // Windows has no folder with a colon in its name.
+    #[cfg(unix)]
+    #[test]
+    fn a_stick_or_a_phone_may_go_while_it_sleeps() {
+        let made = made();
+        let board = board();
+        for (name, class) in [("3-4", "08\n"), ("3-5", "06\n")] {
+            made.device(name, "0781:5567");
+            made.set(
+                &format!("sys/bus/usb/devices/{name}:1.0/bInterfaceClass"),
+                class,
+            );
+        }
+        before(&made.at).unwrap();
+        made.slept(4);
+        made.lose("3-4");
+        made.lose("3-5");
+        after(&board, &made.at).unwrap();
+        assert_eq!(status(&made.at.home)["proved"], true);
+    }
+
+    #[test]
+    fn an_installation_in_a_sleep_is_no_start() {
+        let made = made();
+        let board = board();
+        before(&made.at).unwrap();
+        boot(&board, &made.at).unwrap();
+        made.slept(4);
+        after(&board, &made.at).unwrap();
+        let status = status(&made.at.home);
+        assert_eq!(
+            (&status["proved"], &status["missed"]),
+            (&json!(true), &json!(0))
+        );
     }
 
     #[test]
     fn a_board_that_never_wakes_gets_its_old_button_back() {
         let made = made();
         let board = board();
-        made.night(&board, 4);
+        boot(&board, &made.at).unwrap();
         // The mains, once; it wakes the next time.
         before(&made.at).unwrap();
         made.slept(0);
+        made.starts("b");
         boot(&board, &made.at).unwrap();
         boot(&board, &made.at).unwrap();
         made.night(&board, 1);
         before(&made.at).unwrap();
         made.slept(0);
+        made.starts("c");
         boot(&board, &made.at).unwrap();
         assert_eq!(made.files(), [true, false, true]);
         before(&made.at).unwrap();
+        made.starts("d");
         boot(&board, &made.at).unwrap();
         assert_eq!(made.files(), [false; 3]);
         assert_eq!(board.called("tahtapilot-gorev button"), 2);
@@ -542,6 +667,7 @@ mod tests {
         let made = made();
         let board = board();
         choose(&board, &made.at, false).unwrap();
+        boot(&board, &made.at).unwrap();
         made.night(&board, 4);
         assert_eq!(made.files(), [true, false, false]);
         choose(&board, &made.at, true).unwrap();
@@ -553,6 +679,7 @@ mod tests {
         let made = made();
         let ask = |now: &str, can: &str| {
             let board = Fake::default()
+                .on("dconf read", &[now])
                 .on("gsettings get", &[now])
                 .on("CanSuspend", &[can]);
             button(&board, &made.at).unwrap();
@@ -568,6 +695,13 @@ mod tests {
         assert_eq!(ask("'interactive'", YES), None);
         assert_eq!(ask("'shutdown'", NO), None);
         assert_eq!(ask("'shutdown'", YES), Some("suspend".to_owned()));
+        // "Ask" that nobody chose is as good as "off".
+        fs::remove_file(&made.at.ours).unwrap();
+        let unset = Fake::default()
+            .on("gsettings get", &["'interactive'"])
+            .on("CanSuspend", &[YES]);
+        button(&unset, &made.at).unwrap();
+        assert_eq!(unset.called("button-power suspend"), 1);
         // "Off" chosen again at the board stays.
         assert_eq!(ask("'shutdown'", YES), None);
         fs::remove_file(&made.at.key).unwrap();

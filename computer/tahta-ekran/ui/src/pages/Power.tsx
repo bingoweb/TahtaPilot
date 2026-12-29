@@ -46,7 +46,7 @@ export function Power() {
             </li>
             {can('power.sleep') && (
               <li>
-                <span className="y-rows__text"><strong>Uyut</strong><small>Az elektrik harcar; aynı ağda başka bir tahta açıksa uzaktan uyandırılabilir. Tahta bir kez sorunsuz uyanınca kendi güç düğmesi de kapatmak yerine uyutur.</small></span>
+                <span className="y-rows__text"><strong>Uyut</strong><small>Az elektrik harcar; aynı ağda başka bir tahta açıksa uzaktan uyandırılabilir. Tahtanın kendi güç düğmesine kısa basmak da uyutur; uyku iki kez sorun çıkarırsa düğme yeniden kapatır.</small></span>
                 <Button kind="main" icon="duraklat" disabled={!connected || busy} onClick={() => void sleep()}>Tahtayı uyut</Button>
               </li>
             )}

@@ -1,7 +1,7 @@
 # ADR 0061 — Kapatmak yerine uyutmak
 
 - Tarih: 2026-12-29
-- Durum: Kabul edildi; gerçek bir tahtanın uyanması deneme bekliyor
+- Durum: Kabul edildi, aynı gün değişti (aşağıda "Değişiklik"); gerçek bir tahtanın uyanması deneme bekliyor
 - Karar veren: Sahibi ("tahta üzerindeki fiziksel kapat düğmesini uyut olarak dönüştürelim")
 - Dayandığı: ADR 0040 (uzaktan açma), ADR 0055 (ileri ayarlar)
 
@@ -40,3 +40,15 @@ Pardus'un uykuyu neden kapattığı bilinmiyor.
 - "Akşam kapanması" tahtayı uyutmaz, kapatır; o tahta sabah uzaktan açılamaz.
 - Kanıt dokunmanın gerçekten çalıştığını değil, dokunma aygıtının geri geldiğini gösterir. Dokunmayı ilk tahtada bir insan dener.
 - TahtaPilot kaldırılırsa kanıtlanmış tahtada uyku açık kalır; yoksa güç düğmesi hiçbir şey yapmazdı. Uyanamayan tahtayı sayan da kalmaz.
+
+## Değişiklik (2026-12-29, 5.77)
+
+Sahibi, düğmenin beklemeden değişmesini istedi ("ben fiziksel düğmenin işlevinin değişmesini istiyorum bunu yap").
+
+- Karar 2 ve 3'teki "önce bir kez uyuyup uyansın" şartı kalktı. Uyku izni ve düğme, sürüm kurulunca ve her açılışta uygulanır.
+- Uyuyamayan tahtanın (`CanSuspend` "na") düğmesine dokunulmaz.
+- Karar 4 sürer ve genişler: uyanamayan, uyuyamayan ya da henüz hiç eksiksiz uyanmamışken aygıtı veya ağı geri gelmeyen tahta sayılır (USB bellek ve telefon sayılmaz, aynı eksik bir kez sayılır; uykuda çıkarılan kablosuz klavye ya da kumanda alıcısı dokunma aygıtından ayırt edilemediği için sayılır); arka arkaya iki kez olursa düğme eski hâline döner. Sonra bir kez "Tahtayı uyut" ile eksiksiz uyanırsa yeniden uyutur.
+- "Seçilmeyenler"deki ilk madde böylece bu karara dönüştü; uykudan dönemeyen tahta en çok iki kez elle açılır.
+- Sahibinin "İleri ayarlar"da düğme için yaptığı başka seçim korunur. Kimsenin seçmediği "sorsun" da uyutmaya döner.
+- "İleri ayarlar"da daha önce boşta kalınca uyuma seçilmişse o seçim sürümle birlikte işlemeye başlar.
+- Paket kaldırılırsa giriş ekranının ve o an açık hesabın düğmesi kapatmaya döner; öteki hesaplarınki uyutmayı sürdürür, uyku bu yüzden açık kalır.

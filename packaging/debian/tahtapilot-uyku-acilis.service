@@ -1,11 +1,11 @@
 [Unit]
-Description=TahtaPilot after a sleep the board did not wake from
-ConditionPathExists=/var/lib/tahtapilot-gorev/sleep.json
+Description=TahtaPilot's sleep instead of off, and after one the board did not wake from
 After=systemd-logind.service
 
 [Service]
 Type=oneshot
 ExecStart=/opt/tahtapilot/bin/tahtapilot-gorev sleep boot
+TimeoutStartSec=60
 
 [Install]
 WantedBy=multi-user.target

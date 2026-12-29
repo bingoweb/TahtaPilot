@@ -531,7 +531,9 @@ impl Updater<'_> {
         let started = started
             .duration_since(UNIX_EPOCH)
             .map_or(0, |d| i64::try_from(d.as_secs()).unwrap_or(i64::MAX));
-        let deadline = self.clock.now() + HEALTH_TIMEOUT;
+        // Not by the time of day: the board may sleep in between, and a good
+        // release would be taken back.
+        let mut waited = Duration::ZERO;
         loop {
             let active = self
                 .runner
@@ -545,7 +547,8 @@ impl Updater<'_> {
             if reported {
                 return Ok(());
             }
-            if self.clock.now() + HEALTH_POLL >= deadline {
+            waited += HEALTH_POLL;
+            if waited >= HEALTH_TIMEOUT {
                 return Err("updated daemon did not report healthy version within 90s".to_owned());
             }
             self.clock.sleep(HEALTH_POLL)?;
