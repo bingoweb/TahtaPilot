@@ -81,9 +81,15 @@ fn run(args: &[&str]) -> Done {
     }
 }
 
+/// What was asked. In a worktree inside the repository cargo joins the two
+/// `arac` aliases it finds, and the second one's own words come along.
+fn asked<'a>(args: &'a [&'a str]) -> &'a [&'a str] {
+    args.rsplit(|arg| *arg == "--").next().unwrap_or(args)
+}
+
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    match run(&args.iter().map(String::as_str).collect::<Vec<_>>()) {
+    match run(asked(&args.iter().map(String::as_str).collect::<Vec<_>>())) {
         Ok(()) => ExitCode::SUCCESS,
         Err(failure) => {
             if !failure.text.is_empty() {
@@ -91,5 +97,17 @@ fn main() -> ExitCode {
             }
             ExitCode::from(failure.code)
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_alias_given_twice_still_asks_for_one_thing() {
+        assert_eq!(asked(&["check", "--fast"]), ["check", "--fast"]);
+        let twice = ["run", "--quiet", "--manifest-path", "a", "--", "check"];
+        assert_eq!(asked(&twice), ["check"]);
     }
 }
