@@ -3,6 +3,7 @@
 //! runs as the service does, as SYSTEM, as root does on Pardus.
 
 use std::collections::HashMap;
+use std::ffi::OsString;
 use std::io::{Read as _, Write as _};
 use std::sync::mpsc::{self, Sender};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
@@ -14,6 +15,7 @@ use portable_pty::{ChildKiller, CommandBuilder, MasterPty, PtySize, native_pty_s
 use serde_json::{Value, json};
 
 use super::{Answer, Failure};
+use crate::winroot::system32;
 
 /// More than this on its way and not yet drawn: the program waits, so that
 /// Ctrl+C still stops one that writes without an end.
@@ -35,14 +37,14 @@ struct Terminal {
 /// The program that is the shell, and what it is given.
 #[derive(Clone)]
 pub struct Shell {
-    program: String,
+    program: OsString,
     args: Vec<String>,
 }
 
 impl Shell {
     pub fn powershell() -> Self {
         Self {
-            program: "powershell.exe".into(),
+            program: system32(r"WindowsPowerShell\v1.0\powershell.exe").into(),
             args: vec!["-NoLogo".into()],
         }
     }

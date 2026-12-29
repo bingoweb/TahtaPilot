@@ -37,6 +37,9 @@ use tokio::net::windows::named_pipe::{
 use tokio::sync::Semaphore;
 
 use crate::rfbserver::{self, Desktop, Frame};
+#[cfg(not(test))]
+use crate::winmgmt::shell::quote;
+use crate::winroot::powershell;
 
 pub use carry::{Ended, Way, bridge};
 
@@ -676,15 +679,9 @@ $a = Get-CimInstance Win32_UserAccount -Filter $f | Where-Object { $_.Name -eq $
 if (-not $a) { exit 4 }
 $a.SID
 "#;
-    let root = std::env::var_os("SystemRoot")?;
-    let program = Path::new(&root)
-        .join("System32")
-        .join("WindowsPowerShell")
-        .join("v1.0")
-        .join("powershell.exe");
     let out = tokio::time::timeout(
         Duration::from_secs(20),
-        tokio::process::Command::new(program)
+        tokio::process::Command::from(powershell())
             .args([
                 "-NoProfile",
                 "-NonInteractive",
@@ -877,7 +874,7 @@ pub async fn keep_helper() {
     };
     let script = format!(
         r#"$ErrorActionPreference = 'Stop'
-$exe = '{exe}'
+$exe = {exe}
 $action = New-ScheduledTaskAction -Execute "$env:SystemRoot\System32\conhost.exe" -Argument ('--headless "' + $exe + '" screen-helper')
 $trigger = New-ScheduledTaskTrigger -AtLogOn
 $principal = New-ScheduledTaskPrincipal -GroupId 'S-1-5-32-545' -RunLevel Limited
@@ -885,9 +882,9 @@ $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoi
 Register-ScheduledTask -TaskName '{TASK}' -Action $action -Trigger $trigger -Principal $principal -Settings $settings -Force | Out-Null
 Start-ScheduledTask -TaskName '{TASK}'
 "#,
-        exe = program.display().to_string().replace('\'', "''")
+        exe = quote(&program.display().to_string())
     );
-    let run = tokio::process::Command::new("powershell.exe")
+    let run = tokio::process::Command::from(powershell())
         .args([
             "-NoProfile",
             "-NonInteractive",

@@ -24,8 +24,8 @@ use tokio::io::{
 };
 use tokio_util::io::SyncIoBridge;
 
-use super::control::NO_WINDOW;
 use crate::winmgmt::local_path;
+use crate::winroot::{NO_WINDOW, system32};
 
 /// The last entry of a whole stream, as the computer writes it.
 const COMPLETE: &str = ".tp-tamam";
@@ -349,10 +349,7 @@ impl Staging {
 
 /// A dot hides nothing on Windows. If this fails the folder is only seen.
 fn hide(dir: &Path) {
-    let Some(root) = std::env::var_os("SystemRoot") else {
-        return;
-    };
-    let _ = std::process::Command::new(Path::new(&root).join(r"System32\attrib.exe"))
+    let _ = std::process::Command::new(system32("attrib.exe"))
         .arg("+h")
         .arg(dir)
         .creation_flags(NO_WINDOW)

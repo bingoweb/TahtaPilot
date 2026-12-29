@@ -1,27 +1,19 @@
 //! PowerShell as the board's hands for what Windows says only in its own
 //! words (services, events, programs): a script in, its text out.
 
-use std::path::PathBuf;
 use std::process::Stdio;
 use std::time::Duration;
 
 use base64::{Engine as _, engine::general_purpose::STANDARD};
 use serde_json::Value;
+use tokio::process::Command;
 
 use super::Failure;
+use crate::winroot::powershell;
 
 /// What every script starts with: quiet, and text as UTF-8.
 const PROLOGUE: &str = "$ErrorActionPreference = 'Stop'; $ProgressPreference = 'SilentlyContinue'; \
     [Console]::OutputEncoding = [System.Text.Encoding]::UTF8; $OutputEncoding = [System.Text.Encoding]::UTF8;\n";
-
-fn program() -> PathBuf {
-    let root = std::env::var_os("SystemRoot").unwrap_or_else(|| "C:\\Windows".into());
-    PathBuf::from(root)
-        .join("System32")
-        .join("WindowsPowerShell")
-        .join("v1.0")
-        .join("powershell.exe")
-}
 
 /// A script as the one argument `-EncodedCommand` takes: UTF-16, in base64.
 fn encode(script: &str) -> String {
@@ -35,7 +27,7 @@ fn encode(script: &str) -> String {
 /// Starts a script that lives on by itself (a window on the desktop), with
 /// no console window. Text for it goes in `values`, as environment variables.
 pub fn detached(script: &str, values: &[(&str, &str)]) -> Result<(), Failure> {
-    let mut command = tokio::process::Command::new(program());
+    let mut command = Command::from(powershell());
     command
         .args([
             "-NoProfile",
@@ -49,8 +41,7 @@ pub fn detached(script: &str, values: &[(&str, &str)]) -> Result<(), Failure> {
         .args(["-EncodedCommand", &encode(script)])
         .stdin(Stdio::null())
         .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .creation_flags(0x0800_0000);
+        .stderr(Stdio::null());
     for (name, value) in values {
         command.env(name, value);
     }
@@ -78,7 +69,7 @@ pub async fn run_with(
     // The tests ask the real PowerShell, a dozen at once: on a busy machine
     // each of them needs longer than it ever does on a board (D167).
     let within = if cfg!(test) { within * 4 } else { within };
-    let child = tokio::process::Command::new(program())
+    let child = Command::from(powershell())
         .args([
             "-NoProfile",
             "-NonInteractive",

@@ -5,6 +5,7 @@
 //! Every command is written to the log before it runs, whole, and its end
 //! after it.
 
+use std::os::windows::process::CommandExt as _;
 use std::path::PathBuf;
 use std::process::Stdio;
 use std::time::{Duration, Instant};
@@ -22,7 +23,7 @@ const MAX_REQUEST: usize = 8 << 10;
 const MAX_OUTPUT: usize = 20 << 10;
 const MAX_ANSWER: usize = 40 << 10;
 /// `CREATE_NO_WINDOW`: nothing flashes on the classroom screen.
-const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+pub const NO_WINDOW: u32 = 0x0800_0000;
 /// After the command ends, how long a background child may keep a pipe open.
 const DRAIN: Duration = Duration::from_secs(2);
 /// UTF-8 in and out, no progress bars in the output.
@@ -49,11 +50,8 @@ impl ScriptFile {
         use std::io::Write as _;
         let mut name = [0u8; 16];
         getrandom::fill(&mut name).map_err(|e| std::io::Error::other(e.to_string()))?;
-        let name = name
-            .iter()
-            .fold(String::new(), |s, b| s + &format!("{b:02x}"));
         let dir = SCRIPT_DIR.get().cloned().unwrap_or_else(std::env::temp_dir);
-        let path = dir.join(format!("root-{name}.ps1"));
+        let path = dir.join(format!("root-{}.ps1", tp_protocol::hex_lower(&name)));
         let mut file = std::fs::OpenOptions::new()
             .write(true)
             .create_new(true)
@@ -79,10 +77,26 @@ impl Drop for ScriptFile {
 /// `LocalSystem` must not look for it on a `PATH` a user can write to.
 #[must_use]
 pub fn system32(relative: &str) -> PathBuf {
-    let root = std::env::var_os("SystemRoot")
+    windows().join("System32").join(relative)
+}
+
+/// The folder Windows is in.
+#[must_use]
+pub fn windows() -> PathBuf {
+    std::env::var_os("SystemRoot")
         .filter(|r| !r.is_empty())
-        .map_or_else(|| PathBuf::from(r"C:\Windows"), PathBuf::from);
-    root.join("System32").join(relative)
+        .map_or_else(|| PathBuf::from(r"C:\Windows"), PathBuf::from)
+}
+
+/// Windows PowerShell, by its full path and without a window.
+#[must_use]
+pub fn powershell() -> std::process::Command {
+    let mut command = std::process::Command::new(system32(r"WindowsPowerShell\v1.0\powershell.exe"));
+    command
+        // A parent PowerShell 7 hands down its module path, which Windows PowerShell 5.1 cannot load.
+        .env_remove("PSModulePath")
+        .creation_flags(NO_WINDOW);
+    command
 }
 
 #[derive(Debug, Deserialize)]
@@ -200,9 +214,7 @@ async fn command(request: &Request) -> Value {
         Ok(script) => script,
         Err(e) => return refused(&format!("script file: {e}")),
     };
-    let mut child = match Command::new(system32(r"WindowsPowerShell\v1.0\powershell.exe"))
-        // A parent PowerShell 7 hands down its module path, which Windows PowerShell 5.1 cannot load.
-        .env_remove("PSModulePath")
+    let mut child = match Command::from(powershell())
         .args([
             "-NoLogo",
             "-NoProfile",
@@ -215,7 +227,6 @@ async fn command(request: &Request) -> Value {
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
-        .creation_flags(CREATE_NO_WINDOW)
         .kill_on_drop(true)
         .spawn()
     {
@@ -365,5 +376,33 @@ mod tests {
         let p = system32("icacls.exe");
         assert!(p.is_absolute(), "{}", p.display());
         assert!(p.is_file(), "{}", p.display());
+    }
+
+    /// The service is SYSTEM: a program it starts by its bare name is looked
+    /// for on a `PATH` that others may be able to write to.
+    #[test]
+    fn no_program_is_started_by_its_bare_name() {
+        fn look(dir: &std::path::Path, found: &mut Vec<String>) {
+            for entry in std::fs::read_dir(dir).unwrap() {
+                let path = entry.unwrap().path();
+                if path.is_dir() {
+                    look(&path, found);
+                } else if path.extension().is_some_and(|e| e == "rs") {
+                    let text = std::fs::read_to_string(&path).unwrap();
+                    // What the tests start is not what the service starts.
+                    let code = text.split("mod tests {").next().unwrap_or_default();
+                    for line in code.lines().filter(|l| l.contains(".exe\"")) {
+                        let bare = ["Command::new(\"", "program: \""];
+                        if bare.iter().any(|b| line.contains(b)) && !line.contains("cmd.exe") {
+                            found.push(format!("{}: {}", path.display(), line.trim()));
+                        }
+                    }
+                }
+            }
+        }
+        let mut found = Vec::new();
+        let src = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+        look(&src, &mut found);
+        assert_eq!(found, [""; 0]);
     }
 }

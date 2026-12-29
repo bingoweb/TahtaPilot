@@ -13,6 +13,7 @@ use tokio::io::AsyncReadExt as _;
 use tokio::process::{ChildStdout, Command};
 
 use super::{Answer, Failure, cache};
+use crate::winroot::NO_WINDOW;
 
 /// Id, name and kind; each one has an installer for all users (checked on a
 /// board, 2026-12-23).
@@ -299,7 +300,7 @@ impl Winget {
             .stdout(Stdio::piped())
             .stderr(Stdio::null())
             .kill_on_drop(true)
-            .creation_flags(0x0800_0000);
+            .creation_flags(NO_WINDOW);
         command
     }
 

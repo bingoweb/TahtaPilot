@@ -6,6 +6,7 @@ use std::time::Duration;
 use serde_json::Value;
 
 use super::{Answer, Failure, packages};
+use crate::winroot::system32;
 
 /// A few seconds, so that the answer gets out before the board goes.
 const WAIT: &str = "3";
@@ -17,7 +18,7 @@ pub async fn answer(what: &str) -> Answer {
         _ => return Err(Failure::new("bilinmiyor", what)),
     };
     ready(packages::busy())?;
-    let mut shutdown = tokio::process::Command::new("shutdown.exe");
+    let mut shutdown = tokio::process::Command::new(system32("shutdown.exe"));
     // The programs that would not end are ended: a board that waits for a
     // question nobody sees is not switched off.
     shutdown.args([flag, "/f", "/t", WAIT]);

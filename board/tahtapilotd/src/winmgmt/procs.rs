@@ -7,6 +7,7 @@ use serde_json::{Value, json};
 use sysinfo::{Pid, ProcessRefreshKind, ProcessesToUpdate, System, UpdateKind, Users};
 
 use super::{Answer, Failure, shell};
+use crate::winroot::system32;
 
 /// What ends no process by this program: Windows or the board needs it.
 const KEPT: [&str; 12] = [
@@ -215,7 +216,7 @@ fn kept(pid: u32, name: &str) -> Result<(), Failure> {
 async fn end(pid: u32, name: &str, force: bool) -> Answer {
     kept(pid, name)?;
     let arg = pid.to_string();
-    let mut taskkill = tokio::process::Command::new("taskkill.exe");
+    let mut taskkill = tokio::process::Command::new(system32("taskkill.exe"));
     taskkill.args(["/PID", &arg]);
     if force {
         taskkill.arg("/F");

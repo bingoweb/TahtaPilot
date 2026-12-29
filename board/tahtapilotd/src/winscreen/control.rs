@@ -10,6 +10,7 @@ use std::process::Stdio;
 use std::time::Duration;
 
 use super::carry;
+use crate::winroot::{self, NO_WINDOW, system32};
 
 use serde_json::{Value, json};
 use tokio::io::{
@@ -20,8 +21,6 @@ use tokio::io::{
 pub const LONGEST: u64 = 8192;
 /// The longest an action may take.
 const WITHIN: Duration = Duration::from_secs(25);
-/// Windows: no console window for a program that has none to show.
-pub(super) const NO_WINDOW: u32 = 0x0800_0000;
 /// Things that run when they are "opened": what a page offers to open is
 /// documents, pictures and folders, never programs.
 const RUNS: &[&str] = &[
@@ -142,8 +141,7 @@ fn profile() -> Value {
 }
 
 async fn lock() -> Value {
-    let root = std::env::var_os("SystemRoot").unwrap_or_default();
-    let run = tokio::process::Command::new(Path::new(&root).join("System32").join("rundll32.exe"))
+    let run = tokio::process::Command::new(system32("rundll32.exe"))
         .args(["user32.dll,LockWorkStation"])
         .creation_flags(NO_WINDOW)
         .status()
@@ -157,8 +155,7 @@ async fn lock() -> Value {
 
 /// Ends the session, open programs with it: the page warned of exactly that.
 async fn log_off() -> Value {
-    let root = std::env::var_os("SystemRoot").unwrap_or_default();
-    let run = tokio::process::Command::new(Path::new(&root).join("System32").join("shutdown.exe"))
+    let run = tokio::process::Command::new(system32("shutdown.exe"))
         .args(["/l", "/f"])
         .creation_flags(NO_WINDOW)
         .status()
@@ -241,8 +238,7 @@ async fn open(request: &Value) -> Value {
     if request["program"] == true && request["once"] == true && is_open(&what).await {
         return json!({ "ok": null });
     }
-    let root = std::env::var_os("SystemRoot").unwrap_or_default();
-    let started = tokio::process::Command::new(Path::new(&root).join("explorer.exe"))
+    let started = tokio::process::Command::new(winroot::windows().join("explorer.exe"))
         .raw_arg(shell_word(&what))
         .stdin(Stdio::null())
         .spawn();

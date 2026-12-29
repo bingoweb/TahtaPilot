@@ -29,7 +29,9 @@ use windows_service::{define_windows_service, service_dispatcher};
 
 use crate::config::{Config, environment, windows_folder};
 use crate::logring::Ring;
-use crate::winroot::system32;
+use crate::winmgmt::shell::quote;
+use crate::winmgmt::tasks::REPARSE;
+use crate::winroot::{self, system32};
 
 /// The name `sc` and the service manager know it by.
 const NAME: &str = "TahtaPilot";
@@ -41,8 +43,6 @@ const LOG_LIMIT: u64 = 5 << 20;
 /// The SIDs, not the names: the names change with the system's language.
 const SYSTEM_SID: &str = "S-1-5-18";
 const ADMINISTRATORS_SID: &str = "S-1-5-32-544";
-/// `FILE_ATTRIBUTE_REPARSE_POINT`: a junction or a link.
-const REPARSE_POINT: u32 = 0x400;
 
 /// What a failed start reports as the service's own exit code, so the event
 /// log says more than "file not found".
@@ -201,7 +201,7 @@ pub fn secure_state_dir(dir: &Path) -> Result<(), String> {
 fn secure_dir(dir: &Path, owners: &[&str]) -> Result<(), String> {
     match std::fs::symlink_metadata(dir) {
         Ok(meta) => {
-            if meta.file_attributes() & REPARSE_POINT != 0 || !meta.is_dir() {
+            if meta.file_attributes() & REPARSE != 0 || !meta.is_dir() {
                 return Err(format!(
                     "{} is a link or not a folder: remove it and start again",
                     dir.display()
@@ -355,13 +355,11 @@ fn who_may(dir: &Path) -> Result<Vec<String>, String> {
 
 /// A path as a PowerShell string.
 fn quoted(path: &Path) -> String {
-    format!("'{}'", path.display().to_string().replace('\'', "''"))
+    quote(&path.display().to_string())
 }
 
 fn powershell(script: &str) -> Result<String, String> {
-    let out = Command::new(system32(r"WindowsPowerShell\v1.0\powershell.exe"))
-        // A parent PowerShell 7 hands down its module path, which Windows PowerShell 5.1 cannot load.
-        .env_remove("PSModulePath")
+    let out = winroot::powershell()
         .args([
             "-NoLogo",
             "-NoProfile",
