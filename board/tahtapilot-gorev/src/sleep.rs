@@ -4,7 +4,7 @@
 //! Pardus forbids sleep since 2026-10. It is allowed here, and the board's own
 //! power button puts it to sleep. A board that twice in a row did not wake, or
 //! woke without a device or its network, gets its old button back until it has
-//! once slept and come back whole.
+//! once slept and come back whole. From then on devices are not looked for.
 
 use std::{
     fs::{self, File},
