@@ -1,5 +1,4 @@
-//! `TP_SERVER_URLS` (Go: `config.ParseServerURLs`), shared by the board
-//! service and the updater.
+//! `TP_SERVER_URLS`, shared by the board service and the updater.
 
 use std::net::IpAddr;
 

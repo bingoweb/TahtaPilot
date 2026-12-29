@@ -5,7 +5,7 @@
 //! second pipe beside the picture's. One JSON line goes in, one comes back:
 //! `{"do":"lock"}` → `{"ok":null}` or `{"error":"code","detail":"…"}`.
 
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::process::Stdio;
 use std::time::Duration;
 
@@ -167,18 +167,6 @@ async fn log_off() -> Value {
     }
 }
 
-/// The folder of the Start menu everybody has.
-fn start_menu() -> Option<PathBuf> {
-    let data = std::env::var_os("ProgramData")?;
-    Some(
-        Path::new(&data)
-            .join("Microsoft")
-            .join("Windows")
-            .join("Start Menu")
-            .join("Programs"),
-    )
-}
-
 /// Whether a path is a document, picture or folder, or (with `program`) a
 /// shortcut of the Start menu; the path to hand on, or why not.
 fn target(request: &Value) -> Result<String, Value> {
@@ -197,7 +185,7 @@ fn target(request: &Value) -> Result<String, Value> {
         return Ok(text.to_owned());
     }
     let path = PathBuf::from(text.replace('/', "\\"));
-    if !super::on_a_drive(&path) {
+    if !winroot::on_a_drive(&path) {
         return Err(refused("istek", "target"));
     }
     let path = std::fs::canonicalize(&path).map_err(|e| match e.kind() {
@@ -209,7 +197,7 @@ fn target(request: &Value) -> Result<String, Value> {
         .map_or_else(String::new, |e| e.to_string_lossy().to_ascii_lowercase());
     let shortcut = request["program"] == true;
     if shortcut {
-        let inside = start_menu()
+        let inside = winroot::start_menu()
             .and_then(|m| std::fs::canonicalize(m).ok())
             .is_some_and(|m| path.starts_with(&m));
         if !inside || ext != "lnk" {
@@ -756,6 +744,8 @@ fn sweep(mut folders: Vec<PathBuf>, until: std::time::Instant) -> (u64, bool) {
 
 #[cfg(test)]
 mod tests {
+    use std::path::Path;
+
     use super::*;
 
     fn target_of(request: &Value) -> Result<String, String> {
@@ -896,7 +886,7 @@ mod tests {
             target_of(&json!({ "target": link.to_string_lossy() })).unwrap_err(),
             "program"
         );
-        if let Some(menu) = start_menu().filter(|m| m.exists()) {
+        if let Some(menu) = winroot::start_menu().filter(|m| m.exists()) {
             let first = walk(&menu);
             if let Some(first) = first {
                 assert!(by(&first).is_ok(), "{first:?}");

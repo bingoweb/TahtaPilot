@@ -1,7 +1,5 @@
-//! The field self-test (Go: `selftest.go`), model 2: version, server, clock,
-//! desktop agent (`shell`), vault and system update. Conversion, media and
-//! the `WebKit` stage are gone with ADR 0019: files open in Pardus programs.
-//! It runs once per release at start and again whenever the server or the
+//! The field self-test: version, server, clock, desktop agent (`shell`), vault
+//! and system update. It runs once per release at start and again whenever the server or the
 //! lab asks; each report goes to `POST /v1/board/report`.
 
 use std::path::{Path, PathBuf};
@@ -271,7 +269,7 @@ async fn send(carrier: &LongPoll, report: &Report) -> bool {
             tokio::time::sleep(retry_delay((attempt - 1).min(5), sample())).await;
         }
         let body = Some((body.clone(), "application/json"));
-        match carrier.call("POST", "/v1/board/report", body).await {
+        match carrier.call("/v1/board/report", body).await {
             Ok(a) if a.signed && a.status.as_u16() == 204 => return true,
             Ok(a) if a.status.is_client_error() => {
                 tracing::error!(status = a.status.as_u16(), "selftest report refused");

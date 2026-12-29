@@ -1,6 +1,6 @@
-//! One bounded release round (once Go `update/updater.go`): fetch the signed
-//! manifest, download and check the package, install it with apt, wait for
-//! the service to report the new release, roll back otherwise.
+//! One bounded release round: fetch the signed manifest, download and check the
+//! package, install it with apt, wait for the service to report the new
+//! release, roll back otherwise.
 
 use std::fs;
 use std::io::{self, Read, Write as _};
@@ -67,7 +67,7 @@ pub trait Clock {
     fn sleep(&self, d: Duration) -> Result<(), String>;
 }
 
-/// Where the updaters keep and read things (Go's constants).
+/// Where the updaters keep and read things.
 #[derive(Debug, Clone)]
 pub struct Paths {
     pub release_key: PathBuf,
@@ -106,7 +106,6 @@ pub struct State {
     pub last_result: String,
     pub installed_version: String,
     pub failed_version: String,
-    pub last_deps_upgrade: String,
     pub rollback_to: String,
 }
 
@@ -118,7 +117,7 @@ pub struct Updater<'a> {
     pub paths: Paths,
 }
 
-/// RFC 3339 in UTC to the second, as Go's `time.RFC3339`.
+/// RFC 3339 in UTC to the second.
 #[must_use]
 pub fn rfc3339(at: SystemTime) -> String {
     let secs = at
@@ -211,7 +210,7 @@ impl Updater<'_> {
             .map_err(|e| format!("update state: {e}"))
     }
 
-    /// The board id's first 16 bytes, cut as Go cuts a string.
+    /// The board id's first 16 bytes.
     fn fingerprint(&self) -> Vec<u8> {
         #[derive(Deserialize)]
         struct Row {

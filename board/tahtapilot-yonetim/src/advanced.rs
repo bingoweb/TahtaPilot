@@ -91,14 +91,14 @@ pub fn answer(board: &impl Board, at: &Places, what: &str, with: &Value) -> Answ
             if sleeps {
                 can_sleep(board)?;
             }
-            session(board)?;
+            let session = session(board)?;
             // The login screen, and the accounts that log in later.
             let on = if sleeps { "on" } else { "off" };
             board.run(TASKS, &["sleep", "button", on])?;
             if sleeps {
                 // It leaves a mark there, so that it can be taken back.
                 let command = [TASKS, "button", "sleep"];
-                return as_user(board, &session(board)?, &command).map(|_| Value::Null);
+                return as_user(board, &session, &command).map(|_| Value::Null);
             }
             set(POWER, "button-power", value)
         }

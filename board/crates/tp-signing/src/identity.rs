@@ -1,9 +1,8 @@
-//! The board's long-lived Ed25519 identity file (Go: `internal/identity`).
+//! The board's long-lived Ed25519 identity file.
 //!
 //! The identity is written to disk before it is ever sent to the server, so a
-//! crash during enrolment retries with the same key. The file format is
-//! shared byte for byte with the Go service, so a board keeps its identity
-//! when the Rust service replaces it (ROADMAP 5.7) and after a rollback.
+//! crash during enrolment retries with the same key. Boards in classrooms keep
+//! the file they once wrote, so its format does not change.
 
 use std::fs::{self, OpenOptions};
 use std::io::{self, Write as _};
@@ -22,7 +21,7 @@ use zeroize::Zeroizing;
 
 const FILE_VERSION: i64 = 1;
 
-/// Go's `base64.StdEncoding`: padded, and lenient about the unused bits.
+/// Padded, and lenient about the unused bits, as the first boards' files need.
 const STD_LENIENT: GeneralPurpose = GeneralPurpose::new(
     &alphabet::STANDARD,
     GeneralPurposeConfig::new().with_decode_allow_trailing_bits(true),
@@ -60,8 +59,8 @@ impl From<io::Error> for IdentityError {
     }
 }
 
-/// Go's zero `time.Time`, written when a file had no `createdAt`.
-fn go_zero_time() -> Timestamp {
+/// What stands in a file whose `createdAt` nobody knew.
+fn unknown_time() -> Timestamp {
     "0001-01-01T00:00:00Z"
         .parse()
         .expect("year 1 is inside jiff's range")
@@ -72,7 +71,7 @@ fn go_zero_time() -> Timestamp {
 struct FileFormat {
     version: i64,
     seed: Zeroizing<String>,
-    #[serde(default = "go_zero_time")]
+    #[serde(default = "unknown_time")]
     created_at: Timestamp,
 }
 
@@ -122,7 +121,7 @@ impl Identity {
     /// `io::ErrorKind::NotFound`.
     ///
     /// # Errors
-    /// Read, parse (including a bad `createdAt`, as Go), version and seed failures.
+    /// Read, parse (including a bad `createdAt`), version and seed failures.
     pub fn load(path: &Path) -> Result<Self, IdentityError> {
         let data = Zeroizing::new(fs::read(path)?);
         let file: FileFormat =
@@ -145,8 +144,8 @@ impl Identity {
         })
     }
 
-    /// Writes the identity atomically with mode 0600, in the exact bytes
-    /// Go's `identity.Save` writes.
+    /// Writes the identity atomically with mode 0600, in the exact bytes of the
+    /// fixture.
     ///
     /// # Errors
     /// Any I/O failure; the previous file then stays as it was.
@@ -182,8 +181,8 @@ impl Identity {
 }
 
 /// Writes `data` to a new file beside `path`, syncs it, renames it over `path`
-/// and syncs the directory (Unix), as Go's `identity.WriteFileAtomic`. The
-/// file gets exactly `mode`, whatever the process umask (Go chmods too).
+/// and syncs the directory (Unix). The file gets exactly `mode`, whatever the
+/// process umask.
 ///
 /// # Errors
 /// Any I/O failure; the temporary file is removed.
@@ -232,8 +231,8 @@ fn create_private_dir(dir: &Path) -> io::Result<()> {
     fs::create_dir_all(dir)
 }
 
-/// Creates the temporary file 0600 from the start, like Go's `os.CreateTemp`,
-/// so the seed is never readable by others before `set_mode` runs.
+/// Creates the temporary file 0600 from the start, so the seed is never
+/// readable by others before `set_mode` runs.
 #[cfg(unix)]
 fn private_file(options: &mut OpenOptions) {
     use std::os::unix::fs::OpenOptionsExt as _;
@@ -297,10 +296,9 @@ mod tests {
         assert_eq!(id.created_at.to_string(), "2026-12-15T09:00:00Z");
     }
 
-    /// The fixture is what Go's `identity.Save` wrote; Rust must write the
-    /// same bytes, so either service can read the other's file.
+    /// The fixture is a file as the first boards wrote it.
     #[test]
-    fn saves_the_same_bytes_as_go() {
+    fn the_file_keeps_its_exact_bytes() {
         let dir = temp_dir("golden");
         let path = dir.join("identity.json");
         Identity::load(&fixture()).unwrap().save(&path).unwrap();
@@ -313,7 +311,7 @@ mod tests {
         let dir = temp_dir("lenient");
         let path = dir.join("identity.json");
         // Same seed as the fixture, but the last character carries non-zero
-        // unused bits ("H" → "J"): Go's StdEncoding accepts it.
+        // unused bits ("H" → "J").
         fs::write(&path, r#"{"version":1,"seed":"AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=","createdAt":"2026-12-15T09:00:00Z"}"#.replace("Hh8=", "Hh9=")).unwrap();
         let id = Identity::load(&path).unwrap();
         assert_eq!(id.fingerprint(), "56475aa7");
@@ -354,7 +352,7 @@ mod tests {
     }
 
     /// A service runs with `UMask=0007`, yet files the session reads must be
-    /// 0644: the mode is set after creation, as Go's `Chmod`.
+    /// 0644: the mode is set after creation.
     #[cfg(unix)]
     #[test]
     fn mode_ignores_the_umask() {

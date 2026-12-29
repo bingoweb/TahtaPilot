@@ -33,9 +33,9 @@ impl Rig {
         }
     }
 
-    fn job(&self, id: &str, kind: LabKind, part: &'static str) -> tokio::task::JoinHandle<Answer> {
+    fn job(&self, id: &str, kind: LabKind) -> tokio::task::JoinHandle<Answer> {
         let (lab, id) = (self.lab.clone(), id.to_owned());
-        tokio::spawn(async move { lab.agent_job(&id, kind, part).await })
+        tokio::spawn(async move { lab.agent_job(&id, kind).await })
     }
 
     /// Sends a one-chunk picture and its result for an agent job.
@@ -101,7 +101,6 @@ fn rig(origin: &str) -> Rig {
         start: Instant::now(),
         timeout: Duration::from_millis(300),
         shared: Mutex::default(),
-        office: tokio::sync::OnceCell::new(),
         commit: std::sync::OnceLock::new(),
     };
     lab.timeout = Duration::from_millis(300);
@@ -218,7 +217,7 @@ async fn a_screenshot_is_assembled_and_uploaded() {
     let shot = id("shot");
     let task = tokio::spawn({
         let shot = shot.clone();
-        async move { lab.agent_job(&shot, LabKind::Shot, "full").await }
+        async move { lab.agent_job(&shot, LabKind::Shot).await }
     });
     let ask = r.ask().await;
     assert_eq!(
@@ -261,7 +260,7 @@ async fn broken_or_missing_replies_fail_the_job() {
     r.agent.send_replace(Some("0.300".into()));
     // Out of order chunk.
     let lab = r.lab.clone();
-    let task = tokio::spawn(async move { lab.agent_job(&id("a"), LabKind::Shot, "full").await });
+    let task = tokio::spawn(async move { lab.agent_job(&id("a"), LabKind::Shot).await });
     r.ask().await;
     r.lab.reply(Reply::Chunk {
         id: id("a"),
@@ -272,7 +271,7 @@ async fn broken_or_missing_replies_fail_the_job() {
     assert_eq!(task.await.unwrap().error, "bad_shot");
     // Success without bytes.
     let lab = r.lab.clone();
-    let task = tokio::spawn(async move { lab.agent_job(&id("b"), LabKind::Shot, "full").await });
+    let task = tokio::spawn(async move { lab.agent_job(&id("b"), LabKind::Shot).await });
     r.ask().await;
     r.lab.reply(Reply::Done {
         id: id("b"),
@@ -283,7 +282,7 @@ async fn broken_or_missing_replies_fail_the_job() {
     assert_eq!(task.await.unwrap().error, "bad_shot");
     // An odd error code becomes capture_failed.
     let lab = r.lab.clone();
-    let task = tokio::spawn(async move { lab.agent_job(&id("c"), LabKind::Probe, "full").await });
+    let task = tokio::spawn(async move { lab.agent_job(&id("c"), LabKind::Probe).await });
     r.ask().await;
     r.lab.reply(Reply::Done {
         id: id("c"),
@@ -294,7 +293,7 @@ async fn broken_or_missing_replies_fail_the_job() {
     assert_eq!(task.await.unwrap().error, "capture_failed");
     // No answer at all.
     let lab = r.lab.clone();
-    let task = tokio::spawn(async move { lab.agent_job(&id("d"), LabKind::Probe, "full").await });
+    let task = tokio::spawn(async move { lab.agent_job(&id("d"), LabKind::Probe).await });
     r.ask().await;
     assert_eq!(task.await.unwrap().error, "shell_timeout");
     assert!(r.lab.shared().jobs.is_empty(), "jobs are cleaned up");
@@ -380,7 +379,7 @@ async fn live_frames_go_up_under_their_command() {
         assert_eq!(up.body, b"frame-one");
     }
     // A late answer to an old frame never fills the next one.
-    let task = r.job(&live, LabKind::Frame, "live");
+    let task = r.job(&live, LabKind::Frame);
     let second = r.ask().await;
     assert_eq!(second.id, format!("{live}.2"));
     r.picture(&first.id, b"late");
@@ -401,7 +400,7 @@ async fn live_frames_go_up_under_their_command() {
 async fn losing_the_agent_fails_the_job_at_once() {
     let mut r = rig("http://127.0.0.1:9");
     r.agent.send_replace(Some("0.300".into()));
-    let task = r.job(&id("gone"), LabKind::Shot, "full");
+    let task = r.job(&id("gone"), LabKind::Shot);
     r.ask().await;
     r.agent.send_replace(None);
     let answer = tokio::time::timeout(Duration::from_secs(2), task)

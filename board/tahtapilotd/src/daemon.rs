@@ -1,5 +1,5 @@
-//! The service's main loop (Go: `board.Daemon.Run`): enrol until ready, then
-//! long-poll for ever, re-probing the preferred endpoint every ten minutes.
+//! The service's main loop: enrol until ready, then long-poll for ever,
+//! re-probing the preferred endpoint every ten minutes.
 //! Envelopes go to the service ([`crate::service`]), which also serves the
 //! desktop agent's socket; lab commands to [`crate::lab`], self-test
 //! requests to [`crate::selftest`], the update signal to its file.
@@ -13,7 +13,7 @@ use tokio::sync::{mpsc, watch};
 
 use crate::config::Config;
 use crate::endpoints::Endpoints;
-use crate::enroll::{EnrollError, Enrolled, board_id, enroll};
+use crate::enroll::{EnrollError, board_id, enroll};
 use crate::lab::{Lab, Wiring};
 use crate::logring::Ring;
 use crate::selftest::{self, Env, SYSTEM_STATUS_PATH};
@@ -77,11 +77,11 @@ struct Routes {
 
 async fn serve(cfg: &Config, endpoints: Arc<Endpoints>, ring: Arc<Ring>) -> Result<(), String> {
     // A socket that cannot be made is a broken installation: stop, and let
-    // systemd restart the service (Go: "IPC configuration").
+    // systemd restart the service.
     #[cfg(unix)]
     let listener = crate::agent::bind(&cfg.ipc_socket)
         .map_err(|e| format!("agent socket {}: {e}", cfg.ipc_socket.display()))?;
-    let Some(enrolled) = enroll_until_ready(cfg, &endpoints).await? else {
+    let Some(identity) = enroll_until_ready(cfg, &endpoints).await? else {
         // Rejected: wait for a restart with a corrected configuration.
         std::future::pending::<()>().await;
         return Ok(());
@@ -89,10 +89,10 @@ async fn serve(cfg: &Config, endpoints: Arc<Endpoints>, ring: Arc<Ring>) -> Resu
     if endpoints.current().is_none() {
         select_endpoint(&endpoints).await;
     }
-    let id = board_id(&enrolled.identity);
+    let id = board_id(&identity);
     let carrier = Arc::new(LongPoll::new(
         endpoints.clone(),
-        enrolled.identity.key.clone(),
+        identity.key.clone(),
         id,
         cfg.server_key,
         cfg.state_dir.clone(),
@@ -260,14 +260,14 @@ async fn deliver(polled: Polled, routes: &Routes) {
 async fn enroll_until_ready(
     cfg: &Config,
     endpoints: &Endpoints,
-) -> Result<Option<Enrolled>, String> {
+) -> Result<Option<tp_signing::Identity>, String> {
     let mut attempt = 0u32;
     loop {
         match enroll(cfg, endpoints).await {
-            Ok(enrolled) => {
-                let id = board_id(&enrolled.identity);
+            Ok(identity) => {
+                let id = board_id(&identity);
                 tracing::info!(fingerprint = &id[..8], "board enrollment ready");
-                return Ok(Some(enrolled));
+                return Ok(Some(identity));
             }
             Err(EnrollError::Config(e)) => {
                 return Err(format!("invalid board enrollment configuration: {e}"));

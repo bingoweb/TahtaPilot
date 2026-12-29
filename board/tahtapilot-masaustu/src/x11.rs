@@ -8,8 +8,9 @@ use std::collections::HashMap;
 use x11rb::connection::Connection;
 use x11rb::protocol::Event;
 use x11rb::protocol::xproto::{
-    Atom, AtomEnum, ChangeWindowAttributesAux, ClientMessageEvent, ConnectionExt as _, EventMask,
-    ImageFormat, KEY_PRESS_EVENT, KEY_RELEASE_EVENT, Keycode, VisualClass, Window,
+    self, Atom, AtomEnum, ChangeWindowAttributesAux, ClientMessageEvent, ConnectionExt as _,
+    EventMask, ImageFormat, ImageOrder, KEY_PRESS_EVENT, KEY_RELEASE_EVENT, Keycode, Setup,
+    VisualClass, Window,
 };
 use x11rb::protocol::xtest::ConnectionExt as _;
 use x11rb::rust_connection::RustConnection;
@@ -61,6 +62,26 @@ pub struct X11 {
     root: Window,
     atoms: Atoms,
     pairing: Option<PairingWindow>,
+}
+
+/// Whether the screen's pixels are the four bytes everything here reads and
+/// writes: blue, green, red and one unused.
+pub fn is_usual(setup: &Setup, screen: &xproto::Screen) -> bool {
+    let depth = screen.root_depth;
+    let mut visuals = screen
+        .allowed_depths
+        .iter()
+        .filter(|d| d.depth == depth)
+        .flat_map(|d| &d.visuals);
+    let mut formats = setup.pixmap_formats.iter();
+    matches!(depth, 24 | 32)
+        && setup.image_byte_order == ImageOrder::LSB_FIRST
+        && visuals.any(|v| {
+            v.visual_id == screen.root_visual
+                && v.class == VisualClass::TRUE_COLOR
+                && v.red_mask == 0x00ff_0000
+        })
+        && formats.any(|f| f.depth == depth && f.bits_per_pixel == 32)
 }
 
 impl X11 {
@@ -176,23 +197,18 @@ impl X11 {
         self.conn
             .change_window_attributes(self.root, &mask)
             .map_err(err)?;
-        let mut watched = Vec::new();
-        let follow = |watched: &mut Vec<Window>| {
+        let follow = || {
             for id in self.atoms_of(self.root, a._NET_CLIENT_LIST) {
-                if !watched.contains(&id) {
-                    let _ = self.conn.change_window_attributes(id, &mask);
-                    watched.push(id);
-                }
+                let _ = self.conn.change_window_attributes(id, &mask);
             }
             let _ = self.conn.flush();
         };
-        follow(&mut watched);
+        follow();
         loop {
             let event = self.conn.wait_for_event().map_err(err)?;
             if let Event::PropertyNotify(e) = event {
                 if e.atom == a._NET_CLIENT_LIST {
-                    watched.clear();
-                    follow(&mut watched);
+                    follow();
                 }
                 // LibreOffice names the program only after its window shows.
                 let told = [
@@ -329,22 +345,8 @@ impl Screen for X11 {
             .iter()
             .find(|s| s.root == self.root)
             .ok_or("capture_failed")?;
-        let (width, height, depth) = (
-            screen.width_in_pixels,
-            screen.height_in_pixels,
-            screen.root_depth,
-        );
-        let true_color = screen.allowed_depths.iter().any(|d| {
-            d.depth == depth
-                && d.visuals.iter().any(|v| {
-                    v.visual_id == screen.root_visual && v.class == VisualClass::TRUE_COLOR
-                })
-        });
-        let packed = setup
-            .pixmap_formats
-            .iter()
-            .any(|f| f.depth == depth && f.bits_per_pixel == 32);
-        if !matches!(depth, 24 | 32) || !true_color || !packed {
+        let (width, height) = (screen.width_in_pixels, screen.height_in_pixels);
+        if !is_usual(setup, screen) {
             return Err("unsupported_visual".into());
         }
         let mut picture = Scaler::new(width, height, purpose.max_width())?;
@@ -358,7 +360,7 @@ impl Screen for X11 {
                 .map_err(|_| "capture_failed")?
                 .reply()
                 .map_err(|_| "capture_failed")?;
-            if strip.depth != depth || strip.visual != screen.root_visual {
+            if strip.depth != screen.root_depth || strip.visual != screen.root_visual {
                 return Err("unsupported_visual".into());
             }
             picture.push(&strip.data)?;

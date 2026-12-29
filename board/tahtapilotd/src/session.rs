@@ -1,5 +1,5 @@
 //! Who may be the desktop agent: the user of seat0's active, local X11
-//! session (Go: `ActiveSessionPolicy`), read from `loginctl` with `LC_ALL=C`.
+//! session, read from `loginctl` with `LC_ALL=C`.
 #![cfg_attr(
     not(unix),
     allow(dead_code, reason = "the agent socket exists on Unix only")

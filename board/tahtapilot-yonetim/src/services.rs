@@ -52,7 +52,7 @@ pub fn answer(board: &impl Board, what: &str, with: &Value) -> Answer {
     if what == "list" {
         return list(board);
     }
-    let name = name(with)?;
+    let name = unit(with, ".service")?;
     match what {
         "show" => {
             let args = ["status", "--no-pager", "--full", "--lines=40", "--", name];
@@ -121,11 +121,13 @@ fn allowed(board: &impl Board, what: &str, name: &str) -> Result<(), Failure> {
     Ok(())
 }
 
-fn name(with: &Value) -> Result<&str, Failure> {
+/// The unit a request names, of the kind that `ending` tells.
+pub fn unit<'a>(with: &'a Value, ending: &str) -> Result<&'a str, Failure> {
     let part = |b: u8| b.is_ascii_alphanumeric() || b"@._-:\\".contains(&b);
     with["name"]
         .as_str()
-        .filter(|n| n.ends_with(".service") && !n.starts_with(['-', '.']) && n.bytes().all(part))
+        .filter(|n| !n.is_empty() && n.ends_with(ending))
+        .filter(|n| !n.starts_with(['-', '.']) && n.bytes().all(part))
         .ok_or_else(|| Failure::wrong("name"))
 }
 

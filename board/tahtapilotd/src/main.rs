@@ -1,7 +1,5 @@
 //! `TahtaPilot` board service (system service, user `tahtapilot`): enrolment,
 //! signed long-poll transport, material vault, lab, self-test and status.
-//! Built up to parity with the former Go `cmd/tahtapilotd` in ROADMAP Step 5.4 and
-//! packaged in its place since Step 5.7.
 
 mod agent;
 mod config;
@@ -46,7 +44,7 @@ fn main() -> ExitCode {
         return winscreen::helper();
     }
     if first.as_deref().is_some_and(|a| a == "--version") {
-        // The same line as Go's: the package build reads the codename from it.
+        // The package build reads the codename from this line.
         println!(
             "{} ({})",
             status::VERSION,
@@ -109,7 +107,7 @@ fn init_logging(ring: &Arc<logring::Ring>, file: Option<Box<dyn std::io::Write +
                 .with_writer(writer),
         )
         .with(logring::RingLayer(ring.clone()))
-        // As Go and the old default: INFO and above, no library chatter.
+        // INFO and above, no library chatter.
         .with(tracing_subscriber::filter::LevelFilter::INFO)
         .init();
 }

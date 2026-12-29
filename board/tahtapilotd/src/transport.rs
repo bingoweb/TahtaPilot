@@ -1,7 +1,7 @@
-//! Signed requests to the server (ADR 0004 long-poll; Go: `board.LongPoll`).
+//! Signed requests to the server (ADR 0004 long-poll).
 //! Every request is signed with the board key and carries a random nonce;
 //! every answer the board acts on must carry the server's signature over that
-//! exact request. The cursor file (`poll_cursor.json`) is the Go service's.
+//! exact request. `poll_cursor.json` keeps the place in the queue.
 
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
@@ -527,7 +527,7 @@ impl LongPoll {
         Ok(())
     }
 
-    /// A signed call; any verified status comes back, and an unsigned 4xx
+    /// A signed `POST`; any verified status comes back, and an unsigned 4xx
     /// with `signed: false` (frames, invites, pairing decisions). The body is
     /// at most [`MAX_CALL_BODY`] bytes.
     ///
@@ -535,13 +535,12 @@ impl LongPoll {
     /// Network, signature, size and clock failures.
     pub async fn call(
         &self,
-        method: &'static str,
         path: &str,
         body: Option<(Vec<u8>, &'static str)>,
     ) -> Result<Answer, TransportError> {
         let timeout = call_timeout(body.as_ref().map_or(0, |(b, _)| b.len()));
         let call = Call {
-            method,
+            method: "POST",
             path,
             body,
             limit: MAX_CALL_BODY,
@@ -722,7 +721,7 @@ struct Poll {
     lab: Vec<Box<RawValue>>,
 }
 
-/// The poll body, held to the rules Go checks.
+/// The poll body, or nothing when it breaks the contract.
 fn parse_poll(data: &[u8], previous: i64) -> Option<Poll> {
     let r: PollResponse = serde_json::from_slice(data).ok()?;
     let envelopes = r.envelopes.unwrap_or_default();

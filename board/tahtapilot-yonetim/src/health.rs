@@ -12,6 +12,7 @@ use std::{
 use serde_json::{Value, json};
 
 use crate::board::{Answer, Board, Failure};
+use crate::services;
 
 pub const SYS: &str = "/sys";
 /// What logind writes when the board is switched off or started again.
@@ -24,11 +25,7 @@ pub fn answer(board: &impl Board, sys: &Path, what: &str, with: &Value) -> Answe
         "get" => get(board, sys),
         // Only the mark goes; a service that fails again gets it again.
         "clear" => {
-            let part = |b: u8| b.is_ascii_alphanumeric() || b"@._-:\\".contains(&b);
-            let name = with["name"]
-                .as_str()
-                .filter(|n| !n.is_empty() && !n.starts_with(['-', '.']) && n.bytes().all(part));
-            let name = name.ok_or_else(|| Failure::wrong("name"))?;
+            let name = services::unit(with, "")?;
             let done = board.run("systemctl", &["reset-failed", "--", name]);
             done.map(|_| Value::Null)
         }

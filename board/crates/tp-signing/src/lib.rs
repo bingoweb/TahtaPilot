@@ -71,7 +71,7 @@ pub fn sign(
 /// Checks a request signature and its clock skew against `now`.
 ///
 /// # Errors
-/// [`SignatureError::Invalid`] before [`SignatureError::Skew`], as in Go.
+/// [`SignatureError::Invalid`] before [`SignatureError::Skew`].
 pub fn verify(
     key: &VerifyingKey,
     method: &str,
@@ -109,14 +109,13 @@ pub fn verify_signature(
 }
 
 /// Checks the server's `X-TP-Server-Sig` on a board response. `headers` are
-/// all values of that header: exactly one must be present (Go:
-/// `LongPoll.verifySignature`).
+/// all values of that header: exactly one must be present.
 ///
 /// # Errors
 /// [`SignatureError::Invalid`] when the header count, encoding or signature is wrong.
 #[expect(
     clippy::too_many_arguments,
-    reason = "mirrors the fields Go signs, one per argument"
+    reason = "one argument for each signed field"
 )]
 pub fn verify_response(
     server: &VerifyingKey,
@@ -213,7 +212,7 @@ fn unix_nanos(at: SystemTime) -> i128 {
     }
 }
 
-/// Whole Unix seconds, rounded towards negative infinity like Go's `Time.Unix`.
+/// Whole Unix seconds, rounded towards negative infinity.
 fn unix_seconds(at: SystemTime) -> i64 {
     i64::try_from(unix_nanos(at).div_euclid(1_000_000_000)).unwrap_or(i64::MAX)
 }
@@ -367,9 +366,8 @@ mod tests {
         }
     }
 
-    /// The cases of Go's `TestSignVerify`.
     #[test]
-    fn verify_matches_go_cases() {
+    fn a_signature_holds_for_its_request_and_minutes_only() {
         let v = vectors();
         let board = key(&v.board_seed, &v.board_public_key);
         let public = board.verifying_key();
@@ -428,7 +426,7 @@ mod tests {
             ),
             Err(SignatureError::Invalid)
         );
-        // Sub-second precision: 180.5 s late is outside the window, as in Go.
+        // Sub-second precision: 180.5 s late is outside the window.
         assert_eq!(
             check(
                 "POST",

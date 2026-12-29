@@ -16,11 +16,6 @@ const TEST: &str = "/usr/share/cups/data/default-testpage.pdf";
 
 pub const LOCK: &str = "/run/tahtapilot-yazici.lock";
 
-/// CUPS may be stopped, or wait for a printer that does not answer.
-fn ask(board: &impl Board, program: &str, args: &[&str]) -> Result<String, Failure> {
-    board.run(program, args)
-}
-
 pub fn answer(board: &impl Board, lock: &Path, what: &str, with: &Value) -> Answer {
     match what {
         "get" => return get(board),
@@ -38,7 +33,7 @@ pub fn answer(board: &impl Board, lock: &Path, what: &str, with: &Value) -> Answ
     if !known {
         return Err(Failure::new("yok", id));
     }
-    let run = |program: &str, args: &[&str]| ask(board, program, args).map(|_| Value::Null);
+    let run = |program: &str, args: &[&str]| board.run(program, args).map(|_| Value::Null);
     match what {
         "main" => run("lpadmin", &["-d", id]),
         "pause" => run("cupsdisable", &[id]),
@@ -68,7 +63,7 @@ fn printers(board: &impl Board) -> Result<Vec<Value>, Failure> {
     let (about, main, said) = thread::scope(|all| {
         let about = all.spawn(|| board.said("lpstat", &["-l", "-p"]));
         let main = all.spawn(|| board.said("lpstat", &["-d"]));
-        let said = ask(board, "lpstat", &["-v"]);
+        let said = board.run("lpstat", &["-v"]);
         let [about, main] = [about, main].map(|t| t.join().unwrap_or_default());
         (about, main, said)
     });
@@ -129,7 +124,7 @@ fn named<'a>(about: &'a str, id: &str) -> Option<&'a str> {
 
 /// `X-4    etapadmin        38912   Thu Nov 26 15:11:19 2026`
 fn jobs(board: &impl Board) -> Result<Vec<Value>, Failure> {
-    let said = ask(board, "lpstat", &["-W", "not-completed", "-o"])?;
+    let said = board.run("lpstat", &["-W", "not-completed", "-o"])?;
     let all = said.lines().filter_map(|l| {
         let mut parts = l.split_whitespace();
         let id = parts.next()?;
@@ -195,7 +190,7 @@ fn add(board: &impl Board, lock: &Path, with: &Value) -> Answer {
     }
     let uri = format!("ipp://{host}:{port}/ipp/print");
     let args = ["-p", &id, "-D", name, "-E", "-v", &uri, "-m", "everywhere"];
-    let made = ask(board, "lpadmin", &args).and_then(|_| {
+    let made = board.run("lpadmin", &args).and_then(|_| {
         // It asks the printer what it can do by the way; without an answer
         // nothing would ever come out.
         for _ in 0..25 {
@@ -207,7 +202,7 @@ fn add(board: &impl Board, lock: &Path, with: &Value) -> Answer {
         Err(Failure::new("yazici-tanimsiz", address))
     });
     made.inspect_err(|_| {
-        let _ = ask(board, "lpadmin", &["-x", &id]);
+        let _ = board.run("lpadmin", &["-x", &id]);
     })
 }
 

@@ -1,7 +1,6 @@
-//! Enrolment (Go: `board.Enroll`). The identity is written before the server
-//! is contacted, and only a durable server receipt counts as success. The
-//! files (`identity.json`, `server_key.json`) are the Go service's, so a board
-//! keeps its enrolment when the Rust service replaces it.
+//! Enrolment. The identity is written before the server is contacted, and only
+//! a durable server receipt counts as success. Boards in classrooms keep their
+//! files (`identity.json`, `server_key.json`), so the formats do not change.
 
 use std::path::Path;
 use std::time::SystemTime;
@@ -43,26 +42,11 @@ impl std::fmt::Display for EnrollError {
 
 impl std::error::Error for EnrollError {}
 
-/// An enrolled board: its identity and the server's receipt.
-pub struct Enrolled {
-    pub identity: Identity,
-    pub receipt: EnrollmentResponse,
-}
-
-/// Never prints the key.
-impl std::fmt::Debug for Enrolled {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("Enrolled")
-            .field("receipt", &self.receipt)
-            .finish_non_exhaustive()
-    }
-}
-
 /// Resumes a finished enrolment, or enrols now.
 ///
 /// # Errors
 /// See [`EnrollError`].
-pub async fn enroll(cfg: &Config, endpoints: &Endpoints) -> Result<Enrolled, EnrollError> {
+pub async fn enroll(cfg: &Config, endpoints: &Endpoints) -> Result<Identity, EnrollError> {
     if cfg.board_name.trim().is_empty() || cfg.board_name.chars().count() > 128 {
         return Err(EnrollError::Config("invalid board name".into()));
     }
@@ -73,10 +57,7 @@ pub async fn enroll(cfg: &Config, endpoints: &Endpoints) -> Result<Enrolled, Enr
             let identity = Identity::load(&identity_path)
                 .map_err(|e| EnrollError::Config(format!("load enrolled board identity: {e}")))?;
             check_receipt(&stored, &identity, cfg).map_err(EnrollError::Config)?;
-            return Ok(Enrolled {
-                identity,
-                receipt: stored,
-            });
+            return Ok(identity);
         }
         Err(ReceiptError::Missing) => {}
         Err(ReceiptError::Io(e)) => return Err(EnrollError::Retry(format!("server receipt: {e}"))),
@@ -133,13 +114,10 @@ pub async fn enroll(cfg: &Config, endpoints: &Endpoints) -> Result<Enrolled, Enr
     check_receipt(&reply, &identity, cfg).map_err(EnrollError::Retry)?;
     write_file_atomic(&receipt_path, receipt_json(&reply).as_bytes(), 0o600)
         .map_err(|e| EnrollError::Retry(format!("persist server receipt: {e}")))?;
-    Ok(Enrolled {
-        identity,
-        receipt: reply,
-    })
+    Ok(identity)
 }
 
-/// Go's `json.Marshal(protocol.EnrollmentResponse)`.
+/// The receipt as it is kept, in the server's own form.
 fn receipt_json(r: &EnrollmentResponse) -> String {
     serde_json::json!({"boardId": r.board_id, "serverPublicKey": r.server_public_key}).to_string()
 }
@@ -311,7 +289,6 @@ mod tests {
         let cfg = config(dir.path(), &origin);
         let endpoints = Endpoints::new(cfg.server_urls.clone());
         let first = enroll(&cfg, &endpoints).await.unwrap();
-        assert_eq!(first.receipt.board_id, board_id(&first.identity));
         let sent = seen
             .lock()
             .unwrap()
@@ -330,17 +307,17 @@ mod tests {
             stored,
             format!(
                 "{{\"boardId\":\"{}\",\"serverPublicKey\":\"{}\"}}",
-                first.receipt.board_id,
+                board_id(&first),
                 server_key()
             ),
-            "the bytes Go's json.Marshal writes"
+            "the bytes every board has kept"
         );
 
         let offline = config(dir.path(), "http://127.0.0.1:9");
         let again = enroll(&offline, &Endpoints::new(offline.server_urls.clone()))
             .await
             .unwrap();
-        assert_eq!(again.receipt, first.receipt);
+        assert_eq!(board_id(&again), board_id(&first));
     }
 
     #[tokio::test]
@@ -350,7 +327,8 @@ mod tests {
         let cfg = config(dir.path(), &origin);
         let err = enroll(&cfg, &Endpoints::new(cfg.server_urls.clone()))
             .await
-            .unwrap_err();
+            .err()
+            .unwrap();
         assert!(matches!(err, EnrollError::Rejected(403)), "{err}");
         assert!(
             dir.path().join(IDENTITY_FILE).exists(),
@@ -361,7 +339,8 @@ mod tests {
         let cfg = config(dir.path(), &origin);
         let err = enroll(&cfg, &Endpoints::new(cfg.server_urls.clone()))
             .await
-            .unwrap_err();
+            .err()
+            .unwrap();
         assert!(matches!(err, EnrollError::Retry(_)), "{err}");
 
         let other =
@@ -370,7 +349,8 @@ mod tests {
         let cfg = config(dir.path(), &origin);
         let err = enroll(&cfg, &Endpoints::new(cfg.server_urls.clone()))
             .await
-            .unwrap_err();
+            .err()
+            .unwrap();
         assert!(err.to_string().contains("packaged key"), "{err}");
         assert!(!dir.path().join(RECEIPT_FILE).exists());
     }
@@ -418,7 +398,8 @@ mod tests {
         .unwrap();
         let err = enroll(&cfg, &Endpoints::new(cfg.server_urls.clone()))
             .await
-            .unwrap_err();
+            .err()
+            .unwrap();
         assert!(
             matches!(err, EnrollError::Config(ref e) if e.contains("another board")),
             "{err}"
@@ -432,7 +413,8 @@ mod tests {
         cfg.board_name = "   ".into();
         let err = enroll(&cfg, &Endpoints::new(cfg.server_urls.clone()))
             .await
-            .unwrap_err();
+            .err()
+            .unwrap();
         assert!(matches!(err, EnrollError::Config(_)));
         cfg.board_name = "ş".repeat(129);
         assert!(matches!(

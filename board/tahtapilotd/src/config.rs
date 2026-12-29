@@ -1,6 +1,5 @@
-//! Service configuration from the environment (once Go `config.LoadBoard`).
-//! The systemd unit and `/etc/tahtapilot/board.env` set the same variables
-//! for the Go and the Rust service.
+//! Service configuration from the environment, which the systemd unit and
+//! `/etc/tahtapilot/board.env` set.
 
 use std::net::SocketAddr;
 use std::path::PathBuf;
@@ -184,28 +183,20 @@ fn read_env_file(
 /// The production server list packaged into a Windows board (the installer
 /// writes the same addresses into Pardus `board.env`).
 #[cfg(windows)]
-const PACKAGED_SERVER_URLS: &str = "https://tahtapilot.taylansoylu.tech,https://tahtapilot-edge.taylansoylu.workers.dev,https://tahtapilot-edge.fly.dev";
+pub const PACKAGED_SERVER_URLS: &str = "https://tahtapilot.taylansoylu.tech,https://tahtapilot-edge.taylansoylu.workers.dev,https://tahtapilot-edge.fly.dev";
 /// The packaged server public key: the same key string as
 /// `packaging/server-pubkey.txt` (`cargo arac contracts` refuses a difference).
 #[cfg(windows)]
 const PACKAGED_SERVER_KEY: &str = "O6d-XVF9RVqmG-Uro1eOxQRCIJSUipuqMCsTUjHZjjs";
 
 #[cfg(windows)]
-fn packaged_key() -> String {
-    PACKAGED_SERVER_KEY
-        .lines()
-        .map(str::trim)
-        .find(|line| !line.is_empty() && !line.starts_with('#'))
-        .unwrap_or_default()
-        .to_owned()
-}
-
-#[cfg(windows)]
 fn packaged_defaults() -> std::collections::HashMap<String, String> {
-    let mut values = std::collections::HashMap::new();
-    values.insert("TP_SERVER_URLS".to_owned(), PACKAGED_SERVER_URLS.to_owned());
-    values.insert("TP_SERVER_PUBKEY".to_owned(), packaged_key());
-    values
+    [
+        ("TP_SERVER_URLS", PACKAGED_SERVER_URLS),
+        ("TP_SERVER_PUBKEY", PACKAGED_SERVER_KEY),
+    ]
+    .map(|(name, value)| (name.to_owned(), value.to_owned()))
+    .into()
 }
 
 /// Whether the settings came from the packaged defaults because the default
@@ -250,11 +241,8 @@ pub(crate) fn windows_settings(
     {
         return Err("TP_SERVER_URLS must not be empty".to_owned());
     }
-    for (key, fallback) in [
-        ("TP_SERVER_URLS", PACKAGED_SERVER_URLS.to_owned()),
-        ("TP_SERVER_PUBKEY", packaged_key()),
-    ] {
-        values.entry(key.to_owned()).or_insert(fallback);
+    for (key, fallback) in packaged_defaults() {
+        values.entry(key).or_insert(fallback);
     }
     Ok((values, recovered))
 }
@@ -422,7 +410,7 @@ mod tests {
         assert!(recovered);
         let cfg = Config::load(|k| values.get(k).cloned()).unwrap();
         assert_eq!(cfg.server_urls.len(), 3);
-        assert_eq!(cfg.server_key_text, packaged_key());
+        assert_eq!(cfg.server_key_text, PACKAGED_SERVER_KEY);
         assert!(!file.exists());
         assert!(windows_settings(&file, true).is_err());
         let broken = b"\xff\xfeT\x00P\x00";

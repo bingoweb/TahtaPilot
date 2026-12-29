@@ -3,14 +3,12 @@
 //! The board and the server validate envelopes structurally only: intent args
 //! and the board state are not interpreted here.
 //!
-//! `args`, `snapshot` and a patch `value` stay raw JSON bytes, exactly as
-//! Go's `json.RawMessage`: they are checked for JSON syntax only (numbers of
-//! any size, any nesting) and forwarded unchanged.
+//! `args`, `snapshot` and a patch `value` stay raw JSON bytes: they are checked
+//! for JSON syntax only (numbers of any size, any nesting) and forwarded
+//! unchanged.
 //!
-//! Deliberate differences from Go, both stricter: invalid UTF-8 or a lone
-//! surrogate in a string is rejected (Go substitutes U+FFFD), and a patch
-//! operation whose key equals `op`, `path` or `value` only up to ASCII case is
-//! rejected (Go's decoder would match it case-insensitively).
+//! Invalid UTF-8 or a lone surrogate in a string is rejected, and so is a patch
+//! operation whose key equals `op`, `path` or `value` only up to ASCII case.
 
 use std::collections::HashMap;
 use std::fmt;
@@ -154,7 +152,7 @@ pub struct Envelope {
 }
 
 impl Envelope {
-    /// A negative ack for an intent id (Go: `NewAckError`).
+    /// A negative ack for an intent id.
     #[must_use]
     pub fn ack_error(id: &str, code: ErrorCode, message: &str) -> Value {
         serde_json::json!({"v": VERSION, "kind": "ack", "id": id, "ok": false, "code": code.as_str(), "message": message})
@@ -174,8 +172,8 @@ pub fn decode(data: &[u8]) -> Result<Envelope, Invalid> {
     let raw: Fields = serde_json::from_slice(data)
         .map_err(|e| Invalid::new(format!("not a JSON object: {e}")))?;
 
-    // Typed reads first, as Go's struct decoding fails on a wrong JSON type
-    // before any rule is checked. `null` reads as absent, as in Go.
+    // Typed reads first: a wrong JSON type fails before any rule is checked.
+    // `null` reads as absent.
     let v = typed::<i64>(&raw, "v")?.unwrap_or(0);
     let kind_text = string(&raw, "kind")?;
     let mut env = Envelope {
@@ -286,7 +284,7 @@ fn valid_path(p: &str) -> bool {
         .is_some_and(|rest| rest.split('/').all(|seg| !seg.is_empty()))
 }
 
-/// Go: the trimmed raw bytes start with `{`.
+/// Whether the raw JSON is an object.
 fn is_object(v: Option<&Raw>) -> bool {
     v.is_some_and(|raw| raw.get().trim_start().starts_with('{'))
 }
@@ -422,9 +420,9 @@ mod tests {
         assert!(decode(&vec![b' '; MAX_ENVELOPE_BYTES + 1]).is_err());
     }
 
-    /// Edge cases where Go's `encoding/json` behaviour decides the answer.
+    /// Edge cases of JSON decoding: absent, `null`, repeated and mistyped fields.
     #[test]
-    fn mirrors_go_decoding_rules() {
+    fn decodes_the_edges_of_json() {
         let cases: &[(&str, bool)] = &[
             (r#"{"v":1,"kind":"sync"}"#, true),
             (r#"{"v":1.0,"kind":"sync"}"#, false),
@@ -497,8 +495,8 @@ mod tests {
         );
     }
 
-    /// `args`, `snapshot` and patch values are `json.RawMessage` in Go: any
-    /// number, any depth, and their bytes forwarded untouched.
+    /// `args`, `snapshot` and patch values: any number, any depth, and their
+    /// bytes forwarded untouched.
     #[test]
     fn raw_values_pass_through_unchanged() {
         let deep = format!("{}{}", "[".repeat(300), "]".repeat(300));
@@ -517,7 +515,7 @@ mod tests {
         assert!(decode(br#"{"v":1,"kind":"intent","id":"abcdefghijklmnop","baseRev":0,"type":"a.b","args":{"a":}}"#).is_err());
         assert!(
             decode(br#"{"v":1,"kind":"pointer","x":1e400,"y":0}"#).is_err(),
-            "Go cannot hold 1e400 in a float64 either"
+            "1e400 does not fit a float64"
         );
     }
 

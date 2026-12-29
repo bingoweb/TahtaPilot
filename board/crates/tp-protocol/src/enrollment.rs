@@ -71,7 +71,7 @@ fn enrollment_key(value: &str) -> bool {
         .is_ok_and(|key| key.len() == 32 && URL_SAFE_NO_PAD.encode(&key) == value)
 }
 
-/// Exactly `keys`, each a non-empty string (Go: `enrollmentFields`).
+/// Exactly `keys`, each a non-empty string.
 fn fields(data: &[u8], keys: &[&str]) -> Result<Vec<String>, Invalid> {
     if data.len() > MAX_ENROLLMENT_BYTES {
         return Err(Invalid::new("enrollment too large"));

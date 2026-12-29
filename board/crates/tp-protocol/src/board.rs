@@ -14,7 +14,7 @@ pub const MAX_CURSOR: i64 = (1 << 53) - 1;
 /// response to the exact signed request: method, path with query, board,
 /// request time and the board's request signature (which covers its body).
 ///
-/// `method` is an HTTP token (ASCII), upper-cased like Go's `strings.ToUpper`.
+/// `method` is an HTTP token (ASCII); it is signed in capitals.
 #[must_use]
 pub fn response_canonical(
     method: &str,

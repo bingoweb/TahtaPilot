@@ -10,8 +10,7 @@ use super::{Answer, Failure, cache, shell};
 
 /// Without one of these the board is out of reach or Windows does not work:
 /// they may be started again, never stopped.
-const KEPT: [&str; 20] = [
-    "tahtapilotd",
+const KEPT: [&str; 19] = [
     "sshd",
     "rpcss",
     "rpceptmapper",

@@ -138,12 +138,14 @@ fn only_the_real_helper_of_the_console_user_is_chosen() {
 
 #[test]
 fn a_profile_that_is_not_on_a_drive_is_never_opened() {
+    use crate::winroot::on_a_drive;
     assert!(on_a_drive(Path::new(r"C:\Users\a\AppData\Local")));
     assert!(!on_a_drive(Path::new(r"\\host\share\x")));
     assert!(!on_a_drive(Path::new(r"\\.\pipe\x")));
     assert!(!on_a_drive(Path::new(r"\\?\UNC\host\share")));
     assert!(!on_a_drive(Path::new(r"C:relative")));
     assert!(!on_a_drive(Path::new("relative")));
+    assert!(!on_a_drive(Path::new(r"C:\Users\..\Windows")));
     // A found helper whose environment points at a share is passed over.
     let mut f = found(1, TEACHER, PROGRAM, Path::new("."));
     f.local = Some(PathBuf::from(r"\\host\share"));

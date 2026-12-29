@@ -1,4 +1,4 @@
-//! Go: `update/updater_test.go`, on fakes for apt, HTTP and time.
+//! Whole rounds, on fakes for apt, HTTP and time.
 
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
@@ -959,7 +959,7 @@ fn state_file_fields() {
     };
     assert_eq!(
         serde_json::to_string(&state).expect("json"),
-        r#"{"lastCheck":"","lastResult":"installed","installedVersion":"","failedVersion":"","lastDepsUpgrade":"","rollbackTo":""}"#
+        r#"{"lastCheck":"","lastResult":"installed","installedVersion":"","failedVersion":"","rollbackTo":""}"#
     );
     assert_eq!(
         rfc3339(UNIX_EPOCH + Duration::from_millis(1_800_000_000_500)),

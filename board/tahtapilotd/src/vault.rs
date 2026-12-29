@@ -1,4 +1,4 @@
-//! The material vault (`<state>/vault`, Go: `material.go`): files the phone
+//! The material vault (`<state>/vault`): files the phone
 //! sent, named `<materialId>.<ext>`, readable by the desktop agent (0755
 //! directory, 0644 files), kept seven days and at most 4 GiB. Partial
 //! downloads live in `.part/` until their SHA-256 matches; the agent can open

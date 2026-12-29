@@ -1,6 +1,6 @@
-//! The last 1000 log lines in memory for the lab's `logs` command (Go:
-//! `LogRing` and its slog handler): every `tracing` event also lands here as
-//! one line, `message key=value …`, cut to 500 characters.
+//! The last 1000 log lines in memory for the lab's `logs` command: every
+//! `tracing` event also lands here as one line, `message key=value …`, cut to
+//! 500 characters.
 
 use std::collections::VecDeque;
 use std::fmt::Write as _;

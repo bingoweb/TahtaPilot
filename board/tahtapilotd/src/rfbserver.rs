@@ -416,7 +416,7 @@ fn build(
         if resized && !resize {
             return Err(bad("the screen changed size and the client cannot follow"));
         }
-        vec![whole]
+        vec![whole.clone()]
     } else {
         changed_areas(shown.map_or(&[], |s| &s.pixels), &frame)
     };
@@ -426,13 +426,7 @@ fn build(
     let mut body = Vec::new();
     let mut rects = 0u16;
     if resized {
-        let size = Area {
-            left: 0,
-            top: 0,
-            width: w,
-            height: h,
-        };
-        header(&mut body, &size, DESKTOP_SIZE);
+        header(&mut body, &whole, DESKTOP_SIZE);
         rects += 1;
     }
     for area in &areas {
@@ -448,7 +442,7 @@ fn build(
 }
 
 /// A rectangle of the picture, in pixels.
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 struct Area {
     left: usize,
     top: usize,
@@ -546,7 +540,7 @@ fn changed_areas(before: &[u32], now: &Frame) -> Vec<Area> {
                 None => next.push((from, column, row)),
             }
         }
-        for gone in open.drain(..) {
+        for gone in open {
             close(&mut areas, gone, row);
         }
         open = next;

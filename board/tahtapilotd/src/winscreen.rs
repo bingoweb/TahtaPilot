@@ -604,17 +604,6 @@ fn list() -> Vec<Found> {
         .collect()
 }
 
-/// A path on a drive of this computer: never a network share, never a
-/// device such as a pipe (the service would reach out as itself to them).
-fn on_a_drive(path: &Path) -> bool {
-    use std::path::{Component, Prefix};
-    let mut parts = path.components();
-    matches!(
-        parts.next(),
-        Some(Component::Prefix(p)) if matches!(p.kind(), Prefix::Disk(_))
-    ) && matches!(parts.next(), Some(Component::RootDir))
-}
-
 /// The notices of the helpers that are the real one of the user at the
 /// console: the service's own copy of the program, started as a helper, run
 /// by that user's account (nobody else can run a program as them).
@@ -630,7 +619,10 @@ fn choose(found: &[Found], program: &Path, sid: &str) -> Vec<Notice> {
         .filter(|f| f.program.as_deref().is_some_and(|p| same(p, program)))
         .filter(|f| f.command.iter().skip(1).any(|a| a == "screen-helper"))
         .filter_map(|f| {
-            let local = f.local.as_deref().filter(|l| on_a_drive(l))?;
+            let local = f
+                .local
+                .as_deref()
+                .filter(|l| crate::winroot::on_a_drive(l))?;
             let notice = Notice::read(local)?;
             (notice.pid == f.pid).then_some(notice)
         })

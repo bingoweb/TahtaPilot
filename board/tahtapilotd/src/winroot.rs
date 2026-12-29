@@ -6,7 +6,7 @@
 //! after it.
 
 use std::os::windows::process::CommandExt as _;
-use std::path::PathBuf;
+use std::path::{Component, Path, PathBuf, Prefix};
 use std::process::Stdio;
 use std::time::{Duration, Instant};
 
@@ -29,6 +29,24 @@ const DRAIN: Duration = Duration::from_secs(2);
 /// UTF-8 in and out, no progress bars in the output.
 const PREAMBLE: &str = "$ErrorActionPreference='Continue';$ProgressPreference='SilentlyContinue';\
     [Console]::OutputEncoding=[System.Text.Encoding]::UTF8;$OutputEncoding=[System.Text.Encoding]::UTF8;";
+
+/// A path on a drive of this computer, written as the system writes it: never a
+/// network share, never a device such as a pipe (the service would reach out as
+/// itself to them).
+pub fn on_a_drive(path: &Path) -> bool {
+    let mut parts = path.components();
+    matches!(
+        parts.next(),
+        Some(Component::Prefix(p)) if matches!(p.kind(), Prefix::Disk(_))
+    ) && matches!(parts.next(), Some(Component::RootDir))
+        && !parts.any(|c| matches!(c, Component::ParentDir))
+}
+
+/// The folder of the Start menu everybody has.
+pub fn start_menu() -> Option<PathBuf> {
+    let data = PathBuf::from(std::env::var_os("ProgramData")?);
+    Some(data.join(r"Microsoft\Windows\Start Menu\Programs"))
+}
 
 /// Where the command's script file is made: a folder only the system and
 /// the administrators can use (the state folder, set once at start).
@@ -91,7 +109,8 @@ pub fn windows() -> PathBuf {
 /// Windows PowerShell, by its full path and without a window.
 #[must_use]
 pub fn powershell() -> std::process::Command {
-    let mut command = std::process::Command::new(system32(r"WindowsPowerShell\v1.0\powershell.exe"));
+    let mut command =
+        std::process::Command::new(system32(r"WindowsPowerShell\v1.0\powershell.exe"));
     command
         // A parent PowerShell 7 hands down its module path, which Windows PowerShell 5.1 cannot load.
         .env_remove("PSModulePath")

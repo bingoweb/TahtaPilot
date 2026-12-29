@@ -3,7 +3,7 @@
 //! helper of the user at the console does it in that user's own session
 //! (`winscreen`); this part asks it and tells the page what came back.
 
-use std::path::{Component, Path, PathBuf, Prefix};
+use std::path::PathBuf;
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
@@ -11,6 +11,7 @@ use serde_json::{Value, json};
 
 use super::files;
 use super::{Answer, Failure};
+use crate::winroot;
 use crate::winscreen::{self, Reply};
 
 /// How long a profile folder is remembered.
@@ -61,13 +62,8 @@ pub async fn program(with: &Value) -> Answer {
     if !menu_id(id) {
         return Err(Failure::new("yok", id));
     }
-    let data = std::env::var_os("ProgramData").ok_or_else(|| Failure::new("yok", id))?;
-    let file = Path::new(&data)
-        .join("Microsoft")
-        .join("Windows")
-        .join("Start Menu")
-        .join("Programs")
-        .join(id.replace('/', "\\"));
+    let menu = winroot::start_menu().ok_or_else(|| Failure::new("yok", id))?;
+    let file = menu.join(id.replace('/', "\\"));
     let once = with["once"] == true;
     let target = file.to_string_lossy();
     ask(json!({ "do": "open", "target": target, "program": true, "once": once })).await
@@ -169,16 +165,6 @@ pub struct Cache {
     profile: Mutex<Option<(Instant, PathBuf)>>,
 }
 
-/// A folder on a drive of this computer, written as the system writes it.
-fn on_a_drive(path: &Path) -> bool {
-    let mut parts = path.components();
-    matches!(
-        parts.next(),
-        Some(Component::Prefix(p)) if matches!(p.kind(), Prefix::Disk(_))
-    ) && matches!(parts.next(), Some(Component::RootDir))
-        && !path.components().any(|c| matches!(c, Component::ParentDir))
-}
-
 impl Cache {
     pub async fn profile(&self) -> Option<PathBuf> {
         let fresh = |held: &Option<(Instant, PathBuf)>| {
@@ -191,7 +177,7 @@ impl Cache {
         }
         let said = ask(json!({ "do": "profile" })).await.ok()?;
         let path = PathBuf::from(said.as_str()?);
-        if !on_a_drive(&path) || !path.is_dir() {
+        if !winroot::on_a_drive(&path) || !path.is_dir() {
             return None;
         }
         *self.profile.lock().ok()? = Some((Instant::now(), path.clone()));
@@ -237,14 +223,6 @@ mod tests {
         assert_eq!(window("close", &json!({})).await.unwrap_err().code, "istek");
         let speaker = json!({ "kind": "output", "id": "x" });
         assert_eq!(sound_test(&speaker).await.unwrap_err().code, "istek");
-    }
-
-    #[test]
-    fn a_profile_must_be_a_folder_on_a_drive() {
-        assert!(on_a_drive(Path::new(r"C:\Users\ogretmen")));
-        assert!(!on_a_drive(Path::new(r"\\server\share\a")));
-        assert!(!on_a_drive(Path::new(r"C:\Users\..\Windows")));
-        assert!(!on_a_drive(Path::new("relative")));
     }
 
     #[test]

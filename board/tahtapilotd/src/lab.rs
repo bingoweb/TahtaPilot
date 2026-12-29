@@ -1,4 +1,4 @@
-//! The remote lab (ADR 0014, PROTOCOL §11; Go: `lab.go`, `lab_linux.go`):
+//! The remote lab (ADR 0014, PROTOCOL §11):
 //! commands arrive in the poll's `lab` field and each answer goes to
 //! `POST /v1/board/lab/result`; screenshots go to `/v1/board/lab/shot`.
 //! Model 2 has no stage, so `press` and `reload` answer `unsupported`;
@@ -163,7 +163,6 @@ pub struct Lab {
     start: Instant,
     timeout: Duration,
     shared: Mutex<Shared>,
-    office: tokio::sync::OnceCell<String>,
     commit: std::sync::OnceLock<String>,
 }
 
@@ -175,7 +174,6 @@ impl Lab {
             start: Instant::now(),
             timeout: AGENT_TIMEOUT,
             shared: Mutex::default(),
-            office: tokio::sync::OnceCell::new(),
             commit: std::sync::OnceLock::new(),
         })
     }
@@ -277,7 +275,6 @@ impl Lab {
                 .w
                 .carrier
                 .call(
-                    "POST",
                     "/v1/board/lab/result",
                     Some((body.clone(), "application/json")),
                 )
@@ -310,8 +307,8 @@ impl Lab {
                 Err(mpsc::error::TrySendError::Closed(())) => Answer::fail(id, "unsupported"),
             },
             "live" => self.live(id, &cmd.args),
-            "shot" => self.agent_job(id, LabKind::Shot, "full").await,
-            "probe" => self.agent_job(id, LabKind::Probe, "full").await,
+            "shot" => self.agent_job(id, LabKind::Shot).await,
+            "probe" => self.agent_job(id, LabKind::Probe).await,
             _ => Answer::fail(id, "unknown_kind"),
         }
     }
@@ -355,14 +352,14 @@ impl Lab {
         };
         let lab = self.clone();
         tokio::spawn(async move {
-            let _ = lab.agent_job(&id, LabKind::Frame, "live").await;
+            let _ = lab.agent_job(&id, LabKind::Frame).await;
             lab.shared().live.busy = false;
         });
     }
 
     /// Asks the agent and waits up to 20 s; screenshots are then uploaded.
     /// Losing the agent fails the job at once with `shell_offline`.
-    async fn agent_job(&self, id: &str, kind: LabKind, part: &str) -> Answer {
+    async fn agent_job(&self, id: &str, kind: LabKind) -> Answer {
         let mut agent = self.w.agent.clone();
         if agent.borrow_and_update().is_none() {
             return Answer::fail(id, "shell_offline");
@@ -405,14 +402,16 @@ impl Lab {
             return answer;
         }
         let bytes = job.map_or_else(Vec::new, |j| j.bytes);
-        if part == "live" && !self.live_is(id) {
+        let live = kind == LabKind::Frame;
+        if live && !self.live_is(id) {
             return Answer::fail(id, "capture_failed");
         }
+        let part = if live { "live" } else { "full" };
         let path = format!("/v1/board/lab/shot?id={id}&part={part}");
         match self
             .w
             .carrier
-            .call("POST", &path, Some((bytes, "image/jpeg")))
+            .call(&path, Some((bytes, "image/jpeg")))
             .await
         {
             Ok(a) if a.signed && a.status.as_u16() == 204 => answer,
@@ -495,8 +494,6 @@ impl Lab {
         let agent = self.w.agent.borrow().clone();
         data.insert("shellConnected".into(), agent.is_some().into());
         data.insert("shellVersion".into(), agent.unwrap_or_default().into());
-        data.insert("screen".into(), "".into());
-        data.insert("office".into(), self.office().await.into());
         let controlled = self.w.controller.borrow().is_some();
         data.insert("controlled".into(), controlled.into());
         let vault = self.w.state_dir.join("vault");
@@ -514,17 +511,6 @@ impl Lab {
         data.insert("commit".into(), commit.into());
         data.extend(system);
         Value::Object(data)
-    }
-
-    async fn office(&self) -> String {
-        self.office
-            .get_or_init(|| async {
-                let out = run("soffice", &["--version"], Duration::from_secs(10)).await;
-                out.and_then(|o| o.lines().next().map(|l| l.trim().to_owned()))
-                    .unwrap_or_default()
-            })
-            .await
-            .clone()
     }
 }
 
@@ -573,17 +559,6 @@ fn command(program: &str, args: &[&str]) -> tokio::process::Command {
         .stdin(std::process::Stdio::null())
         .kill_on_drop(true);
     cmd
-}
-
-/// A program's standard output when it succeeds in time.
-async fn run(program: &str, args: &[&str], limit: Duration) -> Option<String> {
-    let out = tokio::time::timeout(limit, command(program, args).output())
-        .await
-        .ok()?
-        .ok()?;
-    out.status
-        .success()
-        .then(|| String::from_utf8_lossy(&out.stdout).into_owned())
 }
 
 /// The service's units in this boot's journal.

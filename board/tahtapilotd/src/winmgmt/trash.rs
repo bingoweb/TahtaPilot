@@ -6,7 +6,6 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde_json::{Value, json};
 
@@ -20,45 +19,16 @@ fn bin() -> PathBuf {
     PathBuf::from(data).join("TahtaPilot").join("cop")
 }
 
-/// Seconds since 1970 as `2026-12-22T21:30:00Z`.
-fn iso(seconds: u64) -> String {
-    let (days, rest) = (seconds / 86_400, seconds % 86_400);
-    // Days to a date: Howard Hinnant's civil-from-days.
-    let z = i64::try_from(days).unwrap_or(0) + 719_468;
-    let era = z.div_euclid(146_097);
-    let day_of_era = z.rem_euclid(146_097);
-    let year_of_era =
-        (day_of_era - day_of_era / 1460 + day_of_era / 36_524 - day_of_era / 146_096) / 365;
-    let day_of_year = day_of_era - (365 * year_of_era + year_of_era / 4 - year_of_era / 100);
-    let shifted = (5 * day_of_year + 2) / 153;
-    let day = day_of_year - (153 * shifted + 2) / 5 + 1;
-    let month = if shifted < 10 {
-        shifted + 3
-    } else {
-        shifted - 9
-    };
-    let year = year_of_era + era * 400 + i64::from(month <= 2);
-    format!(
-        "{year:04}-{month:02}-{day:02}T{:02}:{:02}:{:02}Z",
-        rest / 3600,
-        rest % 3600 / 60,
-        rest % 60
-    )
-}
-
-fn now() -> u64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map_or(0, |d| d.as_secs())
-}
-
 /// Takes one thing into the bin.
 pub fn put(from: &Path) -> Result<(), Failure> {
     let name = file_name(from);
     let about = fs::symlink_metadata(from).map_err(|e| Failure::io(&e, &name))?;
     let folder = about.is_dir();
     let size = (!folder).then_some(about.len());
-    let id = format!("{:x}-{}", now(), COUNT.fetch_add(1, Ordering::Relaxed));
+    // To the second: 2026-12-22T21:30:00Z.
+    let now = jiff::Timestamp::from_second(jiff::Timestamp::now().as_second()).unwrap_or_default();
+    let count = COUNT.fetch_add(1, Ordering::Relaxed);
+    let id = format!("{:x}-{count}", now.as_second());
     let room = bin().join(&id);
     let failed = |e: io::Error| Failure::io(&e, &name);
     fs::create_dir_all(&room).map_err(failed)?;
@@ -77,7 +47,7 @@ pub fn put(from: &Path) -> Result<(), Failure> {
         }
     }
     let note = json!({
-        "name": name, "from": super::files::shown(from), "when": iso(now()),
+        "name": name, "from": super::files::shown(from), "when": now,
         "folder": folder, "size": size,
     });
     fs::write(bin().join(format!("{id}.json")), note.to_string()).map_err(failed)?;
@@ -178,14 +148,6 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_time_is_written_as_a_date() {
-        assert_eq!(iso(0), "1970-01-01T00:00:00Z");
-        assert_eq!(iso(1_782_163_800), "2026-06-22T21:30:00Z");
-        assert_eq!(iso(1_798_000_000), "2026-12-23T04:26:40Z");
-        assert_eq!(iso(951_782_400), "2000-02-29T00:00:00Z");
-    }
-
-    #[test]
     fn a_thing_goes_in_and_comes_back_and_goes_for_good() {
         let dir = tempfile::tempdir().unwrap();
         let file = dir.path().join("ödev.txt");
@@ -211,6 +173,8 @@ mod tests {
             .unwrap()
             .clone();
         assert_eq!(item["size"], 7);
+        let when = item["when"].as_str().unwrap();
+        assert_eq!((when.len(), when.ends_with('Z')), (20, true), "{when}");
         assert_eq!(item["folder"], false);
         // Something with the same name is there by now: the bin's one is kept apart.
         fs::write(&file, "yeni").unwrap();

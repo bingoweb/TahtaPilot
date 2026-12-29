@@ -1,7 +1,7 @@
-//! Small files other board processes read (Go: `status.go`,
-//! `updatesignal.go`): the service's heartbeat for the updaters (which pause
-//! while the board is in use), the update signal their systemd path unit
-//! watches, and the saved controller that keeps "in use" across a restart.
+//! Small files other board processes read: the service's heartbeat for the
+//! updaters (which pause while the board is in use), the update signal their
+//! systemd path unit watches, and the saved controller that keeps "in use"
+//! across a restart.
 
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
@@ -33,7 +33,7 @@ pub fn run_path(state_dir: &Path, dev: bool, system: &str) -> PathBuf {
     }
 }
 
-/// `{"version":…,"at":<unix s>,"inUse":…}` plus a newline, as Go writes it.
+/// `{"version":…,"at":<unix s>,"inUse":…}` plus a newline.
 #[must_use]
 pub fn status_json(at: SystemTime, in_use: bool) -> String {
     #[derive(Serialize)]

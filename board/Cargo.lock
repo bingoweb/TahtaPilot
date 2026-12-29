@@ -2981,7 +2981,6 @@ dependencies = [
  "jpeg-encoder",
  "png",
  "qrcode",
- "serde",
  "serde_json",
  "tempfile",
  "tokio",

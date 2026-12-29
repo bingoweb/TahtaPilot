@@ -212,8 +212,7 @@ foreach ($line in (& netstat.exe -ano)) {
   if ($far) { $row.far = $true }
   # Without them the board gets no address.
   if ($name -like 'tahtapilot*' -or ($kind -eq 'udp' -and ($port -eq 68 -or $port -eq 546))) { $row.needed = $true }
-  if (-not $on) { $row.open = $true }
-  if (-not $on) { continue }
+  if (-not $on) { $row.open = $true; continue }
   $path = $(if ($proc) { $proc.path } else { $null })
   if (@($deny | Where-Object { & $fits $_ }).Count -gt 0) { $row.blocked = $true }
   if (-not $row.open -and @($allow | Where-Object { & $fits $_ }).Count -gt 0) { $row.open = $true }

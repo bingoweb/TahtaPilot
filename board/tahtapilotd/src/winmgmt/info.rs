@@ -113,8 +113,7 @@ async fn logs(with: &Value) -> Answer {
         unit = shell::quote(text("unit").unwrap_or_default()),
         find = shell::quote(text("find").unwrap_or_default()),
     );
-    let said = shell::json(&format!("{head}{LOGS}"), Duration::from_secs(60)).await?;
-    Ok(said)
+    shell::json(&format!("{head}{LOGS}"), Duration::from_secs(60)).await
 }
 
 /// The machine: what it is and what its clock says.

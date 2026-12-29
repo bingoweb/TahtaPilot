@@ -24,11 +24,7 @@ pub fn answer(board: &impl Board, what: &str, with: &Value) -> Answer {
     if what == "list" {
         return list(board);
     }
-    let part = |b: u8| b.is_ascii_alphanumeric() || b"@._-:\\".contains(&b);
-    let name = with["name"].as_str().filter(|n| {
-        n.strip_suffix(".timer").is_some() && !n.starts_with(['-', '.']) && n.bytes().all(part)
-    });
-    let name = name.ok_or_else(|| Failure::wrong("name"))?;
+    let name = services::unit(with, ".timer")?;
     if TASKS.contains(&name) {
         return Err(Failure::new("gorev-sayfasi", name));
     }

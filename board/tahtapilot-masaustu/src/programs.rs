@@ -257,9 +257,7 @@ impl Programs for Session {
     }
 
     async fn lock(&self) -> Result<(), String> {
-        start(Command::new("cinnamon-screensaver-command").arg("--lock"))
-            .await
-            .map(drop)
+        start(Command::new("cinnamon-screensaver-command").arg("--lock")).await
     }
 }
 

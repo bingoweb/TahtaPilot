@@ -1,5 +1,5 @@
-//! Picks the first healthy server URL from the priority list (ADR 0006:
-//! Tunnel domain first, workers.dev forwarder second). Go: `EndpointSelector`.
+//! Picks the first healthy server URL from the priority list (ADR 0006, ADR
+//! 0060: the server's own name first, the forwarders after it).
 
 use std::sync::Mutex;
 use std::time::Duration;
@@ -118,7 +118,7 @@ impl Endpoints {
             #[serde(default)]
             product: String,
         }
-        let response = self
+        let mut response = self
             .client
             .get(endpoint_url(url, "/healthz"))
             .send()
@@ -127,7 +127,6 @@ impl Endpoints {
         if response.status() != StatusCode::OK {
             return Err(format!("status {}", response.status().as_u16()));
         }
-        let mut response = response;
         let data = net::read_limited(&mut response, 4096)
             .await
             .map_err(|_| "server health response unreadable or too large".to_owned())?;

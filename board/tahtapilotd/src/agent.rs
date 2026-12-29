@@ -1,6 +1,6 @@
 //! The socket to the desktop agent (`tahtapilot-masaustu`, Step 5.5): NDJSON
 //! over a Unix socket, one agent at a time (docs/PROTOCOL.md §13). The peer
-//! must be the active local X11 session's user (Go: `ActiveSessionPolicy`);
+//! must be the active local X11 session's user ([`crate::session`]);
 //! the socket file is 0666 on purpose, the peer check is the gate.
 #![cfg_attr(
     not(unix),

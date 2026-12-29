@@ -72,13 +72,8 @@ fn watched_since(before: Option<i64>, now: i64) -> i64 {
     before.filter(|b| now - b <= SLEPT).unwrap_or(now)
 }
 
-/// A program's id as the list of the Start menu gives it.
-fn program(id: &str) -> bool {
-    session::menu_id(id)
-}
-
 fn settings(home: &Path) -> Settings {
-    Settings::read(&home.join("gorev"), program)
+    Settings::read(&home.join("gorev"), session::menu_id)
 }
 
 fn read(home: &Path, name: &str) -> Value {
@@ -199,7 +194,7 @@ pub(super) fn set(with: &Value) -> Answer {
 
 fn set_in(home: &Path, with: &Value) -> Answer {
     let raw = with["settings"].to_string();
-    let mut new = Settings::given(raw.as_bytes(), &settings(home), program)
+    let mut new = Settings::given(raw.as_bytes(), &settings(home), session::menu_id)
         .map_err(|_| Failure::wrong("settings"))?;
     new.changed = ZonedDateTime::now().timestamp().as_second();
     write(&home.join("gorev").join("settings.json"), &new)?;

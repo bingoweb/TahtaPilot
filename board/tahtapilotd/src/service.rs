@@ -49,8 +49,8 @@ const DOWNLOAD_ATTEMPTS: u32 = 6;
 const APPROVAL_FOR: Duration = Duration::from_mins(5);
 /// Board-side server calls (pairing rejection, lease end) try this often.
 const CALL_ATTEMPTS: u32 = 3;
-/// Events waiting while the server is away; beyond this the oldest acks go
-/// (Go kept 256). Only one state ever waits.
+/// Events waiting while the server is away; beyond this the oldest acks go.
+/// Only one state ever waits.
 const MAX_QUEUED_EVENTS: usize = 256;
 
 /// What reaches the service loop.
@@ -912,10 +912,7 @@ impl Service {
         let (carrier, inputs) = (self.carrier.clone(), self.inputs.clone());
         tokio::spawn(async move {
             let path = format!("/v1/board/frame?seq={seq}");
-            let status = match carrier
-                .call("POST", &path, Some((bytes, "image/jpeg")))
-                .await
-            {
+            let status = match carrier.call(&path, Some((bytes, "image/jpeg"))).await {
                 Ok(a) if a.signed => Some(a.status.as_u16()),
                 Ok(a) => {
                     tracing::warn!(status = a.status.as_u16(), "frame refused");
@@ -1037,7 +1034,7 @@ impl Service {
         };
         let (carrier, inputs) = (self.carrier.clone(), self.inputs.clone());
         self.spawn_one(Call::Forget, async move {
-            let ok = match carrier.call("POST", "/v1/board/devices/forget", None).await {
+            let ok = match carrier.call("/v1/board/devices/forget", None).await {
                 Ok(a) if a.signed && a.status.as_u16() == 204 => true,
                 Ok(a) => {
                     tracing::warn!(status = a.status.as_u16(), "forget refused");
@@ -1071,7 +1068,7 @@ impl Service {
         };
         let (carrier, inputs) = (self.carrier.clone(), self.inputs.clone());
         self.spawn_one(Call::Invite, async move {
-            let invite = match carrier.call("POST", "/v1/board/invite", None).await {
+            let invite = match carrier.call("/v1/board/invite", None).await {
                 Ok(a) if a.signed && a.status.as_u16() == 200 => parse_invite(&a.body),
                 Ok(a) => {
                     tracing::warn!(status = a.status.as_u16(), "invite refused");
@@ -1099,7 +1096,7 @@ async fn call_with_retry(
         if attempt > 0 {
             tokio::time::sleep(retry_delay(attempt - 1, sample())).await;
         }
-        match carrier.call("POST", path, body.clone()).await {
+        match carrier.call(path, body.clone()).await {
             Ok(a) if a.signed || a.status.is_client_error() => return Some(a.status.as_u16()),
             Ok(a) => tracing::warn!(path, status = a.status.as_u16(), "board call refused"),
             Err(e) => tracing::warn!(path, err = %e, "board call failed"),
@@ -1123,7 +1120,7 @@ fn valid_pairing_id(id: &str) -> bool {
             .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
 }
 
-/// The signed invite answer, held to Go's checks (`board.LongPoll.Invite`).
+/// The signed invite answer, or nothing when a field is missing or wrong.
 fn parse_invite(body: &[u8]) -> Option<(String, i64)> {
     #[derive(Deserialize)]
     #[serde(deny_unknown_fields)]
@@ -1328,7 +1325,7 @@ async fn download(
             Err(FailReason::Download)
         }
     };
-    // As Go: the sweep follows the download and its failure is only logged.
+    // The sweep follows the download and its failure is only logged.
     let v = vault.clone();
     match tokio::task::spawn_blocking(move || v.sweep(std::time::SystemTime::now())).await {
         Ok(Ok(())) => {}

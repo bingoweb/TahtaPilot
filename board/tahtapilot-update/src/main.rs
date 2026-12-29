@@ -1,8 +1,7 @@
 //! `tahtapilot-update`: one signed release round, or with `--system` one
 //! Pardus system upgrade round, then exit (systemd timers and the update
-//! signal start it). Replaced the Go `cmd/tahtapilot-update` in ROADMAP
-//! 5.8; its fallback left in 5.9b. A round takes a lock in `/run/lock`, so
-//! two rounds of a kind never run at once.
+//! signal start it). A round takes a lock in `/run/lock`, so two rounds of a
+//! kind never run at once.
 
 mod fetch;
 mod system;
@@ -210,17 +209,9 @@ impl Http for RealHttp {
             request = request.header(reqwest::header::RANGE, format!("bytes={offset}-"));
         }
         // Never the URL in the message: mirror addresses are configuration.
-        let response = request.send().map_err(|e| {
-            let e = e.without_url();
-            let mut out = e.to_string();
-            let mut cause = std::error::Error::source(&e);
-            while let Some(c) = cause {
-                out.push_str(": ");
-                out.push_str(&c.to_string());
-                cause = c.source();
-            }
-            out
-        })?;
+        let response = request
+            .send()
+            .map_err(|e| tp_protocol::with_causes(&e.without_url()))?;
         Ok(Body {
             status: response.status().as_u16(),
             content_range: response

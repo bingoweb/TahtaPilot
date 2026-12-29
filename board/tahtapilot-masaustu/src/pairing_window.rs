@@ -13,8 +13,7 @@ use x11rb::properties::{WmSizeHints, WmSizeHintsSpecification};
 use x11rb::protocol::Event;
 use x11rb::protocol::xproto::{
     AtomEnum, ChangeWindowAttributesAux, ClientMessageEvent, ConnectionExt as _, CreateGCAux,
-    CreateWindowAux, EventMask, ImageFormat, ImageOrder, PropMode, VisualClass, Window,
-    WindowClass,
+    CreateWindowAux, EventMask, ImageFormat, PropMode, Window, WindowClass,
 };
 use x11rb::rust_connection::RustConnection;
 use x11rb::wrapper::ConnectionExt as _;
@@ -170,21 +169,7 @@ impl Open {
         let (conn, screen) = x11rb::connect(None).map_err(err)?;
         let screen = conn.setup().roots[screen].clone();
         let depth = screen.root_depth;
-        let true_color = screen.allowed_depths.iter().any(|d| {
-            d.depth == depth
-                && d.visuals.iter().any(|v| {
-                    v.visual_id == screen.root_visual
-                        && v.class == VisualClass::TRUE_COLOR
-                        && v.red_mask == 0x00ff_0000
-                })
-        });
-        let packed = conn
-            .setup()
-            .pixmap_formats
-            .iter()
-            .any(|f| f.depth == depth && f.bits_per_pixel == 32);
-        let lsb = conn.setup().image_byte_order == ImageOrder::LSB_FIRST;
-        if !matches!(depth, 24 | 32) || !true_color || !packed || !lsb {
+        if !crate::x11::is_usual(conn.setup(), &screen) {
             return Err("unsupported_visual".into());
         }
         let atoms = Atoms::new(&conn).map_err(err)?.reply().map_err(err)?;

@@ -78,7 +78,7 @@ pub fn answer(board: &impl Board, what: &str, with: &Value) -> Answer {
         }
         "file" => {
             let file = package_file(with)?;
-            Ok(look(board, file)?)
+            look(board, file)
         }
         "install-file" => {
             let file = package_file(with)?;

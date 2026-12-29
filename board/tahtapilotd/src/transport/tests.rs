@@ -131,7 +131,7 @@ async fn a_dead_line_holds_a_call_for_seconds_not_for_a_poll() {
     let dir = tempfile::tempdir().unwrap();
     let (poll, requests) = dead_line(dir.path()).await;
     let (took, answer) = silence(requests, async move {
-        poll.call("POST", "/v1/board/report", None).await
+        poll.call("/v1/board/report", None).await
     })
     .await;
     assert_matches!(answer, Err(TransportError::Network(_)));

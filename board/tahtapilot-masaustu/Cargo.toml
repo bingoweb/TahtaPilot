@@ -9,7 +9,6 @@ license.workspace = true
 [dependencies]
 tp-protocol.workspace = true
 base64.workspace = true
-serde.workspace = true
 serde_json.workspace = true
 jpeg-encoder = { version = "0.7.1", default-features = false, features = ["std"] }
 tokio = { version = "1.54.2", features = ["rt", "macros", "time", "net", "fs", "io-util", "process", "sync"] }

@@ -12,12 +12,6 @@ use tp_protocol::BoardReport;
 use crate::config;
 use crate::status::VERSION;
 
-/// The three production addresses, in priority order (ADR 0006).
-const ENDPOINTS: [&str; 3] = [
-    "https://tahtapilot.taylansoylu.tech",
-    "https://tahtapilot-edge.taylansoylu.workers.dev",
-    "https://tahtapilot-edge.fly.dev",
-];
 /// A report that has not been answered in this time moves to the next address.
 const TIMEOUT: Duration = Duration::from_secs(2);
 
@@ -88,8 +82,6 @@ pub fn classify(stage: &str, message: &str) -> (Stage, &'static str) {
         "log file" => (Stage::LogFile, "log-file-unwritable"),
         "settings" => (Stage::Settings, "invalid-settings"),
         "runtime" => (Stage::Runtime, "runtime-start"),
-        "enrolment" if message.contains("rejected") => (Stage::Enrollment, "enrollment-rejected"),
-        "enrolment" => (Stage::Enrollment, "enrollment-retry"),
         _ => (Stage::ServiceLoop, "service-loop-failed"),
     }
 }
@@ -137,7 +129,7 @@ fn build(stage: Stage, code: &'static str) -> BoardReport {
 async fn send(report: &BoardReport) {
     let body = report.to_json();
     let client = crate::net::client(TIMEOUT);
-    for origin in ENDPOINTS {
+    for origin in config::PACKAGED_SERVER_URLS.split(',') {
         let sent = client
             .post(format!("{origin}/v1/board-report"))
             .header("Content-Type", "application/json")
@@ -167,14 +159,6 @@ mod tests {
         assert_eq!(
             classify("settings", "TP_SERVER_PUBKEY must be a key"),
             (Stage::Settings, "invalid-settings")
-        );
-        assert_eq!(
-            classify("enrolment", "activation configuration rejected (HTTP 403)"),
-            (Stage::Enrollment, "enrollment-rejected")
-        );
-        assert_eq!(
-            classify("enrolment", "no healthy server endpoint: x"),
-            (Stage::Enrollment, "enrollment-retry")
         );
     }
 

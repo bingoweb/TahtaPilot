@@ -1,5 +1,4 @@
-//! Pardus system upgrades, one package at a time, never during a lesson
-//! (once Go `update/system.go`).
+//! Pardus system upgrades, one package at a time, never during a lesson.
 
 use std::path::Path;
 use std::time::{Duration, SystemTime};
@@ -186,7 +185,7 @@ impl Updater<'_> {
             .concat();
             if let Err(e) = self.runner.run("apt-get", &args) {
                 failed += 1;
-                failure.get_or_insert(format!("{name}: {e}"));
+                failure.get_or_insert_with(|| format!("{name}: {e}"));
                 // apt names the holder also when it got the lock in the end and dpkg failed.
                 if lock_holder(&e).is_some() && !e.contains("dpkg returned an error code") {
                     // Each of the others would wait ten minutes for it too.
