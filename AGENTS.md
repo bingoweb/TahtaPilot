@@ -281,7 +281,7 @@ Pilot okul: Şahin Sevin İlkokulu. Bu bir **tema**dır, iş kuralı değildir.
 | # | Karar | ADR |
 |---|---|---|
 | D1 | Bulut tarafı bu repodaki **bağımsız Rust sunucusudur** (`server/tahtapilot-sunucu`). Başka bir projenin (ör. sahin-sevin-ogretmen-aktarim) sunucusuna bağımlılık yoktur, oradan kod kopyalanmaz; yalnız desen referans alınır. | 0001, 0023 |
-| D2 | Tahta tarafında iki süreç vardır: **`tahtapilotd`** (Rust, systemd sistem hizmeti, yetkisiz kullanıcı) ve **masaüstü ajanı** `tahtapilot-masaustu` (Rust, öğretmenin oturumunda). TahtaPilot tahtada ekran çizmez; dosyalar Pardus'un varsayılan programında açılır. | 0002, 0019 |
+| D2 | Tahta tarafında iki süreç vardır: **`tahtapilotd`** (Rust, systemd sistem hizmeti, yetkisiz kullanıcı) ve **masaüstü ajanı** `tahtapilot-masaustu` (Rust, öğretmenin oturumunda). TahtaPilot tahtada eşleştirme penceresinden (ADR 0052) başka ekran çizmez; dosyalar Pardus'un varsayılan programında açılır. | 0002, 0019, 0052 |
 | D3 | Protokol **Niyet → Durum**dur. Telefon `intent` gönderir, tahta `ack` + sürüm numaralı `state` yaması yayınlar. Komut dizesi (`"blue:+1"` gibi) yasaktır. | 0003 |
 | D4 | Tahta **yalnız dışarı** bağlanır. Taban taşıyıcı **HTTPS long-poll**'dur. Tahta→sunucu WSS yalnız sahada ölçüldükten sonra eklenen bir hızlandırıcıdır; hiçbir özellik ona bağımlı olamaz. | 0004 |
 | D5 | **Bir tahta = bir sahip öğretmen.** Tahta, sahibinin cihazını bir kez fiziksel onayla tanır; sonra telefon QR'sız bağlanır. Davet (QR) yalnız ilk eşleştirme ve yeni cihaz içindir (60 sn). Kontrol hakkı **lease** ile verilir; aynı anda tek lease. | 0005 |

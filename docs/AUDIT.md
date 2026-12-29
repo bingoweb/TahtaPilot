@@ -31,7 +31,7 @@ Kullanıcı belli aralıklarla projeyi **dış denetçiye** (Claude) kontrol ett
 - Her `git push` öncesinde `.githooks/pre-push` gönderilecek commit'lerin değişen satırlarını CI ile aynı aralıkta `modern-tara` ile tarar. **Her bulgu gönderimi durdurur**, CI'da yalnız uyarı olarak görünenler de (`needs-newer`, `baseline`, düşük güvenli). Tarama yapılamazsa da gönderim durur.
 - Bulgu önce düzeltilir. Yalnız gerçekten geçerli olmayan bir bulgu `modern-tara.toml` içinde dosya yolu ve gerekçesiyle istisna yazılır; istisnayı Claude yazar, denetim gerekçesine bakar.
 - Kancayı tam kapı açar (`cargo arac check`, `git config core.hooksPath .githooks`); yeni bir kopyada ilk gönderimden önce kapı bir kez çalışır. `git push --no-verify` kullanılmaz.
-- Kancanın `modern-tara` sürümü ile `ci.yml` içindeki sürüm aynı tutulur. Windows'taki tarama yalnız Linux'ta derlenen Rust satırlarını görmez; onları CI yakalar.
+- Kancanın `modern-tara` sürümü ile `ci.yml` içindeki sürüm aynı tutulur. Windows'taki tarama yalnız Linux'ta derlenen Rust satırlarını görmez; onları CI yakalar. CI ikisini de derler; bunun için Windows hedefi ve `gcc-mingw-w64-x86-64` kurar, çünkü derlenmeyen değişmiş bir dosya taramayı durdurur (modern-tara 0.12.0).
 - Denetimde: son CI çalışmalarının "Annotations" bölümünde `modern-tara` uyarısı var mı? Varsa kanca atlanmış ya da kaçırmıştır; bulgu yazılır.
 
 ## 1b. Kart yazmadan önce yetki kontrolü (Claude, 2026-12-15, P-44/P-45 dersi)
