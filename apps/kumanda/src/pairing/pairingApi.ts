@@ -1,7 +1,7 @@
 import { PAIRING_ID_PATTERN } from '@tahtapilot/protocol'
 import { publicKeyBase64 } from '../link/deviceKey.ts'
 
-export type PairingState = 'pending_approval' | 'approved' | 'rejected' | 'expired'
+type PairingState = 'pending_approval' | 'approved' | 'rejected' | 'expired'
 export type PairingResult =
   | { kind: 'ok'; pairingId: string; status: PairingState; code?: true; shown?: true }
   | { kind: 'gone' | 'rate' | 'bad' | 'network' }
@@ -107,7 +107,9 @@ async function readCodeResponse(response: Response): Promise<CodeResult> {
     const raw: unknown = await response.json()
     if (typeof raw === 'object' && raw !== null && !Array.isArray(raw)) data = raw as Record<string, unknown>
   } catch {
-    return { kind: 'bad' }
+    // The line dropped in the middle of the answer: the digits can be sent
+    // again, and a board that said yes already says so then.
+    return { kind: 'network' }
   }
   if (response.status === 200) return data.status === 'approved' ? { kind: 'approved' } : { kind: 'bad' }
   if (response.status === 403 && data.error === 'wrong_code' && Number.isSafeInteger(data.left)) {

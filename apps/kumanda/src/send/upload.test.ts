@@ -53,7 +53,7 @@ describe('upload material to the board', () => {
     const board = link(ticket)
     const progress = vi.fn()
     await expect(uploadFile(board, prepared, progress))
-      .resolves.toEqual({ kind: 'uploaded', materialId: ticket.materialId })
+      .resolves.toEqual({ materialId: ticket.materialId })
     expect(board.requestUpload).toHaveBeenCalledWith({
       ext: 'pdf', size: 4, sha256: 'a'.repeat(64),
     })
@@ -67,14 +67,14 @@ describe('upload material to the board', () => {
   it('dedup skips upload', async () => {
     vi.stubGlobal('XMLHttpRequest', FakeXHR)
     await expect(uploadFile(link({ kind: 'dedup', materialId: 'B'.repeat(22) }), prepared, vi.fn()))
-      .resolves.toEqual({ kind: 'dedup', materialId: 'B'.repeat(22) })
+      .resolves.toEqual({ materialId: 'B'.repeat(22) })
     expect(FakeXHR.instances).toHaveLength(0)
   })
 
   it('dedup reports full progress', async () => {
     const progress = vi.fn()
     await expect(uploadFile(link({ kind: 'dedup', materialId: 'B'.repeat(22) }), prepared, progress))
-      .resolves.toEqual({ kind: 'dedup', materialId: 'B'.repeat(22) })
+      .resolves.toEqual({ materialId: 'B'.repeat(22) })
     expect(progress).toHaveBeenCalledOnce()
     expect(progress).toHaveBeenCalledWith(100)
   })
@@ -82,7 +82,8 @@ describe('upload material to the board', () => {
   it.each([
     [0, 'failedNetwork'],
     [503, 'failedNetwork'],
-    [410, 'failedType'],
+    // The address ran out, or the server was started again meanwhile: a new one is asked for.
+    [410, 'failedNetwork'],
     [415, 'failedType'],
     [422, 'failedType'],
     [507, 'serverFull'],
@@ -155,7 +156,7 @@ describe('a larger file goes in pieces', () => {
     const material = vi.fn()
     const sent = uploadFile(board, film, (percent) => progress.push(percent), material)
     await vi.runAllTimersAsync()
-    await expect(sent).resolves.toEqual({ kind: 'uploaded', materialId: ticket.materialId })
+    await expect(sent).resolves.toEqual({ materialId: ticket.materialId })
     expect(board.requestUpload).toHaveBeenCalledWith({
       ext: 'mp4', size, sha256: 'b'.repeat(64), durationMs: 60_000,
     })
@@ -171,7 +172,7 @@ describe('a larger file goes in pieces', () => {
     const waiting = vi.fn()
     const sent = uploadFile(link(ticket), film, vi.fn(), undefined, waiting)
     await vi.runAllTimersAsync()
-    await expect(sent).resolves.toMatchObject({ kind: 'uploaded' })
+    await expect(sent).resolves.toMatchObject({ materialId: ticket.materialId })
     expect(waiting.mock.calls[0]).toEqual([true])
     expect(waiting.mock.lastCall).toEqual([false])
     expect(requests.toSorted((a, b) => a - b)).toEqual([0, 1, 1, 1, 2, 3, 3])
@@ -195,7 +196,7 @@ describe('a larger file goes in pieces', () => {
     await vi.advanceTimersByTimeAsync(139_000)
     expect(requests).toEqual([-1, 1, 2, 3])
     await vi.runAllTimersAsync()
-    await expect(sent).resolves.toMatchObject({ kind: 'uploaded' })
+    await expect(sent).resolves.toMatchObject({ materialId: ticket.materialId })
     expect(requests).toEqual([-1, 1, 2, 3, 0])
   })
 

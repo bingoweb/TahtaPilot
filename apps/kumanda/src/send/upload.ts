@@ -5,7 +5,6 @@ import { rememberUplink } from './film.ts'
 import { pause } from './pause.ts'
 
 export type UploadResult = {
-  kind: 'uploaded' | 'dedup'
   materialId: string
   /** What really went, when it is not the file that was prepared. */
   sent?: PreparedFile
@@ -27,8 +26,10 @@ export class UploadError extends Error {
   constructor(readonly code: UploadFailure) { super(code) }
 }
 
+/** Anything else, 410 included (the server no longer knows the address), is
+    worth another try: the file starts again with a new address. */
 function failureForHTTP(status: number): UploadFailure {
-  if (status === 410 || status === 415 || status === 422) return 'failedType'
+  if (status === 415 || status === 422) return 'failedType'
   if (status === 507) return 'serverFull'
   return 'failedNetwork'
 }
@@ -108,9 +109,7 @@ async function putPieces(
           break
         }
         show(index, 0)
-        // The server no longer knows the address: the file starts again with a new one.
-        if (status === 410) return fail(new UploadError('failedNetwork'))
-        if (status === 415 || status === 422 || status === 507) return fail(new UploadError(failureForHTTP(status)))
+        if ([410, 415, 422, 507].includes(status)) return fail(new UploadError(failureForHTTP(status)))
         if (waiting === null) {
           if (breaks === WAITS.length) return fail(new UploadError('failedNetwork'))
           if (!broken) onWaiting?.(broken = true)
@@ -147,7 +146,7 @@ export async function uploadFile(
     const { uploadFilm } = await import('./filmUpload.ts')
     const film = await uploadFilm(link, file.film, onProgress, onMaterial, onWaiting)
     if (film) {
-      return { kind: 'uploaded', materialId: film.materialId, sent: { ...file, size: film.size, sha256: film.sha256 } }
+      return { materialId: film.materialId, sent: { ...file, size: film.size, sha256: film.sha256 } }
     }
     const original = await file.film.instead()
     if (needsDataConfirmation(original.size) && !needsDataConfirmation(file.size) &&
@@ -170,7 +169,7 @@ export async function uploadFile(
   }
   if (offer.kind === 'dedup') {
     onProgress(100)
-    return { kind: 'dedup', materialId: offer.materialId }
+    return { materialId: offer.materialId }
   }
   if (!/^\/v1\/transfer\/[A-Za-z0-9_-]+$/.test(offer.url)) throw new UploadError('failedNetwork')
   onMaterial?.(offer.materialId)
@@ -185,5 +184,5 @@ export async function uploadFile(
   } else await putWhole(offer.url, file.blob, onProgress)
   if (!broken && !away.was()) rememberUplink(file.blob.size, performance.now() - began)
   onProgress(100)
-  return { kind: 'uploaded', materialId: offer.materialId }
+  return { materialId: offer.materialId }
 }

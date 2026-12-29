@@ -69,6 +69,11 @@ describe('redeem', () => {
     await expect(pairingStatus(invite)).resolves.toEqual({ kind: 'network' })
   })
 
+  it('a code whose answer breaks off can be sent again', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => ({ status: 200, json: async () => { throw Error('cut') } })))
+    await expect(confirmCode(invite, '1234')).resolves.toEqual({ kind: 'network' })
+  })
+
   it('redeem rejects unexpected reply shapes', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => mockResponse(200, { pairingId: 'invalid', status: 'unknown' })))
     await expect(redeem(invite, 'Phone', keys)).resolves.toEqual({ kind: 'bad' })
