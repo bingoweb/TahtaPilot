@@ -40,11 +40,11 @@ export const browserRetry: RetryEnv = {
     if (navigator.onLine) { resolve(true); return }
     const finish = (online: boolean) => {
       clearTimeout(timer)
-      window.removeEventListener('online', onOnline)
+      globalThis.removeEventListener('online', onOnline)
       resolve(online)
     }
     const onOnline = () => finish(true)
     const timer = setTimeout(() => finish(false), maxMs)
-    window.addEventListener('online', onOnline)
+    globalThis.addEventListener('online', onOnline)
   }),
 }
