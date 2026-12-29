@@ -5,8 +5,7 @@ import { Credit } from './Credit.tsx'
 import { SchoolMark } from './SchoolMark.tsx'
 
 const theme: ThemePack = {
-  id: 'ornek', schoolName: 'Örnek İlkokulu', shortMark: 'Öİ', attentionMessage: 'Tahtaya bakalım',
-  colors: { accent: '#123456', accentInk: '#FFFFFF', surface: '#FFFFFF', ink: '#000000' },
+  id: 'ornek', schoolName: 'Örnek İlkokulu', shortMark: 'Öİ', accent: '#123456',
 }
 
 describe('shared marks', () => {

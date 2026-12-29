@@ -225,7 +225,7 @@ describe('a film that is made while it is sent', () => {
     // It is much larger than what the teacher was told.
     const ask = vi.fn(async () => true)
     const sent = await uploadFile(board, prepared, vi.fn(), undefined, undefined, ask)
-    expect(sent).toEqual({ kind: 'dedup', materialId: 'B'.repeat(22), sent: original })
+    expect(sent).toEqual({ materialId: 'B'.repeat(22), sent: original })
     expect(ask).toHaveBeenCalledWith(60 << 20)
     // A new try neither makes the film nor asks again.
     await uploadFile(board, prepared, vi.fn(), undefined, undefined, ask)

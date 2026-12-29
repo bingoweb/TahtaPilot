@@ -7,7 +7,7 @@ import type { Send } from './ui.tsx'
 import { fadeIn, useBeforePaint } from '../motion.ts'
 
 /** `screen.view {live: true}` lasts this long on the board (ADR 0020 §7). */
-export const LIVE_MS = 60_000
+const LIVE_MS = 60_000
 
 /**
  * The board's real screen, framed like the class white board. A tap asks

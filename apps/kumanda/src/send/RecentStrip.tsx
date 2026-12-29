@@ -1,16 +1,12 @@
 import { useState } from 'preact/hooks'
 import { Icon } from '@tahtapilot/assets/preact'
-import type { IconName } from '@tahtapilot/assets'
 import { strings } from '@tahtapilot/theme'
 import type { BoardLink } from '../link/BoardLink.ts'
 import { ackMessage } from '../feedback.ts'
 import type { BagItem } from './bag.ts'
 import { bagWhen, displayStem, reopenFromBag } from './bag.ts'
+import { MEDIA_ICONS } from './SendingSheet.tsx'
 import { UploadError } from './upload.ts'
-
-const icons: Record<BagItem['media'], IconName> = {
-  pdf: 'pdf', image: 'gorsel', video: 'video', audio: 'ses',
-}
 
 /** This many are shown at first; the rest open with one tap. */
 const FIRST = 3
@@ -58,7 +54,7 @@ export function RecentStrip({ items, link, currentMaterialId, onReopen, onExpire
             aria-label={strings.recent.reopen(stem)}
             aria-current={current ? 'true' : undefined}
             disabled={busy !== null} onClick={() => void reopen(item)}>
-            <Icon name={busy === item.materialId ? 'yukleniyor' : icons[item.media]} size={24}
+            <Icon name={busy === item.materialId ? 'yukleniyor' : MEDIA_ICONS[item.media]} size={24}
               className={busy === item.materialId ? 'tp-spin' : undefined} />
             <span className="k-recent__text">
               <strong>{stem}</strong>

@@ -14,11 +14,7 @@ describe('theme packs', () => {
   })
 
   it('rejects a non-hex colour', () => {
-    const r = parseTheme({
-      id: 'x', schoolName: 'X', shortMark: 'X', attentionMessage: 'Bana bakın',
-      colors: { accent: 'blue', accentInk: '#ffffff', surface: '#000000', ink: '#ffffff' },
-    })
-    expect(r.ok).toBe(false)
+    expect(parseTheme({ ...sahinSevin, accent: 'blue' })).toEqual({ ok: false, error: 'accent invalid' })
   })
 
   it('parseTheme accepts optional png logo', () => {

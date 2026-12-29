@@ -8,7 +8,7 @@ html { background: var(--tp-page); color-scheme: light; }
 body { color: var(--tp-ink); font: 400 16px/1.45 var(--tp-font); background: var(--tp-page); }
 button, input, select { font: inherit; color: inherit; }
 :focus-visible { outline: 3px solid var(--tp-navy); outline-offset: 2px; }
-.lab-mono, .lab-board__id, .lab-board__version, .lab-row select, .lab-row input:not([type='file']), .lab-output pre, .lab-state pre, .lab-screen time {
+.lab-board__id, .lab-board__version, .lab-row select, .lab-row input:not([type='file']), .lab-output pre, .lab-state pre, .lab-screen time {
   font-family: ui-monospace, 'Cascadia Mono', 'DejaVu Sans Mono', monospace;
 }
 

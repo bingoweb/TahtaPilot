@@ -12,7 +12,7 @@ export const useBeforePaint = typeof window === 'undefined' ? useEffect : useLay
 
 const EASE_OUT = 'cubic-bezier(.2, .7, .2, 1)'
 
-export function reducedMotion(): boolean {
+function reducedMotion(): boolean {
   return typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
 }
 
@@ -47,7 +47,7 @@ export function openSheet(sheet: HTMLElement | null): void {
 export function confirmOnScreen(): void {
   const screen = typeof document === 'undefined' ? null : document.querySelector<HTMLElement>('.k-screen')
   if (!canAnimate(screen)) return
-  screen.animate([{ boxShadow: '0 0 0 3px var(--tp-good)' }, { boxShadow: '0 0 0 3px transparent' }],
+  screen.animate([{ boxShadow: '0 0 0 3px var(--tp-green)' }, { boxShadow: '0 0 0 3px transparent' }],
     { duration: 900, easing: 'ease-out' })
 }
 

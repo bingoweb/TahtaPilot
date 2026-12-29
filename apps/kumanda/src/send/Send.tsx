@@ -10,31 +10,29 @@ import { ackMessage } from '../feedback.ts'
 import type { BagItem } from './bag.ts'
 import { displayStem, reopenFromBag } from './bag.ts'
 import { BATCH_MAX_FILES, BatchQueue, processBatch } from './batch.ts'
-import { dataMegabytes, extensionFor, needsDataConfirmation, prepareFile, PrepareError, type PreparedFile } from './prepare.ts'
+import { dataMegabytes, extensionFor, mediaFor, needsDataConfirmation, prepareFile, PrepareError, type PreparedFile } from './prepare.ts'
 import { uploadFile, UploadError, WHOLE_BELOW } from './upload.ts'
-import { browserRetryEnv, withRetry } from './retry.ts'
+import { browserRetry, withRetry } from './retry.ts'
 import { keepAwake } from './wakeLock.ts'
 import { LinkSheet } from './LinkSheet.tsx'
 import { PasteSheet } from './PasteSheet.tsx'
 import { readCopied, type Copied } from './clipboard.ts'
-import { SendingSheet, type SheetFile } from './SendingSheet.tsx'
+import { MEDIA_ICONS, SendingSheet, type SheetFile } from './SendingSheet.tsx'
 import type { Shared } from './shareInbox.ts'
 import { confirmOnScreen } from '../motion.ts'
 
 const PICKER_ACCEPT = '.pdf,.docx,.doc,.odt,.rtf,.txt,.pptx,.ppt,.ppsx,.odp,.xlsx,.xls,.ods,.jpg,.jpeg,.png,.webp,.gif,.heic,.heif,.mp4,.webm,.mov,.mp3,.m4a,.wav,.ogg,application/pdf,image/*,video/mp4,video/webm,video/quicktime,audio/*'
 
-export function sendErrorMessage(error: unknown): string {
+function sendErrorMessage(error: unknown): string {
   if (error instanceof PrepareError) return strings.send[error.code]
   if (error instanceof UploadError && error.code !== 'declined') return strings.send[error.code]
   return strings.send.failedNetwork
 }
 
-function sharedFileIcon(name: string): IconName {
+/** A file as it is shown before it has been looked into. */
+function unread(name: string): SheetFile {
   const ext = extensionFor(name)
-  if (ext && ['jpg', 'png', 'webp', 'gif', 'heic', 'heif'].includes(ext)) return 'gorsel'
-  if (ext && ['mp4', 'webm', 'mov'].includes(ext)) return 'video'
-  if (ext && ['mp3', 'm4a', 'wav', 'ogg'].includes(ext)) return 'ses'
-  return 'pdf'
+  return { name, ext: ext ?? '', media: mediaFor(ext) }
 }
 
 export function SendPanel({ link, state, status, send, onSent, activeMaterialId, onActive,
@@ -206,7 +204,7 @@ export function SendPanel({ link, state, status, send, onSent, activeMaterialId,
             prepared.durationMs === undefined || prepared.size <= WHOLE_BELOW ? undefined : setSendingVideo,
             onWaiting, askData)
         },
-        browserRetryEnv(),
+        browserRetry,
         onWaiting,
       )
       onSent({ ...(sent.sent ?? prepared), materialId: sent.materialId, displayName })
@@ -236,12 +234,7 @@ export function SendPanel({ link, state, status, send, onSent, activeMaterialId,
     setBatchPosition(null)
     onLatestBatch([])
     setRetryFile(null)
-    const icon = sharedFileIcon(file.name)
-    setSheetFile({
-      name: file.name,
-      ext: extensionFor(file.name) || '',
-      media: icon === 'gorsel' ? 'image' : icon === 'video' ? 'video' : icon === 'ses' ? 'audio' : 'pdf',
-    })
+    setSheetFile(unread(file.name))
     setError(null)
     setPhase('preparing')
     setProgress(0)
@@ -300,11 +293,8 @@ export function SendPanel({ link, state, status, send, onSent, activeMaterialId,
       }
       const result = await processBatch(queue, {
         prepare: (file) => prepareFile(file),
-        errorMessage: sendErrorMessage,
         onPreparing: (_index, item) => {
-          const icon = sharedFileIcon(item.displayName)
-          setSheetFile({ name: item.displayName, ext: extensionFor(item.displayName) || '',
-            media: icon === 'gorsel' ? 'image' : icon === 'video' ? 'video' : icon === 'ses' ? 'audio' : 'pdf' })
+          setSheetFile(unread(item.displayName))
           setPhase('preparing')
         },
         confirmData: (mb) => new Promise<boolean>((resolve) => {
@@ -325,7 +315,7 @@ export function SendPanel({ link, state, status, send, onSent, activeMaterialId,
               setProgress(0)
               return uploadFile(link, prepared, setProgress, undefined, onWaiting, askData)
             },
-            browserRetryEnv(),
+            browserRetry,
             onWaiting,
           )
         },
@@ -472,7 +462,7 @@ export function SendPanel({ link, state, status, send, onSent, activeMaterialId,
         <Sheet key="shared" question title={strings.share.confirmTitle} onClose={onSharedHandled}>
           <div className="k-sheet__body">
             <div className="k-send-file">
-              <Icon name={sharedFileIcon(shared.files[0].name)} size={26} />
+              <Icon name={MEDIA_ICONS[unread(shared.files[0].name).media]} size={26} />
               <strong>{shared.files[0].name}</strong>
             </div>
             {shared.files.length > 1 && <p className="k-hint">{strings.share.moreFiles(shared.files.length - 1)}</p>}

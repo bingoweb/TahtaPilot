@@ -5,16 +5,9 @@ export type ThemePack = {
   id: string
   schoolName: string
   shortMark: string // 1-3 letters shown when there is no logo, e.g. "SS"
-  attentionMessage: string // default for attention.show
-  colors: {
-    accent: string
-    accentInk: string
-    surface: string
-    ink: string
-  }
+  accent: string // the colour behind shortMark
   logo?: string
   logoUrl?: string
-  // TODO(faz-3): bellSchedule: { start: "08:30", end: "09:10" }[]
 }
 
 export type ThemeResult = { ok: true; theme: ThemePack } | { ok: false; error: string }
@@ -29,12 +22,7 @@ export function parseTheme(raw: unknown): ThemeResult {
   if (!str('id', 40) || !/^[a-z0-9-]+$/.test(t.id as string)) return { ok: false, error: 'id invalid' }
   if (!str('schoolName', 80)) return { ok: false, error: 'schoolName invalid' }
   if (!str('shortMark', 3)) return { ok: false, error: 'shortMark invalid' }
-  if (!str('attentionMessage', 120)) return { ok: false, error: 'attentionMessage invalid' }
-  const c = t.colors as Record<string, unknown> | undefined
-  for (const k of ['accent', 'accentInk', 'surface', 'ink'] as const) {
-    if (typeof c?.[k] !== 'string' || !HEX.test(c[k] as string)) return { ok: false, error: `colors.${k} invalid` }
-  }
-  const colors = c as ThemePack['colors']
+  if (typeof t.accent !== 'string' || !HEX.test(t.accent)) return { ok: false, error: 'accent invalid' }
   if (t.logo !== undefined && (typeof t.logo !== 'string' || !/^[a-z0-9-]+\.(?:png|webp)$/.test(t.logo))) {
     return { ok: false, error: 'logo invalid' }
   }
@@ -44,13 +32,7 @@ export function parseTheme(raw: unknown): ThemeResult {
       id: t.id as string,
       schoolName: t.schoolName as string,
       shortMark: t.shortMark as string,
-      attentionMessage: t.attentionMessage as string,
-      colors: {
-        accent: colors.accent,
-        accentInk: colors.accentInk,
-        surface: colors.surface,
-        ink: colors.ink,
-      },
+      accent: t.accent,
       ...(t.logo !== undefined ? { logo: t.logo } : {}),
     },
   }
@@ -61,5 +43,5 @@ export function parseTheme(raw: unknown): ThemeResult {
  * school mark's text fallback.
  */
 export function applyTheme(el: HTMLElement, theme: ThemePack): void {
-  el.style.setProperty('--tp-school-accent', theme.colors.accent)
+  el.style.setProperty('--tp-school-accent', theme.accent)
 }

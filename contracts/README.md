@@ -4,8 +4,8 @@
 |---|---|
 | `schema/envelope.schema.json` | Tüm zarf türleri (intent, ack, state, sync, pointer) |
 | `schema/enrollment.schema.json` | HTTP tahta kayıt isteği ve yanıtı (zarf değildir) |
-| `fixtures/enrollment.json` | Kayıt sözleşmesinin Rust ve TS ortak kabul/ret örnekleri |
-| `schema/board-report.schema.json`, `fixtures/board-report.json` | Windows tahtanın açılış hata bildirimi (`POST /v1/board-report`, ADR 0043); ortak Rust ve TS kabul/ret örnekleri |
+| `fixtures/enrollment.json` | Kayıt sözleşmesinin tahta ve sunucu için ortak kabul/ret örnekleri |
+| `schema/board-report.schema.json`, `fixtures/board-report.json` | Windows tahtanın açılış hata bildirimi (`POST /v1/board-report`, ADR 0043); ortak kabul/ret örnekleri |
 | `fixtures/valid/*.json` | Geçerli olması **zorunlu** zarf örnekleri |
 | `fixtures/invalid/*.json` | Reddedilmesi **zorunlu** zarf örnekleri |
 | `fixtures/signing/vectors.json` | İstek imzası ve sunucu yanıt imzası için sabit tohumlu vektörler; tahta ve sunucu aynı crate ile doğrular |
@@ -24,7 +24,7 @@
 
 Hepsi `pnpm check` içindedir. Bir fixture'ı geçirmek için validator'ı gevşetmek yasaktır; ya fixture yanlıştır ya şema, karar `docs/PROTOCOL.md`'ye göre verilir.
 
-Kayıt örnekleri ayrı `board/crates/tp-protocol/src/enrollment.rs` ve `packages/protocol/src/enrollment.test.ts` testlerinde iki dilde doğrulanır; mevcut zarf validator'ının girişlerine eklenmez. HTTP sözleşmesinin alanları `enrollment.schema.json` içindedir.
+Kayıt ve açılış bildirimi örnekleri `board/crates/tp-protocol` içindeki `enrollment.rs` ve `report.rs` testlerinde doğrulanır; mevcut zarf validator'ının girişlerine eklenmez. Bu iki sözleşmeyi telefon kullanmaz, TS karşılıkları yoktur. HTTP sözleşmesinin alanları `enrollment.schema.json` içindedir.
 
 ## Değişiklik sırası
 

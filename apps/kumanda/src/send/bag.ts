@@ -1,6 +1,6 @@
 import type { BoardLink } from '../link/BoardLink.ts'
 import type { PreparedFile } from './prepare.ts'
-import { uploadFile, UploadError } from './upload.ts'
+import { uploadFile, UploadError, type UploadResult } from './upload.ts'
 import { strings } from '@tahtapilot/theme'
 
 export type BagItem = Omit<PreparedFile, 'blob'> & {
@@ -27,11 +27,7 @@ export function displayStem(name: string): string {
 }
 
 export function addToBag(items: readonly BagItem[], item: BagItem): BagItem[] {
-  return addBatchToBag(items, [item])
-}
-
-export function addBatchToBag(items: readonly BagItem[], sent: readonly BagItem[]): BagItem[] {
-  return [...items, ...sent].slice(-10)
+  return [...items, item].slice(-10)
 }
 
 export function replaceBagMaterialId(items: readonly BagItem[], item: BagItem, materialId: string): BagItem[] {
@@ -42,11 +38,10 @@ export async function reopenFromBag(
   link: BoardLink,
   item: BagItem,
   onProgress: (percent: number) => void,
-): Promise<{ kind: 'opened' | 'reuploaded'; materialId: string; sent?: PreparedFile }> {
+): Promise<UploadResult> {
   const ack = await link.send('file.open', { materialId: item.materialId })
-  if (ack.ok) return { kind: 'opened', materialId: item.materialId }
+  if (ack.ok) return { materialId: item.materialId }
   if (ack.code !== 'invalid_state') throw new Error(ack.code)
   if (item.blob === null) throw new UploadError('expired')
-  const offer = await uploadFile(link, { ...item, blob: item.blob }, onProgress)
-  return { kind: 'reuploaded', materialId: offer.materialId, ...(offer.sent ? { sent: offer.sent } : {}) }
+  return uploadFile(link, { ...item, blob: item.blob }, onProgress)
 }

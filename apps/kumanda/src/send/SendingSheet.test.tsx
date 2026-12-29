@@ -223,6 +223,8 @@ describe('sending notebook sheet', () => {
     vi.useFakeTimers()
     vi.stubGlobal('navigator', { onLine: true })
     vi.stubGlobal('document', Object.assign(new EventTarget(), { querySelector: () => null }))
+    vi.stubGlobal('addEventListener', vi.fn())
+    vi.stubGlobal('removeEventListener', vi.fn())
     const prepared = { ext: 'mp4', media: 'video', size: 5_000_000, sha256: 'a'.repeat(64), blob: new Blob(), durationMs: 9 }
     fileActions.prepareFile.mockResolvedValue(prepared)
     const [first, second] = ['V'.repeat(22), 'W'.repeat(22)]

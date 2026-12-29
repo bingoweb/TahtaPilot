@@ -45,11 +45,11 @@ export function dataMegabytes(size: number): number {
   return Math.ceil(size / (1024 * 1024))
 }
 
-function mediaFor(ext: MaterialExtension): Media {
-  if ((MATERIAL_EXTENSIONS.image as readonly string[]).includes(ext)) return 'image'
-  if ((MATERIAL_EXTENSIONS.video as readonly string[]).includes(ext)) return 'video'
-  if ((MATERIAL_EXTENSIONS.audio as readonly string[]).includes(ext)) return 'audio'
-  return 'pdf'
+/** What a file with this ending is shown as. */
+export function mediaFor(ext: string | null): Media {
+  if (ext === 'heic' || ext === 'heif') return 'image'
+  const kinds = ['image', 'video', 'audio'] as const
+  return kinds.find((kind) => (MATERIAL_EXTENSIONS[kind] as readonly (string | null)[]).includes(ext)) ?? 'pdf'
 }
 
 async function prepareImage(file: File, ext: string): Promise<{ blob: Blob; ext: MaterialExtension }> {
@@ -83,7 +83,7 @@ async function prepareImage(file: File, ext: string): Promise<{ blob: Blob; ext:
 export async function prepareFile(file: File): Promise<PreparedFile> {
   const ext = extensionFor(file.name)
   if (!ext) throw new PrepareError('unsupported')
-  if (mediaFor(ext as MaterialExtension) === 'video') {
+  if (mediaFor(ext) === 'video') {
     const film = await planFilm(file)
     if (film) return prepareFilm(file, ext as MaterialExtension, film, () => prepareUntouched(file, ext))
   }

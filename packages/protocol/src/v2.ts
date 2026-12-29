@@ -5,10 +5,10 @@
 import { MATERIAL_EXTENSIONS, MATERIAL_ID_PATTERN } from './materials.ts'
 
 export const STATE_MODEL = 2
-export const MAX_WINDOWS = 30
+const MAX_WINDOWS = 30
 export const MAX_SET_VOLUME = 100
-export const MAX_STATE_VOLUME = 150
-export const MAX_URL_CHARS = 2048
+const MAX_STATE_VOLUME = 150
+const MAX_URL_CHARS = 2048
 export const MAX_MATERIAL_BYTES = 94_371_840
 
 export const PROGRAM_KINDS = ['pdf', 'slides', 'document', 'sheet', 'image', 'media', 'browser', 'other'] as const

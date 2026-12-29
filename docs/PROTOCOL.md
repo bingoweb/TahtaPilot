@@ -129,7 +129,7 @@ Answered by the Rust server since 5.19a (ADR 0023 point 10).
 
 ### 7.1c Signed board self-test report (1.19)
 
-- After each new installed build version, the daemon reads `/usr/share/tahtapilot/build.json` and runs nine checks in order: `version`, `server`, `clock`, `shell`, `office`, `media`, `vault`, `stage`, `system`. A matching `<StateDir>/selftest.json` version suppresses a repeated run. The marker is written atomically with mode 0600 only after a report receives a verified response.
+- After each new installed build version, the daemon reads `/usr/share/tahtapilot/build.json` and runs six checks in order: `version`, `server`, `clock`, `shell`, `vault`, `system` (the server also takes `office`, `media` and `stage`, which older boards send). A matching `<StateDir>/selftest.json` version suppresses a repeated run. The marker is written atomically with mode 0600 only after a report receives a verified response.
 - The `system` check reads `/var/lib/tahtapilot-update/system.json` with result `upgraded`, `paused-in-use`, `failed`, or `low-disk`. `upgraded` and `paused-in-use` pass; the detail includes `remaining` (number of packages not yet installed) and the pending restart flag when present.
 - `POST /v1/board/report` uses the existing board Ed25519 request headers and anti-replay checks. The JSON body is at most 16 KiB: `{"version":"0.023","commit":"<40 lowercase hex characters>","checks":[{"name":"version","state":"passed","detail":"matched"}],"at":<Unix seconds>}`. Only the nine named checks, `passed` or `failed`, 1–9 checks and detail lengths at most 120 characters are valid. Unknown JSON fields and invalid version/commit formats return 400 `{"error":"bad_request"}`.
 - Successful storage returns bodyless, D6-signed 204. The board verifies the response signature and retries failed delivery at most ten times using `PollRetryDelay`. The server retains only the last 50 reports per board in `board_reports`; insert and retention share a transaction. No report includes student, teacher, network, secret or lesson-file information.
@@ -157,7 +157,7 @@ Tahta hizmeti ile masaüstü ajanı arasındaki soket §13'tedir. Eski kabuğun 
 
 ## 9. Tahta kaydı (HTTP, Adım 1.2)
 
-Sözleşme: `contracts/schema/enrollment.schema.json`; Rust ve TS ortak örnekleri `contracts/fixtures/enrollment.json`. Bu HTTP mesajları intent/state zarfı değildir.
+Sözleşme: `contracts/schema/enrollment.schema.json`; ortak örnekleri `contracts/fixtures/enrollment.json`. Bu HTTP mesajları intent/state zarfı değildir.
 
 - `POST /v1/board/enroll`, `Content-Type: application/json`; gövde `{ activationCode, publicKey, name }`. Açık anahtar Ed25519'un 32 baytlık ham anahtarı, base64url (padding yok, kanonik gösterim). Kod 1–256, ad 1–128 Unicode karakteridir; boşluklardan oluşan ad reddedilir. Gövde sınırı 4096 bayttır; bilinmeyen/eksik alan kabul edilmez.
 - HTTP 200 yanıtı `{ boardId, serverPublicKey }`. `boardId`, ham tahta açık anahtarının SHA-256 özetinin 64 karakterlik küçük harfli hex gösterimidir. Sunucu açık anahtarı aynı base64url biçimindedir. Özel anahtar yanıtlanmaz.

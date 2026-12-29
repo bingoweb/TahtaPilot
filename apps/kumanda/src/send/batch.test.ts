@@ -53,7 +53,6 @@ describe('ordered batch sending', () => {
       },
       confirmData: vi.fn(async () => true),
       upload,
-      errorMessage: (error) => (error as Error).message,
       openFirst: vi.fn(async () => {}),
     })
     expect(result.sent.map((row) => row.displayName)).toEqual(['a.pdf', 'last.pdf'])
@@ -104,7 +103,6 @@ describe('ordered batch sending', () => {
       openFirst,
     })
     expect(order).toEqual(['send:a.pdf', 'send:b.pdf', 'open:id-a.pdf'])
-    expect(queue.firstSentId()).toBe('id-a.pdf')
     expect(openFirst).toHaveBeenCalledTimes(1)
     const singleOpen = vi.fn(async () => {})
     await processBatch(new BatchQueue([makeFile('only.pdf')]), {

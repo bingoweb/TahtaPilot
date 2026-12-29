@@ -5,9 +5,8 @@ const STORE = 'inbox'
 const KEY = 'last'
 const MAX_AGE_MS = 10 * 60 * 1000
 
-export type ShareRecord = {
-  file?: Blob
-  name?: string
+/** What the service worker keeps of a share until the page takes it. */
+type ShareRecord = {
   files?: { blob: Blob; name: string }[]
   text?: string
   url?: string
@@ -55,10 +54,6 @@ export async function takeShared(expectedAt?: number): Promise<Shared> {
       kind: 'files',
       files: entry.files.slice(0, 10).map(({ blob, name }) => new File([blob], name || 'shared', { type: blob.type })),
     }
-  }
-  if (entry.file instanceof Blob) {
-    const file = new File([entry.file], entry.name || 'shared', { type: entry.file.type })
-    return { kind: 'files', files: [file] }
   }
   const url = firstHttpUrl(entry.url || '') || firstHttpUrl(entry.text || '')
   return url ? { kind: 'link', url } : null

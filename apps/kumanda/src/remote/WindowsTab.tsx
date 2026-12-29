@@ -6,7 +6,7 @@ import { strings } from '@tahtapilot/theme'
 import { ActionIcon, Confirm, type Send } from './ui.tsx'
 import { APP_GROUPS, APP_NAMES, appLabel, openPrograms } from './remote.ts'
 
-export const KIND_ICONS: Record<ProgramKind, IconName> = {
+const KIND_ICONS: Record<ProgramKind, IconName> = {
   pdf: 'pdf', slides: 'tahta', document: 'dosya', sheet: 'dosya',
   image: 'gorsel', media: 'video', browser: 'dunya', other: 'pencere',
 }

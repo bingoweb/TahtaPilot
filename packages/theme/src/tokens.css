@@ -28,17 +28,8 @@
   --tp-amber: #835400;       /* waiting, demo */
   --tp-amber-soft: #FBF1DC;
 
-  /* Compatibility names still read by shared code. */
-  --tp-accent: var(--tp-navy);
-  --tp-accent-ink: var(--tp-on-navy);
-  --tp-surface: var(--tp-panel);
-  --tp-good: var(--tp-green);
-  --tp-warn: var(--tp-amber);
-  --tp-danger: var(--tp-red);
-
   --tp-radius: 6px;
   --tp-radius-small: 4px;
-  --tp-touch-phone: 48px;
   --tp-motion: 160ms;
   --tp-ease-out: cubic-bezier(.2, .7, .2, 1);
   --tp-shadow: 0 1px 2px rgb(21 33 44 / .08);

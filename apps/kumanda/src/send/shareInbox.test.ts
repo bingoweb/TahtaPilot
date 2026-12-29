@@ -53,7 +53,7 @@ describe('Android share inbox', () => {
   afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks() })
 
   it('takes and deletes the shared file', async () => {
-    rows.set('last', { file: new Blob(['a'], { type: 'application/pdf' }), name: 'Lesson.pdf', at: Date.now() })
+    rows.set('last', { files: [{ blob: new Blob(['a'], { type: 'application/pdf' }), name: 'Lesson.pdf' }], at: Date.now() })
     const shared = await takeShared()
     expect(shared?.kind).toBe('files')
     if (shared?.kind === 'files') {
@@ -77,7 +77,7 @@ describe('Android share inbox', () => {
   })
 
   it('prefers file over url over text', async () => {
-    rows.set('last', { file: new Blob(['x']), name: 'one.pdf', url: 'https://example.org',
+    rows.set('last', { files: [{ blob: new Blob(['x']), name: 'one.pdf' }], url: 'https://example.org',
       text: 'https://other.org', at: Date.now() })
     expect((await takeShared())?.kind).toBe('files')
     rows.set('last', { url: 'https://example.org/a', text: 'https://other.org', at: Date.now() })
@@ -122,12 +122,5 @@ describe('Android share inbox', () => {
       expect(result.files.map((file) => file.type)).toEqual(['image/png', 'application/pdf'])
     }
     expect(rows.has('last')).toBe(false)
-  })
-
-  it('reads a legacy single-file record', async () => {
-    rows.set('last', { file: new Blob(['old']), name: 'legacy.pdf', at: Date.now() })
-    const result = await takeShared()
-    expect(result?.kind).toBe('files')
-    if (result?.kind === 'files') expect(result.files.map((file) => file.name)).toEqual(['legacy.pdf'])
   })
 })

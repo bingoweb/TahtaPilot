@@ -27,7 +27,6 @@ type PendingIntent = {
   resolve: (ack: AckEnvelope) => void
   reject: (error: Error) => void
   timeout: ReturnType<typeof setTimeout>
-  settled: boolean
 }
 
 type PendingUpload = {
@@ -148,15 +147,13 @@ export class CloudLink implements BoardLink {
       v: 1, kind: 'intent', id: newIntentId(), baseRev: this.state?.rev ?? 0, type, args,
     }
     return new Promise((resolve, reject) => {
-      const entry: PendingIntent = {
-        env, createdAt: Date.now(), resolve, reject, settled: false,
+      this.pending.set(env.id, {
+        env, createdAt: Date.now(), resolve, reject,
         timeout: setTimeout(() => {
-          entry.settled = true
           this.pending.delete(env.id)
           reject(new Error(strings.connection.noAck))
         }, 10000),
-      }
-      this.pending.set(env.id, entry)
+      })
       if (this.ready) {
         this.sendFrame({ t: 'intent', env })
         this.probe()
@@ -352,7 +349,7 @@ export class CloudLink implements BoardLink {
       if (!pending) return
       clearTimeout(pending.timeout)
       this.pending.delete(result.env.id)
-      if (!pending.settled) pending.resolve(result.env)
+      pending.resolve(result.env)
       // The teacher let the board go: stay away until the phone is used again,
       // or the server's lease check would close and the reconnect take it back.
       if (pending.env.type === 'lease.end' && result.env.ok) this.standby(socket, 'ended')
@@ -401,15 +398,9 @@ export class CloudLink implements BoardLink {
 
   private resendPending(): void {
     const now = Date.now()
-    for (const [id, entry] of this.pending) {
-      if (now - entry.createdAt > 30000) {
-        clearTimeout(entry.timeout)
-        this.pending.delete(id)
-        if (!entry.settled) entry.reject(new Error(strings.connection.noAck))
-      } else {
-        // The server lets a wish go once the phone has given up on it.
-        this.sendFrame({ t: 'intent', env: entry.env, waited: Math.ceil((now - entry.createdAt) / 1000) })
-      }
+    for (const { env, createdAt } of this.pending.values()) {
+      // The server lets a wish go once the phone has given up on it.
+      this.sendFrame({ t: 'intent', env, waited: Math.ceil((now - createdAt) / 1000) })
     }
   }
 

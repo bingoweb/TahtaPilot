@@ -13,8 +13,7 @@ import { RecentStrip } from './send/RecentStrip.tsx'
 import { InstallHint, type InstallPrompt } from './send/InstallHint.tsx'
 import { takeShared, type Shared } from './send/shareInbox.ts'
 import { RemotePad } from './remote/RemotePad.tsx'
-import { mediaReport } from './remote/remote.ts'
-import { secondsUntil } from './remote/remote.ts'
+import { mediaReport, secondsUntil } from './remote/remote.ts'
 import { ScreenView } from './remote/ScreenView.tsx'
 import { PowerCountdown, SystemTab } from './remote/SystemTab.tsx'
 import { VolumeBar } from './remote/VolumeBar.tsx'
@@ -28,10 +27,10 @@ type Tab = 'board' | 'windows' | 'system'
 const OPENS: ReadonlySet<PhoneIntentV2> = new Set(['app.launch', 'window.focus', 'link.open', 'file.open'])
 type StandbyReason = 'replaced' | 'ended' | 'released' | null
 
-/** The message for a refused intent: `invalid_state` means something different per intent. */
 /** Storage key for the demo's recent files: fixed, never display text. */
 const DEMO_RECENT_KEY = 'Demo modu: tahtaya bağlı değil'
 
+/** The message for a refused intent: `invalid_state` means something different per intent. */
 export function refusal(code: string, type: PhoneIntentV2): string {
   if (code === 'invalid_state') {
     if (type === 'app.launch') return strings.windows.notInstalled

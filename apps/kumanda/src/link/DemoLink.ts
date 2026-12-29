@@ -1,5 +1,4 @@
-import { STATE_MODEL, type AckEnvelope, type BoardStateV2, type PhoneIntentV2, type ProgramKind, type WindowInfo } from '@tahtapilot/protocol'
-import { newIntentId } from '@tahtapilot/protocol'
+import { newIntentId, STATE_MODEL, type AckEnvelope, type BoardStateV2, type PhoneIntentV2, type ProgramKind, type WindowInfo } from '@tahtapilot/protocol'
 import type { BoardLink, LinkStatus, ScreenFrame, UploadMeta, UploadOffer } from './BoardLink.ts'
 
 /**

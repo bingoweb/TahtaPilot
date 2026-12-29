@@ -1,13 +1,12 @@
 import { describe, expect, it, vi } from 'vitest'
 import { UploadError } from './upload.ts'
-import { withRetry, type RetryEnv } from './retry.ts'
+import { browserRetry, withRetry, type RetryEnv } from './retry.ts'
 
 function fakeEnv(overrides: Partial<RetryEnv> = {}): RetryEnv {
   return {
     sleep: vi.fn(async () => {}),
     online: vi.fn(() => true),
     waitOnline: vi.fn(async () => true),
-    waitVisible: vi.fn(() => new Promise<void>(() => {})),
     ...overrides,
   }
 }
@@ -45,14 +44,17 @@ describe('file upload network retries', () => {
   })
 
   it('visible page cuts the wait short', async () => {
+    const page = Object.assign(new EventTarget(), { visibilityState: 'visible' })
+    vi.stubGlobal('document', page)
+    vi.stubGlobal('addEventListener', vi.fn())
+    vi.stubGlobal('removeEventListener', vi.fn())
     const run = vi.fn().mockRejectedValueOnce(new UploadError('failedNetwork')).mockResolvedValue('uploaded')
-    const env = fakeEnv({
-      sleep: vi.fn(() => new Promise<void>(() => {})),
-      waitVisible: vi.fn(async () => {}),
-    })
-    await expect(withRetry(run, env, vi.fn())).resolves.toBe('uploaded')
-    expect(env.waitVisible).toHaveBeenCalledOnce()
+    const waiting = vi.fn((on: boolean) => { if (on) setTimeout(() => page.dispatchEvent(new Event('visibilitychange'))) })
+    const began = performance.now()
+    await expect(withRetry(run, fakeEnv({ sleep: browserRetry.sleep }), waiting)).resolves.toBe('uploaded')
+    expect(performance.now() - began).toBeLessThan(1500)
     expect(run).toHaveBeenCalledTimes(2)
+    vi.unstubAllGlobals()
   })
 
   it('waits for online before retrying', async () => {

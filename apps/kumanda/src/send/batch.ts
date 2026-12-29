@@ -6,8 +6,6 @@ export type BatchItem = {
   file: File
   displayName: string
   state: 'waiting' | 'sending' | 'sent' | 'failed'
-  materialId?: string
-  error?: string
 }
 
 export type SentBatchItem = {
@@ -34,29 +32,12 @@ export class BatchQueue {
     return { index, item }
   }
 
-  markSent(index: number, materialId: string): void {
-    const item = this.items[index]!
-    item.state = 'sent'
-    item.materialId = materialId
-    delete item.error
-  }
-
-  markFailed(index: number, message: string): void {
-    const item = this.items[index]!
-    item.state = 'failed'
-    item.error = message
-  }
-
-  firstSentId(): string | null {
-    return this.items.find((item) => item.state === 'sent')?.materialId ?? null
-  }
 }
 
 export type BatchActions = {
   prepare(file: File, index: number): Promise<PreparedFile>
   confirmData(mb: number): Promise<boolean>
   upload(prepared: PreparedFile, index: number, displayName: string): Promise<{ materialId: string; sent?: PreparedFile }>
-  errorMessage?: (error: unknown) => string
   onPreparing?: (index: number, item: BatchItem) => void
   onUploading?: (index: number, item: BatchItem, prepared: PreparedFile) => void
   onSent?: (sent: SentBatchItem) => void
@@ -75,8 +56,8 @@ export async function processBatch(
       const ready = await actions.prepare(item.file, index)
       prepared.set(index, ready)
       totalSize += ready.size
-    } catch (error) {
-      queue.markFailed(index, actions.errorMessage?.(error) ?? String(error))
+    } catch {
+      item.state = 'failed'
     }
   }
 
@@ -91,12 +72,12 @@ export async function processBatch(
     actions.onUploading?.(index, item, ready)
     try {
       const { materialId, sent: gone } = await actions.upload(ready, index, item.displayName)
-      queue.markSent(index, materialId)
+      item.state = 'sent'
       const completed = { index, displayName: item.displayName, prepared: gone ?? ready, materialId }
       sent.push(completed)
       actions.onSent?.(completed)
-    } catch (error) {
-      queue.markFailed(index, actions.errorMessage?.(error) ?? String(error))
+    } catch {
+      item.state = 'failed'
     }
   }
 

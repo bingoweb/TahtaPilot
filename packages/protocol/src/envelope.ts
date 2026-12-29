@@ -4,8 +4,8 @@
 
 import type { BoardStateV2 } from './v2.ts'
 
-export const PROTOCOL_VERSION = 1
-export const MAX_ENVELOPE_BYTES = 8 * 1024
+const PROTOCOL_VERSION = 1
+const MAX_ENVELOPE_BYTES = 8 * 1024
 
 export type ErrorCode =
   | 'bad_request'
