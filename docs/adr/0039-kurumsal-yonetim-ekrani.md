@@ -47,7 +47,7 @@ Gösterge paneli beğenildi, ardından bütün arayüzün bir program gibi deği
 - Açık sayfanın tuşunda sarı bir lamba yanar.
 - Okulun logosu beyaz zeminini korur: iki vidayla tutturulmuş beyaz bir plakadadır.
 - Canlı ekranın yerel çubuğu da aynı koyu gövdeye geçti.
-- Yerleşim, sayfalar ve metinler değişmedi; görünüş tek dosyadadır (`machine.css`).
+- Yerleşim, sayfalar ve metinler değişmedi; görünüş tek dosyadadır (o gün `machine.css`, 2026-12-29'dan beri `panel.css`; renkler `office.css`).
 
 ## Ek 4: Gerçek panel: canlı sahne, ahşap ve deri, çerçevesiz pencere (aynı gün)
 

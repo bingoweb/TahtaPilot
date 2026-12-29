@@ -2219,6 +2219,18 @@ The user's rule (2026-11-22): modern means the newest stable release of each lan
 - **Accepted:** the question of "Kapat" does not name files still on their way: those that miss their board are now told until read.
 - **Not covered:** a real Windows board switched off during an installation (not tried on purpose).
 
+### Audit 2026-12-29-01 — D171–D177: every line of the code read once more (Claude)
+- **Why:** user request 2026-12-29: read all of TahtaPilot's code line by line, find what does nothing, is there twice, is wrong or is rubbish, plan and mend it.
+- **D171 Windows service: system programs by their full path (security):** `shutdown.exe`, `taskkill.exe` and the terminal's `powershell.exe` were started by name from a service that runs as SYSTEM. `winroot::{system32, powershell, windows}` are now the one way to them.
+- **D172 Phone, two wrong words:** an answer cut off while pairing was called an expired code (`bad`), now `network`, and the same digits can be sent again; an upload address the server no longer knows (410) was called a wrong file type, now `failedNetwork`, which tries again with a new address.
+- **D173 No HSTS, decided:** the header was tried and taken back. A school network that opens TLS with its own certificate would lock out every phone without that certificate, and the browser would offer no way on. `tests/site.rs` holds the server to it.
+- **D174 Phone and shared packages, dead code:** theme colours, `attentionMessage` and the bell schedule nobody read, strings no page shows, the compatibility variables in `tokens.css`, `enrollment.ts` and `report.ts` of the protocol (the board and the server have theirs in Rust).
+- **D175 Board, dead code:** what was left of the Go days, ways nobody took (`packaged_key`, lab `office`/`screen`), the second writing of the same thing (`with_causes`, `hex_lower`, `on_a_drive`, dates now by `jiff`).
+- **D176 Server and tools:** the two-part version numbers and note titles, comments that still sent everything through the Tunnel (the fallback entries themselves stay), `docs/reference/`. Two holes in the audit's own tools, each with a red test first: a deleted `.test.tsx` was not reported, and checkouts under `.claude/worktrees` were scanned as if they were the repository.
+- **D177 Computer program:** what could not be moved stays on the clipboard (`left` in `files.ts`, red test first). 350 style declarations that a later rule of the same selector always overrode are gone, and `machine.css` with them: `office.css` holds the colours, `app.css` the layout, `panel.css` the look. The computed styles of 27 pages in three settings (84 views, about 21 500 elements) are the same before and after. `panel/bak.mjs` works again: it took `puppeteer-core` from a folder that no longer exists.
+- **Kept on purpose:** the `pointer` envelope (planned, PROTOCOL §2.5), the Tunnel and workers.dev fallback, the server's checks of older boards (`office`, `media`, `stage`), `packaging/windows/` (W.13 is being written).
+- **Not covered:** no real board was asked for this audit; the Windows changes are tested by the Windows CI job and on this computer.
+
 ### User request 2026-12-29 — 5.77: The power button sleeps at once (Claude)
 - **Why:** the user wants the button changed now, not after a first sleep.
 - **Done (Claude, 2026-12-29):** `apply` in `sleep.rs` follows the count of bad nights instead of the proof; the package starts `tahtapilot-uyku-acilis.service`.
