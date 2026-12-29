@@ -1,5 +1,5 @@
 [Unit]
-Description=TahtaPilot control server (loopback only, behind Cloudflare Tunnel)
+Description=TahtaPilot control server (loopback only, behind nginx)
 After=network-online.target
 Wants=network-online.target
 

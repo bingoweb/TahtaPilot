@@ -121,7 +121,8 @@ pub fn one<'a>(headers: &'a HeaderMap, name: &str) -> Option<&'a str> {
     values.next().is_none().then_some(value)
 }
 
-/// Who asks, as Cloudflare tells it; everyone else shares one count.
+/// Who asks, as nginx or the tunnel tells it (ADR 0060); everyone else shares
+/// one count.
 fn client(headers: &HeaderMap) -> Option<IpAddr> {
     let ip: IpAddr = one(headers, "cf-connecting-ip")?.parse().ok()?;
     Some(ip.to_canonical())
@@ -180,7 +181,7 @@ mod tests {
     }
 
     #[test]
-    fn the_client_is_the_one_cloudflare_names() {
+    fn the_client_is_the_one_the_entry_names() {
         let mut headers = HeaderMap::new();
         assert_eq!(client(&headers), None);
         headers.insert(

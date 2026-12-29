@@ -3,7 +3,7 @@
 use std::{net::SocketAddr, path::PathBuf, time::Duration};
 
 pub struct Config {
-    /// `TP_LISTEN`; loopback only, the way in is the Cloudflare Tunnel (ADR 0006).
+    /// `TP_LISTEN`; loopback only, the way in is nginx (ADR 0060).
     pub listen: SocketAddr,
     /// `TP_PUBLIC_URL`: the address in the QR code.
     pub public_url: String,

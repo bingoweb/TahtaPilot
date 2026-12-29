@@ -16,6 +16,7 @@ reqwest = { version = "0.13.5", default-features = false, features = ["rustls", 
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = { version = "1.0.157", features = ["raw_value"] }
 tp-computer = { version = "0.0.0", path = "../tp-computer" }
+tp-protocol = { version = "0.0.0", path = "../../board/crates/tp-protocol" }
 zip = { version = "9.10.0", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 
 [dev-dependencies]

@@ -2129,6 +2129,7 @@ dependencies = [
  "serde_json",
  "tempfile",
  "tp-computer",
+ "tp-protocol",
  "zip",
 ]
 
@@ -2187,6 +2188,7 @@ dependencies = [
  "tokio",
  "tokio-tungstenite",
  "tp-computer",
+ "tp-protocol",
  "tp-signing",
 ]
 

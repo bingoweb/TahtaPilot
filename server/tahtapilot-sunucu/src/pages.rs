@@ -19,7 +19,9 @@ use crate::http::{Body, plain, set_cache};
 const CONTENT_SECURITY_POLICY: &str = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self'; connect-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'";
 const PERMISSIONS_POLICY: &str = "camera=(self), microphone=(), geolocation=(), payment=(), usb=()";
 
-/// On every answer a browser may read. HSTS belongs to the edge.
+/// On every answer a browser may read. There is no HSTS on purpose: school
+/// networks open TLS with their own certificate, and a teacher's phone without
+/// it could then not go past the warning (ADR 0060).
 pub fn secure(headers: &mut HeaderMap) {
     for (name, value) in [
         (header::X_CONTENT_TYPE_OPTIONS, "nosniff"),

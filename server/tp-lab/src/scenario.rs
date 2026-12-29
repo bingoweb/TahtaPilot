@@ -493,7 +493,7 @@ pub fn run(
         let error = result.as_ref().err().map(ToString::to_string);
         run.report.steps.push(Outcome {
             action: step.name(),
-            error: error.clone(),
+            error,
             took: begun.elapsed(),
         });
         let (number, name) = (i + 1, step.name());

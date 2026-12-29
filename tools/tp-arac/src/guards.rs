@@ -151,7 +151,7 @@ fn words(files: &Files, problems: &mut Problems) -> Done {
 
 /// What the board and the pages it shares may reach.
 fn network(files: &Files, problems: &mut Problems) -> Done {
-    // AGENTS.md §6.12: shared UI code must not reach any non-Cloudflare host; everything is bundled.
+    // AGENTS.md §6.12: shared UI code must not reach any host but the product's own; everything is bundled.
     let url = re(r#"https?://[^\s'"`)]+"#);
     let own_url = re(r"^https?://(localhost|127\.0\.0\.1|ipc\.localhost|www\.w3\.org)");
     let shared =
@@ -164,7 +164,9 @@ fn network(files: &Files, problems: &mut Problems) -> Done {
         {
             problems.add(
                 "§6.12 dış kaynak",
-                format_args!("{f}: {u} — tahta yalnız Cloudflare'e çıkabilir, varlığı pakete göm"),
+                format_args!(
+                    "{f}: {u} — tahta yalnız kendi sunucusuna çıkabilir, varlığı pakete göm"
+                ),
             );
         }
     }

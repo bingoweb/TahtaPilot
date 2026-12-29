@@ -1,8 +1,6 @@
 //! The public release page: the newest release and what the last ten brought,
 //! put between the `AUTO` markers of docs/release-page/README.md.
 
-use std::fmt::Write as _;
-
 use jiff::{Timestamp, civil::Date, tz::Offset};
 use serde::Deserialize;
 use tp_protocol::release;
@@ -13,9 +11,6 @@ const MONTHS: [&str; 12] = [
 ];
 const TURKEY: Offset = Offset::constant(3);
 const SHOWN: usize = 10;
-/// What releases without a note said until 2026-12-18.
-const NOTHING_TOLD: &str = "Küçük düzeltmeler ve iyileştirmeler.";
-const LONGEST: usize = 160;
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -30,34 +25,12 @@ impl Release {
         self.tag_name.strip_prefix('v').unwrap_or_default()
     }
 
-    fn lines_after(&self, mark: &str) -> Vec<&str> {
-        self.body
-            .lines()
-            .filter_map(|l| l.strip_prefix(mark))
-            .collect()
-    }
-
-    fn tells_something(&self) -> bool {
-        let told = self.lines_after("- ");
-        !told.is_empty() && told != [NOTHING_TOLD]
-    }
-
-    /// The titles of the notes and the way to all of them; releases before
-    /// 2026-12-18 have only bullets.
-    fn summary(&self) -> String {
-        let titles = self.lines_after("### ");
-        if !titles.is_empty() {
-            return format!(
-                "{} · [Ayrıntılar](../../releases/tag/{})",
-                titles.join("; "),
-                self.tag_name
-            );
-        }
-        let told = self.lines_after("- ").join("; ");
-        if told.chars().count() <= LONGEST {
-            return told;
-        }
-        told.chars().take(LONGEST - 1).chain(['…']).collect()
+    /// The titles of the notes and the way to all of them.
+    fn summary(&self) -> Option<String> {
+        let titles = self.body.lines().filter_map(|l| l.strip_prefix("### "));
+        let titles = titles.collect::<Vec<_>>().join("; ");
+        let tag = &self.tag_name;
+        (!titles.is_empty()).then(|| format!("{titles} · [Ayrıntılar](../../releases/tag/{tag})"))
     }
 }
 
@@ -106,17 +79,15 @@ fn fill(page: &str, section: &str, text: &str) -> Result<String, String> {
 fn history(releases: &str) -> Result<Option<String>, String> {
     let mut releases: Vec<Release> =
         serde_json::from_str(releases).map_err(|e| format!("published releases: {e}"))?;
-    releases.retain(|r| release::is_release(r.version()) && r.tells_something());
-    if releases.is_empty() {
-        return Ok(None);
-    }
+    releases.retain(|r| release::is_release(r.version()));
     releases.sort_by(|a, b| release::compare(b.version(), a.version()));
-    let mut table = "| Sürüm | Tarih | Yenilikler |\n| --- | --- | --- |".to_owned();
-    for r in releases.iter().take(SHOWN) {
+    let told = releases.iter().filter_map(|r| Some((r, r.summary()?)));
+    let mut table = vec!["| Sürüm | Tarih | Yenilikler |\n| --- | --- | --- |".to_owned()];
+    table.extend(told.take(SHOWN).map(|(r, summary)| {
         let date = in_turkish(TURKEY.to_datetime(r.published_at).date());
-        let _ = write!(table, "\n| {} | {date} | {} |", r.version(), r.summary());
-    }
-    Ok(Some(table))
+        format!("| {} | {date} | {summary} |", r.version())
+    }));
+    Ok((table.len() > 1).then(|| table.join("\n")))
 }
 
 #[cfg(test)]
@@ -153,18 +124,12 @@ mod tests {
     #[test]
     fn tells_what_the_newest_ten_brought() {
         let noon = "2026-10-31T12:34:40Z";
-        let mut releases: Vec<_> = (90..99)
-            .map(|n| published(&format!("v0.{n:03}"), noon, &format!("- Change {n}")))
+        let mut releases: Vec<_> = (0..10)
+            .map(|n| published(&format!("v0.9.{n}"), noon, &format!("### Change {n}")))
             .collect();
-        releases.push(published(
-            "v0.099",
-            noon,
-            "- First\r\n- Second\n\nKaynak: abc",
-        ));
         // Already the next day in Turkey.
-        let long = format!("- {}\n\nKaynak: abc", "ç".repeat(180));
-        releases.push(published("v0.100", "2026-10-31T22:30:00Z", &long));
-        releases.push(published("v1.2", noon, "- Not a release number"));
+        releases.push(published("v0.9.10", "2026-10-31T22:30:00Z", "### Ten"));
+        releases.push(published("v1.2", noon, "### Not a release number"));
         let rows: Vec<String> = with_history(&releases)
             .lines()
             .filter(|l| l.starts_with("| ") && l.ends_with(" |"))
@@ -172,10 +137,9 @@ mod tests {
             .collect();
         assert_eq!(rows.len(), 2 + 10);
         assert_eq!(rows[0], "| Sürüm | Tarih | Yenilikler |");
-        let cut = format!("| 0.100 | 1 Kasım 2026 | {}… |", "ç".repeat(159));
-        assert_eq!(rows[2], cut);
-        assert_eq!(rows[3], "| 0.099 | 31 Ekim 2026 | First; Second |");
-        assert_eq!(rows[11], "| 0.091 | 31 Ekim 2026 | Change 91 |");
+        assert!(rows[2].starts_with("| 0.9.10 | 1 Kasım 2026 | Ten · "));
+        assert!(rows[3].starts_with("| 0.9.9 | 31 Ekim 2026 | Change 9 · "));
+        assert!(rows[11].starts_with("| 0.9.1 | 31 Ekim 2026 | Change 1 · "));
     }
 
     #[test]
@@ -190,14 +154,14 @@ mod tests {
     #[test]
     fn leaves_out_releases_that_told_nothing() {
         let at = "2026-11-01T08:00:00Z";
-        let nothing = published("v0.102", at, &format!("- {NOTHING_TOLD}\n\nKaynak: 2"));
-        let silent = published("v0.105", at, "Kaynak: 5");
-        let told = published("v0.101", at, "- A real change\n\nKaynak: 1");
+        let silent = published("v0.48.2", at, "Kaynak: 5");
+        let told = published("v0.48.1", at, "### A real change\n\nKaynak: 1");
         assert_eq!(with_history(&[]), PAGE);
-        assert_eq!(with_history(&[nothing.clone(), silent.clone()]), PAGE);
-        let table = "| Sürüm | Tarih | Yenilikler |\n| --- | --- | --- |\n| 0.101 | 1 Kasım 2026 | A real change |";
+        assert_eq!(with_history(std::slice::from_ref(&silent)), PAGE);
+        let table = "| Sürüm | Tarih | Yenilikler |\n| --- | --- | --- |\n\
+            | 0.48.1 | 1 Kasım 2026 | A real change · [Ayrıntılar](../../releases/tag/v0.48.1) |";
         assert_eq!(
-            with_history(&[nothing, silent, told]),
+            with_history(&[silent, told]),
             PAGE.replace("Original history.", table)
         );
     }

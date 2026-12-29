@@ -69,12 +69,8 @@ fn explain(status: u16, body: &str) -> No {
 
 /// The error with its causes, without the address.
 fn describe(e: reqwest::Error) -> String {
-    let e = e.without_url();
-    let causes: Vec<String> =
-        std::iter::successors(Some(&e as &dyn std::error::Error), |e| e.source())
-            .map(ToString::to_string)
-            .collect();
-    format!("bağlantı kurulamadı: {}", causes.join(": "))
+    let causes = tp_protocol::with_causes(&e.without_url());
+    format!("bağlantı kurulamadı: {causes}")
 }
 
 fn next(e: reqwest::Error) -> No {

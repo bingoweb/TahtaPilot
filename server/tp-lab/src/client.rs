@@ -102,7 +102,7 @@ pub struct Answer {
 }
 
 impl Answer {
-    /// The answer's data, or the default when it has another form.
+    /// The answer's data, or nothing when it has another form.
     pub fn data<T: DeserializeOwned>(&self) -> Option<T> {
         serde_json::from_str(self.data.as_ref()?.get()).ok()
     }
@@ -212,11 +212,8 @@ fn http() -> Done<Client> {
 
 /// The error with its causes, without the address.
 fn failed(e: reqwest::Error) -> Failure {
-    let e = e.without_url();
-    let causes: Vec<_> = std::iter::successors(Some(&e as &dyn std::error::Error), |e| e.source())
-        .map(ToString::to_string)
-        .collect();
-    format!("lab request failed: {}", causes.join(": ")).into()
+    let causes = tp_protocol::with_causes(&e.without_url());
+    format!("lab request failed: {causes}").into()
 }
 
 /// The repository this was started in, or the folder itself.

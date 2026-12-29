@@ -294,6 +294,8 @@ async fn pages_have_their_type_their_age_and_their_rules() {
         assert_eq!(header(&r, "referrer-policy"), "no-referrer", "{path}");
         assert_eq!(header(&r, "cross-origin-opener-policy"), "same-origin");
         assert!(header(&r, "permissions-policy").starts_with("camera=(self),"));
+        // A phone without the school network's certificate must keep a way in.
+        assert_eq!(header(&r, "strict-transport-security"), "", "{path}");
         let csp = header(&r, "content-security-policy");
         if kind == HTML {
             assert!(csp.starts_with(CSP_START), "{path}");

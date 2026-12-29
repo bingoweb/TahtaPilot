@@ -8,15 +8,7 @@ use std::{
 
 use crate::Failure;
 
-const SKIP_DIRS: [&str; 7] = [
-    "node_modules",
-    ".git",
-    "dist",
-    "target",
-    "gen",
-    "var",
-    "legacy",
-];
+const SKIP_DIRS: [&str; 5] = ["node_modules", ".git", "dist", "target", "var"];
 
 /// The repository around the current folder.
 pub fn root() -> Result<PathBuf, Failure> {
@@ -29,7 +21,8 @@ pub fn root() -> Result<PathBuf, Failure> {
         })
 }
 
-/// Every file except build output and downloads, as `a/b/c`.
+/// Every file except build output, downloads and other checkouts (a worktree
+/// inside the repository), as `a/b/c`.
 pub fn files(root: &Path) -> io::Result<Vec<String>> {
     fn walk(dir: &Path, prefix: &str, out: &mut Vec<String>) -> io::Result<()> {
         let mut names = fs::read_dir(dir)?
@@ -42,7 +35,9 @@ pub fn files(root: &Path) -> io::Result<Vec<String>> {
             }
             let path = dir.join(&name);
             if fs::metadata(&path)?.is_dir() {
-                walk(&path, &format!("{prefix}{name}/"), out)?;
+                if !path.join(".git").exists() {
+                    walk(&path, &format!("{prefix}{name}/"), out)?;
+                }
             } else {
                 out.push(format!("{prefix}{name}"));
             }
@@ -90,4 +85,29 @@ pub fn git_works(root: &Path, args: &[&str]) -> Result<bool, Failure> {
 
 pub fn contains_c2pa(bytes: &[u8]) -> bool {
     bytes.windows(4).any(|w| w.eq_ignore_ascii_case(b"c2pa"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn other_checkouts_inside_the_repository_are_not_its_files() {
+        let dir = tempfile::tempdir().unwrap();
+        for file in [
+            "board/a.rs",
+            ".claude/settings.json",
+            ".claude/worktrees/b/.git",
+            ".claude/worktrees/b/board/a.rs",
+            "node_modules/c.js",
+        ] {
+            let file = dir.path().join(file);
+            fs::create_dir_all(file.parent().unwrap()).unwrap();
+            fs::write(file, "").unwrap();
+        }
+        assert_eq!(
+            files(dir.path()).unwrap(),
+            [".claude/settings.json", "board/a.rs"]
+        );
+    }
 }

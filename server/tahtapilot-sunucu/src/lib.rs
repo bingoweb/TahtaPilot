@@ -1,5 +1,5 @@
-//! `TahtaPilot`'s server. It listens on this machine only; Cloudflare's
-//! tunnel brings the internet to it (ADR 0006, ADR 0023).
+//! `TahtaPilot`'s server. It listens on this machine only; nginx brings the
+//! internet to it, and Cloudflare's tunnel stays in reserve (ADR 0023, ADR 0060).
 //!
 //! - `board`, `queue`: what a board asks, and what waits for it;
 //! - `pairing`, `controller`, `spool`: the phone, its control and its files;
@@ -64,7 +64,8 @@ pub const VERSION: &str = match option_env!("TP_VERSION") {
 /// How long requests may go on after the server was asked to stop.
 const LAST_WORDS: Duration = Duration::from_secs(10);
 /// How long a connection may stay without a request. cloudflared closes its
-/// idle ones after 120 s; were this shorter, a request could meet a closing end.
+/// idle ones after 120 s (nginx keeps none); were this shorter, a request
+/// could meet a closing end.
 const IDLE_LIMIT: Duration = Duration::from_secs(150);
 
 struct Limits {

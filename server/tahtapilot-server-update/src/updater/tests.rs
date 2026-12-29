@@ -234,7 +234,6 @@ fn a_silent_server_goes_back_and_is_not_tried_again() {
     let e = f.round().unwrap_err();
     assert!(e.contains("0.022 is back"), "{e}");
     assert_eq!((f.now_on().as_str(), f.vps.restarts.get()), ("0.022", 2));
-    // The same file the Go updater wrote.
     assert_eq!(f.read("state.json"), "{\"failedVersion\":\"0.023\"}\n");
     assert_eq!(f.round(), Ok(Outcome::Refused("0.023".to_owned())));
     assert_eq!((f.vps.restarts.get(), f.vps.downloads.get()), (2, 2));

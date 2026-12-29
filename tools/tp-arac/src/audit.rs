@@ -329,7 +329,7 @@ impl Changes {
             );
         }
         for f in self.files.iter().filter(|f| f.state == "D") {
-            if matches!(r"(/tests(/.*)?\.rs|\.test\.ts)$", &f.path) {
+            if matches!(r"(/tests(/.*)?\.rs|\.test\.tsx?)$", &f.path) {
                 out.add(
                     Critical,
                     "§6.7 test silme",
@@ -600,6 +600,27 @@ mod tests {
             ..Changes::default()
         };
         changes.findings().into_iter().map(|f| f.message).collect()
+    }
+
+    #[test]
+    fn a_deleted_test_is_named_whatever_it_is_written_in() {
+        for path in [
+            "apps/a.test.ts",
+            "apps/b.test.tsx",
+            "board/a/tests/b.rs",
+            "board/a/src/c/tests.rs",
+        ] {
+            let files = vec![Changed {
+                state: "D".into(),
+                path: path.into(),
+            }];
+            let found = Changes {
+                files,
+                ..Changes::default()
+            }
+            .findings();
+            assert!(found.iter().any(|f| f.rule == "§6.7 test silme"), "{path}");
+        }
     }
 
     #[test]

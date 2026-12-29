@@ -21,11 +21,7 @@ pub struct Vps {
 
 /// The whole chain of causes, without the address.
 fn explain(e: reqwest::Error) -> String {
-    let e = e.without_url();
-    std::iter::successors(Some(&e as &dyn std::error::Error), |e| e.source())
-        .map(ToString::to_string)
-        .collect::<Vec<_>>()
-        .join(": ")
+    tp_protocol::with_causes(&e.without_url())
 }
 
 impl Vps {

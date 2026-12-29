@@ -1,7 +1,7 @@
 // Fallback entry on *.workers.dev (ADR 0006).
 //
 // It forwards every request, WebSocket upgrades included, to TP_ORIGIN (the
-// Cloudflare Tunnel hostname) unchanged. It MUST stay logic-free: no storage,
+// server's own hostname) unchanged. It MUST stay logic-free: no storage,
 // no validation, no rewriting of bodies (AGENTS.md §6.14). Authentication is
 // end-to-end between board/phone and the server (Ed25519 signatures).
 

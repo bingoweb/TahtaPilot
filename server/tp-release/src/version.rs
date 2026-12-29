@@ -1,7 +1,5 @@
 //! Release numbers `A.B.C` (D142): every release counts the last one on, and
-//! a "Sürüm: A.B.C" line in the commit names one. A number of the old kind
-//! (`0.481`) is counted on as it is: installed updaters must first have learned
-//! the new kind, so the first one is always named.
+//! a "Sürüm: A.B.C" line in the commit names one.
 
 use tp_protocol::release;
 
@@ -32,11 +30,7 @@ pub fn next(last: &str, message: &str) -> Result<String, String> {
         .parse::<u32>()
         .map_err(|e| format!("version {count:?}: {e}"))?
         + 1;
-    let next = if before.contains('.') {
-        format!("{before}.{number}")
-    } else {
-        format!("{before}.{number:03}")
-    };
+    let next = format!("{before}.{number}");
     if release::is_release(&next) {
         Ok(next)
     } else {
@@ -68,20 +62,14 @@ mod tests {
             ("0.48.10", "Big\n\nSürüm: 0.49.0\nCard: 6.1\n", "0.49.0"),
             ("0.49.0", "School\n\nSürüm: 1.0.0\nCard: D3\n", "1.0.0"),
             ("0.48.2", "Sürüm: soon\nCard: D3\n", "0.48.3"),
-            // The old kind goes on until the new one is named.
-            ("0.480", "Feature\n\nCard: 5.37\n", "0.481"),
-            ("0.480", "Sürüm: 0.490\nCard: D3\n", "0.481"),
-            ("0.481", "Sürüm: 0.48.2\nCard: 5.37\n", "0.48.2"),
         ] {
             assert_eq!(next(last, message).as_deref(), Ok(want), "{last} {message}");
         }
         for (last, message) in [
             ("0.48.2", "Sürüm: 0.48.1\nCard: D3\n"),
             ("0.48.2", "Sürüm: 0.48.2\n"),
-            ("0.481", "Sürüm: 0.48.1\n"),
             ("0.48.2", "Sürüm: 0.49.0\nSürüm: 0.50.0\n"),
             ("0.48", "Fix\n"),
-            ("0.999", "Fix\n"),
         ] {
             assert!(next(last, message).is_err(), "{last} {message}");
         }

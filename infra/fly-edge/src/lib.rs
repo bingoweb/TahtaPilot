@@ -2,7 +2,7 @@
 //! workers.dev forwarder in `infra/edge-forwarder`).
 //!
 //! It forwards every request, WebSocket upgrades included, to the origin (the
-//! Cloudflare Tunnel hostname) unchanged except for the `Host` header. Like the
+//! server's own hostname) unchanged except for the `Host` header. Like the
 //! Worker it MUST stay logic-free: no storage, no validation, no rewriting of
 //! bodies (AGENTS.md §6.14). Authentication is end-to-end between board/phone
 //! and the server (Ed25519 signatures).
@@ -27,7 +27,7 @@ use hyper_util::{
 use tokio::net::TcpListener;
 
 /// The body every forwarded or local answer carries.
-pub type Body = UnsyncBoxBody<Bytes, Box<dyn std::error::Error + Send + Sync>>;
+type Body = UnsyncBoxBody<Bytes, Box<dyn std::error::Error + Send + Sync>>;
 type Upstream = Client<HttpsConnector<HttpConnector>, Incoming>;
 
 /// Path answered by the edge itself, for Fly's health check.
@@ -37,7 +37,7 @@ pub const HEALTH_PATH: &str = "/__edge/health";
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
 
 /// Passes requests on to one origin, `Host` rewritten, upgrades spliced.
-pub struct Forwarder {
+struct Forwarder {
     client: Upstream,
     scheme: Scheme,
     authority: Authority,
@@ -51,7 +51,7 @@ pub struct Forwarder {
 /// Fails only when `origin` has no scheme or host, or TLS cannot be set up;
 /// accept errors are logged and the loop goes on.
 pub async fn serve(listener: TcpListener, origin: Uri) -> std::io::Result<()> {
-    let edge = Arc::new(Forwarder::new(&origin)?);
+    let edge = Arc::new(forwarder(&origin)?);
     loop {
         let stream = match listener.accept().await {
             Ok((stream, _)) => stream,
@@ -77,23 +77,7 @@ pub async fn serve(listener: TcpListener, origin: Uri) -> std::io::Result<()> {
     }
 }
 
-impl Forwarder {
-    /// A forwarder to `origin` (`https://host` or `http://host:port`).
-    ///
-    /// # Errors
-    ///
-    /// When `origin` has no scheme or host, or TLS cannot be set up.
-    pub fn new(origin: &Uri) -> std::io::Result<Self> {
-        forwarder(origin)
-    }
-
-    /// Passes `req` on and returns the origin's answer (502 when it is
-    /// unreachable). A 101 answer splices both sides in a background task.
-    pub async fn forward(&self, req: Request<Incoming>) -> Response<Body> {
-        forward(self, req).await
-    }
-}
-
+/// A forwarder to `origin` (`https://host` or `http://host:port`).
 fn forwarder(origin: &Uri) -> std::io::Result<Forwarder> {
     let bad = |m: &str| std::io::Error::new(std::io::ErrorKind::InvalidInput, m.to_owned());
     let scheme = origin
@@ -137,8 +121,7 @@ fn provider() -> rustls::crypto::CryptoProvider {
 }
 
 /// A short plain-text answer.
-#[must_use]
-pub fn text(status: StatusCode, body: &'static str) -> Response<Body> {
+fn text(status: StatusCode, body: &'static str) -> Response<Body> {
     let mut r = Response::new(
         Full::new(Bytes::from_static(body.as_bytes()))
             .map_err(|never| match never {})
@@ -166,6 +149,8 @@ async fn handle(
     Ok(forward(&edge, req).await)
 }
 
+/// Passes `req` on and returns the origin's answer (502 when it is
+/// unreachable). A 101 answer splices both sides in a background task.
 async fn forward(edge: &Forwarder, mut req: Request<Incoming>) -> Response<Body> {
     let Some(uri) = target(edge, req.uri()) else {
         return text(StatusCode::BAD_REQUEST, "bad request target");

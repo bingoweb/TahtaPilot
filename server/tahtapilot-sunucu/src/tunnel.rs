@@ -18,7 +18,6 @@
 
 use std::{
     collections::HashMap,
-    fmt::Write as _,
     sync::{
         Arc, Mutex,
         atomic::{AtomicU64, Ordering},
@@ -115,10 +114,7 @@ fn pinger() -> tokio::time::Interval {
 fn random_id() -> String {
     let mut b = [0u8; 16];
     getrandom::fill(&mut b).expect("the system has randomness");
-    b.iter().fold(String::with_capacity(32), |mut s, x| {
-        let _ = write!(s, "{x:02x}");
-        s
-    })
+    tp_protocol::hex_lower(&b)
 }
 
 pub async fn handle(app: &Arc<App>, req: &mut Request<Incoming>, rest: &[&str]) -> Reply {

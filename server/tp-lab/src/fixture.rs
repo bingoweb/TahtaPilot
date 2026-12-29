@@ -127,17 +127,10 @@ fn in_pdf(source: &[u8], padding: usize) -> io::Result<Vec<u8>> {
         .ok_or_else(|| io::Error::other("no startxref line"))?;
     let mut out = source[..at].to_vec();
     for chunk in random(padding.max(32).div_ceil(2))?.chunks(500) {
-        writeln!(out, "%{}", hex(chunk))?;
+        writeln!(out, "%{}", tp_protocol::hex_lower(chunk))?;
     }
     out.extend(&source[at..]);
     Ok(out)
-}
-
-fn hex(bytes: &[u8]) -> String {
-    bytes.iter().fold(String::new(), |mut out, b| {
-        let _ = write!(out, "{b:02x}");
-        out
-    })
 }
 
 /// One more stored entry, which Office programs ignore.

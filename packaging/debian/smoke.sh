@@ -79,9 +79,8 @@ dpkg-deb --root-owner-group --build "$tp_old" /tmp/tahta-pilot-sahne_0.0.2_amd64
 dpkg -i /tmp/tahta-pilot-sahne_0.0.2_amd64.deb
 rm -rf "$tp_old"
 
-# With an earlier release in /pkg/old (a Tauri-built one, or since 5.9b one
-# with the Go fallback updater), upgrade from it the way the updater does
-# (it keeps changed conffiles).
+# With an earlier release in /pkg/old, upgrade from it the way the updater
+# does (it keeps changed conffiles).
 if [[ -n "$tp_previous" ]]; then
   printf 'Upgrading from %s\n' "$(dpkg-deb -f "$tp_previous" Version)"
   apt-get -o Acquire::Retries=3 install -y "$tp_previous" || tp_previous_broken
@@ -143,20 +142,18 @@ done
 test -z "$(dpkg-deb -f "$tp_deb" Depends | grep -Ei 'webkit|gstreamer|libreoffice' || true)"
 
 for tp_exe in /opt/tahtapilot/bin/tahtapilotd /opt/tahtapilot/bin/tahtapilot-update \
-  /opt/tahtapilot/bin/tahtapilot-gorev /opt/tahtapilot/bin/tahtapilot-yonetim /usr/bin/tahtapilot-masaustu; do
+  /opt/tahtapilot/bin/tahtapilot-root /opt/tahtapilot/bin/tahtapilot-gorev \
+  /opt/tahtapilot/bin/tahtapilot-yonetim /usr/bin/tahtapilot-masaustu; do
   test -f "$tp_exe"
   test "$(stat -c %a "$tp_exe")" = 755
 done
 # The Rust service and agent run on this system's libraries.
 for tp_exe in /opt/tahtapilot/bin/tahtapilotd /usr/bin/tahtapilot-masaustu /opt/tahtapilot/bin/tahtapilot-update \
-  /opt/tahtapilot/bin/tahtapilot-gorev /opt/tahtapilot/bin/tahtapilot-yonetim; do
+  /opt/tahtapilot/bin/tahtapilot-root /opt/tahtapilot/bin/tahtapilot-gorev \
+  /opt/tahtapilot/bin/tahtapilot-yonetim; do
   test -z "$(ldd "$tp_exe" | grep 'not found' || true)"
 done
-# 5.9b: the Go fallback updater and its units are gone.
-test ! -e /opt/tahtapilot/bin/tahtapilot-update-go
-test ! -e /opt/tahtapilot/bin/tp-netprobe
-test ! -e /lib/systemd/system/tahtapilot-update-go.service
-test ! -e /lib/systemd/system/tahtapilot-system-update-go.service
+# There is one updater: no other one starts when it fails.
 if grep -q '^OnFailure=' /lib/systemd/system/tahtapilot-update.service /lib/systemd/system/tahtapilot-system-update.service; then
   exit 1
 fi
