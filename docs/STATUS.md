@@ -178,6 +178,7 @@
 - [x] **D178 Tests: doubled and empty ones** — (Claude `[C]`, 2026-12-30, user request) every test read; what repeated, could not fail or left folders behind is gone, no program changed.
 - [x] **D179 A change of tests or comments makes no release** — (Claude `[C]`, 2026-12-30, audit finding) the release tool took the tests inside a Rust file for the product.
 - [x] **D180 What a teacher sends is opened, named and kept as it is** — (Claude `[C]`, 2026-12-30, user request) of files sent together only the first opens; five smaller faults with it (ROADMAP). Released as 0.70.3 and tried on board 063a03a2. **[~] A real phone, a Windows board.**
+- [~] **D181 A short network gap is no update fault** — (Claude `[C]`, 2026-12-30, user report "bazı tahtalarda updater hatası var") only five rounds in a row that fetch nothing make `tahtapilot-update.service` fail; a login that ended is no failed service either. Published after the lessons.
 - [~] **W.5 Terminal and scheduled tasks on Windows** — ConPTY terminal in the drawn-line terminal (ADR 0037/0038); the nightly cleaning and morning preparation as Task Scheduler jobs (`tahtapilot-gorev` Windows twin). **Terminal done 2026-12-22 (ADR 0046):** ConPTY via `portable-pty`, base64 `tell:term`, flow control, at most 8; **Tasks and scenes done 2026-12-23 (ADR 0047, 0.51.0):** the service runs the nightly cleaning, the morning preparation and the evening shutdown (rules shared with Pardus in `board/crates/tp-plan`), scenes with the steps Windows can do. Open: none of them tried on a real board.
 - [ ] **W.6 Phone control of a Windows board** — user-session desktop agent for the model-2 state and intents (windows, media keys, volume, default program, lock, power with the countdown), Toast pairing notification.
 - [ ] **W.7 Windows release and installer** — signed `tahtapilot-windows_<v>_x64.zip` in the release manifest (the board picks its own kind), `windows-latest` build job, self-update helper with rollback, `TahtaPilot-Windows-Kur.exe` (Rust, asks for administrator rights once, installs the service, outbound connections only).
@@ -411,6 +412,13 @@
 - **Sürekli açık tahta (kullanıcı, 2026-12-14):** sınıf tahtası artık hep açıktır; Claude saha denetimlerini laboratuvardan her an yapar ve hafta içi her sabah dersten önce otomatik bir laboratuvar denetimi çalışır. Aynı gün kapsam genişledi: Faz 3 yeniden açıldı, Faz 4 başladı, ölçüm/sağlık ve yeni özellik kartları gelecek (ROADMAP "Kapsam").
 
 ## Günlük
+
+### 2026-12-30 — D181, a short network gap is no update fault (Claude)
+- The five boards that were on had 0.71.0 and a clean last round. The journals since 2026-12-26 hold three kinds of failure: board 13b7d532 lost the network for a moment at 10:05 today ("No route to host") and was fine at 10:06; 04a47433 had no name resolution once on 2026-12-28; 063a03a2 had the firewall that D170 and the owner removed. Nothing of that firewall is left on the five.
+- One missed round was enough for `systemctl --failed`, and so for "hata verdi" in the computer program. Red test first (`only_a_lasting_outage_fails_the_round`).
+- The user then sent `user@1001.service: Failed with result 'signal'` from board 063a03a2 (08:54:39): the login of `ogretmen` ended and all its programs were killed at once, ten times since 2026-12-21. TahtaPilot did nothing at that time; which program kills them was not found. The computer program no longer calls it a failure.
+- Independent review: a gap during the download still failed at once, and a login that did not start was hidden as well; both mended.
+- To be published in the evening, after the lessons: an update restarts the board's service, and teachers were using the boards.
 
 ### 2026-12-30 — 5.78, touching the board's picture (Claude)
 - Measured on the owner's board before any design (a page of its own in Chrome, places taken from the 960-pixel picture, XTEST): 20 of 20 clicks arrived, median 0.4 ms, and the browser counts them as the user's own. Frames of real pages: 38 to 51 KB at 960 pixels, 58 to 79 KB at 1280; the text is readable enlarged 2.5 times, so the frame stays as it is.

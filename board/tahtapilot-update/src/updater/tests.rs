@@ -343,6 +343,12 @@ impl Fixture {
         serde_json::from_slice(&std::fs::read(&self.paths.state).expect("state")).expect("json")
     }
 
+    /// Four rounds in a row fetched nothing: the next miss is told.
+    fn four_misses(&self) {
+        std::fs::create_dir_all(self.paths.state.parent().expect("dir")).expect("dir");
+        std::fs::write(&self.paths.state, r#"{"unreached":4}"#).expect("state");
+    }
+
     fn installs(&self) -> Vec<String> {
         self.runner
             .calls()
@@ -518,6 +524,48 @@ fn failed_rollback_keeps_its_target_and_joins_errors() {
     let err = f.updater().round().expect_err("retry and release failed");
     assert!(err.contains("locked") && err.contains("manifest"), "{err}");
     assert_eq!(f.state().last_result, "manifest-failed");
+}
+
+#[test]
+fn only_a_lasting_outage_fails_the_round() {
+    let f = Fixture::new();
+    let outage = |rounds: u32| {
+        for source in [format!("{GITHUB}/latest"), MIRROR.to_owned()] {
+            f.http.remove(&format!("{source}/manifest.json"));
+        }
+        for _ in 0..rounds {
+            f.updater().round().expect("a short outage is no fault");
+            assert_eq!(f.state().last_result, "manifest-failed");
+        }
+    };
+    outage(4);
+    let err = f.updater().round().expect_err("a lasting outage");
+    assert!(err.contains("manifest"), "{err}");
+    f.publish("0.250", b"release", true);
+    f.updater().round().expect("reached again");
+    assert_eq!(f.state().last_result, "up-to-date");
+    outage(4);
+}
+
+#[test]
+fn a_gap_during_the_download_is_no_fault_either() {
+    let f = Fixture::new();
+    f.publish("0.251", b"new package", true);
+    for url in [format!("{GITHUB}/download/v0.251"), MIRROR.to_owned()] {
+        f.http.remove(&format!("{url}/tahtapilot_0.251_amd64.deb"));
+    }
+    for _ in 0..4 {
+        f.updater().round().expect("asked again");
+        assert_eq!(f.state().last_result, "download-failed");
+    }
+    f.updater().round().expect_err("a lasting one");
+    f.publish("0.251", b"new package", true);
+    f.service_reports("0.251");
+    f.updater().round().expect("there again");
+    assert_eq!(
+        (f.state().last_result.as_str(), f.state().unreached),
+        ("installed", 0)
+    );
 }
 
 #[test]
@@ -813,6 +861,7 @@ fn falls_back_to_the_mirror_and_rejects_a_bad_package() {
     ] {
         f.http.put(&url, b"bad package");
     }
+    f.four_misses();
     let err = f.updater().round().expect_err("bad hash");
     assert!(err.contains("SHA-256"), "{err}");
     assert_eq!(f.state().last_result, "download-failed");
@@ -1027,6 +1076,7 @@ fn rejects_a_wrong_content_range() {
     .expect("part");
     f.http
         .remove(&format!("{MIRROR}/tahtapilot_0.251_amd64.deb"));
+    f.four_misses();
     let err = f.updater().round().expect_err("wrong range");
     assert!(err.contains("unexpected package content range"), "{err}");
     assert_eq!(f.installs(), Vec::<String>::new());
@@ -1067,6 +1117,7 @@ fn refuses_a_mirror_with_another_manifest() {
         &format!("{MIRROR}/manifest.json.sig"),
         &sign(&f.key, other.as_bytes()),
     );
+    f.four_misses();
     let err = f.updater().round().expect_err("mirror differs");
     assert!(err.contains("mirror manifest differs"), "{err}");
     assert_eq!(f.installs(), Vec::<String>::new());

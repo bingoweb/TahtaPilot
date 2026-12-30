@@ -2233,6 +2233,10 @@ The user's rule (2026-11-22): modern means the newest stable release of each lan
 - **Not in it:** typing, right click, double click, dragging.
 - **Acceptance:** a tap lands on the pixel under the finger at every size; nothing is clicked while somebody touches the board, beside the picture, or on a picture older than 15 s; a board of an older release is said to be one.
 
+### D181: A short network gap is no update fault (Claude)
+- **Why (user, 2026-12-30: "bazı tahtalarda tahtapilot updater hatası var"):** the updater asks every two minutes, and one round without an answer from any source ended the unit as failed. A school network drops for a moment now and then.
+- **Done:** `State.unreached` counts the rounds in a row that could not fetch a manifest or a package; below five (`UNREACHED_ROUNDS`, about ten minutes) the round logs a warning and ends well, from the fifth on it fails as before. Any other result sets it back to nothing. A package with a wrong hash is never installed, and is told with the fifth round too. An owed rollback, a failed install and a failed health check fail at once, as before. `user@<n>.service` is left out of the board's failed services, and out of its events when its programs were killed (`'signal'`), as they are when a login ends.
+
 ### D180: What a teacher sends is opened, named and kept as it is (Claude)
 - **Why (user, 2026-12-30: look deeply into what the teacher uses):** six faults, each seen in the source or measured on the owner's board.
   1. Of files sent together every one opened on the board as it came, before the first was brought back.

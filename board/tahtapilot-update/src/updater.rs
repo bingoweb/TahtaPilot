@@ -98,6 +98,10 @@ impl Paths {
     }
 }
 
+/// A school network drops for a moment now and then: only this many rounds in
+/// a row that fetched nothing (about ten minutes) make the unit fail.
+const UNREACHED_ROUNDS: u32 = 5;
+
 /// The last round, a release that must never be tried again, and an owed rollback.
 #[derive(Debug, Default, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
@@ -107,6 +111,13 @@ pub struct State {
     pub installed_version: String,
     pub failed_version: String,
     pub rollback_to: String,
+    /// Rounds in a row that could not fetch a manifest or a package.
+    #[serde(skip_serializing_if = "unset")]
+    pub unreached: u32,
+}
+
+fn unset<T: Default + PartialEq>(value: &T) -> bool {
+    *value == T::default()
 }
 
 pub struct Updater<'a> {
@@ -269,6 +280,10 @@ impl Updater<'_> {
             None
         };
         let work = self.check_release(&key, &installed, &mut state);
+        state.unreached = match state.last_result.as_str() {
+            "manifest-failed" | "download-failed" => state.unreached.saturating_add(1),
+            _ => 0,
+        };
         let work = if let Some(retry) = retry {
             if matches!(
                 state.last_result.as_str(),
@@ -282,7 +297,13 @@ impl Updater<'_> {
                 Err(join([Some(retry), work.err()]))
             }
         } else {
-            work
+            match work {
+                Err(e) if (1..UNREACHED_ROUNDS).contains(&state.unreached) => {
+                    tracing::warn!(err = e, "nothing fetched, the next round asks again");
+                    Ok(())
+                }
+                work => work,
+            }
         };
         tracing::info!(
             result = %state.last_result,

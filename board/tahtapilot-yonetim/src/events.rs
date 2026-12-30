@@ -9,6 +9,7 @@ use serde_json::{Value, json};
 use crate::{
     board::{Answer, Board, Failure},
     health,
+    health::of_an_account,
     logs::{RUN, TOO_LONG},
 };
 
@@ -196,8 +197,10 @@ fn row(line: &Value, seen: &mut Seen, settling: bool) -> Option<Value> {
         "kernel" => kernel(said, seen, settling),
         // Those of an account's own are no failure of the board.
         "systemd" if line["_PID"] == "1" => {
-            let (unit, _) = said.split_once(": Failed with result")?;
-            Some(json!({ "kind": "failed", "name": unit }))
+            let (unit, result) = said.split_once(": Failed with result")?;
+            let row = json!({ "kind": "failed", "name": unit });
+            let ended = of_an_account(unit) && result.contains("'signal'");
+            (!ended).then_some(row)
         }
         "systemd-logind" => {
             let pressed = said.starts_with("Power key");
@@ -360,6 +363,11 @@ mod tests {
             { "at": 900, "kind": "failed", "name": "cups.service" },
         ]);
         assert_eq!(told("systemd", &said), rows_of);
+        // A login that ended is no failure of the board.
+        let ended = [(100, "user@1001.service: Failed with result 'signal'.")];
+        assert_eq!(told("systemd", &ended), json!([]));
+        let broken = [(100, "user@1001.service: Failed with result 'exit-code'.")];
+        assert_eq!(told("systemd", &broken)[0]["name"], "user@1001.service");
         let said = [
             (903, "did sound.set tamam"),
             (904, "did sound.set tamam"),

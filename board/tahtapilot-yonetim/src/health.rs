@@ -58,12 +58,21 @@ fn soon(board: &impl Board, program: &str, args: &[&str]) -> String {
     board.said_for(SOON, program, args)
 }
 
+/// The programs of a login (`user@1001.service`). On Pardus they are killed when
+/// it ends, which systemd calls a failure although the board is well. The list of
+/// failed units does not say why; one that broke otherwise is among the events.
+pub fn of_an_account(unit: &str) -> bool {
+    unit.starts_with("user@") && unit.ends_with(".service")
+}
+
 fn failed(board: &impl Board) -> Answer {
     let args = ["list-units", "--failed", "--no-pager", "--output=json"];
     let said = board.run_for(SOON, "systemctl", &args)?;
     let all: Vec<Value> =
         serde_json::from_str(&said).map_err(|e| Failure::new("program", e.to_string()))?;
-    let rows = all.iter();
+    let rows = all
+        .iter()
+        .filter(|u| !of_an_account(u["unit"].as_str().unwrap_or_default()));
     Ok(rows
         .map(|u| json!({ "name": u["unit"], "about": u["description"] }))
         .collect())
@@ -279,7 +288,7 @@ mod tests {
     #[test]
     fn what_failed_is_named_and_its_mark_taken() {
         let dir = tempfile::tempdir().unwrap();
-        let unit = r#"[{"unit":"ahenk.service","load":"loaded","active":"failed","sub":"failed","description":"Ahenk"}]"#;
+        let unit = r#"[{"unit":"user@1001.service","description":"User Manager for UID 1001"},{"unit":"ahenk.service","load":"loaded","active":"failed","sub":"failed","description":"Ahenk"}]"#;
         let board = Fake::default().on("--failed", &[unit]);
         let failed = json!([{"name": "ahenk.service", "about": "Ahenk"}]);
         assert_eq!(get(&board, dir.path())["failed"], failed);
