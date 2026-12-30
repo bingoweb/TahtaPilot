@@ -10,16 +10,20 @@ export type UploadMeta = {
   sha256: string
   /** Only of a video that can play while it is being sent. */
   durationMs?: number
+  /** The board keeps the file for later instead of opening it. */
+  open?: false
 }
 /** A video the phone makes smaller while it sends it (ADR 0058). */
 export type FilmMeta = {
   /** A guess. */
   size: number
   durationMs: number
+  open?: false
 }
+/** `open`: said of a file that will wait on the board; one from before 0.70.3 opens every file. */
 export type UploadOffer =
-  | { kind: 'ticket'; url: string; materialId: string }
-  | { kind: 'dedup'; materialId: string }
+  | { kind: 'ticket'; url: string; materialId: string; open?: false }
+  | { kind: 'dedup'; materialId: string; open?: false }
   | { kind: 'error'; code: string }
 
 /** The board's real screen (ADR 0020 §7): a JPEG the phone shows as an object URL. */

@@ -174,7 +174,7 @@ pub struct Service {
     inputs: mpsc::Sender<Input>,
     /// Each goes on to its end: a video may be playing from it.
     downloads: Vec<Download>,
-    /// What was sent last: only that opens by itself.
+    /// What was sent last to be opened: only that opens by itself.
     newest: Option<String>,
     early: Option<Early>,
     /// Fetched while they came; the server's word that they are whole is due.
@@ -410,6 +410,14 @@ impl Service {
             Intent::FileOpen { material_id } => {
                 let whole = self.vault.find(&material_id).map(|path| (path, None));
                 let Some(file) = whole.or_else(|| self.arriving(&material_id)) else {
+                    if self.agent.is_none() {
+                        return self
+                            .ack_err(&id, ErrorCode::ShellOffline, "nobody is logged in")
+                            .await;
+                    }
+                    if self.want(&material_id) {
+                        return self.ack_ok(&id).await;
+                    }
                     return self
                         .ack_err(&id, ErrorCode::InvalidState, "material not on the board")
                         .await;
@@ -688,7 +696,8 @@ impl Service {
             // The first word about a stream's end, or the file sent once more?
             let again = pace.is_none() && (running.announced || !running.stream);
             running.announced |= pace.is_none();
-            if again && !self.is_newest(&file.material_id) {
+            running.file.open |= again && file.open;
+            if again && file.open && !self.is_newest(&file.material_id) {
                 self.newest = Some(file.material_id.clone());
                 self.early = None;
                 let material_id = file.material_id;
@@ -696,7 +705,7 @@ impl Service {
             }
             return;
         }
-        self.show_coming(&file.material_id);
+        self.show_coming(&file);
         let (carrier, vault, inputs) = (
             self.carrier.clone(),
             self.vault.clone(),
@@ -725,12 +734,29 @@ impl Service {
         });
     }
 
-    fn show_coming(&mut self, material_id: &str) {
-        self.newest = Some(material_id.to_owned());
+    /// A file that is only kept leaves what is on the screen, and what is
+    /// said of it, as they are.
+    fn show_coming(&mut self, file: &Incoming) {
+        if !file.open {
+            return;
+        }
+        let material_id = file.material_id.clone();
+        self.newest = Some(material_id.clone());
         self.early = None;
-        self.set_incoming(Some(IncomingState::Downloading {
-            material_id: material_id.to_owned(),
-        }));
+        self.set_incoming(Some(IncomingState::Downloading { material_id }));
+    }
+
+    /// The phone turns to a file that is still on its way: it opens as soon
+    /// as it can. Whether there is one.
+    fn want(&mut self, material_id: &str) -> bool {
+        let same = |d: &&mut Download| d.file.material_id == material_id;
+        let Some(coming) = self.downloads.iter_mut().find(same) else {
+            return false;
+        };
+        coming.file.open = true;
+        let file = coming.file.clone();
+        self.show_coming(&file);
+        true
     }
 
     /// The film has ended. A service that started in between goes on from
@@ -756,7 +782,7 @@ impl Service {
         {
             return;
         }
-        self.show_coming(&file.material_id);
+        self.show_coming(&file);
         let (carrier, vault, inputs) = (
             self.carrier.clone(),
             self.vault.clone(),
@@ -846,6 +872,8 @@ impl Service {
             return;
         };
         let download = self.downloads.remove(at);
+        // Else the phone may open it; another file is on the screen.
+        let opens = download.file.open && self.is_newest(&material_id);
         match result {
             Ok(path) => {
                 tracing::info!(material_id, "material ready");
@@ -855,8 +883,8 @@ impl Service {
                         self.arrived.pop_front();
                     }
                 }
-                if !self.is_newest(&material_id) {
-                    return; // the phone may open it; a newer file is on the screen
+                if !opens {
+                    return;
                 }
                 if let Some(early) = &mut self.early
                     && early.material_id == material_id
@@ -873,7 +901,7 @@ impl Service {
             }
             Err(reason) => {
                 tracing::warn!(material_id, ?reason, "material failed");
-                if !self.is_newest(&material_id) {
+                if !opens {
                     return;
                 }
                 self.set_incoming(Some(IncomingState::Failed {

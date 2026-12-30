@@ -89,6 +89,13 @@ describe('Android share inbox', () => {
     expect(await takeShared()).toEqual({ kind: 'link', url: 'https://example.org/a' })
   })
 
+  it('tells writing without an address from a share that is not there', async () => {
+    rows.set('last', { text: 'Yarın sulu boya getirin.', at: Date.now() })
+    expect(await takeShared()).toEqual({ kind: 'text' })
+    rows.set('last', { text: '  ', url: '', at: Date.now() })
+    expect(await takeShared()).toBeNull()
+  })
+
   it('returns the record whose at matches', async () => {
     const at = Date.now()
     rows.set('last', { url: 'https://example.org/a', at })

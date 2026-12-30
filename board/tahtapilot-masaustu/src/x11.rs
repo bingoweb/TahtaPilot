@@ -149,6 +149,7 @@ impl X11 {
             minimized: state.contains(&a._NET_WM_STATE_HIDDEN),
             fullscreen: state.contains(&a._NET_WM_STATE_FULLSCREEN),
             pid: self.atoms_of(id, a._NET_WM_PID).first().copied(),
+            shows: None,
         }
     }
 

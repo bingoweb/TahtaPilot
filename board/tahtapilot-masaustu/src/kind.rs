@@ -55,9 +55,7 @@ pub fn of_class(instance: &str, class: &str) -> ProgramKind {
     let any = |f: &dyn Fn(&str) -> bool| names.iter().any(|n| f(n));
     if any(&|n| n == "evince" || n == "org.gnome.evince") {
         ProgramKind::Pdf
-    } else if any(&|n| {
-        n == "desktopeditors" || n.starts_with("onlyoffice") || n == "libreoffice-impress"
-    }) {
+    } else if any(&|n| is_onlyoffice(n) || n == "libreoffice-impress") {
         ProgramKind::Slides
     } else if any(&|n| n == "libreoffice-writer") {
         ProgramKind::Document
@@ -145,6 +143,25 @@ fn material(ext: &str) -> Option<&'static (&'static str, &'static str, ProgramKi
 #[must_use]
 pub fn of_extension(ext: &str) -> ProgramKind {
     material(ext).map_or(ProgramKind::Other, |m| m.2)
+}
+
+/// `ONLYOFFICE` by a name of its window (`DesktopEditors`, `ONLYOFFICE`) or
+/// of its `.desktop` file.
+#[must_use]
+pub fn is_onlyoffice(name: &str) -> bool {
+    let name = name.trim().to_ascii_lowercase();
+    name == "desktopeditors" || name.starts_with("onlyoffice")
+}
+
+/// What `ONLYOFFICE` shows of a file with this extension. All its files are
+/// tabs of one window, whose name says nothing of them (measured with 10.0,
+/// 2026-12-30).
+#[must_use]
+pub fn in_onlyoffice(ext: &str) -> ProgramKind {
+    match of_extension(ext) {
+        kind @ (ProgramKind::Document | ProgramKind::Sheet) => kind,
+        _ => ProgramKind::Slides,
+    }
 }
 
 /// The MIME type of a material extension.
@@ -257,9 +274,7 @@ pub fn strokes(keysyms: &[u32], keyboard: &HashMap<u32, (u8, bool)>) -> Result<V
 pub fn slideshow(instance: &str, running: bool) -> Vec<u32> {
     if running {
         vec![sym::ESCAPE]
-    } else if instance.eq_ignore_ascii_case("desktopeditors")
-        || instance.to_ascii_lowercase().starts_with("onlyoffice")
-    {
+    } else if is_onlyoffice(instance) {
         vec![sym::CONTROL, sym::F5]
     } else {
         vec![sym::F5]
@@ -328,6 +343,14 @@ mod tests {
             Some(ProgramKind::Slides)
         );
         assert_eq!(of_desktop_id("gimp.desktop"), None);
+        for (ext, kind) in [
+            ("docx", ProgramKind::Document),
+            ("XLSX", ProgramKind::Sheet),
+            ("pptx", ProgramKind::Slides),
+            ("pdf", ProgramKind::Slides),
+        ] {
+            assert_eq!(in_onlyoffice(ext), kind, "{ext}");
+        }
         assert_eq!(of_extension("PPTX"), ProgramKind::Slides);
         for ext in tp_protocol::v2::MATERIAL_EXTENSIONS {
             assert!(mime_of(ext).is_some(), "{ext}");

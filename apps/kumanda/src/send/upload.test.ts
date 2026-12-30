@@ -63,6 +63,19 @@ describe('upload material to the board', () => {
     expect(progress).toHaveBeenCalledWith(25)
   })
 
+  it('says which file is not to open by itself', async () => {
+    const board = link(ticket)
+    const kept = (at: BoardLink) => uploadFile(at, prepared, vi.fn(), undefined, undefined, undefined, false)
+    // A board from before opens it all the same.
+    await expect(kept(board)).resolves.toEqual({ materialId: ticket.materialId })
+    expect(board.requestUpload).toHaveBeenCalledWith({
+      ext: 'pdf', size: 4, sha256: 'a'.repeat(64), open: false,
+    })
+    await expect(kept(link({ ...ticket, open: false }))).resolves.toEqual({ materialId: ticket.materialId, kept: true })
+    await expect(kept(link({ kind: 'dedup', materialId: ticket.materialId, open: false })))
+      .resolves.toEqual({ materialId: ticket.materialId, kept: true })
+  })
+
   it('a file the board has is not sent again, and counts as whole', async () => {
     const progress = vi.fn()
     await expect(uploadFile(link({ kind: 'dedup', materialId: 'B'.repeat(22) }), prepared, progress))

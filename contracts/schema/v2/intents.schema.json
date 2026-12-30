@@ -107,7 +107,8 @@
         "materialId": { "$ref": "#/$defs/materialId" },
         "ext": { "enum": ["pdf", "docx", "doc", "odt", "rtf", "txt", "pptx", "ppt", "ppsx", "odp", "xlsx", "xls", "ods", "jpg", "png", "webp", "gif", "mp4", "webm", "mov", "mp3", "m4a", "wav", "ogg"] },
         "size": { "type": "integer", "minimum": 1, "maximum": 94371840 },
-        "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+        "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+        "open": { "type": "boolean" }
       }
     },
     "system.stream": {
@@ -120,7 +121,8 @@
         "ext": { "enum": ["pdf", "docx", "doc", "odt", "rtf", "txt", "pptx", "ppt", "ppsx", "odp", "xlsx", "xls", "ods", "jpg", "png", "webp", "gif", "mp4", "webm", "mov", "mp3", "m4a", "wav", "ogg"] },
         "size": { "type": "integer", "minimum": 1, "maximum": 94371840 },
         "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
-        "durationMs": { "type": "integer", "minimum": 1, "maximum": 86400000 }
+        "durationMs": { "type": "integer", "minimum": 1, "maximum": 86400000 },
+        "open": { "type": "boolean" }
       }
     },
     "system.film": {
@@ -131,7 +133,8 @@
       "properties": {
         "materialId": { "$ref": "#/$defs/materialId" },
         "size": { "type": "integer", "minimum": 1, "maximum": 1073741824 },
-        "durationMs": { "type": "integer", "minimum": 1, "maximum": 86400000 }
+        "durationMs": { "type": "integer", "minimum": 1, "maximum": 86400000 },
+        "open": { "type": "boolean" }
       }
     },
     "system.filmed": {
@@ -142,7 +145,8 @@
       "properties": {
         "materialId": { "$ref": "#/$defs/materialId" },
         "size": { "type": "integer", "minimum": 1, "maximum": 1073741824 },
-        "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+        "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+        "open": { "type": "boolean" }
       }
     },
     "system.approval": {

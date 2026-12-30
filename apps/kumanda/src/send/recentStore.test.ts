@@ -32,10 +32,12 @@ describe('recent file metadata', () => {
     ])
   })
 
-  it('drops the oldest of eleven items', () => {
-    saveRecent(Array.from({ length: 11 }, (_, n) => item(n)), 'Board A', NOW)
+  it('keeps the newest thirty of each board', () => {
+    saveRecent([item(99, NOW - DAY)], 'Board B', NOW)
+    saveRecent(Array.from({ length: 31 }, (_, n) => item(n)), 'Board A', NOW)
     expect(loadRecent('Board A', NOW).map((entry) => entry.materialId)).toEqual(
-      Array.from({ length: 10 }, (_, n) => item(10 - n).materialId))
+      Array.from({ length: 30 }, (_, n) => item(30 - n).materialId))
+    expect(loadRecent('Board B', NOW)).toHaveLength(1)
   })
 
   it('prunes expired entries on read and write', () => {

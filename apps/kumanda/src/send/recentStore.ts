@@ -1,9 +1,8 @@
 import { MATERIAL_EXTENSIONS, MATERIAL_ID_PATTERN, MEDIA } from '@tahtapilot/protocol'
-import type { BagItem } from './bag.ts'
+import { BAG_MAX_FILES, type BagItem } from './bag.ts'
 
 const KEY = 'tp.recent.v1'
 const RETENTION_MS = 7 * 24 * 60 * 60 * 1000
-const MAX_ITEMS = 10
 type RecentEntry = Omit<BagItem, 'blob'> & { boardName: string }
 
 const extensions: readonly string[] = Object.values(MATERIAL_EXTENSIONS).flat()
@@ -25,9 +24,16 @@ function validEntry(value: unknown): value is RecentEntry {
     typeof entry.boardName === 'string' && entry.boardName !== ''
 }
 
+/** The newest of each board: many files sent to one push out none of another. */
 function retained(entries: readonly RecentEntry[], now: number): RecentEntry[] {
+  const kept = new Map<string, number>()
   return entries.filter((entry) => entry.sentAt >= now - RETENTION_MS)
-    .toSorted((a, b) => b.sentAt - a.sentAt).slice(0, MAX_ITEMS)
+    .toSorted((a, b) => b.sentAt - a.sentAt)
+    .filter(({ boardName }) => {
+      const count = (kept.get(boardName) ?? 0) + 1
+      kept.set(boardName, count)
+      return count <= BAG_MAX_FILES
+    })
 }
 
 function read(now: number): RecentEntry[] {

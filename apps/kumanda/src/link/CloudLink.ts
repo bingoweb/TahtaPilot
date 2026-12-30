@@ -327,11 +327,12 @@ export class CloudLink implements BoardLink {
       if (frame.t === 'upload-error' && typeof frame.code === 'string') {
         result = { kind: 'error', code: frame.code }
       } else if (typeof frame.materialId === 'string' && MATERIAL_ID_PATTERN.test(frame.materialId)) {
+        const waits = frame.open === false ? { open: false as const } : {}
         if (frame.t === 'upload-dedup') {
-          result = { kind: 'dedup', materialId: frame.materialId }
+          result = { kind: 'dedup', materialId: frame.materialId, ...waits }
         } else if (frame.t === 'upload-ticket' && typeof frame.url === 'string' &&
           /^\/v1\/transfer\/[A-Za-z0-9_-]+$/.test(frame.url)) {
-          result = { kind: 'ticket', url: frame.url, materialId: frame.materialId }
+          result = { kind: 'ticket', url: frame.url, materialId: frame.materialId, ...waits }
         }
       }
       if (result) {

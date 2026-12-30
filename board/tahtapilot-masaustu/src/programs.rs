@@ -107,6 +107,44 @@ impl Session {
             Err(e) => Err(e),
         }
     }
+
+    /// `ONLYOFFICE` keeps every file it was given as a tab, and asks on the
+    /// board before it closes more than one: the phone's "Kapat" would leave
+    /// that question there and every other key go to it. This is the answer
+    /// "do not ask again" of the question itself; it still asks about
+    /// changes that were not saved. Measured with 10.0, 2026-12-30.
+    ///
+    /// # Errors
+    /// The settings cannot be read or written.
+    pub fn settle_onlyoffice(&self) -> std::io::Result<()> {
+        const KEY: &str = "ignoreMsgAboutOpenTabs";
+        const GROUP: &str = "[General]";
+        let Some(dir) = self.config.as_ref().map(|c| c.join("onlyoffice")) else {
+            return Ok(());
+        };
+        let file = dir.join("DesktopEditors.conf");
+        let old = match std::fs::read_to_string(&file) {
+            Ok(text) => text,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => String::new(),
+            Err(e) => return Err(e),
+        };
+        if old.contains(KEY) {
+            return Ok(());
+        }
+        let line = format!("{GROUP}\n{KEY}=true");
+        let new = if old.contains(GROUP) {
+            old.replacen(GROUP, &line, 1)
+        } else if old.is_empty() {
+            format!("{line}\n")
+        } else {
+            format!("{}\n\n{line}\n", old.trim_end())
+        };
+        std::fs::create_dir_all(&dir)?;
+        // Whole or not at all: they are the teacher's settings.
+        let whole = dir.join("DesktopEditors.conf.tahtapilot");
+        std::fs::write(&whole, new)?;
+        std::fs::rename(whole, file)
+    }
 }
 
 /// Opens a sent file or a link in its default program. `LibreOffice` asks about
@@ -387,6 +425,41 @@ mod tests {
             std::fs::read_to_string(&file).unwrap(),
             "[core]\nvolume-save=0\n"
         );
+    }
+
+    #[test]
+    fn onlyoffice_closes_without_a_question_and_keeps_its_settings() {
+        let home = tempfile::tempdir().unwrap();
+        let mut session = Session::from_env(|_| None);
+        session.settle_onlyoffice().unwrap();
+        session.config = Some(home.path().join(".config"));
+        let file = home.path().join(".config/onlyoffice/DesktopEditors.conf");
+        let settle = || {
+            session.settle_onlyoffice().unwrap();
+            std::fs::read_to_string(&file).unwrap()
+        };
+        assert_eq!(settle(), "[General]\nignoreMsgAboutOpenTabs=true\n");
+        let left = std::fs::read_dir(file.parent().unwrap()).unwrap().count();
+        assert_eq!(left, 1, "nothing beside it");
+        for (before, after) in [
+            (
+                "[General]\ntitlebar=custom\n",
+                "[General]\nignoreMsgAboutOpenTabs=true\ntitlebar=custom\n",
+            ),
+            (
+                "[main]\na=1\n",
+                "[main]\na=1\n\n[General]\nignoreMsgAboutOpenTabs=true\n",
+            ),
+            ("", "[General]\nignoreMsgAboutOpenTabs=true\n"),
+        ] {
+            std::fs::write(&file, before).unwrap();
+            assert_eq!(settle(), after);
+            assert_eq!(settle(), after, "once is enough");
+        }
+        // The teacher's own answer stands.
+        let own = "[General]\nignoreMsgAboutOpenTabs=false\n";
+        std::fs::write(&file, own).unwrap();
+        assert_eq!(settle(), own);
     }
 
     #[cfg(unix)]

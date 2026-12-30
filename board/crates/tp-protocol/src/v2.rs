@@ -156,6 +156,9 @@ pub struct Incoming {
     pub ext: String,
     pub size: u64,
     pub sha256: String,
+    /// `false`: it is kept for later, the others of its batch come after the
+    /// one on the screen.
+    pub open: bool,
 }
 
 /// A file that has begun to come from the phone; the board fetches it
@@ -175,6 +178,7 @@ pub struct Film {
     /// The phone's guess.
     pub size: u64,
     pub duration_ms: u64,
+    pub open: bool,
 }
 
 /// What a film turned out to be, once the server has all of it.
@@ -183,6 +187,7 @@ pub struct Filmed {
     pub material_id: String,
     pub size: u64,
     pub sha256: String,
+    pub open: bool,
 }
 
 /// One accepted intent.
@@ -316,11 +321,13 @@ pub fn parse_intent(intent_type: &str, args: &RawValue) -> Result<Intent, Intent
             material_id: a.material_id("materialId")?,
             size: size(&mut a, MAX_FILM_BYTES)?,
             duration_ms: duration(&a.required("durationMs")?)?,
+            open: open(&mut a)?,
         }),
         "system.filmed" => Intent::SystemFilmed(Filmed {
             material_id: a.material_id("materialId")?,
             size: size(&mut a, MAX_FILM_BYTES)?,
             sha256: sha256(&mut a)?,
+            open: open(&mut a)?,
         }),
         "system.approval" => system_approval(&mut a)?,
         _ => return Err(IntentError::UnknownType),
@@ -366,6 +373,13 @@ fn duration(v: &Value) -> Result<u64, IntentError> {
         .ok_or(IntentError::BadArgs("durationMs"))
 }
 
+/// Whether a file opens by itself; it does when nothing is said.
+fn open(a: &mut Args) -> Result<bool, IntentError> {
+    a.optional("open").map_or(Ok(true), |v| {
+        v.as_bool().ok_or(IntentError::BadArgs("open"))
+    })
+}
+
 fn incoming(a: &mut Args) -> Result<Incoming, IntentError> {
     let material_id = a.material_id("materialId")?;
     let ext = a.string("ext")?;
@@ -379,6 +393,7 @@ fn incoming(a: &mut Args) -> Result<Incoming, IntentError> {
         ext,
         size,
         sha256,
+        open: open(a)?,
     })
 }
 
@@ -901,6 +916,40 @@ mod tests {
             parse_intent("content.open", &args("{}")),
             Err(IntentError::UnknownType)
         );
+    }
+
+    #[test]
+    fn a_file_opens_unless_it_is_only_kept() {
+        let id = "TWF0ZXJpYWxNYXRlcmlhbA";
+        let hash = "a".repeat(64);
+        let whole = format!(r#""materialId":"{id}","ext":"mp4","size":1,"sha256":"{hash}""#);
+        let begun = format!(r#""materialId":"{id}","size":1,"durationMs":1"#);
+        let ended = format!(r#""materialId":"{id}","size":1,"sha256":"{hash}""#);
+        for (kind, fields) in [
+            ("system.incoming", &whole),
+            ("system.stream", &whole),
+            ("system.film", &begun),
+            ("system.filmed", &ended),
+        ] {
+            let opens = |more: &str| {
+                let all = args(&format!("{{{fields}{more}}}"));
+                parse_intent(kind, &all).map(|intent| match intent {
+                    Intent::SystemIncoming(it) => it.open,
+                    Intent::SystemStream(it) => it.file.open,
+                    Intent::SystemFilm(it) => it.open,
+                    Intent::SystemFilmed(it) => it.open,
+                    other => panic!("{other:?}"),
+                })
+            };
+            assert_eq!(opens(""), Ok(true), "{kind}");
+            assert_eq!(opens(r#","open":true"#), Ok(true), "{kind}");
+            assert_eq!(opens(r#","open":false"#), Ok(false), "{kind}");
+            assert_eq!(
+                opens(r#","open":0"#),
+                Err(IntentError::BadArgs("open")),
+                "{kind}"
+            );
+        }
     }
 
     #[test]

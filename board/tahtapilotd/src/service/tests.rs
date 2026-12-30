@@ -471,6 +471,7 @@ fn incoming_for(data: &[u8], ext: &str) -> Incoming {
         ext: ext.into(),
         size: data.len() as u64,
         sha256: tp_protocol::hex_lower(&Sha256::digest(data)),
+        open: true,
     }
 }
 
@@ -687,6 +688,128 @@ async fn a_newer_file_does_not_cut_off_a_playing_video() {
     let whole = Ok(path.clone());
     r.service.downloaded(other.material_id, whole).await;
     assert_eq!(opened(&mut agent).await.1, path.to_string_lossy());
+}
+
+/// The rest of a batch: it comes while the first file is on the screen.
+#[tokio::test]
+async fn a_file_that_is_only_kept_waits_for_the_phone() {
+    let mut r = rig();
+    let mut agent = connect(&mut r).await;
+    agent.recv().await;
+    let first = other_file();
+    r.service.start_download(first.clone());
+    let coming = Some(IncomingState::Downloading {
+        material_id: first.material_id.clone(),
+    });
+    let kept = Incoming {
+        open: false,
+        ..incoming_for(b"data", "pdf")
+    };
+    r.service.start_download(kept.clone());
+    assert_eq!(r.service.owner.state().incoming, coming);
+    let path = r.service.vault.path(MATERIAL, "pdf");
+    r.service
+        .downloaded(MATERIAL.into(), Ok(path.clone()))
+        .await;
+    assert_matches!(agent.try_recv(), Err(mpsc::error::TryRecvError::Empty));
+    let picture = r.service.vault.path(&first.material_id, "png");
+    r.service
+        .downloaded(first.material_id.clone(), Ok(picture.clone()))
+        .await;
+    let (job, sent, _) = opened(&mut agent).await;
+    assert_eq!(sent, picture.to_string_lossy());
+    r.service
+        .done(&job, true, None, Some(ProgramKind::Image))
+        .await;
+
+    // The file on the screen came once more with the batch.
+    let again = Incoming {
+        open: false,
+        ..first.clone()
+    };
+    r.service.start_download(again);
+    r.service
+        .downloaded(first.material_id.clone(), Ok(picture))
+        .await;
+    // One that fails says nothing either.
+    r.service.start_download(kept.clone());
+    r.service
+        .downloaded(MATERIAL.into(), Err(FailReason::Checksum))
+        .await;
+    assert_matches!(agent.try_recv(), Err(mpsc::error::TryRecvError::Empty));
+    assert_eq!(r.service.owner.state().incoming, None);
+
+    // Asked for on the phone while it is still on its way, it opens.
+    let coming = Some(IncomingState::Downloading {
+        material_id: MATERIAL.into(),
+    });
+    let open = format!(r#"{{"materialId":"{MATERIAL}"}}"#);
+    for by_name in [false, true] {
+        r.service.start_download(kept.clone());
+        if by_name {
+            r.service.envelope(intent("b", "file.open", &open)).await;
+        } else {
+            let again = Incoming {
+                open: true,
+                ..kept.clone()
+            };
+            r.service.start_download(again);
+        }
+        assert_eq!(r.service.owner.state().incoming, coming);
+        r.service
+            .downloaded(MATERIAL.into(), Ok(path.clone()))
+            .await;
+        let (job, sent, _) = opened(&mut agent).await;
+        assert_eq!(sent, path.to_string_lossy());
+        r.service
+            .done(&job, true, None, Some(ProgramKind::Pdf))
+            .await;
+    }
+}
+
+#[tokio::test]
+async fn a_file_on_its_way_is_not_promised_when_nobody_is_logged_in() {
+    let mut r = rig();
+    let kept = Incoming {
+        open: false,
+        ..incoming_for(b"data", "pdf")
+    };
+    r.service.start_download(kept);
+    let open = format!(r#"{{"materialId":"{MATERIAL}"}}"#);
+    r.service.envelope(intent("b", "file.open", &open)).await;
+    assert_eq!(
+        acks(&drain(&mut r.events)),
+        [("b".into(), false, "shell_offline".into())]
+    );
+}
+
+#[tokio::test]
+async fn a_video_that_is_only_kept_does_not_play_while_it_comes() {
+    let sha256 = "a".repeat(64);
+    let stream = format!(
+        r#"{{"materialId":"{MATERIAL}","ext":"mp4","size":4,"sha256":"{sha256}","durationMs":60000,"open":false}}"#
+    );
+    let film = format!(r#"{{"materialId":"{MATERIAL}","size":4,"durationMs":60000,"open":false}}"#);
+    // The service began again after the first word of it.
+    let filmed =
+        format!(r#"{{"materialId":"{MATERIAL}","size":4,"sha256":"{sha256}","open":false}}"#);
+    for (kind, args) in [
+        ("system.stream", stream),
+        ("system.film", film),
+        ("system.filmed", filmed),
+    ] {
+        let mut r = rig();
+        let mut agent = connect(&mut r).await;
+        agent.recv().await;
+        r.service.envelope(intent("a", kind, &args)).await;
+        r.service.playable(MATERIAL.into()).await;
+        assert_matches!(agent.try_recv(), Err(mpsc::error::TryRecvError::Empty));
+        assert_eq!(r.service.owner.state().incoming, None, "{kind}");
+        // The phone turns to it before it is whole.
+        let open = format!(r#"{{"materialId":"{MATERIAL}"}}"#);
+        r.service.envelope(intent("b", "file.open", &open)).await;
+        assert!(opened(&mut agent).await.2.is_some(), "{kind}");
+    }
 }
 
 #[tokio::test]

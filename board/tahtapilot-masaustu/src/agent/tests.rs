@@ -13,7 +13,6 @@ use tp_protocol::v2::{Audio, Media, MediaStatus};
 use super::*;
 use crate::bus::Rights;
 use crate::capture::Jpeg;
-use crate::desk::Client;
 
 #[derive(Default)]
 struct FakeScreen {
@@ -95,6 +94,8 @@ impl Screen for FakeScreen {
 #[derive(Default)]
 struct FakePrograms {
     calls: Mutex<Vec<String>>,
+    /// Office files open in `ONLYOFFICE`.
+    onlyoffice: Mutex<bool>,
     volume: Mutex<u8>,
 }
 
@@ -118,6 +119,9 @@ impl Programs for FakePrograms {
         Ok(format!("/run/coming/{name}").into())
     }
     async fn default_for(&self, mime: &str) -> Option<String> {
+        if *self.onlyoffice.lock().unwrap() && mime.contains("officedocument") {
+            return Some("onlyoffice-desktopeditors.desktop".into());
+        }
         (mime == "application/pdf").then(|| "org.gnome.Evince.desktop".into())
     }
     async fn launch(&self, desktop: &Path) -> Result<(), String> {
@@ -209,6 +213,7 @@ fn client(id: u32, class: &str) -> Client {
         minimized: false,
         fullscreen: false,
         pid: Some(id + 1000),
+        shows: None,
     }
 }
 
@@ -445,6 +450,92 @@ async fn facts_are_sent_only_when_they_change() {
     };
     assert_eq!(facts["focus"]["kind"], "browser");
     assert!(facts.get("windows").is_none());
+}
+
+/// `ONLYOFFICE` as it calls itself on the board.
+fn onlyoffice(id: u32) -> Client {
+    Client {
+        instance: "DesktopEditors".into(),
+        ..client(id, "ONLYOFFICE")
+    }
+}
+
+#[tokio::test]
+async fn an_onlyoffice_window_is_what_was_sent_to_it() {
+    let mut r = rig();
+    *r.programs.onlyoffice.lock().unwrap() = true;
+    let show = |r: &Rig, clients: Vec<Client>| {
+        let mut desk = r.screen.desk.lock().unwrap();
+        desk.active = clients.last().map(|c| c.id);
+        desk.clients = clients;
+    };
+    let args = || json!({"materialId": "M".repeat(22)});
+    let kind = async |r: &mut Rig| {
+        r.agent.sent = Sent::default();
+        r.agent.report_desk().await;
+        match r.out.recv().await {
+            Some(FromAgent::Facts { facts }) => facts["focus"]["kind"].clone(),
+            other => panic!("no facts: {other:?}"),
+        }
+    };
+
+    show(&r, vec![onlyoffice(0x40)]);
+    assert_eq!(kind(&mut r).await, "slides", "opened on the board");
+    for (file, want) in [
+        ("/v/a.docx", ProgramKind::Document),
+        ("/v/b.xlsx", ProgramKind::Sheet),
+        ("/v/c.pptx", ProgramKind::Slides),
+        ("/v/a.docx", ProgramKind::Document),
+    ] {
+        let m = done(&mut r, "a", "file.open", args(), Some(file)).await;
+        assert_matches!(m, FromAgent::Done { ok: true, kind: Some(k), .. } if k == want);
+        assert_eq!(kind(&mut r).await, json!(want), "{file}");
+    }
+
+    let calls = |r: &Rig| std::mem::take(&mut *r.screen.calls.lock().unwrap());
+    calls(&r);
+    for action in ["zoomIn", "fullscreen"] {
+        let m = done(&mut r, "z", "program.act", json!({"action": action}), None).await;
+        assert_eq!(failed(&m), None, "{action}");
+    }
+    let zoom = [kind::sym::CONTROL, kind::sym::KP_ADD];
+    let want = [format!("keys {zoom:x?}"), "fullscreen 64 true".into()];
+    assert_eq!(calls(&r), want, "no keys that write into the document");
+
+    // A PDF beside it opens in its own program and changes nothing here.
+    done(&mut r, "a", "file.open", args(), Some("/v/x.pdf")).await;
+    assert_eq!(kind(&mut r).await, "document");
+
+    show(&r, vec![client(0x10, "Evince")]);
+    assert_eq!(kind(&mut r).await, "pdf");
+    show(&r, vec![client(0x10, "Evince"), onlyoffice(0x41)]);
+    assert_eq!(kind(&mut r).await, "slides", "closed, then opened by hand");
+}
+
+#[tokio::test]
+async fn a_document_fills_the_screen_in_a_new_onlyoffice_window() {
+    let mut r = rig();
+    *r.programs.onlyoffice.lock().unwrap() = true;
+    let open = json!({"materialId": "M".repeat(22)});
+    done(&mut r, "a", "file.open", open, Some("/v/a.docx")).await;
+    // Its window is not there yet: what was sent is not forgotten, but not
+    // for ever.
+    r.agent.report_desk().await;
+    let sent = r.agent.office.take();
+    r.agent.office = Some(Office {
+        kind: ProgramKind::Document,
+        at: Instant::now() - OFFICE_STARTS,
+        seen: false,
+    });
+    r.agent.report_desk().await;
+    assert!(r.agent.office.is_none());
+    r.agent.office = sent;
+    r.screen.desk.lock().unwrap().clients.push(onlyoffice(0x40));
+    r.agent.report_desk().await;
+    assert_eq!(
+        *r.screen.calls.lock().unwrap(),
+        ["maximize 64", "activate 64"]
+    );
 }
 
 #[tokio::test]

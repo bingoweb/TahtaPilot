@@ -61,6 +61,21 @@ describe('ordered batch sending', () => {
     expect(upload.mock.calls.map((row) => row[2])).toEqual(['a.pdf', 'broken.pdf', 'last.pdf'])
   })
 
+  it('lets only the first file that arrives open on the board', async () => {
+    const queue = new BatchQueue(['broken.pdf', 'a.pdf', 'b.pdf', 'c.pdf'].map(makeFile))
+    const opens: [string, boolean][] = []
+    await processBatch(queue, {
+      prepare: async () => prepared(),
+      confirmData: vi.fn(async () => true),
+      upload: async (_file, _index, name, open) => {
+        opens.push([name, open])
+        if (name === 'broken.pdf') throw new Error('upload failed')
+        return { materialId: `id-${name}` }
+      },
+    })
+    expect(opens).toEqual([['broken.pdf', true], ['a.pdf', true], ['b.pdf', false], ['c.pdf', false]])
+  })
+
   it('asks the data question once for the summed size', async () => {
     const queue = new BatchQueue([makeFile('a.pdf'), makeFile('b.pdf')])
     const confirmData = vi.fn(async () => true)
@@ -110,6 +125,23 @@ describe('ordered batch sending', () => {
       upload: async () => ({ materialId: 'only' }), openFirst: singleOpen,
     })
     expect(singleOpen).not.toHaveBeenCalled()
+  })
+
+  it('brings the first file back only on a board that opened the others too', async () => {
+    const openedFirst = async (kept: readonly (true | undefined)[]) => {
+      const openFirst = vi.fn(async () => {})
+      await processBatch(new BatchQueue(kept.map((_, index) => makeFile(`${index}.pdf`))), {
+        prepare: async () => prepared(),
+        confirmData: vi.fn(async () => true),
+        upload: async (_file, index) => ({ materialId: `id-${index}`, ...(kept[index] ? { kept: true } : {}) }),
+        openFirst,
+      })
+      return openFirst.mock.calls.map(([first]: unknown[]) => (first as { materialId: string }).materialId)
+    }
+    expect(await openedFirst([undefined, true, true])).toEqual([])
+    expect(await openedFirst([undefined, undefined, undefined])).toEqual(['id-0'])
+    // It was updated in between.
+    expect(await openedFirst([undefined, undefined, true])).toEqual(['id-0'])
   })
 
   it('limits to ten files', () => {

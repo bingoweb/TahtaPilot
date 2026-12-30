@@ -1,4 +1,5 @@
 import { dataMegabytes, needsDataConfirmation, type PreparedFile } from './prepare.ts'
+import type { UploadResult } from './upload.ts'
 
 export const BATCH_MAX_FILES = 10
 
@@ -37,10 +38,12 @@ export class BatchQueue {
 export type BatchActions = {
   prepare(file: File, index: number): Promise<PreparedFile>
   confirmData(mb: number): Promise<boolean>
-  upload(prepared: PreparedFile, index: number, displayName: string): Promise<{ materialId: string; sent?: PreparedFile }>
+  /** `open`: only the first file that arrives opens on the board; the arrows bring the others. */
+  upload(prepared: PreparedFile, index: number, displayName: string, open: boolean): Promise<UploadResult>
   onPreparing?: (index: number, item: BatchItem) => void
   onUploading?: (index: number, item: BatchItem, prepared: PreparedFile) => void
   onSent?: (sent: SentBatchItem) => void
+  /** Only for a board from before 0.70.3, which opened every file as it came. */
   openFirst?: (first: SentBatchItem) => Promise<void>
 }
 
@@ -66,22 +69,24 @@ export async function processBatch(
   }
 
   const sent: SentBatchItem[] = []
+  let opened = 0
   for (let next = queue.next(); next !== null; next = queue.next()) {
     const { item, index } = next
     const ready = prepared.get(index)!
     actions.onUploading?.(index, item, ready)
     try {
-      const { materialId, sent: gone } = await actions.upload(ready, index, item.displayName)
+      const { materialId, sent: gone, kept } = await actions.upload(ready, index, item.displayName, sent.length === 0)
       item.state = 'sent'
       const completed = { index, displayName: item.displayName, prepared: gone ?? ready, materialId }
       sent.push(completed)
+      if (!kept) opened++
       actions.onSent?.(completed)
     } catch {
       item.state = 'failed'
     }
   }
 
-  if (sent.length >= 2) await actions.openFirst?.(sent[0]!)
+  if (opened >= 2) await actions.openFirst?.(sent[0]!)
   const failedNames = queue.items.filter((item) => item.state === 'failed')
     .map((item) => item.displayName)
   return { sent, failedNames, cancelled: false }

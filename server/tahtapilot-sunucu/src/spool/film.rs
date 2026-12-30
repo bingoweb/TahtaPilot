@@ -21,7 +21,9 @@ use sha2::{Digest as _, Sha256};
 use tokio::sync::watch;
 use tp_protocol::v2::{MAX_DURATION_MS, MAX_FILM_BYTES};
 
-use super::{HEAD, MAX_BOARD, MAX_TOTAL, SAFE, Spool, TICKET, disk, folder, looks_like, pieces};
+use super::{
+    HEAD, MAX_BOARD, MAX_TOTAL, SAFE, Spool, TICKET, disk, folder, looks_like, pieces, said,
+};
 use crate::{
     App,
     http::{self, Reply, error},
@@ -78,6 +80,8 @@ pub(super) struct Film {
     /// The phone's guess.
     size: u64,
     duration: u64,
+    /// Whether the board opens it by itself.
+    open: bool,
     /// The pieces' files begin like this.
     stem: PathBuf,
     /// Bytes on the disk.
@@ -113,13 +117,14 @@ struct Came {
 }
 
 impl Film {
-    fn new(dir: &Path, device: &str, board: &str, size: u64, duration: u64) -> Self {
+    fn new(dir: &Path, device: &str, board: &str, size: u64, duration: u64, open: bool) -> Self {
         Self {
             device: device.to_owned(),
             board: board.to_owned(),
             id: token(),
             size,
             duration,
+            open,
             stem: dir.join(token()),
             held: AtomicU64::new(0),
             touched: AtomicU64::new(seconds(SystemTime::now())),
@@ -273,7 +278,10 @@ impl Film {
     }
 
     fn begin(&self) -> Value {
-        json!({ "materialId": self.id, "size": self.size, "durationMs": self.duration })
+        let begun = json!({
+            "materialId": self.id, "size": self.size, "durationMs": self.duration,
+        });
+        said(begun, self.open)
     }
 }
 
@@ -285,12 +293,19 @@ fn seconds(at: SystemTime) -> u64 {
 impl Spool {
     /// Gives the phone an address for a film; `None` when that is no film or
     /// there is no room.
-    pub fn film(&self, device: &str, board: &str, size: u64, ms: u64) -> Option<(String, String)> {
+    pub fn film(
+        &self,
+        device: &str,
+        board: &str,
+        size: u64,
+        ms: u64,
+        open: bool,
+    ) -> Option<(String, String)> {
         let fair = (1..=MAX_FILM_BYTES).contains(&size) && (1..=MAX_DURATION_MS).contains(&ms);
         if !fair {
             return None;
         }
-        let film = Film::new(&self.dir, device, board, size, ms);
+        let film = Film::new(&self.dir, device, board, size, ms, open);
         let (ticket, id) = (token(), film.id.clone());
         let mut state = self.state();
         state.give_up(device);
@@ -424,7 +439,8 @@ fn answer(
     };
     let whole = json!({ "materialId": film.id, "size": size, "sha256": sha256 });
     let known = std::mem::replace(&mut film.coming().told_end, true);
-    if !known && let Err(e) = tell(app, conn, film, "system.filmed", &whole) {
+    let news = said(whole.clone(), film.open);
+    if !known && let Err(e) = tell(app, conn, film, "system.filmed", &news) {
         eprintln!("film {}: {e}", film.id);
         film.coming().told_end = false;
         return http::internal();
@@ -494,7 +510,7 @@ mod tests {
     #[test]
     fn a_film_is_counted_in_order_and_leaves_nothing_behind() {
         let dir = tempfile::tempdir().unwrap();
-        let film = Film::new(dir.path(), "phone", BOARD, 1, 9_000);
+        let film = Film::new(dir.path(), "phone", BOARD, 1, 9_000, true);
         let whole: Vec<u8> = (0_u8..251).cycle().take(PIECE * 2 + 100).collect();
         let part = |n: usize| whole.chunks(PIECE).nth(n).unwrap();
         // The last piece overtakes the others.
@@ -528,16 +544,20 @@ mod tests {
     #[test]
     fn a_film_left_behind_is_given_up() {
         let (dir, spool) = empty();
-        assert!(spool.film("phone", BOARD, MAX_FILM_BYTES + 1, 1).is_none());
-        assert!(spool.film("phone", BOARD, 1, 0).is_none());
-        let (first, id) = spool.film("phone", BOARD, 1, 1).unwrap();
+        assert!(
+            spool
+                .film("phone", BOARD, MAX_FILM_BYTES + 1, 1, true)
+                .is_none()
+        );
+        assert!(spool.film("phone", BOARD, 1, 0, true).is_none());
+        let (first, id) = spool.film("phone", BOARD, 1, 1, true).unwrap();
         assert!(spool.film_of(BOARD, &id).is_some());
         assert!(spool.film_of("another board's id", &id).is_none());
         let film = spool.film_at(&first).unwrap();
         film.keep(0, 1, false, &vec![0; PIECE]).unwrap();
         drop(film);
         // The same phone begins again.
-        let (second, _) = spool.film("phone", BOARD, 1, 1).unwrap();
+        let (second, _) = spool.film("phone", BOARD, 1, 1, true).unwrap();
         assert!(spool.film_at(&first).is_none());
         assert_eq!(files(dir.path()), 0);
         let film = spool.film_at(&second).unwrap();
@@ -550,12 +570,12 @@ mod tests {
     #[test]
     fn a_board_that_fetches_nothing_holds_only_so_much() {
         let (_dir, spool) = empty();
-        let (first, _) = spool.film("phone", BOARD, 1, 1).unwrap();
+        let (first, _) = spool.film("phone", BOARD, 1, 1, true).unwrap();
         let film = spool.film_at(&first).unwrap();
         film.keep(0, 1, true, b"x").unwrap();
         film.held.store(MAX_BOARD - 10, Ordering::Relaxed);
         // A whole film stays when the same phone sends another, and counts.
-        spool.film("phone", BOARD, 1, 1).unwrap();
+        spool.film("phone", BOARD, 1, 1, true).unwrap();
         assert!(spool.has_room(BOARD, 10) && !spool.has_room(BOARD, 11));
         assert!(spool.has_room(&BOARD.replace('0', "f"), 11));
         spool.forget_film(&first);
@@ -565,7 +585,7 @@ mod tests {
     #[test]
     fn a_disk_error_is_made_good_by_the_next_try() {
         let dir = tempfile::tempdir().unwrap();
-        let film = Film::new(dir.path(), "phone", BOARD, 1, 9_000);
+        let film = Film::new(dir.path(), "phone", BOARD, 1, 9_000, true);
         let part = vec![7; PIECE];
         film.keep(1, 2, true, b"end").unwrap();
         let (path, away) = (film.path(1), dir.path().join("away"));

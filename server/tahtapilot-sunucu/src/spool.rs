@@ -14,7 +14,7 @@ use std::{
 use http_body_util::BodyExt as _;
 use hyper::{Request, StatusCode, body::Incoming, header};
 use rusqlite::Connection;
-use serde_json::json;
+use serde_json::{Value, json};
 use sha2::{Digest as _, Sha256};
 use tokio::{fs, io::AsyncWriteExt as _};
 
@@ -63,6 +63,8 @@ pub struct File {
     pub sha256: String,
     /// Of a video that can be played while it comes.
     pub duration: Option<u64>,
+    /// Whether the board opens it by itself.
+    pub open: bool,
 }
 
 impl File {
@@ -79,6 +81,7 @@ impl File {
             size,
             sha256: sha256.to_owned(),
             duration: None,
+            open: true,
         })
     }
 
@@ -253,6 +256,7 @@ impl Spool {
             let same = same.clone();
             return Some(Offer::Kept(File {
                 board: file.board,
+                open: file.open,
                 ..same
             }));
         }
@@ -326,6 +330,7 @@ fn kept(dir: &Path, board: &str) -> std::io::Result<Vec<(File, SystemTime)>> {
             size: meta.len(),
             sha256: pieces::hash(&entry.path())?,
             duration: None,
+            open: true,
         };
         found.push((file, meta.modified()?));
     }
@@ -518,7 +523,17 @@ pub fn announce(app: &App, conn: &mut Connection, file: &File) -> Result<(), Not
     let incoming = json!({
         "materialId": file.id, "ext": file.ext, "size": file.size, "sha256": file.sha256,
     });
+    let incoming = said(incoming, file.open);
     queue::tell(app, conn, &file.board, "system.incoming", &incoming)
+}
+
+/// Only a file that stays closed says so: a board from before knows no such
+/// field.
+pub fn said(mut message: Value, open: bool) -> Value {
+    if !open {
+        message["open"] = false.into();
+    }
+    message
 }
 
 /// Whether a file that begins like this can be what its name says.

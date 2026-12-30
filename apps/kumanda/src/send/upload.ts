@@ -8,6 +8,8 @@ export type UploadResult = {
   materialId: string
   /** What really went, when it is not the file that was prepared. */
   sent?: PreparedFile
+  /** It waits on the board and does not open by itself. */
+  kept?: true
 }
 export type UploadFailure = 'failedType' | 'failedNetwork' | 'serverFull' | 'expired' | 'declined'
 
@@ -136,29 +138,33 @@ export async function uploadFile(
   onWaiting?: (waiting: boolean) => void,
   /** The film did not work out and the file itself costs this much mobile data. */
   onLarger?: (size: number) => Promise<boolean>,
+  /** Whether the board opens it by itself. */
+  open = true,
 ): Promise<UploadResult> {
   const other = instead.get(file)
   if (other) {
-    const result = await uploadFile(link, other, onProgress, onMaterial, onWaiting, onLarger)
+    const result = await uploadFile(link, other, onProgress, onMaterial, onWaiting, onLarger, open)
     return { ...result, sent: result.sent ?? other }
   }
   if (file.film) {
     const { uploadFilm } = await import('./filmUpload.ts')
-    const film = await uploadFilm(link, file.film, onProgress, onMaterial, onWaiting)
+    const film = await uploadFilm(link, file.film, onProgress, onMaterial, onWaiting, open)
     if (film) {
-      return { materialId: film.materialId, sent: { ...file, size: film.size, sha256: film.sha256 } }
+      const { materialId, size, sha256, ...kept } = film
+      return { materialId, sent: { ...file, size, sha256 }, ...kept }
     }
     const original = await file.film.instead()
     if (needsDataConfirmation(original.size) && !needsDataConfirmation(file.size) &&
       onLarger !== undefined && !(await onLarger(original.size))) throw new UploadError('declined')
     instead.set(file, original)
-    return uploadFile(link, file, onProgress, onMaterial, onWaiting, onLarger)
+    return uploadFile(link, file, onProgress, onMaterial, onWaiting, onLarger, open)
   }
   let offer: Awaited<ReturnType<BoardLink['requestUpload']>>
   try {
     offer = await link.requestUpload({
       ext: file.ext, size: file.size, sha256: file.sha256,
       ...(file.durationMs === undefined ? {} : { durationMs: file.durationMs }),
+      ...(open ? {} : { open }),
     })
   } catch {
     throw new UploadError('failedNetwork')
@@ -167,9 +173,10 @@ export async function uploadFile(
     throw new UploadError(offer.code === 'spool_full' ? 'serverFull' :
       offer.code === 'bad_request' ? 'failedType' : 'failedNetwork')
   }
+  const result: UploadResult = { materialId: offer.materialId, ...(offer.open === false ? { kept: true } : {}) }
   if (offer.kind === 'dedup') {
     onProgress(100)
-    return { materialId: offer.materialId }
+    return result
   }
   if (!/^\/v1\/transfer\/[A-Za-z0-9_-]+$/.test(offer.url)) throw new UploadError('failedNetwork')
   onMaterial?.(offer.materialId)
@@ -184,5 +191,5 @@ export async function uploadFile(
   } else await putWhole(offer.url, file.blob, onProgress)
   if (!broken && !away.was()) rememberUplink(file.blob.size, performance.now() - began)
   onProgress(100)
-  return { materialId: offer.materialId }
+  return result
 }

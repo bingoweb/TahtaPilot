@@ -184,18 +184,25 @@ impl Polls {
     }
 }
 
-/// Which boards can take a film while the phone is still making it, as their
-/// last question said.
-#[derive(Default)]
-pub struct FilmBoards(Mutex<HashMap<String, bool>>);
+/// What a board of its release can do, as its last question said.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Can {
+    /// Take a film while the phone is still making it.
+    pub film: bool,
+    /// Keep a file without opening it.
+    pub keep: bool,
+}
 
-impl FilmBoards {
+#[derive(Default)]
+pub struct Abilities(Mutex<HashMap<String, Can>>);
+
+impl Abilities {
     /// `None` when the board has not asked anything since the server started.
-    pub fn can(&self, board: &str) -> Option<bool> {
+    pub fn of(&self, board: &str) -> Option<Can> {
         self.0.lock().expect("no holder panics").get(board).copied()
     }
 
-    fn note(&self, board: &str, can: bool) {
+    fn note(&self, board: &str, can: Can) {
         let mut boards = self.0.lock().expect("no holder panics");
         if let Some(known) = boards.get_mut(board) {
             *known = can;
@@ -261,7 +268,11 @@ async fn poll(app: &Arc<App>, asker: &Asker, req: &Request<Incoming>) -> Reply {
         _ => Err(bad()),
     };
     let (clock, lab) = (flag("clock")?, flag("lab")? && app.auth.lab_enabled());
-    app.film_boards.note(&asker.board, flag("film")?);
+    let can = Can {
+        film: flag("film")?,
+        keep: flag("keep")?,
+    };
+    app.abilities.note(&asker.board, can);
     // Only boards of state model 2 are left (ADR 0020 §8).
     if params(uri, "model") != ["2"] {
         return Err(bad());
@@ -288,14 +299,14 @@ async fn poll(app: &Arc<App>, asker: &Asker, req: &Request<Incoming>) -> Reply {
     let mut rung = std::pin::pin!(bell.notified());
     // Before the first look: what comes after it still rings.
     rung.as_mut().enable();
-    let mut news = look(app, asker, cursor, lab).await?;
+    let mut news = look(app, asker, cursor, lab, can.keep).await?;
     if news.envelopes.is_empty() && news.lab.is_empty() {
         tokio::select! {
             () = rung => {}
             () = tokio::time::sleep(hold) => {}
             () = app.stopped() => {}
         }
-        news = look(app, asker, cursor, lab).await?;
+        news = look(app, asker, cursor, lab, can.keep).await?;
     }
     news.update = match app.update_signal.load(Ordering::Relaxed) {
         0 => None,
@@ -324,6 +335,7 @@ async fn look(
     asker: &Asker,
     cursor: i64,
     lab: bool,
+    keep: bool,
 ) -> Result<News, Response<Body>> {
     let asker = asker.clone();
     app.db(move |app, conn| {
@@ -336,7 +348,7 @@ async fn look(
         }
         let sql = "DELETE FROM queue WHERE board_id = ?1 AND seq <= ?2";
         conn.execute(sql, (board, cursor))?;
-        let mut news = queued(conn, board, cursor)?;
+        let mut news = queued(conn, board, cursor, keep)?;
         if lab {
             news.lab = lab::due(app, conn, board)?;
         }
@@ -345,7 +357,7 @@ async fn look(
     .await?
 }
 
-fn queued(conn: &Connection, board: &str, cursor: i64) -> rusqlite::Result<News> {
+fn queued(conn: &Connection, board: &str, cursor: i64, keep: bool) -> rusqlite::Result<News> {
     let mut news = News {
         cursor,
         envelopes: Vec::new(),
@@ -381,10 +393,28 @@ fn queued(conn: &Connection, board: &str, cursor: i64) -> rusqlite::Result<News>
         // Digits whose pairing ran out while the board was away stay away.
         let over = age > pairing::PAIRING && asks_for_digits(&envelope);
         if !over && age <= lasts {
-            news.envelopes.push(raw);
+            let opened = if keep { None } else { opened(&envelope, &raw) };
+            news.envelopes.push(opened.unwrap_or(raw));
         }
     }
     Ok(news)
+}
+
+/// The message of a file that was to stay closed, for a board that has gone
+/// back to a release that would refuse it: there the file opens.
+fn opened(envelope: &Envelope, raw: &RawValue) -> Option<Box<RawValue>> {
+    const OF_FILES: [&str; 4] = [
+        "system.incoming",
+        "system.stream",
+        "system.film",
+        "system.filmed",
+    ];
+    if !OF_FILES.contains(&envelope.intent_type.as_str()) {
+        return None;
+    }
+    let mut message: serde_json::Value = serde_json::from_str(raw.get()).ok()?;
+    message["args"].as_object_mut()?.remove("open")?;
+    serde_json::value::to_raw_value(&message).ok()
 }
 
 fn asks_for_digits(envelope: &Envelope) -> bool {
@@ -604,16 +634,14 @@ mod tests {
 
     #[test]
     fn a_board_that_has_not_asked_yet_is_unknown() {
-        let boards = FilmBoards::default();
-        assert_eq!(boards.can("a"), None);
-        boards.note("a", true);
-        boards.note("b", false);
-        assert_eq!(
-            (boards.can("a"), boards.can("b")),
-            (Some(true), Some(false))
-        );
-        boards.note("a", false);
-        assert_eq!(boards.can("a"), Some(false));
+        let boards = Abilities::default();
+        assert_eq!(boards.of("a"), None);
+        let [new, old] = [true, false].map(|film| Can { film, keep: film });
+        boards.note("a", new);
+        boards.note("b", old);
+        assert_eq!((boards.of("a"), boards.of("b")), (Some(new), Some(old)));
+        boards.note("a", old);
+        assert_eq!(boards.of("a"), Some(old));
     }
 
     #[test]

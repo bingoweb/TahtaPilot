@@ -18,7 +18,7 @@ use tp_protocol::v2::{
 
 use crate::bus::{Bus, BusEvent, Menu, NO_PLAYER, Note, clean};
 use crate::capture::{self, Purpose};
-use crate::desk::{Desk, Screen, WindowRole};
+use crate::desk::{Client, Desk, Screen, WindowRole};
 use crate::kind::{self, Plan, sym};
 use crate::poster::{self, Page, Picture};
 use crate::programs::Programs;
@@ -159,6 +159,18 @@ impl OpenFile {
     }
 }
 
+/// The file that `ONLYOFFICE` was given last.
+struct Office {
+    kind: ProgramKind,
+    at: Instant,
+    /// Its window has been there.
+    seen: bool,
+}
+
+/// Its first start on a slow board took 13 seconds; after this long without a
+/// window none will come.
+const OFFICE_STARTS: Duration = Duration::from_secs(90);
+
 /// A vault file, and where its bytes are while it is not whole.
 type VaultFile<'a> = (&'a str, Option<Arriving>);
 
@@ -196,6 +208,7 @@ pub struct Agent<S: Screen, P: Programs, B: Bus> {
     probing: Arc<AtomicBool>,
     sent: Sent,
     open: Option<OpenFile>,
+    office: Option<Office>,
     expected: Option<Expected>,
     /// When the phone last did something.
     acted: Option<Instant>,
@@ -227,6 +240,7 @@ impl<S: Screen, P: Programs, B: Bus> Agent<S, P, B> {
             probing: Arc::new(AtomicBool::new(false)),
             sent: Sent::default(),
             open: None,
+            office: None,
             expected: None,
             acted: None,
             media_at: None,
@@ -874,7 +888,12 @@ impl<S: Screen, P: Programs, B: Bus> Agent<S, P, B> {
     }
 
     async fn desk(&self) -> Result<Desk, Fail> {
-        self.on_screen(Screen::desk).await
+        let mut desk = self.on_screen(Screen::desk).await?;
+        let shows = self.office.as_ref().map(|o| o.kind);
+        for office in desk.clients.iter_mut().filter(|c| c.is_onlyoffice()) {
+            office.shows = shows;
+        }
+        Ok(desk)
     }
 
     /// Checks that `id` is a listed window: the phone touches no other.
@@ -965,7 +984,12 @@ impl<S: Screen, P: Programs, B: Bus> Agent<S, P, B> {
             Some(mime) => self.programs.default_for(mime).await,
             None => None,
         };
-        let known = program.as_deref().and_then(kind::of_desktop_id);
+        let onlyoffice = program.as_deref().is_some_and(kind::is_onlyoffice);
+        let known = if onlyoffice {
+            Some(kind::in_onlyoffice(&ext))
+        } else {
+            program.as_deref().and_then(kind::of_desktop_id)
+        };
         let kind = known.unwrap_or_else(|| kind::of_extension(&ext));
         let path = match arriving {
             None => path.to_owned(),
@@ -977,6 +1001,13 @@ impl<S: Screen, P: Programs, B: Bus> Agent<S, P, B> {
         };
         self.expect(known).await;
         self.programs.open(&path).await?;
+        if onlyoffice {
+            self.office = Some(Office {
+                kind,
+                at: Instant::now(),
+                seen: false,
+            });
+        }
         self.open = Some(OpenFile::new(kind));
         Ok(kind)
     }
@@ -1068,6 +1099,15 @@ impl<S: Screen, P: Programs, B: Bus> Agent<S, P, B> {
             }
         };
         self.show_expected(&desk).await;
+        if desk.clients.iter().any(Client::is_onlyoffice) {
+            if let Some(office) = &mut self.office {
+                office.seen = true;
+            }
+        } else {
+            // What is opened on the board itself next can be anything.
+            self.office
+                .take_if(|office| office.seen || office.at.elapsed() > OFFICE_STARTS);
+        }
         let mut facts = Map::new();
         let focus = serde_json::to_value(desk.focus()).unwrap_or(Value::Null);
         if self.sent.focus.as_ref() != Some(&focus) {

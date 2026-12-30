@@ -30,6 +30,8 @@ pub struct Client {
     pub fullscreen: bool,
     /// `_NET_WM_PID`: matches the window to its MPRIS player.
     pub pid: Option<u32>,
+    /// What the agent knows of an `ONLYOFFICE` window's file.
+    pub shows: Option<ProgramKind>,
 }
 
 impl Client {
@@ -40,7 +42,13 @@ impl Client {
         if self.fullscreen && self.class.eq_ignore_ascii_case("soffice") {
             return ProgramKind::Slides;
         }
-        kind::of_class(&self.instance, &self.class)
+        self.shows
+            .unwrap_or_else(|| kind::of_class(&self.instance, &self.class))
+    }
+
+    #[must_use]
+    pub fn is_onlyoffice(&self) -> bool {
+        kind::is_onlyoffice(&self.instance) || kind::is_onlyoffice(&self.class)
     }
 
     /// How `action` is done in this window.
@@ -50,6 +58,12 @@ impl Client {
             (ProgramKind::Slides, Action::Fullscreen) => {
                 Some(Plan::Keys(kind::slideshow(&self.instance, self.fullscreen)))
             }
+            // The keypad's signs zoom here, and the window manager fills the
+            // screen (measured with 10.0, 2026-12-30).
+            (
+                ProgramKind::Document | ProgramKind::Sheet,
+                Action::ZoomIn | Action::ZoomOut | Action::Fullscreen,
+            ) if self.is_onlyoffice() => kind::plan(ProgramKind::Other, action),
             // Gwenview (measured on a board, 2026-12-23) and Eye of GNOME.
             (ProgramKind::Image, Action::ZoomFit) if !kind::is_ristretto(&self.class) => {
                 Some(Plan::Keys(vec![kind::sym::F]))
@@ -223,6 +237,7 @@ mod tests {
             minimized: false,
             fullscreen: false,
             pid: None,
+            shows: None,
         }
     }
 

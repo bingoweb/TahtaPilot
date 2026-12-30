@@ -54,7 +54,7 @@ export function App({ link, theme, shareLaunch = false, shareAt }: { link: Board
   const loadedBoard = useRef<string | null>(null)
   const [latestBatch, setLatestBatch] = useState<BagItem[]>([])
   const [shared, setShared] = useState<Shared>(null)
-  const [shareMissing, setShareMissing] = useState(false)
+  const [shareProblem, setShareProblem] = useState<string | null>(null)
   const [installPrompt, setInstallPrompt] = useState<InstallPrompt | null>(null)
   const [activeMaterialId, setActiveMaterialId] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -138,20 +138,21 @@ export function App({ link, theme, shareLaunch = false, shareAt }: { link: Board
     if (!shareLaunch || shareAttempted.current) return
     shareAttempted.current = true
     history.replaceState(null, '', '/')
-    const missing = () => {
+    const say = (problem: string) => {
       if (!mounted.current) return
-      setShareMissing(true)
+      setShareProblem(problem)
       shareTimer.current = setTimeout(() => {
         shareTimer.current = null
-        setShareMissing(false)
-      }, 4_000)
+        setShareProblem(null)
+      }, 6_000)
     }
     void takeShared(shareAt).then((entry) => {
       if (!mounted.current) return
-      if (!entry) { missing(); return }
+      if (!entry) { say(strings.share.noFile); return }
+      if (entry.kind === 'text') { say(strings.share.onlyText); return }
       setTab('board')
       setShared(entry)
-    }).catch(missing)
+    }).catch(() => say(strings.share.noFile))
   }, [shareLaunch])
 
   useEffect(() => {
@@ -242,7 +243,7 @@ export function App({ link, theme, shareLaunch = false, shareAt }: { link: Board
       <main className="k-shell">
         <section className="k-body" ref={body}>
           {pending && tab !== 'system' && <PowerCountdown pending={pending} now={now} send={send} />}
-          {shareMissing && <p key="share" className="k-error" role="status"><Icon name="uyari" size={20} />{strings.share.noFile}</p>}
+          {shareProblem && <p key="share" className="k-error" role="status"><Icon name="uyari" size={20} />{shareProblem}</p>}
           {away ? <AwayScreen away={away} reason={standbyReason} onReconnect={() => link.reconnect()} /> : (
             <>
               {tab === 'board' && (

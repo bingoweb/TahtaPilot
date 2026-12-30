@@ -3,6 +3,9 @@ import type { PreparedFile } from './prepare.ts'
 import { uploadFile, UploadError, type UploadResult } from './upload.ts'
 import { strings } from '@tahtapilot/theme'
 
+/** So many files of each board are remembered. */
+export const BAG_MAX_FILES = 30
+
 export type BagItem = Omit<PreparedFile, 'blob'> & {
   blob: Blob | null
   materialId: string
@@ -27,7 +30,7 @@ export function displayStem(name: string): string {
 }
 
 export function addToBag(items: readonly BagItem[], item: BagItem): BagItem[] {
-  return [...items, item].slice(-10)
+  return [...items.filter((old) => old.materialId !== item.materialId), item].slice(-BAG_MAX_FILES)
 }
 
 export function replaceBagMaterialId(items: readonly BagItem[], item: BagItem, materialId: string): BagItem[] {

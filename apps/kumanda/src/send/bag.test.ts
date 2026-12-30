@@ -38,15 +38,15 @@ describe('in-memory lesson bag', () => {
     expect(displayStem('lesson.')).toBe('lesson.')
   })
 
-  it('keeps last 10', () => {
+  it('keeps the last thirty, each file once', () => {
     let bag: BagItem[] = []
-    for (let i = 0; i < 12; i++) bag = addToBag(bag, item(i))
-    expect(bag).toHaveLength(10)
+    for (let i = 0; i < 32; i++) bag = addToBag(bag, item(i))
     expect(bag.map((row) => row.displayName))
-      .toEqual(Array.from({ length: 10 }, (_, i) => 'lesson-' + (i + 2) + '.pdf'))
-    bag = addToBag(bag, item(11))
-    expect(bag).toHaveLength(10)
-    expect(bag.slice(-2).map((row) => row.displayName)).toEqual(['lesson-11.pdf', 'lesson-11.pdf'])
+      .toEqual(Array.from({ length: 30 }, (_, i) => `lesson-${i + 2}.pdf`))
+    bag = addToBag(bag, item(5))
+    expect(bag).toHaveLength(30)
+    expect(bag.filter((row) => row.materialId === item(5).materialId)).toHaveLength(1)
+    expect(bag.at(-1)?.displayName).toBe('lesson-5.pdf')
   })
 
   it('reopen invalid_state reuploads', async () => {

@@ -259,6 +259,7 @@ export const strings = {
     moreFiles: (k: number) => `ve ${k} dosya daha`,
     confirmTitle: 'Tahtaya gönderilsin mi?',
     noFile: 'Paylaşılan dosya bulunamadı. Yeniden deneyin.',
+    onlyText: 'Düz yazı gönderilemiyor. Dosya, fotoğraf ya da bağlantı paylaşabilirsiniz.',
     installTitle: 'Paylaş menüsünde görünsün',
     installHint: "TahtaPilot'u ana ekrana eklerseniz, telefondaki uygulamaların Paylaş menüsünde görünür.",
     installButton: 'Ana ekrana ekle',

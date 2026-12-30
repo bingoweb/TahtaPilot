@@ -15,7 +15,7 @@ export const ROOM_EVERY_MS = 2000
 const ROOM_TRIES = 150
 
 type Piece = { n: number; ms: number; last: boolean; data: Uint8Array<ArrayBuffer> }
-export type Filmed = { materialId: string; size: number; sha256: string }
+export type Filmed = { materialId: string; size: number; sha256: string; kept?: true }
 
 /** Cuts what the maker writes into pieces and hands them to the lanes. */
 export class Pieces implements FilmSink {
@@ -117,8 +117,10 @@ export async function uploadFilm(
   onProgress: (percent: number) => void,
   onMaterial?: (materialId: string) => void,
   onWaiting?: (waiting: boolean) => void,
+  /** Whether the board opens it by itself. */
+  open = true,
 ): Promise<Filmed | null> {
-  const offer = await link.requestFilm({ size: film.size, durationMs: film.durationMs })
+  const offer = await link.requestFilm({ size: film.size, durationMs: film.durationMs, ...(open ? {} : { open }) })
   if (offer.kind === 'error') {
     if (offer.code === 'unsupported') return null
     throw new UploadError(offer.code === 'spool_full' ? 'serverFull' : 'failedNetwork')
@@ -128,7 +130,7 @@ export async function uploadFilm(
 
   const pieces = new Pieces()
   const stop = new AbortController()
-  const open = new Set<Put>()
+  const requests = new Set<Put>()
   const began = performance.now()
   const end: { failure: UploadError | null; done: Filmed | null; noFilm: boolean } =
     { failure: null, done: null, noFilm: false }
@@ -144,7 +146,7 @@ export async function uploadFilm(
   const halt = () => {
     stop.abort()
     pieces.close()
-    for (const request of open) request.stop()
+    for (const request of requests) request.stop()
   }
   const fail = (error: UploadError) => {
     // What stopped it first counts.
@@ -175,9 +177,9 @@ export async function uploadFilm(
     const url = `${offer.url}?piece=${piece.n}&ms=${piece.ms}${piece.last ? '&last=1' : ''}`
     while (!stop.signal.aborted) {
       const request = put(url, new Blob([piece.data]), () => {}, SILENT_MS)
-      open.add(request)
+      requests.add(request)
       const status = await request.status
-      open.delete(request)
+      requests.delete(request)
       if (stop.signal.aborted) return
       if (status === 200 || status === 201) {
         breaks = 0
@@ -240,5 +242,5 @@ export async function uploadFilm(
     else if (pieces.rested < took / 10) forgetUplink()
   }
   onProgress(100)
-  return end.done
+  return end.done && offer.open === false ? { ...end.done, kept: true } : end.done
 }

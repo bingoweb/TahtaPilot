@@ -370,8 +370,7 @@ fn film() -> Value {
 /// The board's question tells that it knows films.
 async fn ask_for_films(server: &Server, board: &Board<'_>) {
     let news = server.queue_before(board) - 1;
-    let poll = format!("poll?cursor={news}&clock=1&lab=1&model=2&film=1");
-    assert_eq!(board.call(Method::GET, &poll, "").await.status, 200);
+    board.catch_up_as(news, "film=1").await;
 }
 
 #[tokio::test]
@@ -443,6 +442,80 @@ async fn a_board_gets_a_film_whose_size_nobody_knows_yet() {
     // The board's later questions did not speak of films.
     socket.say(&film()).await;
     assert_eq!(socket.hear().await, refusal);
+}
+
+/// The phone sends several files: only the first is to open.
+#[tokio::test]
+async fn a_board_that_keeps_files_hears_which_ones_stay_closed() {
+    const KEEPS: &str = "film=1&keep=1";
+    let server = Server::start().await;
+    let (board, _, mut socket) = class(&server).await;
+    let pdf = b"%PDF-1.7 second".to_vec();
+    let mut wish = upload("pdf", &pdf);
+    wish["open"] = false.into();
+    let closed =
+        |told: &[Value]| -> Vec<Value> { told.iter().map(|t| t["args"]["open"].clone()).collect() };
+
+    // A board from before knows no such field and would refuse the file.
+    ask_for_films(&server, &board).await;
+    let before = server.queue_before(&board);
+    socket.say(&wish).await;
+    let ticket = socket.hear().await;
+    assert_eq!(ticket.get("open"), None, "the phone hears that it opens");
+    assert_eq!(put(&server, &ticket["url"], &pdf).await.status, 201);
+    let (cursor, told) = board.catch_up_as(before, KEEPS).await;
+    assert_eq!(kinds(&told), ["system.incoming"]);
+    assert_eq!(closed(&told), [Value::Null]);
+
+    socket.say(&wish).await;
+    let same = socket.hear().await;
+    assert_eq!(
+        (&same["t"], &same["open"]),
+        (&"upload-dedup".into(), &false.into())
+    );
+    // Gone back to such a release before it asked again: the file opens.
+    let (_, told) = board.catch_up_as(cursor, "film=1").await;
+    assert_eq!(kinds(&told), ["system.incoming"]);
+    assert_eq!(told[0]["args"]["materialId"], same["materialId"]);
+    assert_eq!(told[0]["args"].get("open"), None);
+    let (cursor, told) = board.catch_up_as(cursor, KEEPS).await;
+    assert_eq!(closed(&told), [false]);
+    // Sent alone it opens, whatever was said of it before.
+    socket.say(&upload("pdf", &pdf)).await;
+    let same = socket.hear().await;
+    assert_eq!(
+        (&same["t"], same.get("open")),
+        (&"upload-dedup".into(), None)
+    );
+    let (cursor, told) = board.catch_up_as(cursor, KEEPS).await;
+    assert_eq!(closed(&told), [Value::Null]);
+
+    let mp4 = video();
+    let mut wish = upload("mp4", &mp4);
+    wish["open"] = false.into();
+    socket.say(&wish).await;
+    let ticket = socket.hear().await;
+    assert_eq!(ticket["open"], false);
+    for n in 0..3 {
+        piece(&server, &ticket["url"], &mp4, n).await;
+    }
+    let (cursor, told) = board.catch_up_as(cursor, KEEPS).await;
+    assert_eq!(kinds(&told), ["system.stream", "system.incoming"]);
+    assert_eq!(closed(&told), [false, false]);
+
+    let mut wish = film();
+    wish["open"] = false.into();
+    socket.say(&wish).await;
+    let ticket = socket.hear().await;
+    assert_eq!(ticket["open"], false);
+    let url = ticket["url"].as_str().unwrap();
+    let last = json!(format!("{url}?piece=0&ms=1000&last=1"));
+    let sent = put(&server, &last, &[0x1a, 0x45, 0xdf, 0xa3]).await;
+    assert_eq!(sent.status, 201);
+    assert_eq!(sent.json().get("open"), None, "the phone knows");
+    let (_, told) = board.catch_up_as(cursor, KEEPS).await;
+    assert_eq!(kinds(&told), ["system.film", "system.filmed"]);
+    assert_eq!(closed(&told), [false, false]);
 }
 
 #[tokio::test]

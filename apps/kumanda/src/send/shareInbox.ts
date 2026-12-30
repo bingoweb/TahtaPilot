@@ -14,6 +14,8 @@ type ShareRecord = {
 }
 
 export type Shared = { kind: 'files'; files: File[] } | { kind: 'link'; url: string } | null
+/** `text`: writing without an address, which no program on the board would show. */
+type Taken = Shared | { kind: 'text' }
 
 function openInbox(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
@@ -26,7 +28,7 @@ function openInbox(): Promise<IDBDatabase> {
   })
 }
 
-export async function takeShared(expectedAt?: number): Promise<Shared> {
+export async function takeShared(expectedAt?: number): Promise<Taken> {
   const database = await openInbox()
   let entry: ShareRecord | undefined
   try {
@@ -56,5 +58,6 @@ export async function takeShared(expectedAt?: number): Promise<Shared> {
     }
   }
   const url = firstHttpUrl(entry.url || '') || firstHttpUrl(entry.text || '')
-  return url ? { kind: 'link', url } : null
+  if (url) return { kind: 'link', url }
+  return entry.text?.trim() || entry.url?.trim() ? { kind: 'text' } : null
 }

@@ -324,9 +324,15 @@ impl Board<'_> {
 
     /// Reads the queue to its end: the cursor, and what came.
     pub async fn catch_up(&self, cursor: i64) -> (i64, Vec<Value>) {
-        let news = self.poll(cursor).await;
-        let envelopes = news["envelopes"].as_array().unwrap().clone();
-        (news["cursor"].as_i64().unwrap(), envelopes)
+        read(&self.poll(cursor).await)
+    }
+
+    /// The same as a board that can do `can`.
+    pub async fn catch_up_as(&self, cursor: i64, can: &str) -> (i64, Vec<Value>) {
+        let poll = format!("poll?cursor={cursor}&clock=1&lab=1&model=2&{can}");
+        let answer = self.call(Method::GET, &poll, "").await;
+        assert_eq!(answer.status, 200, "{answer:?}");
+        read(&answer.json())
     }
 
     pub async fn say(&self, envelope: Value) {
@@ -335,6 +341,11 @@ impl Board<'_> {
             .await;
         assert_eq!(answer.status, 204, "{answer:?}");
     }
+}
+
+fn read(news: &Value) -> (i64, Vec<Value>) {
+    let envelopes = news["envelopes"].as_array().unwrap().clone();
+    (news["cursor"].as_i64().unwrap(), envelopes)
 }
 
 /// The types of what came; `sync` for a question for the state.

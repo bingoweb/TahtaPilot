@@ -111,13 +111,103 @@ describe('sending notebook sheet', () => {
     }))
     fileActions.uploadFile.mockImplementation(async () => ({ materialId: 'M'.repeat(22) }))
   }
+  const onScreen = (id: string) => ({ open: { materialId: id, kind: 'image' }, incoming: null }) as unknown as BoardStateV2
+
+  const [first, second] = ['F'.repeat(22), 'S'.repeat(22)]
+  const coming = { open: null, incoming: { materialId: first, status: 'downloading' } } as unknown as BoardStateV2
+  /** Two photos of which the second is sent when `rest` is called; `keeps`: the board can leave it closed. */
+  async function twoPhotos({ keeps = true, send = vi.fn(async () => true) } = {}) {
+    vi.useFakeTimers()
+    vi.stubGlobal('addEventListener', vi.fn())
+    vi.stubGlobal('removeEventListener', vi.fn())
+    vi.stubGlobal('document', Object.assign(new EventTarget(), { visibilityState: 'visible', querySelector: () => null }))
+    stubFastBatch()
+    const gone = Promise.withResolvers<{ materialId: string; kept?: true }>()
+    fileActions.uploadFile.mockResolvedValueOnce({ materialId: first }).mockReturnValueOnce(gone.promise)
+    let current = { ...props, send, onActive: vi.fn(), onLatestBatch: vi.fn() }
+    current.onActive.mockImplementation((id: string) => { current = { ...current, activeMaterialId: id } })
+    current.onLatestBatch.mockImplementation((items: []) => { current = { ...current, latestBatch: items } })
+    choosePhotos(2, current)
+    await vi.advanceTimersByTimeAsync(0)
+    return {
+      send,
+      async rest() {
+        gone.resolve({ materialId: second, ...(keeps ? { kept: true } : {}) })
+        await vi.advanceTimersByTimeAsync(0)
+        panel(current)
+      },
+      board(state: BoardStateV2 | null) {
+        current = { ...current, state }
+        panel(current)
+      },
+      name: () => (sheet(panel(current))?.props.file as { name: string } | undefined)?.name,
+      lines: () => lines(current),
+    }
+  }
+
+  it('names the file on the screen once several were sent', async () => {
+    const photos = await twoPhotos()
+    await photos.rest()
+    expect(fileActions.uploadFile.mock.calls.map((call) => call.at(-1))).toEqual([true, false])
+    // The board is still fetching it: nothing is said to be open.
+    photos.board(coming)
+    expect(photos.name()).toBe('photo-0.png')
+    expect(photos.lines()).toContain(strings.send.boardDownloading)
+    photos.board(onScreen(first))
+    expect(photos.name()).toBe('photo-0.png')
+    expect(photos.lines()).toContain(strings.send.opened)
+    await vi.advanceTimersByTimeAsync(3000)
+    expect(photos.name()).toBeUndefined()
+    expect(photos.send).not.toHaveBeenCalled()
+  })
+
+  it('leaves the first of several closed when it was closed on the board', async () => {
+    const photos = await twoPhotos()
+    photos.board(onScreen(first))
+    photos.board(null)
+    await photos.rest()
+    expect(photos.name()).toBeUndefined()
+    expect(photos.send).not.toHaveBeenCalled()
+    // What an earlier batch had shown does not count for the next one.
+    hooks.values = []
+    const next = await twoPhotos()
+    await next.rest()
+    expect(next.name()).toBe('photo-0.png')
+  })
+
+  it('ends when another file of the batch is on the screen', async () => {
+    const photos = await twoPhotos()
+    await photos.rest()
+    photos.board(coming)
+    photos.board(onScreen(second))
+    expect(photos.name()).toBeUndefined()
+    // Also while it still says that the first one is open.
+    hooks.values = []
+    const next = await twoPhotos()
+    next.board(onScreen(first))
+    await next.rest()
+    expect(next.lines()).toContain(strings.send.opened)
+    next.board(onScreen(second))
+    expect(next.name()).toBeUndefined()
+  })
+
+  it('brings the first back on a board that opens every file', async () => {
+    const photos = await twoPhotos({ keeps: false })
+    photos.board(onScreen(second))
+    await photos.rest()
+    expect(photos.send).toHaveBeenCalledExactlyOnceWith('batch-first', 'file.open', { materialId: first })
+    hooks.values = []
+    const refused = await twoPhotos({ keeps: false, send: vi.fn(async () => false) })
+    await refused.rest()
+    expect(refused.name()).toBeUndefined()
+  })
 
   it('the ten-file notice outlives a fast batch', async () => {
     vi.useFakeTimers()
     stubFastBatch()
     let resolveFinished: () => void = () => {}
     const finished = new Promise<void>((resolve) => { resolveFinished = resolve })
-    const fast = { ...props, onLatestBatch: vi.fn((items: unknown[]) => {
+    const fast = { ...props, state: onScreen('M'.repeat(22)), onLatestBatch: vi.fn((items: unknown[]) => {
       if (items.length === 10) resolveFinished()
     }) }
 
@@ -135,7 +225,7 @@ describe('sending notebook sheet', () => {
     stubFastBatch()
     let resolveFinished: (count: number) => void = () => {}
     let finished = new Promise<number>((resolve) => { resolveFinished = resolve })
-    const fast = { ...props, onLatestBatch: vi.fn((items: unknown[]) => {
+    const fast = { ...props, state: onScreen('M'.repeat(22)), onLatestBatch: vi.fn((items: unknown[]) => {
       if (items.length > 0) resolveFinished(items.length)
     }) }
 

@@ -49,10 +49,11 @@ export type IntentArgsV2 = {
   'screen.view': { live: boolean }
   'lease.end': Empty
   'system.controller': { name: string; since: string } | { name: null }
-  'system.incoming': { materialId: string; ext: string; size: number; sha256: string }
-  'system.stream': { materialId: string; ext: string; size: number; sha256: string; durationMs?: number }
-  'system.film': { materialId: string; size: number; durationMs: number }
-  'system.filmed': { materialId: string; size: number; sha256: string }
+  /** `open: false`: the file is kept for later and does not open by itself. */
+  'system.incoming': { materialId: string; ext: string; size: number; sha256: string; open?: boolean }
+  'system.stream': { materialId: string; ext: string; size: number; sha256: string; durationMs?: number; open?: boolean }
+  'system.film': { materialId: string; size: number; durationMs: number; open?: boolean }
+  'system.filmed': { materialId: string; size: number; sha256: string; open?: boolean }
   'system.approval':
     | { pairingId: string; deviceName: string; code: string }
     | { pairingId: string; outcome: 'approved' | 'rejected' }
@@ -133,6 +134,8 @@ const str = (v: unknown, what: string): string => (typeof v === 'string' ? v : b
 const bool = (v: unknown, what: string): boolean => (typeof v === 'boolean' ? v : bad(what))
 const int = (v: unknown, min: number, max: number, what: string): number =>
   Number.isInteger(v) && (v as number) >= min && (v as number) <= max ? (v as number) : bad(what)
+/** Whether a file opens by itself; it does when nothing is said. */
+const opens = (o: Record<string, unknown>) => { if ('open' in o) bool(o.open, 'open') }
 const oneOf = <T extends string>(list: readonly T[], v: unknown, what: string): T =>
   list.includes(v as T) ? (v as T) : bad(what)
 const matches = (re: RegExp, v: unknown, what: string): string => (re.test(str(v, what)) ? (v as string) : bad(what))
@@ -197,7 +200,8 @@ function intentArgs(type: string, a: unknown): void {
     case 'system.incoming':
     case 'system.stream': {
       const timed = type === 'system.stream' && isObject(a) && 'durationMs' in a
-      const o = keys(a, ['materialId', 'ext', 'size', 'sha256', ...(timed ? ['durationMs'] : [])])
+      const o = keys(a, ['materialId', 'ext', 'size', 'sha256', ...(timed ? ['durationMs'] : [])], ['open'])
+      opens(o)
       if (timed) int(o.durationMs, 1, MAX_DURATION_MS, 'durationMs')
       matches(MATERIAL_ID_PATTERN, o.materialId, 'materialId')
       if (!EXTENSIONS.has(str(o.ext, 'ext'))) bad('ext')
@@ -206,14 +210,16 @@ function intentArgs(type: string, a: unknown): void {
       return
     }
     case 'system.film': {
-      const o = keys(a, ['materialId', 'size', 'durationMs'])
+      const o = keys(a, ['materialId', 'size', 'durationMs'], ['open'])
+      opens(o)
       matches(MATERIAL_ID_PATTERN, o.materialId, 'materialId')
       int(o.size, 1, MAX_FILM_BYTES, 'size')
       int(o.durationMs, 1, MAX_DURATION_MS, 'durationMs')
       return
     }
     case 'system.filmed': {
-      const o = keys(a, ['materialId', 'size', 'sha256'])
+      const o = keys(a, ['materialId', 'size', 'sha256'], ['open'])
+      opens(o)
       matches(MATERIAL_ID_PATTERN, o.materialId, 'materialId')
       int(o.size, 1, MAX_FILM_BYTES, 'size')
       matches(SHA256, o.sha256, 'sha256')

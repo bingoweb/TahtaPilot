@@ -176,6 +176,7 @@
 - [x] **D177 Computer program: what could not be moved stays on the clipboard** — (Claude `[C]`, 2026-12-29, audit finding) and four layers of styles became three, with every page looking the same.
 - [x] **D178 Tests: doubled and empty ones** — (Claude `[C]`, 2026-12-30, user request) every test read; what repeated, could not fail or left folders behind is gone, no program changed.
 - [x] **D179 A change of tests or comments makes no release** — (Claude `[C]`, 2026-12-30, audit finding) the release tool took the tests inside a Rust file for the product.
+- [x] **D180 What a teacher sends is opened, named and kept as it is** — (Claude `[C]`, 2026-12-30, user request) of files sent together only the first opens; five smaller faults with it (ROADMAP). **[~] A real phone, a Windows board.**
 - [~] **W.5 Terminal and scheduled tasks on Windows** — ConPTY terminal in the drawn-line terminal (ADR 0037/0038); the nightly cleaning and morning preparation as Task Scheduler jobs (`tahtapilot-gorev` Windows twin). **Terminal done 2026-12-22 (ADR 0046):** ConPTY via `portable-pty`, base64 `tell:term`, flow control, at most 8; **Tasks and scenes done 2026-12-23 (ADR 0047, 0.51.0):** the service runs the nightly cleaning, the morning preparation and the evening shutdown (rules shared with Pardus in `board/crates/tp-plan`), scenes with the steps Windows can do. Open: none of them tried on a real board.
 - [ ] **W.6 Phone control of a Windows board** — user-session desktop agent for the model-2 state and intents (windows, media keys, volume, default program, lock, power with the countdown), Toast pairing notification.
 - [ ] **W.7 Windows release and installer** — signed `tahtapilot-windows_<v>_x64.zip` in the release manifest (the board picks its own kind), `windows-latest` build job, self-update helper with rollback, `TahtaPilot-Windows-Kur.exe` (Rust, asks for administrator rights once, installs the service, outbound connections only).
@@ -409,6 +410,12 @@
 - **Sürekli açık tahta (kullanıcı, 2026-12-14):** sınıf tahtası artık hep açıktır; Claude saha denetimlerini laboratuvardan her an yapar ve hafta içi her sabah dersten önce otomatik bir laboratuvar denetimi çalışır. Aynı gün kapsam genişledi: Faz 3 yeniden açıldı, Faz 4 başladı, ölçüm/sağlık ve yeni özellik kartları gelecek (ROADMAP "Kapsam").
 
 ## Günlük
+
+### 2026-12-30 — D180, what a teacher sends is opened, named and kept as it is (Claude)
+- The user asked for a deep look at what the teacher uses and chose "Kusurlar + tahtaya dokunma". Five faults were known from the source; the sixth (the question that "Kapat" left in ONLYOFFICE) was found while measuring on the owner's board, ONLYOFFICE 10.0.
+- Gate (`cargo arac check`): all steps passed. The phone page was used in the browser with the example board at 390 × 664: three files at once, the arrows, shared writing, "Son gönderilenler".
+- Independent review, two rounds. Mended from the first: on a board of an older release the phone looked at the screen too early and its sheet could stay for ever, so the server says now which files stay closed and nothing is guessed; a board that goes back to an older release while a message waits gets it without the new field; the settings of ONLYOFFICE are written whole or not at all; a file asked for while it is still on its way opens as soon as it can, instead of being sent again.
+- Next: what a touch on the board's picture needs, measured on a board.
 
 ### 2026-12-30 — Audit 2026-12-30-01, every line of the tests (Claude)
 - D178 and D179 (ROADMAP "Audit 2026-12-30-01"): about 100 files, some 400 lines fewer, no program changed: `tp-arac notes plan` from the last commit to this one says `publish=false`.

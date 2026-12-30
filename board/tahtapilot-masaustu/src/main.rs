@@ -150,6 +150,9 @@ async fn serve() -> Result<(), String> {
     if let Err(e) = session.settle_vlc() {
         tracing::warn!(err = %e, "VLC settings not written");
     }
+    if let Err(e) = session.settle_onlyoffice() {
+        tracing::warn!(err = %e, "ONLYOFFICE settings not written");
+    }
     let (media_tx, media_rx) = watch::channel(0u64);
     let Ok(bus) = dbus::DBus::connect(events_tx, media_tx).await else {
         tracing::info!("another desktop agent already serves this session");

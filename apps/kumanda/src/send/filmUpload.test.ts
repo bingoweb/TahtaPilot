@@ -116,6 +116,15 @@ afterEach(() => {
 })
 
 describe('a film that is made while it is sent', () => {
+  it('says when it is not to open by itself', async () => {
+    const board = link(TICKET)
+    expect(await uploadFilm(board, film(), vi.fn())).not.toHaveProperty('kept')
+    expect(board.requestFilm).toHaveBeenLastCalledWith({ size: 3_000_000, durationMs: 10_000 })
+    const keeps = link({ ...TICKET, open: false } as UploadOffer)
+    expect(await uploadFilm(keeps, film(), vi.fn(), undefined, undefined, false)).toMatchObject({ kept: true })
+    expect(keeps.requestFilm).toHaveBeenLastCalledWith({ size: 3_000_000, durationMs: 10_000, open: false })
+  })
+
   it('goes in pieces that tell how far they reach', async () => {
     const progress: number[] = []
     const onMaterial = vi.fn()

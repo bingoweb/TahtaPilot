@@ -41,8 +41,11 @@ export class DemoLink implements BoardLink {
     return { v: 1, kind: 'ack', id, ok: true, rev: this.state.rev }
   }
 
-  async requestUpload(_meta: UploadMeta): Promise<UploadOffer> {
-    return { kind: 'dedup', materialId: 'B'.repeat(22) }
+  async requestUpload(meta: UploadMeta): Promise<UploadOffer> {
+    const materialId = meta.sha256.slice(0, 22)
+    if (meta.open === false) return { kind: 'dedup', materialId, open: false }
+    setTimeout(() => void this.send('file.open', { materialId }), 1500)
+    return { kind: 'dedup', materialId }
   }
 
   async requestFilm(): Promise<UploadOffer> {

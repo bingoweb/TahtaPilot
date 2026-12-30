@@ -33,6 +33,7 @@ pub(super) fn guess(film: &Film) -> Incoming {
         ext: FILM_EXTENSION.into(),
         size: film.size.saturating_mul(2).min(MAX_FILM_BYTES),
         sha256: String::new(),
+        open: film.open,
     }
 }
 
@@ -42,6 +43,7 @@ pub(super) fn whole(film: &Filmed) -> Incoming {
         ext: FILM_EXTENSION.into(),
         size: film.size,
         sha256: film.sha256.clone(),
+        open: film.open,
     }
 }
 

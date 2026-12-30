@@ -12,7 +12,7 @@ use tokio::sync::watch;
 use super::{
     App, Arc, Connection, Duration, ErrorKind, File, HEAD, Incoming, Part, Path, PathBuf, Reply,
     Request, SILENT_LIMIT, Sha256, Spool, State, StatusCode, SystemTime, TICKET, disk, error,
-    folder, http, json, looks_like, part, path_in, queue,
+    folder, http, json, looks_like, part, path_in, queue, said,
 };
 
 /// Every piece but the last has this size.
@@ -333,6 +333,7 @@ fn begin(app: &App, conn: &mut Connection, file: &File) -> Result<(), queue::Not
     if let Some(duration) = file.duration {
         args["durationMs"] = duration.into();
     }
+    let args = said(args, file.open);
     queue::tell(app, conn, &file.board, "system.stream", &args)
 }
 

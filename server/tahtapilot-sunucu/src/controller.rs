@@ -21,7 +21,7 @@ use hyper::{
 use p256::ecdsa::signature::Verifier as _;
 use rusqlite::{Connection, OptionalExtension as _};
 use serde::Deserialize;
-use serde_json::{json, value::RawValue};
+use serde_json::{Value, json, value::RawValue};
 use tokio::{
     sync::{Notify, mpsc, watch},
     time::{interval_at, timeout},
@@ -105,7 +105,7 @@ impl Phone {
         }
     }
 
-    fn say(&self, message: &serde_json::Value) {
+    fn say(&self, message: &Value) {
         self.put(Out::Say(message.to_string()));
     }
 
@@ -574,6 +574,8 @@ struct Heard {
     sha256: String,
     #[serde(rename = "durationMs")]
     duration: Option<u64>,
+    /// `false`: the file is to wait on the board.
+    open: Option<bool>,
 }
 
 fn hear(
@@ -697,6 +699,13 @@ fn with_lease(raw: &RawValue, lease: &str) -> Option<String> {
     serde_json::to_string(&fields).ok()
 }
 
+/// Whether the file opens by itself. A board that cannot keep one closed
+/// would refuse it: there it opens, as every file did.
+fn opens(app: &App, phone: &Phone, heard: &Heard) -> bool {
+    let keeps = app.abilities.of(&phone.board).is_some_and(|can| can.keep);
+    heard.open.unwrap_or(true) || !keeps
+}
+
 /// The phone wants to send a file: it gets an address for it, or hears that
 /// the server still has the very same file.
 fn upload(app: &App, conn: &mut Connection, phone: &Phone, heard: &Heard) -> rusqlite::Result<()> {
@@ -711,13 +720,16 @@ fn upload(app: &App, conn: &mut Connection, phone: &Phone, heard: &Heard) -> rus
         return Ok(());
     };
     file.duration = heard.duration.filter(|ms| (1..=DAY_MS).contains(ms));
+    let open = opens(app, phone, heard);
+    file.open = open;
+    let say = |offer: Value| phone.say(&spool::said(offer, open));
     match app.spool.offer(&phone.device, file) {
         Some(spool::Offer::Ticket { token, id }) => {
             let url = format!("/v1/transfer/{token}");
-            phone.say(&json!({ "t": "upload-ticket", "url": url, "materialId": id }));
+            say(json!({ "t": "upload-ticket", "url": url, "materialId": id }));
         }
         Some(spool::Offer::Kept(file)) => match spool::announce(app, conn, &file) {
-            Ok(()) => phone.say(&json!({ "t": "upload-dedup", "materialId": file.id })),
+            Ok(()) => say(json!({ "t": "upload-dedup", "materialId": file.id })),
             Err(_) => refuse("internal"),
         },
         None => refuse("spool_full"),
@@ -732,17 +744,22 @@ fn film(app: &App, conn: &Connection, phone: &Phone, heard: &Heard) -> rusqlite:
         refuse("lease_invalid");
         return Ok(());
     }
-    match app.film_boards.can(&phone.board) {
+    match app.abilities.of(&phone.board).map(|can| can.film) {
         // The phone tries again soon.
         None => refuse("board_unknown"),
         // The phone sends the file as it is.
         Some(false) => refuse("unsupported"),
         Some(true) => {
             let ms = heard.duration.unwrap_or_default();
-            match app.spool.film(&phone.device, &phone.board, heard.size, ms) {
+            let open = opens(app, phone, heard);
+            let film = app
+                .spool
+                .film(&phone.device, &phone.board, heard.size, ms, open);
+            match film {
                 Some((token, id)) => {
                     let url = format!("/v1/transfer/{token}");
-                    phone.say(&json!({ "t": "upload-ticket", "url": url, "materialId": id }));
+                    let offer = json!({ "t": "upload-ticket", "url": url, "materialId": id });
+                    phone.say(&spool::said(offer, open));
                 }
                 None => refuse("spool_full"),
             }

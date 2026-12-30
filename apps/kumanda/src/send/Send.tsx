@@ -29,6 +29,9 @@ function sendErrorMessage(error: unknown): string {
   return strings.send.failedNetwork
 }
 
+/** Longer than for one file: the arrows to the others appear with it. */
+const BATCH_OPENED_MS = 3000
+
 /** A file as it is shown before it has been looked into. */
 function unread(name: string): SheetFile {
   const ext = extensionFor(name)
@@ -83,6 +86,11 @@ export function SendPanel({ link, state, status, send, onSent, activeMaterialId,
   const [sendingVideo, setSendingVideo] = useState<string | null>(null)
   const playedEarly = useRef(false)
   const openSceneId = state?.open?.materialId ?? null
+  // What is on the screen now, and what was since the batch began: for work that began earlier.
+  const onScreen = useRef(openSceneId)
+  onScreen.current = openSceneId
+  const seen = useRef(new Set<string>())
+  if (openSceneId) seen.current.add(openSceneId)
   const playing = sendingVideo !== null && openSceneId === sendingVideo
 
   function startAwake() {
@@ -107,10 +115,16 @@ export function SendPanel({ link, state, status, send, onSent, activeMaterialId,
   }, [shared])
 
   useEffect(() => {
-    if (batchProcessing.current || batchSummary !== null ||
-      (latestBatch.length >= 2 && activeMaterialId === latestBatch[0]?.materialId)) return
-    if (!activeMaterialId || openSceneId !== activeMaterialId) return
-    showOpened()
+    if (batchProcessing.current || batchSummary !== null) return
+    const first = latestBatch.length >= 2 && activeMaterialId === latestBatch[0]?.materialId
+    // Else the arrows came back to it, or another file is being sent.
+    if (first && phase !== 'waiting' && phase !== 'opened') return
+    if (!activeMaterialId || openSceneId !== activeMaterialId) {
+      const another = latestBatch.some((item) => item.materialId === openSceneId)
+      if (first && (phase === 'opened' || another)) endOpened()
+      return
+    }
+    showOpened(first && phase === 'waiting' ? BATCH_OPENED_MS : undefined)
     return () => {
       if (openedTimer.current !== null) {
         clearTimeout(openedTimer.current)
@@ -130,15 +144,19 @@ export function SendPanel({ link, state, status, send, onSent, activeMaterialId,
     if (phase === 'opened' && !playedEarly.current) confirmOnScreen()
   }, [phase])
 
-  function showOpened() {
+  function endOpened() {
+    setPhase('idle')
+    setSheetFile(null)
+  }
+
+  function showOpened(ms = 900) {
     setPhase('opened')
     releaseAwake()
     if (openedTimer.current !== null) clearTimeout(openedTimer.current)
     openedTimer.current = setTimeout(() => {
       openedTimer.current = null
-      setPhase('idle')
-      setSheetFile(null)
-    }, 900)
+      endOpened()
+    }, ms)
   }
 
   function clearPasteStatus() {
@@ -270,6 +288,8 @@ export function SendPanel({ link, state, status, send, onSent, activeMaterialId,
     clearPasteStatus()
     working.current = true
     batchProcessing.current = true
+    playedEarly.current = false
+    seen.current.clear()
     startAwake()
     setRetryFile(null)
     setError(null)
@@ -278,6 +298,7 @@ export function SendPanel({ link, state, status, send, onSent, activeMaterialId,
     setBatchPosition(null)
     setProgress(0)
     const queue = new BatchQueue(files)
+    let broughtBack: boolean | null = null
     try {
       if (limitTimer.current !== null) {
         clearTimeout(limitTimer.current)
@@ -307,13 +328,13 @@ export function SendPanel({ link, state, status, send, onSent, activeMaterialId,
           setProgress(0)
           setPhase('uploading')
         },
-        upload: async (prepared) => {
+        upload: async (prepared, _index, _name, open) => {
           const onWaiting = (waiting: boolean) => setPhase(waiting ? 'retrying' : 'uploading')
           return withRetry(
             () => {
               setPhase('uploading')
               setProgress(0)
-              return uploadFile(link, prepared, setProgress, undefined, onWaiting, askData)
+              return uploadFile(link, prepared, setProgress, undefined, onWaiting, askData, open)
             },
             browserRetry,
             onWaiting,
@@ -321,8 +342,8 @@ export function SendPanel({ link, state, status, send, onSent, activeMaterialId,
         },
         onSent: (sent) => onSent({ ...sent.prepared, materialId: sent.materialId,
           displayName: sent.displayName }),
-        openFirst: async (first) => {
-          await send('batch-first', 'file.open', { materialId: first.materialId })
+        openFirst: async ({ materialId }) => {
+          broughtBack = await send('batch-first', 'file.open', { materialId })
         },
       })
       if (result.cancelled) {
@@ -334,17 +355,17 @@ export function SendPanel({ link, state, status, send, onSent, activeMaterialId,
         ...item.prepared, materialId: item.materialId, displayName: item.displayName, sentAt: Date.now(),
       }))
       onLatestBatch(sentItems)
-      if (result.sent[0]) onActive(result.sent[0].materialId)
-      setBatchSummary({ sent: result.sent.length, total: queue.items.length, failedNames: result.failedNames })
-      if (result.sent.length === queue.items.length) {
-        setPhase('opened')
-        if (openedTimer.current !== null) clearTimeout(openedTimer.current)
-        openedTimer.current = setTimeout(() => {
-          openedTimer.current = null
-          setPhase('idle')
-          setSheetFile(null)
-          setBatchSummary(null)
-        }, 3000)
+      const first = result.sent[0]
+      if (first) onActive(first.materialId)
+      const whole = result.sent.length === queue.items.length
+      if (!whole) setBatchSummary({ sent: result.sent.length, total: queue.items.length, failedNames: result.failedNames })
+      // Closed on the board while the others were sent, it stays closed.
+      const shows = broughtBack ?? (first !== undefined &&
+        (onScreen.current === first.materialId || !seen.current.has(first.materialId)))
+      if (first && whole && shows) {
+        // The file on the screen, not the one that was sent last.
+        setSheetFile({ name: first.displayName, ext: first.prepared.ext, media: first.prepared.media })
+        setPhase('waiting')
       } else {
         setPhase('idle')
         setSheetFile(null)
