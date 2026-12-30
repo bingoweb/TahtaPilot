@@ -2226,6 +2226,13 @@ The user's rule (2026-11-22): modern means the newest stable release of each lan
 - **Kept on purpose:** the small registry fakes of three Windows pages (each knows other keys), `phone.rs` waits eight seconds because the server looks every ten, the test in `winsvc.rs` that repeats another one (W.13 is changing that file).
 - **Not covered:** `packaging/windows/` (W.13 is being written).
 
+### 5.78: Touching the board's picture (Claude)
+
+- **Why:** the phone shows a link or a play button inside a page but could not press it; the teacher walked back to the board. The user chose it from the proposals of 2026-12-30.
+- **What:** ADR 0062. Contract `screen.tap`; board `Screen::tap` (`x11.rs`), agent `act`; the lab may send it too; phone `remote/touch.ts` (geometry, fingers, when to renew), `remote/TouchView.tsx`, `ScreenView.tsx`.
+- **Not in it:** typing, right click, double click, dragging.
+- **Acceptance:** a tap lands on the pixel under the finger at every size; nothing is clicked while somebody touches the board, beside the picture, or on a picture older than 15 s; a board of an older release is said to be one.
+
 ### D180: What a teacher sends is opened, named and kept as it is (Claude)
 - **Why (user, 2026-12-30: look deeply into what the teacher uses):** six faults, each seen in the source or measured on the owner's board.
   1. Of files sent together every one opened on the board as it came, before the first was brought back.

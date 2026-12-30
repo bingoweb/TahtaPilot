@@ -34,6 +34,7 @@ Görmek için: `packages/assets/gallery.html`. Kurallar: `docs/VISUAL.md`.
 | `ses` / `sessiz` | Ses açık / kapalı | Sistem |
 | `kilit` | Ekranı kilitle | Sistem |
 | `guc` / `sifirla` | Kapat / yeniden başlat | Sistem |
+| `dokun` | Tahtanın resmine dokunma | Tahta ekranı "Dokun" |
 | `telefon` | Bağlı telefon | Sistem "Bağlantı" |
 | `yukleniyor` | Bağlanıyor | Bağlantı göstergesi (yalnız `tp-spin` ile) |
 | `onay` | Başarılı | Geri bildirim (`tp-check-draw`) |

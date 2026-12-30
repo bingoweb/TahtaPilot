@@ -24,7 +24,7 @@ export function ActionIcon({ name, done, size = 24 }: { name: IconName; done: bo
  * Opens the dialog over the page while it is mounted. The browser keeps the focus inside and closes it
  * with Escape and with Android's back gesture (the `cancel` event); the focus then goes back.
  */
-function useModal(dialog: RefObject<HTMLDialogElement | null>, onOpen?: (element: HTMLDialogElement) => void) {
+export function useModal(dialog: RefObject<HTMLDialogElement | null>, onOpen?: (element: HTMLDialogElement) => void) {
   useBeforePaint(() => {
     const element = dialog.current
     const before = document.activeElement

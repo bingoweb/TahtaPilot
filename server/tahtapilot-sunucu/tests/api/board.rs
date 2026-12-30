@@ -252,6 +252,21 @@ async fn old_wishes_are_not_carried_out_late() {
 }
 
 #[tokio::test]
+async fn a_tap_waits_less_than_other_wishes() {
+    let server = Server::start().await;
+    let board = server.enroll().await;
+    let tap = json!({ "type": "screen.tap", "args": { "x": 5000, "y": 5000 } });
+    let show = json!({ "type": "desktop.show", "args": {} });
+    for intent in [&tap, &show] {
+        server.command(&board, "intent", intent.clone()).await;
+    }
+    server.sql("UPDATE queue SET created_at = created_at - 5");
+    server.command(&board, "intent", tap).await;
+    let (_, left) = board.catch_up(0).await;
+    assert_eq!(kinds(&left), ["desktop.show", "screen.tap"]);
+}
+
+#[tokio::test]
 async fn a_pile_of_old_wishes_does_not_hold_up_a_new_one() {
     let server = Server::start().await;
     let board = server.enroll().await;

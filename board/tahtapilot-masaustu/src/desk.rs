@@ -2,7 +2,7 @@
 //! side ([`crate::x11`]) fills these in; the state facts come from here,
 //! so tests drive them without an X server.
 
-use tp_protocol::v2::{Action, Focus, MAX_WINDOWS, ProgramKind, Window, window_id};
+use tp_protocol::v2::{Action, Focus, MAX_WINDOWS, ProgramKind, TAP_STEPS, Window, window_id};
 
 use crate::capture::{Jpeg, Purpose};
 use crate::kind::{self, Plan};
@@ -172,6 +172,14 @@ impl Desk {
     }
 }
 
+/// The middle of step `step` of [`TAP_STEPS`] on a side of `length` pixels.
+#[must_use]
+pub fn pixel(step: u16, length: u16) -> i16 {
+    let steps = u32::from(TAP_STEPS);
+    let at = (2 * u32::from(step.min(TAP_STEPS - 1)) + 1) * u32::from(length) / (2 * steps);
+    i16::try_from(at).unwrap_or(i16::MAX)
+}
+
 /// The desktop's controls. Every call blocks (X11 round trips), so the
 /// agent runs them off the async runtime.
 pub trait Screen: Send + Sync + 'static {
@@ -203,6 +211,13 @@ pub trait Screen: Send + Sync + 'static {
     /// # Errors
     /// A keysym with no key on this keyboard, or the X server failed.
     fn keys(&self, keysyms: &[u32]) -> Result<(), String>;
+    /// Clicks once at a place on the screen, in steps of
+    /// [`TAP_STEPS`] (XTEST). `false`: somebody is touching
+    /// the board right now, so nothing was done.
+    ///
+    /// # Errors
+    /// As [`Screen::desk`].
+    fn tap(&self, x: u16, y: u16) -> Result<bool, String>;
     /// Opens the pairing window on `picture`, or changes its page, and brings
     /// it to the front (ADR 0052).
     ///
@@ -354,6 +369,14 @@ mod tests {
         );
         desk.active = None;
         assert_eq!(desk.target(), None, "the desktop is showing");
+    }
+
+    #[test]
+    fn a_step_is_a_pixel_inside_the_screen() {
+        assert_eq!((pixel(0, 3840), pixel(9999, 3840)), (0, 3839));
+        assert_eq!((pixel(5000, 1920), pixel(5000, 1080)), (960, 540));
+        // On a small screen as well, and for a step that should not come.
+        assert_eq!((pixel(9999, 768), pixel(u16::MAX, 768)), (767, 767));
     }
 
     #[test]

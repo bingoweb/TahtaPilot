@@ -846,15 +846,19 @@ impl<S: Screen, P: Programs, B: Bus> Agent<S, P, B> {
             self.system(intent).await;
             return;
         }
+        // Looking changes nothing: its own picture is all it needs.
+        let looks = matches!(parsed, Some(Intent::ScreenView { .. }));
         let result = match parsed {
             Some(intent) => self.act(intent, file).await,
             None => Err(Fail::BadArgs),
         };
         let done = match result {
             Ok(kind) => {
-                let now = Instant::now();
-                self.acted = Some(now);
-                self.ask_frame(now + AFTER_ACTION);
+                if !looks {
+                    let now = Instant::now();
+                    self.acted = Some(now);
+                    self.ask_frame(now + AFTER_ACTION);
+                }
                 FromAgent::Done {
                     id,
                     ok: true,
@@ -955,6 +959,11 @@ impl<S: Screen, P: Programs, B: Bus> Agent<S, P, B> {
                 self.live_until = live.then(|| Instant::now() + LIVE_FOR);
                 // The frame goes at once, not after the action delay.
                 self.ask_frame(Instant::now());
+            }
+            Intent::ScreenTap { x, y } => {
+                if !self.on_screen(move |s| s.tap(x, y)).await? {
+                    return Err(Fail::InvalidState);
+                }
             }
             Intent::PowerOff => self.power(PowerAction::Off).await?,
             Intent::PowerReboot => self.power(PowerAction::Reboot).await?,

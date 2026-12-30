@@ -53,7 +53,7 @@ const COMMANDS_KEPT: i64 = 30 * 24 * 3600;
 
 /// What the lab may ask for in the phone's place (docs/PROTOCOL.md §13).
 /// Turning the board off or locking its screen stays with the teacher.
-const INTENTS: [&str; 10] = [
+const INTENTS: [&str; 11] = [
     "file.open",
     "link.open",
     "program.act",
@@ -64,6 +64,7 @@ const INTENTS: [&str; 10] = [
     "audio.set",
     "app.launch",
     "screen.view",
+    "screen.tap",
 ];
 
 #[derive(Default)]

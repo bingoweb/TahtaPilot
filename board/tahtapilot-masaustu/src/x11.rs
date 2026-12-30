@@ -8,15 +8,15 @@ use std::collections::HashMap;
 use x11rb::connection::Connection;
 use x11rb::protocol::Event;
 use x11rb::protocol::xproto::{
-    self, Atom, AtomEnum, ChangeWindowAttributesAux, ClientMessageEvent, ConnectionExt as _,
-    EventMask, ImageFormat, ImageOrder, KEY_PRESS_EVENT, KEY_RELEASE_EVENT, Keycode, Setup,
-    VisualClass, Window,
+    self, Atom, AtomEnum, BUTTON_PRESS_EVENT, BUTTON_RELEASE_EVENT, ChangeWindowAttributesAux,
+    ClientMessageEvent, ConnectionExt as _, EventMask, ImageFormat, ImageOrder, KEY_PRESS_EVENT,
+    KEY_RELEASE_EVENT, KeyButMask, Keycode, MOTION_NOTIFY_EVENT, Setup, VisualClass, Window,
 };
 use x11rb::protocol::xtest::ConnectionExt as _;
 use x11rb::rust_connection::RustConnection;
 
 use crate::capture::{Jpeg, Purpose, Scaler};
-use crate::desk::{Client, Desk, Screen, WindowRole};
+use crate::desk::{Client, Desk, Screen, WindowRole, pixel};
 use crate::kind::strokes;
 use crate::pairing_window::PairingWindow;
 use crate::poster::Picture;
@@ -52,6 +52,9 @@ const SOURCE_PAGER: u32 = 2;
 const STRIP_ROWS: u16 = 128;
 /// ICCCM `IconicState`.
 const ICONIC: u32 = 3;
+
+/// The first mouse button; a finger on the board is one too (ADR 0008).
+const LEFT: u8 = 1;
 
 fn err(e: impl std::fmt::Display) -> String {
     e.to_string()
@@ -337,6 +340,44 @@ impl Screen for X11 {
             .reply()
             .map(drop)
             .map_err(err)
+    }
+
+    fn tap(&self, x: u16, y: u16) -> Result<bool, String> {
+        let roots = &self.conn.setup().roots;
+        let screen = roots
+            .iter()
+            .find(|s| s.root == self.root)
+            .ok_or("no_screen")?;
+        let pointer = self
+            .conn
+            .query_pointer(self.root)
+            .map_err(err)?
+            .reply()
+            .map_err(err)?;
+        let pressed = KeyButMask::BUTTON1 | KeyButMask::BUTTON2 | KeyButMask::BUTTON3;
+        // A click now would end the stroke or the drag of whoever is at the board.
+        if u16::from(pointer.mask) & u16::from(pressed) != 0 {
+            return Ok(false);
+        }
+        let (x, y) = (
+            pixel(x, screen.width_in_pixels),
+            pixel(y, screen.height_in_pixels),
+        );
+        let fake = |kind: u8, button: u8| {
+            self.conn
+                .xtest_fake_input(kind, button, 0, self.root, x, y, 0)
+                .map_err(err)
+        };
+        // All three are on their way before the first answer is read.
+        let sent = [
+            fake(MOTION_NOTIFY_EVENT, 0)?,
+            fake(BUTTON_PRESS_EVENT, LEFT)?,
+            fake(BUTTON_RELEASE_EVENT, LEFT)?,
+        ];
+        for request in sent {
+            request.check().map_err(err)?;
+        }
+        Ok(true)
     }
 
     fn capture(&self, purpose: Purpose) -> Result<Jpeg, String> {

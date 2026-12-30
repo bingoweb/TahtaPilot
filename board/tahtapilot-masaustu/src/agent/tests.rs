@@ -24,6 +24,8 @@ struct FakeScreen {
     blind: Mutex<bool>,
     /// The number of the last drawing.
     drawing: Mutex<u64>,
+    /// A finger is on the board.
+    touched: Mutex<bool>,
 }
 
 impl FakeScreen {
@@ -77,6 +79,12 @@ impl Screen for FakeScreen {
     }
     fn keys(&self, keysyms: &[u32]) -> Result<(), String> {
         self.call(format!("keys {keysyms:x?}"))
+    }
+    fn tap(&self, x: u16, y: u16) -> Result<bool, String> {
+        if *self.touched.lock().unwrap() {
+            return Ok(false);
+        }
+        self.call(format!("tap {x} {y}")).map(|()| true)
     }
     fn capture(&self, purpose: Purpose) -> Result<Jpeg, String> {
         let size = match purpose {
@@ -404,6 +412,19 @@ async fn only_listed_windows_are_touched() {
 }
 
 #[tokio::test]
+async fn a_tap_on_the_picture_clicks_unless_somebody_touches_the_board() {
+    let mut r = rig();
+    let place = json!({"x": 4200, "y": 9999});
+    let m = done(&mut r, "a", "screen.tap", place.clone(), None).await;
+    assert_matches!(m, FromAgent::Done { ok: true, .. });
+    assert!(r.agent.frame_at.is_some(), "the phone sees what came of it");
+    *r.screen.touched.lock().unwrap() = true;
+    let m = done(&mut r, "b", "screen.tap", place, None).await;
+    assert_eq!(failed(&m), Some("invalid_state"));
+    assert_eq!(*r.screen.calls.lock().unwrap(), ["tap 4200 9999"]);
+}
+
+#[tokio::test]
 async fn audio_launch_and_lock() {
     let mut r = rig();
     let m = done(
@@ -697,6 +718,10 @@ async fn frames_and_lab_shots() {
     assert!(
         r.agent.frame_at.is_some_and(|t| t <= Instant::now()),
         "the view frame is due at once"
+    );
+    assert_eq!(
+        r.agent.frame_last, r.agent.frame_at,
+        "and it is the only one"
     );
     r.agent.frame();
     let Some(FromAgent::Frame { jpeg }) = r.out.recv().await else {

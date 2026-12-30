@@ -77,12 +77,36 @@ h1, h2, h3, p, ol, ul, dl, dd, figure { margin: 0; padding: 0; }
 .k-screen__empty { display: grid; place-items: center; align-content: center; gap: 8px; height: 100%; padding: 16px; color: var(--tp-ink-muted); font-size: 16px; text-align: center; }
 .k-screen__empty .tp-icon { color: var(--tp-navy); }
 .k-screen__bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 48px; padding: 0 4px; border-top: 1px solid var(--tp-line); }
-.k-screen__refresh, .k-screen__btn { display: inline-flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 10px; border: 0; background: none; color: var(--tp-navy); font-size: 15px; font-weight: 600; }
+.k-screen__refresh, .k-screen__btn { display: inline-flex; align-items: center; gap: 6px; min-height: 48px; padding: 0 10px; border: 0; background: none; color: var(--tp-navy); font-size: 15px; font-weight: 600; white-space: nowrap; }
 .k-screen__refresh span { font-weight: 400; color: var(--tp-ink-muted); font-variant-numeric: tabular-nums; }
 .k-screen--live { border-color: var(--tp-red); }
 .k-screen__live { display: inline-flex; align-items: center; gap: 8px; padding-inline-start: 10px; font-size: 15px; font-weight: 600; color: var(--tp-red); font-variant-numeric: tabular-nums; }
 .k-screen__live span { width: 9px; height: 9px; border-radius: 50%; background: var(--tp-red); animation: k-blink 1.6s ease-in-out infinite; }
 @keyframes k-blink { 50% { opacity: .35; } }
+
+/* ---------- The board's screen, touched ---------- */
+.k-touch { width: 100%; max-width: none; height: 100dvh; max-height: none; margin: 0; padding: 0; border: 0; background: var(--tp-panel); color: var(--tp-ink); overflow: hidden; }
+.k-touch[open] { display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto; }
+.k-touch .k-sheet__head { padding-top: calc(4px + env(safe-area-inset-top)); }
+/* Always the height of two lines: a message must not move the picture under the finger. */
+.k-touch__say { height: 58px; padding: 8px 18px; overflow: hidden; font-size: 15px; line-height: 1.3; color: var(--tp-ink-muted); }
+.k-touch__say.is-problem { font-weight: 600; color: var(--tp-red); }
+.k-touch__stage { position: relative; overflow: hidden; background: var(--tp-ink); touch-action: none; }
+.k-touch__stage img { position: absolute; inset: 0 auto auto 0; max-width: none; pointer-events: none; }
+.k-touch__mark { position: absolute; width: 44px; height: 44px; margin: -22px 0 0 -22px; border: 3px solid var(--tp-red); border-radius: 50%; pointer-events: none; animation: k-touched 900ms ease-out forwards; }
+@keyframes k-touched { from { opacity: 1; transform: scale(.4); } to { opacity: 0; transform: none; } }
+.k-touch__bar { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); padding-bottom: env(safe-area-inset-bottom); border-top: 1px solid var(--tp-line); }
+/* A phone on its side: the keys stand beside the picture, which gets the height. */
+@media (orientation: landscape) and (height < 480px) {
+  .k-touch[open] { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) calc(104px + env(safe-area-inset-right)); }
+  .k-touch .k-sheet__head { grid-column: 1 / -1; }
+  .k-touch .k-sheet__head { min-height: 48px; }
+  .k-touch__say { grid-area: 2 / 1; z-index: 1; align-self: start; height: auto; background: var(--tp-panel); }
+  .k-touch__say:not(.is-problem) { display: none; }
+  .k-touch__stage { grid-area: 2 / 1; }
+  .k-touch__bar { grid-area: 2 / 2; grid-auto-flow: row; grid-auto-rows: minmax(0, 1fr); padding-inline-end: env(safe-area-inset-right); border-top: 0; border-inline-start: 1px solid var(--tp-line); }
+  .k-touch__bar .k-pad__key { min-height: 0; border-inline-start: 0; border-top: 1px solid var(--tp-line); }
+}
 
 /* ---------- Remote pad ---------- */
 .k-pad__head { display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 4px 0 14px; }
@@ -307,6 +331,7 @@ html:has(dialog[open]) { overflow: hidden; }
 }
 
 @media (width <= 360px) {
+  .k-screen__refresh span { display: none; }
   .k-fab { min-width: 96px; padding: 0 10px; }
   .k-tab { font-size: 12.5px; }
   .k-pad__key { font-size: 13px; }

@@ -19,6 +19,9 @@ pub const STATE_MODEL: u8 = 2;
 pub const MAX_WINDOWS: usize = 30;
 /// Highest volume a phone may set; the state may report up to 150.
 pub const MAX_SET_VOLUME: u8 = 100;
+/// `screen.tap` counts a place in this many steps along each side of the
+/// screen (ADR 0062).
+pub const TAP_STEPS: u16 = 10_000;
 /// Highest volume the state may report (`PulseAudio` allows boosting).
 pub const MAX_STATE_VOLUME: u8 = 150;
 /// Longest URL `link.open` accepts.
@@ -226,6 +229,11 @@ pub enum Intent {
     ScreenView {
         live: bool,
     },
+    /// Steps from the top left corner, each below [`TAP_STEPS`].
+    ScreenTap {
+        x: u16,
+        y: u16,
+    },
     LeaseEnd,
     /// `None` clears the badge.
     SystemController(Option<Controller>),
@@ -312,6 +320,10 @@ pub fn parse_intent(intent_type: &str, args: &RawValue) -> Result<Intent, Intent
                 .required("live")?
                 .as_bool()
                 .ok_or(IntentError::BadArgs("live"))?,
+        },
+        "screen.tap" => Intent::ScreenTap {
+            x: a.steps("x")?,
+            y: a.steps("y")?,
         },
         "lease.end" => Intent::LeaseEnd,
         "system.controller" => system_controller(&mut a)?,
@@ -469,6 +481,14 @@ impl Args {
         } else {
             Err(IntentError::BadArgs(key))
         }
+    }
+
+    fn steps(&mut self, key: &'static str) -> Result<u16, IntentError> {
+        self.required(key)?
+            .as_u64()
+            .and_then(|n| u16::try_from(n).ok())
+            .filter(|n| *n < TAP_STEPS)
+            .ok_or(IntentError::BadArgs(key))
     }
 
     fn window_id(&mut self, key: &'static str) -> Result<u32, IntentError> {
@@ -807,7 +827,12 @@ mod tests {
 
     #[test]
     fn parses_each_intent() {
-        let cases: [(&str, &str, Intent); 8] = [
+        let cases: [(&str, &str, Intent); 9] = [
+            (
+                "screen.tap",
+                r#"{"x":0,"y":9999}"#,
+                Intent::ScreenTap { x: 0, y: 9999 },
+            ),
             (
                 "program.act",
                 r#"{"action":"zoomIn"}"#,
@@ -873,6 +898,11 @@ mod tests {
             ("link.open", r#"{"url":"file:///etc/passwd"}"#),
             ("link.open", r#"{"url":"https:/x"}"#),
             ("screen.view", r#"{"live":1}"#),
+            ("screen.tap", r#"{"x":5}"#),
+            ("screen.tap", r#"{"x":5,"y":10000}"#),
+            ("screen.tap", r#"{"x":-1,"y":5}"#),
+            ("screen.tap", r#"{"x":0.5,"y":5}"#),
+            ("screen.tap", r#"{"x":5,"y":5,"button":3}"#),
             ("desktop.show", "[]"),
             ("lease.end", r#"{"x":1}"#),
             ("system.controller", r#"{"name":null,"since":"x"}"#),
@@ -1005,6 +1035,9 @@ mod tests {
             schema["properties"]["system.incoming"]["properties"]["size"]["maximum"],
             MAX_MATERIAL_BYTES
         );
+        let place = &schema["properties"]["screen.tap"]["properties"];
+        assert_eq!(place["x"]["maximum"], TAP_STEPS - 1);
+        assert_eq!(place["y"]["maximum"], TAP_STEPS - 1);
         let stream = &schema["properties"]["system.stream"]["properties"];
         assert_eq!(list(&stream["ext"]["enum"]), MATERIAL_EXTENSIONS);
         assert_eq!(stream["size"]["maximum"], MAX_MATERIAL_BYTES);
@@ -1032,7 +1065,7 @@ mod tests {
                 "{t}"
             );
         }
-        assert_eq!(types.len(), 21);
+        assert_eq!(types.len(), 22);
         let state: Value = serde_json::from_slice(
             &std::fs::read(crate::contracts_dir().join("schema/v2/state.schema.json")).unwrap(),
         )

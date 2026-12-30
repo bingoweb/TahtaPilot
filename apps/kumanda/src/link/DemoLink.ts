@@ -1,4 +1,4 @@
-import { newIntentId, STATE_MODEL, type AckEnvelope, type BoardStateV2, type PhoneIntentV2, type ProgramKind, type WindowInfo } from '@tahtapilot/protocol'
+import { newIntentId, STATE_MODEL, TAP_STEPS, type AckEnvelope, type BoardStateV2, type PhoneIntentV2, type ProgramKind, type WindowInfo } from '@tahtapilot/protocol'
 import type { BoardLink, LinkStatus, ScreenFrame, UploadMeta, UploadOffer } from './BoardLink.ts'
 
 /**
@@ -29,6 +29,8 @@ export class DemoLink implements BoardLink {
   private frame: ScreenFrame | null = null
   private seq = 0
   private slide = 1
+  /** The last tap, drawn on the pretend screen: it shows whether the place is right. */
+  private tapped: { x: number; y: number } | null = null
   private live: ReturnType<typeof setInterval> | undefined
   private powerTimer: ReturnType<typeof setTimeout> | undefined
 
@@ -159,6 +161,9 @@ export class DemoLink implements BoardLink {
       case 'screen.view':
         this.view(args.live === true)
         return true
+      case 'screen.tap':
+        this.tapped = { x: Number(args.x) / TAP_STEPS, y: Number(args.y) / TAP_STEPS }
+        return true
       case 'screen.lock':
       case 'lease.end':
         return true
@@ -215,6 +220,10 @@ export class DemoLink implements BoardLink {
       if (kind === 'media') g.fillRect(x, y + 28, w, h - 28)
       g.fillStyle = kind === 'media' ? '#FFFFFF' : '#1E2328'
       g.fillText(kind === 'slides' ? `Slayt ${this.slide}` : kind === 'media' ? '▶' : 'Sayfa', x + w / 2, y + h / 2)
+    }
+    if (this.tapped) {
+      g.fillStyle = '#C8302A'
+      g.fillRect(this.tapped.x * 960 - 4, this.tapped.y * 540 - 4, 8, 8)
     }
     const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.7))
     if (!blob) return

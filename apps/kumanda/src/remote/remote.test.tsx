@@ -9,6 +9,9 @@ import { App, AwayScreen, awayFor, refusal } from '../App.tsx'
 import { APP_GROUPS, appLabel, frontWindow, mediaClock, mediaReport, openPrograms, padFor, playedMs, secondsUntil } from './remote.ts'
 import { RemotePad } from './RemotePad.tsx'
 import { REST_MS, TRUST_MS, VolumeBar } from './VolumeBar.tsx'
+import { TouchView } from './TouchView.tsx'
+import { pointedAt } from './ScreenView.tsx'
+import { DEAF_MS, STALE_MS } from './touch.ts'
 import { WindowsTab } from './WindowsTab.tsx'
 import { PowerCountdown, SystemTab } from './SystemTab.tsx'
 import { Confirm, Sheet } from './ui.tsx'
@@ -112,6 +115,8 @@ describe('remote pad map', () => {
     expect(refusal('invalid_state', 'program.act')).toBe(strings.remote.unsupported)
     expect(refusal('invalid_state', 'power.off')).toBe(strings.system.powerBusy)
     expect(refusal('invalid_state', 'power.reboot')).toBe(strings.system.powerBusy)
+    expect(refusal('invalid_state', 'screen.tap')).toBe(strings.touch.busy)
+    expect(refusal('unknown_type', 'screen.tap')).toBe(strings.touch.notYet)
     expect(refusal('invalid_state', 'window.focus')).not.toBe(strings.remote.unsupported)
   })
 })
@@ -449,5 +454,93 @@ describe('the question before something that cannot be taken back', () => {
     const html = renderToStaticMarkup(<Confirm title="?" yes="Evet" no="Vazgeç" onYes={() => {}} onNo={() => {}} />)
     expect(html).toMatch(/<button[^>]* autofocus[^>]*>Vazgeç</)
     expect(html.match(/autofocus/g)).toHaveLength(1)
+  })
+})
+
+describe('touching the board picture', () => {
+  beforeEach(() => { vi.useFakeTimers() })
+  afterEach(() => { vi.useRealTimers() })
+
+  // The whole picture of 320 × 180 lies 20 pixels under the top of the stage.
+  const size = { w: 320, h: 220 }
+  const whole = { scale: 1, x: 0, y: 20 }
+  const view = ({ age = 0, notice = null, old = null, answer = true, openFor = DEAF_MS }: {
+    age?: number; notice?: string | null; old?: number | null; answer?: boolean; openFor?: number
+  } = {}) => {
+    const send = vi.fn(async () => answer)
+    forced.values = [size, whole, null, old]
+    const tree = TouchView({
+      link: {} as BoardLink, state: slides, frame: { seq: 1, url: 'blob:x', at: Date.now() - age }, place: null, aspect: 16 / 9,
+      send, confirmed: new Set<string>(), notice, onClose: () => {},
+    })
+    vi.advanceTimersByTime(openFor)
+    const stage = elements(tree).find((el) => el.props.className === 'k-touch__stage')
+    const touch = (clientX: number, clientY: number, mouseButton = 0) => {
+      const event = {
+        pointerId: 1, button: mouseButton, clientX, clientY,
+        currentTarget: { getBoundingClientRect: () => ({ left: 0, top: 100 }), setPointerCapture: () => {} },
+      }
+      for (const handler of ['onPointerDown', 'onPointerUp']) (stage?.props[handler] as (event: unknown) => void)(event)
+    }
+    return { tree, send, touch }
+  }
+
+  it('clicks at the same place on the board', () => {
+    const { send, touch } = view()
+    touch(80, 100 + 20 + 90)
+    expect(send).toHaveBeenCalledExactlyOnceWith('tap', 'screen.tap', { x: 2500, y: 5000 })
+  })
+
+  it('clicks nothing beside the picture or with another mouse button', () => {
+    const { send, touch } = view()
+    touch(80, 105)
+    touch(80, 210, 2)
+    expect(send).not.toHaveBeenCalled()
+  })
+
+  it('does not take the second tap of a double tap on the small picture', () => {
+    const { send, touch } = view({ openFor: DEAF_MS - 1 })
+    touch(80, 210)
+    expect(send).not.toHaveBeenCalled()
+  })
+
+  it('renews an old picture instead of clicking what may be gone', async () => {
+    const { send, touch } = view({ age: STALE_MS })
+    touch(80, 210)
+    expect(send).toHaveBeenCalledExactlyOnceWith('view', 'screen.view', { live: false })
+    await vi.advanceTimersByTimeAsync(0)
+    expect(forced.sets).toEqual([null, 1])
+  })
+
+  it('takes the message back when the board refuses to renew it', async () => {
+    const { touch } = view({ age: STALE_MS, answer: false })
+    touch(80, 210)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(forced.sets).toEqual([null, 1, null])
+  })
+
+  it('says that the picture is renewed only when the new one is there', () => {
+    expect(text(view({ old: 1 }).tree)).toContain(strings.touch.renewing)
+    expect(text(view({ old: 0 }).tree)).toContain(strings.touch.renewed)
+    expect(text(view().tree)).toContain(strings.touch.hint)
+  })
+
+  it('has the keys of the program in front and says what went wrong', () => {
+    const { tree, send } = view({ notice: strings.touch.busy })
+    expect(text(tree)).toContain(strings.touch.busy)
+    expect(text(tree)).not.toContain(strings.touch.hint)
+    tap(tree, strings.remote.next.slides)
+    expect(send).toHaveBeenCalledExactlyOnceWith('next', 'program.act', { action: 'next' })
+  })
+
+  it('knows the place on the small picture, beside its dark edges too', () => {
+    // 360 × 150: the picture is 267 wide and lies 47 from the left.
+    const image = { naturalWidth: 960, naturalHeight: 540, getBoundingClientRect: () => ({ left: 10, top: 50, width: 360, height: 150 }) }
+    const at = (clientX: number, clientY: number, detail = 1) =>
+      pointedAt({ clientX, clientY, detail } as MouseEvent, image as unknown as HTMLImageElement)
+    expect(at(190, 125)?.x).toBeCloseTo(.5)
+    expect(at(190, 125)?.y).toBeCloseTo(.5)
+    expect(at(12, 50)).toEqual({ x: 0, y: 0 })
+    expect(at(0, 0, 0)).toBeNull()
   })
 })

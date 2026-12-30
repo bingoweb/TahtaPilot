@@ -36,6 +36,8 @@ const STALE: i64 = 60;
 /// they pressed must not happen later, on its own. Ages are in whole seconds,
 /// so up to one more passes, and the board needs a moment too.
 const WISH: i64 = 8;
+/// A tap means a place on a picture that is a few seconds old already.
+const TAP: i64 = 3;
 const REPORTS_KEPT: i64 = 50;
 
 pub async fn route(app: &Arc<App>, req: &mut Request<Incoming>, rest: &[&str]) -> Reply {
@@ -385,6 +387,7 @@ fn queued(conn: &Connection, board: &str, cursor: i64, keep: bool) -> rusqlite::
         };
         let lasts = match envelope.kind {
             Some(Kind::Intent) if envelope.intent_type.starts_with("system.") => i64::MAX,
+            Some(Kind::Intent) if envelope.intent_type == "screen.tap" => TAP,
             Some(Kind::Intent) if envelope.intent_type != "lease.end" => WISH,
             Some(Kind::Intent | Kind::Sync) => STALE,
             _ => i64::MAX,

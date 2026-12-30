@@ -36,7 +36,9 @@ export function refusal(code: string, type: PhoneIntentV2): string {
     if (type === 'app.launch') return strings.windows.notInstalled
     if (type === 'program.act') return strings.remote.unsupported
     if (type === 'power.off' || type === 'power.reboot') return strings.system.powerBusy
+    if (type === 'screen.tap') return strings.touch.busy
   }
+  if (code === 'unknown_type' && type === 'screen.tap') return strings.touch.notYet
   return ackMessage(code)
 }
 
@@ -248,7 +250,8 @@ export function App({ link, theme, shareLaunch = false, shareAt }: { link: Board
             <>
               {tab === 'board' && (
                 <div className="k-live">
-                  <ScreenView link={link} state={state} send={send} now={now} canAsk={reachable} />
+                  <ScreenView link={link} state={state} send={send} now={now} canAsk={reachable}
+                    confirmed={confirmed} notice={error} />
                   <RemotePad state={state} mediaAt={mediaTold.current.at} send={send} confirmed={confirmed}>
                     <div className="k-pad__start">
                       <button className="tp-btn tp-press" onClick={() => setSendOpen(true)}>{strings.send.sheetTitle}</button>

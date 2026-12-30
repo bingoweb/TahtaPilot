@@ -110,6 +110,18 @@ export const strings = {
     liveOn: (seconds: number) => `Canlı · ${seconds} sn`,
     liveStop: 'Durdur',
     liveNow: 'Canlı',
+    touch: 'Tahtaya dokunmak için büyüt',
+    touchKey: 'Dokun',
+  },
+  touch: {
+    title: 'Tahtaya dokun',
+    hint: 'Dokunduğunuz yer tahtada tıklanır. Kaydırmak için parmağınızı sürükleyin.',
+    renewing: 'Görüntü eskimiş, yenileniyor…',
+    renewed: 'Görüntü yenilendi. Yeniden dokunun.',
+    busy: 'Şu anda biri tahtaya dokunuyor. Biraz sonra yeniden deneyin.',
+    notYet: 'Bu özellik tahta güncellenince çalışacak. Tahta kendiliğinden güncellenir.',
+    larger: 'Büyüt',
+    smaller: 'Küçült',
   },
   windows: {
     title: 'Açık programlar',

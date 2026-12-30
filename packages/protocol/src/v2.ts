@@ -7,6 +7,8 @@ import { MATERIAL_EXTENSIONS, MATERIAL_ID_PATTERN } from './materials.ts'
 export const STATE_MODEL = 2
 const MAX_WINDOWS = 30
 export const MAX_SET_VOLUME = 100
+/** `screen.tap` counts a place in this many steps along each side of the screen (ADR 0062). */
+export const TAP_STEPS = 10_000
 const MAX_STATE_VOLUME = 150
 const MAX_URL_CHARS = 2048
 export const MAX_MATERIAL_BYTES = 94_371_840
@@ -47,6 +49,8 @@ export type IntentArgsV2 = {
   'power.reboot': Empty
   'power.cancel': Empty
   'screen.view': { live: boolean }
+  /** One click, in steps of `TAP_STEPS` from the top left corner. */
+  'screen.tap': { x: number; y: number }
   'lease.end': Empty
   'system.controller': { name: string; since: string } | { name: null }
   /** `open: false`: the file is kept for later and does not open by itself. */
@@ -77,7 +81,7 @@ export const SYSTEM_ONLY_V2: ReadonlySet<string> = new Set(SYSTEM_INTENTS_V2)
 export const PHONE_INTENTS_V2 = [
   'file.open', 'link.open', 'program.act', 'window.focus', 'window.minimize', 'window.close',
   'desktop.show', 'audio.set', 'screen.lock', 'app.launch', 'power.off', 'power.reboot',
-  'power.cancel', 'screen.view', 'lease.end',
+  'power.cancel', 'screen.view', 'screen.tap', 'lease.end',
 ] as const satisfies readonly Exclude<IntentTypeV2, SystemIntentV2>[]
 export type PhoneIntentV2 = (typeof PHONE_INTENTS_V2)[number]
 
@@ -182,6 +186,12 @@ function intentArgs(type: string, a: unknown): void {
     case 'screen.view':
       bool(keys(a, ['live']).live, 'live')
       return
+    case 'screen.tap': {
+      const o = keys(a, ['x', 'y'])
+      int(o.x, 0, TAP_STEPS - 1, 'x')
+      int(o.y, 0, TAP_STEPS - 1, 'y')
+      return
+    }
     case 'desktop.show':
     case 'screen.lock':
     case 'power.off':

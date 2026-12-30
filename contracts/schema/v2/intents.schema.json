@@ -85,6 +85,16 @@
       "additionalProperties": false,
       "properties": { "live": { "type": "boolean" } }
     },
+    "screen.tap": {
+      "description": "One click at a place on the screen: ten-thousandths of its width and height (ADR 0062)",
+      "type": "object",
+      "required": ["x", "y"],
+      "additionalProperties": false,
+      "properties": {
+        "x": { "type": "integer", "minimum": 0, "maximum": 9999 },
+        "y": { "type": "integer", "minimum": 0, "maximum": 9999 }
+      }
+    },
     "lease.end": { "$ref": "#/$defs/empty" },
     "system.controller": {
       "description": "origin=system only",
