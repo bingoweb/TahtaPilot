@@ -52,3 +52,11 @@ Sahibi, düğmenin beklemeden değişmesini istedi ("ben fiziksel düğmenin iş
 - Sahibinin "İleri ayarlar"da düğme için yaptığı başka seçim korunur. Kimsenin seçmediği "sorsun" da uyutmaya döner.
 - "İleri ayarlar"da daha önce boşta kalınca uyuma seçilmişse o seçim sürümle birlikte işlemeye başlar.
 - Paket kaldırılırsa giriş ekranının ve o an açık hesabın düğmesi kapatmaya döner; öteki hesaplarınki uyutmayı sürdürür, uyku bu yüzden açık kalır.
+
+## Değişiklik (2026-12-30, D182)
+
+Sahibi, düğmenin her tahtada soru sormadan uyutmasını istedi ("tüm tahtalarda fiziksel kapatma düğmesi direk tahtayı uyutsun").
+
+- "Sorsun" ayarı, hesapta seçilmiş olsa da bir kez uyutmaya döner. Sonradan yapılan seçim kalır.
+- XFCE masaüstünün kendi ayarı da değişir. Tanınmayan masaüstünün düğmesine dokunulmaz.
+- Windows tahtada düğme, tahta uyuyabiliyorsa bir kez uyutmaya alınır. Uyanamayan Windows tahtayı sayan henüz yok; ilk Windows tahta kullanılmadan önce eklenecek.

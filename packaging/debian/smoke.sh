@@ -66,7 +66,7 @@ test "$(dpkg-deb -f "$tp_deb" Version)" = "$TP_VERSION"
 test "$(dpkg-deb -f "$tp_deb" Conflicts)" = tahta-pilot-sahne
 test "$(dpkg-deb -f "$tp_deb" Replaces)" = tahta-pilot-sahne
 test "$(dpkg-deb -f "$tp_deb" Recommends)" = \
-  'x11vnc, bubblewrap (>= 0.8.0-2+deb12u1), dconf-cli, etherwake, ethtool, fuse3, nftables, p7zip-full, xz-utils, zip, zstd'
+  'x11vnc, bubblewrap (>= 0.8.0-2+deb12u1), etherwake, ethtool, fuse3, nftables, p7zip-full, xz-utils, zip, zstd'
 
 # D92: a board that still has the old field app must take the package without errors.
 tp_old=$(mktemp -d /tmp/tahtapilot-old.XXXXXX)
@@ -175,7 +175,6 @@ test -f /lib/udev/rules.d/90-tahtapilot-uyandirma.rules
 test "$(sed -n 's/^Exec=//p' /etc/xdg/autostart/tahtapilot-dugme.desktop)" = '/opt/tahtapilot/bin/tahtapilot-gorev button'
 test -z "$(find /etc/systemd /usr/lib/systemd -name '90-tahtapilot-uyku*')"
 # ADR 0061: whether an account chose what its power button does.
-test -x /usr/bin/dconf
 test -x /usr/sbin/ethtool
 test -x /usr/sbin/etherwake
 # A video that is still coming is shown through it (ADR 0057).

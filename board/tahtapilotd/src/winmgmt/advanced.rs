@@ -3,7 +3,7 @@
 //! does not restart for an update (ADR 0055). Sticks are not offered here:
 //! closing them was never tried on a Windows board.
 
-use std::time::Duration;
+use std::{fs, path::Path, time::Duration};
 
 use serde_json::{Value, json};
 
@@ -20,6 +20,32 @@ const WEEKS: u64 = 4;
 
 /// As the page names them, and by Windows' own numbers.
 const BUTTON: [(&str, u64); 3] = [("off", 3), ("sleep", 1), ("nothing", 0)];
+
+/// Left once the button was looked at.
+const SETTLED: &str = "dugme-uyku";
+
+/// The board's own power button puts it to sleep, as on Pardus (ADR 0061).
+/// Once only: what is chosen later stays.
+pub(crate) fn start(state_dir: &Path) {
+    let settled = state_dir.join(SETTLED);
+    tokio::spawn(async move { once(&settled, &format!("{POWER}\n{SLEEPS}")).await });
+}
+
+async fn once(settled: &Path, script: &str) {
+    if settled.exists() {
+        return;
+    }
+    match shell::run(script, WITHIN).await {
+        Ok(said) => {
+            tracing::info!(said = said.trim(), "power button");
+            if let Err(e) = fs::write(settled, "") {
+                tracing::warn!(err = %e, "power button not noted");
+            }
+        }
+        // The next start asks again.
+        Err(e) => tracing::warn!(err = e.detail, "power button not set"),
+    }
+}
 
 pub async fn answer(what: &str, with: &Value) -> Answer {
     if what == "get" {
@@ -153,6 +179,17 @@ function Set-Power($sub, $part, $number) {
 }
 ";
 
+/// A board that knows no sleep (neither S3 nor the light one) keeps its button:
+/// it would do nothing at all.
+const SLEEPS: &str = r#"
+Add-Type -Namespace TahtaPilot -Name Power -MemberDefinition @'
+[DllImport("powrprof.dll")] [return: MarshalAs(UnmanagedType.U1)] public static extern bool GetPwrCapabilities(byte[] all);
+'@
+$all = New-Object byte[] 256
+if (-not [TahtaPilot.Power]::GetPwrCapabilities($all)) { throw 'GetPwrCapabilities' }
+if ($all[5] -or $all[20]) { Set-Power SUB_BUTTONS PBUTTONACTION 1; 'uyutur' } else { 'uyuyamaz' }
+"#;
+
 const NOTICES: &str = r"
 if (-not $own) { throw 'TP:oturum' }
 if (-not (Test-Path -LiteralPath $own)) { New-Item -Path $own -Force | Out-Null }
@@ -247,8 +284,32 @@ mod tests {
         ] {
             shell::parse(&script(what, &with).unwrap()).await;
         }
+        shell::parse(&format!("{POWER}\n{SLEEPS}")).await;
         let wrong = format!("{POWER}\nSet-Power SUB_VIDEO tp-yok 600");
         assert!(shell::run(&wrong, WITHIN).await.is_err());
+    }
+
+    #[tokio::test]
+    async fn the_button_is_set_once_and_again_only_after_a_failure() {
+        let dir = tempfile::tempdir().unwrap();
+        let settled = dir.path().join(SETTLED);
+        once(&settled, "throw 'yok'").await;
+        assert!(!settled.exists());
+        once(&settled, "'uyutur'").await;
+        assert!(settled.exists());
+        // A script that ran again would write its mark anew.
+        fs::write(&settled, "once").unwrap();
+        once(&settled, "'uyutur'").await;
+        assert_eq!(fs::read_to_string(&settled).unwrap(), "once");
+    }
+
+    /// This computer's own word on sleep; its button is not touched.
+    #[tokio::test]
+    async fn a_board_is_asked_whether_it_can_sleep() {
+        let script = format!("function Set-Power {{ $args -join ' ' }}\n{SLEEPS}");
+        let said = shell::run(&script, WITHIN).await.unwrap();
+        let sleeps = said.contains("SUB_BUTTONS PBUTTONACTION 1");
+        assert_ne!(said.contains("uyuyamaz"), sleeps, "{said}");
     }
 
     /// `powercfg` and the registry made up: the plugged-in number is taken,

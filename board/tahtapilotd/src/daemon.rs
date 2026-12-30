@@ -54,6 +54,7 @@ pub async fn run_until(
         crate::winmgmt::tasks::start(&cfg.state_dir);
         crate::winmgmt::wall::start(&cfg.state_dir, &cfg.server_urls);
         crate::winmgmt::net::start(&cfg.state_dir, &cfg.server_urls);
+        crate::winmgmt::advanced::start(&cfg.state_dir);
     }
     let endpoints = Arc::new(Endpoints::new(cfg.server_urls.clone()));
     tokio::select! {

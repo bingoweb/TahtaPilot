@@ -2233,6 +2233,11 @@ The user's rule (2026-11-22): modern means the newest stable release of each lan
 - **Not in it:** typing, right click, double click, dragging.
 - **Acceptance:** a tap lands on the pixel under the finger at every size; nothing is clicked while somebody touches the board, beside the picture, or on a picture older than 15 s; a board of an older release is said to be one.
 
+### D182: The power button sleeps on every desktop (Claude)
+- **Why (user, 2026-12-30: "tüm tahtalarda fiziksel kapatma düğmesi direk tahtayı uyutsun"):** a board with XFCE asked a question instead, and a Windows board kept Windows' own setting.
+- **Done:** `tahtapilot-gorev button` knows XFCE's setting (`xfconf-query`) beside Cinnamon's; "ask" becomes sleep on both, chosen or not. What the owner chooses in "İleri ayarlar" stays. An account that is logged in while the release is installed gets it at once; a desktop we do not know keeps its button and is no fault. A setting that was not kept leaves no mark, so that the next login tries again. On Windows the service sets `PBUTTONACTION` to sleep once, where the board can sleep at all; a later choice stays.
+- **Not in it:** choosing the button of an XFCE board in "İleri ayarlar"; GNOME; **a Windows board that does not wake keeps its sleeping button** (nothing counts its wakes, as Pardus does; no Windows board is in use today), to be added before the first one is.
+
 ### D181: A short network gap is no update fault (Claude)
 - **Why (user, 2026-12-30: "bazı tahtalarda tahtapilot updater hatası var"):** the updater asks every two minutes, and one round without an answer from any source ended the unit as failed. A school network drops for a moment now and then.
 - **Done:** `State.unreached` counts the rounds in a row that could not fetch a manifest or a package; below five (`UNREACHED_ROUNDS`, about ten minutes) the round logs a warning and ends well, from the fifth on it fails as before. Any other result sets it back to nothing. A package with a wrong hash is never installed, and is told with the fifth round too. An owed rollback, a failed install and a failed health check fail at once, as before. `user@<n>.service` is left out of the board's failed services, and out of its events when its programs were killed (`'signal'`), as they are when a login ends.

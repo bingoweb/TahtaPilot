@@ -13,7 +13,7 @@ use sysinfo::{Disks, MemoryRefreshKind, Networks, RefreshKind, System};
 use tokio::io::{AsyncBufReadExt as _, AsyncRead, AsyncWrite, AsyncWriteExt as _, BufReader};
 use tokio::sync::mpsc;
 
-mod advanced;
+pub(crate) mod advanced;
 mod cache;
 mod files;
 mod info;

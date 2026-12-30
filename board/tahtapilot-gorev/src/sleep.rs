@@ -24,7 +24,14 @@ const ALLOW: &str =
     "# TahtaPilot: the board sleeps instead of being off (ADR 0061).\n[Sleep]\nAllowSuspend=yes\n";
 const KEY: &str = "# TahtaPilot: the power button puts the board to sleep (ADR 0061).\n[Login]\nHandlePowerKey=suspend\n";
 const POWER: [&str; 2] = ["org.cinnamon.settings-daemon.plugins.power", "button-power"];
-const POWER_PATH: &str = "/org/cinnamon/settings-daemon/plugins/power/button-power";
+/// Where XFCE keeps the same, and its numbers for it.
+const XFCE: [&str; 4] = [
+    "-c",
+    "xfce4-power-manager",
+    "-p",
+    "/xfce4-power-manager/power-button-action",
+];
+const XFCE_WORDS: [(&str, &str); 3] = [("1", "suspend"), ("3", "interactive"), ("4", "shutdown")];
 /// Once may have been the mains.
 const MISSES: u8 = 2;
 /// How long devices and network may take to come back.
@@ -256,7 +263,13 @@ pub fn boot(board: &impl Board, at: &Places) -> Result<(), String> {
         state
     };
     // Also where the mains went away before everything was written.
-    apply(board, at, &state)
+    settle(board, at, &state)?;
+    // A new release may know a desktop that the last one did not. The login
+    // does the same, so a desktop that is still coming up is no fault here.
+    if let Err(e) = account(board) {
+        println!("button: {e}");
+    }
+    Ok(())
 }
 
 /// The owner chose what the button does.
@@ -271,8 +284,24 @@ pub fn choose(board: &impl Board, at: &Places, sleep: bool) -> Result<(), String
     apply(board, at, &state)
 }
 
-/// The board as its state says; changes nothing where it already is.
+/// The board as its state says; the account is asked only after a change.
 fn apply(board: &impl Board, at: &Places, state: &State) -> Result<(), String> {
+    if settle(board, at, state)? {
+        account(board)?;
+    }
+    Ok(())
+}
+
+/// Whoever is logged in; other accounts get theirs when they log in.
+fn account(board: &impl Board) -> Result<(), String> {
+    if let Ok(Some(session)) = prepare::session(board) {
+        prepare::as_user(board, &session, &[OWN, "button"])?;
+    }
+    Ok(())
+}
+
+/// The board's own files, and whether any of them changed.
+fn settle(board: &impl Board, at: &Places, state: &State) -> Result<bool, String> {
     let set = |file: &Path, on: bool, words: &str| {
         let is = fs::read_to_string(file).ok();
         if is.as_deref() == on.then_some(words) {
@@ -284,44 +313,38 @@ fn apply(board: &impl Board, at: &Places, state: &State) -> Result<(), String> {
     // A board that cannot sleep at all would get a button that does nothing.
     let key = state.sleeps() && !state.other && allowed(board)?;
     let key = set(&at.key, key, KEY)?;
-    if !allow && !key {
-        return Ok(());
+    if allow || key {
+        // It reads its settings again and ends no session.
+        let again = [
+            "kill",
+            "--kill-whom=main",
+            "--signal=HUP",
+            "systemd-logind.service",
+        ];
+        board.run("systemctl", &again)?;
     }
-    // It reads its settings again and ends no session.
-    let again = [
-        "kill",
-        "--kill-whom=main",
-        "--signal=HUP",
-        "systemd-logind.service",
-    ];
-    board.run("systemctl", &again)?;
-    // Other accounts get theirs when they log in.
-    if let Ok(Some(session)) = prepare::session(board) {
-        prepare::as_user(board, &session, &[OWN, "button"])?;
-    }
-    Ok(())
+    Ok(allow || key)
 }
 
-/// In an account's own session: "off" becomes sleep where the board sleeps,
-/// and so does "ask" where nobody chose it (Cinnamon's own, before Pardus set
-/// "off"). Only what was changed here is ever changed back.
+/// In an account's own session: "off" and "ask" become sleep where the board
+/// sleeps. Only what was changed here is ever changed back.
 pub fn button(board: &impl Board, at: &Places) -> Result<(), String> {
-    let now = board.run("gsettings", &["get", POWER[0], POWER[1]])?;
-    let (wanted, ours) = (at.key.exists(), at.ours.exists());
-    let now = now.trim().trim_matches('\'');
-    let chosen = || {
-        let said = board.run("dconf", &["read", POWER_PATH]);
-        !said.is_ok_and(|said| said.trim().is_empty())
-    };
-    match now {
-        // With the mark, the account has chosen it again since.
-        "shutdown" | "interactive"
-            if wanted && !ours && (now == "shutdown" || !chosen()) && allowed(board)? =>
-        {
-            button_sleeps(board, at)
+    let (desk, now) = match Desk::here(board) {
+        Ok(here) => here,
+        // It sleeps by our word, and may have to stop doing so.
+        Err(e) if at.ours.exists() => return Err(e),
+        Err(e) => {
+            // No fault of the board: its button stays as it is.
+            println!("button: a desktop we do not know: {e}");
+            return Ok(());
         }
+    };
+    let (wanted, ours) = (at.key.exists(), at.ours.exists());
+    match now.as_str() {
+        // With the mark, the account has chosen it again since.
+        "shutdown" | "interactive" if wanted && !ours && allowed(board)? => desk.sleeps(board, at),
         "suspend" if !wanted && ours => {
-            set(board, "shutdown")?;
+            desk.set(board, "shutdown")?;
             gone(&at.ours)
         }
         _ if !wanted => gone(&at.ours),
@@ -332,13 +355,57 @@ pub fn button(board: &impl Board, at: &Places) -> Result<(), String> {
 /// The owner chose sleep for this account, whatever its button did before: that
 /// too is taken back from a board that no longer wakes.
 pub fn button_sleeps(board: &impl Board, at: &Places) -> Result<(), String> {
-    put(&at.ours, "")?;
-    set(board, "suspend").inspect_err(|_| drop(gone(&at.ours)))
+    Desk::here(board)?.0.sleeps(board, at)
 }
 
-fn set(board: &impl Board, new: &str) -> Result<(), String> {
-    let args = ["set", POWER[0], POWER[1], new];
-    board.run("gsettings", &args).map(drop)
+/// Whose word the button follows while somebody is logged in.
+#[derive(Clone, Copy)]
+enum Desk {
+    Cinnamon,
+    Xfce,
+}
+
+impl Desk {
+    /// The desktop of this account and what its button does, in Cinnamon's words.
+    fn here(board: &impl Board) -> Result<(Self, String), String> {
+        let cinnamon = match board.run("gsettings", &["get", POWER[0], POWER[1]]) {
+            Ok(now) => return Ok((Self::Cinnamon, now.trim().trim_matches('\'').to_owned())),
+            Err(e) => e,
+        };
+        let now = board
+            .run("xfconf-query", &XFCE)
+            .map_err(|e| format!("{cinnamon}; {e}"))?;
+        let now = now.trim();
+        let word = XFCE_WORDS.iter().find(|(number, _)| *number == now);
+        Ok((Self::Xfce, word.map_or(now, |(_, word)| word).to_owned()))
+    }
+
+    fn sleeps(self, board: &impl Board, at: &Places) -> Result<(), String> {
+        put(&at.ours, "")?;
+        // Read again: `gsettings` ends well also where nothing was kept, and
+        // with the mark the old setting would pass for a new choice.
+        let kept = self.set(board, "suspend").and_then(|()| {
+            let (_, now) = Self::here(board)?;
+            let said = || format!("the button stays {now}");
+            (now == "suspend").then_some(()).ok_or_else(said)
+        });
+        kept.inspect_err(|_| drop(gone(&at.ours)))
+    }
+
+    fn set(self, board: &impl Board, new: &str) -> Result<(), String> {
+        match self {
+            Self::Cinnamon => board.run("gsettings", &["set", POWER[0], POWER[1], new]),
+            Self::Xfce => {
+                let number = XFCE_WORDS.iter().find(|(_, word)| *word == new);
+                let number = number.map_or(new, |(number, _)| number);
+                board.run(
+                    "xfconf-query",
+                    &[&XFCE[..], &["-n", "-t", "uint", "-s", number]].concat(),
+                )
+            }
+        }
+        .map(drop)
+    }
 }
 
 /// Whole or not at all, also when the mains go away; everybody may read it.
@@ -625,7 +692,7 @@ mod tests {
         made.starts("d");
         boot(&board, &made.at).unwrap();
         assert_eq!(made.files(), [false; 3]);
-        assert_eq!(board.called("tahtapilot-gorev button"), 2);
+        assert_eq!(board.called("systemd-logind"), 2);
         // It may prove itself again.
         made.night(&board, 1);
         assert_eq!(made.files(), [true, false, true]);
@@ -658,8 +725,11 @@ mod tests {
         assert_eq!(fs::read_to_string(&made.at.allow).unwrap(), ALLOW);
         assert_eq!(made.files(), [true, false, true]);
         let told = board.called("systemd-logind");
+        let asked = board.called("tahtapilot-gorev button");
         boot(&board, &made.at).unwrap();
         assert_eq!(board.called("systemd-logind"), told);
+        // Whoever is logged in while a release is installed gets it at once.
+        assert_eq!(board.called("tahtapilot-gorev button"), asked + 1);
     }
 
     #[test]
@@ -679,8 +749,7 @@ mod tests {
         let made = made();
         let ask = |now: &str, can: &str| {
             let board = Fake::default()
-                .on("dconf read", &[now])
-                .on("gsettings get", &[now])
+                .on("gsettings get", &[now, "'suspend'"])
                 .on("CanSuspend", &[can]);
             button(&board, &made.at).unwrap();
             let calls = board.calls.borrow();
@@ -692,16 +761,11 @@ mod tests {
             assert_eq!(ask(now, NO).or(ask(now, YES)), None, "{now}");
         }
         put(&made.at.key, KEY).unwrap();
-        assert_eq!(ask("'interactive'", YES), None);
         assert_eq!(ask("'shutdown'", NO), None);
         assert_eq!(ask("'shutdown'", YES), Some("suspend".to_owned()));
-        // "Ask" that nobody chose is as good as "off".
+        // The owner wants no question either.
         fs::remove_file(&made.at.ours).unwrap();
-        let unset = Fake::default()
-            .on("gsettings get", &["'interactive'"])
-            .on("CanSuspend", &[YES]);
-        button(&unset, &made.at).unwrap();
-        assert_eq!(unset.called("button-power suspend"), 1);
+        assert_eq!(ask("'interactive'", YES), Some("suspend".to_owned()));
         // "Off" chosen again at the board stays.
         assert_eq!(ask("'shutdown'", YES), None);
         fs::remove_file(&made.at.key).unwrap();
@@ -709,9 +773,57 @@ mod tests {
         assert_eq!(ask("'suspend'", YES), None, "its own choice");
         // The owner's choice is taken back too, whatever was there before.
         put(&made.at.key, KEY).unwrap();
-        assert_eq!(ask("'interactive'", YES), None);
-        button_sleeps(&Fake::default(), &made.at).unwrap();
+        assert_eq!(ask("'nothing'", YES), None);
+        // What was not kept leaves no mark.
+        assert!(button_sleeps(&Fake::default(), &made.at).is_err());
+        assert!(!made.at.ours.exists());
+        let kept = Fake::default().on("gsettings get", &["'suspend'"]);
+        button_sleeps(&kept, &made.at).unwrap();
         fs::remove_file(&made.at.key).unwrap();
         assert_eq!(ask("'suspend'", NO), Some("shutdown".to_owned()));
+    }
+
+    /// Measured on a board with XFCE: 3 there is a window with a question.
+    #[test]
+    fn a_board_with_xfce_asks_no_question_either() {
+        let made = made();
+        let ask = |now: &str| {
+            let board = Fake::default()
+                .on("gsettings", &["!No such schema"])
+                .on("power-button-action -n", &[""])
+                .on("power-button-action", &[now, "1"])
+                .on("CanSuspend", &[YES]);
+            button(&board, &made.at).unwrap();
+            let calls = board.calls.borrow();
+            let set = calls.iter().find(|c| c.contains(" -s "));
+            set.map(|c| c.rsplit("action ").next().unwrap().to_owned())
+        };
+        assert_eq!(ask("3"), None);
+        put(&made.at.key, KEY).unwrap();
+        assert_eq!(ask("3"), Some("-n -t uint -s 1".to_owned()));
+        assert_eq!(ask("1"), None);
+        assert_eq!(ask("4"), None, "chosen again at the board");
+        fs::remove_file(&made.at.key).unwrap();
+        assert_eq!(ask("1"), Some("-n -t uint -s 4".to_owned()));
+        // Neither of the two desktops: nothing is marked as ours.
+        let other = Fake::default()
+            .on("gsettings", &["!yok"])
+            .on("xfconf", &["!yok"]);
+        button(&other, &made.at).unwrap();
+        assert!(button_sleeps(&other, &made.at).is_err());
+        assert!(!made.at.ours.exists());
+        // Where the button is ours it must not stay without a word.
+        put(&made.at.ours, "").unwrap();
+        assert!(button(&other, &made.at).is_err());
+    }
+
+    /// Whoever cannot be reached at the start gets it at the login.
+    #[test]
+    fn an_account_out_of_reach_is_no_fault_of_the_start() {
+        let made = made();
+        let board = board().but("tahtapilot-gorev button", "!no bus");
+        boot(&board, &made.at).unwrap();
+        assert_eq!(board.called("tahtapilot-gorev button"), 1);
+        assert!(choose(&board, &made.at, false).is_err());
     }
 }
