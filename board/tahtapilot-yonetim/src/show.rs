@@ -3,7 +3,10 @@
 
 use serde_json::{Value, json};
 
-use crate::board::{Answer, Board, Failure, Session, as_user, desktop, session};
+use crate::{
+    board::{Answer, Board, Failure, Session, as_user, desktop, session},
+    xfce,
+};
 
 /// What can be shown, without the space around it.
 pub fn message(text: &str) -> Result<&str, Failure> {
@@ -30,7 +33,7 @@ pub fn answer(board: &impl Board, what: &str, with: &Value) -> Answer {
         "page" => {
             let address = address(with["address"].as_str().unwrap_or_default())?;
             let session = seen(board)?;
-            launch(board, &session, &json!(address).to_string())
+            launch(board, &session, address)
         }
         _ => Err(Failure::new("bilinmiyor", what)),
     }
@@ -60,9 +63,18 @@ pub fn address(text: &str) -> Result<&str, Failure> {
     tp_plan::scenes::address(text).ok_or_else(|| Failure::wrong("address"))
 }
 
-/// Opens it in the board's default program. `uri` is an expression of the
-/// desktop's language, in which `G` is Gio.
-pub fn launch(board: &impl Board, session: &Session, uri: &str) -> Answer {
+/// Opens a file or an address in the board's default program.
+pub fn launch(board: &impl Board, session: &Session, target: &str) -> Answer {
+    if session.xfce {
+        let ask = json!({ "do": "launch", "target": target });
+        let said = xfce::ask(board, session, &ask).map_err(|e| e.or_late("acilmadi"));
+        return said.map(|_| Value::Null);
+    }
+    let uri = if target.starts_with('/') {
+        format!("G.File.new_for_path({}).get_uri()", json!(target))
+    } else {
+        json!(target).to_string()
+    };
     // LibreOffice would first ask about a document it lost (D141).
     let ask = format!(
         "(() => {{ const G = imports.gi.Gio, c = global.create_app_launch_context(0, -1); \

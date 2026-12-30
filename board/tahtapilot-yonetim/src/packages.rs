@@ -13,7 +13,10 @@ use std::{
 
 use serde_json::{Value, json};
 
-use crate::board::{Answer, Board, Failure, desktop, session};
+use crate::{
+    board::{Answer, Board, Failure, desktop, session},
+    xfce,
+};
 
 /// The running or last installation.
 const JOB: &str = "/run/tahtapilot-is";
@@ -41,9 +44,25 @@ const SYSTEM: [&str; 14] = [
     "openssh",
 ];
 
-fn is_system(package: &str) -> bool {
+/// The same on a board with XFCE (D185); of the others the add-ons may go.
+const XFCE: [&str; 2] = ["pardus-xfce", "light-locker"];
+const XFCE_ALONE: [&str; 8] = [
+    "thunar",
+    "xfce4",
+    "xfce4-panel",
+    "xfce4-session",
+    "xfce4-settings",
+    "xfconf",
+    "xfdesktop4",
+    "xfwm4",
+];
+
+fn is_system(package: &str, xfce: bool) -> bool {
+    let begins = |all: &[&str]| all.iter().any(|s| package.starts_with(s));
     // Of these two the add-ons may go.
-    ["apt", "nemo"].contains(&package) || SYSTEM.iter().any(|s| package.starts_with(s))
+    ["apt", "nemo"].contains(&package)
+        || begins(&SYSTEM)
+        || xfce && (XFCE_ALONE.contains(&package) || begins(&XFCE))
 }
 
 /// apt's rule for names, so that one can be part of a command.
@@ -133,7 +152,12 @@ pub fn programs(board: &impl Board) -> Answer {
     let ask = "all.get_all().filter(a => a.get_app_info() && a.get_app_info().should_show()) \
         .map(a => ({ id: a.get_id(), name: a.get_name(), \
         file: a.get_app_info().get_filename() || '' }))";
-    let mut programs = desktop(board, &session(board)?, ask)?;
+    let session = session(board)?;
+    let mut programs = if session.xfce {
+        xfce::ask(board, &session, &json!({ "do": "programs" }))?
+    } else {
+        desktop(board, &session, ask)?
+    };
     let list = programs.as_array_mut().into_iter().flatten();
     let mut list: Vec<&mut Value> = list.collect();
     let files: Vec<String> = list
@@ -234,7 +258,9 @@ fn plan(board: &impl Board, package: &str) -> Answer {
         .lines()
         .filter_map(|l| l.strip_prefix("Remv ")?.split(' ').next())
         .collect();
-    Ok(json!({ "goes": goes, "system": goes.iter().find(|p| is_system(p)) }))
+    let xfce = xfce::installed();
+    let system = goes.iter().find(|p| is_system(p, xfce));
+    Ok(json!({ "goes": goes, "system": system }))
 }
 
 /// When each file that apt decides by was changed, and how long it is.
@@ -426,7 +452,8 @@ fn look(board: &impl Board, file: &str) -> Answer {
         of.filter(|n| *n != name).map(str::to_owned).collect()
     };
     let goes = names("Remv ");
-    if let Some(part) = goes.iter().find(|p| is_system(p)) {
+    let xfce = xfce::installed();
+    if let Some(part) = goes.iter().find(|p| is_system(p, xfce)) {
         return Err(Failure::new("paket-sistem", part));
     }
     let version = field("Version");
@@ -760,8 +787,18 @@ mod tests {
             ("apt", true),
             ("aptitude", false),
         ] {
-            assert_eq!(is_system(name), system, "{name}");
+            assert_eq!(is_system(name, false), system, "{name}");
         }
+        for name in [
+            "xfwm4",
+            "xfce4-session",
+            "thunar",
+            "light-locker",
+            "pardus-xfce-tweaks",
+        ] {
+            assert!(is_system(name, true) && !is_system(name, false), "{name}");
+        }
+        assert!(!is_system("xfce4-screenshooter", true));
     }
 
     #[test]
@@ -785,6 +822,10 @@ mod tests {
             .on("Eval", &[&said])
             .on("dpkg-query", &[&owned]);
         let programs = programs(&board).unwrap();
+        let xfce = xfce::tests::open()
+            .on("dpkg-query -S", &[&format!("vlc: {file}")])
+            .on(r#"iste {"do":"programs"}"#, &[&list.to_string()]);
+        assert_eq!(super::programs(&xfce).unwrap(), programs);
         assert_eq!(programs[0]["package"], "vlc");
         assert_eq!(programs[1]["package"], Value::Null);
     }

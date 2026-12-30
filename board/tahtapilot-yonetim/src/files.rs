@@ -531,8 +531,8 @@ pub fn owned(board: &impl Board, path: &Path, dir: &Held) -> Result<(), Failure>
 
 /// In the board's default program for it, on its screen.
 fn open(board: &impl Board, path: &Path) -> Answer {
-    let uri = format!("G.File.new_for_path({}).get_uri()", json!(path));
-    show::launch(board, &session(board)?, &uri)
+    let path = path.to_str().ok_or_else(|| Failure::wrong("path"))?;
+    show::launch(board, &session(board)?, path)
 }
 
 /// The beginning of a text, or a picture, to look at before it is fetched.

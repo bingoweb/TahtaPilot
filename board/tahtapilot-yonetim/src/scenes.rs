@@ -14,7 +14,7 @@ use tp_plan::scenes::{self, Rules, STEPS, Wrong};
 use crate::{
     board::{Answer, Board, Failure, as_user, desktop, session},
     login::write,
-    panel, requests, screen, show, sound,
+    panel, requests, screen, show, sound, xfce,
 };
 
 /// Everything a Pardus board does in a step.
@@ -160,8 +160,13 @@ fn act(board: &impl Board, step: &Value) -> Answer {
         }
         "night" => screen::night(board, &session(board)?, step["on"] == true),
         "program" => {
+            let session = session(board)?;
+            if session.xfce {
+                let id = step["id"].as_str().unwrap_or_default();
+                return xfce::open(board, &session, id, Some("front"));
+            }
             let ask = OPEN.replace("ID", &step["id"].to_string());
-            match desktop(board, &session(board)?, &ask)? {
+            match desktop(board, &session, &ask)? {
                 Value::Bool(true) => Ok(Value::Null),
                 _ => Err(Failure::new("yok", "")),
             }
@@ -181,7 +186,11 @@ fn act(board: &impl Board, step: &Value) -> Answer {
 /// keeps its window, and is named.
 fn close(board: &impl Board) -> Answer {
     let session = session(board)?;
-    let ids = desktop(board, &session, CLOSE)?;
+    let ids = if session.xfce {
+        xfce::close(board, &session)?
+    } else {
+        desktop(board, &session, CLOSE)?
+    };
     if ids.as_array().is_none_or(Vec::is_empty) {
         return Ok(Value::Null);
     }
@@ -189,7 +198,11 @@ fn close(board: &impl Board) -> Answer {
     let mut left: Vec<String> = Vec::new();
     for _ in 0..CLOSE_TRIES {
         board.sleep(Duration::from_secs(1));
-        let said = desktop(board, &session, &ask)?;
+        let said = if session.xfce {
+            xfce::left(board, &session, &ids)?
+        } else {
+            desktop(board, &session, &ask)?
+        };
         let names = said.as_array().into_iter().flatten();
         left = names.filter_map(Value::as_str).map(str::to_owned).collect();
         if left.is_empty() {
@@ -204,7 +217,11 @@ fn close(board: &impl Board) -> Answer {
 /// The board as it is, as the steps that bring it back.
 fn now(board: &impl Board) -> Answer {
     let session = session(board)?;
-    let running = desktop(board, &session, RUNNING)?;
+    let running = if session.xfce {
+        xfce::running(board, &session)?
+    } else {
+        desktop(board, &session, RUNNING)?
+    };
     let mut steps = vec![json!({ "do": "close" })];
     let sound = sound::read(board, &session);
     let mut outputs = sound["outputs"].as_array().into_iter().flatten();
@@ -374,6 +391,29 @@ mod tests {
         let empty = Fake::logged_in().on("Eval", &[none]);
         assert_eq!(close(&empty), Ok(Value::Null));
         assert_eq!(empty.called("Eval"), 1);
+    }
+
+    #[test]
+    fn plain_pardus_closes_and_opens_too() {
+        let own = r#"{"id":1,"program":"Eşleştir","app":null,"own":true}"#;
+        let first = r#"{"id":4,"program":"Writer","app":"writer.desktop","own":false}"#;
+        let again = r#"{"id":7,"program":"Writer","app":"writer.desktop","own":false}"#;
+        let all = format!("[{own},{first},{again}]");
+        let board = xfce::tests::open()
+            .on(r#"{"do":"windows"}"#, &[&all, &all, &format!("[{own}]")])
+            .on(r#"{"do":"close","ids":[4,7]}"#, &["2"]);
+        assert_eq!(close(&board), Ok(Value::Null));
+        assert_eq!(board.called(r#""do":"windows""#), 3);
+        let asks = xfce::tests::open()
+            .on(r#"{"do":"windows"}"#, &[&all])
+            .on("iste", &["true"]);
+        let said = close(&asks).unwrap_err();
+        assert_eq!((said.code, &*said.detail), ("acik-kaldi", "Writer"));
+        let steps = json!([{ "do": "close" }, { "do": "program", "id": "writer.desktop" }]);
+        assert_eq!(now(&asks), Ok(steps.clone()));
+        act(&asks, &steps[1]).unwrap();
+        assert_eq!(asks.called(r#""again":"front""#), 1);
+        assert_eq!(asks.called("gdbus"), 0);
     }
 
     #[test]

@@ -200,6 +200,9 @@ pub struct Session {
     pub active: bool,
     /// Its X server; every login has one of its own.
     pub display: String,
+    /// Its desktop is XFCE, that of Pardus without ETAP: there is no Cinnamon
+    /// to ask, and [`crate::xfce`] is asked instead (D185).
+    pub xfce: bool,
 }
 
 /// The X server of a board where nobody told us of another one.
@@ -244,16 +247,26 @@ fn sessions(board: &impl Board) -> Result<Vec<(String, Session)>, Failure> {
                 let mut lines = about.lines();
                 lines.find_map(|l| l.strip_prefix(key)?.strip_prefix('=').map(str::to_owned))
             };
+            let uid = value("User")?;
+            let xfce = match value("Desktop").unwrap_or_default().as_str() {
+                // The login screen's default is whichever the board has.
+                "lightdm-xsession" => {
+                    let runs = ["-u", &uid, "-x", "xfce4-session"];
+                    !board.said("pgrep", &runs).is_empty()
+                }
+                desktop => desktop.starts_with("xfce"),
+            };
             let session = Session {
                 id: id.to_owned(),
                 user: value("Name")?,
-                uid: value("User")?,
+                uid,
                 active: value("Active")? == "yes",
                 display: value("Display")
                     .as_deref()
                     .and_then(x_server)
                     .unwrap_or(FIRST_DISPLAY)
                     .to_owned(),
+                xfce,
             };
             Some((value("Class")?, session))
         };

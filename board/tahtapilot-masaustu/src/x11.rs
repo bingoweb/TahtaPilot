@@ -1,12 +1,14 @@
 //! The teacher's X11 desktop (Step 5.1: X11, Cinnamon/Muffin, EWMH, XTEST;
 //! no `xdotool`, no `wmctrl`): windows through EWMH client messages, keys
-//! through XTEST, the screen through `GetImage`. Window titles are never
-//! read.
+//! through XTEST, the screen through `GetImage`. A window's title is read only
+//! for the owner's dashboard (`ask`), never for a phone.
 
 use std::collections::HashMap;
 
 use x11rb::connection::Connection;
 use x11rb::protocol::Event;
+use x11rb::protocol::res::{ClientIdMask, ClientIdSpec, ConnectionExt as _};
+use x11rb::protocol::screensaver::ConnectionExt as _;
 use x11rb::protocol::xproto::{
     self, Atom, AtomEnum, BUTTON_PRESS_EVENT, BUTTON_RELEASE_EVENT, ChangeWindowAttributesAux,
     ClientMessageEvent, ConnectionExt as _, EventMask, ImageFormat, ImageOrder, KEY_PRESS_EVENT,
@@ -27,6 +29,7 @@ x11rb::atom_manager! {
         _NET_CLIENT_LIST,
         _NET_CLIENT_LIST_STACKING,
         _NET_CLOSE_WINDOW,
+        _NET_WM_NAME,
         _NET_SHOWING_DESKTOP,
         _NET_WM_PID,
         _NET_WM_STATE,
@@ -154,6 +157,59 @@ impl X11 {
             pid: self.atoms_of(id, a._NET_WM_PID).first().copied(),
             shows: None,
         }
+    }
+
+    /// What stands on its title bar.
+    pub fn title(&self, id: Window) -> String {
+        let read = |property: Atom| {
+            let ask = self
+                .conn
+                .get_property(false, id, property, AtomEnum::ANY, 0, 256);
+            let said = ask.ok().and_then(|c| c.reply().ok());
+            said.map(|r| String::from_utf8_lossy(&r.value).into_owned())
+                .filter(|t| !t.is_empty())
+        };
+        read(self.atoms._NET_WM_NAME)
+            .or_else(|| read(AtomEnum::WM_NAME.into()))
+            .unwrap_or_default()
+    }
+
+    /// The process whose window it is, as the X server knows it: a window may
+    /// name another one, or the one of a container.
+    pub fn process(&self, id: Window) -> Option<u32> {
+        let ask = ClientIdSpec {
+            client: id,
+            mask: ClientIdMask::LOCAL_CLIENT_PID,
+        };
+        let said = self.conn.res_query_client_ids(&[ask]).ok()?.reply().ok()?;
+        said.ids.iter().find_map(|i| i.value.first().copied())
+    }
+
+    /// Takes the window's program off the screen, also one that hangs.
+    ///
+    /// # Errors
+    /// The X server went away.
+    pub fn cut(&self, id: Window) -> Result<(), String> {
+        self.conn.kill_client(id).map_err(err)?;
+        self.settle()
+    }
+
+    /// For how many milliseconds nobody has touched the board.
+    ///
+    /// # Errors
+    /// The X server does not count them.
+    pub fn idle(&self) -> Result<u32, String> {
+        let ask = self.conn.screensaver_query_info(self.root).map_err(err)?;
+        Ok(ask.reply().map_err(err)?.ms_since_user_input)
+    }
+
+    /// Everything sent before has reached the X server.
+    ///
+    /// # Errors
+    /// The X server went away.
+    pub fn settle(&self) -> Result<(), String> {
+        let ask = self.conn.get_input_focus().map_err(err)?;
+        ask.reply().map(drop).map_err(err)
     }
 
     fn message(&self, window: Window, kind: Atom, data: [u32; 5]) -> Result<(), String> {
@@ -333,13 +389,8 @@ impl Screen for X11 {
         for code in codes.iter().rev() {
             fake(KEY_RELEASE_EVENT, *code)?;
         }
-        // A round trip: every key has reached the server before we answer.
-        self.conn
-            .get_input_focus()
-            .map_err(err)?
-            .reply()
-            .map(drop)
-            .map_err(err)
+        // Every key has reached the server before we answer.
+        self.settle()
     }
 
     fn tap(&self, x: u16, y: u16) -> Result<bool, String> {

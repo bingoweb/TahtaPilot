@@ -1,8 +1,8 @@
 //! The session's own programs (Step 5.1: `gio`, `xdg-mime`, `pactl`,
-//! `cinnamon-screensaver-command` present): opening files and links in
-//! their default programs, launching installed programs, the volume, the
-//! screen lock. Every program runs from a fixed argument list, never a
-//! shell.
+//! `cinnamon-screensaver-command` present, or XFCE's `xflock4`): opening
+//! files and links in their default programs, launching installed programs,
+//! the volume, the screen lock. Every program runs from a fixed argument
+//! list, never a shell.
 
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
@@ -295,7 +295,18 @@ impl Programs for Session {
     }
 
     async fn lock(&self) -> Result<(), String> {
-        start(Command::new("cinnamon-screensaver-command").arg("--lock")).await
+        let desktop = std::env::var("XDG_CURRENT_DESKTOP").unwrap_or_default();
+        let (program, args) = locker(&desktop);
+        start(Command::new(program).args(args)).await
+    }
+}
+
+/// What the desktop's own menu locks the screen with.
+fn locker(desktop: &str) -> (&'static str, &'static [&'static str]) {
+    if desktop.split(':').any(|d| d == "XFCE") {
+        ("xflock4", &[])
+    } else {
+        ("cinnamon-screensaver-command", &["--lock"])
     }
 }
 
@@ -371,6 +382,14 @@ mod tests {
         assert_eq!(parse_muted("Mute: yes\n"), Some(true));
         assert_eq!(parse_muted("Mute: no"), Some(false));
         assert_eq!(parse_muted("Mute: maybe"), None);
+    }
+
+    #[test]
+    fn each_desktop_locks_with_its_own_program() {
+        assert_eq!(locker("XFCE"), ("xflock4", &[][..]));
+        for etap in ["X-Cinnamon", ""] {
+            assert_eq!(locker(etap).0, "cinnamon-screensaver-command");
+        }
     }
 
     #[test]

@@ -21,5 +21,5 @@ Kart cevapları: gece temizliğinde "Yalnız gereksiz dosyalar" (çöp kutusuna 
 ## Sonuçlar
 
 - Elle çalıştırma ("Şimdi temizle", "Şimdi hazırla") zaman ve kullanım denetimini atlar; hazırlık önce onay ister.
-- Pencereleri kapatma ve program açma Cinnamon'un `org.Cinnamon.Eval` arayüzüne dayanır; yönetim paneli de aynı yolu kullanır.
+- Pencereleri kapatma ve program açma Cinnamon'un `org.Cinnamon.Eval` arayüzüne dayanır; yönetim paneli de aynı yolu kullanır. XFCE'de ikisi de masaüstü ajanına sorar (ADR 0063).
 - Güncelleme ile temizlik aynı ana gelirse paketleri güncelleme kendisi siler; bu bir hata sayılmaz.

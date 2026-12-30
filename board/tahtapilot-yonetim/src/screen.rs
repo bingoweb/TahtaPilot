@@ -5,13 +5,17 @@
 use std::{
     borrow::Cow,
     fs::{self, File},
+    path::{Path, PathBuf},
     sync::atomic::{AtomicU64, Ordering},
     time::{Duration, SystemTime},
 };
 
 use serde_json::{Value, json};
 
-use crate::board::{Answer, Board, Failure, Session, as_user, desktop, session};
+use crate::{
+    board::{Answer, Board, Failure, Session, as_user, desktop, session},
+    login, xfce,
+};
 
 /// Told to the dashboard, which counts down.
 const TRIED: Duration = Duration::from_secs(20);
@@ -27,14 +31,18 @@ const LAST_TRIES: usize = 24;
 /// The picture before one that is being tried, and until when. In a file, so
 /// that a second dashboard, or the next one after a fall, knows of it too.
 pub struct Trial {
+    /// A restart takes it away, as it does the tried picture.
     file: Cow<'static, str>,
+    /// XFCE writes the tried size of everything down at once, for its user:
+    /// what was before has to stay as well, for each of them (D185).
+    kept: Cow<'static, str>,
     /// The `until` of the one tried from here.
     mine: AtomicU64,
 }
 
-/// A restart takes it away, as it does the tried picture.
 pub static TRIAL: Trial = Trial {
     file: Cow::Borrowed("/run/tahtapilot-ekran.json"),
+    kept: Cow::Borrowed("/var/lib/tahtapilot-gorev/ekran"),
     mine: AtomicU64::new(0),
 };
 
@@ -46,21 +54,52 @@ impl Trial {
         lock.map_err(|e| Failure::io(&e, path))
     }
 
-    fn before(&self) -> Option<(Picture, u64)> {
-        let raw = fs::read(&*self.file).ok()?;
-        let said: Value = serde_json::from_slice(&raw).ok()?;
-        let mode = said["mode"].as_str()?.to_owned();
-        let scale = said["scale"].as_f64()?;
-        Some((Picture { mode, scale }, said["until"].as_u64()?))
+    fn place(&self, session: &Session) -> PathBuf {
+        if session.xfce {
+            Path::new(&*self.kept).join(format!("{}.json", session.uid))
+        } else {
+            PathBuf::from(&*self.file)
+        }
     }
 
-    fn write(&self, old: &Picture, until: u64) -> Result<(), Failure> {
+    fn before(&self, session: &Session) -> Option<(Picture, u64)> {
+        read_trial(&self.place(session))
+    }
+
+    /// Whether `when` holds for anybody's; else nobody is asked who is there.
+    fn waits(&self, when: impl Fn(u64) -> bool) -> bool {
+        let kept = fs::read_dir(&*self.kept).into_iter().flatten().flatten();
+        let mut all = kept.map(|f| f.path()).chain([PathBuf::from(&*self.file)]);
+        all.any(|file| read_trial(&file).is_some_and(|(_, until)| when(until)))
+    }
+
+    /// On the disk before the picture changes: the power may be cut then.
+    fn write(&self, session: &Session, old: &Picture, until: u64) -> Result<(), Failure> {
         let text = json!({ "mode": old.mode, "scale": old.scale, "until": until });
-        fs::write(&*self.file, text.to_string()).map_err(|e| Failure::io(&e, &self.file))
+        let file = self.place(session);
+        login::write(&file, Some(&text.to_string()))?;
+        settle(&file).map_err(|e| Failure::io(&e, file.display()))
     }
 
-    fn over(&self) {
-        let _ = fs::remove_file(&*self.file);
+    fn over(&self, session: &Session) {
+        let file = self.place(session);
+        let _ = fs::remove_file(&file).and_then(|()| settle(&file));
+    }
+}
+
+fn read_trial(file: &Path) -> Option<(Picture, u64)> {
+    let said: Value = serde_json::from_slice(&fs::read(file).ok()?).ok()?;
+    let mode = said["mode"].as_str()?.to_owned();
+    let scale = said["scale"].as_f64()?;
+    Some((Picture { mode, scale }, said["until"].as_u64()?))
+}
+
+/// A name that came or went stays so after a power cut. Only Linux lets a
+/// folder be opened for it.
+fn settle(file: &Path) -> std::io::Result<()> {
+    match file.parent() {
+        Some(folder) if cfg!(unix) => File::open(folder)?.sync_all(),
+        _ => Ok(()),
     }
 }
 
@@ -75,30 +114,37 @@ fn time_to_answer() -> u64 {
 }
 
 #[derive(Debug, Clone, PartialEq)]
-struct Picture {
-    mode: String,
+pub struct Picture {
+    pub mode: String,
     /// As the desktop says it, also one in between.
-    scale: f64,
+    pub scale: f64,
 }
 
 /// The one screen, as the desktop describes it.
-struct Screen {
+pub struct Screen {
     /// Changes with every change; a request with an old one is refused.
-    serial: u64,
-    port: String,
-    turned: u64,
-    now: Picture,
-    modes: Vec<Mode>,
+    pub serial: u64,
+    pub port: String,
+    pub turned: u64,
+    pub now: Picture,
+    pub modes: Vec<Mode>,
 }
 
-struct Mode {
-    id: String,
-    wide: u64,
-    high: u64,
-    rate: f64,
-    scales: Vec<u64>,
+impl Screen {
+    /// Drawn larger still, windows no longer fit the screen.
+    pub fn fits(high: u64, scale: u64) -> bool {
+        high / scale >= 700
+    }
+}
+
+pub struct Mode {
+    pub id: String,
+    pub wide: u64,
+    pub high: u64,
+    pub rate: f64,
+    pub scales: Vec<u64>,
     /// The size the screen is made for.
-    best: bool,
+    pub best: bool,
 }
 
 pub fn answer(board: &impl Board, trial: &Trial, what: &str, with: &Value) -> Answer {
@@ -110,6 +156,9 @@ pub fn answer(board: &impl Board, trial: &Trial, what: &str, with: &Value) -> An
         "text" => {
             let size = with["size"].as_u64().filter(|s| (80..=200).contains(s));
             let size = size.ok_or_else(|| Failure::wrong("size"))?;
+            if session.xfce {
+                return xfce::set_text(board, &session, size);
+            }
             let size = format!("{}.{:02}", size / 100, size % 100);
             let key = [INTERFACE, "text-scaling-factor", &size];
             as_user(board, &session, &[&["gsettings", "set"], &key[..]].concat())?;
@@ -141,14 +190,14 @@ pub fn read(board: &impl Board, session: &Session) -> Value {
             "modes": modes,
         })
     });
-    let text = as_user(
-        board,
-        session,
-        &["gsettings", "get", INTERFACE, "text-scaling-factor"],
-    )
-    .ok()
-    .and_then(|t| t.parse::<f64>().ok())
-    .map(|t| (t * 100.0).round());
+    let text = if session.xfce {
+        xfce::text(board, session)
+    } else {
+        let ask = ["gsettings", "get", INTERFACE, "text-scaling-factor"];
+        let said = as_user(board, session, &ask).ok();
+        let said = said.and_then(|t| t.parse::<f64>().ok());
+        said.map(|t| (t * 100.0).round())
+    };
     let night = as_user(board, session, &["sh", "-c", NIGHT_GET]).ok();
     json!({ "picture": picture, "text": text, "night": night.map(|n| night_now(&n)) })
 }
@@ -204,11 +253,11 @@ fn try_one(board: &impl Board, trial: &Trial, session: &Session, with: &Value) -
     }
     // A second try goes back to what was there before the first.
     let old = trial
-        .before()
+        .before(session)
         .map_or_else(|| screen.now.clone(), |(p, _)| p);
     // First: a picture that fails half way goes back too.
     let until = now() + time_to_answer();
-    trial.write(&old, until)?;
+    trial.write(session, &old, until)?;
     trial.mine.store(until, Ordering::Relaxed);
     draw(board, session, &screen, &new, false)?;
     Ok(json!({ "seconds": TRIED.as_secs() }))
@@ -216,36 +265,41 @@ fn try_one(board: &impl Board, trial: &Trial, session: &Session, with: &Value) -
 
 fn keep(board: &impl Board, trial: &Trial, session: &Session) -> Answer {
     let _held = trial.hold()?;
-    if trial.before().is_none() {
+    if trial.before(session).is_none() {
         return Err(Failure::new("geri-dondu", ""));
     }
     let screen = look(board, session)?;
     let now = screen.now.clone();
     draw(board, session, &screen, &now, true)?;
+    if session.xfce {
+        trial.over(session);
+        return Ok(Value::Null);
+    }
     // The desktop asks at the board whether to keep it; the answer is here.
     let yes = "(imports.ui.main.wm._cinnamonwm.complete_display_change(true), true)";
     desktop(board, session, yes)?;
-    trial.over();
+    trial.over(session);
     board.sleep(Duration::from_secs(1));
     let question = ["pkill", "-f", "cinnamon-display-changes-dialog"];
     let _ = as_user(board, session, &question);
     Ok(Value::Null)
 }
 
-/// Puts the picture before the trial back when `when` says so.
+/// Puts the picture before the trial back when `when` says so. What another
+/// user of XFCE tried waits for them.
 fn back(board: &impl Board, trial: &Trial, when: impl Fn(u64) -> bool) -> Result<(), Failure> {
-    if trial.before().is_none() {
+    if !trial.waits(&when) {
         return Ok(());
     }
     let _held = trial.hold()?;
+    let session = session(board)?;
     // Another dashboard may have been here first.
-    let Some((old, _)) = trial.before().filter(|(_, until)| when(*until)) else {
+    let Some((old, _)) = trial.before(&session).filter(|(_, until)| when(*until)) else {
         return Ok(());
     };
-    let session = session(board)?;
     let screen = look(board, &session)?;
     draw(board, &session, &screen, &old, false)?;
-    trial.over();
+    trial.over(&session);
     Ok(())
 }
 
@@ -278,6 +332,9 @@ const DISPLAYS: [&str; 3] = [
 ];
 
 fn look(board: &impl Board, session: &Session) -> Result<Screen, Failure> {
+    if session.xfce {
+        return xfce::screen(board, session);
+    }
     let call = ["busctl", "--user", "--json=short", "call"];
     let args = [&call[..], &DISPLAYS, &["GetCurrentState"]].concat();
     let said = as_user(board, session, &args)?;
@@ -301,8 +358,7 @@ fn screen(data: &Value) -> Option<Screen> {
         }
         let high = m[2].as_u64()?;
         let scales = m[5].as_array()?.iter().filter_map(Value::as_f64);
-        // Larger still, and windows no longer fit the screen.
-        let fits = |scale: &u64| high / scale >= 700;
+        let fits = |scale: &u64| Screen::fits(high, *scale);
         modes.push(Mode {
             id,
             wide: m[1].as_u64()?,
@@ -355,6 +411,32 @@ fn draw(
     new: &Picture,
     keep: bool,
 ) -> Result<(), Failure> {
+    if session.xfce {
+        xfce::draw(board, session, screen, new, keep)?;
+    } else {
+        muffin(board, session, screen, new, keep)?;
+    }
+    // The warm light belongs to the picture that is gone.
+    if !keep {
+        let night = as_user(board, session, &["sh", "-c", NIGHT_GET]);
+        let night = night.map_or(Value::Null, |n| night_now(&n));
+        if night["on"] == true {
+            let warmth = night["warmth"].to_string();
+            let args = ["timeout", "5", "redshift", "-P", "-O", &warmth];
+            let _ = as_user(board, session, &args);
+        }
+    }
+    Ok(())
+}
+
+/// Cinnamon's own part that draws it.
+fn muffin(
+    board: &impl Board,
+    session: &Session,
+    screen: &Screen,
+    new: &Picture,
+    keep: bool,
+) -> Result<(), Failure> {
     let (serial, turned) = (screen.serial.to_string(), screen.turned.to_string());
     let scale = new.scale.to_string();
     let how = if keep { "2" } else { "1" };
@@ -367,18 +449,7 @@ fn draw(
         &["1", &screen.port, &new.mode, "0", "0"],
     ]
     .concat();
-    as_user(board, session, &args)?;
-    // The warm light belongs to the picture that is gone.
-    if !keep {
-        let night = as_user(board, session, &["sh", "-c", NIGHT_GET]);
-        let night = night.map_or(Value::Null, |n| night_now(&n));
-        if night["on"] == true {
-            let warmth = night["warmth"].to_string();
-            let args = ["timeout", "5", "redshift", "-P", "-O", &warmth];
-            let _ = as_user(board, session, &args);
-        }
-    }
-    Ok(())
+    as_user(board, session, &args).map(drop)
 }
 
 #[cfg(test)]
@@ -429,8 +500,14 @@ mod tests {
     fn other(file: &str) -> Trial {
         Trial {
             file: Cow::Owned(file.to_owned()),
+            kept: Cow::Owned(format!("{file}.kept")),
             mine: AtomicU64::new(0),
         }
+    }
+
+    /// Who is at the board of [`open`].
+    fn who() -> Session {
+        session(&open()).unwrap()
     }
 
     const TRY: &str = "ApplyMonitorsConfig";
@@ -467,8 +544,8 @@ mod tests {
         // Not yet.
         overdue(&board, &trial);
         assert_eq!(board.called(FOUR), 0);
-        let (old, _) = trial.before().unwrap();
-        trial.write(&old, now()).unwrap();
+        let (old, _) = trial.before(&who()).unwrap();
+        trial.write(&who(), &old, now()).unwrap();
         overdue(&board, &trial);
         assert_eq!(board.called(&format!("3 {FOUR}")), 1);
         // Once, and too late to keep it.
@@ -486,17 +563,17 @@ mod tests {
         // The line fell silently; a new dashboard tries once more.
         let second = other(&trial.file);
         answer(&board, &second, "try", &with).unwrap();
-        assert_eq!(second.before().unwrap().0.mode, "4k@60");
-        let (old, _) = second.before().unwrap();
+        let (old, _) = second.before(&who()).unwrap();
+        assert_eq!(old.mode, "4k@60");
         let until = second.mine.load(Ordering::Relaxed) + 1;
-        second.write(&old, until).unwrap();
+        second.write(&who(), &old, until).unwrap();
         second.mine.store(until, Ordering::Relaxed);
         // The first one's end does not touch the second one's trial.
         end(&board, &trial);
         assert_eq!(board.called(FOUR), 0);
         end(&board, &second);
         assert_eq!(board.called(&format!("3 {FOUR}")), 1);
-        assert!(second.before().is_none());
+        assert!(second.before(&who()).is_none());
     }
 
     #[test]
@@ -506,7 +583,7 @@ mod tests {
         answer(&board, &trial, "try", &with).unwrap();
         end(&board, &trial);
         assert_eq!(board.called(FOUR), 3);
-        assert!(trial.before().is_none());
+        assert!(trial.before(&who()).is_none());
     }
 
     #[test]
@@ -532,6 +609,55 @@ mod tests {
         assert_eq!(board.called("complete_display_change(true)"), 1);
         end(&board, &trial);
         assert_eq!(board.called(FOUR), 0);
+    }
+
+    #[test]
+    fn plain_pardus_tries_a_picture_without_cinnamon() {
+        const HD: &str = "--mode 1920x1080 --rate 60.00";
+        const FOUR: &str = "--mode 3840x2160 --rate 60.00";
+        let shows = |four: &str, hd: &str| {
+            format!(
+                "DP-1 connected primary 1x1+0+0 (normal) 1430mm x 800mm
+   3840x2160  60.00{four}
+   1920x1080  60.00{hd}"
+            )
+        };
+        let board = || {
+            let said = [shows("*", ""), shows("", "*")];
+            xfce::tests::open().on("xrandr --query", &[&said[0], &said[1]])
+        };
+        let with = json!({"mode": "1920x1080@60.00", "scale": 1});
+        let (tried, (_dir, trial)) = (board(), none());
+        answer(&tried, &trial, "try", &with).unwrap();
+        assert_eq!((tried.called(HD), tried.called(FOUR)), (1, 0));
+        // It outlives a restart, and is that user's alone.
+        assert!(!Path::new(&*trial.file).exists());
+        assert!(trial.waits(|_| true) && trial.before(&who()).is_none());
+        for user in [
+            "Name=baska\nUser=1001\nDesktop=xfce",
+            "Name=baska\nUser=1000",
+        ] {
+            let about = format!("{user}\nActive=yes\nClass=user");
+            let another = Fake::default()
+                .on("show-seat", &["3"])
+                .on("show-session 3", &[&about])
+                .on("xrandr --query", &[&shows("", "*")]);
+            end(&another, &trial);
+            assert_eq!(another.called("--mode") + another.called("gdbus"), 0);
+        }
+        end(&tried, &trial);
+        assert_eq!((tried.called(HD), tried.called(FOUR)), (1, 1));
+        assert!(!trial.waits(|_| true));
+        let (kept, (_dir, trial)) = (board(), none());
+        answer(&kept, &trial, "try", &with).unwrap();
+        answer(&kept, &trial, "keep", &Value::Null).unwrap();
+        let stored = "/Default/DP-1/Resolution -n -t string -s 1920x1080";
+        assert_eq!(kept.called(stored), 1);
+        end(&kept, &trial);
+        assert_eq!(kept.called(FOUR), 0);
+        for board in [tried, kept] {
+            assert_eq!(board.called("gdbus") + board.called("busctl"), 0);
+        }
     }
 
     #[test]

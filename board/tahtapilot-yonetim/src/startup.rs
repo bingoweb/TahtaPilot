@@ -9,9 +9,13 @@ use std::{
 
 use serde_json::{Value, json};
 
-use crate::board::{Answer, Board, Failure};
+use crate::{
+    board::{Answer, Board, Failure},
+    xfce,
+};
 
-const DESKTOP: &str = "X-Cinnamon";
+const CINNAMON: &str = "X-Cinnamon";
+const XFCE: &str = "XFCE";
 const SWITCH: &str = "X-GNOME-Autostart-enabled";
 
 /// Written by the account itself: root must not follow what it finds there.
@@ -25,16 +29,36 @@ const READ: &str = "cd \"$1\" 2>/dev/null || exit 0; for f in *.desktop; do \
     printf '\\0'; done | head -c 8M";
 
 pub struct Places<'a> {
-    pub system: &'a Path,
+    /// Of two with the same name the earlier folder's counts.
+    pub system: Vec<&'a Path>,
     pub programs: &'a Path,
+    /// Whose entries they are, as an entry calls the board's desktop.
+    pub desktop: &'static str,
 }
 
 impl Places<'static> {
     pub fn real() -> Self {
+        let cinnamon = Path::new("/usr/share/xsessions/cinnamon.desktop");
+        let mut system = vec![Path::new("/etc/xdg/autostart")];
+        let desktop = if xfce::installed() && !cinnamon.exists() {
+            // Pardus gives its XFCE a folder of its own (D185).
+            system.insert(0, Path::new("/etc/xdg/pardus/autostart"));
+            XFCE
+        } else {
+            CINNAMON
+        };
         Self {
-            system: Path::new("/etc/xdg/autostart"),
+            system,
             programs: Path::new("/usr/share/applications"),
+            desktop,
         }
+    }
+}
+
+impl Places<'_> {
+    fn find(&self, id: &str) -> Option<PathBuf> {
+        let mut all = self.system.iter().map(|folder| folder.join(id));
+        all.find(|path| fs::exists(path).unwrap_or(true))
     }
 }
 
@@ -49,23 +73,24 @@ pub fn answer(board: &impl Board, at: &Places, what: &str, with: &Value) -> Answ
         i.ends_with(".desktop") && !i.starts_with(['.', '-']) && i.chars().all(plain)
     });
     let id = id.ok_or_else(|| Failure::wrong("id"))?;
-    let (mine, system) = (own.join(id), at.system.join(id));
+    let mine = own.join(id);
     let read = |path: &Path| fs::read_to_string(path).map_err(|e| Failure::io(&e, id));
     let text = match what {
         "set" => {
             let on = with["on"].as_bool().ok_or_else(|| Failure::wrong("on"))?;
-            let text = match read_own(board, user, &own)?.remove(id) {
-                Some(text) => text,
-                None => read(&system)?,
+            let text = if let Some(text) = read_own(board, user, &own)?.remove(id) {
+                text
+            } else {
+                read(&at.find(id).ok_or_else(|| Failure::new("yok", id))?)?
             };
             if !text.lines().any(|l| l.trim() == "[Desktop Entry]") {
                 return Err(Failure::new("yok", id));
             }
-            switched(&text, on)
+            switched(&text, on, at.desktop)
         }
-        "add" => switched(&read(&at.programs.join(id))?, true),
+        "add" => switched(&read(&at.programs.join(id))?, true, at.desktop),
         "remove" => {
-            if fs::exists(&system).map_err(|e| Failure::io(&e, id))? {
+            if at.find(id).is_some() {
                 return Err(Failure::new("gerekli", id));
             }
             let args = ["-u", user, "--", "rm", "-f", "--", &*mine.to_string_lossy()];
@@ -109,7 +134,8 @@ fn read_own(
 
 fn list(at: &Places, own: BTreeMap<String, String>) -> Value {
     let mut all = BTreeMap::<String, (String, bool)>::new();
-    for entry in fs::read_dir(at.system).into_iter().flatten().flatten() {
+    let folders = at.system.iter().rev();
+    for entry in folders.flat_map(fs::read_dir).flatten().flatten() {
         let Ok(id) = entry.file_name().into_string() else {
             continue;
         };
@@ -125,17 +151,19 @@ fn list(at: &Places, own: BTreeMap<String, String>) -> Value {
     }
     let rows = all.into_iter().filter_map(|(id, (text, system))| {
         let value = |key: &str| value(&text, key);
-        let has = |key: &str| value(key).map(|v| v.split(';').any(|d| d == DESKTOP));
+        let has = |key: &str| value(key).map(|v| v.split(';').any(|d| d == at.desktop));
         // For another desktop.
         if has("OnlyShowIn") == Some(false) || has("NotShowIn") == Some(true) {
             return None;
         }
+        // XFCE does not look at the switch.
+        let off = at.desktop != XFCE && value(SWITCH) == Some("false");
         Some(json!({
             "id": id,
             "name": value("Name[tr]").or_else(|| value("Name")),
             "about": value("Comment[tr]").or_else(|| value("Comment")),
             "command": value("Exec"),
-            "on": value("Hidden") != Some("true") && value(SWITCH) != Some("false"),
+            "on": value("Hidden") != Some("true") && !off,
             "system": system,
             // A part of the desktop rather than a program.
             "part": value("NoDisplay") == Some("true"),
@@ -153,7 +181,7 @@ fn value<'a>(text: &'a str, key: &str) -> Option<&'a str> {
         .find_map(|l| Some(l.strip_prefix(key)?.trim_start().strip_prefix('=')?.trim()))
 }
 
-fn switched(text: &str, on: bool) -> String {
+fn switched(text: &str, on: bool, desktop: &str) -> String {
     let mut out = String::new();
     let mut inside = false;
     for line in text.lines() {
@@ -164,6 +192,9 @@ fn switched(text: &str, on: bool) -> String {
             if inside {
                 out += SWITCH;
                 out += if on { "=true\n" } else { "=false\n" };
+                if !on && desktop == XFCE {
+                    out += "Hidden=true\n";
+                }
             }
             continue;
         }
@@ -220,8 +251,9 @@ mod tests {
         fn ask(&self, board: &Fake, what: &str, with: &Value) -> Answer {
             let (system, programs) = (self.at("system"), self.at("programs"));
             let at = Places {
-                system: &system,
+                system: vec![&system],
                 programs: &programs,
+                desktop: CINNAMON,
             };
             answer(board, &at, what, with)
         }
@@ -241,7 +273,7 @@ mod tests {
         );
         home.put(
             "home/.config/autostart/b.desktop",
-            &switched("[Desktop Entry]\nName=B\n", false),
+            &switched("[Desktop Entry]\nName=B\n", false, CINNAMON),
         );
         home.put("home/.config/autostart/own.desktop", ENTRY);
         let all = home
@@ -289,6 +321,51 @@ mod tests {
             )
             .is_ok()
         );
+    }
+
+    #[test]
+    fn plain_pardus_has_its_own_folder_and_its_own_switch() {
+        let home = Home::new();
+        fs::create_dir(home.at("pardus")).unwrap();
+        home.put("system/a.desktop", "[Desktop Entry]\nName=A\n");
+        home.put(
+            "system/c.desktop",
+            "[Desktop Entry]\nName=C\nOnlyShowIn=X-Cinnamon;\n",
+        );
+        home.put(
+            "pardus/a.desktop",
+            "[Desktop Entry]\nName=Pardus A\nOnlyShowIn=XFCE;\n",
+        );
+        // Switched off for a desktop that looks at this; XFCE opens it.
+        home.put(
+            "home/.config/autostart/b.desktop",
+            "[Desktop Entry]\nName=B\nX-GNOME-Autostart-enabled=false\n",
+        );
+        let board = home.board();
+        let (system, pardus, programs) =
+            (home.at("system"), home.at("pardus"), home.at("programs"));
+        let ask = |what: &str, with: Value| {
+            let at = Places {
+                system: vec![&pardus, &system],
+                programs: &programs,
+                desktop: XFCE,
+            };
+            answer(&board, &at, what, &with)
+        };
+        let all = ask("get", json!({ "user": "ali" })).unwrap();
+        let rows = all.as_array().unwrap().iter();
+        let rows: Vec<_> = rows
+            .map(|r| (r["name"].as_str().unwrap(), r["on"] == true))
+            .collect();
+        assert_eq!(rows, [("Pardus A", true), ("B", true)]);
+        ask(
+            "set",
+            json!({ "user": "ali", "id": "a.desktop", "on": false }),
+        )
+        .unwrap();
+        assert_eq!(board.called("enabled=false\nHidden=true\nName=Pardus A"), 1);
+        let gone = ask("remove", json!({ "user": "ali", "id": "a.desktop" }));
+        assert_eq!(gone.unwrap_err().code, "gerekli");
     }
 
     #[test]

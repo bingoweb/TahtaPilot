@@ -13,6 +13,7 @@ use serde_json::{Value, json};
 use crate::{
     board::{Answer, Board, Failure, Session, as_user, desktop, session, unescape},
     files::{beginning, file_name, path},
+    xfce,
 };
 
 const FONT: u64 = 64 << 20;
@@ -170,6 +171,9 @@ pub fn answer(board: &impl Board, at: &Places, what: &str, with: &Value) -> Answ
 fn get(board: &impl Board, at: &Places) -> Value {
     let session = session(board).ok();
     let own = session.as_ref().and_then(|s| {
+        if s.xfce {
+            return xfce::look(board, s, &json!(KINDS)).ok();
+        }
         let ask = format!(
             "(b => {{ {PROGRAMS} return {{uri: b.get_string('picture-uri'), style: b.get_string('picture-options'), \
              opens: {}.map(([kind, types]) => {{ const now = G.get_default_for_type(types[0], false), all = of(types[0]); \
@@ -194,11 +198,11 @@ fn get(board: &impl Board, at: &Places) -> Value {
     })
 }
 
-fn from_uri(uri: &str) -> Option<String> {
+pub fn from_uri(uri: &str) -> Option<String> {
     String::from_utf8(unescape(uri.strip_prefix("file://")?)?).ok()
 }
 
-fn to_uri(path: &str) -> String {
+pub fn to_uri(path: &str) -> String {
     let mut uri = "file://".to_owned();
     for b in path.bytes() {
         if b.is_ascii_alphanumeric() || b"/-_.~".contains(&b) {
@@ -259,6 +263,9 @@ fn wallpaper(board: &impl Board, at: &Places, path: &Path) -> Answer {
 }
 
 fn set(board: &impl Board, session: &Session, key: &str, to: &str) -> Answer {
+    if session.xfce {
+        return xfce::set_look(board, session, key, to);
+    }
     let ask = format!(
         "{BACKGROUND}.set_string({}, {}) && (imports.gi.Gio.Settings.sync(), true)",
         json!(key),
@@ -274,13 +281,20 @@ fn open(board: &impl Board, with: &Value) -> Answer {
     let kind = KINDS.iter().find(|(kind, _)| with["kind"] == *kind);
     let (_, types) = kind.ok_or_else(|| Failure::wrong("kind"))?;
     let id = with["id"].as_str().ok_or_else(|| Failure::wrong("id"))?;
+    let session = session(board)?;
     let ask = format!(
         "((types, id) => {{ {PROGRAMS} const its = t => of(t).find(a => a.get_id() === id), a = its(types[0]); \
          return a ? types.filter(its).every(t => a.set_as_default_for_type(t)) : null; }})({}, {})",
         json!(types),
         json!(id)
     );
-    match desktop(board, &session(board)?, &ask)? {
+    let said = if session.xfce {
+        let ask = json!({ "do": "default", "id": id, "types": types });
+        xfce::ask(board, &session, &ask)
+    } else {
+        desktop(board, &session, &ask)
+    };
+    match said? {
         Value::Bool(true) => Ok(Value::Null),
         Value::Null => Err(Failure::new("yok", id)),
         _ => Err(Failure::new("masaustu", id)),
@@ -403,6 +417,39 @@ mod tests {
                 {"file": "B.ttf", "family": "Beta", "style": "Kalın"},
             ])
         );
+    }
+
+    #[test]
+    fn plain_pardus_tells_and_takes_its_look() {
+        let dir = tempfile::tempdir().unwrap();
+        let at = places(dir.path());
+        let board = xfce::tests::open()
+            .on(
+                "xrandr",
+                &["DP-1 connected 1920x1080+0+0
+   1920x1080  60.00*"],
+            )
+            .on(
+                "-c xfce4-desktop -lv",
+                &["/backdrop/screen0/monitorDP-1/workspace0/last-image  /a b.png"],
+            )
+            .on(r#""do":"defaults""#, &[r#"[{"kind":"web"}]"#])
+            .on(r#""do":"default""#, &["true", "null"]);
+        let said = answer(&board, &at, "get", &Value::Null).unwrap();
+        assert_eq!(
+            (&said["wallpaper"], &said["style"], &said["opens"]),
+            (
+                &json!("/a b.png"),
+                &json!("zoom"),
+                &json!([{"kind": "web"}])
+            )
+        );
+        let with = json!({ "kind": "texts", "id": "a.desktop" });
+        assert_eq!(answer(&board, &at, "open", &with), Ok(Value::Null));
+        assert_eq!(answer(&board, &at, "open", &with).unwrap_err().code, "yok");
+        answer(&board, &at, "style", &json!({ "style": "scaled" })).unwrap();
+        assert!(board.called("image-style -n -t int -s 4") > 0);
+        assert_eq!(board.called("gdbus"), 0);
     }
 
     #[test]

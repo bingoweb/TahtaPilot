@@ -26,6 +26,8 @@ pub struct Session {
     pub age: Duration,
     /// Its X server; every login has one of its own.
     pub display: String,
+    /// Its desktop is XFCE, that of Pardus without ETAP (D185).
+    pub xfce: bool,
 }
 
 /// `wait` is how long a login is waited for; nothing when the owner asked,
@@ -74,14 +76,14 @@ fn prepare(
     let mut errors = Vec::new();
     let (mut closed, mut left) = (0, Vec::new());
     if asked || !fresh {
-        let open = names(&desktop(board, session, CLOSE)?);
+        let open = close(board, session)?;
         left.clone_from(&open);
         for _ in 0..CLOSE_TRIES {
             if left.is_empty() {
                 break;
             }
             board.sleep(Duration::from_secs(1));
-            left = names(&desktop(board, session, WINDOWS)?);
+            left = windows(board, session)?;
         }
         closed = open.len().saturating_sub(left.len());
     }
@@ -96,17 +98,16 @@ fn prepare(
             }
         }
     }
-    let mut missing = Vec::new();
+    let (mut opened, mut missing) = (0, Vec::new());
     if !what.programs.is_empty() {
-        let script = OPEN.replace("IDS", &json!(what.programs).to_string());
-        missing = names(&desktop(board, session, &script)?);
+        (opened, missing) = open(board, session, &what.programs, &mut errors)?;
     }
     let left: BTreeSet<String> = left.into_iter().collect();
     Ok(json!({
         "result": if errors.is_empty() { "done" } else { "failed" },
         "closed": closed,
         "left": left,
-        "opened": what.programs.len() - missing.len(),
+        "opened": opened,
         "missing": missing,
         "errors": errors,
     }))
@@ -119,6 +120,69 @@ const CLOSE: &str = "wins.map(w => { const n = name(w); w.delete(now); return n;
 /// ones the board does not have.
 const OPEN: &str = "IDS.filter(id => { const a = C.AppSystem.get_default().lookup_app(id); \
     if (a && !a.get_windows().length) a.open_new_window(-1); return !a; })";
+
+/// The programs of the windows it told to close.
+fn close(board: &impl Board, session: &Session) -> Result<Vec<String>, String> {
+    if !session.xfce {
+        return Ok(names(&desktop(board, session, CLOSE)?));
+    }
+    let open = of_xfce(board, session)?;
+    let ids: Value = open.iter().map(|w| w["id"].clone()).collect();
+    agent(board, session, &json!({ "do": "close", "ids": ids }))?;
+    Ok(programs(&open))
+}
+
+fn windows(board: &impl Board, session: &Session) -> Result<Vec<String>, String> {
+    if !session.xfce {
+        return Ok(names(&desktop(board, session, WINDOWS)?));
+    }
+    Ok(programs(&of_xfce(board, session)?))
+}
+
+/// Answers with how many are open now, and the ones the board does not have.
+fn open(
+    board: &impl Board,
+    session: &Session,
+    ids: &[String],
+    errors: &mut Vec<String>,
+) -> Result<(usize, Vec<String>), String> {
+    if !session.xfce {
+        let script = OPEN.replace("IDS", &json!(ids).to_string());
+        let missing = names(&desktop(board, session, &script)?);
+        return Ok((ids.len() - missing.len(), missing));
+    }
+    let (mut opened, mut missing) = (0, Vec::new());
+    for id in ids {
+        let ask = json!({ "do": "open", "id": id, "again": "leave" });
+        match agent(board, session, &ask) {
+            Ok(Value::Bool(true)) => opened += 1,
+            Ok(_) => missing.push(id.clone()),
+            // The others open all the same.
+            Err(e) => errors.push(format!("{id}: {e}")),
+        }
+    }
+    Ok((opened, missing))
+}
+
+/// The windows on XFCE, without this project's own.
+fn of_xfce(board: &impl Board, session: &Session) -> Result<Vec<Value>, String> {
+    let all = agent(board, session, &json!({ "do": "windows" }))?;
+    let all = all.as_array().into_iter().flatten();
+    Ok(all.filter(|w| w["own"] != true).cloned().collect())
+}
+
+fn programs(windows: &[Value]) -> Vec<String> {
+    names(&windows.iter().map(|w| w["program"].clone()).collect())
+}
+
+/// XFCE has nobody to ask: our own program in the session answers instead.
+fn agent(board: &impl Board, session: &Session, with: &Value) -> Result<Value, String> {
+    let with = with.to_string();
+    let display = format!("DISPLAY={}", session.display);
+    let ask = [&display, "/usr/bin/tahtapilot-masaustu", "iste", &with];
+    let said = as_user(board, session, &ask)?;
+    serde_json::from_str(&said).map_err(|e| e.to_string())
+}
 
 /// Asks Cinnamon itself.
 fn desktop(board: &impl Board, session: &Session, ask: &str) -> Result<Value, String> {
@@ -160,7 +224,11 @@ fn desktop(board: &impl Board, session: &Session, ask: &str) -> Result<Value, St
 /// For how long nobody has touched the board.
 pub fn untouched(board: &impl Board, session: &Session) -> Result<Duration, String> {
     let ask = "imports.gi.Meta.IdleMonitor.get_core().get_idletime()";
-    let idle = desktop(board, session, ask)?;
+    let idle = if session.xfce {
+        agent(board, session, &json!({ "do": "idle" }))?
+    } else {
+        desktop(board, session, ask)?
+    };
     Ok(Duration::from_millis(idle.as_u64().ok_or("no idle time")?))
 }
 
@@ -235,7 +303,16 @@ pub fn session(board: &impl Board) -> Result<Option<Session>, String> {
         let up = up.split_whitespace().next().and_then(|up| up.parse().ok());
         let up = up.and_then(|up| Duration::try_from_secs_f64(up).ok());
         let display = Some(value("Display")).filter(|d| !d.is_empty());
+        let xfce = match value("Desktop") {
+            // The login screen's default is whichever the board has.
+            "lightdm-xsession" => {
+                let runs = ["-u", value("User"), "-x", "xfce4-session"];
+                board.run("pgrep", &runs).is_ok_and(|p| !p.is_empty())
+            }
+            desktop => desktop.starts_with("xfce"),
+        };
         return Ok(Some(Session {
+            xfce,
             display: display.unwrap_or(":0").to_owned(),
             user: value("Name").to_owned(),
             id: value("User").to_owned(),
@@ -320,6 +397,68 @@ Class=user";
         assert_eq!(board.called("pactl set-sink-volume @DEFAULT_SINK@ 40%"), 1);
         // Never by force.
         assert_eq!(board.called("kill"), 0);
+    }
+
+    /// Pardus without ETAP, on since yesterday.
+    pub fn xfce() -> Fake {
+        let about = format!("{ABOUT}\nDesktop=xfce");
+        Fake::default()
+            .on("ActiveSession", &["7"])
+            .on("show-session 7", &[&about])
+            .on("date +%s", &["1000"])
+            .on("/proc/uptime", &["90000.10 1.0"])
+            .on(
+                r#"DISPLAY=:1 /usr/bin/tahtapilot-masaustu iste {"do":"idle"}"#,
+                &["3600000"],
+            )
+    }
+
+    #[test]
+    fn plain_pardus_is_prepared_too() {
+        let window =
+            |id: u32, program: &str, own: bool| json!({ "id": id, "program": program, "own": own });
+        let first = json!([
+            window(1, "Eşleştir", true),
+            window(4, "Çizim", false),
+            window(7, "Yazı", false)
+        ]);
+        let then = json!([window(1, "Eşleştir", true), window(7, "Yazı", false)]);
+        let board = xfce()
+            .on(
+                r#"iste {"do":"windows"}"#,
+                &[&first.to_string(), &then.to_string()],
+            )
+            .on(r#"iste {"do":"close","ids":[4,7]}"#, &["2"])
+            .on(
+                r#"iste {"again":"leave","do":"open","id":"a.desktop"}"#,
+                &["true"],
+            )
+            .on(
+                r#"iste {"again":"leave","do":"open","id":"yok.desktop"}"#,
+                &["false"],
+            );
+        let done = run(&board, what, TIME);
+        assert_eq!(done["result"], "done", "{done}");
+        assert_eq!(
+            (&done["closed"], &done["left"]),
+            (&json!(1), &json!(["Yazı"]))
+        );
+        assert_eq!(
+            (&done["opened"], &done["missing"]),
+            (&json!(1), &json!(["yok.desktop"]))
+        );
+        assert_eq!(board.called("gdbus"), 0);
+        let stuck = xfce()
+            .on(r#"iste {"do":"windows"}"#, &["[]"])
+            .on(r#"iste {"do":"close","ids":[]}"#, &["0"])
+            .on(r#""id":"a.desktop""#, &["!gio: exit status: 1"])
+            .on(r#""id":"yok.desktop""#, &["true"]);
+        let done = run(&stuck, what, TIME);
+        assert_eq!(done["result"], "failed");
+        assert_eq!((&done["opened"], &done["left"]), (&json!(1), &json!([])));
+        assert_eq!(done["errors"].as_array().unwrap().len(), 1);
+        let hung = xfce().on(r#"{"do":"windows"}"#, &["!no display"]);
+        assert_eq!(run(&hung, what, TIME)["result"], "failed");
     }
 
     #[test]

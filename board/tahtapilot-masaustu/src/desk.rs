@@ -77,7 +77,7 @@ impl Client {
         }
     }
 
-    fn listed(&self) -> bool {
+    pub(crate) fn listed(&self) -> bool {
         self.role != WindowRole::Hidden
     }
 

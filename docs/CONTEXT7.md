@@ -2,7 +2,7 @@
 
 Maintained by Claude (CONTEXT7 PROTOCOL in AGENTS.md). Every id below was checked against Context7 on 2026-11-01. Use the id exactly as written; do not call `resolve-library-id` for these. **Gap** = the pinned version is newer than the newest version Context7 has indexed: use the id for long-stable APIs and confirm changes in the Official link.
 
-The boards run **Pardus ETAP 23 = Debian 12 (bookworm)**: systemd 252, apt 2.6, polkit 122, X11 with Cinnamon. Check board-side behaviour against these versions, not the newest upstream.
+The boards run **Pardus ETAP 23 = Debian 12 (bookworm)**: systemd 252, apt 2.6, polkit 122, X11 with Cinnamon. A board may also have plain Pardus 25 = Debian 13 (trixie) with XFCE 4.20 (ADR 0063). Check board-side behaviour against these versions, not the newest upstream.
 
 | Area | Pinned | Context7 id | Official (vendorSources) |
 |---|---|---|---|

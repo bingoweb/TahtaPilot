@@ -13,6 +13,7 @@ use crate::{
     board::{Answer, Board, Failure, Session, as_user, session},
     login::write,
     status::TASKS,
+    xfce,
 };
 
 const POWER: &str = "org.cinnamon.settings-daemon.plugins.power";
@@ -70,15 +71,29 @@ pub fn answer(board: &impl Board, at: &Places, what: &str, with: &Value) -> Answ
         let command = ["gsettings", "set", schema, key, value];
         as_user(board, &session(board)?, &command).map(|_| Value::Null)
     };
+    // XFCE keeps them in its own way (D185).
+    let on_xfce = |to: &Value| {
+        let session = session(board).ok().filter(|s| s.xfce)?;
+        Some(xfce::set_advanced(board, &session, what, to))
+    };
     match what {
         "get" => Ok(get(board, at)),
-        "screen" => set(POWER, "sleep-display-ac", &seconds()?.to_string()),
+        "screen" => {
+            let seconds = seconds()?;
+            on_xfce(&json!(seconds))
+                .unwrap_or_else(|| set(POWER, "sleep-display-ac", &seconds.to_string()))
+        }
         "sleep" => {
             let seconds = seconds()?;
+            if seconds > 0 {
+                can_sleep(board)?;
+            }
+            if let Some(done) = on_xfce(&json!(seconds)) {
+                return done;
+            }
             if seconds == 0 {
                 return set(POWER, "sleep-inactive-ac-type", "nothing");
             }
-            can_sleep(board)?;
             // The time first: with the old one it could sleep at once.
             set(POWER, "sleep-inactive-ac-timeout", &seconds.to_string())?;
             set(POWER, "sleep-inactive-ac-type", "suspend")
@@ -100,10 +115,17 @@ pub fn answer(board: &impl Board, at: &Places, what: &str, with: &Value) -> Answ
                 let command = [TASKS, "button", "sleep"];
                 return as_user(board, &session, &command).map(|_| Value::Null);
             }
-            set(POWER, "button-power", value)
+            on_xfce(&with["does"]).unwrap_or_else(|| set(POWER, "button-power", value))
         }
-        "notices" => set(NOTICES, "display-notifications", &on()?.to_string()),
-        "stick" => set(MEDIA, "automount-open", &on()?.to_string()),
+        "notices" => {
+            let on = on()?;
+            on_xfce(&json!(on))
+                .unwrap_or_else(|| set(NOTICES, "display-notifications", &on.to_string()))
+        }
+        "stick" => {
+            let on = on()?;
+            on_xfce(&json!(on)).unwrap_or_else(|| set(MEDIA, "automount-open", &on.to_string()))
+        }
         "usb" => usb(board, at, on()?),
         _ => Err(Failure::new("bilinmiyor", what)),
     }
@@ -130,7 +152,8 @@ fn get(board: &impl Board, at: &Places) -> Value {
     let session = session(board).ok();
     let read = |schema: &str| {
         let command = ["gsettings", "list-recursively", schema];
-        let said = session.as_ref().map(|s| as_user(board, s, &command));
+        let cinnamon = session.as_ref().filter(|s| !s.xfce);
+        let said = cinnamon.map(|s| as_user(board, s, &command));
         said.and_then(Result::ok).unwrap_or_default()
     };
     let (power, notices, media) = (read(POWER), read(NOTICES), read(MEDIA));
@@ -143,7 +166,7 @@ fn get(board: &impl Board, at: &Places) -> Value {
         _ => None,
     };
     let button = value(&power, "button-power");
-    json!({
+    let mut all = json!({
         "user": session.as_ref().map(|s: &Session| &s.user),
         "screen": seconds("sleep-display-ac"),
         "sleep": sleep,
@@ -154,7 +177,15 @@ fn get(board: &impl Board, at: &Places) -> Value {
         "stick": flag(&media, "automount-open"),
         "usb": !at.rule.exists(),
         "hours": null,
-    })
+    });
+    if let Some(session) = session.filter(|s| s.xfce)
+        && let Value::Object(own) = xfce::advanced(board, &session)
+    {
+        for (name, value) in own {
+            all[name] = value;
+        }
+    }
+    all
 }
 
 /// `org.cinnamon… button-power 'shutdown'`
@@ -268,6 +299,23 @@ mod tests {
             (&nobody["screen"], &nobody["usb"]),
             (&Value::Null, &json!(true))
         );
+    }
+
+    #[test]
+    fn plain_pardus_tells_its_own() {
+        let dir = tempfile::tempdir().unwrap();
+        let board = xfce::tests::open().on(
+            "-c xfce4-power-manager -lv",
+            &["/xfce4-power-manager/power-button-action  4"],
+        );
+        let said = answer(&board, &places(&dir), "get", &Value::Null).unwrap();
+        assert_eq!(
+            (&said["user"], &said["button"], &said["screen"]),
+            (&json!("ogretmen"), &json!("off"), &json!(600))
+        );
+        // What belongs to the whole board stays.
+        assert_eq!(said["usb"], true);
+        assert_eq!(board.called("gsettings"), 0);
     }
 
     #[test]

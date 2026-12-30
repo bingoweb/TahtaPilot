@@ -112,7 +112,7 @@ fn warn(board: &impl Board) -> Result<(), String> {
 mod tests {
     use super::*;
     use crate::{
-        prepare::tests::{board, said},
+        prepare::tests::{board, said, xfce},
         tests::Fake,
     };
 
@@ -160,6 +160,17 @@ mod tests {
         assert_eq!(*board.slept.borrow(), WARNING);
         // The caller does it, after it has written the result down.
         assert_eq!(board.called("poweroff"), 0);
+    }
+
+    #[test]
+    fn plain_pardus_is_switched_off_too() {
+        let idle = quiet(xfce());
+        assert_eq!(run(&idle, || true, WAIT)["result"], "done");
+        assert_eq!(idle.called("notify-send"), 1);
+        let busy = quiet(xfce()).but("iste", "5000");
+        assert_eq!(run(&busy, || true, WAIT)["result"], "in-use");
+        let unknown = quiet(xfce()).but("iste", "!no display");
+        assert_eq!(run(&unknown, || true, WAIT)["result"], "in-use");
     }
 
     #[test]

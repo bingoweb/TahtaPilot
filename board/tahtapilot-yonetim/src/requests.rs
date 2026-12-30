@@ -14,10 +14,10 @@ use serde_json::{Value, json};
 
 use crate::{
     advanced, bluetooth,
-    board::{Answer, Board, Failure, Real, desktop, greeters, session},
+    board::{Answer, Board, Failure, Real, as_user, desktop, greeters, session},
     check, disks, events, files, health, login, logs, look, net, packages, panel, printers,
     processes, run, scenes, screen, services, show, sound, sources, startup, status, system, term,
-    timers, trash, users, wake, wall, web,
+    timers, trash, users, wake, wall, web, xfce,
 };
 
 /// Until the connection is gone. A change that was begun is finished first;
@@ -120,24 +120,21 @@ pub fn answer(board: &impl Board, what: &str, with: &Value) -> Answer {
             _ => {}
         }
     }
-    let window = || with["id"].as_u64().ok_or_else(|| Failure::wrong("id"));
     match what {
-        "window.close" => {
-            let ask = format!("win({}).map(w => w.delete(now)).length", window()?);
-            desktop(board, &session(board)?, &ask)
-        }
-        "window.kill" => {
-            let ask = format!("win({}).map(w => w.kill()).length", window()?);
-            desktop(board, &session(board)?, &ask)
-        }
+        "window.close" => window(board, with, "close", "w => w.delete(now)"),
+        "window.kill" => window(board, with, "kill", "w => w.kill()"),
         "programs.list" => packages::programs(board),
         "programs.open" => {
             let id = with["id"].as_str().ok_or_else(|| Failure::wrong("id"))?;
+            let session = session(board)?;
+            if session.xfce {
+                return xfce::open(board, &session, id, None);
+            }
             let ask = format!(
                 "(a => a ? (a.open_new_window(-1), true) : false)(all.lookup_app({}))",
                 json!(id)
             );
-            match desktop(board, &session(board)?, &ask)? {
+            match desktop(board, &session, &ask)? {
                 Value::Bool(true) => Ok(Value::Null),
                 _ => Err(Failure::new("yok", id)),
             }
@@ -170,18 +167,35 @@ pub fn answer(board: &impl Board, what: &str, with: &Value) -> Answer {
                 .run("powerprofilesctl", &["set", name])
                 .map(|_| Value::Null)
         }
-        "power.lock" => {
-            // As its own menu does: ETAP locks with lightdm, by a setting
-            // that needs the session's environment.
-            let ask = "imports.misc.util.spawnCommandLine('cinnamon-screensaver-command --lock')";
-            desktop(board, &session(board)?, &format!("({ask}, true)"))
-        }
+        "power.lock" => lock(board),
         "power.unlock" => unlock(board),
         "power.restart" => power(board, "reboot"),
         "power.off" => power(board, "poweroff"),
         "power.sleep" => sleep(board, Path::new(health::SYS)),
         _ => Err(Failure::new("bilinmiyor", what)),
     }
+}
+
+/// How XFCE's helper calls it, and what Cinnamon does with the window.
+fn window(board: &impl Board, with: &Value, how: &str, ask: &str) -> Answer {
+    let id = with["id"].as_u64().ok_or_else(|| Failure::wrong("id"))?;
+    let session = session(board)?;
+    if session.xfce {
+        return xfce::ask(board, &session, &json!({ "do": how, "ids": [id] }));
+    }
+    desktop(board, &session, &format!("win({id}).map({ask}).length"))
+}
+
+/// As the desktop's own menu does.
+fn lock(board: &impl Board) -> Answer {
+    let session = session(board)?;
+    if session.xfce {
+        return as_user(board, &session, &["xflock4"]).map(|_| Value::Null);
+    }
+    // ETAP locks with lightdm, by a setting that needs the session's
+    // environment.
+    let ask = "imports.misc.util.spawnCommandLine('cinnamon-screensaver-command --lock')";
+    desktop(board, &session, &format!("({ask}, true)"))
 }
 
 /// Never in the middle of an installation.
@@ -249,6 +263,10 @@ fn profiles(board: &impl Board) -> Value {
 
 fn unlock(board: &impl Board) -> Answer {
     let session = session(board)?;
+    if session.xfce {
+        // Its locker covers the desktop until it is told so.
+        board.run("loginctl", &["unlock-session", &session.id])?;
+    }
     board.run("loginctl", &["activate", &session.id])?;
     board.sleep(std::time::Duration::from_secs(1));
     // The login screen would stay behind, with its own X server.
@@ -463,5 +481,38 @@ mod tests {
         assert_eq!(ask(&board, "power.unlock", &Value::Null)["ok"], Value::Null);
         assert_eq!(board.called("loginctl activate 7"), 1);
         assert_eq!(board.called("loginctl terminate-session c3"), 1);
+        assert_eq!(board.called("unlock-session"), 0);
+    }
+
+    #[test]
+    fn plain_pardus_is_never_asked_as_cinnamon() {
+        let board = xfce::tests::open().on("iste", &["1", "1", "true", "true", "false"]);
+        let ok = |what: &str, with: Value| ask(&board, what, &with)["ok"].take();
+        assert_eq!(ok("window.close", json!({ "id": 7 })), 1);
+        assert_eq!(ok("window.kill", json!({ "id": 7 })), 1);
+        assert_eq!(board.called(r#"iste {"do":"kill","ids":[7]}"#), 1);
+        assert_eq!(
+            ok("programs.open", json!({ "id": "a.desktop" })),
+            Value::Null
+        );
+        let page = json!({ "address": "https://a.b" });
+        assert_eq!(ok("show.page", page), Value::Null);
+        assert_eq!(board.called(r#"{"do":"launch","target":"https://a.b"}"#), 1);
+        let none = ask(&board, "programs.open", &json!({ "id": "yok.desktop" }));
+        assert_eq!(none["error"], "yok");
+        ok("power.lock", Value::Null);
+        assert_eq!(board.called("xflock4"), 1);
+        ok("power.unlock", Value::Null);
+        {
+            let calls = board.calls.lock().unwrap();
+            let place = |part: &str| calls.iter().position(|c| c.contains(part)).unwrap();
+            // The locker first: the desktop would come up covered by it.
+            assert!(place("unlock-session 2") < place("activate 2"));
+        }
+        ok("screen.text", json!({ "size": 125 }));
+        assert_eq!(board.called("/Xft/DPI"), 1);
+        ok("advanced.notices", json!({ "on": true }));
+        assert_eq!(board.called("/do-not-disturb"), 1);
+        assert_eq!(board.called("gdbus") + board.called("gsettings"), 0);
     }
 }

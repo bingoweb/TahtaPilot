@@ -13,7 +13,7 @@ use serde_json::{Value, json};
 
 use crate::{
     board::{Board, By, desktop, session},
-    packages, screen,
+    packages, screen, xfce,
 };
 
 pub const TASKS: &str = "/opt/tahtapilot/bin/tahtapilot-gorev";
@@ -167,7 +167,12 @@ fn windows(board: &impl Board) -> Value {
         return { id: w.get_stable_sequence(), program: (a ? a.get_name() : w.get_wm_class()) || '', \
         title: w.get_title() || '' }; })";
     // The desktop may be busy or starting; its windows are told next time.
-    let windows = desktop(board, &session, ask).ok();
+    let windows = if session.xfce {
+        xfce::ask(board, &session, &json!({ "do": "windows" }))
+    } else {
+        desktop(board, &session, ask)
+    };
+    let windows = windows.ok();
     json!({ "state": "open", "user": session.user, "windows": windows })
 }
 
@@ -206,6 +211,20 @@ mod tests {
         assert_eq!(news["disk"], json!([1000, 300, 600]));
         let (at, up) = (news["at"].as_u64(), news["up"].as_u64());
         assert_eq!(at.map(|at| at / 1000), up);
+    }
+
+    #[test]
+    fn plain_pardus_tells_its_windows() {
+        let all = r#"[{"id":7,"program":"Writer","title":"a"}]"#;
+        let board = xfce::tests::open().on(r#"iste {"do":"windows"}"#, &[all, "!no display"]);
+        let told = windows(&board);
+        assert_eq!(
+            (&told["state"], &told["user"]),
+            (&json!("open"), &json!("ogretmen"))
+        );
+        assert_eq!(told["windows"][0]["id"], 7);
+        assert_eq!(windows(&board)["windows"], Value::Null);
+        assert_eq!(board.called("gdbus"), 0);
     }
 
     #[test]

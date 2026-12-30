@@ -4,6 +4,8 @@
 //! screen for the board service `tahtapilotd`, over its agent socket
 //! (docs/PROTOCOL.md §13). `tahtapilot-masaustu baglan|unut|birak` are the
 //! menu shortcuts: they pass the press to the running agent over D-Bus.
+//! `tahtapilot-masaustu iste <json>` answers the owner's dashboard once, on a
+//! desktop that has no answers of its own (`ask`).
 
 #![cfg_attr(
     not(unix),
@@ -14,6 +16,7 @@
 )]
 
 mod agent;
+mod ask;
 mod bus;
 mod capture;
 #[cfg(unix)]
@@ -23,6 +26,7 @@ mod desk;
 mod growing;
 mod kind;
 mod link;
+mod menu;
 mod pairing_window;
 mod poster;
 mod probe;
@@ -51,11 +55,17 @@ fn main() -> ExitCode {
         .init();
     match first {
         None => run(),
+        Some(ask::WORD) => {
+            let with = std::env::args().nth(2).unwrap_or_default();
+            ask::run(&with)
+        }
         Some(word) => {
             if let Some(&(_, menu)) = bus::Menu::ALL.iter().find(|m| m.0 == word) {
                 shortcut(menu)
             } else {
-                eprintln!("kullanım: tahtapilot-masaustu [baglan | unut | birak | --version]");
+                eprintln!(
+                    "kullanım: tahtapilot-masaustu [baglan | unut | birak | iste <json> | --version]"
+                );
                 ExitCode::from(2)
             }
         }

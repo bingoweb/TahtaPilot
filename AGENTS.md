@@ -289,7 +289,7 @@ Pilot okul: Şahin Sevin İlkokulu. Bu bir **tema**dır, iş kuralı değildir.
 | D10 | **Görseller ve hareket hazırdır.** İkonlar ve ortak CSS hareketleri `packages/assets` içindedir; telefondaki kısa hareketler yalnız `apps/kumanda/src/motion.ts` içindeki işlevlerdir (ADR 0022). Yeni görsel çizmek, üretilmiş resim eklemek, ikon kütüphanesi (lucide, heroicons vb.) ya da animasyon kütüphanesi (GSAP, Lottie, Framer Motion, react-spring) eklemek yasaktır. Eksik bir görsel ya da hareket gerekiyorsa Claude ekler. | ADR 0022 |
 | D8 | **MEB sertifikalı ağ.** Tahta yalnız TahtaPilot'un kendi adreslerine çıkar; sunucunun IP'si veya yeni bir alan adı kullanılmaz. Tahta, sıralı bir **uç nokta listesi** dener: (1) doğrudan sunucuya giden özel alan adı (önünde nginx; Named Tunnel yedek olarak boşta çalışır, ADR 0060), (2) `*.workers.dev` üzerindeki mantıksız yönlendirici Worker, (3) aynı işi yapan `tahtapilot-edge.fly.dev`. TLS **pinning yapılmaz** (MEB kök sertifikası araya girebilir); bütünlük uygulama katmanındaki Ed25519 imzalarıyla sağlanır. MEB'den izin istemek bir seçenek değildir. | 0006, 0060 |
 | D6 | Sözleşmenin tek kaynağı `contracts/`'tır. Rust ve TS tipleri buna uyar; `contracts/fixtures/` her iki dilde testle doğrulanır. | 0003 |
-| D7 | Hedef platform: Pardus ETAP 23 (Debian 12 tabanlı, Cinnamon, **X11**). Wayland desteği hedef değildir. | 0002 |
+| D7 | Hedef platform: Pardus ETAP 23 (Debian 12 tabanlı, Cinnamon, **X11**); Pardus masaüstü (XFCE, X11) da desteklenir. Wayland desteği hedef değildir. | 0002, 0063 |
 
 ---
 

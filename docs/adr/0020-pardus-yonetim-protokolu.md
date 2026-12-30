@@ -19,7 +19,7 @@ ADR 0019 ile TahtaPilot tahtada ekran çizmeyi bırakır: dosya Pardus'un varsay
    - `program.act {action}`: etkin programa eylem: `next`, `prev`, `first`, `last`, `zoomIn`, `zoomOut`, `zoomFit`, `fullscreen`, `play`, `pause`, `toggle`, `seekBack`, `seekForward`, `close`. Medya eylemleri MPRIS ile, diğerleri XTEST tuşuyla uygulanır.
    - `window.focus {id}`, `window.minimize {id}`, `window.close {id}`, `desktop.show {}`: EWMH istemci iletileriyle.
    - `audio.set {volume?, muted?}`: 0–100; en az biri bulunur.
-   - `screen.lock {}`: Cinnamon ekran koruyucusu.
+   - `screen.lock {}`: Cinnamon ekran koruyucusu; XFCE'de `xflock4` (ADR 0063).
    - `app.launch {app}`: yalnız `contracts/schema/v2/intents.schema.json` içindeki sabit program listesinden ve tahtada kuruluysa.
    - `power.off {}`, `power.reboot {}`: telefon önce kendi ekranında onay ister; tahta 30 saniyelik geri sayımlı bir Pardus bildirimi gösterir ("İptal" düğmesiyle) ve süre dolunca logind ile kapatır. `power.cancel {}` geri sayımı telefondan durdurur.
    - `screen.view {live}`: hemen bir kare ister; `live: true` 60 saniye boyunca saniyede bir kare gönderir.

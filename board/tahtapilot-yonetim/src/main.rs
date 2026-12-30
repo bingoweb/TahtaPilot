@@ -81,6 +81,8 @@ mod wake;
 mod wall;
 #[cfg(unix)]
 mod web;
+#[cfg(unix)]
+mod xfce;
 
 use std::process::ExitCode;
 
