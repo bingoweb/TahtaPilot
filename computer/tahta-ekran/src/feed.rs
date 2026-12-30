@@ -17,6 +17,18 @@ use crate::{
 
 const AGAIN_AFTER: Duration = Duration::from_secs(5);
 
+/// `sh -c "$WATCH" sh program…` runs a program in its own place and ends it
+/// when `$ASK` no longer says `$WAS`: another login has the board's screen,
+/// and the next connection takes that one. No answer changes nothing.
+pub const WATCH: &str = r#"export WATCH='
+  while sleep 2 && kill -0 $$ 2>/dev/null; do
+    now=$(eval "$ASK")
+    [ "${now:-$WAS}" = "$WAS" ] || { echo ekran-degisti >&2; kill $$; break; }
+  done </dev/null >/dev/null &
+  exec "$@"'"#;
+/// What it says then.
+const MOVED: &str = "ekran-degisti";
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum State {
     Off,
@@ -236,11 +248,17 @@ fn session(
     if !shared.is_closed() {
         log::write(&format!("{} ended: {why}, said:\n{said}", words.name));
     }
+    follows(&end, words, &said)
+}
+
+fn follows(end: &End, words: &Words, said: &str) -> Next {
     match end {
         End::Slow => Next::AtOnce,
         End::Done => Next::Nothing,
         End::Here(_) => Next::Later(words.here.to_owned()),
-        End::Board(_) => Next::Later(explain(words, None, &said)),
+        // The next one shows whoever is on the screen now.
+        End::Board(_) if said.contains(MOVED) => Next::AtOnce,
+        End::Board(_) => Next::Later(explain(words, None, said)),
     }
 }
 
@@ -307,6 +325,13 @@ mod tests {
         let lost = State::Lost("Burada olmuyor.".to_owned());
         assert_eq!(all, [State::Playing, State::Opening, State::Playing, lost]);
         feed.close();
+    }
+
+    #[test]
+    fn another_login_on_the_screen_is_no_failure() {
+        let next = |said| follows(&End::Board("the end".to_owned()), &WORDS, said);
+        assert!(matches!(next("ekran-degisti\n"), Next::AtOnce));
+        assert!(matches!(next(""), Next::Later(why) if why == "Alınamıyor."));
     }
 
     #[test]

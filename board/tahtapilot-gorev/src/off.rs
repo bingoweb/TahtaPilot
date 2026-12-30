@@ -89,12 +89,13 @@ fn warn(board: &impl Board) -> Result<(), String> {
     let Some(session) = prepare::session(board)? else {
         return Ok(());
     };
+    let display = format!("DISPLAY={}", session.display);
     prepare::as_user(
         board,
         &session,
         &[
             "env",
-            "DISPLAY=:0",
+            &display,
             "notify-send",
             "-u",
             "critical",
@@ -155,7 +156,7 @@ mod tests {
     fn an_idle_board_is_warned_and_switched_off() {
         let board = evening(&[3_600_000]);
         assert_eq!(run(&board, || true, WAIT)["result"], "done");
-        assert_eq!(board.called("notify-send"), 1);
+        assert_eq!(board.called("env DISPLAY=:1 notify-send"), 1);
         assert_eq!(*board.slept.borrow(), WARNING);
         // The caller does it, after it has written the result down.
         assert_eq!(board.called("poweroff"), 0);

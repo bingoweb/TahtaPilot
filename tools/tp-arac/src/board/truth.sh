@@ -2,7 +2,10 @@
 # Every line: a name, a tab, the value.
 export LC_ALL=C
 say() { printf '%s\t%s\n' "$1" "$2"; }
-user=$(loginctl --no-legend | awk '$4 == "seat0" && $2 >= 1000 { print $3; exit }')
+# Several may be logged in; the one on the screen is meant.
+for s in $(loginctl show-seat seat0 -p ActiveSession --value) $(loginctl show-seat seat0 -p Sessions --value); do
+	[ "$(loginctl show-session "$s" -p Class --value)" = user ] && user=$(loginctl show-session "$s" -p Name --value) && break
+done
 id=$(id -u "$user")
 # The desktop's own folders of programs, not the login's.
 dirs=$(tr '\0' '\n' <"/proc/$(pgrep -u "$id" -x cinnamon | head -1)/environ" | sed -n 's/^XDG_DATA_DIRS=//p')

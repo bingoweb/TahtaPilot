@@ -37,17 +37,17 @@ const WORDS: Words = Words {
 };
 
 /// The sound is taken as in `sound.rs`: never a microphone. Both inputs are
-/// timed by the board's clock, so they stay together; silence fills what is
+/// timed by the board's clock, so they stay together, and both end when
+/// another login takes the screen: a sound that left it may never come
+/// again, and would hold the recording open. Silence fills what is
 /// missing. Without a session, with another sound server or where no sound
 /// arrives (`ffmpeg` would wait for it for ever) only the picture comes.
-const ON_THE_BOARD: &str = r#"x=/var/run/lightdm/root/:0
-[ -e $x ] || { echo ekran-yok >&2; exit 3; }
-export DISPLAY=:0 XAUTHORITY=$x
+const ON_THE_BOARD: &str = r#"SCREEN
 t=$(date +%s) u=
 SESSION
 as() { runuser -u "$u" -- env "XDG_RUNTIME_DIR=/run/user/$(id -u "$u")" "$@"; }
 rec() {
-  ffmpeg -nostdin -hide_banner -loglevel error -copyts -f x11grab -draw_mouse 1 -framerate 30 -thread_queue_size 64 -i :0 "$@" \
+  exec sh -c "$WATCH" sh ffmpeg -nostdin -hide_banner -loglevel error -copyts -f x11grab -draw_mouse 1 -framerate 30 -thread_queue_size 64 -i "$DISPLAY" "$@" \
     -vf "setpts=PTS-$t/TB,scale=1920:1080:flags=bilinear:out_color_matrix=bt709:out_range=tv,format=yuv420p" \
     -c:v libx264 -preset veryfast -tune zerolatency -threads 4 -g 300 \
     -crf 23 -maxrate RATEk -bufsize RATEk \
@@ -55,12 +55,21 @@ rec() {
 }
 cd /
 if [ -n "$u" ] && as REAL && [ "$(as timeout 3 PLAYED | head -c 4 | wc -c)" = 4 ]; then
-  as PLAYED |
+  sh -c "$WATCH" sh runuser -u "$u" -- env "XDG_RUNTIME_DIR=/run/user/$(id -u "$u")" PLAYED |
   rec -use_wallclock_as_timestamps 1 -thread_queue_size 512 -f s16le -ar 48000 -ac 2 -i pipe:0 \
     -map 0:v -map 1:a -af "asetpts=PTS-$t/TB,aresample=async=1000:first_pts=0" -c:a aac -b:a 128k
 else
   rec
 fi"#;
+
+pub fn script(rate: u32) -> String {
+    ON_THE_BOARD
+        .replace("SCREEN", &video::screen())
+        .replace("SESSION", sound::SESSION)
+        .replace("REAL", sound::REAL)
+        .replace("PLAYED", sound::PLAYED)
+        .replace("RATE", &rate.to_string())
+}
 
 /// The end waits this long for the pictures still on their way.
 const END_LIMIT: Duration = Duration::from_secs(10);
@@ -473,11 +482,7 @@ struct Recorder {
 
 impl Source for Recorder {
     fn script(&self) -> String {
-        ON_THE_BOARD
-            .replace("SESSION", sound::SESSION)
-            .replace("REAL", sound::REAL)
-            .replace("PLAYED", sound::PLAYED)
-            .replace("RATE", &self.video.rate().to_string())
+        script(self.video.rate())
     }
 
     fn play(&mut self, from: &mut dyn Read, started: &dyn Fn()) -> Result<!, End> {
@@ -794,7 +799,15 @@ mod tests {
         assert_eq!(script.matches("parec").count(), 2);
         assert!(script.find("grep -q PipeWire") < script.find("parec"));
         assert!(script.contains("-maxrate 1200k -bufsize 1200k"));
-        for word in ["--device", " -d ", "MONITOR", "SOURCE", "SESSION\n"] {
+        assert!(!script.contains(" -i :0") && script.contains("\"$WATCH\" sh ffmpeg"));
+        for word in [
+            "--device",
+            " -d ",
+            "MONITOR",
+            "SOURCE",
+            "SESSION\n",
+            "SCREEN\n",
+        ] {
             assert!(!script.contains(word), "{word}");
         }
         let sent = crate::mp4::tests::piece(&[0, 33, 66], &[0, 21]);

@@ -24,6 +24,8 @@ pub struct Session {
     pub user: String,
     pub id: String,
     pub age: Duration,
+    /// Its X server; every login has one of its own.
+    pub display: String,
 }
 
 /// `wait` is how long a login is waited for; nothing when the owner asked,
@@ -232,7 +234,9 @@ pub fn session(board: &impl Board) -> Result<Option<Session>, String> {
         let up = board.run("cat", &["/proc/uptime"])?;
         let up = up.split_whitespace().next().and_then(|up| up.parse().ok());
         let up = up.and_then(|up| Duration::try_from_secs_f64(up).ok());
+        let display = Some(value("Display")).filter(|d| !d.is_empty());
         return Ok(Some(Session {
+            display: display.unwrap_or(":0").to_owned(),
             user: value("Name").to_owned(),
             id: value("User").to_owned(),
             age: up
@@ -268,6 +272,7 @@ User=1000
 Name=etapadmin
 TimestampMonotonic=60000000
 Type=x11
+Display=:1
 Class=user";
 
     fn what() -> Prepare {
@@ -346,9 +351,13 @@ Class=user";
             .on("ActiveSession", &["9"])
             .on("show-seat", &["7 9"])
             .on("show-session 7", &[ABOUT])
-            .on("show-session 9", &[&ABOUT.replace("etapadmin", "ogretmen")])
+            .on(
+                "show-session 9",
+                &[&ABOUT.replace("etapadmin", "ogretmen").replace(":1", ":2")],
+            )
             .on("/proc/uptime", &["90000.10 1.0"]);
-        assert_eq!(session(&board).unwrap().unwrap().user, "ogretmen");
+        let shown = session(&board).unwrap().unwrap();
+        assert_eq!((&*shown.user, &*shown.display), ("ogretmen", ":2"));
     }
 
     #[test]

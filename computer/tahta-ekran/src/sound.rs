@@ -14,7 +14,7 @@ use std::{
 use ropus::{Channels, DecodeMode, Decoder};
 
 use crate::{
-    feed::{End, Source, Words},
+    feed::{self, End, Source, Words},
     link::lock,
     rfb::bad,
 };
@@ -27,8 +27,9 @@ pub const WORDS: Words = Words {
     said: ("oturum-yok", "Tahtada açık oturum yok, ses alınamıyor."),
 };
 
-/// Sets `u` to the person whose session is on the board's screen.
-pub const SESSION: &str = r#"for s in $(loginctl show-seat seat0 -p Sessions --value); do
+/// Sets `u` to the person whose session is on the board's screen, also while
+/// the login screen is over it; others may be logged in behind it.
+pub const SESSION: &str = r#"for s in $(loginctl show-seat seat0 -p ActiveSession --value) $(loginctl show-seat seat0 -p Sessions --value); do
   [ "$(loginctl show-session "$s" -p Class --value)" = user ] && u=$(loginctl show-session "$s" -p Name --value) && break
 done"#;
 
@@ -44,9 +45,12 @@ pub const REAL: &str = "pactl info | grep -q PipeWire";
 const ON_THE_BOARD: &str = r#"u=
 SESSION
 [ -n "$u" ] || { echo oturum-yok >&2; exit 3; }
+export WAS="$u" ASK='s=$(loginctl show-seat seat0 -p ActiveSession --value)
+  [ -z "$s" ] || [ "$(loginctl show-session "$s" -p Class --value)" != user ] || loginctl show-session "$s" -p Name --value'
+FOLLOW
 cd /; exec runuser -u "$u" -- env "XDG_RUNTIME_DIR=/run/user/$(id -u "$u")" sh -c '
 REAL || { echo "not PipeWire" >&2; exit 4; }
-PLAYED |
+sh -c "$WATCH" sh PLAYED |
 ffmpeg -nostdin -hide_banner -loglevel error -probesize 32 -analyzeduration 0 -f s16le -ar 48000 -ac 2 -i - \
   -c:a libopus -b:a 96k -frame_duration 20 -f ogg -page_duration 20000 -flush_packets 1 -'"#;
 
@@ -62,12 +66,18 @@ const PACKET: usize = 120 * MS;
 
 pub struct Sound;
 
+/// It stays with the same person over a lock.
+pub fn script() -> String {
+    ON_THE_BOARD
+        .replace("SESSION", SESSION)
+        .replace("FOLLOW", feed::WATCH)
+        .replace("REAL", REAL)
+        .replace("PLAYED", PLAYED)
+}
+
 impl Source for Sound {
     fn script(&self) -> String {
-        ON_THE_BOARD
-            .replace("SESSION", SESSION)
-            .replace("REAL", REAL)
-            .replace("PLAYED", PLAYED)
+        script()
     }
 
     fn play(&mut self, mut from: &mut dyn Read, started: &dyn Fn()) -> Result<!, End> {

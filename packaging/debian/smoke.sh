@@ -234,6 +234,7 @@ grep -qx 'SocketMode=0660' /lib/systemd/system/tahtapilot-root.socket
 test -x /usr/bin/x11vnc
 grep -qx 'ListenStream=/run/tahtapilot-vnc.sock' /lib/systemd/system/tahtapilot-vnc.socket
 grep -qx 'SocketMode=0600' /lib/systemd/system/tahtapilot-vnc.socket
+grep -qx 'ExecStart=/opt/tahtapilot/bin/tahtapilot-yonetim screen' /lib/systemd/system/tahtapilot-vnc@.service
 test "$(grep -c SocketGroup /lib/systemd/system/tahtapilot-vnc.socket)" = 0
 
 # The root helper answers one command over its socket, as tahtapilotd asks it.

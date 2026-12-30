@@ -198,6 +198,33 @@ pub struct Session {
     pub uid: String,
     /// A locked board shows the login screen over the session.
     pub active: bool,
+    /// Its X server; every login has one of its own.
+    pub display: String,
+}
+
+/// The X server of a board where nobody told us of another one.
+pub const FIRST_DISPLAY: &str = ":0";
+/// logind answers at once or not at all.
+const LOGIND: Duration = Duration::from_secs(5);
+
+/// `:1` as logind writes it, and nothing else: it becomes part of a path.
+fn x_server(display: &str) -> Option<&str> {
+    let number = display.strip_prefix(':')?;
+    let good = !number.is_empty() && number.bytes().all(|b| b.is_ascii_digit());
+    good.then_some(display)
+}
+
+/// The X server whose picture is on the screen now, a login screen's too.
+/// Those of the other logins run on behind it and give a black picture.
+pub fn display(board: &impl Board) -> Option<String> {
+    let ask = |args: &[&str]| board.run_for(LOGIND, "loginctl", args).ok();
+    let id = ask(&["show-seat", "seat0", "-p", "ActiveSession", "--value"])?;
+    // An empty name would mean the session of whoever asks.
+    if id.is_empty() {
+        return None;
+    }
+    let display = ask(&["show-session", &id, "-p", "Display", "--value"])?;
+    x_server(&display).map(str::to_owned)
 }
 
 /// Every session at the screen, with its class. Without an answer in time
@@ -222,6 +249,11 @@ fn sessions(board: &impl Board) -> Result<Vec<(String, Session)>, Failure> {
                 user: value("Name")?,
                 uid: value("User")?,
                 active: value("Active")? == "yes",
+                display: value("Display")
+                    .as_deref()
+                    .and_then(x_server)
+                    .unwrap_or(FIRST_DISPLAY)
+                    .to_owned(),
             };
             Some((value("Class")?, session))
         };
@@ -257,7 +289,8 @@ pub fn as_user(board: &impl Board, session: &Session, command: &[&str]) -> Resul
         "DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/{}/bus",
         session.uid
     );
-    let args = ["-u", &session.user, "--", "env", "DISPLAY=:0", &run, &bus];
+    let display = format!("DISPLAY={}", session.display);
+    let args = ["-u", &session.user, "--", "env", &display, &run, &bus];
     board.run("runuser", &[&args[..], command].concat())
 }
 
@@ -455,18 +488,39 @@ pub mod tests {
     }
 
     #[test]
+    fn the_x_server_on_the_screen_is_told() {
+        let said = |active: &str, its: &str| {
+            let board = Fake::default()
+                .on("-p ActiveSession", &[active])
+                .on("show-session 4 -p Display", &[its]);
+            (display(&board), board.called("show-session"))
+        };
+        assert_eq!(said("4", ":1"), (Some(":1".to_owned()), 1));
+        // Between two logins, and on a text console.
+        assert_eq!(said("", ":1"), (None, 0));
+        assert_eq!(said("4", ""), (None, 1));
+        for odd in [":", "1", ":1/../:0", ":0 -auth x", "!no", Fake::HANGS] {
+            assert_eq!(said("4", odd).0, None, "{odd}");
+        }
+    }
+
+    #[test]
     fn the_session_on_the_screen_comes_first() {
         let two = Fake::default()
             .on("show-seat", &["7 9"])
             .on(
                 "show-session 7",
-                &["Name=a\nUser=1000\nActive=no\nClass=user"],
+                &["Name=a\nUser=1000\nDisplay=:0\nActive=no\nClass=user"],
             )
             .on(
                 "show-session 9",
-                &["Name=b\nUser=1001\nActive=yes\nClass=user"],
+                &["Name=b\nUser=1001\nDisplay=:1\nActive=yes\nClass=user"],
             );
-        assert_eq!(session(&two).unwrap().user, "b");
+        let shown = session(&two).unwrap();
+        assert_eq!(shown.user, "b");
+        // Its programs open on its own X server, not on the first one.
+        as_user(&two, &shown, &["true"]).unwrap();
+        assert_eq!(two.called("runuser -u b -- env DISPLAY=:1 "), 1);
     }
 
     #[test]

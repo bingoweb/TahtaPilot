@@ -163,6 +163,9 @@ const GATE_FRESH: Duration = Duration::from_secs(2);
 #[derive(Default)]
 struct Gate {
     last: tokio::sync::Mutex<Option<(Result<u32, String>, tokio::time::Instant)>>,
+    /// Why others were refused since the last one was let in. The agent of a
+    /// login that waits behind the screen asks every second, all day long.
+    refused: std::sync::Mutex<std::collections::BTreeSet<String>>,
 }
 
 impl Gate {
@@ -182,6 +185,17 @@ impl Gate {
             Ok(_) => Err(format!("uid {peer} is not the active session's")),
             Err(e) => Err(e.clone()),
         }
+    }
+
+    fn refused(&self) -> std::sync::MutexGuard<'_, std::collections::BTreeSet<String>> {
+        self.refused
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+
+    /// Written down once, until somebody is let in again.
+    fn refuse(&self, why: String) -> bool {
+        self.refused().insert(why)
     }
 }
 
@@ -210,8 +224,15 @@ pub async fn accept(listener: tokio::net::UnixListener, dev: bool, events: mpsc:
                 Err(e) => Err(format!("peer unknown: {e}")),
             };
             match allowed {
-                Ok(()) => serve(stream, conn, events).await,
-                Err(e) => tracing::warn!(err = e, "agent peer refused"),
+                Ok(()) => {
+                    gate.refused().clear();
+                    serve(stream, conn, events).await;
+                }
+                Err(e) => {
+                    if gate.refuse(e.clone()) {
+                        tracing::warn!(err = e, "agent peer refused");
+                    }
+                }
             }
         });
     }
@@ -232,6 +253,15 @@ mod tests {
         let (tx, rx) = mpsc::channel(16);
         tokio::spawn(serve(service, 7, tx));
         (agent, rx)
+    }
+
+    #[test]
+    fn a_refusal_is_told_once_until_somebody_is_let_in() {
+        let gate = Gate::default();
+        let said = ["a", "a", "b", "a", "b"].map(|e| gate.refuse(e.to_owned()));
+        assert_eq!(said, [true, false, true, false, false]);
+        gate.refused().clear();
+        assert!(gate.refuse("a".to_owned()));
     }
 
     #[tokio::test]

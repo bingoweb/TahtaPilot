@@ -13,7 +13,7 @@ use std::{
 use openh264::{decoder::Decoder, formats::YUVSource as _};
 
 use crate::{
-    feed::{End, Source, Words},
+    feed::{self, End, Source, Words},
     link::{Canvas, lock},
     rfb::bad,
 };
@@ -42,16 +42,31 @@ const WAY: Duration = Duration::from_millis(400);
 /// With more pictures ready, one is still shown this often.
 const SHOW_EVERY: Duration = Duration::from_millis(100);
 
+/// Finds the X server that is on the board's screen, here and in `record.rs`.
+/// Every login has one of its own; the picture of those behind it is black.
+/// Only one of `LightDM`'s is taken, whatever a login calls its own.
+const SCREEN: &str = r#"export ASK='d= s=$(loginctl show-seat seat0 -p ActiveSession --value)
+  [ -z "$s" ] || d=$(loginctl show-session "$s" -p Display --value | grep -x ":[0-9][0-9]*")
+  [ -z "$d" ] || [ ! -e "/var/run/lightdm/root/$d" ] || echo "$d"'
+WAS=$(eval "$ASK")
+export WAS="${WAS:-:0}"
+export DISPLAY="$WAS" XAUTHORITY="/var/run/lightdm/root/$WAS"
+[ -e "$XAUTHORITY" ] || { echo ekran-yok >&2; exit 3; }"#;
+
 /// The size is x11vnc's, so a click means the same place in both pictures.
 /// The first picture is blurred for a moment instead of late (`-bufsize`).
-const ON_THE_BOARD: &str = r"x=/var/run/lightdm/root/:0
-[ -e $x ] || { echo ekran-yok >&2; exit 3; }
-exec env DISPLAY=:0 XAUTHORITY=$x ffmpeg -nostdin -hide_banner -loglevel error \
-  -f x11grab -draw_mouse 0 -framerate 30 -i :0 \
+const ON_THE_BOARD: &str = r#"SCREEN
+exec sh -c "$WATCH" sh ffmpeg -nostdin -hide_banner -loglevel error \
+  -f x11grab -draw_mouse 0 -framerate 30 -i "$DISPLAY" \
   -vf scale=1920:1080:flags=bilinear:out_color_matrix=bt709:out_range=tv,format=yuv420p \
   -c:v libx264 -preset veryfast -tune zerolatency -threads 4 -g 600 \
   -crf 23 -maxrate RATEk -bufsize BUFFERk \
-  -f flv -flvflags no_duration_filesize -flush_packets 1 -";
+  -f flv -flvflags no_duration_filesize -flush_packets 1 -"#;
+
+/// The beginning of a script that shows the screen.
+pub fn screen() -> String {
+    format!("{SCREEN}\n{}", feed::WATCH)
+}
 
 /// The board's script and the recordings have this size.
 pub const SIZE: (u16, u16) = (1920, 1080);
@@ -91,6 +106,7 @@ impl Source for Video {
     fn script(&self) -> String {
         let rate = self.rate();
         ON_THE_BOARD
+            .replace("SCREEN", &screen())
             .replace("RATE", &rate.to_string())
             .replace("BUFFER", &(rate / 3).to_string())
     }
@@ -431,5 +447,148 @@ mod tests {
         assert!(shows(33, 33) && shows(33, 66));
         assert!(!shows(0, 82) && !shows(0, 98) && !shows(1, 150));
         assert!(shows(1, 166) && !shows(0, 180) && shows(5, 200));
+    }
+
+    /// The scripts themselves, with stand-ins for the board's programs.
+    #[cfg(unix)]
+    mod on_the_board {
+        use std::{
+            fs,
+            os::unix::fs::PermissionsExt as _,
+            path::Path,
+            process::{Command, Output, Stdio},
+        };
+
+        use super::*;
+        use crate::{pack::tests::scratch, record, sound};
+
+        /// `ayse` is logged in at `:0` and `ali` at `:1`; `c1` is a login
+        /// screen at `:1`. `active` is the session on the screen.
+        fn board(at: &Path, active: &str) {
+            let loginctl = format!(
+                "case \"$*\" in\n\
+                 *' ActiveSession --value') cat {}/active;;\n\
+                 *' Sessions --value') echo 7 9;;\n\
+                 'show-session 7 -p Display --value') echo :0;;\n\
+                 'show-session '*' -p Display --value') echo :1;;\n\
+                 'show-session c1 -p Class --value') echo greeter;;\n\
+                 *' -p Class --value') echo user;;\n\
+                 'show-session 7 -p Name --value') echo ayse;;\n\
+                 *' -p Name --value') echo ali;;\nesac",
+                at.display()
+            );
+            for (name, script) in [
+                ("loginctl", loginctl.as_str()),
+                ("id", "echo 1000"),
+                ("pactl", "echo PipeWire"),
+                ("runuser", "echo \"$2\" >&2; shift 3; exec \"$@\""),
+                // Four bytes, and then silence for ever.
+                ("parec", "printf 1234; exec sleep 60"),
+                ("ffmpeg", "echo picture; exec sleep 60"),
+            ] {
+                fs::write(at.join(name), format!("#!/bin/sh\n{script}\n")).unwrap();
+                let may_run = fs::Permissions::from_mode(0o755);
+                fs::set_permissions(at.join(name), may_run).unwrap();
+            }
+            for display in [":0", ":1"] {
+                fs::write(at.join(display), "").unwrap();
+            }
+            fs::write(at.join("active"), active).unwrap();
+        }
+
+        fn command(at: &Path, script: &str) -> Command {
+            let root = at.display().to_string();
+            let mut command = Command::new("sh");
+            command.args(["-c", &script.replace("/var/run/lightdm/root", &root)]);
+            command.env("PATH", format!("{root}:/usr/bin:/bin"));
+            command
+        }
+
+        /// Runs it while the screen goes to each of these, some seconds long.
+        fn while_it_moves(at: &Path, script: &str, to: &[&str]) -> (Output, Duration) {
+            let mut command = command(at, script);
+            command.stdout(Stdio::piped()).stderr(Stdio::piped());
+            let child = command.spawn().unwrap();
+            for active in to {
+                thread::sleep(Duration::from_millis(4500));
+                fs::write(at.join("new"), active).unwrap();
+                fs::rename(at.join("new"), at.join("active")).unwrap();
+            }
+            let last = Instant::now();
+            let out = child.wait_with_output().unwrap();
+            (out, last.elapsed())
+        }
+
+        #[test]
+        fn the_login_on_the_screen_is_taken() {
+            let at = scratch();
+            let what = format!(
+                "{}\nu=\n{}\necho $DISPLAY ${{XAUTHORITY##*/}} $u",
+                screen(),
+                sound::SESSION
+            );
+            let shown = |active: &str| {
+                board(at.path(), active);
+                let out = command(at.path(), &what).output().unwrap();
+                String::from_utf8(out.stdout).unwrap()
+            };
+            assert_eq!(shown("9"), ":1 :1 ali\n");
+            assert_eq!(shown("7"), ":0 :0 ayse\n");
+            assert_eq!(shown("c1"), ":1 :1 ayse\n");
+            // Between two logins.
+            assert_eq!(shown(""), ":0 :0 ayse\n");
+
+            // Not one that the login program started.
+            fs::remove_file(at.path().join(":1")).unwrap();
+            fs::write(at.path().join("active"), "9").unwrap();
+            let out = command(at.path(), &what).output().unwrap();
+            assert_eq!(out.stdout, b":0 :0 ali\n");
+            fs::remove_file(at.path().join(":0")).unwrap();
+            let out = command(at.path(), &what).output().unwrap();
+            assert_eq!(out.status.code(), Some(3));
+            assert_eq!(out.stderr, b"ekran-yok\n");
+        }
+
+        #[test]
+        fn another_login_on_the_screen_ends_the_picture() {
+            let at = scratch();
+            board(at.path(), "7");
+            let script = Video::new(Canvas::default(), Box::new(|| ())).script();
+            // Nobody for a moment, then the other login.
+            let (out, took) = while_it_moves(at.path(), &script, &["", "9"]);
+            assert_eq!(out.stdout, b"picture\n");
+            assert_eq!(out.stderr, b"ekran-degisti\n");
+            assert!(took < Duration::from_secs(20), "{took:?}");
+        }
+
+        /// The sound of a login that left the screen may never come again.
+        #[test]
+        fn a_silent_board_does_not_hold_the_recording_open() {
+            let at = scratch();
+            board(at.path(), "7");
+            let script = record::script(1200);
+            let (out, took) = while_it_moves(at.path(), &script, &["", "9"]);
+            assert_eq!(out.stdout, b"picture\n");
+            let said = String::from_utf8(out.stderr).unwrap();
+            assert!(said.contains("ekran-degisti"), "{said}");
+            assert!(took < Duration::from_secs(20), "{took:?}");
+        }
+
+        #[test]
+        fn the_sound_stays_over_a_lock_and_goes_to_another_login() {
+            let at = scratch();
+            board(at.path(), "7");
+            // Its `ffmpeg` ends with what it is given.
+            fs::write(at.path().join("ffmpeg"), "#!/bin/sh\nexec cat\n").unwrap();
+            let script = sound::script();
+            let began = Instant::now();
+            let (out, took) = while_it_moves(at.path(), &script, &["c1", "9"]);
+            assert_eq!(out.stdout, b"1234");
+            // The shell may add that it was ended.
+            let said = String::from_utf8(out.stderr).unwrap();
+            assert!(said.starts_with("ayse\nekran-degisti\n"), "{said}");
+            assert!(began.elapsed() > Duration::from_secs(9));
+            assert!(took < Duration::from_secs(20), "{took:?}");
+        }
     }
 }
