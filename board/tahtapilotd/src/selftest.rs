@@ -500,15 +500,23 @@ mod tests {
         let (lab, lab_rx) = mpsc::channel(1);
         let task = tokio::spawn(run(e, server_rx, lab_rx));
         let settle = || tokio::time::sleep(Duration::from_millis(400));
+        // A busy computer takes longer than any fixed time.
+        let come = async |count: usize| {
+            for _ in 0..200 {
+                if reports() >= count {
+                    break;
+                }
+                tokio::time::sleep(Duration::from_millis(50)).await;
+            }
+            reports()
+        };
         server.send_replace(1_700_000_000);
-        settle().await;
-        assert_eq!(reports(), 1, "a server request runs");
+        assert_eq!(come(1).await, 1, "a server request runs");
         server.send_replace(1_700_000_000);
         settle().await;
         assert_eq!(reports(), 1, "the same request does not run again");
         lab.send(()).await.unwrap();
-        settle().await;
-        assert_eq!(reports(), 2, "a lab request runs");
+        assert_eq!(come(2).await, 2, "a lab request runs");
         server.send_replace(1_600_000_000);
         settle().await;
         assert_eq!(reports(), 2, "an older request does not run");

@@ -102,6 +102,9 @@ done
 install -D -m 644 packaging/debian/sshd-tahtapilot.conf "$tp_root/etc/ssh/sshd_config.d/tahtapilot.conf"
 # No needrestart window over a lesson after an automatic install.
 install -D -m 644 packaging/debian/needrestart-tahtapilot.conf "$tp_root/etc/needrestart/conf.d/tahtapilot.conf"
+# A network that gives no address holds up no start (D183).
+install -D -m 644 packaging/debian/networkmanager-bekleme.conf \
+  "$tp_root/lib/systemd/system/NetworkManager-wait-online.service.d/50-tahtapilot.conf"
 # The network cards listen for the packet that switches the board on.
 install -D -m 644 packaging/debian/tahtapilot-uyandirma.rules "$tp_root/lib/udev/rules.d/90-tahtapilot-uyandirma.rules"
 tp_arac server-key "$tp_root/usr/lib/tahtapilot/board.env"

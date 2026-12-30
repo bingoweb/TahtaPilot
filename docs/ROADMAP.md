@@ -2233,6 +2233,10 @@ The user's rule (2026-11-22): modern means the newest stable release of each lan
 - **Not in it:** typing, right click, double click, dragging.
 - **Acceptance:** a tap lands on the pixel under the finger at every size; nothing is clicked while somebody touches the board, beside the picture, or on a picture older than 15 s; a board of an older release is said to be one.
 
+### D183: A cable without an address holds up no start (Claude)
+- **Why (user, 2026-12-30: "network manager wait online hatası alıyorum tahtalarda"):** on three boards the school's cable network gave no address; each start waited 60 s for it, and `NetworkManager-wait-online.service` ended as failed. TahtaPilot's own service waits behind it.
+- **Done:** a drop-in in the package: 20 s at most (a start with a working cable took 6 to 9 s), and no address is no failure. An outage is still told by what needs the network: the updater fails after five rounds (D181).
+
 ### D182: The power button sleeps on every desktop (Claude)
 - **Why (user, 2026-12-30: "tüm tahtalarda fiziksel kapatma düğmesi direk tahtayı uyutsun"):** a board with XFCE asked a question instead, and a Windows board kept Windows' own setting.
 - **Done:** `tahtapilot-gorev button` knows XFCE's setting (`xfconf-query`) beside Cinnamon's; "ask" becomes sleep on both, chosen or not. What the owner chooses in "İleri ayarlar" stays. An account that is logged in while the release is installed gets it at once; a desktop we do not know keeps its button and is no fault. A setting that was not kept leaves no mark, so that the next login tries again. On Windows the service sets `PBUTTONACTION` to sleep once, where the board can sleep at all; a later choice stays.

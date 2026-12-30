@@ -171,6 +171,9 @@ for tp_unit in "${tp_units[@]}"; do
 done
 test -f /etc/xdg/autostart/tahtapilot-sahne.desktop
 test -f /lib/udev/rules.d/90-tahtapilot-uyandirma.rules
+# D183: the old command is taken out first, or there would be two.
+test "$(grep '^ExecStart=' /lib/systemd/system/NetworkManager-wait-online.service.d/50-tahtapilot.conf | paste -sd' ')" = \
+  'ExecStart= ExecStart=-/usr/bin/nm-online -s -q'
 # ADR 0061: a changed button is no file of the package.
 test "$(sed -n 's/^Exec=//p' /etc/xdg/autostart/tahtapilot-dugme.desktop)" = '/opt/tahtapilot/bin/tahtapilot-gorev button'
 test -z "$(find /etc/systemd /usr/lib/systemd -name '90-tahtapilot-uyku*')"
