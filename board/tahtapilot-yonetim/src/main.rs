@@ -74,6 +74,8 @@ mod timers;
 #[cfg(unix)]
 mod trash;
 #[cfg(unix)]
+mod unlock;
+#[cfg(unix)]
 mod users;
 #[cfg(unix)]
 mod wake;

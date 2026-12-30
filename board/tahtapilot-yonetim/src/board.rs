@@ -198,6 +198,8 @@ pub struct Session {
     pub uid: String,
     /// A locked board shows the login screen over the session.
     pub active: bool,
+    /// It has ended, and waits for the last of its programs.
+    pub closing: bool,
     /// Its X server; every login has one of its own.
     pub display: String,
     /// Its desktop is XFCE, that of Pardus without ETAP: there is no Cinnamon
@@ -232,7 +234,7 @@ pub fn display(board: &impl Board) -> Option<String> {
 
 /// Every session at the screen, with its class. Without an answer in time
 /// nobody knows whether there is one.
-fn sessions(board: &impl Board) -> Result<Vec<(String, Session)>, Failure> {
+pub fn sessions(board: &impl Board) -> Result<Vec<(String, Session)>, Failure> {
     let args = ["show-seat", "seat0", "-p", "Sessions", "--value"];
     let known = |said: Result<String, Failure>| match said {
         Err(e) if e.late() => Err(e),
@@ -261,6 +263,7 @@ fn sessions(board: &impl Board) -> Result<Vec<(String, Session)>, Failure> {
                 user: value("Name")?,
                 uid,
                 active: value("Active")? == "yes",
+                closing: value("State").as_deref() == Some("closing"),
                 display: value("Display")
                     .as_deref()
                     .and_then(x_server)
@@ -286,13 +289,6 @@ pub fn session(board: &impl Board) -> Result<Session, Failure> {
         return Err(Failure::new("oturum", ""));
     }
     Ok(users.swap_remove(at))
-}
-
-/// The login screens.
-pub fn greeters(board: &impl Board) -> Vec<String> {
-    let all = sessions(board).unwrap_or_default().into_iter();
-    all.filter_map(|(class, session)| (class == "greeter").then_some(session.id))
-        .collect()
 }
 
 /// Runs a program as whoever is logged in, with their desktop.
@@ -497,7 +493,6 @@ pub mod tests {
         let found = session(&Fake::logged_in()).unwrap();
         assert_eq!((found.id.as_str(), found.user.as_str()), ("7", "etapadmin"));
         assert!(!found.active);
-        assert_eq!(greeters(&Fake::logged_in()), ["c3"]);
     }
 
     #[test]

@@ -2233,6 +2233,13 @@ The user's rule (2026-11-22): modern means the newest stable release of each lan
 - **Not in it:** typing, right click, double click, dragging.
 - **Acceptance:** a tap lands on the pixel under the finger at every size; nothing is clicked while somebody touches the board, beside the picture, or on a picture older than 15 s; a board of an older release is said to be one.
 
+### D186: An unlock is not undone by the login screen (Claude)
+- **Why (found on 1a2aeae0 while D185 was tried):** lightdm's login screen takes seconds to start and then takes the screen. An unlock before that was undone and still told as done; and each unlock left the login screen's X server running, kept by the process that waits for the password.
+- **Done:** `tahtapilot-yonetim/src/unlock.rs`: a login screen that is starting (an X server without a session) is waited for; the session must keep the screen for three seconds in which nothing else comes up, and only then the login screen is ended, with the question for the password in lightdm's own cgroup; three tries, then `olmadi`. Somebody who logs in meanwhile, and a later lock from the dashboard, are the last word. On ETAP and XFCE alike. The tests run it against a model of lightdm with the measured times.
+- **Not in it:** with two accounts logged in and the login screen over them, the first one is opened, as before.
+- **For later (review):** a login that is over but still has a program keeps its display in the comparison, so a login screen on the same number is only seen once its session is there; `LOCKS` is shared by the tests of one program.
+- **Acceptance:** an unlock at any moment after a lock opens the session, and one X server for each login is left.
+
 ### D185: The dashboard on plain Pardus with XFCE (Claude)
 - **Why (user, 2026-12-30: "dene4 tahtası pardus etap değil pardus masaüstü yüklü ve bu sürümde tahta ekranının bazı işlevleri çalışmıyor"):** whatever the dashboard and the scheduled tasks ask the desktop went to Cinnamon, which only ETAP has.
 - **Done (ADR 0063):** `Session.xfce` (logind's `Desktop`) decides. What only a program of the session can answer comes from our own desktop agent, `tahtapilot-masaustu iste <json>` (`ask.rs`, `menu.rs`): windows, close, kill, programs, open, launch, default programs, idle time. The settings are XFCE's own (`tahtapilot-yonetim/src/xfce.rs`): `xfconf-query`, `xrandr`, `xflock4`. The start-up page reads `/etc/xdg/pardus/autostart` too and switches off with `Hidden=true`; the packages of the desktop cannot be removed. A window's number is its process and its X window together, since the X server gives the latter away again. The phone's lock knows `xflock4`. On Cinnamon every request is the same as before.

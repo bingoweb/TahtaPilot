@@ -182,7 +182,8 @@
 - [x] **D182 The power button sleeps on every desktop** — (Claude `[C]`, 2026-12-30, user request "tüm tahtalarda fiziksel kapatma düğmesi direk tahtayı uyutsun") also where XFCE asked a question, and on Windows boards. Released as 0.71.2; on 1a2aeae0 (XFCE) the button is set to sleep. 063a03a2 still switches off: it missed two wakes, see below.
 - [x] **D183 A cable without an address holds up no start** — (Claude `[C]`, 2026-12-30, user report "network manager wait online hatası alıyorum tahtalarda") 20 s instead of 60, and no failed service. Released as 0.71.2.
 - [x] **D184 The board's screen is the login on it** — (Claude `[C]`, 2026-12-30, user report "ekranımı göremiyorum simsiyah görünüyor") with two accounts logged in, the picture, the recording, the sound and the dashboard's commands went to the one behind the screen. Released as 0.71.2; the change of login with a viewer connected is still to be seen on a board.
-- [~] **D185 The dashboard on plain Pardus with XFCE** — (Claude `[C]`, 2026-12-30, ADR 0063, user report "dene4 tahtası pardus etap değil pardus masaüstü yüklü … bazı işlevleri çalışmıyor") windows, programs, scenes, lock, look, screen, advanced settings, start-up programs and the morning and evening tasks. **[~] Board 1a2aeae0, after the release and outside lessons.**
+- [x] **D185 The dashboard on plain Pardus with XFCE** — (Claude `[C]`, 2026-12-30, ADR 0063, user report "dene4 tahtası pardus etap değil pardus masaüstü yüklü … bazı işlevleri çalışmıyor") windows, programs, scenes, lock, look, screen, advanced settings, start-up programs and the morning and evening tasks. Released as 0.71.3 and tried on 1a2aeae0.
+- [~] **D186 An unlock is not undone by the login screen** — (Claude `[C]`, 2026-12-30, found while D185 was tried on 1a2aeae0) an unlock within seconds of a lock was taken back, and each one left the login screen's X server running. **[~] Board 1a2aeae0, after the release.**
 - [~] **W.5 Terminal and scheduled tasks on Windows** — ConPTY terminal in the drawn-line terminal (ADR 0037/0038); the nightly cleaning and morning preparation as Task Scheduler jobs (`tahtapilot-gorev` Windows twin). **Terminal done 2026-12-22 (ADR 0046):** ConPTY via `portable-pty`, base64 `tell:term`, flow control, at most 8; **Tasks and scenes done 2026-12-23 (ADR 0047, 0.51.0):** the service runs the nightly cleaning, the morning preparation and the evening shutdown (rules shared with Pardus in `board/crates/tp-plan`), scenes with the steps Windows can do. Open: none of them tried on a real board.
 - [ ] **W.6 Phone control of a Windows board** — user-session desktop agent for the model-2 state and intents (windows, media keys, volume, default program, lock, power with the countdown), Toast pairing notification.
 - [ ] **W.7 Windows release and installer** — signed `tahtapilot-windows_<v>_x64.zip` in the release manifest (the board picks its own kind), `windows-latest` build job, self-update helper with rollback, `TahtaPilot-Windows-Kur.exe` (Rust, asks for administrator rights once, installs the service, outbound connections only).
@@ -416,6 +417,19 @@
 - **Sürekli açık tahta (kullanıcı, 2026-12-14):** sınıf tahtası artık hep açıktır; Claude saha denetimlerini laboratuvardan her an yapar ve hafta içi her sabah dersten önce otomatik bir laboratuvar denetimi çalışır. Aynı gün kapsam genişledi: Faz 3 yeniden açıldı, Faz 4 başladı, ölçüm/sağlık ve yeni özellik kartları gelecek (ROADMAP "Kapsam").
 
 ## Günlük
+
+### 2026-12-30 — D186, an unlock is not undone by the login screen (Claude)
+- Measured on 1a2aeae0 (`lightdm.log`): after a lock the session leaves the screen at 0.3 s, the login screen's session is there at 1.3 to 2.5 s and takes the screen up to 1.7 s later. An unlock before that was undone; ended while it had the screen, the login screen came back.
+- After each unlock the question for the password (`lightdm --session-child`, in lightdm's own cgroup) stayed and kept an X server of about 100 MB. Ending it, lightdm cleans up by itself. The two left there by the trial were ended.
+- Independent review of the first order, six findings, all mended: it could cover somebody who had just logged in, undo a later lock, end a login being made, miss a starting login screen beside a text console, and call a board open that was about to lock; the tests did not hold the times.
+- The new order was tried there with a script, 0, 0.4, 1.2, 2, 3 and 6 s after a lock: open each time, one X server, no question left. Three to four seconds later it is told as done; the desktop is there at once unless the login screen was still starting.
+- Not tried on ETAP: 063a03a2 was only read. It has the same lightdm and light-locker, one X server for each login, and the children of its logins are in their sessions.
+
+### 2026-12-30 — 0.71.3, D185 (Claude)
+- Pushed at 18:22 after the lessons, CI green (run 52779694265), published at 18:38. 1a2aeae0 and 063a03a2 took it by themselves; the other seven were off. The computer's program did not change.
+- Tried on 1a2aeae0 while nobody was at it: all the pages that only read, a file, a program, a page, close, kill and the same number again, a resolution that went back by itself, text size, wallpaper, lock and unlock. The settings were put back and compared; the board was not started anew.
+- Brave with two tabs asks before it closes, so its window stays in the list, as on ETAP. Its first window took 15 to 25 s.
+- The morning preparation and the evening shutdown are off on that board and were tried in the container only.
 
 ### 2026-12-30 — D185, the dashboard on plain Pardus with XFCE (Claude)
 - Read on 1a2aeae0 (Pardus 25.2, XFCE 4.20, X11, LightDM, 34 requests, nothing changed there): everything that went to Cinnamon failed; the picture, files, packages, network, sound and the phone's windows worked.

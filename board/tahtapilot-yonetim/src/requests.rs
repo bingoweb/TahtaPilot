@@ -5,6 +5,7 @@ use std::{
     path::Path,
     sync::{
         Arc,
+        atomic::{AtomicUsize, Ordering},
         mpsc::{self, Sender},
     },
     thread,
@@ -14,10 +15,10 @@ use serde_json::{Value, json};
 
 use crate::{
     advanced, bluetooth,
-    board::{Answer, Board, Failure, Real, as_user, desktop, greeters, session},
+    board::{Answer, Board, Failure, Real, as_user, desktop, session},
     check, disks, events, files, health, login, logs, look, net, packages, panel, printers,
     processes, run, scenes, screen, services, show, sound, sources, startup, status, system, term,
-    timers, trash, users, wake, wall, web, xfce,
+    timers, trash, unlock, users, wake, wall, web, xfce,
 };
 
 /// Until the connection is gone. A change that was begun is finished first;
@@ -168,7 +169,7 @@ pub fn answer(board: &impl Board, what: &str, with: &Value) -> Answer {
                 .map(|_| Value::Null)
         }
         "power.lock" => lock(board),
-        "power.unlock" => unlock(board),
+        "power.unlock" => unlock::unlock(board, &LOCKS),
         "power.restart" => power(board, "reboot"),
         "power.off" => power(board, "poweroff"),
         "power.sleep" => sleep(board, Path::new(health::SYS)),
@@ -186,9 +187,13 @@ fn window(board: &impl Board, with: &Value, how: &str, ask: &str) -> Answer {
     desktop(board, &session, &format!("win({id}).map({ask}).length"))
 }
 
+/// How many times the screen was locked from here.
+static LOCKS: AtomicUsize = AtomicUsize::new(0);
+
 /// As the desktop's own menu does.
 fn lock(board: &impl Board) -> Answer {
     let session = session(board)?;
+    LOCKS.fetch_add(1, Ordering::Relaxed);
     if session.xfce {
         return as_user(board, &session, &["xflock4"]).map(|_| Value::Null);
     }
@@ -259,21 +264,6 @@ fn profiles(board: &impl Board) -> Value {
         "now": names.iter().find(|(now, _)| *now).map(|(_, name)| name),
         "all": names.iter().map(|(_, name)| name).collect::<Vec<_>>(),
     })
-}
-
-fn unlock(board: &impl Board) -> Answer {
-    let session = session(board)?;
-    if session.xfce {
-        // Its locker covers the desktop until it is told so.
-        board.run("loginctl", &["unlock-session", &session.id])?;
-    }
-    board.run("loginctl", &["activate", &session.id])?;
-    board.sleep(std::time::Duration::from_secs(1));
-    // The login screen would stay behind, with its own X server.
-    for id in greeters(board) {
-        board.run("loginctl", &["terminate-session", &id])?;
-    }
-    Ok(Value::Null)
 }
 
 #[cfg(test)]
@@ -473,15 +463,6 @@ mod tests {
         assert_eq!(set("--help")["error"], "istek");
         assert_eq!(set("power-saver")["ok"], Value::Null);
         assert_eq!(board.called("powerprofilesctl set"), 1);
-    }
-
-    #[test]
-    fn unlocking_takes_the_login_screen_away() {
-        let board = Fake::logged_in();
-        assert_eq!(ask(&board, "power.unlock", &Value::Null)["ok"], Value::Null);
-        assert_eq!(board.called("loginctl activate 7"), 1);
-        assert_eq!(board.called("loginctl terminate-session c3"), 1);
-        assert_eq!(board.called("unlock-session"), 0);
     }
 
     #[test]

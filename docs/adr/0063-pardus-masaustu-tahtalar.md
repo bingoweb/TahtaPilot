@@ -1,7 +1,7 @@
 # ADR 0063 — Pardus masaüstü (XFCE) yüklü tahtalar
 
 - Tarih: 2026-12-30
-- Durum: Kabul edildi; gerçek tahtada deneme bekliyor
+- Durum: Kabul edildi; 0.71.3 ile yayımlandı ve Pardus masaüstü yüklü bir tahtada denendi
 - Karar veren: Sahibi (istek: "dene4 tahtası pardus etap değil pardus masaüstü yüklü ve bu sürümde tahta ekranının bazı işlevleri çalışmıyor"), yöntem: Claude
 - Dayandığı: ADR 0002 (X11), ADR 0020 (niyetler), ADR 0024 (zamanlanmış görevler), ADR 0027 (tahta ayarları), ADR 0055 (ileri ayarlar)
 
