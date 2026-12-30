@@ -183,7 +183,7 @@
 - [x] **D183 A cable without an address holds up no start** — (Claude `[C]`, 2026-12-30, user report "network manager wait online hatası alıyorum tahtalarda") 20 s instead of 60, and no failed service. Released as 0.71.2.
 - [x] **D184 The board's screen is the login on it** — (Claude `[C]`, 2026-12-30, user report "ekranımı göremiyorum simsiyah görünüyor") with two accounts logged in, the picture, the recording, the sound and the dashboard's commands went to the one behind the screen. Released as 0.71.2; the change of login with a viewer connected is still to be seen on a board.
 - [x] **D185 The dashboard on plain Pardus with XFCE** — (Claude `[C]`, 2026-12-30, ADR 0063, user report "dene4 tahtası pardus etap değil pardus masaüstü yüklü … bazı işlevleri çalışmıyor") windows, programs, scenes, lock, look, screen, advanced settings, start-up programs and the morning and evening tasks. Released as 0.71.3 and tried on 1a2aeae0.
-- [~] **D186 An unlock is not undone by the login screen** — (Claude `[C]`, 2026-12-30, found while D185 was tried on 1a2aeae0) an unlock within seconds of a lock was taken back, and each one left the login screen's X server running. **[~] Board 1a2aeae0, after the release.**
+- [x] **D186 An unlock is not undone by the login screen** — (Claude `[C]`, 2026-12-30, found while D185 was tried on 1a2aeae0) an unlock within seconds of a lock was taken back, and each one left the login screen's X server running. Released as 0.71.4 and tried on 1a2aeae0; not tried on ETAP.
 - [~] **W.5 Terminal and scheduled tasks on Windows** — ConPTY terminal in the drawn-line terminal (ADR 0037/0038); the nightly cleaning and morning preparation as Task Scheduler jobs (`tahtapilot-gorev` Windows twin). **Terminal done 2026-12-22 (ADR 0046):** ConPTY via `portable-pty`, base64 `tell:term`, flow control, at most 8; **Tasks and scenes done 2026-12-23 (ADR 0047, 0.51.0):** the service runs the nightly cleaning, the morning preparation and the evening shutdown (rules shared with Pardus in `board/crates/tp-plan`), scenes with the steps Windows can do. Open: none of them tried on a real board.
 - [ ] **W.6 Phone control of a Windows board** — user-session desktop agent for the model-2 state and intents (windows, media keys, volume, default program, lock, power with the countdown), Toast pairing notification.
 - [ ] **W.7 Windows release and installer** — signed `tahtapilot-windows_<v>_x64.zip` in the release manifest (the board picks its own kind), `windows-latest` build job, self-update helper with rollback, `TahtaPilot-Windows-Kur.exe` (Rust, asks for administrator rights once, installs the service, outbound connections only).
@@ -417,6 +417,12 @@
 - **Sürekli açık tahta (kullanıcı, 2026-12-14):** sınıf tahtası artık hep açıktır; Claude saha denetimlerini laboratuvardan her an yapar ve hafta içi her sabah dersten önce otomatik bir laboratuvar denetimi çalışır. Aynı gün kapsam genişledi: Faz 3 yeniden açıldı, Faz 4 başladı, ölçüm/sağlık ve yeni özellik kartları gelecek (ROADMAP "Kapsam").
 
 ## Günlük
+
+### 2026-12-30 — 0.71.4, D186 (Claude)
+- Pushed at 19:25, CI green (run 52790886148), on 1a2aeae0 and 063a03a2 by 19:40. The computer's program did not change.
+- Tried on 1a2aeae0 with the installed program, an unlock 0.1, 1.5, 3 and 8 s after a lock: open each time, told after 4 to 7 s, one X server, no question left.
+- An unlock with an older release also left a failed `session-c<n>.scope` after 90 s, when systemd gave up on the login screen; none came with the new order. The one of the trial was cleared.
+- Still open for a board: lock and unlock on ETAP, a 4K screen on XFCE, the real power button of an XFCE board.
 
 ### 2026-12-30 — D186, an unlock is not undone by the login screen (Claude)
 - Measured on 1a2aeae0 (`lightdm.log`): after a lock the session leaves the screen at 0.3 s, the login screen's session is there at 1.3 to 2.5 s and takes the screen up to 1.7 s later. An unlock before that was undone; ended while it had the screen, the login screen came back.
