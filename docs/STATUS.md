@@ -179,9 +179,9 @@
 - [x] **D179 A change of tests or comments makes no release** — (Claude `[C]`, 2026-12-30, audit finding) the release tool took the tests inside a Rust file for the product.
 - [x] **D180 What a teacher sends is opened, named and kept as it is** — (Claude `[C]`, 2026-12-30, user request) of files sent together only the first opens; five smaller faults with it (ROADMAP). Released as 0.70.3 and tried on board 063a03a2. **[~] A real phone, a Windows board.**
 - [x] **D181 A short network gap is no update fault** — (Claude `[C]`, 2026-12-30, user report "bazı tahtalarda updater hatası var") only five rounds in a row that fetch nothing make `tahtapilot-update.service` fail; a login that ended is no failed service either. Released as 0.71.1 in the lunch break.
-- [~] **D182 The power button sleeps on every desktop** — (Claude `[C]`, 2026-12-30, user request "tüm tahtalarda fiziksel kapatma düğmesi direk tahtayı uyutsun") also where XFCE asked a question, and on Windows boards.
-- [~] **D183 A cable without an address holds up no start** — (Claude `[C]`, 2026-12-30, user report "network manager wait online hatası alıyorum tahtalarda") 20 s instead of 60, and no failed service.
-- [~] **D184 The board's screen is the login on it** — (Claude `[C]`, 2026-12-30, user report "ekranımı göremiyorum simsiyah görünüyor") with two accounts logged in, the picture, the recording, the sound and the dashboard's commands went to the one behind the screen.
+- [x] **D182 The power button sleeps on every desktop** — (Claude `[C]`, 2026-12-30, user request "tüm tahtalarda fiziksel kapatma düğmesi direk tahtayı uyutsun") also where XFCE asked a question, and on Windows boards. Released as 0.71.2; on 1a2aeae0 (XFCE) the button is set to sleep. 063a03a2 still switches off: it missed two wakes, see below.
+- [x] **D183 A cable without an address holds up no start** — (Claude `[C]`, 2026-12-30, user report "network manager wait online hatası alıyorum tahtalarda") 20 s instead of 60, and no failed service. Released as 0.71.2.
+- [x] **D184 The board's screen is the login on it** — (Claude `[C]`, 2026-12-30, user report "ekranımı göremiyorum simsiyah görünüyor") with two accounts logged in, the picture, the recording, the sound and the dashboard's commands went to the one behind the screen. Released as 0.71.2; the change of login with a viewer connected is still to be seen on a board.
 - [~] **W.5 Terminal and scheduled tasks on Windows** — ConPTY terminal in the drawn-line terminal (ADR 0037/0038); the nightly cleaning and morning preparation as Task Scheduler jobs (`tahtapilot-gorev` Windows twin). **Terminal done 2026-12-22 (ADR 0046):** ConPTY via `portable-pty`, base64 `tell:term`, flow control, at most 8; **Tasks and scenes done 2026-12-23 (ADR 0047, 0.51.0):** the service runs the nightly cleaning, the morning preparation and the evening shutdown (rules shared with Pardus in `board/crates/tp-plan`), scenes with the steps Windows can do. Open: none of them tried on a real board.
 - [ ] **W.6 Phone control of a Windows board** — user-session desktop agent for the model-2 state and intents (windows, media keys, volume, default program, lock, power with the countdown), Toast pairing notification.
 - [ ] **W.7 Windows release and installer** — signed `tahtapilot-windows_<v>_x64.zip` in the release manifest (the board picks its own kind), `windows-latest` build job, self-update helper with rollback, `TahtaPilot-Windows-Kur.exe` (Rust, asks for administrator rights once, installs the service, outbound connections only).
@@ -416,9 +416,13 @@
 
 ## Günlük
 
+### 2026-12-30 — 0.71.2, D182 to D184 (Claude)
+- Pushed after the lessons, CI green (run 52773271903), published at 17:59. The two boards that were on (063a03a2, 1a2aeae0) took it by themselves within minutes; no failed service on either. The other seven were off and take it when they are switched on.
+- The program "Tahta ekranı" was renewed after the boards.
+
 ### 2026-12-30 — D184, the board's screen is the login on it (Claude)
 - Read on 063a03a2: `ogretmen` was logged in on `:0` (behind, mean brightness 15) and `etapadmin` on `:1` (on the screen, 109); the owner's viewer was on `:0`. The link, the capture and the display's power were in order.
-- Until the release a drop-in under `/run` starts `x11vnc` for the login on the screen there; no session, service or board was started anew. **Remove it once the release is on that board:** `rm -r /run/systemd/system/tahtapilot-vnc@.service.d` and `systemctl daemon-reload`.
+- Until the release a drop-in under `/run` started `x11vnc` for the login on the screen there; no session, service or board was started anew. Removed at 18:07, after 0.71.2 was on that board; with both logins open the installed release shows `:1`, the one on the screen.
 - Tried in a container with three X servers and the real `x11vnc`: it ends 0.5 to 1.4 s after another login comes to the screen, puts the key repeat back and leaves nothing running. On the board, with a stand-in for `loginctl` that names the other login after 7 s, the smooth picture ends after 8.1 s, the sound after 8.1 s and the recording after 10.2 s; the sessions stayed as they were. A real change of login with a viewer connected was not seen yet.
 - Independent review: the sound did not follow another login, a silent `parec` could hold a recording open, and an X server that LightDM did not start could be shown; all three mended with tests.
 
